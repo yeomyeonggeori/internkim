@@ -1991,10 +1991,11 @@ class Rig:
         carried. The relay, the messenger and the database start as they would.
         """
         giving_up = threading.Event()
+        keys = {self.box_key_of(machine): machine for machine in standbys}
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             reading = pool.submit(self.state_while_the_agent_is_held, standbys, giving_up)
             try:
-                successor = self.wait_for_a_take_over(step, standbys, powered_off, boxes.AUTOMATIC_TAKE_OVER)
+                successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.AUTOMATIC_TAKE_OVER)
                 held, state = reading.result(timeout=boxes.AUTOMATIC_TAKE_OVER_SECONDS)
             except concurrent.futures.TimeoutError:
                 held, state = None, None
@@ -2151,8 +2152,7 @@ class Rig:
             judge,
         )
 
-    def wait_for_a_take_over(self, step, standbys, powered_off, name):
-        keys = {self.box_key_of(machine): machine for machine in standbys}
+    def wait_for_a_take_over(self, step, keys, powered_off, name):
         successor = self.wait_for_a_serving_standby(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
         seconds = round(time.monotonic() - powered_off)
         step.observe(
@@ -2519,7 +2519,7 @@ class Rig:
         """The box left that takes the company over by itself, judged on what the writers had acknowledged until the power went."""
         automatic, runs, commits, file_writes, messages, answered = names
         keys, since, powered_off = cut
-        successor = self.wait_for_a_take_over(step, list(keys.values()), powered_off, automatic)
+        successor = self.wait_for_a_take_over(step, keys, powered_off, automatic)
         self.acknowledgements.pause_the_messages()
         with self.driving(successor, self.files_command):
             self.observe_the_take_over_runs(step, runs)

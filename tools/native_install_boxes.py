@@ -274,8 +274,10 @@ def shares_split_through(piece_times, kept_through_by_standby, held_by_standby):
     due = [piece for piece, kept_at in piece_times.items() if through is not None and moment_to_the_millisecond(kept_at) <= through]
     is_split, told = shares_split(due, held_by_standby)
     reported = json.dumps(kept_through_by_standby, sort_keys=True)
+    held = set().union(*held_by_standby.values()) if held_by_standby else set()
+    uncovered_at = {piece: piece_times[piece] for piece in sorted(set(due) - held)[:10]}
     return is_split, (
-        f"{told}; kept through, as each standby reports: {reported}; "
+        f"{told}; kept at, of those on no standby: {json.dumps(uncovered_at)}; kept through, as each standby reports: {reported}; "
         f"{len(piece_times) - len(due)} of the store's {len(piece_times)} pieces were kept after the oldest of those"
     )
 
