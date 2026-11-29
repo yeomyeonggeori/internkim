@@ -77,7 +77,10 @@ repository-wide rule, are guards. They live in
   daemon compiles, the schema, the box routes, the gateway or the rig, and
   `tools/ship-host --release` runs it on the release's own packages. It
   installs three guests with one install line, cuts the service box's power
-  while writers run, moves the company to another box and times a restore.
+  while writers run, moves the company to another box, cuts the power on a
+  standby chosen at random and then on the service box, on the service box and
+  a standby at once, and on the service box while the only standby is still
+  seeding, and times a restore.
   A list in `tools/native_install_boxes.py` names each observation that does
   not hold yet and the pull request expected to fix it. The run passes only
   while what fails is exactly that list, so the list can only shrink.

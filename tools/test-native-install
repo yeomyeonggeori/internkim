@@ -15,6 +15,7 @@ import concurrent.futures
 import contextlib
 import datetime
 import json
+import random
 import shlex
 import shutil
 import sys
@@ -685,6 +686,7 @@ class Rig:
         self.schedule_due_at = 0.0
         self.member_conversation = None
         self.message_tokens = {}
+        self.chance = None
 
     def step(self, number, name):
         step = Step(number, name)
@@ -1699,14 +1701,22 @@ class Rig:
         )
 
     def run_boxes(self):
-        """Three boxes from one install keep the company through a power cut and a move, and more of them restore it sooner."""
-        step = self.step(15, "three boxes from one install keep the company through a power cut and a move, faster with more")
+        """Three boxes from one install keep the company through a power cut and a move, whichever box dies, and more of them restore it sooner."""
+        step = self.step(15, "three boxes from one install keep the company whichever of them loses its power, faster with more")
         self.acknowledgements = boxes.Acknowledgements(self.working_directory / "acknowledgements.log", self.machine.host_gateway())
+        self.chance = random.Random(self.options.boxes_seed)
+        print(f"the boxes' random choices come from seed {self.options.boxes_seed}; --boxes-seed {self.options.boxes_seed} makes them again", flush=True)
         try:
             serving, standbys = self.three_boxes_join(step)
             serving = self.the_power_goes(step, serving, standbys)
             serving = self.the_company_moves(step, serving)
-            self.more_boxes_are_faster(step, serving)
+            self.power_the_dead_back_on(step, boxes.POWERED_BOX_STANDS_BY)
+            serving = self.a_standby_dies(step, serving)
+            self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_STANDBY_DIED)
+            serving = self.two_die_at_once(step, serving)
+            self.power_the_dead_back_on(step, boxes.BACK_AFTER_TWO_DIED)
+            last_to_serve = self.more_boxes_are_faster(step, self.serving_box())
+            self.the_service_box_dies_while_a_standby_seeds(step, self.serving_box(), last_to_serve)
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
         finally:
@@ -1813,8 +1823,8 @@ class Rig:
             "the gateway gives work only to a box that holds this socket and has said how much room it has",
             lambda scratch: [self.observe_the_standby_takes_work(scratch, machine) for machine in (second, third)],
         )
-        self.observe_every_box_ready(step)
-        self.observe_the_shares(step, {"B": second, "C": third})
+        self.observe_boxes_ready(step, boxes.SETUP_SAYS_READY, [first, second, third])
+        self.observe_the_shares(step, {"B": second, "C": third}, (boxes.SHARES_REPORTED, boxes.SHARES_ON_DISK))
         return first, [second, third]
 
     def claim_by_code(self, step, machine, intent, name):
@@ -1839,14 +1849,17 @@ class Rig:
         held = self.boxes_in_the_record()
         return next((box["companyID"] for box in held.get("boxes", []) if box["publicKey"] == public_key), "")
 
-    def observe_every_box_ready(self, step):
+    def observe_boxes_ready(self, step, name, machines):
+        keys = {self.box_key_of(machine) for machine in machines}
+
         def judge():
             deadline = time.monotonic() + boxes.LONGEST_WAIT_FOR_READY_SECONDS
             while True:
                 held = self.boxes_in_the_record()
                 listed = held.get("boxes", [])
                 is_reported = any("isReady" in box for box in listed)
-                is_every_box_ready = len(listed) == 3 and all(box.get("isReady") is True for box in listed)
+                ready = {box["publicKey"] for box in listed if box.get("isReady") is True}
+                is_every_box_ready = keys <= ready
                 if is_every_box_ready or not is_reported:
                     return is_every_box_ready, json.dumps(held)[:1500]
                 if time.monotonic() > deadline:
@@ -1855,8 +1868,8 @@ class Rig:
 
         self.judged_observation(
             step,
-            boxes.SETUP_SAYS_READY,
-            f"isReady of each of the three boxes GET /api/company/box lists, read for up to {boxes.LONGEST_WAIT_FOR_READY_SECONDS}s",
+            name,
+            f"isReady of {', '.join(machine.name for machine in machines)} as GET /api/company/box lists them, read for up to {boxes.LONGEST_WAIT_FOR_READY_SECONDS}s",
             "the setup page is where a person learns whether a box would carry the company; a box listed and not ready "
             "is a promise the page cannot keep",
             judge,
@@ -1875,24 +1888,24 @@ class Rig:
             f"base backups {base_backups[-2:]}; newest piece kept at {newest_piece_at}"
         )
 
-    def observe_the_shares(self, step, standbys):
+    def observe_the_shares(self, step, standbys, names):
+        reported_name, on_disk_name = names
+        keys = {self.box_key_of(machine) for machine in standbys.values()}
+
         def reported():
             listed = self.boxes_in_the_record().get("boxes", [])
-            shares = {box["publicKey"]: box.get("share") for box in listed if box.get("role") == "standby"}
-            return boxes.shares_reported_evenly(shares)
+            shares = {box["publicKey"]: box.get("share") for box in listed if box.get("role") == "standby" and box["publicKey"] in keys}
+            return boxes.shares_reported_evenly(shares, len(self.pieces_in_the_store()))
 
         def on_disk():
             kept_through = self.shares_kept_through(standbys)
-            pieces = boxes.pieces_of_the_log(self.plane.stored_backup_times(self.company_id + "/"), self.company_id)
-            held = {}
-            for letter, machine in standbys.items():
-                listing = machine.shell(f"cd {STANDBY_PIECES_DIRECTORY} 2>/dev/null && find . -type f | sed 's#^./##'")
-                held[letter] = set(listing.stdout.split())
+            pieces = self.pieces_in_the_store()
+            held = {letter: self.pieces_on_disk(machine) for letter, machine in standbys.items()}
             return boxes.shares_split_through(pieces, kept_through, held)
 
         self.judged_observation(
             step,
-            boxes.SHARES_REPORTED,
+            reported_name,
             "the share of each standby GET /api/company/box lists, as a fraction of the company's pieces",
             "the setup page and a box deciding what to drop read the report, so a share the box keeps and does not "
             "report is one nobody can count on",
@@ -1900,7 +1913,7 @@ class Rig:
         )
         self.judged_observation(
             step,
-            boxes.SHARES_ON_DISK,
+            on_disk_name,
             f"the pieces under {', '.join(boxes.LOG_FOLDERS)} in the company's box_backup folder kept no later than the "
             f"share_kept_through each standby last reported, read before the store, against the files each standby holds under "
             f"{STANDBY_PIECES_DIRECTORY}",
@@ -1919,7 +1932,7 @@ class Rig:
         spread = self.with_the_spread(serving)
         writer = "power-cut"
         self.start_the_writers(serving, writer)
-        self.observe_the_writers_acknowledged(step, writer, serving)
+        self.observe_the_writers_acknowledged(step, writer, serving, boxes.WRITERS_ACKNOWLEDGED)
         self.acknowledgements.pause_the_messages()
         at_rest = self.wait_for_the_agent_at_rest(serving, writer)
         schedule_id = self.schedule_just_after_the_state_is_read(serving)
@@ -1930,13 +1943,7 @@ class Rig:
         powered_off = time.monotonic()
         successor, held_after = self.take_over_reading_while_the_agent_is_held(step, standbys, powered_off)
         with self.driving(successor, self.files_command):
-            self.folded_observation(
-                step,
-                boxes.TAKEN_OVER_RUNS,
-                f"{TAKE_OVER_UNIT_NAME} read until it ends, then every unit dpkg lists and its readiness endpoint on the box that took over",
-                "the relay connects while the take-over still starts the other services, so its socket alone says nothing of them",
-                lambda scratch: (self.wait_for_the_take_over_unit(), self.observe_running_services(scratch)),
-            )
+            self.observe_the_take_over_runs(step, boxes.TAKEN_OVER_RUNS)
             self.observe_the_writes_kept(step, writer, (boxes.COMMITS_KEPT, boxes.FILE_WRITES_KEPT, boxes.MESSAGES_KEPT))
             self.observe_the_state_kept(step, before, held_after, at_rest)
             self.folded_observation(
@@ -1954,15 +1961,27 @@ class Rig:
                 lambda scratch: self.observe_the_connection_carries_the_session(scratch, self.box_key_of(successor)),
             )
             self.observe_the_schedule_runs(step, schedule_id, powered_off)
-            self.message_text = message_asking_for_an_answer("after a standby took the company over")
-            self.folded_observation(
-                step,
-                boxes.MEMBER_ANSWERED,
-                "a member's round trip to the agent on the box that took over, through the browser path and the gateway",
-                "messages kept in the messenger are what the take-over carried; an answer is the company working on its new box",
-                lambda scratch: self.observe_the_member_round_trip(scratch, self.plane),
-            )
+            self.observe_a_member_answered(step, boxes.MEMBER_ANSWERED, "after a standby took the company over")
         return successor
+
+    def observe_the_take_over_runs(self, step, name):
+        self.folded_observation(
+            step,
+            name,
+            f"{TAKE_OVER_UNIT_NAME} read until it ends, then every unit dpkg lists and its readiness endpoint on the box that took over",
+            "the relay connects while the take-over still starts the other services, so its socket alone says nothing of them",
+            lambda scratch: (self.wait_for_the_take_over_unit(), self.observe_running_services(scratch)),
+        )
+
+    def observe_a_member_answered(self, step, name, occasion):
+        self.message_text = message_asking_for_an_answer(occasion)
+        self.folded_observation(
+            step,
+            name,
+            "a member's round trip to the agent on the box that took over, through the browser path and the gateway",
+            "messages kept in the messenger are what the take-over carried; an answer is the company working on its new box",
+            lambda scratch: self.observe_the_member_round_trip(scratch, self.plane),
+        )
 
     def take_over_reading_while_the_agent_is_held(self, step, standbys, powered_off):
         """The box that took over, and the state it was given, read before its agent started.
@@ -1972,10 +1991,11 @@ class Rig:
         carried. The relay, the messenger and the database start as they would.
         """
         giving_up = threading.Event()
+        keys = {self.box_key_of(machine): machine for machine in standbys}
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             reading = pool.submit(self.state_while_the_agent_is_held, standbys, giving_up)
             try:
-                successor = self.wait_for_a_take_over(step, standbys, powered_off)
+                successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.AUTOMATIC_TAKE_OVER)
                 held, state = reading.result(timeout=boxes.AUTOMATIC_TAKE_OVER_SECONDS)
             except concurrent.futures.TimeoutError:
                 held, state = None, None
@@ -2113,7 +2133,7 @@ class Rig:
             return identifier, ""
         return "", f"{answer.get('status')} {answer.get('error') or json.dumps(answer.get('body'))}"[:240]
 
-    def observe_the_writers_acknowledged(self, step, writer, machine):
+    def observe_the_writers_acknowledged(self, step, writer, machine, name):
         def judge():
             deadline = time.monotonic() + boxes.LONGEST_WAIT_FOR_WRITERS_SECONDS
             while True:
@@ -2125,19 +2145,18 @@ class Rig:
 
         self.judged_observation(
             step,
-            boxes.WRITERS_ACKNOWLEDGED,
+            name,
             "the acknowledgements this Mac received from the database writer and the file writer in the serving guest and "
             "from the member session that keeps sending messages",
             "a writer that never got an acknowledgement leaves nothing a take-over could be asked to keep",
             judge,
         )
 
-    def wait_for_a_take_over(self, step, standbys, powered_off):
-        keys = {self.box_key_of(machine): machine for machine in standbys}
+    def wait_for_a_take_over(self, step, keys, powered_off, name):
         successor = self.wait_for_a_serving_standby(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
         seconds = round(time.monotonic() - powered_off)
         step.observe(
-            boxes.AUTOMATIC_TAKE_OVER,
+            name,
             f"GET /api/company/box every few seconds after the power went, with no administrator call, until a standby "
             f"serves and its relay reports the gateway connected, for up to {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s",
             "a company whose take-over waits for an administrator stays down until someone notices",
@@ -2411,12 +2430,189 @@ class Rig:
             self.plane.delete_from_record(f"/storage/v1/object/box_backup/{path}")
         return written, f"as {session.get('role')}: {answer[:300]!r}"
 
-    def more_boxes_are_faster(self, step, serving):
-        dead = [machine for machine in self.box_machines if machine.container_state() != "running"]
+    def power_the_dead_back_on(self, step, name):
+        dead = [machine for machine in self.box_machines if machine.created and machine.container_state() != "running"]
         for machine in dead:
             machine.power_on()
             self.plane.reach_the_record_from(machine)
-        self.observe_the_powered_boxes_stand_by(step, dead)
+        self.observe_the_powered_boxes_stand_by(step, dead, name)
+
+    def a_standby_dies(self, step, serving):
+        """A standby chosen at random loses its power; the one left takes on its share, and then the service box dies."""
+        writer = "standby-dies"
+        standbys = self.running_standbys(serving)
+        self.start_the_writers(serving, writer)
+        self.observe_the_writers_acknowledged(step, writer, serving, boxes.A_STANDBY_DIES_WRITERS_ACKNOWLEDGED)
+        dying = self.chosen_at_random("the standby that loses its power while the service box serves", standbys)
+        left = next(machine for machine in standbys if machine is not dying)
+        dying.power_off()
+        died = time.monotonic()
+        is_placed = self.wait_until_placed_on([left], boxes.LONGEST_WAIT_FOR_READY_SECONDS)
+        print(f"the company's log {'was' if is_placed else 'was not'} placed on {left.name} alone {round(time.monotonic() - died)}s after {dying.name} lost its power", flush=True)
+        self.observe_boxes_ready(step, boxes.LEFT_STANDBY_READY, [left])
+        self.observe_the_service_outlives(step, writer, serving, time.time())
+        self.observe_the_shares(step, {left.name: left}, (boxes.LEFT_STANDBY_REPORTS_THE_WHOLE_LOG, boxes.LEFT_STANDBY_HOLDS_THE_WHOLE_LOG))
+        cut = self.cut_the_power([serving], [left])
+        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_STANDBY_DIED)
+
+    def two_die_at_once(self, step, serving):
+        """The service box and a standby chosen at random lose their power at the same moment; the last standby takes over."""
+        writer = "two-at-once"
+        standbys = self.running_standbys(serving)
+        self.observe_boxes_ready(step, boxes.READY_BEFORE_TWO_DIE, [serving, *standbys])
+        self.start_the_writers(serving, writer)
+        self.observe_the_writers_acknowledged(step, writer, serving, boxes.TWO_AT_ONCE_WRITERS_ACKNOWLEDGED)
+        dying = self.chosen_at_random("the standby that loses its power with the service box", standbys)
+        left = next(machine for machine in standbys if machine is not dying)
+        cut = self.cut_the_power([serving, dying], [left])
+        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_TWO_DIED_AT_ONCE)
+
+    def the_service_box_dies_while_a_standby_seeds(self, step, serving, seeding):
+        """The box that served before the empty box comes back on a slower line, and the service box dies while it seeds.
+
+        It held only its share of two standbys when it last stood by, so as the only standby it seeds the rest,
+        and the lapse before a take-over is shorter than that seeding on this line.
+        """
+        if not serving or not seeding or seeding.container_state() == "running":
+            raise RigFailure("no box serves beside the stopped box that served before it, so no standby can be left seeding")
+        writer = "seeding"
+        self.start_the_writers(serving, writer)
+        self.observe_the_writers_acknowledged(step, writer, serving, boxes.SEEDING_WRITERS_ACKNOWLEDGED)
+        powered_on = time.time()
+        seeding.power_on()
+        limited = seeding.shell(boxes.STORE_LINK_LIMIT_COMMAND % {"port": self.plane.record_forward.port, "rate": boxes.SEEDING_LINK_RATE})
+        print(f"{seeding.name} came back with its store link limited to {boxes.SEEDING_LINK_RATE} (exit {limited.returncode})", flush=True)
+        self.plane.reach_the_record_from(seeding)
+        was_seen = self.wait_until_seen(seeding, powered_on)
+        print(f"{seeding.name} {'was seen standing by' if was_seen else 'was not seen'} {round(time.time() - powered_on)}s after its power came back", flush=True)
+        cut = self.cut_the_power([serving], [seeding])
+        self.observe_the_share_still_seeding(step, seeding, cut)
+        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_SEEDING_STANDBY)
+
+    def running_standbys(self, serving):
+        standbys = [machine for machine in self.box_machines if machine is not serving and machine.created and machine.container_state() == "running"]
+        if len(standbys) != 2:
+            raise RigFailure(f"two standbys should run beside {serving.name}, and {len(standbys)} do: {[machine.name for machine in standbys]}")
+        return standbys
+
+    def serving_box(self):
+        roles = {box["publicKey"]: box["role"] for box in self.boxes_in_the_record().get("boxes", [])}
+        running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
+        return next((machine for machine in running if roles.get(self.box_key_of(machine)) == "service"), None)
+
+    def chosen_at_random(self, what, machines):
+        ordered = sorted(machines, key=lambda machine: machine.name)
+        chosen = self.chance.choice(ordered)
+        print(f"{what}: {chosen.name}, of {', '.join(machine.name for machine in ordered)}, by seed {self.options.boxes_seed}", flush=True)
+        return chosen
+
+    def cut_the_power(self, cut, left):
+        """The power goes on every box in cut at the same moment; what the boxes left need to be judged by."""
+        keys = {self.box_key_of(machine): machine for machine in left}
+        since = {key: int(machine.shell("date +%s").stdout.strip() or 0) for key, machine in keys.items()}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(cut)) as pool:
+            list(pool.map(lambda machine: machine.power_off(), cut))
+        print(f"the power went on {', '.join(machine.name for machine in cut)} at once", flush=True)
+        return keys, since, time.monotonic()
+
+    def observe_what_the_take_over_keeps(self, step, writer, cut, names):
+        """The box left that takes the company over by itself, judged on what the writers had acknowledged until the power went."""
+        automatic, runs, commits, file_writes, messages, answered = names
+        keys, since, powered_off = cut
+        successor = self.wait_for_a_take_over(step, keys, powered_off, automatic)
+        self.acknowledgements.pause_the_messages()
+        with self.driving(successor, self.files_command):
+            self.observe_the_take_over_runs(step, runs)
+            self.observe_the_writes_kept(step, writer, (commits, file_writes, messages))
+            self.observe_a_member_answered(step, answered, f"after the box left took the company over from the {writer} writer")
+        if not all(observation.passed for observation in step.observations if observation.name in names):
+            self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
+        return successor
+
+    def observe_the_service_outlives(self, step, writer, serving, since):
+        serving_key = self.box_key_of(serving)
+
+        def judge():
+            deadline = time.monotonic() + boxes.LONGEST_WAIT_FOR_WRITERS_SECONDS
+            while True:
+                received = {kind: self.acknowledgements.times_of(kind, writer, 0) for kind in boxes.WRITER_KINDS}
+                is_acknowledged, told = boxes.every_kind_acknowledged_since(received, since)
+                if is_acknowledged or time.monotonic() > deadline:
+                    break
+                time.sleep(5)
+            role = next((box["role"] for box in self.boxes_in_the_record().get("boxes", []) if box["publicKey"] == serving_key), "unlisted")
+            said = serving.shell(boxes.WRITER_JOURNAL_COMMAND % {"writer": writer}).stdout.strip()[-1500:]
+            return is_acknowledged and role == "service", f"the record names {serving.name} {role}; {told}\n{said}"
+
+        self.judged_observation(
+            step,
+            boxes.SERVICE_OUTLIVES_A_STANDBY,
+            "the acknowledgements this Mac received from the database writer, the file writer and the member's session "
+            "once the standby left was ready, and the role the record gives the service box",
+            "a commit waits on the store, not on a standby; a service box that stalls when a standby dies stops the company with it",
+            judge,
+        )
+
+    def wait_until_placed_on(self, machines, timeout_seconds):
+        """Whether the plane came to place the company's log on these standbys and no other."""
+        keys = {self.box_key_of(machine) for machine in machines}
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            status, document = self.plane.read_record(f"/rest/v1/rpc/share_placement_of?placed_company={self.company_id}")
+            if status == 200 and {row["public_key"] for row in json.loads(document)} == keys:
+                return True
+            time.sleep(5)
+        return False
+
+    def wait_until_seen(self, machine, since, timeout_seconds=300):
+        """Whether the record saw the box again, standing by, after a moment by this Mac's clock."""
+        key = urllib.parse.quote(self.box_key_of(machine))
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            status, document = self.plane.read_record(f"/rest/v1/box?select=role,last_seen_at&public_key=eq.{key}")
+            rows = json.loads(document) if status == 200 and document else []
+            if rows and rows[0]["role"] == "standby" and rows[0]["last_seen_at"] and datetime.datetime.fromisoformat(rows[0]["last_seen_at"]).timestamp() >= since:
+                return True
+            time.sleep(2)
+        return False
+
+    def observe_the_share_still_seeding(self, step, seeding, cut):
+        keys, _, powered_off = cut
+        readings = []
+
+        def read_the_share():
+            pieces = self.pieces_in_the_store()
+            readings.append((time.monotonic(), pieces, self.pieces_on_disk(seeding)))
+
+        def judge():
+            changed = self.wait_for_the_role_to_change(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS, read_the_share)
+            if not readings:
+                return False, f"the rig read nothing of {seeding.name}'s share before the record named it the service box ({changed})"
+            read_at, pieces, held = readings[-1]
+            is_missing, told = boxes.pieces_still_missing(pieces, held)
+            when = f"{round(changed[1] - read_at)}s before the record named it the service box" if changed else "when the record still named it standby"
+            return is_missing, f"read {when}, {round(read_at - powered_off)}s after the power went: {told}"
+
+        self.judged_observation(
+            step,
+            boxes.STANDBY_STILL_SEEDING,
+            f"the pieces under {', '.join(boxes.LOG_FOLDERS)} the store listed, then the files {seeding.name} held under "
+            f"{STANDBY_PIECES_DIRECTORY}, read every few seconds until the record named it the service box, on a store link limited to {boxes.SEEDING_LINK_RATE}",
+            "a standby that holds its whole share before the take-over begins says nothing of a take-over that has to read the rest from the store",
+            judge,
+        )
+
+    def pieces_in_the_store(self):
+        return boxes.pieces_of_the_log(self.plane.stored_backup_times(self.company_id + "/"), self.company_id)
+
+    def pieces_on_disk(self, machine):
+        listing = machine.shell(f"cd {STANDBY_PIECES_DIRECTORY} 2>/dev/null && find . -type f | sed 's#^./##'")
+        return set(listing.stdout.split())
+
+    def more_boxes_are_faster(self, step, serving):
+        """The take-over timed from a standby holding its share and from an empty box; the standby that took over, which ends stopped."""
+        if not serving:
+            raise RigFailure("no box serves the company to time a take-over from")
         live = [machine for machine in self.box_machines if machine.container_state() == "running"]
         self.observe_the_store_link_limited(step, live)
         self.fill_the_company(serving)
@@ -2450,8 +2646,9 @@ class Rig:
             "more boxes holding pieces is the claim; the clock on the take-over is what a company feels",
             judge,
         )
+        return survivor
 
-    def observe_the_powered_boxes_stand_by(self, step, machines):
+    def observe_the_powered_boxes_stand_by(self, step, machines, name):
         def observe(scratch):
             for machine in machines:
                 self.observe_the_role(scratch, machine, "standby", "after it came back")
@@ -2459,7 +2656,7 @@ class Rig:
 
         self.folded_observation(
             step,
-            boxes.POWERED_BOX_STANDS_BY,
+            name,
             f"the role GET /api/company/box lists for the box whose power went, and `systemctl is-active` of the company's units and {BOX_UNIT_NAME} on it",
             "a box that comes back serving runs the company a second time beside the box that took it over",
             observe,
@@ -2546,12 +2743,13 @@ class Rig:
             command = TAKE_OVER_EVIDENCE_COMMAND % {"units": f"{BOX_UNIT_NAME} -u {TAKE_OVER_UNIT_NAME}", "since": since[key], "backups": BACKUPS_DIRECTORY}
             print(f"what {which} ({machine.name}) logged from the power going:\n{machine.shell(command).stdout.strip()[-12000:]}", flush=True)
 
-    def wait_for_the_role_to_change(self, keys, since, timeout_seconds):
+    def wait_for_the_role_to_change(self, keys, since, timeout_seconds, while_standing_by=lambda: None):
         while time.monotonic() < since + timeout_seconds:
             roles = {box["publicKey"]: box["role"] for box in self.boxes_in_the_record().get("boxes", [])}
             served = next((key for key in keys if roles.get(key) == "service"), None)
             if served:
                 return served, time.monotonic()
+            while_standing_by()
             time.sleep(2)
         return None
 
@@ -3379,9 +3577,16 @@ def main():
         "--boxes",
         action="store_true",
         help="judge three boxes made by one install line: they join, a power cut on the service box loses no "
-        "acknowledged write, a deliberate move fences the old box, and a standby holding its share restores sooner "
-        "than an empty box (step 15 in place of every other step after the install), by the ratchet in "
+        "acknowledged write, a deliberate move fences the old box, nothing is lost when a standby dies first, when "
+        "the service box and a standby die at once, or when the only standby is still seeding, and a standby holding "
+        "its share restores sooner than an empty box (step 15 in place of every other step after the install), by the ratchet in "
         "tools/native_install_boxes.py",
+    )
+    parser.add_argument(
+        "--boxes-seed",
+        type=int,
+        default=random.randrange(1_000_000),
+        help="the seed of the boxes' random choices, such as which standby loses its power; a run prints the one it used (default: a new one)",
     )
     parser.add_argument(
         "--unset-clock",
