@@ -13,31 +13,13 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
-type backupPlatform interface {
-	companyHostPlatform
-	DatabaseMajor(machine Machine) (int, error)
-	DumpDatabase(machine Machine, database string, output io.Writer) error
-	RestoreDatabase(machine Machine, database string, input io.Reader, listPath string) error
-	ListDump(machine Machine, input io.Reader) (string, error)
-	OwnersInDump(machine Machine, input io.Reader) ([]string, error)
+func theDataService(platform companyHostPlatform, arguments ...string) (string, []string) {
+	return platform.AsTheDatabaseAccount(platform.Layout().DataServiceCommand(arguments...))
 }
 
-func backupPlatformOf(platform companyHostPlatform) (backupPlatform, error) {
-	backing, isBackedUp := platform.(backupPlatform)
-	if !isBackedUp {
-		return nil, fmt.Errorf(
-			"backup and restore run on a Linux host, and this computer runs %s",
-			platform.Describe())
-	}
-	return backing, nil
-}
-
-func (platform linuxPlatform) asTheDatabaseAccount(arguments ...string) []string {
-	return asAnotherAccount(blueclaw.CompanyHostDatabaseUser, append([]string{platform.Layout().DataServicePath()}, arguments...)...)
-}
-
-func (platform linuxPlatform) DatabaseMajor(machine Machine) (int, error) {
-	answer, errorValue := machine.Output("runuser", platform.asTheDatabaseAccount("postgres-major"))
+func databaseMajor(platform companyHostPlatform, machine Machine) (int, error) {
+	program, arguments := theDataService(platform, "postgres-major")
+	answer, errorValue := machine.Output(program, arguments)
 	if errorValue != nil {
 		return 0, fmt.Errorf("the host's PostgreSQL would not say which major version it runs: %w", errorValue)
 	}
@@ -48,43 +30,43 @@ func (platform linuxPlatform) DatabaseMajor(machine Machine) (int, error) {
 	return major, nil
 }
 
-func (platform linuxPlatform) DumpDatabase(machine Machine, database string, output io.Writer) error {
+func dumpDatabase(platform companyHostPlatform, machine Machine, database string, output io.Writer) error {
 	var complaint bytes.Buffer
-	arguments := platform.asTheDatabaseAccount("pg_dump", "--format", "custom", "--dbname", database)
-	if errorValue := machine.Stream("runuser", arguments, Streams{Output: output, Errors: &complaint}); errorValue != nil {
+	program, arguments := theDataService(platform, "pg_dump", "--format", "custom", "--dbname", database)
+	if errorValue := machine.Stream(program, arguments, Streams{Output: output, Errors: &complaint}); errorValue != nil {
 		return fmt.Errorf("pg_dump of the %s database failed (%w): %s", database, errorValue, strings.TrimSpace(complaint.String()))
 	}
 	return nil
 }
 
-func (platform linuxPlatform) RestoreDatabase(machine Machine, database string, input io.Reader, listPath string) error {
+func restoreDatabase(platform companyHostPlatform, machine Machine, database string, input io.Reader, listPath string) error {
 	var complaint bytes.Buffer
-	arguments := platform.asTheDatabaseAccount(
-		"pg_restore", "--dbname", database, "--single-transaction", "--exit-on-error", "--no-password")
+	restoring := []string{"pg_restore", "--dbname", database, "--single-transaction", "--exit-on-error", "--no-password"}
 	if listPath != "" {
-		arguments = append(arguments, "--use-list", listPath)
+		restoring = append(restoring, "--use-list", listPath)
 	}
-	if errorValue := machine.Stream("runuser", arguments, Streams{Input: input, Output: &complaint, Errors: &complaint}); errorValue != nil {
+	program, arguments := theDataService(platform, restoring...)
+	if errorValue := machine.Stream(program, arguments, Streams{Input: input, Output: &complaint, Errors: &complaint}); errorValue != nil {
 		return fmt.Errorf("pg_restore into the %s database failed (%w): %s", database, errorValue, strings.TrimSpace(complaint.String()))
 	}
 	return nil
 }
 
-func (platform linuxPlatform) ListDump(machine Machine, input io.Reader) (string, error) {
+func listDump(platform companyHostPlatform, machine Machine, input io.Reader) (string, error) {
 	var list, complaint bytes.Buffer
-	arguments := platform.asTheDatabaseAccount("pg_restore", "--list")
-	if errorValue := machine.Stream("runuser", arguments, Streams{Input: input, Output: &list, Errors: &complaint}); errorValue != nil {
+	program, arguments := theDataService(platform, "pg_restore", "--list")
+	if errorValue := machine.Stream(program, arguments, Streams{Input: input, Output: &list, Errors: &complaint}); errorValue != nil {
 		return "", fmt.Errorf("pg_restore could not list the dump's contents (%w): %s", errorValue, strings.TrimSpace(complaint.String()))
 	}
 	return list.String(), nil
 }
 
-func (platform linuxPlatform) OwnersInDump(machine Machine, input io.Reader) ([]string, error) {
+func ownersInDump(platform companyHostPlatform, machine Machine, input io.Reader) ([]string, error) {
 	script, writer := io.Pipe()
 	var complaint bytes.Buffer
-	arguments := platform.asTheDatabaseAccount("pg_restore", "--schema-only", "--file", "-")
+	program, arguments := theDataService(platform, "pg_restore", "--schema-only", "--file", "-")
 	go func() {
-		writer.CloseWithError(machine.Stream("runuser", arguments, Streams{Input: input, Output: writer, Errors: &complaint}))
+		writer.CloseWithError(machine.Stream(program, arguments, Streams{Input: input, Output: writer, Errors: &complaint}))
 	}()
 	owners, errorValue := foreignOwners(script)
 	io.Copy(io.Discard, script)

@@ -53,7 +53,7 @@ func archiveIsKept(archivePath string) (bool, error) {
 	return true, nil
 }
 
-func keepWhatThisComputerHolds(platform backupPlatform, request RestoreRequest, backupDirectoryPath string, machine Machine, progress io.Writer) (string, error) {
+func keepWhatThisComputerHolds(platform companyHostPlatform, request RestoreRequest, backupDirectoryPath string, machine Machine, progress io.Writer) (string, error) {
 	step, errorValue := safetyStepFor(request.EarlierFinding, request.Replace)
 	if errorValue != nil {
 		return "", errorValue

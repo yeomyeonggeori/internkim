@@ -64,6 +64,10 @@ func (platform linuxPlatform) RunDatabaseStatements(machine Machine, statements 
 	return machine.Run("runuser", arguments, []string{databasePreparationVariable + "=" + statements}, progress)
 }
 
+func (linuxPlatform) AsTheDatabaseAccount(command []string) (string, []string) {
+	return "runuser", asAnotherAccount(blueclaw.CompanyHostDatabaseUser, command...)
+}
+
 const neutralWorkingDirectory = "/"
 
 func asAnotherAccount(account string, command ...string) []string {

@@ -168,16 +168,13 @@ func identityNumbersIn(listing string) []int {
 }
 
 // The database and the cache are this host's own daemons, as their own accounts,
-// in their own directories. The cluster is made once, as the account that will
-// run it, because PostgreSQL refuses to run as root and refuses a data
-// directory it does not own. The install goes on to prepare the database, so
+// in their own directories. The data-service script makes the cluster on its
+// first start, as the account that runs it, because PostgreSQL refuses to run as
+// root and refuses a data directory it does not own. The install goes on to prepare the database, so
 // this returns once it answers.
 func (platform macPlatform) StartTheDatabaseAndTheCache(machine Machine) error {
 	layout := platform.Layout()
 	if errorValue := makeTheDataDirectories(machine); errorValue != nil {
-		return errorValue
-	}
-	if errorValue := makeTheClusterOnce(layout, machine); errorValue != nil {
 		return errorValue
 	}
 	daemons, errorValue := blueclaw.CompanyHostDataLaunchDaemons(layout)
@@ -219,22 +216,15 @@ func makeOwnedDirectories(machine Machine, directories ...ownedDirectory) error 
 	return nil
 }
 
-func makeTheClusterOnce(layout blueclaw.CompanyHostLayout, machine Machine) error {
-	if machine.CarriesFile(blueclaw.CompanyHostDatabaseDataPath+"/PG_VERSION") == nil {
-		return nil
-	}
-	initialization := blueclaw.CompanyHostDatabaseInitialization(layout)
-	if _, errorValue := machine.Output("sudo", asAnAccountOnAMac(blueclaw.CompanyHostDatabaseUser, initialization...)); errorValue != nil {
-		return fmt.Errorf("the company's database could not be made in %s: %w", blueclaw.CompanyHostDatabaseDataPath, errorValue)
-	}
-	return nil
-}
-
 // sudo is how root becomes another account on a Mac, which has no runuser. The
 // account's own programs refuse a working directory they cannot read, and the
 // directory sudo was run from is usually a person's home.
 func asAnAccountOnAMac(account string, command ...string) []string {
 	return append([]string{"-u", account, "--", "/bin/sh", "-c", `cd / && exec "$@"`, "sh"}, command...)
+}
+
+func (macPlatform) AsTheDatabaseAccount(command []string) (string, []string) {
+	return "sudo", asAnAccountOnAMac(blueclaw.CompanyHostDatabaseUser, command...)
 }
 
 // The superuser is the database account's own name and signs in by peer on the

@@ -212,25 +212,6 @@ func TestEachDataDirectoryBelongsToTheAccountThatRunsInIt(t *testing.T) {
 	}
 }
 
-func TestTheClusterIsMadeOnceAsTheDatabasesAccount(t *testing.T) {
-	versionFile := blueclaw.CompanyHostDatabaseDataPath + "/PG_VERSION"
-	fresh := &recordedMachine{missing: map[string]bool{versionFile: true}}
-	if errorValue := macPlatformForTest(t).StartTheDatabaseAndTheCache(fresh); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	initdb := blueclaw.MacCompanyHostLayout(homebrewPrefixForTest).DatabaseProgram("initdb")
-	if !fresh.ran("sudo", "-u", blueclaw.CompanyHostDatabaseUser, "--") || !fresh.ranProgram(initdb) {
-		t.Fatalf("a Mac with no cluster did not make one as %s: %v", blueclaw.CompanyHostDatabaseUser, fresh.runs)
-	}
-	made := &recordedMachine{}
-	if errorValue := macPlatformForTest(t).StartTheDatabaseAndTheCache(made); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if made.ranProgram(initdb) {
-		t.Fatalf("a cluster that exists was made again: %v", made.runs)
-	}
-}
-
 // Peer authentication on the socket is the database account's own name, so the
 // statements are run as that account, on the socket inside its data directory.
 func TestTheStatementsConnectAsTheDatabasesAccountOverItsSocket(t *testing.T) {

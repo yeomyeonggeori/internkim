@@ -21,10 +21,7 @@ const (
 	rebuildingMarkerSuffix = ".rebuilding"
 )
 
-func rebuildTheDatabaseFromKeptWAL(platform backupPlatform, machine Machine, rebuild func(dataDirectoryPath string) error, now time.Time, progress io.Writer) (bool, error) {
-	if !platform.Layout().RunsTheDataServiceScript() {
-		return false, fmt.Errorf("the database is rebuilt from kept WAL only where the data-service script runs it, and on %s it does not", platform.Describe())
-	}
+func rebuildTheDatabaseFromKeptWAL(platform companyHostPlatform, machine Machine, rebuild func(dataDirectoryPath string) error, now time.Time, progress io.Writer) (bool, error) {
 	dataPath := blueclaw.CompanyHostDatabaseDataPath
 	if errorValue := platform.StopServices(machine, []string{blueclaw.CompanyHostDatabaseServiceName}, progress); errorValue != nil {
 		return false, fmt.Errorf("the database could not be stopped to rebuild it: %w", errorValue)
@@ -35,8 +32,8 @@ func rebuildTheDatabaseFromKeptWAL(platform backupPlatform, machine Machine, reb
 			return fmt.Errorf("giving the rebuilt database to %s: %w", blueclaw.CompanyHostDatabaseUser, errorValue)
 		}
 		fmt.Fprintln(progress, "  replaying the kept WAL; a day of it can take some minutes")
-		recovery := []string{"-u", blueclaw.CompanyHostDatabaseUser, "--", platform.Layout().DataServicePath(), "postgres-recover"}
-		if errorValue := machine.Run("runuser", recovery, nil, progress); errorValue != nil {
+		program, recovery := theDataService(platform, "postgres-recover")
+		if errorValue := machine.Run(program, recovery, nil, progress); errorValue != nil {
 			return fmt.Errorf("replaying the kept WAL into the rebuilt database: %w", errorValue)
 		}
 		return nil

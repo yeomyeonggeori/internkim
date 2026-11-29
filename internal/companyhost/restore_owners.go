@@ -67,10 +67,10 @@ func foreignOwnerRelease(database string, roles []string) string {
 	return strings.Join(append(statements, ""), "\n")
 }
 
-func restoreUnderForeignOwners(platform backupPlatform, archive hostbackup.Archive, machine Machine, database string, member hostbackup.Member, progress io.Writer) error {
+func restoreUnderForeignOwners(platform companyHostPlatform, archive hostbackup.Archive, machine Machine, database string, member hostbackup.Member, progress io.Writer) error {
 	var roles []string
 	if errorValue := archive.ReadMember(member.Name, func(input io.Reader) error {
-		owners, errorValue := platform.OwnersInDump(machine, input)
+		owners, errorValue := ownersInDump(platform, machine, input)
 		roles = owners
 		return errorValue
 	}); errorValue != nil {

@@ -102,25 +102,12 @@ func (unit CompanyPackageUnit) IsDataService() bool {
 	return unit.Name == CompanyHostDatabaseServiceName || unit.Name == CompanyHostCacheServiceName
 }
 
-// RunsTheDataServiceScript is true where the data-service script finds the
-// cache's server, and false where the layout names its directory.
-func (layout CompanyHostLayout) RunsTheDataServiceScript() bool {
-	return layout.CacheProgramDirectory == ""
-}
-
 func (layout CompanyHostLayout) DatabaseProgramDirectory() string {
 	return layout.LibraryRoot + "/" + databaseTreeName + "/bin"
 }
 
 func (layout CompanyHostLayout) DatabaseProgram(programName string) string {
 	return layout.DatabaseProgramDirectory() + "/" + programName
-}
-
-func (layout CompanyHostLayout) CacheProgram(programName string) string {
-	if layout.CacheProgramDirectory == "" {
-		return programName
-	}
-	return layout.CacheProgramDirectory + "/" + programName
 }
 
 // DatabasePort is the port the database answers on, which also names its
@@ -165,12 +152,16 @@ func (layout CompanyHostLayout) DataServicePath() string {
 	return layout.HelperRoot + "/" + CompanyHostDataServiceProgramName
 }
 
+func (layout CompanyHostLayout) DataServiceCommand(arguments ...string) []string {
+	if layout.CarriesTheDataServiceScript {
+		return append([]string{layout.DataServicePath()}, arguments...)
+	}
+	return append([]string{"/bin/sh", "-c", CompanyHostDataServiceScriptFor(layout), CompanyHostDataServiceProgramName}, arguments...)
+}
+
 // CompanyHostDataServiceUnits are the two units, systemd's alone. A Mac starts
 // the same two services from CompanyHostDataLaunchDaemons.
 func CompanyHostDataServiceUnits(layout CompanyHostLayout) []CompanyPackageUnit {
-	if !layout.RunsTheDataServiceScript() {
-		return nil
-	}
 	return []CompanyPackageUnit{
 		{Name: CompanyHostDatabaseServiceName, Contents: companyHostDatabaseUnit(layout)},
 		{Name: CompanyHostCacheServiceName, Contents: companyHostCacheUnit(layout)},
@@ -205,13 +196,10 @@ func companyHostCacheUnit(layout CompanyHostLayout) string {
 }
 
 // CompanyHostDataLaunchDaemons are the database and the cache as LaunchDaemons,
-// started from the binaries of the formulas the package depends on. They are
-// apart from the bundle's daemons because the install prepares the database before
-// it starts anything that opens it.
+// each running the same data-service script the units run. They are apart from
+// the bundle's daemons because the install prepares the database before it
+// starts anything that opens it.
 func CompanyHostDataLaunchDaemons(layout CompanyHostLayout) ([]CompanyHostLaunchDaemon, error) {
-	if layout.RunsTheDataServiceScript() {
-		return nil, nil
-	}
 	daemons := []CompanyHostLaunchDaemon{}
 	for _, service := range []CompanyHostService{companyHostDatabaseDaemon(layout), companyHostCacheDaemon(layout)} {
 		daemon, errorValue := companyHostLaunchDaemon(layout, service, nil)
@@ -225,16 +213,9 @@ func CompanyHostDataLaunchDaemons(layout CompanyHostLayout) ([]CompanyHostLaunch
 
 func companyHostDatabaseDaemon(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
-		Name:        CompanyHostDatabaseServiceName,
-		Description: "internkim company database",
-		Command: []string{
-			layout.DatabaseProgram("postgres"),
-			"-D", CompanyHostDatabaseDataPath,
-			"-c", "listen_addresses=" + layout.DatabaseLoopbackHost(),
-			"-c", "port=" + layout.DatabasePort(),
-			"-c", "unix_socket_directories=" + layout.DatabaseSocketDirectory,
-			"-c", "logging_collector=off",
-		},
+		Name:                CompanyHostDatabaseServiceName,
+		Description:         "internkim company database",
+		Command:             layout.DataServiceCommand("postgres"),
 		Account:             CompanyHostDatabaseUser,
 		WorkingDirectory:    CompanyHostDatabaseDataPath,
 		RestartAfterSeconds: 5,
@@ -244,36 +225,14 @@ func companyHostDatabaseDaemon(layout CompanyHostLayout) CompanyHostService {
 
 func companyHostCacheDaemon(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
-		Name:        CompanyHostCacheServiceName,
-		Description: "internkim company cache",
-		Command: []string{
-			layout.CacheProgram("redis-server"),
-			"--port", "0",
-			"--unixsocket", layout.CacheSocketPath,
-			"--unixsocketperm", strings.TrimPrefix(companyHostDataSocketMode, "0"),
-			"--save", "",
-			"--appendonly", "no",
-			"--dir", CompanyHostCacheDataPath,
-		},
+		Name:                CompanyHostCacheServiceName,
+		Description:         "internkim company cache",
+		Command:             layout.DataServiceCommand("cache"),
 		Account:             CompanyHostCacheUser,
 		WorkingDirectory:    CompanyHostCacheDataPath,
 		RestartAfterSeconds: 5,
 		StopTimeoutSeconds:  30,
 	}
-}
-
-// CompanyHostDatabaseInitialization is what makes the cluster on a Mac, run once
-// as the database's account. The superuser is that account's own name and signs
-// in by peer on the socket, which is how the install reaches it; every other
-// role signs in with its password on loopback.
-func CompanyHostDatabaseInitialization(layout CompanyHostLayout) []string {
-	return append([]string{
-		layout.DatabaseProgram("initdb"),
-		"--pgdata", CompanyHostDatabaseDataPath,
-		"--username", CompanyHostDatabaseUser,
-		"--auth-local=peer",
-		"--auth-host=scram-sha-256",
-	}, CompanyHostDatabaseClusterOptions()...)
 }
 
 type dataServiceUnitSettings struct {
@@ -333,22 +292,43 @@ func (settings dataServiceUnitSettings) reloadLine() string {
 // installer ask. It is rendered here rather than kept as a file so that the
 // paths it names are the constants the units name.
 func CompanyHostDataServiceScript() string {
+	return CompanyHostDataServiceScriptFor(LinuxCompanyHostLayout())
+}
+
+func CompanyHostDataServiceScriptFor(layout CompanyHostLayout) string {
 	replacer := strings.NewReplacer(
-		"@DATABASE_PROGRAMS@", LinuxCompanyHostLayout().DatabaseProgramDirectory(),
+		"@DATABASE_PROGRAMS@", layout.DatabaseProgramDirectory(),
+		"@CACHE_SEARCH@", cacheSearchLine(layout),
+		"@LISTEN@", layout.DatabaseLoopbackHost(),
+		"@LOOPBACK_RULE@", loopbackAccessRule(layout),
 		"@CLUSTER_OPTIONS@", strings.Join(CompanyHostDatabaseClusterOptions(), " "),
 		"@REFUSE_ANOTHER_MAJOR@", CompanyHostRefusalOfAnotherMajorsCluster(),
 		"@CARRIED_MAJOR@", CarriedDatabaseMajor,
 		"@DATA@", CompanyHostDatabaseDataPath,
-		"@SOCKET_DIRECTORY@", CompanyHostDatabaseSocketDirectory,
+		"@SOCKET_DIRECTORY@", layout.DatabaseSocketDirectory,
 		"@SOCKET_MODE@", companyHostDataSocketMode,
-		"@PORT@", CompanyHostDatabasePort,
+		"@PORT@", layout.DatabasePort(),
 		"@ROLE@", CompanyHostDatabaseUser,
 		"@IDENT_MAP@", companyHostDatabaseIdentMap,
 		"@RECOVERY_SECONDS@", companyHostDatabaseRecoverySeconds,
-		"@CACHE_SOCKET@", CompanyHostCacheSocketPath,
+		"@CACHE_SOCKET@", layout.CacheSocketPath,
 		"@CACHE_DATA@", CompanyHostCacheDataPath,
 	)
 	return replacer.Replace(companyHostDataServiceTemplate)
+}
+
+func cacheSearchLine(layout CompanyHostLayout) string {
+	if layout.CacheProgramDirectory == "" {
+		return ""
+	}
+	return "PATH=\"" + layout.CacheProgramDirectory + ":$PATH\"\n"
+}
+
+func loopbackAccessRule(layout CompanyHostLayout) string {
+	if layout.DatabaseLoopbackAddress == "" {
+		return ""
+	}
+	return " \\\n    'host all all " + layout.DatabaseLoopbackHost() + "/32 scram-sha-256'"
 }
 
 const companyHostDataServiceTemplate = `#!/bin/sh
@@ -358,7 +338,7 @@ programs="@DATABASE_PROGRAMS@"
 data="@DATA@"
 socket_directory="@SOCKET_DIRECTORY@"
 cache_socket="@CACHE_SOCKET@"
-
+@CACHE_SEARCH@
 fail() {
   echo "internkim-data-service: $1" >&2
   exit 1
@@ -378,7 +358,7 @@ write_access_rules() {
   printf '%s\n' \
     'local all @ROLE@ peer map=@IDENT_MAP@' \
     'local replication @ROLE@ peer map=@IDENT_MAP@' \
-    'local all all scram-sha-256' > "$data/pg_hba.conf"
+    'local all all scram-sha-256'@LOOPBACK_RULE@ > "$data/pg_hba.conf"
   printf '%s\n' \
     '@IDENT_MAP@ @ROLE@ @ROLE@' \
     '@IDENT_MAP@ root @ROLE@' > "$data/pg_ident.conf"
@@ -395,7 +375,7 @@ run_postgres() {
   initialize_cluster
   write_access_rules
   exec "$programs/postgres" -D "$data" \
-    -c listen_addresses= \
+    -c listen_addresses=@LISTEN@ \
     -c logging_collector=off \
     -c port=@PORT@ \
     -c unix_socket_directories="$socket_directory" \

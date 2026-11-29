@@ -212,12 +212,15 @@ func TestABoxStandsDownByKeepingTheCompanysServicesFromStartingAndStoppingThem(t
 	}
 }
 
-func TestAMacStandbyRefusesToTakeItsCompanyOverByName(t *testing.T) {
-	_, errorValue := backupPlatformOf(macPlatformForTest(t))
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "macOS") {
-		t.Fatalf("a Mac would take its company over: %v", errorValue)
-	}
-	if _, errorValue := backupPlatformOf(linuxPlatform{}); errorValue != nil {
-		t.Fatalf("a Linux box would not take its company over: %v", errorValue)
+func TestEveryBoxRunsTheDataServiceAsTheDatabasesAccount(t *testing.T) {
+	for _, platform := range []companyHostPlatform{linuxPlatform{}, macPlatformForTest(t)} {
+		machine := &recordedMachine{answers: map[string]string{"runuser": "17\n", "sudo": "17\n"}}
+		if major, errorValue := databaseMajor(platform, machine); errorValue != nil || major != 17 {
+			t.Fatalf("%s read the major %d: %v", platform.Describe(), major, errorValue)
+		}
+		asked := strings.Join(machine.runs[0], " ")
+		if !strings.Contains(asked, "-u "+blueclaw.CompanyHostDatabaseUser+" ") || !strings.HasSuffix(asked, " postgres-major") {
+			t.Fatalf("%s asked the database's major with %q", platform.Describe(), asked)
+		}
 	}
 }

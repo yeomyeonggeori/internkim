@@ -74,7 +74,7 @@ func TestTheBoxDaemonOnAMacRunsTheSameCommandAndComesBackAfterACrash(t *testing.
 	plist := boxDaemonNamed(t, BoxServiceName).Contents
 	for _, fragment := range []string{
 		"<key>Label</key>\n\t<string>kim.intern." + BoxServiceName + "</string>",
-		"<array>\n\t\t<string>/opt/homebrew/opt/internkim/libexec/internkim</string>\n\t\t<string>box</string>\n\t</array>",
+		"<array>\n\t\t<string>/opt/homebrew/opt/internkim/bin/internkim</string>\n\t\t<string>box</string>\n\t</array>",
 		"<key>RunAtLoad</key>\n\t<true/>",
 		"<key>SuccessfulExit</key>\n\t\t<false/>",
 		"<key>ThrottleInterval</key>\n\t<integer>30</integer>",

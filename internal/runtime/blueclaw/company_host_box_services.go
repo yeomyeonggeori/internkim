@@ -22,7 +22,7 @@ func companyHostBoxService(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
 		Name:                BoxServiceName,
 		Description:         "internkim box, which a company claims from its own network",
-		Command:             []string{layout.BinaryPath(CompanyPackageName), "box"},
+		Command:             []string{layout.CommandPath(), "box"},
 		RestartAfterSeconds: 30,
 	}
 }
@@ -31,7 +31,7 @@ func companyHostTakeOverService(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
 		Name:                CompanyHostTakeOverServiceName,
 		Description:         "internkim take-over, which restores the company onto this box",
-		Command:             []string{layout.BinaryPath(CompanyPackageName), "restore", "--taking-over"},
+		Command:             []string{layout.CommandPath(), "restore", "--taking-over"},
 		StartsOnlyWhenAsked: true,
 	}
 }

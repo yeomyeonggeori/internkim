@@ -126,7 +126,7 @@ func withCommonEnvironment(sources ...CompanyHostEnvironmentSource) []CompanyHos
 
 // CompanyHostServices is the bundle, in start order.
 func CompanyHostServices(layout CompanyHostLayout) []CompanyHostService {
-	return []CompanyHostService{
+	return append([]CompanyHostService{
 		companyHostRelayService(layout),
 		companyHostPrepareService(layout),
 		companyHostMediaService(layout),
@@ -138,7 +138,7 @@ func CompanyHostServices(layout CompanyHostLayout) []CompanyHostService {
 		companyHostAdminService(layout),
 		companyHostMailService(layout),
 		companyHostMessengerBridgeService(layout),
-	}
+	}, companyHostFollowerServices(layout)...)
 }
 
 // CompanyHostServiceNamed is how an emitter reaches one service without
@@ -225,19 +225,15 @@ func companyHostMediaService(layout CompanyHostLayout) CompanyHostService {
 }
 
 func companyHostMediaGateService(layout CompanyHostLayout) CompanyHostService {
-	service := CompanyHostService{
+	return CompanyHostService{
 		Name:                  BuzzMediaGateServiceName,
 		Description:           "internkim attachment store gate",
-		Command:               []string{layout.BinaryPath(CompanyPackageName), "media-gate"},
+		Command:               []string{layout.CommandPath(), "media-gate", "-file-journal-socket", layout.FileJournalSocketPath()},
 		Environment:           withCommonEnvironment(),
 		RestartAfterSeconds:   5,
 		WaitsForTheFileAtPath: CompanyHostMediaSecretPath,
 		StartedOnceAnswering:  "http://" + BuzzMediaAddress + BuzzMediaHealthPath,
 	}
-	if layout.RunsTheDataServiceScript() {
-		service.Command = append(service.Command, "-file-journal-socket", CompanyHostFileJournalSocketPath)
-	}
-	return service
 }
 
 func companyHostMessengerService(layout CompanyHostLayout) CompanyHostService {
@@ -398,9 +394,7 @@ func companyHostMessengerBridgeService(layout CompanyHostLayout) CompanyHostServ
 		setting("CHATD_ADMIND_BASE_URL", "http://"+CompanyHostAdmindListenAddress),
 		setting("CHATD_STATE_DIRECTORY", CompanyHostChatdStatePath),
 		setting("CHATD_SERVICE_TOKEN_PATH", layout.RunServiceTokenPath()),
-	}
-	if layout.RunsTheDataServiceScript() {
-		settings = append(settings, setting("CHATD_FILE_JOURNAL_SOCKET", CompanyHostFileJournalSocketPath))
+		setting("CHATD_FILE_JOURNAL_SOCKET", layout.FileJournalSocketPath()),
 	}
 	return CompanyHostService{
 		Name:                  ChatdServiceName,

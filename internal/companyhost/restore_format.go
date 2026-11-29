@@ -66,8 +66,8 @@ func formatOfDump(input io.Reader) (dumpFormat, bool) {
 	return dumpFormat{Major: int(header[len(dumpMagic)]), Minor: int(header[len(dumpMagic)+1])}, true
 }
 
-func refuseADumpTheHostCannotRead(platform backupPlatform, archive hostbackup.Archive, machine Machine) error {
-	hostMajor, errorValue := platform.DatabaseMajor(machine)
+func refuseADumpTheHostCannotRead(platform companyHostPlatform, archive hostbackup.Archive, machine Machine) error {
+	hostMajor, errorValue := databaseMajor(platform, machine)
 	if errorValue != nil {
 		return errorValue
 	}

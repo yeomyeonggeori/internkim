@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !darwin
 
 package filestream
 
@@ -11,7 +11,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/hostbackup"
 )
 
-var errWatchingNeedsLinux = errors.New("the company's files are followed on a Linux box, where inotify reports each change")
+var errWatchingNeedsLinux = errors.New("the company's files are followed on a Linux box, where inotify reports each change, or on a Mac, where kqueue does")
 
 type Watcher struct{}
 

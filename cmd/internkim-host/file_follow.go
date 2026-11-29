@@ -16,7 +16,10 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
-const fileJournalSocketMode = 0o666
+const (
+	fileJournalSocketMode          = 0o666
+	fileJournalSocketDirectoryMode = 0o755
+)
 
 func runFileFollow(arguments []string) error {
 	if len(arguments) != 0 {
@@ -25,14 +28,29 @@ func runFileFollow(arguments []string) error {
 	if errorValue := companyhost.RequireAdministrator(); errorValue != nil {
 		return errorValue
 	}
+	layout, errorValue := companyhost.LayoutOfThisMachine()
+	if errorValue != nil {
+		return errorValue
+	}
+	if errorValue := makeTheSocketDirectory(layout.FileJournalSocketPath()); errorValue != nil {
+		return errorValue
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	return keepWhatThisBoxKeeps(ctx, func(_, watched context.Context, kept keptOffTheBox) error {
-		return serveTheFileJournal(watched, kept, blueclaw.CompanyHostFileJournalSocketPath)
+		return serveTheFileJournal(watched, kept, layout, layout.FileJournalSocketPath())
 	})
 }
 
-func serveTheFileJournal(ctx context.Context, kept keptOffTheBox, socketPath string) error {
+func makeTheSocketDirectory(socketPath string) error {
+	directoryPath := filepath.Dir(socketPath)
+	if errorValue := os.MkdirAll(directoryPath, fileJournalSocketDirectoryMode); errorValue != nil {
+		return fmt.Errorf("making %s for the file journal's barrier: %w", directoryPath, errorValue)
+	}
+	return os.Chmod(directoryPath, fileJournalSocketDirectoryMode)
+}
+
+func serveTheFileJournal(ctx context.Context, kept keptOffTheBox, layout blueclaw.CompanyHostLayout, socketPath string) error {
 	if !kept.holdsTheCompanyKey {
 		return filestream.NewUnjournaledBarrier().Serve(ctx, socketPath, fileJournalSocketMode)
 	}
@@ -47,7 +65,7 @@ func serveTheFileJournal(ctx context.Context, kept keptOffTheBox, socketPath str
 	following := make(chan error, 1)
 	go func() {
 		following <- filestream.Follower{
-			Roots:                companyhost.JournaledFileRoots(blueclaw.LinuxCompanyHostLayout(), filestream.BarrierDirectoryName),
+			Roots:                companyhost.JournaledFileRoots(layout, filestream.BarrierDirectoryName),
 			Journal:              filestream.Journal{Destination: kept.destination},
 			Keyring:              kept.keyring,
 			ScratchDirectoryPath: blueclaw.CompanyHostBackupsPath,

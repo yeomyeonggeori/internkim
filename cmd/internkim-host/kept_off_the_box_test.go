@@ -16,6 +16,7 @@ import (
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
 	"github.com/yeomyeonggeori/internkim/internal/offsite"
+	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
 const exampleCompanyID = "00000000-0000-4000-8000-000000000001"
@@ -234,7 +235,7 @@ func theFileJournalServedFor(t *testing.T, place offsite.ThisBox) string {
 	socketPath := filepath.Join(socketDirectory, "barrier.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
-	go func() { stopped <- serveTheFileJournal(ctx, kept, socketPath) }()
+	go func() { stopped <- serveTheFileJournal(ctx, kept, blueclaw.LinuxCompanyHostLayout(), socketPath) }()
 	t.Cleanup(func() {
 		cancel()
 		<-stopped

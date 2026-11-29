@@ -1,53 +1,31 @@
 package blueclaw
 
-import "strings"
+import "path"
 
 const (
 	CompanyHostWALFollowServiceName  = "internkim-wal-follow"
 	CompanyHostFileFollowServiceName = "internkim-file-follow"
-	CompanyHostFileJournalSocketPath = "/run/" + CompanyHostFileFollowServiceName + "/barrier.sock"
-	companyHostFollowRestartWait     = "5s"
+	companyHostFollowRestartSeconds  = 5
 )
 
-type companyHostFollower struct {
-	name             string
-	description      string
-	verb             string
-	runtimeDirectory string
+func companyHostFollowerServices(layout CompanyHostLayout) []CompanyHostService {
+	return []CompanyHostService{
+		companyHostFollower(layout, CompanyHostWALFollowServiceName, "internkim keeps every commit off the box before it counts", "wal-follow"),
+		companyHostFollower(layout, CompanyHostFileFollowServiceName, "internkim keeps every changed file off the box", "file-follow"),
+	}
 }
 
-var companyHostFollowers = []companyHostFollower{
-	{name: CompanyHostWALFollowServiceName, description: "keeps every commit off the box before it counts", verb: "wal-follow"},
-	{name: CompanyHostFileFollowServiceName, description: "keeps every changed file off the box", verb: "file-follow", runtimeDirectory: CompanyHostFileFollowServiceName},
+func companyHostFollower(layout CompanyHostLayout, name string, description string, verb string) CompanyHostService {
+	return CompanyHostService{
+		Name:                     name,
+		Description:              description,
+		Command:                  []string{layout.CommandPath(), verb},
+		RestartAfterSeconds:      companyHostFollowRestartSeconds,
+		RestartsEvenOnACleanExit: true,
+		WaitsForTheFileAtPath:    CompanyHostAgentKeyPath,
+	}
 }
 
-func companyHostFollowUnits(layout CompanyHostLayout) []CompanyPackageUnit {
-	units := []CompanyPackageUnit{}
-	for _, follower := range companyHostFollowers {
-		units = append(units, CompanyPackageUnit{Name: follower.name, Contents: follower.unit(layout)})
-	}
-	return units
-}
-
-func (follower companyHostFollower) unit(layout CompanyHostLayout) string {
-	lines := []string{
-		"[Unit]",
-		"Description=internkim " + follower.description,
-		"Documentation=" + companyHostSnapshotDocumentation,
-		"After=" + companyHostDatabaseUnitName + " network-online.target",
-		"Wants=network-online.target",
-		"ConditionPathExists=" + CompanyHostAgentKeyPath,
-		"",
-		"[Service]",
-		"Type=simple",
-		"User=root",
-		"Environment=PATH=" + layout.SearchPath(),
-		"ExecStart=" + layout.BinaryPath(CompanyPackageName) + " " + follower.verb,
-		"Restart=always",
-		"RestartSec=" + companyHostFollowRestartWait,
-	}
-	if follower.runtimeDirectory != "" {
-		lines = append(lines, "RuntimeDirectory="+follower.runtimeDirectory, "RuntimeDirectoryMode=0755")
-	}
-	return strings.Join(append(lines, "", "[Install]", "WantedBy=multi-user.target", ""), "\n")
+func (layout CompanyHostLayout) FileJournalSocketPath() string {
+	return path.Dir(layout.RunPath) + "/" + CompanyHostFileFollowServiceName + "/barrier.sock"
 }

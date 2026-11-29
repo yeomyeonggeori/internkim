@@ -52,7 +52,12 @@ func launchDaemonsForTest(t *testing.T) []CompanyHostLaunchDaemon {
 // nothing would say which one is missing.
 func TestTheSameServicesAreRenderedForBothSupervisors(t *testing.T) {
 	daemons := launchDaemonsForTest(t)
-	units := CompanyHostSystemdUnits(MacCompanyHostLayout(testHomebrewPrefix))
+	units := []CompanyPackageUnit{}
+	for _, unit := range CompanyHostSystemdUnits(MacCompanyHostLayout(testHomebrewPrefix)) {
+		if !unit.IsDataService() {
+			units = append(units, unit)
+		}
+	}
 	if len(daemons) != len(units) {
 		t.Fatalf("systemd gets %d units and launchd gets %d daemons", len(units), len(daemons))
 	}

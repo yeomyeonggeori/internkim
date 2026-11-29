@@ -54,10 +54,6 @@ func Backup(request BackupRequest, machine Machine, progress io.Writer) (BackupR
 	if errorValue != nil {
 		return BackupResult{}, errorValue
 	}
-	backing, errorValue := backupPlatformOf(platform)
-	if errorValue != nil {
-		return BackupResult{}, errorValue
-	}
 	directoryPath, errorValue := prepareBackupDirectory(request.DirectoryPath)
 	if errorValue != nil {
 		return BackupResult{}, errorValue
@@ -68,7 +64,7 @@ func Backup(request BackupRequest, machine Machine, progress io.Writer) (BackupR
 	}
 	defer release()
 	request.DirectoryPath = directoryPath
-	return backupWhileLocked(backing, request, machine, progress)
+	return backupWhileLocked(platform, request, machine, progress)
 }
 
 type Snapshot struct {
@@ -81,10 +77,6 @@ func SnapshotTo(sink hostbackup.MemberWriter, now time.Time, machine Machine, pr
 	if errorValue != nil {
 		return Snapshot{}, errorValue
 	}
-	backing, errorValue := backupPlatformOf(platform)
-	if errorValue != nil {
-		return Snapshot{}, errorValue
-	}
 	directoryPath, errorValue := prepareBackupDirectory("")
 	if errorValue != nil {
 		return Snapshot{}, errorValue
@@ -94,10 +86,10 @@ func SnapshotTo(sink hostbackup.MemberWriter, now time.Time, machine Machine, pr
 		return Snapshot{}, errorValue
 	}
 	defer release()
-	return snapshotWhileLocked(backing, sink, directoryPath, now, machine, progress)
+	return snapshotWhileLocked(platform, sink, directoryPath, now, machine, progress)
 }
 
-func snapshotWhileLocked(platform backupPlatform, sink hostbackup.MemberWriter, directoryPath string, now time.Time, machine Machine, progress io.Writer) (Snapshot, error) {
+func snapshotWhileLocked(platform companyHostPlatform, sink hostbackup.MemberWriter, directoryPath string, now time.Time, machine Machine, progress io.Writer) (Snapshot, error) {
 	companyID, errorValue := installedCompanyID()
 	if errorValue != nil {
 		return Snapshot{}, errorValue
@@ -108,8 +100,8 @@ func snapshotWhileLocked(platform backupPlatform, sink hostbackup.MemberWriter, 
 	return writeTheMembers(platform, sink, directoryPath, companyID, now, machine, progress)
 }
 
-func writeTheMembers(platform backupPlatform, sink hostbackup.MemberWriter, directoryPath string, companyID string, now time.Time, machine Machine, progress io.Writer) (Snapshot, error) {
-	major, errorValue := platform.DatabaseMajor(machine)
+func writeTheMembers(platform companyHostPlatform, sink hostbackup.MemberWriter, directoryPath string, companyID string, now time.Time, machine Machine, progress io.Writer) (Snapshot, error) {
+	major, errorValue := databaseMajor(platform, machine)
 	if errorValue != nil {
 		return Snapshot{}, errorValue
 	}
@@ -130,7 +122,7 @@ func writeTheMembers(platform backupPlatform, sink hostbackup.MemberWriter, dire
 	}, nil
 }
 
-func backupWhileLocked(platform backupPlatform, request BackupRequest, machine Machine, progress io.Writer) (BackupResult, error) {
+func backupWhileLocked(platform companyHostPlatform, request BackupRequest, machine Machine, progress io.Writer) (BackupResult, error) {
 	companyID, errorValue := installedCompanyID()
 	if errorValue != nil {
 		return BackupResult{}, errorValue
@@ -153,7 +145,7 @@ func backupWhileLocked(platform backupPlatform, request BackupRequest, machine M
 	return result, nil
 }
 
-func writeTheArchive(platform backupPlatform, request BackupRequest, companyID string, archivePath string, machine Machine, progress io.Writer) (BackupResult, error) {
+func writeTheArchive(platform companyHostPlatform, request BackupRequest, companyID string, archivePath string, machine Machine, progress io.Writer) (BackupResult, error) {
 	partialPath := filepath.Join(request.DirectoryPath, "."+filepath.Base(archivePath)+backupPartialExtension)
 	writer, errorValue := hostbackup.Create(partialPath)
 	if errorValue != nil {
@@ -193,11 +185,11 @@ func removeWhatAnInterruptedBackupLeft(directoryPath string) error {
 	return nil
 }
 
-func writeBackupMembers(platform backupPlatform, writer hostbackup.MemberWriter, roots []hostbackup.FileRoot, directoryPath string, machine Machine, progress io.Writer) (hostbackup.FilesReport, error) {
+func writeBackupMembers(platform companyHostPlatform, writer hostbackup.MemberWriter, roots []hostbackup.FileRoot, directoryPath string, machine Machine, progress io.Writer) (hostbackup.FilesReport, error) {
 	for _, database := range hostDatabases {
 		fmt.Fprintf(progress, "Dumping the %s database…\n", database)
 		if errorValue := writer.AddMember(hostbackup.DatabaseMemberName(database), func(output io.Writer) error {
-			return platform.DumpDatabase(machine, database, output)
+			return dumpDatabase(platform, machine, database, output)
 		}); errorValue != nil {
 			return hostbackup.FilesReport{}, errorValue
 		}

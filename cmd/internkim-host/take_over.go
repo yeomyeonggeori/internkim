@@ -53,9 +53,6 @@ func takeOverFromTheNewestBackup(ctx context.Context, session box.Session, keyri
 	if errorValue != nil {
 		return errorValue
 	}
-	if errorValue := companyhost.TakesOverACompany(); errorValue != nil {
-		return fmt.Errorf("this box stands by and does not take the company over: %w", errorValue)
-	}
 	if source, errorValue = source.materialized(ctx, destination, keyring); errorValue != nil {
 		return errorValue
 	}
@@ -196,9 +193,13 @@ func keepTheLastFileChanges(ctx context.Context) error {
 	if !isActive(blueclaw.CompanyHostFileFollowServiceName) {
 		return nil
 	}
+	layout, errorValue := companyhost.LayoutOfThisMachine()
+	if errorValue != nil {
+		return errorValue
+	}
 	asking, cancel := context.WithTimeout(ctx, lastFileChangesWait)
 	defer cancel()
-	return filestream.AskToKeep(asking, blueclaw.CompanyHostFileJournalSocketPath)
+	return filestream.AskToKeep(asking, layout.FileJournalSocketPath())
 }
 
 const lastFileChangesWait = time.Minute

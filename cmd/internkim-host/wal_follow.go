@@ -17,55 +17,53 @@ import (
 
 const releaseVerb = "release"
 
-func companyDatabaseConnection() string {
-	return fmt.Sprintf("host=%s port=%s user=%s dbname=postgres", blueclaw.CompanyHostDatabaseSocketDirectory, blueclaw.CompanyHostDatabasePort, blueclaw.CompanyHostDatabaseUser)
-}
-
-func companyReplicationConnection() string {
-	return companyDatabaseConnection() + " replication=true application_name=" + walstream.StandbyName
-}
-
 func runWalFollow(arguments []string) error {
 	if errorValue := companyhost.RequireAdministrator(); errorValue != nil {
 		return errorValue
 	}
+	layout, errorValue := companyhost.LayoutOfThisMachine()
+	if errorValue != nil {
+		return errorValue
+	}
 	if len(arguments) == 1 && arguments[0] == releaseVerb {
-		return walstream.ReleaseTheStandby(context.Background(), companyDatabaseConnection())
+		return walstream.ReleaseTheStandby(context.Background(), walstream.DatabaseConnection(layout))
 	}
 	if len(arguments) != 0 {
 		return fmt.Errorf("wal-follow takes no arguments, or %q to let the database commit without waiting for the hosted store", releaseVerb)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
-	return keepWhatThisBoxKeeps(ctx, keepTheWAL)
+	return keepWhatThisBoxKeeps(ctx, func(outer, watched context.Context, kept keptOffTheBox) error {
+		return keepTheWAL(outer, watched, kept, layout)
+	})
 }
 
-func keepTheWAL(ctx, watched context.Context, kept keptOffTheBox) error {
+func keepTheWAL(ctx, watched context.Context, kept keptOffTheBox, layout blueclaw.CompanyHostLayout) error {
 	if !kept.holdsTheCompanyKey {
-		return keepNoWAL(watched)
+		return keepNoWAL(watched, layout)
 	}
 	pieces := walstream.NewPiecesSinceBaseBackup()
 	errorValue := walstream.Follower{
-		ReplicationConnection: companyReplicationConnection(),
+		ReplicationConnection: walstream.ReplicationConnection(layout),
 		KeptFor: func(systemID string) walstream.Keeper {
 			return walstream.KeptPieces{Destination: kept.destination, SystemID: systemID, Counted: pieces}
 		},
 		OnStreaming: func(ctx context.Context) error {
-			if errorValue := walstream.RequireTheStandby(ctx, companyDatabaseConnection()); errorValue != nil {
+			if errorValue := walstream.RequireTheStandby(ctx, walstream.DatabaseConnection(layout)); errorValue != nil {
 				return errorValue
 			}
-			go walstream.KeepBaseBackups(ctx, companyReplicationConnection(), kept.destination, kept.keyring, companyhost.PackageVersion, pieces)
+			go walstream.KeepBaseBackups(ctx, walstream.ReplicationConnection(layout), kept.destination, kept.keyring, companyhost.PackageVersion, pieces)
 			return nil
 		},
 	}.Run(watched)
 	if ctx.Err() == nil && watched.Err() != nil {
-		return walstream.ReleaseTheStandby(ctx, companyDatabaseConnection())
+		return walstream.ReleaseTheStandby(ctx, walstream.DatabaseConnection(layout))
 	}
 	return errorValue
 }
 
-func keepNoWAL(ctx context.Context) error {
-	if errorValue := walstream.ReleaseTheStandby(ctx, companyDatabaseConnection()); errorValue != nil {
+func keepNoWAL(ctx context.Context, layout blueclaw.CompanyHostLayout) error {
+	if errorValue := walstream.ReleaseTheStandby(ctx, walstream.DatabaseConnection(layout)); errorValue != nil {
 		return errorValue
 	}
 	<-ctx.Done()

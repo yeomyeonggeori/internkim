@@ -63,15 +63,6 @@ func StopTheService(machine Machine, name string, progress io.Writer) error {
 	return platform.StopServices(machine, []string{name}, progress)
 }
 
-func TakesOverACompany() error {
-	platform, errorValue := ThisMachine()
-	if errorValue != nil {
-		return errorValue
-	}
-	_, errorValue = backupPlatformOf(platform)
-	return errorValue
-}
-
 func KeepTheBoxSessionFresh(machine Machine, progress io.Writer) error {
 	platform, errorValue := ThisMachine()
 	if errorValue != nil {

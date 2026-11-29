@@ -66,6 +66,15 @@ type companyHostPlatform interface {
 	CompanyServiceNames() []string
 	SuperviseTheBox(machine Machine, progress io.Writer) error
 	BoxAbilities() BoxAbilities
+	AsTheDatabaseAccount(command []string) (string, []string)
+}
+
+func LayoutOfThisMachine() (blueclaw.CompanyHostLayout, error) {
+	platform, errorValue := ThisMachine()
+	if errorValue != nil {
+		return blueclaw.CompanyHostLayout{}, errorValue
+	}
+	return platform.Layout(), nil
 }
 
 // ThisMachine is the platform the installer is running on. A machine this

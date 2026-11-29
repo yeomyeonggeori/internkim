@@ -38,11 +38,8 @@ computer added with its code would. Run on a computer that already serves the sa
 company, it makes that computer the box in place: its database, workspace,
 secrets, model key, backups and people's accounts stay, and the services restart
 once. A spent file claims nothing, so installing again takes a new one from
-company setup. A Mac serves its company or stands by beside the box that does,
-and does not take the company over. Made to serve while another box held the
-company, whether by an administrator or because that box went quiet, it refuses,
-and `/var/log/internkim/internkim-box.log` says why: a take-over restores the
-company, and restoring runs on Linux.
+company setup. A Mac does all of this as a Linux box does, and takes the company
+over from its kept WAL and file journal when it is made to serve.
 
 The connection file is optional. After the first command alone on Linux, or
 `sudo internkim install` with no file on a Mac, the computer waits for a
@@ -223,8 +220,7 @@ service does not.
 
 ## Back up and restore
 
-On Linux, one command writes the whole host to one archive and another brings it
-back:
+One command writes the whole host to one archive and another brings it back:
 
 ```bash
 sudo internkim backup
@@ -308,8 +304,6 @@ and the restore lists it.
 To restore onto the computer the backup came from, add `--replace`. The restore
 first backs up what the computer holds now, so `--replace` with that archive undoes
 it.
-
-`internkim backup` and `internkim restore` run on Linux and refuse on a Mac.
 
 ### The archive format
 

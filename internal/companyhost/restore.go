@@ -57,10 +57,6 @@ func Restore(request RestoreRequest, machine Machine, progress io.Writer) (Resto
 	if errorValue != nil {
 		return RestoreResult{}, errorValue
 	}
-	backing, errorValue := backupPlatformOf(platform)
-	if errorValue != nil {
-		return RestoreResult{}, errorValue
-	}
 	directoryPath, errorValue := prepareBackupDirectory("")
 	if errorValue != nil {
 		return RestoreResult{}, errorValue
@@ -70,10 +66,10 @@ func Restore(request RestoreRequest, machine Machine, progress io.Writer) (Resto
 		return RestoreResult{}, errorValue
 	}
 	defer release()
-	return restoreWhileLocked(backing, request, directoryPath, machine, progress)
+	return restoreWhileLocked(platform, request, directoryPath, machine, progress)
 }
 
-func restoreWhileLocked(platform backupPlatform, request RestoreRequest, backupDirectoryPath string, machine Machine, progress io.Writer) (RestoreResult, error) {
+func restoreWhileLocked(platform companyHostPlatform, request RestoreRequest, backupDirectoryPath string, machine Machine, progress io.Writer) (RestoreResult, error) {
 	fmt.Fprintln(progress, "1/6 Checking the backup before anything changes…")
 	source, errorValue := checkTheSource(platform, request, machine)
 	if errorValue != nil {
@@ -108,7 +104,7 @@ func restoreWhileLocked(platform backupPlatform, request RestoreRequest, backupD
 	return result, startTheRestoredHost(platform, machine, directoryPath, connection, request.BeforeStarting, request.OnceServing, progress)
 }
 
-func checkTheSource(platform backupPlatform, request RestoreRequest, machine Machine) (restoreSource, error) {
+func checkTheSource(platform companyHostPlatform, request RestoreRequest, machine Machine) (restoreSource, error) {
 	if request.ArchivePath == "" {
 		return checkTheLog(platform, request, machine)
 	}
@@ -119,7 +115,7 @@ func checkTheSource(platform backupPlatform, request RestoreRequest, machine Mac
 	return restoreSource{Manifest: archive.Manifest, archive: &archive}, nil
 }
 
-func checkTheLog(platform backupPlatform, request RestoreRequest, machine Machine) (restoreSource, error) {
+func checkTheLog(platform companyHostPlatform, request RestoreRequest, machine Machine) (restoreSource, error) {
 	kept := request.Log
 	if kept.CompanyID == "" || request.RebuildFromWAL == nil || request.ReplayFiles == nil {
 		return restoreSource{}, errors.New("a restore names the archive it restores, or restores a company from its log by rebuilding the database from its WAL and replaying its file journal")
@@ -142,11 +138,11 @@ func checkTheLog(platform backupPlatform, request RestoreRequest, machine Machin
 	}}, nil
 }
 
-func refuseAnotherMajor(platform backupPlatform, kept KeptLog, machine Machine) error {
+func refuseAnotherMajor(platform companyHostPlatform, kept KeptLog, machine Machine) error {
 	if kept.PostgreSQLMajor == 0 {
 		return fmt.Errorf("the base backup %s does not say which PostgreSQL major wrote it, and its WAL replays only on that major, so nothing was restored", kept.BaseBackupName)
 	}
-	hostMajor, errorValue := platform.DatabaseMajor(machine)
+	hostMajor, errorValue := databaseMajor(platform, machine)
 	if errorValue != nil {
 		return errorValue
 	}
@@ -158,7 +154,7 @@ func refuseAnotherMajor(platform backupPlatform, kept KeptLog, machine Machine) 
 	return nil
 }
 
-func checkTheArchive(platform backupPlatform, request RestoreRequest, machine Machine) (hostbackup.Archive, error) {
+func checkTheArchive(platform companyHostPlatform, request RestoreRequest, machine Machine) (hostbackup.Archive, error) {
 	archive, errorValue := hostbackup.Open(request.ArchivePath)
 	if errorValue != nil {
 		return hostbackup.Archive{}, errorValue
@@ -290,7 +286,7 @@ func containsRole(roles []string, wanted string) bool {
 	return false
 }
 
-func restoreTheFiles(platform backupPlatform, source restoreSource, machine Machine, request RestoreRequest, progress io.Writer) (hostbackup.ExtractionReport, []hostbackup.Ownership, error) {
+func restoreTheFiles(platform companyHostPlatform, source restoreSource, machine Machine, request RestoreRequest, progress io.Writer) (hostbackup.ExtractionReport, []hostbackup.Ownership, error) {
 	var extracted hostbackup.ExtractionReport
 	extract := func() error {
 		destinations := destinationsOf(platform, source.Manifest.FileRoots)
@@ -331,7 +327,7 @@ func extractKeepingThisBoxIf(keepsThisBox bool, extract func() error) error {
 	return keepingThisBoxThrough(blueclaw.CompanyHostBoxStatePath, extract)
 }
 
-func destinationsOf(platform backupPlatform, roles []string) map[string]string {
+func destinationsOf(platform companyHostPlatform, roles []string) map[string]string {
 	destinations := map[string]string{}
 	for _, root := range hostFileRoots(platform.Layout()) {
 		if containsRole(roles, root.Role) {
@@ -366,7 +362,7 @@ func emptyTheDirectory(directoryPath string) error {
 	return nil
 }
 
-func recreateThePeople(platform backupPlatform, machine Machine, progress io.Writer) error {
+func recreateThePeople(platform companyHostPlatform, machine Machine, progress io.Writer) error {
 	layout := platform.Layout()
 	rosterPath := layout.PolicyDocumentPath()
 	_, errorValue := os.Stat(rosterPath)
@@ -412,7 +408,7 @@ func restoredCompany(manifest hostbackup.Manifest) (Connection, string, error) {
 	return connection, directoryPath, nil
 }
 
-func restoreTheDatabases(platform backupPlatform, source restoreSource, machine Machine, directoryPath string, connection Connection, request RestoreRequest, progress io.Writer) error {
+func restoreTheDatabases(platform companyHostPlatform, source restoreSource, machine Machine, directoryPath string, connection Connection, request RestoreRequest, progress io.Writer) error {
 	if _, errorValue := PrepareStateDirectory(directoryPath, connection); errorValue != nil {
 		return errorValue
 	}
@@ -465,7 +461,7 @@ func databaseRemovalStatements() string {
 	return strings.Join(append(statements, ""), "\n")
 }
 
-func restoreOneDatabase(platform backupPlatform, archive hostbackup.Archive, machine Machine, database string, progress io.Writer) error {
+func restoreOneDatabase(platform companyHostPlatform, archive hostbackup.Archive, machine Machine, database string, progress io.Writer) error {
 	member, isCarried := archive.Manifest.Member(hostbackup.DatabaseMemberName(database))
 	if !isCarried {
 		fmt.Fprintf(progress, "  the backup carries no %s database; it starts empty and its service makes its schema\n", database)
@@ -478,7 +474,7 @@ func restoreOneDatabase(platform backupPlatform, archive hostbackup.Archive, mac
 	return nil
 }
 
-func startTheRestoredHost(platform backupPlatform, machine Machine, directoryPath string, connection Connection, beforeStarting func(companyID string) error, onceServing func(companyID string) error, progress io.Writer) error {
+func startTheRestoredHost(platform companyHostPlatform, machine Machine, directoryPath string, connection Connection, beforeStarting func(companyID string) error, onceServing func(companyID string) error, progress io.Writer) error {
 	request := Request{Connection: connection, StateDirectoryPath: directoryPath, PromptForModelKey: noModelKeyPrompt}
 	if _, errorValue := prepareCompanyDirectory(platform, machine, directoryPath, connection, request); errorValue != nil {
 		return errorValue
@@ -491,7 +487,7 @@ func startTheRestoredHost(platform backupPlatform, machine Machine, directoryPat
 	return startTheServicesThenConfirm(platform, machine, connection.Company.ID, onceServing, progress)
 }
 
-func startTheServicesThenConfirm(platform backupPlatform, machine Machine, companyID string, onceServing func(companyID string) error, progress io.Writer) error {
+func startTheServicesThenConfirm(platform companyHostPlatform, machine Machine, companyID string, onceServing func(companyID string) error, progress io.Writer) error {
 	if errorValue := platform.SuperviseTheBox(machine, progress); errorValue != nil {
 		return errorValue
 	}
