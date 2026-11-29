@@ -320,7 +320,7 @@ func companyHostCapabilityService(layout CompanyHostLayout) CompanyHostService {
 }
 
 func companyHostAgentService(layout CompanyHostLayout) CompanyHostService {
-	service := CompanyHostService{
+	return CompanyHostService{
 		Name:        BlueclawServiceName,
 		Description: "Blueclaw",
 		Command: []string{
@@ -340,10 +340,6 @@ func companyHostAgentService(layout CompanyHostLayout) CompanyHostService {
 		StopTimeoutSeconds:    30,
 		WaitsForTheFileAtPath: layout.RuntimeDocumentPath(),
 	}
-	if layout.RunsTheDataServiceScript() {
-		service.Command = append(service.Command, "-file-journal-socket", CompanyHostFileJournalSocketPath)
-	}
-	return service
 }
 
 func companyHostAdminService(layout CompanyHostLayout) CompanyHostService {
@@ -393,23 +389,24 @@ func companyHostMailService(layout CompanyHostLayout) CompanyHostService {
 }
 
 func companyHostMessengerBridgeService(layout CompanyHostLayout) CompanyHostService {
+	settings := []EnvironmentSetting{
+		setting("CHATD_BLUECLAW_BASE_URL", BlueclawBaseURL),
+		setting("CHATD_BUZZ_RELAY_DIAL_URL", BuzzRelayLocalURL),
+		setting("CHATD_LISTEN_PORT", ChatdListenPort),
+		setting("CHATD_RELAY_INBOUND_URL", CompanyHostArrivalsInboundURL),
+		setting("CHATD_BUZZ_ACCOUNT_LINKS_PATH", CompanyHostAccountLinksPath),
+		setting("CHATD_ADMIND_BASE_URL", "http://"+CompanyHostAdmindListenAddress),
+		setting("CHATD_STATE_DIRECTORY", CompanyHostChatdStatePath),
+		setting("CHATD_SERVICE_TOKEN_PATH", layout.RunServiceTokenPath()),
+	}
+	if layout.RunsTheDataServiceScript() {
+		settings = append(settings, setting("CHATD_FILE_JOURNAL_SOCKET", CompanyHostFileJournalSocketPath))
+	}
 	return CompanyHostService{
-		Name:        ChatdServiceName,
-		Description: "Buzz chatd bridge",
-		Command:     bunProgramCommand(layout, ChatdName),
-		Environment: withCommonEnvironment(
-			environmentFile(CompanyHostChatdSecretPath),
-			environmentSettings(
-				setting("CHATD_BLUECLAW_BASE_URL", BlueclawBaseURL),
-				setting("CHATD_BUZZ_RELAY_DIAL_URL", BuzzRelayLocalURL),
-				setting("CHATD_LISTEN_PORT", ChatdListenPort),
-				setting("CHATD_RELAY_INBOUND_URL", CompanyHostArrivalsInboundURL),
-				setting("CHATD_BUZZ_ACCOUNT_LINKS_PATH", CompanyHostAccountLinksPath),
-				setting("CHATD_ADMIND_BASE_URL", "http://"+CompanyHostAdmindListenAddress),
-				setting("CHATD_STATE_DIRECTORY", CompanyHostChatdStatePath),
-				setting("CHATD_SERVICE_TOKEN_PATH", layout.RunServiceTokenPath()),
-			),
-		),
+		Name:                  ChatdServiceName,
+		Description:           "Buzz chatd bridge",
+		Command:               bunProgramCommand(layout, ChatdName),
+		Environment:           withCommonEnvironment(environmentFile(CompanyHostChatdSecretPath), environmentSettings(settings...)),
 		RestartAfterSeconds:   5,
 		WaitsForTheFileAtPath: CompanyHostChatdSecretPath,
 	}

@@ -45,8 +45,9 @@ icon: Share2
 (`supabase/migrations/20261112000001_a_box_reads_its_backups_by_their_folder.sql`).
 
 저장은 저장소가 그 조각을 가져야 끝납니다. PostgreSQL은 WAL 팔로워를 기다리고, 팔로워는 올리기를
-마친 위치만 확인해 줍니다(`internal/walstream/follower.go`). 답장은 그 항목이 보관될 때까지
-파일 장벽에서 기다립니다(`internal/filestream/barrier.go`). 서비스 상자와 같은 네트워크의
+마친 위치만 확인해 줍니다(`internal/walstream/follower.go`). 에이전트가 보내는 메시지는
+그 전에 쓰인 파일이 모두 보관될 때까지 파일 장벽에서 기다린 뒤에야 상자를 떠납니다
+(`internal/filestream/barrier.go`, chatd의 `chatd/src/adapters/buzz/agent-files-kept.ts`가 묻습니다). 서비스 상자와 같은 네트워크의
 대기 상자가 여기서 저장소를 대신하는 일은 없으므로, 건물 하나의 정전으로 저장을 잃지 않습니다.
 
 로그는 회사의 첫 상자가 연결될 때 시작합니다. 그때는 데이터베이스가 비어 있어 첫 베이스 백업이

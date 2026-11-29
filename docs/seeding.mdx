@@ -50,8 +50,10 @@ folders and only the service box may write them
 
 A write counts once the store holds its piece. PostgreSQL waits for the WAL
 follower, which acknowledges a position only after its upload
-(`internal/walstream/follower.go`), and a reply waits at the file barrier until
-its entry is kept (`internal/filestream/barrier.go`). A standby on the service
+(`internal/walstream/follower.go`), and no message the agent sends leaves the
+box until the file barrier has kept every file written before it
+(`internal/filestream/barrier.go`, asked by chatd in
+`chatd/src/adapters/buzz/agent-files-kept.ts`). A standby on the service
 box's network never stands in for the store here, so one building's power cut
 costs no write.
 
