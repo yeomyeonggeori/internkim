@@ -1,37 +1,29 @@
 package filestream
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
+	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
-	"strconv"
 	"testing"
 )
 
-func TestTheAgentAsksTheBarrierInTheWordsItAnswers(t *testing.T) {
+var chatdBarrierWord = regexp.MustCompile(`(?m)^const (barrierRequest|barrierKept|barrierUnjournaled) = "([^"]*)";$`)
+
+func TestChatdAsksTheBarrierInTheWordsItAnswers(t *testing.T) {
 	_, thisFile, _, _ := runtime.Caller(0)
-	agentClient := filepath.Join(filepath.Dir(thisFile), "..", "..", ".dependency", "blueclaw", "internal", "filejournal", "barrier.go")
-	parsed, errorValue := parser.ParseFile(token.NewFileSet(), agentClient, nil, 0)
+	chatdClient := filepath.Join(filepath.Dir(thisFile), "..", "..", ".dependency", "blueclaw", "chatd", "src", "adapters", "buzz", "file-journal.ts")
+	source, errorValue := os.ReadFile(chatdClient)
 	if errorValue != nil {
-		t.Fatalf("reading the agent's barrier client at %s: %v", agentClient, errorValue)
+		t.Fatalf("reading chatd's barrier client at %s: %v", chatdClient, errorValue)
 	}
-	agentWords := map[string]string{}
-	ast.Inspect(parsed, func(node ast.Node) bool {
-		spec, isValue := node.(*ast.ValueSpec)
-		if !isValue || len(spec.Values) != 1 {
-			return true
-		}
-		literal, isLiteral := spec.Values[0].(*ast.BasicLit)
-		if isLiteral && literal.Kind == token.STRING {
-			agentWords[spec.Names[0].Name], _ = strconv.Unquote(literal.Value)
-		}
-		return true
-	})
+	chatdWords := map[string]string{}
+	for _, found := range chatdBarrierWord.FindAllStringSubmatch(string(source), -1) {
+		chatdWords[found[1]] = found[2]
+	}
 	for name, ours := range map[string]string{"barrierRequest": barrierRequest, "barrierKept": barrierKept, "barrierUnjournaled": barrierUnjournaled} {
-		if agentWords[name] != ours {
-			t.Errorf("the agent's %s is %q and the barrier's is %q", name, agentWords[name], ours)
+		if chatdWords[name] != ours {
+			t.Errorf("chatd's %s is %q and the barrier's is %q", name, chatdWords[name], ours)
 		}
 	}
 }

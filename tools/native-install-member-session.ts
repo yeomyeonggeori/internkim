@@ -37,7 +37,9 @@ const settings = {
 	memberID: process.env.MEMBER_SESSION_MEMBER_ID?.trim() ?? '',
 	parentID: process.env.MEMBER_SESSION_PARENT_ID?.trim() ?? '',
 	timeZone: process.env.MEMBER_SESSION_TIME_ZONE?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone,
-	attachmentFiles: JSON.parse(process.env.MEMBER_SESSION_ATTACHMENTS ?? '[]') as AttachmentFile[]
+	attachmentFiles: JSON.parse(process.env.MEMBER_SESSION_ATTACHMENTS ?? '[]') as AttachmentFile[],
+	awaitedReply: process.env.MEMBER_SESSION_AWAITED_REPLY?.trim() ?? '',
+	replyWaitMilliseconds: Number(process.env.MEMBER_SESSION_REPLY_WAIT_MS ?? 0)
 };
 
 function required(name: string): string {
@@ -138,11 +140,14 @@ class MemberConnection {
 	ask(capability: string, body: Record<string, unknown> = {}): Promise<Answer> {
 		const requestID = crypto.randomUUID();
 		const answered = new Promise<Answer>((resolve) => {
-			this.waiting.set(requestID, resolve);
-			setTimeout(() => {
+			const unanswered = setTimeout(() => {
 				if (!this.waiting.delete(requestID)) return;
 				resolve({ status: 0, body: { error: `${capability} was never answered` } });
 			}, settings.answerTimeoutMilliseconds);
+			this.waiting.set(requestID, (answer) => {
+				clearTimeout(unanswered);
+				resolve(answer);
+			});
 		});
 		this.socket.send(JSON.stringify({ kind: 'call', requestID, capability, body }));
 		return answered;
@@ -153,6 +158,32 @@ class MemberConnection {
 		return () => {
 			this.listeners.delete(listener);
 		};
+	}
+
+	async untilAnotherSays(conversationID: string, memberExternalID: string, phrase: string, waitMilliseconds: number): Promise<Frame | null> {
+		const deadline = Date.now() + waitMilliseconds;
+		while (Date.now() < deadline) {
+			const listed = await this.ask('person.messages.list', { conversationID });
+			const reply = anotherMessageSaying(listed, memberExternalID, phrase);
+			if (reply) return { ...reply, landedAt: Date.now() };
+			await this.untilSomethingIsDeliveredIn(conversationID, 1_000);
+		}
+		return null;
+	}
+
+	private async untilSomethingIsDeliveredIn(conversationID: string, waitMilliseconds: number): Promise<void> {
+		await new Promise<void>((resolve) => {
+			const stopListening = this.listen((event) => {
+				if (event.conversationID !== conversationID) return;
+				clearTimeout(timer);
+				stopListening();
+				resolve();
+			});
+			const timer = setTimeout(() => {
+				stopListening();
+				resolve();
+			}, waitMilliseconds);
+		});
 	}
 
 	async untilSomeoneTypesIn(conversationID: string, waitMilliseconds: number): Promise<void> {
@@ -176,6 +207,13 @@ function isTypingIn(frame: Frame, conversationID: string): boolean {
 	const event = frame.event;
 	if (typeof event !== 'object' || event === null) return false;
 	return 'kind' in event && event.kind === typingEventKind && 'conversationID' in event && event.conversationID === conversationID;
+}
+
+function anotherMessageSaying(listed: Answer, memberExternalID: string, phrase: string): Frame | undefined {
+	const messages = (listed.body as { messages?: Frame[] } | null)?.messages ?? [];
+	return messages.find(
+		(message) => message.authorExternalID !== memberExternalID && typeof message.body === 'string' && message.body.includes(phrase)
+	);
 }
 
 function answerField(answer: Answer, name: string): string {
@@ -281,6 +319,9 @@ async function sayOnce(): Promise<void> {
 		timeZone: settings.timeZone
 	});
 	await connection.untilSomeoneTypesIn(conversationID, settings.typingWaitMilliseconds);
+	const reply = settings.awaitedReply
+		? await connection.untilAnotherSays(conversationID, answerField(sent, 'authorExternalID'), settings.awaitedReply, settings.replyWaitMilliseconds)
+		: null;
 	connection.close();
 
 	console.log(
@@ -290,6 +331,7 @@ async function sayOnce(): Promise<void> {
 			conversation: { status: conversation.status, id: conversationID, body: conversation.body },
 			sent: { status: sent.status, messageID: answerField(sent, 'id'), body: sent.body },
 			attachments,
+			reply,
 			delivered: connection.delivered,
 			typing: connection.delivered.filter((frame) => isTypingIn(frame, conversationID)).map((frame) => frame.event)
 		})

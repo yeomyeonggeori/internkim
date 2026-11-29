@@ -1562,7 +1562,7 @@ class CompanyPlane:
         issued["centralPlane"]["projectURL"] = self.project_url
         return issued
 
-    def member_session(self, company_id, message_text, typing_wait_seconds=0, attachments=(), member_id="", time_zone="", email="", parent_id=""):
+    def member_session(self, company_id, message_text, typing_wait_seconds=0, attachments=(), member_id="", time_zone="", email="", parent_id="", awaited_reply="", reply_wait_seconds=0):
         """What a member does in a browser: sign in, open the wire, say something.
 
         Run in its own process because the browser's half of this wire is a
@@ -1586,8 +1586,10 @@ class CompanyPlane:
                 "MEMBER_SESSION_PARENT_ID": parent_id,
                 "MEMBER_SESSION_ATTACHMENTS": json.dumps(list(attachments)),
                 "MEMBER_SESSION_TIME_ZONE": time_zone,
+                "MEMBER_SESSION_AWAITED_REPLY": awaited_reply,
+                "MEMBER_SESSION_REPLY_WAIT_MS": str(reply_wait_seconds * 1000),
             },
-            timeout=600,
+            timeout=600 + reply_wait_seconds,
         )
         for line in reversed(completed.stdout.splitlines()):
             if line.startswith("{"):
