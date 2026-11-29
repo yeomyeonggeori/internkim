@@ -152,6 +152,20 @@ class WriterTests(unittest.TestCase):
                 acknowledgements.stop_the_messages()
 
 
+class RepliedFileTests(unittest.TestCase):
+    def test_the_replied_file_is_found_only_when_it_holds_the_token_alone(self):
+        token = "0123456789abcdef"
+        reading = f"path=/workspace/private/people/p/notes.txt\ncontent={token} \npath=/workspace/private/people/p/log.txt\ncontent=asked {token} earlier\n"
+        is_found, told = boxes.replied_file_found(reading, token)
+        self.assertTrue(is_found)
+        self.assertIn("notes.txt", told)
+        self.assertFalse(boxes.replied_file_found("path=/workspace/private/people/p/log.txt\ncontent=asked earlier\n", token)[0])
+        self.assertFalse(boxes.replied_file_found("", token)[0])
+
+    def test_the_request_asks_for_the_token_as_the_file_and_as_the_reply(self):
+        self.assertEqual(boxes.file_request("abc").count("abc"), 2)
+
+
 class ShareTests(unittest.TestCase):
     def test_the_log_is_the_store_s_pieces_of_both_logs_under_the_company(self):
         stored = {"company/wal/7/a": "1", "company/file-chunks/b": "2", "company/snapshots/x/manifest.json": "3", "other/wal/7/c": "4"}

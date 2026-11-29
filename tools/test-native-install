@@ -101,6 +101,8 @@ from native_install_rig import (  # noqa: E402
     free_port,
     CANDIDATE_CHOICE_COMMAND,
     package_fields,
+    CAPABILITYD_UNIT,
+    MODEL_KEY_FILE_NAME,
     RIG_MODEL_KEY,
     rig_model_key,
     write_release_directory,
@@ -110,6 +112,9 @@ from native_install_rig import (  # noqa: E402
 DEFAULT_PACKAGE_DIRECTORY = Path(".artifacts/native-package")
 ADMIND_UNIT_NAME = "internkim-admind.service"
 AGENT_UNIT_NAME = "blueclaw.service"
+PREPARE_UNIT_NAME = "internkim-prepare.service"
+COMPANY_MODEL_KEY_PATH = STATE_DIRECTORY + "/current/secrets/openrouter-key"
+AGENT_HEALTH_COMMAND = "printf 'agent=%%s\\n' \"$(curl -s -o /dev/null -w '%%{http_code}' --max-time 5 http://127.0.0.1:%d%s)\"" % AGENT_HEALTH
 TAKE_OVER_STATE_COMMAND = "systemctl show -p ActiveState -p Result %s"
 TAKE_OVER_EVIDENCE_COMMAND = r"""
 journalctl -u %(units)s --since @%(since)d --no-pager -o short-precise 2>&1 | tail -n 120
@@ -1717,6 +1722,8 @@ class Rig:
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_TWO_DIED)
             last_to_serve = self.more_boxes_are_faster(step, self.serving_box())
             self.the_service_box_dies_while_a_standby_seeds(step, self.serving_box(), last_to_serve)
+            self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_SEEDING_STANDBY)
+            self.the_power_goes_as_a_reply_lands(step, self.serving_box())
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
         finally:
@@ -2436,6 +2443,88 @@ class Rig:
             machine.power_on()
             self.plane.reach_the_record_from(machine)
         self.observe_the_powered_boxes_stand_by(step, dead, name)
+
+    def the_power_goes_as_a_reply_lands(self, step, serving):
+        """A member asks the agent for a file and to be told once it is written; the power goes the moment that reply lands.
+
+        It runs last because it gives the company its own model key, and with a model the agent would answer
+        every counted message the writers of the scenarios before it send.
+        """
+        if not serving:
+            raise RigFailure("no box serves the company to ask for a file")
+        standbys = [machine for machine in self.box_machines if machine is not serving and machine.created and machine.container_state() == "running"]
+        if not standbys:
+            raise RigFailure(f"no standby runs beside {serving.name} to take the company over once the reply lands")
+        self.acknowledgements.pause_the_messages()
+        self.give_the_company_its_model_key(serving)
+        token = uuid.uuid4().hex
+        with self.driving(serving, self.files_command):
+            reply = self.observe_the_reply_lands(step, token)
+        keys, since, powered_off = self.cut_the_power([serving], standbys)
+        if reply:
+            print(f"the power went {time.time() - reply['landedAt'] / 1000:.2f}s after the reply landed at the member", flush=True)
+        successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.REPLY_TAKE_OVER)
+        with self.driving(successor, self.files_command):
+            self.wait_for_the_take_over_unit()
+            self.observe_the_replied_file_kept(step, token, reply)
+        if not all(observation.passed for observation in step.observations if observation.name in (boxes.REPLY_TAKE_OVER, boxes.REPLIED_FILE_KEPT)):
+            self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
+        return successor
+
+    def give_the_company_its_model_key(self, machine):
+        """What an administrator's --model-key-file gives a company at install, put on the box that serves it."""
+        key_path = machine.share_directory / MODEL_KEY_FILE_NAME
+        key_path.write_text(rig_model_key() + "\n")
+        try:
+            machine.checked_shell(
+                f"install -m 0600 {SHARE_PATH}/{MODEL_KEY_FILE_NAME} {COMPANY_MODEL_KEY_PATH}\n"
+                f"systemctl restart {PREPARE_UNIT_NAME}\n"
+                f"systemctl restart {CAPABILITYD_UNIT} {AGENT_UNIT_NAME}\n"
+            )
+        finally:
+            key_path.unlink()
+        machine.wait_until(AGENT_HEALTH_COMMAND, lambda said: said.strip().endswith("200"), timeout_seconds=300)
+
+    def observe_the_reply_lands(self, step, token):
+        session = self.plane.member_session(
+            self.company_id,
+            boxes.file_request(token),
+            awaited_reply=token,
+            reply_wait_seconds=boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS,
+        )
+        reply = session.get("reply")
+        sent = session.get("sent") or {}
+        message_id = sent.get("messageID") or "no-message"
+        told = json.dumps(reply)[:400] if reply else "no reply carried the token\n" + self.what_the_agent_did_with(token, message_id)
+        step.observe(
+            boxes.REPLY_LANDS,
+            f"the messages the member's own session lists in their direct conversation, read again whenever the gateway "
+            f"delivers something there, until one not written by the member carries the token, for up to {boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS}s",
+            "a reply the member never saw promised nothing, so the file it names is owed to nobody",
+        ).record(bool(reply), f"asked in {message_id}: {told}" + (f"\n{session['refused']}" if session.get("refused") else ""))
+        return reply
+
+    def what_the_agent_did_with(self, marker, message_id):
+        ledger = self.machine.shell(
+            AGENT_LEDGER_COMMAND
+            % {"agent_path": COMPANY_CONDITION_PATH, "messenger_path": MESSENGER_DATABASE_PATH, "marker": marker, "message": message_id}
+        ).stdout.strip()[-1500:]
+        return ledger + "\n" + self.agent_log_lines("reply\\.(failed|sent|undelivered)|outbound\\.(sent|failed)|files_not_kept", 10)
+
+    def observe_the_replied_file_kept(self, step, token, reply):
+        def judge():
+            if not reply:
+                return False, "no reply said the file was written, so nothing was promised to be kept"
+            found = self.machine.shell(boxes.REPLIED_FILE_COMMAND % {"token": shlex.quote(token), "people": PEOPLE_DIRECTORY})
+            return boxes.replied_file_found(found.stdout, token)
+
+        self.judged_observation(
+            step,
+            boxes.REPLIED_FILE_KEPT,
+            f"every file under {PEOPLE_DIRECTORY} on the box that took over with a line that is the token, and whether one holds the token alone",
+            "the reply is in the messenger, which a take-over always carries; the file the reply speaks of is kept only if the reply waited for it",
+            judge,
+        )
 
     def a_standby_dies(self, step, serving):
         """A standby chosen at random loses its power; the one left takes on its share, and then the service box dies."""
@@ -3612,6 +3701,14 @@ def main():
             "✗ native install rig\n"
             "    --agent-update needs a model: the agent reports the update's result in words, and step 10\n"
             "    fails without one. Run it under `monkeys run @test tools/test-native-install ...`.",
+            file=sys.stderr,
+        )
+        return 2
+    if options.boxes and rig_model_key() == RIG_MODEL_KEY:
+        print(
+            "✗ native install rig\n"
+            "    --boxes needs a model: the agent writes the file a member asks for before the power goes,\n"
+            "    and step 15 fails without one. Run it under `monkeys run @test tools/test-native-install --boxes`.",
             file=sys.stderr,
         )
         return 2

@@ -340,6 +340,14 @@
     "process": "tools/native-install-member-session.ts",
     "description": "a JSON list of {path, filename, contentType} the native-install rig's member session uploads the way the web app does and sends with its message; defaults to none"
   },
+  "MEMBER_SESSION_AWAITED_REPLY": {
+    "process": "tools/native-install-member-session.ts",
+    "description": "words the native-install rig's member session waits for in a message someone else posts in their conversation after theirs; unset waits for none"
+  },
+  "MEMBER_SESSION_REPLY_WAIT_MS": {
+    "process": "tools/native-install-member-session.ts",
+    "description": "how long the native-install rig's member session waits for MEMBER_SESSION_AWAITED_REPLY, in milliseconds"
+  },
   "MEMBER_SESSION_TIME_ZONE": {
     "process": "tools/native-install-member-session.ts",
     "description": "the IANA time zone the native-install rig's member session names on its message, the way the web app names the device's; defaults to this computer's"

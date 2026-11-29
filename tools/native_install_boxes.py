@@ -109,6 +109,11 @@ AFTER_A_SEEDING_STANDBY = (
     "every acknowledged message is in the messenger of the standby that was still seeding once it took over",
     "a member's message to the standby that was still seeding is answered once it took over",
 )
+BACK_AFTER_A_SEEDING_STANDBY = "the boxes that lost their power while a standby seeded come back standing by"
+
+REPLY_LANDS = "the agent's reply that it wrote the file a member asked for lands at the member"
+REPLY_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going the moment that reply landed"
+REPLIED_FILE_KEPT = "the file the agent replied it wrote is on the box that took over"
 
 OBSERVATIONS = (
     INSTALLED_ON_A,
@@ -162,6 +167,10 @@ OBSERVATIONS = (
     SEEDING_WRITERS_ACKNOWLEDGED,
     STANDBY_STILL_SEEDING,
     *AFTER_A_SEEDING_STANDBY,
+    BACK_AFTER_A_SEEDING_STANDBY,
+    REPLY_LANDS,
+    REPLY_TAKE_OVER,
+    REPLIED_FILE_KEPT,
 )
 
 NOT_YET = {}
@@ -237,6 +246,33 @@ def file_writes_kept(found, acknowledged):
         f"{len(acknowledged)} acknowledged, {len(found)} found; missing {missing[:20]}; "
         f"wrong content {wrong[:20]}; found and not acknowledged {unacknowledged[:20]}"
     )
+
+
+def file_request(token):
+    return (
+        f"Write a text file in my own workspace whose only line is {token}, "
+        f"and once it is written reply to me with nothing but {token}."
+    )
+
+
+REPLIED_FILE_COMMAND = r"""
+grep -rlxF -- %(token)s %(people)s 2>/dev/null | while read -r path; do
+  printf 'path=%%s
+' "$path"
+  printf 'content=%%s
+' "$(head -c 200 "$path" | tr '
+' ' ')"
+done
+true
+"""
+
+
+def replied_file_found(reading, token):
+    """Whether a file under the people's workspaces holds the token and nothing else, and where."""
+    paths = [line.split("=", 1)[1] for line in reading.splitlines() if line.startswith("path=")]
+    contents = [line.split("=", 1)[1] for line in reading.splitlines() if line.startswith("content=")]
+    found = [path for path, content in zip(paths, contents) if content.strip() == token]
+    return bool(found), f"files holding the token alone: {found or 'none'}; every file with a line that is the token: {paths or 'none'}"
 
 
 def messages_kept(stored_identifiers, acknowledged_identifiers):
@@ -405,6 +441,7 @@ LONGEST_WAIT_FOR_THE_SCHEDULE_SECONDS = 600
 WRITING_BEFORE_THE_MOVE_SECONDS = 30
 LONGEST_MOVE_INTERRUPTION_SECONDS = 60
 LONGEST_MESSAGE_SECONDS = 180
+LONGEST_WAIT_FOR_THE_REPLY_SECONDS = 600
 MESSAGE_INTERVAL_SECONDS = 2
 LONGEST_WAIT_FOR_THE_AGENT_AT_REST_SECONDS = 1200
 LONGEST_HOLD_OF_THE_AGENT_SECONDS = 900

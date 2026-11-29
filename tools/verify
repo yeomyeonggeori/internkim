@@ -663,7 +663,7 @@ GROUPS = [
         [
             ["go", "build", "-o", ".artifacts/boxes/internkim", "./cmd/internkim"],
             [".artifacts/boxes/internkim", "release", "packages", "--format", "deb", "--architecture", "arm64"],
-            holding_the_local_plane(["tools/test-native-install", "--boxes"]),
+            holding_the_local_plane(["monkeys", "run", "@test", "tools/test-native-install", "--boxes"]),
         ],
         fills_the_machine=True,
     ),
