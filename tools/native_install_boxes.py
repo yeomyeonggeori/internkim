@@ -71,6 +71,44 @@ OLD_BOX_STORE_WRITES_REFUSED = "the box the company moved from has its writes to
 STORE_LINK_LIMITED = "every box reaches the store through a link limited to 100 Mbit"
 HALF_HELD_IS_FASTER = "a standby holding its share takes over sooner than an empty box restoring from the store"
 
+A_STANDBY_DIES_WRITERS_ACKNOWLEDGED = "every writer is acknowledged on the service box before a standby loses its power"
+LEFT_STANDBY_READY = "the standby left becomes ready once the other standby loses its power"
+SERVICE_OUTLIVES_A_STANDBY = "the service box goes on acknowledging every writer after a standby loses its power"
+LEFT_STANDBY_REPORTS_THE_WHOLE_LOG = "the standby left reports every piece of the company's log as its share"
+LEFT_STANDBY_HOLDS_THE_WHOLE_LOG = "the standby left holds on disk every piece the store holds"
+AFTER_A_STANDBY_DIED = (
+    "the standby left takes the company over by itself within five minutes of the service box losing its power",
+    "the standby left runs every company service once it took over",
+    "every acknowledged database commit is on the standby left once it took over",
+    "every acknowledged file write is on the standby left once it took over",
+    "every acknowledged message is in the messenger of the standby left once it took over",
+    "a member's message to the standby left is answered once it took over",
+)
+BACK_AFTER_A_STANDBY_DIED = "the service box and the standby that lost their power come back standing by"
+
+READY_BEFORE_TWO_DIE = "the setup page says every box is ready before two of them lose their power at once"
+TWO_AT_ONCE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box and a standby lose their power at once"
+AFTER_TWO_DIED_AT_ONCE = (
+    "the last standby takes the company over by itself within five minutes of it and a standby losing their power at once",
+    "the last standby runs every company service once it took over",
+    "every acknowledged database commit is on the last standby once it took over",
+    "every acknowledged file write is on the last standby once it took over",
+    "every acknowledged message is in the messenger of the last standby once it took over",
+    "a member's message to the last standby is answered once it took over",
+)
+BACK_AFTER_TWO_DIED = "the two boxes that lost their power at once come back standing by"
+
+SEEDING_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box loses its power beside a standby still seeding"
+STANDBY_STILL_SEEDING = "the only standby left still lacks pieces of its share when the record names it the service box"
+AFTER_A_SEEDING_STANDBY = (
+    "a standby still seeding its share takes the company over by itself within five minutes of the service box losing its power",
+    "the standby that was still seeding runs every company service once it took over",
+    "every acknowledged database commit is on the standby that was still seeding once it took over",
+    "every acknowledged file write is on the standby that was still seeding once it took over",
+    "every acknowledged message is in the messenger of the standby that was still seeding once it took over",
+    "a member's message to the standby that was still seeding is answered once it took over",
+)
+
 OBSERVATIONS = (
     INSTALLED_ON_A,
     INSTALLED_ON_B,
@@ -107,8 +145,22 @@ OBSERVATIONS = (
     OLD_BOX_COMMITS_REFUSED,
     OLD_BOX_STORE_WRITES_REFUSED,
     POWERED_BOX_STANDS_BY,
+    A_STANDBY_DIES_WRITERS_ACKNOWLEDGED,
+    LEFT_STANDBY_READY,
+    SERVICE_OUTLIVES_A_STANDBY,
+    LEFT_STANDBY_REPORTS_THE_WHOLE_LOG,
+    LEFT_STANDBY_HOLDS_THE_WHOLE_LOG,
+    *AFTER_A_STANDBY_DIED,
+    BACK_AFTER_A_STANDBY_DIED,
+    READY_BEFORE_TWO_DIE,
+    TWO_AT_ONCE_WRITERS_ACKNOWLEDGED,
+    *AFTER_TWO_DIED_AT_ONCE,
+    BACK_AFTER_TWO_DIED,
     STORE_LINK_LIMITED,
     HALF_HELD_IS_FASTER,
+    SEEDING_WRITERS_ACKNOWLEDGED,
+    STANDBY_STILL_SEEDING,
+    *AFTER_A_SEEDING_STANDBY,
 )
 
 NOT_YET = {}
@@ -254,6 +306,21 @@ def shares_reported_evenly(reported):
     return is_even, f"even share {even:.2f}; reported {json.dumps(reported)}"
 
 
+def pieces_still_missing(pieces, held):
+    """Whether a standby lacks pieces the store listed before its disk was read, and which."""
+    missing = sorted(set(pieces) - set(held))
+    return bool(missing), (
+        f"{len(pieces) - len(missing)} of the {len(pieces)} pieces the store listed were on the standby's disk; "
+        f"missing {len(missing)} {missing[:10]}"
+    )
+
+
+def every_kind_acknowledged_since(times_by_kind, since):
+    """Whether each writer kind had an acknowledgement at or after a moment, with how many each had."""
+    counted = {kind: len([at for at in times if at >= since]) for kind, times in times_by_kind.items()}
+    return bool(counted) and all(counted.values()), f"acknowledged since then: {json.dumps(counted)}"
+
+
 
 SESSION_KEY_NAME = "agent-key"
 WRITE_PATH_PREFIX = "rig-writes-"
@@ -334,6 +401,7 @@ LONGEST_HOLD_OF_THE_AGENT_SECONDS = 900
 LONGEST_WAIT_FOR_THE_COMPANY_KEY_SECONDS = 600
 FENCE_PROBE_SECONDS = 30
 STORE_LINK_RATE = "100mbit"
+SEEDING_LINK_RATE = "30mbit"
 FILL_MEBIBYTES = 1024
 FILL_FILE_MEBIBYTES = 64
 SETTLING_AFTER_THE_FILL_SECONDS = 120

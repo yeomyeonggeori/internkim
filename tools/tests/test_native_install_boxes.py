@@ -62,8 +62,10 @@ class RatchetTests(unittest.TestCase):
 
     def test_the_scenario_records_only_names_the_ratchet_knows(self):
         driver = (repository_root / "tools" / "test-native-install").read_text()
-        constants = {name for name in re.findall(r"boxes\.([A-Z_]+)", driver) if isinstance(getattr(boxes, name, None), str)}
-        named = {getattr(boxes, name) for name in constants if getattr(boxes, name) in boxes.OBSERVATIONS}
+        referenced = [getattr(boxes, name, None) for name in set(re.findall(r"boxes\.([A-Z_]+)", driver))]
+        constants = {value for value in referenced if isinstance(value, str)}
+        constants |= {member for value in referenced if isinstance(value, tuple) for member in value if isinstance(member, str)}
+        named = {name for name in constants if name in boxes.OBSERVATIONS}
         self.assertEqual(sorted(set(boxes.OBSERVATIONS) - named - {boxes.INSTALLED_ON_A}), [])
 
 
@@ -172,11 +174,33 @@ class ShareTests(unittest.TestCase):
         self.assertFalse(boxes.shares_split(pieces, {"B": {"a", "b", "c"}, "C": {"c", "d"}})[0])
         self.assertFalse(boxes.shares_split([], {"B": set(), "C": set()})[0])
 
+    def test_a_standby_still_seeds_while_it_lacks_a_piece_the_store_listed_before_its_disk_was_read(self):
+        is_missing, told = boxes.pieces_still_missing(["wal/1", "wal/2", "base/1"], {"wal/1", "base/1"})
+        self.assertTrue(is_missing)
+        self.assertIn("2 of the 3 pieces", told)
+        self.assertIn("'wal/2'", told)
+
+    def test_a_standby_holding_every_listed_piece_is_not_seeding_and_neither_is_one_against_an_empty_log(self):
+        self.assertFalse(boxes.pieces_still_missing(["wal/1"], {"wal/1", "wal/0"})[0])
+        self.assertFalse(boxes.pieces_still_missing([], set())[0])
+
     def test_a_reported_share_is_even_within_ten_points(self):
         self.assertTrue(boxes.shares_reported_evenly({"B": 0.45, "C": 0.55})[0])
         self.assertFalse(boxes.shares_reported_evenly({"B": 0.35, "C": 0.65})[0])
         self.assertFalse(boxes.shares_reported_evenly({"B": None, "C": 0.5})[0])
         self.assertFalse(boxes.shares_reported_evenly({})[0])
+
+
+class OutlivingTests(unittest.TestCase):
+    def test_every_writer_kind_must_be_acknowledged_at_or_after_the_moment(self):
+        received = {"database": [1.0, 5.0], "files": [5.0], "messages": [2.0, 6.0]}
+        is_acknowledged, told = boxes.every_kind_acknowledged_since(received, 5.0)
+        self.assertTrue(is_acknowledged)
+        self.assertIn('"messages": 1', told)
+
+    def test_a_kind_acknowledged_only_before_the_moment_fails_and_so_does_no_kind_at_all(self):
+        self.assertFalse(boxes.every_kind_acknowledged_since({"database": [6.0], "files": [4.0]}, 5.0)[0])
+        self.assertFalse(boxes.every_kind_acknowledged_since({}, 5.0)[0])
 
 
 class StateTests(unittest.TestCase):
