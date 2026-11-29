@@ -14,7 +14,7 @@ import { runBluecollar } from './arms/bluecollar';
 import { runClaudeCode } from './arms/claude-code';
 import { cleanUp, judge, loadTasks, localRecord, seedCompanyID, type Judgement, type AgentTask } from '../e2e/record';
 
-const model = 'z-ai/glm-5.3-flash';
+const model = 'meta/muse-ember';
 
 interface Options {
 	arm: ArmName;
