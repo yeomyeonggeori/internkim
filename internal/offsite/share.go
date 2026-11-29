@@ -29,34 +29,34 @@ type logPiece struct {
 	createdAt time.Time
 }
 
-func (share Share) KeepUp(ctx context.Context, destination Destination, logFolders []string, thisBox string, placement box.SharePlacement) (box.ShareReport, error) {
+func (share Share) KeepUp(ctx context.Context, destination Destination, logFolders []string, thisBox string, placement box.SharePlacement, newestTheLastListingSaw *time.Time) (box.ShareReport, *time.Time, error) {
 	pieces, errorValue := listTheLog(ctx, destination, logFolders)
 	if errorValue != nil {
-		return box.ShareReport{}, errorValue
+		return box.ShareReport{}, nil, errorValue
 	}
 	held, errorValue := share.heldPieces()
 	if errorValue != nil {
-		return box.ShareReport{}, errorValue
+		return box.ShareReport{}, nil, errorValue
 	}
 	standbys := standbyKeysOf(placement)
 	mine := piecesOwnedBy(thisBox, standbys, pieces)
 	if errorValue := share.fetch(ctx, destination, piecesNotHeld(mine, held)); errorValue != nil {
-		return box.ShareReport{}, errorValue
+		return box.ShareReport{}, nil, errorValue
 	}
 	if errorValue := share.handOn(held, pieces, thisBox, placement); errorValue != nil {
-		return box.ShareReport{}, errorValue
+		return box.ShareReport{}, nil, errorValue
 	}
 	stillHeld, errorValue := share.heldPieces()
 	if errorValue != nil {
-		return box.ShareReport{}, errorValue
+		return box.ShareReport{}, nil, errorValue
 	}
 	return box.ShareReport{
 		RankedAgainst: placement.StandbysDigest,
-		KeptThrough:   newestOf(pieces),
+		KeptThrough:   newestTheLastListingSaw,
 		SharePieces:   len(mine),
 		HeldPieces:    len(stillHeld),
 		LogPieces:     len(pieces),
-	}, nil
+	}, newestOf(pieces), nil
 }
 
 func listTheLog(ctx context.Context, destination Destination, logFolders []string) ([]logPiece, error) {

@@ -62,13 +62,16 @@ func (keeper *shareKeeper) stop() {
 
 func (keeper *shareKeeper) keep(ctx context.Context) {
 	defer keeper.stop()
+	var newestTheLastListingSaw *time.Time
 	for {
-		errorValue := keepTheShareOnce(ctx, keeper.latest())
+		newestThisListingSaw, errorValue := keepTheShareOnce(ctx, keeper.latest(), newestTheLastListingSaw)
 		if errors.Is(errorValue, box.ErrBoxOfNoCompany) {
 			return
 		}
 		if errorValue != nil {
 			log.Printf("keeping this box's share of the company's log: %v; trying again in %s", errorValue, shareKeptEvery)
+		} else {
+			newestTheLastListingSaw = newestThisListingSaw
 		}
 		select {
 		case <-ctx.Done():
@@ -78,18 +81,20 @@ func (keeper *shareKeeper) keep(ctx context.Context) {
 	}
 }
 
-func keepTheShareOnce(ctx context.Context, keeping box.ShareKeeping) error {
+func keepTheShareOnce(ctx context.Context, keeping box.ShareKeeping, newestTheLastListingSaw *time.Time) (*time.Time, error) {
 	if keeping.IsStartingTheCompany {
-		return nil
+		return nil, nil
 	}
 	placement, errorValue := keeping.Report(ctx, nil)
 	if errorValue != nil {
-		return errorValue
+		return nil, errorValue
 	}
-	report, errorValue := thisBoxShare().KeepUp(ctx, companyDestinationOf(keeping.Session), logFolders, keeping.PublicKey, placement)
+	report, newestThisListingSaw, errorValue := thisBoxShare().KeepUp(ctx, companyDestinationOf(keeping.Session), logFolders, keeping.PublicKey, placement, newestTheLastListingSaw)
 	if errorValue != nil {
-		return errorValue
+		return nil, errorValue
 	}
-	_, errorValue = keeping.Report(ctx, &report)
-	return errorValue
+	if _, errorValue := keeping.Report(ctx, &report); errorValue != nil {
+		return nil, errorValue
+	}
+	return newestThisListingSaw, nil
 }

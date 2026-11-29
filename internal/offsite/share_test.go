@@ -54,7 +54,14 @@ func TestAStandbyHoldsItsShareOfTheLogAndReportsIt(t *testing.T) {
 	share := Share{DirectoryPath: filepath.Join(t.TempDir(), "standby-chunks")}
 	placement := box.SharePlacement{StandbysDigest: "b,c", Standbys: []box.ShareHolder{{PublicKey: "standby-b"}, {PublicKey: "standby-c"}}}
 
-	report, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", placement)
+	first, newestSeen, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", placement, nil)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if first.KeptThrough != nil {
+		t.Fatalf("a standby's first round claims the log through %v before any earlier listing saw it", first.KeptThrough)
+	}
+	report, _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", placement, newestSeen)
 
 	if errorValue != nil {
 		t.Fatal(errorValue)
@@ -83,11 +90,50 @@ func TestAStandbyHoldsItsShareOfTheLogAndReportsIt(t *testing.T) {
 	}
 }
 
+func TestAStandbyNeverReportsHoldingAPieceKeptInAFolderAfterItListedThatFolder(t *testing.T) {
+	storage, destination := aStoreHoldingALog(t, 12)
+	share := Share{DirectoryPath: t.TempDir()}
+	alone := box.SharePlacement{StandbysDigest: "b", Standbys: []box.ShareHolder{{PublicKey: "standby-b"}}}
+	lateInAnEarlierFolder := companyID + "/base/piece-late"
+	storage.afterListing = func(prefix string) {
+		if prefix != companyID+"/wal/" {
+			return
+		}
+		storage.objects[lateInAnEarlierFolder] = storedBody{bytes: []byte("kept while wal/ was listed"), createdAt: storage.now.Add(-time.Second)}
+		storage.afterListing = nil
+	}
+
+	claimed, errorValue := keptThroughAfterTwoRounds(share, destination, alone)
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if _, errorValue := os.Stat(share.pathOf("base/piece-late")); errorValue != nil && !claimed.Before(storage.now.Add(-time.Second)) {
+		t.Fatalf("the standby reports holding the log through %v and lacks a piece kept at %v", claimed, storage.now.Add(-time.Second))
+	}
+}
+
+func keptThroughAfterTwoRounds(share Share, destination Destination, placement box.SharePlacement) (time.Time, error) {
+	var listedThrough *time.Time
+	var report box.ShareReport
+	for range 2 {
+		var errorValue error
+		report, listedThrough, errorValue = share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", placement, listedThrough)
+		if errorValue != nil {
+			return time.Time{}, errorValue
+		}
+	}
+	if report.KeptThrough == nil {
+		return time.Time{}, fmt.Errorf("the standby reported holding nothing after two rounds")
+	}
+	return *report.KeptThrough, nil
+}
+
 func TestAStandbyKeepsWhatLeftItsShareUntilTheStandbyItWentToReportsHoldingIt(t *testing.T) {
 	storage, destination := aStoreHoldingALog(t, 40)
 	share := Share{DirectoryPath: t.TempDir()}
 	alone := box.SharePlacement{StandbysDigest: "b", Standbys: []box.ShareHolder{{PublicKey: "standby-b"}}}
-	if _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", alone); errorValue != nil {
+	if _, _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", alone, nil); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	if held := heldPathsOf(t, share); len(held) != 40 {
@@ -95,19 +141,19 @@ func TestAStandbyKeepsWhatLeftItsShareUntilTheStandbyItWentToReportsHoldingIt(t 
 	}
 
 	joined := box.SharePlacement{StandbysDigest: "b,c", Standbys: []box.ShareHolder{{PublicKey: "standby-b"}, {PublicKey: "standby-c"}}}
-	beforeTheReport, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", joined)
+	beforeTheReport, _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", joined, nil)
 	if errorValue != nil || beforeTheReport.HeldPieces != 40 || beforeTheReport.SharePieces >= 40 {
 		t.Fatalf("before standby-c reported, standby-b reported %+v, %v", beforeTheReport, errorValue)
 	}
 
 	earlier := storage.now.Add(-time.Minute)
 	joined.Standbys[1].KeptThrough = &earlier
-	if report, _ := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", joined); report.HeldPieces != 40 {
+	if report, _, _ := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", joined, nil); report.HeldPieces != 40 {
 		t.Fatalf("standby-b dropped pieces standby-c reports holding only up to before they came: %+v", report)
 	}
 
 	joined.Standbys[1].KeptThrough = &storage.now
-	report, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", joined)
+	report, _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", joined, nil)
 	if errorValue != nil || report.HeldPieces != report.SharePieces {
 		t.Fatalf("once standby-c reports holding its share, standby-b reported %+v, %v", report, errorValue)
 	}
@@ -117,12 +163,12 @@ func TestABoxThatIsNoStandbyHandsOnWhatItHeldAndADroppedPieceGoesEverywhere(t *t
 	storage, destination := aStoreHoldingALog(t, 20)
 	share := Share{DirectoryPath: t.TempDir()}
 	alone := box.SharePlacement{StandbysDigest: "b", Standbys: []box.ShareHolder{{PublicKey: "standby-b"}}}
-	share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", alone)
+	share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", alone, nil)
 	pruned := logPathsOf(storage)[0]
 	delete(storage.objects, companyID+"/"+pruned)
 
 	servedFrom := box.SharePlacement{StandbysDigest: "c", Standbys: []box.ShareHolder{{PublicKey: "standby-c", KeptThrough: &storage.now}}}
-	report, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", servedFrom)
+	report, _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", servedFrom, nil)
 
 	if errorValue != nil || report.SharePieces != 0 || report.HeldPieces != 0 || report.LogPieces != 19 {
 		t.Fatalf("a box that serves reported %+v, %v", report, errorValue)
@@ -154,7 +200,7 @@ func TestAPassThatCannotFetchItsShareReportsNothing(t *testing.T) {
 	placement := box.SharePlacement{StandbysDigest: "b", Standbys: []box.ShareHolder{{PublicKey: "standby-b"}}}
 	storage.refusesReads = true
 
-	if _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", placement); errorValue == nil {
+	if _, _, errorValue := share.KeepUp(context.Background(), destination, sampleLogFolders, "standby-b", placement, nil); errorValue == nil {
 		t.Fatal("a pass that fetched nothing reported its share whole")
 	}
 }
