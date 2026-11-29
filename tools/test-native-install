@@ -1895,7 +1895,7 @@ class Rig:
         def reported():
             listed = self.boxes_in_the_record().get("boxes", [])
             shares = {box["publicKey"]: box.get("share") for box in listed if box.get("role") == "standby" and box["publicKey"] in keys}
-            return boxes.shares_reported_evenly(shares)
+            return boxes.shares_reported_evenly(shares, len(self.pieces_in_the_store()))
 
         def on_disk():
             kept_through = self.shares_kept_through(standbys)

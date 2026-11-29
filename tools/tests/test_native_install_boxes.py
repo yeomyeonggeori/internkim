@@ -185,10 +185,15 @@ class ShareTests(unittest.TestCase):
         self.assertFalse(boxes.pieces_still_missing([], set())[0])
 
     def test_a_reported_share_is_even_within_ten_points(self):
-        self.assertTrue(boxes.shares_reported_evenly({"B": 0.45, "C": 0.55})[0])
-        self.assertFalse(boxes.shares_reported_evenly({"B": 0.35, "C": 0.65})[0])
-        self.assertFalse(boxes.shares_reported_evenly({"B": None, "C": 0.5})[0])
-        self.assertFalse(boxes.shares_reported_evenly({})[0])
+        self.assertTrue(boxes.shares_reported_evenly({"B": 0.45, "C": 0.55}, 1000)[0])
+        self.assertFalse(boxes.shares_reported_evenly({"B": 0.35, "C": 0.65}, 1000)[0])
+        self.assertFalse(boxes.shares_reported_evenly({"B": None, "C": 0.5}, 1000)[0])
+        self.assertFalse(boxes.shares_reported_evenly({}, 1000)[0])
+
+    def test_a_fair_split_of_few_pieces_is_judged_by_how_far_a_fair_split_strays(self):
+        self.assertTrue(boxes.shares_reported_evenly({"B": 0.598, "C": 0.394}, 94)[0])
+        self.assertFalse(boxes.shares_reported_evenly({"B": 0.75, "C": 0.25}, 94)[0])
+        self.assertEqual(boxes.share_tolerance(0.5, 10000), boxes.SHARE_TOLERANCE)
 
 
 class OutlivingTests(unittest.TestCase):

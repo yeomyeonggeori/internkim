@@ -14,6 +14,7 @@ import hashlib
 import http.client
 import http.server
 import json
+import math
 import os
 import pwd
 import re
@@ -246,6 +247,7 @@ def messages_kept(stored_identifiers, acknowledged_identifiers):
 
 LOG_FOLDERS = ("base/", "base-chunks/", "wal/", "wal-history/", "file-journal/", "file-chunks/")
 SHARE_TOLERANCE = 0.1
+SHARE_DEVIATIONS = 4
 
 
 def pieces_of_the_log(stored_times, company_id):
@@ -297,15 +299,21 @@ def shares_split(pieces, held_by_standby):
     )
 
 
-def shares_reported_evenly(reported):
-    """Whether each standby reports a share of the pieces within ten points of an even split."""
+def share_tolerance(even, piece_count):
+    """How far a fair placement's share strays from even: four binomial standard deviations, never under ten points."""
+    return max(SHARE_TOLERANCE, SHARE_DEVIATIONS * math.sqrt(even * (1 - even) / max(piece_count, 1)))
+
+
+def shares_reported_evenly(reported, piece_count):
+    """Whether each standby reports a share of the pieces as close to an even split as a fair placement lands."""
     if not reported:
         return False, "no standby reported a share"
     even = 1 / len(reported)
+    tolerance = share_tolerance(even, piece_count)
     is_even = all(
-        isinstance(share, (int, float)) and abs(share - even) <= SHARE_TOLERANCE for share in reported.values()
+        isinstance(share, (int, float)) and abs(share - even) <= tolerance for share in reported.values()
     )
-    return is_even, f"even share {even:.2f}; reported {json.dumps(reported)}"
+    return is_even, f"even share {even:.2f} within {tolerance:.2f} for {piece_count} pieces; reported {json.dumps(reported)}"
 
 
 def pieces_still_missing(pieces, held):
