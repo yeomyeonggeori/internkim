@@ -15,18 +15,20 @@ func TestChatdOnTheCompanyHostKeepsItsDeliveryRecordOnDisk(t *testing.T) {
 	}
 }
 
-func TestChatdHoldsTheAgentsMessagesForTheFileJournalWhereOneRuns(t *testing.T) {
-	for _, layout := range []CompanyHostLayout{LinuxCompanyHostLayout(), MacCompanyHostLayout("/opt/homebrew")} {
-		chatd, isBundled := CompanyHostServiceNamed(layout, ChatdServiceName)
+func TestChatdHoldsTheAgentsMessagesForTheFileJournalOnEveryMachine(t *testing.T) {
+	for _, machine := range []struct {
+		layout CompanyHostLayout
+		wanted string
+	}{
+		{LinuxCompanyHostLayout(), "/run/internkim-file-follow/barrier.sock"},
+		{MacCompanyHostLayout("/opt/homebrew"), "/var/run/internkim-file-follow/barrier.sock"},
+	} {
+		chatd, isBundled := CompanyHostServiceNamed(machine.layout, ChatdServiceName)
 		if !isBundled {
 			t.Fatalf("the bundle carries no %s", ChatdServiceName)
 		}
-		socketPath, isSet := environmentSettingOf(chatd, "CHATD_FILE_JOURNAL_SOCKET")
-		if layout.RunsTheDataServiceScript() != isSet {
-			t.Fatalf("a layout that runs the file follower is %v, and chatd is told the file journal's socket %v", layout.RunsTheDataServiceScript(), isSet)
-		}
-		if isSet && socketPath != CompanyHostFileJournalSocketPath {
-			t.Fatalf("chatd is told %q as the file journal's socket, want %s", socketPath, CompanyHostFileJournalSocketPath)
+		if socketPath, isSet := environmentSettingOf(chatd, "CHATD_FILE_JOURNAL_SOCKET"); !isSet || socketPath != machine.wanted {
+			t.Fatalf("chatd is told %q as the file journal's socket, want %s", socketPath, machine.wanted)
 		}
 	}
 }

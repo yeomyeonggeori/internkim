@@ -55,7 +55,8 @@ type CompanyHostLayout struct {
 	// data-service script finds them, because which directory and which name
 	// differ between distributions. The database's programs are the ones the
 	// package carries, at DatabaseProgram.
-	CacheProgramDirectory string
+	CacheProgramDirectory       string
+	CarriesTheDataServiceScript bool
 	// DownloadCachePath keeps what the install step fetched, so the next install
 	// or upgrade fetches only what changed. Only the account that runs the install
 	// step uses it: no person's command is given it, and everything taken from it
@@ -95,9 +96,10 @@ func LinuxCompanyHostLayout() CompanyHostLayout {
 
 		ProgramDirectories: []string{"/usr/sbin", "/usr/bin", "/sbin", "/bin"},
 
-		DatabaseSocketDirectory: CompanyHostDatabaseSocketDirectory,
-		CacheSocketPath:         CompanyHostCacheSocketPath,
-		DownloadCachePath:       CompanyHostDownloadCachePath,
+		DatabaseSocketDirectory:     CompanyHostDatabaseSocketDirectory,
+		CacheSocketPath:             CompanyHostCacheSocketPath,
+		CarriesTheDataServiceScript: true,
+		DownloadCachePath:           CompanyHostDownloadCachePath,
 	}
 }
 

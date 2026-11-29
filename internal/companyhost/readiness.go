@@ -108,18 +108,14 @@ func databaseProbe(layout blueclaw.CompanyHostLayout) serviceProbe {
 }
 
 func cacheProbe(layout blueclaw.CompanyHostLayout) serviceProbe {
-	probe := serviceProbe{
+	return serviceProbe{
 		Service:        "the cache",
 		SupervisedName: cacheServiceName,
-		Command:        []string{layout.CacheProgram("redis-cli"), "-s", layout.CacheSocketPath, "ping"},
+		Command:        layout.DataServiceCommand("cache-ping"),
 		Answer:         "PONG",
 		WhenSilent:     "the cache is not answering on " + layout.CacheSocketPath,
 		WhatItCosts:    "the messenger opens it for presence and fan-out and will not start without it",
 	}
-	if layout.RunsTheDataServiceScript() {
-		probe.Command = []string{layout.DataServicePath(), "cache-ping"}
-	}
-	return probe
 }
 
 func curlCommand(address string) []string {

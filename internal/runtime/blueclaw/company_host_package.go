@@ -196,9 +196,6 @@ func CompanyHostSystemdUnits(layout CompanyHostLayout) []CompanyPackageUnit {
 		}
 		units = append(units, CompanyPackageUnit{Name: service.Name, Contents: systemdUnitFor(layout, service)})
 	}
-	if layout.RunsTheDataServiceScript() {
-		units = append(units, companyHostFollowUnits(layout)...)
-	}
 	return units
 }
 
@@ -236,6 +233,11 @@ func companyHostOrderingFor(serviceName string) companyHostUnitOrdering {
 	case CompanyHostPrepareServiceName:
 		return companyHostUnitOrdering{
 			DocumentationURL: "https://docs.intern.kim/running-the-host/",
+		}
+	case CompanyHostWALFollowServiceName, CompanyHostFileFollowServiceName:
+		return companyHostUnitOrdering{
+			After:            []string{companyHostDatabaseUnitName},
+			DocumentationURL: companyHostSnapshotDocumentation,
 		}
 	case BuzzMediaServiceName:
 		return companyHostUnitOrdering{}

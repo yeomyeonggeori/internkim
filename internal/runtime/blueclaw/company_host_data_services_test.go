@@ -169,60 +169,48 @@ func renderedPlistString(key string, value string) string {
 	return "<key>" + key + "</key>\n\t<string>" + value + "</string>"
 }
 
-func TestTheMacDatabaseIsTheCarriedPostgresRunAsTheHostsOwnAccount(t *testing.T) {
-	daemon := macDataDaemon(t, CompanyHostDatabaseServiceName)
-	if daemon.Label != "kim.intern."+CompanyHostDatabaseServiceName {
-		t.Errorf("the database's label is %s", daemon.Label)
-	}
-	for _, required := range []string{
-		renderedPlistString("UserName", CompanyHostDatabaseUser),
-		renderedPlistString("GroupName", CompanyHostDatabaseUser),
-		"<array>\n\t\t<string>" + testHomebrewPrefix + "/opt/internkim/libexec/postgresql/bin/postgres</string>",
-		"<string>-D</string>\n\t\t<string>/var/lib/internkim-postgres</string>",
-		"<string>listen_addresses=127.0.0.1</string>",
-		"<string>port=18432</string>",
-		"<string>unix_socket_directories=/var/lib/internkim-postgres</string>",
-	} {
-		if !strings.Contains(daemon.Contents, required) {
-			t.Errorf("the database daemon does not carry %q:\n%s", required, daemon.Contents)
+func TestEachMacDataDaemonRunsTheDataServiceScriptRenderedForTheMacAsItsOwnAccount(t *testing.T) {
+	mac := MacCompanyHostLayout(testHomebrewPrefix)
+	for name, verb := range map[string]string{CompanyHostDatabaseServiceName: "postgres", CompanyHostCacheServiceName: "cache"} {
+		daemon := macDataDaemon(t, name)
+		account := map[string]string{CompanyHostDatabaseServiceName: CompanyHostDatabaseUser, CompanyHostCacheServiceName: CompanyHostCacheUser}[name]
+		for _, required := range []string{
+			renderedPlistString("Label", "kim.intern."+name),
+			renderedPlistString("UserName", account),
+			renderedPlistString("GroupName", account),
+			"<array>\n\t\t<string>/bin/sh</string>\n\t\t<string>-c</string>",
+			escapePlistText(CompanyHostDataServiceScriptFor(mac)),
+			"<string>" + CompanyHostDataServiceProgramName + "</string>\n\t\t<string>" + verb + "</string>\n\t</array>",
+		} {
+			if !strings.Contains(daemon.Contents, required) {
+				t.Errorf("the %s daemon does not carry %q", name, required)
+			}
 		}
 	}
 }
 
-func TestTheMacCacheIsHomebrewsRedisOnASocketOnly(t *testing.T) {
-	daemon := macDataDaemon(t, CompanyHostCacheServiceName)
+func TestTheMacDataServiceAnswersOnItsOwnPortAndFindsHomebrewsRedis(t *testing.T) {
+	script := CompanyHostDataServiceScriptFor(MacCompanyHostLayout(testHomebrewPrefix))
 	for _, required := range []string{
-		renderedPlistString("UserName", CompanyHostCacheUser),
-		"<array>\n\t\t<string>" + testHomebrewPrefix + "/opt/redis/bin/redis-server</string>",
-		"<string>--port</string>\n\t\t<string>0</string>",
-		"<string>--unixsocket</string>\n\t\t<string>/var/lib/internkim-cache/cache.sock</string>",
-		"<string>--dir</string>\n\t\t<string>/var/lib/internkim-cache</string>",
+		`programs="` + testHomebrewPrefix + `/opt/internkim/libexec/postgresql/bin"`,
+		`socket_directory="/var/lib/internkim-postgres"`,
+		`cache_socket="/var/lib/internkim-cache/cache.sock"`,
+		`PATH="` + testHomebrewPrefix + `/opt/redis/bin:$PATH"`,
+		"-c listen_addresses=127.0.0.1 \\",
+		"-c port=18432 \\",
+		"'host all all 127.0.0.1/32 scram-sha-256'",
+		"'local replication " + CompanyHostDatabaseUser + " peer map=" + companyHostDatabaseIdentMap + "'",
 	} {
-		if !strings.Contains(daemon.Contents, required) {
-			t.Errorf("the cache daemon does not carry %q:\n%s", required, daemon.Contents)
+		if !strings.Contains(script, required) {
+			t.Errorf("the Mac's data-service script does not say %q", required)
 		}
 	}
 }
 
-func TestTheMacClusterIsMadeAsTheDatabasesAccountWithPeerForItAlone(t *testing.T) {
-	initialization := strings.Join(CompanyHostDatabaseInitialization(MacCompanyHostLayout(testHomebrewPrefix)), " ")
-	for _, required := range []string{
-		testHomebrewPrefix + "/opt/internkim/libexec/postgresql/bin/initdb",
-		"--pgdata " + CompanyHostDatabaseDataPath,
-		"--username " + CompanyHostDatabaseUser,
-		"--auth-local=peer",
-		"--auth-host=scram-sha-256",
-	} {
-		if !strings.Contains(initialization, required) {
-			t.Errorf("the cluster is made without %q: %s", required, initialization)
-		}
-	}
-}
-
-func TestALinuxHostHasNoDataLaunchDaemons(t *testing.T) {
-	daemons, errorValue := CompanyHostDataLaunchDaemons(LinuxCompanyHostLayout())
-	if errorValue != nil || len(daemons) != 0 {
-		t.Fatalf("a Linux host renders launchd daemons for its database and cache: %v %v", daemons, errorValue)
+func TestALinuxLayoutRunsTheScriptItsPackageCarries(t *testing.T) {
+	linux := LinuxCompanyHostLayout()
+	if command := linux.DataServiceCommand("cache-ping"); strings.Join(command, " ") != linux.DataServicePath()+" cache-ping" {
+		t.Fatalf("a Linux host runs %v for the data service", command)
 	}
 }
 
@@ -282,9 +270,8 @@ func TestReplayingTheKeptWALFailsWhenPostgreSQLStopsBeforeItsEnd(t *testing.T) {
 
 func TestEveryClusterIsMadeWithOneLocaleThatClassifiesHangul(t *testing.T) {
 	wanted := "--encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C --lc-ctype=C.UTF-8 --data-checksums"
-	mac := strings.Join(CompanyHostDatabaseInitialization(MacCompanyHostLayout(testHomebrewPrefix)), " ")
-	if !strings.Contains(mac, wanted) {
-		t.Errorf("a Mac makes its cluster with %q and not %q", mac, wanted)
+	if !strings.Contains(CompanyHostDataServiceScriptFor(MacCompanyHostLayout(testHomebrewPrefix)), wanted) {
+		t.Errorf("a Mac's data-service script does not make its cluster with %q", wanted)
 	}
 	if !strings.Contains(CompanyHostDataServiceScript(), wanted) {
 		t.Errorf("the data-service script does not make its cluster with %q", wanted)

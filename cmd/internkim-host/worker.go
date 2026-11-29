@@ -15,6 +15,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/box"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/capabilityd"
+	"github.com/yeomyeonggeori/internkim/internal/companyhost"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 	"github.com/yeomyeonggeori/internkim/internal/workqueue"
 )
@@ -22,9 +23,10 @@ import (
 const largestWorkFrameBytes = 16 << 20
 
 var (
-	working        sync.Mutex
-	browserWorker  capabilityd.Service
-	startedBrowser sync.Once
+	working              sync.Mutex
+	browserWorker        capabilityd.Service
+	isBrowserWorkerReady bool
+	startedBrowser       sync.Once
 )
 
 type handedWork struct {
@@ -49,9 +51,11 @@ func startWorkingForTheServiceBox(ctx context.Context, session box.Session) {
 	if !working.TryLock() {
 		return
 	}
-	startedBrowser.Do(func() {
-		browserWorker = capabilityd.NewBrowserWorker(context.Background(), browserWorkerConfiguration())
-	})
+	startedBrowser.Do(startTheBrowserWorker)
+	if !isBrowserWorkerReady {
+		working.Unlock()
+		return
+	}
 	go func() {
 		defer working.Unlock()
 		if errorValue := workUntilTheGatewayLetsGo(ctx, session); errorValue != nil {
@@ -60,8 +64,17 @@ func startWorkingForTheServiceBox(ctx context.Context, session box.Session) {
 	}()
 }
 
-func browserWorkerConfiguration() capabilityd.Configuration {
-	layout := blueclaw.LinuxCompanyHostLayout()
+func startTheBrowserWorker() {
+	layout, errorValue := companyhost.LayoutOfThisMachine()
+	if errorValue != nil {
+		log.Printf("finding where this computer keeps its browsers, so it takes no browser work: %v", errorValue)
+		return
+	}
+	browserWorker = capabilityd.NewBrowserWorker(context.Background(), browserWorkerConfiguration(layout))
+	isBrowserWorkerReady = true
+}
+
+func browserWorkerConfiguration(layout blueclaw.CompanyHostLayout) capabilityd.Configuration {
 	return capabilityd.Configuration{
 		AgentBrowserPath:            programOnTheHostPath(layout, blueclaw.AgentBrowserName),
 		DeviceBrowserExecutablePath: layout.BinaryPath(blueclaw.DeviceBrowserName),

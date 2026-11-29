@@ -388,14 +388,3 @@ func (machine *recordedMachine) ran(words ...string) bool {
 	}
 	return false
 }
-
-func (machine *recordedMachine) ranProgram(program string) bool {
-	for _, run := range machine.runs {
-		for _, argument := range run {
-			if argument == program {
-				return true
-			}
-		}
-	}
-	return false
-}

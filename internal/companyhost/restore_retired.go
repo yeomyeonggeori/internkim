@@ -23,10 +23,10 @@ var retiredDumpEntries = []string{
 	"FK CONSTRAINT public memory_fact_trigger_embedding memory_fact_trigger_embedding_trigger_id_fkey",
 }
 
-func restoreWithoutRetiredEntries(platform backupPlatform, archive hostbackup.Archive, machine Machine, database string, member hostbackup.Member, progress io.Writer) error {
+func restoreWithoutRetiredEntries(platform companyHostPlatform, archive hostbackup.Archive, machine Machine, database string, member hostbackup.Member, progress io.Writer) error {
 	var list string
 	if errorValue := archive.ReadMember(member.Name, func(input io.Reader) error {
-		listed, errorValue := platform.ListDump(machine, input)
+		listed, errorValue := listDump(platform, machine, input)
 		list = listed
 		return errorValue
 	}); errorValue != nil {
@@ -35,7 +35,7 @@ func restoreWithoutRetiredEntries(platform backupPlatform, archive hostbackup.Ar
 	kept, leftOut := withoutRetiredEntries(list)
 	if len(leftOut) == 0 {
 		return archive.ReadMember(member.Name, func(input io.Reader) error {
-			return platform.RestoreDatabase(machine, database, input, "")
+			return restoreDatabase(platform, machine, database, input, "")
 		})
 	}
 	fmt.Fprintf(progress, "  %s carries what the agent no longer keeps, and the restore leaves it out: %s\n", database, strings.Join(leftOut, "; "))
@@ -45,7 +45,7 @@ func restoreWithoutRetiredEntries(platform backupPlatform, archive hostbackup.Ar
 	}
 	defer os.Remove(listPath)
 	return archive.ReadMember(member.Name, func(input io.Reader) error {
-		return platform.RestoreDatabase(machine, database, input, listPath)
+		return restoreDatabase(platform, machine, database, input, listPath)
 	})
 }
 
