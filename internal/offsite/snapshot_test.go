@@ -37,6 +37,7 @@ type fakeStorage struct {
 	puts         int
 	gets         map[string]int
 	refusesReads bool
+	afterListing func(prefix string)
 }
 
 func newFakeStorage() *fakeStorage {
@@ -115,6 +116,9 @@ func (storage *fakeStorage) list(writer http.ResponseWriter, request *http.Reque
 		page = append(page, listed[names[index]])
 	}
 	json.NewEncoder(writer).Encode(page)
+	if storage.afterListing != nil {
+		storage.afterListing(asked.Prefix)
+	}
 }
 
 func (storage *fakeStorage) chunkCount() int {
