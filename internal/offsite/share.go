@@ -12,12 +12,12 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/durablefile"
 )
 
 const (
 	shareDirectoryMode = 0o700
 	sharePieceMode     = 0o600
-	partialSuffix      = ".partial"
 )
 
 type Share struct {
@@ -144,10 +144,7 @@ func (share Share) keep(ctx context.Context, destination Destination, path strin
 	if errorValue := os.MkdirAll(filepath.Dir(heldPath), shareDirectoryMode); errorValue != nil {
 		return errorValue
 	}
-	if errorValue := os.WriteFile(heldPath+partialSuffix, sealed, sharePieceMode); errorValue != nil {
-		return errorValue
-	}
-	return os.Rename(heldPath+partialSuffix, heldPath)
+	return durablefile.Write(heldPath, sealed, sharePieceMode)
 }
 
 func (share Share) handOn(held map[string]bool, pieces []logPiece, thisBox string, placement box.SharePlacement) error {
@@ -188,9 +185,6 @@ func (share Share) heldPieces() (map[string]bool, error) {
 		}
 		if walkError != nil || entry.IsDir() {
 			return walkError
-		}
-		if strings.HasSuffix(path, partialSuffix) {
-			return os.Remove(path)
 		}
 		relative, errorValue := filepath.Rel(share.DirectoryPath, path)
 		if errorValue != nil {
