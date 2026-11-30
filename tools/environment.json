@@ -19,6 +19,10 @@
     "process": "relay",
     "description": "the path to the file the box daemon keeps its host session in, so the session never lands in the process environment (ps eww)"
   },
+  "AI": {
+    "process": "web",
+    "description": "the Workers AI binding the web app asks Clef through for personal data a model call still carries; without it the check answers 503"
+  },
   "ANSWER_BYTE_CEILING": {
     "process": "relay",
     "description": "maximum bytes the relay will broadcast through Supabase Realtime before answering 413; defaults to the Supabase Pro plan's 3,000,000-byte limit"
