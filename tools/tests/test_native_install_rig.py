@@ -1110,7 +1110,7 @@ class MessengerCredentialsLeftOnThePlaneTests(unittest.TestCase):
 
 
 class BoxesLeftOnThePlaneTests(unittest.TestCase):
-    def test_every_box_of_the_rig_company_is_taken_back(self):
+    def test_every_box_and_key_seal_of_the_rig_company_is_taken_back(self):
         PlaneStandIn.members = []
         PlaneStandIn.seen = []
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PlaneStandIn)
@@ -1122,7 +1122,10 @@ class BoxesLeftOnThePlaneTests(unittest.TestCase):
         finally:
             server.shutdown()
 
-        self.assertEqual(PlaneStandIn.seen, [("DELETE", "/rest/v1/box?company_id=eq.company-1")])
+        self.assertEqual(
+            PlaneStandIn.seen,
+            [("DELETE", "/rest/v1/box?company_id=eq.company-1"), ("DELETE", "/rest/v1/company_key_seal?company_id=eq.company-1")],
+        )
 
 
 class UnprivilegedPostTests(unittest.TestCase):

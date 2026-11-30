@@ -90,17 +90,17 @@ func TestACompanyKeyThatIsNotTheOneTheCompanySealsToIsRefused(t *testing.T) {
 func TestAServiceBoxHandsTheCompanyKeyToTheBoxesWaitingForIt(t *testing.T) {
 	waiter := freshTestIdentity(t)
 	plane := &fakePlane{isClaimed: true, accessToken: "service.session.token"}
-	plane.awaiting = []AwaitingBox{{PublicKey: waiter.PublicKey(), EncryptionKey: waiter.EncryptionPublicKey()}}
+	plane.awaiting = []string{waiter.EncryptionPublicKey()}
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 	own := identityOf(t, places)
 
 	runSteps(t, daemon, 1)
 
-	if len(plane.handedOn) != 1 || len(plane.handedOn[0]) != 1 || plane.handedOn[0][0].PublicKey != waiter.PublicKey() {
+	if len(plane.handedOn) != 1 || len(plane.handedOn[0]) != 1 || plane.handedOn[0][0].Recipient != waiter.EncryptionPublicKey() {
 		t.Fatalf("handed on %+v", plane.handedOn)
 	}
-	keyring, errorValue := KeyringFor(waiter, t.TempDir(), sampleCompanyID, own.EncryptionPublicKey(), &plane.handedOn[0][0].Sealed)
+	keyring, errorValue := KeyringFor(waiter, t.TempDir(), sampleCompanyID, own.EncryptionPublicKey(), &plane.handedOn[0][0])
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -141,7 +141,7 @@ func TestABoxWaitingForTheCompanyKeyHasNothingToSealBackupsTo(t *testing.T) {
 	if _, isHeld := keyring.SealingKey(); isHeld {
 		t.Fatal("a box that was handed nothing claimed a sealing key")
 	}
-	if _, errorValue := keyring.SealCompanyKeyFor(sampleCompanyID, []AwaitingBox{{PublicKey: "other", EncryptionKey: waiter.EncryptionPublicKey()}}); !errors.Is(errorValue, ErrCompanyKeyNotHeld) {
+	if _, errorValue := keyring.SealCompanyKeyFor(sampleCompanyID, []string{waiter.EncryptionPublicKey()}); !errors.Is(errorValue, ErrCompanyKeyNotHeld) {
 		t.Fatalf("a box without the company key handed one on: %v", errorValue)
 	}
 }

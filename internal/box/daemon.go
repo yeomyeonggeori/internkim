@@ -168,7 +168,7 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	}
 	daemon.handOnCompanyKey(ctx, keyring, session)
 	if !keyring.HoldsCompanyKey(session.SealingKey) {
-		log.Printf("%s connected this box; it waits for another of the company's boxes to hand it the company key", session.Configuration.Company.Name)
+		daemon.sayWhoHandsTheCompanyKey(session)
 		return announceInterval, nil
 	}
 	daemon.keepTheShare(ctx, session, identity)
@@ -238,18 +238,27 @@ func (daemon Daemon) keyringFor(identity Identity, session Session) (Keyring, er
 }
 
 func (daemon Daemon) handOnCompanyKey(ctx context.Context, keyring Keyring, session Session) {
-	if len(session.BoxesAwaitingCompanyKey) == 0 || !keyring.HoldsCompanyKey(session.SealingKey) {
+	if len(session.AwaitingCompanyKey) == 0 || !keyring.HoldsCompanyKey(session.SealingKey) {
 		return
 	}
-	sealed, errorValue := keyring.SealCompanyKeyFor(session.Configuration.Company.ID, session.BoxesAwaitingCompanyKey)
+	sealed, errorValue := keyring.SealCompanyKeyFor(session.Configuration.Company.ID, session.AwaitingCompanyKey)
 	if errorValue == nil {
 		errorValue = daemon.Client.HandOnCompanyKey(ctx, keyring.Identity, sealed)
 	}
 	if errorValue != nil {
-		log.Printf("handing the company key to %d waiting boxes: %v; trying again at the next check", len(session.BoxesAwaitingCompanyKey), errorValue)
+		log.Printf("handing the company key to %d waiting keys: %v; trying again at the next check", len(session.AwaitingCompanyKey), errorValue)
 		return
 	}
-	log.Printf("handed the company key to %d of %s's boxes", len(sealed), session.Configuration.Company.Name)
+	log.Printf("handed the company key to %d of %s's boxes and administrators' passkeys", len(sealed), session.Configuration.Company.Name)
+}
+
+func (daemon Daemon) sayWhoHandsTheCompanyKey(session Session) {
+	name := session.Configuration.Company.Name
+	if session.AwaitsAnAdministrator {
+		log.Printf("%s connected this box, and none of its boxes holds the company key; waiting for an admin to unseal it with their passkey at %s/settings/setup", name, strings.TrimRight(session.Configuration.AppURL, "/"))
+		return
+	}
+	log.Printf("%s connected this box; it waits for another of the company's boxes to hand it the company key", name)
 }
 
 func (daemon Daemon) standBy(ctx context.Context, session Session) (time.Duration, error) {

@@ -21,16 +21,6 @@ const (
 
 var ErrCompanyKeyNotHeld = errors.New("this box does not hold the company key yet")
 
-type AwaitingBox struct {
-	PublicKey     string `json:"publicKey"`
-	EncryptionKey string `json:"encryptionKey"`
-}
-
-type SealedCompanyKey struct {
-	PublicKey string       `json:"publicKey"`
-	Sealed    SealedSecret `json:"sealed"`
-}
-
 type Keyring struct {
 	Identity   Identity
 	companyKey *ecdh.PrivateKey
@@ -84,17 +74,17 @@ func (keyring Keyring) OpenModelKey(sealed SealedModelKey, companyID string) (st
 	return modelKey, nil
 }
 
-func (keyring Keyring) SealCompanyKeyFor(companyID string, awaiting []AwaitingBox) ([]SealedCompanyKey, error) {
+func (keyring Keyring) SealCompanyKeyFor(companyID string, recipients []string) ([]SealedSecret, error) {
 	if keyring.companyKey == nil {
 		return nil, ErrCompanyKeyNotHeld
 	}
-	sealed := make([]SealedCompanyKey, 0, len(awaiting))
-	for _, box := range awaiting {
-		secret, errorValue := SealSecretTo(box.EncryptionKey, keyring.companyKey.Bytes(), CompanyKeyPurpose(companyID, box.EncryptionKey))
+	sealed := make([]SealedSecret, 0, len(recipients))
+	for _, recipient := range recipients {
+		secret, errorValue := SealSecretTo(recipient, keyring.companyKey.Bytes(), CompanyKeyPurpose(companyID, recipient))
 		if errorValue != nil {
-			return nil, fmt.Errorf("sealing the company key to box %s: %w", box.PublicKey, errorValue)
+			return nil, fmt.Errorf("sealing the company key to %s: %w", recipient, errorValue)
 		}
-		sealed = append(sealed, SealedCompanyKey{PublicKey: box.PublicKey, Sealed: secret})
+		sealed = append(sealed, secret)
 	}
 	return sealed, nil
 }

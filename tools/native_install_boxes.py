@@ -115,6 +115,18 @@ REPLY_LANDS = "the agent's reply that it wrote the file a member asked for lands
 REPLY_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going the moment that reply landed"
 REPLIED_FILE_KEPT = "the file the agent replied it wrote is on the box that took over"
 
+COMPANY_KEY_SEALED = "an administrator's passkey keeps the company key, sealed to it by a box that holds it"
+AFTER_EVERY_BOX_DIED = (
+    "every writer is acknowledged before every box loses its power",
+    "a fresh box from the same install line replaces every box that lost its power, by the code it shows",
+    "the fresh box waits for an admin to unseal the company key",
+    "an administrator unseals the company key with their passkey in the browser and hands it to the fresh box",
+    "the fresh box takes the company over from the store once it holds the key",
+    "every acknowledged database commit is on the fresh box",
+    "every acknowledged file write is on the fresh box",
+    "every acknowledged message is in the messenger of the fresh box",
+)
+
 OBSERVATIONS = (
     INSTALLED_ON_A,
     INSTALLED_ON_B,
@@ -171,6 +183,8 @@ OBSERVATIONS = (
     REPLY_LANDS,
     REPLY_TAKE_OVER,
     REPLIED_FILE_KEPT,
+    COMPANY_KEY_SEALED,
+    *AFTER_EVERY_BOX_DIED,
 )
 
 NOT_YET = {}
@@ -446,6 +460,8 @@ MESSAGE_INTERVAL_SECONDS = 2
 LONGEST_WAIT_FOR_THE_AGENT_AT_REST_SECONDS = 1200
 LONGEST_HOLD_OF_THE_AGENT_SECONDS = 900
 LONGEST_WAIT_FOR_THE_COMPANY_KEY_SECONDS = 600
+COMPANY_KEY_SEAL_ATTEMPTS = 3
+AWAITING_UNSEAL_COMMAND = "journalctl -u %(box)s --no-pager -o cat | grep -c 'waiting for an admin to unseal' || true"
 FENCE_PROBE_SECONDS = 30
 STORE_LINK_RATE = "100mbit"
 SEEDING_LINK_RATE = "30mbit"

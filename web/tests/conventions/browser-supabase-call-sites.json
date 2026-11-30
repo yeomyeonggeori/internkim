@@ -94,6 +94,9 @@
    "src/routes/mail/mail-account-api.ts": {
     "auth.getSession": 1
    },
+   "src/routes/settings/setup/box-company-key-client.ts": {
+    "auth.getSession": 1
+   },
    "src/routes/settings/setup/host-setup-client.ts": {
     "auth.getSession": 1
    },

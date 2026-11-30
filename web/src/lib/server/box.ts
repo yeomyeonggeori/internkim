@@ -13,7 +13,6 @@ import {
 	nearbyNetworkListSchema,
 	sealedSecretSchema,
 	wifiOutcomeSchema,
-	type AwaitingBox,
 	boxMoveOutcomeSchema,
 	walPositionSchema,
 	type BoxConfiguration,
@@ -688,35 +687,78 @@ export async function forgetSealedModelKey(client: SupabaseClient, companyID: st
 	if (error) throw new Error(`forgetting the model key of ${companyID}: ${error.message}`);
 }
 
-export async function keepSealedCompanyKeys(
-	client: SupabaseClient,
-	holder: BoxRow,
-	sealedKeys: { publicKey: string; sealed: SealedSecret }[]
-): Promise<void> {
-	if (!holdsCompanyKey(holder, await keyringOf(client, holder.companyID))) {
+export async function keepSealedCompanyKeys(client: SupabaseClient, holder: BoxRow, sealedKeys: SealedSecret[]): Promise<void> {
+	const keyring = await keyringOf(client, holder.companyID);
+	if (!holdsCompanyKey(holder, keyring)) {
 		throw new BoxRefused('only a box that holds the company key may hand it on');
 	}
-	const awaiting = await boxesAwaitingCompanyKey(client, holder.companyID);
-	for (const { publicKey, sealed } of sealedKeys) {
-		const target = awaiting.find((box) => box.publicKey === publicKey);
-		if (!target) throw new BoxRefused(`box ${publicKey} is not waiting for this company's key`, 404);
-		if (sealed.recipient !== target.encryptionKey) throw new BoxRefused(`the key for ${publicKey} is sealed to another key`);
-		const { error } = await client
-			.from('box')
-			.update({ sealed_company_key: sealed })
-			.eq('company_id', holder.companyID)
-			.eq('public_key', publicKey)
-			.is('sealed_company_key', null);
-		if (error) throw new Error(`company key for ${publicKey}: ${error.message}`);
+	const [boxes, seals] = await Promise.all([
+		boxesAwaitingCompanyKey(client, holder.companyID, keyring),
+		sealsAwaitingCompanyKey(client, holder.companyID)
+	]);
+	for (const sealed of sealedKeys) {
+		const box = boxes.find((awaiting) => awaiting.encryptionKey === sealed.recipient);
+		if (box) {
+			await keepCompanyKeySealedToBox(client, box, sealed);
+		} else if (seals.includes(sealed.recipient)) {
+			await keepCompanyKeySeal(client, holder.companyID, sealed);
+		} else {
+			throw new BoxRefused(`nothing of this company waits for its key sealed to ${sealed.recipient}`, 404);
+		}
 	}
 }
 
-async function boxesAwaitingCompanyKey(client: SupabaseClient, companyID: string): Promise<AwaitingBox[]> {
-	const [boxes, keyring] = await Promise.all([boxesOfCompany(client, companyID), keyringOf(client, companyID)]);
+export async function handCompanyKeyToBox(client: SupabaseClient, companyID: string, publicKey: string, sealed: SealedSecret): Promise<void> {
+	const box = await boxOfCompany(client, companyID, publicKey);
+	if (!box) throw new BoxRefused('this company has no such box connected', 404);
+	if (holdsCompanyKey(box, await keyringOf(client, companyID))) throw new BoxRefused('this box already holds the company key');
+	if (sealed.recipient !== box.encryptionKey) throw new BoxRefused('the company key is sealed to another key than this box\'s', 400);
+	await keepCompanyKeySealedToBox(client, box, sealed);
+}
+
+async function keepCompanyKeySealedToBox(client: SupabaseClient, box: BoxRow, sealed: SealedSecret): Promise<void> {
+	const { error } = await client
+		.from('box')
+		.update({ sealed_company_key: sealed })
+		.eq('company_id', box.companyID)
+		.eq('public_key', box.publicKey)
+		.is('sealed_company_key', null);
+	if (error) throw new Error(`company key for ${box.publicKey}: ${error.message}`);
+}
+
+async function keepCompanyKeySeal(client: SupabaseClient, companyID: string, sealed: SealedSecret): Promise<void> {
+	const { error } = await client
+		.from('company_key_seal')
+		.update({ sealed, sealed_at: new Date().toISOString() })
+		.eq('company_id', companyID)
+		.eq('recipient', sealed.recipient)
+		.is('sealed', null);
+	if (error) throw new Error(`company key seal for ${sealed.recipient}: ${error.message}`);
+}
+
+async function boxesAwaitingCompanyKey(client: SupabaseClient, companyID: string, keyring: Keyring | null): Promise<BoxRow[]> {
 	if (!keyring) return [];
-	return boxes
-		.filter((box) => !holdsCompanyKey(box, keyring))
-		.map((box) => ({ publicKey: box.publicKey, encryptionKey: box.encryptionKey }));
+	return (await boxesOfCompany(client, companyID)).filter((box) => !holdsCompanyKey(box, keyring));
+}
+
+async function sealsAwaitingCompanyKey(client: SupabaseClient, companyID: string): Promise<string[]> {
+	const { data, error } = await client.from('company_key_seal').select('recipient').eq('company_id', companyID).is('sealed', null);
+	if (error) throw new Error(`company key seals of ${companyID}: ${error.message}`);
+	return data.map((seal) => boxKeySchema.parse(seal.recipient));
+}
+
+async function awaitingCompanyKeyOf(client: SupabaseClient, companyID: string, keyring: Keyring): Promise<string[]> {
+	const [boxes, seals] = await Promise.all([boxesAwaitingCompanyKey(client, companyID, keyring), sealsAwaitingCompanyKey(client, companyID)]);
+	return [...boxes.map((box) => box.encryptionKey), ...seals];
+}
+
+async function awaitsAnAdministrator(client: SupabaseClient, companyID: string, keyring: Keyring): Promise<boolean> {
+	const [boxes, sealed] = await Promise.all([
+		boxesOfCompany(client, companyID),
+		client.from('company_key_seal').select('recipient', { count: 'exact', head: true }).eq('company_id', companyID).not('sealed', 'is', null)
+	]);
+	if (sealed.error) throw new Error(`company key seals of ${companyID}: ${sealed.error.message}`);
+	return !boxes.some((box) => holdsCompanyKey(box, keyring)) && (sealed.count ?? 0) > 0;
 }
 
 export type BoxSession = {
@@ -726,7 +768,8 @@ export type BoxSession = {
 	sealingKey: string;
 	sealedCompanyKey: SealedSecret | null;
 	sealedModelKey: HeldModelKey | null;
-	boxesAwaitingCompanyKey: AwaitingBox[];
+	awaitingCompanyKey: string[];
+	awaitsAnAdministrator: boolean;
 	keepsBackups: boolean;
 	takeOver: TakeOver;
 	move: MoveForBox | null;
@@ -758,7 +801,8 @@ export async function boxSessionFor(
 		sealingKey: keyring.sealingKey,
 		sealedCompanyKey: box.sealedCompanyKey,
 		sealedModelKey: holdsKey ? keyring.sealedModelKey : null,
-		boxesAwaitingCompanyKey: holdsKey ? await boxesAwaitingCompanyKey(client, box.companyID) : [],
+		awaitingCompanyKey: holdsKey ? await awaitingCompanyKeyOf(client, box.companyID, keyring) : [],
+		awaitsAnAdministrator: !holdsKey && (await awaitsAnAdministrator(client, box.companyID, keyring)),
 		keepsBackups: await companyKeepsABackup(client, box.companyID),
 		takeOver: await takeOverOf(client, box.companyID),
 		move,

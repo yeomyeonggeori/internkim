@@ -35,18 +35,19 @@ const (
 )
 
 type Session struct {
-	Configuration           Configuration   `json:"configuration"`
-	Session                 HostSession     `json:"session"`
-	Role                    Role            `json:"role"`
-	SealingKey              string          `json:"sealingKey"`
-	SealedCompanyKey        *SealedSecret   `json:"sealedCompanyKey"`
-	SealedModelKey          *SealedModelKey `json:"sealedModelKey"`
-	BoxesAwaitingCompanyKey []AwaitingBox   `json:"boxesAwaitingCompanyKey"`
-	KeepsBackups            bool            `json:"keepsBackups"`
-	TakeOver                TakeOverPolicy  `json:"takeOver"`
-	ServiceLapsesInSeconds  *int            `json:"serviceLapsesInSeconds"`
-	TargetVersion           string          `json:"targetVersion"`
-	Move                    *Move           `json:"move"`
+	Configuration          Configuration   `json:"configuration"`
+	Session                HostSession     `json:"session"`
+	Role                   Role            `json:"role"`
+	SealingKey             string          `json:"sealingKey"`
+	SealedCompanyKey       *SealedSecret   `json:"sealedCompanyKey"`
+	SealedModelKey         *SealedModelKey `json:"sealedModelKey"`
+	AwaitingCompanyKey     []string        `json:"awaitingCompanyKey"`
+	AwaitsAnAdministrator  bool            `json:"awaitsAnAdministrator"`
+	KeepsBackups           bool            `json:"keepsBackups"`
+	TakeOver               TakeOverPolicy  `json:"takeOver"`
+	ServiceLapsesInSeconds *int            `json:"serviceLapsesInSeconds"`
+	TargetVersion          string          `json:"targetVersion"`
+	Move                   *Move           `json:"move"`
 }
 
 type BoxShortOfRelease struct {
@@ -177,8 +178,8 @@ func (client Client) AimStandbyBoxesAt(ctx context.Context, identity Identity, t
 	return answer.StandbyBoxesShortOfIt, nil
 }
 
-func (client Client) HandOnCompanyKey(ctx context.Context, identity Identity, sealed []SealedCompanyKey) error {
-	body, errorValue := json.Marshal(map[string][]SealedCompanyKey{"sealedKeys": sealed})
+func (client Client) HandOnCompanyKey(ctx context.Context, identity Identity, sealed []SealedSecret) error {
+	body, errorValue := json.Marshal(map[string][]SealedSecret{"sealedKeys": sealed})
 	if errorValue != nil {
 		return errorValue
 	}

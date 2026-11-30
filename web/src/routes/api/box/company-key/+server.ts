@@ -1,13 +1,13 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { boxKeySchema, sealedSecretSchema } from '$lib/company/box';
+import { sealedSecretSchema } from '$lib/company/box';
 import { bearerTokenOf, environmentOfPlatform } from '$lib/server/agent-request';
 import { boxKeyOfAssertion, boxOfPublicKey, BoxRefused, keepSealedCompanyKeys } from '$lib/server/box';
 import { controlPlane, planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 
 const handedOnKeysSchema = z.object({
-	sealedKeys: z.array(z.object({ publicKey: boxKeySchema, sealed: sealedSecretSchema }).strict()).min(1).max(64)
+	sealedKeys: z.array(sealedSecretSchema).min(1).max(64)
 }).strict();
 
 export const POST: RequestHandler = async ({ request, platform }) => {
@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	if (!holder) error(404, 'this box belongs to no company yet');
 
 	const handedOn = handedOnKeysSchema.safeParse(await request.json().catch(() => null));
-	if (!handedOn.success) error(400, 'name each waiting box by its public key with the company key sealed to it');
+	if (!handedOn.success) error(400, 'hand on the company key sealed to each key waiting for it');
 
 	try {
 		await keepSealedCompanyKeys(client, holder, handedOn.data.sealedKeys);

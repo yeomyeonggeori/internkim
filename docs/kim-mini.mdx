@@ -185,6 +185,16 @@ own key, and a box that already holds the company key seals it to the newcomer a
 its next check, within five minutes. Until then the setup page says the new box
 is receiving the key.
 
+An administrator can also keep the company key with a passkey on the setup page.
+The browser derives a key pair from the passkey's PRF output and the record keeps
+only its public half. A box that holds the company key seals the key to that half,
+so the hosted service stores a seal it cannot open. Each administrator keeps a seal
+of their own. When every box is lost, a fresh box from the same install line,
+connected in place of the rest, keeps the company key the seals hold and waits for
+an admin to unseal it. The administrator unseals it with the same passkey in the
+browser, which seals it to the fresh box's encryption key, and the box restores the
+company from the hosted service.
+
 Every fifteen minutes the service box takes a snapshot of everything a backup
 holds and keeps it in the hosted service, sealed to the company key, where any
 of the company's boxes can open it and nothing else can. A snapshot is cut into
