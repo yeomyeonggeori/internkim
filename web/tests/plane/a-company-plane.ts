@@ -73,6 +73,7 @@ type CapabilitydPlaneArguments = {
 	admindSocketPath: string;
 	relayURL: string;
 	centralPlaneURL: string;
+	centralPlaneAppURL: string;
 	modelRouteListenAddress: string;
 };
 
@@ -136,6 +137,7 @@ export function capabilitydArgumentsForPlane(argumentsForPlane: CapabilitydPlane
 			'--file-read-python': argumentsForPlane.fileReadPythonPath,
 			'--relay-url': argumentsForPlane.relayURL,
 			'--central-plane-url': argumentsForPlane.centralPlaneURL,
+			'--central-plane-app-url': argumentsForPlane.centralPlaneAppURL,
 			'--model-route-listen': argumentsForPlane.modelRouteListenAddress
 		}
 	);
@@ -533,6 +535,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 						admindSocketPath: requesterSocketPath,
 						relayURL: `http://127.0.0.1:${arrivalsPort}`,
 						centralPlaneURL: projectURL,
+						centralPlaneAppURL: environmentValue('INTERNKIM_APP_URL'),
 						modelRouteListenAddress
 					})
 				],

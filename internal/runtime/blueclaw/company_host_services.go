@@ -307,6 +307,7 @@ func companyHostCapabilityService(layout CompanyHostLayout) CompanyHostService {
 			"--file-read-python", layout.DocumentPythonPath(),
 			"--relay-url", CompanyHostRelayLocalURL,
 			"--central-plane-url", "${SUPABASE_URL}",
+			"--central-plane-app-url", "${INTERNKIM_APP_URL}",
 			"--model-route-listen", CompanyHostModelRouteListenAddress,
 		},
 		Environment:           companyHostCommonEnvironment(),
