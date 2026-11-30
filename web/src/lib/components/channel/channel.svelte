@@ -163,7 +163,7 @@
 	});
 	const threadFileDrag = new ConversationFileDrag({
 		onFiles: (files) => void threadComposer?.attach(files),
-		isDisabled: () => false
+		isDisabled: () => threadCapture.isCapturing
 	});
 	let loadFailed = $state(false);
 	let hasLoadedOnce = $state(false);
@@ -270,6 +270,18 @@
 	const threadReplies = $derived(
 		openThreadRoot ? (repliesByRoot.get(openThreadRoot.id) ?? []) : []
 	);
+
+	const threadCapture = createMessageCapture(() =>
+		openThreadRoot ? [openThreadRoot, ...threadReplies].map((message) => message.id) : []
+	);
+
+	const openThreadRootID = $derived(openThreadRoot?.id);
+
+	$effect(() => {
+		void channelId;
+		void openThreadRootID;
+		untrack(() => threadCapture.end());
+	});
 
 	const threadTimeline = $derived(
 		openThreadRoot ? datedTimeline([standaloneGroup(openThreadRoot), ...groupConsecutiveMessages(threadReplies)]) : []
@@ -889,7 +901,7 @@
 		onCopy={(wanted) => messageActions.copy(wanted)}
 		onDelete={() => messageActions.askToDelete(message)}
 		onReact={(glyph) => messageActions.reactWith(message, glyph)}
-		onCapture={isInTimeline ? capture.begin : undefined}
+		onCapture={isInTimeline ? capture.begin : threadCapture.begin}
 	>
 		{#snippet avatar()}
 			{@render senderAvatar(message.sender)}
@@ -967,6 +979,7 @@
 			bind:this={threadScroller}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
+			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
 			class="@container/conversation flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-y-auto px-4 py-8"
 		>
 			{#if openThreadRoot}
@@ -975,14 +988,28 @@
 				{@render timelineRows(reversedThreadTimeline, false)}
 			{/if}
 		</div>
-		<div class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
-			<JumpToLatestButton
-				isVisible={threadAnchor.isAwayFromLatest}
-				label={jumpToLatestLabel(threadAnchor.unseenCount, text)}
-				onclick={scrollThreadToBottom}
-			/>
-		</div>
+		{#if threadCapture.isCapturing}
+			<MessageCaptureOverlay scroller={threadScroller} firstID={threadCapture.firstID} lastID={threadCapture.lastID} />
+		{:else}
+			<div class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+				<JumpToLatestButton
+					isVisible={threadAnchor.isAwayFromLatest}
+					label={jumpToLatestLabel(threadAnchor.unseenCount, text)}
+					onclick={scrollThreadToBottom}
+				/>
+			</div>
+		{/if}
 	</div>
+	{#if threadCapture.isCapturing}
+		<MessageCaptureBar
+			scroller={threadScroller}
+			chosenIDs={threadCapture.chosenIDs}
+			onClearChoice={threadCapture.clearChoice}
+			onCancel={threadCapture.end}
+			onDone={threadCapture.end}
+		/>
+	{/if}
+	<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
 	{#key cacheGeneration}<ChannelComposer
 		bind:this={threadComposer}
 		bind:isSending={isThreadSending}
@@ -992,7 +1019,9 @@
 		{isGroup}
 		onSend={sendThreadReply}
 		onTyping={() => typing.announce(openThreadRoot?.id)}
+		onCapture={threadCapture.begin}
 	/>{/key}
+	</div>
 	</div>
 {/snippet}
 
