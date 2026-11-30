@@ -1,18 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { desktopWidth, phoneWidth } from '../support/screen-widths';
-import { openLightboxPicture } from './lightbox-picture';
-
-async function spreadTwoFingers(page: Page, center: { x: number; y: number }, fromGap: number, toGap: number) {
-	const session = await page.context().newCDPSession(page);
-	const fingersAt = (gap: number) => [{ x: center.x, y: center.y - gap / 2, id: 1 }, { x: center.x, y: center.y + gap / 2, id: 2 }];
-	await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingersAt(fromGap) });
-	const steps = 10;
-	for (let index = 1; index <= steps; index += 1) {
-		await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingersAt(fromGap + ((toGap - fromGap) * index) / steps) });
-		await page.waitForTimeout(30);
-	}
-	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
+import { openLightboxPicture, spreadTwoFingers } from './lightbox-picture';
 
 test.describe('on a desktop', () => {
 	test.use({ locale: 'ko-KR', viewport: { width: desktopWidth, height: 900 } });

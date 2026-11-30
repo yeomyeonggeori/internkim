@@ -29,6 +29,7 @@
 	import DownloadIndicator from '$lib/files/download-indicator.svelte';
 	import ChannelVideoPlayer from './channel-video-player.svelte';
 	import { dragsToDismiss, LightboxDragDismiss } from './lightbox-drag-dismiss.svelte';
+	import { LightboxPan, pansWhenZoomed } from './lightbox-pan.svelte';
 	import LightboxPictureMenu from './lightbox-picture-menu.svelte';
 	import { pinchesToZoom } from './lightbox-pinch-zoom';
 	import { forgetOpenedPicture, isPictureOpenInHistory, rememberOpenedPicture } from './picture-history';
@@ -49,11 +50,17 @@
 		onDismiss: () => (view = null),
 		isDisabled: () => zoomPercent !== smallestZoomPercent
 	});
+	const pan = new LightboxPan({
+		isEnabled: () => zoomPercent !== smallestZoomPercent,
+		scale: () => zoomPercent / 100
+	});
+	const zoomStepNearest = $derived(Math.round(zoomPercent / zoomStepPercent) * zoomStepPercent);
 
 	$effect(() => {
 		if (view) return;
 		zoomPercent = smallestZoomPercent;
 		drag.reset();
+		pan.reset();
 	});
 
 	let isRememberedInHistory = false;
@@ -78,11 +85,13 @@
 		if (!view || view.items.length < 2) return;
 		const count = view.items.length;
 		zoomPercent = smallestZoomPercent;
+		pan.reset();
 		view = { items: view.items, index: (view.index + delta + count) % count };
 	}
 
 	function zoomTo(percent: number) {
 		zoomPercent = Math.min(largestZoomPercent, Math.max(smallestZoomPercent, percent));
+		if (zoomPercent === smallestZoomPercent) pan.reset();
 	}
 
 	function zoomBy(deltaPercent: number) {
@@ -109,7 +118,7 @@
 	}
 
 	function handleTouchEnd(event: TouchEvent) {
-		if (touchHadSeveralFingers) return;
+		if (touchHadSeveralFingers || zoomPercent !== smallestZoomPercent) return;
 		const deltaX = (event.changedTouches[0]?.clientX ?? 0) - touchStartX;
 		const deltaY = (event.changedTouches[0]?.clientY ?? 0) - touchStartY;
 		if (Math.abs(deltaX) < 40 || Math.abs(deltaX) < Math.abs(deltaY)) return;
@@ -145,6 +154,7 @@
 		ontouchstart={handleTouchStart}
 		ontouchend={handleTouchEnd}
 		use:dragsToDismiss={drag}
+		use:pansWhenZoomed={pan}
 		use:pinchesToZoom={{ isEnabled: () => currentItem.kind === 'image', zoomPercent: () => zoomPercent, zoomTo }}
 	>
 		<button
@@ -178,8 +188,13 @@
 			{:else}
 				<LightboxPictureMenu source={shown} filename={currentItem.filename} identity={currentItem.identity}>
 					<div
-						class={['z-10', !drag.isDragging && 'transition-transform']}
-						style:transform={`translateY(${drag.offset}px) scale(${zoomPercent / 100})`}
+						class={[
+							'z-10',
+							!drag.isDragging && !pan.isPanning && 'transition-transform',
+							zoomPercent !== smallestZoomPercent && (pan.isPanning ? 'cursor-grabbing' : 'cursor-grab')
+						]}
+						style:transform={`translate(${pan.offset.x}px, ${drag.offset + pan.offset.y}px) scale(${zoomPercent / 100})`}
+						data-lightbox-picture
 					>
 						<LoadingImage
 							src={shown}
@@ -221,7 +236,8 @@
 					</button>
 					<Slider
 						type="single"
-						bind:value={zoomPercent}
+						value={zoomStepNearest}
+						onValueChange={zoomTo}
 						min={smallestZoomPercent}
 						max={largestZoomPercent}
 						step={zoomStepPercent}
