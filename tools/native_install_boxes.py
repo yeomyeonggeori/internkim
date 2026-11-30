@@ -69,6 +69,18 @@ MESSAGES_MOVED = "every acknowledged message is in the messenger of the box the 
 OLD_BOX_COMMITS_REFUSED = "the box the company moved from has its database commits refused"
 OLD_BOX_STORE_WRITES_REFUSED = "the box the company moved from has its writes to the store refused"
 
+LINE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box loses its line"
+STOOD_DOWN_BEFORE_ANOTHER_SERVED = "the service box that lost its line runs no company service once the record names another box"
+AFTER_THE_LINE_WENT = (
+    "a standby takes the company over by itself within five minutes of the service box losing its line",
+    "the box that took over from the one that lost its line runs every company service",
+    "every acknowledged database commit is on the box that took over from the one that lost its line",
+    "every acknowledged file write is on the box that took over from the one that lost its line",
+    "every acknowledged message is in the messenger of the box that took over from the one that lost its line",
+    "a member's message to the box that took over from the one that lost its line is answered",
+)
+LINE_BACK_STANDS_BY = "the box that lost its line stands by once its line is back"
+
 STORE_LINK_LIMITED = "every box reaches the store through a link limited to 100 Mbit"
 HALF_HELD_IS_FASTER = "a standby holding its share takes over sooner than an empty box restoring from the store"
 
@@ -174,6 +186,10 @@ OBSERVATIONS = (
     TWO_AT_ONCE_WRITERS_ACKNOWLEDGED,
     *AFTER_TWO_DIED_AT_ONCE,
     BACK_AFTER_TWO_DIED,
+    LINE_WRITERS_ACKNOWLEDGED,
+    STOOD_DOWN_BEFORE_ANOTHER_SERVED,
+    *AFTER_THE_LINE_WENT,
+    LINE_BACK_STANDS_BY,
     STORE_LINK_LIMITED,
     HALF_HELD_IS_FASTER,
     SEEDING_WRITERS_ACKNOWLEDGED,
