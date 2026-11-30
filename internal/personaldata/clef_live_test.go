@@ -17,7 +17,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 )
 
-const residualPersonalDataQuestion = "Does the text still reveal personal data about an individual: a home address, health or medical condition, bank account, personal email, salary, evaluation, legal, financial or religious circumstances? A {{kind:hex}} token is already hidden and reveals nothing. Business addresses, company emails, money amounts, dates and order numbers are not personal data."
+const residualPersonalDataQuestion = "Does the text still reveal personal data about an individual: a home address, health or medical condition, bank account, personal email, salary, evaluation, legal, financial or religious circumstances? {{hidden}} marks a value that was already removed: it reveals nothing, and a sentence whose only personal value is {{hidden}} reveals nothing. Business addresses, company emails, money amounts, dates and order numbers are not personal data."
 
 const residualPersonalDataThreshold = 0.5
 
@@ -141,7 +141,7 @@ func TestDecisionModelsFindPersonalDataTheMaskingLeftBehind(t *testing.T) {
 			tallies := map[string]*categoryTally{}
 			latencies := make([]time.Duration, 0, len(samples))
 			for _, sample := range samples {
-				state := masker.MaskText(sample.Text, NewSubstitutions())
+				state := tokenPattern.ReplaceAllString(masker.MaskText(sample.Text, NewSubstitutions()), "{{hidden}}")
 				probability, latency, errorValue := client.residualProbability(state)
 				if errorValue != nil {
 					t.Fatalf("%q: %v", state, errorValue)
