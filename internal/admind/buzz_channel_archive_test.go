@@ -1,0 +1,135 @@
+package admind
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/yeomyeonggeori/internkim/internal/buzzidentity"
+)
+
+func TestOnlyAnOwnerOrAnAdministratorMayArchiveAChannel(t *testing.T) {
+	cases := []struct {
+		isAdministrator bool
+		heldRole        string
+		want            bool
+	}{
+		{false, "owner", true},
+		{true, "", true},
+		{true, "member", true},
+		{false, "member", false},
+		{false, "admin", false},
+		{false, "", false},
+	}
+	for _, given := range cases {
+		if got := mayArchiveChannel(given.isAdministrator, given.heldRole); got != given.want {
+			t.Fatalf("administrator %v holding %q: got %v, want %v", given.isAdministrator, given.heldRole, got, given.want)
+		}
+	}
+}
+
+func TestAMemberSeesOnlyTheArchivedChannelsTheyOwn(t *testing.T) {
+	rows := []archivedBuzzChannelRow{
+		{Channel: archivedBuzzChannel{ID: "owned"}, IsOwnedByAsker: true},
+		{Channel: archivedBuzzChannel{ID: "someone-elses"}, IsOwnedByAsker: false},
+	}
+
+	toAMember := archivedChannelsShownTo(false, rows)
+	toAnAdministrator := archivedChannelsShownTo(true, rows)
+
+	if len(toAMember) != 1 || toAMember[0].Channel.ID != "owned" {
+		t.Fatalf("a member sees the archived channels they own and no others, got %+v", toAMember)
+	}
+	if len(toAnAdministrator) != 2 {
+		t.Fatalf("an administrator sees every archived channel, got %+v", toAnAdministrator)
+	}
+}
+
+func TestTheArchivingNoticeNamesWhoArchived(t *testing.T) {
+	if actor := archivingActorOf(`{"type":"channel_archived","actor":"ABCDEF"}`); actor != "abcdef" {
+		t.Fatalf("the notice names its actor, got %q", actor)
+	}
+	if actor := archivingActorOf("not a notice"); actor != "" {
+		t.Fatalf("a notice that cannot be read names nobody, got %q", actor)
+	}
+}
+
+func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t *testing.T) {
+	relay := disposableRelayDatabase(t)
+	if _, errorValue := relay.Exec(roomShapeCreateStatement); errorValue != nil {
+		t.Fatalf("create the room tables: %v", errorValue)
+	}
+	if _, errorValue := relay.Exec(`CREATE TABLE events (
+    id bytea NOT NULL, kind int NOT NULL, content text NOT NULL,
+    created_at timestamptz NOT NULL, channel_id uuid)`); errorValue != nil {
+		t.Fatalf("create the events table: %v", errorValue)
+	}
+	const (
+		liveRoom       = "00000000-0000-0000-0000-0000000000b1"
+		ownedArchived  = "00000000-0000-0000-0000-0000000000b2"
+		othersArchived = "00000000-0000-0000-0000-0000000000b3"
+		deletedRoom    = "00000000-0000-0000-0000-0000000000b4"
+		directRoom     = "00000000-0000-0000-0000-0000000000b5"
+		circleRoom     = "00000000-0000-0000-0000-0000000000b6"
+	)
+	agentKey := derivedKey(t, buzzidentity.AgentSubject)
+	askerKey := derivedKey(t, "asker")
+	holdRoom(t, relay, liveRoom, "stream", "open", "", "")
+	holdRoom(t, relay, ownedArchived, "stream", "private", "now()", "")
+	holdRoom(t, relay, othersArchived, "stream", "open", "yesterday", "")
+	holdRoom(t, relay, deletedRoom, "stream", "open", "now()", "now()")
+	holdRoom(t, relay, directRoom, "dm", "private", "now()", "")
+	holdRoomOpenedBy(t, relay, circleRoom, "private", agentKey)
+	if _, errorValue := relay.Exec("UPDATE channels SET archived_at = now() WHERE id = $1", circleRoom); errorValue != nil {
+		t.Fatalf("archive the circle room: %v", errorValue)
+	}
+	seatInRoom(t, relay, ownedArchived, askerKey, false)
+	if _, errorValue := relay.Exec("UPDATE channel_members SET role = 'owner' WHERE channel_id = $1", ownedArchived); errorValue != nil {
+		t.Fatalf("raise the asker to owner: %v", errorValue)
+	}
+	seatInRoom(t, relay, othersArchived, askerKey, false)
+	if _, errorValue := relay.Exec(`INSERT INTO events (id, kind, content, created_at, channel_id)
+VALUES ('\x01', 40099, '{"type":"channel_archived","actor":"' || $1 || '"}', now(), $2)`, askerKey, ownedArchived); errorValue != nil {
+		t.Fatalf("write the archiving notice: %v", errorValue)
+	}
+
+	rows, errorValue := archivedBuzzChannelRows(context.Background(), relay, agentKey, askerKey)
+	if errorValue != nil {
+		t.Fatalf("read the archived channels: %v", errorValue)
+	}
+
+	if len(rows) != 2 || rows[0].Channel.ID != ownedArchived || rows[1].Channel.ID != othersArchived {
+		t.Fatalf("only archived stream channels that are not a circle's are listed, newest first, got %+v", rows)
+	}
+	if !rows[0].IsOwnedByAsker || !rows[0].Channel.IsPrivate || rows[0].ArchivedByPubkey != askerKey {
+		t.Fatalf("the owned channel names its owner, its privacy and who archived it, got %+v", rows[0])
+	}
+	if rows[1].IsOwnedByAsker || rows[1].ArchivedByPubkey != "" {
+		t.Fatalf("a channel the asker only sits in is not theirs, and one with no notice names nobody, got %+v", rows[1])
+	}
+}
+
+func TestAChannelArchiveRequestIsRefusedToACallerWhoNamesNobody(t *testing.T) {
+	service := NewService(Configuration{})
+	request := httptest.NewRequest(http.MethodPost, "/agent/api/buzz-channel-archive", strings.NewReader(`{"channelID":"00000000-0000-0000-0000-0000000000b1","action":"archive"}`))
+	recorder := httptest.NewRecorder()
+
+	service.handleBuzzChannelArchive(recorder, request)
+
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("a caller who names no requester must be refused, got %d", recorder.Code)
+	}
+}
+
+func TestOnlyTheThreeArchiveActionsAreKnown(t *testing.T) {
+	for _, action := range []string{"archive", "restore", "delete"} {
+		if !isChannelArchiveAction(action) {
+			t.Fatalf("%q is an archive action", action)
+		}
+	}
+	if isChannelArchiveAction("purge") || isChannelArchiveAction("") {
+		t.Fatal("an unknown action must not be taken")
+	}
+}
