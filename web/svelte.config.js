@@ -17,7 +17,7 @@ const config = {
 	kit: {
 		adapter: isBoard
 			? adapterStatic({ pages: '../build/board-ui', assets: '../build/board-ui', fallback: 'index.html' })
-			: adapterCloudflare(),
+			: adapterCloudflare({ platformProxy: { remoteBindings: false } }),
 		paths: { relative: false },
 		...(process.env.INTERNKIM_WEB_REVISION ? { version: { name: process.env.INTERNKIM_WEB_REVISION } } : {})
 	}
