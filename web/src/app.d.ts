@@ -1,4 +1,6 @@
 /// <reference lib="dom.asynciterable" />
+import type { WorkersAI } from '$lib/server/residual-personal-data';
+
 declare global {
 	namespace App {
 		interface PageState {
@@ -10,6 +12,7 @@ declare global {
 			context?: Pick<ExecutionContext, 'waitUntil'>;
 			env: {
 				CLOUDFLARE_DOMAIN: string;
+				AI?: WorkersAI;
 			};
 		}
 	}
