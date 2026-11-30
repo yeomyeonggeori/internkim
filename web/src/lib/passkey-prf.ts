@@ -36,7 +36,16 @@ export function registeredPasskeyCredential(): string | null {
 	return window.localStorage.getItem(CREDENTIAL_STORAGE_KEY);
 }
 
-export async function registerPasskey(email: string, displayName: string): Promise<string> {
+export async function registerPasskeyOutput(email: string, displayName: string, salt: Uint8Array): Promise<PasskeyOutput> {
+	const credential = await createPasskey(email, displayName, salt);
+	const credentialID = bytesToBase64url(new Uint8Array(credential.rawId));
+	window.localStorage.setItem(CREDENTIAL_STORAGE_KEY, credentialID);
+	const output = prfOutputOf(credential);
+	if (output) return { output, credentialID };
+	return derivePasskeyOutput(salt, credentialID);
+}
+
+async function createPasskey(email: string, displayName: string, salt: Uint8Array): Promise<PublicKeyCredential> {
 	const challenge = crypto.getRandomValues(new Uint8Array(32));
 	const credential = (await navigator.credentials.create({
 		publicKey: {
@@ -48,19 +57,24 @@ export async function registerPasskey(email: string, displayName: string): Promi
 				{ type: "public-key", alg: -257 },
 			],
 			authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
-			extensions: { prf: {} } as AuthenticationExtensionsClientInputs & PrfExtensionInput,
+			extensions: { prf: { eval: { first: salt as BufferSource } } } as AuthenticationExtensionsClientInputs & PrfExtensionInput,
 		},
 	})) as PublicKeyCredential | null;
 	if (!credential) throw new Error("passkey registration was cancelled");
-	const credentialID = bytesToBase64url(new Uint8Array(credential.rawId));
-	window.localStorage.setItem(CREDENTIAL_STORAGE_KEY, credentialID);
-	return credentialID;
+	return credential;
+}
+
+// WebAuthn Level 3 [[DiscoverFromExternalSource]] refuses with NotAllowedError while the document lacks focus.
+async function documentFocus(): Promise<void> {
+	if (document.hasFocus()) return;
+	await new Promise((resolve) => window.addEventListener("focus", resolve, { once: true }));
 }
 
 async function assertPasskey(salt: Uint8Array, credentialID: string | null): Promise<PublicKeyCredential> {
 	const allowCredentials = credentialID
 		? [{ id: base64urlToBytes(credentialID) as BufferSource, type: "public-key" as const }]
 		: [];
+	await documentFocus();
 	const assertion = (await navigator.credentials.get({
 		publicKey: {
 			challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -74,11 +88,16 @@ async function assertPasskey(salt: Uint8Array, credentialID: string | null): Pro
 	return assertion;
 }
 
-function passkeyPrfOutput(assertion: PublicKeyCredential): Uint8Array {
-	const results = assertion.getClientExtensionResults() as PrfExtensionOutput;
+function prfOutputOf(credential: PublicKeyCredential): Uint8Array | null {
+	const results = credential.getClientExtensionResults() as PrfExtensionOutput;
 	const first = results.prf?.results?.first;
-	if (!first) throw new Error("this authenticator does not support the PRF extension");
-	return new Uint8Array(first);
+	return first ? new Uint8Array(first) : null;
+}
+
+function passkeyPrfOutput(assertion: PublicKeyCredential): Uint8Array {
+	const output = prfOutputOf(assertion);
+	if (!output) throw new Error("this authenticator does not support the PRF extension");
+	return output;
 }
 
 export async function derivePasskeyOutput(salt: Uint8Array, credentialID = registeredPasskeyCredential()): Promise<PasskeyOutput> {
