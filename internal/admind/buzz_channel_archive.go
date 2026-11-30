@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/buzzidentity"
+	"github.com/yeomyeonggeori/internkim/internal/relaypublish"
 )
 
 const (
@@ -25,13 +26,15 @@ WHERE c.id = $1::uuid AND c.channel_type = 'stream' AND c.deleted_at IS NULL
 
 const archivedChannelsQuery = `
 SELECT c.id::text, c.name, c.visibility = 'private', c.archived_at,
-  COALESCE((SELECT e.content FROM events e
-            WHERE e.kind = 40099 AND e.channel_id = c.id AND e.content LIKE '%"channel_archived"%'
-            ORDER BY e.created_at DESC LIMIT 1), ''),
+  COALESCE(archiving.signer, ''), COALESCE(archiving.tags, '[]'),
   EXISTS (SELECT 1 FROM channel_members m
           WHERE m.channel_id = c.id AND m.removed_at IS NULL
             AND m.role::text = 'owner' AND m.pubkey = decode($2, 'hex'))
 FROM channels c
+LEFT JOIN LATERAL (
+  SELECT encode(e.pubkey, 'hex') AS signer, e.tags::text AS tags FROM events e
+  WHERE e.kind = 9002 AND e.channel_id = c.id AND e.tags @> '[["archived","true"]]'::jsonb
+  ORDER BY e.created_at DESC LIMIT 1) archiving ON true
 WHERE c.archived_at IS NOT NULL AND c.deleted_at IS NULL AND c.channel_type = 'stream'
   AND NOT (c.visibility = 'private' AND c.created_by = decode($1, 'hex'))
 ORDER BY c.archived_at DESC`
@@ -83,14 +86,17 @@ func archivedChannelsShownTo(isAdministrator bool, rows []archivedBuzzChannelRow
 	return shown
 }
 
-func archivingActorOf(noticeContent string) string {
-	var notice struct {
-		Actor string `json:"actor"`
+func archivingActorOf(signerPubkey string, tagsDocument string) string {
+	var tags [][]string
+	if errorValue := json.Unmarshal([]byte(tagsDocument), &tags); errorValue != nil {
+		return signerPubkey
 	}
-	if errorValue := json.Unmarshal([]byte(noticeContent), &notice); errorValue != nil {
-		return ""
+	for _, tag := range tags {
+		if len(tag) >= 2 && tag[0] == relaypublish.ArchiveRequesterTag && strings.TrimSpace(tag[1]) != "" {
+			return strings.ToLower(strings.TrimSpace(tag[1]))
+		}
 	}
-	return strings.ToLower(strings.TrimSpace(notice.Actor))
+	return signerPubkey
 }
 
 func archivedBuzzChannelRows(ctx context.Context, relay *sql.DB, agentPubkey string, askerPubkey string) ([]archivedBuzzChannelRow, error) {
@@ -103,12 +109,12 @@ func archivedBuzzChannelRows(ctx context.Context, relay *sql.DB, agentPubkey str
 	for rows.Next() {
 		var row archivedBuzzChannelRow
 		var archivedAt time.Time
-		var noticeContent string
-		if errorValue := rows.Scan(&row.Channel.ID, &row.Channel.Name, &row.Channel.IsPrivate, &archivedAt, &noticeContent, &row.IsOwnedByAsker); errorValue != nil {
+		var signerPubkey, tagsDocument string
+		if errorValue := rows.Scan(&row.Channel.ID, &row.Channel.Name, &row.Channel.IsPrivate, &archivedAt, &signerPubkey, &tagsDocument, &row.IsOwnedByAsker); errorValue != nil {
 			return nil, errorValue
 		}
 		row.Channel.ArchivedAt = archivedAt.UTC().Format(time.RFC3339)
-		row.ArchivedByPubkey = archivingActorOf(noticeContent)
+		row.ArchivedByPubkey = archivingActorOf(signerPubkey, tagsDocument)
 		archived = append(archived, row)
 	}
 	return archived, rows.Err()
@@ -192,7 +198,20 @@ func (service *Service) channelArchiveSigner(ctx context.Context, heldRoles map[
 	if heldRoles[asker.Pubkey] == buzzChannelOwnerRole {
 		return asker.Secret
 	}
-	return service.ownerSecretFor(ctx, heldRoles)
+	seed := service.buzzKeySeed()
+	roomActorSecret := service.buzzRoomActorSecret(ctx, heldRoles, seed)
+	return signerAmongThoseInTheRoom(heldRoles, roomActorSecret, service.ownerSecretFor(ctx, heldRoles))
+}
+
+func signerAmongThoseInTheRoom(heldRoles map[string]string, roomActorSecret string, ownerSecret string) string {
+	roomActorPubkey, errorValue := buzzPublicKey(roomActorSecret)
+	if errorValue != nil {
+		return ownerSecret
+	}
+	if heldRoles[roomActorPubkey] == buzzChannelOwnerRole || (ownerSecret == "" && isElevatedBuzzRole(heldRoles[roomActorPubkey])) {
+		return roomActorSecret
+	}
+	return ownerSecret
 }
 
 func (service *Service) changeChannelArchive(ctx context.Context, requesterEmail string, channelID string, action string) error {
@@ -233,16 +252,16 @@ func (service *Service) changeChannelArchive(ctx context.Context, requesterEmail
 	if signerSecret == "" {
 		return refuseChannelArchive(http.StatusConflict, "this device can sign as no owner of the channel")
 	}
-	return service.publishChannelArchiveChange(ctx, signerSecret, channelID, action)
+	return service.publishChannelArchiveChange(ctx, signerSecret, channelID, action, asker.Pubkey)
 }
 
-func (service *Service) publishChannelArchiveChange(ctx context.Context, signerSecret string, channelID string, action string) error {
+func (service *Service) publishChannelArchiveChange(ctx context.Context, signerSecret string, channelID string, action string, askerPubkey string) error {
 	publisher, errorValue := service.connectToTheRelayOnceItAnswers(ctx, signerSecret)
 	if errorValue != nil {
 		return refuseChannelArchive(http.StatusBadGateway, "the relay would not take a connection: "+errorValue.Error())
 	}
 	defer publisher.Close()
-	errorValue = publisher.SetChannelArchived(ctx, signerSecret, channelID, action == channelArchiveActionArchive)
+	errorValue = publisher.SetChannelArchived(ctx, signerSecret, channelID, action == channelArchiveActionArchive, askerPubkey)
 	if errorValue == nil && action == channelArchiveActionDelete {
 		errorValue = publisher.DeleteChannel(ctx, signerSecret, channelID)
 	}

@@ -47,12 +47,33 @@ func TestAMemberSeesOnlyTheArchivedChannelsTheyOwn(t *testing.T) {
 	}
 }
 
-func TestTheArchivingNoticeNamesWhoArchived(t *testing.T) {
-	if actor := archivingActorOf(`{"type":"channel_archived","actor":"ABCDEF"}`); actor != "abcdef" {
-		t.Fatalf("the notice names its actor, got %q", actor)
+func TestWhoArchivedIsThePersonWhoAskedAndTheSignerWhenNobodyIsNamed(t *testing.T) {
+	if actor := archivingActorOf("signer", `[["h","room"],["archived","true"],["requested_by","ASKER"]]`); actor != "asker" {
+		t.Fatalf("the person who asked is who archived, got %q", actor)
 	}
-	if actor := archivingActorOf("not a notice"); actor != "" {
-		t.Fatalf("a notice that cannot be read names nobody, got %q", actor)
+	if actor := archivingActorOf("signer", `[["h","room"],["archived","true"]]`); actor != "signer" {
+		t.Fatalf("an archiving that names nobody was done by its signer, got %q", actor)
+	}
+	if actor := archivingActorOf("signer", "not tags"); actor != "signer" {
+		t.Fatalf("tags that cannot be read leave the signer, got %q", actor)
+	}
+}
+
+func TestAnAdministratorOutsideTheRoomIsSignedForByAnOwnerInIt(t *testing.T) {
+	agentSecret := buzzidentity.Secret(identityTestSeed, buzzidentity.AgentSubject)
+	agentKey := derivedKey(t, buzzidentity.AgentSubject)
+
+	if signer := signerAmongThoseInTheRoom(map[string]string{agentKey: "owner"}, agentSecret, ""); signer != agentSecret {
+		t.Fatal("a room only the agent owns is signed for by the agent")
+	}
+	if signer := signerAmongThoseInTheRoom(map[string]string{agentKey: "admin", "person": "owner"}, agentSecret, "person-secret"); signer != "person-secret" {
+		t.Fatal("an owner is preferred to an agent that only administers, because only an owner may delete")
+	}
+	if signer := signerAmongThoseInTheRoom(map[string]string{agentKey: "admin"}, agentSecret, ""); signer != agentSecret {
+		t.Fatal("with no owner to sign as, whoever administers the room signs")
+	}
+	if signer := signerAmongThoseInTheRoom(map[string]string{"person": "member"}, agentSecret, ""); signer != "" {
+		t.Fatal("somebody who is not in the room signs nothing")
 	}
 }
 
@@ -62,7 +83,7 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 		t.Fatalf("create the room tables: %v", errorValue)
 	}
 	if _, errorValue := relay.Exec(`CREATE TABLE events (
-    id bytea NOT NULL, kind int NOT NULL, content text NOT NULL,
+    id bytea NOT NULL, pubkey bytea NOT NULL, kind int NOT NULL, tags jsonb NOT NULL,
     created_at timestamptz NOT NULL, channel_id uuid)`); errorValue != nil {
 		t.Fatalf("create the events table: %v", errorValue)
 	}
@@ -90,9 +111,13 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 		t.Fatalf("raise the asker to owner: %v", errorValue)
 	}
 	seatInRoom(t, relay, othersArchived, askerKey, false)
-	if _, errorValue := relay.Exec(`INSERT INTO events (id, kind, content, created_at, channel_id)
-VALUES ('\x01', 40099, '{"type":"channel_archived","actor":"' || $1 || '"}', now(), $2)`, askerKey, ownedArchived); errorValue != nil {
-		t.Fatalf("write the archiving notice: %v", errorValue)
+	signerKey := derivedKey(t, "signer")
+	if _, errorValue := relay.Exec(`INSERT INTO events (id, pubkey, kind, tags, created_at, channel_id) VALUES
+('\x01', decode($1, 'hex'), 9002, jsonb_build_array(jsonb_build_array('archived', 'true'), jsonb_build_array('requested_by', $2::text)), now(), $3),
+('\x02', decode($1, 'hex'), 9002, jsonb_build_array(jsonb_build_array('archived', 'false')), now() + interval '1 second', $3),
+('\x03', decode($1, 'hex'), 9002, jsonb_build_array(jsonb_build_array('archived', 'true')), now(), $4)`,
+		signerKey, askerKey, ownedArchived, othersArchived); errorValue != nil {
+		t.Fatalf("write the archiving events: %v", errorValue)
 	}
 
 	rows, errorValue := archivedBuzzChannelRows(context.Background(), relay, agentKey, askerKey)
@@ -106,8 +131,8 @@ VALUES ('\x01', 40099, '{"type":"channel_archived","actor":"' || $1 || '"}', now
 	if !rows[0].IsOwnedByAsker || !rows[0].Channel.IsPrivate || rows[0].ArchivedByPubkey != askerKey {
 		t.Fatalf("the owned channel names its owner, its privacy and who archived it, got %+v", rows[0])
 	}
-	if rows[1].IsOwnedByAsker || rows[1].ArchivedByPubkey != "" {
-		t.Fatalf("a channel the asker only sits in is not theirs, and one with no notice names nobody, got %+v", rows[1])
+	if rows[1].IsOwnedByAsker || rows[1].ArchivedByPubkey != signerKey {
+		t.Fatalf("a channel the asker only sits in is not theirs, and an archiving that names nobody was done by its signer, got %+v", rows[1])
 	}
 }
 
