@@ -22,6 +22,7 @@
 	import MessengerConversationSearch from './messenger-conversation-search.svelte';
 	import type { ConversationSearchMatch } from '$lib/messenger/channel-over-bridge';
 	import MessengerLeaveChannelDialog from './messenger-leave-channel-dialog.svelte';
+	import MessengerArchiveChannelDialog from './messenger-archive-channel-dialog.svelte';
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
 	import MessengerNewChannelDialog from './messenger-new-channel-dialog.svelte';
 	import MessengerPersonProfile from './messenger-person-profile.svelte';
@@ -179,6 +180,13 @@
 	function leaveChannel(channel: ChannelSummary) {
 		leavingChannel = channel;
 		isLeaveOpen = true;
+	}
+	let isArchiveOpen = $state(false);
+	let archivingChannel = $state<ChannelSummary | null>(null);
+
+	function archiveChannel(channel: ChannelSummary) {
+		archivingChannel = channel;
+		isArchiveOpen = true;
 	}
 	let areChannelMembersExpanded = $state(false);
 	const canManageChannels = isSupabaseConfigured();
@@ -675,6 +683,7 @@
 			{switchMuted}
 			{exportConversation}
 			{leaveChannel}
+			{archiveChannel}
 			hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
 			openNewDirectMessage={openNewDirectMessageFromSheet}
 			openNewChannel={canManageChannels ? openNewChannel : undefined}
@@ -708,6 +717,7 @@
 				{switchMuted}
 				{exportConversation}
 				{leaveChannel}
+				{archiveChannel}
 				hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
 				{openNewDirectMessage}
 				openNewChannel={canManageChannels ? openNewChannel : undefined}
@@ -842,6 +852,8 @@
 
 <MessengerLeaveChannelDialog bind:open={isLeaveOpen} channel={leavingChannel} onLeft={leftChannel} />
 
+<MessengerArchiveChannelDialog bind:open={isArchiveOpen} channel={archivingChannel} onArchived={leftChannel} />
+
 <MessengerPersonProfile bind:open={isPersonProfileOpen} person={profilePerson} onMessage={messagePerson} />
 
 {#if activeConversation?.kind === 'group'}
@@ -852,7 +864,7 @@
 		onMembersChanged={() => refreshConversations('the channel list did not refresh after changing members')}
 		openExport={() => ((isChannelDetailsOpen = false), exportConversation(activeConversation))}
 		openLeave={() => ((isChannelDetailsOpen = false), leaveChannel(activeConversation))}
-		onDeleted={leftChannel}
+		openArchive={() => ((isChannelDetailsOpen = false), archiveChannel(activeConversation))}
 	/>
 {/if}
 <MessengerNewChannelDialog bind:open={isNewChannelOpen} onCreated={showChannel} />

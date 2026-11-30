@@ -45,6 +45,7 @@
 		switchMuted,
 		exportConversation,
 		leaveChannel,
+		archiveChannel,
 		hideDirectMessage,
 		openNewDirectMessage,
 		openNewChannel,
@@ -66,6 +67,7 @@
 		switchMuted: (conversationID: string) => void;
 		exportConversation: (conversation: ChannelSummary) => void;
 		leaveChannel: (channel: ChannelSummary) => void;
+		archiveChannel: (channel: ChannelSummary) => void;
 		hideDirectMessage?: (conversation: ChannelSummary) => void;
 		openNewDirectMessage: () => void;
 		openNewChannel?: () => void;
@@ -127,6 +129,8 @@
 		onSwitchPinned={() => switchPinned(channel)}
 		leaveLabel={text.leaveChannel}
 		onLeave={circleChannels.circleNameOf(channel.id) ? undefined : () => leaveChannel(channel)}
+		archiveLabel={text.archiveChannel}
+		onArchive={channel.myRole === 'owner' && !circleChannels.circleNameOf(channel.id) ? () => archiveChannel(channel) : undefined}
 		itemProps={reorder.rowProps(section, channel.id)}
 		holdMoves={reorder.holdMoves(section, channel.id)}
 	>

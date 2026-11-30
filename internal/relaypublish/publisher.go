@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,10 +15,13 @@ import (
 const (
 	CreateChannelKind = 9007
 	DeleteChannelKind = 9008
-	AddMemberKind     = 9000
-	RemoveMemberKind  = 9001
-	ProfileKind       = 0
-	OpenDirectKind    = 41010
+	EditMetadataKind  = 9002
+
+	ArchiveRequesterTag = "requested_by"
+	AddMemberKind       = 9000
+	RemoveMemberKind    = 9001
+	ProfileKind         = 0
+	OpenDirectKind      = 41010
 )
 
 const (
@@ -179,6 +183,15 @@ func (publisher *Publisher) RemoveMember(ctx context.Context, actorSecretHex, ch
 
 func (publisher *Publisher) DeleteChannel(ctx context.Context, actorSecretHex, channelID string) error {
 	return publisher.signAndPublish(ctx, actorSecretHex, DeleteChannelKind, "", nostr.Tags{nostr.Tag{"h", channelID}})
+}
+
+func (publisher *Publisher) SetChannelArchived(ctx context.Context, actorSecretHex, channelID string, isArchived bool, requesterPubkeyHex string) error {
+	tags := nostr.Tags{
+		nostr.Tag{"h", channelID},
+		nostr.Tag{"archived", strconv.FormatBool(isArchived)},
+		nostr.Tag{ArchiveRequesterTag, strings.ToLower(requesterPubkeyHex)},
+	}
+	return publisher.signAndPublish(ctx, actorSecretHex, EditMetadataKind, "", tags)
 }
 
 func addMemberTags(channelID, memberPubkeyHex, role string) nostr.Tags {

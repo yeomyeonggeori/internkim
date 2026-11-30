@@ -1,10 +1,9 @@
 <script lang="ts">
+	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import DoorOpenIcon from '@lucide/svelte/icons/door-open';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
 	import HashIcon from '@lucide/svelte/icons/hash';
-	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import LockIcon from '@lucide/svelte/icons/lock';
-	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Avatar from '$lib/components/ui/avatar';
 	import { CopyButton } from '$lib/components/ui/copy-button';
 	import * as Item from '$lib/components/ui/item';
@@ -15,9 +14,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { ChannelSummary } from '$lib/components/channel/channel-api';
 	import { displayPersonName } from '$lib/person-name.svelte';
-	import { MessengerRefusal, deleteChannel } from '$lib/messenger/messenger-api';
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
-	import { toast } from 'svelte-sonner';
 	import MessengerChannelMembersSection from './messenger-channel-members-section.svelte';
 	import MessengerChannelOwnersSection from './messenger-channel-owners-section.svelte';
 
@@ -29,7 +26,7 @@
 		onMembersChanged,
 		openExport,
 		openLeave,
-		onDeleted
+		openArchive
 	}: {
 		open?: boolean;
 		membersExpanded?: boolean;
@@ -38,7 +35,7 @@
 		onMembersChanged: () => void;
 		openExport: () => void;
 		openLeave: () => void;
-		onDeleted: (channelID: string) => void;
+		openArchive: () => void;
 	} = $props();
 
 	const text = createPageText(channelText);
@@ -49,31 +46,9 @@
 	const amOwner = $derived(channel.myRole === 'owner');
 	const keepingCircleName = $derived(circleChannels.circleNameOf(channel.id));
 
-	let isConfirmingDelete = $state(false);
-	let isDeleting = $state(false);
-
 	$effect(() => {
 		if (!open) ownersExpanded = false;
 	});
-
-	async function remove() {
-		isDeleting = true;
-		try {
-			await deleteChannel(channel.id);
-			isConfirmingDelete = false;
-			open = false;
-			onDeleted(channel.id);
-		} catch (failure) {
-			isConfirmingDelete = false;
-			if (failure instanceof MessengerRefusal && failure.reason === 'not-owner') {
-				toast.error(text.notChannelOwner);
-			} else {
-				toast.error(failure instanceof Error ? failure.message : text.deleteChannelFailed);
-			}
-		} finally {
-			isDeleting = false;
-		}
-	}
 
 	const shortChannelID = $derived(
 		channel.id.length > 14 ? `${channel.id.slice(0, 8)}…${channel.id.slice(-4)}` : channel.id
@@ -171,14 +146,14 @@
 							{/snippet}
 						</Item.Root>
 					{/if}
-					{#if amOwner}
+					{#if amOwner && !keepingCircleName}
 						<Separator />
 						<Item.Root>
 							{#snippet child({ props })}
-								<button {...props} type="button" onclick={() => (isConfirmingDelete = true)}>
-									<Item.Media variant="icon"><Trash2Icon class="text-destructive" /></Item.Media>
+								<button {...props} type="button" onclick={openArchive}>
+									<Item.Media variant="icon"><ArchiveIcon /></Item.Media>
 									<Item.Content class={actionRowClass}>
-										<Item.Title class="text-destructive">{text.deleteChannel}</Item.Title>
+										<Item.Title>{text.archiveChannel}</Item.Title>
 									</Item.Content>
 								</button>
 							{/snippet}
@@ -189,18 +164,3 @@
 		</div>
 	</Sheet.Content>
 </Sheet.Root>
-
-<AlertDialog.Root bind:open={isConfirmingDelete}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>{text.deleteChannelTitle.replace('{name}', channel.name)}</AlertDialog.Title>
-			<AlertDialog.Description>{text.deleteChannelDescription}</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel disabled={isDeleting}>{text.cancel}</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" disabled={isDeleting} onclick={remove}>
-				{text.delete}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>

@@ -8,6 +8,7 @@ import CodeIcon from '@lucide/svelte/icons/code';
 import CreditCardIcon from '@lucide/svelte/icons/credit-card';
 import GaugeIcon from '@lucide/svelte/icons/gauge';
 import KeyRoundIcon from '@lucide/svelte/icons/key-round';
+import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
 import MonitorIcon from '@lucide/svelte/icons/monitor';
 import SparklesIcon from '@lucide/svelte/icons/sparkles';
 import UserRoundIcon from '@lucide/svelte/icons/user-round';
@@ -19,6 +20,7 @@ export type SettingsSectionID =
 	| 'profile'
 	| 'security'
 	| 'notifications'
+	| 'messenger'
 	| 'my-agent'
 	| 'developer'
 	| 'usage'
@@ -85,6 +87,7 @@ export const settingsSections: SettingsSection[] = [
 	{ id: 'profile', group: 'general', icon: UserRoundIcon, availability: whenSupabaseIsConfigured },
 	{ id: 'security', group: 'general', icon: KeyRoundIcon, availability: always },
 	{ id: 'notifications', group: 'general', icon: BellIcon, availability: always },
+	{ id: 'messenger', group: 'general', icon: MessageCircleIcon, availability: whenSupabaseIsConfigured },
 	{ id: 'my-agent', group: 'general', icon: BotIcon, availability: always },
 	{ id: 'developer', group: 'general', icon: CodeIcon, availability: always },
 	{ id: 'usage', group: 'general', icon: GaugeIcon, availability: whenSubscribed },

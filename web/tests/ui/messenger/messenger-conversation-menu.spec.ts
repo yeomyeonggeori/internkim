@@ -6,6 +6,7 @@ const reader = { id: 'person-reader', email: 'reader@example.com' };
 const conversations = [
 	{ id: 'channel-open', name: '열린 채널', kind: 'group' as const, myRole: 'member' },
 	{ id: 'channel-held', name: '누를 채널', kind: 'group' as const, myRole: 'member' },
+	{ id: 'channel-owned', name: '내 채널', kind: 'group' as const, myRole: 'owner' },
 	{ id: 'dm-held', name: '박예시', kind: 'dm' as const, myRole: 'member' }
 ];
 
@@ -50,6 +51,22 @@ test.describe('on a pointer that can hover', () => {
 		await itemNamed(page, '박예시').click({ button: 'right' });
 		await expect(page.getByRole('menuitem', { name: '이 대화 알림 끄기' })).toBeVisible();
 		await expect(page.getByRole('menuitem', { name: '채널 나가기' })).toHaveCount(0);
+	});
+
+	test('a channel its owner right-clicks offers archiving behind a confirmation and a member is not offered it', async ({ page }) => {
+		await mockDeviceMessenger(page, reader, conversations, []);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/messenger?channel=channel-open');
+
+		await itemNamed(page, '내 채널').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: '아카이브' }).click();
+		await expect(page.getByRole('alertdialog', { name: '내 채널 채널을 아카이브할까요?' })).toBeVisible();
+		await page.getByRole('button', { name: '취소' }).click();
+		await expect(itemNamed(page, '내 채널')).toBeVisible();
+
+		await itemNamed(page, '누를 채널').click({ button: 'right' });
+		await expect(page.getByRole('menuitem', { name: '채널 나가기' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: '아카이브' })).toHaveCount(0);
 	});
 });
 

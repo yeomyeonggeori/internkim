@@ -13,6 +13,7 @@ import {
 	seatAdministratorsInCreatedChannel,
 	seatAdministratorsPath
 } from './channel-administrators';
+import { channelArchivePath, isChannelArchiveCapability, serveChannelArchive, type ChannelArchiveAction } from './channel-archive';
 
 export type Call = {
 	callID?: string;
@@ -275,6 +276,10 @@ async function serveForMember(
 		return { ...(await serveWorkspace(dispatch, capability, body, replyTo)), replyTo };
 	}
 
+	if (isChannelArchiveCapability(capability)) {
+		return { ...(await serveChannelArchive(channelArchiveAskingFor(dispatch, replyTo), capability, body)), replyTo };
+	}
+
 	// Acting as a person on their messenger means holding their credential.
 	// The company's own server resolves it; the browser used to carry it, and
 	// that is the whole reason it had to be handed one in the clear.
@@ -434,6 +439,16 @@ function administratorSeatingFor(dispatch: Dispatch, memberID: string) {
 				contentType: 'application/json',
 				body: JSON.stringify({ channelID })
 			})
+	};
+}
+
+function channelArchiveAskingFor(dispatch: Dispatch, memberID: string) {
+	const call = { url: ``, contentType: 'application/json' };
+	return {
+		emailOf: () => dispatch.emailOfMember(memberID),
+		read: (requesterEmail: string) => dispatch.askAdmindAsRequester({ ...call, method: 'GET', requester: requesterEmail }),
+		change: (requesterEmail: string, channelID: string, action: ChannelArchiveAction) =>
+			dispatch.askAdmindAsRequester({ ...call, method: 'POST', requester: requesterEmail, body: JSON.stringify({ channelID, action }) })
 	};
 }
 
