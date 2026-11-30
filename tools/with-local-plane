@@ -23,6 +23,8 @@ heldCommand="$(printf '%s' "$*" | tr '\n' ' ')"
 holderPath="${lockPath}.holder.$$"
 ticketPath=""
 weHoldTheLock=0
+startLogPath=""
+startLogFollower=""
 
 releaseLock() {
   rm -f "$holderPath"
@@ -36,7 +38,15 @@ releaseLock() {
   fi
 }
 
-trap releaseLock EXIT
+endTheRun() {
+  stopFollowingStartLogs
+  if [ -n "$startLogPath" ]; then
+    rm -f "$startLogPath"
+  fi
+  releaseLock
+}
+
+trap endTheRun EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -491,6 +501,48 @@ stopOwnStackWhenAsleep() {
   stopStack "$stackIdentifier" "started without --eager, so a service sleeps until a request wakes it"
 }
 
+followStartLogs() {
+  startLogPath="$(mktemp)"
+  (
+    stream=""
+    trap 'kill "$stream" 2>/dev/null; exit 0' TERM
+    cd "$repositoryRoot"
+    while :; do
+      supabase stack logs --output-format text >>"$startLogPath" 2>/dev/null &
+      stream=$!
+      wait "$stream" || true
+      sleep 1
+    done
+  ) &
+  startLogFollower=$!
+}
+
+stopFollowingStartLogs() {
+  if [ -z "$startLogFollower" ]; then
+    return 0
+  fi
+  kill "$startLogFollower" 2>/dev/null || true
+  wait "$startLogFollower" 2>/dev/null || true
+  startLogFollower=""
+}
+
+servicesStillStarting() {
+  localPlaneStatus | python3 -c '
+import json, sys
+for service in json.load(sys.stdin).get("services", []):
+    if service["state"] == "starting":
+        print(service["service"])
+' 2>/dev/null || true
+}
+
+describeWhatStartingServicesLogged() {
+  local service
+  for service in $(servicesStillStarting); do
+    printf 'the last lines %s logged while it started:\n' "$service" >&2
+    grep -F " $service/" "$startLogPath" | tail -n 20 >&2 || printf '(none: it wrote nothing)\n' >&2
+  done
+}
+
 startStackWhenDown() {
   destroyOwnStacksOnAnotherRuntime
   stopOwnStackWhenAsleep
@@ -499,9 +551,12 @@ startStackWhenDown() {
   fi
   freePortsFromOtherCheckouts
   printf 'starting the local plane\n' >&2
+  followStartLogs
   if (cd "$repositoryRoot" && runQuietlyUnlessItFails supabaseWithin "$startTimeoutSeconds" start --runtime "$stackRuntime" --eager --output-format text); then
+    stopFollowingStartLogs
     return 0
   fi
+  stopFollowingStartLogs
   failToStart
 }
 
@@ -516,7 +571,8 @@ applyMigrationsNotYetApplied() {
 failToStart() {
   local notReady stackIdentifier
   notReady="$(servicesNotReady)"
-  printf 'the local plane did not become ready within %ss; not ready: %s\n' "$startTimeoutSeconds" "${notReady:-none reported}" >&2
+  printf 'the local plane did not become ready; not ready: %s\n' "${notReady:-none reported}" >&2
+  describeWhatStartingServicesLogged
   stackIdentifier="$(recordedStackIdentifier)"
   if [ -n "$stackIdentifier" ]; then
     reclaimStack "$stackIdentifier" "it did not become ready"
