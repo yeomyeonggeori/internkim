@@ -3060,6 +3060,7 @@ class Rig:
 
     def join_as_an_added_box(self, step, machine, intent="add"):
         """What an administrator does with a box that shows a code: verify it, then add it or let it replace the rest."""
+        self.wait_in_machine(machine, f"test -s {BOX_STATE_DIRECTORY}/identity.json && echo made", lambda said: "made" in said)
         public_key = self.box_key_of(machine)
         self.wait_until_the_plane_issued_a_code(public_key, time.time())
         shown = self.wait_in_machine(machine, f"{PACKAGE_NAME} box code 2>&1", lambda said: "Enter it" in said)
