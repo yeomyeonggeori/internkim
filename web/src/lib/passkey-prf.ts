@@ -1,10 +1,12 @@
-const PRF_SALT = new TextEncoder().encode("internkim-buzz-identity-prf-v1");
 const CREDENTIAL_STORAGE_KEY = "internkim.buzz.passkey.credentialId";
 
-// The PRF extension is not in every TypeScript lib.dom yet, so the extension
-// inputs/outputs are described locally and merged at the call sites.
+export const buzzIdentityPrfSalt = new TextEncoder().encode("internkim-buzz-identity-prf-v1");
+
+// The PRF extension (WebAuthn Level 3, section 10.1.4) is not in TypeScript's lib.dom.
 type PrfExtensionInput = { prf: { eval?: { first: BufferSource } } };
 type PrfExtensionOutput = { prf?: { results?: { first?: ArrayBuffer } } };
+
+export type PasskeyOutput = { output: Uint8Array; credentialID: string };
 
 function bytesToBase64url(bytes: Uint8Array): string {
 	let binary = "";
@@ -29,14 +31,12 @@ export function isPasskeySupported(): boolean {
 	);
 }
 
-export function hasRegisteredBuzzPasskey(): boolean {
-	return typeof window !== "undefined" && window.localStorage.getItem(CREDENTIAL_STORAGE_KEY) != null;
+export function registeredPasskeyCredential(): string | null {
+	if (typeof window === "undefined") return null;
+	return window.localStorage.getItem(CREDENTIAL_STORAGE_KEY);
 }
 
-// Registers a discoverable passkey with the PRF extension enabled. residentKey
-// "required" makes it discoverable, so it syncs (iCloud/Google) and can unlock
-// on another browser without any device-local state.
-export async function registerBuzzPasskey(email: string, displayName: string): Promise<void> {
+export async function registerPasskey(email: string, displayName: string): Promise<string> {
 	const challenge = crypto.getRandomValues(new Uint8Array(32));
 	const credential = (await navigator.credentials.create({
 		publicKey: {
@@ -52,13 +52,14 @@ export async function registerBuzzPasskey(email: string, displayName: string): P
 		},
 	})) as PublicKeyCredential | null;
 	if (!credential) throw new Error("passkey registration was cancelled");
-	window.localStorage.setItem(CREDENTIAL_STORAGE_KEY, bytesToBase64url(new Uint8Array(credential.rawId)));
+	const credentialID = bytesToBase64url(new Uint8Array(credential.rawId));
+	window.localStorage.setItem(CREDENTIAL_STORAGE_KEY, credentialID);
+	return credentialID;
 }
 
-async function assertBuzzPasskey(): Promise<PublicKeyCredential> {
-	const stored = window.localStorage.getItem(CREDENTIAL_STORAGE_KEY);
-	const allowCredentials = stored
-		? [{ id: base64urlToBytes(stored) as BufferSource, type: "public-key" as const }]
+async function assertPasskey(salt: Uint8Array, credentialID: string | null): Promise<PublicKeyCredential> {
+	const allowCredentials = credentialID
+		? [{ id: base64urlToBytes(credentialID) as BufferSource, type: "public-key" as const }]
 		: [];
 	const assertion = (await navigator.credentials.get({
 		publicKey: {
@@ -66,7 +67,7 @@ async function assertBuzzPasskey(): Promise<PublicKeyCredential> {
 			rpId: window.location.hostname,
 			allowCredentials,
 			userVerification: "preferred",
-			extensions: { prf: { eval: { first: PRF_SALT } } } as AuthenticationExtensionsClientInputs & PrfExtensionInput,
+			extensions: { prf: { eval: { first: salt as BufferSource } } } as AuthenticationExtensionsClientInputs & PrfExtensionInput,
 		},
 	})) as PublicKeyCredential | null;
 	if (!assertion) throw new Error("passkey unlock was cancelled");
@@ -80,18 +81,13 @@ function passkeyPrfOutput(assertion: PublicKeyCredential): Uint8Array {
 	return new Uint8Array(first);
 }
 
-// Derives the passkey PRF output that seals/opens the Buzz key. Targets the
-// stored credential when known, else lets the platform discover a synced
-// passkey — so a new browser unlocks with no device-local state.
-export async function deriveBuzzPasskeyOutput(): Promise<Uint8Array> {
-	return passkeyPrfOutput(await assertBuzzPasskey());
+export async function derivePasskeyOutput(salt: Uint8Array, credentialID = registeredPasskeyCredential()): Promise<PasskeyOutput> {
+	const assertion = await assertPasskey(salt, credentialID);
+	return { output: passkeyPrfOutput(assertion), credentialID: bytesToBase64url(new Uint8Array(assertion.rawId)) };
 }
 
-// Usernameless login: a discoverable passkey identifies the person (its user
-// handle is their email) and yields the unlock output in one gesture, so the
-// login screen needs no typed email.
-export async function loginWithBuzzPasskey(): Promise<{ email: string; output: Uint8Array }> {
-	const assertion = await assertBuzzPasskey();
+export async function loginWithPasskey(salt: Uint8Array): Promise<{ email: string; output: Uint8Array }> {
+	const assertion = await assertPasskey(salt, registeredPasskeyCredential());
 	const userHandle = (assertion.response as AuthenticatorAssertionResponse).userHandle;
 	if (!userHandle) throw new Error("이 패스키에는 계정 정보가 없습니다. 이메일로 로그인하세요.");
 	return { email: new TextDecoder().decode(userHandle), output: passkeyPrfOutput(assertion) };

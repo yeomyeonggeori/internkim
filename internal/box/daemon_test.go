@@ -30,8 +30,9 @@ type fakePlane struct {
 	role             Role
 	sealingKey       string
 	sealedCompanyKey *SealedSecret
-	awaiting         []AwaitingBox
-	handedOn         [][]SealedCompanyKey
+	awaiting         []string
+	awaitsAdmin      bool
+	handedOn         [][]SealedSecret
 	ownKey           func() string
 	keepsBackups     bool
 	isAway           bool
@@ -108,17 +109,18 @@ func (plane *fakePlane) serve(t *testing.T) *httptest.Server {
 					CentralPlane:  companyhost.CentralPlane{ProjectURL: "https://project.example.test", PublishableKey: "publishable"},
 					GatewayURL:    "wss://gateway.example.test",
 				},
-				Session:                 HostSession{CompanyID: sampleCompanyID, AccessToken: plane.accessToken, ExpiresAt: time.Now().Add(time.Hour).Unix()},
-				Role:                    plane.sessionRole(),
-				SealingKey:              plane.sessionSealingKey(),
-				SealedCompanyKey:        plane.sealedCompanyKey,
-				SealedModelKey:          plane.sealedModelKey,
-				BoxesAwaitingCompanyKey: plane.awaiting,
-				KeepsBackups:            plane.keepsBackups,
-				TakeOver:                plane.takeOver,
-				ServiceLapsesInSeconds:  plane.lapsesIn,
-				TargetVersion:           plane.targetVersion,
-				Move:                    plane.move,
+				Session:                HostSession{CompanyID: sampleCompanyID, AccessToken: plane.accessToken, ExpiresAt: time.Now().Add(time.Hour).Unix()},
+				Role:                   plane.sessionRole(),
+				SealingKey:             plane.sessionSealingKey(),
+				SealedCompanyKey:       plane.sealedCompanyKey,
+				SealedModelKey:         plane.sealedModelKey,
+				AwaitingCompanyKey:     plane.awaiting,
+				AwaitsAnAdministrator:  plane.awaitsAdmin,
+				KeepsBackups:           plane.keepsBackups,
+				TakeOver:               plane.takeOver,
+				ServiceLapsesInSeconds: plane.lapsesIn,
+				TargetVersion:          plane.targetVersion,
+				Move:                   plane.move,
 			}})
 		case "/api/box/move":
 			var position LogPosition
@@ -131,7 +133,7 @@ func (plane *fakePlane) serve(t *testing.T) *httptest.Server {
 			writer.Write([]byte(`{"wasClaimed":true}`))
 		case "/api/box/company-key":
 			var body struct {
-				SealedKeys []SealedCompanyKey `json:"sealedKeys"`
+				SealedKeys []SealedSecret `json:"sealedKeys"`
 			}
 			json.NewDecoder(request.Body).Decode(&body)
 			plane.handedOn = append(plane.handedOn, body.SealedKeys)

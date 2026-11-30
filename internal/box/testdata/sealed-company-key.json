@@ -1,0 +1,12 @@
+{
+	"boxSecretKey": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+	"companyID": "00000000-0000-4000-8000-00000000000a",
+	"companyKey": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+	"sealed": {
+		"version": 1,
+		"recipient": "D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyA",
+		"enc": "rfvU2gF7GLevvtmjsUWkF2kEHYqePEV7gGRaPZkJYXw",
+		"ciphertext": "TjbungxPdRYBPdmb2twjOLMTmdgMXPDa3cyBGVERVA1LTKmhHSkEAbm5mKiujavi"
+	},
+	"sealingKey": "ew1H2TQn-DERYHgcfHM_2J-IlwrvSQ2KoO4ZpMuKGxQ"
+}

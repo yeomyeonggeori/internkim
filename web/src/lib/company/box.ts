@@ -190,8 +190,6 @@ export type KeptBackupDocument = z.infer<typeof keptBackupManifestSchema>;
 
 export type CompanyBoxes = z.infer<typeof companyBoxesSchema>;
 
-export type AwaitingBox = { publicKey: string; encryptionKey: string };
-
 export type WifiNetwork = { ssid: string; password: string };
 
 export const wifiOutcomeResultSchema = z.enum(['joined', 'failed']);

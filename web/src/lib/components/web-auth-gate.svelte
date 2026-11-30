@@ -12,7 +12,7 @@
 	import PowerIcon from '@lucide/svelte/icons/power';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
-	import { isPasskeySupported as isBuzzPasskeySupported } from '$lib/buzz-passkey';
+	import { isPasskeySupported as isBuzzPasskeySupported } from '$lib/passkey-prf';
 	import { isPasskeySupported as isSupabasePasskeySupported } from '$lib/supabase-passkey';
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 	import { isSupabaseConfigured, signInWithSupabase } from '$lib/supabase-session';

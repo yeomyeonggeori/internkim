@@ -1151,6 +1151,7 @@ BACKUP_BUCKET = "box_backup"
 BACKUP_LISTING_PAGE = 1000
 BACKUP_REMOVAL_BATCH = 100
 MEMBER_SESSION_SCRIPT = REPOSITORY_ROOT / "tools" / "native-install-member-session.ts"
+PASSKEY_SESSION_SCRIPT = REPOSITORY_ROOT / "web" / "scripts" / "company-key-passkey-session.ts"
 MEMBER_CONVERSATION_ANSWER_SECONDS = 15
 LONGEST_LINE_SECONDS = 120
 
@@ -1613,6 +1614,25 @@ class CompanyPlane:
             log_path,
         )
 
+    def passkey_session(self, log_path):
+        """An administrator's browser tab on the setup page, with a passkey that answers the PRF extension.
+
+        The browser is Chromium with a CTAP 2.1 virtual authenticator, the one Chrome DevTools exposes as
+        WebAuthn.addVirtualAuthenticator with hasPrf. It reaches the app at localhost, because WebAuthn
+        refuses an origin that is a bare address.
+        """
+        return MemberConversation(
+            ["bun", "run", str(PASSKEY_SESSION_SCRIPT)],
+            {
+                "PASSKEY_SESSION_APP_URL": f"http://localhost:{self.application_port}",
+                "PASSKEY_SESSION_PROJECT_URL": self.settings["API_URL"],
+                "PASSKEY_SESSION_PUBLISHABLE_KEY": self.settings["PUBLISHABLE_KEY"],
+                "PASSKEY_SESSION_EMAIL": self.administrator_email,
+                "PASSKEY_SESSION_PASSWORD": self.administrator_password,
+            },
+            log_path,
+        )
+
     def active_member_emails(self, company_id):
         status, document = self.read_record(
             f"/rest/v1/member?select=email&company_id=eq.{company_id}&status=eq.active"
@@ -1702,8 +1722,9 @@ class CompanyPlane:
         return rows[0]["company_id"]
 
     def forget_the_company_boxes(self, company_id):
-        """Take back every box the scenario claimed for the company, so no run inherits an earlier run's boxes."""
+        """Take back every box the scenario claimed for the company, and every seal of its key, so no run inherits an earlier run's."""
         self.delete_from_record(f"/rest/v1/box?company_id=eq.{company_id}")
+        self.delete_from_record(f"/rest/v1/company_key_seal?company_id=eq.{company_id}")
 
     def forget_the_company_backups(self, company_id):
         """Remove what the company's boxes kept off the box, so no run inherits an earlier run's backups."""

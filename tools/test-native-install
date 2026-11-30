@@ -1706,7 +1706,7 @@ class Rig:
         )
 
     def run_boxes(self):
-        """Three boxes from one install keep the company through a power cut and a move, whichever box dies, and more of them restore it sooner."""
+        """Three boxes from one install keep the company through a power cut and a move, whichever box dies, and more of them restore it sooner; when all of them die, an administrator's passkey restores it on a fresh one."""
         step = self.step(15, "three boxes from one install keep the company whichever of them loses its power, faster with more")
         self.acknowledgements = boxes.Acknowledgements(self.working_directory / "acknowledgements.log", self.machine.host_gateway())
         self.chance = random.Random(self.options.boxes_seed)
@@ -1724,6 +1724,7 @@ class Rig:
             self.the_service_box_dies_while_a_standby_seeds(step, self.serving_box(), last_to_serve)
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_SEEDING_STANDBY)
             self.the_power_goes_as_a_reply_lands(step, self.serving_box())
+            self.every_box_dies(step, self.serving_box())
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
         finally:
@@ -1794,6 +1795,7 @@ class Rig:
         self.company_id = self.plane.company_of_the_administrator()
         self.plane.forget_the_messenger_credentials(self.company_id)
         self.plane.forget_the_company_backups(self.company_id)
+        self.plane.forget_the_company_boxes(self.company_id)
         first_key = self.claim_by_code(step, first, "replace", boxes.A_CLAIMED)
         if self.company_of_box(first_key) != self.company_id:
             raise RigFailure(f"box A ({first_key}) is not the company's after its claim: {json.dumps(self.boxes_in_the_record())[:600]}")
@@ -2526,6 +2528,90 @@ class Rig:
             judge,
         )
 
+    def every_box_dies(self, step, serving):
+        """Every box loses its power at once, and an administrator brings the company back on a fresh box with the passkey that keeps its key."""
+        if not serving:
+            raise RigFailure("no box serves the company for an administrator to keep its key from")
+        acknowledged, replaced, waits, unsealed, restores, commits, file_writes, messages = boxes.AFTER_EVERY_BOX_DIED
+        writer = "every-box-dies"
+        passkey = self.plane.passkey_session(self.working_directory / "passkey-session.log")
+        try:
+            self.observe_the_company_key_sealed(step, passkey)
+            self.start_the_writers(serving, writer)
+            self.observe_the_writers_acknowledged(step, writer, serving, acknowledged)
+            running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
+            self.cut_the_power(running, [])
+            self.acknowledgements.pause_the_messages()
+            fresh = self.start_a_box("E")
+            fresh.checked_shell(self.install_line(fresh), timeout_seconds=2400)
+            self.plane.reach_the_record_from(fresh)
+            key = self.claim_by_code(step, fresh, "replace", replaced)
+            if not key:
+                raise RigFailure("the fresh box was not claimed, so nothing could hand it the company key")
+            self.observe_the_fresh_box_waits(step, fresh, key, waits)
+            self.observe_the_unseal(step, passkey, key, unsealed)
+            successor = self.wait_for_a_serving_standby({key: fresh}, time.monotonic(), boxes.LONGEST_TAKE_OVER_SECONDS)
+            step.observe(
+                restores,
+                f"GET /api/company/box every few seconds after the unseal, until the fresh box serves and its relay reports the gateway connected, for up to {boxes.LONGEST_TAKE_OVER_SECONDS}s",
+                "the key alone is not the company: the box has to open the store with it and become what the lost boxes were",
+            ).record(successor is not None, json.dumps(self.boxes_in_the_record())[:900])
+            if not successor:
+                self.print_the_take_over_evidence("the fresh box", {key: fresh}, {key: 0})
+                return
+            with self.driving(fresh, self.files_command):
+                self.wait_for_the_take_over_unit()
+                self.observe_the_writes_kept(step, writer, (commits, file_writes, messages))
+        finally:
+            passkey.close()
+
+    def observe_the_company_key_sealed(self, step, passkey):
+        def judge():
+            answers = []
+            for _ in range(boxes.COMPANY_KEY_SEAL_ATTEMPTS):
+                answers.append(passkey.say("keep"))
+                if answers[-1].get("kept"):
+                    break
+            status, document = self.plane.read_record(f"/rest/v1/company_key_seal?select=recipient,sealed_at&company_id=eq.{self.company_id}")
+            sealed = [row for row in (json.loads(document) if status == 200 and document else []) if row.get("sealed_at")]
+            return bool(answers[-1].get("kept")) and bool(sealed), f"the browser answered {json.dumps(answers)[:1500]}\nthe record holds {len(sealed)} filled seals"
+
+        self.judged_observation(
+            step,
+            boxes.COMPANY_KEY_SEALED,
+            "the setup page in Chromium with a virtual authenticator that answers the PRF extension, after the administrator "
+            "chose to keep the company key with their passkey, and the seals the record holds for the company",
+            "a seal the record holds and no passkey can open saves nothing, and a passkey whose seal no box filled holds nothing",
+            judge,
+        )
+
+    def observe_the_fresh_box_waits(self, step, fresh, key, name):
+        def judge():
+            said = self.wait_in_machine(fresh, boxes.AWAITING_UNSEAL_COMMAND % {"box": BOX_UNIT_NAME}, lambda said: said.strip() not in ("", "0"), 300).stdout.strip()
+            listed = next((box for box in self.boxes_in_the_record().get("boxes", []) if box["publicKey"] == key), {})
+            return said not in ("", "0") and listed.get("holdsCompanyKey") is False, f"the box said it waits {said or 0} times; the record lists it as {json.dumps(listed)[:600]}"
+
+        self.judged_observation(
+            step,
+            name,
+            f"what {BOX_UNIT_NAME} on the fresh box logged, and whether the record says it holds the company key",
+            "a fresh box that made itself a new company key would serve an empty company, and the store's backups would be lost to it",
+            judge,
+        )
+
+    def observe_the_unseal(self, step, passkey, key, name):
+        def judge():
+            answer = passkey.say("unseal")
+            return bool(answer.get("unsealed")) and self.wait_for_the_company_key(key), f"the browser answered {json.dumps(answer)[:1500]}"
+
+        self.judged_observation(
+            step,
+            name,
+            "the setup page's unseal on the fresh box, with the same passkey, and whether the record then says the fresh box holds the company key",
+            "the only key that opens the store is the one the lost boxes held; a box handed any other one opens nothing",
+            judge,
+        )
+
     def a_standby_dies(self, step, serving):
         """A standby chosen at random loses its power; the one left takes on its share, and then the service box dies."""
         writer = "standby-dies"
@@ -2974,6 +3060,7 @@ class Rig:
 
     def join_as_an_added_box(self, step, machine, intent="add"):
         """What an administrator does with a box that shows a code: verify it, then add it or let it replace the rest."""
+        self.wait_in_machine(machine, f"test -s {BOX_STATE_DIRECTORY}/identity.json && echo made", lambda said: "made" in said)
         public_key = self.box_key_of(machine)
         self.wait_until_the_plane_issued_a_code(public_key, time.time())
         shown = self.wait_in_machine(machine, f"{PACKAGE_NAME} box code 2>&1", lambda said: "Enter it" in said)
@@ -3667,8 +3754,9 @@ def main():
         action="store_true",
         help="judge three boxes made by one install line: they join, a power cut on the service box loses no "
         "acknowledged write, a deliberate move fences the old box, nothing is lost when a standby dies first, when "
-        "the service box and a standby die at once, or when the only standby is still seeding, and a standby holding "
-        "its share restores sooner than an empty box (step 15 in place of every other step after the install), by the ratchet in "
+        "the service box and a standby die at once, or when the only standby is still seeding, a standby holding "
+        "its share restores sooner than an empty box, and when every box dies an administrator's passkey brings the "
+        "company back on a fresh one (step 15 in place of every other step after the install), by the ratchet in "
         "tools/native_install_boxes.py",
     )
     parser.add_argument(

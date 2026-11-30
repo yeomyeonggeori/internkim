@@ -11,6 +11,7 @@
 	import type { BoxClaimIntent, BoxMove, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import BoxAdminPassword from './box-admin-password.svelte';
+	import BoxCompanyKey from './box-company-key.svelte';
 	import BoxPlacement from './box-placement.svelte';
 	import BoxTakeOver from './box-take-over.svelte';
 	import BoxWifiChange from './box-wifi-change.svelte';
@@ -72,7 +73,7 @@
 	}
 
 	function roleOf(box: ConnectedBox): string {
-		if (!box.holdsCompanyKey) return text.boxAwaitingCompanyKey;
+		if (!box.holdsCompanyKey) return boxes.boxes.some((other) => other.holdsCompanyKey) ? text.boxAwaitingCompanyKey : text.boxAwaitingUnseal;
 		return box.role === 'service' ? text.boxRoleService : text.boxRoleStandby;
 	}
 
@@ -263,6 +264,7 @@
 	{/if}
 
 	{#if hasBoxes}
+		<BoxCompanyKey {boxes} onChanged={(changed) => (boxes = { ...changed, empty: boxes.empty })} />
 		<p role="status" class="text-sm">{step === 'connected' ? text.boxConnected : text.boxClaimed}</p>
 		{#if hasSeveralBoxes}
 			<p class="text-sm text-muted-foreground">

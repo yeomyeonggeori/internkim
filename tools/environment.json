@@ -385,6 +385,26 @@
     "description": "the OpenRouter API key for remote model inference from tooling run on this machine, and the key supabase/functions/model-gateway calls with for a company that brings none; also read by internal/llmbackend's live OpenRouter test",
     "isInVault": true
   },
+  "PASSKEY_SESSION_APP_URL": {
+    "process": "web/scripts/company-key-passkey-session.ts",
+    "description": "the localhost address of the company app the native-install rig drives the setup page at with a passkey"
+  },
+  "PASSKEY_SESSION_EMAIL": {
+    "process": "web/scripts/company-key-passkey-session.ts",
+    "description": "the administrator email the passkey session signs in with before it keeps and unseals the company key"
+  },
+  "PASSKEY_SESSION_PASSWORD": {
+    "process": "web/scripts/company-key-passkey-session.ts",
+    "description": "the password of that administrator, the seeded one the native-install rig signs in with"
+  },
+  "PASSKEY_SESSION_PROJECT_URL": {
+    "process": "web/scripts/company-key-passkey-session.ts",
+    "description": "the central plane address the passkey session signs in at"
+  },
+  "PASSKEY_SESSION_PUBLISHABLE_KEY": {
+    "process": "web/scripts/company-key-passkey-session.ts",
+    "description": "the central plane publishable key the passkey session signs in with"
+  },
   "PATH": {
     "process": "cli verification tests",
     "description": "the inherited executable search path, preserved after a temporary curl stub directory when testing verification scripts without network calls"

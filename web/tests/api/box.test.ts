@@ -19,6 +19,7 @@ import {
 	verifyBoxCode,
 	companyBoxesOf,
 	keepSealedCompanyKeys,
+	handCompanyKeyToBox,
 	emptyBoxesAt,
 	forgetSealedModelKey,
 	keepSealedModelKey,
@@ -33,6 +34,7 @@ import {
 } from '../../src/lib/server/box';
 import { keptModelKeyReport } from '../../../supabase/functions/_shared/model-key-report';
 import { pendingWifiChangeOf, recordNearbyNetworks, reportWifiOutcome, requestWifiChange, wifiChangeStatusFor } from '../../src/lib/server/box-wifi';
+import { askForCompanyKeySeal, companyKeySealsOf } from '../../src/lib/server/box-company-key-seal';
 import { adminPasswordStatusFor, noteAdminAccount, pendingAdminPasswordOf, reportAdminPasswordOutcome, requestAdminPassword } from '../../src/lib/server/box-admin-password';
 import {
 	asMember,
@@ -129,6 +131,29 @@ beforeAll(async () => {
 	if (account.error) throw new Error(account.error.message);
 	await client.from('member').update({ status: 'active', user_id: account.data.user.id }).eq('id', adminMemberID);
 }, networkHookTimeout);
+
+async function anAdministratorOf(label: string) {
+	const provisioned = await aCompany(label);
+	const { data } = await client.from('member').select('email').eq('id', provisioned.adminMemberID).single();
+	const account = await client.auth.admin.createUser({ email: data?.email ?? '', email_confirm: true });
+	if (account.error) throw new Error(account.error.message);
+	await client.from('member').update({ status: 'active', user_id: account.data.user.id }).eq('id', provisioned.adminMemberID);
+	const memberSession = await sessionForMember(credentials, provisioned.adminMemberID);
+	const member = {
+		caller: asMember({ projectURL, publishableKey }, memberSession.accessToken),
+		companyID: provisioned.companyID,
+		memberID: provisioned.adminMemberID
+	};
+	return { companyID: provisioned.companyID, member };
+}
+
+function aPasskeyRecipient(): string {
+	return base64URLOf(x25519.getPublicKey(x25519.utils.randomSecretKey()));
+}
+
+function sealedTo(recipient: string) {
+	return { version: 1 as const, recipient, enc: recipient, ciphertext: 'a2V5' };
+}
 
 async function clearRefusalsOf(refusedCompanyID: string): Promise<void> {
 	await client.from('box_pairing_refusal').delete().eq('company_id', refusedCompanyID);
@@ -438,7 +463,7 @@ describe('connecting an empty box', () => {
 		const serving = await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		const waiting = await boxSessionFor(credentials, second.publicKey, environment, appURL);
 		expect(serving?.role).toBe('service');
-		expect(serving?.boxesAwaitingCompanyKey).toEqual([{ publicKey: second.publicKey, encryptionKey: second.encryptionKey }]);
+		expect(serving?.awaitingCompanyKey).toEqual([second.encryptionKey]);
 		expect(waiting?.role).toBe('standby');
 		expect(waiting?.sealingKey).toBe(first.encryptionKey);
 		expect(waiting?.sealedCompanyKey).toBeNull();
@@ -460,16 +485,16 @@ describe('connecting an empty box', () => {
 		if (!holder || !waiting) throw new Error('both claimed boxes are found by their public keys');
 		const sealedCompanyKey = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
 
-		await expect(keepSealedCompanyKeys(client, waiting, [{ publicKey: second.publicKey, sealed: sealedCompanyKey }])).rejects.toBeInstanceOf(BoxRefused);
-		await expect(keepSealedCompanyKeys(client, holder, [{ publicKey: second.publicKey, sealed: { ...sealedCompanyKey, recipient: first.encryptionKey } }])).rejects.toBeInstanceOf(BoxRefused);
-		await keepSealedCompanyKeys(client, holder, [{ publicKey: second.publicKey, sealed: sealedCompanyKey }]);
+		await expect(keepSealedCompanyKeys(client, waiting, [sealedCompanyKey])).rejects.toBeInstanceOf(BoxRefused);
+		await expect(keepSealedCompanyKeys(client, holder, [{ ...sealedCompanyKey, recipient: first.encryptionKey }])).rejects.toBeInstanceOf(BoxRefused);
+		await keepSealedCompanyKeys(client, holder, [sealedCompanyKey]);
 
 		const received = await boxSessionFor(credentials, second.publicKey, environment, appURL);
 		expect(received?.sealedCompanyKey).toEqual(sealedCompanyKey);
 		expect(received?.sealedModelKey).toEqual(sealedModelKey);
-		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.boxesAwaitingCompanyKey).toEqual([]);
+		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.awaitingCompanyKey).toEqual([]);
 		expect((await connectedBox(handing.companyID, second.publicKey))?.holdsCompanyKey).toBe(true);
-		await expect(keepSealedCompanyKeys(client, holder, [{ publicKey: second.publicKey, sealed: sealedCompanyKey }])).rejects.toBeInstanceOf(BoxRefused);
+		await expect(keepSealedCompanyKeys(client, holder, [sealedCompanyKey])).rejects.toBeInstanceOf(BoxRefused);
 	});
 
 	test('a box of another company is never handed this company\'s key', async () => {
@@ -483,7 +508,7 @@ describe('connecting an empty box', () => {
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: strangerBox.encryptionKey, enc: strangerBox.encryptionKey, ciphertext: 'a2V5' };
 
-		await expect(keepSealedCompanyKeys(client, holder, [{ publicKey: strangerBox.publicKey, sealed }])).rejects.toMatchObject({ status: 404 });
+		await expect(keepSealedCompanyKeys(client, holder, [sealed])).rejects.toMatchObject({ status: 404 });
 	});
 
 	test('a company runs one service box however many it adds', async () => {
@@ -633,7 +658,7 @@ describe('connecting an empty box', () => {
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
-		await keepSealedCompanyKeys(client, holder, [{ publicKey: second.publicKey, sealed }]);
+		await keepSealedCompanyKeys(client, holder, [sealed]);
 		expect(await placeBox(client, lapsing.companyID, first.publicKey, { site: 'Head office' })).toBe(true);
 		expect(await placeBox(client, lapsing.companyID, second.publicKey, { site: 'Annex' })).toBe(true);
 		await client.from('box').update({ last_seen_at: new Date(Date.now() - 3_600_000).toISOString() }).eq('public_key', first.publicKey);
@@ -671,7 +696,7 @@ describe('connecting an empty box', () => {
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
-		await keepSealedCompanyKeys(client, holder, [{ publicKey: second.publicKey, sealed }]);
+		await keepSealedCompanyKeys(client, holder, [sealed]);
 		const keptManifest = `${quiet.companyID}/snapshots/internkim-snapshot-20261122T000000Z.json`;
 		await client.storage.from('box_backup').upload(keptManifest, new Blob(['{}'], { type: 'application/json' }));
 
@@ -1001,7 +1026,7 @@ describe('a standby keeps its share of the log', () => {
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
-		await keepSealedCompanyKeys(client, holder, [{ publicKey: second.publicKey, sealed }]);
+		await keepSealedCompanyKeys(client, holder, [sealed]);
 		await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		await boxSessionFor(credentials, second.publicKey, environment, appURL);
 		const baseBackup = `${sharing.companyID}/base/internkim-base-20261124T000000Z.json`;
@@ -1157,5 +1182,60 @@ describe('the seeded company', () => {
 			if (standing) await client.from('agent').upsert(standing);
 			if (!standing) await client.from('agent').delete().eq('id', issued.agentID);
 		}
+	});
+});
+
+describe('an administrator\'s passkey keeps the company key', () => {
+	test('a box that holds the company key seals it to the passkey an administrator asked for, and only that administrator reads the seal', async () => {
+		const { companyID: sealingCompanyID, member } = await anAdministratorOf('passkey-seal');
+		const { member: stranger } = await anAdministratorOf('passkey-stranger');
+		const holderBox = await aBox();
+		await claimWithCode(sealingCompanyID, holderBox.publicKey, await announcedCode(holderBox));
+		const holder = await boxOfPublicKey(client, holderBox.publicKey);
+		if (!holder) throw new Error('a claimed box is found by its public key');
+		const recipient = aPasskeyRecipient();
+
+		const asked = await askForCompanyKeySeal(member, { recipient, credentialID: 'passkey-credential-sample' });
+		expect(asked.map((seal) => [seal.recipient, seal.sealed])).toEqual([[recipient, null]]);
+		expect(await askForCompanyKeySeal(member, { recipient, credentialID: 'passkey-credential-sample' })).toHaveLength(1);
+		expect((await boxSessionFor(credentials, holderBox.publicKey, environment, appURL))?.awaitingCompanyKey).toEqual([recipient]);
+
+		await expect(keepSealedCompanyKeys(client, holder, [sealedTo(aPasskeyRecipient())])).rejects.toMatchObject({ status: 404 });
+		await keepSealedCompanyKeys(client, holder, [sealedTo(recipient)]);
+
+		const [kept] = await companyKeySealsOf(member);
+		expect(kept?.sealed).toEqual(sealedTo(recipient));
+		expect(kept?.sealedAt).not.toBeNull();
+		expect((await boxSessionFor(credentials, holderBox.publicKey, environment, appURL))?.awaitingCompanyKey).toEqual([]);
+		expect(await companyKeySealsOf(stranger)).toEqual([]);
+	});
+
+	test('a fresh box replacing every box of a company a passkey keeps the key of waits for an administrator, who hands it the key', async () => {
+		const { companyID: recoveringCompanyID, member } = await anAdministratorOf('passkey-recovery');
+		const lostBox = await aBox();
+		const freshBox = await aBox();
+		await claimWithCode(recoveringCompanyID, lostBox.publicKey, await announcedCode(lostBox));
+		const lost = await boxOfPublicKey(client, lostBox.publicKey);
+		if (!lost) throw new Error('a claimed box is found by its public key');
+		const recipient = aPasskeyRecipient();
+		await askForCompanyKeySeal(member, { recipient, credentialID: 'passkey-credential-sample' });
+		await keepSealedCompanyKeys(client, lost, [sealedTo(recipient)]);
+
+		expect(await claimWithCode(recoveringCompanyID, freshBox.publicKey, await announcedCode(freshBox), 'replace')).toBe('service');
+
+		const waiting = await boxSessionFor(credentials, freshBox.publicKey, environment, appURL);
+		expect(waiting?.sealingKey).toBe(lostBox.encryptionKey);
+		expect(waiting?.sealedCompanyKey).toBeNull();
+		expect(waiting?.awaitsAnAdministrator).toBe(true);
+
+		await expect(handCompanyKeyToBox(client, recoveringCompanyID, freshBox.publicKey, sealedTo(aPasskeyRecipient()))).rejects.toMatchObject({ status: 400 });
+		await expect(handCompanyKeyToBox(client, recoveringCompanyID, lostBox.publicKey, sealedTo(lostBox.encryptionKey))).rejects.toMatchObject({ status: 404 });
+		await handCompanyKeyToBox(client, recoveringCompanyID, freshBox.publicKey, sealedTo(freshBox.encryptionKey));
+
+		const received = await boxSessionFor(credentials, freshBox.publicKey, environment, appURL);
+		expect(received?.sealedCompanyKey).toEqual(sealedTo(freshBox.encryptionKey));
+		expect(received?.awaitsAnAdministrator).toBe(false);
+		expect((await connectedBox(recoveringCompanyID, freshBox.publicKey))?.holdsCompanyKey).toBe(true);
+		await expect(handCompanyKeyToBox(client, recoveringCompanyID, freshBox.publicKey, sealedTo(freshBox.encryptionKey))).rejects.toBeInstanceOf(BoxRefused);
 	});
 });

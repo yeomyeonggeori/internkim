@@ -1,6 +1,6 @@
 import { signBuzzEvent } from "./buzz-relay-client";
 import { unwrapSecretWithPasskey, unwrapSecretWithPassword, type WrappedSecret } from "./buzz-key-vault";
-import { loginWithBuzzPasskey } from "./buzz-passkey";
+import { buzzIdentityPrfSalt, loginWithPasskey } from "./passkey-prf";
 
 const KEY_LOGIN_KIND = 27235;
 
@@ -62,7 +62,7 @@ export async function buzzPasswordLogin(email: string, password: string): Promis
 
 
 export async function buzzPasskeyLogin(): Promise<string> {
-	const { email, output } = await loginWithBuzzPasskey();
+	const { email, output } = await loginWithPasskey(buzzIdentityPrfSalt);
 	const document = await fetchLoginVault(email);
 	const copy = copyOfKind(document, "passkey");
 	if (!copy) {
