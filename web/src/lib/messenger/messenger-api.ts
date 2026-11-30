@@ -337,8 +337,29 @@ export async function removeChannelMember(channelID: string, externalID: string)
 	await ask('person.channel.member.remove', { conversationID: channelID, externalID });
 }
 
-export async function deleteChannel(channelID: string): Promise<void> {
-	await ask('person.channel.delete', { conversationID: channelID });
+export async function archiveChannel(channelID: string): Promise<void> {
+	await ask('person.channel.archive', { conversationID: channelID });
+}
+
+export type ArchivedChannel = {
+	id: string;
+	name: string;
+	isPrivate: boolean;
+	archivedByName: string;
+	archivedAt: string;
+};
+
+export async function fetchArchivedChannels(): Promise<ArchivedChannel[]> {
+	const answer = await ask<{ channels: ArchivedChannel[] }>('person.channels.archived.list');
+	return answer.channels;
+}
+
+export async function restoreArchivedChannel(channelID: string): Promise<void> {
+	await ask('person.channel.restore', { conversationID: channelID });
+}
+
+export async function deleteArchivedChannel(channelID: string): Promise<void> {
+	await ask('person.channel.archived.delete', { conversationID: channelID });
 }
 
 export type MessengerPostPage = { posts: MessengerPost[]; hasMoreBefore: boolean };

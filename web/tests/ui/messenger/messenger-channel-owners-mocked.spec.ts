@@ -66,3 +66,18 @@ test('channel owners are folded again when channel details are opened again', as
 	await expect(details.getByRole('button', { name: /^채널 주인/ })).toHaveAttribute('aria-expanded', 'false');
 	await expect(details.getByRole('list', { name: '채널 주인' })).toBeHidden();
 });
+
+test('an owner archives the channel from its details behind a confirmation, and nothing there deletes it', async ({ page }) => {
+	const details = await openDetails(page, 'owner');
+	await expect(details.getByRole('button', { name: '채널 삭제' })).toHaveCount(0);
+
+	await details.getByRole('button', { name: '아카이브', exact: true }).click();
+
+	await expect(page.getByRole('alertdialog', { name: '주인 확인 채널 채널을 아카이브할까요?' })).toBeVisible();
+});
+
+test('a member who is not an owner is not offered archiving in the channel details', async ({ page }) => {
+	const details = await openDetails(page, 'member');
+	await expect(details.getByRole('button', { name: '채널 나가기' })).toBeVisible();
+	await expect(details.getByRole('button', { name: '아카이브', exact: true })).toHaveCount(0);
+});

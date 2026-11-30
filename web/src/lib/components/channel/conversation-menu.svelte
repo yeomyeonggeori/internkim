@@ -2,6 +2,7 @@
 	import * as ContextMenu from '$lib/components/ui/context-menu/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
+	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import BellIcon from '@lucide/svelte/icons/bell';
 	import BellOffIcon from '@lucide/svelte/icons/bell-off';
 	import DoorOpenIcon from '@lucide/svelte/icons/door-open';
@@ -33,6 +34,8 @@
 		onExport?: () => void;
 		leaveLabel?: string;
 		onLeave?: () => void;
+		archiveLabel?: string;
+		onArchive?: () => void;
 		hideLabel?: string;
 		onHide?: () => void;
 		itemProps?: HTMLLiAttributes & Record<string, unknown>;
@@ -54,6 +57,8 @@
 		onExport,
 		leaveLabel = '',
 		onLeave,
+		archiveLabel = '',
+		onArchive,
 		hideLabel = '',
 		onHide,
 		itemProps = {},
@@ -95,6 +100,11 @@
 {#snippet leaveConversationLabel()}
 	<DoorOpenIcon />
 	<span>{leaveLabel}</span>
+{/snippet}
+
+{#snippet archiveConversationLabel()}
+	<ArchiveIcon />
+	<span>{archiveLabel}</span>
 {/snippet}
 
 {#snippet hideConversationLabel()}
@@ -144,6 +154,11 @@
 									{@render leaveConversationLabel()}
 								</DropdownMenu.Item>
 							{/if}
+							{#if onArchive}
+								<DropdownMenu.Item onSelect={onArchive}>
+									{@render archiveConversationLabel()}
+								</DropdownMenu.Item>
+							{/if}
 							{#if onHide}
 								<DropdownMenu.Item onSelect={onHide}>
 									{@render hideConversationLabel()}
@@ -172,6 +187,11 @@
 		{#if onLeave}
 			<ContextMenu.Item onSelect={onLeave}>
 				{@render leaveConversationLabel()}
+			</ContextMenu.Item>
+		{/if}
+		{#if onArchive}
+			<ContextMenu.Item onSelect={onArchive}>
+				{@render archiveConversationLabel()}
 			</ContextMenu.Item>
 		{/if}
 		{#if onHide}
