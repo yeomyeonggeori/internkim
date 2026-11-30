@@ -39,6 +39,7 @@ func main() {
 	flag.StringVar(&configuration.DeviceBrowserUserName, "device-browser-user", defaultConfiguration.DeviceBrowserUserName, "user a device browser runs as when capabilityd runs as root")
 	flag.StringVar(&configuration.RelayBaseURL, "relay-url", defaultConfiguration.RelayBaseURL, "URL the relay takes local calls on, where a browser hand-over is put to the requester")
 	flag.StringVar(&configuration.CentralPlaneURL, "central-plane-url", "", "the company's central plane, which says who pays for the models the model route reaches")
+	flag.StringVar(&configuration.CentralPlaneAppURL, "central-plane-app-url", "", "the company's web app, which reads each model call's newest input for personal data the masking left")
 	flag.StringVar(&configuration.ModelRouteListenAddress, "model-route-listen", "", "loopback address the model route answers on, sending each model call to whoever pays for it now; with --central-plane-url, capabilityd's own model calls go through it too")
 	flag.String("runtime", "", "ignored; units written before the model route still pass it, and an undefined flag stops the daemon")
 	flag.BoolVar(&configuration.LocalOnly, "local-only", defaultConfiguration.LocalOnly, "disable remote LLM fallback")

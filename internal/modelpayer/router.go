@@ -31,6 +31,7 @@ const (
 
 type Configuration struct {
 	CentralPlaneURL  string
+	AppURL           string
 	CompanyKeyPath   string
 	CredentialPath   string
 	OpenRouterOrigin string
@@ -162,6 +163,7 @@ func (router *Router) maskPersonalData(request *http.Request) (*personaldata.Sub
 	if !substitutions.IsEmpty() {
 		log.Printf("model_route.masked_personal_data: path=%s %s", request.URL.Path, substitutions.MaskedSummary())
 	}
+	router.checkWhatMaskingLeft(request.URL.Path, masked)
 	request.Body = io.NopCloser(bytes.NewReader(masked))
 	request.ContentLength = int64(len(masked))
 	return substitutions, nil

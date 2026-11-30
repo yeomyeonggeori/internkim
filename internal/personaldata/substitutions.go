@@ -16,6 +16,8 @@ const (
 	fewestDigitsInAValue = 9
 )
 
+const HiddenValueMarker = "{{hidden}}"
+
 var tokenPattern = regexp.MustCompile(`\{\{[A-Za-z]+:[0-9a-f]{8,64}\}\}`)
 
 type Masker struct {
@@ -106,6 +108,10 @@ func (masker Masker) digestOf(text string) string {
 	mac := hmac.New(sha256.New, masker.key)
 	mac.Write([]byte(text))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func HideTokens(text string) string {
+	return tokenPattern.ReplaceAllString(text, HiddenValueMarker)
 }
 
 func (substitutions *Substitutions) IsEmpty() bool {

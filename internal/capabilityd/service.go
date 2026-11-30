@@ -59,6 +59,7 @@ type Configuration struct {
 	WorkQueuePath                 string
 	HostSessionPath               string
 	CentralPlaneURL               string
+	CentralPlaneAppURL            string
 	ModelRouteListenAddress       string
 	RelayBaseURL                  string
 }

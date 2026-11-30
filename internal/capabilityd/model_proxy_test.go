@@ -27,6 +27,11 @@ type heardCall struct {
 	requesterEmail string
 }
 
+type heardCheck struct {
+	authorization string
+	text          string
+}
+
 type modelRouteRig struct {
 	route             *httptest.Server
 	serviceToken      string
@@ -38,6 +43,8 @@ type modelRouteRig struct {
 	releaseStream     chan struct{}
 	releasing         sync.Once
 	answerCompletion  http.HandlerFunc
+	holdCheck         chan struct{}
+	heardChecks       chan heardCheck
 
 	mutex           sync.Mutex
 	heardOpenRouter []heardCall
@@ -51,7 +58,7 @@ func aModelRouteRig(t *testing.T, holdsCompanyKey bool, askEvery time.Duration) 
 
 func aModelRouteRigRetrying(t *testing.T, holdsCompanyKey bool, askEvery time.Duration, firstRetry time.Duration, prepare func(*modelRouteRig)) *modelRouteRig {
 	t.Helper()
-	rig := &modelRouteRig{serviceToken: "service-token", releaseStream: make(chan struct{})}
+	rig := &modelRouteRig{serviceToken: "service-token", releaseStream: make(chan struct{}), heardChecks: make(chan heardCheck, 16)}
 	if prepare != nil {
 		prepare(rig)
 	}
@@ -69,9 +76,12 @@ func aModelRouteRigRetrying(t *testing.T, holdsCompanyKey bool, askEvery time.Du
 	t.Cleanup(openRouter.Close)
 	plane := httptest.NewServer(http.HandlerFunc(rig.answerAsThePlane))
 	t.Cleanup(plane.Close)
+	app := httptest.NewServer(http.HandlerFunc(rig.answerAsTheApp))
+	t.Cleanup(app.Close)
 
 	router := modelpayer.NewRouter(modelpayer.Configuration{
 		CentralPlaneURL:  plane.URL,
+		AppURL:           app.URL,
 		CompanyKeyPath:   companyKeyPath,
 		CredentialPath:   credentialPath,
 		OpenRouterOrigin: openRouter.URL,
@@ -128,6 +138,18 @@ func (rig *modelRouteRig) answerAsThePlane(writer http.ResponseWriter, request *
 		return
 	}
 	writer.Write([]byte(`{"answeredBy":"gateway"}`))
+}
+
+func (rig *modelRouteRig) answerAsTheApp(writer http.ResponseWriter, request *http.Request) {
+	var asked struct {
+		Text string `json:"text"`
+	}
+	json.NewDecoder(request.Body).Decode(&asked)
+	rig.heardChecks <- heardCheck{authorization: request.Header.Get("Authorization"), text: asked.Text}
+	if rig.holdCheck != nil {
+		<-rig.holdCheck
+	}
+	writer.Write([]byte(`{"model":"@cf/cloudflare/clef-flash","probability":0.04}`))
 }
 
 func heardCallOf(request *http.Request) heardCall {
@@ -306,5 +328,38 @@ func TestTheModelRouteSendsAPhoneNumberAsATokenAndTheAgentReadsTheNumberBack(t *
 	}
 	if !strings.Contains(string(answer), "010-1234-5678") || strings.Contains(string(answer), "{{phoneNumber:") {
 		t.Fatalf("the agent must read the number where the model wrote its token, got %s", answer)
+	}
+}
+
+
+func TestTheModelRouteHasTheWebAppReadOnlyTheNewestMaskedInputWithoutWaitingForIt(t *testing.T) {
+	rig := aModelRouteRigRetrying(t, true, 20*time.Millisecond, 0, func(rig *modelRouteRig) {
+		rig.holdCheck = make(chan struct{})
+		rig.answerCompletion = func(writer http.ResponseWriter, request *http.Request) {
+			writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"확인했습니다"}}]}`))
+		}
+	})
+	t.Cleanup(func() { close(rig.holdCheck) })
+	rig.usesOwnModelKey.Store(true)
+	rig.untilTheModelListIsAnsweredBy(t, "openrouter")
+
+	response := rig.callWith(t, http.MethodPost, "/api/v1/chat/completions", "Bearer "+rig.serviceToken,
+		`{"model":"example/model","messages":[{"role":"user","content":"지난주 회의록 찾아줘"},{"role":"assistant","content":"찾아보겠습니다"},{"role":"tool","content":"박예시 연락처 010-9876-5432"},{"role":"user","content":[{"type":"text","text":"주소도 알려줘"}]}]}`)
+	answer, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if !strings.Contains(string(answer), "확인했습니다") {
+		t.Fatalf("the model's answer must arrive while the check is still unanswered, got %s", answer)
+	}
+
+	select {
+	case check := <-rig.heardChecks:
+		if check.authorization != "Bearer agent-key" {
+			t.Fatalf("the web app is asked as this computer, heard %q", check.authorization)
+		}
+		if check.text != "박예시 연락처 {{hidden}}\n주소도 알려줘" {
+			t.Fatalf("the web app reads only what follows the last answer, each masked value as {{hidden}}; heard %q", check.text)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the web app was never asked what the masking left")
 	}
 }

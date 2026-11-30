@@ -42,6 +42,7 @@ func startModelRoute(ctx context.Context, configuration Configuration) error {
 func (configuration Configuration) modelPayerConfiguration() modelpayer.Configuration {
 	return modelpayer.Configuration{
 		CentralPlaneURL: configuration.CentralPlaneURL,
+		AppURL:          configuration.CentralPlaneAppURL,
 		CompanyKeyPath:  configuration.OpenRouterKeyPath,
 		CredentialPath:  configuration.HostSessionPath,
 	}

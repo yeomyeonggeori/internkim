@@ -24,6 +24,7 @@ test('the plane starts every daemon with the current company-box contract', () =
 		serviceTokenPath: '/tmp/service-token',
 		relayURL: 'http://127.0.0.1:18091',
 		centralPlaneURL: 'http://127.0.0.1:54321',
+		centralPlaneAppURL: 'https://app.example.test',
 		modelRouteListenAddress: '127.0.0.1:18093'
 	});
 
