@@ -8,7 +8,7 @@ import {
 	sealCompanyKeyToBox,
 	type CompanyKeySeal
 } from '$lib/company/company-key-seal';
-import { derivePasskeyOutput, registerPasskey, registeredPasskeyCredential } from '$lib/passkey-prf';
+import { derivePasskeyOutput, registerPasskeyOutput, registeredPasskeyCredential, type PasskeyOutput } from '$lib/passkey-prf';
 import { supabase } from '$lib/supabase';
 import { askCompanyRoute } from './host-setup-client';
 
@@ -19,18 +19,20 @@ export async function fetchCompanyKeySeals(): Promise<CompanyKeySeal[]> {
 }
 
 export async function keepCompanyKeyUnderPasskey(): Promise<CompanyKeySeal[]> {
-	const credentialID = registeredPasskeyCredential() ?? (await registerPasskeyOfTheSignedIn());
-	const passkey = await derivePasskeyOutput(companyKeySealPrfSalt, credentialID);
+	const credentialID = registeredPasskeyCredential();
+	const passkey = credentialID
+		? await derivePasskeyOutput(companyKeySealPrfSalt, credentialID)
+		: await registerPasskeyOfTheSignedIn();
 	const { recipient } = await passkeyRecipientOf(passkey.output);
 	const asked = { recipient, credentialID: passkey.credentialID };
 	return sealsAnswerSchema.parse(await askCompanyRoute('/api/company/box/company-key', 'POST', asked)).seals;
 }
 
-async function registerPasskeyOfTheSignedIn(): Promise<string> {
+async function registerPasskeyOfTheSignedIn(): Promise<PasskeyOutput> {
 	const { data } = await supabase().auth.getSession();
 	const email = data.session?.user.email;
 	if (!email) throw new Error('sign in first');
-	return registerPasskey(email, email);
+	return registerPasskeyOutput(email, email, companyKeySealPrfSalt);
 }
 
 export async function unsealCompanyKeyFor(box: ConnectedBox, seal: CompanyKeySeal): Promise<CompanyBoxes> {

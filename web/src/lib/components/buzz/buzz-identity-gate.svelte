@@ -12,7 +12,7 @@
 		hasEnrolledBuzzIdentity,
 		type BuzzUnlockFactor
 	} from '$lib/buzz-identity-session';
-	import { buzzIdentityPrfSalt, derivePasskeyOutput, isPasskeySupported, registerPasskey } from '$lib/passkey-prf';
+	import { buzzIdentityPrfSalt, isPasskeySupported, registerPasskeyOutput } from '$lib/passkey-prf';
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 
 	const transport = createBuzzIdentityTransport();
@@ -112,8 +112,7 @@
 
 	function addPasskeyNow() {
 		return run(async () => {
-			const credentialID = await registerPasskey(email, displayName);
-			const { output } = await derivePasskeyOutput(buzzIdentityPrfSalt, credentialID);
+			const { output } = await registerPasskeyOutput(email, displayName, buzzIdentityPrfSalt);
 			await addBuzzPasskeyCopy(transport, pendingSecret, output);
 			finish(pendingSecret);
 		});
