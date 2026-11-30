@@ -43,6 +43,7 @@ case "$target" in
 esac
 
 source_directory="$artifact_directory/src"
+built_directory="$artifact_directory/built"
 server_directory="$artifact_directory/llama.cpp"
 revision_file="$artifact_directory/REVISION"
 
@@ -59,15 +60,17 @@ if [ ! -d "$source_directory/.git" ]; then
 fi
 git -C "$source_directory" fetch --depth 1 origin "$pinned_revision"
 git -C "$source_directory" checkout --force --detach "$pinned_revision"
-rm -rf "$source_directory/build"
+rm -rf "$source_directory/build" "$built_directory"
+mkdir -p "$built_directory"
 
 # GGML_NATIVE=OFF with GGML_CPU_ALL_VARIANTS builds one CPU module per
 # instruction-set level and loads the best one the machine supports at run time,
 # so a package built here runs on any CPU of its architecture.
 container run --rm --platform "$container_platform" --memory 8G \
-  -v "$source_directory:/build" -w /build "$toolchain_image" \
+  -v "$source_directory:/source:ro" -v "$built_directory:/built" -w /build "$toolchain_image" \
   bash -c '
     set -euo pipefail
+    cp -a /source/. /build
     static_runtime="-static-libstdc++ -static-libgcc"
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF \
@@ -78,12 +81,11 @@ container run --rm --platform "$container_platform" --memory 8G \
       -DCMAKE_EXE_LINKER_FLAGS="$static_runtime" -DCMAKE_SHARED_LINKER_FLAGS="$static_runtime" \
       -DCMAKE_MODULE_LINKER_FLAGS="$static_runtime"
     cmake --build build --target llama-server -j "$(nproc)"
+    cp -a build/bin/llama-server build/bin/lib*.so* /built/
   '
 
 rm -rf "$server_directory"
-mkdir -p "$server_directory"
-cp -a "$source_directory/build/bin/llama-server" "$server_directory/"
-cp -a "$source_directory"/build/bin/lib*.so* "$server_directory/"
+mv "$built_directory" "$server_directory"
 cp "$source_directory/LICENSE" "$server_directory/LICENSE"
 printf '%s\n' "$built_revision" > "$revision_file"
 echo "llama-server artifact prepared at $built_revision for $target"
