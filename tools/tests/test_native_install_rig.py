@@ -670,7 +670,7 @@ class AddressesTheRigSpellsTests(unittest.TestCase):
     def test_the_box_drop_in_starts_the_command_the_package_ships_with_only_its_app_given(self):
         self.assertEqual(rig.BOX_COMMAND, f"{self.package('CompanyPackageBinaryRoot')}/{self.package('CompanyPackageName')} box")
         declaration = (rig.REPOSITORY_ROOT / "internal" / "runtime" / "blueclaw" / "company_host_box_services.go").read_text()
-        self.assertIn('Command:             []string{layout.BinaryPath(CompanyPackageName), "box"}', declaration)
+        self.assertIn('Command:             []string{layout.CommandPath(), "box"}', declaration)
         self.assertEqual(
             rig.box_drop_in("http://192.0.2.1:4321"),
             f"[Service]\nExecStart=\nExecStart={rig.BOX_COMMAND} --app-url http://192.0.2.1:4321\n",
