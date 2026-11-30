@@ -35,6 +35,7 @@ import native_install_messenger as messenger  # noqa: E402
 import native_install_files as company_files  # noqa: E402
 import native_install_boxes as boxes  # noqa: E402
 import native_install_unset_clock as unset_clock  # noqa: E402
+import native_install_line_cut as line_cut  # noqa: E402
 from native_install_rig import (  # noqa: E402
     AGENT_HEALTH,
     RELAY_UNIT_NAME,
@@ -1720,6 +1721,7 @@ class Rig:
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_STANDBY_DIED)
             serving = self.two_die_at_once(step, serving)
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_TWO_DIED)
+            self.the_service_box_loses_its_line(step, serving)
             last_to_serve = self.more_boxes_are_faster(step, self.serving_box())
             self.the_service_box_dies_while_a_standby_seeds(step, self.serving_box(), last_to_serve)
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_SEEDING_STANDBY)
@@ -2161,15 +2163,15 @@ class Rig:
             judge,
         )
 
-    def wait_for_a_take_over(self, step, keys, powered_off, name):
+    def wait_for_a_take_over(self, step, keys, powered_off, name, occasion="the power went"):
         successor = self.wait_for_a_serving_standby(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
         seconds = round(time.monotonic() - powered_off)
         step.observe(
             name,
-            f"GET /api/company/box every few seconds after the power went, with no administrator call, until a standby "
+            f"GET /api/company/box every few seconds after {occasion}, with no administrator call, until a standby "
             f"serves and its relay reports the gateway connected, for up to {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s",
             "a company whose take-over waits for an administrator stays down until someone notices",
-        ).record(successor is not None, f"{'a standby served' if successor else 'no standby served'} {seconds}s after the power went\n" + json.dumps(self.boxes_in_the_record())[:900])
+        ).record(successor is not None, f"{'a standby served' if successor else 'no standby served'} {seconds}s after {occasion}\n" + json.dumps(self.boxes_in_the_record())[:900])
         if successor:
             return successor
         chosen_key, chosen = next(iter(keys.items()))
@@ -2664,6 +2666,12 @@ class Rig:
         self.observe_the_share_still_seeding(step, seeding, cut)
         return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_SEEDING_STANDBY)
 
+    def the_service_box_loses_its_line(self, step, serving):
+        company_units = " ".join((AGENT_UNIT_NAME, RELAY_UNIT_NAME, ADMIND_UNIT_NAME))
+        units_command = STANDBY_UNITS_COMMAND % {"units": company_units, "box": BOX_UNIT_NAME}
+        names = (boxes.LINE_WRITERS_ACKNOWLEDGED, boxes.STOOD_DOWN_BEFORE_ANOTHER_SERVED, boxes.AFTER_THE_LINE_WENT, boxes.LINE_BACK_STANDS_BY)
+        return line_cut.the_service_box_loses_its_line(self, step, serving, names, units_command, is_standing_by)
+
     def running_standbys(self, serving):
         standbys = [machine for machine in self.box_machines if machine is not serving and machine.created and machine.container_state() == "running"]
         if len(standbys) != 2:
@@ -2690,11 +2698,11 @@ class Rig:
         print(f"the power went on {', '.join(machine.name for machine in cut)} at once", flush=True)
         return keys, since, time.monotonic()
 
-    def observe_what_the_take_over_keeps(self, step, writer, cut, names):
+    def observe_what_the_take_over_keeps(self, step, writer, cut, names, occasion="the power went"):
         """The box left that takes the company over by itself, judged on what the writers had acknowledged until the power went."""
         automatic, runs, commits, file_writes, messages, answered = names
         keys, since, powered_off = cut
-        successor = self.wait_for_a_take_over(step, keys, powered_off, automatic)
+        successor = self.wait_for_a_take_over(step, keys, powered_off, automatic, occasion)
         self.acknowledgements.pause_the_messages()
         with self.driving(successor, self.files_command):
             self.observe_the_take_over_runs(step, runs)
@@ -3754,7 +3762,8 @@ def main():
         action="store_true",
         help="judge three boxes made by one install line: they join, a power cut on the service box loses no "
         "acknowledged write, a deliberate move fences the old box, nothing is lost when a standby dies first, when "
-        "the service box and a standby die at once, or when the only standby is still seeding, a standby holding "
+        "the service box and a standby die at once, or when the only standby is still seeding, a service box that keeps "
+        "its power and loses its line stops serving before a standby takes over, a standby holding "
         "its share restores sooner than an empty box, and when every box dies an administrator's passkey brings the "
         "company back on a fresh one (step 15 in place of every other step after the install), by the ratchet in "
         "tools/native_install_boxes.py",

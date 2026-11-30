@@ -80,7 +80,8 @@ repository-wide rule, are guards. They live in
   while writers run, moves the company to another box, cuts the power on a
   standby chosen at random and then on the service box, on the service box and
   a standby at once, and on the service box while the only standby is still
-  seeding, and times a restore.
+  seeding, cuts the service box's line while it keeps its power, and times a
+  restore.
   A list in `tools/native_install_boxes.py` names each observation that does
   not hold yet and the pull request expected to fix it. The run passes only
   while what fails is exactly that list, so the list can only shrink.
