@@ -13,6 +13,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 )
 
 const residualPersonalDataQuestion = "Does the text still reveal personal data about an individual: a home address, health or medical condition, bank account, personal email, salary, evaluation, legal, financial or religious circumstances? A {{kind:hex}} token is already hidden and reveals nothing. Business addresses, company emails, money amounts, dates and order numbers are not personal data."
@@ -25,38 +27,60 @@ type residualSample struct {
 	IsPersonal bool   `json:"isPersonal"`
 }
 
-type workersAIClient struct {
-	accountID string
-	token     string
-	http      *http.Client
+type decider struct {
+	name    string
+	address string
+	token   string
+	model   string
+	unwraps bool
+	http    *http.Client
 }
 
-type clefAnswer struct {
-	Result struct {
-		Answers map[string]struct {
-			Noul float64 `json:"noul"`
-		} `json:"answers"`
-	} `json:"result"`
-	Success bool `json:"success"`
+type decisionAnswers struct {
+	Answers map[string]struct {
+		Noul float64 `json:"noul"`
+	} `json:"answers"`
 }
 
-func workersAIClientFromEnvironment(t *testing.T) workersAIClient {
+type workersAIAnswer struct {
+	Result  decisionAnswers `json:"result"`
+	Success bool            `json:"success"`
+}
+
+func requiredEnvironment(t *testing.T, names ...string) []string {
 	t.Helper()
-	client := workersAIClient{accountID: os.Getenv("CLOUDFLARE_ACCOUNT_ID"), token: os.Getenv("CLOUDFLARE_API_TOKEN"), http: &http.Client{Timeout: 30 * time.Second}}
-	if client.accountID == "" || client.token == "" {
-		t.Fatal("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must name a Workers AI account")
+	values := make([]string, 0, len(names))
+	for _, name := range names {
+		value := os.Getenv(name)
+		if value == "" {
+			t.Fatalf("%s must be set", name)
+		}
+		values = append(values, value)
 	}
-	return client
+	return values
 }
 
-func (client workersAIClient) residualProbability(model string, state string) (float64, time.Duration, error) {
+func decidersFromEnvironment(t *testing.T) []decider {
+	t.Helper()
+	cloudflare := requiredEnvironment(t, "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")
+	openRouterKey := requiredEnvironment(t, "OPENROUTER_API_KEY")[0]
+	client := &http.Client{Timeout: 30 * time.Second}
+	workersAI := func(model string) decider {
+		return decider{name: "workers-ai/" + model, address: "https://api.cloudflare.com/client/v4/accounts/" + cloudflare[0] + "/ai/run/@cf/cloudflare/" + model, token: cloudflare[1], model: model, unwraps: true, http: client}
+	}
+	openRouter := func(model string) decider {
+		return decider{name: "openrouter/" + model, address: modelladder.DecisionsURL(modelladder.Endpoint), token: openRouterKey, model: model, http: client}
+	}
+	return []decider{workersAI("clef-flash"), workersAI("clef"), openRouter(modelladder.DecisionModel), openRouter("cloudflare/clef")}
+}
+
+func (client decider) residualProbability(state string) (float64, time.Duration, error) {
 	document, _ := json.Marshal(map[string]any{
-		"model":     model,
+		"model":     client.model,
 		"state":     state,
 		"questions": map[string]any{"personal": map[string]string{"type": "noul", "instructions": residualPersonalDataQuestion}},
 	})
-	address := "https://api.cloudflare.com/client/v4/accounts/" + client.accountID + "/ai/run/@cf/cloudflare/" + model
-	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, address, bytes.NewReader(document))
+	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, client.address, bytes.NewReader(document))
 	request.Header.Set("Authorization", "Bearer "+client.token)
 	request.Header.Set("Content-Type", "application/json")
 	startedAt := time.Now()
@@ -70,11 +94,24 @@ func (client workersAIClient) residualProbability(model string, state string) (f
 	if errorValue != nil {
 		return 0, latency, errorValue
 	}
-	var answer clefAnswer
-	if json.Unmarshal(body, &answer) != nil || !answer.Success {
-		return 0, latency, fmt.Errorf("workers ai answered %d: %s", response.StatusCode, body)
+	answers, isRead := client.answersOf(body)
+	if response.StatusCode >= http.StatusBadRequest || !isRead {
+		return 0, latency, fmt.Errorf("%s answered %d: %s", client.name, response.StatusCode, body)
 	}
-	return answer.Result.Answers["personal"].Noul, latency, nil
+	answer, isAnswered := answers.Answers["personal"]
+	if !isAnswered {
+		return 0, latency, fmt.Errorf("%s answered without the question: %s", client.name, body)
+	}
+	return answer.Noul, latency, nil
+}
+
+func (client decider) answersOf(body []byte) (decisionAnswers, bool) {
+	if !client.unwraps {
+		var answers decisionAnswers
+		return answers, json.Unmarshal(body, &answers) == nil
+	}
+	var wrapped workersAIAnswer
+	return wrapped.Result, json.Unmarshal(body, &wrapped) == nil && wrapped.Success
 }
 
 func residualSamples(t *testing.T) []residualSample {
@@ -95,18 +132,17 @@ type categoryTally struct {
 	missed int
 }
 
-func TestClefFindsPersonalDataTheMaskingLeftBehind(t *testing.T) {
-	client := workersAIClientFromEnvironment(t)
+func TestDecisionModelsFindPersonalDataTheMaskingLeftBehind(t *testing.T) {
 	samples := residualSamples(t)
 	masker := NewMasker()
-	for _, model := range []string{"clef-flash", "clef"} {
-		t.Run(model, func(t *testing.T) {
-			client.residualProbability(model, "warm-up")
+	for _, client := range decidersFromEnvironment(t) {
+		t.Run(client.name, func(t *testing.T) {
+			client.residualProbability("warm-up")
 			tallies := map[string]*categoryTally{}
 			latencies := make([]time.Duration, 0, len(samples))
 			for _, sample := range samples {
 				state := masker.MaskText(sample.Text, NewSubstitutions())
-				probability, latency, errorValue := client.residualProbability(model, state)
+				probability, latency, errorValue := client.residualProbability(state)
 				if errorValue != nil {
 					t.Fatalf("%q: %v", state, errorValue)
 				}
