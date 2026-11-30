@@ -71,7 +71,7 @@ func decidersFromEnvironment(t *testing.T) []decider {
 	openRouter := func(model string) decider {
 		return decider{name: "openrouter/" + model, address: modelladder.DecisionsURL(modelladder.Endpoint), token: openRouterKey, model: model, http: client}
 	}
-	return []decider{workersAI("clef-flash"), workersAI("clef"), openRouter(modelladder.DecisionModel), openRouter("cloudflare/clef")}
+	return []decider{workersAI("clef-flash"), workersAI("clef"), openRouter(modelladder.DecisionModel), openRouter("cloudflare/clef"), openRouter("google/gemini-decision-1")}
 }
 
 func (client decider) residualProbability(state string) (float64, time.Duration, error) {
