@@ -21,7 +21,7 @@ const (
 
 const archivableChannelQuery = `
 SELECT c.archived_at IS NOT NULL FROM channels c
-WHERE c.id = $1::uuid AND c.channel_type = 'stream' AND c.deleted_at IS NULL
+WHERE c.id = $1::uuid AND c.channel_type = 'stream' AND c.deleted_at IS NULL AND c.ttl_seconds IS NULL
   AND NOT (c.visibility = 'private' AND c.created_by = decode($2, 'hex'))`
 
 const archivedChannelsQuery = `
@@ -35,7 +35,7 @@ LEFT JOIN LATERAL (
   SELECT encode(e.pubkey, 'hex') AS signer, e.tags::text AS tags FROM events e
   WHERE e.kind = 9002 AND e.channel_id = c.id AND e.tags @> '[["archived","true"]]'::jsonb
   ORDER BY e.created_at DESC LIMIT 1) archiving ON true
-WHERE c.archived_at IS NOT NULL AND c.deleted_at IS NULL AND c.channel_type = 'stream'
+WHERE c.archived_at IS NOT NULL AND c.deleted_at IS NULL AND c.channel_type = 'stream' AND c.ttl_seconds IS NULL
   AND NOT (c.visibility = 'private' AND c.created_by = decode($1, 'hex'))
 ORDER BY c.archived_at DESC`
 

@@ -443,7 +443,7 @@ function administratorSeatingFor(dispatch: Dispatch, memberID: string) {
 }
 
 function channelArchiveAskingFor(dispatch: Dispatch, memberID: string) {
-	const call = { url: ``, contentType: 'application/json' };
+	const call = { url: `${admindHost}${channelArchivePath}`, contentType: 'application/json' };
 	return {
 		emailOf: () => dispatch.emailOfMember(memberID),
 		read: (requesterEmail: string) => dispatch.askAdmindAsRequester({ ...call, method: 'GET', requester: requesterEmail }),

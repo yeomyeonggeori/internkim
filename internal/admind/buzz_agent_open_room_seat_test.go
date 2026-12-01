@@ -24,7 +24,7 @@ const (
 CREATE TABLE channels (
     id uuid NOT NULL, community_id uuid NOT NULL, name text NOT NULL,
     channel_type text NOT NULL, visibility text NOT NULL, created_by bytea NOT NULL,
-    archived_at timestamptz, deleted_at timestamptz);
+    archived_at timestamptz, deleted_at timestamptz, ttl_seconds int);
 CREATE TABLE channel_members (
     channel_id uuid NOT NULL, community_id uuid NOT NULL, pubkey bytea NOT NULL,
     role text NOT NULL, removed_at timestamptz)`
