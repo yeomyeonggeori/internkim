@@ -1,10 +1,10 @@
 import { z } from 'zod';
+import { question as residualPersonalDataQuestion } from './residual-personal-data-question.json';
 
 export const residualPersonalDataModel = '@cf/cloudflare/clef-flash';
 
 export const hiddenValueMarker = '{{hidden}}';
 
-const residualPersonalDataQuestion = `Does the text still reveal personal data about an individual: a home address, health or medical condition, bank account, personal email, salary, evaluation, legal, financial or religious circumstances? ${hiddenValueMarker} marks a value that was already removed: it reveals nothing, and a sentence whose only personal value is ${hiddenValueMarker} reveals nothing. Business addresses, company emails, money amounts, dates and order numbers are not personal data.`;
 
 export type WorkersAI = {
 	run(model: string, input: Record<string, unknown>): Promise<unknown>;

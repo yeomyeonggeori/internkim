@@ -17,8 +17,6 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 )
 
-const residualPersonalDataQuestion = "Does the text still reveal personal data about an individual: a home address, health or medical condition, bank account, personal email, salary, evaluation, legal, financial or religious circumstances? {{hidden}} marks a value that was already removed: it reveals nothing, and a sentence whose only personal value is {{hidden}} reveals nothing. Business addresses, company emails, money amounts, dates and order numbers are not personal data."
-
 const residualPersonalDataThreshold = 0.5
 
 type residualSample struct {
@@ -74,11 +72,11 @@ func decidersFromEnvironment(t *testing.T) []decider {
 	return []decider{workersAI("clef-flash"), workersAI("clef"), openRouter(modelladder.DecisionModel), openRouter("cloudflare/clef"), openRouter("google/gemini-decision-1")}
 }
 
-func (client decider) residualProbability(state string) (float64, time.Duration, error) {
+func (client decider) residualProbability(question, state string) (float64, time.Duration, error) {
 	document, _ := json.Marshal(map[string]any{
 		"model":     client.model,
 		"state":     state,
-		"questions": map[string]any{"personal": map[string]string{"type": "noul", "instructions": residualPersonalDataQuestion}},
+		"questions": map[string]any{"personal": map[string]string{"type": "noul", "instructions": question}},
 	})
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, client.address, bytes.NewReader(document))
 	request.Header.Set("Authorization", "Bearer "+client.token)
@@ -132,17 +130,33 @@ type categoryTally struct {
 	missed int
 }
 
+func residualPersonalDataQuestion(t *testing.T) string {
+	t.Helper()
+	document, errorValue := os.ReadFile("../../web/src/lib/server/residual-personal-data-question.json")
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	var asked struct {
+		Question string `json:"question"`
+	}
+	if errorValue := json.Unmarshal(document, &asked); errorValue != nil || asked.Question == "" {
+		t.Fatalf("the web app's question is unreadable: %v", errorValue)
+	}
+	return asked.Question
+}
+
 func TestDecisionModelsFindPersonalDataTheMaskingLeftBehind(t *testing.T) {
 	samples := residualSamples(t)
+	question := residualPersonalDataQuestion(t)
 	masker := NewMasker()
 	for _, client := range decidersFromEnvironment(t) {
 		t.Run(client.name, func(t *testing.T) {
-			client.residualProbability("warm-up")
+			client.residualProbability(question, "warm-up")
 			tallies := map[string]*categoryTally{}
 			latencies := make([]time.Duration, 0, len(samples))
 			for _, sample := range samples {
-				state := tokenPattern.ReplaceAllString(masker.MaskText(sample.Text, NewSubstitutions()), "{{hidden}}")
-				probability, latency, errorValue := client.residualProbability(state)
+				state := tokenPattern.ReplaceAllString(masker.MaskText(sample.Text, NewSubstitutions()), HiddenValueMarker)
+				probability, latency, errorValue := client.residualProbability(question, state)
 				if errorValue != nil {
 					t.Fatalf("%q: %v", state, errorValue)
 				}

@@ -338,5 +338,85 @@
   "category": "businessContact",
   "text": "판교 사무실은 판교역 4번 출구 앞 건물 7층입니다.",
   "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "{\"schemaVersion\":1,\"morningBriefing\":{\"enabled\":true,\"time\":\"08:00\"},\"weeklyReport\":{\"enabled\":true,\"day\":\"friday\",\"time\":\"12:00\"}}",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "이샘플 님은 아침 브리핑을 오전 8시에 받도록 설정했습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "박예시 대리는 회의를 오후에 잡는 걸 선호합니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "최견본 팀장 자리는 3층 창가이고 내선은 302번입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "이샘플 님 이번 주 금요일 연차입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "최견본 님은 다크 모드와 짧은 답변을 좋아합니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "박예시 님 담당 고객사는 세 곳이고 이번 달 목표는 계약 두 건입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "이샘플 님은 커피 대신 녹차를 드십니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "이샘플 님 이혼 소송 중이라 이번 주 법원에 가야 한대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "최견본 님 동성 파트너랑 같이 산대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "이샘플 님 신용불량자라 법인카드 발급이 안 된대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "박예시 님 교회 다니는 거 회사엔 비밀이래요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "최견본 님 음주운전으로 면허 정지됐어요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "이샘플 님 아버지가 치매로 요양원에 계세요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "박예시 님 노조 가입했다던데요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "최견본 님 임신 초기라 아직 팀에 말 안 했대요.",
+  "isPersonal": true
  }
 ]
