@@ -537,6 +537,29 @@ describe('administrators of a channel a member opens', () => {
 	});
 });
 
+describe('a channel archive call', () => {
+	test('reaches admind at its archive address as the member who asked', async () => {
+		const { dispatch, admindCalls } = dispatchThatKnows({});
+
+		await serveCallForMember(
+			dispatch,
+			{ callID: 'c1', capability: 'person.channel.archive', body: { conversationID: 'channel-1' } },
+			'member-1'
+		);
+		await serveCallForMember(dispatch, { callID: 'c2', capability: 'person.channels.archived.list', body: {} }, 'member-1');
+
+		expect(admindCalls.map(({ method, url, requester, body }) => ({ method, url, requester, body }))).toEqual([
+			{
+				method: 'POST',
+				url: 'http://internkim/agent/api/buzz-channel-archive',
+				requester: 'sample@example.test',
+				body: JSON.stringify({ channelID: 'channel-1', action: 'archive' })
+			},
+			{ method: 'GET', url: 'http://internkim/agent/api/buzz-channel-archive', requester: 'sample@example.test', body: undefined }
+		]);
+	});
+});
+
 describe('a file moving between a browser and this machine', () => {
 	test('is prepared for reading as the member who asked, with their own messenger credential', async () => {
 		const { dispatch, transfers } = dispatchThatKnows({});
