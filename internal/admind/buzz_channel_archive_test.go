@@ -94,6 +94,7 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 		deletedRoom    = "00000000-0000-0000-0000-0000000000b4"
 		directRoom     = "00000000-0000-0000-0000-0000000000b5"
 		circleRoom     = "00000000-0000-0000-0000-0000000000b6"
+		callRoom       = "00000000-0000-0000-0000-0000000000b7"
 	)
 	agentKey := derivedKey(t, buzzidentity.AgentSubject)
 	askerKey := derivedKey(t, "asker")
@@ -103,6 +104,10 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 	holdRoom(t, relay, deletedRoom, "stream", "open", "now()", "now()")
 	holdRoom(t, relay, directRoom, "dm", "private", "now()", "")
 	holdRoomOpenedBy(t, relay, circleRoom, "private", agentKey)
+	holdRoom(t, relay, callRoom, "stream", "private", "now()", "")
+	if _, errorValue := relay.Exec("UPDATE channels SET ttl_seconds = 3600 WHERE id = $1", callRoom); errorValue != nil {
+		t.Fatalf("make the call room expire on its own: %v", errorValue)
+	}
 	if _, errorValue := relay.Exec("UPDATE channels SET archived_at = now() WHERE id = $1", circleRoom); errorValue != nil {
 		t.Fatalf("archive the circle room: %v", errorValue)
 	}
@@ -126,7 +131,7 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 	}
 
 	if len(rows) != 2 || rows[0].Channel.ID != ownedArchived || rows[1].Channel.ID != othersArchived {
-		t.Fatalf("only archived stream channels that are not a circle's are listed, newest first, got %+v", rows)
+		t.Fatalf("only archived stream channels that are neither a circle's nor one that expires on its own are listed, newest first, got %+v", rows)
 	}
 	if !rows[0].IsOwnedByAsker || !rows[0].Channel.IsPrivate || rows[0].ArchivedByPubkey != askerKey {
 		t.Fatalf("the owned channel names its owner, its privacy and who archived it, got %+v", rows[0])
