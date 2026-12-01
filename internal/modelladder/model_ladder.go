@@ -9,7 +9,7 @@ import (
 const (
 	Endpoint = "https://openrouter.ai/api/v1"
 
-	PrimaryModel      = "z-ai/glm-5.3-flash"
+	PrimaryModel      = "meta/muse-ember"
 	EmbeddingModel    = "google/embeddinggemma-2"
 	ImageModel        = "google/gemini-3.1-flash-lite-image"
 	DecisionModel     = "~typesafe/jev-latest"
@@ -19,6 +19,7 @@ const (
 )
 
 var DegradedModels = []string{
+	"z-ai/glm-5.3-flash",
 	"google/gemini-3.1-flash-lite",
 	"z-ai/glm-5.2",
 }
