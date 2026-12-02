@@ -1,11 +1,12 @@
 import { Relay } from 'nostr-tools/relay';
 import type { Subscription } from 'nostr-tools/abstract-relay';
 import type { Event } from 'nostr-tools/pure';
-import { signBuzzEvent } from '$lib/buzz-relay-client';
+import { buzzPublicKeyOf, signBuzzEvent } from '$lib/buzz-relay-client';
 import { centralBuzzRelayURL } from '$lib/buzz-relay-central-address';
 import { announceCompanyEvent } from '$lib/host-bridge';
+import { buzzArrivalFilters } from './buzz-arrival-filters';
+import { channelChangeOf } from './channel-change';
 
-const streamMessageKind = 9;
 const authRequiredPrefix = 'auth-required';
 const resubscribeMilliseconds = 1_000;
 const firstReconnectMilliseconds = 1_000;
@@ -14,7 +15,7 @@ const longestReconnectMilliseconds = 30_000;
 type Following = {
 	secretHex: string;
 	relay: Promise<Relay | null>;
-	channelIDs: string[];
+	channelIDs: string[] | null;
 	subscription: Subscription | null;
 	isStopped: boolean;
 	reconnectMilliseconds: number;
@@ -24,7 +25,7 @@ type Following = {
 let following: Following | null = null;
 
 export function followBuzzArrivals(secretHex: string | null, channelIDs: string[]): void {
-	if (!secretHex || channelIDs.length === 0) {
+	if (!secretHex) {
 		stopBuzzArrivals();
 		return;
 	}
@@ -33,14 +34,14 @@ export function followBuzzArrivals(secretHex: string | null, channelIDs: string[
 		following = {
 			secretHex,
 			relay: openRelay(secretHex),
-			channelIDs: [],
+			channelIDs: null,
 			subscription: null,
 			isStopped: false,
 			reconnectMilliseconds: firstReconnectMilliseconds,
 			reconnectTimer: undefined
 		};
 	}
-	if (isSameChannelSet(following.channelIDs, channelIDs)) return;
+	if (following.channelIDs && isSameChannelSet(following.channelIDs, channelIDs)) return;
 	following.channelIDs = channelIDs;
 	void subscribe(following);
 }
@@ -76,9 +77,10 @@ async function subscribe(target: Following): Promise<void> {
 	if (!relay || target.isStopped) return;
 	target.reconnectMilliseconds = firstReconnectMilliseconds;
 	const channelIDs = target.channelIDs;
+	if (!channelIDs) return;
 	target.subscription?.close();
-	target.subscription = relay.subscribe([{ kinds: [streamMessageKind], '#h': channelIDs, since: nowSeconds() }], {
-		onevent: announceArrival,
+	target.subscription = relay.subscribe(buzzArrivalFilters(buzzPublicKeyOf(target.secretHex), channelIDs, nowSeconds()), {
+		onevent: announce,
 		onclose: (reason) => {
 			if (!reason.startsWith(authRequiredPrefix) || target.isStopped || target.channelIDs !== channelIDs) return;
 			setTimeout(() => void subscribe(target), resubscribeMilliseconds);
@@ -96,7 +98,12 @@ function reconnectLater(target: Following): void {
 	target.reconnectMilliseconds = Math.min(target.reconnectMilliseconds * 2, longestReconnectMilliseconds);
 }
 
-function announceArrival(event: Event): void {
+function announce(event: Event): void {
+	const change = channelChangeOf(event);
+	if (change) {
+		announceCompanyEvent(change);
+		return;
+	}
 	const conversationID = event.tags.find((tag) => tag[0] === 'h')?.[1];
 	if (!conversationID) return;
 	announceCompanyEvent({ kind: 'message.arrived', conversationID, messageID: event.id, authorExternalID: event.pubkey });
