@@ -22,6 +22,7 @@
 	import OrganizationOrganizationTree from './organization-tree.svelte';
 	import OrganizationPeopleLayer from './organization-people-layer.svelte';
 	import OrganizationDiscardEditsDialog from './organization-discard-edits-dialog.svelte';
+	import OrganizationDeleteOrganizationDialog from './organization-delete-organization-dialog.svelte';
 	import OrganizationPersonDetailPanel from './organization-person-detail-panel.svelte';
 	import { organizationDirectoryText } from './text';
 
@@ -109,6 +110,7 @@
 							onCancelEdit={() => controller.cancelOrganizationEdit()}
 							onSaveEdit={() => controller.saveOrganizationEdit()}
 							onMove={(groupID, insertionIndex, depth) => controller.moveOrganization(groupID, insertionIndex, depth)}
+							onDelete={(groupID) => controller.organizationEdit.requestDelete(groupID)}
 						/>
 					</div>
 
@@ -217,6 +219,7 @@
 				onCancelEdit={() => controller.cancelOrganizationEdit()}
 				onSaveEdit={() => controller.saveOrganizationEdit()}
 				onMove={(groupID, insertionIndex, depth) => controller.moveOrganization(groupID, insertionIndex, depth)}
+				onDelete={(groupID) => controller.organizationEdit.requestDelete(groupID)}
 			/>
 		</Sheet.Content>
 	</Sheet.Root>
@@ -263,6 +266,14 @@
 	{text}
 	onKeepEditing={() => controller.keepEditingSelectedProfile()}
 	onDiscard={() => controller.discardSelectedProfileEdits()}
+/>
+
+<OrganizationDeleteOrganizationDialog
+	organizationName={controller.pendingDeleteOrganizationName}
+	isDeleting={controller.isSavingGroups}
+	{text}
+	onKeep={() => controller.organizationEdit.keepPendingDelete()}
+	onDelete={() => controller.deletePendingOrganization()}
 />
 
 <OrganizationAddOrganizationDialog

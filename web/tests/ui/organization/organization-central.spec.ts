@@ -13,6 +13,8 @@ const failedJobTitle = 'E2E 저장 실패 직책';
 const memberWithoutAdminID = member3ID;
 const failedPhoneNumber = '010-0000-0000';
 const addedOrganizationName = 'E2E 중앙 조직';
+const deletedOrganizationName = 'E2E 삭제 조직';
+const deletedChildOrganizationName = 'E2E 삭제 하위 조직';
 
 async function signIn(page: Page): Promise<void> {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/organization`);
@@ -148,6 +150,56 @@ test('an administrator moves a colleague into a newly added organization', async
 			.getByTestId(`organization-members-${addedOrganizationID}`)
 			.getByTestId(`organization-person-node-${colleagueMemberID}`)
 	).toBeVisible();
+});
+
+async function addOrganization(page: Page, organizationName: string, parentName = ''): Promise<string> {
+	await page.getByRole('button', { name: '조직 작업' }).first().click();
+	await page.getByRole('menuitem', { name: '조직 추가' }).click();
+	await page.getByLabel('새 조직').fill(organizationName);
+	if (parentName) {
+		await page.getByRole('dialog', { name: '조직 추가', exact: true }).getByRole('button', { name: '상위 조직', exact: true }).click();
+		await page.getByRole('option', { name: parentName, exact: true }).click();
+	}
+	await page.getByRole('button', { name: '추가', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: '조직 추가', exact: true })).toBeHidden();
+	return organizationIDInTree(page, organizationName);
+}
+
+async function deleteOrganizationFromItsRow(page: Page, organizationID: string, organizationName: string): Promise<void> {
+	await page.getByTestId(`organization-delete-${organizationID}`).first().click();
+	const dialog = page.getByTestId('organization-delete-organization-dialog');
+	await expect(dialog).toContainText(organizationName);
+	await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByTestId(`organization-row-${organizationID}`)).toHaveCount(0);
+}
+
+test('editing keeps every organization where it was, and deleting one lifts those under it', async ({ page }) => {
+	await signIn(page);
+	const parentID = await addOrganization(page, deletedOrganizationName);
+	const childID = await addOrganization(page, deletedChildOrganizationName, deletedOrganizationName);
+	const parentRow = page.getByTestId(`organization-row-${parentID}`).first();
+	const childRow = page.getByTestId(`organization-row-${childID}`).first();
+	const restingBox = await parentRow.boundingBox();
+	const topLevelPadding = await parentRow.evaluate((element) => getComputedStyle(element).paddingLeft);
+	await expect(childRow).not.toHaveCSS('padding-left', topLevelPadding);
+
+	await page.getByRole('button', { name: '조직 작업' }).first().click();
+	await page.getByRole('menuitem', { name: '편집' }).click();
+	await expect(page.getByTestId(`organization-drag-handle-${parentID}`).first()).toBeVisible();
+	expect((await parentRow.boundingBox())?.y).toBe(restingBox?.y);
+
+	await deleteOrganizationFromItsRow(page, parentID, deletedOrganizationName);
+	await expect(childRow).toHaveCSS('padding-left', topLevelPadding);
+
+	await page.reload();
+	await page.getByTestId(`organization-person-node-${ownMemberID}`).waitFor({ state: 'visible', timeout: 20000 });
+	await expect(page.getByTestId(`organization-row-${parentID}`)).toHaveCount(0);
+	await expect(childRow).toHaveCSS('padding-left', topLevelPadding);
+
+	await page.getByRole('button', { name: '조직 작업' }).first().click();
+	await page.getByRole('menuitem', { name: '편집' }).click();
+	await deleteOrganizationFromItsRow(page, childID, deletedChildOrganizationName);
 });
 
 test('closing an unsaved edit asks before it throws the edit away', async ({ page }) => {

@@ -9,6 +9,7 @@ import { adminSessionRole, canManageOrganization } from '../admin/admin-role-pol
 import {
 	fetchOrganizationDirectory,
 	organizationApiErrorMessage,
+	deleteOrganizationGroup,
 	saveOrganizationGroups,
 	saveOrganizationProfiles,
 	saveOwnOrganizationProfile,
@@ -322,6 +323,28 @@ export class OrganizationDirectoryController {
 	async saveOrganizationEdit(): Promise<void> {
 		if (!this.organizationEdit.isEditing || this.isSavingGroups) return;
 		if (await this.persistGroups(this.organizationEdit.draftGroups)) this.organizationEdit.cancel();
+	}
+
+	get pendingDeleteOrganizationName(): string {
+		const groupID = this.organizationEdit.pendingDeleteGroupID;
+		return this.organizationEdit.draftGroups.find((group) => group.id === groupID)?.name ?? '';
+	}
+
+	async deletePendingOrganization(): Promise<void> {
+		const groupID = this.organizationEdit.pendingDeleteGroupID;
+		if (!groupID || this.isSavingGroups) return;
+		this.isSavingGroups = true;
+		this.errorMessage = '';
+		try {
+			this.applyUsersResponse(await deleteOrganizationGroup(groupID));
+			if (this.groupID === groupID) this.groupID = '';
+			this.organizationEdit.removeDeleted(groupID);
+		} catch (error) {
+			this.errorMessage = apiErrorMessage(error, this.adminPageText.messages.userSaveError);
+			this.organizationEdit.keepPendingDelete();
+		} finally {
+			this.isSavingGroups = false;
+		}
 	}
 
 	private applyUsersResponse(response: UsersResponse, fallbackGroups: OrgGroup[] = []): void {

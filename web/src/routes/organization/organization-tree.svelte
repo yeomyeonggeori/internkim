@@ -6,6 +6,7 @@
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical';
+	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import ComponentIcon from '@lucide/svelte/icons/component';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
@@ -34,7 +35,8 @@
 		onBeginEdit,
 		onCancelEdit,
 		onSaveEdit,
-		onMove
+		onMove,
+		onDelete
 	}: {
 		tree: OrganizationOrganizationTree;
 		canManage: boolean;
@@ -47,6 +49,7 @@
 		onCancelEdit: () => void;
 		onSaveEdit: () => void | Promise<void>;
 		onMove: (groupID: string, insertionIndex: number, depth: number) => void;
+		onDelete: (groupID: string) => void;
 	} = $props();
 
 	let treeElement: HTMLDivElement;
@@ -139,13 +142,6 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col border-r bg-background" data-testid="organization-sidebar">
-	{#if canManage && isEditing}
-		<div class="flex h-14 shrink-0 items-center justify-end gap-1 px-4">
-			<Button type="button" variant="ghost" size="sm" disabled={isSaving} onclick={onCancelEdit}>{text.cancelOrganizationEdit}</Button>
-			<Button type="button" size="sm" disabled={isSaving} onclick={() => void onSaveEdit()}>{text.saveOrganizations}</Button>
-		</div>
-	{/if}
-
 	<div class="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-4" bind:this={treeElement} data-testid="organization-tree">
 		<div class="hover:bg-accent/50 flex min-h-11 items-center gap-1 rounded-md pr-1 pl-2 sm:min-h-9">
 			<button
@@ -154,11 +150,9 @@
 				onclick={() => !isEditing && onSelect('')}
 				data-testid="organization-root"
 			>
-				{#if !isEditing}
-					<span class="text-muted-foreground grid size-6 shrink-0 place-items-center">
-						<Building2Icon class="size-4" />
-					</span>
-				{/if}
+				<span class="text-muted-foreground grid size-6 shrink-0 place-items-center">
+					<Building2Icon class="size-4" />
+				</span>
 				<span class="min-w-0 truncate">{tree.root.name}</span>
 				{#if childCount('') > 0}
 					<CountBadge count={childCount('')} label={text.organization}>
@@ -182,6 +176,10 @@
 						<DropdownMenu.Item onSelect={onBeginEdit}>{text.editOrganizations}</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
+			{/if}
+			{#if canManage && isEditing}
+				<Button type="button" variant="ghost" size="sm" disabled={isSaving} onclick={onCancelEdit}>{text.cancelOrganizationEdit}</Button>
+				<Button type="button" size="sm" disabled={isSaving} onclick={() => void onSaveEdit()}>{text.saveOrganizations}</Button>
 			{/if}
 		</div>
 
@@ -250,6 +248,20 @@
 				</button>
 				{#if !isEditing && !hasChildren(node.id)}
 					<OrganizationAvatarStack records={node.aggregateRecords} memberCountUnit={text.memberCountUnit} />
+				{/if}
+				{#if isEditing}
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						class="text-muted-foreground hover:text-destructive"
+						disabled={isSaving}
+						aria-label={`${node.name} ${text.deleteOrganization}`}
+						data-testid={`organization-delete-${node.id}`}
+						onclick={() => onDelete(node.id)}
+					>
+						<Trash2Icon class="size-4" />
+					</Button>
 				{/if}
 			</div>
 		{/each}
