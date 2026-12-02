@@ -1,14 +1,9 @@
 import { error, json } from '@sveltejs/kit';
-import { z } from 'zod';
-import { sealedSecretSchema } from '$lib/company/box';
 import { bearerTokenOf, environmentOfPlatform } from '$lib/server/agent-request';
 import { boxKeyOfAssertion, boxOfPublicKey, BoxRefused, keepSealedCompanyKeys } from '$lib/server/box';
+import { handedOnKeysSchema } from '$lib/server/box-company-key-earlier-releases';
 import { controlPlane, planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
-
-const handedOnKeysSchema = z.object({
-	sealedKeys: z.array(sealedSecretSchema).min(1).max(64)
-}).strict();
 
 export const POST: RequestHandler = async ({ request, platform }) => {
 	const environment = environmentOfPlatform(platform?.env);

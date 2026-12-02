@@ -35,6 +35,7 @@ import {
 import { keptModelKeyReport } from '../../../supabase/functions/_shared/model-key-report';
 import { pendingWifiChangeOf, recordNearbyNetworks, reportWifiOutcome, requestWifiChange, wifiChangeStatusFor } from '../../src/lib/server/box-wifi';
 import { askForCompanyKeySeal, companyKeySealsOf } from '../../src/lib/server/box-company-key-seal';
+import { handedOnKeysSchema } from '../../src/lib/server/box-company-key-earlier-releases';
 import { adminPasswordStatusFor, noteAdminAccount, pendingAdminPasswordOf, reportAdminPasswordOutcome, requestAdminPassword } from '../../src/lib/server/box-admin-password';
 import {
 	asMember,
@@ -495,6 +496,29 @@ describe('connecting an empty box', () => {
 		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.awaitingCompanyKey).toEqual([]);
 		expect((await connectedBox(handing.companyID, second.publicKey))?.holdsCompanyKey).toBe(true);
 		await expect(keepSealedCompanyKeys(client, holder, [sealedCompanyKey])).rejects.toBeInstanceOf(BoxRefused);
+	});
+
+	test('a box on a release before v0.0.72 is told the boxes that wait by both their keys, and hands the key on naming the box', async () => {
+		const earlier = await aCompany('earlier-release');
+		const first = await aBox();
+		const second = await aBox();
+		await claimWithCode(earlier.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(earlier.companyID, second.publicKey, await announcedCode(second), 'add');
+		const holder = await boxOfPublicKey(client, first.publicKey);
+		if (!holder) throw new Error('a claimed box is found by its public key');
+		const sealedCompanyKey = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
+
+		const serving = await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		expect(serving?.boxesAwaitingCompanyKey).toEqual([{ publicKey: second.publicKey, encryptionKey: second.encryptionKey }]);
+		expect(serving?.awaitingCompanyKey).toEqual([second.encryptionKey]);
+
+		const handedOn = handedOnKeysSchema.parse({ sealedKeys: [{ publicKey: second.publicKey, sealed: sealedCompanyKey }] });
+		await keepSealedCompanyKeys(client, holder, handedOn.sealedKeys);
+
+		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL))?.sealedCompanyKey).toEqual(sealedCompanyKey);
+		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.boxesAwaitingCompanyKey).toEqual([]);
+		expect(handedOnKeysSchema.parse({ sealedKeys: [sealedCompanyKey] }).sealedKeys).toEqual([sealedCompanyKey]);
+		expect(handedOnKeysSchema.safeParse({ sealedKeys: [{ publicKey: second.publicKey }] }).success).toBe(false);
 	});
 
 	test('a box of another company is never handed this company\'s key', async () => {
@@ -1198,7 +1222,9 @@ describe('an administrator\'s passkey keeps the company key', () => {
 		const asked = await askForCompanyKeySeal(member, { recipient, credentialID: 'passkey-credential-sample' });
 		expect(asked.map((seal) => [seal.recipient, seal.sealed])).toEqual([[recipient, null]]);
 		expect(await askForCompanyKeySeal(member, { recipient, credentialID: 'passkey-credential-sample' })).toHaveLength(1);
-		expect((await boxSessionFor(credentials, holderBox.publicKey, environment, appURL))?.awaitingCompanyKey).toEqual([recipient]);
+		const waitingForThePasskey = await boxSessionFor(credentials, holderBox.publicKey, environment, appURL);
+		expect(waitingForThePasskey?.awaitingCompanyKey).toEqual([recipient]);
+		expect(waitingForThePasskey?.boxesAwaitingCompanyKey).toEqual([]);
 
 		await expect(keepSealedCompanyKeys(client, holder, [sealedTo(aPasskeyRecipient())])).rejects.toMatchObject({ status: 404 });
 		await keepSealedCompanyKeys(client, holder, [sealedTo(recipient)]);
