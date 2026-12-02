@@ -77,6 +77,8 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: channelJoinToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelLeaveToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelDeleteToolName, Handler: Service.invokeChannelTool},
+	{ToolName: channelArchiveToolName, Handler: Service.invokeChannelArchiveTool},
+	{ToolName: channelRestoreToolName, Handler: Service.invokeChannelArchiveTool},
 	{ToolName: channelMemberAddToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelMemberDeleteToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelOwnerAddToolName, Handler: Service.invokeChannelTool},

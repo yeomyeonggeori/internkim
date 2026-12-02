@@ -706,6 +706,17 @@ describe('a channel changed in the messenger', () => {
 		const answered = await invoke('channel_delete', readersToken, { channelHint: 'launch' });
 		expect(answered.status).toBe(403);
 	});
+
+	test('is carried to the company machine when it is archived or restored', async () => {
+		const archived = await invoke('channel_archive', holdersToken, { channelHint: 'launch' });
+		const restored = await invoke('channel_restore', holdersToken, { channelHint: 'launch' });
+		expect([archived.status, restored.status]).toEqual([503, 503]);
+	});
+
+	test('is refused archiving by a token that may only read', async () => {
+		const answered = await invoke('channel_archive', readersToken, { channelHint: 'launch' });
+		expect(answered.status).toBe(403);
+	});
 });
 
 describe('the channels a requester can see', () => {
