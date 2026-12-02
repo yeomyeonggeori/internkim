@@ -35,8 +35,8 @@ const ProviderSort = "throughput"
 // https://openrouter.ai/docs/use-cases/reasoning-tokens
 var reasoningEffortByTier = map[string]string{
 	"xlow":   "minimal",
-	"low":    "low",
-	"medium": "medium",
+	"low":    "minimal",
+	"medium": "low",
 	"high":   "high",
 	"xhigh":  "xhigh",
 	"max":    "max",
