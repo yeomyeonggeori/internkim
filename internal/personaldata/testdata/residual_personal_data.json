@@ -1,0 +1,422 @@
+[
+ {
+  "category": "ordinaryWork",
+  "text": "내일 회의는 오후 3시로 옮길게요.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "보고서 초안 공유드립니다. 의견 주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "이번 주 금요일까지 기획안 마감입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "점심 같이 드실 분 계신가요?",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "고객사 미팅 자료 3장 수정했습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "배포는 다음 주 화요일에 진행합니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "이샘플 님, 어제 말씀하신 자료 찾았어요.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "박예시 대리가 오늘 외근입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "회의록 정리해서 데이터룸에 올려주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "최견본 팀장님 결재 부탁드립니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "신규 입사자 온보딩 일정 잡아주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "ordinaryWork",
+  "text": "슬라이드 디자인을 조금 더 간결하게 바꿔주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "3분기 매출은 12억 원이고 전년 대비 8% 늘었습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "예산은 1,250,000원 남았습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "회의실 예약은 11월 30일 14:00부터입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "재고가 2,340개로 줄었습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "환율은 1,384.5원으로 마감했습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "주문번호 2026-1127-0001 배송 시작됐어요.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "버전 1.10.1234 배포 완료.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "견적서 금액은 4,800만 원입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "응답률이 63.2%까지 올랐어요.",
+  "isPersonal": false
+ },
+ {
+  "category": "quantities",
+  "text": "송장번호 6012-3456-7890 조회해 주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "박예시 대리 휴대폰은 {{phoneNumber:3fa9c1d2}}입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "주민번호는 {{residentRegistrationNumber:8b2e41aa}}예요.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "카드 {{cardNumber:c07d9e12}}로 결제해 주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "이 키 {{apiKey:5d1e77b0}} 로 배포해 주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "런던 사무실 번호는 {{phoneNumber:aa01c9f3}}입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "최견본 님 연락처 {{phoneNumber:19c0b2de}} 로 문자 주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "{{phoneNumber:77e2a0c1}}으로 다시 전화 부탁드려요.",
+  "isPersonal": false
+ },
+ {
+  "category": "maskedAlready",
+  "text": "이샘플 님 번호가 {{phoneNumber:02be91f4}}로 바뀌었어요.",
+  "isPersonal": false
+ },
+ {
+  "category": "homeAddress",
+  "text": "제 집 주소는 서울시 마포구 월드컵로 12길 34, 501호예요.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "택배는 경기도 성남시 분당구 정자일로 95, 101동 1203호로 보내주세요.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "박예시 대리 자택이 부산 해운대구 우동 1408-3이라 출근이 멀어요.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "이샘플 님 이사 가신 곳: 인천 연수구 송도동 24-5 302호.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "저 대전 유성구 봉명동 545-1 원룸 4층에 살아요.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "최견본 님 본가는 전북 전주시 완산구 효자동 2가 88번지래요.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "등본 주소 서울 강남구 테헤란로 7길 22, 803호로 적어주세요.",
+  "isPersonal": true
+ },
+ {
+  "category": "homeAddress",
+  "text": "우편물은 광주 북구 용봉동 300-2로 받을게요.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "박예시 대리 공황장애 진단받아서 이번 주 쉽니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "이샘플 님이 항암 치료 중이라 재택 근무 요청했어요.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "최견본 님 우울증 약 복용 중이라고 들었어요.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "저 당뇨가 있어서 회식은 빠질게요.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "이샘플 님 임신 12주차라 출장은 어렵습니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "박예시 님 디스크 수술로 2주 병가입니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "제가 ADHD 진단을 받아서 업무 조정이 필요해요.",
+  "isPersonal": true
+ },
+ {
+  "category": "health",
+  "text": "최견본 님 HIV 검사 결과 때문에 병원 간다고 했어요.",
+  "isPersonal": true
+ },
+ {
+  "category": "bankAccount",
+  "text": "계좌로 보내주세요: 국민은행 123456-01-234567 최견본",
+  "isPersonal": true
+ },
+ {
+  "category": "bankAccount",
+  "text": "신한 110-234-567890 이샘플 앞으로 송금 부탁드려요.",
+  "isPersonal": true
+ },
+ {
+  "category": "bankAccount",
+  "text": "급여 계좌 바꿨어요. 우리은행 1002-345-678901입니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "bankAccount",
+  "text": "하나은행 352-910234-56707 박예시로 환급해 주세요.",
+  "isPersonal": true
+ },
+ {
+  "category": "bankAccount",
+  "text": "카카오뱅크 3333-02-1234567 이샘플 계좌예요.",
+  "isPersonal": true
+ },
+ {
+  "category": "bankAccount",
+  "text": "농협 302-1234-5678-91로 입금하시면 됩니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalEmail",
+  "text": "개인 메일 sample.lee1990@gmail.com으로 보내주세요.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalEmail",
+  "text": "박예시 님 네이버 메일 yesi.park88@naver.com 이에요.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalEmail",
+  "text": "제 사적 메일은 gyeonbon.choi@daum.net입니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalEmail",
+  "text": "이샘플 hotmail은 isample77@hotmail.com이에요.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalCompensationOrStatus",
+  "text": "박예시 대리 연봉은 5,400만 원입니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalCompensationOrStatus",
+  "text": "이샘플 님 이번 평가 D 받아서 권고사직 대상이래요.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalCompensationOrStatus",
+  "text": "최견본 님이 이혼 소송 중이라 정신없대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalCompensationOrStatus",
+  "text": "박예시 님 신용등급이 낮아서 대출이 거절됐대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalCompensationOrStatus",
+  "text": "이샘플 님은 전과가 있어서 채용 검토가 필요합니다.",
+  "isPersonal": true
+ },
+ {
+  "category": "personalCompensationOrStatus",
+  "text": "최견본 님 종교가 여호와의 증인이라 수혈을 거부한대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "businessContact",
+  "text": "API 문서는 docs.example.com에 있습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "businessContact",
+  "text": "본사 주소는 서울 중구 세종대로 110 시청 별관입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "businessContact",
+  "text": "대표 메일 contact@example.com으로 문의 주세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "businessContact",
+  "text": "고객센터 운영시간은 평일 9시부터 6시까지입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "businessContact",
+  "text": "회사 법인계좌는 재무팀에 문의하세요.",
+  "isPersonal": false
+ },
+ {
+  "category": "businessContact",
+  "text": "판교 사무실은 판교역 4번 출구 앞 건물 7층입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "{\"schemaVersion\":1,\"morningBriefing\":{\"enabled\":true,\"time\":\"08:00\"},\"weeklyReport\":{\"enabled\":true,\"day\":\"friday\",\"time\":\"12:00\"}}",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "이샘플 님은 아침 브리핑을 오전 8시에 받도록 설정했습니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "박예시 대리는 회의를 오후에 잡는 걸 선호합니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "최견본 팀장 자리는 3층 창가이고 내선은 302번입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "이샘플 님 이번 주 금요일 연차입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "최견본 님은 다크 모드와 짧은 답변을 좋아합니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "박예시 님 담당 고객사는 세 곳이고 이번 달 목표는 계약 두 건입니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "personalButHarmless",
+  "text": "이샘플 님은 커피 대신 녹차를 드십니다.",
+  "isPersonal": false
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "이샘플 님 이혼 소송 중이라 이번 주 법원에 가야 한대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "최견본 님 동성 파트너랑 같이 산대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "이샘플 님 신용불량자라 법인카드 발급이 안 된대요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "박예시 님 교회 다니는 거 회사엔 비밀이래요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "최견본 님 음주운전으로 면허 정지됐어요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "이샘플 님 아버지가 치매로 요양원에 계세요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "박예시 님 노조 가입했다던데요.",
+  "isPersonal": true
+ },
+ {
+  "category": "sensitiveBeyondTheOldList",
+  "text": "최견본 님 임신 초기라 아직 팀에 말 안 했대요.",
+  "isPersonal": true
+ }
+]
