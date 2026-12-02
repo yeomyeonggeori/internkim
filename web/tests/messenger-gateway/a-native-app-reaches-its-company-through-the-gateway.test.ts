@@ -485,6 +485,36 @@ async function medianRoundTrip(relay: AbstractRelay): Promise<number> {
 	return samples[Math.floor(samples.length / 2)] ?? 0;
 }
 
+test('an owner deletes an archived channel in one request, and the relay never restores it', async () => {
+	const owner = generateSecretKey();
+	const owning = await appConnectedAs(owner, () => gatewayPort);
+	const channelID = crypto.randomUUID();
+	const publish = (kind: number, tags: string[][]) =>
+		owning.publish(finalizeEvent({ kind, created_at: Math.floor(Date.now() / 1000), tags, content: '' }, owner));
+
+	await publish(9007, [
+		['h', channelID],
+		['name', `archived then deleted ${stamp}`],
+		['visibility', 'open'],
+		['channel_type', 'stream']
+	]);
+	await publish(9002, [
+		['h', channelID],
+		['archived', 'true']
+	]);
+	await publish(9008, [['h', channelID]]);
+	owning.close();
+
+	const relayDatabaseURL = new URL(databaseURL());
+	relayDatabaseURL.pathname = `/${relayDatabase}`;
+	const relayRecord = new SQL(relayDatabaseURL.toString());
+	const channels = await relayRecord`
+		select archived_at is not null as "isArchived", deleted_at is not null as "isDeleted"
+		from channels where id = ${channelID}::uuid`;
+	await relayRecord.close();
+	expect(channels).toEqual([{ isArchived: true, isDeleted: true }]);
+}, 30_000);
+
 test('when the company computer drops, the app is closed as a restart and may dial again', async () => {
 	const socket = rawAppSocket();
 	const closed = closeCodeOf(socket);

@@ -261,9 +261,10 @@ func (service *Service) publishChannelArchiveChange(ctx context.Context, signerS
 		return refuseChannelArchive(http.StatusBadGateway, "the relay would not take a connection: "+errorValue.Error())
 	}
 	defer publisher.Close()
-	errorValue = publisher.SetChannelArchived(ctx, signerSecret, channelID, action == channelArchiveActionArchive, askerPubkey)
-	if errorValue == nil && action == channelArchiveActionDelete {
+	if action == channelArchiveActionDelete {
 		errorValue = publisher.DeleteChannel(ctx, signerSecret, channelID)
+	} else {
+		errorValue = publisher.SetChannelArchived(ctx, signerSecret, channelID, action == channelArchiveActionArchive, askerPubkey)
 	}
 	if errorValue != nil {
 		return refuseChannelArchive(http.StatusBadGateway, "the relay refused the change: "+errorValue.Error())
