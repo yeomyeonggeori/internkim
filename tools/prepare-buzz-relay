@@ -18,7 +18,7 @@ fixed_rustls_version="0.23.45"
 # only by the order of its zip entries, otherwise calling it application/zip.
 declared_mime_patch="$repository_root/tools/buzz-relay-patches/declared-mime-agrees-with-stored.patch"
 declared_mime_patch_digest="$(git hash-object "$declared_mime_patch" | cut -c1-12)"
-built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+rustls-$fixed_rustls_version"
+built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-1+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+rustls-$fixed_rustls_version"
 
 # The messenger is built for the machine that will run it. linux/arm64 is the
 # appliance and stays the default, so the artifact directory every other caller
@@ -110,6 +110,41 @@ if conditional in text:
 if unconditional not in text:
     raise SystemExit("buzz moved the deletion tombstone; re-anchor the traceless-delete patch")
 source.write_text(text.replace(unconditional, conditional, 1))
+PATCH
+
+python3 - "$source_directory/crates/buzz-relay/src/handlers" <<'PATCH'
+import pathlib
+import sys
+
+handlers = pathlib.Path(sys.argv[1])
+gates = [
+    (
+        "ingest.rs",
+        """        if !is_unarchive {
+            if let Some(channel) = &channel_row {
+                if channel.archived_at.is_some() {
+""",
+        """        if !is_unarchive && kind_u32 != KIND_NIP29_DELETE_GROUP {
+            if let Some(channel) = &channel_row {
+                if channel.archived_at.is_some() {
+""",
+    ),
+    (
+        "side_effects.rs",
+        """    if channel.archived_at.is_some() && !is_unarchive_request {
+""",
+        """    if channel.archived_at.is_some() && !is_unarchive_request && kind != 9008 {
+""",
+    ),
+]
+for name, refusing, admitting in gates:
+    source = handlers / name
+    text = source.read_text()
+    if admitting in text:
+        continue
+    if refusing not in text:
+        raise SystemExit(f"buzz moved the archived gate in {name}; re-anchor the archived-delete patch")
+    source.write_text(text.replace(refusing, admitting, 1))
 PATCH
 
 # huddle_started_links asks `content IS JSON OBJECT`, which PostgreSQL has only
