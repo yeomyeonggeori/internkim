@@ -32,6 +32,7 @@ import {
 } from '$lib/company/box';
 import type { Environment } from './agent-request';
 import { type BoxAwaitingByBothKeys, boxesAwaitingByBothKeys } from './box-company-key-earlier-releases';
+import { standbyBoxesShortOf, targetAStandbyTakes } from './box-release-target';
 import {
 	controlPlane,
 	hashOf,
@@ -810,7 +811,7 @@ export async function boxSessionFor(
 		takeOver: await takeOverOf(client, box.companyID),
 		move,
 		serviceLapsesInSeconds: role === 'standby' ? await secondsUntilTheServiceBoxLapses(client, box.companyID) : null,
-		targetVersion: role === 'standby' ? await targetVersionOf(client, box.companyID) : null,
+		targetVersion: role === 'standby' ? targetAStandbyTakes(await targetVersionOf(client, box.companyID), packageVersion) : null,
 		restartsToFollowTheModelPayer: role === 'service' && (await payerChangeWaitsOn(client, box))
 	};
 }
@@ -849,11 +850,14 @@ export async function aimStandbyBoxesAt(client: SupabaseClient, servingKey: stri
 	if (error?.code === insufficientPrivilege) throw new BoxRefused('only the box that serves the company aims its standby boxes at a release', 409);
 	if (error?.code === checkViolation) throw new BoxRefused(`the record refused this release: ${error.message}`, 400);
 	if (error) throw new Error(`aiming the standby boxes of ${servingKey} at ${targetVersion}: ${error.message}`);
-	return z.array(boxShortOfReleaseSchema).parse(data).map((short) => ({
-		publicKey: short.public_key,
-		hostName: short.host_name,
-		packageVersion: short.package_version
-	}));
+	return standbyBoxesShortOf(
+		targetVersion,
+		z.array(boxShortOfReleaseSchema).parse(data).map((short) => ({
+			publicKey: short.public_key,
+			hostName: short.host_name,
+			packageVersion: short.package_version
+		}))
+	);
 }
 
 async function noteBoxSeen(client: SupabaseClient, box: BoxRow, packageVersion: string | null): Promise<BoxRole> {

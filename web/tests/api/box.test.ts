@@ -755,6 +755,20 @@ describe('connecting an empty box', () => {
 		expect(await aimStandbyBoxesAt(client, first.publicKey, 'v0.0.2')).toEqual([]);
 	});
 
+	test('a standby box that runs a newer release than the company target is never aimed back at the older one', async () => {
+		const outrun = await aCompany('outrun-target');
+		const first = await aBox();
+		const second = await aBox();
+		await claimWithCode(outrun.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(outrun.companyID, second.publicKey, await announcedCode(second), 'add');
+		await boxSessionFor(credentials, first.publicKey, environment, appURL, 'v0.0.28');
+		await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.76');
+
+		expect(await aimStandbyBoxesAt(client, first.publicKey, 'v0.0.28')).toEqual([]);
+		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.76'))?.targetVersion).toBeNull();
+		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.1'))?.targetVersion).toBe('v0.0.28');
+	});
+
 	test('the newest snapshot the boxes share is the newest readable one sealed to the company key', async () => {
 		const backingUp = await aCompany('backing-up');
 		const first = await aBox();
