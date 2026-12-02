@@ -72,6 +72,7 @@
 	import { keepCachedConversations, readCachedConversations } from '$lib/messenger/conversation-list-cache';
 	import { readCachedInbox } from '$lib/messenger/inbox-cache';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
+	import { isChannelChange } from '$lib/messenger/channel-change';
 	import { countUnreadFromOpenMessenger } from '$lib/messenger/unread-total.svelte';
 	import { prefetchArrivedConversation } from '$lib/messenger/arrived-message-prefetch';
 
@@ -505,7 +506,22 @@
 	const conversationsNotMine = new Set<string>();
 	let isReadingList: Promise<void> | null = null;
 
+	function readListOnChannelChange(): void {
+		loadConversationList()
+			.then(() => {
+				if (activeID === undefined || conversations.some((conversation) => conversation.id === activeID)) return;
+				const next = groupChannels[0] ?? conversations[0];
+				if (next) selectChannel(next.id);
+			})
+			.catch((failure: unknown) => console.warn('the channel list did not refresh after a channel changed', failure));
+	}
+
 	function readListOnArrival(event: CompanyEvent): void {
+		if (isChannelChange(event)) {
+			if (event.conversationID) conversationsNotMine.delete(event.conversationID);
+			readListOnChannelChange();
+			return;
+		}
 		if (event.kind !== 'message.arrived' || !event.conversationID) return;
 		const conversationID = event.conversationID;
 		if (conversationsNotMine.has(conversationID)) return;
