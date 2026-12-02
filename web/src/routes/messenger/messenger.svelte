@@ -743,7 +743,10 @@
 				selectChannel={chooseChannel}
 			/>
 			{#if isInboxOpen}
-				<div class="flex min-h-0 w-80 shrink-0 flex-col border-r max-sm:w-full max-sm:border-r-0">
+				<div
+					class="flex min-h-0 w-80 shrink-0 flex-col border-r max-sm:w-full max-sm:border-r-0"
+					use:swipeToOpenChannelList={{ onOpen: () => (isChannelSheetOpen = true), disabled: !isMobile.current }}
+				>
 					<MessengerInbox
 						class="min-h-0 flex-1"
 						{inbox}
