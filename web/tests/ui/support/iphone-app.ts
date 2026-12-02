@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 async function insideTheTauriApp(page: Page, platform: string) {
 	await page.addInitScript((shellPlatform) => {
@@ -9,6 +9,7 @@ async function insideTheTauriApp(page: Page, platform: string) {
 		const callbacks: ChannelCallback[] = [];
 		Reflect.set(window, 'backGestureChoices', choices);
 		Reflect.set(window, 'tauriInvocations', invocations);
+		Reflect.set(window, 'tauriChannelCallbacks', callbacks);
 		Reflect.set(window, 'isTauri', true);
 		Reflect.set(window, '__TAURI_OS_PLUGIN_INTERNALS__', { platform: shellPlatform });
 
@@ -89,6 +90,24 @@ export async function invocationsOf(page: Page, command: string): Promise<unknow
 				.map((invocation) => invocation.args),
 		command
 	);
+}
+
+export async function tapNotificationOnTheWayBack(page: Page, openPath: string) {
+	await expect.poll(() => invocationsOf(page, 'plugin:notifications|set_click_listener_active')).toEqual([{ active: true }]);
+	await page.evaluate((path) => {
+		type Listening = { command: string; args: { event?: string; handler?: { id: number } } };
+		type ChannelCallback = (message: { message: unknown; index: number }) => void;
+		const invocations: Listening[] = Reflect.get(window, 'tauriInvocations');
+		const callbacks: ChannelCallback[] = Reflect.get(window, 'tauriChannelCallbacks');
+		const listening = invocations.find(
+			({ command, args }) => command === 'plugin:notifications|register_listener' && args.event === 'notificationClicked'
+		);
+		const channel = listening?.args.handler?.id;
+		if (channel === undefined) throw new Error('the app is not listening for notification taps');
+		window.dispatchEvent(new Event('blur'));
+		callbacks[channel]?.({ message: { id: -1, data: { openPath: path } }, index: 0 });
+		window.dispatchEvent(new Event('focus'));
+	}, openPath);
 }
 
 export type SentFile = { filename: string; mediaType: string; text: string };
