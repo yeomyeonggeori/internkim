@@ -35,6 +35,7 @@
 	import { isEmbeddedFrame } from '$lib/embedded';
 	import { isAppShortcutMessage } from '$lib/app-shortcut-message';
 	import { isPlainShortcut } from '$lib/keyboard-shortcut';
+	import { arrivalBeforeRefresh } from '$lib/notifications/arrival-before-refresh';
 	import { goWhereNotificationsPoint } from '$lib/notifications/opened-notification';
 	import { forgetSignedInAccount } from '$lib/signed-in-account-memo';
 	import { keepShellStatusBarOnPageTheme } from '$lib/native-shell/page-theme';
@@ -135,14 +136,18 @@
 			(failure: unknown) => console.warn('the shell status bar is not following the page theme', failure)
 		);
 
-		const stopRevalidatingSession = revalidateOnReturn(window, document, () => {
-			forgetSignedInAccount();
-			void refreshAll();
-			invalidateCentralBuzzIdentity();
-		});
-		const stopFollowingNotifications = goWhereNotificationsPoint((path) => void goto(path));
+		const notificationArrival = arrivalBeforeRefresh(
+			(path) => goto(path),
+			() => {
+				forgetSignedInAccount();
+				void refreshAll();
+				invalidateCentralBuzzIdentity();
+			}
+		);
+		const stopRevalidatingSession = revalidateOnReturn(window, document, notificationArrival.refresh);
+		const stopFollowingNotifications = goWhereNotificationsPoint(notificationArrival.go);
 		let stopFollowingNativeNotifications = () => {};
-		goWhereNativeNotificationsPoint((path) => void goto(path)).then(
+		goWhereNativeNotificationsPoint(notificationArrival.go).then(
 			(stop) => {
 				stopFollowingNativeNotifications = stop;
 			},
