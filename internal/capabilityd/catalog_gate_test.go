@@ -499,6 +499,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"channelID":"channel-1"`)
 			},
 		},
+		"channel_archive": {
+			kind:    provesBehaviour,
+			reaches: reachingTheChannelArchiveAsTheRequester(),
+			input:   `{"channelHint":"전사-공지"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"channelID":"channel-1"`)
+			},
+		},
+		"channel_restore": {
+			kind:    provesBehaviour,
+			reaches: reachingTheChannelArchiveAsTheRequester(),
+			input:   `{"channelHint":"지난-행사"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"channelID":"channel-7"`)
+			},
+		},
 		"channel_member_add": {
 			kind:    provesBehaviour,
 			reaches: reachingTheMessengerAsTheRequester(),
@@ -1674,6 +1692,19 @@ func reachingTheMessengerAsTheRequester() map[gateBackend]*standingIn {
 		blueclawOverHTTP: answering(memberPolicyFor("person-1", "member@example.com")),
 		admindOverHTTP:   answeringPerCall(answeringTheDirectory),
 	}
+}
+
+func reachingTheChannelArchiveAsTheRequester() map[gateBackend]*standingIn {
+	reaches := reachingTheMessengerAsTheRequester()
+	reaches[admindOverTheSocket] = answeringPerCall(answeringTheChannelArchive)
+	return reaches
+}
+
+func answeringTheChannelArchive(request *http.Request) (int, string) {
+	if request.Method == http.MethodGet {
+		return http.StatusOK, `{"channels":[{"id":"channel-7","name":"지난-행사","isPrivate":false,"archivedByName":"이샘플","archivedAt":"2026-11-30T00:00:00Z"}]}`
+	}
+	return http.StatusOK, `{}`
 }
 
 func answeringChannelsAsTheRequester(request *http.Request) (int, string) {

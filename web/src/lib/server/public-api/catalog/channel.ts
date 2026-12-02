@@ -15,6 +15,8 @@ export enum ChannelToolName {
   Join = 'channel_join',
   Leave = 'channel_leave',
   Delete = 'channel_delete',
+  Archive = 'channel_archive',
+  Restore = 'channel_restore',
   MemberAdd = 'channel_member_add',
   MemberDelete = 'channel_member_delete',
   OwnerAdd = 'channel_owner_add',
@@ -41,6 +43,12 @@ export const channelAddInputSchema = z.strictObject({
 
 export const channelHintInputSchema = z.strictObject({
   channelHint: channelHintSchema,
+});
+
+export const archivedChannelHintInputSchema = z.strictObject({
+  channelHint: z.string()
+    .min(1)
+    .describe('The exact channel ID, or the name the archived channel had when it was archived, with or without #.'),
 });
 
 export const channelMembersInputSchema = z.strictObject({
@@ -121,6 +129,7 @@ function channelTool(
 
 const asTheRequester = 'It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons.';
 const ownersOnly = 'Only an owner of the channel may do this.';
+const ownersOrAdministrators = 'Only an owner of the channel or a company administrator may do this.';
 
 export const channelToolDefinitions: CapabilityToolDefinition[] = [
   channelListTool,
@@ -136,6 +145,12 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
   channelTool(ChannelToolName.Delete,
     `Permanently delete a channel for everyone in it. ${ownersOnly} ${asTheRequester} Requires approval; this action is irreversible.`,
     channelHintInputSchema, ResourceMutationEffect.Deleted, CapabilitySideEffect.Destructive),
+  channelTool(ChannelToolName.Archive,
+    `Archive a channel the requester is in: it leaves everyone's channel list and keeps its messages, and channel_restore brings it back. Use this, never channel_delete, when asked to archive, put away or close a channel. ${ownersOrAdministrators} ${asTheRequester}`,
+    channelHintInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
+  channelTool(ChannelToolName.Restore,
+    `Bring an archived channel back for its members, with its messages. ${ownersOrAdministrators} ${asTheRequester}`,
+    archivedChannelHintInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
   channelTool(ChannelToolName.MemberAdd,
     `Add company members to a channel the requester is in. ${asTheRequester}`,
     channelMembersInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
