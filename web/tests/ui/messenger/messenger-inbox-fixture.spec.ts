@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from '../shell/workspace-loading-fixture';
 import { everyScreen } from '../support/screen-widths';
+import { swipeSideways } from './swipe-sideways';
 
 test.use({ locale: 'ko-KR', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
 
@@ -276,6 +277,14 @@ test('on a phone the inbox fills the screen until an entry is chosen', async ({ 
 
 	await expect(panel).toBeHidden();
 	await expect(page.getByText('감사합니다').first()).toBeVisible();
+});
+
+test('on a phone a swipe to the right across the inbox opens the channel list', async ({ page }) => {
+	await openMessenger(page, 390);
+
+	await swipeSideways(inboxPanel(page).locator('[data-inbox-entry="direct-1"]'), 2, 160);
+
+	await expect(page.getByRole('dialog', { name: '채널' })).toBeVisible();
 });
 
 test('on a phone a mention in a channel opens in the channel among its neighbours', async ({ page }) => {
