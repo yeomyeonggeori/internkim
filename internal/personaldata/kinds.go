@@ -53,6 +53,12 @@ var numberKinds = []kind{
 		identity: onlyDigits,
 	},
 	{
+		name:     "cardNumber",
+		pattern:  regexp.MustCompile(`\b3(?:[47]\d{2}[- ]?\d{6}[- ]?\d{5}|(?:0[0-5]|[689]\d)\d[- ]?\d{6}[- ]?\d{4})\b`),
+		isValid:  passesLuhnCheck,
+		identity: onlyDigits,
+	},
+	{
 		name:     "phoneNumber",
 		pattern:  regexp.MustCompile(`(?:\+82[- ]?|\b0)1[016789][- .]?\d{3,4}[- .]?\d{4}\b|\b0(?:2|[3-6][1-5]|70)[- .]\d{3,4}[- .]\d{4}\b`),
 		isValid:  isAnything,
