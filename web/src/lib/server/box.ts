@@ -31,6 +31,7 @@ import {
 	type SharePlacement
 } from '$lib/company/box';
 import type { Environment } from './agent-request';
+import { type BoxAwaitingByBothKeys, boxesAwaitingByBothKeys } from './box-company-key-earlier-releases';
 import {
 	controlPlane,
 	hashOf,
@@ -747,9 +748,8 @@ async function sealsAwaitingCompanyKey(client: SupabaseClient, companyID: string
 	return data.map((seal) => boxKeySchema.parse(seal.recipient));
 }
 
-async function awaitingCompanyKeyOf(client: SupabaseClient, companyID: string, keyring: Keyring): Promise<string[]> {
-	const [boxes, seals] = await Promise.all([boxesAwaitingCompanyKey(client, companyID, keyring), sealsAwaitingCompanyKey(client, companyID)]);
-	return [...boxes.map((box) => box.encryptionKey), ...seals];
+async function awaitingCompanyKeyOf(client: SupabaseClient, companyID: string, boxes: BoxRow[]): Promise<string[]> {
+	return [...boxes.map((box) => box.encryptionKey), ...(await sealsAwaitingCompanyKey(client, companyID))];
 }
 
 async function awaitsAnAdministrator(client: SupabaseClient, companyID: string, keyring: Keyring): Promise<boolean> {
@@ -769,6 +769,7 @@ export type BoxSession = {
 	sealedCompanyKey: SealedSecret | null;
 	sealedModelKey: HeldModelKey | null;
 	awaitingCompanyKey: string[];
+	boxesAwaitingCompanyKey: BoxAwaitingByBothKeys[];
 	awaitsAnAdministrator: boolean;
 	keepsBackups: boolean;
 	takeOver: TakeOver;
@@ -794,6 +795,7 @@ export async function boxSessionFor(
 	const move = await moveOfBox(client, box);
 	const role = await noteBoxSeen(client, box, packageVersion);
 	const holdsKey = holdsCompanyKey(box, keyring);
+	const awaitingBoxes = holdsKey ? await boxesAwaitingCompanyKey(client, box.companyID, keyring) : [];
 	return {
 		configuration: await boxConfigurationOf(client, box.companyID, environment, appURL),
 		session: await hostSessionOfCompany(credentials, box.companyID, { fleetID: publicKey }),
@@ -801,7 +803,8 @@ export async function boxSessionFor(
 		sealingKey: keyring.sealingKey,
 		sealedCompanyKey: box.sealedCompanyKey,
 		sealedModelKey: holdsKey ? keyring.sealedModelKey : null,
-		awaitingCompanyKey: holdsKey ? await awaitingCompanyKeyOf(client, box.companyID, keyring) : [],
+		awaitingCompanyKey: holdsKey ? await awaitingCompanyKeyOf(client, box.companyID, awaitingBoxes) : [],
+		boxesAwaitingCompanyKey: boxesAwaitingByBothKeys(awaitingBoxes),
 		awaitsAnAdministrator: !holdsKey && (await awaitsAnAdministrator(client, box.companyID, keyring)),
 		keepsBackups: await companyKeepsABackup(client, box.companyID),
 		takeOver: await takeOverOf(client, box.companyID),
