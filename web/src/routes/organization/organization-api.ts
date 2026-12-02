@@ -1,6 +1,7 @@
 import { apiErrorMessage } from '../admin/admin-api';
 import type { OrgGroup, OrgProfileUpdate, UsersResponse } from '../../lib/organization/types';
 import {
+	deleteSupabaseTeam,
 	saveOwnSupabaseProfile,
 	saveSupabaseMemberProfiles,
 	saveSupabaseTeams,
@@ -26,6 +27,10 @@ export async function saveOrganizationProfiles(profiles: OrgProfileUpdate[]): Pr
 
 export async function saveOrganizationGroups(groups: OrgGroup[]): Promise<UsersResponse> {
 	return saveSupabaseTeams(groups);
+}
+
+export async function deleteOrganizationGroup(groupID: string): Promise<UsersResponse> {
+	return deleteSupabaseTeam(groupID);
 }
 
 export function organizationApiErrorMessage(error: unknown, fallbackMessage: string): string {

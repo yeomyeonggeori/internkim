@@ -98,6 +98,16 @@ export async function saveSupabaseTeams(groups: OrgGroup[]): Promise<UsersRespon
 	return supabaseOrganizationDirectory();
 }
 
+export async function deleteSupabaseTeam(teamID: string): Promise<UsersResponse> {
+	const held = await invokeTool<AnsweredTeams>('team_list', {});
+	const parentTeamID = held.teams.find((team) => team.teamID === teamID)?.parentTeamID ?? '';
+	for (const child of held.teams.filter((team) => team.parentTeamID === teamID)) {
+		await invokeTool<AnsweredTeam>('team_update', { teamHint: child.teamID, parentHint: parentTeamID });
+	}
+	await invokeTool('team_delete', { teamHint: teamID });
+	return supabaseOrganizationDirectory();
+}
+
 async function reconcileTeams(held: AnsweredTeam[], offered: OrgGroup[]): Promise<void> {
 	const known = new Map(held.map((team) => [team.teamID, team]));
 	const knownByName = new Map(held.map((team) => [normalizedName(team.name), team]));

@@ -9,7 +9,7 @@ Object.assign(globalThis, { $state: <Value>(value: Value) => value, $derived: <V
 const directory: UsersResponse = { records: [{ memberID: 'sample-member', name: '이샘플', email: 'sample@example.com', handle: 'sample' }], availableGroups: [] };
 let read: () => Promise<UsersResponse>;
 let role: () => Promise<string>;
-mock.module('../../../src/routes/organization/organization-api', () => ({ fetchOrganizationDirectory: () => read(), organizationApiErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback, saveOrganizationGroups: async () => directory, saveOrganizationProfiles: async () => directory, saveOwnOrganizationProfile: async () => ({}) }));
+mock.module('../../../src/routes/organization/organization-api', () => ({ fetchOrganizationDirectory: () => read(), organizationApiErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback, deleteOrganizationGroup: async () => directory, saveOrganizationGroups: async () => directory, saveOrganizationProfiles: async () => directory, saveOwnOrganizationProfile: async () => ({}) }));
 mock.module('$lib/supabase-session', () => ({ isSupabaseConfigured: () => true, supabaseMemberRole: () => role() }));
 mock.module('$lib/signed-in-email', () => ({ signedInEmail: async () => 'sample@example.com' }));
 mock.module('svelte-sonner', () => ({ toast: { error: () => {} } }));
