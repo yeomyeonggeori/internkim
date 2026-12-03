@@ -36,6 +36,7 @@ import native_install_files as company_files  # noqa: E402
 import native_install_boxes as boxes  # noqa: E402
 import native_install_unset_clock as unset_clock  # noqa: E402
 import native_install_line_cut as line_cut  # noqa: E402
+import native_install_task_in_flight as task_in_flight  # noqa: E402
 from native_install_rig import (  # noqa: E402
     AGENT_HEALTH,
     RELAY_UNIT_NAME,
@@ -345,6 +346,11 @@ printf 'answers=%%s\n' "$(psql "$messenger_url" -tAc "select count(*) from event
 AGENT_TASK_STATUS_COMMAND = r"""
 agent_url="$(sed -n 's/^DATABASE_URL=//p' %(agent_path)s 2>/dev/null | head -1)"
 printf 'status=%%s\n' "$(psql "$agent_url" -tAc "select status from task_run where position('%(marker)s' in prompt) > 0 order by created_at desc limit 1" 2>&1 | tr -d ' \n')"
+"""
+
+AGENT_TASK_CONVERSATION_COMMAND = r"""
+agent_url="$(sed -n 's/^DATABASE_URL=//p' %(agent_path)s 2>/dev/null | head -1)"
+printf 'conversation=%%s\n' "$(psql "$agent_url" -tAc "select coalesce(launch.body::jsonb ->> 'channelID', '') from task_event launch join task_run run on run.task_run_id = launch.task_run_id where position('%(marker)s' in run.prompt) > 0 and launch.name = 'blueclaw.launch.origin' order by launch.created_at desc limit 1" 2>/dev/null | tr -d ' \n')"
 """
 
 TERMINAL_TASK_STATUSES = ("completed", "failed", "cancelled")
@@ -1726,6 +1732,7 @@ class Rig:
             self.the_service_box_dies_while_a_standby_seeds(step, self.serving_box(), last_to_serve)
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_SEEDING_STANDBY)
             self.the_power_goes_as_a_reply_lands(step, self.serving_box())
+            self.the_power_goes_with_a_task_in_flight(step, self.serving_box())
             self.every_box_dies(step, self.serving_box())
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
@@ -2089,6 +2096,11 @@ class Rig:
             time.sleep(5)
 
     def schedule_just_after_the_state_is_read(self, machine):
+        schedule_id, self.schedule_creation, asked_at = self.ask_for_a_schedule(machine, boxes.SCHEDULED_SECONDS_AFTER_THE_STATE, boxes.SCHEDULED_INSTRUCTION)
+        self.schedule_due_at = asked_at + boxes.SCHEDULED_SECONDS_AFTER_THE_STATE
+        return schedule_id
+
+    def ask_for_a_schedule(self, machine, seconds, instruction):
         """The schedule_create the agent carries out for a person who asks, in their direct conversation, to be reminded."""
         self.give_the_box_the_scenario(machine)
         socket_path = capabilityd_argument(machine, "--admind-socket")
@@ -2096,13 +2108,12 @@ class Rig:
         created = machine.shell(
             f"{HOST_PYTHON_PATH} {boxes.GUEST_DIRECTORY}/native_install_boxes.py schedule-a-task {COMPANY_CONDITION_PATH} "
             f"{shlex.quote(socket_path or 'capabilityd-names-no-admind-socket')} {shlex.quote(self.plane.administrator_email)} "
-            f"{shlex.quote(self.plane.member_identity(self.company_id) or 'no-member')} {boxes.SCHEDULED_SECONDS_AFTER_THE_STATE} "
-            f"{shlex.quote(boxes.SCHEDULED_INSTRUCTION)}"
+            f"{shlex.quote(self.plane.member_identity(self.company_id) or 'no-member')} {seconds} "
+            f"{shlex.quote(instruction)}"
         )
-        self.schedule_due_at = asked_at + boxes.SCHEDULED_SECONDS_AFTER_THE_STATE
-        self.schedule_creation = (created.stdout + created.stderr).strip()[-900:]
+        creation = (created.stdout + created.stderr).strip()[-900:]
         answer = json.loads(created.stdout) if created.returncode == 0 and created.stdout.startswith("{") else {}
-        return answer.get("scheduleID", "") if answer.get("status") == 200 else ""
+        return (answer.get("scheduleID", "") if answer.get("status") == 200 else ""), creation, asked_at
 
     def in_the_agents_database_as_the_agent(self, statements):
         return boxes.AGENT_DATABASE_COMMAND % {"environment": COMPANY_CONDITION_PATH, "statements": shlex.quote(statements)}
@@ -2474,6 +2485,22 @@ class Rig:
         if not all(observation.passed for observation in step.observations if observation.name in (boxes.REPLY_TAKE_OVER, boxes.REPLIED_FILE_KEPT)):
             self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
         return successor
+
+    def the_power_goes_with_a_task_in_flight(self, step, serving):
+        """A member's slow task and a scheduled run are running when the power goes, and the member writes into the gap.
+
+        It runs after the reply scenario, whose model key the take-over carries in the company's secrets.
+        """
+        commands = task_in_flight.Commands(
+            task_status=lambda marker: AGENT_TASK_STATUS_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": marker},
+            task_conversation=lambda marker: AGENT_TASK_CONVERSATION_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": marker},
+            ledger=lambda marker, message_id: AGENT_LEDGER_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "messenger_path": MESSENGER_DATABASE_PATH, "marker": marker, "message": message_id},
+            stored=lambda message_id: MESSENGER_STORE_COMMAND % {"path": MESSENGER_DATABASE_PATH, "message": message_id},
+            people_directory=PEOPLE_DIRECTORY,
+            terminal_statuses=TERMINAL_TASK_STATUSES,
+        )
+        names = (boxes.TASK_IN_FLIGHT_TAKE_OVER, boxes.TASK_IN_FLIGHT_FINISHED, boxes.TASK_IN_FLIGHT_ANSWERED_ONCE, boxes.GAP_MESSAGE_NOT_LOST, boxes.SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE)
+        return task_in_flight.the_power_goes_with_a_task_in_flight(self, step, serving, names, commands)
 
     def give_the_company_its_model_key(self, machine):
         """What an administrator's --model-key-file gives a company at install, put on the box that serves it."""

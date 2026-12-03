@@ -82,6 +82,10 @@ repository-wide rule, are guards. They live in
   a standby at once, and on the service box while the only standby is still
   seeding, cuts the service box's line while it keeps its power, and times a
   restore.
+  One cut lands while the agent works: a member's slow task and a scheduled
+  run are running, and the member writes again before another box serves. The
+  box that takes over has to answer the task once, refuse or answer the late
+  message, and leave the scheduled run's effect once.
   A list in `tools/native_install_boxes.py` names each observation that does
   not hold yet and the pull request expected to fix it. The run passes only
   while what fails is exactly that list, so the list can only shrink.

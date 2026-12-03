@@ -39,7 +39,8 @@ const settings = {
 	timeZone: process.env.MEMBER_SESSION_TIME_ZONE?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone,
 	attachmentFiles: JSON.parse(process.env.MEMBER_SESSION_ATTACHMENTS ?? '[]') as AttachmentFile[],
 	awaitedReply: process.env.MEMBER_SESSION_AWAITED_REPLY?.trim() ?? '',
-	replyWaitMilliseconds: Number(process.env.MEMBER_SESSION_REPLY_WAIT_MS ?? 0)
+	replyWaitMilliseconds: Number(process.env.MEMBER_SESSION_REPLY_WAIT_MS ?? 0),
+	conversationID: process.env.MEMBER_SESSION_CONVERSATION_ID?.trim() ?? ''
 };
 
 function required(name: string): string {
@@ -262,6 +263,7 @@ type Said = { talk: Talk | null; answer: Record<string, unknown> };
 async function startTalking(): Promise<Talk> {
 	const session = await signIn();
 	const connection = await MemberConnection.open(session.accessToken);
+	if (settings.conversationID) return { connection, conversationID: settings.conversationID };
 	const conversation = await connection.ask('person.dm.ensure', { counterpartExternalIDs: [] });
 	const conversationID = answerField(conversation, 'id');
 	if (conversationID) return { connection, conversationID };
@@ -309,8 +311,9 @@ async function sayOnce(): Promise<void> {
 		attachments.push(await keptAttachment(connection, session.accessToken, file));
 	}
 
-	const conversation = await connection.ask('person.dm.ensure', { counterpartExternalIDs: [] });
-	const conversationID = answerField(conversation, 'id');
+	const conversation = settings.conversationID ? null : await connection.ask('person.dm.ensure', { counterpartExternalIDs: [] });
+	const conversationID = conversation ? answerField(conversation, 'id') : settings.conversationID;
+	const sentAtMilliseconds = Date.now();
 	const sent = await connection.ask('person.message.send', {
 		conversationID,
 		body: settings.messageText,
@@ -328,7 +331,9 @@ async function sayOnce(): Promise<void> {
 		JSON.stringify({
 			tokenAlgorithm: session.algorithm,
 			presence,
-			conversation: { status: conversation.status, id: conversationID, body: conversation.body },
+			conversation: conversation ? { status: conversation.status, id: conversationID, body: conversation.body } : null,
+			conversationID,
+			sentAtMilliseconds,
 			sent: { status: sent.status, messageID: answerField(sent, 'id'), body: sent.body },
 			attachments,
 			reply,
