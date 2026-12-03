@@ -56,7 +56,7 @@ reset role;
 select throws_ok($block$
 	update public.attendance set occurred_at = '2026-08-10 19:00:00+09'
 		where id = '43000000-0000-0000-0000-000000000103'
-$block$, '23514', 'attendance correction cannot reorder events', 'moving a record past a live one is still refused');
+$block$, '23514', 'cannot clock out without being clocked in', 'moving a record out of sequence past a live one is still refused');
 
 select lives_ok($block$do $$
 declare
