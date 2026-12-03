@@ -58,7 +58,7 @@ function answeredLeave(context: RecordContext, row: LeaveRow): AnsweredLeave {
 		personID: row.member_id,
 		person: nameOf.get(row.member_id) ?? row.member_id,
 		kindID: row.kind,
-		kind: context.leaveKinds.find((kind) => kind.id === row.kind)?.name ?? row.kind,
+		kind: context.leaveTypeNames.get(row.kind) ?? row.kind,
 		days: Number(row.days),
 		status: row.status,
 		isPaid: row.is_paid,

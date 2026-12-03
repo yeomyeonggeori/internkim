@@ -30,6 +30,12 @@ test('active partial leave and repeated DST hour use company time and historical
 	expect(summary.absences[0]?.date).toBe('2026-11-01');
 });
 
+test('the active leave of a company leave type reads by its name', () => {
+	const activeLeave = { leaveID: 'leave', kindID: 'custom-17cd80aa', kindName: '예비군', days: 1, startsAt: '2026-11-01T04:00:00Z', endsAt: '2026-11-02T04:00:00Z' };
+	const summary = currentAttendanceSummaryOf({ ...state, activeLeave });
+	expect(summary.absences[0]?.reason).toBe('예비군');
+});
+
 test('today latest event is represented once and a close removes the previous-open indication', () => {
 	const latestEvent: SavedAttendanceEvent = { id: 'closed', personID: 'member', kind: 'clock_out', occurredAt: '2026-11-01T06:00:00Z', location: null };
 	const summary = currentAttendanceSummaryOf({ ...state, latestEvent, todayEvents: [latestEvent], activeLeave: null });
