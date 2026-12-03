@@ -12762,7 +12762,7 @@
         "state": "ok"
       },
       "canonicalName": "attendance_add",
-      "description": "Write one attendance record, a clock-in or clock-out, at the moment it actually happened. Omit date and time for right now, which is what somebody clocking in as they arrive means. A person writes their own record from the last three days and it goes in at once, with status added and its eventID. A press right now that reverses the one before it within a minute, clocking back in at the same place or clocking straight out again, takes that earlier record back instead of adding one: status removed, eventID names the record taken back, and that is a finished answer too. A clock-in right now while a shift is still open clocks that shift out at the same moment before the new one starts, so moving to another place ends one shift where the next begins. Reaching further back is an administrator's to write, for anybody. Asked by anybody else it comes back with status asked and no eventID, and the administrators have already been told what was asked for: that is a finished answer and the task is done. Say an administrator was asked and leave it there; do not call this again. A moment in the future is refused. location names a work location this company has registered and clock_out does not use it. reason says why a record is being written by hand, and is kept when given, never demanded.",
+      "description": "Write one attendance record, a clock-in or clock-out, at the moment it actually happened. Omit date and time for right now, which is what somebody clocking in as they arrive means. A person writes their own record from the last three days and it goes in at once, with status added and its eventID. A press right now that reverses the one before it within a minute, clocking back in at the same place or clocking straight out again, takes that earlier record back instead of adding one: status removed, eventID names the record taken back, and that is a finished answer too. A clock-in right now while a shift is still open clocks that shift out at the same moment before the new one starts, so moving to another place ends one shift where the next begins. Reaching further back is an administrator's to write, for anybody. Asked by anybody else it comes back with status asked and no eventID, and the administrators have already been told what was asked for: that is a finished answer and the task is done. Say an administrator was asked and leave it there; do not call this again. A moment in the future is refused. A place the person names goes in location in this same call, never into a correction afterwards. reason says why a record is being written by hand, and is kept when given, never demanded.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -12786,7 +12786,7 @@
             "type": "string"
           },
           "location": {
-            "description": "The registered work location they were at. clock_out does not use it, so omit it there.",
+            "description": "The work location the person names for this clock-in, such as the place in \"clock me in at <place>\". The record accepts only a work location the company has registered and refuses any other; attendance_current_get lists them. Left out, the clock-in is written at the company's first registered location, so leave it out only when the person named no place. clock_out does not use it.",
             "type": "string"
           },
           "personHint": {
@@ -12831,7 +12831,7 @@
             "type": "string"
           },
           "location": {
-            "description": "The registered work location they were at. clock_out does not use it, so omit it there.",
+            "description": "The work location the person names for this clock-in, such as the place in \"clock me in at <place>\". The record accepts only a work location the company has registered and refuses any other; attendance_current_get lists them. Left out, the clock-in is written at the company's first registered location, so leave it out only when the person named no place. clock_out does not use it.",
             "type": "string"
           },
           "personHint": {
@@ -13202,7 +13202,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:attendance_update",
       "privacyClass": "workspace_attendance",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
