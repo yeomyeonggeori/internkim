@@ -293,7 +293,7 @@ function absencesOf(row: RecordLeave, email: string): AttendanceAbsence[] {
 			date,
 			startDate,
 			endDate,
-			reason: row.note ?? row.kindID,
+			reason: row.note ?? row.kind,
 			createdAt: row.startsAt,
 			isRangeStart: date === startDate,
 			isRangeEnd: date === endDate

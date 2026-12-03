@@ -184,6 +184,14 @@ describe('supabaseAttendanceSummary', () => {
 		expect(summary.events.map((event) => event.id)).toEqual(attendanceOfTheCompany.map((row) => row.eventID));
 	});
 
+	test('a leave with no note reads by the name of its leave type', async () => {
+		leaveOfTheCompany = [answeredLeave({ kindID: 'custom-17cd80aa', kind: '예비군' })];
+
+		const summary = await supabaseAttendanceSummary('2026-08');
+
+		expect(summary.absences.map((absence) => absence.reason)).toEqual(['예비군']);
+	});
+
 	test('asks for the approved leave the month covers', async () => {
 		await supabaseAttendanceSummary('2026-09');
 
