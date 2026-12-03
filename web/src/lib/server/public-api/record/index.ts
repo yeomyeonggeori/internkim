@@ -73,6 +73,7 @@ import {
 	notificationSettingsSet
 } from './notification-tools';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
+import { personTimeZoneUpdate } from './person-time-zone-tools';
 import {
 	leaveBalance,
 	leaveDecide,
@@ -114,7 +115,7 @@ import { attendanceAddInputSchema, attendanceCurrentGetInputSchema, attendanceDe
 import { taskVocabularySetInputSchema } from '../catalog/labels';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
-import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
+import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
 import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
@@ -230,6 +231,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	calendar_subscription_delete: recordTool(calendarSubscriptionInputSchema, nobody, (context) => calendarSubscriptionDelete(context)),
 	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input)),
 	person_update: recordTool(personUpdateInputSchema, everyone, (context, input) => personUpdate(context, input)),
+	person_time_zone_update: recordTool(personTimeZoneUpdateInputSchema, nobody, (context, input) => personTimeZoneUpdate(context, input)),
 	person_invite: recordTool(personInviteInputSchema, everyone, (context, input) => personInvite(context, input)),
 	person_withdraw: recordTool(personWithdrawInputSchema, everyone, (context, input) => personWithdraw(context, input), personTarget),
 	person_password_reset: recordTool(personPasswordResetInputSchema, everyone, (context, input) => personPasswordReset(context, input), personTarget),

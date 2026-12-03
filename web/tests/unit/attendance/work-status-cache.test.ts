@@ -33,6 +33,7 @@ const rows: SupabaseWorkStatusInputs = {
 	timeZone: 'Asia/Seoul',
 	members: [member],
 	me: member,
+	memberTimeZones: { 'member-1': 'Asia/Seoul' },
 	attendance: [{ id: 'event-1', member_id: 'member-1', kind: 'clock_in', occurred_at: '2026-07-01T00:00:00Z' }],
 	leave: [],
 	policiesByMember: new Map([['member-1', { memberID: 'member-1' } as SupabaseWorkPolicy]]),

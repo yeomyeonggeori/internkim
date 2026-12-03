@@ -55,6 +55,7 @@
 	import { ModeWatcher } from 'mode-watcher';
 	import { onMount, untrack } from 'svelte';
 	import { keepMemberPicture } from '$lib/profile/keep-member-picture';
+	import { keepDeviceTimeZoneSaved } from '$lib/time-zone/device-time-zone-sync';
 	import { memberPresence } from '$lib/messenger/member-presence.svelte';
 	import { workspaceIdentityKey } from '$lib/workspace-identity';
 
@@ -82,6 +83,15 @@
 	$effect(() => {
 		if (!data.session?.authenticated) return;
 		return memberPresence.keepMineShared();
+	});
+	$effect(() => {
+		const signedInEmail = data.session?.authenticated ? data.session.email : '';
+		if (!signedInEmail) return;
+		untrack(() =>
+			keepDeviceTimeZoneSaved(signedInEmail).catch((failure: unknown) =>
+				console.warn('this device time zone was not kept as the member time zone', failure)
+			)
+		);
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';

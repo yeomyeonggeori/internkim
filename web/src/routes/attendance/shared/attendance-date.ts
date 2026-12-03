@@ -1,4 +1,5 @@
 import { companyDateOf, companyInstantOf, companyTimeOf, isValidTimeZone } from '../../../lib/company-time';
+import { deviceTimeZone } from '../../../lib/time-zone/viewer-time-zone';
 
 export function todayDateInTimeZone(timeZone?: string, date: Date = new Date()): string {
 	return companyDateOf(date, normalizeTimeZone(timeZone));
@@ -125,5 +126,5 @@ function resolveTimeZone(trimmedTimeZone: string): string {
 }
 
 function browserTimeZone(): string {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+	return deviceTimeZone() || 'UTC';
 }

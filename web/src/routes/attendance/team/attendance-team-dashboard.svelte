@@ -5,6 +5,7 @@
 	import type { AttendanceSummary } from '../attendance-context.svelte';
 	import { buildTeamRowsForDates } from './team-status-table-model';
 	import { companyDateOf, companyTimeOf } from '$lib/company-time';
+	import { deviceTimeZone } from '$lib/time-zone/viewer-time-zone';
 	import AttendancePersonRow from './attendance-person-row.svelte';
 	import TeamStatusDayProgress from './team-status-day-progress.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -155,7 +156,7 @@
 
 	function timeOf(instant: string): string {
 		return new Intl.DateTimeFormat(text.dateLocale, {
-			hour: '2-digit', minute: '2-digit', timeZone: teamState.timeZone || 'UTC'
+			hour: '2-digit', minute: '2-digit', timeZone: deviceTimeZone()
 		}).format(new Date(instant));
 	}
 
@@ -298,7 +299,7 @@
 								testID={`team-employee-${member.memberID}`}
 							>
 								{#snippet detail()}
-									<AttendanceMoment status={member.status} latestAt={member.latestAt} location={member.location} timeZone={teamState.timeZone} />
+									<AttendanceMoment status={member.status} latestAt={member.latestAt} location={member.location} />
 									{#if day || todayLoading}<span class="mt-1 block w-full" aria-busy={todayLoading}>{#if day}<TeamStatusDayProgress {day} />{:else}<Skeleton class="h-1.5 w-full rounded-full" data-testid="employee-today-progress-loading" aria-hidden="true" />{/if}</span>{/if}
 								{/snippet}
 							</MemberCell>

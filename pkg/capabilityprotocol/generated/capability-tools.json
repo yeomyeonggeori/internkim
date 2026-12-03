@@ -5222,6 +5222,95 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "person_time_zone_update",
+      "description": "Change the time zone the requester's own day is kept in, as their device reports it. A person's today, the day each of their attendance records belongs to, and a time they write by hand are read in this zone; exact moments are still shown in whatever zone the viewer's device is in. It changes the requester's own zone and nobody else's.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "timeZone": {
+            "description": "The IANA name of the zone, such as Asia/Seoul, exactly as the device reports it. A name the database does not know is refused.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "timeZone"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_time_zone_update",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_time_zone_update",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "personID": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personID",
+          "timeZone"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_time_zone_update",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "person",
+            "resultField": "personID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "personID": {
+              "type": "string"
+            },
+            "timeZone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "personID",
+            "timeZone"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "team_list",
       "description": "Every team in the company — the organizations the organization chart holds — in the order it shows them, each with the organization it sits under and how many people belong to it. Call this before naming an organization in another call, and when an organization hint was refused with candidates to choose between.",
       "estimatedLatency": "low",

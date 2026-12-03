@@ -1,4 +1,5 @@
 import { everyAttendanceOf, leaveOf, type RecordAttendanceList, type RecordLeaveList } from './attendance-record';
+import { timeZoneOfPerson } from '$lib/person-time-zone';
 import { membersInReadingOrder } from '$lib/member-order';
 import {
 	approvedLeaveBetween,
@@ -6,6 +7,8 @@ import {
 	companyDirectory,
 	companySettings,
 	orderablePersonOf,
+	type RecordCompanySettings,
+	type RecordDirectory,
 	type RecordPerson
 } from '$lib/attendance/attendance-record';
 import { shiftedDay } from '$lib/attendance/supabase-work-status-range';
@@ -77,6 +80,7 @@ export type SupabaseWorkStatusInputs = {
 	timeZone: string;
 	members: SupabaseWorkStatusMember[];
 	me: SupabaseWorkStatusMember | undefined;
+	memberTimeZones: Record<string, string>;
 	attendance: SupabaseWorkStatusAttendance[];
 	leave: SupabaseWorkStatusLeave[];
 	policiesByMember: Map<string, SupabaseWorkPolicy>;
@@ -104,8 +108,7 @@ export async function supabaseWorkStatusInputs(
 		directoryRequest,
 		policiesRequest,
 		(async () => {
-			const settings = await settingsRequest;
-			const coveredDays = coveredDaysOf(requests, settings.timeZone, requestNow);
+			const coveredDays = coveredDaysOf(requests, requesterZoneOf(await settingsRequest, await directoryRequest), requestNow);
 			const firstDay = coveredDays[0];
 			const lastDay = coveredDays[coveredDays.length - 1];
 			const isCovered = summaryRecords && firstDay >= summaryRecords.from && lastDay <= summaryRecords.to;
@@ -117,14 +120,19 @@ export async function supabaseWorkStatusInputs(
 			return { coveredDays, attendance, leave, holidays };
 		})()
 	]);
-	const timeZone = settings.timeZone;
 	const { coveredDays, attendance, leave, holidays } = records;
 	const members = directory.people.map(workStatusMemberOf);
+	const memberTimeZones = Object.fromEntries(
+		directory.people.map((person) => [person.personID, timeZoneOfPerson(person, settings.timeZone)])
+	);
+	const me = members.find((member) => member.id === directory.requesterID);
+	const timeZone = requesterZoneOf(settings, directory);
 
 	return {
 		timeZone,
 		members,
-		me: members.find((member) => member.id === directory.requesterID),
+		me,
+		memberTimeZones,
 		attendance: attendance.attendance.map((event) => ({
 			id: event.eventID,
 			member_id: event.personID,
@@ -146,6 +154,10 @@ export async function supabaseWorkStatusInputs(
 	};
 }
 
+function requesterZoneOf(settings: RecordCompanySettings, directory: RecordDirectory): string {
+	return timeZoneOfPerson(directory.people.find((person) => person.personID === directory.requesterID), settings.timeZone);
+}
+
 export function attendanceWorkStatusFrom(
 	inputs: SupabaseWorkStatusInputs,
 	request: AttendanceWorkStatusRequest
@@ -155,7 +167,7 @@ export function attendanceWorkStatusFrom(
 		calculateSupabaseEmployeeWorkStatus({
 			member,
 			days,
-			timeZone: inputs.timeZone,
+			timeZone: inputs.memberTimeZones[member.id],
 			attendance: inputs.attendance,
 			leave: inputs.leave,
 			policy: requiredPolicy(inputs.policiesByMember.get(member.id), member.id),

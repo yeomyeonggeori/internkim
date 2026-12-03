@@ -1170,6 +1170,15 @@
       ]
     },
     {
+      "name": "member_timezone_set",
+      "arguments": "chosen text",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "authenticated"
+      ]
+    },
+    {
       "name": "member_today",
       "arguments": "target_member uuid",
       "returns": "date",
