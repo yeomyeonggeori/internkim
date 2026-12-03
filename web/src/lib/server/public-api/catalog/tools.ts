@@ -1375,7 +1375,7 @@ export const attendanceAddInputSchema = z.strictObject({
   kind: z.enum(WorkspaceAttendanceKind).describe('clock_in for arriving, clock_out for leaving.'),
   date: z.string().describe(`The day the person actually arrived or left. ${attendanceDayDescription} Omit it when only a time is known: the record takes the latest day that time has already come, today or else yesterday.`).optional(),
   time: z.string().describe(`The time they actually arrived or left. ${attendanceTimeDescription} Omit it, with date, for the moment this call is made; a date needs a time.`).optional(),
-  location: z.string().describe('The registered work location they were at. clock_out does not use it, so omit it there.').optional(),
+  location: z.string().describe('The work location the person names for this clock-in, such as the place in "clock me in at <place>". The record accepts only a work location the company has registered and refuses any other; attendance_current_get lists them. Left out, the clock-in is written at the company\'s first registered location, so leave it out only when the person named no place. clock_out does not use it.').optional(),
   reason: attendanceReasonSchema.describe('Why the record is being written by hand, in the requester\'s own words. It is kept when given and never demanded; somebody clocking in or out right now needs none.').optional(),
   reasonCode: z.enum(attendanceChangeReasons).describe('Structured change reason. New UI changes use this instead of a free-text note; legacy reason text remains supported.').optional(),
 });
@@ -2164,7 +2164,7 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_attendance',
     policyResource: 'tool:attendance_add',
-    description: "Write one attendance record, a clock-in or clock-out, at the moment it actually happened. Omit date and time for right now, which is what somebody clocking in as they arrive means. A person writes their own record from the last three days and it goes in at once, with status added and its eventID. A press right now that reverses the one before it within a minute, clocking back in at the same place or clocking straight out again, takes that earlier record back instead of adding one: status removed, eventID names the record taken back, and that is a finished answer too. A clock-in right now while a shift is still open clocks that shift out at the same moment before the new one starts, so moving to another place ends one shift where the next begins. Reaching further back is an administrator's to write, for anybody. Asked by anybody else it comes back with status asked and no eventID, and the administrators have already been told what was asked for: that is a finished answer and the task is done. Say an administrator was asked and leave it there; do not call this again. A moment in the future is refused. location names a work location this company has registered and clock_out does not use it. reason says why a record is being written by hand, and is kept when given, never demanded.",
+    description: "Write one attendance record, a clock-in or clock-out, at the moment it actually happened. Omit date and time for right now, which is what somebody clocking in as they arrive means. A person writes their own record from the last three days and it goes in at once, with status added and its eventID. A press right now that reverses the one before it within a minute, clocking back in at the same place or clocking straight out again, takes that earlier record back instead of adding one: status removed, eventID names the record taken back, and that is a finished answer too. A clock-in right now while a shift is still open clocks that shift out at the same moment before the new one starts, so moving to another place ends one shift where the next begins. Reaching further back is an administrator's to write, for anybody. Asked by anybody else it comes back with status asked and no eventID, and the administrators have already been told what was asked for: that is a finished answer and the task is done. Say an administrator was asked and leave it there; do not call this again. A moment in the future is refused. A place the person names goes in location in this same call, never into a correction afterwards. reason says why a record is being written by hand, and is kept when given, never demanded.",
     version: '4',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: attendanceAddInputSchema,
@@ -2185,7 +2185,6 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: attendanceUpdateInputIntentSchema,
     result: { schema: attendanceWriteResultSchema, effects: [{ objectType: 'attendance', effect: ResourceMutationEffect.Updated, resultField: 'eventID', effectIdentity: ResourceEffectIdentity.ID, when: { resultField: 'status', equals: 'corrected' } }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
   },
   {
     name: 'attendance_delete',
