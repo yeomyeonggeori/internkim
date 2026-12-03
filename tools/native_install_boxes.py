@@ -127,6 +127,12 @@ REPLY_LANDS = "the agent's reply that it wrote the file a member asked for lands
 REPLY_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going the moment that reply landed"
 REPLIED_FILE_KEPT = "the file the agent replied it wrote is on the box that took over"
 
+TASK_IN_FLIGHT_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going while a task and a scheduled run were running"
+TASK_IN_FLIGHT_FINISHED = "the task running when the power went is finished by the box that took over, and its answer lands at the member"
+TASK_IN_FLIGHT_ANSWERED_ONCE = "the member gets one answer to the task running when the power went"
+GAP_MESSAGE_NOT_LOST = "a message a member sends after the power went and before another box serves is refused at send or answered by the box that took over"
+SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE = "the scheduled run in flight when the power went leaves its effect once on the box that took over"
+
 COMPANY_KEY_SEALED = "an administrator's passkey keeps the company key, sealed to it by a box that holds it"
 AFTER_EVERY_BOX_DIED = (
     "every writer is acknowledged before every box loses its power",
@@ -199,6 +205,11 @@ OBSERVATIONS = (
     REPLY_LANDS,
     REPLY_TAKE_OVER,
     REPLIED_FILE_KEPT,
+    TASK_IN_FLIGHT_TAKE_OVER,
+    TASK_IN_FLIGHT_FINISHED,
+    TASK_IN_FLIGHT_ANSWERED_ONCE,
+    GAP_MESSAGE_NOT_LOST,
+    SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE,
     COMPANY_KEY_SEALED,
     *AFTER_EVERY_BOX_DIED,
 )
