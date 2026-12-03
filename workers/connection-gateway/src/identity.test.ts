@@ -11,10 +11,10 @@ function encodeSegment(document: unknown): string {
 	return base64URL(new TextEncoder().encode(JSON.stringify(document)));
 }
 
-async function signedToken(claims: Record<string, unknown>): Promise<{ token: string; jwks: string }> {
+async function signedToken(claims: Record<string, unknown>, kid = keyID): Promise<{ token: string; jwks: string }> {
 	const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 	const publicKey = await crypto.subtle.exportKey('jwk', pair.publicKey);
-	const signed = `${encodeSegment({ alg: 'ES256', kid: keyID })}.${encodeSegment(claims)}`;
+	const signed = `${encodeSegment({ alg: 'ES256', kid })}.${encodeSegment(claims)}`;
 	const signature = await crypto.subtle.sign(
 		{ name: 'ECDSA', hash: 'SHA-256' },
 		pair.privateKey,
@@ -22,7 +22,7 @@ async function signedToken(claims: Record<string, unknown>): Promise<{ token: st
 	);
 	return {
 		token: `${signed}.${base64URL(new Uint8Array(signature))}`,
-		jwks: JSON.stringify({ keys: [{ ...publicKey, kid: keyID }] })
+		jwks: JSON.stringify({ keys: [{ ...publicKey, kid }] })
 	};
 }
 
@@ -94,6 +94,59 @@ describe('verifyToken', () => {
 	test('refuses a token another project signed', async () => {
 		const { token, jwks } = await signedToken({ ...validClaims, iss: 'https://elsewhere.test/auth/v1' });
 		expect(verifyToken(token, keyCacheServing(jwks), issuer, 1786000000)).rejects.toThrow('issued by');
+	});
+
+	test('caches imported CryptoKeys per kid across verifications and clears them on forget', async () => {
+		const { token, jwks } = await signedToken(validClaims);
+		const cache = keyCacheServing(jwks);
+		const originalImportKey = crypto.subtle.importKey.bind(crypto.subtle);
+		let importCalls = 0;
+		crypto.subtle.importKey = ((...args: Parameters<typeof crypto.subtle.importKey>) => {
+			importCalls += 1;
+			return originalImportKey(...args);
+		}) as typeof crypto.subtle.importKey;
+		try {
+			await Promise.all([
+				verifyToken(token, cache, issuer, 1786000000),
+				verifyToken(token, cache, issuer, 1786000000)
+			]);
+			await verifyToken(token, cache, issuer, 1786000000);
+			expect(importCalls).toBe(1);
+
+			cache.forget();
+			await verifyToken(token, cache, issuer, 1786000000);
+			expect(importCalls).toBe(2);
+		} finally {
+			crypto.subtle.importKey = originalImportKey;
+		}
+	});
+
+	test('refetches JWKS once on unknown kid so key rotation does not cause a 401 blip', async () => {
+		const first = await signedToken(validClaims, 'kid-1');
+		const second = await signedToken(validClaims, 'kid-2');
+		let currentJWKS = first.jwks;
+		let fetches = 0;
+		const cache = new JSONWebKeyCache('https://issuer.test/jwks', () => {
+			fetches += 1;
+			return Promise.resolve(new Response(currentJWKS, { status: 200 }));
+		});
+
+		expect((await verifyToken(first.token, cache, issuer, 1786000000)).sub).toBe('account-1');
+		expect(fetches).toBe(1);
+
+		// Rotate issuer JWKS to kid-2 while cache still holds kid-1.
+		currentJWKS = second.jwks;
+		expect((await verifyToken(second.token, cache, issuer, 1786000000)).sub).toBe('account-1');
+		expect(fetches).toBe(2);
+
+		// Subsequent verifications with kid-2 hit the refreshed cache without refetching.
+		expect((await verifyToken(second.token, cache, issuer, 1786000000)).sub).toBe('account-1');
+		expect(fetches).toBe(2);
+
+		// A truly missing kid refetches once and then refuses cleanly.
+		const unknown = await signedToken(validClaims, 'kid-missing');
+		await expect(verifyToken(unknown.token, cache, issuer, 1786000000)).rejects.toThrow('no key with that id');
+		expect(fetches).toBe(3);
 	});
 });
 

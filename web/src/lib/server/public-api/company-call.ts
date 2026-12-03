@@ -1,7 +1,16 @@
-import { error } from '@sveltejs/kit';
+import { error, isHttpError } from '@sveltejs/kit';
 import type { Environment } from '$lib/server/agent-request';
 
 export type CompanyAnswer = { status: number; body: unknown };
+
+export type CompanyCallsBinding = {
+	callCompany: (
+		companyID: string,
+		call: { requestID: string; capability: string; body?: Record<string, unknown> }
+	) => Promise<{ requestID?: unknown; status?: unknown; body?: unknown }>;
+};
+
+export type CompanyCallEnvironment = Environment | (Record<string, unknown> & { COMPANY_CALLS?: CompanyCallsBinding });
 
 export type CompanyCallTransport = (
 	url: string,
@@ -18,17 +27,37 @@ export function gatewayHTTPAddress(gatewayURL: string): string {
 }
 
 export async function callCompany(
-	environment: Environment,
+	environment: CompanyCallEnvironment,
 	companyID: string,
 	capability: string,
 	body: Record<string, unknown>,
-	transport: CompanyCallTransport = callThroughTheRuntime
+	transport?: CompanyCallTransport
 ): Promise<CompanyAnswer> {
-	const gatewayURL = environment.GATEWAY_URL ?? '';
-	const gatewayToken = environment.GATEWAY_ADMIN_TOKEN ?? '';
-	if (!gatewayURL || !gatewayToken) error(503, 'the company gateway is not configured');
+	const gatewayURL = typeof environment.GATEWAY_URL === 'string' ? environment.GATEWAY_URL : '';
+	const gatewayToken = typeof environment.GATEWAY_ADMIN_TOKEN === 'string' ? environment.GATEWAY_ADMIN_TOKEN : '';
+	const hasHTTPFallback = Boolean(gatewayURL && gatewayToken);
+	const binding = transport ? null : companyCallsBindingOf(environment);
+	if (binding) {
+		try {
+			const answer = await binding.callCompany(companyID, {
+				requestID: crypto.randomUUID(),
+				capability,
+				body
+			});
+			const status = httpStatusOf(answer?.status);
+			if (!status) error(502, 'the gateway service binding answered no status a caller can use');
+			return { status, body: answer?.body ?? null };
+		} catch (thrown) {
+			if (isHttpError(thrown) || !hasHTTPFallback) throw thrown;
+			// Fall back to HTTP GATEWAY_URL when the optional service binding fails
+			// (for example, during deploy/entrypoint transitions).
+		}
+	}
 
-	const answered = await transport(
+	if (!hasHTTPFallback) error(503, 'the company gateway is not configured');
+
+	const send = transport ?? callThroughTheRuntime;
+	const answered = await send(
 		`${gatewayHTTPAddress(gatewayURL)}/company/${encodeURIComponent(companyID)}/call`,
 		{
 			method: 'POST',
@@ -40,6 +69,13 @@ export async function callCompany(
 	const status = httpStatusOf(answer?.status);
 	if (!status) error(502, `the gateway answered ${answered.status}, and no status a caller can use`);
 	return { status, body: answer?.body ?? null };
+}
+
+function companyCallsBindingOf(environment: CompanyCallEnvironment): CompanyCallsBinding | null {
+	const offered = (environment as { COMPANY_CALLS?: unknown }).COMPANY_CALLS;
+	if (typeof offered !== 'object' || offered === null) return null;
+	if (typeof (offered as { callCompany?: unknown }).callCompany !== 'function') return null;
+	return offered as CompanyCallsBinding;
 }
 
 function httpStatusOf(offered: unknown): number | null {

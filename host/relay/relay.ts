@@ -49,6 +49,8 @@ import { MessengerRelay } from './messenger-calls';
 import { messengerStoreOf } from './messenger-store';
 import { MessengerCopies } from './messenger-copies';
 import { CredentialCache } from './credential-cache';
+import { createHostCredentialReader } from './host-credential';
+import { LookupCache } from './lookup-cache';
 import { BlueclawACPClient, defaultBlueclawACPSocketPath } from './acp-session';
 import { RecordCatalogs, ticketOf } from './record-catalog';
 import { displayNameForRequester, readInboundMessage } from './inbound-message';
@@ -70,6 +72,7 @@ import { desktopWorkForwarder, desktopWorkPath } from './desktop-work';
 import { DevtoolsPage } from './devtools-page';
 
 
+const hostCredential = createHostCredentialReader();
 const projectURL = required('SUPABASE_URL');
 const publishableKey = required('SUPABASE_PUBLISHABLE_KEY');
 await hostCredential();
@@ -97,16 +100,6 @@ function required(name: string): string {
 	const value = process.env[name];
 	if (!value) throw new Error(`set ${name}`);
 	return value;
-}
-
-async function hostCredential(): Promise<string> {
-	const given = process.env.AGENT_API_KEY?.trim();
-	if (given) return given;
-	const keptAt = process.env.AGENT_API_KEY_PATH?.trim();
-	if (!keptAt) throw new Error('set AGENT_API_KEY or AGENT_API_KEY_PATH');
-	const kept = (await Bun.file(keptAt).text()).trim();
-	if (!kept) throw new Error(`${keptAt} holds no company computer credential`);
-	return kept;
 }
 
 const hostSession = await keepHostSession({ credential: hostCredential, exchange: askForHostSession });
@@ -276,6 +269,30 @@ const readClearing = readClearingTeller({
 	}
 });
 
+const memberEmails = new LookupCache<string | null>(
+	async (memberID) => {
+		const member = await client
+			.from('member')
+			.select('email')
+			.eq('id', memberID)
+			.maybeSingle<{ email: string | null }>();
+		if (member.error) throw new Error(member.error.message);
+		return member.data?.email ?? null;
+	},
+	{ ttlMilliseconds: 60_000, maxEntries: 1024 }
+);
+
+const mailAccounts = new LookupCache<Record<string, unknown> | null>(
+	async (memberID) => {
+		const held = await askTheRecord<{ account?: Record<string, unknown> | null }>(
+			'GET',
+			`/api/agent/mail-account?memberID=${encodeURIComponent(memberID)}`
+		);
+		return held.account ?? null;
+	},
+	{ ttlMilliseconds: 30_000, maxEntries: 1024, shouldCache: (account) => account !== null }
+);
+
 const dispatch = {
 	messageArrived: tellBrowsers,
 	conversationRead: (memberID: string, body: Record<string, unknown>) => readClearing.read(memberID, body),
@@ -306,25 +323,12 @@ const dispatch = {
 		});
 		return { status: response.status, body: await answerBodyOf(response) };
 	},
-	mailAccountOf: async (memberID: string) => {
-		const held = await askTheRecord<{ account?: Record<string, unknown> | null }>(
-			'GET',
-			`/api/agent/mail-account?memberID=${encodeURIComponent(memberID)}`
-		);
-		return held.account ?? null;
-	},
+	mailAccountOf: (memberID: string) => mailAccounts.get(memberID),
+	invalidateMailAccount: (memberID: string) => mailAccounts.forget(memberID),
 	askAdmindAPI: (request: PublicAPIRequest) => forwardToAdmindAPI(admindSocketPath, request),
 	askAdmindAsRequester: (call: AdmindCall) => forwardToAdmind(admindSocketPath, call),
 	tellAdmindTheDirectoryChanged,
-	emailOfMember: async (memberID: string) => {
-		const member = await client
-			.from('member')
-			.select('email')
-			.eq('id', memberID)
-			.maybeSingle<{ email: string | null }>();
-		if (member.error) throw new Error(member.error.message);
-		return member.data?.email ?? null;
-	},
+	emailOfMember: (memberID: string) => memberEmails.get(memberID),
 	messengerCredentialOf: credentialOfMemberActedFor,
 	forgetRefusedMessengerCredential,
 	connectMessengerAccount: async (memberID: string, account: ConnectedAccount) => {
@@ -793,6 +797,8 @@ async function tellAdmindTheDirectoryChanged(): Promise<{ status: number; body: 
 	// answers, so the projection on the member rows is healed right behind it.
 	isProjectionHealed = false;
 	credentials.forgetEveryone();
+	memberEmails.forgetAll();
+	mailAccounts.forgetAll();
 
 	void keepGoing('healing the messenger projection after the directory changed', async () => {
 		await messengerCredentialKind();

@@ -68,4 +68,42 @@ describe('a call carried to a company', () => {
 		expect(refusal.status).toBe(502);
 		expect(refusal.message).toContain('500');
 	});
+
+	test('uses the COMPANY_CALLS service binding when present without requiring gateway HTTP credentials', async () => {
+		let seen: { companyID: string; call: { requestID: string; capability: string; body?: Record<string, unknown> } } | undefined;
+		const answer = await callCompany(
+			{
+				COMPANY_CALLS: {
+					callCompany: async (companyID, call) => {
+						seen = { companyID, call };
+						return { requestID: call.requestID, status: 200, body: { ok: true } };
+					}
+				}
+			},
+			'company-1',
+			'person.api.request',
+			{ path: '/tools' }
+		);
+		expect(answer).toEqual({ status: 200, body: { ok: true } });
+		expect(seen?.companyID).toBe('company-1');
+		expect(seen?.call.capability).toBe('person.api.request');
+		expect(seen?.call.body).toEqual({ path: '/tools' });
+		expect(seen?.call.requestID).toBeTruthy();
+	});
+
+	test('turns an unusable status from the COMPANY_CALLS service binding into a bad gateway', async () => {
+		const refusal = await refusalOf(
+			callCompany(
+				{
+					COMPANY_CALLS: {
+						callCompany: async () => ({ status: 999, body: null })
+					}
+				},
+				'company-1',
+				'person.api.request',
+				{}
+			)
+		);
+		expect(refusal.status).toBe(502);
+	});
 });

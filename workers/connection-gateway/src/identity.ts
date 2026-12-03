@@ -87,6 +87,7 @@ const fetchThroughTheRuntime: FetchDocument = (url, options) => fetch(url, optio
 
 export class JSONWebKeyCache {
 	private keys: Promise<JSONWebKeySet> | undefined;
+	private readonly importedKeys = new Map<string, Promise<CryptoKey | null>>();
 
 	constructor(
 		private readonly jwksURL: string,
@@ -98,8 +99,57 @@ export class JSONWebKeyCache {
 		return this.keys;
 	}
 
+	verificationKey(alg: string, kid: string | undefined): Promise<CryptoKey | null> {
+		const algorithm = algorithms[alg];
+		if (!algorithm) return Promise.reject(new TokenRefused(`the token is signed with ${alg}`));
+		const cacheKey = `${alg}\0${kid ?? ''}`;
+		const cached = this.importedKeys.get(cacheKey);
+		if (cached) return cached;
+
+		const importing = this.loadVerificationKey(algorithm, kid).then(
+			({ key, keySet }) => {
+				if (!key) {
+					if (this.importedKeys.get(cacheKey) === importing) this.importedKeys.delete(cacheKey);
+				} else if (this.keys === keySet && !this.importedKeys.has(cacheKey)) {
+					this.importedKeys.set(cacheKey, importing);
+				}
+				return key;
+			},
+			(error) => {
+				if (this.importedKeys.get(cacheKey) === importing) this.importedKeys.delete(cacheKey);
+				throw error;
+			}
+		);
+		this.importedKeys.set(cacheKey, importing);
+		return importing;
+	}
+
 	forget(): void {
 		this.keys = undefined;
+		this.importedKeys.clear();
+	}
+
+	private async loadVerificationKey(
+		algorithm: { name: string; namedCurve?: string; hash: string },
+		kid: string | undefined
+	): Promise<{ key: CryptoKey | null; keySet: Promise<JSONWebKeySet> | undefined }> {
+		const cachedKeys = this.keys;
+		let { keys } = await this.keySet();
+		let keySet = this.keys;
+		let jsonWebKey = keys.find((candidate) => (candidate as { kid?: string }).kid === kid);
+		if (!jsonWebKey && cachedKeys !== undefined) {
+			if (this.keys === cachedKeys) this.forget();
+			({ keys } = await this.keySet());
+			keySet = this.keys;
+			jsonWebKey = keys.find((candidate) => (candidate as { kid?: string }).kid === kid);
+		}
+		if (!jsonWebKey) {
+			return { key: null, keySet };
+		}
+		return {
+			key: await crypto.subtle.importKey('jwk', jsonWebKey, algorithm, false, ['verify']),
+			keySet
+		};
 	}
 
 	private async readKeySet(): Promise<JSONWebKeySet> {
@@ -123,16 +173,11 @@ export async function verifyToken(
 
 	const header = decodeSegment(headerSegment) as { alg?: string; kid?: string };
 	const algorithm = header.alg ? algorithms[header.alg] : undefined;
-	if (!algorithm) throw new TokenRefused(`the token is signed with ${header.alg ?? 'nothing'}`);
+	if (!algorithm || !header.alg) throw new TokenRefused(`the token is signed with ${header.alg ?? 'nothing'}`);
 
-	const { keys } = await keyCache.keySet();
-	const jsonWebKey = keys.find((candidate) => (candidate as { kid?: string }).kid === header.kid);
-	if (!jsonWebKey) {
-		keyCache.forget();
-		throw new TokenRefused('the issuer published no key with that id');
-	}
+	const key = await keyCache.verificationKey(header.alg, header.kid);
+	if (!key) throw new TokenRefused('the issuer published no key with that id');
 
-	const key = await crypto.subtle.importKey('jwk', jsonWebKey, algorithm, false, ['verify']);
 	const isSigned = await crypto.subtle.verify(
 		algorithm.name === 'ECDSA' ? { name: 'ECDSA', hash: algorithm.hash } : algorithm.name,
 		key,

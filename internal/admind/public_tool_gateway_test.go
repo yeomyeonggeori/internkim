@@ -450,3 +450,97 @@ func TestAHostUpdateNeedsADeletingPermissionAtThePublicAPI(t *testing.T) {
 		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
 }
+
+func TestCapabilitySocketClientReusesPooledClientPerSocketPath(t *testing.T) {
+	service := newTaskAuthorizationTestService(t)
+	service.Configuration.CapabilitySocketPath = "/tmp/capability-pool-a.sock"
+	first := service.capabilitySocketClient()
+	second := service.capabilitySocketClient()
+	if first != second {
+		t.Fatalf("expected identical pooled *http.Client for same socket path")
+	}
+
+	service.Configuration.CapabilitySocketPath = "/tmp/capability-pool-b.sock"
+	third := service.capabilitySocketClient()
+	if third == first {
+		t.Fatalf("expected distinct *http.Client for different socket path")
+	}
+}
+
+func TestCapabilityRegistryCachesWithinTTLAndRefreshesOnUnknownTool(t *testing.T) {
+	directoryPath, errorValue := os.MkdirTemp("/tmp", "ik-cap-cache-*")
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	t.Cleanup(func() {
+		_ = os.RemoveAll(directoryPath)
+	})
+	socketPath := filepath.Join(directoryPath, "capability.sock")
+	listener, errorValue := net.Listen("unix", socketPath)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	registryFetches := 0
+	includeNewTool := false
+	server := &http.Server{Handler: http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/v1/capabilities" {
+			http.NotFound(responseWriter, request)
+			return
+		}
+		registryFetches++
+		descriptors := []capabilities.Descriptor{{Name: "task_list", SideEffectClass: "read"}}
+		if includeNewTool {
+			descriptors = append(descriptors, capabilities.Descriptor{Name: "newly_added_tool", SideEffectClass: "read"})
+		}
+		_ = json.NewEncoder(responseWriter).Encode(capabilities.RegistryResponse{DeviceCapabilities: descriptors})
+	})}
+	t.Cleanup(func() {
+		shutdownContext, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdownContext)
+		_ = listener.Close()
+	})
+	go func() {
+		_ = server.Serve(listener)
+	}()
+
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	previousNow := capabilityRegistryNow
+	capabilityRegistryNow = func() time.Time { return now }
+	t.Cleanup(func() {
+		capabilityRegistryNow = previousNow
+	})
+
+	service := newTaskAuthorizationTestService(t)
+	service.Configuration.CapabilitySocketPath = socketPath
+
+	// First lookup hits socket; second within TTL hits cache.
+	if _, ok, err := service.publicToolDescriptor(context.Background(), "task_list"); err != nil || !ok {
+		t.Fatalf("first lookup ok=%v err=%v", ok, err)
+	}
+	if _, ok, err := service.publicToolDescriptor(context.Background(), "task_list"); err != nil || !ok {
+		t.Fatalf("cached lookup ok=%v err=%v", ok, err)
+	}
+	if registryFetches != 1 {
+		t.Fatalf("expected 1 registry fetch within TTL, got %d", registryFetches)
+	}
+
+	// Newly added tool misses cache -> invalidates and retries once -> succeeds.
+	includeNewTool = true
+	if _, ok, err := service.publicToolDescriptor(context.Background(), "newly_added_tool"); err != nil || !ok {
+		t.Fatalf("retry lookup for newly added tool ok=%v err=%v", ok, err)
+	}
+	if registryFetches != 2 {
+		t.Fatalf("expected 2 registry fetches after unknown-tool retry, got %d", registryFetches)
+	}
+
+	// Advancing past TTL triggers a fresh fetch.
+	now = now.Add(capabilityRegistryCacheTTL + time.Second)
+	if _, ok, err := service.publicToolDescriptor(context.Background(), "task_list"); err != nil || !ok {
+		t.Fatalf("post-TTL lookup ok=%v err=%v", ok, err)
+	}
+	if registryFetches != 3 {
+		t.Fatalf("expected 3 registry fetches after TTL expiry, got %d", registryFetches)
+	}
+}

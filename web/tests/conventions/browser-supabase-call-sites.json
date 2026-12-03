@@ -37,7 +37,7 @@
     "auth.getSession": 1
    },
    "src/lib/host-bridge.ts": {
-    "auth.getSession": 2,
+    "auth.getSession": 1,
     "auth.onAuthStateChange": 1
    },
    "src/lib/member/personal-access-tokens.ts": {

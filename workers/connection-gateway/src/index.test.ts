@@ -454,6 +454,53 @@ describe('CompanyCalls.callCompany', () => {
 		const { calls } = await companyWithAServerKey();
 		await expect(calls.callCompany(companyID, { requestID: 'r1', capability: '  ' })).rejects.toThrow(TypeError);
 	});
+
+	test('propagates non-400 durable object errors as answers instead of throwing TypeError', async () => {
+		const makeCalls = (response: Response) => {
+			const namespace = {
+				idFromName: (name: string) => name,
+				get: () => ({ fetch: async () => response })
+			};
+			return new CompanyCalls({} as ExecutionContext, { COMPANY_CONNECTIONS: namespace } as unknown as WorkerEnvironment);
+		};
+
+		const jsonFailure = makeCalls(Response.json({ error: 'durable object overloaded' }, { status: 503 }));
+		expect(await jsonFailure.callCompany(companyID, { requestID: 'r-503', capability: 'person.api.request' })).toEqual({
+			requestID: 'r-503',
+			status: 503,
+			body: { error: 'durable object overloaded' }
+		});
+
+		const plainFailure = makeCalls(new Response('internal failure', { status: 500 }));
+		expect(await plainFailure.callCompany(companyID, { requestID: 'r-500', capability: 'person.api.request' })).toEqual({
+			requestID: 'r-500',
+			status: 500,
+			body: { error: 'internal failure' }
+		});
+	});
+
+	test('passes apac as the default durable object location hint and honors DO_LOCATION_HINT', async () => {
+		const hints: (DurableObjectLocationHint | undefined)[] = [];
+		const object = new ConnectionObject(newState());
+		const namespace = {
+			idFromName: (name: string) => name,
+			get: (_id: unknown, options?: { locationHint?: DurableObjectLocationHint }) => {
+				hints.push(options?.locationHint);
+				return { fetch: (request: Request) => object.fetch(request) };
+			}
+		};
+		const defaultEnv = { COMPANY_CONNECTIONS: namespace } as unknown as WorkerEnvironment;
+		await new CompanyCalls({} as ExecutionContext, defaultEnv).callCompany(companyID, {
+			requestID: 'r-hint-default',
+			capability: 'person.api.request'
+		});
+		const customEnv = { COMPANY_CONNECTIONS: namespace, DO_LOCATION_HINT: 'wnam' } as unknown as WorkerEnvironment;
+		await new CompanyCalls({} as ExecutionContext, customEnv).callCompany(companyID, {
+			requestID: 'r-hint-custom',
+			capability: 'person.api.request'
+		});
+		expect(hints).toEqual(['apac', 'wnam']);
+	});
 });
 
 describe('the server key at rest', () => {

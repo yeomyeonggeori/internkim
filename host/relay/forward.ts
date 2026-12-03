@@ -210,6 +210,7 @@ export type Dispatch = {
 	askAdmindAsRequester: (call: AdmindCall) => Promise<{ status: number; body: unknown }>;
 	askMaild: (operation: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
 	mailAccountOf: (memberID: string) => Promise<Record<string, unknown> | null>;
+	invalidateMailAccount: (memberID: string) => void;
 	connectMessengerAccount: (memberID: string, account: ConnectedAccount) => Promise<void>;
 	messengerCredentialOf: (memberID: string) => Promise<ActorCredential | null>;
 	serveBrowserHandoff: (capability: string, body: Record<string, unknown>, memberID: string) => Promise<{ status: number; body: unknown }>;
@@ -408,11 +409,22 @@ async function serveMail(
 	body: Record<string, unknown>,
 	memberID: string
 ): Promise<{ status: number; body: unknown }> {
+	if (operation === 'test') {
+		dispatch.invalidateMailAccount(memberID);
+	}
 	const account = await dispatch.mailAccountOf(memberID);
 	if (!account) {
 		return { status: 409, body: { error: 'this member has connected no mail account' } };
 	}
-	return dispatch.askMaild(operation, { ...body, account, memberID });
+	const answered = await dispatch.askMaild(operation, { ...body, account, memberID });
+	if (shouldInvalidateMailAccount(answered)) {
+		dispatch.invalidateMailAccount(memberID);
+	}
+	return answered;
+}
+
+function shouldInvalidateMailAccount(answer: Answered): boolean {
+	return answer.status === 401 || answer.status === 403 || answer.status === 409 || answer.status === 502;
 }
 
 export function tellCallOf(body: Record<string, unknown>): AdmindCall | null {

@@ -3,6 +3,7 @@ import { binaryBodyFrames, mediaCreditWindowBytes, mediaMessage, type HostMediaM
 export const mediaReadsPerCompany = 32;
 export const mediaHeadBoundMilliseconds = 60_000;
 export const mediaStallBoundMilliseconds = 60_000;
+export const mediaCreditBatchBytes = mediaCreditWindowBytes / 4;
 export const relayContentLengthHeader = 'x-internkim-relay-content-length';
 
 export type MediaRequest = { method: string; path: string; host: string; headers: Record<string, string> };
@@ -53,6 +54,7 @@ class MediaRead {
 	private readonly queued: Uint8Array<ArrayBuffer>[] = [];
 	private hasEnded = false;
 	private isFinished = false;
+	private pendingCreditBytes = 0;
 	private waitingPull: (() => void) | null = null;
 	private bound: ReturnType<typeof setTimeout> | undefined;
 
@@ -145,13 +147,27 @@ class MediaRead {
 		const next = this.queued.shift();
 		if (next) {
 			this.controller?.enqueue(next);
-			this.sendToHost(mediaMessage({ kind: 'media.credit', streamID: this.streamID, bytes: next.byteLength }));
+			if (!this.hasEnded) {
+				this.pendingCreditBytes += next.byteLength;
+				if (this.pendingCreditBytes >= mediaCreditBatchBytes) this.flushCredit();
+			}
 			return true;
 		}
-		if (!this.hasEnded) return false;
+		if (!this.hasEnded) {
+			this.flushCredit();
+			return false;
+		}
+		this.pendingCreditBytes = 0;
 		this.controller?.close();
 		this.finish();
 		return true;
+	}
+
+	private flushCredit(): void {
+		if (this.pendingCreditBytes <= 0) return;
+		const bytes = this.pendingCreditBytes;
+		this.pendingCreditBytes = 0;
+		this.sendToHost(mediaMessage({ kind: 'media.credit', streamID: this.streamID, bytes }));
 	}
 
 	private finish(): void {

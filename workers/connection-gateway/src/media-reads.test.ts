@@ -186,6 +186,43 @@ describe('a media read', () => {
 		await reader.cancel();
 	});
 
+	test('batches media.credit frames for small chunks and flushes remainder when the queue drains', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		const answered = askForMedia(object);
+		const { streamID } = await openedOn(host);
+		hostSends(host, { kind: 'media.head', streamID, status: 200, headers: {} });
+		const response = await answered;
+		const smallChunk = mediaCreditWindowBytes / 16; // 32 KiB; 4 chunks == 128 KiB batch threshold
+		for (let seed = 0; seed < 5; seed += 1) host.receive(mediaBody(streamID, patterned(smallChunk, seed)));
+		await flushMicrotasks();
+
+		const creditFrames = () =>
+			host
+				.documents()
+				.filter((document) => (document as { kind?: string; streamID?: string }).kind === 'media.credit' && (document as { streamID?: string }).streamID === streamID);
+
+		const reader = response.body?.getReader();
+		if (!reader) throw new Error('the answer has no body');
+		for (let index = 0; index < 3; index += 1) await reader.read();
+		expect(creditFrames()).toHaveLength(0);
+
+		await reader.read();
+		expect(creditFrames()).toHaveLength(1);
+		expect(creditGranted(host, streamID)).toBe(4 * smallChunk);
+
+		// 5th chunk is below batch threshold, but reading past it drains the queue and flushes the remainder.
+		await reader.read();
+		expect(creditFrames()).toHaveLength(1);
+		const waitingForMore = reader.read();
+		await flushMicrotasks();
+		expect(creditFrames()).toHaveLength(2);
+		expect(creditGranted(host, streamID)).toBe(5 * smallChunk);
+
+		hostSends(host, { kind: 'media.end', streamID });
+		expect((await waitingForMore).done).toBe(true);
+	});
+
 	test('keeps streaming past 60 seconds as long as bytes keep coming, and gives up on 60 seconds of silence', async () => {
 		jest.useFakeTimers();
 		const object = new ConnectionObject(new TestState());
