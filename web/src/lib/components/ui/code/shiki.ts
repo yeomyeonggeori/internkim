@@ -1,6 +1,6 @@
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
-import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
+import type { HighlighterCore } from 'shiki/core';
 import { SvelteSet } from 'svelte/reactivity';
+import { createLazyModule } from '$lib/lazy';
 
 const bundledLanguages = {
 	bash: () => import('@shikijs/langs/bash'),
@@ -35,8 +35,6 @@ const languageAliases: Record<string, SupportedLanguage> = {
 
 const loadedLanguages = new SvelteSet<string>();
 const loadingLanguages = new Map<string, Promise<void>>();
-let corePromise: Promise<HighlighterCore> | null = null;
-let wrappedPromise: Promise<HighlighterCore> | null = null;
 
 function resolveSupportedLanguage(lang: string): SupportedLanguage | null {
 	const normalized = lang.trim().toLowerCase();
@@ -44,16 +42,23 @@ function resolveSupportedLanguage(lang: string): SupportedLanguage | null {
 	return Object.hasOwn(languageAliases, normalized) ? languageAliases[normalized] : null;
 }
 
-function getCoreHighlighter(): Promise<HighlighterCore> {
-	corePromise ??= createHighlighterCore({
+const coreHighlighter = createLazyModule<HighlighterCore>(async () => {
+	const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
+		import('shiki/core'),
+		import('shiki/engine/javascript')
+	]);
+	return createHighlighterCore({
 		themes: [
 			import('@shikijs/themes/github-light-default'),
-			import('@shikijs/themes/github-dark-default'),
+			import('@shikijs/themes/github-dark-default')
 		],
 		langs: [],
 		engine: createJavaScriptRegexEngine()
 	});
-	return corePromise;
+});
+
+function getCoreHighlighter(): Promise<HighlighterCore> {
+	return coreHighlighter.load();
 }
 
 function ensureLanguageLoaded(core: HighlighterCore, lang: SupportedLanguage): Promise<void> {
@@ -83,8 +88,8 @@ export async function loadLanguage(lang: SupportedLanguage | (string & {})): Pro
 	await ensureLanguageLoaded(core, canonical);
 }
 
-export function getHighlighter(): Promise<HighlighterCore> {
-	wrappedPromise ??= getCoreHighlighter().then((core) =>
+const wrappedHighlighter = createLazyModule<HighlighterCore>(() =>
+	getCoreHighlighter().then((core) =>
 		new Proxy(core, {
 			get(target, prop) {
 				if (prop === 'codeToHtml') {
@@ -114,8 +119,11 @@ export function getHighlighter(): Promise<HighlighterCore> {
 				return typeof value === 'function' ? value.bind(target) : value;
 			}
 		})
-	);
-	return wrappedPromise;
+	)
+);
+
+export function getHighlighter(): Promise<HighlighterCore> {
+	return wrappedHighlighter.load();
 }
 
 export const highlighter: Promise<HighlighterCore> = {

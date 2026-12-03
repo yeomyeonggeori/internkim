@@ -47,17 +47,43 @@
 	import { ModeWatcher } from 'mode-watcher';
 	import { onMount, untrack } from 'svelte';
 	import { keepDeviceTimeZoneSaved } from '$lib/time-zone/device-time-zone-sync';
+	import { createLazyComponent, createLazyModule, LazyComponentView } from '$lib/lazy';
 	import { memberPresence } from '$lib/messenger/member-presence.svelte';
 	import { workspaceIdentityKey } from '$lib/workspace-identity';
+
+	const nativeShellBoot = createLazyModule(() => import('$lib/native-shell/boot-native-shell'));
+	const memberPictureSync = createLazyModule(() => import('$lib/profile/keep-member-picture'));
+	const buzzIdentityGate = createLazyComponent(() => import('$lib/components/buzz/buzz-identity-gate.svelte'));
+	const appCommandPalette = createLazyComponent(() => import('$lib/components/app-command-palette.svelte'));
 
 
 	let { children, data } = $props();
 	const text = createPageText(appShellText);
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	let isCommandPaletteOpen = $state(false);
-	let hasRequestedCommandPalette = $state(false);
+	let AppCommandPalette = $state.raw<Awaited<ReturnType<typeof appCommandPalette.load>> | null>(
+		appCommandPalette.current() ?? null
+	);
 	$effect(() => {
-		if (isCommandPaletteOpen) hasRequestedCommandPalette = true;
+		if (!isCommandPaletteOpen || AppCommandPalette) return;
+		const cached = appCommandPalette.current();
+		if (cached) {
+			AppCommandPalette = cached;
+			return;
+		}
+		let cancelled = false;
+		void appCommandPalette.load().then(
+			(loaded) => {
+				if (!cancelled) AppCommandPalette = loaded;
+			},
+			(failure: unknown) => {
+				console.warn('command palette could not be loaded', failure);
+				if (!cancelled) isCommandPaletteOpen = false;
+			}
+		);
+		return () => {
+			cancelled = true;
+		};
 	});
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
@@ -93,7 +119,8 @@
 		if (!signedInEmail || !isNativeShell()) return;
 		let stopped = false;
 		let stopDesktopControl = () => {};
-		void import('$lib/native-shell/boot-native-shell')
+		void nativeShellBoot
+			.load()
 			.then(({ startNativeDesktopControl }) => {
 				if (stopped) return;
 				stopDesktopControl = untrack(startNativeDesktopControl);
@@ -115,7 +142,7 @@
 			)
 			.then(() => {
 				if (!isNativeShell()) return;
-				return import('$lib/native-shell/boot-native-shell').then(({ askNativeDesktopPermission }) =>
+				return nativeShellBoot.load().then(({ askNativeDesktopPermission }) =>
 					askNativeDesktopPermission(currentLocale.value)
 				);
 			})
@@ -127,7 +154,8 @@
 		untrack(() => {
 			if (!signedInEmail || signedInEmail === widgetSuppliedEmail) return;
 			widgetSuppliedEmail = signedInEmail;
-			void import('$lib/native-shell/boot-native-shell')
+			void nativeShellBoot
+				.load()
 				.then(({ syncNativeAttendanceWidgets }) => syncNativeAttendanceWidgets())
 				.catch((failure: unknown) => console.warn('the native attendance widgets could not start', failure));
 		});
@@ -142,7 +170,8 @@
 		if (data.session?.authenticated) {
 			const signedInEmail = data.session.email;
 			const syncPicture = () => {
-				void import('$lib/profile/keep-member-picture')
+				void memberPictureSync
+					.load()
 					.then(({ keepMemberPicture }) => keepMemberPicture(signedInEmail))
 					.catch((failure: unknown) => console.warn('the member picture was not kept', failure));
 			};
@@ -171,7 +200,8 @@
 		let stopped = false;
 		let stopNativeShell = () => {};
 		if (isNativeShell()) {
-			void import('$lib/native-shell/boot-native-shell')
+			void nativeShellBoot
+				.load()
 				.then(({ bootNativeShellOnMount }) => {
 					if (stopped) return;
 					stopNativeShell = bootNativeShellOnMount(notificationArrival.go);
@@ -260,9 +290,7 @@
 <Toaster position="bottom-center" visibleToasts={3} containerAriaLabel={text.notifications} closeButtonAriaLabel={text.close} />
 {#if needsLegacyIdentity}
 	<EffectErrorBoundary region="identity enrollment">
-		{#await import('$lib/components/buzz/buzz-identity-gate.svelte') then { default: BuzzIdentityGate }}
-			<BuzzIdentityGate />
-		{/await}
+		<LazyComponentView loader={buzzIdentityGate} props={{}} />
 	</EffectErrorBoundary>
 {/if}
 
@@ -357,11 +385,9 @@
 				</div>
 			</div>
 		</Sidebar.Provider>
-		{#if hasRequestedCommandPalette}
+		{#if AppCommandPalette}
 			<EffectErrorBoundary region="search">
-				{#await import('$lib/components/app-command-palette.svelte') then { default: AppCommandPalette }}
-					<AppCommandPalette bind:open={isCommandPaletteOpen} />
-				{/await}
+				<AppCommandPalette bind:open={isCommandPaletteOpen} />
 			</EffectErrorBoundary>
 		{/if}
 {:else if isFullScreenApp(page.url.pathname)}

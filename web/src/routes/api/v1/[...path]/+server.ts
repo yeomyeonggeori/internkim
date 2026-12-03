@@ -1,5 +1,6 @@
 import { environmentOf, type Environment } from '$lib/server/agent-request';
 import { callingMember, type CallingMember } from '$lib/server/member-request';
+import { createServerTiming } from '$lib/server/server-timing';
 import { theAppAddressAnswering } from '$lib/server/company-host-redirect';
 import { baseCatalogAnswer, liveParameter, toolReachableBy } from '$lib/server/public-api/catalog';
 import { callCompany } from '$lib/server/public-api/company-call';
@@ -35,32 +36,41 @@ const filesPath = '/files';
 const catalogHeader = 'X-INTERNKIM-CATALOG';
 
 export const fallback: RequestHandler = async ({ request, url, params, platform }) => {
+	const timing = createServerTiming();
 	const environment = environmentOf(platform);
 	const path = `/${params.path}`;
-	const member = await callingMember(request, environment);
+	const member = await timing.measure('auth', () => callingMember(request, environment));
 
 	if (request.method === 'POST' && path === filesPath) {
-		return keepThenMaterialise(request, url, environment, member);
+		return timing.attach(await timing.measure('files', () => keepThenMaterialise(request, url, environment, member)));
 	}
 	if (path === companyPicturePath && request.method === 'POST') {
-		return keepTheCompanyPicture(request, environment, member);
+		return timing.attach(await timing.measure('picture', () => keepTheCompanyPicture(request, environment, member)));
 	}
 	if (path === companyPicturePath && request.method === 'DELETE') {
-		return forgetTheCompanyPicture(member);
+		return timing.attach(await timing.measure('picture', () => forgetTheCompanyPicture(member)));
 	}
 	if (path === memberPicturePath && request.method === 'POST') {
-		return keepTheMemberPicture(request, environment, member);
+		return timing.attach(await timing.measure('picture', () => keepTheMemberPicture(request, environment, member)));
 	}
 	if (request.method === 'GET' && !asksForTheLiveSet(url)) {
 		const answered = discoveryAnswer(path, member);
-		if (answered) return answered;
+		if (answered) return timing.attach(answered);
 	}
 	const previewed = previewedToolName(request.method, path);
-	if (previewed) return previewHere(request, member, previewed);
+	if (previewed) {
+		return timing.attach(await timing.measure('preview', () => previewHere(request, member, previewed)));
+	}
 
 	const invoked = invokedToolName(request.method, path);
-	if (invoked) return runHere(request, url, environment, member, invoked, platform?.context?.waitUntil.bind(platform.context));
-	return carryToTheCompany(request, url, environment, member, path);
+	if (invoked) {
+		return timing.attach(
+			await timing.measure('tool', () =>
+				runHere(request, url, environment, member, invoked, platform?.context?.waitUntil.bind(platform.context))
+			)
+		);
+	}
+	return timing.attach(await timing.measure('host', () => carryToTheCompany(request, url, environment, member, path)));
 };
 
 function invokedToolName(method: string, path: string): string | null {

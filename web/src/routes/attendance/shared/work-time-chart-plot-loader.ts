@@ -1,18 +1,16 @@
 import type { Component } from 'svelte';
+import { createLazyComponent } from '$lib/lazy';
 
 type WorkTimeChartPlot = Component<Record<string, unknown>>;
 
-let loadedPlot: WorkTimeChartPlot | undefined;
-let pendingPlot: Promise<WorkTimeChartPlot> | undefined;
+const workTimeChartPlot = createLazyComponent(
+	() => import('./work-time-chart-plot.svelte') as Promise<{ default: WorkTimeChartPlot }>
+);
 
 export function loadedWorkTimeChartPlot(): WorkTimeChartPlot | undefined {
-	return loadedPlot;
+	return workTimeChartPlot.current();
 }
 
 export function loadWorkTimeChartPlot(): Promise<WorkTimeChartPlot> {
-	pendingPlot ??= import('./work-time-chart-plot.svelte').then((module) => {
-		loadedPlot = module.default as WorkTimeChartPlot;
-		return loadedPlot;
-	});
-	return pendingPlot;
+	return workTimeChartPlot.load();
 }

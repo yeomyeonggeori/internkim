@@ -21,6 +21,7 @@
 	import { markTaskSnapshotStale, taskSnapshotGeneration, subscribeTaskSnapshotInvalidation } from './task-snapshot-storage';
 	import { storedRelationshipTasks } from './task-relationship-snapshot';
 	import type { Task, TaskState, TaskSummary } from './task-types';
+	import { createLazyComponent, createLazyModule } from '$lib/lazy';
 	import { taskText } from './text';
 
 	let { data } = $props();
@@ -32,10 +33,23 @@
 	let selectedWeek = $state('');
 	let lastTaskQuery: string | undefined;
 	let activeTab = $state('tasks');
-	let TaskDefinitionsEditor = $state<typeof import('./task-definitions-editor.svelte').default | null>(null);
-	let TaskMembersView = $state<typeof import('./task-members-view.svelte').default | null>(null);
-	let TaskReportView = $state<typeof import('./task-report-view.svelte').default | null>(null);
-	let createReportSections = $state<typeof import('./task-report-sections-model').createTaskReportSections | null>(null);
+	const taskDefinitionsEditorLoader = createLazyComponent(() => import('./task-definitions-editor.svelte'));
+	const taskMembersViewLoader = createLazyComponent(() => import('./task-members-view.svelte'));
+	const taskReportViewLoader = createLazyComponent(() => import('./task-report-view.svelte'));
+	const taskReportModelLoader = createLazyModule(() => import('./task-report-sections-model'));
+
+	let TaskDefinitionsEditor = $state.raw<Awaited<ReturnType<typeof taskDefinitionsEditorLoader.load>> | null>(
+		taskDefinitionsEditorLoader.current() ?? null
+	);
+	let TaskMembersView = $state.raw<Awaited<ReturnType<typeof taskMembersViewLoader.load>> | null>(
+		taskMembersViewLoader.current() ?? null
+	);
+	let TaskReportView = $state.raw<Awaited<ReturnType<typeof taskReportViewLoader.load>> | null>(
+		taskReportViewLoader.current() ?? null
+	);
+	let createReportSections = $state.raw<typeof import('./task-report-sections-model').createTaskReportSections | null>(
+		taskReportModelLoader.current()?.createTaskReportSections ?? null
+	);
 	let paneError = $state('');
 	let pendingTaskID = $state('');
 	let focusedTaskID = $state('');
@@ -349,13 +363,13 @@
 	}
 
 	async function loadPane(tab: string): Promise<void> {
-		if (tab === 'report' && !TaskReportView) {
-			const [view, model] = await Promise.all([import('./task-report-view.svelte'), import('./task-report-sections-model')]);
+		if (tab === 'report' && (!TaskReportView || !createReportSections)) {
+			const [view, model] = await Promise.all([taskReportViewLoader.load(), taskReportModelLoader.load()]);
 			createReportSections = model.createTaskReportSections;
-			TaskReportView = view.default;
+			TaskReportView = view;
 		}
-		if (tab === 'members' && !TaskMembersView) TaskMembersView = (await import('./task-members-view.svelte')).default;
-		if (tab === 'definitions' && !TaskDefinitionsEditor) TaskDefinitionsEditor = (await import('./task-definitions-editor.svelte')).default;
+		if (tab === 'members' && !TaskMembersView) TaskMembersView = await taskMembersViewLoader.load();
+		if (tab === 'definitions' && !TaskDefinitionsEditor) TaskDefinitionsEditor = await taskDefinitionsEditorLoader.load();
 	}
 
 	function refreshAfterTaskWrite(heardGeneration: number): void {

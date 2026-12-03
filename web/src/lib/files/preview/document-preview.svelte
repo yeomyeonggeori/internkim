@@ -1,20 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import SvelteMarkdown from '@humanspeak/svelte-markdown';
 	import FileQuestionIcon from '@lucide/svelte/icons/file-question';
-	import * as Code from '$lib/components/ui/code';
 	import * as Empty from '$lib/components/ui/empty';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { codeLanguageForFile } from '$lib/files/view';
+	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
 	import { isTooLargeToPreview, previewKindOf } from './kind';
 	import { previewText } from './text';
-	import PdfPreview from './pdf-preview.svelte';
-	import SpreadsheetPreview from './spreadsheet-preview.svelte';
-	import PresentationPreview from './presentation-preview.svelte';
-	import WordPreview from './word-preview.svelte';
-	import HtmlPreview from './html-preview.svelte';
+
+	const pdfPreview = createLazyComponent(() => import('./pdf-preview.svelte'));
+	const spreadsheetPreview = createLazyComponent(() => import('./spreadsheet-preview.svelte'));
+	const presentationPreview = createLazyComponent(() => import('./presentation-preview.svelte'));
+	const wordPreview = createLazyComponent(() => import('./word-preview.svelte'));
+	const htmlPreview = createLazyComponent(() => import('./html-preview.svelte'));
+	const markdownPreview = createLazyComponent(() => import('./markdown-preview.svelte'));
+	const codePreview = createLazyComponent(() => import('./code-preview.svelte'));
 
 	let {
 		fileName,
@@ -41,6 +43,13 @@
 
 	onMount(() => {
 		if (kind === 'none' || isTooLarge) return;
+		if (kind === 'pdf') pdfPreview.preload();
+		else if (kind === 'spreadsheet') spreadsheetPreview.preload();
+		else if (kind === 'presentation') presentationPreview.preload();
+		else if (kind === 'word') wordPreview.preload();
+		else if (kind === 'html') htmlPreview.preload();
+		else if (kind === 'markdown') markdownPreview.preload();
+		else if (kind === 'code') codePreview.preload();
 		readURL().then(fetchBytes).then(
 			(fetched) => (bytes = fetched),
 			showFailure
@@ -78,6 +87,10 @@
 	}
 </script>
 
+{#snippet loadingPreview()}
+	<div role="status" aria-label={text.loading} class="flex h-full items-center justify-center"><Spinner /></div>
+{/snippet}
+
 {#if kind === 'none' || isTooLarge}
 	<Empty.Root class="h-full">
 		<Empty.Header>
@@ -89,17 +102,17 @@
 {:else if failure}
 	<p role="alert" class="text-destructive flex h-full items-center justify-center p-6 text-sm">{failure}</p>
 {:else if !bytes}
-	<div role="status" aria-label={text.loading} class="flex h-full items-center justify-center"><Spinner /></div>
+	{@render loadingPreview()}
 {:else if kind === 'pdf'}
-	<PdfPreview {bytes} onFailure={showFailure} />
+	<LazyComponentView loader={pdfPreview} props={{ bytes, onFailure: showFailure }} fallback={loadingPreview} onError={showFailure} />
 {:else if kind === 'spreadsheet'}
-	<SpreadsheetPreview {bytes} fileName={fileName} onFailure={showFailure} />
+	<LazyComponentView loader={spreadsheetPreview} props={{ bytes, fileName, onFailure: showFailure }} fallback={loadingPreview} onError={showFailure} />
 {:else if kind === 'presentation'}
-	<PresentationPreview {bytes} {isMiniature} {onAspectRatio} onFailure={showFailure} />
+	<LazyComponentView loader={presentationPreview} props={{ bytes, isMiniature, onAspectRatio, onFailure: showFailure }} fallback={loadingPreview} onError={showFailure} />
 {:else if kind === 'word'}
-	<WordPreview {bytes} {isMiniature} {onAspectRatio} onFailure={showFailure} />
+	<LazyComponentView loader={wordPreview} props={{ bytes, isMiniature, onAspectRatio, onFailure: showFailure }} fallback={loadingPreview} onError={showFailure} />
 {:else if kind === 'html'}
-	<HtmlPreview {bytes} {isMiniature} />
+	<LazyComponentView loader={htmlPreview} props={{ bytes, isMiniature }} fallback={loadingPreview} onError={showFailure} />
 {:else if kind === 'image'}
 	<div class="flex h-full items-center justify-center overflow-auto p-4">
 		<img src={imageURL} alt={fileName} class="max-h-full max-w-full object-contain shadow-sm" />
@@ -107,13 +120,13 @@
 {:else if kind === 'markdown'}
 	<div class="h-full overflow-auto">
 		<div class="p-6" {@attach reportsAspectRatio}>
-			<article class="prose prose-sm dark:prose-invert mx-auto max-w-3xl break-words"><SvelteMarkdown source={plainText} /></article>
+			<LazyComponentView loader={markdownPreview} props={{ source: plainText }} fallback={loadingPreview} onError={showFailure} />
 		</div>
 	</div>
 {:else if kind === 'code'}
 	<div class="h-full overflow-auto">
 		<div class="p-4" {@attach reportsAspectRatio}>
-			<Code.Root code={plainText} lang={codeLanguageForFile(fileName) ?? 'bash'} class="text-xs" />
+			<LazyComponentView loader={codePreview} props={{ code: plainText, lang: codeLanguageForFile(fileName) ?? 'bash' }} fallback={loadingPreview} onError={showFailure} />
 		</div>
 	</div>
 {:else}
