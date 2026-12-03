@@ -2,10 +2,13 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import {
 	appUpdateCheckMilliseconds,
 	appUpdaterOf,
+	appUpdaterPresenceMarker,
+	hasNativeAppUpdater,
 	type AppUpdatePlugin,
 	type AppUpdateState,
 	type AppUpdater
 } from '../../../src/lib/native-shell/app-update';
+import { tauriAppUpdate } from '../../../src/lib/native-shell/app-update-tauri';
 
 type Recorded = { checks: number; installs: number; relaunches: number };
 
@@ -131,5 +134,12 @@ describe('the Mac app updating itself', () => {
 			console.warn = warn;
 		}
 		expect(state.available?.version).toBe('1.2.0');
+	});
+
+	test('treats the native updater as absent unless the shell announces its presence marker', async () => {
+		expect(hasNativeAppUpdater(undefined)).toBe(false);
+		expect(hasNativeAppUpdater({})).toBe(false);
+		expect(hasNativeAppUpdater({ [appUpdaterPresenceMarker]: true })).toBe(true);
+		await expect(tauriAppUpdate()).rejects.toThrow('not enabled');
 	});
 });

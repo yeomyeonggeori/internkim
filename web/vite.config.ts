@@ -91,6 +91,12 @@ export default defineConfig(({ mode }) => {
 						if (moduleID.includes('/node_modules/svelte/')) {
 							return 'svelte-runtime';
 						}
+						if (moduleID.includes('/node_modules/@supabase/')) {
+							return 'supabase-client';
+						}
+						if (moduleID.includes('/node_modules/heic-to/')) {
+							return 'lazy-heic-to';
+						}
 					}
 				}
 			}

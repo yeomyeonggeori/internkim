@@ -9,6 +9,27 @@ import { asksForConsent, unframeableHeaders } from '$lib/server/consent-framing'
 import { withInitialModeScript } from '$lib/server/initial-mode-script';
 import { withStartFailureRecoveryScript } from '$lib/server/start-failure-recovery-script';
 
+export function preconnectTagsFor(rawURLs: string[]): string {
+	const origins = new Set<string>();
+	for (const rawURL of rawURLs) {
+		const trimmed = rawURL.trim();
+		if (!trimmed) continue;
+		try {
+			const parsed = new URL(trimmed);
+			if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+				origins.add(parsed.origin);
+			} else if (parsed.protocol === 'ws:') {
+				origins.add(`http://${parsed.host}`);
+			} else if (parsed.protocol === 'wss:') {
+				origins.add(`https://${parsed.host}`);
+			}
+		} catch {
+			// Ignore malformed or relative URLs.
+		}
+	}
+	return [...origins].map((origin) => `<link rel="preconnect" href="${origin}" crossorigin />`).join('');
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	if (event.request.method === 'OPTIONS') {
 		return new Response(null, {
@@ -36,13 +57,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		redirect(308, `https://${zone}${event.url.pathname}${event.url.search}`);
 	}
 
+	const preconnectTags = preconnectTagsFor([centralPlane.projectURL, centralPlane.gatewayURL]);
+
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
 			withStartFailureRecoveryScript(
 				withInitialModeScript(
 					html.replace(
 						'<script id="central-plane" type="application/json">{}</script>',
-						`<script id="central-plane" type="application/json">${JSON.stringify(centralPlane)}</script>`
+						`${preconnectTags}<script id="central-plane" type="application/json">${JSON.stringify(centralPlane)}</script>`
 					)
 				)
 			)

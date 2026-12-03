@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { companyMembership, forgetSignedInAccount } from '$lib/signed-in-account-memo';
+import { companyMembership, forgetSignedInAccount, signedInMember } from '$lib/signed-in-account-memo';
 
 function countedLookup(answers: Array<boolean | Error>) {
 	let calls = 0;
@@ -61,5 +61,31 @@ describe('signed-in account memo', () => {
 		forgetSignedInAccount();
 		await companyMembership.of('account-a', lookup.lookUp);
 		expect(lookup.calls()).toBe(2);
+	});
+
+	test('serves a remembered member without another lookup until forgotten', async () => {
+		let calls = 0;
+		const member = {
+			memberID: 'member-1',
+			companyID: 'company-1',
+			role: 'admin' as const,
+			name: '이샘플',
+			companySlug: 'sample',
+			companyLocale: 'ko'
+		};
+		signedInMember.remember('account-a', member);
+		const resolved = await signedInMember.of('account-a', async () => {
+			calls += 1;
+			return member;
+		});
+		expect(resolved).toEqual(member);
+		expect(calls).toBe(0);
+
+		forgetSignedInAccount();
+		await signedInMember.of('account-a', async () => {
+			calls += 1;
+			return member;
+		});
+		expect(calls).toBe(1);
 	});
 });

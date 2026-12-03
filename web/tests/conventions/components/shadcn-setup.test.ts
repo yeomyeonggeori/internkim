@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-const appStyles = readFileSync(new URL('../../../src/app.css', import.meta.url), 'utf8');
+function readStylesWithLocalImports(entryURL: URL): string {
+	const source = readFileSync(entryURL, 'utf8');
+	const imported = [...source.matchAll(/@import\s+["'](\.[^"']+)["'];/g)]
+		.map((match) => readFileSync(new URL(match[1], entryURL), 'utf8'))
+		.join('\n');
+	return `${imported}\n${source}`;
+}
+
+const appStyles = readStylesWithLocalImports(new URL('../../../src/app.css', import.meta.url));
 
 const requiredCustomVariants = ['data-open', 'data-closed', 'data-checked', 'data-unchecked', 'data-disabled', 'data-active', 'data-horizontal', 'data-vertical'];
 const stateCustomVariants = ['data-open', 'data-closed', 'data-checked', 'data-unchecked', 'data-active'];

@@ -20,6 +20,7 @@ worker.addEventListener('install', (event) => {
 });
 
 worker.addEventListener('activate', (event) => {
+	legacyCacheNamesPromise = null;
 	event.waitUntil(keepRequestedAssets().then(() => worker.clients.claim()));
 });
 
@@ -29,9 +30,23 @@ async function keepRequestedAssets(): Promise<void> {
 	await Promise.all(held.filter((request) => !isShippedFile(request, location.origin, shipped)).map((request) => cache.delete(request)));
 }
 
+let legacyCacheNamesPromise: Promise<string[]> | null = null;
+
+function legacyCacheNames(): Promise<string[]> {
+	legacyCacheNamesPromise ??= caches
+		.keys()
+		.then((names) => names.filter((name) => name !== cacheName && name.startsWith('internkim-')))
+		.catch(() => {
+			legacyCacheNamesPromise = null;
+			return [];
+		});
+	return legacyCacheNamesPromise;
+}
+
 async function previouslyCachedAsset(pathname: string): Promise<Response | undefined> {
-	for (const name of await caches.keys()) {
-		if (name === cacheName || !name.startsWith('internkim-')) continue;
+	const names = await legacyCacheNames();
+	if (names.length === 0) return undefined;
+	for (const name of names) {
 		const previous = await caches.open(name);
 		const held = await previous.match(pathname);
 		if (held) return held;
@@ -41,7 +56,7 @@ async function previouslyCachedAsset(pathname: string): Promise<Response | undef
 
 async function rememberAsset(cache: Cache, pathname: string, response: Response): Promise<void> {
 	try {
-		await cache.put(pathname, response.clone());
+		await cache.put(pathname, response);
 	} catch (error) {
 		console.warn('the static asset could not be cached', error);
 	}
@@ -49,7 +64,12 @@ async function rememberAsset(cache: Cache, pathname: string, response: Response)
 
 worker.addEventListener('fetch', (event) => {
 	if (!isShippedFile(event.request, location.origin, shipped)) return;
-	event.respondWith(shippedFile(event.request));
+	const backgroundWork: Promise<unknown>[] = [];
+	const responsePromise = shippedFile(event.request, (work) => {
+		backgroundWork.push(work);
+	});
+	event.respondWith(responsePromise);
+	event.waitUntil(responsePromise.catch(() => undefined).then(() => Promise.all(backgroundWork)));
 });
 
 worker.addEventListener('push', (event) => {
@@ -91,7 +111,7 @@ async function openTheApp(openPath: string): Promise<void> {
 	await worker.clients.openWindow(homePath);
 }
 
-async function shippedFile(request: Request): Promise<Response> {
+async function shippedFile(request: Request, waitUntil: (work: Promise<unknown>) => void): Promise<Response> {
 	const cache = await caches.open(cacheName);
 	const pathname = new URL(request.url).pathname;
 	const held = await cache.match(pathname);
@@ -99,7 +119,7 @@ async function shippedFile(request: Request): Promise<Response> {
 		if (held) return held;
 		const previous = await previouslyCachedAsset(pathname);
 		if (previous) {
-			await rememberAsset(cache, pathname, previous);
+			waitUntil(rememberAsset(cache, pathname, previous.clone()));
 			return previous;
 		}
 	}
@@ -113,6 +133,6 @@ async function shippedFile(request: Request): Promise<Response> {
 		if (previous) return previous;
 		throw error;
 	}
-	if (response.ok) await rememberAsset(cache, pathname, response);
+	if (response.ok) waitUntil(rememberAsset(cache, pathname, response.clone()));
 	return response;
 }

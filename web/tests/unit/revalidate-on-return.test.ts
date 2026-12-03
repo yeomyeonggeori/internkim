@@ -12,11 +12,34 @@ function browserEvents() {
 }
 
 describe('session validation when returning to the app', () => {
-	test('coalesces visible then focus, and focus then visible', () => {
+	test('does not validate on initial focus right after mounting in a visible focused tab', () => {
+		const { windowEvents, documentEvents } = browserEvents();
+		let validations = 0;
+		const stop = revalidateOnReturn(windowEvents, documentEvents, () => { validations += 1; });
+		windowEvents.dispatchEvent(new Event('focus'));
+		documentEvents.dispatchEvent(new Event('visibilitychange'));
+		expect(validations).toBe(0);
+		stop();
+	});
+
+	test('validates when mounted hidden or unfocused and the user returns', () => {
+		const { windowEvents, documentEvents } = browserEvents();
+		documentEvents.visibilityState = 'hidden';
+		let validations = 0;
+		const stop = revalidateOnReturn(windowEvents, documentEvents, () => { validations += 1; });
+		documentEvents.visibilityState = 'visible';
+		documentEvents.dispatchEvent(new Event('visibilitychange'));
+		windowEvents.dispatchEvent(new Event('focus'));
+		expect(validations).toBe(1);
+		stop();
+	});
+
+	test('coalesces visible then focus, and focus then visible after leaving', () => {
 		for (const order of [['visibilitychange', 'focus'], ['focus', 'visibilitychange']]) {
 			const { windowEvents, documentEvents } = browserEvents();
 			let validations = 0;
 			const stop = revalidateOnReturn(windowEvents, documentEvents, () => { validations += 1; });
+			windowEvents.dispatchEvent(new Event('blur'));
 			for (const event of order) {
 				(event === 'focus' ? windowEvents : documentEvents).dispatchEvent(new Event(event));
 			}
@@ -29,10 +52,38 @@ describe('session validation when returning to the app', () => {
 		const { windowEvents, documentEvents } = browserEvents();
 		let validations = 0;
 		const stop = revalidateOnReturn(windowEvents, documentEvents, () => { validations += 1; });
+		windowEvents.dispatchEvent(new Event('blur'));
 		windowEvents.dispatchEvent(new Event('focus'));
 		windowEvents.dispatchEvent(new Event('blur'));
 		windowEvents.dispatchEvent(new Event('focus'));
 		expect(validations).toBe(2);
+		stop();
+	});
+
+	test('skips brief returns shorter than minimumAwayMs and validates after staying away long enough', () => {
+		const { windowEvents, documentEvents } = browserEvents();
+		let now = 1_000;
+		let validations = 0;
+		const stop = revalidateOnReturn(
+			windowEvents,
+			documentEvents,
+			() => { validations += 1; },
+			{ minimumAwayMs: 60_000, now: () => now }
+		);
+		windowEvents.dispatchEvent(new Event('blur'));
+		now += 5_000;
+		windowEvents.dispatchEvent(new Event('focus'));
+		expect(validations).toBe(0);
+
+		windowEvents.dispatchEvent(new Event('blur'));
+		now += 10_000;
+		documentEvents.visibilityState = 'hidden';
+		documentEvents.dispatchEvent(new Event('visibilitychange'));
+		now += 55_000;
+		documentEvents.visibilityState = 'visible';
+		documentEvents.dispatchEvent(new Event('visibilitychange'));
+		windowEvents.dispatchEvent(new Event('focus'));
+		expect(validations).toBe(1);
 		stop();
 	});
 
@@ -57,7 +108,10 @@ describe('session validation when returning to the app', () => {
 		const { windowEvents, documentEvents } = browserEvents();
 		let validations = 0;
 		const stop = revalidateOnReturn(windowEvents, documentEvents, () => { validations += 1; });
+		documentEvents.visibilityState = 'hidden';
+		documentEvents.dispatchEvent(new Event('visibilitychange'));
 		documentEvents.focused = false;
+		documentEvents.visibilityState = 'visible';
 		documentEvents.dispatchEvent(new Event('visibilitychange'));
 		documentEvents.focused = true;
 		windowEvents.dispatchEvent(new Event('focus'));

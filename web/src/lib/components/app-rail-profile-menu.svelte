@@ -1,6 +1,5 @@
 <script lang="ts">
 	import AppRailAttendanceItem from '$lib/components/app-rail-attendance-item.svelte';
-	import BuzzConnectDialog from '$lib/components/buzz/buzz-connect-dialog.svelte';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import type { AppRailProfileMenuLabels } from '$lib/components/app-rail-types';
@@ -13,6 +12,21 @@
 	import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
 
 	let buzzConnectOpen = $state(false);
+	let buzzConnectLoad = $state<Promise<typeof import('$lib/components/buzz/buzz-connect-dialog.svelte')> | null>(null);
+	let buzzConnectFailed = false;
+
+	function openBuzzConnect() {
+		buzzConnectOpen = true;
+		if (!buzzConnectLoad || buzzConnectFailed) {
+			buzzConnectFailed = false;
+			buzzConnectLoad = import('$lib/components/buzz/buzz-connect-dialog.svelte').catch((failure) => {
+				console.warn('buzz connect dialog could not be loaded', failure);
+				buzzConnectFailed = true;
+				buzzConnectOpen = false;
+				throw failure;
+			});
+		}
+	}
 
 	let {
 		displayUserName,
@@ -79,7 +93,7 @@
 			<DropdownMenu.Separator />
 			<AppRailAttendanceItem />
 			<DropdownMenu.Separator />
-			<DropdownMenu.Item onclick={() => (buzzConnectOpen = true)}>
+			<DropdownMenu.Item onclick={openBuzzConnect}>
 				<SmartphoneIcon class="size-4" />
 				{labels.buzzConnect}
 			</DropdownMenu.Item>
@@ -90,5 +104,11 @@
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 
-	<BuzzConnectDialog bind:open={buzzConnectOpen} />
+	{#if buzzConnectLoad}
+		{#await buzzConnectLoad then { default: BuzzConnectDialog }}
+			<BuzzConnectDialog bind:open={buzzConnectOpen} />
+		{:catch}
+			<!-- Chunk load failed; clicking the menu item again retries. -->
+		{/await}
+	{/if}
 </Sidebar.MenuItem>
