@@ -28,7 +28,6 @@
 		sizeOptions: TaskEditorOption[];
 		statusOptions: TaskEditorOption[];
 		taskErrorMessage: string;
-		isSavingTask: boolean;
 		isDeletingTask: boolean;
 		pageTitle: string;
 		text: TaskEditorText;
@@ -76,7 +75,6 @@
 		sizeOptions,
 		statusOptions,
 		taskErrorMessage,
-		isSavingTask,
 		isDeletingTask,
 		pageTitle,
 		text,
@@ -271,7 +269,7 @@
 							onclick={() => {
 								if (taskDraft) confirmTaskDelete(taskDraft);
 							}}
-							disabled={isDeletingTask || isSavingTask}
+							disabled={isDeletingTask}
 							aria-busy={isDeletingTask}
 						>
 							{#if isDeletingTask}<Spinner aria-hidden="true" />{/if}
@@ -279,9 +277,8 @@
 						</Button>
 					{/if}
 					{#if canEditTask}
-						<Button onclick={saveTask} disabled={isSavingTask || !taskDraft.content.trim()} aria-busy={isSavingTask}>
-							{#if isSavingTask}<Spinner aria-hidden="true" />{/if}
-							{isSavingTask ? text.saving : text.save}
+						<Button onclick={saveTask} disabled={!taskDraft.content.trim()}>
+							{text.save}
 						</Button>
 					{/if}
 				</Sheet.Footer>

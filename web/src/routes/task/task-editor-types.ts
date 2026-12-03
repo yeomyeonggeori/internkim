@@ -60,7 +60,6 @@ export type TaskEditorText = {
 	deleteConfirm: string;
 	cancel: string;
 	deleteError: string;
-	saving: string;
 	deleting: string;
 	save: string;
 };

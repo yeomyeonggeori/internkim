@@ -196,8 +196,10 @@ test('the column add button writes a task the record gives that column', async (
 	const sheet = taskSheet(page);
 	await expect(sheet).toBeVisible();
 	await sheet.getByPlaceholder('업무 제목').fill(title);
+	const writing = page.waitForResponse((response) => response.url().endsWith('/task_add/invoke'));
 	await sheet.getByRole('button', { name: '업무 저장' }).click();
 	await expect(sheet).not.toBeVisible();
+	expect((await writing).ok()).toBe(true);
 
 	const written = await taskRowTitled(title);
 	expect(written).not.toBeNull();
