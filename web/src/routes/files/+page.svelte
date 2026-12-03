@@ -48,6 +48,7 @@
 
 	onMount(() => {
 		if (files.roots.length === 0) void files.loadRoots();
+		else void files.revalidate();
 	});
 
 	function handleDrop(event: DragEvent) {

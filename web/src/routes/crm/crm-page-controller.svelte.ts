@@ -101,6 +101,7 @@ export class CRMPageController {
 	private generation = 0;
 	private mutationQueue: Promise<void> = Promise.resolve();
 	private pendingMutations = 0;
+	private mutationVersion = 0;
 
 	constructor(private readonly text: CRMText) {}
 
@@ -160,9 +161,7 @@ export class CRMPageController {
 			}
 			const remembered = rememberedCRMData(currentEmail);
 			if (remembered) this.restore(remembered);
-			const refresh = this.fetchAll(generation);
-			if (remembered) this.mutationQueue = refresh.catch(() => {});
-			await refresh;
+			await this.fetchAll(generation);
 		} catch (error) {
 			if (generation === this.generation) this.applyError(error);
 		} finally {
@@ -171,13 +170,14 @@ export class CRMPageController {
 	}
 
 	private async fetchAll(generation: number): Promise<void> {
+		const readMutationVersion = this.mutationVersion;
 		void this.loadDirectory(generation);
 		const [data, catalogue, baseCurrency] = await Promise.all([
 			loadCRMData(),
 			loadCurrencyCatalogue(),
 			loadCompanyBaseCurrency()
 		]);
-		if (generation !== this.generation) return;
+		if (generation !== this.generation || readMutationVersion !== this.mutationVersion) return;
 		this.validateCurrencies(data, catalogue);
 		this.currencyCatalogue = catalogue;
 		this.companyBaseCurrency = baseCurrency;
@@ -416,6 +416,7 @@ export class CRMPageController {
 		const assertCurrent = () => {
 			if (generation !== this.generation) throw new Error(this.text.processingFailed);
 		};
+		this.mutationVersion += 1;
 		this.pendingMutations += 1;
 		this.isSaving = true;
 		const pending = this.mutationQueue.then(async () => {

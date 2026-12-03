@@ -5,6 +5,7 @@
 	import * as Empty from '$lib/components/ui/empty';
 	import { cn } from '$lib/utils';
 	import type { Table as TableInstance } from '@tanstack/table-core';
+	import { isOptimisticTaskID } from './task-persistence';
 	import type { Task } from './task-types';
 
 	type PaginationText = {
@@ -54,12 +55,14 @@
 			</Table.Header>
 			<Table.Body>
 				{#each rowModel.rows as row (row.id)}
+					{@const isOptimistic = isOptimisticTaskID(row.original.id)}
 					<Table.Row
 						class={cn(
-							openTask && 'cursor-pointer hover:bg-muted/40',
+							isOptimistic ? 'pointer-events-none opacity-75' : openTask && 'cursor-pointer hover:bg-muted/40',
 							row.original.id === focusedTaskID && 'bg-primary/10 ring-1 ring-primary/30'
 						)}
-						onclick={() => openTask?.(row.original)}
+						aria-disabled={isOptimistic || undefined}
+						onclick={() => { if (!isOptimistic) openTask?.(row.original); }}
 					>
 						{#each row.getVisibleCells() as cell (cell.id)}
 							<Table.Cell class={columnWidthClass(cell.column.id)}>

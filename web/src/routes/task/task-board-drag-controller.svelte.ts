@@ -1,6 +1,7 @@
 import { feelHaptic } from '$lib/native-shell/haptics';
 import type { TaskBoardMoveRequest } from './task-board-drag';
 import { isTaskBoardStatus } from './task-board-model';
+import { isOptimisticTaskID } from './task-persistence';
 import type { Task } from './task-types';
 
 type TaskBoardDragControllerInput = {
@@ -20,7 +21,7 @@ export class TaskBoardDragController {
 	}
 
 	handleTaskDragStart = (event: DragEvent, task: Task): void => {
-		if (this.input.isTaskPending(task.id) || !this.input.canUpdateTask(task)) {
+		if (isOptimisticTaskID(task.id) || this.input.isTaskPending(task.id) || !this.input.canUpdateTask(task)) {
 			event.preventDefault();
 			return;
 		}
@@ -37,7 +38,7 @@ export class TaskBoardDragController {
 
 	handleColumnDragOver = (event: DragEvent, status: string, columnTasks: Task[]): void => {
 		const taskID = this.currentDragTaskID(event);
-		if (!taskID || this.input.isTaskPending(taskID) || !isTaskBoardStatus(status)) return;
+		if (!taskID || isOptimisticTaskID(taskID) || this.input.isTaskPending(taskID) || !isTaskBoardStatus(status)) return;
 		if (this.isSameColumnDrag(taskID, columnTasks)) return;
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -46,7 +47,7 @@ export class TaskBoardDragController {
 	handleColumnDrop = (event: DragEvent, status: string, columnTasks: Task[]): void => {
 		event.preventDefault();
 		const taskID = this.currentDragTaskID(event);
-		if (!taskID || this.input.isTaskPending(taskID) || !isTaskBoardStatus(status)) return;
+		if (!taskID || isOptimisticTaskID(taskID) || this.input.isTaskPending(taskID) || !isTaskBoardStatus(status)) return;
 		if (this.isSameColumnDrag(taskID, columnTasks)) {
 			this.handleTaskDragEnd();
 			return;

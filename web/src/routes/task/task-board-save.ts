@@ -12,6 +12,7 @@ export type TaskBoardSaveInput = {
 	setPageErrorMessage: (message: string) => void;
 	saveErrorMessage: string;
 	loadErrorMessage: string;
+	onSaved?: () => void;
 };
 
 export async function saveTaskBoardMove(input: TaskBoardSaveInput): Promise<TaskBoardSaveResult> {
@@ -24,6 +25,7 @@ export async function saveTaskBoardMove(input: TaskBoardSaveInput): Promise<Task
 		return 'failed';
 	}
 
+	input.onSaved?.();
 	if (input.currentWeek() !== input.week) return 'saved';
 
 	try {

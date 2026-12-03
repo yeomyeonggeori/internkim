@@ -40,12 +40,15 @@
 	let { children, cacheScope }: { children: import('svelte').Snippet; cacheScope: string } = $props();
 	let isDisposed = false;
 	const returnRetryDelayMilliseconds = 1500;
+	const returnRefreshCooldownMilliseconds = 30_000;
+	let lastReturnRefreshAt = 0;
+	let returnRefreshInFlight = false;
 
 	const text = createPageText(attendanceText);
 	const attendance = untrack(() => new AttendanceState(text.loadFailed, cacheScope, myAttendanceToday.refresh));
 	const attendanceView = new AttendanceViewState(ensureSelectedAdminView);
 	const workStatus = untrack(() => new WorkStatusState(cacheScope));
-	const teamState = new AttendanceTeamState();
+	const teamState = untrack(() => new AttendanceTeamState(cacheScope));
 	const isAdmin = $derived(myAttendanceToday.summary?.isAdmin ?? false);
 
 	function refreshLoadedSummary(): Promise<void> {
@@ -76,15 +79,16 @@
 		]);
 	}
 
-	const employeeLeave = new EmployeeLeaveState(text.leave, refreshAfterEmployeeLeaveMutation);
-	const leaveApproval = new LeaveApprovalState(text.approval, refreshAfterApprovalMutation);
-	const leaveManagement = new LeaveManagementState(
+	const employeeLeave = untrack(() => new EmployeeLeaveState(text.leave, refreshAfterEmployeeLeaveMutation, cacheScope));
+	const leaveApproval = untrack(() => new LeaveApprovalState(text.approval, refreshAfterApprovalMutation, cacheScope));
+	const leaveManagement = untrack(() => new LeaveManagementState(
 		text.management,
-		refreshAfterManagementMutation
-	);
-	const handWritten = new HandWrittenState(text.handWritten, async () => {
+		refreshAfterManagementMutation,
+		cacheScope
+	));
+	const handWritten = untrack(() => new HandWrittenState(text.handWritten, async () => {
 		await Promise.all([myAttendanceToday.refresh(), refreshLoadedSummary(), teamState.refresh()]);
-	});
+	}, cacheScope));
 	setAttendanceState(attendance);
 	setEmployeeLeaveState(employeeLeave);
 	setAttendanceViewState(attendanceView);
@@ -106,9 +110,9 @@
 	async function ensureSelectedAdminView(view: AttendanceWorkspaceView = attendanceView.selected): Promise<void> {
 		if (!isAdmin) return;
 		if (view !== 'approvals' && view !== 'leaveManagement' && view !== 'handWritten') return;
-		if (view === 'approvals' && leaveApproval.inbox) return;
-		if (view === 'leaveManagement' && leaveManagement.payload) return;
-		if (view === 'handWritten' && handWritten.dayRange.from) return;
+		if (view === 'approvals' && leaveApproval.inbox && !leaveApproval.needsRevalidation) return;
+		if (view === 'leaveManagement' && leaveManagement.payload && !leaveManagement.needsRevalidation) return;
+		if (view === 'handWritten' && handWritten.dayRange.from && !handWritten.needsRevalidation) return;
 		if (pendingAdminViews.has(view)) return pendingAdminViews.get(view);
 		const reading = refreshSelectedAdminView(view).finally(() => {
 			if (pendingAdminViews.get(view) === reading) pendingAdminViews.delete(view);
@@ -126,10 +130,18 @@
 	}
 
 	async function refreshOnReturn(): Promise<void> {
-		await refreshServerClock();
-		if (isDisposed || !(myAttendanceToday.loadFailure || teamState.error)) return;
-		await new Promise((resolve) => setTimeout(resolve, returnRetryDelayMilliseconds));
-		if (!isDisposed) await refreshServerClock();
+		const now = Date.now();
+		if (returnRefreshInFlight || now - lastReturnRefreshAt < returnRefreshCooldownMilliseconds) return;
+		lastReturnRefreshAt = now;
+		returnRefreshInFlight = true;
+		try {
+			await refreshServerClock();
+			if (isDisposed || !(myAttendanceToday.loadFailure || teamState.error)) return;
+			await new Promise((resolve) => setTimeout(resolve, returnRetryDelayMilliseconds));
+			if (!isDisposed) await refreshServerClock();
+		} finally {
+			returnRefreshInFlight = false;
+		}
 	}
 
 	async function refreshSelectedAdminView(selectedView: AttendanceWorkspaceView = attendanceView.selected): Promise<void> {
@@ -140,6 +152,7 @@
 	}
 
 	onMount(() => {
+		lastReturnRefreshAt = Date.now();
 		myAttendanceToday.setClockEventHandler((event) => workStatus.applyAttendanceEvent(event));
 		myAttendanceToday.setClockMutationHandler(() => { void teamState.refresh(true); });
 		myAttendanceToday.showStored(page.data.workspaceScope ?? '');

@@ -12,9 +12,11 @@ import {
 	moveMailMessageCallCount,
 	moveMessageResponses,
 	moveSelectedMailMessage,
+	markMailMessageRead,
 	resetMailPageMessageActionTestState,
 	selectMailPageMessage,
-	updateMailMessageFlagsCallCount
+	updateMailMessageFlagsCallCount,
+	updateMessageFlagResponses
 } from './mail-page-message-actions-test-helpers';
 
 describe('mail page message mutation actions', () => {
@@ -95,5 +97,164 @@ describe('mail page message mutation actions', () => {
 		await moveSelectedMailMessage(controller, mailText.ko, 'archive');
 
 		expect(controller.errorMessage).toBe('');
+	});
+
+	test('optimistically moves message and updates mailbox counts, rolling back on failure', async () => {
+		const mailboxes = [
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 2, total: 5 },
+			{ name: 'Archive', displayName: 'Archive', unseen: 0, total: 1 }
+		];
+		const controller = createController({
+			messages: [inboxMessage, archiveMessage],
+			selectedMessage: inboxMessage,
+			mailboxes,
+			pageMailboxes: () => controller.mailboxes
+		});
+		const moveResponse = createDeferred<void>();
+		moveMessageResponses.push(moveResponse.promise);
+
+		const pending = moveSelectedMailMessage(controller, mailText.ko, 'archive');
+		expect(controller.messages).toEqual([archiveMessage]);
+		expect(controller.selectedMessage).toEqual(archiveMessage);
+		expect(controller.mailboxes).toEqual([
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 4 },
+			{ name: 'Archive', displayName: 'Archive', unseen: 1, total: 2 }
+		]);
+
+		moveResponse.reject(new Error('network down'));
+		await pending;
+
+		expect(controller.messages).toEqual([inboxMessage, archiveMessage]);
+		expect(controller.selectedMessage).toEqual(inboxMessage);
+		expect(controller.mailboxes).toEqual(mailboxes);
+		expect(controller.errorMessage).toBe('network down');
+	});
+
+	test('optimistically marks message read and decrements unseen count, rolling back on failure', async () => {
+		const unreadMessage = { ...inboxMessage, isRead: false };
+		const mailboxes = [{ name: 'INBOX', displayName: 'INBOX', unseen: 3, total: 5 }];
+		const controller = createController({
+			messages: [unreadMessage],
+			selectedMessage: unreadMessage,
+			mailboxes
+		});
+		const flagResponse = createDeferred<void>();
+		updateMessageFlagResponses.push(flagResponse.promise);
+
+		const pending = markMailMessageRead(controller, mailText.ko, unreadMessage);
+		expect(controller.messages[0].isRead).toBe(true);
+		expect(controller.selectedMessage?.isRead).toBe(true);
+		expect(controller.mailboxes[0].unseen).toBe(2);
+
+		flagResponse.reject(new Error('flag failed'));
+		await pending;
+
+		expect(controller.messages[0].isRead).toBe(false);
+		expect(controller.selectedMessage?.isRead).toBe(false);
+		expect(controller.mailboxes[0].unseen).toBe(3);
+		expect(controller.errorMessage).toBe('flag failed');
+	});
+
+	test('rolls back only the failed move when overlapping moves settle out of order', async () => {
+		const messageA = { ...inboxMessage, uid: 1, subject: 'First', isRead: false };
+		const messageB = { ...inboxMessage, uid: 2, subject: 'Second', isRead: false };
+		const messageC = { ...inboxMessage, uid: 3, subject: 'Third', isRead: true };
+		const cacheKey = 'member@example.com\u0000INBOX\u0000\u00000';
+		const mailboxes = [
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 2, total: 3 },
+			{ name: 'Archive', displayName: 'Archive', unseen: 0, total: 0 }
+		];
+		const controller = createController({
+			messages: [messageA, messageB, messageC],
+			selectedMessage: messageA,
+			mailboxes,
+			pageMailboxes: () => controller.mailboxes,
+			messageListCache: new Map([
+				[
+					cacheKey,
+					{
+						actorEmail: 'member@example.com',
+						mailbox: 'INBOX',
+						searchText: '',
+						pageIndex: 0,
+						cursor: '',
+						messages: [messageA, messageB, messageC],
+						nextCursor: '',
+						fetchedAt: Date.now()
+					}
+				]
+			])
+		});
+
+		const moveA = createDeferred<void>();
+		const moveB = createDeferred<void>();
+		moveMessageResponses.push(moveA.promise, moveB.promise);
+		// Delay mailbox refresh after moveB so moveA fails before mailbox refresh overwrites counts.
+		const refreshMailboxes = createDeferred<typeof mailboxes>();
+		mailboxListResponses.push(refreshMailboxes.promise);
+
+		const pendingA = moveSelectedMailMessage(controller, mailText.ko, 'archive');
+		expect(controller.messages).toEqual([messageB, messageC]);
+		expect(controller.selectedMessage).toEqual(messageB);
+
+		const pendingB = moveSelectedMailMessage(controller, mailText.ko, 'archive');
+		expect(controller.messages).toEqual([messageC]);
+		expect(controller.mailboxes).toEqual([
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 0, total: 1 },
+			{ name: 'Archive', displayName: 'Archive', unseen: 2, total: 2 }
+		]);
+
+		// Second move succeeds; first move fails.
+		moveB.resolve();
+		await Promise.resolve();
+		moveA.reject(new Error('move A failed'));
+		await pendingA;
+
+		// Only messageA is restored; messageB stays moved!
+		expect(controller.messages).toEqual([messageA, messageC]);
+		expect(controller.messageListCache.get(cacheKey)?.messages).toEqual([messageA, messageC]);
+		expect(controller.mailboxes).toEqual([
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 2 },
+			{ name: 'Archive', displayName: 'Archive', unseen: 1, total: 1 }
+		]);
+		expect(controller.errorMessage).toBe('move A failed');
+
+		refreshMailboxes.resolve([
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 2 },
+			{ name: 'Archive', displayName: 'Archive', unseen: 1, total: 1 }
+		]);
+		await pendingB;
+	});
+
+	test('rolls back only the failed flag toggle when overlapping flag updates settle out of order', async () => {
+		const unreadA = { ...inboxMessage, uid: 10, isRead: false };
+		const unreadB = { ...inboxMessage, uid: 11, isRead: false };
+		const mailboxes = [{ name: 'INBOX', displayName: 'INBOX', unseen: 2, total: 2 }];
+		const controller = createController({
+			messages: [unreadA, unreadB],
+			selectedMessage: unreadA,
+			mailboxes
+		});
+		const flagA = createDeferred<void>();
+		const flagB = createDeferred<void>();
+		const refreshMailboxes = createDeferred<typeof mailboxes>();
+		updateMessageFlagResponses.push(flagA.promise, flagB.promise);
+		mailboxListResponses.push(refreshMailboxes.promise);
+
+		const pendingA = markMailMessageRead(controller, mailText.ko, unreadA);
+		const pendingB = markMailMessageRead(controller, mailText.ko, unreadB);
+		expect(controller.mailboxes[0].unseen).toBe(0);
+
+		flagB.resolve();
+		await Promise.resolve();
+		flagA.reject(new Error('flag A failed'));
+		await pendingA;
+
+		expect(controller.messages.find((m) => m.uid === 10)?.isRead).toBe(false);
+		expect(controller.messages.find((m) => m.uid === 11)?.isRead).toBe(true);
+		expect(controller.mailboxes[0].unseen).toBe(1);
+
+		refreshMailboxes.resolve([{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 2 }]);
+		await pendingB;
 	});
 });

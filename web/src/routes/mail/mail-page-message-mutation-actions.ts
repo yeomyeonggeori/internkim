@@ -4,9 +4,40 @@ import { removeMessageFromPageCache, updateMessageInPageCache } from './mail-mes
 import { MAIL_MOVE_TARGET_HINTS, mailboxNameByHint } from './mail-page-utils';
 import type { MailMoveTarget } from './mail-page-utils';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
-import type { MailMessage } from './mail-types';
+import type { Mailbox, MailMessage } from './mail-types';
 import { loadMessageDetail } from './mail-page-message-detail-actions';
 import { loadPageMailboxes } from './mail-page-message-list-actions';
+
+function adjustMailboxCounts(mailboxes: Mailbox[], mailboxName: string, totalDelta: number, unseenDelta: number): Mailbox[] {
+	return mailboxes.map((mailbox) => {
+		if (mailbox.name !== mailboxName) return mailbox;
+		return {
+			...mailbox,
+			total: Math.max(0, mailbox.total + totalDelta),
+			unseen: Math.max(0, mailbox.unseen + unseenDelta)
+		};
+	});
+}
+
+function insertMessageAt(messages: MailMessage[], message: MailMessage, messageKey: string, index: number): MailMessage[] {
+	if (messages.some((candidate) => mailPageMessageKey(candidate) === messageKey)) return messages;
+	const next = [...messages];
+	const clampedIndex = index >= 0 ? Math.min(index, next.length) : 0;
+	next.splice(clampedIndex, 0, message);
+	return next;
+}
+
+function applyMessageReadState(controller: MailPageControllerState, messageKey: string, isRead: boolean): void {
+	const cachedMessage = controller.messageDetailCache.get(messageKey);
+	if (cachedMessage) controller.messageDetailCache.set(messageKey, { ...cachedMessage, isRead });
+	if (mailPageMessageKey(controller.selectedMessage) === messageKey && controller.selectedMessage) {
+		controller.selectedMessage = { ...controller.selectedMessage, isRead };
+	}
+	controller.messages = controller.messages.map((candidateMessage) =>
+		mailPageMessageKey(candidateMessage) === messageKey ? { ...candidateMessage, isRead } : candidateMessage
+	);
+	updateMessageInPageCache(controller.messageListCache, messageKey, (candidateMessage) => ({ ...candidateMessage, isRead }));
+}
 
 export async function moveSelectedMailMessage(controller: MailPageControllerState, text: MailPageText, target: MailMoveTarget) {
 	if (!controller.selectedMessage) return;
@@ -17,19 +48,65 @@ export async function moveSelectedMailMessage(controller: MailPageControllerStat
 		controller.errorMessage = `${target} ${text.errors.mailboxNotFound}`;
 		return;
 	}
-	try {
-		await moveMailMessage(movedMessage, targetMailbox, controller.mailErrors(text.errors.moveMessage));
-	} catch (error) {
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.moveMessage;
-		return;
+
+	const startingMailbox = controller.selectedMailbox;
+	const previousIndex = controller.messages.findIndex((message) => mailPageMessageKey(message) === movedMessageKey);
+	const previousSelectedMessage = controller.selectedMessage;
+	const previousCachedDetail = controller.messageDetailCache.get(movedMessageKey);
+	const removedFromCachePages: Array<{ cacheKey: string; index: number }> = [];
+	for (const [cacheKey, entry] of controller.messageListCache.entries()) {
+		const index = entry.messages.findIndex((message) => mailPageMessageKey(message) === movedMessageKey);
+		if (index >= 0) removedFromCachePages.push({ cacheKey, index });
 	}
+
 	controller.errorMessage = '';
 	controller.messages = controller.messages.filter((message) => mailPageMessageKey(message) !== movedMessageKey);
 	removeMessageFromPageCache(controller.messageListCache, movedMessageKey);
 	controller.messageDetailCache.delete(movedMessageKey);
+	const unseenDelta = movedMessage.isRead ? 0 : 1;
+	controller.mailboxes = adjustMailboxCounts(
+		adjustMailboxCounts(controller.mailboxes, movedMessage.mailbox, -1, -unseenDelta),
+		targetMailbox,
+		1,
+		unseenDelta
+	);
+	let optimisticNextSelected: MailMessage | null = null;
 	if (mailPageMessageKey(controller.selectedMessage) === movedMessageKey) {
-		controller.selectedMessage = controller.visibleMessages()[0] ?? null;
-		if (controller.selectedMessage) await loadMessageDetail(controller, text, controller.selectedMessage);
+		optimisticNextSelected = controller.visibleMessages()[0] ?? null;
+		controller.selectedMessage = optimisticNextSelected;
+		if (optimisticNextSelected) void loadMessageDetail(controller, text, optimisticNextSelected);
+	}
+
+	try {
+		await moveMailMessage(movedMessage, targetMailbox, controller.mailErrors(text.errors.moveMessage));
+	} catch (error) {
+		if (controller.selectedMailbox === startingMailbox) {
+			controller.messages = insertMessageAt(controller.messages, movedMessage, movedMessageKey, previousIndex);
+		}
+		for (const { cacheKey, index } of removedFromCachePages) {
+			const entry = controller.messageListCache.get(cacheKey);
+			if (!entry) continue;
+			const restored = insertMessageAt(entry.messages, movedMessage, movedMessageKey, index);
+			if (restored !== entry.messages) {
+				controller.messageListCache.set(cacheKey, { ...entry, messages: restored });
+			}
+		}
+		controller.mailboxes = adjustMailboxCounts(
+			adjustMailboxCounts(controller.mailboxes, movedMessage.mailbox, 1, unseenDelta),
+			targetMailbox,
+			-1,
+			-unseenDelta
+		);
+		if (previousCachedDetail) controller.messageDetailCache.set(movedMessageKey, previousCachedDetail);
+		if (
+			controller.selectedMessage === optimisticNextSelected ||
+			(optimisticNextSelected !== null &&
+				mailPageMessageKey(controller.selectedMessage) === mailPageMessageKey(optimisticNextSelected))
+		) {
+			controller.selectedMessage = previousSelectedMessage;
+		}
+		controller.errorMessage = error instanceof Error ? error.message : text.errors.moveMessage;
+		return;
 	}
 	try {
 		await loadPageMailboxes(controller, text);
@@ -45,19 +122,20 @@ export function markMailMessageRead(controller: MailPageControllerState, text: M
 export async function setMailMessageRead(controller: MailPageControllerState, text: MailPageText, message: MailMessage, isRead: boolean) {
 	if (message.isRead === isRead) return;
 	const messageKey = mailPageMessageKey(message);
+	const previousIsRead = message.isRead;
+	const unseenDelta = isRead ? -1 : 1;
+
+	applyMessageReadState(controller, messageKey, isRead);
+	controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, unseenDelta);
+
 	try {
 		await updateMailMessageFlags(message, isRead, controller.mailErrors(text.errors.updateMessageFlags));
 	} catch (error) {
+		applyMessageReadState(controller, messageKey, previousIsRead);
+		controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, -unseenDelta);
 		controller.errorMessage = error instanceof Error ? error.message : text.errors.updateMessageFlags;
 		return;
 	}
-	const cachedMessage = controller.messageDetailCache.get(messageKey);
-	if (cachedMessage) controller.messageDetailCache.set(messageKey, { ...cachedMessage, isRead });
-	if (mailPageMessageKey(controller.selectedMessage) === messageKey && controller.selectedMessage) {
-		controller.selectedMessage = { ...controller.selectedMessage, isRead };
-	}
-	controller.messages = controller.messages.map((candidateMessage) => (mailPageMessageKey(candidateMessage) === messageKey ? { ...candidateMessage, isRead } : candidateMessage));
-	updateMessageInPageCache(controller.messageListCache, messageKey, (candidateMessage) => ({ ...candidateMessage, isRead }));
 	try {
 		await loadPageMailboxes(controller, text);
 	} catch (error) {

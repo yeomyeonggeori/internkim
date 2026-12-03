@@ -29,22 +29,28 @@
 	import { tasksText } from './text';
 	import RetryTaskButton from './retry-task-button.svelte';
 	import InboundMessages from './inbound-messages.svelte';
+	import { clearCachedRuns, getCachedRuns, setCachedRuns } from './runs-cache';
 
 	const text = createPageText(tasksText);
+	const cacheScope = page.data.workspaceScope ?? '';
+	const cachedRuns = getCachedRuns(cacheScope);
 	const taskPageSize = 15;
 	const dailyCostTaskRunLimit = 500;
 	const deletableTaskStatuses = new Set(['completed', 'failed', 'cancelled', 'blocked']);
-	let taskRuns = $state<TaskRunSummary[]>([]);
-	let dailyCostSummaries = $state<DailyCostSummary[]>([]);
-	let dailyCostScope = $state<DailyCostScope | undefined>(undefined);
+	let taskRuns = $state<TaskRunSummary[]>(cachedRuns?.taskRuns ?? []);
+	let dailyCostSummaries = $state<DailyCostSummary[]>(cachedRuns?.dailyCostSummaries ?? []);
+	let dailyCostScope = $state<DailyCostScope | undefined>(cachedRuns?.dailyCostScope);
 	let taskPageIndex = $state(0);
-	let totalTaskRunCount = $state(0);
+	let totalTaskRunCount = $state(cachedRuns?.totalTaskRunCount ?? 0);
 	let statusFilter = $state('');
 	let loadError = $state('');
 	let actionError = $state('');
-	let isLoading = $state(true);
+	let isLoading = $state(!cachedRuns);
+	let isCostLoading = $state(!cachedRuns || cachedRuns.dailyCostSummaries.length === 0);
 	let loadGeneration = 0;
-	let isAdmin = $state(false);
+	let costGeneration = -1;
+	let costByIDForGeneration = new Map<string, Pick<TaskRunSummary, 'llmCostUSD' | 'llmCallCount'>>();
+	let isAdmin = $state(cachedRuns?.isAdmin ?? false);
 	let selectedView = $state('tasks');
 	let deletingTaskRunIDs = $state<Set<string>>(new Set());
 	let taskPageCount = $derived(Math.max(1, Math.ceil(totalTaskRunCount / taskPageSize)));
@@ -58,20 +64,95 @@
 		{ value: 'completed', label: text.statusCompleted }
 	]);
 
+	function persistRunsCache(pageIndex: number): void {
+		if (statusFilter !== '' || pageIndex !== 0) return;
+		setCachedRuns(cacheScope, {
+			taskRuns,
+			totalTaskRunCount,
+			dailyCostSummaries,
+			dailyCostScope,
+			isAdmin
+		});
+	}
+
+	function mergeRunCosts(
+		runs: TaskRunSummary[],
+		costByID: Map<string, Pick<TaskRunSummary, 'llmCostUSD' | 'llmCallCount'>>,
+		fallbackByID?: Map<string, TaskRunSummary>
+	): TaskRunSummary[] {
+		return runs.map((run) => {
+			const withCost = costByID.get(run.taskRunID);
+			if (withCost && (withCost.llmCostUSD !== undefined || withCost.llmCallCount !== undefined)) {
+				return {
+					...run,
+					llmCostUSD: withCost.llmCostUSD ?? run.llmCostUSD,
+					llmCallCount: withCost.llmCallCount ?? run.llmCallCount
+				};
+			}
+			if (run.llmCostUSD !== undefined) return run;
+			const previous = fallbackByID?.get(run.taskRunID);
+			if (!previous || previous.llmCostUSD === undefined) return run;
+			return { ...run, llmCostUSD: previous.llmCostUSD, llmCallCount: previous.llmCallCount };
+		});
+	}
+
+	async function loadDailyCosts(generation: number, activeStatus: string, pageIndex: number): Promise<void> {
+		isCostLoading = true;
+		try {
+			const costResponse = await fetchTaskRuns({
+				status: activeStatus || undefined,
+				limit: taskPageSize,
+				offset: pageIndex * taskPageSize,
+				includeTotal: false,
+				includeCost: true,
+				dailyCostTaskRunLimit
+			});
+			if (generation !== loadGeneration) return;
+			dailyCostSummaries = costResponse.dailyCostSummaries ?? [];
+			dailyCostScope = costResponse.dailyCostScope;
+			const nextCostByID = new Map<string, Pick<TaskRunSummary, 'llmCostUSD' | 'llmCallCount'>>();
+			for (const run of costResponse.taskRuns) {
+				nextCostByID.set(run.taskRunID, {
+					llmCostUSD: run.llmCostUSD,
+					llmCallCount: run.llmCallCount
+				});
+			}
+			costGeneration = generation;
+			costByIDForGeneration = nextCostByID;
+			if (nextCostByID.size > 0 && taskRuns.length > 0) {
+				taskRuns = mergeRunCosts(taskRuns, nextCostByID);
+			}
+			persistRunsCache(pageIndex);
+		} catch (error) {
+			if (generation !== loadGeneration) return;
+			if (isRunsAccessDenied(error)) {
+				clearCachedRuns(cacheScope);
+				dailyCostSummaries = [];
+				dailyCostScope = undefined;
+				costByIDForGeneration = new Map();
+			}
+		} finally {
+			if (generation === loadGeneration) isCostLoading = false;
+		}
+	}
+
 	async function loadTaskRuns(pageIndex: number = taskPageIndex) {
 		const generation = ++loadGeneration;
+		costGeneration = generation;
+		costByIDForGeneration = new Map();
+		const activeStatus = statusFilter;
 		isLoading = true;
 		loadError = '';
 		actionError = '';
+		const costPromise = loadDailyCosts(generation, activeStatus, pageIndex);
 		try {
 			const response = await fetchTaskRuns({
-				status: statusFilter || undefined,
+				status: activeStatus || undefined,
 				limit: taskPageSize,
 				offset: pageIndex * taskPageSize,
 				includeTotal: true,
-				includeCost: true,
-					dailyCostTaskRunLimit
-				});
+				includeCost: false
+			});
 			if (generation !== loadGeneration) return;
 			if (response.totalCount === undefined) throw new Error('Task list response is missing totalCount');
 			const loadedTotalCount = response.totalCount;
@@ -80,23 +161,27 @@
 				await loadTaskRuns(lastPageIndex);
 				return;
 			}
-			taskRuns = response.taskRuns;
-			dailyCostSummaries = response.dailyCostSummaries ?? [];
-			dailyCostScope = response.dailyCostScope;
+			const knownCostByID = new Map(taskRuns.map((run) => [run.taskRunID, run]));
+			const genCostByID = costGeneration === generation ? costByIDForGeneration : new Map();
+			taskRuns = mergeRunCosts(response.taskRuns, genCostByID, knownCostByID);
 			totalTaskRunCount = loadedTotalCount;
 			taskPageIndex = pageIndex;
+			persistRunsCache(pageIndex);
 		} catch (error) {
 			if (generation !== loadGeneration) return;
 			if (isRunsAccessDenied(error)) {
+				clearCachedRuns(cacheScope);
 				taskRuns = [];
 				dailyCostSummaries = [];
 				dailyCostScope = undefined;
 				totalTaskRunCount = 0;
+				costByIDForGeneration = new Map();
 			}
 			loadError = text.loadError;
 		} finally {
 			if (generation === loadGeneration) isLoading = false;
 		}
+		void costPromise;
 	}
 
 	function selectStatus(value: string) {
@@ -199,6 +284,7 @@
 			if (!response.ok) return;
 			const session = (await response.json()) as { isAdmin?: boolean };
 			isAdmin = session.isAdmin === true;
+			persistRunsCache(taskPageIndex);
 		} catch {
 			isAdmin = false;
 		}
@@ -227,8 +313,8 @@
 	{#if isAdmin && selectedView === 'inbound'}
 		<InboundMessages {text} />
 	{:else}
-	{#if dailyCostRows.length > 0 || isLoading && taskRuns.length === 0}
-	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3" aria-busy={isLoading && dailyCostRows.length === 0}>
+	{#if dailyCostRows.length > 0 || (taskRuns.length === 0 && dailyCostRows.length === 0 && isCostLoading && !loadError)}
+	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3" aria-busy={isCostLoading && dailyCostRows.length === 0}>
 		{#if dailyCostRows.length > 0}
 			<p class="text-xs text-muted-foreground">{text.dailyCostTitle} · {dailyCostScopeLabel(dailyCostScope)}</p>
 		{:else}

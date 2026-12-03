@@ -19,6 +19,7 @@
 	import { toast } from 'svelte-sonner';
 	import { createTasksController } from './tasks-controller.svelte';
 	import type { LoadTask } from './task-load-tracker';
+	import type { OptimisticTaskMutator } from './task-persistence';
 	import { relationshipTasksWithSnapshot } from './task-relationship-snapshot';
 	import type { Task, TaskSummary } from './task-types';
 	import { taskText } from './text';
@@ -41,10 +42,11 @@
 		historyError: string;
 		loadTask: LoadTask;
 		selectWeek: (weekCode: string) => void;
+		applyOptimistic?: OptimisticTaskMutator;
 		setPageErrorMessage: (message: string) => void;
 	};
 
-	let { summary, shownWeek, canNavigateWeek, focusedTaskID, text, isLoading, isPendingRead, loadError, ensureFullState, relationshipSnapshotTasks, isHistoryLoading, historyError, loadTask, selectWeek, setPageErrorMessage }: Props = $props();
+	let { summary, shownWeek, canNavigateWeek, focusedTaskID, text, isLoading, isPendingRead, loadError, ensureFullState, relationshipSnapshotTasks, isHistoryLoading, historyError, loadTask, selectWeek, applyOptimistic, setPageErrorMessage }: Props = $props();
 	const hasShownWeek = $derived(Boolean(summary && summary.week.code === shownWeek?.code));
 
 	const page = createTasksController();
@@ -65,6 +67,7 @@
 		const nextSummary = summary;
 		const nextText = text;
 		const nextLoadTask = loadTask;
+		const nextApplyOptimistic = applyOptimistic;
 		const nextSetPageErrorMessage = setPageErrorMessage;
 		const relationshipsReady = nextSummary?.completeness === 'full' && !isLoading && !isHistoryLoading;
 		untrack(() => {
@@ -73,6 +76,7 @@
 				relationshipsReady,
 				text: nextText,
 				loadTask: nextLoadTask,
+				applyOptimistic: nextApplyOptimistic,
 				setPageErrorMessage: nextSetPageErrorMessage,
 				announceMove: (message) => toast.success(message),
 				announceMoveFailure: (message) => toast.error(message),

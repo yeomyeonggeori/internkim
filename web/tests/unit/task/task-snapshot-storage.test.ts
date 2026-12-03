@@ -94,4 +94,17 @@ describe('durable task snapshots', () => {
 		clearStoredTaskSnapshot();
 		expect(values.size).toBe(0);
 	});
+	test('reuses parsed snapshots when raw storage is unchanged and re-parses when mutated externally', () => {
+		const board: TaskState = { ...state, completeness: 'board', boardWeek: '2026-09-28' };
+		storeTaskBoardSnapshot(scope, board, 1000);
+		const first = storedTaskBoardSnapshot(scope, '2026-09-28', 2000);
+		const second = storedTaskBoardSnapshot(scope, '2026-09-28', 2500);
+		expect(first).not.toBeNull();
+		expect(second).toBe(first);
+
+		const raw = values.get('internkim:task-board-snapshots:v1')!;
+		const updatedBoard: TaskState = { ...board, currentUserName: 'Updated' };
+		values.set('internkim:task-board-snapshots:v1', JSON.stringify([{ ...JSON.parse(raw)[0], state: updatedBoard }]));
+		expect(storedTaskBoardSnapshot(scope, '2026-09-28', 2500)?.state.currentUserName).toBe('Updated');
+	});
 });

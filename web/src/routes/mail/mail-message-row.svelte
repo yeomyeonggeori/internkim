@@ -18,7 +18,7 @@
 	let { message, isPlaceholder = false, isActive = false, isInteractive = true, text, selectMessage }: Props = $props();
 
 	const rowClass =
-		'flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all data-[active=true]:bg-muted';
+		'flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-colors data-[active=true]:bg-muted';
 	const timeLabel = $derived(message ? mailMessageTimeLabel(message.date, text.yesterday) : '');
 </script>
 

@@ -6,7 +6,14 @@ import { TaskEditorController } from './task-editor-controller.svelte';
 import { TaskFiltersController } from './task-filters-controller.svelte';
 import { taskBoardParticipantScope } from './task-board-participant-scope';
 import { taskBusinessColor, taskTypeColor } from './task-definition-colors';
-import { updateTaskDates, updateTaskStatus } from './task-persistence';
+import {
+	isOptimisticTaskID,
+	OptimisticPatchStack,
+	updateTaskDates,
+	updateTaskStatus,
+	type OptimisticTaskMutator
+} from './task-persistence';
+import { taskSnapshotGeneration } from './task-snapshot-storage';
 import { isTaskStatusCompleted } from './task-status';
 import { TaskQuickCreateController } from './task-quick-create-controller.svelte';
 import { TaskRelationshipController } from './task-relationship-controller.svelte';
@@ -39,6 +46,7 @@ type TasksControllerInput = {
 	announceMoveFailure?: (message: string) => void;
 	announceSaveFailure?: (message: string, reopen: () => void) => void;
 	relationshipsReady?: boolean;
+	applyOptimistic?: OptimisticTaskMutator;
 };
 
 export function createTasksController() {
@@ -58,6 +66,9 @@ class TasksController {
 	private loadTask: LoadTask;
 	private setPageErrorMessage: (message: string) => void;
 	private relationshipsReady = false;
+	private onApplyOptimistic?: OptimisticTaskMutator;
+	private fallbackOptimistic = new OptimisticPatchStack<TaskSummary>();
+	private memberEmailByID = $derived(new Map((this.summary?.members ?? []).map((member) => [member.id, member.email])));
 
 	constructor() {
 		this.loadTask = async () => false;
@@ -81,7 +92,13 @@ class TasksController {
 	}
 
 	sync = (input: TasksControllerInput): void => {
-		this.summary = input.summary;
+		this.onApplyOptimistic = input.applyOptimistic;
+		if (this.onApplyOptimistic) {
+			this.fallbackOptimistic.clear();
+			this.summary = input.summary;
+		} else {
+			this.summary = this.fallbackOptimistic.setBase(input.summary, { clearSettled: true, readGeneration: taskSnapshotGeneration() });
+		}
 		if (!this.summary) this.editor.closeEditor();
 		this.relationshipsReady = input.relationshipsReady ?? this.summary?.completeness === 'full';
 		this.text = input.text;
@@ -102,7 +119,8 @@ class TasksController {
 			},
 			setPageErrorMessage: this.setPageErrorMessage,
 			announceMove: input.announceMove,
-			announceMoveFailure: input.announceMoveFailure
+			announceMoveFailure: input.announceMoveFailure,
+			applyOptimistic: this.applyOptimisticTaskChange
 		});
 		this.editor.sync({
 			summary: this.summary,
@@ -111,7 +129,8 @@ class TasksController {
 			currentWeek: this.currentWeek,
 			taskWeek: this.taskWeek,
 			setPageErrorMessage: this.setPageErrorMessage,
-			announceSaveFailure: input.announceSaveFailure
+			announceSaveFailure: input.announceSaveFailure,
+			applyOptimistic: this.applyOptimisticTaskChange
 		});
 		this.relationships.sync({
 			loadTask: this.loadTask,
@@ -141,7 +160,7 @@ class TasksController {
 	businessColor = (business: string | null) => taskBusinessColor(business, this.definitions());
 	taskTypeColor = (type: string | null) => taskTypeColor(type, this.definitions());
 	participantScope = () => taskBoardParticipantScope(this.filters.participantFilterIDs, currentTaskMember(this.summary)?.id);
-	memberEmail = (memberID: string) => this.members().find((member) => member.id === memberID)?.email ?? '';
+	memberEmail = (memberID: string) => this.memberEmailByID.get(memberID) ?? '';
 	currentMemberID = () => currentTaskMember(this.summary)?.id ?? '';
 
 	filteredTasks = () => this.filters.tasks(this.tasks());
@@ -149,6 +168,7 @@ class TasksController {
 	statusLabel = (status: string): string => taskStatusLabel(this.text, status);
 
 	openTask = (task: Task): void => {
+		if (isOptimisticTaskID(task.id)) return;
 		if (isEmbeddedFrame()) {
 			openTaskInNewWindow(task.id);
 			return;
@@ -161,11 +181,12 @@ class TasksController {
 	};
 
 	createChildTask = (parentTaskID: string): void => {
-		if (!this.relationshipsReady || this.summary?.completeness !== 'full') return;
+		if (isOptimisticTaskID(parentTaskID) || !this.relationshipsReady || this.summary?.completeness !== 'full') return;
 		this.editor.createTask(undefined, [], parentTaskID);
 	};
 
 	setTaskParent = async (taskID: string, parentTaskID?: string): Promise<boolean> => {
+		if (isOptimisticTaskID(taskID) || (parentTaskID && isOptimisticTaskID(parentTaskID))) return false;
 		if (!this.relationshipsReady || this.summary?.completeness !== 'full') return false;
 		const updated = await this.relationships.setParent(taskID, parentTaskID);
 		if (updated && this.editor.taskDraft?.id === taskID) {
@@ -175,7 +196,9 @@ class TasksController {
 	};
 
 	setTaskParents = (taskIDs: string[], parentTaskID: string): Promise<boolean> =>
-		this.relationshipsReady && this.summary?.completeness === 'full' ? this.relationships.setParents(taskIDs, parentTaskID) : Promise.resolve(false);
+		!isOptimisticTaskID(parentTaskID) && !taskIDs.some(isOptimisticTaskID) && this.relationshipsReady && this.summary?.completeness === 'full'
+			? this.relationships.setParents(taskIDs, parentTaskID)
+			: Promise.resolve(false);
 
 
 	saveTask = this.editor.saveTask;
@@ -190,7 +213,8 @@ class TasksController {
 			isTaskPending: this.isBoardTaskPending,
 			loadTask: this.loadTask,
 			weekCode: this.currentWeek(),
-			saveErrorMessage: this.text.task.saveError
+			saveErrorMessage: this.text.task.saveError,
+			applyOptimistic: this.applyOptimisticTaskChange
 		});
 		if (result.status === 'failed') this.setPageErrorMessage(result.errorMessage);
 		if (result.status === 'saved' && isTaskStatusCompleted(nextStatus)) feelHaptic('success');
@@ -206,10 +230,30 @@ class TasksController {
 			canUpdateTask: this.canUpdateTask,
 			loadTask: this.loadTask,
 			weekCode: this.currentWeek(),
-			saveErrorMessage: this.text.task.saveError
+			saveErrorMessage: this.text.task.saveError,
+			applyOptimistic: this.applyOptimisticTaskChange
 		});
 		if (result.status === 'failed') this.setPageErrorMessage(result.errorMessage);
 		return result.status === 'saved';
+	};
+
+	private applyOptimisticTaskChange: OptimisticTaskMutator = (transform) => {
+		if (this.onApplyOptimistic) return this.onApplyOptimistic(transform);
+		return this.fallbackOptimistic.add(
+			(current) => {
+				const nextTasks = transform(current.tasks);
+				const nextWeeklyTasks = current.weeklyTasks ? transform(current.weeklyTasks) : undefined;
+				return {
+					...current,
+					tasks: nextTasks,
+					...(nextWeeklyTasks ? { weeklyTasks: nextWeeklyTasks } : {})
+				};
+			},
+			(nextSummary) => {
+				this.summary = nextSummary;
+			},
+			taskSnapshotGeneration
+		);
 	};
 
 	moveTaskOnBoard = async (request: TaskBoardMoveRequest): Promise<void> => {
@@ -232,8 +276,8 @@ class TasksController {
 	removeParticipantID = this.editor.removeParticipantID;
 	closeEditor = this.editor.closeEditor;
 
-	canUpdateTask = (task: Task): boolean => canUpdateTask(task);
-	canDeleteTask = this.editor.canDeleteTask;
+	canUpdateTask = (task: Task): boolean => !isOptimisticTaskID(task.id) && canUpdateTask(task);
+	canDeleteTask = (task: Task): boolean => !isOptimisticTaskID(task.id) && this.editor.canDeleteTask(task);
 	canManageTaskAssignment = this.editor.canManageTaskAssignment;
 	canRemoveParticipant = this.editor.canRemoveParticipant;
 	deleteTask = this.editor.deleteTask;

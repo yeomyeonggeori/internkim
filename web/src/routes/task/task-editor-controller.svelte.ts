@@ -1,3 +1,4 @@
+import { createScopedCache } from '$lib/cache/scoped-cache';
 import {
 	cloneTask,
 	createTaskDraft,
@@ -6,9 +7,10 @@ import {
 	updateTaskParticipantIDs
 } from './task-draft';
 import { definitionsFromSummary } from './task-options';
-import { deleteTaskDraft, loadTaskNote } from './task-persistence';
+import { deleteTaskDraft, isOptimisticTaskID, loadTaskNote, type OptimisticTaskMutator } from './task-persistence';
 import { snapshotTaskSaveDraft, TaskBackgroundSave, type TaskSaveDraft } from './task-background-save.svelte';
 import type { LoadTask } from './task-load-tracker';
+import { subscribeTaskSnapshotInvalidation, taskSnapshotGeneration } from './task-snapshot-storage';
 import {
 	canDeleteTask,
 	canRemoveTaskParticipant,
@@ -21,6 +23,25 @@ import type { PageText } from '$lib/i18n/page-text.svelte';
 
 type TaskPageText = PageText<typeof taskText>;
 
+const cachedNotes = createScopedCache<{ note: string; generation: number }>({ maxEntries: 100 });
+
+export function clearCachedTaskNotes(): void {
+	cachedNotes.clear();
+}
+
+function getCachedTaskNote(taskID: string, generation: number): string | undefined {
+	const entry = cachedNotes.get(taskID);
+	if (!entry || entry.generation !== generation) return undefined;
+	return entry.note;
+}
+
+function setCachedTaskNote(taskID: string, note: string, generation: number): void {
+	if (generation !== taskSnapshotGeneration()) return;
+	cachedNotes.set(taskID, { note, generation });
+}
+
+subscribeTaskSnapshotInvalidation(clearCachedTaskNotes);
+
 type TaskEditorControllerInput = {
 	summary: TaskSummary | null;
 	text: TaskPageText;
@@ -29,6 +50,7 @@ type TaskEditorControllerInput = {
 	taskWeek: () => string;
 	setPageErrorMessage: (message: string) => void;
 	announceSaveFailure?: (message: string, reopen: () => void) => void;
+	applyOptimistic?: OptimisticTaskMutator;
 };
 
 export class TaskEditorController {
@@ -47,6 +69,7 @@ export class TaskEditorController {
 	private taskWeek: () => string;
 	private setPageErrorMessage: (message: string) => void;
 	private announceSaveFailure: (message: string, reopen: () => void) => void;
+	private applyOptimistic?: OptimisticTaskMutator;
 
 	constructor() {
 		this.loadTask = async () => false;
@@ -64,20 +87,33 @@ export class TaskEditorController {
 		this.taskWeek = input.taskWeek;
 		this.setPageErrorMessage = input.setPageErrorMessage;
 		this.announceSaveFailure = input.announceSaveFailure ?? input.setPageErrorMessage;
+		this.applyOptimistic = input.applyOptimistic;
 	};
 
 	openTask = (task: Task, isTaskPending: (taskID: string) => boolean): void => {
-		if (isTaskPending(task.id)) return;
+		if (isOptimisticTaskID(task.id) || isTaskPending(task.id)) return;
 		this.taskDraft = cloneTask(task);
 		this.draftChildTaskIDs = [];
 		this.originalTask = cloneTask(task);
 		this.isEditingTask = false;
 		this.taskErrorMessage = '';
-		void this.loadNote(task.id);
+		const generation = taskSnapshotGeneration();
+		if (task.note !== undefined) {
+			setCachedTaskNote(task.id, task.note, generation);
+			return;
+		}
+		const cached = getCachedTaskNote(task.id, generation);
+		if (cached !== undefined) {
+			this.taskDraft.note = cached;
+			if (this.originalTask) this.originalTask.note = cached;
+			return;
+		}
+		void this.loadNote(task.id, generation);
 	};
 
-	private loadNote = async (taskID: string): Promise<void> => {
+	private loadNote = async (taskID: string, generation: number): Promise<void> => {
 		const result = await loadTaskNote(taskID, this.text.task.noteLoadError);
+		if (result.status === 'loaded') setCachedTaskNote(taskID, result.note, generation);
 		if (this.taskDraft?.id !== taskID) return;
 		if (result.status === 'failed') {
 			this.taskErrorMessage = result.errorMessage;
@@ -113,7 +149,9 @@ export class TaskEditorController {
 
 	saveTask = async (): Promise<void> => {
 		if (!this.taskDraft || !this.canUpdateTask(this.taskDraft)) return;
+		const savedID = this.taskDraft.id;
 		const draft = snapshotTaskSaveDraft(this.taskDraft, this.originalTask, this.draftChildTaskIDs);
+		if (savedID) cachedNotes.delete(savedID);
 		this.closeEditor();
 		await this.backgroundSave.save({
 			draft,
@@ -146,9 +184,13 @@ export class TaskEditorController {
 			canDeleteTask: this.canDeleteTask,
 			loadTask: this.loadTask,
 			weekCode: this.currentWeek(),
-			deleteErrorMessage: this.text.task.deleteError
+			deleteErrorMessage: this.text.task.deleteError,
+			applyOptimistic: this.applyOptimistic
 		});
-		if (result.status === 'deleted') this.taskDraft = null;
+		if (result.status === 'deleted') {
+			cachedNotes.delete(task.id);
+			this.taskDraft = null;
+		}
 		if (result.status === 'failed') {
 			this.taskErrorMessage = result.errorMessage;
 			this.setPageErrorMessage(result.errorMessage);

@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { createScopedCache } from '$lib/cache/scoped-cache';
 import { ToolRefused } from '$lib/public-api-call';
 import type { AttendanceText } from '../text';
 import {
@@ -15,6 +16,12 @@ import type {
 	EmployeeLeaveSubmission
 } from './employee-leave-types';
 
+const employeeLeaveSnapshots = createScopedCache<EmployeeLeavePayload>({ maxEntries: 4 });
+
+export function clearEmployeeLeaveCache(): void {
+	employeeLeaveSnapshots.clear();
+}
+
 export class EmployeeLeaveState {
 	payload = $state<EmployeeLeavePayload | null>(null);
 	isLoading = $state(false);
@@ -23,14 +30,22 @@ export class EmployeeLeaveState {
 	mutationErrorMessage = $state('');
 	private loadSequence = 0;
 	private pendingInitialLoad: Promise<void> | undefined;
+	private needsRevalidation = false;
 
 	constructor(
 		private readonly text: AttendanceText['leave'],
-		private readonly onMutationCompleted: () => Promise<void> = async () => undefined
-	) {}
+		private readonly onMutationCompleted: () => Promise<void> = async () => undefined,
+		private readonly cacheScope = ''
+	) {
+		const cached = cacheScope ? employeeLeaveSnapshots.get(cacheScope) : undefined;
+		if (cached) {
+			this.payload = cached;
+			this.needsRevalidation = true;
+		}
+	}
 
 	ensureLoaded(): Promise<void> {
-		if (this.payload) return Promise.resolve();
+		if (this.payload && !this.needsRevalidation) return Promise.resolve();
 		if (this.pendingInitialLoad) return this.pendingInitialLoad;
 		const reading = this.load().finally(() => {
 			if (this.pendingInitialLoad === reading) this.pendingInitialLoad = undefined;
@@ -87,9 +102,16 @@ export class EmployeeLeaveState {
 			const payload = await fetchEmployeeLeave();
 			if (loadSequence !== this.loadSequence) return;
 			this.payload = payload;
+			this.needsRevalidation = false;
+			if (this.cacheScope) employeeLeaveSnapshots.set(this.cacheScope, payload);
 		} catch (error) {
 			if (loadSequence === this.loadSequence) {
-				if (error instanceof ToolRefused && [401, 403].includes(error.status)) { this.payload = null; this.errorMessage = this.localizedErrorMessage(error, this.text.loadFailed); }
+				if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
+					if (this.cacheScope) employeeLeaveSnapshots.delete(this.cacheScope);
+					this.payload = null;
+					this.needsRevalidation = false;
+					this.errorMessage = this.localizedErrorMessage(error, this.text.loadFailed);
+				}
 				throw error;
 			}
 		} finally {

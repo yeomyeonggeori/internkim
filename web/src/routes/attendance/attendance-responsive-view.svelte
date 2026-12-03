@@ -15,31 +15,66 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import AttendanceLoadingSkeleton from './attendance-loading-skeleton.svelte';
 	import { getAttendanceViewState } from './attendance-view-state.svelte';
-	import LeaveApprovalView from './approval/leave-approval-view.svelte';
 	import { getLeaveApprovalState } from './approval/leave-approval-state.svelte';
 	import LeaveHistoryView from './leave/leave-history-view.svelte';
-	import HandWrittenView from './hand-written/hand-written-view.svelte';
-	import LeaveManagementView from './management/leave-management-view.svelte';
 	import PersonalToolsPanel from './personal/personal-tools-panel.svelte';
 	import TeamView from './team/team-view.svelte';
 	import { attendanceText } from './text';
+
+	type AdminTab = 'approvals' | 'leaveManagement' | 'handWritten';
+
+	let LeaveApprovalView = $state<typeof import('./approval/leave-approval-view.svelte').default | null>(null);
+	let LeaveManagementView = $state<typeof import('./management/leave-management-view.svelte').default | null>(null);
+	let HandWrittenView = $state<typeof import('./hand-written/hand-written-view.svelte').default | null>(null);
+	let adminTabError = $state<Partial<Record<AdminTab, string>>>({});
+	let adminTabLoading = $state<Partial<Record<AdminTab, boolean>>>({});
 
 	const text = createPageText(attendanceText);
 	const attendanceView = getAttendanceViewState();
 	const leaveApproval = getLeaveApprovalState();
 	const isMobile = new IsMobile();
 
+	async function loadAdminTab(tab: AdminTab): Promise<void> {
+		if (tab === 'approvals' && LeaveApprovalView) return;
+		if (tab === 'leaveManagement' && LeaveManagementView) return;
+		if (tab === 'handWritten' && HandWrittenView) return;
+		if (adminTabLoading[tab]) return;
+		adminTabLoading = { ...adminTabLoading, [tab]: true };
+		adminTabError = { ...adminTabError, [tab]: '' };
+		try {
+			if (tab === 'approvals') {
+				LeaveApprovalView = (await import('./approval/leave-approval-view.svelte')).default;
+			} else if (tab === 'leaveManagement') {
+				LeaveManagementView = (await import('./management/leave-management-view.svelte')).default;
+			} else {
+				HandWrittenView = (await import('./hand-written/hand-written-view.svelte')).default;
+			}
+		} catch (error) {
+			const fallback =
+				tab === 'approvals'
+					? text.approval.loadFailed
+					: tab === 'leaveManagement'
+						? text.management.loadFailed
+						: text.handWritten.loadFailed;
+			adminTabError = {
+				...adminTabError,
+				[tab]: error instanceof Error && error.message ? error.message : fallback
+			};
+		} finally {
+			adminTabLoading = { ...adminTabLoading, [tab]: false };
+		}
+	}
+
 	$effect(() => {
-		if (
-			!myAttendanceToday.summary?.isAdmin &&
-			(attendanceView.selected === 'approvals' ||
-				attendanceView.selected === 'leaveManagement' ||
-				attendanceView.selected === 'handWritten')
-		) {
+		const selected = attendanceView.selected;
+		const isAdminTab = selected === 'approvals' || selected === 'leaveManagement' || selected === 'handWritten';
+		if (!myAttendanceToday.summary?.isAdmin && isAdminTab) {
 			attendanceView.select('status');
 			return;
 		}
-
+		if (myAttendanceToday.summary?.isAdmin && isAdminTab) {
+			void loadAdminTab(selected);
+		}
 	});
 </script>
 
@@ -91,13 +126,46 @@
 	</Tabs.Content>
 	{#if myAttendanceToday.summary?.isAdmin}
 		<Tabs.Content value="approvals" class="min-h-0 min-w-0">
-			<LeaveApprovalView />
+			{#if attendanceView.selected === 'approvals'}
+				{#if LeaveApprovalView}
+					<LeaveApprovalView />
+				{:else if adminTabError.approvals}
+					<div class="flex flex-col items-start gap-2">
+						<p role="alert" class="text-sm text-destructive">{adminTabError.approvals}</p>
+						<Button variant="outline" size="sm" onclick={() => void loadAdminTab('approvals')}>{text.approval.refresh}</Button>
+					</div>
+				{:else}
+					<AttendanceLoadingSkeleton />
+				{/if}
+			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="leaveManagement" class="min-h-0 min-w-0">
-			<LeaveManagementView />
+			{#if attendanceView.selected === 'leaveManagement'}
+				{#if LeaveManagementView}
+					<LeaveManagementView />
+				{:else if adminTabError.leaveManagement}
+					<div class="flex flex-col items-start gap-2">
+						<p role="alert" class="text-sm text-destructive">{adminTabError.leaveManagement}</p>
+						<Button variant="outline" size="sm" onclick={() => void loadAdminTab('leaveManagement')}>{text.management.refresh}</Button>
+					</div>
+				{:else}
+					<AttendanceLoadingSkeleton />
+				{/if}
+			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="handWritten" class="min-h-0 min-w-0">
-			<HandWrittenView />
+			{#if attendanceView.selected === 'handWritten'}
+				{#if HandWrittenView}
+					<HandWrittenView />
+				{:else if adminTabError.handWritten}
+					<div class="flex flex-col items-start gap-2">
+						<p role="alert" class="text-sm text-destructive">{adminTabError.handWritten}</p>
+						<Button variant="outline" size="sm" onclick={() => void loadAdminTab('handWritten')}>{text.handWritten.refresh}</Button>
+					</div>
+				{:else}
+					<AttendanceLoadingSkeleton />
+				{/if}
+			{/if}
 		</Tabs.Content>
 	{/if}
 {/if}

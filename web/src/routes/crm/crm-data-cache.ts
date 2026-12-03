@@ -1,3 +1,4 @@
+import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 import type { OrgGroup, UserRecord } from '$lib/organization/types';
 import type { CurrencyCatalogue } from '$lib/currency/currency-catalogue';
 import type { CRMDataResponse } from './crm-api-types';
@@ -25,3 +26,5 @@ export function rememberCRMData(snapshot: CRMDataSnapshot): void {
 export function forgetCRMData(): void {
 	lastSnapshot = undefined;
 }
+
+registerSignOutCleanup(forgetCRMData);

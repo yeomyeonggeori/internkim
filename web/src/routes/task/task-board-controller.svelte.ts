@@ -2,6 +2,7 @@ import { feelHaptic } from '$lib/native-shell/haptics';
 import { createTaskBoardMove, type TaskBoardMoveRequest } from './task-board-drag';
 import { saveTaskBoardMove } from './task-board-save';
 import type { LoadTask } from './task-load-tracker';
+import { isOptimisticTaskID, type OptimisticTaskMutator } from './task-persistence';
 import { isTaskStatusCompleted, isTaskStatusRequested } from './task-status';
 import { buildTaskChildProgressByParent } from './task-relationships';
 import { canUpdateTask } from './task-workspace-model';
@@ -28,12 +29,14 @@ type TaskBoardControllerInput = {
 	setPageErrorMessage: (message: string) => void;
 	announceMove?: (message: string) => void;
 	announceMoveFailure?: (message: string) => void;
+	applyOptimistic?: OptimisticTaskMutator;
 };
 
 export class TaskBoardController {
 	pendingTaskIDs = $state<string[]>([]);
 	childCompletionQuestion = $state<ChildCompletionQuestion | null>(null);
 
+	private pendingCounts = new Map<string, number>();
 	private text: TaskPageText = taskText.ko;
 	private loadTask: LoadTask;
 	private currentWeek: () => string;
@@ -42,6 +45,7 @@ export class TaskBoardController {
 	private setPageErrorMessage: (message: string) => void;
 	private announceMove: (message: string) => void = () => {};
 	private announceMoveFailure: (message: string) => void = () => {};
+	private applyOptimistic?: OptimisticTaskMutator;
 
 	constructor() {
 		this.loadTask = async () => false;
@@ -60,11 +64,28 @@ export class TaskBoardController {
 		this.setPageErrorMessage = input.setPageErrorMessage;
 		this.announceMove = input.announceMove ?? (() => {});
 		this.announceMoveFailure = input.announceMoveFailure ?? this.setPageErrorMessage;
+		this.applyOptimistic = input.applyOptimistic;
 	};
+
+	private acquirePending(ids: string[]): void {
+		for (const id of ids) {
+			this.pendingCounts.set(id, (this.pendingCounts.get(id) ?? 0) + 1);
+		}
+		this.pendingTaskIDs = [...this.pendingCounts.keys()];
+	}
+
+	private releasePending(ids: string[]): void {
+		for (const id of ids) {
+			const remaining = (this.pendingCounts.get(id) ?? 0) - 1;
+			if (remaining <= 0) this.pendingCounts.delete(id);
+			else this.pendingCounts.set(id, remaining);
+		}
+		this.pendingTaskIDs = [...this.pendingCounts.keys()];
+	}
 
 	moveTaskOnBoard = async (request: TaskBoardMoveRequest): Promise<void> => {
 		const asked = this.getSummary();
-		if (!asked || this.pendingTaskIDs.length > 0 || this.childCompletionQuestion) return;
+		if (!asked || isOptimisticTaskID(request.taskID) || this.pendingCounts.has(request.taskID) || this.childCompletionQuestion) return;
 		const askedTask = asked.tasks.find((candidate) => candidate.id === request.taskID);
 		if (!askedTask || !canUpdateTask(askedTask)) return;
 		if (isTaskStatusRequested(request.targetStatus) && !askedTask.requesterID) {
@@ -75,17 +96,30 @@ export class TaskBoardController {
 		if (completeChildren === null) return;
 
 		const summary = this.getSummary();
-		if (!summary || this.pendingTaskIDs.length > 0) return;
+		if (!summary || isOptimisticTaskID(request.taskID) || this.pendingCounts.has(request.taskID)) return;
 		const task = summary.tasks.find((candidate) => candidate.id === request.taskID);
 		if (!task) return;
 		const move = createTaskBoardMove(summary.tasks, request);
 		if (!move) return;
 
-		const previousSummary = summary;
+		const movedIDs = move.updates.map((candidate) => candidate.id);
+		if (movedIDs.some((id) => this.pendingCounts.has(id) || isOptimisticTaskID(id))) return;
+
+		const movedIDSet = new Set(movedIDs);
+		const previousByID = new Map<string, Task>();
+		for (const candidate of summary.tasks) {
+			if (movedIDSet.has(candidate.id)) previousByID.set(candidate.id, candidate);
+		}
+		const movedByID = new Map(move.updates.map((candidate) => [candidate.id, candidate]));
 		const week = this.currentWeek();
-		this.pendingTaskIDs = move.updates.map((task) => task.id);
+		this.acquirePending(movedIDs);
 		this.setPageErrorMessage('');
-		this.setSummary({ ...summary, tasks: move.tasks });
+		const optimistic = this.applyOptimistic?.((tasks) =>
+			tasks.map((candidate) => movedByID.get(candidate.id) ?? candidate)
+		);
+		if (!optimistic) {
+			this.setSummary({ ...summary, tasks: move.tasks });
+		}
 
 		try {
 			const saveResult = await saveTaskBoardMove({
@@ -97,25 +131,43 @@ export class TaskBoardController {
 					if (message) this.announceMoveFailure(message);
 				},
 				saveErrorMessage: this.text.task.saveError,
-				loadErrorMessage: this.text.loadError
+				loadErrorMessage: this.text.loadError,
+				onSaved: () => optimistic?.settle()
 			});
-			if (saveResult === 'failed' && this.currentWeek() === week) {
-				this.setSummary(previousSummary);
+			if (saveResult === 'failed') {
+				if (optimistic) {
+					optimistic.rollback();
+				} else if (this.currentWeek() === week) {
+					const latest = this.getSummary();
+					if (latest) {
+						this.setSummary({
+							...latest,
+							tasks: latest.tasks.map((candidate) => previousByID.get(candidate.id) ?? candidate)
+						});
+					}
+				}
 			}
 			if (saveResult !== 'failed') {
+				optimistic?.settle();
 				if (isTaskStatusCompleted(request.targetStatus)) feelHaptic('success');
 				const statusLabels: Record<string, string> = this.text.status;
 				this.announceMove(`${task.content} → ${statusLabels[request.targetStatus] ?? request.targetStatus}`);
 			}
-			if (saveResult === 'saved_with_reload_error' && this.currentWeek() === week) {
-				this.setSummary({ ...previousSummary, tasks: move.tasks });
+			if (saveResult === 'saved_with_reload_error' && !optimistic && this.currentWeek() === week) {
+				const latest = this.getSummary();
+				if (latest) {
+					this.setSummary({
+						...latest,
+						tasks: latest.tasks.map((candidate) => movedByID.get(candidate.id) ?? candidate)
+					});
+				}
 			}
 		} finally {
-			this.pendingTaskIDs = [];
+			this.releasePending(movedIDs);
 		}
 	};
 
-	isTaskPending = (taskID: string): boolean => this.pendingTaskIDs.includes(taskID);
+	isTaskPending = (taskID: string): boolean => this.pendingCounts.has(taskID) || isOptimisticTaskID(taskID);
 
 	private async whetherChildrenComplete(task: Task, targetStatus: string, summary: TaskSummary): Promise<boolean | null> {
 		if (!isTaskStatusCompleted(targetStatus)) return false;

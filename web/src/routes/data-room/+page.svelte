@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -6,7 +7,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import AnimatedHeight from '$lib/components/animated-height.svelte';
 	import FileBrowserList, { type FileBrowserEntry } from '$lib/components/file-browser-list.svelte';
-	import { invokeTool } from '$lib/public-api-call';
+	import { invokeTool, ToolRefused } from '$lib/public-api-call';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { categoryName } from '$lib/data-room/model';
@@ -32,15 +33,24 @@
 	import ShareLinks from './share-links.svelte';
 	import SharePreview from './share-preview.svelte';
 	import DocumentPublication from './document-publication.svelte';
+	import {
+		clearDataRoomSnapshot,
+		getCachedSignedURL,
+		getDataRoomSnapshot,
+		setCachedSignedURL,
+		setDataRoomSnapshot
+	} from './data-room-cache';
 
 	const text = createPageText(dataRoomText);
-	let room = $state<z.infer<typeof dataRoomGetResultSchema> | null>(null);
-	let documents = $state<DataRoomDocument[]>([]);
-	let company = $state<DataRoomCompany | null>(null);
+	const cacheScope = page.data.workspaceScope ?? '';
+	const cachedSnapshot = getDataRoomSnapshot(cacheScope);
+	let room = $state<z.infer<typeof dataRoomGetResultSchema> | null>(cachedSnapshot?.room ?? null);
+	let documents = $state<DataRoomDocument[]>(cachedSnapshot?.documents ?? []);
+	let company = $state<DataRoomCompany | null>(cachedSnapshot?.company ?? null);
 	let selectedCode = $state('');
 	let openID = $state<string | null>(null);
 	let isDownloading = $state(false);
-	let isLoading = $state(true);
+	let isLoading = $state(!cachedSnapshot);
 	let errorMessage = $state('');
 	let loadGeneration = 0;
 	const categories = $derived(room?.categories ?? []);
@@ -73,7 +83,7 @@
 
 	async function load() {
 		const generation = ++loadGeneration;
-		isLoading = true;
+		isLoading = room === null && documents.length === 0 && company === null;
 		errorMessage = '';
 		const results = await Promise.allSettled([
 			invokeTool('dataroom_get', {}).then((answer) => {
@@ -90,8 +100,20 @@
 			})
 		]);
 		if (generation !== loadGeneration) return;
+		let denied = false;
 		for (const result of results) {
-			if (result.status === 'rejected') errorMessage = result.reason instanceof Error ? result.reason.message : text.loadFailed;
+			if (result.status === 'rejected') {
+				if (result.reason instanceof ToolRefused && [401, 403].includes(result.reason.status)) denied = true;
+				errorMessage = result.reason instanceof Error ? result.reason.message : text.loadFailed;
+			}
+		}
+		if (denied) {
+			clearDataRoomSnapshot(cacheScope);
+			room = null;
+			documents = [];
+			company = null;
+		} else if (room || documents.length > 0 || company) {
+			setDataRoomSnapshot(cacheScope, { room, documents, company });
 		}
 		isLoading = false;
 	}
@@ -120,11 +142,15 @@
 	}
 
 	async function signedURL(documentID: string, derivedFileName?: string): Promise<string> {
+		const cached = getCachedSignedURL(cacheScope, documentID, derivedFileName);
+		if (cached) return cached;
 		const answer = await invokeTool('company_document_download', {
 			documentHint: documentID,
 			...(derivedFileName ? { fileName: derivedFileName } : {})
 		});
-		return z.object({ downloadURL: z.string().url() }).parse(answer).downloadURL;
+		const url = z.object({ downloadURL: z.string().url() }).parse(answer).downloadURL;
+		setCachedSignedURL(cacheScope, documentID, derivedFileName, url);
+		return url;
 	}
 
 	async function download(document: ViewerDocument) {
@@ -142,6 +168,7 @@
 		if (!room) return;
 		const others = room.publicDocumentIDs.filter((published) => published !== documentID);
 		room = { ...room, publicDocumentIDs: isPublic ? [...others, documentID] : others };
+		setDataRoomSnapshot(cacheScope, { room, documents, company });
 	}
 
 	function openCategory(code: string) {

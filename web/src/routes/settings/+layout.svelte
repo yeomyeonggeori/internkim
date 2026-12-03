@@ -22,13 +22,15 @@
 	const availability = $derived(sectionID ? settingsSectionAvailability(sectionID, access) : 'shown');
 	const readAhead = createSettingsReadAhead();
 
-	$effect(() => readAhead(access));
+	$effect(() => readAhead(access, sectionID));
 
 	onMount(() => {
 		void role.load();
-		if (!isSupabaseConfigured()) return;
-		credits.showStored(page.data.workspaceScope ?? '');
-		void credits.load();
+		if (isSupabaseConfigured()) {
+			credits.showStored(page.data.workspaceScope ?? '');
+			void credits.load();
+		}
+		return () => readAhead.cancel();
 	});
 
 	$effect(() => {

@@ -245,3 +245,37 @@ test('a refused move on the board has no form, so the page shows it', async () =
 	await expect(controller.moveOpportunity({ opportunityID: 'deal', targetStage: 'waiting', beforeOpportunityID: null })).rejects.toThrow(crmText.en.conflict);
 	expect(controller.errorMessage).toBe(crmText.en.conflict);
 });
+
+test('revisit mutations run without waiting for background refresh and sign-out clears remembered CRM data', async () => {
+	const { runSignOutCleanups } = await import('../../../src/lib/sign-out-cleanup');
+	const { rememberedCRMData } = await import('../../../src/routes/crm/crm-data-cache');
+	const first = new CRMPageController(crmText.en);
+	await first.load(owner.email);
+	expect(rememberedCRMData(owner.email)).toBeDefined();
+
+	const slowRefresh = Promise.withResolvers<CRMDataResponse>();
+	let readCount = 0;
+	read = () => {
+		readCount += 1;
+		if (readCount === 1) return slowRefresh.promise;
+		return Promise.resolve(snapshot('After Mutation'));
+	};
+	let writes = 0;
+	write = async () => { writes += 1; };
+
+	const revisit = new CRMPageController(crmText.en);
+	const revisitLoad = revisit.load(owner.email);
+	expect(revisit.hasData).toBe(true);
+	expect(revisit.isLoading).toBe(false);
+
+	await revisit.saveContact(revisit.contacts[0]);
+	expect(writes).toBe(1);
+	expect(revisit.organizations[0].name).toBe('After Mutation');
+
+	slowRefresh.resolve(snapshot('Stale Revisit'));
+	await revisitLoad;
+	expect(revisit.organizations[0].name).toBe('After Mutation');
+
+	await runSignOutCleanups();
+	expect(rememberedCRMData(owner.email)).toBeUndefined();
+});

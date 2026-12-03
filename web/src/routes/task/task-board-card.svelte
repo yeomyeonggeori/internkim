@@ -12,6 +12,7 @@
 	import DefinitionBadge from '$lib/components/definition-badge.svelte';
 	import { sizeBadgeClass } from './task-style';
 	import { taskDefinitionBadgeStyle } from './task-definition-colors';
+	import { isOptimisticTaskID } from './task-persistence';
 	import type { TaskChildProgress as ChildProgress } from './task-relationships';
 	import type { Task } from './task-types';
 	import type { Snippet } from 'svelte';
@@ -58,18 +59,22 @@
 		childProgressLabel = '{completed} / {total}'
 	}: Props = $props();
 
-	let canDrag = $derived(isInteractive && isDraggable && !isPending && !isReadOnly);
+	let isOptimistic = $derived(isOptimisticTaskID(task.id));
+	let isDisabled = $derived(isPending || isOptimistic);
+	let canDrag = $derived(isInteractive && isDraggable && !isDisabled && !isReadOnly);
 	let isDragging = $state(false);
 	let cardClass = $derived([
 		'task-board-card gap-0 rounded-md border border-border/80 bg-card p-0 select-none',
 		'outline-none ring-0 shadow-xs transition-[background-color,box-shadow,opacity]',
-		isPending
-			? 'cursor-progress opacity-60 ring-1 ring-primary/20'
-			: !isInteractive
-				? 'cursor-default'
-			: canDrag
-				? 'cursor-grab hover:bg-muted/30 hover:shadow-sm active:cursor-grabbing active:bg-muted/40'
-				: 'cursor-pointer hover:bg-muted/30 hover:shadow-sm',
+		isOptimistic
+			? 'pointer-events-none opacity-75'
+			: isPending
+				? 'cursor-progress opacity-60 ring-1 ring-primary/20'
+				: !isInteractive
+					? 'cursor-default'
+				: canDrag
+					? 'cursor-grab hover:bg-muted/30 hover:shadow-sm active:cursor-grabbing active:bg-muted/40'
+					: 'cursor-pointer hover:bg-muted/30 hover:shadow-sm',
 		isDragging ? 'bg-card opacity-95 shadow-md' : '',
 		isReadOnly ? 'bg-muted/20' : ''
 	].join(' '));
@@ -93,7 +98,7 @@
 	}
 
 	function openCurrentTask(): void {
-		if (isPending || !isInteractive) return;
+		if (isDisabled || !isInteractive) return;
 		openTask(task);
 	}
 
@@ -136,12 +141,12 @@
 
 <Card.Root
 		class={cardClass}
-		role={isInteractive ? 'button' : undefined}
-		tabindex={isInteractive && !isPending ? 0 : undefined}
+		role={isInteractive && !isOptimistic ? 'button' : undefined}
+		tabindex={isInteractive && !isDisabled ? 0 : undefined}
 		draggable={canDrag}
-		aria-disabled={isPending}
+		aria-disabled={isDisabled}
 		data-task-board-card={task.id}
-		data-task-board-pending={isPending ? 'true' : 'false'}
+		data-task-board-pending={isDisabled ? 'true' : 'false'}
 		data-task-board-dragging={isDragging ? 'true' : 'false'}
 	onclick={openCurrentTask}
 	onkeydown={(event) => {

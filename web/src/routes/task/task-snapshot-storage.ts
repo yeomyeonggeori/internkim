@@ -16,14 +16,75 @@ export function subscribeTaskSnapshotInvalidation(listener: () => void): () => v
 
 type Snapshot = { version: 1; scope: string; savedAt: number; state: TaskState };
 
+let cachedFullRaw: string | null = null;
+let cachedFullParsed: Snapshot | null = null;
+let cachedBoardsRaw: string | null = null;
+let cachedBoardsParsed: Snapshot[] = [];
+
+function parseFullSnapshot(written: string): Snapshot | null {
+	if (written === cachedFullRaw) return cachedFullParsed;
+	let parsed: Snapshot | null = null;
+	try {
+		const value = JSON.parse(written) as Snapshot;
+		if (
+			isRecord(value) &&
+			value.version === 1 &&
+			typeof value.scope === 'string' &&
+			typeof value.savedAt === 'number' &&
+			Number.isFinite(value.savedAt) &&
+			isTaskState(value.state) &&
+			value.state.completeness === 'full'
+		) {
+			parsed = value;
+		}
+	} catch {
+		parsed = null;
+	}
+	cachedFullRaw = written;
+	cachedFullParsed = parsed;
+	return parsed;
+}
+
+function parseBoardSnapshots(written: string): Snapshot[] {
+	if (written === cachedBoardsRaw) return cachedBoardsParsed;
+	let parsed: Snapshot[] = [];
+	try {
+		const values: unknown = JSON.parse(written);
+		if (Array.isArray(values)) {
+			parsed = values.filter(
+				(value): value is Snapshot =>
+					isRecord(value) &&
+					value.version === 1 &&
+					typeof value.scope === 'string' &&
+					typeof value.savedAt === 'number' &&
+					Number.isFinite(value.savedAt) &&
+					isTaskState(value.state) &&
+					value.state.completeness === 'board' &&
+					typeof value.state.boardWeek === 'string'
+			);
+		}
+	} catch {
+		parsed = [];
+	}
+	cachedBoardsRaw = written;
+	cachedBoardsParsed = parsed;
+	return parsed;
+}
+
 export function storedTaskSnapshot(scope: string, now = Date.now()): Snapshot | null {
 	if (!scope || typeof window === 'undefined') return null;
 	try {
 		const written = window.localStorage.getItem(storageKey);
-		if (!written || written.length > 4_000_000) return null;
-		const value = JSON.parse(written) as Snapshot;
-		if (value.version !== 1 || value.scope !== scope || !Number.isFinite(value.savedAt) || now < value.savedAt || now - value.savedAt > maximumAge || !isTaskState(value.state) || value.state.completeness !== 'full') {
+		if (!written || written.length > 4_000_000) {
+			cachedFullRaw = null;
+			cachedFullParsed = null;
+			return null;
+		}
+		const value = parseFullSnapshot(written);
+		if (!value || value.scope !== scope || now < value.savedAt || now - value.savedAt > maximumAge) {
 			window.localStorage.removeItem(storageKey);
+			cachedFullRaw = null;
+			cachedFullParsed = null;
 			return null;
 		}
 		return value;
@@ -32,7 +93,13 @@ export function storedTaskSnapshot(scope: string, now = Date.now()): Snapshot | 
 
 export function storeTaskSnapshot(scope: string, state: TaskState, savedAt = Date.now()): void {
 	if (!scope || typeof window === 'undefined' || !isTaskState(state) || !state.peopleReady || state.completeness !== 'full') return;
-	try { window.localStorage.setItem(storageKey, JSON.stringify({ version: 1, scope, savedAt, state })); } catch {}
+	const snapshot: Snapshot = { version: 1, scope, savedAt, state };
+	try {
+		const serialized = JSON.stringify(snapshot);
+		window.localStorage.setItem(storageKey, serialized);
+		cachedFullRaw = serialized;
+		cachedFullParsed = snapshot;
+	} catch {}
 }
 
 export function markTaskSnapshotStale(): void {
@@ -44,12 +111,25 @@ export function clearStoredTaskSnapshot(scope?: string): void {
 	markTaskSnapshotStale();
 	if (typeof window === 'undefined') return;
 	try {
-		if (!scope || JSON.parse(window.localStorage.getItem(storageKey) ?? 'null')?.scope === scope) window.localStorage.removeItem(storageKey);
+		const written = window.localStorage.getItem(storageKey);
+		if (!scope || (written && parseFullSnapshot(written)?.scope === scope)) {
+			window.localStorage.removeItem(storageKey);
+			cachedFullRaw = null;
+			cachedFullParsed = null;
+		}
 	} catch {}
 	try {
 		const kept = scope ? storedBoards().filter(snapshot => snapshot.scope !== scope) : [];
-		if (kept.length) window.localStorage.setItem(boardStorageKey, JSON.stringify(kept));
-		else window.localStorage.removeItem(boardStorageKey);
+		if (kept.length) {
+			const serialized = JSON.stringify(kept);
+			window.localStorage.setItem(boardStorageKey, serialized);
+			cachedBoardsRaw = serialized;
+			cachedBoardsParsed = kept;
+		} else {
+			window.localStorage.removeItem(boardStorageKey);
+			cachedBoardsRaw = null;
+			cachedBoardsParsed = [];
+		}
 	} catch {}
 }
 
@@ -60,21 +140,27 @@ export function storedTaskBoardSnapshot(scope: string, boardWeek: string, now = 
 export function storeTaskBoardSnapshot(scope: string, state: TaskState, savedAt = Date.now()): void {
 	if (!scope || typeof window === 'undefined' || !isTaskState(state) || !state.peopleReady || state.completeness !== 'board' || !state.boardWeek) return;
 	const kept = storedBoards(savedAt).filter(snapshot => snapshot.scope !== scope || snapshot.state.boardWeek !== state.boardWeek);
-	const snapshots: Snapshot[] = [...kept, { version: 1, scope, savedAt, state }];
-	try { window.localStorage.setItem(boardStorageKey, JSON.stringify(snapshots.slice(-maximumBoards))); } catch {}
+	const snapshots: Snapshot[] = [...kept, { version: 1 as const, scope, savedAt, state }].slice(-maximumBoards);
+	try {
+		const serialized = JSON.stringify(snapshots);
+		window.localStorage.setItem(boardStorageKey, serialized);
+		cachedBoardsRaw = serialized;
+		cachedBoardsParsed = snapshots;
+	} catch {}
 }
 
 function storedBoards(now = Date.now()): Snapshot[] {
 	if (typeof window === 'undefined') return [];
 	try {
 		const written = window.localStorage.getItem(boardStorageKey);
-		if (!written || written.length > 4_000_000) return [];
-		const values: unknown = JSON.parse(written);
-		if (!Array.isArray(values)) return [];
-		return values.filter((value): value is Snapshot => isRecord(value)
-			&& value.version === 1 && typeof value.scope === 'string' && typeof value.savedAt === 'number'
-			&& Number.isFinite(value.savedAt) && now >= value.savedAt && now - value.savedAt <= maximumAge
-			&& isTaskState(value.state) && value.state.completeness === 'board' && typeof value.state.boardWeek === 'string').slice(-maximumBoards);
+		if (!written || written.length > 4_000_000) {
+			cachedBoardsRaw = null;
+			cachedBoardsParsed = [];
+			return [];
+		}
+		return parseBoardSnapshots(written)
+			.filter(value => now >= value.savedAt && now - value.savedAt <= maximumAge)
+			.slice(-maximumBoards);
 	} catch { return []; }
 }
 

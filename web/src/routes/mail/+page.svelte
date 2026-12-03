@@ -17,7 +17,7 @@
 	import { mailText } from './text';
 
 	const text = createPageText(mailText);
-	const page = createMailPageController(text);
+	const page = createMailPageController(text, navigationPage.data.workspaceScope ?? '');
 	const requestedMessage = $derived(requestedMailboxMessage(navigationPage.url.searchParams));
 	let appliedMessageKey = '';
 

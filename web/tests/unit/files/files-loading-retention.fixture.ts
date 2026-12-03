@@ -131,3 +131,34 @@ test('A to B to A starts a fresh A read without an older pending A request suppr
 	expect(state.currentEntries[0].name).toBe('current.md');
 	expect(state.isLoadingPath(root.agentPath)).toBe(false);
 });
+
+test('switching roots preserves cached entries for instant return and sign-out clears scoped cache', async () => {
+	const { runSignOutCleanups } = await import('../../../src/lib/sign-out-cleanup');
+	const otherRoot: WorkspaceRoot = { id: 'other', label: 'Other', kind: 'personal', agentPath: '/workspace/private/people/other' };
+	const otherEntry: WorkspaceEntry = { ...entry, name: 'other.md', agentPath: `${otherRoot.agentPath}/other.md` };
+	roots = async () => [root, otherRoot];
+	entries = async (path) => (path === root.agentPath ? [entry] : [otherEntry]);
+
+	const state = new FilesState('Cannot load files', 'Offline', 'scope-a');
+	await state.loadRoots();
+	await state.openRoot(otherRoot);
+	expect(state.currentEntries).toEqual([otherEntry]);
+
+	const refreshGate = Promise.withResolvers<WorkspaceEntry[]>();
+	entries = () => refreshGate.promise;
+	const returning = state.openRoot(root);
+	expect(state.isLoading).toBe(false);
+	expect(state.currentEntries).toEqual([entry]);
+	refreshGate.resolve([{ ...entry, name: 'refreshed.md' }]);
+	await returning;
+	expect(state.currentEntries[0].name).toBe('refreshed.md');
+
+	const revisited = new FilesState('Cannot load files', 'Offline', 'scope-a');
+	expect(revisited.isLoading).toBe(false);
+	expect(revisited.currentEntries[0].name).toBe('refreshed.md');
+
+	await runSignOutCleanups();
+	const afterSignOut = new FilesState('Cannot load files', 'Offline', 'scope-a');
+	expect(afterSignOut.isLoading).toBe(true);
+	expect(afterSignOut.roots).toEqual([]);
+});

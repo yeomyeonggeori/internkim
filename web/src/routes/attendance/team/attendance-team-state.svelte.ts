@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { createScopedCache } from '$lib/cache/scoped-cache';
 import { invokeTool, ToolRefused } from '$lib/public-api-call';
 import {
 	attendanceTeamPageSchema,
@@ -11,6 +12,21 @@ type Member = AttendanceTeamPage['members'][number];
 export type MemberStatusFilter = NonNullable<AttendanceTeamPageInput['statusFilter']>;
 
 export const companyScopeKey = 'company';
+
+type TeamSnapshot = {
+	companyName: string;
+	companySummary: AttendanceTeamPage['companySummary'];
+	teams: Team[];
+	teamTotal: number;
+	timeZone: string;
+	serverTime: string;
+};
+
+const teamSnapshots = createScopedCache<TeamSnapshot>({ maxEntries: 4 });
+
+export function clearAttendanceTeamCache(): void {
+	teamSnapshots.clear();
+}
 
 export class AttendanceTeamState {
 	teams = $state<Team[]>([]);
@@ -38,6 +54,19 @@ export class AttendanceTeamState {
 	private disposed = false;
 	private teamsSequence = 0;
 	private membersSequence = 0;
+
+	constructor(private readonly cacheScope = '') {
+		const cached = cacheScope ? teamSnapshots.get(cacheScope) : undefined;
+		if (cached) {
+			this.companyName = cached.companyName;
+			this.companySummary = cached.companySummary;
+			this.teams = cached.teams;
+			this.teamTotal = cached.teamTotal;
+			this.timeZone = cached.timeZone;
+			this.serverTime = cached.serverTime;
+			this.hasLoadedTeams = true;
+		}
+	}
 
 	start(): void {
 		if (this.started || this.disposed) return;
@@ -81,12 +110,23 @@ export class AttendanceTeamState {
 			this.teamTotal = page.teamTotal;
 			this.timeZone = page.timeZone;
 			this.serverTime = page.serverTime;
+			if (this.cacheScope && offset === 0) {
+				teamSnapshots.set(this.cacheScope, {
+					companyName: this.companyName,
+					companySummary: this.companySummary,
+					teams: this.teams,
+					teamTotal: this.teamTotal,
+					timeZone: this.timeZone,
+					serverTime: this.serverTime
+				});
+			}
 			if (this.selectedTeamKey && this.selectedTeamKey !== companyScopeKey && !page.teams.some((team) => team.teamKey === this.selectedTeamKey)) {
 				this.clearSelection();
 			}
 		} catch (error) {
 			if (this.disposed || sequence !== this.teamsSequence) return;
 			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
+				if (this.cacheScope) teamSnapshots.delete(this.cacheScope);
 				this.teams = [];
 				this.teamTotal = 0;
 				this.companySummary = undefined;
