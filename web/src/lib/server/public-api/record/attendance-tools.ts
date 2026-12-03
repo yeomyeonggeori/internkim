@@ -3,6 +3,7 @@ import type { attendanceAddInputSchema, attendanceDeleteInputSchema, attendanceL
 import { attendanceChangeReasonText, type AttendanceChangeReason } from '$lib/attendance/change-reason';
 import { dayIn, dayOfInstant, dayShifted, instantOfDay } from './days';
 import { personName } from '$lib/person-name';
+import { timeZoneOfPerson } from '$lib/person-time-zone';
 import { attendancePage } from './attendance-page';
 import { personOfHint } from './people';
 import { ownerNamedBy, whoseRecords, whoseRecordsHolds } from './whose';
@@ -42,21 +43,22 @@ export type AnsweredAttendance = {
 
 function answeredAttendance(context: RecordContext, row: AttendanceRow): AnsweredAttendance {
 	const nameOf = new Map(context.people.map((person) => [person.personID, personName(person.name, context.locale)]));
+	const zone = timeZoneOfPerson(context.people.find((person) => person.personID === row.member_id), context.labels.timezone);
 	return {
 		eventID: row.id,
 		personID: row.member_id,
 		person: nameOf.get(row.member_id) ?? row.member_id,
 		kind: row.kind,
-		date: dayOfInstant(context.labels.timezone, row.occurred_at),
-		time: timeOfInstant(context.labels.timezone, row.occurred_at),
+		date: dayOfInstant(zone, row.occurred_at),
+		time: timeOfInstant(zone, row.occurred_at),
 		occurredAt: new Date(row.occurred_at).toISOString(),
 		location: row.location,
 		wasCorrected: row.original_occurred_at !== null,
 		originalDate: row.original_occurred_at
-			? dayOfInstant(context.labels.timezone, row.original_occurred_at)
+			? dayOfInstant(zone, row.original_occurred_at)
 			: null,
 		originalTime: row.original_occurred_at
-			? timeOfInstant(context.labels.timezone, row.original_occurred_at)
+			? timeOfInstant(zone, row.original_occurred_at)
 			: null,
 		originalOccurredAt: row.original_occurred_at
 			? new Date(row.original_occurred_at).toISOString()
@@ -70,15 +72,20 @@ function describedAttendance(context: RecordContext, row: AttendanceRow): string
 	return `${answered.person} · ${answered.kind} · ${answered.date} ${answered.time}`;
 }
 
+function requesterZoneOf(context: RecordContext): string {
+	return timeZoneOfPerson(context.people.find((person) => person.personID === context.requesterID), context.labels.timezone);
+}
+
 function windowOf(context: RecordContext, from: string | undefined, to: string | undefined) {
-	const today = dayIn(context.labels.timezone, context.now);
+	const zone = requesterZoneOf(context);
+	const today = dayIn(zone, context.now);
 	const firstDay = from?.trim() || dayShifted(today, -defaultWindowDays);
 	const lastDay = to?.trim() || today;
 	return {
 		firstDay,
 		lastDay,
-		from: instantOfDay(context.labels.timezone, firstDay),
-		to: instantOfDay(context.labels.timezone, lastDay, true)
+		from: instantOfDay(zone, firstDay),
+		to: instantOfDay(zone, lastDay, true)
 	};
 }
 
@@ -242,7 +249,7 @@ async function undoAttendanceChange(context: RecordContext, eventID: string) {
 }
 
 function reachableFrom(context: RecordContext): string {
-	return dayShifted(dayIn(context.labels.timezone, context.now), -hintWindowDays);
+	return dayShifted(dayIn(requesterZoneOf(context), context.now), -hintWindowDays);
 }
 
 function answeredWrite(written: unknown) {

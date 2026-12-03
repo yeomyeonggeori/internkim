@@ -222,6 +222,7 @@ describe('canonical capability tools', () => {
       'person_list',
       'person_message_delete',
       'person_password_reset',
+      'person_time_zone_update',
       'person_update',
       'person_withdraw',
       'persona_identity_get',

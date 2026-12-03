@@ -1429,6 +1429,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"personID":"person-1"`)
 			},
 		},
+		"person_time_zone_update": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_time_zone_update","result":{"personID":"person-1","timeZone":"America/New_York"}}`)},
+			input:   `{"timeZone":"America/New_York"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"timeZone":"America/New_York"`)
+			},
+		},
 		"task_invite": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"task_invite","result":{"invitationID":"71000000-0000-4000-8000-000000000001","sent":true}}`)},

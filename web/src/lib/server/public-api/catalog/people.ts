@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CapabilityAnsweredBy,
   CapabilityEstimatedLatency,
+  CapabilityModelVisibility,
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
@@ -103,6 +104,15 @@ export const personUpdateInputSchema = personUpdateObjectSchema
   .meta({ minProperties: 2 });
 
 export const personUpdateInputIntentSchema = personUpdateObjectSchema.omit({ personHint: true });
+
+export const personTimeZoneUpdateInputSchema = z.strictObject({
+  timeZone: z.string().trim().min(1).max(64).describe('The IANA name of the zone, such as Asia/Seoul, exactly as the device reports it. A name the database does not know is refused.'),
+});
+
+export const personTimeZoneUpdateResultSchema = z.strictObject({
+  personID: z.string(),
+  timeZone: z.string(),
+});
 
 export const personInviteInputSchema = z.strictObject({
   email: z.string().max(320).describe("The address they sign in with, e.g. 'newcomer@example.com'. One address belongs to one company."),
@@ -340,6 +350,28 @@ export const peopleToolDefinitions: CapabilityToolDefinition[] = [
     result: { schema: personMessageDeleteResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Destructive,
     requiresApproval: true,
+  },
+  {
+    name: 'person_time_zone_update',
+    namespace: 'person',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'user_preference',
+    policyResource: 'tool:person_time_zone_update',
+    description: "Change the time zone the requester's own day is kept in, as their device reports it. A person's today, the day each of their attendance records belongs to, and a time they write by hand are read in this zone; exact moments are still shown in whatever zone the viewer's device is in. It changes the requester's own zone and nobody else's.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: personTimeZoneUpdateInputSchema,
+    result: {
+      schema: personTimeZoneUpdateResultSchema,
+      effects: [{
+        objectType: 'person',
+        effect: ResourceMutationEffect.Updated,
+        resultField: 'personID',
+        effectIdentity: ResourceEffectIdentity.ID,
+      }],
+    },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
   },
   {
     name: 'team_list',
