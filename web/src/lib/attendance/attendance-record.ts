@@ -132,9 +132,7 @@ export function leaveBalanceOfPerson(personHint: string): Promise<RecordLeaveBal
 	return invokeTool('leave_balance', { personHint });
 }
 
-export function timeZoneOfPerson(person: RecordPerson | undefined, companyZone: string): string {
-	return person?.timeZone || companyZone;
-}
+export { timeZoneOfPerson } from '$lib/person-time-zone';
 
 export function orderablePersonOf(person: RecordPerson): OrderableMember {
 	return {

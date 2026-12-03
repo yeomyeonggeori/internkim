@@ -108,6 +108,7 @@ describe('attendance summary record reuse', () => {
 		await Promise.resolve();
 		await Promise.resolve();
 		await Promise.resolve();
+		await Promise.resolve();
 		expect(holidaysRequested).toBe(true);
 		if (!release) throw new Error('attendance gate was not initialized');
 		release();

@@ -63,6 +63,7 @@ function inputsFor(requests: { period: 'day' | 'week' | 'month'; anchor: string 
 		timeZone,
 		members: [member],
 		me: member,
+		memberTimeZones: { [member.id]: timeZone },
 		attendance: [
 			{ member_id: member.id, kind: 'clock_in', occurred_at: '2026-08-20T00:00:00Z' },
 			{ member_id: member.id, kind: 'clock_out', occurred_at: '2026-08-20T09:00:00Z' },

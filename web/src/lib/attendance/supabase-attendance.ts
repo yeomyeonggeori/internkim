@@ -22,6 +22,7 @@ import {
 } from './attendance-record';
 import { returnEarlyFromSupabaseLeave, supabaseActiveLeave } from './supabase-active-leave';
 import { attendanceSummaryRecords } from './attendance-summary-records';
+import { personDayZones, personDayZonesOf } from './person-day-zones';
 import { colourOf } from '$lib/task/task-vocabulary';
 import { membersInReadingOrder, type OrderableMember } from '$lib/member-order';
 import type {
@@ -52,8 +53,11 @@ export type SupabaseAttendanceAddition = {
 export async function supabaseAttendanceSummary(month: string): Promise<AttendanceSummary> {
 	const settingsRequest = companySettings();
 	const directoryRequest = companyDirectory();
+	const zonesRequest = Promise.all([settingsRequest, directoryRequest]).then(([settings, directory]) =>
+		personDayZonesOf(directory.people, settings.timeZone)
+	);
 	const recordsRequest = (async () => {
-		const selectedMonth = month || monthIn(new Date(), (await settingsRequest).timeZone);
+		const selectedMonth = month || monthIn(new Date(), (await zonesRequest)((await directoryRequest).requesterID));
 		const firstDay = `${selectedMonth}-01`;
 		const lastDay = lastDayOfMonth(selectedMonth);
 		const [attendance, leave] = await Promise.all([
@@ -62,19 +66,20 @@ export async function supabaseAttendanceSummary(month: string): Promise<Attendan
 		]);
 		return { selectedMonth, attendance, leave };
 	})();
-	const [settings, directory, { selectedMonth, attendance, leave }] = await Promise.all([
+	const [settings, directory, zoneOf, { selectedMonth, attendance, leave }] = await Promise.all([
 		settingsRequest,
 		directoryRequest,
+		zonesRequest,
 		recordsRequest
 	]);
-	const timeZone = settings.timeZone;
+	const timeZone = zoneOf(directory.requesterID);
 	const firstDay = `${selectedMonth}-01`;
 	const lastDay = lastDayOfMonth(selectedMonth);
 
 	const me = directory.people.find((person) => person.personID === directory.requesterID);
 	const emailOf = new Map(directory.people.map((person) => [person.personID, person.email]));
 	const events = attendance.attendance.map((row) =>
-		eventOf(row, emailOf.get(row.personID) ?? '', timeZone)
+		eventOf(row, emailOf.get(row.personID) ?? '', zoneOf(row.personID))
 	);
 	const myEmail = me?.email ?? '';
 	const serverNow = new Date(attendance.serverTime);
@@ -113,13 +118,14 @@ export async function supabaseAttendanceSummary(month: string): Promise<Attendan
 export async function supabaseAttendanceTodaySummary(members: AttendanceMember[], requester: AttendanceSummary): Promise<AttendanceSummary> {
  const today = companyDateOf(new Date(), requester.timeZone);
  const personHints = members.map(member => member.memberID);
- const [attendance, leave] = await Promise.all([
+ const [attendance, leave, zoneOf] = await Promise.all([
   everyAttendanceOf({personHints, from: shiftedDay(today, -1), to: today}),
-  leaveOf({personHints, status:'approved', from:today, to:today})
+  leaveOf({personHints, status:'approved', from:today, to:today}),
+  personDayZones()
  ]);
  const emails = new Map(members.map(member => [member.memberID, member.email]));
  return {...requester, readScope:'person', month:today.slice(0,7), members,
-  events:attendance.attendance.map(row => eventOf(row, emails.get(row.personID) ?? '', requester.timeZone)),
+  events:attendance.attendance.map(row => eventOf(row, emails.get(row.personID) ?? '', zoneOf(row.personID))),
   absences:leave.leave.flatMap(row => absencesOf(row, emails.get(row.personID) ?? ''))};
 }
 
@@ -136,15 +142,18 @@ export async function supabaseAttendancePersonSummary(
 	const firstDay = `${month}-01`;
 	const lastDay = lastDayOfMonth(month);
 	const personHints = [member.memberID];
-	const [attendance, leave] = await Promise.all([
+	const [attendance, leave, timeZone] = await Promise.all([
 		everyAttendanceOf({
 			personHints, from: shiftedDay(firstDay, -1), to: lastDay
 		}),
 		leaveOf({
 			personHints, status: 'approved', from: firstDay, to: lastDay
-		})
+		}),
+		member.memberID === requester.currentMemberID
+			? requester.timeZone
+			: personDayZones().then((zoneOf) => zoneOf(member.memberID))
 	]);
-	const events = attendance.attendance.map((row) => eventOf(row, member.email, requester.timeZone));
+	const events = attendance.attendance.map((row) => eventOf(row, member.email, timeZone));
 	return {
 		readScope: 'person',
 		month,
@@ -154,11 +163,11 @@ export async function supabaseAttendancePersonSummary(
 		currentUserEmail: requester.currentUserEmail,
 		currentMemberID: requester.currentMemberID,
 		isAdmin: requester.isAdmin,
-		timeZone: requester.timeZone,
+		timeZone,
 		events,
 		absences: leave.leave.flatMap((row) => absencesOf(row, member.email)),
 		members: [member],
-		todayStatus: todayStatusOf(events, member.email, requester.timeZone),
+		todayStatus: todayStatusOf(events, member.email, timeZone),
 		locations: requester.locations,
 		teamViewVisibleToAll: requester.teamViewVisibleToAll,
 		teamViewBlocked: false

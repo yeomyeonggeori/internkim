@@ -21,13 +21,14 @@ export function readCachedWorkStatusRows(scope: string): SupabaseWorkStatusInput
 		if (!raw) return undefined;
 		const stored: Partial<StoredWorkStatusInputs> | null = JSON.parse(raw);
 		if (!stored) return undefined;
-		const { timeZone, members, me, attendance, leave, coveredDays, policiesByMember, holidays, now } = stored;
-		if (!timeZone || !members || !attendance || !leave || !now) return undefined;
+		const { timeZone, members, me, memberTimeZones, attendance, leave, coveredDays, policiesByMember, holidays, now } = stored;
+		if (!timeZone || !members || !memberTimeZones || !attendance || !leave || !now) return undefined;
 		if (!Array.isArray(coveredDays) || !Array.isArray(policiesByMember) || !Array.isArray(holidays)) return undefined;
 		return {
 			timeZone,
 			members,
 			me,
+			memberTimeZones,
 			attendance,
 			leave,
 			coveredDays,

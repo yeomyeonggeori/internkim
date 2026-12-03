@@ -7,6 +7,7 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { formatDisplayTime } from '$lib/components/time-text';
+	import { viewerTimeOf } from '$lib/time-zone/viewer-time-zone';
 	import { cn } from '$lib/utils';
 	import ZapIcon from '@lucide/svelte/icons/zap';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
@@ -179,12 +180,12 @@
 			<div class="flex min-w-0 items-center gap-3 text-xs tabular-nums text-muted-foreground">
 				<span class="flex items-center gap-1">
 					<LogInIcon class="size-3" />
-					{formatDisplayTime(todayDay.clockIn.localTime)}
+					{viewerTimeOf(todayDay.clockIn.occurredAt)}
 				</span>
 				{#if todayDay.clockOut && status !== 'working'}
 					<span class="flex items-center gap-1">
 						<LogOutIcon class="size-3" />
-						{formatDisplayTime(todayDay.clockOut.localTime)}
+						{viewerTimeOf(todayDay.clockOut.occurredAt)}
 					</span>
 				{/if}
 			</div>
