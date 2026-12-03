@@ -20,9 +20,10 @@
 	import { untrack } from 'svelte';
 	import CRMActivityDetailSheet from './crm-activity-detail-sheet.svelte';
 	import CRMActivityTable from './crm-activity-table.svelte';
+	import { Spinner } from '$lib/components/ui/spinner';
+	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
 	import CRMContactEditSheet from './crm-contact-edit-sheet.svelte';
 	import CRMContactTable from './crm-contact-table.svelte';
-	import CRMDefinitionsEditor from './crm-definitions-editor.svelte';
 	import { crmFixtureMode } from './dev-crm-fixture';
 	import CRMExportDialog from './crm-export-dialog.svelte';
 	import CRMImportDialog from './crm-import-dialog.svelte';
@@ -42,7 +43,6 @@
 	import CRMRelationshipDetailSheet from './crm-relationship-detail-sheet.svelte';
 	import CRMRelationshipEditSheet from './crm-relationship-edit-sheet.svelte';
 	import CRMRelationshipTable from './crm-relationship-table.svelte';
-	import CRMReportDashboard from './crm-report-dashboard.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import FilterCombobox from '$lib/components/filter-combobox.svelte';
 	import { buildCRMKPICards } from './crm-kpi';
@@ -83,6 +83,14 @@
 	type PipelineView = 'table' | 'board';
 	type PipelineFilter = CRMProgressKind | 'all';
 	type ActivityView = CRMActivityKind | 'all';
+
+	const crmReportDashboard = createLazyComponent(() => import('./crm-report-dashboard.svelte'));
+	const crmDefinitionsEditor = createLazyComponent(() => import('./crm-definitions-editor.svelte'));
+
+	function preloadCRMTab(tab: CRMTab): void {
+		if (tab === 'reports') crmReportDashboard.preload();
+		else if (tab === 'definitions') crmDefinitionsEditor.preload();
+	}
 
 	const text = createPageText(crmText);
 	const controller = new CRMPageController(text);
@@ -430,7 +438,7 @@
 		</Collapsible.Root>
 
 		<UnderlineTabs.Root bind:value={selectedTab} class="min-w-0 gap-3">
-			<UnderlineTabs.List class="max-w-full overflow-x-auto">{#each tabItems as tab (tab.value)}<UnderlineTabs.Trigger value={tab.value}>{tab.label}</UnderlineTabs.Trigger>{/each}</UnderlineTabs.List>
+			<UnderlineTabs.List class="max-w-full overflow-x-auto">{#each tabItems as tab (tab.value)}<UnderlineTabs.Trigger value={tab.value} onpointerenter={() => preloadCRMTab(tab.value)} onfocus={() => preloadCRMTab(tab.value)}>{tab.label}</UnderlineTabs.Trigger>{/each}</UnderlineTabs.List>
 
 			<UnderlineTabs.Content value="relationships" class="grid min-w-0 gap-3 pb-24">
 				<div class="flex min-w-0 flex-wrap items-center gap-2">
@@ -506,8 +514,46 @@
 				<CRMActivityTable activities={filteredActivities} organizations={controller.organizations} opportunities={controller.opportunities} people={controller.people} taskDefinitions={activityTaskDefinitions} {text} emptyLabel={activityView !== 'all' ? text.noActivities : text.activitiesEmpty} onEdit={openActivityEdit} />
 			</UnderlineTabs.Content>
 
-			<UnderlineTabs.Content value="reports" class="min-w-0 pb-24"><CRMReportDashboard organizations={controller.organizations} opportunities={controller.opportunities} pipelines={controller.pipelines} nextActions={controller.nextActions} stages={controller.stages} {currencyCatalogue} {companyBaseCurrency} sourceCurrencies={opportunityCurrencies} {text} onOpenOrganization={openOrganization} /></UnderlineTabs.Content>
-			<UnderlineTabs.Content value="definitions" class="min-w-0 pb-24"><CRMDefinitionsEditor vocabulary={controller.vocabulary} isSaving={controller.isSaving} text={text.definitions} onSave={(vocabulary) => controller.saveVocabulary(vocabulary)} /></UnderlineTabs.Content>
+			<UnderlineTabs.Content value="reports" class="min-w-0 pb-24">
+				{#if selectedTab === 'reports'}
+					<LazyComponentView
+						loader={crmReportDashboard}
+						props={{
+							organizations: controller.organizations,
+							opportunities: controller.opportunities,
+							pipelines: controller.pipelines,
+							nextActions: controller.nextActions,
+							stages: controller.stages,
+							currencyCatalogue,
+							companyBaseCurrency,
+							sourceCurrencies: opportunityCurrencies,
+							text,
+							onOpenOrganization: openOrganization
+						}}
+					>
+						{#snippet fallback()}
+							<div class="flex min-h-48 items-center justify-center"><Spinner /></div>
+						{/snippet}
+					</LazyComponentView>
+				{/if}
+			</UnderlineTabs.Content>
+			<UnderlineTabs.Content value="definitions" class="min-w-0 pb-24">
+				{#if selectedTab === 'definitions'}
+					<LazyComponentView
+						loader={crmDefinitionsEditor}
+						props={{
+							vocabulary: controller.vocabulary,
+							isSaving: controller.isSaving,
+							text: text.definitions,
+							onSave: (vocabulary) => controller.saveVocabulary(vocabulary)
+						}}
+					>
+						{#snippet fallback()}
+							<div class="flex min-h-48 items-center justify-center"><Spinner /></div>
+						{/snippet}
+					</LazyComponentView>
+				{/if}
+			</UnderlineTabs.Content>
 		</UnderlineTabs.Root>
 	{/if}
 </main>

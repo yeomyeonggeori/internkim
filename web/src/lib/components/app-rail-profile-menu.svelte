@@ -8,24 +8,31 @@
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { mergeProps } from 'bits-ui';
+	import { createLazyComponent } from '$lib/lazy';
 	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
 	import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
 
+	const buzzConnectDialog = createLazyComponent(() => import('$lib/components/buzz/buzz-connect-dialog.svelte'));
+
 	let buzzConnectOpen = $state(false);
-	let buzzConnectLoad = $state<Promise<typeof import('$lib/components/buzz/buzz-connect-dialog.svelte')> | null>(null);
-	let buzzConnectFailed = false;
+	let BuzzConnectDialog = $state.raw<Awaited<ReturnType<typeof buzzConnectDialog.load>> | null>(null);
 
 	function openBuzzConnect() {
 		buzzConnectOpen = true;
-		if (!buzzConnectLoad || buzzConnectFailed) {
-			buzzConnectFailed = false;
-			buzzConnectLoad = import('$lib/components/buzz/buzz-connect-dialog.svelte').catch((failure) => {
-				console.warn('buzz connect dialog could not be loaded', failure);
-				buzzConnectFailed = true;
-				buzzConnectOpen = false;
-				throw failure;
-			});
+		const cached = buzzConnectDialog.current();
+		if (cached) {
+			BuzzConnectDialog = cached;
+			return;
 		}
+		void buzzConnectDialog.load().then(
+			(loaded) => {
+				BuzzConnectDialog = loaded;
+			},
+			(failure) => {
+				console.warn('buzz connect dialog could not be loaded', failure);
+				buzzConnectOpen = false;
+			}
+		);
 	}
 
 	let {
@@ -93,7 +100,7 @@
 			<DropdownMenu.Separator />
 			<AppRailAttendanceItem />
 			<DropdownMenu.Separator />
-			<DropdownMenu.Item onclick={openBuzzConnect}>
+			<DropdownMenu.Item onpointerenter={() => buzzConnectDialog.preload()} onclick={openBuzzConnect}>
 				<SmartphoneIcon class="size-4" />
 				{labels.buzzConnect}
 			</DropdownMenu.Item>
@@ -104,11 +111,7 @@
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 
-	{#if buzzConnectLoad}
-		{#await buzzConnectLoad then { default: BuzzConnectDialog }}
-			<BuzzConnectDialog bind:open={buzzConnectOpen} />
-		{:catch}
-			<!-- Chunk load failed; clicking the menu item again retries. -->
-		{/await}
+	{#if BuzzConnectDialog}
+		<BuzzConnectDialog bind:open={buzzConnectOpen} />
 	{/if}
 </Sidebar.MenuItem>

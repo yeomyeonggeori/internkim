@@ -12,21 +12,21 @@ import type {
 } from '../../routes/attendance/attendance-context.svelte';
 import { computeDayEvents, statusForDay } from '../../routes/attendance/shared/attendance-aggregation';
 import { clockInNobodyClosed } from '../../routes/attendance/shared/attendance-work-segments';
+import { createLazyModule } from '$lib/lazy';
 import {
 	todayDateInTimeZone
 } from '../../routes/attendance/shared/attendance-date';
 
-type CurrentAttendanceModule = typeof import('./supabase-current-attendance');
-type AttendanceAPIModule = typeof import('../../routes/attendance/attendance-api');
-type SupabaseAttendanceModule = typeof import('./supabase-attendance');
-
-let currentAttendanceModule: CurrentAttendanceModule | undefined;
-let attendanceAPIModule: AttendanceAPIModule | undefined;
-let supabaseAttendanceModule: SupabaseAttendanceModule | undefined;
+const currentAttendanceModule = createLazyModule(() => import('./supabase-current-attendance'));
+const attendanceAPIModule = createLazyModule(() => import('../../routes/attendance/attendance-api'));
+const supabaseAttendanceModule = createLazyModule(() => import('./supabase-attendance'));
+const hapticsModule = createLazyModule(() => import('$lib/native-shell/haptics'));
+const lockScreenModule = createLazyModule(() => import('$lib/widget/attendance-lock-screen'));
 
 function feelSuccessHaptic(): void {
 	if (typeof window === 'undefined' || !(window as { isTauri?: boolean }).isTauri) return;
-	void import('$lib/native-shell/haptics')
+	void hapticsModule
+		.load()
 		.then(({ feelHaptic }) => feelHaptic('success'))
 		.catch(() => undefined);
 }
@@ -152,8 +152,7 @@ class MyAttendanceToday {
 		this.isLoading = true;
 		this.loadFailure = '';
 		try {
-			const { supabaseCurrentAttendance } =
-				currentAttendanceModule ?? (currentAttendanceModule = await import('./supabase-current-attendance'));
+			const { supabaseCurrentAttendance } = await currentAttendanceModule.load();
 			if (loadSequence !== this.clockMutationSequence) return this.summary;
 			const summary = await supabaseCurrentAttendance();
 			if (loadSequence !== this.clockMutationSequence) return this.summary;
@@ -184,15 +183,13 @@ class MyAttendanceToday {
 		this.isSubmitting = true;
 		this.clockFailure = '';
 		try {
-			const { toggleAttendanceOnServer } =
-				attendanceAPIModule ?? (attendanceAPIModule = await import('../../routes/attendance/attendance-api'));
+			const { toggleAttendanceOnServer } = await attendanceAPIModule.load();
 			if (authorityGeneration !== this.authorityGeneration) return;
 			const result = await toggleAttendanceOnServer(kind, locationID, confirmedEarlyReturn);
 			if (authorityGeneration !== this.authorityGeneration) return;
 			this.invalidateRead();
 			if (result?.event) {
-				const { attendanceEventFromClock } =
-					supabaseAttendanceModule ?? (supabaseAttendanceModule = await import('./supabase-attendance'));
+				const { attendanceEventFromClock } = await supabaseAttendanceModule.load();
 				if (authorityGeneration !== this.authorityGeneration) return;
 				if (this.applyClockEvent(result.event, attendanceEventFromClock)) {
 					this.clockEventHandler?.(result.event);
@@ -207,7 +204,7 @@ class MyAttendanceToday {
 			feelSuccessHaptic();
 			toast.success(result?.removed ? this.takenBackClockMessage(kind) : this.recordedClockMessage(kind));
 			if (kind === 'clock_in') {
-				const { lockScreenRefusesTheClock } = await import('$lib/widget/attendance-lock-screen');
+				const { lockScreenRefusesTheClock } = await lockScreenModule.load();
 				if (authorityGeneration !== this.authorityGeneration) return;
 				if (await lockScreenRefusesTheClock()) toast.info(text.lockScreenOff);
 			}
@@ -249,8 +246,7 @@ class MyAttendanceToday {
 		this.isSubmitting = true;
 		this.clockFailure = '';
 		try {
-			const { addAttendanceEvent, toggleAttendanceOnServer } =
-				attendanceAPIModule ?? (attendanceAPIModule = await import('../../routes/attendance/attendance-api'));
+			const { addAttendanceEvent, toggleAttendanceOnServer } = await attendanceAPIModule.load();
 			if (authorityGeneration !== this.authorityGeneration) return;
 			await addAttendanceEvent({
 				email: this.summary?.currentUserEmail ?? '',

@@ -11,6 +11,7 @@ import {
 	sessionForPersonalAccessToken,
 	TokenHasExpired,
 	TokenOwnerHasLeft,
+	type MemberCredentials,
 	type PersonalAccessTokenSession,
 	type SigningCredentials,
 } from './control-plane';
@@ -158,19 +159,34 @@ async function memberByID(caller: SupabaseClient, memberID: string): Promise<Mem
 	return member.data;
 }
 
-async function memberOfSignedInAccount(
-	caller: SupabaseClient,
-	credentials: SigningCredentials,
+export type VerifiedAccount = {
+	accountID: string;
+	email: string | null;
+};
+
+export async function verifiedSignedInAccount(
+	credentials: SigningCredentials & MemberCredentials,
 	accessToken: string,
-): Promise<MemberRow | null> {
+	caller: SupabaseClient = asMember(credentials, accessToken),
+): Promise<VerifiedAccount> {
 	const claims = await verifiedAccountToken(credentials.signingKey, credentials.projectURL, accessToken);
 	const accountID = typeof claims?.sub === 'string' && claims.sub ? claims.sub : null;
 	if (!accountID) error(401, 'sign in first');
+	let email = typeof claims?.email === 'string' && claims.email ? claims.email : null;
 	if (typeof claims?.client_id === 'string' && claims.client_id) {
 		const { data, error: accountError } = await caller.auth.getUser();
 		if (accountError || !data.user || data.user.id !== accountID) error(401, 'sign in first');
+		email = data.user.email ?? email;
 	}
-	const claimEmail = typeof claims?.email === 'string' && claims.email ? claims.email : null;
+	return { accountID, email };
+}
+
+async function memberOfSignedInAccount(
+	caller: SupabaseClient,
+	credentials: SigningCredentials & MemberCredentials,
+	accessToken: string,
+): Promise<MemberRow | null> {
+	const { accountID, email: claimEmail } = await verifiedSignedInAccount(credentials, accessToken, caller);
 	const member = await caller
 		.from('member')
 		.select(memberWithCompanyColumns)

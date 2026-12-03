@@ -8,5 +8,19 @@
 	"pages_build_output_dir": ".svelte-kit/cloudflare",
 	"ai": {
 		"binding": "AI"
+	},
+	"env": {
+		"production": {
+			"ai": {
+				"binding": "AI"
+			},
+			"services": [
+				{
+					"binding": "COMPANY_CALLS",
+					"service": "internkim-connection-gateway",
+					"entrypoint": "CompanyCalls"
+				}
+			]
+		}
 	}
 }

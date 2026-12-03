@@ -13,6 +13,7 @@
 	import * as Tabs from '$lib/components/ui/tabs';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
 	import AttendanceLoadingSkeleton from './attendance-loading-skeleton.svelte';
 	import { getAttendanceViewState } from './attendance-view-state.svelte';
 	import { getLeaveApprovalState } from './approval/leave-approval-state.svelte';
@@ -21,59 +22,20 @@
 	import TeamView from './team/team-view.svelte';
 	import { attendanceText } from './text';
 
-	type AdminTab = 'approvals' | 'leaveManagement' | 'handWritten';
-
-	let LeaveApprovalView = $state<typeof import('./approval/leave-approval-view.svelte').default | null>(null);
-	let LeaveManagementView = $state<typeof import('./management/leave-management-view.svelte').default | null>(null);
-	let HandWrittenView = $state<typeof import('./hand-written/hand-written-view.svelte').default | null>(null);
-	let adminTabError = $state<Partial<Record<AdminTab, string>>>({});
-	let adminTabLoading = $state<Partial<Record<AdminTab, boolean>>>({});
+	const leaveApprovalView = createLazyComponent(() => import('./approval/leave-approval-view.svelte'));
+	const leaveManagementView = createLazyComponent(() => import('./management/leave-management-view.svelte'));
+	const handWrittenView = createLazyComponent(() => import('./hand-written/hand-written-view.svelte'));
 
 	const text = createPageText(attendanceText);
 	const attendanceView = getAttendanceViewState();
 	const leaveApproval = getLeaveApprovalState();
 	const isMobile = new IsMobile();
 
-	async function loadAdminTab(tab: AdminTab): Promise<void> {
-		if (tab === 'approvals' && LeaveApprovalView) return;
-		if (tab === 'leaveManagement' && LeaveManagementView) return;
-		if (tab === 'handWritten' && HandWrittenView) return;
-		if (adminTabLoading[tab]) return;
-		adminTabLoading = { ...adminTabLoading, [tab]: true };
-		adminTabError = { ...adminTabError, [tab]: '' };
-		try {
-			if (tab === 'approvals') {
-				LeaveApprovalView = (await import('./approval/leave-approval-view.svelte')).default;
-			} else if (tab === 'leaveManagement') {
-				LeaveManagementView = (await import('./management/leave-management-view.svelte')).default;
-			} else {
-				HandWrittenView = (await import('./hand-written/hand-written-view.svelte')).default;
-			}
-		} catch (error) {
-			const fallback =
-				tab === 'approvals'
-					? text.approval.loadFailed
-					: tab === 'leaveManagement'
-						? text.management.loadFailed
-						: text.handWritten.loadFailed;
-			adminTabError = {
-				...adminTabError,
-				[tab]: error instanceof Error && error.message ? error.message : fallback
-			};
-		} finally {
-			adminTabLoading = { ...adminTabLoading, [tab]: false };
-		}
-	}
-
 	$effect(() => {
 		const selected = attendanceView.selected;
 		const isAdminTab = selected === 'approvals' || selected === 'leaveManagement' || selected === 'handWritten';
 		if (!myAttendanceToday.summary?.isAdmin && isAdminTab) {
 			attendanceView.select('status');
-			return;
-		}
-		if (myAttendanceToday.summary?.isAdmin && isAdminTab) {
-			void loadAdminTab(selected);
 		}
 	});
 </script>
@@ -89,9 +51,9 @@
             <DropdownMenu.Root>
                 <DropdownMenu.Trigger class="ml-auto inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm">{text.navigation.management}<ChevronDownIcon class="size-3.5" /></DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end">
-                    <DropdownMenu.Item onclick={() => attendanceView.select('approvals')}><InboxIcon class="size-4" />{text.approval.pendingNavigation}{#if leaveApproval.inbox}<Badge variant="secondary">{leaveApproval.inbox.pendingCount}</Badge>{/if}</DropdownMenu.Item>
-                    <DropdownMenu.Item onclick={() => attendanceView.select('leaveManagement')}><UsersRoundIcon class="size-4" />{text.management.navigation}</DropdownMenu.Item>
-                    <DropdownMenu.Item onclick={() => attendanceView.select('handWritten')}><EraserIcon class="size-4" />{text.handWritten.navigation}</DropdownMenu.Item>
+                    <DropdownMenu.Item onpointerenter={() => leaveApprovalView.preload()} onclick={() => attendanceView.select('approvals')}><InboxIcon class="size-4" />{text.approval.pendingNavigation}{#if leaveApproval.inbox}<Badge variant="secondary">{leaveApproval.inbox.pendingCount}</Badge>{/if}</DropdownMenu.Item>
+                    <DropdownMenu.Item onpointerenter={() => leaveManagementView.preload()} onclick={() => attendanceView.select('leaveManagement')}><UsersRoundIcon class="size-4" />{text.management.navigation}</DropdownMenu.Item>
+                    <DropdownMenu.Item onpointerenter={() => handWrittenView.preload()} onclick={() => attendanceView.select('handWritten')}><EraserIcon class="size-4" />{text.handWritten.navigation}</DropdownMenu.Item>
                 </DropdownMenu.Content>
             </DropdownMenu.Root>
         {:else if !myAttendanceToday.summary && !myAttendanceToday.loadFailure}<Skeleton class="ml-auto h-9 w-16" aria-hidden="true" />{/if}
@@ -125,46 +87,43 @@
 			/>
 	</Tabs.Content>
 	{#if myAttendanceToday.summary?.isAdmin}
+		{#snippet loadingAdminTab()}
+			<AttendanceLoadingSkeleton />
+		{/snippet}
 		<Tabs.Content value="approvals" class="min-h-0 min-w-0">
 			{#if attendanceView.selected === 'approvals'}
-				{#if LeaveApprovalView}
-					<LeaveApprovalView />
-				{:else if adminTabError.approvals}
-					<div class="flex flex-col items-start gap-2">
-						<p role="alert" class="text-sm text-destructive">{adminTabError.approvals}</p>
-						<Button variant="outline" size="sm" onclick={() => void loadAdminTab('approvals')}>{text.approval.refresh}</Button>
-					</div>
-				{:else}
-					<AttendanceLoadingSkeleton />
-				{/if}
+				<LazyComponentView loader={leaveApprovalView} props={{}} fallback={loadingAdminTab}>
+					{#snippet failed(error, retry)}
+						<div class="flex flex-col items-start gap-2">
+							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.approval.loadFailed}</p>
+							<Button variant="outline" size="sm" onclick={retry}>{text.approval.refresh}</Button>
+						</div>
+					{/snippet}
+				</LazyComponentView>
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="leaveManagement" class="min-h-0 min-w-0">
 			{#if attendanceView.selected === 'leaveManagement'}
-				{#if LeaveManagementView}
-					<LeaveManagementView />
-				{:else if adminTabError.leaveManagement}
-					<div class="flex flex-col items-start gap-2">
-						<p role="alert" class="text-sm text-destructive">{adminTabError.leaveManagement}</p>
-						<Button variant="outline" size="sm" onclick={() => void loadAdminTab('leaveManagement')}>{text.management.refresh}</Button>
-					</div>
-				{:else}
-					<AttendanceLoadingSkeleton />
-				{/if}
+				<LazyComponentView loader={leaveManagementView} props={{}} fallback={loadingAdminTab}>
+					{#snippet failed(error, retry)}
+						<div class="flex flex-col items-start gap-2">
+							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.management.loadFailed}</p>
+							<Button variant="outline" size="sm" onclick={retry}>{text.management.refresh}</Button>
+						</div>
+					{/snippet}
+				</LazyComponentView>
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="handWritten" class="min-h-0 min-w-0">
 			{#if attendanceView.selected === 'handWritten'}
-				{#if HandWrittenView}
-					<HandWrittenView />
-				{:else if adminTabError.handWritten}
-					<div class="flex flex-col items-start gap-2">
-						<p role="alert" class="text-sm text-destructive">{adminTabError.handWritten}</p>
-						<Button variant="outline" size="sm" onclick={() => void loadAdminTab('handWritten')}>{text.handWritten.refresh}</Button>
-					</div>
-				{:else}
-					<AttendanceLoadingSkeleton />
-				{/if}
+				<LazyComponentView loader={handWrittenView} props={{}} fallback={loadingAdminTab}>
+					{#snippet failed(error, retry)}
+						<div class="flex flex-col items-start gap-2">
+							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.handWritten.loadFailed}</p>
+							<Button variant="outline" size="sm" onclick={retry}>{text.handWritten.refresh}</Button>
+						</div>
+					{/snippet}
+				</LazyComponentView>
 			{/if}
 		</Tabs.Content>
 	{/if}
