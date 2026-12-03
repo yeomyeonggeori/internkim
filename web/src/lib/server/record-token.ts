@@ -226,7 +226,7 @@ export async function verifiedAccountToken(
 		const header = decodeProtectedHeader(accessToken);
 		kid = typeof header.kid === 'string' && header.kid.length > 0 ? header.kid : undefined;
 	} catch (failure) {
-		if (failure instanceof errors.JOSEError) return null;
+		if (failure instanceof errors.JOSEError || failure instanceof TypeError) return null;
 		throw failure;
 	}
 

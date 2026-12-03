@@ -166,6 +166,10 @@ async function memberOfSignedInAccount(
 	const claims = await verifiedAccountToken(credentials.signingKey, credentials.projectURL, accessToken);
 	const accountID = typeof claims?.sub === 'string' && claims.sub ? claims.sub : null;
 	if (!accountID) error(401, 'sign in first');
+	if (typeof claims?.client_id === 'string' && claims.client_id) {
+		const { data, error: accountError } = await caller.auth.getUser();
+		if (accountError || !data.user || data.user.id !== accountID) error(401, 'sign in first');
+	}
 	const claimEmail = typeof claims?.email === 'string' && claims.email ? claims.email : null;
 	const member = await caller
 		.from('member')

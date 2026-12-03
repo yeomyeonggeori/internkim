@@ -245,6 +245,16 @@ describe('callingMember avoids redundant network roundtrips', () => {
 			throw new Error(`unexpected network request ${url.pathname}`);
 		});
 
+		const malformed = await refusalOf(
+			callingMember(
+				new Request('https://space.example.test/api/v1/tools', {
+					headers: { Authorization: 'Bearer invalid-session' }
+				}),
+				environment
+			)
+		);
+		expect(malformed).toEqual({ status: 401, message: 'sign in first' });
+
 		const invalid = await refusalOf(
 			callingMember(
 				new Request('https://space.example.test/api/v1/tools', {
@@ -351,5 +361,45 @@ describe('callingMember avoids redundant network roundtrips', () => {
 		expect(member.tokenName).toBe('cli-token');
 		expect(requests).toHaveLength(1);
 		expect(requests[0].path).toBe('/rest/v1/credential');
+	});
+
+	test('verifies OAuth connected-app tokens live against GoTrue so revoked grants fail closed with 401', async () => {
+		const now = Math.floor(Date.now() / 1000);
+		const connectedToken = await new SignJWT({
+			role: 'authenticated',
+			email: 'sample@example.com',
+			client_id: 'oauth-mcp-client'
+		})
+			.setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+			.setIssuer(`${projectURL}/auth/v1`)
+			.setSubject('11111111-1111-1111-1111-111111111111')
+			.setAudience('authenticated')
+			.setIssuedAt(now)
+			.setExpirationTime(now + 3600)
+			.sign(secret);
+
+		const requests = withMockFetch((url) => {
+			if (url.pathname === '/rest/v1/member') {
+				return Response.json({ id: '22222222-2222-2222-2222-222222222222' });
+			}
+			if (url.pathname === '/rest/v1/credential') {
+				return Response.json({ permission: 'write' });
+			}
+			if (url.pathname === '/auth/v1/user') {
+				return Response.json({ error: 'oauth grant revoked' }, { status: 403 });
+			}
+			throw new Error(`unexpected request ${url.pathname}`);
+		});
+
+		const refusal = await refusalOf(
+			callingMember(
+				new Request('https://space.example.test/api/v1/mcp', {
+					headers: { Authorization: `Bearer ${connectedToken}` }
+				}),
+				environment
+			)
+		);
+		expect(refusal).toEqual({ status: 401, message: 'sign in first' });
+		expect(requests.map((r) => r.path)).toContain('/auth/v1/user');
 	});
 });
