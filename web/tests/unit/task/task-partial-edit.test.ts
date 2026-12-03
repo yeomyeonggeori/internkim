@@ -80,7 +80,7 @@ test('the editor keeps a separate original snapshot while a draft changes', asyn
 	const state = Reflect.get(globalThis, '$state');
 	Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
 	try {
-		const original = task();
+		const original = { ...task(), canUpdate: true };
 		const editor = new TaskEditorController();
 		const save = spyOn(persistence, 'saveTaskDraft').mockResolvedValue({ status: 'saved' });
 		editor.openTask(original, () => false);
@@ -88,7 +88,7 @@ test('the editor keeps a separate original snapshot while a draft changes', asyn
 		editor.taskDraft.content = 'Edited title';
 		original.participantIDs.push('member-three');
 		await editor.saveTask();
-		expect(save.mock.calls[0]?.[0].originalTask).toEqual(task());
+		expect(save.mock.calls[0]?.[0].originalTask).toEqual({ ...task(), canUpdate: true });
 		expect(save.mock.calls[0]?.[0].task?.content).toBe('Edited title');
 	} finally {
 		if (state === undefined) Reflect.deleteProperty(globalThis, '$state');

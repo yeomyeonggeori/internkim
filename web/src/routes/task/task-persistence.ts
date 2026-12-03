@@ -53,11 +53,11 @@ export async function saveTaskDraft(input: SaveTaskDraftInput): Promise<TaskSave
 	if (!input.task || !input.canUpdateTask(input.task)) return { status: 'ignored' };
 	try {
 		await saveTask(input.task, input.originalTask, input.childTaskIDs);
-		void input.loadTask(input.weekCode);
-		return { status: 'saved' };
 	} catch (error) {
 		return { status: 'failed', errorMessage: errorMessageFrom(error, input.saveErrorMessage) };
 	}
+	await input.loadTask(input.weekCode);
+	return { status: 'saved' };
 }
 
 export async function loadTaskNote(taskID: string, loadErrorMessage: string): Promise<TaskNoteResult> {

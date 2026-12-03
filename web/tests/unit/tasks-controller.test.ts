@@ -74,7 +74,6 @@ describe('flow tasks controller', () => {
 
 			expect(saveRequestCount).toBe(0);
 			expect(controller.taskDraft).not.toBe(null);
-			expect(controller.isSavingTask).toBe(false);
 		} finally {
 			globalThis.fetch = originalFetch;
 			if (originalState === undefined) {

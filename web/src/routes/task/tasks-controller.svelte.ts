@@ -37,6 +37,7 @@ type TasksControllerInput = {
 	setPageErrorMessage: (message: string) => void;
 	announceMove?: (message: string) => void;
 	announceMoveFailure?: (message: string) => void;
+	announceSaveFailure?: (message: string, reopen: () => void) => void;
 	relationshipsReady?: boolean;
 };
 
@@ -75,10 +76,6 @@ class TasksController {
 		return this.editor.taskErrorMessage;
 	}
 
-	get isSavingTask(): boolean {
-		return this.editor.isSavingTask;
-	}
-
 	get isDeletingTask(): boolean {
 		return this.editor.isDeletingTask;
 	}
@@ -113,7 +110,8 @@ class TasksController {
 			loadTask: this.loadTask,
 			currentWeek: this.currentWeek,
 			taskWeek: this.taskWeek,
-			setPageErrorMessage: this.setPageErrorMessage
+			setPageErrorMessage: this.setPageErrorMessage,
+			announceSaveFailure: input.announceSaveFailure
 		});
 		this.relationships.sync({
 			loadTask: this.loadTask,
@@ -218,7 +216,9 @@ class TasksController {
 		await this.board.moveTaskOnBoard(request);
 	};
 
-	isBoardTaskPending = (taskID: string): boolean => this.board.isTaskPending(taskID);
+	isBoardTaskPending = (taskID: string): boolean => this.board.isTaskPending(taskID) || this.editor.isTaskSaving(taskID);
+
+	pendingTaskIDs = (): string[] => [...this.board.pendingTaskIDs, ...this.editor.backgroundSave.savingTaskIDs];
 
 	resetFilters = (): void => {
 		this.filters.reset(this.summary);

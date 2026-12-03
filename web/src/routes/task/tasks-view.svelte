@@ -75,7 +75,8 @@
 				loadTask: nextLoadTask,
 				setPageErrorMessage: nextSetPageErrorMessage,
 				announceMove: (message) => toast.success(message),
-				announceMoveFailure: (message) => toast.error(message)
+				announceMoveFailure: (message) => toast.error(message),
+				announceSaveFailure: (message, reopen) => toast.error(message, { action: { label: nextText.task.reopenDraft, onClick: reopen } })
 			});
 		});
 	});
@@ -156,7 +157,7 @@
 				openTask={page.openTask}
 				createTask={(status) => { if (!isLoading) page.createTask(status); }}
 				moveTask={page.moveTaskOnBoard}
-				pendingTaskIDs={page.board.pendingTaskIDs}
+				pendingTaskIDs={page.pendingTaskIDs()}
 				canUpdateTask={isLoading ? () => false : page.canUpdateTask}
 				weekStartISO={summary?.week.startISO ?? ''}
 				weekEndISO={summary?.week.endISO ?? ''}
@@ -243,7 +244,6 @@
 	sizeOptions={page.sizeOptions()}
 	statusOptions={page.statusSelectOptions()}
 	taskErrorMessage={page.editor.taskErrorMessage}
-	isSavingTask={page.editor.isSavingTask}
 	isDeletingTask={page.editor.isDeletingTask}
 	pageTitle={text.title}
 	text={text.task}

@@ -6,7 +6,7 @@ mock.module('../../../src/routes/task/task-api', () => ({
 	deleteTask: async () => undefined
 }));
 
-const { deleteTaskDraft, saveTaskDraft } = await import('../../../src/routes/task/task-persistence');
+const { deleteTaskDraft } = await import('../../../src/routes/task/task-persistence');
 
 function taskWith(fields: Partial<Task> = {}): Task {
 	return {
@@ -33,21 +33,7 @@ function settledBeforeTheReload<T>(promise: Promise<T>): Promise<T | typeof stil
 	return Promise.race([promise, new Promise<typeof stillWaiting>((resolve) => setTimeout(() => resolve(stillWaiting), 50))]);
 }
 
-describe('the editor closes once the record answers, without waiting for the list to reload', () => {
-	test('a new task is saved while the week is still reloading', async () => {
-		const result = await settledBeforeTheReload(
-			saveTaskDraft({
-				task: taskWith({ id: '' }),
-				canUpdateTask: alwaysAllowed,
-				loadTask: reloadsForever,
-				weekCode: '2026-W36',
-				saveErrorMessage: '저장하지 못했습니다.'
-			})
-		);
-
-		expect(result).toEqual({ status: 'saved' });
-	});
-
+describe('the editor closes once the delete is answered, without waiting for the list to reload', () => {
 	test('a deleted task is gone while the week is still reloading', async () => {
 		const result = await settledBeforeTheReload(
 			deleteTaskDraft({

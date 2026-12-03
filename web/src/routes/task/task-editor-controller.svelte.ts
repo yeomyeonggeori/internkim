@@ -6,7 +6,8 @@ import {
 	updateTaskParticipantIDs
 } from './task-draft';
 import { definitionsFromSummary } from './task-options';
-import { deleteTaskDraft, loadTaskNote, saveTaskDraft } from './task-persistence';
+import { deleteTaskDraft, loadTaskNote } from './task-persistence';
+import { snapshotTaskSaveDraft, TaskBackgroundSave, type TaskSaveDraft } from './task-background-save.svelte';
 import type { LoadTask } from './task-load-tracker';
 import {
 	canDeleteTask,
@@ -27,6 +28,7 @@ type TaskEditorControllerInput = {
 	currentWeek: () => string;
 	taskWeek: () => string;
 	setPageErrorMessage: (message: string) => void;
+	announceSaveFailure?: (message: string, reopen: () => void) => void;
 };
 
 export class TaskEditorController {
@@ -35,8 +37,8 @@ export class TaskEditorController {
 	private originalTask: Task | undefined;
 	isEditingTask = $state(false);
 	taskErrorMessage = $state('');
-	isSavingTask = $state(false);
 	isDeletingTask = $state(false);
+	backgroundSave = new TaskBackgroundSave();
 
 	private summary = $state<TaskSummary | null>(null);
 	private text: TaskPageText = taskText.ko;
@@ -44,12 +46,14 @@ export class TaskEditorController {
 	private currentWeek: () => string;
 	private taskWeek: () => string;
 	private setPageErrorMessage: (message: string) => void;
+	private announceSaveFailure: (message: string, reopen: () => void) => void;
 
 	constructor() {
 		this.loadTask = async () => false;
 		this.currentWeek = () => '';
 		this.taskWeek = () => '';
 		this.setPageErrorMessage = () => {};
+		this.announceSaveFailure = () => {};
 	}
 
 	sync = (input: TaskEditorControllerInput): void => {
@@ -59,6 +63,7 @@ export class TaskEditorController {
 		this.currentWeek = input.currentWeek;
 		this.taskWeek = input.taskWeek;
 		this.setPageErrorMessage = input.setPageErrorMessage;
+		this.announceSaveFailure = input.announceSaveFailure ?? input.setPageErrorMessage;
 	};
 
 	openTask = (task: Task, isTaskPending: (taskID: string) => boolean): void => {
@@ -107,21 +112,31 @@ export class TaskEditorController {
 	};
 
 	saveTask = async (): Promise<void> => {
-		this.isSavingTask = true;
-		this.taskErrorMessage = '';
-		const result = await saveTaskDraft({
-			task: this.taskDraft,
-			originalTask: this.originalTask,
-			childTaskIDs: this.draftChildTaskIDs,
+		if (!this.taskDraft || !this.canUpdateTask(this.taskDraft)) return;
+		const draft = snapshotTaskSaveDraft(this.taskDraft, this.originalTask, this.draftChildTaskIDs);
+		this.closeEditor();
+		await this.backgroundSave.save({
+			draft,
 			canUpdateTask: this.canUpdateTask,
 			loadTask: this.loadTask,
 			weekCode: this.currentWeek(),
-			saveErrorMessage: this.text.task.saveError
+			saveErrorMessage: this.text.task.saveError,
+			onFailed: (failedDraft, errorMessage) => {
+				this.announceSaveFailure(errorMessage, () => this.reopenFailedDraft(failedDraft, errorMessage));
+			}
 		});
-		if (result.status === 'saved') this.taskDraft = null;
-		if (result.status === 'failed') this.taskErrorMessage = result.errorMessage;
-		this.isSavingTask = false;
 	};
+
+	private reopenFailedDraft = (draft: TaskSaveDraft, errorMessage: string): void => {
+		const reopened = snapshotTaskSaveDraft(draft.task, draft.originalTask, draft.childTaskIDs);
+		this.taskDraft = reopened.task;
+		this.originalTask = reopened.originalTask;
+		this.draftChildTaskIDs = reopened.childTaskIDs;
+		this.isEditingTask = true;
+		this.taskErrorMessage = errorMessage;
+	};
+
+	isTaskSaving = (taskID: string): boolean => this.backgroundSave.isSaving(taskID);
 
 	deleteTask = async (task: Task): Promise<void> => {
 		this.isDeletingTask = true;

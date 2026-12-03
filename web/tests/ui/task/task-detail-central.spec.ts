@@ -13,6 +13,7 @@ import {
 	editorSelect,
 	openEditorSelectOptions,
 	openTaskCard,
+	taskCard,
 	removeTasks,
 	seedTasks,
 	showEveryParticipant,
@@ -85,8 +86,10 @@ test('an edit saved from the sheet is on the record', async ({ page }) => {
 	await sheet.getByPlaceholder('업무 제목').fill('E2E 상세 수정 후 업무');
 	await chooseEditorOption(page, sheet, '종류', '회의');
 	await chooseEditorOption(page, sheet, '상태', '진행');
+	const writing = page.waitForResponse((response) => response.url().endsWith('/task_update/invoke'));
 	await sheet.getByRole('button', { name: '업무 저장' }).click();
 	await expect(sheet).not.toBeVisible();
+	expect((await writing).ok()).toBe(true);
 
 	const saved = await taskRowOf(taskID);
 	expect(saved?.title).toBe('E2E 상세 수정 후 업무');
@@ -121,14 +124,16 @@ test('a task whose end date is today stays open when saved from the sheet', asyn
 	await sheet.locator('label').filter({ hasText: '종료일' }).getByRole('button').click();
 	await page.locator('[data-bits-day][data-today]').click();
 	await expect(editorSelect(sheet, '상태')).toHaveText('예정');
+	const writing = page.waitForResponse((response) => response.url().endsWith('/task_update/invoke'));
 	await sheet.getByRole('button', { name: '업무 저장' }).click();
 	await expect(sheet).not.toBeVisible();
+	expect((await writing).ok()).toBe(true);
 
 	const saved = await taskRowOf(taskID);
 	expect(saved?.status).toBe('planned');
 });
 
-test('the save button stays on the sheet and shows it is saving while the edit is written', async ({ page }) => {
+test('the sheet closes as soon as save is pressed, and the card says it is saving until the edit is written', async ({ page }) => {
 	const taskID = await seedOne({ title: 'E2E 상세 저장 중 업무' });
 	await signInToTheTaskBoard(page);
 	await openTaskCard(page, taskID);
@@ -146,14 +151,37 @@ test('the save button stays on the sheet and shows it is saving while the edit i
 	});
 
 	await sheet.getByRole('button', { name: '업무 저장' }).click();
-	const savingButton = sheet.getByRole('button', { name: '저장 중...' });
-	await expect(savingButton).toBeVisible();
-	await expect(savingButton).toHaveAttribute('aria-busy', 'true');
-	await expect(savingButton).toBeDisabled();
+	await expect(sheet).not.toBeVisible();
+	await expect(taskCard(page, taskID)).toHaveAttribute('data-task-board-pending', 'true');
 
 	releaseWrite();
-	await expect(sheet).not.toBeVisible();
+	await expect(taskCard(page, taskID)).toHaveAttribute('data-task-board-pending', 'false');
 	expect((await taskRowOf(taskID))?.title).toBe('E2E 상세 저장 중 업무 수정');
+});
+
+test('an edit the record refuses says why and reopens with what was typed', async ({ page }) => {
+	const taskID = await seedOne({ title: 'E2E 상세 저장 거절 업무' });
+	await page.route('**/api/v1/tools/task_update/invoke', async (route) => {
+		await route.fulfill({
+			status: 409,
+			contentType: 'application/json',
+			body: JSON.stringify({ error: 'task changed since it was read', errorCode: 'record_refused' })
+		});
+	});
+	await signInToTheTaskBoard(page);
+	await openTaskCard(page, taskID);
+
+	const sheet = taskSheet(page);
+	await sheet.getByRole('button', { name: '업무 수정' }).click();
+	await sheet.getByPlaceholder('업무 제목').fill('E2E 상세 저장 거절 업무 수정');
+	await sheet.getByRole('button', { name: '업무 저장' }).click();
+	await expect(sheet).not.toBeVisible();
+
+	await page.getByRole('button', { name: '다시 열기' }).click();
+	await expect(sheet).toBeVisible();
+	await expect(sheet.getByPlaceholder('업무 제목')).toHaveValue('E2E 상세 저장 거절 업무 수정');
+	await expect(sheet.getByText('task changed since it was read')).toBeVisible();
+	expect((await taskRowOf(taskID))?.title).toBe('E2E 상세 저장 거절 업무');
 });
 
 test('a task the record gives a requester shows that requester and every status', async ({ page }) => {
@@ -233,8 +261,10 @@ test('a participant added in the sheet is on the record', async ({ page }) => {
 	await sheet.getByRole('combobox', { name: '참여자' }).click();
 	await page.getByRole('option', { name: new RegExp(member3Name) }).click();
 	await page.keyboard.press('Escape');
+	const writing = page.waitForResponse((response) => response.url().endsWith('/task_update/invoke'));
 	await sheet.getByRole('button', { name: '업무 저장' }).click();
 	await expect(sheet).not.toBeVisible();
+	expect((await writing).ok()).toBe(true);
 
 	expect(await taskParticipantIDsOf(taskID)).toEqual([member1ID, member3ID].toSorted());
 });
