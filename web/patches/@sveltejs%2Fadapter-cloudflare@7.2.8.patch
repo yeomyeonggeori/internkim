@@ -1,0 +1,16 @@
+diff --git a/index.js b/index.js
+index 7d51fd0967ead5e4f195dbc99303a6bee5c56221..13a98106b0bdd5bab33aeeab3e61890a33cac69b 100644
+--- a/index.js
++++ b/index.js
+@@ -208,8 +208,9 @@ export default function (options = {}) {
+ 
+ 			return {
+ 				platform: async ({ prerender }) => {
+-					emulated ??= await get_emulated();
+-					return prerender ? emulated.prerender_platform : emulated.platform;
++					emulated ??= get_emulated();
++					const resolved = await emulated;
++					return prerender ? resolved.prerender_platform : resolved.platform;
+ 				}
+ 			};
+ 		},

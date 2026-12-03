@@ -1786,10 +1786,12 @@ class Rig:
             installed.returncode == 0 and "install ok installed" in installed.stdout,
             f"install.sh exited {attempt.returncode}\n{without_apt_noise(attempt.stdout + attempt.stderr).strip()[-600:]}",
         )
+        machine.checked_shell(boxes.RIG_TOOLS_COMMAND, timeout_seconds=900)
         return machine
 
     def three_boxes_join(self, step):
         first = self.machine
+        first.checked_shell(boxes.RIG_TOOLS_COMMAND, timeout_seconds=900)
         self.box_machines.append(first)
         self.start_the_plane()
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -2573,6 +2575,7 @@ class Rig:
             self.acknowledgements.pause_the_messages()
             fresh = self.start_a_box("E")
             fresh.checked_shell(self.install_line(fresh), timeout_seconds=2400)
+            fresh.checked_shell(boxes.RIG_TOOLS_COMMAND, timeout_seconds=900)
             self.plane.reach_the_record_from(fresh)
             key = self.claim_by_code(step, fresh, "replace", replaced)
             if not key:
@@ -2973,6 +2976,7 @@ class Rig:
         dead.destroy()
         fresh = self.start_a_box("D")
         fresh.checked_shell(self.install_line(fresh), timeout_seconds=2400)
+        fresh.checked_shell(boxes.RIG_TOOLS_COMMAND, timeout_seconds=900)
         self.plane.reach_the_record_from(fresh)
         fresh.shell(boxes.STORE_LINK_LIMIT_COMMAND % {"port": self.plane.record_forward.port, "rate": boxes.STORE_LINK_RATE})
         survivor.power_off()

@@ -17,10 +17,7 @@ LINE_RULE_PRIORITY = 100
 READING_INTERVAL_SECONDS = 2
 LONGEST_WAIT_FOR_THE_LINE_BACK_SECONDS = 600
 
-LINE_TOOLS_COMMAND = (
-    "command -v ip >/dev/null || { export DEBIAN_FRONTEND=noninteractive; apt-get install -y iproute2 >/dev/null; }\n"
-    "command -v ip"
-)
+LINE_TOOLS_COMMAND = "command -v ip"
 CUT_THE_LINE_COMMAND = f"ip rule add priority {LINE_RULE_PRIORITY} blackhole && ip rule show"
 RESTORE_THE_LINE_COMMAND = f"ip rule del priority {LINE_RULE_PRIORITY} 2>/dev/null; ip rule show"
 STOP_THE_WRITERS_COMMAND = "systemctl stop 'rig-*-writer-*' 2>/dev/null; true"
