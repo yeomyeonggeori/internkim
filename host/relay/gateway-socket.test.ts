@@ -3,9 +3,11 @@ import {
 	connectToGateway,
 	deliveryOf,
 	hostSocketURL,
+	pingEveryMilliseconds,
 	reasonOf,
 	retryDelayMilliseconds,
-	serverSocketURL
+	serverSocketURL,
+	silenceBeforeRedialMilliseconds
 } from './gateway-socket';
 import type { Dispatch } from './forward';
 import { parseBinaryMediaBody } from '../../workers/connection-gateway/src/host-protocol';
@@ -27,10 +29,15 @@ describe('deliveryOf', () => {
 
 
 describe('retryDelayMilliseconds', () => {
-	test('backs off and then stops growing', () => {
-		expect(retryDelayMilliseconds(1)).toBe(500);
-		expect(retryDelayMilliseconds(3)).toBe(2000);
-		expect(retryDelayMilliseconds(20)).toBe(30_000);
+	test('backs off with jitter and then stops growing', () => {
+		expect(retryDelayMilliseconds(1, () => 0)).toBe(375);
+		expect(retryDelayMilliseconds(1, () => 1)).toBe(500);
+		expect(retryDelayMilliseconds(3, () => 0)).toBe(1500);
+		expect(retryDelayMilliseconds(3, () => 1)).toBe(2000);
+		expect(retryDelayMilliseconds(20, () => 0)).toBe(22_500);
+		expect(retryDelayMilliseconds(20, () => 1)).toBe(30_000);
+		expect(pingEveryMilliseconds).toBe(20_000);
+		expect(silenceBeforeRedialMilliseconds).toBe(50_000);
 	});
 });
 

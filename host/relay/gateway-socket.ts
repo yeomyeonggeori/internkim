@@ -17,11 +17,11 @@ import {
 
 const firstRetryMilliseconds = 500;
 const longestRetryMilliseconds = 30_000;
-export const pingEveryMilliseconds = 30_000;
-export const silenceBeforeRedialMilliseconds = 75_000;
+export const pingEveryMilliseconds = 20_000;
+export const silenceBeforeRedialMilliseconds = 50_000;
 
-export function retryDelayMilliseconds(consecutiveFailures: number): number {
-	return doublingDelayMilliseconds(consecutiveFailures, firstRetryMilliseconds, longestRetryMilliseconds);
+export function retryDelayMilliseconds(consecutiveFailures: number, random?: () => number): number {
+	return doublingDelayMilliseconds(consecutiveFailures, firstRetryMilliseconds, longestRetryMilliseconds, undefined, random);
 }
 
 export function serverSocketURL(gatewayURL: string, companyID: string): string {

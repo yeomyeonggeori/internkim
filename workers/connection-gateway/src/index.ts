@@ -33,6 +33,7 @@ export type WorkerEnvironment = {
 	SUPABASE_PUBLISHABLE_KEY: string;
 	SUPABASE_JWKS_URL?: string;
 	GATEWAY_ADMIN_TOKEN?: string;
+	DO_LOCATION_HINT?: DurableObjectLocationHint;
 };
 
 export default {
@@ -347,9 +348,30 @@ function keyCacheFor(environment: WorkerEnvironment): JSONWebKeyCache {
 	return sharedKeyCache;
 }
 
+const defaultLocationHint: DurableObjectLocationHint = 'apac';
+const validLocationHints = new Set<DurableObjectLocationHint>([
+	'wnam',
+	'enam',
+	'sam',
+	'weur',
+	'eeur',
+	'apac',
+	'oc',
+	'afr',
+	'me'
+]);
+
+function locationHintOf(environment: WorkerEnvironment): DurableObjectLocationHint {
+	const configured = environment.DO_LOCATION_HINT?.trim();
+	if (configured && validLocationHints.has(configured as DurableObjectLocationHint)) {
+		return configured as DurableObjectLocationHint;
+	}
+	return defaultLocationHint;
+}
+
 function connectionFor(environment: WorkerEnvironment, companyID: string): DurableObjectStub {
 	const namespace = environment.COMPANY_CONNECTIONS;
-	return namespace.get(namespace.idFromName(companyID));
+	return namespace.get(namespace.idFromName(companyID), { locationHint: locationHintOf(environment) });
 }
 
 function bearerOf(request: Request): string | null {
@@ -388,7 +410,21 @@ export class CompanyCalls extends WorkerEntrypoint<WorkerEnvironment> {
 				body: JSON.stringify(call)
 			})
 		);
-		if (!answered.ok) throw new TypeError('a company call names a requestID and a capability');
+		if (answered.status === 400) {
+			throw new TypeError('a company call names a requestID and a capability');
+		}
+		if (!answered.ok) {
+			const text = await answered.text().catch(() => '');
+			let body: unknown = null;
+			if (text.trim()) {
+				try {
+					body = JSON.parse(text);
+				} catch {
+					body = { error: text.trim() };
+				}
+			}
+			return { requestID: call.requestID ?? '', status: answered.status, body };
+		}
 		return (await answered.json()) as OneShotAnswer;
 	}
 }

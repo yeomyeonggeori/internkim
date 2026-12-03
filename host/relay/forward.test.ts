@@ -67,6 +67,7 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 			},
 			mailAccountOf: async (memberID: string) =>
 				memberID === 'member-1' ? { imapHost: 'imap.example.test' } : null,
+			invalidateMailAccount: () => {},
 			askChatd: async (capability: string, body: Record<string, unknown>) => {
 				asked.push({ capability, body });
 				if (capability === 'person.identity') {
@@ -744,6 +745,61 @@ describe('serveCallForMember for mail', () => {
 
 		expect(served.status).toBe(409);
 		expect(asked).toEqual([]);
+	});
+
+	test('invalidates cached mail account before person.mail.test so updated credentials take effect immediately', async () => {
+		const events: string[] = [];
+		const { dispatch } = dispatchThatKnows({});
+		const served = await serveCallForMember(
+			{
+				...dispatch,
+				invalidateMailAccount: (memberID: string) => events.push(`invalidate:${memberID}`),
+				mailAccountOf: async (memberID: string) => {
+					events.push(`read:${memberID}`);
+					return { imapHost: 'imap.example.test' };
+				},
+				askMaild: async (operation: string) => {
+					events.push(`maild:${operation}`);
+					return { status: 200, body: { reachable: true } };
+				}
+			},
+			{ callID: 'c1', capability: 'person.mail.test', body: {} },
+			'member-1'
+		);
+
+		expect(served.status).toBe(200);
+		expect(events).toEqual(['invalidate:member-1', 'read:member-1', 'maild:test']);
+	});
+
+	test('invalidates cached mail account when maild refuses authentication or fails to open credentials', async () => {
+		for (const failureStatus of [401, 403, 409, 502]) {
+			const invalidated: string[] = [];
+			const { dispatch } = dispatchThatKnows({});
+			const served = await serveCallForMember(
+				{
+					...dispatch,
+					invalidateMailAccount: (memberID: string) => invalidated.push(memberID),
+					askMaild: async () => ({ status: failureStatus, body: { error: 'auth failed' } })
+				},
+				{ callID: 'c1', capability: 'person.mail.mailboxes', body: {} },
+				'member-1'
+			);
+			expect(served.status).toBe(failureStatus);
+			expect(invalidated).toEqual(['member-1']);
+		}
+
+		const invalidatedOnSuccess: string[] = [];
+		const { dispatch } = dispatchThatKnows({});
+		await serveCallForMember(
+			{
+				...dispatch,
+				invalidateMailAccount: (memberID: string) => invalidatedOnSuccess.push(memberID),
+				askMaild: async () => ({ status: 200, body: { mailboxes: [] } })
+			},
+			{ callID: 'c1', capability: 'person.mail.mailboxes', body: {} },
+			'member-1'
+		);
+		expect(invalidatedOnSuccess).toEqual([]);
 	});
 });
 

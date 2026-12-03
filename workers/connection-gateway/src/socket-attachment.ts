@@ -1,14 +1,15 @@
 export type HostAttachment = { role: 'host'; seenAt: number; isRetired: boolean; supports: string[] };
 export type ClientAttachment = { role: 'client'; memberID: string };
 export type StreamAttachment = { role: 'stream'; streamID: string; isClosing: boolean };
-export type WorkerAttachment = { role: 'worker'; boxKey: string };
-export type DesktopAttachment = { role: 'desktop'; ownerEmail: string };
+export type WorkerAttachment = { role: 'worker'; boxKey: string; free?: number };
+export type DesktopAttachment = { role: 'desktop'; ownerEmail: string; free?: number };
 export type SocketAttachment = HostAttachment | ClientAttachment | StreamAttachment | WorkerAttachment | DesktopAttachment;
 
 export const hostTag = 'host';
 export const clientTag = 'client';
 export const streamTag = 'stream';
 export const workerTag = 'worker';
+export const desktopTag = 'desktop';
 
 export function workerTagOf(boxKey: string): string {
 	return `worker:${boxKey}`;
@@ -37,10 +38,14 @@ export function socketAttachmentOf(socket: WebSocket): SocketAttachment | null {
 		return { role: 'client', memberID: record.memberID };
 	}
 	if (record.role === 'worker' && typeof record.boxKey === 'string') {
-		return { role: 'worker', boxKey: record.boxKey };
+		return typeof record.free === 'number' && Number.isFinite(record.free)
+			? { role: 'worker', boxKey: record.boxKey, free: record.free }
+			: { role: 'worker', boxKey: record.boxKey };
 	}
 	if (record.role === 'desktop' && typeof record.ownerEmail === 'string') {
-		return { role: 'desktop', ownerEmail: record.ownerEmail };
+		return typeof record.free === 'number' && Number.isFinite(record.free)
+			? { role: 'desktop', ownerEmail: record.ownerEmail, free: record.free }
+			: { role: 'desktop', ownerEmail: record.ownerEmail };
 	}
 	if (record.role === 'stream' && typeof record.streamID === 'string') {
 		return { role: 'stream', streamID: record.streamID, isClosing: record.isClosing === true };

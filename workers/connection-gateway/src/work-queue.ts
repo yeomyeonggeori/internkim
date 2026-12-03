@@ -17,6 +17,18 @@ export class WorkQueue {
 		return this.waiting.length;
 	}
 
+	get knownBoxCount(): number {
+		return this.freeSlots.size;
+	}
+
+	hasKnownBox(boxKey: string): boolean {
+		return this.freeSlots.has(boxKey);
+	}
+
+	freeOf(boxKey: string): number {
+		return this.freeSlots.get(boxKey) ?? 0;
+	}
+
 	setFree(boxKey: string, free: number): Dispatch[] {
 		this.freeSlots.set(boxKey, Math.max(0, Math.floor(free)));
 		return this.dispatchWaiting();

@@ -21,14 +21,21 @@ const answerTimeoutMilliseconds = 20_000;
 const tokenProtocol = 'internkim.bearer.';
 const firstRedialMilliseconds = 1_000;
 const longestRedialMilliseconds = 30_000;
+const pingFrame = '{"kind":"ping"}';
+const keepaliveIntervalMilliseconds = 25_000;
+const keepalivePongTimeoutMilliseconds = 10_000;
 
 let joined: Promise<WebSocket> | undefined;
 let activeSocket: WebSocket | undefined;
 export type CompanyAppOwner = { accountID: string; companyID: string; accessToken: string };
 let wireOwner: CompanyAppOwner | undefined;
 let followsAuth = false;
+let followsConnectivity = false;
 let isServerConnected = false;
 let redialsInARow = 0;
+let redialTimer: ReturnType<typeof setTimeout> | undefined;
+let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
+let awaitingPongTimer: ReturnType<typeof setTimeout> | undefined;
 const waiting = new Map<string, (answer: HostAnswer | null) => void>();
 const listeners = new Set<(event: CompanyEvent) => void>();
 const handoffListeners = new Set<(event: HandoffEvent) => void>();
@@ -38,16 +45,29 @@ function isAnyoneListening(): boolean {
 	return listeners.size > 0 || handoffListeners.size > 0;
 }
 
+export function redialDelayMilliseconds(attempt: number, random: () => number = Math.random): number {
+	const base = Math.min(firstRedialMilliseconds * 2 ** Math.max(attempt - 1, 0), longestRedialMilliseconds);
+	return Math.max(1, Math.round(base * (0.75 + 0.25 * random())));
+}
+
+async function currentSession(): Promise<{ access_token?: string; user?: { id?: string } } | null> {
+	const { data } = await supabase().auth.getSession();
+	return data.session;
+}
+
 async function companyWire(expectedOwner?: CompanyAppOwner): Promise<WebSocket> {
 	followAuthChanges();
-	const client = supabase();
-	const { data } = await client.auth.getSession();
-	const session = data.session;
-	if (!session?.access_token || !session.user.id) throw new Error('sign in first');
+	followConnectivity();
+	const session = await currentSession();
+	if (!session?.access_token || !session.user?.id) throw new Error('sign in first');
+	if (joined && wireOwner && wireOwner.accountID === session.user.id && wireOwner.accessToken === session.access_token) {
+		if (expectedOwner && !sameOwner(wireOwner, expectedOwner)) throw new HostUnreachableError();
+		return joined;
+	}
 	const { companyID } = await supabaseMember();
 	if (!companyID) throw new Error('sign in first');
-	const { data: latest } = await client.auth.getSession();
-	if (latest.session?.user.id !== session.user.id || latest.session.access_token !== session.access_token) {
+	const latest = await currentSession();
+	if (latest?.user?.id !== session.user.id || latest.access_token !== session.access_token) {
 		throw new HostUnreachableError();
 	}
 	const owner = { accountID: session.user.id, companyID, accessToken: session.access_token };
@@ -76,6 +96,80 @@ function followAuthChanges(): void {
 	});
 }
 
+function followConnectivity(): void {
+	if (followsConnectivity) return;
+	followsConnectivity = true;
+	const resume = () => {
+		redialsInARow = 0;
+		if (!joined) {
+			if (!isAnyoneListening()) return;
+			clearRedialTimer();
+			void companyWire().catch(() => undefined);
+			return;
+		}
+		if (activeSocket) sendKeepalivePing(activeSocket);
+	};
+	if (typeof document !== 'undefined') {
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'visible') resume();
+		});
+	}
+	if (typeof window !== 'undefined') {
+		window.addEventListener('online', resume);
+	}
+}
+
+function clearRedialTimer(): void {
+	if (redialTimer === undefined) return;
+	clearTimeout(redialTimer);
+	redialTimer = undefined;
+}
+
+function clearAwaitingPong(): void {
+	if (awaitingPongTimer === undefined) return;
+	clearTimeout(awaitingPongTimer);
+	awaitingPongTimer = undefined;
+}
+
+function stopKeepalive(): void {
+	if (keepaliveTimer !== undefined) {
+		clearInterval(keepaliveTimer);
+		keepaliveTimer = undefined;
+	}
+	clearAwaitingPong();
+}
+
+function isSocketOpen(socket: WebSocket): boolean {
+	return socket.readyState === undefined || socket.readyState === 1;
+}
+
+function sendKeepalivePing(socket: WebSocket): void {
+	if (activeSocket !== socket || !isSocketOpen(socket)) return;
+	try {
+		socket.send(pingFrame);
+	} catch {
+		dropSocket(socket);
+		return;
+	}
+	if (awaitingPongTimer !== undefined) return;
+	awaitingPongTimer = setTimeout(() => {
+		awaitingPongTimer = undefined;
+		if (activeSocket === socket) dropSocket(socket);
+	}, keepalivePongTimeoutMilliseconds);
+}
+
+function startKeepalive(socket: WebSocket): void {
+	stopKeepalive();
+	keepaliveTimer = setInterval(() => {
+		if (activeSocket !== socket) {
+			stopKeepalive();
+			return;
+		}
+		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+		sendKeepalivePing(socket);
+	}, keepaliveIntervalMilliseconds);
+}
+
 function forgetWire(attempt: Promise<WebSocket>): void {
 	if (joined !== attempt) return;
 	dropTheWire();
@@ -87,6 +181,7 @@ function dropTheWire(): void {
 	joined = undefined;
 	wireOwner = undefined;
 	isServerConnected = false;
+	stopKeepalive();
 	for (const settle of waiting.values()) settle(null);
 	waiting.clear();
 	socket?.close();
@@ -99,9 +194,11 @@ function dropSocket(socket: WebSocket): void {
 }
 
 function redialLater(): void {
+	clearRedialTimer();
 	redialsInARow += 1;
-	const delay = Math.min(firstRedialMilliseconds * 2 ** (redialsInARow - 1), longestRedialMilliseconds);
-	setTimeout(() => {
+	const delay = redialDelayMilliseconds(redialsInARow);
+	redialTimer = setTimeout(() => {
+		redialTimer = undefined;
 		if (joined || !isAnyoneListening()) return;
 		void companyWire().catch(() => undefined);
 	}, delay);
@@ -118,10 +215,14 @@ async function openWire(owner: CompanyAppOwner): Promise<WebSocket> {
 		if (activeSocket === socket) receive(payload);
 	}, () => dropSocket(socket));
 	redialsInARow = 0;
+	clearRedialTimer();
+	if (activeSocket === socket) startKeepalive(socket);
 	return socket;
 }
 
 function receive(payload: Frame): void {
+	clearAwaitingPong();
+	if (payload.kind === 'pong') return;
 	if (payload.kind === 'presence') {
 		isServerConnected = payload.isServerConnected === true;
 		return;

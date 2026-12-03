@@ -98,6 +98,23 @@ describe('CallLedger', () => {
 		expect(ledger.answerFor('r1')).toBeUndefined();
 		expect(ledger.answerFor('r3')).toBeDefined();
 	});
+
+	test('evicts oldest answers when the total byte budget is exceeded', () => {
+		const ledger = new CallLedger(100, 1_500);
+		ledger.recordAnswer({ kind: 'result', requestID: 'r1', status: 200, body: 'a'.repeat(400) });
+		ledger.recordAnswer({ kind: 'result', requestID: 'r2', status: 200, body: 'b'.repeat(400) });
+		expect(ledger.answerFor('r1')).toBeUndefined();
+		expect(ledger.answerFor('r2')).toBeDefined();
+		expect(ledger.bufferedBytes).toBeLessThanOrEqual(1_500);
+	});
+
+	test('skips caching a single answer larger than the byte ceiling without wiping kept entries', () => {
+		const ledger = new CallLedger(100, 1_000);
+		ledger.recordAnswer({ kind: 'result', requestID: 'small', status: 200, body: 'ok' });
+		ledger.recordAnswer({ kind: 'result', requestID: 'huge', status: 200, body: 'x'.repeat(2_000) });
+		expect(ledger.answerFor('small')).toBeDefined();
+		expect(ledger.answerFor('huge')).toBeUndefined();
+	});
 });
 
 describe('parseOneShotCall', () => {

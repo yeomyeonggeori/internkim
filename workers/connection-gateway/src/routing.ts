@@ -147,17 +147,58 @@ export class WaitingCalls {
 	}
 }
 
+export const defaultCallLedgerMaxEntries = 4096;
+export const defaultCallLedgerMaxBytes = 16 * 1024 * 1024;
+
+type LedgerEntry = { answer: ServerAnswer; bytes: number };
+
+const answerEnvelopeOverheadBytes = 128;
+
+function estimateValueBytes(value: unknown, depth = 0): number {
+	if (value === null || value === undefined) return 4;
+	if (typeof value === 'string') return value.length * 2 + 16;
+	if (typeof value === 'number' || typeof value === 'boolean') return 8;
+	if (depth >= 32) return 64;
+	if (Array.isArray(value)) {
+		let total = 32;
+		for (let index = 0; index < value.length; index += 1) {
+			total += estimateValueBytes(value[index], depth + 1);
+		}
+		return total;
+	}
+	if (typeof value === 'object') {
+		let total = 64;
+		for (const [key, entry] of Object.entries(value)) {
+			total += key.length * 2 + 16 + estimateValueBytes(entry, depth + 1);
+		}
+		return total;
+	}
+	return 16;
+}
+
+function estimateAnswerBytes(answer: ServerAnswer): number {
+	return answerEnvelopeOverheadBytes + answer.requestID.length * 2 + estimateValueBytes(answer.body);
+}
+
 // A reconnecting client resends the call it never saw answered, and the same
 // requestID must reach the server once. The ledger holds what an already-seen
 // call answered so the repeat is answered rather than forwarded again.
 export class CallLedger {
-	private readonly answers = new Map<string, ServerAnswer>();
+	private readonly answers = new Map<string, LedgerEntry>();
 	private readonly pending = new Set<string>();
+	private totalBytes = 0;
 
-	constructor(private readonly capacity = 4096) {}
+	constructor(
+		private readonly capacity = defaultCallLedgerMaxEntries,
+		private readonly maxBytes = defaultCallLedgerMaxBytes
+	) {}
+
+	get bufferedBytes(): number {
+		return this.totalBytes;
+	}
 
 	answerFor(requestID: string): ServerAnswer | undefined {
-		return this.answers.get(requestID);
+		return this.answers.get(requestID)?.answer;
 	}
 
 	isPending(requestID: string): boolean {
@@ -170,7 +211,15 @@ export class CallLedger {
 
 	recordAnswer(answer: ServerAnswer): void {
 		this.pending.delete(answer.requestID);
-		this.answers.set(answer.requestID, answer);
+		const existing = this.answers.get(answer.requestID);
+		if (existing) {
+			this.totalBytes -= existing.bytes;
+			this.answers.delete(answer.requestID);
+		}
+		const bytes = estimateAnswerBytes(answer);
+		if (bytes > this.maxBytes) return;
+		this.answers.set(answer.requestID, { answer, bytes });
+		this.totalBytes += bytes;
 		this.forgetOldest();
 	}
 
@@ -179,10 +228,12 @@ export class CallLedger {
 	}
 
 	private forgetOldest(): void {
-		while (this.answers.size > this.capacity) {
-			const oldest = this.answers.keys().next();
+		while (this.answers.size > this.capacity || this.totalBytes > this.maxBytes) {
+			const oldest = this.answers.entries().next();
 			if (oldest.done) return;
-			this.answers.delete(oldest.value);
+			const [requestID, entry] = oldest.value;
+			this.answers.delete(requestID);
+			this.totalBytes -= entry.bytes;
 		}
 	}
 }

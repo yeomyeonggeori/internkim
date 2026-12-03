@@ -17,12 +17,14 @@ import {
 } from './routing';
 import {
 	clientTag,
+	desktopTag,
 	desktopTagOf,
 	hostTag,
 	memberTagOf,
 	socketAttachmentOf,
 	streamTag,
 	streamTagOf,
+	workerTag,
 	workerTagOf,
 	type HostAttachment,
 	type StreamAttachment
@@ -90,7 +92,12 @@ export function jsonResponse(document: unknown, status: number): Response {
 	});
 }
 
-type WorkerPool = { queue: WorkQueue; tagOf: (key: string) => string };
+type WorkerPool = {
+	queue: WorkQueue;
+	role: 'worker' | 'desktop';
+	poolTag: string;
+	tagOf: (key: string) => string;
+};
 
 type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: number };
 
@@ -100,13 +107,14 @@ export class CompanyConnectionObject {
 	private readonly waitingCalls = new WaitingCalls();
 	private readonly messengerCalls = new WaitingCalls(messengerCallsPerCompany, messengerCallBoundMilliseconds);
 	private readonly workerCalls = new WaitingCalls(workerCallsPerCompany, workerCallBoundMilliseconds);
-	private readonly boxes: WorkerPool = { queue: new WorkQueue(), tagOf: workerTagOf };
-	private readonly desktops: WorkerPool = { queue: new WorkQueue(), tagOf: desktopTagOf };
+	private readonly boxes: WorkerPool = { queue: new WorkQueue(), role: 'worker', poolTag: workerTag, tagOf: workerTagOf };
+	private readonly desktops: WorkerPool = { queue: new WorkQueue(), role: 'desktop', poolTag: desktopTag, tagOf: desktopTagOf };
 	private readonly mediaReads = new MediaReads((document) => this.isSentToHost(document));
 
 	constructor(private readonly state: DurableObjectState) {
 		this.askedCalls = new AskedCalls(state.storage.sql);
 		for (const requestID of this.askedCalls.requestIDs()) this.ledger.markPending(requestID);
+		this.rehydrateWorkerPools();
 		state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(pingFrame, pongFrame));
 	}
 
@@ -268,7 +276,7 @@ export class CompanyConnectionObject {
 			this.closeQuietly(earlier, streamCloseCode.normal, reason);
 		}
 		const { client, server } = newSocketPair();
-		this.state.acceptWebSocket(server, [pool.tagOf(key)]);
+		this.state.acceptWebSocket(server, [pool.poolTag, pool.tagOf(key)]);
 		return { accepted: server, offered: client };
 	}
 
@@ -286,7 +294,9 @@ export class CompanyConnectionObject {
 		if (this.workerCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
 		const waited = this.workerCalls.waitFor(call.requestID);
 		if (!this.dispatch(this.boxes, call)) this.letGoIfNoBoxTakesIt(this.boxes, call.requestID);
-		return answerResponse(await waited);
+		const answer = await waited;
+		if (answer.status === callTimedOutStatus) this.boxes.queue.withdraw(call.requestID);
+		return answerResponse(answer);
 	}
 
 	private async takeDesktopWork(request: Request): Promise<Response> {
@@ -297,14 +307,48 @@ export class CompanyConnectionObject {
 			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop connected'));
 		}
 		const waited = this.workerCalls.waitFor(call.requestID);
-		this.dispatch(this.desktops, call);
-		return answerResponse(await waited);
+		if (!this.dispatch(this.desktops, call) && !this.desktops.queue.hasKnownBox(call.onlyBoxKey)) {
+			this.letGoIfNoBoxTakesIt(this.desktops, call.requestID);
+		}
+		const answer = await waited;
+		if (answer.status === callTimedOutStatus) this.desktops.queue.withdraw(call.requestID);
+		return answerResponse(answer);
 	}
 
 	private dispatch(pool: WorkerPool, call: Work): boolean {
+		this.rebuildWorkerSlotsIfEmpty(pool);
 		const dispatched = pool.queue.post({ ...call, deadline: Date.now() + workHoldMilliseconds });
-		if (dispatched) this.sendWork(pool, dispatched.boxKey, call.requestID, call.work);
+		if (dispatched) {
+			this.rememberWorkerFree(pool, dispatched.boxKey, pool.queue.freeOf(dispatched.boxKey));
+			this.sendWork(pool, dispatched.boxKey, call.requestID, call.work);
+		}
 		return dispatched !== null;
+	}
+
+	private rehydrateWorkerPools(): void {
+		this.rebuildWorkerSlotsIfEmpty(this.boxes);
+		this.rebuildWorkerSlotsIfEmpty(this.desktops);
+	}
+
+	private rebuildWorkerSlotsIfEmpty(pool: WorkerPool): void {
+		if (pool.queue.knownBoxCount > 0) return;
+		for (const socket of this.state.getWebSockets()) {
+			const attachment = socketAttachmentOf(socket);
+			if (!attachment || attachment.role !== pool.role || attachment.free === undefined) continue;
+			const key = attachment.role === 'worker' ? attachment.boxKey : attachment.ownerEmail;
+			pool.queue.setFree(key, attachment.free);
+		}
+	}
+
+	private rememberWorkerFree(pool: WorkerPool, key: string, free: number): void {
+		const worker = this.state.getWebSockets(pool.tagOf(key))[0];
+		if (!worker) return;
+		const normalized = Math.max(0, Math.floor(free));
+		if (pool.role === 'worker') {
+			worker.serializeAttachment({ role: 'worker', boxKey: key, free: normalized });
+		} else {
+			worker.serializeAttachment({ role: 'desktop', ownerEmail: key, free: normalized });
+		}
 	}
 
 	private letGoIfNoBoxTakesIt(pool: WorkerPool, requestID: string): void {
@@ -334,8 +378,11 @@ export class CompanyConnectionObject {
 		const payload = readJSON(message);
 		const free = freeSlotsOf(payload);
 		if (free !== null) {
-			for (const dispatched of pool.queue.setFree(boxKey, free)) {
-				this.sendWork(pool, dispatched.boxKey, dispatched.item.requestID, dispatched.item.work);
+			const dispatched = pool.queue.setFree(boxKey, free);
+			this.rememberWorkerFree(pool, boxKey, pool.queue.freeOf(boxKey));
+			for (const item of dispatched) {
+				if (item.boxKey !== boxKey) this.rememberWorkerFree(pool, item.boxKey, pool.queue.freeOf(item.boxKey));
+				this.sendWork(pool, item.boxKey, item.item.requestID, item.item.work);
 			}
 			return;
 		}

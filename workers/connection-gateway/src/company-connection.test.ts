@@ -475,4 +475,47 @@ describe('work for a person\'s own desktop', () => {
 		await desktop.drop();
 		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-5', status: 503 });
 	});
+
+	test('is refused after the hold window when the desktop never announced capacity', async () => {
+		const object = new ConnectionObject(new TestState());
+		await connectDesktop(object, 'sample@example.com');
+
+		const response = await postDesktopWork(object, 'desk-unready', 'sample@example.com');
+		expect(await response.json()).toMatchObject({ requestID: 'desk-unready', status: 503 });
+	}, 10_000);
+
+	test('rebuilds worker and desktop free slots after hibernation without stalling', async () => {
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		const annex = await connectWorker(object, 'annex');
+		const desktop = await connectDesktop(object, 'sample@example.com');
+		sayFree(annex, 1);
+		sayFree(desktop, 1);
+
+		const woken = new ConnectionObject(state.wake());
+
+		const workAnswered = postWork(woken, 'work-after-sleep');
+		expect((await untilWorkIsSent(annex)).requestID).toBe('work-after-sleep');
+		annex.receive(JSON.stringify({ kind: 'result', requestID: 'work-after-sleep', status: 200, body: { ok: true } }));
+		expect(await (await workAnswered).json()).toMatchObject({ requestID: 'work-after-sleep', status: 200 });
+
+		const desktopAnswered = postDesktopWork(woken, 'desk-after-sleep', 'sample@example.com');
+		expect((await untilWorkIsSent(desktop)).requestID).toBe('desk-after-sleep');
+		desktop.receive(JSON.stringify({ kind: 'result', requestID: 'desk-after-sleep', status: 200, body: { exitCode: 0 } }));
+		expect(await (await desktopAnswered).json()).toMatchObject({ requestID: 'desk-after-sleep', status: 200 });
+	});
+
+	test('does not double-dispatch to a worker that was busy before hibernation', async () => {
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		const annex = await connectWorker(object, 'annex');
+		sayFree(annex, 1);
+		void postWork(object, 'work-in-flight');
+		expect((await untilWorkIsSent(annex)).requestID).toBe('work-in-flight');
+
+		const woken = new ConnectionObject(state.wake());
+		const second = postWork(woken, 'work-while-busy');
+		expect(await (await second).json()).toMatchObject({ requestID: 'work-while-busy', status: 503 });
+		expect(annex.documents().filter(isRecordOfKind('work'))).toHaveLength(1);
+	}, 10_000);
 });

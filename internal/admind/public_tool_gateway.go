@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
@@ -270,40 +271,117 @@ func (service *Service) invokePublicTool(responseWriter http.ResponseWriter, req
 	service.writeCapabilityResponse(responseWriter, response, errorValue)
 }
 
-func (service *Service) capabilitySocketClient() http.Client {
-	return http.Client{
+const (
+	capabilityClientCacheLimit   = 16
+	capabilityRegistryCacheLimit = 16
+)
+
+var (
+	capabilitySocketClientsMutex sync.Mutex
+	capabilitySocketClients      = map[string]*http.Client{}
+
+	capabilityRegistryCacheMutex sync.Mutex
+	capabilityRegistryCache      = map[string]cachedCapabilityRegistry{}
+	capabilityRegistryCacheTTL   = 5 * time.Second
+	capabilityRegistryNow        = time.Now
+)
+
+type cachedCapabilityRegistry struct {
+	registry  capabilities.RegistryResponse
+	fetchedAt time.Time
+}
+
+func (service *Service) capabilitySocketClient() *http.Client {
+	socketPath := service.Configuration.CapabilitySocketPath
+	capabilitySocketClientsMutex.Lock()
+	defer capabilitySocketClientsMutex.Unlock()
+	if client, exists := capabilitySocketClients[socketPath]; exists {
+		return client
+	}
+	if len(capabilitySocketClients) >= capabilityClientCacheLimit {
+		for existingPath, existingClient := range capabilitySocketClients {
+			existingClient.CloseIdleConnections()
+			delete(capabilitySocketClients, existingPath)
+			break
+		}
+	}
+	client := &http.Client{
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _ string, _ string) (net.Conn, error) {
 				var dialer net.Dialer
-				return dialer.DialContext(ctx, "unix", service.Configuration.CapabilitySocketPath)
+				return dialer.DialContext(ctx, "unix", socketPath)
 			},
+			MaxIdleConns:        16,
+			MaxIdleConnsPerHost: 16,
+			IdleConnTimeout:     90 * time.Second,
 		},
 	}
+	capabilitySocketClients[socketPath] = client
+	return client
+}
+
+func (service *Service) invalidateCapabilityRegistryCache() {
+	socketPath := service.Configuration.CapabilitySocketPath
+	capabilityRegistryCacheMutex.Lock()
+	delete(capabilityRegistryCache, socketPath)
+	capabilityRegistryCacheMutex.Unlock()
 }
 
 func (service *Service) fetchCapabilityRegistry(ctx context.Context) (capabilities.RegistryResponse, error) {
+	registry, _, errorValue := service.capabilityRegistry(ctx, false)
+	return registry, errorValue
+}
+
+func (service *Service) capabilityRegistry(ctx context.Context, bypassCache bool) (capabilities.RegistryResponse, bool, error) {
+	socketPath := service.Configuration.CapabilitySocketPath
+	if !bypassCache {
+		capabilityRegistryCacheMutex.Lock()
+		now := capabilityRegistryNow()
+		cached, found := capabilityRegistryCache[socketPath]
+		ttl := capabilityRegistryCacheTTL
+		capabilityRegistryCacheMutex.Unlock()
+		if found && now.Sub(cached.fetchedAt) < ttl {
+			return cached.registry, true, nil
+		}
+	}
+
 	httpRequest, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, "http://internkim/v1/capabilities", nil)
 	if errorValue != nil {
-		return capabilities.RegistryResponse{}, errorValue
+		return capabilities.RegistryResponse{}, false, errorValue
 	}
 	httpClient := service.capabilitySocketClient()
 	httpResponse, errorValue := httpClient.Do(httpRequest)
 	if errorValue != nil {
-		return capabilities.RegistryResponse{}, errorValue
+		return capabilities.RegistryResponse{}, false, errorValue
 	}
 	defer httpResponse.Body.Close()
 	responseDocument, readError := io.ReadAll(httpResponse.Body)
 	if readError != nil {
-		return capabilities.RegistryResponse{}, readError
+		return capabilities.RegistryResponse{}, false, readError
 	}
 	if httpResponse.StatusCode >= http.StatusBadRequest {
-		return capabilities.RegistryResponse{}, fmt.Errorf("capability registry failed: %s", strings.TrimSpace(string(responseDocument)))
+		return capabilities.RegistryResponse{}, false, fmt.Errorf("capability registry failed: %s", strings.TrimSpace(string(responseDocument)))
 	}
 	var registry capabilities.RegistryResponse
 	if errorValue := json.Unmarshal(responseDocument, &registry); errorValue != nil {
-		return capabilities.RegistryResponse{}, errorValue
+		return capabilities.RegistryResponse{}, false, errorValue
 	}
-	return registry, nil
+
+	capabilityRegistryCacheMutex.Lock()
+	if len(capabilityRegistryCache) >= capabilityRegistryCacheLimit {
+		if _, exists := capabilityRegistryCache[socketPath]; !exists {
+			for existingPath := range capabilityRegistryCache {
+				delete(capabilityRegistryCache, existingPath)
+				break
+			}
+		}
+	}
+	capabilityRegistryCache[socketPath] = cachedCapabilityRegistry{
+		registry:  registry,
+		fetchedAt: capabilityRegistryNow(),
+	}
+	capabilityRegistryCacheMutex.Unlock()
+	return registry, false, nil
 }
 
 func (service *Service) invokeCapabilityTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -452,16 +530,32 @@ func (service *Service) publicToolDescriptorsForActor(ctx context.Context, actor
 }
 
 func (service *Service) publicToolDescriptor(ctx context.Context, toolName string) (capabilities.Descriptor, bool, error) {
-	descriptors, errorValue := service.exposableCapabilityDescriptors(ctx)
+	registry, fromCache, errorValue := service.capabilityRegistry(ctx, false)
 	if errorValue != nil {
 		return capabilities.Descriptor{}, false, errorValue
 	}
+	if descriptor, ok := findCapabilityDescriptor(registry.DeviceCapabilities, toolName); ok {
+		return descriptor, true, nil
+	}
+	if !fromCache {
+		return capabilities.Descriptor{}, false, nil
+	}
+	service.invalidateCapabilityRegistryCache()
+	registry, _, errorValue = service.capabilityRegistry(ctx, true)
+	if errorValue != nil {
+		return capabilities.Descriptor{}, false, errorValue
+	}
+	descriptor, ok := findCapabilityDescriptor(registry.DeviceCapabilities, toolName)
+	return descriptor, ok, nil
+}
+
+func findCapabilityDescriptor(descriptors []capabilities.Descriptor, toolName string) (capabilities.Descriptor, bool) {
 	for _, descriptor := range descriptors {
 		if descriptor.Name == toolName {
-			return descriptor, true, nil
+			return descriptor, true
 		}
 	}
-	return capabilities.Descriptor{}, false, nil
+	return capabilities.Descriptor{}, false
 }
 
 func publicToolAllowedForActor(descriptor capabilities.Descriptor, actor publicToolGatewayActor) bool {

@@ -330,7 +330,13 @@ describe('InboundTurns', () => {
 
 		expect(posted).toEqual(['받았습니다']);
 		expect(reported.filter((line) => line.startsWith('dropped'))).toEqual([]);
-		expect(delays).toEqual([250, 500, 1_000, 2_000, 4_000]);
+		expect(delays).toHaveLength(5);
+		const expectedBases = [250, 500, 1_000, 2_000, 4_000];
+		for (let index = 0; index < expectedBases.length; index += 1) {
+			const base = expectedBases[index]!;
+			expect(delays[index]).toBeGreaterThanOrEqual(Math.round(base * 0.75));
+			expect(delays[index]).toBeLessThanOrEqual(base);
+		}
 		expect(await eventsStillOnDisk(directoryPath)).toEqual([]);
 	});
 
