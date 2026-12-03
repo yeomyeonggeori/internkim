@@ -25,6 +25,11 @@ class AccountMemo<Value> {
 		return lookup.value;
 	}
 
+	remember(accountID: string, value: Value): void {
+		if (!this.#isWorthKeeping(value)) return;
+		this.#remembered = { accountID, value: Promise.resolve(value) };
+	}
+
 	forget(): void {
 		this.#remembered = null;
 	}

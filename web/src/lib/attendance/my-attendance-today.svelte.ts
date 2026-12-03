@@ -1,16 +1,12 @@
 import { toast } from 'svelte-sonner';
 import { isPlainShortcut } from '$lib/keyboard-shortcut';
-import { feelHaptic } from '$lib/native-shell/haptics';
-import { lockScreenRefusesTheClock } from '$lib/widget/attendance-lock-screen';
 import { createPageText } from '$lib/i18n/page-text.svelte';
 import { attendanceText } from '../../routes/attendance/text';
-import { addAttendanceEvent, toggleAttendanceOnServer } from '../../routes/attendance/attendance-api';
-import { supabaseCurrentAttendance } from './supabase-current-attendance';
 import { forgetStoredAttendanceToday, readStoredAttendanceToday, storeAttendanceToday } from './my-attendance-today-cache';
 import { ToolRefused } from '$lib/public-api-call';
-import { attendanceEventFromClock } from './supabase-attendance';
 import type { AttendanceWriteEvent } from './attendance-write';
 import type {
+	AttendanceEvent,
 	AttendanceKind,
 	AttendanceSummary
 } from '../../routes/attendance/attendance-context.svelte';
@@ -19,6 +15,21 @@ import { clockInNobodyClosed } from '../../routes/attendance/shared/attendance-w
 import {
 	todayDateInTimeZone
 } from '../../routes/attendance/shared/attendance-date';
+
+type CurrentAttendanceModule = typeof import('./supabase-current-attendance');
+type AttendanceAPIModule = typeof import('../../routes/attendance/attendance-api');
+type SupabaseAttendanceModule = typeof import('./supabase-attendance');
+
+let currentAttendanceModule: CurrentAttendanceModule | undefined;
+let attendanceAPIModule: AttendanceAPIModule | undefined;
+let supabaseAttendanceModule: SupabaseAttendanceModule | undefined;
+
+function feelSuccessHaptic(): void {
+	if (typeof window === 'undefined' || !(window as { isTauri?: boolean }).isTauri) return;
+	void import('$lib/native-shell/haptics')
+		.then(({ feelHaptic }) => feelHaptic('success'))
+		.catch(() => undefined);
+}
 
 const menuShortcutCode = 'Period';
 const ownStateFreshForMilliseconds = 15000;
@@ -141,6 +152,9 @@ class MyAttendanceToday {
 		this.isLoading = true;
 		this.loadFailure = '';
 		try {
+			const { supabaseCurrentAttendance } =
+				currentAttendanceModule ?? (currentAttendanceModule = await import('./supabase-current-attendance'));
+			if (loadSequence !== this.clockMutationSequence) return this.summary;
 			const summary = await supabaseCurrentAttendance();
 			if (loadSequence !== this.clockMutationSequence) return this.summary;
 			this.summary = summary;
@@ -170,19 +184,33 @@ class MyAttendanceToday {
 		this.isSubmitting = true;
 		this.clockFailure = '';
 		try {
+			const { toggleAttendanceOnServer } =
+				attendanceAPIModule ?? (attendanceAPIModule = await import('../../routes/attendance/attendance-api'));
+			if (authorityGeneration !== this.authorityGeneration) return;
 			const result = await toggleAttendanceOnServer(kind, locationID, confirmedEarlyReturn);
 			if (authorityGeneration !== this.authorityGeneration) return;
 			this.invalidateRead();
-			if (result?.event && this.applyClockEvent(result.event)) {
-				this.clockEventHandler?.(result.event);
+			if (result?.event) {
+				const { attendanceEventFromClock } =
+					supabaseAttendanceModule ?? (supabaseAttendanceModule = await import('./supabase-attendance'));
+				if (authorityGeneration !== this.authorityGeneration) return;
+				if (this.applyClockEvent(result.event, attendanceEventFromClock)) {
+					this.clockEventHandler?.(result.event);
+				} else {
+					await this.load(true);
+				}
 			} else {
 				await this.load(true);
 			}
 			if (authorityGeneration !== this.authorityGeneration) return;
 			this.clockMutationHandler?.();
-			feelHaptic('success');
+			feelSuccessHaptic();
 			toast.success(result?.removed ? this.takenBackClockMessage(kind) : this.recordedClockMessage(kind));
-			if (kind === 'clock_in' && (await lockScreenRefusesTheClock())) toast.info(text.lockScreenOff);
+			if (kind === 'clock_in') {
+				const { lockScreenRefusesTheClock } = await import('$lib/widget/attendance-lock-screen');
+				if (authorityGeneration !== this.authorityGeneration) return;
+				if (await lockScreenRefusesTheClock()) toast.info(text.lockScreenOff);
+			}
 		} catch (failure) {
 			if (authorityGeneration !== this.authorityGeneration) return;
 			this.clockFailure = failure instanceof Error ? failure.message : String(failure);
@@ -193,7 +221,10 @@ class MyAttendanceToday {
 		}
 	};
 
-	private applyClockEvent = (event: AttendanceWriteEvent): boolean => {
+	private applyClockEvent = (
+		event: AttendanceWriteEvent,
+		attendanceEventFromClock: (event: AttendanceWriteEvent, email: string, timeZone: string) => AttendanceEvent
+	): boolean => {
 		const summary = this.summary;
 		if (!summary || event.personID !== summary.currentMemberID) return false;
 		if (summary.events.some((candidate) => candidate.id === event.id)) return true;
@@ -218,6 +249,9 @@ class MyAttendanceToday {
 		this.isSubmitting = true;
 		this.clockFailure = '';
 		try {
+			const { addAttendanceEvent, toggleAttendanceOnServer } =
+				attendanceAPIModule ?? (attendanceAPIModule = await import('../../routes/attendance/attendance-api'));
+			if (authorityGeneration !== this.authorityGeneration) return;
 			await addAttendanceEvent({
 				email: this.summary?.currentUserEmail ?? '',
 				kind: 'clock_out',
@@ -235,7 +269,7 @@ class MyAttendanceToday {
 			this.clockMutationHandler?.();
 			await this.refresh();
 			if (authorityGeneration !== this.authorityGeneration) return;
-			feelHaptic('success');
+			feelSuccessHaptic();
 			toast.success(this.recordedClockMessage('clock_in'));
 		} catch (failure) {
 			if (authorityGeneration !== this.authorityGeneration) return;

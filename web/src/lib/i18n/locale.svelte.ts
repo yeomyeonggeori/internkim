@@ -1,6 +1,7 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { browser } from '$app/environment';
 import { adminApiFetch } from '$lib/admin-api';
+import { isSupabaseConfigured } from '$lib/supabase';
 
 import type { Locale } from './locale';
 
@@ -46,6 +47,7 @@ function parseLocale(value: string | null): Locale | undefined {
 }
 
 async function loadServerLocale() {
+	if (isSupabaseConfigured()) return;
 	try {
 		const response = await adminApiFetch('/admin/api/locale');
 		if (!response.ok) return;
@@ -60,6 +62,7 @@ async function loadServerLocale() {
 }
 
 async function saveServerLocale(locale: Locale) {
+	if (isSupabaseConfigured()) return;
 	try {
 		await adminApiFetch('/admin/api/locale', {
 			method: 'PUT',

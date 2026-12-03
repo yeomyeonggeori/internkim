@@ -1,28 +1,20 @@
-import { clearCachedAttendanceSummaries } from '../routes/attendance/attendance-summary-cache';
-import { clearCachedWorkStatusRows } from '../routes/attendance/work-status/work-status-cache';
-import { forgetStoredAttendanceToday } from '$lib/attendance/my-attendance-today-cache';
-import { forgetStoredMyCredits } from '$lib/company/my-credits-cache';
-import { forgetStoredCalendarRanges } from '../routes/calendar/embed/calendar-range-cache';
-import { forgetKeptPictures } from '$lib/stores/person-picture-cache';
-import { forgetPictureFiles } from '$lib/stores/person-picture-files';
-import { clearChannelMessageCache } from '$lib/components/channel/channel-message-cache';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '$lib/supabase';
 import { memberRoleOf, type MemberRole } from '$lib/member-vocabulary';
 import type { Locale } from '$lib/i18n/locale';
-import { forgetLastSeenTask } from '../routes/task/task-last-seen';
-import { forgetLastSeenDirectory } from '../routes/organization/organization-last-seen';
 import { signedOutSession, type WebAuthSession } from '$lib/web-auth-session';
-import { stopBeingReached } from '$lib/notifications/subscribe';
 import { forgetSignedInAccount, signedInMember } from '$lib/signed-in-account-memo';
-import { forgetWidgetSupply } from '$lib/widget/attendance-widget-supply';
-import { releaseActivityTokens } from '$lib/widget/attendance-activity-tokens';
+import { runSignOutCleanups } from '$lib/sign-out-cleanup';
 
 export { isSupabaseConfigured };
 
-export async function supabaseWebAuthSession(returnPath: string): Promise<WebAuthSession> {
+export async function supabaseAuthSession(): Promise<Session | null> {
 	const { data } = await supabase().auth.getSession();
-	const email = data.session?.user.email;
+	return data.session;
+}
+
+export function webAuthSessionFromSupabase(session: Session | null, returnPath: string): WebAuthSession {
+	const email = session?.user.email;
 	if (!email) return signedOutSession(returnPath, false);
 	return {
 		authenticated: true,
@@ -34,6 +26,10 @@ export async function supabaseWebAuthSession(returnPath: string): Promise<WebAut
 	};
 }
 
+export async function supabaseWebAuthSession(returnPath: string): Promise<WebAuthSession> {
+	return webAuthSessionFromSupabase(await supabaseAuthSession(), returnPath);
+}
+
 export type SignedInMember = {
 	memberID: string;
 	companyID: string;
@@ -43,9 +39,9 @@ export type SignedInMember = {
 	companyLocale: string;
 };
 
-export async function supabaseMember(): Promise<SignedInMember> {
-	const { data } = await supabase().auth.getSession();
-	const accountID = data.session?.user.id;
+export async function supabaseMember(existingSession?: Session | null): Promise<SignedInMember> {
+	const session = existingSession !== undefined ? existingSession : await supabaseAuthSession();
+	const accountID = session?.user.id;
 	if (!accountID) {
 		return { memberID: '', companyID: '', role: 'member', name: '', companySlug: '', companyLocale: '' };
 	}
@@ -77,8 +73,39 @@ export async function supabaseMemberRole(): Promise<MemberRole> {
 }
 
 export async function signOutOfSupabase(): Promise<void> {
-	const { forgetCentralBuzzIdentity } = await import('$lib/central-buzz-identity');
+	const [
+		{ forgetCentralBuzzIdentity },
+		{ stopBeingReached },
+		{ forgetWidgetSupply },
+		{ releaseActivityTokens },
+		{ clearCachedAttendanceSummaries },
+		{ clearCachedWorkStatusRows },
+		{ forgetStoredAttendanceToday },
+		{ forgetStoredMyCredits },
+		{ forgetStoredCalendarRanges },
+		{ forgetKeptPictures },
+		{ forgetPictureFiles },
+		{ clearChannelMessageCache },
+		{ clearStoredTaskSnapshot },
+		{ forgetLastSeenDirectory }
+	] = await Promise.all([
+		import('$lib/central-buzz-identity'),
+		import('$lib/notifications/subscribe'),
+		import('$lib/widget/attendance-widget-supply'),
+		import('$lib/widget/attendance-activity-tokens'),
+		import('../routes/attendance/attendance-summary-cache'),
+		import('../routes/attendance/work-status/work-status-cache'),
+		import('$lib/attendance/my-attendance-today-cache'),
+		import('$lib/company/my-credits-cache'),
+		import('../routes/calendar/embed/calendar-range-cache'),
+		import('$lib/stores/person-picture-cache'),
+		import('$lib/stores/person-picture-files'),
+		import('$lib/components/channel/channel-message-cache'),
+		import('../routes/task/task-snapshot-storage'),
+		import('../routes/organization/organization-last-seen')
+	]);
 	forgetCentralBuzzIdentity();
+	await runSignOutCleanups();
 	await stopBeingReached().catch(() => undefined);
 	await forgetWidgetSupply().catch(() => undefined);
 	await releaseActivityTokens().catch(() => undefined);
@@ -90,7 +117,7 @@ export async function signOutOfSupabase(): Promise<void> {
 	forgetKeptPictures();
 	await forgetPictureFiles().catch((failure) => console.warn('the pictures kept on this device could not be forgotten', failure));
 	clearChannelMessageCache();
-	forgetLastSeenTask();
+	clearStoredTaskSnapshot();
 	forgetLastSeenDirectory();
 	forgetSignedInAccount(true);
 	await supabase().auth.signOut({ scope: 'local' });

@@ -64,19 +64,49 @@
 				video.playsInline = true;
 				overlay.append(video);
 				document.body.prepend(overlay);
+				const shownAt = performance.now();
+				const minBrandBeatMs = 600;
+				let left = false;
+				let beatTimer;
+				let observer;
+				let giveUp;
 				const leave = () => {
+					if (left) return;
+					left = true;
+					clearTimeout(giveUp);
+					clearTimeout(beatTimer);
+					if (observer) observer.disconnect();
+					overlay.style.pointerEvents = 'none';
 					overlay.classList.add('leaving');
 					setTimeout(() => overlay.remove(), 300);
 				};
+				const leaveWhenReady = () => {
+					if (left) return;
+					const remaining = Math.max(0, minBrandBeatMs - (performance.now() - shownAt));
+					if (remaining === 0) leave();
+					else beatTimer = setTimeout(leave, remaining);
+				};
+				if ('hydrated' in document.documentElement.dataset) {
+					leaveWhenReady();
+				} else {
+					observer = new MutationObserver(() => {
+						if ('hydrated' in document.documentElement.dataset) {
+							observer.disconnect();
+							leaveWhenReady();
+						}
+					});
+					observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hydrated'] });
+				}
 				video.addEventListener('ended', leave, { once: true });
 				video.addEventListener('error', leave, { once: true });
 				video.play().catch(leave);
-				let giveUp = setTimeout(leave, 5000);
+				giveUp = setTimeout(leave, 2500);
 				video.addEventListener(
 					'playing',
 					() => {
 						clearTimeout(giveUp);
-						giveUp = setTimeout(leave, (video.duration - video.currentTime) * 1000 + 2000);
+						const remainingVideoMs = Number.isFinite(video.duration) ? (video.duration - video.currentTime) * 1000 + 500 : 2500;
+						giveUp = setTimeout(leave, Math.min(Math.max(remainingVideoMs, minBrandBeatMs), 2500));
 					},
 					{ once: true }
 				);

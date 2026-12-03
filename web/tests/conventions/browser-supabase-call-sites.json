@@ -72,7 +72,7 @@
     "auth.passkey.delete": 1
    },
    "src/lib/supabase-session.ts": {
-    "auth.getSession": 3,
+    "auth.getSession": 2,
     "from('member')": 1,
     "auth.signOut": 1,
     "auth.verifyOtp": 1,

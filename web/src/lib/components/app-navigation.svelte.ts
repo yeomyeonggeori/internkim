@@ -1,7 +1,6 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { page } from '$app/state';
 import { adminApiFetch } from '$lib/admin-api';
-import { appBadgeCounts } from '$lib/components/app-badge-counts.svelte';
 import { messengerUnread } from '$lib/messenger/unread-total.svelte';
 import { feedbackFormURL } from '$lib/components/app-rail-config';
 import type { AppRailItem } from '$lib/components/app-rail-types';
@@ -38,6 +37,8 @@ class AppNavigation {
 	adminRole = $state<UserRole>('member');
 	canViewTasks = $state(false);
 	companySlug = $state('');
+	private badgeCounts = $state<{ requestedTasks: number; participatingEvents: number } | null>(null);
+	private loadGeneration = 0;
 
 	currentPath = $derived(routePathOf(page.url.pathname));
 	link = (path: string) => companyPathOf(this.companySlug, path === '/' ? path : path.replace(/\/$/, ''));
@@ -53,8 +54,8 @@ class AppNavigation {
 			badgeDotLabel: messengerUnread.total.hasChannelNews ? text.unreadChannelPosts : undefined,
 			badgeArrivals: messengerUnread.arrivals
 		},
-		{ href: this.link('/task/'), label: text.task, icon: appSectionIcons.task, badgeCount: appBadgeCounts.requestedTasks },
-		{ href: this.link('/calendar/'), label: text.calendar, icon: appSectionIcons.calendar, badgeCount: appBadgeCounts.participatingEvents },
+		{ href: this.link('/task/'), label: text.task, icon: appSectionIcons.task, badgeCount: this.badgeCounts?.requestedTasks ?? 0 },
+		{ href: this.link('/calendar/'), label: text.calendar, icon: appSectionIcons.calendar, badgeCount: this.badgeCounts?.participatingEvents ?? 0 },
 		{ href: this.link('/mail/'), label: text.mail, icon: appSectionIcons.mail },
 		{ href: this.link('/attendance/'), label: text.attendance, icon: appSectionIcons.attendance },
 		{ href: this.link('/organization/'), label: text.organization, icon: appSectionIcons.organization },
@@ -81,6 +82,7 @@ class AppNavigation {
 	};
 
 	load = async (session: WebAuthSession | null) => {
+		const generation = ++this.loadGeneration;
 		if (!session?.authenticated) {
 			this.clearSession();
 			return;
@@ -93,6 +95,7 @@ class AppNavigation {
 		messengerUnread.follow();
 		if (isSupabaseConfigured()) {
 			const member = await supabaseMember();
+			if (generation !== this.loadGeneration) return;
 			this.userMemberID = member.memberID;
 			this.userName = member.name || this.userName;
 			this.adminRole = member.role;
@@ -100,25 +103,34 @@ class AppNavigation {
 			if (member.role === 'admin') void hostUpdate.read();
 			return;
 		}
-		void appBadgeCounts.load(session.email);
+		void import('$lib/components/app-badge-counts.svelte')
+			.then(({ appBadgeCounts }) => {
+				if (generation !== this.loadGeneration) return;
+				this.badgeCounts = appBadgeCounts;
+				void appBadgeCounts.load(session.email);
+			})
+			.catch(() => undefined);
 		try {
 			const response = await adminApiFetch('/admin/api/session');
+			if (generation !== this.loadGeneration) return;
 			if (!response.ok) {
 				this.adminRole = 'member';
 				return;
 			}
-			const session = (await response.json()) as AdminSession;
-			this.adminRole = normalizeSessionRole(session);
-			this.canViewTasks = session.canViewTasks === true || this.adminRole === 'admin';
-			const adminEmail = session.email || session.claimedAdminEmail || '';
+			const adminSession = (await response.json()) as AdminSession;
+			if (generation !== this.loadGeneration) return;
+			this.adminRole = normalizeSessionRole(adminSession);
+			this.canViewTasks = adminSession.canViewTasks === true || this.adminRole === 'admin';
+			const adminEmail = adminSession.email || adminSession.claimedAdminEmail || '';
 			if (!adminEmail) {
 				this.adminRole = 'member';
 				return;
 			}
 			this.userEmail = adminEmail;
 			this.userName = adminEmail.split('@')[0];
-			this.userImage = session.image || '';
+			this.userImage = adminSession.image || '';
 		} catch {
+			if (generation !== this.loadGeneration) return;
 			this.adminRole = 'member';
 		}
 	};
@@ -145,6 +157,7 @@ class AppNavigation {
 	};
 
 	private clearSession() {
+		this.loadGeneration += 1;
 		hostUpdate.forget();
 		messengerUnread.forget();
 		this.userEmail = '';
@@ -153,6 +166,7 @@ class AppNavigation {
 		this.userMemberID = '';
 		this.adminRole = 'member';
 		this.canViewTasks = false;
+		this.badgeCounts = null;
 	}
 
 }

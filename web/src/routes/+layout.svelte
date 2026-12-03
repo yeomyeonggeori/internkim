@@ -38,23 +38,14 @@
 	import { arrivalBeforeRefresh } from '$lib/notifications/arrival-before-refresh';
 	import { goWhereNotificationsPoint } from '$lib/notifications/opened-notification';
 	import { forgetSignedInAccount } from '$lib/signed-in-account-memo';
-	import { keepShellStatusBarOnPageTheme } from '$lib/native-shell/page-theme';
-	import { keepBackGestureOffOnMainPages } from '$lib/components/main-page-back-gesture.svelte';
-	import { openLinksLeavingTheAppInBrowser } from '$lib/native-shell/external-links';
-	import { askToUseThisComputerOnce, keepDesktopControlled } from '$lib/native-shell/desktop-control';
-	import { goWhereNativeNotificationsPoint, keepNativeDeviceClaimed } from '$lib/notifications/native-device';
-	import { keepReadConversationsCleared } from '$lib/native-shell/read-notifications';
 	import { askToBeReachedOnce } from '$lib/notifications/ask-once';
-	import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
-	import { keepActivityTokensClaimed } from '$lib/widget/attendance-activity-tokens';
-	import { catchTheLockScreenUp } from '$lib/attendance/lock-screen-catch-up';
-	import { tellWhenTheWidgetCannotFollow } from '$lib/attendance/background-refresh-notice';
+	import regularLatinFont from '$lib/fonts/Freesentation-4Regular.latin.woff2?url';
+	import regularHangul0Font from '$lib/fonts/Freesentation-4Regular.hangul-0.woff2?url';
 	import { setPersonNameCompanyLocale } from '$lib/person-name.svelte';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { ModeWatcher } from 'mode-watcher';
 	import { onMount, untrack } from 'svelte';
-	import { keepMemberPicture } from '$lib/profile/keep-member-picture';
 	import { keepDeviceTimeZoneSaved } from '$lib/time-zone/device-time-zone-sync';
 	import { memberPresence } from '$lib/messenger/member-presence.svelte';
 	import { workspaceIdentityKey } from '$lib/workspace-identity';
@@ -84,6 +75,10 @@
 		if (!data.session?.authenticated) return;
 		return memberPresence.keepMineShared();
 	});
+	function isNativeShell(): boolean {
+		return typeof window !== 'undefined' && Boolean((window as { isTauri?: boolean }).isTauri);
+	}
+
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
 		if (!signedInEmail) return;
@@ -95,8 +90,19 @@
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
-		if (!signedInEmail) return;
-		return untrack(keepDesktopControlled);
+		if (!signedInEmail || !isNativeShell()) return;
+		let stopped = false;
+		let stopDesktopControl = () => {};
+		void import('$lib/native-shell/boot-native-shell')
+			.then(({ startNativeDesktopControl }) => {
+				if (stopped) return;
+				stopDesktopControl = untrack(startNativeDesktopControl);
+			})
+			.catch((failure: unknown) => console.warn('this computer is not offering itself to internkim', failure));
+		return () => {
+			stopped = true;
+			stopDesktopControl();
+		};
 	});
 	$effect(() => {
 		if (!data.session?.authenticated) return;
@@ -107,44 +113,47 @@
 				},
 				(failure: unknown) => console.warn('this device was not asked about notifications', failure)
 			)
-			.then(() => askToUseThisComputerOnce(currentLocale.value))
+			.then(() => {
+				if (!isNativeShell()) return;
+				return import('$lib/native-shell/boot-native-shell').then(({ askNativeDesktopPermission }) =>
+					askNativeDesktopPermission(currentLocale.value)
+				);
+			})
 			.catch((failure: unknown) => console.warn('this computer was not asked whether internkim may use it', failure));
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
+		if (!isNativeShell()) return;
 		untrack(() => {
 			if (!signedInEmail || signedInEmail === widgetSuppliedEmail) return;
 			widgetSuppliedEmail = signedInEmail;
-			keepWidgetSupplied().catch((failure: unknown) =>
-				console.warn('the widget holds no key of its own', failure)
-			);
-			keepActivityTokensClaimed().catch((failure: unknown) =>
-				console.warn('the lock screen is not following attendance', failure)
-			);
-			catchTheLockScreenUp();
-			tellWhenTheWidgetCannotFollow();
+			void import('$lib/native-shell/boot-native-shell')
+				.then(({ syncNativeAttendanceWidgets }) => syncNativeAttendanceWidgets())
+				.catch((failure: unknown) => console.warn('the native attendance widgets could not start', failure));
 		});
 	});
 	onMount(markDocumentHydrated);
 	onMount(keepAppInVisualViewport);
-	onMount(openLinksLeavingTheAppInBrowser);
 	onMount(watchCentralBuzzIdentity);
-	onMount(keepBackGestureOffOnMainPages);
 	onMount(() => {
 		needsLegacyIdentity = !isSupabaseConfigured();
 		initializeLocale();
+		let cancelDeferredPicture = () => {};
 		if (data.session?.authenticated) {
-			keepMemberPicture(data.session.email).catch((failure: unknown) =>
-				console.warn('the member picture was not kept', failure)
-			);
+			const signedInEmail = data.session.email;
+			const syncPicture = () => {
+				void import('$lib/profile/keep-member-picture')
+					.then(({ keepMemberPicture }) => keepMemberPicture(signedInEmail))
+					.catch((failure: unknown) => console.warn('the member picture was not kept', failure));
+			};
+			if (typeof requestIdleCallback === 'function') {
+				const idleID = requestIdleCallback(syncPicture, { timeout: 3000 });
+				cancelDeferredPicture = () => cancelIdleCallback(idleID);
+			} else {
+				const timerID = setTimeout(syncPicture, 1500);
+				cancelDeferredPicture = () => clearTimeout(timerID);
+			}
 		}
-		let stopFollowingPageTheme = () => {};
-		keepShellStatusBarOnPageTheme().then(
-			(stop) => {
-				stopFollowingPageTheme = stop;
-			},
-			(failure: unknown) => console.warn('the shell status bar is not following the page theme', failure)
-		);
 
 		const notificationArrival = arrivalBeforeRefresh(
 			(path) => goto(path),
@@ -154,29 +163,25 @@
 				invalidateCentralBuzzIdentity();
 			}
 		);
-		const stopRevalidatingSession = revalidateOnReturn(window, document, notificationArrival.refresh);
+		const stopRevalidatingSession = revalidateOnReturn(window, document, notificationArrival.refresh, {
+			minimumAwayMs: 60_000
+		});
 		const stopFollowingNotifications = goWhereNotificationsPoint(notificationArrival.go);
-		let stopFollowingNativeNotifications = () => {};
-		goWhereNativeNotificationsPoint(notificationArrival.go).then(
-			(stop) => {
-				stopFollowingNativeNotifications = stop;
-			},
-			(failure: unknown) => console.warn('the shell is not following notification taps', failure)
-		);
-		keepNativeDeviceClaimed().catch((failure: unknown) =>
-			console.warn('this device is not claimed for push', failure)
-		);
-		let stopClearingReadConversations = () => {};
-		keepReadConversationsCleared().then(
-			(stop) => {
-				stopClearingReadConversations = stop;
-			},
-			(failure: unknown) => console.warn('the shell is not clearing conversations read elsewhere', failure)
-		);
+
+		let stopped = false;
+		let stopNativeShell = () => {};
+		if (isNativeShell()) {
+			void import('$lib/native-shell/boot-native-shell')
+				.then(({ bootNativeShellOnMount }) => {
+					if (stopped) return;
+					stopNativeShell = bootNativeShellOnMount(notificationArrival.go);
+				})
+				.catch((failure: unknown) => console.warn('the native shell could not start', failure));
+		}
 		return () => {
-			stopClearingReadConversations();
-			stopFollowingPageTheme();
-			stopFollowingNativeNotifications();
+			stopped = true;
+			cancelDeferredPicture();
+			stopNativeShell();
 			stopFollowingNotifications();
 			stopRevalidatingSession();
 		};
@@ -243,6 +248,11 @@
 	</EffectErrorBoundary>
 	{/key}
 {/snippet}
+
+<svelte:head>
+	<link rel="preload" as="font" type="font/woff2" href={regularLatinFont} crossorigin="anonymous" />
+	<link rel="preload" as="font" type="font/woff2" href={regularHangul0Font} crossorigin="anonymous" />
+</svelte:head>
 
 <svelte:window onkeydown={handleKeydown} onmessage={handleFrameShortcut} />
 

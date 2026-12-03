@@ -14,7 +14,13 @@ export type AppUpdater = {
 
 export const appUpdatePlatform = 'macos';
 
+export const appUpdaterPresenceMarker = '__INTERNKIM_APP_UPDATER__';
+
 export const appUpdateCheckMilliseconds = 6 * 60 * 60 * 1000;
+
+export function hasNativeAppUpdater(host: object | undefined = typeof window === 'undefined' ? undefined : window): boolean {
+	return host !== undefined && appUpdaterPresenceMarker in host;
+}
 
 export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 	let plugin: AppUpdatePlugin | null = null;
