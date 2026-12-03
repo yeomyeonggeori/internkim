@@ -364,7 +364,8 @@ function calendarReaderOf(context: RecordContext): CompanyCalendarReader {
 		caller: context.caller,
 		members: calendarMembersOfPeople(context.people),
 		timeZone: context.labels.timezone,
-		locale: context.locale
+		locale: context.locale,
+		leaveTypeNames: context.leaveTypeNames
 	};
 }
 

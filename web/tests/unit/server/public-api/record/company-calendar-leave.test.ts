@@ -220,4 +220,64 @@ describe('calendarEntryOfApprovedLeave', () => {
 		expect(event.id).toBe('leave:same-id');
 		expect(event.title).toBe('이샘플 · other');
 	});
+
+	test('titles a leave by the name of its leave type', () => {
+		const event = calendarEntryOfApprovedLeave(
+			{
+				id: 'leave-custom',
+				member_id: 'member-1',
+				kind: 'custom-17cd80aa',
+				days: 1,
+				status: 'approved',
+				starts_at: '2026-08-02T15:00:00.000Z',
+				ends_at: '2026-08-03T15:00:00.000Z'
+			},
+			members,
+			'Asia/Seoul',
+			'ko',
+			new Map([['custom-17cd80aa', '예비군']])
+		);
+
+		expect(event.title).toBe('이샘플 · 예비군');
+	});
+
+	test('localizes the name of a built-in leave type', () => {
+		const event = calendarEntryOfApprovedLeave(
+			{
+				id: 'leave-unpaid-en',
+				member_id: 'member-1',
+				kind: 'unpaid',
+				days: 1,
+				status: 'approved',
+				starts_at: '2026-08-02T15:00:00.000Z',
+				ends_at: '2026-08-03T15:00:00.000Z'
+			},
+			members,
+			'Asia/Seoul',
+			'en',
+			new Map([['unpaid', '무급휴가']])
+		);
+
+		expect(event.title.endsWith('Unpaid leave')).toBe(true);
+	});
+
+	test('keeps the stored kind when no leave type is named by it', () => {
+		const event = calendarEntryOfApprovedLeave(
+			{
+				id: 'leave-unknown-kind',
+				member_id: 'member-1',
+				kind: 'custom-unknown',
+				days: 1,
+				status: 'approved',
+				starts_at: '2026-08-02T15:00:00.000Z',
+				ends_at: '2026-08-03T15:00:00.000Z'
+			},
+			members,
+			'Asia/Seoul',
+			'ko',
+			new Map([['custom-17cd80aa', '예비군']])
+		);
+
+		expect(event.title).toBe('이샘플 · custom-unknown');
+	});
 });
