@@ -1,0 +1,212 @@
+import { ServerOfflineError } from '$lib/host-presence';
+import type { DraftMentions } from '$lib/messenger/mention-draft';
+import type { ChannelMessage, ChannelParticipant } from './channel-api';
+
+export type HeldDraft = {
+	channelID: string;
+	threadRootID?: string;
+	text: string;
+	mentions: DraftMentions;
+	sender: ChannelParticipant;
+	sentAt: string;
+};
+
+export type HeldMessage = HeldDraft & { id: string; scopeKey: string };
+
+export type StoredHeldMessage = HeldMessage & { hasFailed: boolean };
+
+export type HeldMessageStorage = {
+	read: (scopeKey: string) => StoredHeldMessage[];
+	add: (message: HeldMessage) => void;
+	remove: (scopeKey: string, messageID: string) => void;
+	markFailed: (scopeKey: string, messageID: string) => void;
+	forgetScope: (scopeKey: string) => void;
+};
+
+export type HeldMessageClaim = (scopeKey: string, work: () => Promise<void>) => Promise<void>;
+
+export type SettledHeldMessage = { message: HeldMessage; isDeliveredHere: boolean };
+
+type HeldEntry = { message: HeldMessage; isSending: boolean; deliveredSerial?: number };
+
+export type HeldMessages = ReturnType<typeof createHeldMessages>;
+
+function shownMessageOf(entry: HeldEntry): ChannelMessage {
+	const { message } = entry;
+	return {
+		id: message.id,
+		threadRootId: message.threadRootID,
+		sender: message.sender,
+		text: message.text,
+		sentAt: message.sentAt,
+		attachments: []
+	};
+}
+
+function withoutStatus(stored: StoredHeldMessage): HeldMessage {
+	const { hasFailed: _hasFailed, ...message } = stored;
+	return message;
+}
+
+export function createHeldMessages(options: {
+	deliver: (message: HeldMessage) => Promise<void>;
+	waitForCompanyApp: () => Promise<void>;
+	storage: HeldMessageStorage;
+	claim: HeldMessageClaim | undefined;
+	currentScopeKey: () => string;
+	newID: () => string;
+}) {
+	let entries = $state<HeldEntry[]>([]);
+	let failures = $state<HeldMessage[]>([]);
+	let deliveredSerial = $state(0);
+	let resending = Promise.resolve();
+	const knownScopeKeys = new Set<string>();
+	const settledListeners = new Set<(settled: SettledHeldMessage) => void>();
+
+	function entryOf(messageID: string): HeldEntry | undefined {
+		return entries.find((entry) => entry.message.id === messageID);
+	}
+
+	function isWaiting(messageID: string): boolean {
+		const entry = entryOf(messageID);
+		return entry !== undefined && entry.deliveredSerial === undefined;
+	}
+
+	function isStillStoredWaiting(message: HeldMessage): boolean {
+		return options.storage.read(message.scopeKey).some((stored) => stored.id === message.id && !stored.hasFailed);
+	}
+
+	function setSending(messageID: string, isSending: boolean): void {
+		entries = entries.map((entry) => (entry.message.id === messageID ? { ...entry, isSending } : entry));
+	}
+
+	function announce(settled: SettledHeldMessage): void {
+		for (const listener of settledListeners) listener(settled);
+	}
+
+	function markDelivered(message: HeldMessage): void {
+		options.storage.remove(message.scopeKey, message.id);
+		deliveredSerial += 1;
+		const serial = deliveredSerial;
+		entries = entries.map((entry) =>
+			entry.message.id === message.id ? { ...entry, isSending: false, deliveredSerial: serial } : entry
+		);
+		announce({ message, isDeliveredHere: true });
+	}
+
+	function markFailed(message: HeldMessage): void {
+		options.storage.markFailed(message.scopeKey, message.id);
+		entries = entries.filter((entry) => entry.message.id !== message.id);
+		failures = [...failures, message];
+	}
+
+	function dropTakenElsewhere(message: HeldMessage): void {
+		entries = entries.filter((entry) => entry.message.id !== message.id);
+		announce({ message, isDeliveredHere: false });
+	}
+
+	async function deliverClaimed(message: HeldMessage): Promise<boolean> {
+		if (!isWaiting(message.id)) return false;
+		if (!isStillStoredWaiting(message)) {
+			dropTakenElsewhere(message);
+			return false;
+		}
+		setSending(message.id, true);
+		try {
+			await options.deliver(message);
+		} catch (failure) {
+			if (failure instanceof ServerOfflineError) {
+				setSending(message.id, false);
+				return true;
+			}
+			markFailed(message);
+			return false;
+		}
+		markDelivered(message);
+		return false;
+	}
+
+	async function resendWhenCompanyAppIsBack(claim: HeldMessageClaim, message: HeldMessage): Promise<void> {
+		let isRefusedWhileOffline = true;
+		while (isRefusedWhileOffline && isWaiting(message.id)) {
+			await options.waitForCompanyApp();
+			if (!isWaiting(message.id) || message.scopeKey !== options.currentScopeKey()) return;
+			await claim(message.scopeKey, async () => {
+				isRefusedWhileOffline = await deliverClaimed(message);
+			});
+		}
+	}
+
+	function resendInOrder(claim: HeldMessageClaim, message: HeldMessage): void {
+		resending = resending
+			.then(() => resendWhenCompanyAppIsBack(claim, message))
+			.catch((failure: unknown) => console.warn('a held message could not be sent again', failure));
+	}
+
+	return {
+		hold(draft: HeldDraft): boolean {
+			const scopeKey = options.currentScopeKey();
+			const { claim } = options;
+			if (!scopeKey || !claim) return false;
+			const message: HeldMessage = { ...draft, id: options.newID(), scopeKey };
+			knownScopeKeys.add(scopeKey);
+			options.storage.add(message);
+			entries = [...entries, { message, isSending: false }];
+			resendInOrder(claim, message);
+			return true;
+		},
+		restore(scopeKey: string): void {
+			const { claim } = options;
+			if (!claim || !scopeKey || scopeKey !== options.currentScopeKey()) return;
+			knownScopeKeys.add(scopeKey);
+			const knownIDs = new Set([...entries.map((entry) => entry.message.id), ...failures.map((message) => message.id)]);
+			const stored = options.storage.read(scopeKey).filter((message) => message.scopeKey === scopeKey && !knownIDs.has(message.id));
+			const waiting = stored.filter((message) => !message.hasFailed).map(withoutStatus);
+			const failed = stored.filter((message) => message.hasFailed).map(withoutStatus);
+			if (failed.length > 0) failures = [...failures, ...failed];
+			if (waiting.length === 0) return;
+			entries = [...entries, ...waiting.map((message) => ({ message, isSending: false }))];
+			for (const message of waiting) resendInOrder(claim, message);
+		},
+		messagesIn(channelID: string | undefined): ChannelMessage[] {
+			return entries.filter((entry) => entry.message.channelID === channelID).map(shownMessageOf);
+		},
+		isHeld(messageID: string): boolean {
+			return isWaiting(messageID);
+		},
+		isSending(messageID: string): boolean {
+			return entryOf(messageID)?.isSending === true;
+		},
+		discard(messageID: string): void {
+			const discarded = entryOf(messageID);
+			if (!discarded || discarded.isSending) return;
+			entries = entries.filter((entry) => entry.message.id !== messageID);
+			options.storage.remove(discarded.message.scopeKey, messageID);
+		},
+		onSettled(listener: (settled: SettledHeldMessage) => void): () => void {
+			settledListeners.add(listener);
+			return () => {
+				settledListeners.delete(listener);
+			};
+		},
+		deliveredSoFar(): number {
+			return deliveredSerial;
+		},
+		forgetDeliveredThrough(serialSeen: number): void {
+			entries = entries.filter((entry) => entry.deliveredSerial === undefined || entry.deliveredSerial > serialSeen);
+		},
+		takeFailuresIn(channelID: string | undefined): HeldMessage[] {
+			const taken = failures.filter((message) => message.channelID === channelID);
+			if (taken.length === 0) return [];
+			failures = failures.filter((message) => message.channelID !== channelID);
+			for (const message of taken) options.storage.remove(message.scopeKey, message.id);
+			return taken;
+		},
+		forgetAll(): void {
+			entries = [];
+			failures = [];
+			for (const scopeKey of knownScopeKeys) options.storage.forgetScope(scopeKey);
+			knownScopeKeys.clear();
+		}
+	};
+}

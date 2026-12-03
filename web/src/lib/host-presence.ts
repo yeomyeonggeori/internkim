@@ -5,6 +5,13 @@ export class HostUnreachableError extends Error {
 	}
 }
 
+export class ServerOfflineError extends HostUnreachableError {
+	constructor() {
+		super();
+		this.name = 'ServerOfflineError';
+	}
+}
+
 export const presenceTimeoutMilliseconds = 5_000;
 
 export function isServerOfflineAnswer(answer: { status: number; body: unknown }): boolean {

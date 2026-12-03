@@ -14,6 +14,7 @@
 	import ChannelVideoPlayer from './channel-video-player.svelte';
 	import ChannelLinkPreview from './channel-link-preview.svelte';
 	import FailedMessageActions from './failed-message-actions.svelte';
+	import HeldMessageNotice from './held-message-notice.svelte';
 	import ChoiceCard from './choice-card.svelte';
 	import {
 		choiceCardOf,
@@ -24,6 +25,8 @@
 	} from './choice-card';
 	import { toast } from 'svelte-sonner';
 	import { createOutgoingMessages } from './outgoing-messages.svelte';
+	import { heldMessages } from './device-held-messages';
+	import type { SettledHeldMessage } from './held-messages.svelte';
 	import MessageReactions from './message-reactions.svelte';
 	import MessageRow from './message-row.svelte';
 	import LiveWorkBubble from './live-work-bubble.svelte';
@@ -267,6 +270,7 @@
 				entry.threadRootID,
 				entry.draft.mentions
 			),
+		hold: heldMessages.hold,
 		afterDelivered: async (entry) => {
 			if (entry.channelID !== channelId) {
 				if (entry.channelID) {
@@ -277,12 +281,26 @@
 				}
 				return;
 			}
-			if (!entry.threadRootID) agentWorkingSince = isWithTheAgent ? Date.now() : null;
-			await loadConversation();
+			await afterSent(entry.threadRootID);
 		}
 	});
 
-	const shownMessages = $derived([...messages, ...outgoing.messagesIn(channelId)]);
+	async function afterSent(threadRootID: string | undefined) {
+		if (!threadRootID) agentWorkingSince = isWithTheAgent ? Date.now() : null;
+		await loadConversation();
+	}
+
+	function followHeldMessage({ message, isDeliveredHere }: SettledHeldMessage): void {
+		if (message.channelID !== channelId) return;
+		if (isDeliveredHere) void afterSent(message.threadRootID);
+		else void loadConversation();
+	}
+
+	const shownMessages = $derived([...messages, ...heldMessages.messagesIn(channelId), ...outgoing.messagesIn(channelId)]);
+
+	$effect(() => {
+		for (const failure of heldMessages.takeFailuresIn(channelId)) untrack(() => outgoing.adoptFailed(failure));
+	});
 
 	const repliesByRoot = $derived(threadRepliesByRoot(shownMessages));
 
@@ -344,6 +362,7 @@
 		let messageCacheGeneration = channelMessageCacheGeneration();
 		const readSequence = ++nextReadSequence;
 		const deliveredBeforeReading = outgoing.deliveredSoFar();
+		const heldDeliveredBeforeReading = heldMessages.deliveredSoFar();
 		let scope: Awaited<ReturnType<typeof messengerCacheScope>> | undefined;
 		try {
 			scope = await messengerCacheScope();
@@ -377,6 +396,7 @@
 				}
 			}
 			outgoing.forgetDeliveredThrough(deliveredBeforeReading, requestedChannelID);
+			heldMessages.forgetDeliveredThrough(heldDeliveredBeforeReading);
 			loadFailed = false;
 		} catch {
 			if ((!scope || isCurrentMessengerScope(scope)) &&
@@ -755,6 +775,7 @@
 
 	let stopListeningForArrivals = () => {};
 	let stopFollowingCacheScope = () => {};
+	let stopFollowingHeldMessages = () => {};
 
 	onMount(async () => {
 		stopFollowingCacheScope = onMessengerCacheReset(() => {
@@ -786,6 +807,7 @@
 		});
 		customEmoji.load();
 		if (isSupabaseConfigured()) stopListeningForArrivals = onCompanyEvent(hearCompanyEvent);
+		stopFollowingHeldMessages = heldMessages.onSettled(followHeldMessage);
 		await loadCurrentUser();
 		scheduleRefresh();
 	});
@@ -807,6 +829,7 @@
 		channelGeneration += 1;
 		stopFollowingCacheScope();
 		stopListeningForArrivals();
+		stopFollowingHeldMessages();
 		clearTimeout(refreshTimer);
 	});
 </script>
@@ -988,6 +1011,7 @@
 {#snippet messageRow(message: ChannelMessage, startsGroup: boolean, isInTimeline: boolean)}
 	{@const replyChip = isInTimeline ? message.thread : undefined}
 	{@const isUnsent = outgoing.hasFailed(message.id)}
+	{@const isWaitingToSend = heldMessages.isHeld(message.id)}
 	{@const pictures = messagePicturesOf(openableAttachments(message.attachments ?? [], openableAddressOf))}
 	<MessageRow
 		{message}
@@ -999,7 +1023,7 @@
 		canDelete={isMine(message) || canModerate}
 		canEdit={canEditMessage(message, isMine(message))}
 		isSettled={!message.id.startsWith('pending-')}
-		hasFooter={replyChip !== undefined || isUnsent || (message.reactions ?? []).length > 0}
+		hasFooter={replyChip !== undefined || isUnsent || isWaitingToSend || (message.reactions ?? []).length > 0}
 		copyable={whatToCopy(
 			messageTextBeside(
 				message.text,
@@ -1026,6 +1050,7 @@
 		{#snippet footer({ openPicker })}
 			{#if (message.reactions ?? []).length > 0}{@render ownReactions(message, openPicker)}{/if}
 			{#if replyChip}{@render threadChip(message, replyChip)}{/if}
+			{#if isWaitingToSend}<HeldMessageNotice canDiscard={!heldMessages.isSending(message.id)} onDiscard={() => heldMessages.discard(message.id)} />{/if}
 			{#if isUnsent}
 				<FailedMessageActions
 					isTooLarge={outgoing.isTooLarge(message.id)}

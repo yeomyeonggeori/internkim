@@ -211,12 +211,13 @@ export class CompanyConnectionObject {
 		return true;
 	}
 
-	private acceptConnectedServer(request: Request): Response {
+	private async acceptConnectedServer(request: Request): Promise<Response> {
 		this.retireCurrentHost('another server connected');
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [hostTag]);
 		const supports = supportedCapabilitiesOf(request.headers);
 		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false, supports } satisfies HostAttachment);
+		this.deliver(JSON.stringify(await this.presence()));
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
