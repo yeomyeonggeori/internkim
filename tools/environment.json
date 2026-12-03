@@ -120,6 +120,10 @@
     "process": "host",
     "description": "the host's own Postgres connection string, which internkim install writes to the host's environment file; the host's prepare script refuses to run without it, and tools/render-company-runtime renders it into the runtime document"
   },
+  "DO_LOCATION_HINT": {
+    "process": "connection-gateway worker",
+    "description": "the Durable Object location hint each company's connection object is placed with (wnam, enam, sam, weur, eeur, apac, oc, afr or me); unset or unrecognised means apac"
+  },
   "DEV": {
     "process": "docs site",
     "description": "Vite's own build-mode flag (import.meta.env.DEV, true outside a production build), not a deployment setting"
