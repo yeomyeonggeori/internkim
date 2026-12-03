@@ -1844,7 +1844,6 @@
     "stamp_task_update",
     "sync_member_email_from_user",
     "validate_attendance_correction",
-    "validate_attendance_update_order",
     "withdraw_member_on_user_deleted"
   ],
   "edgeFunctions": [

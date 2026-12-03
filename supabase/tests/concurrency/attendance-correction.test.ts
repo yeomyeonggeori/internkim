@@ -117,7 +117,7 @@ describe('attendance correction', () => {
 			await holder`commit`;
 
 			expect(isChallengerWaiting).toBe(true);
-			expect(await challengeRefusal).toBe('attendance correction cannot reorder events');
+			expect(await challengeRefusal).toBe('cannot clock out without being clocked in');
 			expect(await recordedLocalTimes()).toEqual(['2026-08-10 09:50', '2026-08-10 10:00']);
 		} finally {
 			await holder.close();
