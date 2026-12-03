@@ -813,9 +813,19 @@ url="$(sed -n 's/^DATABASE_URL=//p' %(path)s 2>/dev/null | head -1)"
 psql "$url" -tAc "select encode(id, 'hex') from events where kind = 9 and encode(id, 'hex') in (%(identifiers)s)"
 """
 
+RIG_TOOLS_COMMAND = r"""
+export DEBIAN_FRONTEND=noninteractive
+for attempt in 1 2 3; do
+  command -v ip >/dev/null && command -v tc >/dev/null && exit 0
+  apt-get update -qq && apt-get install -y -qq --no-install-recommends iproute2 >/dev/null
+  sleep $((attempt * 3))
+done
+command -v ip && command -v tc
+"""
+
 STORE_LINK_LIMIT_COMMAND = r"""
 set -e
-command -v tc >/dev/null || { export DEBIAN_FRONTEND=noninteractive; apt-get install -y iproute2 >/dev/null; }
+command -v tc
 device="$(ip route show default | awk '{ print $5; exit }')"
 tc qdisc del dev "$device" root 2>/dev/null || true
 tc qdisc del dev "$device" ingress 2>/dev/null || true
