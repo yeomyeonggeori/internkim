@@ -16,3 +16,9 @@ export function leaveOpenedThreadThroughHistory(): boolean {
 	history.back();
 	return true;
 }
+
+export function forgetOpenedThreadInHistory(): void {
+	if (typeof window === 'undefined' || threadRootIDInHistory() === undefined) return;
+	const { openThreadRootID: _, ...rest } = page.state;
+	replaceState('', rest);
+}

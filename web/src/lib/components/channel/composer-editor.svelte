@@ -8,6 +8,7 @@
 	import Link from '@tiptap/extension-link';
 	import { MarkdownManager } from '@tiptap/markdown';
 	import type { Slice } from '@tiptap/pm/model';
+	import { EditorState } from '@tiptap/pm/state';
 	import type { EditorView } from '@tiptap/pm/view';
 	import { onDestroy, onMount } from 'svelte';
 	import {
@@ -88,6 +89,18 @@
 
 	export function clearFormatting(): void {
 		editor?.chain().focus().unsetAllMarks().clearNodes().run();
+	}
+
+	export function reset(): void {
+		emittedValue = '';
+		value = '';
+		activeFormats = [];
+		if (!editor) return;
+		const freshState = EditorState.create({
+			schema: editor.state.schema,
+			plugins: editor.state.plugins
+		});
+		editor.view.updateState(freshState);
 	}
 
 	export function format(chosen: ComposerFormat, askLinkAddress: () => string | null): void {

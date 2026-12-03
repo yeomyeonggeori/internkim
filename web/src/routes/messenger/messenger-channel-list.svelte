@@ -31,6 +31,8 @@
 	import { ChannelListReorder, type ChannelListSection } from './channel-list-reorder.svelte';
 	import { reorderRowProps, slideRowsOnReorder } from './reorder-slide.svelte';
 	import { PointerHeldOrder } from './pointer-held-order.svelte';
+	import { cancelChannelPrefetch, scheduleChannelPrefetch } from '$lib/messenger/channel-intent-prefetch';
+	import { onDestroy } from 'svelte';
 
 	let {
 		activeID,
@@ -114,6 +116,10 @@
 		const notice = channelOrder.isPinned(conversation.id) ? text.unpinConversationFailed : text.pinConversationFailed;
 		noticeWhenChannelOrderFails(channelOrder.switchPinned(conversation.id), notice);
 	}
+
+	onDestroy(() => {
+		cancelChannelPrefetch();
+	});
 </script>
 
 {#snippet channelRow(channel: ChannelSummary, section: ChannelListSection)}
@@ -134,7 +140,14 @@
 		itemProps={reorder.rowProps(section, channel.id)}
 		holdMoves={reorder.holdMoves(section, channel.id)}
 	>
-		<Sidebar.MenuButton isActive={shownActiveID === channel.id} onclick={() => selectChannel(channel.id)}>
+		<Sidebar.MenuButton
+			isActive={shownActiveID === channel.id}
+			onclick={() => selectChannel(channel.id)}
+			onpointerenter={() => scheduleChannelPrefetch(channel.id, activeID)}
+			onpointerleave={() => cancelChannelPrefetch(channel.id)}
+			onfocus={() => scheduleChannelPrefetch(channel.id, activeID)}
+			onblur={() => cancelChannelPrefetch(channel.id)}
+		>
 			{#if channel.isPrivate}<LockIcon />{:else}<HashIcon />{/if}
 			<span class={conversationNameClass(channel.unread, muted.has(channel.id), shownActiveID === channel.id)}>{channel.name}</span>
 		</Sidebar.MenuButton>
@@ -276,6 +289,10 @@
 							<Sidebar.MenuButton
 								isActive={shownActiveID === conversation.id}
 								onclick={() => selectChannel(conversation.id)}
+								onpointerenter={() => scheduleChannelPrefetch(conversation.id, activeID)}
+								onpointerleave={() => cancelChannelPrefetch(conversation.id)}
+								onfocus={() => scheduleChannelPrefetch(conversation.id, activeID)}
+								onblur={() => cancelChannelPrefetch(conversation.id)}
 							>
 								<PersonAvatar
 									name={conversation.name}

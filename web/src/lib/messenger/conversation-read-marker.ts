@@ -2,6 +2,37 @@ export type ReadThrough = (conversationID: string, messageID: string, threadRoot
 
 export type ReadMarker = (conversationID: string, messageID: string, threadRootID?: string) => Promise<boolean>;
 
+export type ReadThroughTarget = {
+	messageID: string;
+	threadRootID?: string;
+};
+
+export function readThroughTarget(options: {
+	activeChannelID: string | undefined;
+	messagesChannelID: string | undefined;
+	isPageVisible: boolean;
+	isSuppressed: boolean;
+	isAwayFromLatest: boolean;
+	latestMessageID: string | undefined;
+	threadChannelID?: string | undefined;
+	threadRootID?: string | undefined;
+}): ReadThroughTarget | null {
+	if (
+		!options.isPageVisible ||
+		options.isSuppressed ||
+		options.isAwayFromLatest ||
+		!options.latestMessageID ||
+		options.messagesChannelID !== options.activeChannelID
+	) {
+		return null;
+	}
+	if (options.threadRootID !== undefined) {
+		if (options.threadChannelID !== options.activeChannelID) return null;
+		return { messageID: options.latestMessageID, threadRootID: options.threadRootID };
+	}
+	return { messageID: options.latestMessageID };
+}
+
 export function createReadMarker(mark: ReadThrough): ReadMarker {
 	const markedThrough = new Map<string, string>();
 	return async (conversationID, messageID, threadRootID) => {

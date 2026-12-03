@@ -560,15 +560,30 @@
 
 	const markRead = createReadMarker(markReadThrough);
 
+	function markConversationUnreadCleared(conversationID: string): void {
+		const target = conversations.find((conversation) => conversation.id === conversationID);
+		if (!target) return;
+		if (target.unread?.status === 'exact' && target.unread.value === 0) return;
+		conversations = conversations.map((conversation) =>
+			conversation.id === conversationID
+				? { ...conversation, unread: { status: 'exact', value: 0 } }
+				: conversation
+		);
+	}
+
 	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
 		if (!conversationID || !isSupabaseConfigured()) return;
+		if (!threadRootID) markConversationUnreadCleared(conversationID);
 		markRead(conversationID, messageID, threadRootID)
 			.then((isNewlyRead) => {
 				if (!isNewlyRead) return;
-				rereadConversationList();
+				if (!threadRootID) markConversationUnreadCleared(conversationID);
 				inbox.showReadThrough(conversationID, threadRootID);
 			})
-			.catch((failure: unknown) => console.warn('the messenger did not record how far this conversation was read', failure));
+			.catch((failure: unknown) => {
+				console.warn('the messenger did not record how far this conversation was read', failure);
+				rereadConversationList();
+			});
 	}
 
 	function rereadConversationList(): void {
@@ -837,11 +852,13 @@
 				{:else if !hasLoadedConversations && conversationError}
 					<div class="grid flex-1 place-content-center gap-3 p-6"><p role="alert" class="text-sm text-destructive">{conversationError}</p><Button variant="outline" onclick={() => refreshConversations('the channel list did not refresh')}>{text.retry}</Button></div>
 				{:else}
-				{#key `${cacheGeneration}:${reconnectGeneration}:${activeID}`}
+				{#key `${cacheGeneration}:${reconnectGeneration}`}
 					<Channel
 						bind:this={channelView}
 						bind:isThreadOpen
 						channelId={activeID}
+						currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
+						currentUserImage={page.data.session?.authenticated ? page.data.session.image : ''}
 						participants={mentionPeopleOf(activeConversation)}
 						isGroup={activeConversation?.kind === 'group'}
 						isOfflineNoticeShown={isCompanyComputerOffline}
@@ -849,7 +866,12 @@
 						canModerate={activeConversation?.myRole === 'owner' || activeConversation?.myRole === 'admin'}
 						isWithTheAgent={activeConversation?.isWithTheAgent === true}
 						threadLayout={isInboxOpen || isMobile.current ? 'focus' : 'sheet'}
-						onReadThrough={isChannelCoveredByInbox || revealsUnderway > 0 ? undefined : (messageID, threadRootID) => readThrough(activeID, messageID, threadRootID)}
+						onReadThrough={isChannelCoveredByInbox || revealsUnderway > 0
+							? undefined
+							: (messageID, threadRootID, readChannelID) => {
+									if (readChannelID !== undefined && readChannelID !== activeID) return;
+									readThrough(activeID, messageID, threadRootID);
+								}}
 					/>
 				{/key}
 				{/if}

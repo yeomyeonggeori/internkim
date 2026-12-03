@@ -18,6 +18,7 @@
 	import { defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridWeekLayout, type CalendarGridEvent, type CalendarGridWeekLayout } from './calendar-grid-layout';
 	import { calendarMonthDayRows, calendarMonthVisibleLaneCount, isCalendarMonthSpanVisible } from './calendar-month-day-rows';
+	import { measureVisibleWeekElements, type VisibleMonthWeeksMeasurement } from './calendar-month-visible-weeks';
 
 	type CalendarMonthViewProps = {
 		visibleDate: Date;
@@ -53,14 +54,16 @@
 		visibleRangeChanged = () => {}
 	}: CalendarMonthViewProps = $props();
 
-	const weeksBeforeVisibleDate = 26;
-	const weeksAfterVisibleDate = 26;
+	const weeksBeforeVisibleDate = 12;
+	const weeksAfterVisibleDate = 12;
+	const windowBufferWeeks = 15;
 	const monthEventRowHeightPixels = 18;
 	const monthEventRowGapPixels = 1;
 	const monthEventLaneHeightPixels = monthEventRowHeightPixels + monthEventRowGapPixels;
 	const scrollOverlayHideDelayMilliseconds = 700;
-	const windowExtendWeeks = 26;
-	const windowExtendMarginPixels = 1200;
+	const windowExtendMarginPixels = 450;
+	const windowExtendImmediateMarginPixels = 80;
+	const windowExtendIdleDelayMilliseconds = 120;
 	const longPressMilliseconds = 450;
 	const rangeDragThresholdPixels = 6;
 
@@ -70,6 +73,8 @@
 	let isScrollingToWeek = false;
 	let selfReportedMonthKey = '';
 	let scrollFrame: number | null = null;
+	let extendReleaseFrame: number | null = null;
+	let windowExtendTimer: number | null = null;
 	let scrollOverlayTimer: number | null = null;
 	let isExtendingWindow = false;
 	let rangeStartDateKey = $state('');
@@ -88,6 +93,19 @@
 		new Map<string, CalendarGridWeekLayout>(weeks.map((week) => [week.startDateKey, calendarGridWeekLayout(week, events)]))
 	);
 	const weekMonths = $derived(new Map<string, Date>(weeks.map((week) => [week.startDateKey, calendarGridDominantMonth(week)])));
+	const holidayDateKeys = $derived.by(() => {
+		const keys = new Set<string>();
+		for (const event of events) {
+			if (!event.readOnly) continue;
+			let cursor = new Date(event.start.getFullYear(), event.start.getMonth(), event.start.getDate());
+			const endMs = event.end.getTime();
+			while (cursor.getTime() < endMs) {
+				keys.add(calendarGridDateKey(cursor));
+				cursor = addCalendarGridDays(cursor, 1);
+			}
+		}
+		return keys;
+	});
 	const weekdayLabels = $derived(
 		Array.from({ length: 7 }, (_, weekdayIndex) =>
 			new Date(2026, 2, 1 + weekdayIndex).toLocaleDateString(localeCode, { weekday: 'short' })
@@ -114,13 +132,26 @@
 		const visibleWeekStartKey = calendarGridDateKey(calendarGridMonthAnchorWeekStart(visibleDate));
 		if (visibleWeekStartKey === anchorWeekStartKey) return;
 		anchorWeekStartKey = visibleWeekStartKey;
-		if (!weeks.some((week) => week.startDateKey === visibleWeekStartKey)) windowAnchorDateKey = requestedMonthKey;
+		if (!weeks.some((week) => week.startDateKey === visibleWeekStartKey)) {
+			windowAnchorDateKey = requestedMonthKey;
+			weeksBeforeAnchor = weeksBeforeVisibleDate;
+			weeksAfterAnchor = weeksAfterVisibleDate;
+		}
 		scrollWeekIntoView(visibleWeekStartKey);
 	});
 
 	$effect(() => {
 		return () => {
 			if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
+			if (extendReleaseFrame !== null) {
+				cancelAnimationFrame(extendReleaseFrame);
+				extendReleaseFrame = null;
+				isScrollingToWeek = false;
+			}
+			if (windowExtendTimer !== null) {
+				clearTimeout(windowExtendTimer);
+				windowExtendTimer = null;
+			}
 			if (scrollOverlayTimer !== null) clearTimeout(scrollOverlayTimer);
 			if (longPressTimer !== null) clearTimeout(longPressTimer);
 		};
@@ -132,21 +163,26 @@
 		return () => observer.disconnect();
 	});
 
-	function reportVisibleRange(): void {
-		if (!scrollElement) return;
-		const viewport = scrollElement.getBoundingClientRect();
-		const visibleWeeks = Array.from(scrollElement.querySelectorAll<HTMLElement>('[data-week-start]')).filter(element => {
-			const rectangle = element.getBoundingClientRect();
-			return rectangle.bottom > viewport.top && rectangle.top < viewport.bottom;
-		});
-		const first = visibleWeeks[0]?.dataset.weekStart;
-		const last = visibleWeeks.at(-1)?.dataset.weekStart;
+	function emitVisibleRange(measurement: VisibleMonthWeeksMeasurement): void {
+		const { firstVisibleKey: first, lastVisibleKey: last } = measurement;
 		if (!first || !last || `${first}|${last}` === reportedVisibleRange) return;
 		reportedVisibleRange = `${first}|${last}`;
 		visibleRangeChanged({ start: calendarGridDateFromKey(first), end: addCalendarGridDays(calendarGridDateFromKey(last), 7) });
 	}
 
+	function reportVisibleRange(): void {
+		if (!scrollElement) return;
+		emitVisibleRange(measureVisibleWeekElements(scrollElement));
+	}
+
+	function cancelScheduledWindowExtend(): void {
+		if (windowExtendTimer === null) return;
+		clearTimeout(windowExtendTimer);
+		windowExtendTimer = null;
+	}
+
 	function scrollWeekIntoView(weekStartKey: string, attempt = 0): void {
+		cancelScheduledWindowExtend();
 		requestAnimationFrame(() => {
 			const weekElement = scrollElement?.querySelector<HTMLElement>(`[data-week-start="${weekStartKey}"]`);
 			if (!weekElement || !scrollElement) {
@@ -162,41 +198,88 @@
 		});
 	}
 
+	function scheduleWindowExtend(): void {
+		if (!scrollElement || isExtendingWindow || isScrollingToWeek) return;
+		const distanceToTop = scrollElement.scrollTop;
+		const distanceToBottom = scrollElement.scrollHeight - scrollElement.scrollTop - scrollElement.clientHeight;
+		if (distanceToTop > windowExtendMarginPixels && distanceToBottom > windowExtendMarginPixels) {
+			cancelScheduledWindowExtend();
+			return;
+		}
+		if (distanceToTop <= windowExtendImmediateMarginPixels || distanceToBottom <= windowExtendImmediateMarginPixels) {
+			cancelScheduledWindowExtend();
+			void extendWindowNearEdges();
+			return;
+		}
+		cancelScheduledWindowExtend();
+		windowExtendTimer = window.setTimeout(() => {
+			windowExtendTimer = null;
+			void extendWindowNearEdges();
+		}, windowExtendIdleDelayMilliseconds);
+	}
+
 	function handleScroll(): void {
 		if (isScrollingToWeek || scrollFrame !== null) return;
 		scrollFrame = requestAnimationFrame(() => {
 			scrollFrame = null;
 			updateVisibleWeek();
-			void extendWindowNearEdges();
+			scheduleWindowExtend();
 		});
 	}
 
 	async function extendWindowNearEdges(): Promise<void> {
-		if (!scrollElement || isExtendingWindow) return;
+		if (!scrollElement || isExtendingWindow || isScrollingToWeek) return;
 		const distanceToTop = scrollElement.scrollTop;
 		const distanceToBottom = scrollElement.scrollHeight - scrollElement.scrollTop - scrollElement.clientHeight;
-		if (distanceToTop > windowExtendMarginPixels && distanceToBottom > windowExtendMarginPixels) return;
-		isExtendingWindow = true;
 		const isNearTop = distanceToTop <= windowExtendMarginPixels;
-		const scrollHeightBefore = scrollElement.scrollHeight;
-		if (isNearTop) weeksBeforeAnchor += windowExtendWeeks;
-		else weeksAfterAnchor += windowExtendWeeks;
-		await tick();
-		if (scrollElement && isNearTop) scrollElement.scrollTop += scrollElement.scrollHeight - scrollHeightBefore;
-		isExtendingWindow = false;
+		const isNearBottom = distanceToBottom <= windowExtendMarginPixels;
+		if (!isNearTop && !isNearBottom) return;
+		const referenceKey = anchorWeekStartKey || (isNearTop ? weeks[0]?.startDateKey : weeks.at(-1)?.startDateKey) || '';
+		if (!referenceKey) return;
+		const referenceElement = scrollElement.querySelector<HTMLElement>(`[data-week-start="${referenceKey}"]`);
+		const referenceTopBefore = referenceElement ? referenceElement.getBoundingClientRect().top : null;
+		isExtendingWindow = true;
+		try {
+			if (
+				referenceKey === windowAnchorDateKey &&
+				weeksBeforeAnchor >= windowBufferWeeks &&
+				weeksAfterAnchor >= windowBufferWeeks
+			) {
+				if (isNearTop) weeksBeforeAnchor += weeksBeforeVisibleDate;
+				if (isNearBottom) weeksAfterAnchor += weeksAfterVisibleDate;
+			} else {
+				windowAnchorDateKey = referenceKey;
+				weeksBeforeAnchor = windowBufferWeeks;
+				weeksAfterAnchor = windowBufferWeeks;
+			}
+			await tick();
+			if (scrollElement && referenceTopBefore !== null) {
+				const referenceAfter = scrollElement.querySelector<HTMLElement>(`[data-week-start="${referenceKey}"]`);
+				if (referenceAfter) {
+					const delta = referenceAfter.getBoundingClientRect().top - referenceTopBefore;
+					if (delta !== 0) {
+						isScrollingToWeek = true;
+						scrollElement.scrollTop += delta;
+						await new Promise<void>((resolve) => {
+							extendReleaseFrame = requestAnimationFrame(() => {
+								extendReleaseFrame = null;
+								isScrollingToWeek = false;
+								resolve();
+							});
+						});
+					}
+				}
+			}
+		} finally {
+			isExtendingWindow = false;
+		}
 	}
 
 	function updateVisibleWeek(): void {
 		if (!scrollElement) return;
-		reportVisibleRange();
-		const scrollTop = scrollElement.getBoundingClientRect().top;
-		const weekElements = scrollElement.querySelectorAll<HTMLElement>('[data-week-start]');
-		let topWeekStartKey = '';
-		for (const weekElement of weekElements) {
-			if (weekElement.getBoundingClientRect().bottom <= scrollTop + 8) continue;
-			topWeekStartKey = weekElement.dataset.weekStart ?? '';
-			break;
-		}
+		const measurement = measureVisibleWeekElements(scrollElement);
+		emitVisibleRange(measurement);
+		const { topWeekStartKey } = measurement;
 		if (!topWeekStartKey || topWeekStartKey === anchorWeekStartKey) return;
 		anchorWeekStartKey = topWeekStartKey;
 		const month = weekMonths.get(topWeekStartKey);
@@ -224,9 +307,7 @@
 	}
 
 	function isHoliday(day: Date): boolean {
-		const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-		const dayEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
-		return events.some((event) => event.readOnly && event.start < dayEnd && event.end > dayStart);
+		return holidayDateKeys.has(calendarGridDateKey(day));
 	}
 
 	function monthStartDayInWeek(week: CalendarGridWeek): Date | undefined {
@@ -325,7 +406,7 @@
 		onpointermove={handlePointerMove}
 		onpointerup={handlePointerUp}
 		onpointercancel={clearRangeSelection}
-		onpointerleave={clearRangeSelection} class="no-scrollbar min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain select-none">
+		onpointerleave={clearRangeSelection} class="no-scrollbar relative min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain select-none">
 		{#each weeks as week (week.startDateKey)}
 			{@const layout = weekLayouts.get(week.startDateKey) ?? { spans: [], timedEntries: [], laneCount: 0 }}
 			{@const monthStartDay = monthStartDayInWeek(week)}

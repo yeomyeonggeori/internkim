@@ -1,4 +1,7 @@
+import { createTTLFetchMemo } from '$lib/cache/scoped-cache';
+import { companySlugOf } from '$lib/company-path';
 import { invokeTool } from '$lib/public-api-call';
+import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 
 export type CompanyWorkLocation = { name: string; color: string | null };
 
@@ -23,14 +26,58 @@ export type CompanySettingsChange = {
 	creditUsageLimit?: number;
 };
 
-export function companySettings(): Promise<CompanySettings> {
-	return invokeTool<CompanySettings>('company_settings_get', {});
+const timeZoneCacheTTLMs = 5 * 60 * 1000;
+
+export function activeCompanyScope(): string {
+	if (typeof window === 'undefined') return '';
+	const pathname = typeof window.location?.pathname === 'string' ? window.location.pathname : '';
+	const slug = companySlugOf(pathname);
+	const origin = typeof window.location?.origin === 'string' ? window.location.origin : '';
+	return slug ? `${origin}/${slug}` : origin || 'default';
 }
 
-export function saveCompanySettings(change: CompanySettingsChange): Promise<CompanySettings> {
-	return invokeTool<CompanySettings>('company_settings_update', change);
+const timeZoneMemo = createTTLFetchMemo<string>({
+	ttlMs: timeZoneCacheTTLMs,
+	maxScopes: 4
+});
+let timeZoneGeneration = 0;
+
+function rememberTimeZone(scope: string, timeZone: string, generation: number): void {
+	if (!scope || !timeZone || generation !== timeZoneGeneration || scope !== activeCompanyScope()) return;
+	timeZoneMemo.prime(scope, timeZone);
+}
+
+export function invalidateCompanyTimeZoneCache(): void {
+	timeZoneGeneration += 1;
+	timeZoneMemo.invalidate();
+}
+
+registerSignOutCleanup(() => {
+	timeZoneGeneration += 1;
+});
+
+export async function companySettings(): Promise<CompanySettings> {
+	const scope = activeCompanyScope();
+	const generation = timeZoneGeneration;
+	const settings = await invokeTool<CompanySettings>('company_settings_get', {});
+	rememberTimeZone(scope, settings.timeZone, generation);
+	return settings;
+}
+
+export async function saveCompanySettings(change: CompanySettingsChange): Promise<CompanySettings> {
+	const scope = activeCompanyScope();
+	timeZoneGeneration += 1;
+	timeZoneMemo.invalidate(scope || undefined);
+	const generation = timeZoneGeneration;
+	const saved = await invokeTool<CompanySettings>('company_settings_update', change);
+	rememberTimeZone(scope, saved.timeZone, generation);
+	return saved;
 }
 
 export async function companyTimeZone(): Promise<string> {
-	return (await invokeTool<CompanySettings>('company_settings_get', { includeProfileImage: false })).timeZone;
+	const scope = activeCompanyScope();
+	return timeZoneMemo.getOrLoad(scope, async () => {
+		const settings = await invokeTool<CompanySettings>('company_settings_get', { includeProfileImage: false });
+		return settings.timeZone;
+	});
 }

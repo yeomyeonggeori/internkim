@@ -109,7 +109,7 @@
 		{@attach hasPreview && attachment.source ? previewsWhenSeen() : undefined}
 	>
 		{#if thumbnail?.kind === 'page'}
-			<img src={thumbnail.address} alt="" class="h-full w-full bg-white object-cover object-top" />
+			<img src={thumbnail.address} alt="" loading="lazy" decoding="async" class="h-full w-full bg-white object-cover object-top" />
 		{:else if thumbnail?.kind === 'sheet'}
 			<div aria-hidden="true" class="bg-background pointer-events-none absolute inset-0 overflow-hidden">
 				<div style="zoom: 0.55"><SheetGridTable grid={thumbnail.grid} /></div>
