@@ -10,15 +10,38 @@ import {
 	type LeaveKind
 } from './leave';
 import { peopleOfCompany, peopleOfCompanyByIDs, type RecordPerson } from './people';
+import { teamsOfCompany, type RecordTeam } from './teams';
 import type { TaskLabelDecider } from './task-labels';
 import { refusalOfPostgresError } from '../refusal';
+
+export type StoredWorkLocation = { name: string; color?: string };
+
+export type RecordCompany = {
+	id: string;
+	name: string;
+	country: string;
+	locale: string | null;
+	timezone: string | null;
+	currency_code: string;
+	work_locations: StoredWorkLocation[] | null;
+	rules: Record<string, unknown> | null;
+	profile: unknown;
+	profile_image: string | null;
+	task_vocabulary: unknown;
+	crm_vocabulary: unknown;
+};
+
+export const recordCompanyColumns =
+	'id, name, country, locale, timezone, currency_code, work_locations, rules, profile, profile_image, task_vocabulary, crm_vocabulary';
 
 export type RecordContext = {
 	caller: SupabaseClient;
 	accountDirectory: SupabaseClient;
 	requesterID: string;
 	companyID: string;
+	company?: RecordCompany;
 	people: RecordPerson[];
+	teams?: RecordTeam[];
 	labels: CompanyLabels;
 	leaveKinds: LeaveKind[];
 	leaveTypeNames: Map<string, string>;
@@ -34,21 +57,14 @@ export type ToolPlace = {
 	backgroundWork?: (work: Promise<unknown>) => void;
 };
 
-export type PeopleRead = 'everyone' | 'nobody' | { personIDs: string[] };
+export type PeopleRead = 'everyone' | 'requester' | 'nobody' | { personIDs: string[] };
 
-function peopleOf(caller: SupabaseClient, peopleRead: PeopleRead): Promise<RecordPerson[]> {
+function peopleOf(caller: SupabaseClient, peopleRead: PeopleRead, requesterID: string): Promise<RecordPerson[]> {
 	if (peopleRead === 'nobody') return Promise.resolve([]);
+	if (peopleRead === 'requester') return peopleOfCompanyByIDs(caller, [requesterID]);
 	if (peopleRead === 'everyone') return peopleOfCompany(caller);
 	return peopleOfCompanyByIDs(caller, peopleRead.personIDs);
 }
-
-type CompanyRow = {
-	id: string;
-	task_vocabulary: unknown;
-	timezone: string | null;
-	locale: string | null;
-	rules: unknown;
-};
 
 export async function recordContextOf(
 	caller: SupabaseClient,
@@ -56,15 +72,20 @@ export async function recordContextOf(
 	requesterID: string,
 	now: Date,
 	decideTaskLabels: TaskLabelDecider,
-	peopleRead: PeopleRead
+	peopleRead: PeopleRead,
+	includeTeams = false,
+	resolvedCompany?: RecordCompany
 ): Promise<RecordContext> {
-	const [company, people] = await Promise.all([
-		caller
-			.from('company')
-			.select('id, task_vocabulary, timezone, locale, rules')
-			.limit(1)
-			.single<CompanyRow>(),
-		peopleOf(caller, peopleRead)
+	const [company, people, teams] = await Promise.all([
+		resolvedCompany
+			? Promise.resolve({ data: resolvedCompany, error: null })
+			: caller
+					.from('company')
+					.select(recordCompanyColumns)
+					.limit(1)
+					.single<RecordCompany>(),
+		peopleOf(caller, peopleRead, requesterID),
+		includeTeams ? teamsOfCompany(caller) : Promise.resolve(undefined)
 	]);
 	if (company.error) throw refusalOfPostgresError(company.error);
 
@@ -73,7 +94,9 @@ export async function recordContextOf(
 		accountDirectory,
 		requesterID,
 		companyID: company.data.id,
+		company: company.data,
 		people,
+		...(teams !== undefined ? { teams } : {}),
 		labels: labelsOfVocabulary(company.data.task_vocabulary, company.data.timezone),
 		leaveKinds: leaveKindsOfPolicy(company.data.rules),
 		leaveTypeNames: leaveTypeNamesOfPolicy(company.data.rules),

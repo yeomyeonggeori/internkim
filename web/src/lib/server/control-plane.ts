@@ -547,6 +547,9 @@ function storedTokenPermission(stored: unknown): PublicAPIPermission {
 export type PersonalAccessTokenSession = MemberSession & {
 	permission: PublicAPIPermission;
 	tokenName: string;
+	companyID: string;
+	email: string | null;
+	hasAccount: boolean;
 };
 
 export type PersonalAccessToken = {
@@ -656,7 +659,12 @@ type PersonalAccessTokenRow = {
 	permission: unknown;
 	name: string | null;
 	settings: unknown;
-	member: { can_read_the_company: boolean } | null;
+	member: {
+		company_id: string;
+		user_id: string | null;
+		email: string | null;
+		can_read_the_company: boolean;
+	} | null;
 };
 
 // The caller of a personal access token is the member it belongs to, so this issues that
@@ -670,7 +678,7 @@ export async function sessionForPersonalAccessToken(
 	const client = controlPlane(credentials);
 	const { data, error } = await client
 		.from('credential')
-		.select('id, member_id, permission, name, settings, member(can_read_the_company)')
+		.select('id, member_id, permission, name, settings, member(company_id, user_id, email, can_read_the_company)')
 		.eq('kind', personalAccessTokenCredentialKind)
 		.eq('external_id', await hashOf(apiKey))
 		.maybeSingle<PersonalAccessTokenRow>();
@@ -679,12 +687,22 @@ export async function sessionForPersonalAccessToken(
 	const settings = storedTokenSettings(data.settings);
 	if (Date.parse(settings.expiresAt) <= now.getTime()) throw new TokenHasExpired();
 	if (!data.member?.can_read_the_company) throw new TokenOwnerHasLeft();
-	await noteTokenUse(client, data.id, settings, now);
-	const session = await sessionForMember(credentials, data.member_id);
+	const userID = data.member.user_id ?? (await openAccountFor(client, data.member_id, data.member.email));
+	const [token] = await Promise.all([
+		recordTokenFor(credentials.signingKey, credentials.projectURL, {
+			userID,
+			email: data.member.email,
+		}),
+		noteTokenUse(client, data.id, settings, now),
+	]);
 	return {
-		...session,
+		memberID: data.member_id,
+		...token,
 		permission: storedTokenPermission(data.permission),
 		tokenName: typeof data.name === 'string' ? data.name : '',
+		companyID: data.member.company_id,
+		email: data.member.email,
+		hasAccount: data.member.user_id !== null,
 	};
 }
 

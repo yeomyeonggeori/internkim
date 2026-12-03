@@ -77,13 +77,22 @@ export async function attendanceClock(caller: SupabaseClient): Promise<string> {
 	return moment.toISOString();
 }
 
+const cachedBackdatedAfterMinutes = new WeakMap<SupabaseClient, number>();
+
+// attendance_backdated_after_minutes() is declared IMMUTABLE in Postgres and is
+// identical for every company and caller. Memoizing per SupabaseClient avoids
+// repeating the RPC on the same client while keeping distinct clients and unit
+// tests isolated.
 export async function attendanceBackdatedAfterMinutes(caller: SupabaseClient): Promise<number> {
+	const cached = cachedBackdatedAfterMinutes.get(caller);
+	if (cached !== undefined) return cached;
 	const { data, error } = await caller.rpc('attendance_backdated_after_minutes');
 	if (error) throw refusalOfPostgresError(error);
 	const minutes = Number(data);
 	if (!Number.isInteger(minutes) || minutes <= 0) {
 		throw new Error('the backdated attendance threshold must be a positive integer');
 	}
+	cachedBackdatedAfterMinutes.set(caller, minutes);
 	return minutes;
 }
 

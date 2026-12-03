@@ -75,7 +75,7 @@ async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promis
 function toolPreviewed(member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
 	descriptorTheTokenReaches(name, member);
 	return previewToolOverTheRecord(member.caller, member.record, member.memberID, name,
-		payload.input, new Date(), workspaceFilesCarriedBy(payload));
+		payload.input, new Date(), workspaceFilesCarriedBy(payload), member.company);
 }
 
 async function toolAnswered(
@@ -112,7 +112,8 @@ async function toolAnswered(
 		workspaceFilesCarriedBy(payload),
 		place,
 		taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
-		attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork)
+		attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),
+		member.company
 	);
 	if (answered.status < 300) await tellTheCompanyWhatItMirrorsChanged(environment, member, name);
 	return {

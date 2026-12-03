@@ -3,7 +3,7 @@ import { attendanceAdd, attendanceDelete, attendanceList, attendanceUpdate } fro
 import { currentAttendance } from './current-attendance';
 import { teamAttendance, legacyTeamAttendance } from './team-attendance';
 import { exchangeRatesOf } from '$lib/server/configured-exchange-rates';
-import { recordContextOf, type PeopleRead, type RecordContext, type ToolPlace } from './company';
+import { recordContextOf, type PeopleRead, type RecordCompany, type RecordContext, type ToolPlace } from './company';
 import type { TaskChangeAnnouncer } from './task-change';
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import {
@@ -146,6 +146,7 @@ type ReadsPeople<Input> = (input: Input) => PeopleRead;
 type RecordReach = { caller: SupabaseClient; context: () => Promise<RecordContext> };
 type BoundRecordTool = {
 	peopleRead: PeopleRead;
+	includeTeams?: boolean;
 	run: (reach: RecordReach, carried: CallCarried) => unknown;
 	preview?: (context: RecordContext, files: CarriedWorkspaceFile[]) => Promise<PreviewedTarget | null>;
 };
@@ -155,7 +156,8 @@ function recordTool<Input>(
 	inputSchema: z.ZodType<Input>,
 	readsPeople: ReadsPeople<Input>,
 	run: RecordToolRun<Input>,
-	preview?: RecordToolPreview<Input>
+	preview?: RecordToolPreview<Input>,
+	includeTeams = false
 ): RecordTool {
 	return {
 		inputSchema,
@@ -163,8 +165,8 @@ function recordTool<Input>(
 			const input = parsedToolInput(inputSchema, asked);
 			const runWith: BoundRecordTool['run'] = async (reach, carried) => run(await reach.context(), input, carried);
 			const peopleRead = readsPeople(input);
-			if (!preview) return { peopleRead, run: runWith };
-			return { peopleRead, run: runWith, preview: (context, files) => preview(context, input, files) };
+			if (!preview) return { peopleRead, includeTeams, run: runWith };
+			return { peopleRead, includeTeams, run: runWith, preview: (context, files) => preview(context, input, files) };
 		}
 	};
 }
@@ -181,24 +183,32 @@ function callerTool<Input>(inputSchema: z.ZodType<Input>, run: (caller: Supabase
 
 const everyone = (): PeopleRead => 'everyone';
 
+const requester = (): PeopleRead => 'requester';
+
 const nobody = (): PeopleRead => 'nobody';
 
 const exactPersonID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-function thePersonNamedByIDOrEveryone(input: { personHints?: string[] }): PeopleRead {
-	const hints = input.personHints ?? [];
+function thePersonNamedByIDOrEveryone(input: { personHints?: string[]; scope?: string }): PeopleRead {
+	const hints = (input.personHints ?? []).filter((hint) => hint.trim() !== '');
+	if (hints.length === 0 && input.scope !== 'all') return 'requester';
 	if (hints.length === 1 && exactPersonID.test(hints[0])) return { personIDs: hints };
 	return 'everyone';
 }
 
 function peopleAnAttendancePageReads(input: z.infer<typeof attendanceListInputSchema>): PeopleRead {
 	const isTheHandWrittenPage = input.handWrittenOnly === true && input.pageOffset !== undefined;
-	if (isTheHandWrittenPage && input.scope === 'all' && !input.personHints) return 'nobody';
+	const hasPersonHints = (input.personHints ?? []).some((hint) => hint.trim() !== '');
+	if (isTheHandWrittenPage && !hasPersonHints) return 'nobody';
 	return thePersonNamedByIDOrEveryone(input);
 }
 
 function peopleAPersonHintReads(input: { personHint?: string }): PeopleRead {
 	return input.personHint ? 'everyone' : 'nobody';
+}
+
+function peopleAnOwnerHintReads(input: { ownerPersonHint?: string }): PeopleRead {
+	return input.ownerPersonHint?.trim() ? 'everyone' : 'nobody';
 }
 
 function peopleAnAttendanceChangeReads(input: { undoOnly?: boolean }): PeopleRead {
@@ -216,37 +226,37 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	task_list: recordTool(taskListInputSchema, everyone, (context, input) => taskList(context, input)),
 	task_board_get: recordTool(taskBoardInputSchema, everyone, (context, input) => taskBoard(context, input)),
 	task_get: recordTool(taskGetInputSchema, everyone, (context, input) => taskGet(context, input)),
-	task_delete: recordTool(taskDeleteInputSchema, everyone, (context, input) => taskDelete(context, input), taskDeleteTarget),
-	task_vocabulary_set: recordTool(taskVocabularySetInputSchema, everyone, (context, input) => taskVocabularySet(context, input)),
-	task_invite: recordTool(taskInviteInputSchema, nobody, (context, input, { place }) => taskInvite(context, input, placeTheAppAnswersAt('task_invite', place))),
+	task_delete: recordTool(taskDeleteInputSchema, nobody, (context, input) => taskDelete(context, input), taskDeleteTarget),
+	task_vocabulary_set: recordTool(taskVocabularySetInputSchema, nobody, (context, input) => taskVocabularySet(context, input)),
+	task_invite: recordTool(taskInviteInputSchema, requester, (context, input, { place }) => taskInvite(context, input, placeTheAppAnswersAt('task_invite', place))),
 	task_invitation_list: recordTool(taskInvitationListInputSchema, nobody, (context) => taskInvitationList(context)),
 	task_invitation_delete: recordTool(taskInvitationDeleteInputSchema, nobody, (context, input) => taskInvitationDelete(context, input)),
 	event_add: recordTool(calendarAddInputSchema, everyone, (context, input) => eventAdd(context, input)),
 	event_update: recordTool(calendarUpdateInputSchema, everyone, (context, input) => eventUpdate(context, input)),
 	event_list: recordTool(calendarListInputSchema, everyone, (context, input) => eventList(context, input)),
-	event_delete: recordTool(calendarDeleteInputSchema, everyone, (context, input) => eventDelete(context, input), eventDeleteTarget),
+	event_delete: recordTool(calendarDeleteInputSchema, nobody, (context, input) => eventDelete(context, input), eventDeleteTarget),
 	calendar_subscription_get: recordTool(calendarSubscriptionInputSchema, nobody, (context) => calendarSubscriptionGet(context)),
 	calendar_subscription_add: recordTool(calendarSubscriptionInputSchema, nobody, (context, _input, { place }) =>
 		calendarSubscriptionAdd(context, placeTheAppAnswersAt('calendar_subscription_add', place))),
 	calendar_subscription_delete: recordTool(calendarSubscriptionInputSchema, nobody, (context) => calendarSubscriptionDelete(context)),
-	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input)),
-	person_update: recordTool(personUpdateInputSchema, everyone, (context, input) => personUpdate(context, input)),
+	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input), undefined, true),
+	person_update: recordTool(personUpdateInputSchema, everyone, (context, input) => personUpdate(context, input), undefined, true),
 	person_time_zone_update: recordTool(personTimeZoneUpdateInputSchema, nobody, (context, input) => personTimeZoneUpdate(context, input)),
-	person_invite: recordTool(personInviteInputSchema, everyone, (context, input) => personInvite(context, input)),
+	person_invite: recordTool(personInviteInputSchema, requester, (context, input) => personInvite(context, input)),
 	person_withdraw: recordTool(personWithdrawInputSchema, everyone, (context, input) => personWithdraw(context, input), personTarget),
 	person_password_reset: recordTool(personPasswordResetInputSchema, everyone, (context, input) => personPasswordReset(context, input), personTarget),
-	team_list: recordTool(teamListInputSchema, everyone, (context) => teamList(context)),
-	team_add: recordTool(teamAddInputSchema, everyone, (context, input) => teamAdd(context, input)),
-	team_update: recordTool(teamUpdateInputSchema, everyone, (context, input) => teamUpdate(context, input)),
-	team_delete: recordTool(teamDeleteInputSchema, everyone, (context, input) => teamDelete(context, input)),
+	team_list: recordTool(teamListInputSchema, everyone, (context) => teamList(context), undefined, true),
+	team_add: recordTool(teamAddInputSchema, everyone, (context, input) => teamAdd(context, input), undefined, true),
+	team_update: recordTool(teamUpdateInputSchema, everyone, (context, input) => teamUpdate(context, input), undefined, true),
+	team_delete: recordTool(teamDeleteInputSchema, nobody, (context, input) => teamDelete(context, input), undefined, true),
 	leave_list: recordTool(leaveListInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveList(context, input)),
-	leave_balance: recordTool(leaveBalanceInputSchema, everyone, (context, input) => leaveBalance(context, input)),
+	leave_balance: recordTool(leaveBalanceInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveBalance(context, input)),
 	leave_request: recordTool(leaveRequestInputSchema, everyone, (context, input, { announceAttendance }) => leaveRequest(context, input, announceAttendance)),
 	leave_update: recordTool(leaveUpdateInputSchema, everyone, (context, input) => leaveUpdate(context, input)),
 	leave_delete: recordTool(leaveDeleteInputSchema, everyone, (context, input) => leaveDelete(context, input)),
 	leave_decide: recordTool(leaveDecideInputSchema, everyone, (context, input) => leaveDecide(context, input)),
 	leave_grant_set: recordTool(leaveGrantSetInputSchema, everyone, (context, input) => leaveGrantSet(context, input)),
-	leave_return_early: recordTool(leaveReturnEarlyInputSchema, everyone, (context, input, { announceAttendance }) => leaveReturnEarly(context, input, announceAttendance)),
+	leave_return_early: recordTool(leaveReturnEarlyInputSchema, nobody, (context, input, { announceAttendance }) => leaveReturnEarly(context, input, announceAttendance)),
 	attendance_list: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, async (context, input) => legacyAttendanceListResultSchema.parse(await attendanceList(context, input))),
 	attendance_changes_page_get: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, (context, input) => attendanceList(context, input)),
 	attendance_current_get: callerTool(attendanceCurrentGetInputSchema, (caller) => currentAttendance(caller)),
@@ -255,80 +265,80 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	attendance_add: recordTool(attendanceAddInputSchema, peopleAPersonHintReads, (context, input, { announceAttendance }) => attendanceAdd(context, input, announceAttendance)),
 	attendance_update: recordTool(attendanceUpdateInputSchema, peopleAnAttendanceChangeReads, (context, input) => attendanceUpdate(context, input)),
 	attendance_delete: recordTool(attendanceDeleteInputSchema, peopleAnAttendanceChangeReads, (context, input) => attendanceDelete(context, input)),
-	attendance_work_policy_get: recordTool(attendanceWorkPolicyGetInputSchema, everyone, (context) => attendanceWorkPolicyGet(context)),
-	attendance_work_policy_set: recordTool(attendanceWorkPolicySetInputSchema, everyone, (context, input) => attendanceWorkPolicySet(context, input)),
-	attendance_leave_policy_get: recordTool(attendanceLeavePolicyGetInputSchema, everyone, (context) => attendanceLeavePolicyGet(context)),
-	attendance_leave_policy_set: recordTool(attendanceLeavePolicySetInputSchema, everyone, (context, input) => attendanceLeavePolicySet(context, input)),
+	attendance_work_policy_get: recordTool(attendanceWorkPolicyGetInputSchema, nobody, (context) => attendanceWorkPolicyGet(context)),
+	attendance_work_policy_set: recordTool(attendanceWorkPolicySetInputSchema, nobody, (context, input) => attendanceWorkPolicySet(context, input)),
+	attendance_leave_policy_get: recordTool(attendanceLeavePolicyGetInputSchema, nobody, (context) => attendanceLeavePolicyGet(context)),
+	attendance_leave_policy_set: recordTool(attendanceLeavePolicySetInputSchema, nobody, (context, input) => attendanceLeavePolicySet(context, input)),
 	company_settings_get: recordTool(companySettingsGetInputSchema, nobody, (context, input) => companySettingsGet(context, input)),
-	company_settings_update: recordTool(companySettingsUpdateInputSchema, everyone, (context, input) => companySettingsUpdate(context, input)),
+	company_settings_update: recordTool(companySettingsUpdateInputSchema, nobody, (context, input) => companySettingsUpdate(context, input)),
 	company_credits_get: recordTool(companyCreditsGetInputSchema, everyone, (context) => companyCreditsGet(context)),
-	company_info_get: recordTool(companyInfoGetInputSchema, everyone, (context, input) => companyInfoGet(context, input)),
+	company_info_get: recordTool(companyInfoGetInputSchema, nobody, (context, input) => companyInfoGet(context, input)),
 	company_info_set: recordTool(companyInfoSetInputSchema, everyone, (context, input) => companyInfoSet(context, input)),
-	company_image_upload: recordTool(companyImageUploadInputSchema, everyone, (context, input) => companyImageUpload(context, input)),
+	company_image_upload: recordTool(companyImageUploadInputSchema, nobody, (context, input) => companyImageUpload(context, input)),
 	company_holiday_list: recordTool(companyHolidayListInputSchema, nobody, (context, input) => companyHolidayList(context, input)),
-	company_holiday_add: recordTool(companyHolidayAddInputSchema, everyone, (context, input) => companyHolidayAdd(context, input)),
-	company_holiday_update: recordTool(companyHolidayUpdateInputSchema, everyone, (context, input) => companyHolidayUpdate(context, input)),
-	company_holiday_delete: recordTool(companyHolidayDeleteInputSchema, everyone, (context, input) => companyHolidayDelete(context, input), companyHolidayDeleteTarget),
-	company_metric_record: recordTool(companyMetricRecordInputSchema, everyone, (context, input) => companyMetricRecord(context, input)),
-	company_metric_list: recordTool(companyMetricListInputSchema, everyone, (context, input) => companyMetricList(context, input)),
-	company_record_add: recordTool(companyRecordAddInputSchema, everyone, (context, input) => companyRecordAdd(context, input)),
-	company_record_list: recordTool(companyRecordListInputSchema, everyone, (context, input) => companyRecordList(context, input)),
-	company_record_update: recordTool(companyRecordUpdateInputSchema, everyone, (context, input) => companyRecordUpdate(context, input)),
-	company_record_delete: recordTool(companyRecordDeleteInputSchema, everyone, (context, input) => companyRecordDelete(context, input), companyRecordDeleteTarget),
-	company_equity_add: recordTool(companyEquityAddInputSchema, everyone, (context, input) => companyEquityAdd(context, input)),
-	company_equity_list: recordTool(companyEquityListInputSchema, everyone, (context, input) => companyEquityList(context, input)),
-	company_equity_delete: recordTool(companyEquityDeleteInputSchema, everyone, (context, input) => companyEquityDelete(context, input)),
-	company_document_register: recordTool(companyDocumentRegisterInputSchema, everyone, (context, input) => companyDocumentRegister(context, input)),
-	company_document_list: recordTool(companyDocumentListInputSchema, everyone, (context, input) => companyDocumentList(context, input)),
-	company_document_search: recordTool(companyDocumentSearchInputSchema, everyone, (context, input) => companyDocumentSearch(context, input)),
-	company_document_recall: recordTool(recallSourceInputSchema, everyone, (context, input) => companyDocumentRecall(context, input)),
-	company_document_update: recordTool(companyDocumentUpdateInputSchema, everyone, (context, input) => companyDocumentUpdate(context, input)),
-	company_document_upload: recordTool(companyDocumentUploadInputSchema, everyone, (context, input) => companyDocumentUpload(context, input)),
-	company_document_download: recordTool(companyDocumentDownloadInputSchema, everyone, (context, input) => companyDocumentDownload(context, input)),
-	circle_list: recordTool(circleListInputSchema, everyone, (context) => companyCircleList(context)),
-	circle_update: recordTool(circleSetInputSchema, everyone, (context, input) => companyCircleSet(context, input)),
-	circle_member_update: recordTool(circleMemberSetInputSchema, everyone, (context, input) => companyCircleMemberSet(context, input)),
-	circle_channel_add: recordTool(circleChannelAddInputSchema, everyone, (context, input) => companyCircleChannelAdd(context, input)),
-	circle_channel_delete: recordTool(circleChannelDeleteInputSchema, everyone, (context, input) => companyCircleChannelDelete(context, input)),
-	dataroom_get: recordTool(dataRoomGetInputSchema, everyone, (context) => companyDataRoomGet(context)),
-	dataroom_links_get: recordTool(dataRoomLinksGetInputSchema, everyone, (context) => companyDataRoomLinksGet(context)),
-	dataroom_link_add: recordTool(dataRoomLinkInputSchema, everyone, (context, input) => companyDataRoomLinkCreate(context, input)),
-	dataroom_link_delete: recordTool(dataRoomLinkRevokeSchema, everyone, (context, input) => companyDataRoomLinkRevoke(context, input)),
-	dataroom_category_update: recordTool(dataRoomCategorySetInputSchema, everyone, (context, input) => companyDataRoomCategorySet(context, input)),
-	dataroom_field_update: recordTool(dataRoomFieldSetInputSchema, everyone, (context, input) => companyDataRoomFieldSet(context, input)),
-	dataroom_field_name_update: recordTool(dataRoomFieldNameSetInputSchema, everyone, (context, input) => companyDataRoomFieldNameSet(context, input)),
-	dataroom_publication_update: recordTool(dataRoomPublicationUpdateInputSchema, everyone, (context, input) => companyDataRoomPublicationUpdate(context, input)),
-	notification_settings_get: recordTool(notificationSettingsGetInputSchema, everyone, (context) => notificationSettingsGet(context)),
-	notification_settings_set: recordTool(notificationSettingsSetInputIntentSchema, everyone, (context, input) => notificationSettingsSet(context, input)),
-	conversation_mute: recordTool(conversationMuteInputSchema, everyone, (context, input) => conversationMute(context, input)),
-	conversation_unmute: recordTool(conversationMuteInputSchema, everyone, (context, input) => conversationUnmute(context, input)),
+	company_holiday_add: recordTool(companyHolidayAddInputSchema, nobody, (context, input) => companyHolidayAdd(context, input)),
+	company_holiday_update: recordTool(companyHolidayUpdateInputSchema, nobody, (context, input) => companyHolidayUpdate(context, input)),
+	company_holiday_delete: recordTool(companyHolidayDeleteInputSchema, nobody, (context, input) => companyHolidayDelete(context, input), companyHolidayDeleteTarget),
+	company_metric_record: recordTool(companyMetricRecordInputSchema, nobody, (context, input) => companyMetricRecord(context, input)),
+	company_metric_list: recordTool(companyMetricListInputSchema, nobody, (context, input) => companyMetricList(context, input)),
+	company_record_add: recordTool(companyRecordAddInputSchema, nobody, (context, input) => companyRecordAdd(context, input)),
+	company_record_list: recordTool(companyRecordListInputSchema, nobody, (context, input) => companyRecordList(context, input)),
+	company_record_update: recordTool(companyRecordUpdateInputSchema, nobody, (context, input) => companyRecordUpdate(context, input)),
+	company_record_delete: recordTool(companyRecordDeleteInputSchema, nobody, (context, input) => companyRecordDelete(context, input), companyRecordDeleteTarget),
+	company_equity_add: recordTool(companyEquityAddInputSchema, nobody, (context, input) => companyEquityAdd(context, input)),
+	company_equity_list: recordTool(companyEquityListInputSchema, requester, (context, input) => companyEquityList(context, input)),
+	company_equity_delete: recordTool(companyEquityDeleteInputSchema, nobody, (context, input) => companyEquityDelete(context, input)),
+	company_document_register: recordTool(companyDocumentRegisterInputSchema, nobody, (context, input) => companyDocumentRegister(context, input)),
+	company_document_list: recordTool(companyDocumentListInputSchema, nobody, (context, input) => companyDocumentList(context, input)),
+	company_document_search: recordTool(companyDocumentSearchInputSchema, nobody, (context, input) => companyDocumentSearch(context, input)),
+	company_document_recall: recordTool(recallSourceInputSchema, nobody, (context, input) => companyDocumentRecall(context, input)),
+	company_document_update: recordTool(companyDocumentUpdateInputSchema, nobody, (context, input) => companyDocumentUpdate(context, input)),
+	company_document_upload: recordTool(companyDocumentUploadInputSchema, nobody, (context, input) => companyDocumentUpload(context, input)),
+	company_document_download: recordTool(companyDocumentDownloadInputSchema, nobody, (context, input) => companyDocumentDownload(context, input)),
+	circle_list: recordTool(circleListInputSchema, nobody, (context) => companyCircleList(context)),
+	circle_update: recordTool(circleSetInputSchema, nobody, (context, input) => companyCircleSet(context, input)),
+	circle_member_update: recordTool(circleMemberSetInputSchema, nobody, (context, input) => companyCircleMemberSet(context, input)),
+	circle_channel_add: recordTool(circleChannelAddInputSchema, nobody, (context, input) => companyCircleChannelAdd(context, input)),
+	circle_channel_delete: recordTool(circleChannelDeleteInputSchema, nobody, (context, input) => companyCircleChannelDelete(context, input)),
+	dataroom_get: recordTool(dataRoomGetInputSchema, nobody, (context) => companyDataRoomGet(context)),
+	dataroom_links_get: recordTool(dataRoomLinksGetInputSchema, nobody, (context) => companyDataRoomLinksGet(context)),
+	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input) => companyDataRoomLinkCreate(context, input)),
+	dataroom_link_delete: recordTool(dataRoomLinkRevokeSchema, nobody, (context, input) => companyDataRoomLinkRevoke(context, input)),
+	dataroom_category_update: recordTool(dataRoomCategorySetInputSchema, nobody, (context, input) => companyDataRoomCategorySet(context, input)),
+	dataroom_field_update: recordTool(dataRoomFieldSetInputSchema, nobody, (context, input) => companyDataRoomFieldSet(context, input)),
+	dataroom_field_name_update: recordTool(dataRoomFieldNameSetInputSchema, nobody, (context, input) => companyDataRoomFieldNameSet(context, input)),
+	dataroom_publication_update: recordTool(dataRoomPublicationUpdateInputSchema, nobody, (context, input) => companyDataRoomPublicationUpdate(context, input)),
+	notification_settings_get: recordTool(notificationSettingsGetInputSchema, requester, (context) => notificationSettingsGet(context)),
+	notification_settings_set: recordTool(notificationSettingsSetInputIntentSchema, requester, (context, input) => notificationSettingsSet(context, input)),
+	conversation_mute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationMute(context, input)),
+	conversation_unmute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationUnmute(context, input)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),
 	channel_pin: recordTool(channelPinInputSchema, nobody, (context, input) => channelPin(context, input)),
 	channel_unpin: recordTool(channelPinInputSchema, nobody, (context, input) => channelUnpin(context, input)),
 	crm_organization_list: recordTool(crmOrganizationListInputSchema, nobody, (context, input) => crmOrganizationList(context, input)),
-	crm_organization_add: recordTool(crmOrganizationAddInputSchema, everyone, (context, input) => crmOrganizationAdd(context, input)),
-	crm_organization_update: recordTool(crmOrganizationUpdateInputSchema, everyone, (context, input) => crmOrganizationUpdate(context, input)),
-	crm_organization_archive: recordTool(crmOrganizationArchiveInputSchema, everyone, (context, input) => crmOrganizationArchive(context, input), crmOrganizationArchiveTarget),
+	crm_organization_add: recordTool(crmOrganizationAddInputSchema, peopleAnOwnerHintReads, (context, input) => crmOrganizationAdd(context, input)),
+	crm_organization_update: recordTool(crmOrganizationUpdateInputSchema, peopleAnOwnerHintReads, (context, input) => crmOrganizationUpdate(context, input)),
+	crm_organization_archive: recordTool(crmOrganizationArchiveInputSchema, nobody, (context, input) => crmOrganizationArchive(context, input), crmOrganizationArchiveTarget),
 	crm_contact_list: recordTool(crmContactListInputSchema, nobody, (context, input) => crmContactList(context, input)),
-	crm_contact_add: recordTool(crmContactAddInputSchema, everyone, (context, input) => crmContactAdd(context, input)),
-	crm_contact_update: recordTool(crmContactUpdateInputSchema, everyone, (context, input) => crmContactUpdate(context, input)),
-	crm_contact_archive: recordTool(crmContactArchiveInputSchema, everyone, (context, input) => crmContactArchive(context, input), crmContactArchiveTarget),
+	crm_contact_add: recordTool(crmContactAddInputSchema, nobody, (context, input) => crmContactAdd(context, input)),
+	crm_contact_update: recordTool(crmContactUpdateInputSchema, nobody, (context, input) => crmContactUpdate(context, input)),
+	crm_contact_archive: recordTool(crmContactArchiveInputSchema, nobody, (context, input) => crmContactArchive(context, input), crmContactArchiveTarget),
 	crm_opportunity_list: recordTool(crmOpportunityListInputSchema, nobody, (context, input) => crmOpportunityList(context, input)),
-	crm_opportunity_add: recordTool(crmOpportunityAddInputSchema, everyone, (context, input) => crmOpportunityAdd(context, input)),
-	crm_opportunity_update: recordTool(crmOpportunityUpdateInputSchema, everyone, (context, input) => crmOpportunityUpdate(context, input)),
-	crm_opportunity_move: recordTool(crmOpportunityMoveInputSchema, everyone, (context, input, { place }) =>
+	crm_opportunity_add: recordTool(crmOpportunityAddInputSchema, peopleAnOwnerHintReads, (context, input) => crmOpportunityAdd(context, input)),
+	crm_opportunity_update: recordTool(crmOpportunityUpdateInputSchema, peopleAnOwnerHintReads, (context, input) => crmOpportunityUpdate(context, input)),
+	crm_opportunity_move: recordTool(crmOpportunityMoveInputSchema, nobody, (context, input, { place }) =>
 		crmOpportunityMove(context, input, exchangeRatesOf(place?.environment ?? {}))),
-	crm_opportunity_archive: recordTool(crmOpportunityArchiveInputSchema, everyone, (context, input) => crmOpportunityArchive(context, input), crmOpportunityArchiveTarget),
+	crm_opportunity_archive: recordTool(crmOpportunityArchiveInputSchema, nobody, (context, input) => crmOpportunityArchive(context, input), crmOpportunityArchiveTarget),
 	crm_vocabulary_get: recordTool(crmVocabularyGetInputSchema, nobody, (context) => crmVocabularyGet(context)),
-	crm_vocabulary_set: recordTool(crmVocabularySetInputSchema, everyone, (context, input) => crmVocabularySet(context, input)),
+	crm_vocabulary_set: recordTool(crmVocabularySetInputSchema, nobody, (context, input) => crmVocabularySet(context, input)),
 	crm_record_import: recordTool(
 		crmRecordImportInputSchema,
 		everyone,
 		async (context, input, { files }) => crmRecordImport(context, await crmImportRecordsOf(input, files)),
 		(context, input, files) => crmRecordImportPreview(context, input, files)
 	),
-	crm_activity_list: recordTool(crmActivityListInputSchema, everyone, (context, input) => crmActivityList(context, input)),
+	crm_activity_list: recordTool(crmActivityListInputSchema, nobody, (context, input) => crmActivityList(context, input)),
 	crm_activity_save: recordTool(crmActivitySaveInputSchema, everyone, (context, input) => crmActivitySave(context, input))
 };
 
@@ -361,7 +371,8 @@ export async function previewToolOverTheRecord(
 	name: string,
 	input: unknown,
 	now: Date,
-	files: CarriedWorkspaceFile[] = []
+	files: CarriedWorkspaceFile[] = [],
+	resolvedCompany?: RecordCompany
 ): Promise<ToolAnswer> {
 	const tool = toolsOverTheRecord[name];
 	if (!tool) return { status: 200, body: { tool: name, target: null } };
@@ -369,7 +380,16 @@ export async function previewToolOverTheRecord(
 	try {
 		const { preview, peopleRead } = tool.boundTo(inputOfTheCall(name, input));
 		if (!preview) return { status: 200, body: { tool: name, target: null } };
-		const context = await recordContextOf(caller, accountDirectory, requesterID, now, leavesTaskLabelsUndecided, peopleRead);
+		const context = await recordContextOf(
+			caller,
+			accountDirectory,
+			requesterID,
+			now,
+			leavesTaskLabelsUndecided,
+			peopleRead,
+			false,
+			resolvedCompany
+		);
 		return { status: 200, body: { tool: name, target: await preview(context, files) } };
 	} catch (refusal) {
 		return refusalAnswer(name, refusal);
@@ -387,14 +407,25 @@ export async function runToolOverTheRecord(
 	files: CarriedWorkspaceFile[] = [],
 	place?: ToolPlace,
 	announceTaskChange?: TaskChangeAnnouncer,
-	announceAttendance?: AttendanceAnnouncer
+	announceAttendance?: AttendanceAnnouncer,
+	resolvedCompany?: RecordCompany
 ): Promise<ToolAnswer> {
 	const tool = toolsOverTheRecord[name];
 	if (!tool) return { status: 404, body: { error: `no tool here goes by ${name}` } };
 
 	try {
-		const { run, peopleRead } = tool.boundTo(inputOfTheCall(name, input));
-		const context = () => recordContextOf(caller, accountDirectory, requesterID, now, decideTaskLabels, peopleRead);
+		const { run, peopleRead, includeTeams } = tool.boundTo(inputOfTheCall(name, input));
+		const context = () =>
+			recordContextOf(
+				caller,
+				accountDirectory,
+				requesterID,
+				now,
+				decideTaskLabels,
+				peopleRead,
+				includeTeams === true,
+				resolvedCompany
+			);
 		const result = await run({ caller, context }, { files, place, announceTaskChange, announceAttendance });
 		noteWhereTheAnswerLeftItsContract(name, result);
 		return { status: 200, body: { tool: name, result } };

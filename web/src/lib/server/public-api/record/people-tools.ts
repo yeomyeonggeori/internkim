@@ -101,7 +101,7 @@ const peopleByName = {
 };
 
 export async function personList(context: RecordContext, input: PersonListInput = {}): Promise<PersonListResult> {
-	const teams = await teamsOfCompany(context.caller);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const matching = context.people
 		.filter(personMatchesSearch(input.searchText ?? ''))
 		.filter(personInTeams(teamIDsOfListHint(teams, input.teamHint)));
@@ -138,7 +138,7 @@ export async function personUpdate(
 	if (!input.personHint?.trim()) throw new InputRefused('a directory change names the person it changes');
 
 	const person = personOfHint(context.people, input.personHint);
-	const teams = await teamsOfCompany(context.caller);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const homes = homesOfPersonUpdate(input, {
 		teamID: input.teamHint === undefined ? undefined : teamIDOfHint(teams, input.teamHint),
 		supervisorID:

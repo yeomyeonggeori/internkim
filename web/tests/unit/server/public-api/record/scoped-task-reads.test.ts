@@ -16,7 +16,7 @@ function task(index: number, organizationID: string | null = null): TaskRow {
 
 function isOfKind(row: TaskRow, url: URL): boolean {
 	if (url.searchParams.get('is_event') === 'eq.true') return row.is_event;
-	if (url.searchParams.get('task_is_work') === 'eq.true') return !row.is_event || row.organization_id !== null;
+	if (url.searchParams.get('is_work') === 'eq.true') return !row.is_event || row.organization_id !== null;
 	throw new Error(`unhandled kind ${url.search}`);
 }
 
@@ -105,7 +105,7 @@ describe('caller-scoped task and event hint resolution', () => {
 			expect(await taskFromHint(caller, ` ${identifier.toUpperCase()} `, areEvents)).toEqual(wanted);
 			expect(queries).toHaveLength(1);
 			expect(queries[0].searchParams.get('id')).toBe(`eq.${identifier}`);
-			expect(queries[0].searchParams.get(areEvents ? 'is_event' : 'task_is_work')).toBe('eq.true');
+			expect(queries[0].searchParams.get(areEvents ? 'is_event' : 'is_work')).toBe('eq.true');
 			expect(queries[0].searchParams.has('limit')).toBe(false);
 		});
 	}

@@ -26,7 +26,7 @@ function answeredTeam(team: RecordTeam, teams: RecordTeam[], people: RecordPerso
 }
 
 export async function teamList(context: RecordContext): Promise<TeamListResult> {
-	const teams = await teamsOfCompany(context.caller);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	return {
 		count: teams.length,
 		teams: teams.map((team) => answeredTeam(team, teams, context.people))
@@ -37,7 +37,7 @@ export async function teamAdd(context: RecordContext, input: TeamAddInput): Prom
 	const name = (input.name ?? '').trim();
 	if (!name) throw new InputRefused('a new organization needs a name');
 
-	const teams = await teamsOfCompany(context.caller);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const { data, error } = await context.caller.rpc('team_add', {
 		new_name: name,
 		parent_team: parentTeamIDOfHint(teams, input.parentHint) || null,
@@ -51,7 +51,7 @@ export async function teamAdd(context: RecordContext, input: TeamAddInput): Prom
 export async function teamUpdate(context: RecordContext, input: TeamUpdateInput): Promise<TeamResult> {
 	if (!input.teamHint?.trim()) throw new InputRefused('an organization change names the organization it changes');
 
-	const teams = await teamsOfCompany(context.caller);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const team = teamOfHint(teams, input.teamHint);
 	const changes: Record<string, string | number> = {};
 	if (input.name !== undefined) changes.name = input.name;
@@ -76,7 +76,7 @@ export async function teamDelete(
 ): Promise<TeamDeleteResult> {
 	if (!input.teamHint?.trim()) throw new InputRefused('a removal names the organization it removes');
 
-	const teams = await teamsOfCompany(context.caller);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const team = teamOfHint(teams, input.teamHint);
 	const { data, error } = await context.caller.rpc('team_delete', { target_team: team.teamID });
 	if (error) throw refusalOfPostgresError(error);

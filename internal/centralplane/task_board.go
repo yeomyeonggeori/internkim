@@ -29,7 +29,7 @@ type BoardTask struct {
 	ParticipantMails []string
 }
 
-const WorkColumn = "task_is_work"
+const WorkColumn = "is_work"
 
 const boardTaskSelection = "id,parent_task_id,title,note,business,type,size,status,starts_at,ends_at,task_last_day,created_at,updated_at,requester:requester_id(email),task_participant(member(email))"
 

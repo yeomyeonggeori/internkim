@@ -123,6 +123,21 @@ export async function personOfCompanyByID(
 	return data ? recordPersonOf(data) : null;
 }
 
+export async function representativeOfCompany(
+	caller: SupabaseClient,
+	companyID: string
+): Promise<RecordPerson | undefined> {
+	const { data, error } = await caller
+		.from('member')
+		.select(directoryColumns)
+		.eq('company_id', companyID)
+		.eq('is_representative', true)
+		.eq('is_in_the_record', true)
+		.maybeSingle<MemberRow>();
+	if (error) throw refusalOfPostgresError(error);
+	return data ? recordPersonOf(data) : undefined;
+}
+
 const personMatcher: HintMatcher<RecordPerson> = {
 	identifiersOf: (person) => [person.personID, person.email, handleOf(person.email)],
 	reachOf: (person, asked) => personReachOf(asked, person),

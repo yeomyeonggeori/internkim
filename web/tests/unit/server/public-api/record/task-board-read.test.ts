@@ -58,7 +58,7 @@ function searchTextOf(row: TaskCardRow): string {
 }
 
 function fieldOf(field: string, row: RecordRow): string | null | undefined {
-	if (field === 'task_is_work') return 'true';
+	if (field === 'is_work') return 'true';
 	if (field === 'is_whole_day') return String(row.is_whole_day ?? false);
 	if (field === 'task_search_text') return searchTextOf(row);
 	if (field === 'task_sole_participant') return row.task_participant.length === 1 ? row.task_participant[0].member_id : null;
@@ -92,7 +92,7 @@ function matches(expression: string, row: RecordRow): boolean {
 
 function matchesOperator(value: string | null | undefined, operator: string, expected: string, field: string): boolean {
 	if (value === undefined) throw new Error(`unhandled field ${field}`);
-	if (operator === 'eq') return value !== null && (field === 'id' || field === 'status' || field.endsWith('_id') || field === 'task_is_work' ? value === expected : compared(value, expected, field) === 0);
+	if (operator === 'eq') return value !== null && (field === 'id' || field === 'status' || field.endsWith('_id') || field === 'is_work' ? value === expected : compared(value, expected, field) === 0);
 	if (operator === 'neq') return value !== expected;
 	if (operator === 'in') return expected.slice(1, -1).split(',').includes(value ?? '');
 	if (operator === 'is') return expected === 'null' ? value === null : value === expected;
@@ -285,7 +285,7 @@ describe('scoped task board query', () => {
 		expect(progress.parent).toEqual(expectedProgress);
 		expect(progress.parent).toEqual({ completed: 501, total: 502, percent: 100 });
 		expect(queries).toHaveLength(2);
-		expect(queries.every(query => !query.searchParams.has('or') && query.searchParams.get('task_is_work') === 'eq.true')).toBe(true);
+		expect(queries.every(query => !query.searchParams.has('or') && query.searchParams.get('is_work') === 'eq.true')).toBe(true);
 	});
 
 	test('empty and denied boards cannot manufacture progress or data', async () => {
