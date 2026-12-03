@@ -127,4 +127,18 @@ describe('leave request draft', () => {
 			reason: ''
 		});
 	});
+
+	test('a change starts from the reason the request was made with', async () => {
+		const { LeaveRequestDraft } = await import(
+			'../../../src/routes/attendance/leave/leave-request-draft.svelte'
+		);
+		const fixture = buildEmployeeLeaveFixture();
+		const original = { ...fixture.requests[0], reason: '가족 행사' };
+		const draft = new LeaveRequestDraft();
+
+		draft.startFrom(original, fixture.leaveTypes, '2026-08-03');
+
+		expect(draft.reason).toBe('가족 행사');
+		expect(draft.originalRequestID).toBe(original.id);
+	});
 });

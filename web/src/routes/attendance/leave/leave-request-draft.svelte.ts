@@ -79,6 +79,7 @@ export class LeaveRequestDraft {
 			this.partialPeriod = 'custom';
 			this.startTime = original.startTime;
 		}
+		this.reason = original.reason;
 		this.originalRequestID = original.id;
 		this.synchronize(leaveTypes, defaultDate);
 	}
