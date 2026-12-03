@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayOffColor } from '$lib/calendar/day-off-color';
 import { eventReminderLeadOf } from '$lib/calendar/event-reminder-lead';
-import { localizedLeaveUnitName } from '$lib/i18n/leave-type-name';
+import { localizedLeaveTypeName, localizedLeaveUnitName } from '$lib/i18n/leave-type-name';
 import { personName } from '$lib/person-name';
 import type { Locale } from '$lib/i18n/locale';
 import type { RecordPerson } from './people';
@@ -47,6 +47,7 @@ export type CompanyCalendarReader = {
 	members: Map<string, CompanyCalendarMember>;
 	timeZone: string;
 	locale: Locale;
+	leaveTypeNames: Map<string, string>;
 };
 
 type EventRow = {
@@ -147,7 +148,13 @@ async function approvedLeave(
 		.returns<ApprovedLeaveRow[]>();
 	if (leave.error) throw refusalOfPostgresError({ code: leave.error.code, message: `Failed to load approved leave calendar events: ${leave.error.message}` });
 	return leave.data.map((row) =>
-		calendarEntryOfApprovedLeave({ ...row, days: -row.days }, reader.members, reader.timeZone, reader.locale)
+		calendarEntryOfApprovedLeave(
+			{ ...row, days: -row.days },
+			reader.members,
+			reader.timeZone,
+			reader.locale,
+			reader.leaveTypeNames
+		)
 	);
 }
 
@@ -180,7 +187,8 @@ export function calendarEntryOfApprovedLeave(
 	leave: ApprovedLeaveRow,
 	members: Map<string, CompanyCalendarMember>,
 	timeZone: string,
-	locale: Locale = 'ko'
+	locale: Locale = 'ko',
+	leaveTypeNames: Map<string, string> = new Map()
 ): CompanyCalendarEntry {
 	const member = members.get(leave.member_id);
 	const email = member?.email ?? '';
@@ -190,7 +198,7 @@ export function calendarEntryOfApprovedLeave(
 	return {
 		id,
 		uid: id,
-		title: `${name} · ${leaveKindLabel(leave.kind, leave.days, locale)}`,
+		title: `${name} · ${leaveKindLabel(leave.kind, leave.days, locale, leaveTypeNames)}`,
 		description: '',
 		location: '',
 		startISO: leave.starts_at,
@@ -226,7 +234,14 @@ function calendarParticipant(
 
 const kindsNamedByTheirLength = new Set(['annual', 'leave', '연차', '반차']);
 
-function leaveKindLabel(kind: string, days: number, locale: Locale): string {
-	if (!kindsNamedByTheirLength.has(kind)) return kind;
-	return localizedLeaveUnitName(days, locale);
+function leaveKindLabel(
+	kind: string,
+	days: number,
+	locale: Locale,
+	leaveTypeNames: Map<string, string>
+): string {
+	if (kindsNamedByTheirLength.has(kind)) return localizedLeaveUnitName(days, locale);
+	const name = leaveTypeNames.get(kind);
+	if (name === undefined) return kind;
+	return localizedLeaveTypeName(kind, name, locale);
 }

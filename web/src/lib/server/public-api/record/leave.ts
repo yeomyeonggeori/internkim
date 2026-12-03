@@ -72,16 +72,18 @@ export class NoSuchLeave extends Refusal {
 
 export type LeaveYearStart = { month: number; day: number };
 
-export function leaveYearStartOfPolicy(rules: unknown): LeaveYearStart {
+function leavePolicyOf(rules: unknown): AttendanceLeavePolicy {
 	const held = (rules ?? {}) as { attendanceLeavePolicy?: AttendanceLeavePolicy };
-	const policy = held.attendanceLeavePolicy ?? defaultLeavePolicy();
+	return held.attendanceLeavePolicy ?? defaultLeavePolicy();
+}
+
+export function leaveYearStartOfPolicy(rules: unknown): LeaveYearStart {
+	const policy = leavePolicyOf(rules);
 	return { month: policy.fiscalYearStartMonth, day: policy.fiscalYearStartDay };
 }
 
 export function leaveKindsOfPolicy(rules: unknown): LeaveKind[] {
-	const held = (rules ?? {}) as { attendanceLeavePolicy?: AttendanceLeavePolicy };
-	const policy = held.attendanceLeavePolicy ?? defaultLeavePolicy();
-	return policy.leaveTypes
+	return leavePolicyOf(rules).leaveTypes
 		.filter((leaveType) => leaveType.isActive)
 		.map((leaveType) => ({
 			id: leaveType.id,
@@ -89,6 +91,10 @@ export function leaveKindsOfPolicy(rules: unknown): LeaveKind[] {
 			isPaid: leaveType.paid,
 			isDeducted: leaveType.balanceMode === 'annual'
 		}));
+}
+
+export function leaveTypeNamesOfPolicy(rules: unknown): Map<string, string> {
+	return new Map(leavePolicyOf(rules).leaveTypes.map((leaveType) => [leaveType.id, leaveType.name]));
 }
 
 export function leaveKindOf(kinds: LeaveKind[], asked: string): LeaveKind {

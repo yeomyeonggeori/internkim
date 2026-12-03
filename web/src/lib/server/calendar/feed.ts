@@ -7,6 +7,7 @@ import {
 } from '$lib/server/control-plane';
 import { localeOf } from '$lib/i18n/locale';
 import { calendarMembers, companyCalendarEntries } from '$lib/server/public-api/record/company-calendar';
+import { leaveTypeNamesOfPolicy } from '$lib/server/public-api/record/leave';
 import { calendarFeedOf } from './ics';
 import { companyOfFeedToken } from './feed-token';
 
@@ -54,9 +55,9 @@ export async function calendarFeedForToken(
 
 	const company = await caller
 		.from('company')
-		.select('name, timezone, locale')
+		.select('name, timezone, locale, rules')
 		.eq('id', companyID)
-		.maybeSingle<{ name: string | null; timezone: string | null; locale: string | null }>();
+		.maybeSingle<{ name: string | null; timezone: string | null; locale: string | null; rules: unknown }>();
 	if (company.error) throw new Error(`calendar subscription: ${company.error.message}`);
 
 	const timezone = company.data?.timezone?.trim() || 'Asia/Seoul';
@@ -66,7 +67,8 @@ export async function calendarFeedForToken(
 			caller,
 			members: await calendarMembers(caller),
 			timeZone: timezone,
-			locale: localeOf(company.data?.locale)
+			locale: localeOf(company.data?.locale),
+			leaveTypeNames: leaveTypeNamesOfPolicy(company.data?.rules)
 		},
 		window.from,
 		window.to
