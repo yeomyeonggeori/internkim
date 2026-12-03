@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { createScopedCache } from '$lib/cache/scoped-cache';
 import { ToolRefused } from '$lib/public-api-call';
 import type { AttendanceText } from '../text';
 import {
@@ -9,12 +10,26 @@ import {
 	type HandWrittenRecord
 } from './hand-written-records';
 
+type HandWrittenSnapshot = {
+	records: HandWrittenRecord[];
+	dayRange: HandWrittenDayRange;
+	totalCount: number;
+	today: string;
+};
+
+const handWrittenSnapshots = createScopedCache<HandWrittenSnapshot>({ maxEntries: 4 });
+
+export function clearHandWrittenCache(): void {
+	handWrittenSnapshots.clear();
+}
+
 export class HandWrittenState {
 	records = $state<HandWrittenRecord[]>([]);
 	dayRange = $state<HandWrittenDayRange>({ from: '', to: '' });
 	isLoading = $state(false);
 	undoingEventID = $state('');
 	errorMessage = $state('');
+	needsRevalidation = false;
 	private loadSequence = 0;
 	private today = $state('');
 	pageOffset = $state(0);
@@ -34,8 +49,19 @@ export class HandWrittenState {
 
 	constructor(
 		private readonly text: AttendanceText['handWritten'],
-		private readonly onUndone: () => Promise<void> = async () => undefined
-	) {}
+		private readonly onUndone: () => Promise<void> = async () => undefined,
+		private readonly cacheScope = ''
+	) {
+		const cached = cacheScope ? handWrittenSnapshots.get(cacheScope) : undefined;
+		if (cached) {
+			this.records = cached.records;
+			this.dayRange = { ...cached.dayRange };
+			this.appliedDayRange = { ...cached.dayRange };
+			this.totalCount = cached.totalCount;
+			this.today = cached.today;
+			this.needsRevalidation = true;
+		}
+	}
 
 	async load(today = this.today): Promise<void> {
 		if (!today) return;
@@ -51,9 +77,23 @@ export class HandWrittenState {
 			this.appliedDayRange = dayRange;
 			this.records = result.attendance;
 			this.totalCount = result.totalCount;
+			this.needsRevalidation = false;
+			if (this.cacheScope && !this.hasAppliedFilters && this.pageOffset === 0) {
+				handWrittenSnapshots.set(this.cacheScope, {
+					records: result.attendance,
+					dayRange: { ...dayRange },
+					totalCount: result.totalCount,
+					today
+				});
+			}
 		} catch (error) {
 			if (loadSequence !== this.loadSequence) return;
-			if (error instanceof ToolRefused && [401, 403].includes(error.status)) { this.records = []; this.totalCount = 0; }
+			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
+				if (this.cacheScope) handWrittenSnapshots.delete(this.cacheScope);
+				this.records = [];
+				this.totalCount = 0;
+				this.needsRevalidation = false;
+			}
 			this.errorMessage = this.text.loadFailed;
 		} finally {
 			if (loadSequence === this.loadSequence) this.isLoading = false;
@@ -91,6 +131,7 @@ export class HandWrittenState {
 
 	clear(): void {
 		this.loadSequence += 1;
+		if (this.cacheScope) handWrittenSnapshots.delete(this.cacheScope);
 		this.records = [];
 		this.dayRange = { from: '', to: '' };
 		this.appliedDayRange = {from:'',to:''};
@@ -100,6 +141,7 @@ export class HandWrittenState {
 		this.totalCount = 0;
 		this.selectedTeamKey = '';
 		this.selectedChangedByID = '';
+		this.needsRevalidation = false;
 		this.isLoading = false;
 		this.errorMessage = '';
 	}

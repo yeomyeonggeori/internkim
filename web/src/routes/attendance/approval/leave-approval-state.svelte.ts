@@ -1,8 +1,15 @@
 import { getContext, setContext } from 'svelte';
+import { createScopedCache } from '$lib/cache/scoped-cache';
 import { ToolRefused } from '$lib/public-api-call';
 import type { AttendanceText } from '../text';
 import { decideLeaveApproval, fetchLeaveApprovalInbox } from './leave-approval-api';
 import type { LeaveApprovalDecision, LeaveApprovalInbox } from './leave-approval-types';
+
+const leaveApprovalSnapshots = createScopedCache<LeaveApprovalInbox>({ maxEntries: 4 });
+
+export function clearLeaveApprovalCache(): void {
+	leaveApprovalSnapshots.clear();
+}
 
 export class LeaveApprovalState {
 	inbox = $state<LeaveApprovalInbox | null>(null);
@@ -10,12 +17,20 @@ export class LeaveApprovalState {
 	isMutating = $state(false);
 	errorMessage = $state('');
 	mutationErrorMessage = $state('');
+	needsRevalidation = false;
 	private loadSequence = 0;
 
 	constructor(
 		private readonly text: AttendanceText['approval'],
-		private readonly onMutationCompleted: () => Promise<void> = async () => undefined
-	) {}
+		private readonly onMutationCompleted: () => Promise<void> = async () => undefined,
+		private readonly cacheScope = ''
+	) {
+		const cached = cacheScope ? leaveApprovalSnapshots.get(cacheScope) : undefined;
+		if (cached) {
+			this.inbox = cached;
+			this.needsRevalidation = true;
+		}
+	}
 
 	async load(): Promise<void> {
 		this.errorMessage = '';
@@ -44,7 +59,9 @@ export class LeaveApprovalState {
 
 	clear(): void {
 		this.loadSequence += 1;
+		if (this.cacheScope) leaveApprovalSnapshots.delete(this.cacheScope);
 		this.inbox = null;
+		this.needsRevalidation = false;
 		this.isLoading = false;
 		this.errorMessage = '';
 		this.mutationErrorMessage = '';
@@ -57,9 +74,16 @@ export class LeaveApprovalState {
 			const inbox = await fetchLeaveApprovalInbox();
 			if (loadSequence !== this.loadSequence) return;
 			this.inbox = inbox;
+			this.needsRevalidation = false;
+			if (this.cacheScope) leaveApprovalSnapshots.set(this.cacheScope, inbox);
 		} catch (error) {
 			if (loadSequence === this.loadSequence) {
-				if (error instanceof ToolRefused && [401, 403].includes(error.status)) { this.inbox = null; this.errorMessage = this.text.loadFailed; }
+				if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
+					if (this.cacheScope) leaveApprovalSnapshots.delete(this.cacheScope);
+					this.inbox = null;
+					this.needsRevalidation = false;
+					this.errorMessage = this.text.loadFailed;
+				}
 				throw error;
 			}
 		} finally {

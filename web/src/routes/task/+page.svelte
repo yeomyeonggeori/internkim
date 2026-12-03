@@ -16,7 +16,8 @@
 	import { subscribeTaskWrites } from '$lib/task/task-live-refresh';
 	import { supersededLoadIsNotAFailure, type TaskLoadOptions } from './task-load-tracker';
 	import { createTaskReadSession, readCoversWrite, sameTaskReadContext, type TaskReadContext } from './task-read-session';
-	import { rememberTask, forgetLastSeenTask } from './task-last-seen';
+	import { rememberTask, forgetLastSeenTask, lastSeenTask } from './task-last-seen';
+	import { OptimisticPatchStack, type OptimisticTaskHandle } from './task-persistence';
 	import { markTaskSnapshotStale, taskSnapshotGeneration, subscribeTaskSnapshotInvalidation } from './task-snapshot-storage';
 	import { storedRelationshipTasks } from './task-relationship-snapshot';
 	import type { Task, TaskState, TaskSummary } from './task-types';
@@ -25,6 +26,7 @@
 	let { data } = $props();
 	let summary = $state<TaskSummary | null>(null);
 	let taskState = $state<TaskState | null>(null);
+	const optimisticPatches = new OptimisticPatchStack<TaskState>();
 	let taskScope = untrack(() => data.taskScope);
 	let isDisposed = false;
 	let selectedWeek = $state('');
@@ -89,6 +91,7 @@
 				taskScope = scope;
 				focusedTaskID = '';
 				activeTab = 'tasks';
+				optimisticPatches.clear();
 				taskState = null;
 				summary = null;
 				cacheSavedAt = 0;
@@ -119,7 +122,7 @@
 			}
 			if (!summary && shownWeek === week && cached?.state && cached.summary) restoreFrame = requestAnimationFrame(() => {
 				if (isDisposed || summary || taskState || scope !== taskScope || readGeneration !== taskSnapshotGeneration()) return;
-				taskState = cached.state;
+				taskState = optimisticPatches.setBase(cached.state, { clearAll: true });
 				summary = cached.summary;
 				cacheSavedAt = cached.savedAt ?? 0;
 				isLoading = false;
@@ -167,6 +170,18 @@
 		if (options.reloadState === false && taskState?.completeness === 'full' && stateReadGeneration === taskSnapshotGeneration() && !cacheSavedAt) {
 			applyTaskState(taskState);
 			return true;
+		}
+		if (options.reloadState === false) {
+			const cached = lastSeenTask(taskScope, shown.startISO);
+			if (cached.state) {
+				const effective = optimisticPatches.setBase(cached.state) ?? cached.state;
+				taskState = effective;
+				summary = effective === cached.state && cached.summary && cached.summary.week.code === shown.code
+					? cached.summary
+					: mergeTaskSummary(effective, taskWeeklySummaryOf(effective, shown.code));
+				cacheSavedAt = cached.savedAt ?? Date.now();
+				isLoading = false;
+			}
 		}
 		if (options.reloadState !== false) {
 			forgetTaskStateRead(taskScope);
@@ -244,6 +259,7 @@
 			if (!isCurrent()) return supersededLoadIsNotAFailure;
 			if (loaded.denied) {
 				forgetLastSeenTask(scope);
+				optimisticPatches.clear();
 				taskState = null;
 				summary = null;
 				cacheSavedAt = 0;
@@ -272,10 +288,17 @@
 	}
 
 	function applyTaskState(nextState: TaskState, fresh = false): void {
-		taskState = nextState;
-		summary = mergeTaskSummary(nextState, taskWeeklySummaryOf(nextState, selectedWeek));
+		const effectiveState = optimisticPatches.setBase(nextState, {
+			clearSettled: fresh,
+			readGeneration: stateReadGeneration
+		}) ?? nextState;
+		taskState = effectiveState;
+		summary = mergeTaskSummary(effectiveState, taskWeeklySummaryOf(effectiveState, selectedWeek));
 		if (fresh) {
-			rememberTask(nextState, summary, taskScope, stateReadGeneration);
+			const persistedSummary = effectiveState === nextState
+				? summary
+				: mergeTaskSummary(nextState, taskWeeklySummaryOf(nextState, selectedWeek));
+			rememberTask(nextState, persistedSummary, taskScope, stateReadGeneration);
 			cacheSavedAt = 0;
 		}
 		openPendingTask();
@@ -299,6 +322,18 @@
 		const url = new URL(location.href);
 		url.searchParams.set('week', week);
 		replaceState(url, {});
+	}
+
+	function applyOptimisticTaskChange(transform: (tasks: Task[]) => Task[]): OptimisticTaskHandle {
+		if (!taskState) return { rollback: () => {}, settle: () => {} };
+		return optimisticPatches.add(
+			(state) => ({ ...state, tasks: transform(state.tasks) }),
+			(nextState) => {
+				taskState = nextState;
+				summary = mergeTaskSummary(nextState, taskWeeklySummaryOf(nextState, selectedWeek));
+			},
+			taskSnapshotGeneration
+		);
 	}
 
 	function selectWeek(week: string) {
@@ -376,6 +411,7 @@
 				{historyError}
 				{loadTask}
 				{selectWeek}
+				applyOptimistic={applyOptimisticTaskChange}
 				setPageErrorMessage={(message) => {
 					errorMessage = message;
 				}}

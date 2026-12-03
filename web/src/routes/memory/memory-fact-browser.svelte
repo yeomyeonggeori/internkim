@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -24,16 +25,19 @@
 	import { filterMemoryFacts, groupFactsByLayer, isCurrentMemory, memoryLayerKey, memoryScopeLabel, memoryWhen } from './memory-workbench-model';
 	import type { MemoryText } from './text';
 	import { isMemoryAccessDenied } from './memory-read-error';
+	import { clearCachedMemory, getCachedMemory, setCachedMemory } from './memory-cache';
 
 	let { text, scheduleLink }: { text: MemoryText; scheduleLink: Snippet<[ButtonVariant]> } = $props();
+	const cacheScope = page.data.workspaceScope ?? '';
+	const cachedMemory = getCachedMemory(cacheScope);
 	const isPhone = new MediaQuery('(max-width: 639px)');
 	let detailPanel = $state<HTMLElement | null>(null);
-	let memory = $state<MemoryFactsResponse | null>(null);
-	let circles = $state<ListedCircle[]>([]);
+	let memory = $state<MemoryFactsResponse | null>(cachedMemory?.memory ?? null);
+	let circles = $state<ListedCircle[]>(cachedMemory?.circles ?? []);
 	let selectedFactID = $state('');
 	let selectedLayerKey = $state('all');
 	let query = $state('');
-	let isLoading = $state(true);
+	let isLoading = $state(!cachedMemory);
 	let includesPrevious = $state(false);
 	let hasLoadError = $state(false);
 	let requestSequence = 0;
@@ -57,9 +61,11 @@
 			if (requestID !== requestSequence) return;
 			memory = response;
 			circles = knownCircles;
+			setCachedMemory(cacheScope, { memory: response, circles: knownCircles });
 		} catch (error) {
 			if (requestID !== requestSequence) return;
 			if (isMemoryAccessDenied(error)) {
+				clearCachedMemory(cacheScope);
 				memory = null;
 				circles = [];
 				selectedFactID = '';
@@ -92,6 +98,7 @@
 	function removeForgottenFact(factID: string): void {
 		if (!memory) return;
 		memory = { ...memory, facts: memory.facts.filter((fact) => fact.factID !== factID) };
+		setCachedMemory(cacheScope, { memory, circles });
 		if (selectedFactID === factID) selectedFactID = '';
 	}
 </script>

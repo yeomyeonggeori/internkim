@@ -10,7 +10,7 @@
 	import TeamStatusDayProgress from './team-status-day-progress.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import TeamPersonMonth from './team-person-month.svelte';
-	import { invokeTool, ToolRefused } from '$lib/public-api-call';
+	import { ToolRefused } from '$lib/public-api-call';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { getAttendanceViewState } from '../attendance-view-state.svelte';
 	import { onMount, untrack } from 'svelte';
@@ -53,7 +53,6 @@
 	const text = createPageText(attendanceText);
 	const teamState = getAttendanceTeamState();
 	const attendanceView = getAttendanceViewState();
-	let companyLabel = $state('');
 	const ownEmail = $derived(myAttendanceToday.summary?.currentUserEmail ?? '');
 	const ownName = $derived(appNavigation.displayUserName);
 	const ownStatusKind = $derived(myAttendanceToday.activeLeave ? 'away' : myAttendanceToday.status === 'working' ? 'working' : myAttendanceToday.status === 'finished' ? 'done' : 'not_started');
@@ -104,10 +103,10 @@
         return () => {active = false;};
     });
 
-	onMount(() => { teamState.start(); void invokeTool<{name: string}>('company_settings_get', {includeProfileImage: false}).then((company) => companyLabel = company.name).catch(() => {}); });
+	onMount(() => { teamState.start(); });
 
 	function teamName(team: AttendanceTeamPage['teams'][number]): string {
-		return team.teamKey === 'unassigned' ? teamState.companyName || companyLabel || team.name : team.name;
+		return team.teamKey === 'unassigned' ? teamState.companyName || team.name : team.name;
 	}
 
 	$effect(() => {

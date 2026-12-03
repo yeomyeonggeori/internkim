@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { createScopedCache } from '$lib/cache/scoped-cache';
 import { ToolRefused } from '$lib/public-api-call';
 import type { AttendanceText } from '../text';
 import { employeeLeaveErrorMessage } from '../leave/employee-leave-error';
@@ -18,18 +19,38 @@ import type {
 	LeaveManagementTimeCorrection
 } from './leave-management-types';
 
+type LeaveManagementSnapshot = {
+	payload: LeaveManagementPayload;
+	selectedEmployeeEmail: string;
+};
+
+const leaveManagementSnapshots = createScopedCache<LeaveManagementSnapshot>({ maxEntries: 4 });
+
+export function clearLeaveManagementCache(): void {
+	leaveManagementSnapshots.clear();
+}
+
 export class LeaveManagementState {
 	payload = $state<LeaveManagementPayload | null>(null);
 	selectedEmployeeEmail = $state('');
 	isLoading = $state(false);
 	isMutating = $state(false);
 	errorMessage = $state('');
+	needsRevalidation = false;
 	private loadSequence = 0;
 
 	constructor(
 		private readonly text: AttendanceText['management'],
-		private readonly onMutationCompleted: () => Promise<void> = async () => undefined
-	) {}
+		private readonly onMutationCompleted: () => Promise<void> = async () => undefined,
+		private readonly cacheScope = ''
+	) {
+		const cached = cacheScope ? leaveManagementSnapshots.get(cacheScope) : undefined;
+		if (cached) {
+			this.payload = cached.payload;
+			this.selectedEmployeeEmail = cached.selectedEmployeeEmail;
+			this.needsRevalidation = true;
+		}
+	}
 
 	async load(employeeEmail = this.selectedEmployeeEmail): Promise<void> {
 		const loadSequence = ++this.loadSequence;
@@ -41,14 +62,23 @@ export class LeaveManagementState {
 			const payload = await fetchLeaveManagement(employeeEmail);
 			if (loadSequence !== this.loadSequence) return;
 			this.payload = payload;
+			this.needsRevalidation = false;
 			if (employeeEmail && payload.detail?.employee.email === employeeEmail) {
 				this.selectedEmployeeEmail = employeeEmail;
+			}
+			if (this.cacheScope) {
+				leaveManagementSnapshots.set(this.cacheScope, {
+					payload,
+					selectedEmployeeEmail: this.selectedEmployeeEmail
+				});
 			}
 		} catch (error) {
 			if (loadSequence !== this.loadSequence) return;
 			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
+				if (this.cacheScope) leaveManagementSnapshots.delete(this.cacheScope);
 				this.payload = null;
 				this.selectedEmployeeEmail = '';
+				this.needsRevalidation = false;
 			}
 			this.errorMessage = this.text.loadFailed;
 		} finally {
@@ -95,8 +125,10 @@ export class LeaveManagementState {
 
 	clear(): void {
 		this.loadSequence += 1;
+		if (this.cacheScope) leaveManagementSnapshots.delete(this.cacheScope);
 		this.payload = null;
 		this.selectedEmployeeEmail = '';
+		this.needsRevalidation = false;
 		this.isLoading = false;
 		this.errorMessage = '';
 	}

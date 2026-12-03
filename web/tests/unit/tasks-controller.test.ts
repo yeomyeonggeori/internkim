@@ -5,7 +5,9 @@ import type { TaskMember, TaskSummary, Task } from '../../src/routes/task/task-t
 describe('flow tasks controller', () => {
 	test('fresh cards open and edit before people load without dropping unseen participants or draft changes', async () => {
 		const originalState = Reflect.get(globalThis, '$state');
+		const originalDerived = Reflect.get(globalThis, '$derived');
 		Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+		Reflect.set(globalThis, '$derived', <Value>(value: Value): Value => value);
 		try {
 			const { createTasksController } = await import('../../src/routes/task/tasks-controller.svelte');
 			const controller = createTasksController();
@@ -34,11 +36,15 @@ describe('flow tasks controller', () => {
 		} finally {
 			if (originalState === undefined) Reflect.deleteProperty(globalThis, '$state');
 			else Reflect.set(globalThis, '$state', originalState);
+			if (originalDerived === undefined) Reflect.deleteProperty(globalThis, '$derived');
+			else Reflect.set(globalThis, '$derived', originalDerived);
 		}
 	});
 	test('does not save a task when the current member cannot update it', async () => {
 		const originalState = Reflect.get(globalThis, '$state');
+		const originalDerived = Reflect.get(globalThis, '$derived');
 		Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+		Reflect.set(globalThis, '$derived', <Value>(value: Value): Value => value);
 		const { createTasksController } = await import('../../src/routes/task/tasks-controller.svelte');
 		const controller = createTasksController();
 		const task = taskOf({
@@ -81,12 +87,19 @@ describe('flow tasks controller', () => {
 			} else {
 				Reflect.set(globalThis, '$state', originalState);
 			}
+			if (originalDerived === undefined) {
+				Reflect.deleteProperty(globalThis, '$derived');
+			} else {
+				Reflect.set(globalThis, '$derived', originalDerived);
+			}
 		}
 	});
 
 	test('recomputes compatibility owner from every participant edit', async () => {
 		const originalState = Reflect.get(globalThis, '$state');
+		const originalDerived = Reflect.get(globalThis, '$derived');
 		Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+		Reflect.set(globalThis, '$derived', <Value>(value: Value): Value => value);
 		const { createTasksController } = await import('../../src/routes/task/tasks-controller.svelte');
 		const controller = createTasksController();
 		const task = taskOf({ ownerID: '', ownerName: '', participantIDs: [], participantNames: [] });
@@ -126,6 +139,11 @@ describe('flow tasks controller', () => {
 				Reflect.deleteProperty(globalThis, '$state');
 			} else {
 				Reflect.set(globalThis, '$state', originalState);
+			}
+			if (originalDerived === undefined) {
+				Reflect.deleteProperty(globalThis, '$derived');
+			} else {
+				Reflect.set(globalThis, '$derived', originalDerived);
 			}
 		}
 	});
@@ -206,7 +224,9 @@ describe('flow tasks controller', () => {
 
 	test('creates a child draft with the selected parent relationship', async () => {
 		const originalState = Reflect.get(globalThis, '$state');
+		const originalDerived = Reflect.get(globalThis, '$derived');
 		Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+		Reflect.set(globalThis, '$derived', <Value>(value: Value): Value => value);
 		const { createTasksController } = await import('../../src/routes/task/tasks-controller.svelte');
 		const controller = createTasksController();
 
@@ -231,7 +251,83 @@ describe('flow tasks controller', () => {
 			} else {
 				Reflect.set(globalThis, '$state', originalState);
 			}
+			if (originalDerived === undefined) {
+				Reflect.deleteProperty(globalThis, '$derived');
+			} else {
+				Reflect.set(globalThis, '$derived', originalDerived);
+			}
 		}
+	});
+
+	test('ignores optimistic task IDs for opening, editing, deleting, and parent actions', async () => {
+		const { isOptimisticTaskID } = await import('../../src/routes/task/task-persistence');
+		expect(isOptimisticTaskID('optimistic-task-1')).toBe(true);
+		expect(isOptimisticTaskID('task-1')).toBe(false);
+
+		const controller = await syncedController();
+		const optimisticTask = taskOf({ id: 'optimistic-task-42', ownerID: 'requester', participantIDs: ['requester'], canUpdate: true, canDelete: true });
+		expect(controller.canUpdateTask(optimisticTask)).toBe(false);
+		expect(controller.canDeleteTask(optimisticTask)).toBe(false);
+		expect(controller.isBoardTaskPending(optimisticTask.id)).toBe(true);
+
+		controller.openTask(optimisticTask);
+		expect(controller.taskDraft).toBeNull();
+		controller.createChildTask(optimisticTask.id);
+		expect(controller.taskDraft).toBeNull();
+		expect(await controller.setTaskParent(optimisticTask.id, 'task-1')).toBe(false);
+		expect(await controller.setTaskParents([optimisticTask.id], 'task-1')).toBe(false);
+	});
+
+	test('overlapping optimistic patches roll back independently and preserve in-flight patches across server reloads', async () => {
+		const { OptimisticPatchStack } = await import('../../src/routes/task/task-persistence');
+		const stack = new OptimisticPatchStack<Task[]>();
+		let current: Task[] = [
+			taskOf({ id: 'task-a', content: 'A', status: 'planned' }),
+			taskOf({ id: 'task-b', content: 'B', status: 'planned' })
+		];
+		stack.setBase(current);
+
+		let generation = 1;
+		const patchA = stack.add(
+			(tasks) => tasks.map((t) => (t.id === 'task-a' ? { ...t, status: 'in_progress' } : t)),
+			(next) => { current = next; },
+			() => generation
+		);
+		const patchB = stack.add(
+			(tasks) => tasks.map((t) => (t.id === 'task-b' ? { ...t, status: 'completed' } : t)),
+			(next) => { current = next; },
+			() => generation
+		);
+		expect(current.map((t) => [t.id, t.status])).toEqual([
+			['task-a', 'in_progress'],
+			['task-b', 'completed']
+		]);
+
+		// Rolling back patchA must NOT clobber patchB!
+		patchA.rollback();
+		expect(current.map((t) => [t.id, t.status])).toEqual([
+			['task-a', 'planned'],
+			['task-b', 'completed']
+		]);
+
+		// Adding a third patch while patchB settles; fresh server reload prunes settled patchB while keeping in-flight patchC!
+		generation = 2;
+		patchB.settle();
+		const patchC = stack.add(
+			(tasks) => [{ ...taskOf({ id: 'optimistic-task-99', content: 'New' }) }, ...tasks],
+			(next) => { current = next; },
+			() => generation
+		);
+		const reloaded = stack.setBase(
+			[
+				taskOf({ id: 'task-a', content: 'A', status: 'planned' }),
+				taskOf({ id: 'task-b', content: 'B', status: 'completed' })
+			],
+			{ clearSettled: true, readGeneration: 2 }
+		)!;
+		expect(reloaded.map((t) => t.id)).toEqual(['optimistic-task-99', 'task-a', 'task-b']);
+		patchC.rollback();
+		expect(current.map((t) => t.id)).toEqual(['task-a', 'task-b']);
 	});
 });
 
@@ -240,7 +336,9 @@ async function syncedController(members: TaskMember[] = [
 	taskMember({ id: 'target', name: '대상자', email: 'target@example.com' })
 ], currentUserEmail = 'requester@example.com') {
 	const originalState = Reflect.get(globalThis, '$state');
+	const originalDerived = Reflect.get(globalThis, '$derived');
 	Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+	Reflect.set(globalThis, '$derived', <Value>(value: Value): Value => value);
 	const { createTasksController } = await import('../../src/routes/task/tasks-controller.svelte');
 	const controller = createTasksController();
 	controller.sync({
@@ -254,6 +352,8 @@ async function syncedController(members: TaskMember[] = [
 	});
 	if (originalState === undefined) Reflect.deleteProperty(globalThis, '$state');
 	else Reflect.set(globalThis, '$state', originalState);
+	if (originalDerived === undefined) Reflect.deleteProperty(globalThis, '$derived');
+	else Reflect.set(globalThis, '$derived', originalDerived);
 	return controller;
 }
 

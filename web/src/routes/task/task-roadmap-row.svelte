@@ -10,6 +10,7 @@
 	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TaskListBusinessCell from './task-list-business-cell.svelte';
+	import { isOptimisticTaskID } from './task-persistence';
 	import { taskRoadmapDrag } from './task-roadmap-drag-action';
 	import { taskRoadmapColumnsClass, taskRoadmapLabelPlace, taskRoadmapSpanStyle, taskRoadmapTodayLineLeft } from './task-roadmap-layout';
 	import { formatTaskRoadmapPeriod, formatTaskRoadmapShortDate, type TaskRoadmapBar, type TaskRoadmapRow } from './task-roadmap-model';
@@ -46,6 +47,7 @@
 	let { row, bar, dayCount, todayIndex, redDayBackground, selected, dimmed, typeLabel, typeColor, businessColor, statusLabel, text, canUpdate, chooseBar, openTask, jumpTo, previewMove, commitMove, cancelMove }: Props = $props();
 
 	let laneWidth = $state(0);
+	let isOptimistic = $derived(isOptimisticTaskID(row.task.id));
 	let StatusIcon = $derived(taskStatusIcon(row.task.status));
 	let barColorStyle = $derived(`--roadmap-bar-color: ${typeColor}; color: color-mix(in oklch, var(--roadmap-bar-color) 45%, var(--foreground))`);
 	let labelPlace = $derived(bar.kind === 'span' ? taskRoadmapLabelPlace(bar, dayCount) : 'inside');
@@ -68,7 +70,7 @@
 	}
 </script>
 
-<div class={cn(taskRoadmapColumnsClass, 'group border-b transition-opacity [contain-intrinsic-size:auto_3rem] [content-visibility:auto] max-sm:grid-rows-[auto_auto]', dimmed && 'opacity-40')} data-roadmap-task={row.task.id} data-roadmap-dimmed={dimmed ? 'true' : undefined}>
+<div class={cn(taskRoadmapColumnsClass, 'group border-b transition-opacity [contain-intrinsic-size:auto_3rem] [content-visibility:auto] max-sm:grid-rows-[auto_auto]', dimmed && 'opacity-40', isOptimistic && 'pointer-events-none opacity-75')} data-roadmap-task={row.task.id} data-roadmap-dimmed={dimmed ? 'true' : undefined}>
 	<div class="min-w-0 border-r p-0.5 max-sm:col-span-3 max-sm:border-r-0 max-sm:pb-0">
 		<Item.Root size="xs" class={cn('min-w-0 text-left hover:bg-muted', selected && 'bg-muted')}>
 			{#snippet child({ props })}
