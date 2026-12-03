@@ -18,8 +18,8 @@ func TestTheBoardNamesTheSameWorkRuleAsTheAppAndTheRecord(t *testing.T) {
 	if named[1] != centralplane.WorkColumn {
 		t.Fatalf("the app reads work through %q and the device through %q", named[1], centralplane.WorkColumn)
 	}
-	if !recordDefinesFunction(t, centralplane.WorkColumn) {
-		t.Fatalf("no migration defines public.%s(task public.task)", centralplane.WorkColumn)
+	if !recordDefinesWorkColumn(t, centralplane.WorkColumn) {
+		t.Fatalf("no migration defines public.task.%s or public.%s(task public.task)", centralplane.WorkColumn, centralplane.WorkColumn)
 	}
 }
 
@@ -31,6 +31,21 @@ func TestTheBoardReadsTheLastDayTheRecordAnswers(t *testing.T) {
 	if converted.EndDate != "2026-10-12" {
 		t.Fatalf("the board ended a task on %s, not the day the record answered", converted.EndDate)
 	}
+}
+
+func recordDefinesWorkColumn(t *testing.T, name string) bool {
+	t.Helper()
+	if recordDefinesFunction(t, name) {
+		return true
+	}
+	migrations := readRepositoryDirectory(t, "supabase", "migrations")
+	definition := regexp.MustCompile(`alter table public\.task\s+add column (if not exists )?` + name + `\s+boolean\s+generated always as`)
+	for _, migration := range migrations {
+		if definition.MatchString(migration) {
+			return true
+		}
+	}
+	return false
 }
 
 func recordDefinesFunction(t *testing.T, name string) bool {

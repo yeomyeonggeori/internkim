@@ -24,9 +24,9 @@ import {
 	type CompanyProfileUpdate
 } from './company-profile';
 import { titleNearness } from './hint-nearness';
-import { personOfHint, type RecordPerson } from './people';
+import { personOfHint, representativeOfCompany, type RecordPerson } from './people';
 import { HintRefused, normalized, resolveHint, titleReachOf, type HintMatcher } from './hint-resolution';
-import type { RecordContext } from './company';
+import { recordCompanyColumns, type RecordCompany, type RecordContext } from './company';
 import { keepUploadedImages } from './service-files';
 import type { ServiceFileImageField } from '$lib/data-room/service-files';
 import type { CompanyProfileResult } from '../catalog/company';
@@ -59,8 +59,6 @@ export type AttendanceLeavePolicySetInput = z.infer<typeof attendanceLeavePolicy
 const readableForOneHour = 60 * 60;
 const leaveDaysPerMilliDay = 1000;
 
-type StoredWorkLocation = { name: string; color?: string };
-
 type StoredHoliday = {
 	id: string;
 	title: string;
@@ -70,30 +68,18 @@ type StoredHoliday = {
 	updatedAt?: string;
 };
 
-type CompanyRow = {
-	id: string;
-	name: string;
-	country: string;
-	locale: string;
-	timezone: string;
-	currency_code: string;
-	work_locations: StoredWorkLocation[] | null;
-	rules: Record<string, unknown> | null;
-	profile: unknown;
-	profile_image: string | null;
-};
-
-const companyColumns =
-	'id, name, country, locale, timezone, currency_code, work_locations, rules, profile, profile_image';
-
-async function companyRow(caller: SupabaseClient): Promise<CompanyRow> {
+async function freshCompanyRow(caller: SupabaseClient): Promise<RecordCompany> {
 	const { data, error } = await caller
 		.from('company')
-		.select(companyColumns)
+		.select(recordCompanyColumns)
 		.limit(1)
-		.single<CompanyRow>();
+		.single<RecordCompany>();
 	if (error) throw refusalOfPostgresError(error);
 	return data;
+}
+
+async function companyRowOf(context: RecordContext): Promise<RecordCompany> {
+	return context.company ?? freshCompanyRow(context.caller);
 }
 
 async function writeTheCompany(
@@ -101,11 +87,10 @@ async function writeTheCompany(
 	change: Record<string, unknown>,
 	refusal: string
 ): Promise<void> {
-	const row = await companyRow(context.caller);
 	const { data, error } = await context.caller
 		.from('company')
 		.update(change)
-		.eq('id', row.id)
+		.eq('id', context.companyID)
 		.select('id');
 	if (error) throw refusalOfPostgresError(error);
 	if ((data ?? []).length === 0) throw new AccessRefused(refusal);
@@ -122,13 +107,16 @@ function teamViewVisibleTo(rules: Record<string, unknown> | null): boolean {
 	return rules?.teamViewVisibleToAll !== false;
 }
 
-export async function companySettingsGet(context: RecordContext, input: { includeProfileImage?: boolean } = {}): Promise<CompanySettingsResult> {
-	const row = await companyRow(context.caller);
+async function settingsOfRow(
+	caller: SupabaseClient,
+	row: RecordCompany,
+	includeProfileImage = true
+): Promise<CompanySettingsResult> {
 	return {
 		name: row.name,
 		country: row.country,
-		locale: row.locale,
-		timeZone: row.timezone,
+		locale: row.locale ?? '',
+		timeZone: row.timezone ?? '',
 		currencyCode: row.currency_code,
 		workLocations: (row.work_locations ?? []).map((location) => ({
 			name: location.name,
@@ -136,8 +124,13 @@ export async function companySettingsGet(context: RecordContext, input: { includ
 		})),
 		leaveDays: annualGrantDaysOf(row.rules?.attendanceLeavePolicy),
 		teamViewVisibleToAll: teamViewVisibleTo(row.rules),
-		profileImageURL: input.includeProfileImage === false ? null : await readableURLOf(context.caller, row.profile_image)
+		profileImageURL: includeProfileImage ? await readableURLOf(caller, row.profile_image) : null
 	};
+}
+
+export async function companySettingsGet(context: RecordContext, input: { includeProfileImage?: boolean } = {}): Promise<CompanySettingsResult> {
+	const row = await companyRowOf(context);
+	return settingsOfRow(context.caller, row, input.includeProfileImage !== false);
 }
 
 export async function companySettingsUpdate(
@@ -156,7 +149,7 @@ export async function companySettingsUpdate(
 		}));
 	}
 	if (input.teamViewVisibleToAll !== undefined || input.creditUsageLimit !== undefined) {
-		const held = await companyRow(context.caller);
+		const held = await companyRowOf(context);
 		change.rules = {
 			...(held.rules ?? {}),
 			...(input.teamViewVisibleToAll === undefined ? {} : { teamViewVisibleToAll: input.teamViewVisibleToAll }),
@@ -172,7 +165,7 @@ export async function companySettingsUpdate(
 		await writeTheCompany(context, change, 'only an administrator can change the company settings');
 	}
 	if (input.leaveDays !== undefined) await writeTheAnnualGrant(context, input.leaveDays);
-	return companySettingsGet(context);
+	return settingsOfRow(context.caller, await freshCompanyRow(context.caller), true);
 }
 
 async function writeTheCompanyPicture(context: RecordContext, storagePath: string): Promise<void> {
@@ -203,16 +196,20 @@ export async function companyInfoGet(
 	context: RecordContext,
 	input: CompanyInfoGetInput
 ): Promise<CompanyProfileResult> {
-	const [row, representativeID, headcount] = await Promise.all([companyRow(context.caller), representativeIDHeld(context), headcountOf(context)]);
-	return companyProfileView(profileOf(row.profile), languageAsked(input.language, row.locale), headcount, representativeOf(context, representativeID));
+	const [row, representative, headcount] = await Promise.all([
+		companyRowOf(context),
+		representativeOfCompany(context.caller, context.companyID),
+		headcountOf(context)
+	]);
+	return companyProfileView(profileOf(row.profile), languageAsked(input.language, row.locale ?? ''), headcount, representative);
 }
 
 export async function companyInfoSet(
 	context: RecordContext,
 	input: CompanyInfoSetInput
 ): Promise<CompanyProfileResult> {
-	const row = await companyRow(context.caller);
-	const language = languageAsked(input.language, row.locale);
+	const row = await companyRowOf(context);
+	const language = languageAsked(input.language, row.locale ?? '');
 	const written = profileWithUpdate(profileOf(row.profile), input, language, context.now);
 	const held = await representativeIDHeld(context);
 	const representativeID = representativeIDAsked(context, input.representativePersonHint, held);
@@ -313,7 +310,7 @@ export async function holidayOfCompanyHint(
 	context: RecordContext,
 	hint: string
 ): Promise<StoredHoliday> {
-	const row = await companyRow(context.caller);
+	const row = await companyRowOf(context);
 	return holidayOfHint(holidaysHeld(row.rules), hint);
 }
 
@@ -321,7 +318,7 @@ export async function companyHolidayList(
 	context: RecordContext,
 	input: CompanyHolidayListInput
 ): Promise<CompanyHolidayListResult> {
-	const row = await companyRow(context.caller);
+	const row = await companyRowOf(context);
 	const held = inReadingOrder(holidaysHeld(row.rules));
 	const kept =
 		input.year === undefined
@@ -340,7 +337,7 @@ export async function companyHolidayAdd(
 	context: RecordContext,
 	input: CompanyHolidayAddInput
 ): Promise<CompanyHolidayResult> {
-	const row = await companyRow(context.caller);
+	const row = await companyRowOf(context);
 	const held = holidaysHeld(row.rules);
 	const date = input.date?.trim();
 	const name = input.name?.trim();
@@ -365,7 +362,7 @@ export async function companyHolidayUpdate(
 	context: RecordContext,
 	input: CompanyHolidayUpdateInput
 ): Promise<CompanyHolidayResult> {
-	const row = await companyRow(context.caller);
+	const row = await companyRowOf(context);
 	const held = holidaysHeld(row.rules);
 	const holiday = holidayOfHint(held, hintOf(input.holidayHint));
 	const date = input.date?.trim() || holiday.date;
@@ -389,7 +386,7 @@ export async function companyHolidayDelete(
 	context: RecordContext,
 	input: CompanyHolidayDeleteInput
 ): Promise<CompanyHolidayResult> {
-	const row = await companyRow(context.caller);
+	const row = await companyRowOf(context);
 	const held = holidaysHeld(row.rules);
 	const holiday = holidayOfHint(held, hintOf(input.holidayHint));
 
@@ -488,7 +485,7 @@ export async function attendanceWorkPolicySet(
 export async function attendanceLeavePolicyGet(
 	context: RecordContext
 ): Promise<AttendanceLeavePolicyResult> {
-	const row = await companyRow(context.caller);
+	const row = await companyRowOf(context);
 	return leavePolicyAnswered(row.rules?.attendanceLeavePolicy);
 }
 
@@ -510,7 +507,8 @@ export async function attendanceLeavePolicySet(
 		target_policy: { ...input, version: 2 }
 	});
 	if (error) throw refusalOfPostgresError(error);
-	return attendanceLeavePolicyGet(context);
+	const row = await freshCompanyRow(context.caller);
+	return leavePolicyAnswered(row.rules?.attendanceLeavePolicy);
 }
 
 function leavePolicyAnswered(stored: unknown): AttendanceLeavePolicyResult {

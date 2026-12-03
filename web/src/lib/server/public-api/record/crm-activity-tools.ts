@@ -1,14 +1,15 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { z } from 'zod';
 import type { crmActivitySaveInputSchema } from '../catalog/crm';
 import { activityDatesAnswered, activityDatesWritten } from './crm-activity-dates';
 import { opportunityOfCRMHint, organizationOfCRMHint } from './crm-tools';
 import { locationNameOf } from './event-tools';
 import { taskAdd, taskUpdate } from './task-tools';
-import { taskOfHint, tasksOfCompany, WriteNotReadBack, type TaskReadScope, type TaskRow } from './tasks';
+import { taskOfHint, taskSelection, tasksOfCompany, workColumn, WriteNotReadBack, type TaskReadScope, type TaskRow } from './tasks';
 import { WorkspaceTaskSize, WorkspaceTaskStatus } from '../catalog/tools';
 import type { RecordContext } from './company';
 import type { CRMActivityListInput, CRMActivityListResult, CRMActivityResult, CRMActivitySaveResult } from '../catalog/crm';
-import { InputRefused } from '../refusal';
+import { InputRefused, refusalOfPostgresError } from '../refusal';
 
 export type CRMActivitySaveInput = z.infer<typeof crmActivitySaveInputSchema>;
 
@@ -82,12 +83,31 @@ export async function crmActivityList(
 	};
 }
 
+const exactUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function activityWithID(caller: SupabaseClient, activityID: string): Promise<TaskRow | null> {
+	const { data, error } = await caller
+		.from('task')
+		.select(taskSelection)
+		.eq('id', activityID)
+		.eq(workColumn, true)
+		.not('organization_id', 'is', null)
+		.maybeSingle<TaskRow>();
+	if (error) throw refusalOfPostgresError(error);
+	return data;
+}
+
 async function activityRowOfHint(context: RecordContext, hint: string): Promise<TaskRow> {
+	const identifier = hint.trim().toLowerCase();
+	if (exactUUID.test(identifier)) {
+		const identified = await activityWithID(context.caller, identifier);
+		if (identified) return identified;
+	}
 	return taskOfHint(await activitiesOfCompany(context), hint, 'task', context.requesterID);
 }
 
 async function activityByID(context: RecordContext, activityID: string): Promise<TaskRow> {
-	const held = (await activitiesOfCompany(context)).find((row) => row.id === activityID);
+	const held = await activityWithID(context.caller, activityID);
 	if (!held) throw new WriteNotReadBack('activity');
 	return held;
 }

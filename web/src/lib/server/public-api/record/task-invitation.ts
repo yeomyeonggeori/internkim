@@ -40,6 +40,7 @@ export async function taskInvite(context: RecordContext, invitation: z.infer<typ
 }
 
 async function companyNameOf(context: RecordContext): Promise<string> {
+	if (context.company) return context.company.name;
 	const { data, error } = await context.caller.from('company').select('name').eq('id', context.companyID).single();
 	if (error) throw refusalOfPostgresError(error);
 	return z.object({ name: z.string() }).parse(data).name;

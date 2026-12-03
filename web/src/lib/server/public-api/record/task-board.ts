@@ -69,26 +69,39 @@ export function taskBoardDatePredicate(window: TaskBoardWindow): string {
 	return clauses.join(',');
 }
 
+async function childStatusesOfParents(
+	caller: SupabaseClient,
+	parentIDs: string[]
+): Promise<{ id: string; parent_task_id: string; status: string }[]> {
+	const rows: { id: string; parent_task_id: string; status: string }[] = [];
+	for (let from = 0; ; from += rowsPerPage) {
+		const { data, error } = await caller.from('task').select('id, parent_task_id, status')
+			.eq(workColumn, true).in('parent_task_id', parentIDs).neq('status', 'stopped')
+			.order('id').range(from, from + rowsPerPage - 1)
+			.returns<{ id: string; parent_task_id: string; status: string }[]>();
+		if (error) throw refusalOfPostgresError(error);
+		const children = data ?? [];
+		rows.push(...children);
+		if (children.length < rowsPerPage) return rows;
+	}
+}
+
 export async function taskChildProgressForBoard(caller: SupabaseClient, taskIDs: string[]): Promise<Record<string, TaskChildProgress>> {
-	const progress: Record<string, TaskChildProgress> = {};
 	const parents = [...new Set(taskIDs)];
+	if (parents.length === 0) return {};
+	const chunks: string[][] = [];
 	for (let offset = 0; offset < parents.length; offset += parentIDsPerQuery) {
-		const parentIDs = parents.slice(offset, offset + parentIDsPerQuery);
-		for (let from = 0; ; from += rowsPerPage) {
-			const { data, error } = await caller.from('task').select('id, parent_task_id, status')
-				.eq(workColumn, true).in('parent_task_id', parentIDs).neq('status', 'stopped')
-				.order('id').range(from, from + rowsPerPage - 1)
-				.returns<{ id: string; parent_task_id: string; status: string }[]>();
-			if (error) throw refusalOfPostgresError(error);
-			const children = data ?? [];
-			for (const child of children) {
-				const tally = progress[child.parent_task_id] ?? { completed: 0, total: 0, percent: 0 };
-				tally.total += 1;
-				if (child.status === 'completed') tally.completed += 1;
-				tally.percent = Math.round(100 * tally.completed / tally.total);
-				progress[child.parent_task_id] = tally;
-			}
-			if (children.length < rowsPerPage) break;
+		chunks.push(parents.slice(offset, offset + parentIDsPerQuery));
+	}
+	const chunkRows = await Promise.all(chunks.map((parentIDs) => childStatusesOfParents(caller, parentIDs)));
+	const progress: Record<string, TaskChildProgress> = {};
+	for (const children of chunkRows) {
+		for (const child of children) {
+			const tally = progress[child.parent_task_id] ?? { completed: 0, total: 0, percent: 0 };
+			tally.total += 1;
+			if (child.status === 'completed') tally.completed += 1;
+			tally.percent = Math.round(100 * tally.completed / tally.total);
+			progress[child.parent_task_id] = tally;
 		}
 	}
 	return progress;

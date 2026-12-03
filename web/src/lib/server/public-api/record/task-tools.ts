@@ -20,7 +20,7 @@ import { labelOf } from './labels';
 import { displayNameOf, mentionOf, personOfHint, type RecordPerson } from './people';
 import type { RecordContext } from './company';
 import { missesATaskLabel, withDecidedTaskLabels } from './task-labels';
-import { deleteTask, participantsOfHints, saveTask, saveTaskCompletingChildren, saveTaskWithChildren, savedTaskByID, taskOfHint, taskFromHint, tasksOfCompany, taskWriteArguments, type TaskRow } from './tasks';
+import { deleteTask, participantsOfHints, recentTasksWithTitle, saveTask, saveTaskCompletingChildren, saveTaskWithChildren, savedTaskByID, taskFromHint, tasksFromHints, taskWriteArguments, type TaskRow } from './tasks';
 import { ownerNamedBy, whoseRecords } from './whose';
 import { labelsOfVocabulary, type CompanyLabels } from './labels';
 import { taskPage, type TaskSearch } from './task-page';
@@ -204,17 +204,26 @@ export async function taskAdd(
 	const participantIDs = written.participantIDs ?? [context.requesterID];
 	const status = statusOfAssignedWork(written.status, participantIDs, context.requesterID);
 
-	const tasks = await tasksOfCompany(context.caller, false);
-	const parentTaskID = input.parentTaskHint?.trim() ? taskOfHint(tasks, input.parentTaskHint, 'task').id : null;
-	const duplicate = duplicateJustAdded(context, tasks, participantIDs, asked.title.trim());
+	const title = asked.title.trim();
+	const parentHint = input.parentTaskHint?.trim() ?? '';
+	const childHints = input.childTaskHints ?? [];
+	const relatedHints = parentHint ? [parentHint, ...childHints] : childHints;
+	const [recentDuplicates, relatedTasks] = await Promise.all([
+		recentTasksWithTitle(context.caller, title, context.now, duplicateWindowMilliseconds),
+		tasksFromHints(context.caller, relatedHints, false)
+	]);
+	const parentTask = parentHint ? relatedTasks[0] : null;
+	const childTasks = parentHint ? relatedTasks.slice(1) : relatedTasks;
+	const parentTaskID = parentTask?.id ?? null;
+	const duplicate = duplicateJustAdded(context, recentDuplicates, participantIDs, title);
 	const links = await crmColumnsWritten(context, input, duplicate ?? null);
-	const childTaskIDs = (input.childTaskHints ?? []).map((hint) => taskOfHint(tasks, hint, 'task').id);
+	const childTaskIDs = childTasks.map((child) => child.id);
 	const saved = duplicate
 		? (await mergedIntoDuplicate(context, duplicate, input)).id
 		: await saveNewTask(context, taskWriteArguments(null, { ...written, status, participantIDs, parentTaskID, links }), childTaskIDs);
 
 	if (duplicate) await writeCRMColumns(context, saved, links);
-	if (duplicate && childTaskIDs.length > 0) await linkTaskChildren(context, duplicate, childTaskIDs);
+	if (duplicate && childTaskIDs.length > 0) await linkTaskChildIDs(context, duplicate.id, childTaskIDs);
 	const added = await taskByID(context, saved);
 	await announceTaskChange?.(taskChangeOf(duplicate ?? null, added, context.requesterID));
 	return answeredTask(context, added);
@@ -331,15 +340,19 @@ async function writeTaskParent(context: RecordContext, row: TaskRow, hint: strin
 	if (error) throw refusalOfPostgresError(error);
 }
 
-async function linkTaskChildren(context: RecordContext, row: TaskRow, hints: string[]): Promise<void> {
-	if (hints.length === 0) return;
-	const children = await Promise.all(hints.map((hint) => taskFromHint(context.caller, hint, false)));
-	const childIDs = children.map((child) => child.id);
+async function linkTaskChildIDs(context: RecordContext, parentID: string, childIDs: string[]): Promise<void> {
+	if (childIDs.length === 0) return;
 	const { error } = await context.caller.rpc('task_children_link', {
-		parent_id: row.id,
+		parent_id: parentID,
 		child_ids: childIDs
 	});
 	if (error) throw refusalOfPostgresError(error);
+}
+
+async function linkTaskChildren(context: RecordContext, row: TaskRow, hints: string[]): Promise<void> {
+	if (hints.length === 0) return;
+	const children = await tasksFromHints(context.caller, hints, false);
+	await linkTaskChildIDs(context, row.id, children.map((child) => child.id));
 }
 
 // supabase/migrations/20260831000011_dates_drive_the_status_and_guard_it.sql

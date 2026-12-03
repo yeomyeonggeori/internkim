@@ -86,6 +86,10 @@ export async function crmCompanyRow(caller: SupabaseClient): Promise<CRMCompanyR
 	return data;
 }
 
+export type OpportunityWithActivityCountRow = OpportunityRow & {
+	task?: { count: number }[];
+};
+
 export async function organizationsOfCompany(
 	caller: SupabaseClient,
 	includeArchived = false
@@ -95,16 +99,106 @@ export async function organizationsOfCompany(
 
 export async function contactsOfCompany(
 	caller: SupabaseClient,
-	includeArchived = false
+	includeArchived = false,
+	scope: { organizationID?: string } = {}
 ): Promise<ContactRow[]> {
-	return crmRows<ContactRow>(caller, 'contact', contactColumns, 'name', includeArchived);
+	return crmRows<ContactRow>(caller, 'contact', contactColumns, 'name', includeArchived, scope);
 }
 
 export async function opportunitiesOfCompany(
 	caller: SupabaseClient,
-	includeArchived = false
+	includeArchived = false,
+	scope: { organizationID?: string; stage?: CRMStage } = {}
 ): Promise<OpportunityRow[]> {
-	return crmRows<OpportunityRow>(caller, 'opportunity', opportunityColumns, 'stage_position', includeArchived);
+	return crmRows<OpportunityRow>(caller, 'opportunity', opportunityColumns, 'stage_position', includeArchived, scope);
+}
+
+export async function opportunitiesWithActivityCounts(
+	caller: SupabaseClient,
+	includeArchived = false,
+	scope: { organizationID?: string; stage?: CRMStage } = {}
+): Promise<OpportunityWithActivityCountRow[]> {
+	return crmRows<OpportunityWithActivityCountRow>(
+		caller,
+		'opportunity',
+		`${opportunityColumns}, task(count)`,
+		'stage_position',
+		includeArchived,
+		scope
+	);
+}
+
+export function activityCountOfRow(row: OpportunityWithActivityCountRow): number {
+	return Number(row.task?.[0]?.count ?? 0);
+}
+
+const exactUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function crmRowByID<Row>(
+	caller: SupabaseClient,
+	table: string,
+	columns: string,
+	id: string
+): Promise<Row | null> {
+	const { data, error } = await caller
+		.from(table)
+		.select(columns)
+		.eq('id', id)
+		.is('archived_at', null)
+		.maybeSingle<Row>();
+	if (error) throw refusalOfPostgresError(error);
+	return data;
+}
+
+export function organizationByID(caller: SupabaseClient, id: string): Promise<OrganizationRow | null> {
+	return crmRowByID<OrganizationRow>(caller, 'organization', organizationColumns, id);
+}
+
+export function contactByID(caller: SupabaseClient, id: string): Promise<ContactRow | null> {
+	return crmRowByID<ContactRow>(caller, 'contact', contactColumns, id);
+}
+
+export function opportunityByID(caller: SupabaseClient, id: string): Promise<OpportunityRow | null> {
+	return crmRowByID<OpportunityRow>(caller, 'opportunity', opportunityColumns, id);
+}
+
+export async function organizationFromHint(caller: SupabaseClient, hint: string): Promise<OrganizationRow> {
+	const identifier = hint.trim().toLowerCase();
+	if (exactUUID.test(identifier)) {
+		const identified = await organizationByID(caller, identifier);
+		if (identified) return identified;
+	}
+	return organizationOfHint(await organizationsOfCompany(caller), hint);
+}
+
+export async function contactFromHint(caller: SupabaseClient, hint: string): Promise<ContactRow> {
+	const identifier = hint.trim().toLowerCase();
+	if (exactUUID.test(identifier)) {
+		const identified = await contactByID(caller, identifier);
+		if (identified) return identified;
+	}
+	return contactOfHint(await contactsOfCompany(caller), hint);
+}
+
+export async function opportunityFromHint(caller: SupabaseClient, hint: string): Promise<OpportunityRow> {
+	const identifier = hint.trim().toLowerCase();
+	if (exactUUID.test(identifier)) {
+		const identified = await opportunityByID(caller, identifier);
+		if (identified) return identified;
+	}
+	return opportunityOfHint(await opportunitiesOfCompany(caller), hint);
+}
+
+export async function activityCountForOpportunity(
+	caller: SupabaseClient,
+	opportunityID: string
+): Promise<number> {
+	const { count, error } = await caller
+		.from('task')
+		.select('id', { count: 'exact', head: true })
+		.eq('opportunity_id', opportunityID);
+	if (error) throw refusalOfPostgresError(error);
+	return count ?? 0;
 }
 
 export async function activityCountByOpportunity(caller: SupabaseClient): Promise<Map<string, number>> {
@@ -122,11 +216,20 @@ export async function activityCountByOpportunity(caller: SupabaseClient): Promis
 
 const rowsPerPage = 500;
 
-async function crmRows<Row>(caller: SupabaseClient, table: string, columns: string, order: string, includeArchived: boolean): Promise<Row[]> {
+async function crmRows<Row>(
+	caller: SupabaseClient,
+	table: string,
+	columns: string,
+	order: string,
+	includeArchived: boolean,
+	scope: { organizationID?: string; stage?: CRMStage } = {}
+): Promise<Row[]> {
 	const rows: Row[] = [];
 	for (let from = 0; ; from += rowsPerPage) {
 		let query = caller.from(table).select(columns);
 		if (!includeArchived) query = query.is('archived_at', null);
+		if (scope.organizationID) query = query.eq('organization_id', scope.organizationID);
+		if (scope.stage) query = query.eq('stage_id', scope.stage);
 		const { data, error } = await query.order(order).order('id')
 			.range(from, from + rowsPerPage - 1).returns<Row[]>();
 		if (error) throw refusalOfPostgresError(error);

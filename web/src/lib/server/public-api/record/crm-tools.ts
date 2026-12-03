@@ -5,20 +5,23 @@ import { convertedAmount } from '$lib/server/converted-amount';
 import type { ExchangeRateProvider } from '$lib/server/exchange-rates';
 import { roundedMoney, type Money } from '$lib/money';
 import {
-	activityCountByOpportunity,
+	activityCountForOpportunity,
+	activityCountOfRow,
 	answeredVocabulary,
-	contactOfHint,
+	contactFromHint,
 	contactsOfCompany,
 	crmCompanyRow,
 	contactColumns,
+	opportunityByID,
 	opportunityColumns,
-	opportunityOfHint,
-	opportunitiesOfCompany,
+	opportunityFromHint,
+	opportunitiesWithActivityCounts,
 	organizationColumns,
-	organizationOfHint,
+	organizationFromHint,
 	organizationsOfCompany,
 	vocabularyOfCompany,
 	type ContactRow,
+	type CRMCompanyRow,
 	type CRMPipelineDefinition,
 	type CRMVocabulary,
 	type OpportunityRow,
@@ -209,22 +212,26 @@ async function writtenRow<Row>(
 	throw new AccessRefused(`only somebody who works here can change this company's ${table} records`);
 }
 
+async function crmCompanyOf(context: RecordContext): Promise<CRMCompanyRow> {
+	return context.company ?? crmCompanyRow(context.caller);
+}
+
 export async function organizationOfCRMHint(
 	context: RecordContext,
 	hint: string
 ): Promise<OrganizationRow> {
-	return organizationOfHint(await organizationsOfCompany(context.caller), hint);
+	return organizationFromHint(context.caller, hint);
 }
 
 export async function contactOfCRMHint(context: RecordContext, hint: string): Promise<ContactRow> {
-	return contactOfHint(await contactsOfCompany(context.caller), hint);
+	return contactFromHint(context.caller, hint);
 }
 
 export async function opportunityOfCRMHint(
 	context: RecordContext,
 	hint: string
 ): Promise<OpportunityRow> {
-	return opportunityOfHint(await opportunitiesOfCompany(context.caller), hint);
+	return opportunityFromHint(context.caller, hint);
 }
 
 function ownerOf(context: RecordContext, hint: string | undefined, held: string | null): string | null {
@@ -338,11 +345,11 @@ export async function crmContactList(
 	const organizationID = input.organizationHint
 		? (await organizationOfCRMHint(context, input.organizationHint)).id
 		: '';
-	const rows = (await contactsOfCompany(context.caller, input.includeArchived === true)).filter(
-		(row) =>
-			(!organizationID || row.organization_id === organizationID) &&
-			matchesQuery([row.name, row.email, row.title], input.query)
-	);
+	const rows = (
+		await contactsOfCompany(context.caller, input.includeArchived === true, {
+			...(organizationID ? { organizationID } : {})
+		})
+	).filter((row) => matchesQuery([row.name, row.email, row.title], input.query));
 	return { count: rows.length, contacts: rows.map(answeredContact) };
 }
 
@@ -491,19 +498,14 @@ export async function crmOpportunityList(
 		? (await organizationOfCRMHint(context, input.organizationHint)).id
 		: '';
 	const stage = stageWritten(input.stage);
-	const [activityCounts, opportunities] = await Promise.all([
-		activityCountByOpportunity(context.caller),
-		opportunitiesOfCompany(context.caller, input.includeArchived === true)
-	]);
-	const rows = opportunities.filter(
-		(row) =>
-			(!organizationID || row.organization_id === organizationID) &&
-			(!stage || row.stage_id === stage) &&
-			matchesQuery([row.name, row.description], input.query)
-	);
+	const opportunities = await opportunitiesWithActivityCounts(context.caller, input.includeArchived === true, {
+		...(organizationID ? { organizationID } : {}),
+		...(stage ? { stage } : {})
+	});
+	const rows = opportunities.filter((row) => matchesQuery([row.name, row.description], input.query));
 	return {
 		count: rows.length,
-		opportunities: rows.map((row) => answeredOpportunity(row, activityCounts.get(row.id) ?? 0))
+		opportunities: rows.map((row) => answeredOpportunity(row, activityCountOfRow(row)))
 	};
 }
 
@@ -517,7 +519,7 @@ export async function crmOpportunityAdd(
 		throw new InputRefused('a deal is opened at an open stage and closed with crm_opportunity_move');
 	}
 
-	const vocabulary = vocabularyOfCompany((await crmCompanyRow(context.caller)).crm_vocabulary);
+	const vocabulary = vocabularyOfCompany((await crmCompanyOf(context)).crm_vocabulary);
 	const written = await writtenRow<OpportunityRow>(
 		context.caller,
 		'opportunity',
@@ -538,8 +540,11 @@ export async function crmOpportunityUpdate(
 	context: RecordContext,
 	input: CRMOpportunityWritten & { opportunityHint?: string }
 ): Promise<CRMOpportunityResult> {
-	const row = await opportunityOfCRMHint(context, hintOf(input.opportunityHint, 'deal'));
-	const vocabulary = vocabularyOfCompany((await crmCompanyRow(context.caller)).crm_vocabulary);
+	const [row, company] = await Promise.all([
+		opportunityOfCRMHint(context, hintOf(input.opportunityHint, 'deal')),
+		crmCompanyOf(context)
+	]);
+	const vocabulary = vocabularyOfCompany(company.crm_vocabulary);
 	const change = await opportunityChange(context, vocabulary, input, row);
 	if (Object.keys(change).length === 0) throw new InputRefused('an update names at least one field to change');
 
@@ -547,10 +552,13 @@ export async function crmOpportunityUpdate(
 	const edited = Object.keys(edit).length > 0
 		? await writtenRow<OpportunityRow>(context.caller, 'opportunity', opportunityColumns, edit, row.id)
 		: row;
-	const written = ownerID === undefined || ownerID === row.owner_id
-		? edited
-		: await handedOverOpportunity(context, row.id, ownerID);
-	return answeredOpportunity(written, (await activityCountByOpportunity(context.caller)).get(row.id) ?? 0);
+	const [written, activityCount] = await Promise.all([
+		ownerID === undefined || ownerID === row.owner_id
+			? Promise.resolve(edited)
+			: handedOverOpportunity(context, row.id, ownerID),
+		activityCountForOpportunity(context.caller, row.id)
+	]);
+	return answeredOpportunity(written, activityCount);
 }
 
 async function handedOverOpportunity(
@@ -574,7 +582,7 @@ export async function crmOpportunityMove(
 	const stage = stageWritten(input.stage);
 	if (!stage) return reorderedOpportunity(context, row, input.position);
 
-	const company = await crmCompanyRow(context.caller);
+	const company = await crmCompanyOf(context);
 	const settled = crmStageSettles(stage)
 		? await settledAmountOf(exchangeRates, row, company.currency_code, input.finalAmount)
 		: null;
@@ -592,8 +600,12 @@ export async function crmOpportunityMove(
 	if (error) throw refusalOfPostgresError(error);
 	if (!data) throw new WriteNotReadBack('deal');
 
-	const moved = await opportunityOfCRMHint(context, row.id);
-	return answeredOpportunity(moved, (await activityCountByOpportunity(context.caller)).get(row.id) ?? 0);
+	const [moved, activityCount] = await Promise.all([
+		opportunityByID(context.caller, row.id),
+		activityCountForOpportunity(context.caller, row.id)
+	]);
+	if (!moved) throw new WriteNotReadBack('deal');
+	return answeredOpportunity(moved, activityCount);
 }
 
 async function reorderedOpportunity(
@@ -602,14 +614,17 @@ async function reorderedOpportunity(
 	position: number | undefined
 ): Promise<CRMOpportunityResult> {
 	if (position === undefined) throw new InputRefused('a move names the stage or the position it moves the deal to');
-	const written = await writtenRow<OpportunityRow>(
-		context.caller,
-		'opportunity',
-		opportunityColumns,
-		{ stage_position: position },
-		row.id
-	);
-	return answeredOpportunity(written, (await activityCountByOpportunity(context.caller)).get(row.id) ?? 0);
+	const [written, activityCount] = await Promise.all([
+		writtenRow<OpportunityRow>(
+			context.caller,
+			'opportunity',
+			opportunityColumns,
+			{ stage_position: position },
+			row.id
+		),
+		activityCountForOpportunity(context.caller, row.id)
+	]);
+	return answeredOpportunity(written, activityCount);
 }
 
 async function settledAmountOf(
@@ -648,7 +663,7 @@ export async function crmOpportunityArchive(
 }
 
 export async function crmVocabularyGet(context: RecordContext): Promise<CRMVocabularyResult> {
-	return answeredVocabulary(vocabularyOfCompany((await crmCompanyRow(context.caller)).crm_vocabulary));
+	return answeredVocabulary(vocabularyOfCompany((await crmCompanyOf(context)).crm_vocabulary));
 }
 
 export async function crmVocabularySet(
@@ -662,7 +677,7 @@ export async function crmVocabularySet(
 		}
 	});
 	if (error) throw refusedVocabularyWrite(error);
-	return crmVocabularyGet(context);
+	return answeredVocabulary(vocabularyOfCompany((await crmCompanyRow(context.caller)).crm_vocabulary));
 }
 
 const dependentObjectsStillExist = '2BP01';

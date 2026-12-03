@@ -170,8 +170,10 @@ async function balanceOfOne(
 	memberID: string,
 	year: number
 ): Promise<AnsweredBalance> {
-	const granted = await leaveDaysGranted(context.caller, memberID);
-	const remaining = await leaveDaysRemaining(context.caller, memberID, year);
+	const [granted, remaining] = await Promise.all([
+		leaveDaysGranted(context.caller, memberID),
+		leaveDaysRemaining(context.caller, memberID, year)
+	]);
 	return answeredBalance(context, memberID, granted, remaining);
 }
 

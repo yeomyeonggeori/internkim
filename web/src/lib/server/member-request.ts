@@ -16,6 +16,8 @@ import {
 } from './control-plane';
 import { theAppAddressOf } from './company-host-redirect';
 import type { Environment } from './agent-request';
+import { recordCompanyColumns, type RecordCompany } from './public-api/record/company';
+import { verifiedAccountToken } from './record-token';
 
 export type CallingMember = {
 	accessToken: string;
@@ -26,6 +28,7 @@ export type CallingMember = {
 	email: string;
 	permission: PublicAPIPermission;
 	tokenName: string;
+	company?: RecordCompany;
 };
 
 export type MemberCall = {
@@ -35,13 +38,23 @@ export type MemberCall = {
 	memberID: string | null;
 };
 
-export async function memberAccessTokenOf(
+type ResolvedMemberCall = MemberCall & {
+	resolvedMember: MemberRow | null;
+};
+
+async function resolveMemberCall(
 	request: Request,
 	credentials: SigningCredentials,
-): Promise<MemberCall> {
+): Promise<ResolvedMemberCall> {
 	const presented = presentedTokenOf(request);
 	if (!isPersonalAccessToken(presented)) {
-		return { accessToken: presented, permission: await permissionOfSession(credentials, presented), tokenName: '', memberID: null };
+		return {
+			accessToken: presented,
+			permission: await permissionOfSession(credentials, presented),
+			tokenName: '',
+			memberID: null,
+			resolvedMember: null,
+		};
 	}
 
 	const session = await sessionOfTokenOrRefusal(credentials, presented);
@@ -51,7 +64,18 @@ export async function memberAccessTokenOf(
 		permission: session.permission,
 		tokenName: session.tokenName,
 		memberID: session.memberID,
+		resolvedMember: session.hasAccount
+			? { id: session.memberID, company_id: session.companyID, email: session.email }
+			: null,
 	};
+}
+
+export async function memberAccessTokenOf(
+	request: Request,
+	credentials: SigningCredentials,
+): Promise<MemberCall> {
+	const { accessToken, permission, tokenName, memberID } = await resolveMemberCall(request, credentials);
+	return { accessToken, permission, tokenName, memberID };
 }
 
 function presentedTokenOf(request: Request): string {
@@ -110,41 +134,62 @@ async function sessionOfTokenOrRefusal(
 	}
 }
 
-type MemberRow = { id: string; company_id: string; email: string | null };
+type MemberRow = {
+	id: string;
+	company_id: string;
+	email: string | null;
+	company?: RecordCompany | RecordCompany[] | null;
+};
+
+const memberWithCompanyColumns = `id, company_id, email, company (${recordCompanyColumns})`;
+
+function joinedCompanyOf(value: MemberRow['company']): RecordCompany | undefined {
+	const row = Array.isArray(value) ? value[0] : value;
+	return row && typeof row === 'object' && typeof row.id === 'string' ? row : undefined;
+}
 
 async function memberByID(caller: SupabaseClient, memberID: string): Promise<MemberRow | null> {
 	const member = await caller
 		.from('member')
-		.select('id, company_id, email')
+		.select(memberWithCompanyColumns)
 		.eq('id', memberID)
 		.maybeSingle<MemberRow>();
 	if (member.error) error(500, member.error.message);
 	return member.data;
 }
 
-async function memberOfSignedInAccount(caller: SupabaseClient): Promise<MemberRow | null> {
-	const { data: account } = await caller.auth.getUser();
-	if (!account.user) error(401, 'sign in first');
+async function memberOfSignedInAccount(
+	caller: SupabaseClient,
+	credentials: SigningCredentials,
+	accessToken: string,
+): Promise<MemberRow | null> {
+	const claims = await verifiedAccountToken(credentials.signingKey, credentials.projectURL, accessToken);
+	const accountID = typeof claims?.sub === 'string' && claims.sub ? claims.sub : null;
+	if (!accountID) error(401, 'sign in first');
+	const claimEmail = typeof claims?.email === 'string' && claims.email ? claims.email : null;
 	const member = await caller
 		.from('member')
-		.select('id, company_id, email')
-		.eq('user_id', account.user.id)
+		.select(memberWithCompanyColumns)
+		.eq('user_id', accountID)
 		.maybeSingle<MemberRow>();
 	if (member.error) error(500, member.error.message);
 	if (!member.data) return null;
-	return { ...member.data, email: member.data.email ?? account.user.email ?? null };
+	return { ...member.data, email: member.data.email ?? claimEmail };
 }
 
 export async function callingMember(request: Request, environment: Environment): Promise<CallingMember> {
 	const plane = planeCredentialsOf(environment);
 	if (!plane) error(500, 'the control plane is not configured');
 
-	const { accessToken, permission, tokenName, memberID } = await memberAccessTokenOf(request, plane);
+	const { accessToken, permission, tokenName, memberID, resolvedMember } = await resolveMemberCall(request, plane);
 	const caller = asMember(plane, accessToken);
-	const member = memberID ? await memberByID(caller, memberID) : await memberOfSignedInAccount(caller);
+	const member =
+		resolvedMember ??
+		(memberID ? await memberByID(caller, memberID) : await memberOfSignedInAccount(caller, plane, accessToken));
 	if (!member && memberID) error(403, 'the member this key was issued to is gone');
 	if (!member) error(403, `this account belongs to no company yet; start one at ${theAppAddressOf(environment)}/start`);
 
+	const company = joinedCompanyOf(member.company);
 	return {
 		accessToken,
 		caller,
@@ -153,6 +198,7 @@ export async function callingMember(request: Request, environment: Environment):
 		companyID: member.company_id,
 		email: member.email ?? '',
 		permission,
-		tokenName
+		tokenName,
+		...(company ? { company } : {})
 	};
 }

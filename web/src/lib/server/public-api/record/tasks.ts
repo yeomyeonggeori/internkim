@@ -93,7 +93,7 @@ export type TaskReadScope = {
 	status?: string;
 };
 
-export const workColumn = 'task_is_work';
+export const workColumn = 'is_work';
 
 function kindColumn(areEvents: boolean): string {
 	return areEvents ? 'is_event' : workColumn;
@@ -134,6 +134,29 @@ export async function savedTaskByID(caller: SupabaseClient, taskID: string, areE
 	return rowOfSavedID(data ? [data] : [], taskID, areEvents ? 'event' : 'task');
 }
 
+export async function recentTasksWithTitle(
+	caller: SupabaseClient,
+	title: string,
+	now: Date,
+	windowMilliseconds: number
+): Promise<TaskRow[]> {
+	const earliest = new Date(now.getTime() - windowMilliseconds).toISOString();
+	const latest = new Date(now.getTime() + windowMilliseconds).toISOString();
+	const { data, error } = await caller
+		.from('task')
+		.select(taskSelection)
+		.eq(workColumn, true)
+		.eq('title', title)
+		.gte('created_at', earliest)
+		.lte('created_at', latest)
+		.order('updated_at', { ascending: false })
+		.returns<TaskRow[]>();
+	if (error) throw refusalOfPostgresError(error);
+	return data ?? [];
+}
+
+const exactTaskUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export async function taskFromHint(
 	caller: SupabaseClient,
 	hint: string,
@@ -141,12 +164,34 @@ export async function taskFromHint(
 	requesterID = ''
 ): Promise<TaskRow> {
 	const identifier = hint.trim().toLowerCase();
-	if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(identifier)) {
+	if (exactTaskUUID.test(identifier)) {
 		const identified = await taskWithID(caller, identifier, areEvents);
 		if (identified) return identified;
 	}
 	// A missing identifier can still be an exact title, including a UUID title.
 	return taskOfHint(await tasksOfCompany(caller, areEvents), hint, areEvents ? 'event' : 'task', requesterID);
+}
+
+export async function tasksFromHints(
+	caller: SupabaseClient,
+	hints: string[],
+	areEvents: boolean,
+	requesterID = ''
+): Promise<TaskRow[]> {
+	if (hints.length === 0) return [];
+	let loadedTasks: Promise<TaskRow[]> | null = null;
+	const allTasks = () => (loadedTasks ??= tasksOfCompany(caller, areEvents));
+	const subject = areEvents ? 'event' : 'task';
+	return Promise.all(
+		hints.map(async (hint) => {
+			const identifier = hint.trim().toLowerCase();
+			if (exactTaskUUID.test(identifier)) {
+				const identified = await taskWithID(caller, identifier, areEvents);
+				if (identified) return identified;
+			}
+			return taskOfHint(await allTasks(), hint, subject, requesterID);
+		})
+	);
 }
 
 const taskMatcher: HintMatcher<TaskRow> = {
