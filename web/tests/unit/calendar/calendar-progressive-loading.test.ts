@@ -140,3 +140,49 @@ test('event failures finish without waiting for a holiday provider', async () =>
 	await state.pendingHolidays.promise;
 	expect(state.visible()).toEqual([]);
 });
+
+test('late holidays merge into the event store without deleting and re-adding existing company events', async () => {
+	const pendingEvents = deferred<CalendarEvent[]>();
+	const pendingHolidays = deferred<CalendarHolidayLoadResult>();
+	const rendered = deferred<void>();
+	let visible: CalendarModelEvent[] = [];
+	let stored: CalendarModelEvent[] = [];
+	const appliedChanges: Array<{ delete: string[]; add: string[] }> = [];
+	const loader = createCalendarEventLoader({
+		isBrowser: () => true,
+		getLocale: () => 'en',
+		errorFallback: () => 'events failed',
+		holidayErrorFallback: () => 'holidays failed',
+		getCalendarEvents: () => stored,
+		getVisibleEvents: () => visible,
+		applyCalendarEventsChanges: (changes) => {
+			appliedChanges.push({ delete: [...changes.delete], add: changes.add.map((item) => item.id) });
+			const deleted = new Set(changes.delete);
+			const added = new Set(changes.add.map((item) => item.id));
+			stored = [...stored.filter((item) => !deleted.has(item.id) && !added.has(item.id)), ...changes.add];
+		},
+		triggerCalendarRender: () => {},
+		setVisibleEvents: (events) => { visible = events; },
+		setEventCount: () => {},
+		setIsLoading: () => {},
+		setErrorMessage: () => {},
+		refreshSelectedMonthDateCell: () => {},
+		afterRenderEvents: () => rendered.resolve()
+	}, {
+		fetchEvents: () => pendingEvents.promise,
+		fetchHolidays: () => pendingHolidays.promise
+	});
+
+	const reading = loader.loadEvents(start, end);
+	pendingEvents.resolve([event]);
+	await rendered.promise;
+	expect(appliedChanges).toEqual([{ delete: [], add: ['event'] }]);
+
+	pendingHolidays.resolve(holidays);
+	await reading;
+	expect(appliedChanges).toEqual([
+		{ delete: [], add: ['event'] },
+		{ delete: [], add: ['holiday'] }
+	]);
+	expect(stored.map((item) => item.id)).toEqual(['event', 'holiday']);
+});

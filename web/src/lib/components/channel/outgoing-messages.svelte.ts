@@ -77,8 +77,16 @@ export function createOutgoingMessages(options: {
 		deliveredSoFar(): number {
 			return deliveredSerial;
 		},
-		forgetDeliveredThrough(serialSeen: number): void {
-			keepOnly((entry) => entry.deliveredSerial === undefined || entry.deliveredSerial > serialSeen);
+		forgetDeliveredThrough(serialSeen: number, channelID?: string): void {
+			keepOnly(
+				(entry) =>
+					entry.deliveredSerial === undefined ||
+					entry.deliveredSerial > serialSeen ||
+					(channelID !== undefined && entry.channelID !== channelID)
+			);
+		},
+		clear(): void {
+			keepOnly(() => false);
 		},
 		hasFailed(messageID: string): boolean {
 			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { quickEmojiGlyphs, recentEmojiGlyphs, rememberEmojiGlyph } from '$lib/messenger/recent-emoji';
 
 const stored = new Map<string, string>();
-const originalWindow = globalThis.window;
+const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
 function standIn(): void {
 	Object.defineProperty(globalThis, 'window', {
@@ -13,7 +13,8 @@ function standIn(): void {
 				removeItem: (key: string) => void stored.delete(key)
 			}
 		},
-		configurable: true
+		configurable: true,
+		writable: true
 	});
 }
 
@@ -23,7 +24,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+	if (originalWindowDescriptor) Object.defineProperty(globalThis, 'window', originalWindowDescriptor);
+	else Reflect.deleteProperty(globalThis, 'window');
 });
 
 describe('recentEmojiGlyphs', () => {

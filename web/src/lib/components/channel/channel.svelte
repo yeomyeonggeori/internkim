@@ -70,7 +70,7 @@
 	import { messageActionsFor } from './channel-message-actions';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
 	import type { DraftMentions } from '$lib/messenger/mention-draft';
-	import { latestSettledOf } from '$lib/messenger/conversation-read-marker';
+	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel, typingLabel } from '$lib/messenger/typing-signal';
 	import { liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
@@ -92,7 +92,12 @@
 	import { jumpToLatestLabel } from './channel-unseen-messages';
 	import { createLatestAnchor } from './latest-anchor.svelte';
 	import JumpToLatestButton from './jump-to-latest-button.svelte';
-	import { leaveOpenedThreadThroughHistory, rememberOpenedThread, threadRootIDInHistory } from './thread-history';
+	import {
+		forgetOpenedThreadInHistory,
+		leaveOpenedThreadThroughHistory,
+		rememberOpenedThread,
+		threadRootIDInHistory
+	} from './thread-history';
 	import CornerDownRightIcon from '@lucide/svelte/icons/corner-down-right';
 	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 	import MessageCircleDashedIcon from '@lucide/svelte/icons/message-circle-dashed';
@@ -101,11 +106,13 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import { customEmoji } from '$lib/stores/custom-emoji.svelte';
 	import { isCurrentMessengerScope, messengerCacheScope, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
+	import { prefetchConversationNow } from '$lib/messenger/channel-intent-prefetch';
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
 	import type { CompanyEvent } from '$lib/company-event';
 	import { isSupabaseConfigured } from '$lib/supabase';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { loadHistoryUntilHeld, revealMessageElement } from './message-reveal';
 	import { dismissKeyboardOnScrollBack } from './keyboard-dismissal';
 
@@ -120,6 +127,8 @@
 		isWithTheAgent = true,
 		isThreadOpen = $bindable(false),
 		isOfflineNoticeShown = false,
+		currentUserEmail: providedUserEmail = '',
+		currentUserImage: providedUserImage = '',
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -132,16 +141,21 @@
 		isWithTheAgent?: boolean;
 		isThreadOpen?: boolean;
 		isOfflineNoticeShown?: boolean;
-		onReadThrough?: (messageID: string, threadRootID?: string) => void;
+		currentUserEmail?: string;
+		currentUserImage?: string;
+		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
 	const text = createPageText(channelText);
 	const idleRefreshIntervalMs = isSupabaseConfigured() ? 30_000 : 5000;
 
 	let messages = $state<ChannelMessage[]>([]);
+	let messagesChannelID = $state<string | undefined>(undefined);
 	let currentUserID = $state(getCachedReaderID());
-	let currentUserEmail = $state('');
-	let currentUserImage = $state('');
+	let fetchedUserEmail = $state('');
+	let fetchedUserImage = $state('');
+	const currentUserEmail = $derived(providedUserEmail || fetchedUserEmail);
+	const currentUserImage = $derived(providedUserImage || fetchedUserImage);
 	let agentWorkingSince = $state<number | null>(null);
 	const isAgentWorking = $derived(agentWorkingSince !== null);
 	let pressedChoices = $state<ReadonlyMap<string, PressedChoice>>(new Map());
@@ -152,7 +166,13 @@
 		() => channelId,
 		() => messages.map((message) => ({ senderExternalID: message.sender.externalID, sentAt: message.sentAt }))
 	);
-	let isSending = $state(false);
+	const sendingCountByChannel = new SvelteMap<string, number>();
+	const threadSendingCountByChannel = new SvelteMap<string, number>();
+	function sendingKeyOf(targetChannelID: string | undefined): string {
+		return targetChannelID ?? '__default__';
+	}
+	const isSending = $derived((sendingCountByChannel.get(sendingKeyOf(channelId)) ?? 0) > 0);
+	const isThreadSending = $derived((threadSendingCountByChannel.get(sendingKeyOf(channelId)) ?? 0) > 0);
 	let dockHeight = $state(0);
 	let editingMessageID = $state('');
 	let threadComposer = $state<ChannelComposer | null>(null);
@@ -176,6 +196,7 @@
 	let isDestroyed = false;
 	let channelGeneration = 0;
 	let nextReadSequence = 0;
+	let previousChannelID: string | undefined;
 
 	function isCurrentChannel(
 		requestedChannelID: string | undefined,
@@ -203,7 +224,7 @@
 	let lastConversationSignature = '';
 	let cacheGeneration = $state(0);
 	let openThreadRoot = $state<ChannelMessage | null>(null);
-	let isThreadSending = $state(false);
+	let openThreadChannelID = $state<string | undefined>(undefined);
 
 	const currentUser = $derived<ChannelParticipant>({
 		...personOfKey(currentUserID),
@@ -247,6 +268,15 @@
 				entry.draft.mentions
 			),
 		afterDelivered: async (entry) => {
+			if (entry.channelID !== channelId) {
+				if (entry.channelID) {
+					const deliveredAt = outgoing.deliveredSoFar();
+					void prefetchConversationNow(entry.channelID, { force: true }).then((updated) => {
+						if (updated) outgoing.forgetDeliveredThrough(deliveredAt, entry.channelID);
+					});
+				}
+				return;
+			}
 			if (!entry.threadRootID) agentWorkingSince = isWithTheAgent ? Date.now() : null;
 			await loadConversation();
 		}
@@ -337,6 +367,7 @@
 				historyCursor = conversation.historyCursor;
 			}
 			const signature = conversationSignature(conversation.messages);
+			messagesChannelID = requestedChannelID;
 			if (signature !== lastConversationSignature) {
 				lastConversationSignature = signature;
 				messages = mergeOlderMessages(olderMessages, conversation.messages);
@@ -345,7 +376,7 @@
 					openThreadRoot = visibleMessages.find((message) => message.id === openThreadRoot?.id) ?? openThreadRoot;
 				}
 			}
-			outgoing.forgetDeliveredThrough(deliveredBeforeReading);
+			outgoing.forgetDeliveredThrough(deliveredBeforeReading, requestedChannelID);
 			loadFailed = false;
 		} catch {
 			if ((!scope || isCurrentMessengerScope(scope)) &&
@@ -387,13 +418,33 @@
 	const isConversationBehindThread = $derived(threadLayout === 'focus' && openThreadRoot !== null);
 
 	$effect(() => {
-		if (!onReadThrough || !isPageVisible || isConversationBehindThread || conversationAnchor.isAwayFromLatest || !latestSettledMessage) return;
-		onReadThrough(latestSettledMessage.id);
+		if (messagesChannelID !== channelId) return;
+		const target = readThroughTarget({
+			activeChannelID: channelId,
+			messagesChannelID,
+			isPageVisible,
+			isSuppressed: isConversationBehindThread,
+			isAwayFromLatest: conversationAnchor.isAwayFromLatest,
+			latestMessageID: latestSettledMessage?.id
+		});
+		if (!onReadThrough || !target) return;
+		onReadThrough(target.messageID, undefined, channelId);
 	});
 
 	$effect(() => {
-		if (!onReadThrough || !isPageVisible || !openThreadRoot || threadAnchor.isAwayFromLatest || !latestSettledReply) return;
-		onReadThrough(latestSettledReply.id, openThreadRoot.id);
+		if (messagesChannelID !== channelId || openThreadChannelID !== channelId) return;
+		const target = readThroughTarget({
+			activeChannelID: channelId,
+			messagesChannelID,
+			isPageVisible,
+			isSuppressed: !openThreadRoot,
+			isAwayFromLatest: threadAnchor.isAwayFromLatest,
+			latestMessageID: latestSettledReply?.id,
+			threadChannelID: openThreadChannelID,
+			threadRootID: openThreadRoot?.id
+		});
+		if (!onReadThrough || !target || !target.threadRootID) return;
+		onReadThrough(target.messageID, target.threadRootID, channelId);
 	});
 
 	const olderPrefetchScreens = 3;
@@ -505,19 +556,20 @@
 	}
 
 	async function loadCurrentUser() {
+		if (providedUserEmail || isSupabaseConfigured()) return;
 		const cacheGeneration = channelMessageCacheGeneration();
 		try {
 			const response = await fetch('/auth/session', { credentials: 'include', cache: 'no-store' });
 			if (!response.ok) return;
 			const session: { authenticated?: boolean; email?: string; image?: string } = await response.json();
 			if (!isDestroyed && cacheGeneration === channelMessageCacheGeneration() && session.authenticated) {
-				currentUserEmail = session.email ?? '';
-				currentUserImage = session.image ?? '';
+				fetchedUserEmail = session.email ?? '';
+				fetchedUserImage = session.image ?? '';
 			}
 		} catch {
 			if (!isDestroyed && cacheGeneration === channelMessageCacheGeneration()) {
-				currentUserEmail = '';
-				currentUserImage = '';
+				fetchedUserEmail = '';
+				fetchedUserImage = '';
 			}
 		}
 	}
@@ -525,15 +577,26 @@
 	function openThread(rootMessage: ChannelMessage) {
 		rememberOpenedThread(rootMessage.id);
 		openThreadRoot = rootMessage;
+		openThreadChannelID = channelId;
 		threadAnchor.reset();
 		threadScroller?.scrollTo({ top: 0 });
 	}
 
 	async function sendThreadReply(draft: OutgoingMessage) {
 		if (!openThreadRoot) return;
-		const sending = outgoing.send(draft, channelId, openThreadRoot.id);
-		threadScroller?.scrollTo({ top: 0 });
-		await sending;
+		const targetChannelID = channelId;
+		const threadRootID = openThreadRoot.id;
+		const key = sendingKeyOf(targetChannelID);
+		threadSendingCountByChannel.set(key, (threadSendingCountByChannel.get(key) ?? 0) + 1);
+		try {
+			const sending = outgoing.send(draft, targetChannelID, threadRootID);
+			threadScroller?.scrollTo({ top: 0 });
+			await sending;
+		} finally {
+			const remaining = (threadSendingCountByChannel.get(key) ?? 1) - 1;
+			if (remaining <= 0) threadSendingCountByChannel.delete(key);
+			else threadSendingCountByChannel.set(key, remaining);
+		}
 	}
 
 	function scheduleRefresh() {
@@ -565,22 +628,32 @@
 			return;
 		}
 		isReadingAgain = true;
+		const generation = channelGeneration;
 		try {
 			do {
 				isAnotherReadWanted = false;
 				await loadConversation();
-			} while (isAnotherReadWanted);
+			} while (isAnotherReadWanted && channelGeneration === generation);
 		} finally {
-			isReadingAgain = false;
+			if (channelGeneration === generation) isReadingAgain = false;
 		}
-		scheduleRefresh();
+		if (channelGeneration === generation) scheduleRefresh();
 	}
 
 	async function sendToConversation(draft: OutgoingMessage) {
-		const sending = outgoing.send(draft, channelId);
-		scrollContainer?.scrollTo({ top: 0 });
-		await sending;
-		scheduleRefresh();
+		const targetChannelID = channelId;
+		const key = sendingKeyOf(targetChannelID);
+		sendingCountByChannel.set(key, (sendingCountByChannel.get(key) ?? 0) + 1);
+		try {
+			const sending = outgoing.send(draft, targetChannelID);
+			scrollContainer?.scrollTo({ top: 0 });
+			await sending;
+			if (channelId === targetChannelID) scheduleRefresh();
+		} finally {
+			const remaining = (sendingCountByChannel.get(key) ?? 1) - 1;
+			if (remaining <= 0) sendingCountByChannel.delete(key);
+			else sendingCountByChannel.set(key, remaining);
+		}
 	}
 
 	async function sendAgain(messageID: string) {
@@ -596,6 +669,7 @@
 	function dismissThread() {
 		threadComposer?.clear();
 		openThreadRoot = null;
+		openThreadChannelID = undefined;
 	}
 
 	$effect(() => {
@@ -627,26 +701,56 @@
 		else clearTimeout(refreshTimer);
 	});
 
-	$effect(() => {
+	$effect.pre(() => {
 		const activeChannelID = channelId;
-		channelGeneration += 1;
-		olderMessages = [];
-		hasMoreBefore = false;
-		historyCursor = '';
-		isLoadingOlder = false;
-		openThreadRoot = null;
-		liveWork = [];
-		const cached = getCachedMessages(activeChannelID) ?? [];
-		if (cached.length > 0) {
-			messages = cached;
-			lastConversationSignature = conversationSignature(cached);
-			hasLoadedOnce = true;
-		} else {
-			messages = [];
-			lastConversationSignature = '';
-			hasLoadedOnce = false;
-		}
-		loadConversation();
+		untrack(() => {
+			const switchedChannel = previousChannelID !== undefined && previousChannelID !== activeChannelID;
+			const hadOpenThread = openThreadRoot !== null;
+			previousChannelID = activeChannelID;
+			channelGeneration += 1;
+			nextReadSequence += 1;
+			isReadingAgain = false;
+			isAnotherReadWanted = false;
+			messagesChannelID = undefined;
+			olderMessages = [];
+			hasMoreBefore = false;
+			historyCursor = '';
+			isLoadingOlder = false;
+			loadFailed = false;
+			openThreadRoot = null;
+			openThreadChannelID = undefined;
+			editingMessageID = '';
+			lightbox = null;
+			agentWorkingSince = null;
+			pressedChoices = new Map();
+			liveWork = [];
+			conversationAnchor.reset();
+			threadAnchor.reset();
+			if (switchedChannel) {
+				conversationComposer?.clear();
+				threadComposer?.clear();
+				if (hadOpenThread) forgetOpenedThreadInHistory();
+			}
+			const cached = getCachedMessages(activeChannelID) ?? [];
+			if (cached.length > 0) {
+				messages = cached;
+				messagesChannelID = activeChannelID;
+				lastConversationSignature = conversationSignature(cached);
+				hasLoadedOnce = true;
+			} else {
+				messages = [];
+				lastConversationSignature = '';
+				hasLoadedOnce = false;
+			}
+			const generation = channelGeneration;
+			const resetCacheGeneration = channelMessageCacheGeneration();
+			void tick().then(() => {
+				if (!isCurrentChannel(activeChannelID, generation, resetCacheGeneration)) return;
+				if (scrollContainer) scrollContainer.scrollTop = 0;
+			});
+			loadConversation();
+			if (isActive) scheduleRefresh();
+		});
 	});
 
 	let stopListeningForArrivals = () => {};
@@ -656,22 +760,29 @@
 		stopFollowingCacheScope = onMessengerCacheReset(() => {
 			cacheGeneration += 1;
 			messages = [];
+			messagesChannelID = undefined;
 			olderMessages = [];
 			currentUserID = '';
-			currentUserEmail = '';
-			currentUserImage = '';
+			fetchedUserEmail = '';
+			fetchedUserImage = '';
 			hasLoadedOnce = false;
+			if (openThreadRoot !== null) forgetOpenedThreadInHistory();
 			openThreadRoot = null;
+			openThreadChannelID = undefined;
 			editingMessageID = '';
 			lightbox = null;
 			agentWorkingSince = null;
 			liveWork = [];
 			pressedChoices = new Map();
 			isLoadingOlder = false;
+			isReadingAgain = false;
+			isAnotherReadWanted = false;
 			hasMoreBefore = false;
 			historyCursor = '';
 			lastConversationSignature = '';
-			for (const message of outgoing.messagesIn(channelId)) outgoing.discard(message.id);
+			sendingCountByChannel.clear();
+			threadSendingCountByChannel.clear();
+			outgoing.clear();
 		});
 		customEmoji.load();
 		if (isSupabaseConfigured()) stopListeningForArrivals = onCompanyEvent(hearCompanyEvent);
@@ -748,8 +859,9 @@
 		>
 			{#if attachments.length === 0}{@render timeStamp(message)}{/if}
 		</ChannelTextBubble>
-		{#if firstLinkIn(bodyText)}
-			<ChannelLinkPreview url={firstLinkIn(bodyText)} />
+		{@const previewLink = firstLinkIn(bodyText)}
+		{#if previewLink}
+			<ChannelLinkPreview url={previewLink} />
 		{/if}
 	{/if}
 	{#if loneVideo}
@@ -1012,7 +1124,7 @@
 	<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
 	{#key cacheGeneration}<ChannelComposer
 		bind:this={threadComposer}
-		bind:isSending={isThreadSending}
+		isSending={isThreadSending}
 		name="thread"
 		placeholder={text.threadComposerPlaceholder}
 		{participants}
@@ -1102,7 +1214,7 @@
 		{#key cacheGeneration}
 		<ChannelComposer
 			bind:this={conversationComposer}
-			bind:isSending
+			{isSending}
 			name="conversation"
 			placeholder={text.composerPlaceholder}
 			{participants}

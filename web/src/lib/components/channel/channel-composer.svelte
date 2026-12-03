@@ -53,7 +53,7 @@
 		participants,
 		isGroup,
 		disabled = false,
-		isSending = $bindable(false),
+		isSending = false,
 		onSend,
 		onTyping,
 		onCapture
@@ -77,6 +77,9 @@
 	let value = $state('');
 	let composerEditor = $state<ComposerEditor | null>(null);
 	let activeFormats = $state<ComposerFormat[]>([]);
+	let isLocalSending = $state(false);
+	let submitGeneration = 0;
+	const isCurrentlySending = $derived(isSending || isLocalSending);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
@@ -94,8 +97,15 @@
 		...(mentions.isOpen ? { 'aria-activedescendant': `mention-row-${name}-${mentions.active}` } : {})
 	});
 	export function clear(): void {
+		submitGeneration += 1;
+		isLocalSending = false;
 		pendingAttachments.clear();
 		value = '';
+		mentions.forget();
+		showsSelectionFormatting = false;
+		selectionAnchor = null;
+		activeFormats = [];
+		composerEditor?.reset();
 	}
 
 	export function attach(files: File[]): Promise<void> {
@@ -106,15 +116,19 @@
 		event.preventDefault();
 		const trimmed = value.trim();
 		const attachments = pendingAttachments.outgoing;
-		if ((!trimmed && attachments.length === 0) || !pendingAttachments.isReady || isSending) return;
+		if ((!trimmed && attachments.length === 0) || !pendingAttachments.isReady || isCurrentlySending) return;
 		const outgoingMentions = mentions.mentionsIn(trimmed);
-		isSending = true;
+		const generation = submitGeneration;
+		isLocalSending = true;
 		value = '';
 		mentions.forget();
 		pendingAttachments.clear();
-		await onSend({ text: trimmed, attachments, mentions: outgoingMentions }).finally(
-			() => (isSending = false)
-		);
+		showsSelectionFormatting = false;
+		selectionAnchor = null;
+		activeFormats = [];
+		await onSend({ text: trimmed, attachments, mentions: outgoingMentions }).finally(() => {
+			if (submitGeneration === generation) isLocalSending = false;
+		});
 	}
 
 	function filesFromInput(event: Event): File[] {
@@ -364,7 +378,7 @@
 		disabled={disabled ||
 			(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
 			!pendingAttachments.isReady ||
-			isSending}
+			isCurrentlySending}
 	>
 		<ArrowUpIcon />
 		<span class="sr-only">{text.send}</span>

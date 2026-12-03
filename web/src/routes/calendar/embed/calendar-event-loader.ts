@@ -105,11 +105,28 @@ export function createCalendarEventLoader(
 			if (!holidayResult.error) storeCalendarRange(cacheScope, cacheKey, { holidays: holidayResult.holidays });
 			const holidayEvents = holidayResult.holidays.map(dayTaskEventFromCalendarHoliday);
 			const currentEvents = context.getVisibleEvents();
-			if (holidayEvents.length > 0 || currentEvents.some((event) => holidayInRange(event, startDate, endDate))) {
-				publishEvents(uniqueEventsByID([
+			const staleHolidaysInRange = currentEvents.filter((event) => holidayInRange(event, startDate, endDate));
+			if (holidayEvents.length > 0 || staleHolidaysInRange.length > 0) {
+				const holidayIDSet = new Set(holidayEvents.map((event) => event.id));
+				const calendarHolidaysToReplace = context
+					.getCalendarEvents()
+					.filter((event) => holidayInRange(event, startDate, endDate) || holidayIDSet.has(event.id));
+				const nextVisibleEvents = uniqueEventsByID([
 					...currentEvents.filter((event) => !holidayInRange(event, startDate, endDate)),
 					...holidayEvents
-				]));
+				]);
+				const isUnchanged =
+					sameHolidaySet(staleHolidaysInRange, holidayEvents) &&
+					sameHolidaySet(calendarHolidaysToReplace, holidayEvents);
+				if (!isUnchanged) {
+					const deleteIDs = Array.from(
+						new Set([
+							...staleHolidaysInRange.map((event) => event.id),
+							...calendarHolidaysToReplace.map((event) => event.id)
+						])
+					);
+					publishHolidayChanges(nextVisibleEvents, deleteIDs, holidayEvents);
+				}
 				context.afterRenderEvents?.(holidayEvents);
 			}
 			if (holidayRequestID !== loadHolidaysRequestID) return;
@@ -148,6 +165,40 @@ export function createCalendarEventLoader(
 		context.setVisibleEvents(events);
 		context.setEventCount(events.length);
 		replaceCalendarEvents(events);
+	}
+
+	function publishHolidayChanges(
+		visibleEvents: DayTaskEvent[],
+		deleteHolidayIDs: string[],
+		addHolidays: DayTaskEvent[]
+	): void {
+		context.setVisibleEvents(visibleEvents);
+		context.setEventCount(visibleEvents.length);
+		context.applyCalendarEventsChanges({
+			delete: deleteHolidayIDs,
+			add: addHolidays
+		});
+		context.triggerCalendarRender();
+		context.refreshSelectedMonthDateCell();
+	}
+
+	function sameHolidaySet(existing: DayTaskEvent[], next: DayTaskEvent[]): boolean {
+		if (existing.length !== next.length) return false;
+		const byID = new Map(existing.map((event) => [event.id, event]));
+		for (const candidate of next) {
+			const previous = byID.get(candidate.id);
+			if (!previous) return false;
+			if (
+				previous.title !== candidate.title ||
+				previous.calendarId !== candidate.calendarId ||
+				previous.allDay !== candidate.allDay ||
+				eventStartDate(previous).getTime() !== eventStartDate(candidate).getTime() ||
+				eventEndDate(previous).getTime() !== eventEndDate(candidate).getTime()
+			) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	function invalidatePendingLoad(preserveHolidays = false): void {

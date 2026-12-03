@@ -1,3 +1,4 @@
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { isSupabaseConfigured, projectURL } from '$lib/supabase';
 import { copyAttachmentForReading, type MessengerAttachment } from '$lib/messenger/messenger-api';
 import { keptAssetPathOf } from '$lib/messenger/kept-attachment';
@@ -12,29 +13,34 @@ export type AttachmentProgress = { copiedBytes: number; totalBytes: number };
 type Openable = { address: string; expiresAt: number };
 
 const renewBeforeExpiryMilliseconds = 5 * 60 * 1000;
+const maxConcurrentOpens = 4;
 
 class AttachmentSourceStore {
-	private openableByURL = $state<Map<string, Openable>>(new Map());
-	private progressByURL = $state<Map<string, AttachmentProgress>>(new Map());
-	private failureByURL = $state<Map<string, string>>(new Map());
-	private openingByURL = $state<Map<string, Promise<void>>>(new Map());
-	private notShownURLs = $state<Set<string>>(new Set());
+	private openableByURL = new SvelteMap<string, Openable>();
+	private progressByURL = new SvelteMap<string, AttachmentProgress>();
+	private failureByURL = new SvelteMap<string, string>();
+	private openingByURL = new SvelteMap<string, Promise<void>>();
+	private notShownURLs = new SvelteSet<string>();
 	private asked = new Map<string, MessengerAttachment>();
 	private hostCopyByURL = new Map<string, string>();
 	private reopenedAfterFailure = new Set<string>();
+	private activeNetworkLoads = 0;
+	private openWaiters: Array<() => void> = [];
 	private generation = 0;
 
 	constructor() {
 		onMessengerCacheReset(() => {
 			this.generation += 1;
-			this.openableByURL = new Map();
-			this.progressByURL = new Map();
-			this.failureByURL = new Map();
-			this.openingByURL = new Map();
-			this.notShownURLs = new Set();
+			this.openableByURL.clear();
+			this.progressByURL.clear();
+			this.failureByURL.clear();
+			this.openingByURL.clear();
+			this.notShownURLs.clear();
 			this.asked.clear();
 			this.hostCopyByURL.clear();
 			this.reopenedAfterFailure.clear();
+			const waiting = this.openWaiters.splice(0);
+			for (const resume of waiting) resume();
 			void forgetAttachmentFiles();
 		});
 	}
@@ -66,7 +72,7 @@ class AttachmentSourceStore {
 		const attachment = this.asked.get(url);
 		if (!attachment) return shown;
 		if (this.isFresh(url)) return this.openable(url);
-		await this.open(attachment);
+		await this.open(attachment, { highPriority: true });
 		if (this.isFresh(url)) return this.openable(url);
 		throw new Error(this.failure(url) || `the attachment ${url} could not be signed again`);
 	}
@@ -76,7 +82,7 @@ class AttachmentSourceStore {
 		for (const attachment of attachments) {
 			if (this.asked.has(attachment.url) && !this.needsRenewal(attachment.url) && !this.hasFailed(attachment.url)) continue;
 			this.asked.set(attachment.url, attachment);
-			if (this.failureByURL.has(attachment.url)) this.failureByURL = withoutKey(this.failureByURL, attachment.url);
+			this.failureByURL.delete(attachment.url);
 			void this.open(attachment);
 		}
 	}
@@ -86,11 +92,11 @@ class AttachmentSourceStore {
 		const shown = this.openableByURL.get(url);
 		if (!attachment || !shown || this.openingByURL.has(url)) return;
 		if (isStale(shown, Date.now())) {
-			void this.open(attachment);
+			void this.open(attachment, { highPriority: true });
 			return;
 		}
 		if (this.reopenedAfterFailure.has(url)) {
-			this.notShownURLs = new Set([...this.notShownURLs, url]);
+			this.notShownURLs.add(url);
 			return;
 		}
 		this.reopenedAfterFailure.add(url);
@@ -100,13 +106,13 @@ class AttachmentSourceStore {
 	retry(url: string): void {
 		const attachment = this.asked.get(url);
 		if (!attachment || this.openingByURL.has(url)) return;
-		this.failureByURL = withoutKey(this.failureByURL, url);
+		this.failureByURL.delete(url);
 		this.openAgain(attachment);
 	}
 
 	private openAgain(attachment: MessengerAttachment): void {
-		this.openableByURL = withoutKey(this.openableByURL, attachment.url);
-		void this.open(attachment, { withoutKeptCopies: true });
+		this.openableByURL.delete(attachment.url);
+		void this.open(attachment, { withoutKeptCopies: true, highPriority: true });
 	}
 
 	private isFresh(url: string): boolean {
@@ -123,18 +129,47 @@ class AttachmentSourceStore {
 		return this.failureByURL.has(url) && !this.openingByURL.has(url);
 	}
 
-	private open(attachment: MessengerAttachment, options: { withoutKeptCopies?: boolean } = {}): Promise<void> {
+	private open(
+		attachment: MessengerAttachment,
+		options: { withoutKeptCopies?: boolean; highPriority?: boolean } = {}
+	): Promise<void> {
 		const url = attachment.url;
 		const inFlight = this.openingByURL.get(url);
 		if (inFlight) return inFlight;
 		const pending = this.load(attachment, options).finally(() => {
-			if (this.openingByURL.get(url) === pending) this.openingByURL = withoutKey(this.openingByURL, url);
+			if (this.openingByURL.get(url) === pending) this.openingByURL.delete(url);
 		});
-		this.openingByURL = new Map(this.openingByURL).set(url, pending);
+		this.openingByURL.set(url, pending);
 		return pending;
 	}
 
-	private async load(attachment: MessengerAttachment, { withoutKeptCopies = false }: { withoutKeptCopies?: boolean }): Promise<void> {
+	private async withOpenSlot<Value>(
+		generation: number,
+		highPriority: boolean,
+		work: () => Promise<Value>
+	): Promise<Value | undefined> {
+		while (this.activeNetworkLoads >= maxConcurrentOpens) {
+			if (generation !== this.generation) return undefined;
+			await new Promise<void>((resolve) => {
+				if (highPriority) this.openWaiters.unshift(resolve);
+				else this.openWaiters.push(resolve);
+			});
+		}
+		if (generation !== this.generation) return undefined;
+		this.activeNetworkLoads += 1;
+		try {
+			return await work();
+		} finally {
+			this.activeNetworkLoads = Math.max(0, this.activeNetworkLoads - 1);
+			const next = this.openWaiters.shift();
+			if (next) next();
+		}
+	}
+
+	private async load(
+		attachment: MessengerAttachment,
+		{ withoutKeptCopies = false, highPriority = false }: { withoutKeptCopies?: boolean; highPriority?: boolean }
+	): Promise<void> {
 		const generation = this.generation;
 		const url = attachment.url;
 		try {
@@ -148,18 +183,21 @@ class AttachmentSourceStore {
 				this.opened(url, { address: kept, expiresAt: Number.POSITIVE_INFINITY });
 				return;
 			}
-			const expiresAt = Date.now() + readableForSeconds * 1000;
-			const signed = await this.signedCopyOf(attachment, generation);
-			if (generation !== this.generation) return;
-			this.opened(url, { address: signed, expiresAt });
-			if (isKeptAsFile(attachment.contentType)) void keepAttachmentFile(url, signed);
+			const result = await this.withOpenSlot(generation, highPriority, async () => {
+				const expiresAt = Date.now() + readableForSeconds * 1000;
+				const signed = await this.signedCopyOf(attachment, generation);
+				return { signed, expiresAt };
+			});
+			if (!result || generation !== this.generation) return;
+			this.opened(url, { address: result.signed, expiresAt: result.expiresAt });
+			if (isKeptAsFile(attachment.contentType)) void keepAttachmentFile(url, result.signed);
 		} catch (failure) {
 			if (generation !== this.generation) return;
 			const reason = failure instanceof Error ? failure.message : String(failure);
-			this.failureByURL = new Map(this.failureByURL).set(url, reason);
+			this.failureByURL.set(url, reason);
 		} finally {
 			if (generation !== this.generation) return;
-			this.progressByURL = withoutKey(this.progressByURL, url);
+			this.progressByURL.delete(url);
 		}
 	}
 
@@ -184,14 +222,14 @@ class AttachmentSourceStore {
 	}
 
 	private opened(url: string, openable: Openable): void {
-		this.openableByURL = new Map(this.openableByURL).set(url, openable);
-		if (this.notShownURLs.has(url)) this.notShownURLs = new Set([...this.notShownURLs].filter((notShown) => notShown !== url));
+		this.openableByURL.set(url, openable);
+		this.notShownURLs.delete(url);
 	}
 
 	private async copied(attachment: MessengerAttachment, generation: number): Promise<string> {
 		const copy = await copyAttachmentForReading(attachment, (copiedBytes, totalBytes) => {
 			if (generation !== this.generation) return;
-			this.progressByURL = new Map(this.progressByURL).set(attachment.url, { copiedBytes, totalBytes });
+			this.progressByURL.set(attachment.url, { copiedBytes, totalBytes });
 		});
 		return copy.address;
 	}
@@ -199,12 +237,6 @@ class AttachmentSourceStore {
 
 function isStale(openable: Openable, now: number): boolean {
 	return openable.expiresAt - renewBeforeExpiryMilliseconds <= now;
-}
-
-function withoutKey<Value>(values: Map<string, Value>, key: string): Map<string, Value> {
-	const remaining = new Map(values);
-	remaining.delete(key);
-	return remaining;
 }
 
 export const attachmentSource = new AttachmentSourceStore();
