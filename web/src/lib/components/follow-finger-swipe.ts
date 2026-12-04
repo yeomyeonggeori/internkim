@@ -1,7 +1,9 @@
 import { swipeDecisionPixels } from '$lib/components/channel/swipe-to-reply';
 
 export const swipeSettleMilliseconds = 250;
-export const swipeSettleTransition = `transform ${swipeSettleMilliseconds}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+const swipeSettleTiming = `${swipeSettleMilliseconds}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+export const swipeSettleTransition = `transform ${swipeSettleTiming}`;
+export const swipeSettleFade = `opacity ${swipeSettleTiming}`;
 
 const commitProgress = 0.5;
 const flickPixelsPerMillisecond = 0.4;

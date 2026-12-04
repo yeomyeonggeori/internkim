@@ -72,6 +72,8 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await expect(channelList).toBeVisible();
 		const width = (await channelList.boundingBox())?.width ?? 0;
 		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(-width + 120, 0);
+		const overlay = page.locator('[data-slot="sheet-overlay"]');
+		await expect.poll(async () => Number(await overlay.evaluate((element) => getComputedStyle(element).opacity))).toBeCloseTo(120 / width, 1);
 		const output = process.env.MOBILE_UX_SCREENSHOTS;
 		if (output) await page.screenshot({ path: `${output}/channel-list-mid-swipe.png` });
 
@@ -94,10 +96,15 @@ test.describe('a swipe on a phone follows the finger', () => {
 		const thread = await openThread(page);
 		await expect(page.getByText(laterText, { exact: true })).toBeHidden();
 		const start = thread.getByText(replyText, { exact: true });
+		const channelNamesInHeaders = page.locator('header').getByText('스와이프 채널', { exact: true });
+		const channelNamesBeforeSwipe = await channelNamesInHeaders.count();
 
 		await dragTo(start, 20, 140);
 		await expect.poll(() => leftEdgeOf(thread)).toBeCloseTo(120, 0);
 		await expect(page.getByText(laterText, { exact: true })).toBeVisible();
+		const crumbs = page.getByRole('navigation', { name: '글타래' });
+		await expect.poll(async () => (await crumbs.boundingBox())?.x ?? 0).toBeGreaterThan(120);
+		await expect(channelNamesInHeaders).toHaveCount(channelNamesBeforeSwipe + 1);
 		const output = process.env.MOBILE_UX_SCREENSHOTS;
 		if (output) await page.screenshot({ path: `${output}/thread-mid-swipe.png` });
 

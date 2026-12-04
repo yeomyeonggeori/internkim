@@ -19,10 +19,12 @@
 		showCloseButton = true,
 		closeLabel = "Close",
 		portalProps,
+		overlayProps,
 		children,
 		...restProps
 	}: WithoutChildrenOrChild<SheetPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof SheetPortal>>;
+		overlayProps?: WithoutChildrenOrChild<SheetPrimitive.OverlayProps>;
 		side?: Side;
 		showCloseButton?: boolean;
 		closeLabel?: string;
@@ -35,7 +37,7 @@
 </script>
 
 <SheetPortal {...portalProps}>
-	<SheetOverlay />
+	<SheetOverlay {...overlayProps} />
 	<SheetPrimitive.Content
 		bind:ref
 		data-slot="sheet-content"
