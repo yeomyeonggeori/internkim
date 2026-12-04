@@ -20,6 +20,8 @@ type fakeMailBackend struct {
 	markedSeen    *bool
 	markedFlagged *bool
 	readUID       uint32
+	readCalls     int
+	uidValidity   uint32
 	mailboxes     []mail.MailboxResponse
 	messages      []mail.MessageResponse
 	messageDetail mail.MessageDetailResponse
@@ -44,13 +46,15 @@ func (backend *fakeMailBackend) ListMessages(ctx context.Context, account mail.A
 		messages = messages[:input.Limit]
 	}
 	return mail.MessageListResponse{
-		Messages:   messages,
-		NextCursor: mail.NextMessageCursor(input, visibleUIDs, hasMoreMessages),
+		Messages:    messages,
+		NextCursor:  mail.NextMessageCursor(input, visibleUIDs, hasMoreMessages),
+		UIDValidity: backend.uidValidity,
 	}, nil
 }
 
 func (backend *fakeMailBackend) ReadMessage(ctx context.Context, account mail.Account, mailbox string, uid uint32) (mail.MessageDetailResponse, error) {
 	backend.readUID = uid
+	backend.readCalls++
 	return backend.messageDetail, nil
 }
 

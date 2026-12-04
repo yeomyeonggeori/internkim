@@ -18,6 +18,7 @@ func (service *Service) writeMailboxes(responseWriter http.ResponseWriter, reque
 	}
 	mailboxes, errorValue := service.mailBackend.ListMailboxes(request.Context(), account)
 	if errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
@@ -40,6 +41,7 @@ func (service *Service) writeMailMessages(responseWriter http.ResponseWriter, re
 	}
 	result, errorValue := service.mailBackend.ListMessages(request.Context(), account, input)
 	if errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
@@ -60,8 +62,15 @@ func (service *Service) writeMailMessage(responseWriter http.ResponseWriter, req
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
+	if cachedMessage, found, cacheError := service.readCachedMailMessageDetail(request.Context(), account.ActorEmail, mailbox, uid); cacheError != nil {
+		logMailCacheFailure("read message detail", account.ActorEmail, cacheError)
+	} else if found {
+		service.writeJSON(responseWriter, cachedMessage)
+		return
+	}
 	message, errorValue := service.mailBackend.ReadMessage(request.Context(), account, mailbox, uid)
 	if errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
@@ -89,6 +98,7 @@ func (service *Service) sendMailMessage(responseWriter http.ResponseWriter, requ
 	}
 	result, errorValue := service.mailBackend.SendMessage(request.Context(), account, payload)
 	if errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
@@ -117,6 +127,7 @@ func (service *Service) moveMailMessage(responseWriter http.ResponseWriter, requ
 		return
 	}
 	if errorValue := service.mailBackend.MoveMessage(request.Context(), account, mailbox, uid, payload.TargetMailbox); errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
@@ -148,6 +159,7 @@ func (service *Service) markMailMessage(responseWriter http.ResponseWriter, requ
 		return
 	}
 	if errorValue := service.mailBackend.MarkMessage(request.Context(), account, mailbox, uid, payload); errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}

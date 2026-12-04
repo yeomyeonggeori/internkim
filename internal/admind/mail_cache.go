@@ -17,6 +17,9 @@ func (service *Service) clearMailCache(ctx context.Context, actorEmail string) e
 	if _, errorValue := database.ExecContext(ctx, `DELETE FROM mail_mailbox_cache WHERE actor_email = ?`, normalizedActorEmail); errorValue != nil {
 		return errorValue
 	}
+	if _, errorValue := database.ExecContext(ctx, `DELETE FROM mail_mailbox_state WHERE actor_email = ?`, normalizedActorEmail); errorValue != nil {
+		return errorValue
+	}
 	if _, errorValue := database.ExecContext(ctx, `DELETE FROM mail_message_list_cache_item WHERE actor_email = ?`, normalizedActorEmail); errorValue != nil {
 		return errorValue
 	}

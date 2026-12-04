@@ -2,10 +2,54 @@ package admind
 
 import (
 	"context"
-	"github.com/yeomyeonggeori/internkim/internal/mail"
+	"database/sql"
+	"errors"
 	"strings"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/mail"
 )
+
+func (service *Service) readCachedMailMessageDetail(ctx context.Context, actorEmail string, mailbox string, uid uint32) (mail.MessageDetailResponse, bool, error) {
+	if strings.TrimSpace(mailbox) == "" || uid == 0 {
+		return mail.MessageDetailResponse{}, false, nil
+	}
+	database, errorValue := service.openMailDatabase(ctx)
+	if errorValue != nil {
+		return mail.MessageDetailResponse{}, false, errorValue
+	}
+	defer database.Close()
+	var detail mail.MessageDetailResponse
+	var isRead int
+	row := database.QueryRowContext(ctx, `
+SELECT uid, mailbox, subject, from_address, to_addresses, cc_addresses, date, body, body_html, is_read
+FROM mail_message_cache
+WHERE actor_email = ? AND mailbox = ? AND uid = ? AND detail_cached = 1`,
+		strings.ToLower(strings.TrimSpace(actorEmail)),
+		strings.TrimSpace(mailbox),
+		uid,
+	)
+	errorValue = row.Scan(
+		&detail.UID,
+		&detail.Mailbox,
+		&detail.Subject,
+		&detail.From,
+		&detail.To,
+		&detail.CC,
+		&detail.Date,
+		&detail.Body,
+		&detail.BodyHTML,
+		&isRead,
+	)
+	if errors.Is(errorValue, sql.ErrNoRows) {
+		return mail.MessageDetailResponse{}, false, nil
+	}
+	if errorValue != nil {
+		return mail.MessageDetailResponse{}, false, errorValue
+	}
+	detail.IsRead = isRead != 0
+	return detail, true, nil
+}
 
 func (service *Service) saveCachedMailMessageDetail(ctx context.Context, actorEmail string, message mail.MessageDetailResponse) error {
 	if strings.TrimSpace(message.Mailbox) == "" || message.UID == 0 {
@@ -17,8 +61,8 @@ func (service *Service) saveCachedMailMessageDetail(ctx context.Context, actorEm
 	}
 	defer database.Close()
 	_, errorValue = database.ExecContext(ctx, `
-INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, updated_at)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)
+INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, detail_cached, updated_at)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, 1, ?)
 ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	subject = excluded.subject,
 	from_address = excluded.from_address,
@@ -28,6 +72,7 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	body = excluded.body,
 	body_html = excluded.body_html,
 	is_read = excluded.is_read,
+	detail_cached = 1,
 	updated_at = excluded.updated_at`,
 		strings.ToLower(strings.TrimSpace(actorEmail)),
 		strings.TrimSpace(message.Mailbox),

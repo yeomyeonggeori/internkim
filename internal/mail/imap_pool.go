@@ -1,0 +1,245 @@
+package mail
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/emersion/go-imap/v2/imapclient"
+)
+
+const (
+	defaultIMAPPoolIdleTTL    = 60 * time.Second
+	defaultIMAPPoolMaxPerUser = 3
+)
+
+type pooledIMAPClient struct {
+	client *imapclient.Client
+	idleAt time.Time
+}
+
+type PooledBackend struct {
+	standard          StandardBackend
+	mutex             sync.Mutex
+	idle              map[string][]*pooledIMAPClient
+	idleTTL           time.Duration
+	maxIdlePerAccount int
+}
+
+func NewPooledBackend() *PooledBackend {
+	return &PooledBackend{
+		idle:              map[string][]*pooledIMAPClient{},
+		idleTTL:           defaultIMAPPoolIdleTTL,
+		maxIdlePerAccount: defaultIMAPPoolMaxPerUser,
+	}
+}
+
+func (backend *PooledBackend) TestAccount(ctx context.Context, account Account) error {
+	return backend.standard.TestAccount(ctx, account)
+}
+
+func (backend *PooledBackend) ListMailboxes(ctx context.Context, account Account) ([]MailboxResponse, error) {
+	var mailboxes []MailboxResponse
+	errorValue := backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		var listError error
+		mailboxes, listError = listMailboxesWithClient(ctx, client)
+		return listError
+	})
+	return mailboxes, errorValue
+}
+
+func (backend *PooledBackend) ListMessages(ctx context.Context, account Account, input MessageListRequest) (MessageListResponse, error) {
+	var response MessageListResponse
+	errorValue := backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		var listError error
+		response, listError = listMessagesWithClient(client, input)
+		return listError
+	})
+	return response, errorValue
+}
+
+func (backend *PooledBackend) ReadMessage(ctx context.Context, account Account, mailbox string, uid uint32) (MessageDetailResponse, error) {
+	var response MessageDetailResponse
+	errorValue := backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		var readError error
+		response, readError = readMessageWithClient(client, mailbox, uid)
+		return readError
+	})
+	return response, errorValue
+}
+
+func (backend *PooledBackend) SendMessage(ctx context.Context, account Account, input MessageSendRequest) (SendResult, error) {
+	message, errorValue := createMessageDocument(account, input)
+	if errorValue != nil {
+		return SendResult{}, errorValue
+	}
+	if errorValue := backend.standard.SendSMTPMessage(account, message.recipients, message.document); errorValue != nil {
+		return SendResult{}, errorValue
+	}
+	result := SendResult{Sent: true, MessageID: message.messageID}
+	if strings.TrimSpace(account.SentMailbox) == "" {
+		return result, nil
+	}
+	appendError := backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		return appendSentMessageWithClient(client, account.SentMailbox, message.document)
+	})
+	if appendError != nil {
+		result.AppendWarning = appendError.Error()
+		return result, nil
+	}
+	result.AppendedTo = account.SentMailbox
+	return result, nil
+}
+
+func (backend *PooledBackend) MoveMessage(ctx context.Context, account Account, mailbox string, uid uint32, targetMailbox string) error {
+	return backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		return moveMessageWithClient(client, mailbox, uid, targetMailbox)
+	})
+}
+
+func (backend *PooledBackend) MarkMessage(ctx context.Context, account Account, mailbox string, uid uint32, input MessageMarkRequest) error {
+	return backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		return markMessageWithClient(client, mailbox, uid, input)
+	})
+}
+
+func (backend *PooledBackend) Close() {
+	backend.mutex.Lock()
+	idleByAccount := backend.idle
+	backend.idle = map[string][]*pooledIMAPClient{}
+	backend.mutex.Unlock()
+
+	for _, entries := range idleByAccount {
+		for _, entry := range entries {
+			closeIMAPClient(entry.client)
+		}
+	}
+}
+
+func (backend *PooledBackend) withIMAPClient(account Account, operation func(*imapclient.Client) error) error {
+	key := imapPoolKey(account)
+	client, reused, errorValue := backend.acquireIMAPClient(key, account)
+	if errorValue != nil {
+		return errorValue
+	}
+	errorValue = operation(client)
+	if errorValue == nil {
+		backend.releaseIMAPClient(key, client)
+		return nil
+	}
+	closeIMAPClient(client)
+	if !reused {
+		return errorValue
+	}
+	freshClient, dialError := backend.standard.openIMAPClient(account)
+	if dialError != nil {
+		return errorValue
+	}
+	if retryError := operation(freshClient); retryError != nil {
+		closeIMAPClient(freshClient)
+		return retryError
+	}
+	backend.releaseIMAPClient(key, freshClient)
+	return nil
+}
+
+func (backend *PooledBackend) acquireIMAPClient(key string, account Account) (*imapclient.Client, bool, error) {
+	now := time.Now()
+	for {
+		entry := backend.popIdleClient(key, now)
+		if entry == nil {
+			break
+		}
+		if entry.client.Noop().Wait() == nil {
+			return entry.client, true, nil
+		}
+		closeIMAPClient(entry.client)
+	}
+	client, errorValue := backend.standard.openIMAPClient(account)
+	if errorValue != nil {
+		return nil, false, errorValue
+	}
+	return client, false, nil
+}
+
+func (backend *PooledBackend) popIdleClient(key string, now time.Time) *pooledIMAPClient {
+	backend.mutex.Lock()
+	expired := backend.pruneExpiredLocked(now)
+	entries := backend.idle[key]
+	var selected *pooledIMAPClient
+	if len(entries) > 0 {
+		selected = entries[len(entries)-1]
+		if len(entries) == 1 {
+			delete(backend.idle, key)
+		} else {
+			backend.idle[key] = entries[:len(entries)-1]
+		}
+	}
+	backend.mutex.Unlock()
+
+	for _, stale := range expired {
+		go closeIMAPClient(stale.client)
+	}
+	return selected
+}
+
+func (backend *PooledBackend) releaseIMAPClient(key string, client *imapclient.Client) {
+	if client == nil {
+		return
+	}
+	now := time.Now()
+	var evicted []*pooledIMAPClient
+
+	backend.mutex.Lock()
+	evicted = append(evicted, backend.pruneExpiredLocked(now)...)
+	entries := append(backend.idle[key], &pooledIMAPClient{client: client, idleAt: now})
+	for len(entries) > backend.maxIdlePerAccount {
+		evicted = append(evicted, entries[0])
+		entries = entries[1:]
+	}
+	backend.idle[key] = entries
+	backend.mutex.Unlock()
+
+	for _, stale := range evicted {
+		go closeIMAPClient(stale.client)
+	}
+}
+
+func (backend *PooledBackend) pruneExpiredLocked(now time.Time) []*pooledIMAPClient {
+	var expired []*pooledIMAPClient
+	for key, entries := range backend.idle {
+		kept := entries[:0]
+		for _, entry := range entries {
+			if now.Sub(entry.idleAt) >= backend.idleTTL {
+				expired = append(expired, entry)
+				continue
+			}
+			kept = append(kept, entry)
+		}
+		if len(kept) == 0 {
+			delete(backend.idle, key)
+		} else {
+			backend.idle[key] = kept
+		}
+	}
+	return expired
+}
+
+func imapPoolKey(account Account) string {
+	digest := sha256.New()
+	writePoolKeyPart(digest, strings.ToLower(strings.TrimSpace(account.IMAPHost)))
+	writePoolKeyPart(digest, strconv.Itoa(account.IMAPPort))
+	writePoolKeyPart(digest, strings.ToLower(strings.TrimSpace(account.IMAPSecurity)))
+	writePoolKeyPart(digest, strings.TrimSpace(account.IMAPUsername))
+	writePoolKeyPart(digest, account.IMAPPassword)
+	return hex.EncodeToString(digest.Sum(nil))
+}
+
+func writePoolKeyPart(digest interface{ Write([]byte) (int, error) }, value string) {
+	_, _ = digest.Write([]byte(value))
+	_, _ = digest.Write([]byte{0})
+}

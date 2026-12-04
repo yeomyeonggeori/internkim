@@ -156,6 +156,89 @@ func TestMailMessageMoveIgnoresCacheDeleteFailure(t *testing.T) {
 	}
 }
 
+func TestMailMessageDetailReadServesCachedBodyWithoutHittingBackend(t *testing.T) {
+	service := newMailTestService(t)
+	backend := &fakeMailBackend{
+		messageDetail: mail.MessageDetailResponse{
+			UID:      42,
+			Mailbox:  "INBOX",
+			Subject:  "Cached body",
+			From:     "sender@example.com",
+			To:       "admin@example.com",
+			Body:     "Plain body",
+			BodyHTML: "<p>HTML body</p>",
+			IsRead:   false,
+		},
+	}
+	service.mailBackend = backend
+	saveConfiguredMailTestAccount(t, service)
+
+	first := performMailRequest(t, service, http.MethodGet, "/mail/api/messages/INBOX/42", "")
+	if first.Code != http.StatusOK || backend.readCalls != 1 {
+		t.Fatalf("first status=%d readCalls=%d body=%s", first.Code, backend.readCalls, first.Body.String())
+	}
+
+	markResponse := performMailRequest(t, service, http.MethodPost, "/mail/api/messages/INBOX/42/flags", `{"seen":true}`)
+	if markResponse.Code != http.StatusOK {
+		t.Fatalf("mark status=%d body=%s", markResponse.Code, markResponse.Body.String())
+	}
+
+	second := performMailRequest(t, service, http.MethodGet, "/mail/api/messages/INBOX/42", "")
+	if second.Code != http.StatusOK || backend.readCalls != 1 {
+		t.Fatalf("second status=%d readCalls=%d body=%s", second.Code, backend.readCalls, second.Body.String())
+	}
+	var detail mail.MessageDetailResponse
+	if errorValue := json.Unmarshal(second.Body.Bytes(), &detail); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if detail.Body != "Plain body" || detail.BodyHTML != "<p>HTML body</p>" || !detail.IsRead {
+		t.Fatalf("cached detail = %#v", detail)
+	}
+}
+
+func TestMailMessageListUIDValidityChangeInvalidatesCachedDetail(t *testing.T) {
+	service := newMailTestService(t)
+	backend := &fakeMailBackend{
+		uidValidity: 100,
+		messages:    []mail.MessageResponse{{UID: 42, Mailbox: "INBOX", Subject: "Original"}},
+		messageDetail: mail.MessageDetailResponse{
+			UID:     42,
+			Mailbox: "INBOX",
+			Subject: "Original",
+			Body:    "Old body",
+		},
+	}
+	service.mailBackend = backend
+	saveConfiguredMailTestAccount(t, service)
+
+	if response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX", ""); response.Code != http.StatusOK {
+		t.Fatalf("initial list status=%d", response.Code)
+	}
+	if response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages/INBOX/42", ""); response.Code != http.StatusOK {
+		t.Fatalf("first read status=%d", response.Code)
+	}
+	if backend.readCalls != 1 {
+		t.Fatalf("readCalls = %d want 1", backend.readCalls)
+	}
+
+	backend.uidValidity = 101
+	backend.messageDetail.Body = "New body after UIDValidity bump"
+	if response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX", ""); response.Code != http.StatusOK {
+		t.Fatalf("second list status=%d", response.Code)
+	}
+	secondRead := performMailRequest(t, service, http.MethodGet, "/mail/api/messages/INBOX/42", "")
+	if secondRead.Code != http.StatusOK || backend.readCalls != 2 {
+		t.Fatalf("second read status=%d readCalls=%d body=%s", secondRead.Code, backend.readCalls, secondRead.Body.String())
+	}
+	var detail mail.MessageDetailResponse
+	if errorValue := json.Unmarshal(secondRead.Body.Bytes(), &detail); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if detail.Body != "New body after UIDValidity bump" {
+		t.Fatalf("detail body = %q", detail.Body)
+	}
+}
+
 func dropMailCacheTable(t *testing.T, service *Service, tableName string) {
 	t.Helper()
 	database, errorValue := service.openMailDatabase(context.Background())

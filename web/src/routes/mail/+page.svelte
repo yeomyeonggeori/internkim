@@ -132,6 +132,7 @@
 		isLoadingMailboxes={page.isLoadingMailboxes}
 		{text}
 		openSettings={page.openSettings}
+		prefetchMailbox={page.prefetchMailbox}
 		selectMailbox={(mailboxName) => {
 			if (!isDetailInline) page.clearSelectedMessage();
 			page.selectMailbox(mailboxName);

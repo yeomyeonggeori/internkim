@@ -12,6 +12,10 @@ function detailFlightKey(actorEmail: string, messageKey: string): string {
 	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\0${messageKey}`;
 }
 
+export function resetInFlightMailDetailRequests(): void {
+	inFlightDetailPrefetches.clear();
+}
+
 export function prefetchMessageDetail(controller: MailPageControllerState, text: MailPageText, message: MailMessage): void {
 	const actorEmail = controller.mailActorEmail();
 	const messageKey = mailPageMessageKey(message);
@@ -24,6 +28,7 @@ export function prefetchMessageDetail(controller: MailPageControllerState, text:
 			if (normalizeMailMessagePageCacheActorEmail(controller.mailActorEmail()) !== normalizedActor) return null;
 			const merged: MailMessage = { ...message, ...detail };
 			controller.messageDetailCache.set(messageKey, merged);
+			controller.onCacheUpdated?.();
 			return merged;
 		})
 		.catch(() => null)
@@ -70,6 +75,7 @@ export async function loadMessageDetail(controller: MailPageControllerState, tex
 		if (!isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) return;
 		controller.selectedMessage = { ...message, ...detail };
 		controller.messageDetailCache.set(messageKey, controller.selectedMessage);
+		controller.onCacheUpdated?.();
 	} catch (error) {
 		if (!isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) return;
 		if (isMailAccessDenied(error)) discardDeniedMail(controller);

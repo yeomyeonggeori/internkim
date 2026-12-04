@@ -8,12 +8,30 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
+const initialBackwardUIDWindow uint32 = 256
+
+func newestMessageSeqSet(numMessages uint32, limit int) (imap.SeqSet, bool) {
+	var seqSet imap.SeqSet
+	if numMessages == 0 || limit <= 0 {
+		return seqSet, false
+	}
+	var startSeq uint32 = 1
+	if uint64(numMessages) > uint64(limit) {
+		startSeq = numMessages - uint32(limit) + 1
+	}
+	seqSet.AddRange(startSeq, numMessages)
+	return seqSet, startSeq > 1
+}
+
 func messageListUIDs(client *imapclient.Client, selectedMailbox *imap.SelectData, input MessageListRequest) ([]imap.UID, error) {
 	if selectedMailbox == nil || selectedMailbox.NumMessages == 0 {
 		return nil, nil
 	}
 	if input.BeforeUID == 1 {
 		return nil, nil
+	}
+	if strings.TrimSpace(input.Query) == "" && input.BeforeUID > 0 {
+		return backwardWindowUIDs(client, selectedMailbox, input)
 	}
 	criteria := messageSearchCriteria(selectedMailbox, input)
 	searchData, errorValue := client.UIDSearch(criteria, nil).Wait()
@@ -23,11 +41,43 @@ func messageListUIDs(client *imapclient.Client, selectedMailbox *imap.SelectData
 	return MessagePageUIDs(searchData.AllUIDs(), input.Limit+1), nil
 }
 
-func messageSearchCriteria(selectedMailbox *imap.SelectData, input MessageListRequest) *imap.SearchCriteria {
-	criteria := &imap.SearchCriteria{}
-	if strings.TrimSpace(input.Query) != "" {
-		criteria.Text = []string{strings.TrimSpace(input.Query)}
+func backwardWindowUIDs(client *imapclient.Client, selectedMailbox *imap.SelectData, input MessageListRequest) ([]imap.UID, error) {
+	upper := maximumSearchUID(selectedMailbox, input)
+	if upper == 0 {
+		return nil, nil
 	}
+	needed := input.Limit + 1
+	windowSize := uint32(input.Limit * 8)
+	if windowSize < initialBackwardUIDWindow {
+		windowSize = initialBackwardUIDWindow
+	}
+	collected := make([]imap.UID, 0, needed)
+	for upper > 0 && len(collected) < needed {
+		lower := uint32(1)
+		if upper > windowSize {
+			lower = upper - windowSize + 1
+		}
+		uidSet := imap.UIDSet{}
+		uidSet.AddRange(imap.UID(lower), imap.UID(upper))
+		searchData, errorValue := client.UIDSearch(&imap.SearchCriteria{UID: []imap.UIDSet{uidSet}}, nil).Wait()
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		collected = append(collected, searchData.AllUIDs()...)
+		if lower == 1 {
+			break
+		}
+		upper = lower - 1
+		if windowSize < (^uint32(0))/8 {
+			windowSize *= 8
+		} else {
+			windowSize = upper
+		}
+	}
+	return MessagePageUIDs(collected, needed), nil
+}
+
+func maximumSearchUID(selectedMailbox *imap.SelectData, input MessageListRequest) uint32 {
 	maximumUID := uint32(selectedMailbox.UIDNext)
 	if maximumUID > 0 {
 		maximumUID--
@@ -35,6 +85,15 @@ func messageSearchCriteria(selectedMailbox *imap.SelectData, input MessageListRe
 	if input.BeforeUID > 0 && (maximumUID == 0 || input.BeforeUID <= maximumUID) {
 		maximumUID = input.BeforeUID - 1
 	}
+	return maximumUID
+}
+
+func messageSearchCriteria(selectedMailbox *imap.SelectData, input MessageListRequest) *imap.SearchCriteria {
+	criteria := &imap.SearchCriteria{}
+	if strings.TrimSpace(input.Query) != "" {
+		criteria.Text = []string{strings.TrimSpace(input.Query)}
+	}
+	maximumUID := maximumSearchUID(selectedMailbox, input)
 	if maximumUID > 0 {
 		uidSet := imap.UIDSet{}
 		uidSet.AddRange(imap.UID(1), imap.UID(maximumUID))

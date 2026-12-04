@@ -114,7 +114,11 @@ func (service *Service) testMailAccount(responseWriter http.ResponseWriter, requ
 }
 
 func (service *Service) readConfiguredMailAccount(request *http.Request) (mail.Account, bool, error) {
-	account, found, errorValue := service.readMailAccountForRequest(request)
+	actorEmail := service.mailActorEmail(request)
+	if actorEmail == "" {
+		return mail.Account{}, false, errors.New("mail actor email is required")
+	}
+	account, found, errorValue := service.readConfiguredMailAccountCached(request.Context(), actorEmail)
 	if errorValue != nil {
 		return mail.Account{}, false, errorValue
 	}

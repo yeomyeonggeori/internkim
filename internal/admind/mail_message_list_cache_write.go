@@ -2,9 +2,12 @@ package admind
 
 import (
 	"context"
-	"github.com/yeomyeonggeori/internkim/internal/mail"
+	"database/sql"
+	"errors"
 	"strings"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/mail"
 )
 
 func (service *Service) saveCachedMailMessages(ctx context.Context, actorEmail string, input mail.MessageListRequest, result mail.MessageListResponse) error {
@@ -21,6 +24,11 @@ func (service *Service) saveCachedMailMessages(ctx context.Context, actorEmail s
 	mailbox := strings.TrimSpace(input.Mailbox)
 	query := strings.TrimSpace(input.Query)
 	updatedAt := time.Now().UTC().Format(time.RFC3339Nano)
+	if result.UIDValidity != 0 {
+		if errorValue := syncMailboxUIDValidity(ctx, transaction, normalizedActorEmail, mailbox, result.UIDValidity, updatedAt); errorValue != nil {
+			return rollbackMailCacheTransaction(transaction, errorValue)
+		}
+	}
 	_, errorValue = transaction.ExecContext(ctx, `
 	INSERT INTO mail_message_list_cache(actor_email, mailbox, query, before_uid, page_limit, next_cursor, updated_at)
 	VALUES(?, ?, ?, ?, ?, ?, ?)
@@ -89,4 +97,32 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 		position++
 	}
 	return transaction.Commit()
+}
+
+func syncMailboxUIDValidity(ctx context.Context, transaction *sql.Tx, actorEmail string, mailbox string, uidValidity uint32, updatedAt string) error {
+	var storedUIDValidity uint32
+	errorValue := transaction.QueryRowContext(ctx, `
+SELECT uid_validity FROM mail_mailbox_state
+WHERE actor_email = ? AND mailbox = ?`, actorEmail, mailbox).Scan(&storedUIDValidity)
+	if errorValue != nil && !errors.Is(errorValue, sql.ErrNoRows) {
+		return errorValue
+	}
+	if errorValue == nil && storedUIDValidity != 0 && storedUIDValidity != uidValidity {
+		if _, deleteError := transaction.ExecContext(ctx, `DELETE FROM mail_message_list_cache_item WHERE actor_email = ? AND mailbox = ?`, actorEmail, mailbox); deleteError != nil {
+			return deleteError
+		}
+		if _, deleteError := transaction.ExecContext(ctx, `DELETE FROM mail_message_list_cache WHERE actor_email = ? AND mailbox = ?`, actorEmail, mailbox); deleteError != nil {
+			return deleteError
+		}
+		if _, deleteError := transaction.ExecContext(ctx, `DELETE FROM mail_message_cache WHERE actor_email = ? AND mailbox = ?`, actorEmail, mailbox); deleteError != nil {
+			return deleteError
+		}
+	}
+	_, errorValue = transaction.ExecContext(ctx, `
+INSERT INTO mail_mailbox_state(actor_email, mailbox, uid_validity, updated_at)
+VALUES(?, ?, ?, ?)
+ON CONFLICT(actor_email, mailbox) DO UPDATE SET
+	uid_validity = excluded.uid_validity,
+	updated_at = excluded.updated_at`, actorEmail, mailbox, uidValidity, updatedAt)
+	return errorValue
 }
