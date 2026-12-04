@@ -30,7 +30,6 @@
 	>
 		<PersonAvatar
 			name={directMessage.name}
-			seed={directMessage.id}
 			image={directMessage.avatarURL ?? ''}
 			memberID={directMessage.counterpart?.memberID ?? ''}
 			externalID={directMessage.counterpart?.externalID ?? ''}

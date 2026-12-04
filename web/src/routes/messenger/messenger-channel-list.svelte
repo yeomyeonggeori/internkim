@@ -296,7 +296,6 @@
 							>
 								<PersonAvatar
 									name={conversation.name}
-									seed={conversation.id}
 									image={conversation.avatarURL ?? ''}
 									memberID={conversation.counterpart?.memberID ?? ''}
 									externalID={conversation.counterpart?.externalID ?? ''}
