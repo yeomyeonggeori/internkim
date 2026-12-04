@@ -107,7 +107,7 @@ describe('the attendance tools write a record and say when the company was told'
 		const attendance = resultOf(listed).attendance as { kind: string; time: string; person: string }[];
 		expect(attendance).toHaveLength(1);
 		expect(attendance[0].kind).toBe('clock_in');
-		expect(attendance[0].time).toBe('09:00');
+		expect(attendance[0].time).toBe('09:00:00');
 		expect(attendance[0].person).toBe('이샘플');
 	});
 
@@ -178,7 +178,7 @@ describe('the attendance tools write a record and say when the company was told'
 
 		const again = await asSample('attendance_list', { from: dayShiftedBy(-10) });
 		const [moved] = resultOf(again).attendance as { time: string; wasCorrected: boolean }[];
-		expect(moved.time).toBe('08:30');
+		expect(moved.time).toBe('08:30:00');
 		expect(moved.wasCorrected).toBe(true);
 	});
 
@@ -270,9 +270,9 @@ describe('the list shows what was written by hand', () => {
 		const found = (resultOf(listed).attendance as AnsweredRecord[]).find(
 			(record) => record.eventID === writtenID
 		);
-		expect(found?.time).toBe('08:00');
+		expect(found?.time).toBe('08:00:00');
 		expect(found?.originalDate).toBe(dayShiftedBy(-45));
-		expect(found?.originalTime).toBe('09:00');
+		expect(found?.originalTime).toBe('09:00:00');
 	});
 
 	test('a live clock is in the window and out of the records written by hand', async () => {
@@ -358,8 +358,8 @@ describe('what the attendance screens need out of a list', () => {
 			(each) => each.eventID === written.eventID
 		);
 		expect(row?.personID).toBe(exampleID);
-		expect(row?.time).toBe('11:00');
-		expect(row?.originalTime).toBe('10:00');
+		expect(row?.time).toBe('11:00:00');
+		expect(row?.originalTime).toBe('10:00:00');
 		expect(new Date(String(row?.originalOccurredAt)).toISOString()).toBe(
 			String(row?.originalOccurredAt)
 		);
@@ -485,5 +485,47 @@ describe('attendance_list pages', () => {
 	test('refuses a cursor no attendance_list page gave', async () => {
 		const answered = await asAdmin('attendance_list', { personHints: pagedIDs, cursor: 'not-a-cursor' });
 		expect(answered.status).toBe(400);
+	});
+});
+
+describe('a moment keeps its seconds', () => {
+	const day = dayShiftedBy(-5);
+	const email = `${slug}-seconds@example.test`;
+
+	beforeAll(async () => {
+		await addMember(client, companyID, email);
+	}, networkHookTimeout);
+
+	async function writeForExample(kind: string, time: string, location?: string) {
+		const answer = await asAdmin('attendance_add', { personHint: email, kind, date: day, time, location, reason: '대리 입력' });
+		expect(answer.body).toMatchObject({ result: { status: 'added' } });
+		return resultOf(answer);
+	}
+
+	async function rowsOfTheDay() {
+		const listed = resultOf(await asAdmin('attendance_list', { personHints: [email], from: day, to: day }));
+		return listed.attendance as { eventID: string; kind: string; time: string; location: string | null }[];
+	}
+
+	test('a clock-in written a second after a clock-out lands after it', async () => {
+		await writeForExample('clock_in', '09:30', '사무실');
+		await writeForExample('clock_out', '20:49:25');
+		const remote = await writeForExample('clock_in', '20:49:26', '재택');
+
+		const rows = await rowsOfTheDay();
+		expect(rows.map((row) => `${row.kind} ${row.time}`)).toEqual(['clock_in 09:30:00', 'clock_out 20:49:25', 'clock_in 20:49:26']);
+		expect(rows.at(-1)?.eventID).toBe(remote.eventID as string);
+	});
+
+	test('correcting only the place keeps the second the record holds', async () => {
+		const remote = (await rowsOfTheDay()).at(-1);
+		await asAdmin('attendance_update', {
+			corrections: [{ eventHint: remote?.eventID as string, location: '사무실' }],
+			reason: '장소를 잘못 적었습니다'
+		});
+
+		const corrected = (await rowsOfTheDay()).find((row) => row.eventID === remote?.eventID);
+		expect(corrected?.time).toBe('20:49:26');
+		expect(corrected?.location).toBe('사무실');
 	});
 });

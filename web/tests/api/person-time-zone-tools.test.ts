@@ -87,7 +87,7 @@ describe('the zone a person keeps their day in', () => {
 
 		expect(current.timeZone).toBe(ownZone);
 		expect(listed.attendance.map(({ occurredAt, date, time }) => ({ occurredAt, date, time }))).toEqual([
-			{ occurredAt: new Date(clockedAt).toISOString(), date: '2026-11-30', time: '18:30' }
+			{ occurredAt: new Date(clockedAt).toISOString(), date: '2026-11-30', time: '18:30:00' }
 		]);
 	});
 

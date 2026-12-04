@@ -270,7 +270,7 @@ function eventOf(row: RecordAttendance, email: string, timeZone: string): Attend
 		occurredAt: row.occurredAt,
 		originalOccurredAt: row.originalOccurredAt ?? undefined,
 		localDate: row.date,
-		localTime: row.time,
+		localTime: companyTimeOf(new Date(row.occurredAt), timeZone),
 		timeZoneAtEvent: timeZone,
 		source: 'web',
 		resultPostID: '',
