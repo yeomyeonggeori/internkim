@@ -71,6 +71,7 @@
 	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
 	import { keepCachedConversations, readCachedConversations } from '$lib/messenger/conversation-list-cache';
 	import { readCachedInbox } from '$lib/messenger/inbox-cache';
+	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
 	import { isChannelChange } from '$lib/messenger/channel-change';
 	import { countUnreadFromOpenMessenger } from '$lib/messenger/unread-total.svelte';
@@ -665,6 +666,7 @@
 			return;
 		}
 		if (isDestroyed || mountedGeneration !== cacheGeneration) return;
+		heldMessages.restore(scope.key);
 		mutedConversations()
 			.then(async (held) => { await requireCurrentMessengerScope(scope); muted = held; })
 			.catch(() => undefined);

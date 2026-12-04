@@ -1,8 +1,10 @@
 import { feelHaptic } from '$lib/native-shell/haptics';
 import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 import { isRefusedAsTooLarge } from '$lib/transfer/store-upload';
+import { ServerOfflineError } from '$lib/host-presence';
 import type { ChannelMessage, ChannelMessageAttachment, ChannelParticipant } from './channel-api';
 import type { OutgoingMessage } from './channel-composer.svelte';
+import type { HeldDraft, HeldMessage } from './held-messages.svelte';
 
 export type OutgoingEntry = {
 	message: ChannelMessage;
@@ -31,6 +33,36 @@ function releasePreviews(entry: OutgoingEntry): void {
 	for (const attachment of entry.message.attachments ?? []) URL.revokeObjectURL(attachment.source ?? '');
 }
 
+function heldDraftOf(entry: OutgoingEntry): HeldDraft | undefined {
+	if (!entry.channelID || entry.draft.attachments.length > 0) return undefined;
+	return {
+		channelID: entry.channelID,
+		threadRootID: entry.threadRootID,
+		text: entry.draft.text,
+		mentions: entry.draft.mentions,
+		sender: entry.message.sender,
+		sentAt: entry.message.sentAt
+	};
+}
+
+function failedEntryOf(message: HeldMessage): OutgoingEntry {
+	return {
+		message: {
+			id: message.id,
+			threadRootId: message.threadRootID,
+			sender: message.sender,
+			text: message.text,
+			sentAt: message.sentAt,
+			attachments: []
+		},
+		draft: { text: message.text, attachments: [], mentions: message.mentions },
+		channelID: message.channelID,
+		threadRootID: message.threadRootID,
+		hasFailed: true,
+		isTooLarge: false
+	};
+}
+
 function shownMessageOf(entry: OutgoingEntry): ChannelMessage {
 	const isUploading = !entry.hasFailed && entry.deliveredSerial === undefined;
 	return {
@@ -42,6 +74,7 @@ function shownMessageOf(entry: OutgoingEntry): ChannelMessage {
 export function createOutgoingMessages(options: {
 	sender: () => ChannelParticipant;
 	deliver: (entry: OutgoingEntry) => Promise<void>;
+	hold: (draft: HeldDraft) => boolean;
 	afterDelivered: (entry: OutgoingEntry) => Promise<void>;
 }) {
 	let entries = $state<OutgoingEntry[]>([]);
@@ -57,10 +90,20 @@ export function createOutgoingMessages(options: {
 		entries = entries.filter(isKept);
 	}
 
+	function isHandedOver(entry: OutgoingEntry, failure: unknown): boolean {
+		if (!(failure instanceof ServerOfflineError)) return false;
+		const draft = heldDraftOf(entry);
+		return draft !== undefined && options.hold(draft);
+	}
+
 	async function attempt(entry: OutgoingEntry): Promise<void> {
 		try {
 			await options.deliver(entry);
 		} catch (failure) {
+			if (isHandedOver(entry, failure)) {
+				keepOnly((candidate) => candidate.message.id !== entry.message.id);
+				return;
+			}
 			replace(entry.message.id, { hasFailed: true, isTooLarge: isRefusedAsTooLarge(failure) });
 			feelHaptic('failure');
 			return;
@@ -119,6 +162,9 @@ export function createOutgoingMessages(options: {
 			if (!entry) return Promise.resolve();
 			replace(messageID, { hasFailed: false, isTooLarge: false });
 			return attempt({ ...entry, hasFailed: false, isTooLarge: false });
+		},
+		adoptFailed(message: HeldMessage): void {
+			entries = [...entries, failedEntryOf(message)];
 		},
 		discard(messageID: string): void {
 			keepOnly((entry) => entry.message.id !== messageID);

@@ -16,8 +16,9 @@ const storagePrefix = 'messenger-conversations:';
 const messageStoragePrefix = 'messenger-messages:';
 const inboxStoragePrefix = 'messenger-inbox:';
 const channelOrderStoragePrefix = 'messenger-channel-order:';
+const heldMessageStoragePrefix = 'messenger-held-messages:';
 const verifiedScopeKey = 'messenger-verified-scope';
-const storedPrefixes = [storagePrefix, messageStoragePrefix, inboxStoragePrefix, channelOrderStoragePrefix, 'messenger-last-channel:'];
+const storedPrefixes = [storagePrefix, messageStoragePrefix, inboxStoragePrefix, channelOrderStoragePrefix, heldMessageStoragePrefix, 'messenger-last-channel:'];
 const storedKeys = ['messenger-conversations', 'messenger-last-channel', verifiedScopeKey];
 
 export function onMessengerCacheReset(reset: () => void): () => void {
@@ -182,6 +183,10 @@ export function inboxStorageKey(scope: MessengerCacheScope): string {
 
 export function channelOrderStorageKey(scope: MessengerCacheScope): string {
 	return channelOrderStoragePrefix + scope.key;
+}
+
+export function heldMessageStorageKey(scopeKey: string): string {
+	return heldMessageStoragePrefix + scopeKey;
 }
 
 export function messageStorageKey(scopeKey: string, channelID: string): string {

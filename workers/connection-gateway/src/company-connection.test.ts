@@ -202,6 +202,18 @@ describe('when the company computer drops', () => {
 		expect(member.documents().at(-1)).toMatchObject({ kind: 'presence', isServerConnected: false });
 	});
 
+	test('a computer connecting tells every member already connected that it is back', async () => {
+		const object = new ConnectionObject(new TestState());
+		const member = await connectMember(object, 'm1');
+
+		await connectHost(object);
+
+		expect(member.documents()).toEqual([
+			expect.objectContaining({ kind: 'presence', isServerConnected: false }),
+			expect.objectContaining({ kind: 'presence', isServerConnected: true })
+		]);
+	});
+
 	test('a second computer taking over closes the first one\'s streams', async () => {
 		const object = new ConnectionObject(new TestState());
 		const first = await connectHost(object);

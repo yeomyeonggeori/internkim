@@ -2,10 +2,10 @@ import { gatewayURL, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
 import { companyEventOf, type CompanyEvent } from '$lib/company-event';
 import { handoffEventOf, type HandoffEvent } from '$lib/browser-handoff/handoff-event';
-import { HostUnreachableError, isServerOfflineAnswer, readyWithPresence, type Frame } from '$lib/host-presence';
+import { HostUnreachableError, ServerOfflineError, isServerOfflineAnswer, readyWithPresence, type Frame } from '$lib/host-presence';
 import { createRepeatedArrivalFilter } from '$lib/repeated-arrivals';
 
-export { HostUnreachableError };
+export { HostUnreachableError, ServerOfflineError };
 
 export type HostCall = {
 	capability: string;
@@ -39,10 +39,11 @@ let awaitingPongTimer: ReturnType<typeof setTimeout> | undefined;
 const waiting = new Map<string, (answer: HostAnswer | null) => void>();
 const listeners = new Set<(event: CompanyEvent) => void>();
 const handoffListeners = new Set<(event: HandoffEvent) => void>();
+const connectedListeners = new Set<() => void>();
 const isRepeatedArrival = createRepeatedArrivalFilter(1_000);
 
 function isAnyoneListening(): boolean {
-	return listeners.size > 0 || handoffListeners.size > 0;
+	return listeners.size > 0 || handoffListeners.size > 0 || connectedListeners.size > 0;
 }
 
 export function redialDelayMilliseconds(attempt: number, random: () => number = Math.random): number {
@@ -225,6 +226,7 @@ function receive(payload: Frame): void {
 	if (payload.kind === 'pong') return;
 	if (payload.kind === 'presence') {
 		isServerConnected = payload.isServerConnected === true;
+		if (isServerConnected) announceCompanyAppConnected();
 		return;
 	}
 	if (payload.kind === 'deliver') {
@@ -266,6 +268,22 @@ export function announceCompanyEvent(event: CompanyEvent): void {
 	for (const listener of listeners) listener(event);
 }
 
+function announceCompanyAppConnected(): void {
+	for (const listener of connectedListeners) listener();
+}
+
+export function waitForCompanyApp(): Promise<void> {
+	if (isServerConnected) return Promise.resolve();
+	return new Promise<void>((resolve) => {
+		const listener = (): void => {
+			connectedListeners.delete(listener);
+			resolve();
+		};
+		connectedListeners.add(listener);
+		void companyWire().catch(() => undefined);
+	});
+}
+
 export async function isCompanyAppRunning(): Promise<boolean> {
 	await companyWire();
 	return isServerConnected;
@@ -295,6 +313,10 @@ export async function callCompanyApp(call: HostCall, expectedOwner?: CompanyAppO
 	}
 
 	const answer = await answered;
-	if (!answer || isServerOfflineAnswer(answer)) throw new HostUnreachableError();
+	if (!answer) throw new HostUnreachableError();
+	if (isServerOfflineAnswer(answer)) {
+		isServerConnected = false;
+		throw new ServerOfflineError();
+	}
 	return answer;
 }
