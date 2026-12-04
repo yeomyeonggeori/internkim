@@ -9,7 +9,7 @@ test('a video the browser cannot convert says so and holds the send button', asy
 	await openVideoChannel(page);
 	await attachFile(page, 'broken.mp4', 'video/mp4', Buffer.from('not a video'));
 
-	await expect(page.getByText('보낼 수 없는 파일이에요')).toBeVisible();
+	await expect(page.getByText('보낼 수 없는 파일입니다')).toBeVisible();
 	await expect(page.getByRole('button', { name: '보내기' })).toBeDisabled();
 
 	await page.getByRole('button', { name: '첨부 제거' }).click();
