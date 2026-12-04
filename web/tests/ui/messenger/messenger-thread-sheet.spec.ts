@@ -392,6 +392,24 @@ test.describe('messenger thread in the iPhone app', () => {
 		await expect.poll(() => lastBackGestureChoice(page)).toBe(false);
 	});
 
+	test('turns on the edge swipe that closes a picture opened from an open thread', async ({ page }) => {
+		await insideTheIPhoneApp(page);
+		await mockThreadChannel(page);
+		await page.goto(`/messenger?channel=${channelID}`);
+		await page.getByRole('button', { name: /1개 답글/ }).click();
+		await expect(page.getByRole('navigation', { name: '글타래' })).toBeVisible();
+		await expect.poll(() => lastBackGestureChoice(page)).toBe(false);
+
+		await page.getByRole('button', { name: 'reply-picture.png' }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(1);
+		await expect.poll(() => lastBackGestureChoice(page)).toBe(true);
+
+		await page.goBack();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('navigation', { name: '글타래' })).toBeVisible();
+		await expect.poll(() => lastBackGestureChoice(page)).toBe(false);
+	});
+
 	test('turns on the edge swipe that closes an open picture', async ({ page }) => {
 		await insideTheIPhoneApp(page);
 		await mockThreadChannel(page);

@@ -1,5 +1,6 @@
 import {
 	swipeSettleMilliseconds,
+	swipeSettleFade,
 	swipeSettleTransition,
 	type FollowFingerSwipeOptions
 } from '$lib/components/follow-finger-swipe';
@@ -22,6 +23,13 @@ export class ChannelListSwipe {
 		if (!placement) return undefined;
 		const transition = placement.isSettling ? swipeSettleTransition : 'none';
 		return `transform: translateX(${-placement.hiddenFraction * 100}%); transition: ${transition}; animation-duration: 0s;`;
+	});
+
+	readonly overlayStyle = $derived.by((): string | undefined => {
+		const placement = this.#placement;
+		if (!placement) return undefined;
+		const transition = placement.isSettling ? swipeSettleFade : 'none';
+		return `opacity: ${1 - placement.hiddenFraction}; transition: ${transition}; animation-duration: 0s;`;
 	});
 
 	swipeOptions(actions: ChannelListSwipeActions): FollowFingerSwipeOptions {

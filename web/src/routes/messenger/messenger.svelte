@@ -11,6 +11,8 @@
 	import MessengerInboxPlaceLink from './messenger-inbox-place-link.svelte';
 	import MessengerOfflineBanner from './messenger-offline-banner.svelte';
 	import MessengerThreadCrumbs from './messenger-thread-crumbs.svelte';
+	import MessengerConversationTitle from './messenger-conversation-title.svelte';
+	import { ThreadSwipeBack } from '$lib/components/channel/thread-swipe-back.svelte';
 	import { leaveOpenedThreadThroughHistory } from '$lib/components/channel/thread-history';
 	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
 	import { ChannelListSwipe } from './channel-list-swipe.svelte';
@@ -35,7 +37,6 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import HashIcon from '@lucide/svelte/icons/hash';
 	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { channelText } from '$lib/i18n/channel-text';
@@ -195,6 +196,7 @@
 	const canManageChannels = isSupabaseConfigured();
 	let isChannelSheetOpen = $state(false);
 	const channelListSwipe = new ChannelListSwipe();
+	const threadSwipe = new ThreadSwipeBack();
 	let people = $state<Person[]>([]);
 	let isLoadingPeople = $state(false);
 	let peopleError = $state('');
@@ -702,7 +704,7 @@
 {/snippet}
 
 <Sheet.Root bind:open={isChannelSheetOpen}>
-	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 p-0" style={channelListSwipe.sheetStyle} closeLabel={text.closeChannelList}>
+	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 p-0" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle }} closeLabel={text.closeChannelList}>
 		<Sheet.Header class="min-h-16 justify-center border-b px-4 py-3">
 			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
 			<Sheet.Description class="sr-only">{text.channelListDescription}</Sheet.Description>
@@ -795,40 +797,27 @@
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isMobile.current || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:px-6">
-					{#if !isThreadOpenOnPhone || chosenInboxPlace}{@render channelListTrigger()}{/if}
 					{#if chosenInboxPlace}
+						{@render channelListTrigger()}
 						<MessengerInboxPlaceLink place={chosenInboxPlace} go={leaveInboxForChosenPlace} />
 					{:else if isThreadOpenOnPhone && activeConversation}
-						<MessengerThreadCrumbs conversationName={activeConversation.name} isGroup={activeConversation.kind !== 'dm'} back={leaveOpenedThreadThroughHistory} />
-					{:else if activeConversation?.kind === 'dm'}
-						{@const conversation = activeConversation}
-						<button
-							type="button"
-							class="hover:bg-accent flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5"
-							aria-label={text.personProfile}
-							onclick={() =>
-								showPersonProfile({
-									externalID: conversation.counterpart?.externalID ?? '',
-									memberID: conversation.counterpart?.memberID,
-									name: conversation.name,
-									avatarURL: conversation.avatarURL
-								})}
-						>
-							<PersonAvatar
-								name={conversation.name}
-								seed={conversation.id}
-								image={conversation.avatarURL ?? ''}
-								memberID={conversation.counterpart?.memberID ?? ''}
-								externalID={conversation.counterpart?.externalID ?? ''}
-								class="size-6"
-							/>
-							<span class="truncate font-semibold">{conversation.name}</span>
-						</button>
+						<div class="relative flex min-w-0 flex-1 items-center self-stretch overflow-hidden">
+							{#if threadSwipe.isRevealingConversation}
+								<div class="flex min-w-0 items-center gap-2" style={threadSwipe.conversationStyle}>
+									{@render channelListTrigger()}
+									<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+								</div>
+							{/if}
+							<div
+								class={['flex min-w-0 items-center gap-2', threadSwipe.isRevealingConversation && 'bg-background absolute inset-0']}
+								style={threadSwipe.crumbsStyle}
+							>
+								<MessengerThreadCrumbs conversationName={activeConversation.name} isGroup={activeConversation.kind !== 'dm'} back={leaveOpenedThreadThroughHistory} />
+							</div>
+						</div>
 					{:else}
-						{#if activeConversation}
-							<HashIcon class="text-muted-foreground size-5 shrink-0" />
-						{/if}
-						<span class="truncate font-semibold">{activeConversation?.name ?? text.messenger}</span>
+						{@render channelListTrigger()}
+						<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
 					{/if}
 					{#if activeConversation}
 						<Button
@@ -861,6 +850,7 @@
 					<Channel
 						bind:this={channelView}
 						bind:isThreadOpen
+						{threadSwipe}
 						channelId={activeID}
 						currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
 						currentUserImage={page.data.session?.authenticated ? page.data.session.image : ''}

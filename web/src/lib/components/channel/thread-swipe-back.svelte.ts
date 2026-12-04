@@ -4,7 +4,7 @@ import {
 	type FollowFingerSwipeOptions
 } from '$lib/components/follow-finger-swipe';
 
-type ThreadPlacement = { progress: number; isSettling: boolean };
+type ThreadPlacement = { progress: number; travelPixels: number; isSettling: boolean };
 
 export type ThreadSwipeBackActions = {
 	leave: () => void;
@@ -33,19 +33,26 @@ export class ThreadSwipeBack {
 		return `transform: translateX(${offsetPercent}%); transition: ${this.#transitionOf(placement)};`;
 	});
 
+	readonly crumbsStyle = $derived.by((): string | undefined => {
+		const placement = this.#placement;
+		if (!placement) return undefined;
+		return `transform: translateX(${placement.progress * placement.travelPixels}px); transition: ${this.#transitionOf(placement)};`;
+	});
+
 	swipeOptions(actions: ThreadSwipeBackActions): FollowFingerSwipeOptions {
+		const travelPixels = () => this.threadElement?.offsetWidth || window.innerWidth;
 		return {
 			disabled: actions.disabled,
-			travelPixels: () => this.threadElement?.offsetWidth || window.innerWidth,
+			travelPixels,
 			onStart: () => {
 				clearTimeout(this.#settleTimer);
-				this.#placement = { progress: 0, isSettling: false };
+				this.#placement = { progress: 0, travelPixels: travelPixels(), isSettling: false };
 			},
 			onMove: (progress) => {
-				this.#placement = { progress, isSettling: false };
+				this.#placement = { progress, travelPixels: travelPixels(), isSettling: false };
 			},
 			onEnd: (shouldLeave) => {
-				this.#placement = { progress: shouldLeave ? 1 : 0, isSettling: true };
+				this.#placement = { progress: shouldLeave ? 1 : 0, travelPixels: travelPixels(), isSettling: true };
 				this.#settleTimer = setTimeout(() => {
 					if (shouldLeave) actions.leave();
 					else this.#placement = undefined;

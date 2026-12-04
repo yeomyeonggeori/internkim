@@ -135,6 +135,7 @@
 		isOfflineNoticeShown = false,
 		currentUserEmail: providedUserEmail = '',
 		currentUserImage: providedUserImage = '',
+		threadSwipe = new ThreadSwipeBack(),
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -149,6 +150,7 @@
 		isOfflineNoticeShown?: boolean;
 		currentUserEmail?: string;
 		currentUserImage?: string;
+		threadSwipe?: ThreadSwipeBack;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
@@ -699,14 +701,12 @@
 		isThreadOpen = openThreadRoot !== null;
 	});
 
-	const threadSwipe = new ThreadSwipeBack();
-
 	$effect(() => {
 		if (openThreadRoot === null) threadSwipe.reset();
 	});
 
 	$effect(() => {
-		if (threadLayout !== 'focus' || openThreadRoot === null) return;
+		if (threadLayout !== 'focus' || openThreadRoot === null || lightbox !== null) return;
 		return handleBackSwipeInPage();
 	});
 
