@@ -8,6 +8,7 @@ import {
 import { callCompanyApp } from '$lib/host-bridge';
 import { failureCauseOf, type FailureCause } from './failure-cause';
 import { z } from 'zod';
+import { messengerMentionsSchema, personalMessageSchema } from './personal-message-schema';
 import type { LinkPreview, LinkVideo } from '../../../../host/relay/link-preview';
 
 export type MessengerPerson = {
@@ -59,10 +60,7 @@ export type KeptAttachment = {
 	contentType: string;
 };
 
-export type MessengerMentions = {
-	externalIDs: string[];
-	isEveryone: boolean;
-};
+export type MessengerMentions = z.infer<typeof messengerMentionsSchema>;
 
 const messengerAskSchema = z.object({
 	interactionID: z.string().min(1),
@@ -111,32 +109,7 @@ type PersonalConversation = {
 	lastMessageAt?: string;
 	hasNoMessages?: boolean;
 };
-type PersonalReaction = { emoji: string; imageURL?: string; byExternalIDs: string[] };
-type PersonalAttachment = {
-	id: string;
-	filename: string;
-	contentType: string;
-	sizeBytes: number;
-	digest?: string;
-	widthPixels?: number;
-	heightPixels?: number;
-};
-type PersonalMessage = {
-	id: string;
-	conversationID: string;
-	parentID?: string;
-	authorExternalID: string;
-	body: string;
-	postedAt: string;
-	editedAt?: string;
-	mentions?: MessengerMentions;
-	reactions: PersonalReaction[];
-	attachments: PersonalAttachment[];
-	ask?: unknown;
-	isFailure?: unknown;
-	isRawFailure?: unknown;
-	failureCause?: unknown;
-};
+export type PersonalMessage = z.infer<typeof personalMessageSchema>;
 
 type PersonalMessageMatch = Pick<
 	PersonalMessage,
@@ -213,7 +186,7 @@ function askOf(message: PersonalMessage): MessengerAsk | undefined {
 	return undefined;
 }
 
-function asPost(message: PersonalMessage): MessengerPost {
+export function asPost(message: PersonalMessage): MessengerPost {
 	return {
 		id: message.id,
 		channelID: message.conversationID,

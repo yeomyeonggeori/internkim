@@ -1,14 +1,17 @@
 import type { CompanyEvent } from '$lib/company-event';
 
 export function createRepeatedArrivalFilter(rememberedLimit: number): (event: CompanyEvent) => boolean {
-	const announcedMessageIDs = new Set<string>();
+	const carriedByMessageID = new Map<string, boolean>();
 	return (event) => {
 		if (event.kind !== 'message.arrived' || !event.messageID) return false;
-		if (announcedMessageIDs.has(event.messageID)) return true;
-		announcedMessageIDs.add(event.messageID);
-		if (announcedMessageIDs.size > rememberedLimit) {
-			const oldest = announcedMessageIDs.values().next().value;
-			if (oldest !== undefined) announcedMessageIDs.delete(oldest);
+		const carries = event.message !== undefined;
+		const remembered = carriedByMessageID.get(event.messageID);
+		if (remembered === true || (remembered === false && !carries)) return true;
+		carriedByMessageID.delete(event.messageID);
+		carriedByMessageID.set(event.messageID, carries);
+		if (carriedByMessageID.size > rememberedLimit) {
+			const oldest = carriedByMessageID.keys().next().value;
+			if (oldest !== undefined) carriedByMessageID.delete(oldest);
 		}
 		return false;
 	};

@@ -9,6 +9,23 @@ describe('a message announced by both the company computer and the Buzz relay', 
 		expect(isRepeated({ ...arrival })).toBe(true);
 	});
 
+	test('passes on the copy that carries the message after one that did not, and nothing after it', () => {
+		const isRepeated = createRepeatedArrivalFilter(10);
+		const named = { kind: 'message.arrived', conversationID: 'c1', messageID: 'm1' };
+		const carried = { ...named, message: { id: 'm1' } };
+		expect(isRepeated(named)).toBe(false);
+		expect(isRepeated(carried)).toBe(false);
+		expect(isRepeated(named)).toBe(true);
+		expect(isRepeated(carried)).toBe(true);
+	});
+
+	test('recognises a copy without the message as a repeat once the carried one came first', () => {
+		const isRepeated = createRepeatedArrivalFilter(10);
+		const named = { kind: 'message.arrived', conversationID: 'c1', messageID: 'm1' };
+		expect(isRepeated({ ...named, message: { id: 'm1' } })).toBe(false);
+		expect(isRepeated(named)).toBe(true);
+	});
+
 	test('leaves other events and arrivals without a message alone', () => {
 		const isRepeated = createRepeatedArrivalFilter(10);
 		const typing = { kind: 'typing', conversationID: 'c1', messageID: 'm1' };

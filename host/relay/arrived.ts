@@ -11,6 +11,7 @@ export type ArrivedMessage = {
 	attachmentKinds: string[];
 	pictureDigest: string;
 	pictureContentType: string;
+	message?: Record<string, unknown>;
 };
 
 export type Told = {
@@ -40,8 +41,18 @@ export function readArrivedMessage(offered: unknown): ArrivedMessage | null {
 		preview: limitedPreviewOf(text(held.preview)),
 		attachmentKinds: words(held.attachmentKinds),
 		pictureDigest: text(held.pictureDigest),
-		pictureContentType: text(held.pictureContentType)
+		pictureContentType: text(held.pictureContentType),
+		...carriedMessageOf(held.message)
 	};
+}
+
+function carriedMessageOf(offered: unknown): { message?: Record<string, unknown> } {
+	if (!isPlainObject(offered)) return {};
+	return { message: offered };
+}
+
+function isPlainObject(offered: unknown): offered is Record<string, unknown> {
+	return typeof offered === 'object' && offered !== null && !Array.isArray(offered);
 }
 
 export type NotifyRequest = Told & {

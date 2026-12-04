@@ -137,9 +137,14 @@ async function freshHostAccessToken(): Promise<string> {
 
 let gateway: GatewayConnection | null = null;
 
-function tellBrowsers(conversationID: string, messageID: string, audienceMemberIDs?: string[]): void {
+function tellBrowsers(
+	conversationID: string,
+	messageID: string,
+	audienceMemberIDs?: string[],
+	message?: Record<string, unknown>
+): void {
 	if (!conversationID) return;
-	gateway?.deliver({ kind: 'message.arrived', conversationID, messageID }, audienceMemberIDs);
+	gateway?.deliver({ kind: 'message.arrived', conversationID, messageID, ...(message && { message }) }, audienceMemberIDs);
 }
 
 const workShownToBrowsers: WorkWatcher = {

@@ -11,11 +11,12 @@ export type CompanyEvent = {
 	error?: string;
 	result?: unknown;
 	work?: unknown;
+	message?: unknown;
 };
 
 export function companyEventOf(offered: unknown): CompanyEvent | null {
 	if (typeof offered !== 'object' || offered === null) return null;
-	const { kind, conversationID, threadRootID, messageID, authorExternalID, transferID, copiedBytes, totalBytes, status, error, result, work } =
+	const { kind, conversationID, threadRootID, messageID, authorExternalID, transferID, copiedBytes, totalBytes, status, error, result, work, message } =
 		offered as Record<string, unknown>;
 	if (typeof kind !== 'string' || kind === '') return null;
 	return {
@@ -30,6 +31,7 @@ export function companyEventOf(offered: unknown): CompanyEvent | null {
 		...(typeof status === 'number' ? { status } : {}),
 		...(typeof error === 'string' ? { error } : {}),
 		...(result !== undefined ? { result } : {}),
-		...(work !== undefined ? { work } : {})
+		...(work !== undefined ? { work } : {}),
+		...(message !== undefined ? { message } : {})
 	};
 }
