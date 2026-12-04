@@ -1,16 +1,11 @@
 {
-  "aggregateHash": "a50059bcac2658479b1da2de1cabcbf66d3bb34664c35cd001c4492b7e49c641",
+  "aggregateHash": "fd8171dd2cb176cab2f6b3dfaee55a8fec999148a88e43c60abfba7e1223feac",
   "capabilityToolCatalog": {
     "fileName": "capability-tools.json",
     "hash": "458d26ff02660d420b2ac7a532b52092a5bdd5c6d31821894eca428919ac6d40"
   },
   "protocolVersion": "0.4.0",
   "schemas": [
-    {
-      "fileName": "agent-action.schema.json",
-      "hash": "85dfde311aaf2f5c1b0c7b00d37886b15f65970f54dae256c20efbbcb88e290c",
-      "name": "agent-action"
-    },
     {
       "fileName": "agent-message.schema.json",
       "hash": "065c09b484cf9c9ce4290f597217047e53a2bd6ff5db911e49fd8768566b0cbe",
