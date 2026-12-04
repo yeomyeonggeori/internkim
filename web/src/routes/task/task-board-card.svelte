@@ -87,7 +87,7 @@
 	let participants = $derived(
 		display.participantNames.map((name, index) => ({
 			name,
-			seed: display.participantIDs[index] || name,
+			memberID: display.participantIDs[index] ?? '',
 			email: memberEmail(display.participantIDs[index] ?? '') || undefined
 		}))
 	);
@@ -178,7 +178,7 @@
 					/>
 				{:else if primaryParticipantName}
 					<span class="inline-flex min-w-0 max-w-28 items-center gap-1.5">
-						<PersonAvatar name={primaryParticipantName} email={memberEmail(primaryParticipantID)} seed={primaryParticipantID || primaryParticipantName} class="size-4 ring-1 ring-border/60" />
+						<PersonAvatar name={primaryParticipantName} email={memberEmail(primaryParticipantID)} memberID={primaryParticipantID} class="size-4 ring-1 ring-border/60" />
 
 						<span class="truncate">{displayPersonName(primaryParticipantName)}</span>
 					</span>

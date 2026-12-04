@@ -77,7 +77,7 @@
 				<button type="button" {...props} onclick={openTask} data-roadmap-title={row.task.id}>
 					<Item.Media>
 						<span class="flex shrink-0" role="img" aria-label={statusLabel}><StatusIcon class={cn('size-3.5', statusIconClass(row.task.status))} aria-hidden="true" /></span>
-						<PersonAvatar name={row.task.ownerName} seed={row.task.ownerID || row.task.ownerName} memberID={row.task.ownerID} class="size-6" />
+						<PersonAvatar name={row.task.ownerName} memberID={row.task.ownerID} class="size-6" />
 					</Item.Media>
 					<Item.Content class="min-w-0">
 						<span class="flex min-w-0 items-center gap-1.5">

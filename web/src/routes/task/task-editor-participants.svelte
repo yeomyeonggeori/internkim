@@ -94,7 +94,7 @@
 								data-checked={selectedParticipantIDs.has(member.id)}
 								onSelect={() => toggleParticipant(member.id)}
 							>
-								<PersonAvatar name={displayPersonName(member.name)} email={member.email} seed={member.id} image={member.image ?? ''} class="size-5" />
+								<PersonAvatar name={displayPersonName(member.name)} email={member.email} memberID={member.id} image={member.image ?? ''} class="size-5" />
 								<span class="min-w-0 flex-1">
 									<span class="block truncate">{displayPersonName(member.name)}</span>
 									<span class="block truncate text-xs text-muted-foreground">{member.email}</span>
@@ -111,7 +111,7 @@
 			{@const selectedParticipant = participant(participantID)}
 			{@const name = participantName(participantID, index)}
 			{@const email = selectedParticipant?.email ?? ''}
-			<PersonChip name={displayPersonName(name)} {email} seed={participantID || name} image={selectedParticipant?.image ?? ''}>
+			<PersonChip name={displayPersonName(name)} {email} memberID={participantID} image={selectedParticipant?.image ?? ''}>
 				{#if email}
 					<span class="max-w-28 min-w-0 truncate text-xs text-muted-foreground sm:max-w-none sm:text-[10px]" title={email}>{email}</span>
 				{/if}

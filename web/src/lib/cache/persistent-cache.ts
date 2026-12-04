@@ -15,7 +15,7 @@ export type PersistentCacheOptions<Value> = {
 	maxEntries?: number;
 	ttlMs?: number;
 	clearOnSignOut?: boolean;
-	validate?: (raw: unknown) => Value | null;
+	validate?: (stored: unknown) => Value | null;
 	now?: () => number;
 };
 
@@ -35,6 +35,45 @@ function browserStorage(): Storage | null {
 	}
 }
 
+function ownedStorageKeys(storage: Storage, prefix: string): string[] {
+	const keys: string[] = [];
+	for (let index = 0; index < storage.length; index += 1) {
+		const key = storage.key(index);
+		if (key?.startsWith(prefix)) keys.push(key);
+	}
+	return keys;
+}
+
+function readSavedAt(storage: Storage, fullKey: string): number {
+	try {
+		const parsed = JSON.parse(storage.getItem(fullKey) ?? '') as Partial<StoredEnvelope<unknown>>;
+		return typeof parsed.savedAt === 'number' ? parsed.savedAt : 0;
+	} catch {
+		return 0;
+	}
+}
+
+function pruneExcessStorageEntries(storage: Storage, prefix: string, maxEntries: number): void {
+	try {
+		const keys = ownedStorageKeys(storage, prefix);
+		if (keys.length <= maxEntries) return;
+		const ranked = keys
+			.map((key) => ({ key, savedAt: readSavedAt(storage, key) }))
+			.sort((left, right) => left.savedAt - right.savedAt);
+		for (const entry of ranked.slice(0, ranked.length - maxEntries)) {
+			storage.removeItem(entry.key);
+		}
+	} catch {}
+}
+
+function removeStoragePrefix(storage: Storage, prefix: string): void {
+	try {
+		for (const key of ownedStorageKeys(storage, prefix)) {
+			storage.removeItem(key);
+		}
+	} catch {}
+}
+
 export function createPersistentCache<Value>(options: PersistentCacheOptions<Value>): PersistentCache<Value> {
 	const {
 		storagePrefix,
@@ -46,91 +85,55 @@ export function createPersistentCache<Value>(options: PersistentCacheOptions<Val
 	} = options;
 	const memory = new BoundedLRUCache<{ value: Value; savedAt: number }>(maxEntries);
 
-	function storageKey(key: string): string {
-		return `${storagePrefix}${encodeURIComponent(key)}`;
-	}
+	const storageKeyOf = (key: string): string => `${storagePrefix}${encodeURIComponent(key)}`;
+	const isExpired = (savedAt: number): boolean => ttlMs > 0 && now() - savedAt >= ttlMs;
 
-	function isExpired(savedAt: number): boolean {
-		return ttlMs > 0 && now() - savedAt >= ttlMs;
-	}
-
-	function pruneStorage(storage: Storage): void {
+	function readPersisted(key: string): { value: Value; savedAt: number } | undefined {
+		const storage = browserStorage();
+		if (!storage) return undefined;
+		const fullKey = storageKeyOf(key);
 		try {
-			const owned: Array<{ key: string; savedAt: number }> = [];
-			for (let index = 0; index < storage.length; index += 1) {
-				const key = storage.key(index);
-				if (!key || !key.startsWith(storagePrefix)) continue;
-				let savedAt = 0;
-				try {
-					const parsed = JSON.parse(storage.getItem(key) ?? '') as Partial<StoredEnvelope<unknown>>;
-					if (typeof parsed.savedAt === 'number') savedAt = parsed.savedAt;
-				} catch {
-					savedAt = 0;
-				}
-				owned.push({ key, savedAt });
+			const serialized = storage.getItem(fullKey);
+			if (!serialized) return undefined;
+			const parsed = JSON.parse(serialized) as Partial<StoredEnvelope<unknown>>;
+			if (parsed.v !== 1 || typeof parsed.savedAt !== 'number' || isExpired(parsed.savedAt)) {
+				storage.removeItem(fullKey);
+				return undefined;
 			}
-			if (owned.length <= maxEntries) return;
-			owned.sort((left, right) => left.savedAt - right.savedAt);
-			for (const entry of owned.slice(0, owned.length - maxEntries)) {
-				storage.removeItem(entry.key);
+			const value = validate ? validate(parsed.value) : (parsed.value as Value);
+			if (value === null || value === undefined) {
+				storage.removeItem(fullKey);
+				return undefined;
 			}
+			return { value, savedAt: parsed.savedAt };
 		} catch {
-			// Best-effort storage hygiene.
+			try {
+				storage.removeItem(fullKey);
+			} catch {}
+			return undefined;
 		}
 	}
 
 	function clear(): void {
 		memory.clear();
 		const storage = browserStorage();
-		if (!storage) return;
-		try {
-			const keys: string[] = [];
-			for (let index = 0; index < storage.length; index += 1) {
-				const key = storage.key(index);
-				if (key?.startsWith(storagePrefix)) keys.push(key);
-			}
-			for (const key of keys) storage.removeItem(key);
-		} catch {
-			// Ignore storage errors during cleanup.
-		}
+		if (storage) removeStoragePrefix(storage, storagePrefix);
 	}
 
-	if (clearOnSignOut) {
-		registerSignOutCleanup(clear);
-	}
+	if (clearOnSignOut) registerSignOutCleanup(clear);
 
 	return {
 		get(key: string): Value | undefined {
 			if (!key) return undefined;
-			const held = memory.get(key);
-			if (held) {
-				if (!isExpired(held.savedAt)) return held.value;
+			const cached = memory.get(key);
+			if (cached) {
+				if (!isExpired(cached.savedAt)) return cached.value;
 				memory.delete(key);
 			}
-			const storage = browserStorage();
-			if (!storage) return undefined;
-			const fullKey = storageKey(key);
-			try {
-				const raw = storage.getItem(fullKey);
-				if (!raw) return undefined;
-				const parsed = JSON.parse(raw) as Partial<StoredEnvelope<unknown>>;
-				if (parsed.v !== 1 || typeof parsed.savedAt !== 'number' || isExpired(parsed.savedAt)) {
-					storage.removeItem(fullKey);
-					return undefined;
-				}
-				const value = validate ? validate(parsed.value) : (parsed.value as Value);
-				if (value === null || value === undefined) {
-					storage.removeItem(fullKey);
-					return undefined;
-				}
-				memory.set(key, { value, savedAt: parsed.savedAt });
-				return value;
-			} catch {
-				try {
-					storage.removeItem(fullKey);
-				} catch {}
-				return undefined;
-			}
+			const restored = readPersisted(key);
+			if (!restored) return undefined;
+			memory.set(key, restored);
+			return restored.value;
 		},
 		set(key: string, value: Value): void {
 			if (!key) return;
@@ -140,11 +143,9 @@ export function createPersistentCache<Value>(options: PersistentCacheOptions<Val
 			if (!storage) return;
 			try {
 				const envelope: StoredEnvelope<Value> = { v: 1, savedAt, value };
-				storage.setItem(storageKey(key), JSON.stringify(envelope));
-				pruneStorage(storage);
-			} catch {
-				// Ignore QuotaExceededError or private-mode storage failures; L1 still holds the snapshot.
-			}
+				storage.setItem(storageKeyOf(key), JSON.stringify(envelope));
+				pruneExcessStorageEntries(storage, storagePrefix, maxEntries);
+			} catch {}
 		},
 		delete(key: string): void {
 			if (!key) return;
@@ -152,7 +153,7 @@ export function createPersistentCache<Value>(options: PersistentCacheOptions<Val
 			const storage = browserStorage();
 			if (!storage) return;
 			try {
-				storage.removeItem(storageKey(key));
+				storage.removeItem(storageKeyOf(key));
 			} catch {}
 		},
 		clear
@@ -174,9 +175,7 @@ export function createInFlightPreload<Value>(options: { clearOnSignOut?: boolean
 		else active.clear();
 	}
 
-	if (clearOnSignOut) {
-		registerSignOutCleanup(() => invalidate());
-	}
+	if (clearOnSignOut) registerSignOutCleanup(() => invalidate());
 
 	return {
 		start(key: string, loader: () => Promise<Value>): Promise<Value> {
@@ -185,14 +184,10 @@ export function createInFlightPreload<Value>(options: { clearOnSignOut?: boolean
 			if (existing) return existing;
 			const request = loader();
 			active.set(key, request);
-			void request.then(
-				() => {
-					if (active.get(key) === request) active.delete(key);
-				},
-				() => {
-					if (active.get(key) === request) active.delete(key);
-				}
-			);
+			const release = () => {
+				if (active.get(key) === request) active.delete(key);
+			};
+			void request.then(release, release);
 			return request;
 		},
 		current(key: string): Promise<Value> | undefined {

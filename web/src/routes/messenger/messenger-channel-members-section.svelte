@@ -125,7 +125,6 @@
 					<PersonAvatarStack
 						people={members.map((member) => ({
 							name: member.name,
-							seed: member.memberID ?? member.externalID,
 							memberID: member.memberID,
 							externalID: member.externalID
 						}))}
@@ -168,7 +167,6 @@
 				<li class="flex min-h-10 min-w-0 items-center gap-2.5 py-1">
 					<PersonAvatar
 						name={member.name}
-						seed={member.memberID ?? member.externalID ?? ''}
 						memberID={member.memberID ?? ''}
 						externalID={member.externalID ?? ''}
 						{...avatarPresenceOf(member, text)}

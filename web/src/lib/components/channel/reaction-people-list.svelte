@@ -24,7 +24,6 @@
 		<PersonAvatar
 			name={person.name}
 			email={person.email ?? ''}
-			seed={person.email || person.id || person.name}
 			image={person.avatarURL ?? ''}
 			memberID={person.memberID ?? ''}
 			externalID={person.externalID ?? ''}
