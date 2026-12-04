@@ -115,9 +115,9 @@ func TestGeneratedCatalogRejectsCorruptOrExtraReleaseArtifacts(t *testing.T) {
 		{
 			name: "schema release artifact hash",
 			changeFileSystem: func(fileSystem fstest.MapFS) {
-				fileSystem["generated/json-schema/agent-action.schema.json"].Data = []byte("{}")
+				fileSystem["generated/json-schema/agent-message.schema.json"].Data = []byte("{}")
 			},
-			errorFragment: "generated schema agent-action: hash does not match",
+			errorFragment: "generated schema agent-message: hash does not match",
 		},
 		{
 			name: "aggregate hash",
