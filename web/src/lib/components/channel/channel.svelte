@@ -101,6 +101,9 @@
 		rememberOpenedThread,
 		threadRootIDInHistory
 	} from './thread-history';
+	import { ThreadSwipeBack } from './thread-swipe-back.svelte';
+	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
+	import { handleBackSwipeInPage } from '$lib/components/page-back-swipe.svelte';
 	import CornerDownRightIcon from '@lucide/svelte/icons/corner-down-right';
 	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 	import MessageCircleDashedIcon from '@lucide/svelte/icons/message-circle-dashed';
@@ -696,6 +699,17 @@
 		isThreadOpen = openThreadRoot !== null;
 	});
 
+	const threadSwipe = new ThreadSwipeBack();
+
+	$effect(() => {
+		if (openThreadRoot === null) threadSwipe.reset();
+	});
+
+	$effect(() => {
+		if (threadLayout !== 'focus' || openThreadRoot === null) return;
+		return handleBackSwipeInPage();
+	});
+
 	$effect(() => {
 		if (threadRootIDInHistory() === undefined && untrack(() => openThreadRoot) !== null) dismissThread();
 	});
@@ -825,6 +839,7 @@
 	}
 
 	onDestroy(() => {
+		threadSwipe.reset();
 		isDestroyed = true;
 		channelGeneration += 1;
 		stopFollowingCacheScope();
@@ -1163,8 +1178,11 @@
 	</div>
 {/snippet}
 
-<div class="flex min-h-0 flex-1">
-<div class={['relative flex min-h-0 min-w-0 flex-1 flex-col', isConversationBehindThread && 'hidden']} style:--dock-height="{dockHeight}px" use:receivesFileDrag={fileDrag}>
+<div class="relative flex min-h-0 flex-1">
+<div
+	class={['flex min-h-0 min-w-0 flex-1 flex-col', isConversationBehindThread && threadSwipe.isRevealingConversation ? 'absolute inset-0' : 'relative', isConversationBehindThread && !threadSwipe.isRevealingConversation && 'hidden']}
+	style={isConversationBehindThread ? threadSwipe.conversationStyle : undefined}
+	style:--dock-height="{dockHeight}px" use:receivesFileDrag={fileDrag}>
 	<ConversationFileDropOverlay visible={fileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
 			{#if !hasLoadedOnce}
@@ -1254,7 +1272,13 @@
 	</ConversationDock>
 </div>
 {#if threadLayout === 'focus' && openThreadRoot}
-	<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={text.threadTitle}>
+	<section
+		bind:this={threadSwipe.threadElement}
+		class="bg-background relative z-10 flex min-h-0 min-w-0 flex-1 flex-col"
+		style={threadSwipe.threadStyle}
+		aria-label={text.threadTitle}
+		use:followFingerSwipe={threadSwipe.swipeOptions({ leave: closeThread, disabled: false })}
+	>
 		{@render threadBody()}
 	</section>
 {/if}

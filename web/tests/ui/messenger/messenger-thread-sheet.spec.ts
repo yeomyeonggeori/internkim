@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockDeviceMessenger } from './messenger-device-mock';
 import { swipeSideways } from './swipe-sideways';
-import { insideTheIPhoneApp, lastBackGestureChoice } from '../support/iphone-app';
+import { insideTheIPhoneApp, invocationsOf, lastBackGestureChoice } from '../support/iphone-app';
 
 const channelID = 'channel-thread-sheet';
 const reader = { id: 'person-reader', name: '이샘플', email: 'reader@example.com' };
@@ -375,15 +375,17 @@ test.describe('messenger thread on a phone', () => {
 test.describe('messenger thread in the iPhone app', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('keeps the edge swipe that closes an open thread', async ({ page }) => {
+	test('leaves the swipe that closes an open thread to the page', async ({ page }) => {
 		await insideTheIPhoneApp(page);
 		await mockThreadChannel(page);
 		await page.goto(`/messenger?channel=${channelID}`);
 		await expect.poll(() => lastBackGestureChoice(page)).toBe(false);
+		const choicesBeforeOpening = (await invocationsOf(page, 'plugin:back-gesture|apply')).length;
 
 		await page.getByRole('button', { name: /1개 답글/ }).click();
 		await expect(page.getByRole('navigation', { name: '글타래' })).toBeVisible();
-		await expect.poll(() => lastBackGestureChoice(page)).toBe(true);
+		await expect.poll(async () => (await invocationsOf(page, 'plugin:back-gesture|apply')).length).toBeGreaterThan(choicesBeforeOpening);
+		await expect.poll(() => lastBackGestureChoice(page)).toBe(false);
 
 		await page.goBack();
 		await expect(page.getByRole('navigation', { name: '글타래' })).toHaveCount(0);
