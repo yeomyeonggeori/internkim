@@ -77,6 +77,5 @@ export const hostToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: hostUpdateInputSchema,
     result: { schema: hostUpdateResultSchema, effects: [{ objectType: 'host', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
   },
 ];

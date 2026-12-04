@@ -43,7 +43,6 @@ export const personaToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: personaIdentityChangeSchema,
     result: { schema: personaIdentitySchema, effects: [{ objectType: 'persona_identity', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
   },
   {
     name: 'persona_profile_get',
