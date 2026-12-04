@@ -1,7 +1,7 @@
 import { feelHaptic } from '$lib/native-shell/haptics';
 import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 import { isRefusedAsTooLarge } from '$lib/transfer/store-upload';
-import { ServerOfflineError } from '$lib/host-presence';
+import { HostUnreachableError, ServerOfflineError } from '$lib/host-presence';
 import type { ChannelMessage, ChannelMessageAttachment, ChannelParticipant } from './channel-api';
 import type { OutgoingMessage } from './channel-composer.svelte';
 import type { HeldDraft, HeldMessage } from './held-messages.svelte';
@@ -13,6 +13,7 @@ export type OutgoingEntry = {
 	threadRootID: string | undefined;
 	hasFailed: boolean;
 	isTooLarge: boolean;
+	isUnanswered: boolean;
 	deliveredSerial?: number;
 };
 
@@ -59,7 +60,8 @@ function failedEntryOf(message: HeldMessage): OutgoingEntry {
 		channelID: message.channelID,
 		threadRootID: message.threadRootID,
 		hasFailed: true,
-		isTooLarge: false
+		isTooLarge: false,
+		isUnanswered: false
 	};
 }
 
@@ -104,7 +106,11 @@ export function createOutgoingMessages(options: {
 				keepOnly((candidate) => candidate.message.id !== entry.message.id);
 				return;
 			}
-			replace(entry.message.id, { hasFailed: true, isTooLarge: isRefusedAsTooLarge(failure) });
+			replace(entry.message.id, {
+				hasFailed: true,
+				isTooLarge: isRefusedAsTooLarge(failure),
+				isUnanswered: failure instanceof HostUnreachableError
+			});
 			feelHaptic('failure');
 			return;
 		}
@@ -137,6 +143,9 @@ export function createOutgoingMessages(options: {
 		isTooLarge(messageID: string): boolean {
 			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed && entry.isTooLarge);
 		},
+		isUnanswered(messageID: string): boolean {
+			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed && entry.isUnanswered);
+		},
 		send(draft: OutgoingMessage, channelID: string | undefined, threadRootID?: string): Promise<void> {
 			const messageID = `pending-${serial++}`;
 			const entry: OutgoingEntry = {
@@ -152,7 +161,8 @@ export function createOutgoingMessages(options: {
 				channelID,
 				threadRootID,
 				hasFailed: false,
-				isTooLarge: false
+				isTooLarge: false,
+				isUnanswered: false
 			};
 			entries = [...entries, entry];
 			return attempt(entry);
@@ -160,8 +170,8 @@ export function createOutgoingMessages(options: {
 		retry(messageID: string): Promise<void> {
 			const entry = entries.find((candidate) => candidate.message.id === messageID && candidate.hasFailed);
 			if (!entry) return Promise.resolve();
-			replace(messageID, { hasFailed: false, isTooLarge: false });
-			return attempt({ ...entry, hasFailed: false, isTooLarge: false });
+			replace(messageID, { hasFailed: false, isTooLarge: false, isUnanswered: false });
+			return attempt({ ...entry, hasFailed: false, isTooLarge: false, isUnanswered: false });
 		},
 		adoptFailed(message: HeldMessage): void {
 			entries = [...entries, failedEntryOf(message)];

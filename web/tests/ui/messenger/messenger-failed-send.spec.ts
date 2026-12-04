@@ -64,7 +64,7 @@ test('a message that failed to send survives a refresh and sends again', async (
 
 	await send(page, '메시지를 입력하세요', '실패할 메시지');
 
-	const failure = page.getByRole('group', { name: '보내지 못했어요' });
+	const failure = page.getByRole('group', { name: '보내지 못했습니다' });
 	await expect(failure).toBeVisible();
 	await expect(page.getByText('실패할 메시지')).toBeVisible();
 
@@ -82,7 +82,7 @@ test('deleting a message that failed to send removes it without calling the serv
 	let postsAfterFailure = 0;
 
 	await send(page, '메시지를 입력하세요', '지울 메시지');
-	const failure = page.getByRole('group', { name: '보내지 못했어요' });
+	const failure = page.getByRole('group', { name: '보내지 못했습니다' });
 	await expect(failure).toBeVisible();
 
 	page.on('request', (request) => {
@@ -105,7 +105,7 @@ test('a thread reply that failed to send offers the same choices', async ({ page
 	await threadSheet.getByRole('combobox', { name: '답글을 입력하세요' }).fill('실패할 답글');
 	await threadSheet.getByRole('button', { name: '보내기' }).click();
 
-	const failure = threadSheet.getByRole('group', { name: '보내지 못했어요' });
+	const failure = threadSheet.getByRole('group', { name: '보내지 못했습니다' });
 	await expect(failure).toBeVisible();
 	await failure.getByRole('button', { name: '다시 전송' }).click();
 	await expect(failure).toBeHidden();
@@ -120,7 +120,7 @@ test('a sent message stays on screen when reading the conversation right after f
 	await send(page, '메시지를 입력하세요', '보낸 뒤 읽기 실패');
 
 	await expect(page.locator('[data-message-id^="pending-"]').filter({ hasText: '보낸 뒤 읽기 실패' })).toBeVisible();
-	await expect(page.getByRole('group', { name: '보내지 못했어요' })).toHaveCount(0);
+	await expect(page.getByRole('group', { name: '보내지 못했습니다' })).toHaveCount(0);
 
 	await page.clock.fastForward(idleRefreshMs * 2);
 	await expect(page.locator('[data-message-id^="message-"]').filter({ hasText: '보낸 뒤 읽기 실패' })).toBeVisible();

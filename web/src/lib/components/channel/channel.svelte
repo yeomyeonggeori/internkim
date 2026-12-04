@@ -1054,6 +1054,7 @@
 			{#if isUnsent}
 				<FailedMessageActions
 					isTooLarge={outgoing.isTooLarge(message.id)}
+					isUnanswered={outgoing.isUnanswered(message.id)}
 					onRetry={() => void sendAgain(message.id)}
 					onDiscard={() => outgoing.discard(message.id)}
 				/>
