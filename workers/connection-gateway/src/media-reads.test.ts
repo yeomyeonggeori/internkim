@@ -2,6 +2,7 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { hostLacksHeader } from './company-connection';
 import {
 	binaryMediaBody,
+	hostPingEveryMilliseconds,
 	hostSupportsHeader,
 	largestStreamFrameBytes,
 	mediaBody,
@@ -36,6 +37,13 @@ async function connectHost(object: ConnectionObject, supports: string | null = m
 	await object.fetch(new Request('https://connection-gateway/company/c1/host-session', { headers }));
 	if (!socketHeldByTheObject) throw new Error('the object accepted no host socket');
 	return socketHeldByTheObject;
+}
+
+function passTimeWhileTheHostPings(state: TestState, host: TestSocket, milliseconds: number): void {
+	for (let left = milliseconds; left > 0; left -= hostPingEveryMilliseconds) {
+		jest.advanceTimersByTime(Math.min(left, hostPingEveryMilliseconds));
+		state.pongedAt.set(host, new Date());
+	}
 }
 
 function askForMedia(object: ConnectionObject, method = 'GET'): Promise<Response> {
@@ -225,7 +233,8 @@ describe('a media read', () => {
 
 	test('keeps streaming past 60 seconds as long as bytes keep coming, and gives up on 60 seconds of silence', async () => {
 		jest.useFakeTimers();
-		const object = new ConnectionObject(new TestState());
+		const state = new TestState();
+		const object = new ConnectionObject(state);
 		const host = await connectHost(object);
 		const answered = askForMedia(object);
 		const { streamID } = await openedOn(host);
@@ -237,7 +246,7 @@ describe('a media read', () => {
 		for (let seed = 0; seed < 5; seed += 1) {
 			const read = reader.read();
 			await flushMicrotasks();
-			jest.advanceTimersByTime(mediaStallBoundMilliseconds - 1_000);
+			passTimeWhileTheHostPings(state, host, mediaStallBoundMilliseconds - 1_000);
 			host.receive(mediaBody(streamID, patterned(1024, seed)));
 			const { value } = await read;
 			if (value) received.push(value);
@@ -246,7 +255,7 @@ describe('a media read', () => {
 
 		const stalled = reader.read();
 		await flushMicrotasks();
-		jest.advanceTimersByTime(mediaStallBoundMilliseconds + 1);
+		passTimeWhileTheHostPings(state, host, mediaStallBoundMilliseconds + 1);
 		await expect(stalled).rejects.toThrow('sent nothing for 60 seconds');
 		await flushMicrotasks();
 		expect(stopsSentFor(host, streamID)).toHaveLength(1);

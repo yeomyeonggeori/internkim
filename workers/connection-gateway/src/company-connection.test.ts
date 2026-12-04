@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { desktopOwnerHeader, streamAddressHeader, streamHostHeader, streamPathHeader, workerBoxHeader } from './company-connection';
+import { hostSilenceLapseMilliseconds } from './host-liveness';
 import { largestStreamFrameBytes, pingFrame, pongFrame } from './host-protocol';
 import { ConnectionObject, TestSocket, TestState, socketHeldByTheObject } from './test-durable-object';
 
@@ -227,6 +228,86 @@ describe('when the company computer drops', () => {
 		const member = await connectMember(object, 'm1');
 		expect(member.documents()).toEqual([expect.objectContaining({ kind: 'presence', isServerConnected: true })]);
 		expect(second.closedWith).toBeNull();
+	});
+});
+
+describe('when the company computer stops answering without its socket closing', () => {
+	const connectedAt = 1_800_000_000_000;
+	const pastTheLapse = connectedAt + hostSilenceLapseMilliseconds + 1;
+
+	afterEach(() => {
+		setSystemTime();
+	});
+
+	function askRuns(member: TestSocket, requestID: string): void {
+		member.receive(JSON.stringify({ kind: 'call', requestID, capability: 'person.runs.list', body: {} }));
+	}
+
+	test('a member\'s call is answered as offline instead of going into the dead socket', async () => {
+		setSystemTime(new Date(connectedAt));
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		const member = await connectMember(object, 'm1');
+
+		setSystemTime(new Date(pastTheLapse));
+		askRuns(member, 'r1');
+		await Bun.sleep(0);
+
+		expect(host.documents().filter(isRecordOfKind('call'))).toEqual([]);
+		expect(host.closedWith?.code).toBe(1012);
+		expect(member.documents().filter(isRecordOfKind('result'))).toEqual([
+			{ kind: 'result', requestID: 'r1', status: 503, body: { error: 'server_offline' } }
+		]);
+		expect(member.documents().filter(isRecordOfKind('presence')).at(-1)).toEqual({
+			kind: 'presence',
+			isServerConnected: false,
+			serverSeenAt: connectedAt
+		});
+	});
+
+	test('a one-shot call is answered as offline at once', async () => {
+		setSystemTime(new Date(connectedAt));
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+
+		setSystemTime(new Date(pastTheLapse));
+		const response = await postToTheObject(object, 'call', { requestID: 'r2', capability: 'person.runs.list', body: {} });
+
+		expect(await response.json()).toMatchObject({ requestID: 'r2', status: 503 });
+		expect(host.documents().filter(isRecordOfKind('call'))).toEqual([]);
+	});
+
+	test('a call still goes to a computer whose ping was answered within the lapse', async () => {
+		setSystemTime(new Date(connectedAt));
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		const host = await connectHost(object);
+		const member = await connectMember(object, 'm1');
+
+		setSystemTime(new Date(pastTheLapse));
+		state.pongedAt.set(host, new Date(pastTheLapse - 1_000));
+		askRuns(member, 'r3');
+
+		expect(host.documents().filter(isRecordOfKind('call'))).toHaveLength(1);
+		expect(host.closedWith).toBeNull();
+	});
+
+	test('a computer connecting after the silent one was let go is served as usual', async () => {
+		setSystemTime(new Date(connectedAt));
+		const object = new ConnectionObject(new TestState());
+		await connectHost(object);
+		const member = await connectMember(object, 'm1');
+
+		setSystemTime(new Date(pastTheLapse));
+		askRuns(member, 'r4');
+		await Bun.sleep(0);
+		const returned = await connectHost(object);
+		askRuns(member, 'r5');
+
+		expect(returned.documents().filter(isRecordOfKind('call'))).toEqual([
+			expect.objectContaining({ kind: 'call', requestID: 'r5', capability: 'person.runs.list' })
+		]);
+		expect(member.documents().filter(isRecordOfKind('presence')).at(-1)).toMatchObject({ isServerConnected: true });
 	});
 });
 

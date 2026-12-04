@@ -4,6 +4,7 @@ export const largestStreamFrameBytes = 512 * 1024;
 
 export const pingFrame = '{"kind":"ping"}';
 export const pongFrame = '{"kind":"pong"}';
+export const hostPingEveryMilliseconds = 20_000;
 
 export const messengerHTTPCapability = 'messenger.http';
 export const messengerMediaReadCapability = 'messenger.media.read';
