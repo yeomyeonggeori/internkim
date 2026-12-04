@@ -99,6 +99,49 @@ describe('a message whose answer never came', () => {
 		expect(held).toHaveLength(0);
 		expect(delivered).toHaveLength(0);
 	});
+
+	test('says the company computer did not answer', async () => {
+		const { outbox } = await outboxAnswering([timedOut]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+		expect(outbox.isUnanswered(failed.id)).toBe(true);
+	});
+
+	test('stops saying so while it is sent again', async () => {
+		let releaseRetry = (): void => undefined;
+		const retryAnswered = new Promise<void>((resolve) => {
+			releaseRetry = resolve;
+		});
+		const { outbox } = await outboxAnswering([timedOut, () => retryAnswered]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		const retrying = outbox.retry(failed.id);
+
+		expect(outbox.hasFailed(failed.id)).toBe(false);
+		expect(outbox.isUnanswered(failed.id)).toBe(false);
+		releaseRetry();
+		await retrying;
+	});
+});
+
+describe('a message refused for another reason', () => {
+	test('fails without saying the company computer did not answer', async () => {
+		const { outbox } = await outboxAnswering([
+			async () => {
+				throw new Error('refused');
+			}
+		]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+		expect(outbox.isUnanswered(failed.id)).toBe(false);
+	});
 });
 
 describe('a held message whose resend failed', () => {

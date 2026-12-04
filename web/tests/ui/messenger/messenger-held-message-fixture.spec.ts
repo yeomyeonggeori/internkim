@@ -20,6 +20,7 @@ type Call = { kind: string; capability: string; requestID: string; body?: Record
 
 class CompanyComputerFixture {
 	isServing = true;
+	losesPowerOnNextSend = false;
 	readonly sent: Record<string, unknown>[] = [];
 	private readonly clients = new Set<WebSocketRoute>();
 
@@ -30,6 +31,11 @@ class CompanyComputerFixture {
 		socket.onMessage((raw) => {
 			const call: Call = JSON.parse(String(raw));
 			if (call.kind !== 'call') return;
+			if (call.capability === 'person.message.send' && this.losesPowerOnNextSend) {
+				this.losesPowerOnNextSend = false;
+				void socket.close();
+				return;
+			}
 			socket.send(JSON.stringify({ kind: 'result', requestID: call.requestID, ...this.answer(call.capability, call.body ?? {}) }));
 		});
 	}
@@ -94,8 +100,10 @@ async function signInToTheCompanyApp(page: Page, companyComputer: CompanyCompute
 	await page.routeWebSocket('**/company/*/client', (socket) => companyComputer.connect(socket));
 }
 
-const heldNotice = (page: Page) => page.getByRole('group', { name: '회사 컴퓨터가 돌아오면 보낼게요' });
-const failureActions = (page: Page) => page.getByRole('group', { name: '보내지 못했어요' });
+const heldNotice = (page: Page) => page.getByRole('group', { name: '회사 컴퓨터가 돌아오면 보내겠습니다' });
+const unansweredText = '회사 컴퓨터가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.';
+const failureActions = (page: Page) => page.getByRole('group', { name: new RegExp(`^(보내지 못했습니다|${unansweredText.replaceAll('.', '\\.')})$`) });
+const unansweredActions = (page: Page) => page.getByRole('group', { name: unansweredText });
 
 test('a message sent while no company computer serves is held through a reload and sent once it is back', async ({ page }) => {
 	const companyComputer = new CompanyComputerFixture();
@@ -126,6 +134,29 @@ test('a message sent while no company computer serves is held through a reload a
 	await expect(page.locator('[data-message-id="sent-1"]').filter({ hasText: written })).toBeVisible();
 	await expect(heldNotice(page)).toHaveCount(0);
 	await expect(failureActions(page)).toHaveCount(0);
+	await expect(page.getByText(written)).toHaveCount(1);
+	expect(companyComputer.sent).toEqual([expect.objectContaining({ conversationID: channelID, body: written })]);
+});
+
+test('a message the company computer never answers says so, is not held, and is sent on retry', async ({ page }) => {
+	const companyComputer = new CompanyComputerFixture();
+	await signInToTheCompanyApp(page, companyComputer);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto(`/messenger?channel=${channelID}`);
+	await waitForHydration(page);
+
+	companyComputer.losesPowerOnNextSend = true;
+	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('button', { name: '보내기' }).click();
+
+	await expect(unansweredActions(page)).toBeVisible();
+	await expect(heldNotice(page)).toHaveCount(0);
+	expect(companyComputer.sent).toHaveLength(0);
+
+	await unansweredActions(page).getByRole('button', { name: '다시 전송' }).click();
+
+	await expect(page.locator('[data-message-id="sent-1"]').filter({ hasText: written })).toBeVisible();
+	await expect(unansweredActions(page)).toHaveCount(0);
 	await expect(page.getByText(written)).toHaveCount(1);
 	expect(companyComputer.sent).toEqual([expect.objectContaining({ conversationID: channelID, body: written })]);
 });

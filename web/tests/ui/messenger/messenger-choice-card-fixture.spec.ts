@@ -218,7 +218,7 @@ test('an answer that was not sent says so and can be pressed again', async ({ pa
 
 	await messageOf(page, 'asks-reader').getByRole('button', { name: /오후 3시/ }).click();
 
-	await expect(page.getByText('보내지 못했어요')).toBeVisible();
+	await expect(page.getByText('보내지 못했습니다')).toBeVisible();
 	await expect.poll(() => looksIn(page, 'asks-reader')).toEqual(['pressable', 'pressable']);
 	expect(fixture.sent).toHaveLength(0);
 });

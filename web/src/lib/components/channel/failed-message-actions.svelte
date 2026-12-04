@@ -6,12 +6,14 @@
 
 	let {
 		isTooLarge = false,
+		isUnanswered = false,
 		onRetry,
 		onDiscard
-	}: { isTooLarge?: boolean; onRetry: () => void; onDiscard: () => void } = $props();
+	}: { isTooLarge?: boolean; isUnanswered?: boolean; onRetry: () => void; onDiscard: () => void } = $props();
 
 	const text = createPageText(channelText);
 	const labelID = $props.id();
+	const label = $derived(isTooLarge ? text.sendTooLarge : isUnanswered ? text.sendUnanswered : text.sendFailed);
 </script>
 
 <div
@@ -20,7 +22,7 @@
 	class="group-data-[align=end]/message:self-end flex w-fit items-center gap-1 text-xs"
 >
 	<CircleAlertIcon class="text-destructive size-4 shrink-0" aria-hidden="true" />
-	<span id={labelID} class="text-destructive">{isTooLarge ? text.sendTooLarge : text.sendFailed}</span>
+	<span id={labelID} class="text-destructive">{label}</span>
 	{#if !isTooLarge}
 		<Button variant="ghost" size="sm" onclick={onRetry}>{text.sendAgain}</Button>
 	{/if}

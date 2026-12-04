@@ -54,7 +54,7 @@ async function signInToTheCompanyApp(page: Page, companyComputer: CompanyCompute
 }
 
 const rowNamed = (page: Page, name: string) => page.locator('[data-sidebar="menu-item"]').filter({ hasText: name });
-const offlineBanner = (page: Page) => page.getByRole('status').filter({ hasText: '회사 컴퓨터가 응답하지 않아요.' });
+const offlineBanner = (page: Page) => page.getByRole('status').filter({ hasText: '회사 컴퓨터가 응답하지 않습니다.' });
 
 test('an offline company computer is told once, in words, above the conversations it sent last', async ({ page }) => {
 	const companyComputer = { isConnected: true };
