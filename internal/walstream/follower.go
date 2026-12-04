@@ -23,6 +23,7 @@ const (
 type Keeper interface {
 	Keep(ctx context.Context, piece Piece) error
 	NewestEnd(ctx context.Context, timeline int32) (pglogrepl.LSN, bool, error)
+	NewestTimeline(ctx context.Context) (int32, bool, error)
 	KeepHistory(ctx context.Context, history TimelineHistory) error
 }
 
@@ -64,6 +65,9 @@ func (follower Follower) Run(ctx context.Context) error {
 }
 
 func (follower Follower) startingPoint(ctx context.Context, connection *pgconn.PgConn, system pglogrepl.IdentifySystemResult, kept Keeper) (pglogrepl.LSN, error) {
+	if errorValue := refuseANewerKeptTimeline(ctx, system, kept); errorValue != nil {
+		return 0, errorValue
+	}
 	newestEnd, isFound, errorValue := kept.NewestEnd(ctx, system.Timeline)
 	if errorValue != nil {
 		return 0, fmt.Errorf("reading where the company's kept WAL ends: %w", errorValue)
@@ -75,6 +79,17 @@ func (follower Follower) startingPoint(ctx context.Context, connection *pgconn.P
 		return 0, fmt.Errorf("the company's kept WAL runs to %s on timeline %d, past this database's %s; this database is older than what the company keeps, so it must take over from the kept WAL instead of serving", newestEnd, system.Timeline, system.XLogPos)
 	}
 	return newestEnd, nil
+}
+
+func refuseANewerKeptTimeline(ctx context.Context, system pglogrepl.IdentifySystemResult, kept Keeper) error {
+	newestTimeline, isFound, errorValue := kept.NewestTimeline(ctx)
+	if errorValue != nil {
+		return fmt.Errorf("reading the newest timeline of the company's kept WAL: %w", errorValue)
+	}
+	if !isFound || newestTimeline <= system.Timeline {
+		return nil
+	}
+	return fmt.Errorf("the company keeps WAL on timeline %d, newer than this database's timeline %d; this database is older than what the company keeps, so it must take over from the kept WAL instead of serving", newestTimeline, system.Timeline)
 }
 
 func firstPositionOn(ctx context.Context, connection *pgconn.PgConn, system pglogrepl.IdentifySystemResult, kept Keeper) (pglogrepl.LSN, error) {

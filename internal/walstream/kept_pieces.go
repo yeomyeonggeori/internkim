@@ -131,6 +131,20 @@ func (kept KeptPieces) NewestEnd(ctx context.Context, timeline int32) (pglogrepl
 	return 0, false, nil
 }
 
+func (kept KeptPieces) NewestTimeline(ctx context.Context) (int32, bool, error) {
+	for object, errorValue := range kept.Destination.Store.ListByDescendingName(ctx, kept.folder()) {
+		if errorValue != nil {
+			return 0, false, errorValue
+		}
+		name, errorValue := ParsePieceName(object.Name)
+		if errorValue != nil {
+			return 0, false, fmt.Errorf("the company's WAL folder holds %q: %w", object.Name, errorValue)
+		}
+		return name.Timeline, true, nil
+	}
+	return 0, false, nil
+}
+
 func compareLSN(left, right pglogrepl.LSN) int {
 	switch {
 	case left < right:

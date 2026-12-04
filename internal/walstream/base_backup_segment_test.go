@@ -43,7 +43,7 @@ func TestAReplayIncludesThePieceThatEndsExactlyWhereTheBaseBackupStarts(t *testi
 }
 
 func TestPruningKeepsThePiecesTheOldestBaseBackupsSegmentNeeds(t *testing.T) {
-	stale, errorValue := stalePieces(piecesAroundAMidSegmentStart, aBaseBackupStartingMidSegment)
+	stale, errorValue := stalePieces(piecesAroundAMidSegmentStart, []BaseBackup{aBaseBackupStartingMidSegment})
 
 	if errorValue != nil {
 		t.Fatal(errorValue)
