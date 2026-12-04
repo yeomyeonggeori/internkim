@@ -18,9 +18,13 @@
 	const channel = createPageText(channelText);
 	let isShowingReason = $state(false);
 
-	const causeExplanation = $derived(
-		cause === 'transient' ? channel.failureCauseTransient : cause === 'administrator' ? channel.failureCauseAdministrator : undefined
-	);
+	const causeExplanations = $derived<Record<FailureCause, string>>({
+		transient: channel.failureCauseTransient,
+		administrator: channel.failureCauseAdministrator,
+		usage_limit: channel.failureCauseUsageLimit,
+		no_credits: channel.failureCauseNoCredits
+	});
+	const causeExplanation = $derived(cause && causeExplanations[cause]);
 </script>
 
 <Bubble.Root variant="muted" class="max-w-[min(80%,32rem)]">
