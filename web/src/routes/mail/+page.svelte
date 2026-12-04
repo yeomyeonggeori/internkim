@@ -129,7 +129,6 @@
 		mailboxes={page.pageMailboxes()}
 		selectedMailbox={page.selectedMailbox}
 		hasLoadedAccount={page.hasLoadedAccount}
-		isLoadingMailboxes={page.isLoadingMailboxes}
 		{text}
 		openSettings={page.openSettings}
 		prefetchMailbox={page.prefetchMailbox}

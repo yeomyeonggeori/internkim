@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Table from '$lib/components/ui/table';
+	import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
 	import type { TasksText } from './text';
 	let { label, isAdmin = false, text }: { label: string; isAdmin?: boolean; text: TasksText } = $props();
 </script>
@@ -44,7 +46,7 @@
 							<Table.Cell><Skeleton class="h-5 w-20" /></Table.Cell>
 							<Table.Cell><Skeleton class="ml-auto h-3 w-12" /></Table.Cell>
 							<Table.Cell><Skeleton class="ml-auto h-3 w-28" /></Table.Cell>
-							<Table.Cell><Skeleton class="ml-auto size-6" /></Table.Cell>
+							<Table.Cell class="text-right"><Button variant="ghost" size="icon-xs" disabled aria-label={text.columnActions}><EllipsisVerticalIcon /></Button></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
