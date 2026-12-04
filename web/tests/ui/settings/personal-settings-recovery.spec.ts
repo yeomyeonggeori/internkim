@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+test.use({ locale: 'en-US' });
+
 const userDocument = {
 	schemaVersion: 1,
 	callMe: 'Sample',
