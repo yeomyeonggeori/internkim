@@ -1,9 +1,38 @@
 <script lang="ts">
+	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { cn } from '$lib/utils';
+	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { taskRoadmapColumnsClass } from './task-roadmap-layout';
+	import {
+		formatTaskRoadmapDayNumber,
+		formatTaskRoadmapWeekday,
+		isTaskRoadmapWeekend,
+		taskRoadmapDays
+	} from './task-roadmap-model';
+	import { taskRoadmapDayCount } from './task-roadmap-window';
+	import type { PageText } from '$lib/i18n/page-text.svelte';
+	import type { taskText } from './text';
 
-	let { label }: { label: string } = $props();
+	type TaskRoadmapText = PageText<typeof taskText>['task']['roadmap'];
+
+	let {
+		label,
+		startISO,
+		todayISO,
+		text
+	}: {
+		label: string;
+		startISO: string;
+		todayISO: string;
+		text: TaskRoadmapText;
+	} = $props();
+
+	const isNarrow = new IsMobile();
+	const dayCount = $derived(taskRoadmapDayCount(isNarrow.current));
+	const days = $derived(taskRoadmapDays(startISO, dayCount));
 
 	const barRows = [
 		{ left: 8, width: 30 },
@@ -16,16 +45,31 @@
 </script>
 
 <div class="overflow-hidden rounded-lg border" role="status" aria-label={label} data-task-roadmap-skeleton>
-	<div class={cn(taskRoadmapColumnsClass, 'h-12 border-b')}>
-		<div class="border-r max-sm:hidden"></div>
-		<div class="grid place-items-center"><Skeleton class="size-7 rounded-md" /></div>
-		<div class="flex items-center justify-around">
-			{#each { length: 14 }, index (index)}<Skeleton class={cn('h-6 w-4', index >= 7 && 'max-sm:hidden')} />{/each}
+	<div class={cn(taskRoadmapColumnsClass, 'overflow-x-clip border-b bg-background')}>
+		<div class="flex items-center border-r px-3 text-xs font-medium text-muted-foreground max-sm:hidden">{text.taskColumn}</div>
+		<div class="grid place-items-center">
+			<Button variant="secondary" size="icon-sm" disabled aria-label={text.previousWeek}>
+				<ChevronLeftIcon />
+			</Button>
 		</div>
-		<div class="grid place-items-center"><Skeleton class="size-7 rounded-md" /></div>
+		<div class="grid py-1.5" style={`grid-template-columns: repeat(${days.length}, minmax(0, 1fr))`}>
+			{#each days as dayISO (dayISO)}
+				{@const red = isTaskRoadmapWeekend(dayISO)}
+				{@const today = dayISO === todayISO}
+				<div class={cn('flex h-9 min-w-0 flex-col items-center justify-center text-xs leading-none tabular-nums', red ? 'text-destructive' : 'text-muted-foreground')}>
+					<span class="text-[0.625rem]">{formatTaskRoadmapWeekday(dayISO, text.dateLocale)}</span>
+					<span class={cn('mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-0.5 whitespace-nowrap', today && 'bg-primary font-semibold text-primary-foreground')}>{formatTaskRoadmapDayNumber(dayISO)}</span>
+				</div>
+			{/each}
+		</div>
+		<div class="grid place-items-center">
+			<Button variant="secondary" size="icon-sm" disabled aria-label={text.nextWeek}>
+				<ChevronRightIcon />
+			</Button>
+		</div>
 	</div>
 	{#each barRows as bar, index (index)}
-		<div class={cn(taskRoadmapColumnsClass, 'border-b last:border-b-0')}>
+		<div class={cn(taskRoadmapColumnsClass, 'border-b last:border-b-0')} aria-hidden="true">
 			<div class="flex h-12 min-w-0 items-center gap-2.5 border-r px-3 max-sm:col-span-3 max-sm:h-10 max-sm:border-r-0">
 				<Skeleton class="size-6 rounded-full" />
 				<Skeleton class="h-4 flex-1" />

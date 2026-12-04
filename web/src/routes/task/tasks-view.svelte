@@ -218,7 +218,7 @@
 				selectStart={(startISO) => { roadmapStartISO = startISO; }}
 			/>
 			{:else if !historyError && !loadError}
-				<TaskRoadmapSkeleton label={text.task.roadmap.loading} />
+				<TaskRoadmapSkeleton label={text.task.roadmap.loading} startISO={roadmapStartISO} {todayISO} text={text.task.roadmap} />
 			{/if}
 			{/if}
 		</Tabs.Content>

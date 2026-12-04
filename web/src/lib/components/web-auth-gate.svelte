@@ -23,8 +23,9 @@
 
 	const text = createPageText(appShellText);
 	const fieldId = $props.id();
-	let servesCompanies = $state(false);
-	let buzzEnabled = $state<boolean | null>(null);
+	const initialServesCompanies = typeof window !== 'undefined' && isSupabaseConfigured();
+	let servesCompanies = $state(initialServesCompanies);
+	let buzzEnabled = $state<boolean | null>(initialServesCompanies ? true : null);
 	const passkeyAvailable = $derived(servesCompanies ? isSupabasePasskeySupported() : isBuzzPasskeySupported());
 	let email = $state('');
 	let password = $state('');
@@ -102,23 +103,17 @@
 	{@render children?.()}
 {:else if buzzEnabled === null}
 	<div class="flex min-h-0 flex-1 items-center justify-center p-6" role="status" aria-busy="true" data-testid="web-auth-loading-status">
-		<Card.Root class="mx-auto w-full max-w-sm" aria-hidden="true">
-			<Card.Header class="gap-2">
-				<Skeleton class="h-7 w-32" />
-				<Skeleton class="h-4 w-56" />
-			</Card.Header>
-			<Card.Content class="grid gap-4">
-				<div class="grid gap-2">
-					<Skeleton class="h-4 w-16" />
-					<Skeleton class="h-9 w-full rounded-md" />
-				</div>
-				<div class="grid gap-2">
-					<Skeleton class="h-4 w-20" />
-					<Skeleton class="h-9 w-full rounded-md" />
-				</div>
-				<Skeleton class="h-9 w-full rounded-md" />
-			</Card.Content>
-		</Card.Root>
+		{#if typeof window !== 'undefined'}
+			<Card.Root class="mx-auto w-full max-w-sm">
+				<Card.Header>
+					<Card.Title class="text-2xl">{text.signInTitle}</Card.Title>
+					<Card.Description>{text.signInDescription}</Card.Description>
+				</Card.Header>
+				<Card.Content aria-hidden="true">
+					<Skeleton class="h-10 w-full rounded-md" />
+				</Card.Content>
+			</Card.Root>
+		{/if}
 		<span class="sr-only">{text.checkingSession}</span>
 	</div>
 {:else if buzzEnabled}

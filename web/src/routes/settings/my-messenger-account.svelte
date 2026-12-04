@@ -82,7 +82,7 @@
 				{#each [0, 1] as field (field)}
 					<div class="grid gap-2" aria-hidden="true"><div class="flex h-3.5 items-center"><Skeleton class="h-3.5 w-20" /></div><Skeleton class="h-9 w-full" /></div>
 				{/each}
-				<div aria-hidden="true"><Skeleton class="h-9 w-24 sm:h-8" /></div>
+				<div aria-hidden="true"><Button disabled>{text.messengerConnect}</Button></div>
 			</div>
 		{:else if !requirement}
 			<p class="text-sm text-muted-foreground">{text.messengerUnavailable}</p>
