@@ -24,6 +24,38 @@ export enum ResourceMutationEffect {
   Archived = 'archived',
 }
 
+export type ApprovalOverride = {
+  required: boolean;
+  because: string;
+};
+
+const effectsTheRequesterApproves: ReadonlySet<CapabilitySideEffect> = new Set([
+  CapabilitySideEffect.ExternalSend,
+  CapabilitySideEffect.Destructive,
+]);
+
+export function approvalByEffect(sideEffect: CapabilitySideEffect): boolean {
+  return effectsTheRequesterApproves.has(sideEffect);
+}
+
+export type ApprovalDeclaration = {
+  name: string;
+  sideEffect: CapabilitySideEffect;
+  approval?: ApprovalOverride;
+};
+
+export function requiresApproval(declaration: ApprovalDeclaration): boolean {
+  const byEffect = approvalByEffect(declaration.sideEffect);
+  if (!declaration.approval) return byEffect;
+  if (declaration.approval.required === byEffect) {
+    throw new Error(`${declaration.name} overrides its approval with what its ${declaration.sideEffect} effect already decides; remove the override`);
+  }
+  if (!declaration.approval.because.trim()) {
+    throw new Error(`${declaration.name} overrides its approval without saying why`);
+  }
+  return declaration.approval.required;
+}
+
 export type CapabilityResultDefinition = {
   schema: z.ZodType;
   effects: Array<z.infer<typeof resourceEffectContractSchema>>;
@@ -45,7 +77,7 @@ type CapabilityToolCommonDefinition = {
   timeoutSecond?: number;
   sideEffect: CapabilitySideEffect;
   idempotency?: z.infer<typeof capabilityIdempotencySchema>;
-  requiresApproval?: boolean;
+  approval?: ApprovalOverride;
   approvalQuotedField?: string;
   isBroughtByEveryHarness?: boolean;
   requiresUserPresence?: boolean;
@@ -155,7 +187,7 @@ export function buildCapabilityDescriptor(
     policyResource: definition.policyResource,
     sideEffectClass: definition.sideEffect,
     sideEffect: definition.sideEffect,
-    requiresApproval: definition.requiresApproval,
+    requiresApproval: requiresApproval(definition) || undefined,
     approvalQuotedField: definition.approvalQuotedField,
     isBroughtByEveryHarness: definition.isBroughtByEveryHarness,
     completionEvidence: definition.completionEvidence,

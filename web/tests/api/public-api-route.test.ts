@@ -894,12 +894,12 @@ describe('the CRM this company keeps', () => {
 		expect(resultOf(closed).settledAmount).toEqual({ amount: 20000000, currency: 'KRW' });
 	});
 
-	test('says which of its tools pause for approval and which do not', async () => {
+	test('pauses only the archive, which no call brings back', async () => {
 		const move = await reach('/tools/crm_opportunity_move', holdersToken);
 		const update = await reach('/tools/crm_opportunity_update', holdersToken);
 		const archive = await reach('/tools/crm_opportunity_archive', holdersToken);
 
-		expect(descriptorOf(move).requiresApproval).toBe(true);
+		expect(descriptorOf(move).requiresApproval).toBeUndefined();
 		expect(descriptorOf(archive).requiresApproval).toBe(true);
 		expect(descriptorOf(update).requiresApproval).toBeUndefined();
 		expect(descriptorOf(archive).sideEffectClass).toBe('destructive');

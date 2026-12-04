@@ -29,21 +29,20 @@ export const circleToolDefinitions: CapabilityToolDefinition[] = [
 		circleListInputSchema, circleListResultSchema),
 	circleTool('circle_update',
 		'Create or edit a circle. id is its lowercase English name, such as sales-team, and never changes; name is what people read and is given only to a circle the company made, since the product names its default circles in every language. readableCategories names the data room categories its members read, and a parent grants all descendants. Members change access immediately, so read circle_list and confirm who is affected first. A circle confers no administrative or editing rights.',
-		circleSetInputSchema, recordSavedSchema, true),
+		circleSetInputSchema, recordSavedSchema, CapabilitySideEffect.ExternalSend),
 	circleTool('circle_member_update',
 		'Set the circles an active member belongs to, replacing them atomically. Only administrators place people in circles. A member gains each circle\'s workspace folder, memory and data room categories, and joins its channel when it has one.',
-		circleMemberSetInputSchema, recordSavedSchema, true),
+		circleMemberSetInputSchema, recordSavedSchema, CapabilitySideEffect.ExternalSend),
 	circleTool('circle_channel_add',
 		"Add a private messenger channel of the circle's own. Its members are exactly the circle's, kept so as people join and leave the circle, and nobody adds or removes anyone by hand. A circle has at most one channel. Only administrators add one.",
-		circleChannelAddInputSchema, recordSavedSchema, true),
+		circleChannelAddInputSchema, recordSavedSchema, CapabilitySideEffect.ExternalSend),
 	{
 		...circleTool('circle_channel_delete',
 			"Delete the circle's messenger channel, so nobody reads or writes in it again. Takes the channel's exact current name from circle_list as confirmation and refuses any other. Only administrators delete one, and the circle itself stays.",
-			circleChannelDeleteInputSchema, recordSavedSchema, true),
+			circleChannelDeleteInputSchema, recordSavedSchema, CapabilitySideEffect.Destructive),
 		result: {
 			schema: recordSavedSchema,
 			effects: [{ objectType: 'circle', effect: ResourceMutationEffect.Deleted, effectIdentity: ResourceEffectIdentity.Singleton }]
-		},
-		sideEffect: CapabilitySideEffect.Destructive
+		}
 	}
 ];

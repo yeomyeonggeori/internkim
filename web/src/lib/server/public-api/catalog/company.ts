@@ -518,7 +518,6 @@ export const companyToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: companyRecordDeleteInputIntentSchema,
     result: { schema: companyRecordResultSchema, effects: [{ objectType: "company_record", effect: ResourceMutationEffect.Deleted, resultField: "recordID", effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
   },
   {
     name: "company_record_list",
@@ -588,7 +587,6 @@ export const companyToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: companyEquityDeleteInputIntentSchema,
     result: { schema: companyEquityEntryResultSchema, effects: [{ objectType: "company_equity_entry", effect: ResourceMutationEffect.Deleted, resultField: "entryID", effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
   },
 ];
 
