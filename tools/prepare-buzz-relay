@@ -204,6 +204,10 @@ if [ "$target" = "darwin-arm64" ]; then
     && cargo update --package rustls --precise "$fixed_rustls_version" \
     && cargo build --release --locked -p buzz-relay --bin buzz-relay -p buzz-admin --bin buzz-admin)
 else
+  # cargo reads back each dep-info file the moment rustc writes it, and on a Mac
+  # folder shared into the container that read can answer "Permission denied".
+  # The build tree stays on the container's own disk; only the two binaries
+  # cross into the shared folder.
   container run --rm --platform "$container_platform" --memory 8G \
     -v "$source_directory:/build" -w /build rust:1.95-bookworm \
     bash -c '
@@ -213,7 +217,10 @@ else
       DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config libssl-dev git >/dev/null
       cargo update --package rust-s3
       cargo update --package rustls --precise '"'$fixed_rustls_version'"'
+      export CARGO_TARGET_DIR=/target
       cargo build --release --locked -p buzz-relay --bin buzz-relay -p buzz-admin --bin buzz-admin
+      mkdir -p /build/target/release
+      cp /target/release/buzz-relay /target/release/buzz-admin /build/target/release/
     '
 fi
 
