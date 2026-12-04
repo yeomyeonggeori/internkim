@@ -51,10 +51,10 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		const files = await carrying(page, { files: [picture('first.png'), picture('second.png')] });
 
 		await dragOnto(conversation, files, ['dragenter', 'dragover']);
-		await expect(page.getByText('여기에 놓으면 첨부돼요')).toBeVisible();
+		await expect(page.getByText('여기에 놓으면 첨부됩니다')).toBeVisible();
 
 		await dragOnto(conversation, files, ['drop']);
-		await expect(page.getByText('여기에 놓으면 첨부돼요')).toBeHidden();
+		await expect(page.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
 		const composerBox = page.locator('.channel-composer [data-slot="input-group"]');
 		await expect(composerBox.getByText('first.png')).toBeVisible();
 		await expect(composerBox.getByText('second.png')).toBeVisible();
@@ -66,9 +66,9 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		const files = await carrying(page, { files: [picture('first.png')] });
 
 		await dragOnto(conversation, files, ['dragenter']);
-		await expect(page.getByText('여기에 놓으면 첨부돼요')).toBeVisible();
+		await expect(page.getByText('여기에 놓으면 첨부됩니다')).toBeVisible();
 		await dragOnto(conversation, files, ['dragleave']);
-		await expect(page.getByText('여기에 놓으면 첨부돼요')).toBeHidden();
+		await expect(page.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
 	});
 
 	test('dragging words never covers the conversation', async ({ page }) => {
@@ -76,7 +76,7 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		const words = await carrying(page, { text: '끌어온 글자' });
 
 		await dragOnto(conversation, words, ['dragenter', 'dragover']);
-		await expect(page.getByText('여기에 놓으면 첨부돼요')).toBeHidden();
+		await expect(page.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
 	});
 
 	test('dropping files on an open thread attaches them inside the thread composer', async ({ page }) => {
@@ -94,10 +94,10 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		const threadBody = threadSheet.locator('.channel-composer').locator('..');
 
 		await dragOnto(threadBody, files, ['dragenter', 'dragover']);
-		await expect(threadSheet.getByText('여기에 놓으면 첨부돼요')).toBeVisible();
+		await expect(threadSheet.getByText('여기에 놓으면 첨부됩니다')).toBeVisible();
 
 		await dragOnto(threadBody, files, ['drop']);
-		await expect(threadSheet.getByText('여기에 놓으면 첨부돼요')).toBeHidden();
+		await expect(threadSheet.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
 		await expect(threadSheet.locator('.channel-composer').getByText('thread.png')).toBeVisible();
 		await expect(page.locator('[style*="--dock-height"] .channel-composer').getByText('thread.png')).toHaveCount(0);
 	});

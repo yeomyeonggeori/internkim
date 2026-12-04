@@ -235,7 +235,7 @@ test('an actual empty channel and a failed channel still show their own states',
 	await page.locator('[data-sidebar="menu-button"]').filter({ hasText: 'channel-b' }).click();
 	await expect(page.getByText('김인턴과 연결할 수 없습니다')).toBeVisible();
 	await page.locator('[data-sidebar="menu-button"]').filter({ hasText: 'channel-c' }).click();
-	await expect(page.getByText('아직 대화가 없어요')).toBeVisible();
+	await expect(page.getByText('아직 대화가 없습니다')).toBeVisible();
 	await page.locator('[data-sidebar="menu-button"]').filter({ hasText: 'channel-a' }).click();
 	await expect(page.getByText('a-message')).toBeVisible();
 });

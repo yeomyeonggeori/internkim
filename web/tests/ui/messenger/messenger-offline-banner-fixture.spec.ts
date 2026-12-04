@@ -68,7 +68,7 @@ test('an offline company computer is told once, in words, above the conversation
 	await page.reload();
 	await waitForHydration(page);
 
-	await expect(offlineBanner(page)).toContainText('마지막으로 받은 대화를 보여 드리고 있어요.');
+	await expect(offlineBanner(page)).toContainText('마지막으로 받은 대화를 보여 드리고 있습니다.');
 	await expect(rowNamed(page, '공지')).toBeVisible();
 	await expect(page.getByText('server_offline')).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
@@ -85,7 +85,7 @@ test('with nothing kept from before, the banner says the conversations need the 
 	await page.goto('/messenger');
 	await waitForHydration(page);
 
-	await expect(offlineBanner(page)).toContainText('연결되어 있어야 대화를 불러올 수 있어요.');
+	await expect(offlineBanner(page)).toContainText('연결되어 있어야 대화를 불러올 수 있습니다.');
 	await expect(page.getByText('server_offline')).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
