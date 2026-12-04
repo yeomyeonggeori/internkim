@@ -1,4 +1,5 @@
 import { createScopedCache } from '$lib/cache/scoped-cache';
+import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 import { fetchMailBootstrap } from './mail-api';
 import { mailMessagePageSize } from './mail-message-page-cache';
@@ -52,61 +53,109 @@ type MailScopeCache = {
 	messageDetailCache: Map<string, MailMessage>;
 };
 
+type PersistedMailSnapshot = {
+	account: MailAccount;
+	mailboxes: Mailbox[];
+	selectedMailbox: string;
+	messages: MailMessage[];
+	nextCursor: string;
+	hasMoreMessages: boolean;
+};
+
 const mailCacheByScope = createScopedCache<MailScopeCache>({ maxEntries: 4, clearOnSignOut: false });
+const persistedMailSnapshots = createPersistentCache<PersistedMailSnapshot>({
+	storagePrefix: 'internkim.mail.snapshot.v1.',
+	maxEntries: 2,
+	ttlMs: 24 * 60 * 60 * 1000,
+	clearOnSignOut: false,
+	validate(raw): PersistedMailSnapshot | null {
+		if (!raw || typeof raw !== 'object') return null;
+		const snapshot = raw as Partial<PersistedMailSnapshot>;
+		if (
+			!snapshot.account ||
+			typeof snapshot.account.email !== 'string' ||
+			!Array.isArray(snapshot.mailboxes) ||
+			typeof snapshot.selectedMailbox !== 'string' ||
+			!Array.isArray(snapshot.messages)
+		) {
+			return null;
+		}
+		return {
+			account: snapshot.account,
+			mailboxes: snapshot.mailboxes,
+			selectedMailbox: snapshot.selectedMailbox,
+			messages: snapshot.messages,
+			nextCursor: typeof snapshot.nextCursor === 'string' ? snapshot.nextCursor : '',
+			hasMoreMessages: Boolean(snapshot.hasMoreMessages)
+		};
+	}
+});
 let mailCacheGeneration = 0;
-const inFlightMailPreloads = new Map<string, Promise<void>>();
+const mailInFlightPreload = createInFlightPreload<MailScopeCache | null>({ clearOnSignOut: false });
+
+function stripMessageBodies(messages: MailMessage[]): MailMessage[] {
+	return messages.slice(0, mailMessagePageSize).map(({ body: _body, bodyHTML: _bodyHTML, ...envelope }) => envelope);
+}
 
 export function clearMailScopeCache(scope?: string): void {
 	mailCacheGeneration += 1;
 	if (!scope) {
 		mailCacheByScope.clear();
-		inFlightMailPreloads.clear();
+		persistedMailSnapshots.clear();
+		mailInFlightPreload.invalidate();
 		return;
 	}
 	mailCacheByScope.delete(scope);
-	inFlightMailPreloads.delete(scope);
+	persistedMailSnapshots.delete(scope);
+	mailInFlightPreload.invalidate(scope);
 }
 
 export function preloadMailScope(scope: string): Promise<void> {
 	if (!scope || mailCacheByScope.get(scope)) return Promise.resolve();
-	const existing = inFlightMailPreloads.get(scope);
-	if (existing) return existing;
 	const generation = mailCacheGeneration;
-	const request = (async () => {
-		try {
-			const query = new URLSearchParams({ mailbox: 'INBOX', limit: String(mailMessagePageSize) });
-			const bootstrap = await fetchMailBootstrap(query, { fallback: '', serviceUnavailable: '' });
-			if (generation !== mailCacheGeneration || mailCacheByScope.get(scope)) return;
-			const account = { ...emptyMailAccount, ...bootstrap.account };
-			const selectedMailbox = account.defaultMailbox || 'INBOX';
-			const mailboxes = account.isConfigured && bootstrap.hasCachedMailboxes ? bootstrap.mailboxes : [];
-			const messages = account.isConfigured && bootstrap.hasCachedMessages ? bootstrap.messages : [];
-			const nextCursor = account.isConfigured && bootstrap.hasCachedMessages ? bootstrap.nextCursor : '';
-			mailCacheByScope.set(scope, {
-				account,
-				hasLoadedAccount: true,
-				mailboxes,
-				selectedMailbox,
-				messages,
-				selectedMessage: null,
-				activeSearchText: '',
-				messagePageIndex: 0,
-				nextCursor,
-				hasMoreMessages: nextCursor !== '',
-				messageListCache: new Map(),
-				messageDetailCache: new Map()
-			});
-		} catch {
-			// Best-effort hover preload; mount-time loadMail handles visible errors.
-		}
-	})();
-	inFlightMailPreloads.set(scope, request);
-	void request.finally(() => {
-		if (inFlightMailPreloads.get(scope) === request) {
-			inFlightMailPreloads.delete(scope);
-		}
-	});
-	return request;
+	return mailInFlightPreload
+		.start(scope, async (): Promise<MailScopeCache | null> => {
+			try {
+				const query = new URLSearchParams({ mailbox: 'INBOX', limit: String(mailMessagePageSize) });
+				const bootstrap = await fetchMailBootstrap(query, { fallback: '', serviceUnavailable: '' });
+				if (generation !== mailCacheGeneration || mailCacheByScope.get(scope)) return mailCacheByScope.get(scope) ?? null;
+				const account = { ...emptyMailAccount, ...bootstrap.account };
+				const selectedMailbox = account.defaultMailbox || 'INBOX';
+				const mailboxes = account.isConfigured && bootstrap.hasCachedMailboxes ? bootstrap.mailboxes : [];
+				const messages = account.isConfigured && bootstrap.hasCachedMessages ? bootstrap.messages : [];
+				const nextCursor = account.isConfigured && bootstrap.hasCachedMessages ? bootstrap.nextCursor : '';
+				const cached: MailScopeCache = {
+					account,
+					hasLoadedAccount: true,
+					mailboxes,
+					selectedMailbox,
+					messages,
+					selectedMessage: null,
+					activeSearchText: '',
+					messagePageIndex: 0,
+					nextCursor,
+					hasMoreMessages: nextCursor !== '',
+					messageListCache: new Map(),
+					messageDetailCache: new Map()
+				};
+				mailCacheByScope.set(scope, cached);
+				if (account.isConfigured) {
+					persistedMailSnapshots.set(scope, {
+						account,
+						mailboxes,
+						selectedMailbox,
+						messages: stripMessageBodies(messages),
+						nextCursor,
+						hasMoreMessages: nextCursor !== ''
+					});
+				}
+				return cached;
+			} catch {
+				// Best-effort hover preload; mount-time loadMail handles visible errors.
+				return null;
+			}
+		})
+		.then(() => undefined);
 }
 
 registerSignOutCleanup(() => clearMailScopeCache());
@@ -170,6 +219,18 @@ class MailPageController {
 			this.hasMoreMessages = cached.hasMoreMessages;
 			this.messageListCache = cached.messageListCache;
 			this.messageDetailCache = cached.messageDetailCache;
+		} else if (cacheScope) {
+			const persisted = persistedMailSnapshots.get(cacheScope);
+			if (persisted) {
+				this.account = persisted.account;
+				this.accountDraft = createMailAccountDraft(persisted.account);
+				this.hasLoadedAccount = true;
+				this.mailboxes = persisted.mailboxes;
+				this.selectedMailbox = persisted.selectedMailbox;
+				this.messages = persisted.messages;
+				this.nextCursor = persisted.nextCursor;
+				this.hasMoreMessages = persisted.hasMoreMessages;
+			}
 		}
 	}
 
@@ -197,6 +258,16 @@ class MailPageController {
 			messageListCache: this.messageListCache,
 			messageDetailCache: this.messageDetailCache
 		});
+		if (this.account.isConfigured && !this.activeSearchText) {
+			persistedMailSnapshots.set(this.cacheScope, {
+				account: this.account,
+				mailboxes: this.mailboxes,
+				selectedMailbox: this.selectedMailbox,
+				messages: stripMessageBodies(this.messages),
+				nextCursor: this.nextCursor,
+				hasMoreMessages: this.hasMoreMessages
+			});
+		}
 	}
 
 	loadMail = async () => {
@@ -205,7 +276,25 @@ class MailPageController {
 		this.isSyncing = true;
 		this.errorMessage = '';
 		try {
-			await loadMailBootstrap(this, this.text);
+			const canReuseInFlightPreload =
+				Boolean(this.cacheScope) &&
+				!this.hasLoadedAccount &&
+				!this.requestedMessage &&
+				!this.searchText.trim() &&
+				(this.selectedMailbox === '' || this.selectedMailbox === 'INBOX');
+			const inFlight = canReuseInFlightPreload ? mailInFlightPreload.current(this.cacheScope) : undefined;
+			const preloaded = inFlight ? await inFlight : null;
+			if (preloaded) {
+				this.account = preloaded.account;
+				this.accountDraft = createMailAccountDraft(preloaded.account);
+				this.mailboxes = preloaded.mailboxes;
+				this.selectedMailbox = preloaded.selectedMailbox;
+				this.messages = preloaded.messages;
+				this.nextCursor = preloaded.nextCursor;
+				this.hasMoreMessages = preloaded.hasMoreMessages;
+			} else {
+				await loadMailBootstrap(this, this.text);
+			}
 			this.hasLoadedAccount = true;
 			if (!this.account.isConfigured) {
 				this.mailboxes = [];

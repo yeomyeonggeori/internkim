@@ -1,6 +1,6 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { redirect } from '@sveltejs/kit';
-import { belongsToACompany } from '$lib/company/found-company';
+import { belongsToACompanyFast } from '$lib/company/found-company';
 import { isEmbeddedFrame } from '$lib/embedded';
 import { isSupabaseConfigured, supabaseAuthSession, supabaseMember, webAuthSessionFromSupabase } from '$lib/supabase-session';
 import { projectURL } from '$lib/supabase';
@@ -35,7 +35,13 @@ export const load: LayoutLoad<{ session: WebAuthSession | null; companyLocale?: 
 		}
 		const session = webAuthSessionFromSupabase(authSession, pathname);
 		const settlingIn = pathname.startsWith('/start') || pathname.startsWith('/auth/');
-		if (!settlingIn && !isOpenToAnyone(pathname) && !(await belongsToACompany(authSession))) {
+		if (
+			!settlingIn &&
+			!isOpenToAnyone(pathname) &&
+			!(await belongsToACompanyFast(authSession, () => {
+				void import('$app/navigation').then(({ refreshAll }) => refreshAll());
+			}))
+		) {
 			redirect(307, withReturnPath('/start', pathname + url.search));
 		}
 		const member = await supabaseMember(authSession);

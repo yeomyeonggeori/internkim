@@ -6,7 +6,7 @@ import {
 } from '$lib/currency/currency-catalogue';
 import { interimCompanyBaseCurrency, loadCompanyBaseCurrency } from '$lib/company/base-currency';
 import { loadCRMOrganizationDirectory } from './crm-data-source';
-import { forgetCRMData, rememberCRMData, rememberedCRMData, type CRMDataSnapshot } from './crm-data-cache';
+import { crmInFlightPreload, forgetCRMData, rememberCRMData, rememberedCRMData, type CRMDataSnapshot } from './crm-data-cache';
 import type { CRMReadPart } from './crm-data-source';
 import type { CRMDataResponse } from './crm-api-types';
 import { activityDatesWritten } from './crm-activity-dates';
@@ -176,6 +176,17 @@ export class CRMPageController {
 
 	private async fetchAll(generation: number): Promise<void> {
 		const readMutationVersion = this.mutationVersion;
+		const inFlight = !this.hasData ? crmInFlightPreload.current(this.currentEmail) : undefined;
+		if (inFlight) {
+			const preloaded = await inFlight;
+			if (generation !== this.generation || readMutationVersion !== this.mutationVersion) return;
+			if (preloaded) {
+				this.validateCurrencies(preloaded.data, preloaded.currencyCatalogue);
+				this.restore(preloaded);
+				if (!preloaded.isDirectoryReady) void this.loadDirectory(generation);
+				return;
+			}
+		}
 		void this.loadDirectory(generation);
 		const allowProgressiveFirstPaint = !this.hasData;
 		const [data, catalogue, baseCurrency] = await Promise.all([

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Session } from '@supabase/supabase-js';
-import { belongsToACompany } from '$lib/company/found-company';
-import { forgetSignedInAccount, signedInMember } from '$lib/signed-in-account-memo';
+import { belongsToACompany, belongsToACompanyFast } from '$lib/company/found-company';
+import { forgetSignedInAccount, rememberPersistedMember, rememberedPersistedMember, signedInMember } from '$lib/signed-in-account-memo';
 
 const originalFetch = globalThis.fetch;
 
@@ -85,5 +85,31 @@ describe('belongsToACompany memo seeding', () => {
 		});
 		expect(fallbackCalls).toBe(1);
 		expect(resolved).toEqual(fallbackMember);
+	});
+
+	test('belongsToACompanyFast resolves immediately from persisted membership and clears on background revocation', async () => {
+		const gate = Promise.withResolvers<Response>();
+		globalThis.fetch = (() => gate.promise) as unknown as typeof fetch;
+
+		rememberPersistedMember('account-fast', {
+			memberID: 'member-fast',
+			companyID: 'company-fast',
+			role: 'member',
+			name: '최견본',
+			companySlug: 'sample-co',
+			companyLocale: 'ko'
+		});
+
+		let changedCalls = 0;
+		const belongs = await belongsToACompanyFast(fakeSession('account-fast'), () => {
+			changedCalls += 1;
+		});
+		expect(belongs).toBe(true);
+		expect(changedCalls).toBe(0);
+
+		gate.resolve(Response.json({ member: null }));
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(changedCalls).toBe(1);
+		expect(rememberedPersistedMember('account-fast')).toBeUndefined();
 	});
 });

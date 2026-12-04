@@ -1,3 +1,4 @@
+import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 import type { OrgGroup, UserRecord } from '$lib/organization/types';
 import type { CurrencyCatalogue } from '$lib/currency/currency-catalogue';
@@ -13,28 +14,57 @@ export type CRMDataSnapshot = {
 	isDirectoryReady: boolean;
 };
 
-let lastSnapshot: CRMDataSnapshot | undefined;
-let lastRole: { email: string; isAdmin: boolean } | undefined;
+const snapshots = createPersistentCache<CRMDataSnapshot>({
+	storagePrefix: 'internkim.crm.snapshot.v1.',
+	maxEntries: 2,
+	ttlMs: 24 * 60 * 60 * 1000,
+	clearOnSignOut: false,
+	validate(raw): CRMDataSnapshot | null {
+		if (!raw || typeof raw !== 'object') return null;
+		const snapshot = raw as Partial<CRMDataSnapshot>;
+		if (
+			typeof snapshot.email !== 'string' ||
+			!snapshot.data ||
+			!Array.isArray(snapshot.data.organizations) ||
+			!Array.isArray(snapshot.currencyCatalogue) ||
+			typeof snapshot.companyBaseCurrency !== 'string'
+		) {
+			return null;
+		}
+		return snapshot as CRMDataSnapshot;
+	}
+});
+
+const roles = createPersistentCache<boolean>({
+	storagePrefix: 'internkim.crm.role.v1.',
+	maxEntries: 4,
+	ttlMs: 24 * 60 * 60 * 1000,
+	clearOnSignOut: false,
+	validate: (raw) => (typeof raw === 'boolean' ? raw : null)
+});
+
+export const crmInFlightPreload = createInFlightPreload<CRMDataSnapshot | null>({ clearOnSignOut: false });
 
 export function rememberedCRMData(email: string): CRMDataSnapshot | undefined {
-	return lastSnapshot?.email === email ? lastSnapshot : undefined;
+	return snapshots.get(email);
 }
 
 export function rememberCRMData(snapshot: CRMDataSnapshot): void {
-	lastSnapshot = snapshot;
+	snapshots.set(snapshot.email, snapshot);
 }
 
 export function rememberedCRMRole(email: string): boolean | undefined {
-	return lastRole?.email === email ? lastRole.isAdmin : undefined;
+	return roles.get(email);
 }
 
 export function rememberCRMRole(email: string, isAdmin: boolean): void {
-	lastRole = { email, isAdmin };
+	roles.set(email, isAdmin);
 }
 
 export function forgetCRMData(): void {
-	lastSnapshot = undefined;
-	lastRole = undefined;
+	snapshots.clear();
+	roles.clear();
+	crmInFlightPreload.invalidate();
 }
 
 registerSignOutCleanup(forgetCRMData);
