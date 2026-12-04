@@ -6,11 +6,17 @@
 		"nodejs_als"
 	],
 	"pages_build_output_dir": ".svelte-kit/cloudflare",
+	"placement": {
+		"mode": "smart"
+	},
 	"ai": {
 		"binding": "AI"
 	},
 	"env": {
 		"production": {
+			"placement": {
+				"mode": "smart"
+			},
 			"ai": {
 				"binding": "AI"
 			},

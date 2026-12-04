@@ -35,6 +35,7 @@
 	import DocumentPublication from './document-publication.svelte';
 	import {
 		clearDataRoomSnapshot,
+		dataRoomInFlightPreload,
 		getCachedSignedURL,
 		getDataRoomSnapshot,
 		setCachedSignedURL,
@@ -88,6 +89,19 @@
 		isLoading = !hadBrowserData && company === null;
 		isBrowserLoading = !hadBrowserData;
 		errorMessage = '';
+		const inFlight = !hadBrowserData ? dataRoomInFlightPreload.current(cacheScope) : undefined;
+		if (inFlight) {
+			const preloaded = await inFlight;
+			if (generation !== loadGeneration) return;
+			if (preloaded) {
+				room = preloaded.room;
+				documents = preloaded.documents;
+				company = preloaded.company;
+				isBrowserLoading = false;
+				isLoading = false;
+				return;
+			}
+		}
 		const roomPromise = invokeTool('dataroom_get', {}).then((answer) => dataRoomGetResultSchema.parse(answer));
 		const documentsPromise = invokeTool('company_document_list', {}).then(
 			(answer) => companyDocumentListResultSchema.parse(answer).documents

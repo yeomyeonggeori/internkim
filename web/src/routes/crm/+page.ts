@@ -3,14 +3,12 @@ import { loadCompanyBaseCurrency } from '$lib/company/base-currency';
 import { loadCurrencyCatalogue } from '$lib/currency/currency-catalogue';
 import { isSupabaseConfigured, supabaseMemberRole } from '$lib/supabase-session';
 import { loadCRMData, loadCRMOrganizationDirectory } from './crm-data-source';
-import { rememberCRMData, rememberedCRMData, rememberCRMRole } from './crm-data-cache';
+import { crmInFlightPreload, rememberCRMData, rememberedCRMData, rememberCRMRole, type CRMDataSnapshot } from './crm-data-cache';
 import type { PageLoad } from './$types';
 
-const inFlightPreloads = new Map<string, Promise<void>>();
-
 function preloadCRM(email: string): void {
-	if (!email || rememberedCRMData(email) || inFlightPreloads.has(email)) return;
-	const request = (async () => {
+	if (!email || rememberedCRMData(email)) return;
+	void crmInFlightPreload.start(email, async (): Promise<CRMDataSnapshot | null> => {
 		try {
 			const [data, catalogue, baseCurrency, directory, role] = await Promise.all([
 				loadCRMData(),
@@ -20,8 +18,7 @@ function preloadCRM(email: string): void {
 				isSupabaseConfigured() ? supabaseMemberRole().catch(() => null) : Promise.resolve(null)
 			]);
 			if (role !== null) rememberCRMRole(email, role === 'admin');
-			if (rememberedCRMData(email)) return;
-			rememberCRMData({
+			const snapshot: CRMDataSnapshot = {
 				email,
 				data,
 				currencyCatalogue: catalogue,
@@ -29,14 +26,13 @@ function preloadCRM(email: string): void {
 				people: directory?.records ?? [],
 				groups: directory?.availableGroups ?? [],
 				isDirectoryReady: directory !== null
-			});
+			};
+			if (!rememberedCRMData(email)) rememberCRMData(snapshot);
+			return snapshot;
 		} catch {
 			// Best-effort hover preload; mount-time controller.load handles visible errors.
+			return null;
 		}
-	})();
-	inFlightPreloads.set(email, request);
-	void request.finally(() => {
-		if (inFlightPreloads.get(email) === request) inFlightPreloads.delete(email);
 	});
 }
 

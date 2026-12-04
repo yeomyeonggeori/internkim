@@ -1,4 +1,5 @@
-import { BoundedLRUCache, createScopedCache } from '$lib/cache/scoped-cache';
+import { BoundedLRUCache } from '$lib/cache/scoped-cache';
+import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 import type { z } from 'zod';
 import type { DataRoomDocument } from '$lib/data-room/browser';
@@ -20,8 +21,24 @@ const MAX_SCOPES = 4;
 const MAX_SIGNED_URLS = 64;
 const SIGNED_URL_TTL_MS = 5 * 60 * 1000;
 
-const snapshotsByScope = createScopedCache<DataRoomSnapshot>({ maxEntries: MAX_SCOPES, clearOnSignOut: false });
+const snapshotsByScope = createPersistentCache<DataRoomSnapshot>({
+	storagePrefix: 'internkim.data-room.snapshot.v1.',
+	maxEntries: MAX_SCOPES,
+	ttlMs: 24 * 60 * 60 * 1000,
+	clearOnSignOut: false,
+	validate(raw): DataRoomSnapshot | null {
+		if (!raw || typeof raw !== 'object') return null;
+		const snapshot = raw as Partial<DataRoomSnapshot>;
+		if (!Array.isArray(snapshot.documents)) return null;
+		return {
+			room: snapshot.room ?? null,
+			documents: snapshot.documents,
+			company: snapshot.company ?? null
+		};
+	}
+});
 const signedURLs = new BoundedLRUCache<CachedSignedURL>(MAX_SIGNED_URLS);
+export const dataRoomInFlightPreload = createInFlightPreload<DataRoomSnapshot | null>({ clearOnSignOut: false });
 
 function signedURLKey(scope: string, documentID: string, derivedFileName?: string): string {
 	return `${scope}\0${documentID}\0${derivedFileName ?? ''}`;
@@ -38,6 +55,7 @@ export function setDataRoomSnapshot(scope: string, snapshot: DataRoomSnapshot): 
 export function clearDataRoomSnapshot(scope: string): void {
 	if (!scope) return;
 	snapshotsByScope.delete(scope);
+	dataRoomInFlightPreload.invalidate(scope);
 	const prefix = `${scope}\0`;
 	for (const key of [...signedURLs.keys()]) {
 		if (key.startsWith(prefix)) signedURLs.delete(key);
@@ -68,6 +86,7 @@ export function setCachedSignedURL(
 export function clearDataRoomCache(): void {
 	snapshotsByScope.clear();
 	signedURLs.clear();
+	dataRoomInFlightPreload.invalidate();
 }
 
 registerSignOutCleanup(clearDataRoomCache);
