@@ -44,6 +44,7 @@ import {
 	type PublicAPIRequest
 } from './forward';
 import { notifyRequestOf, readArrivedMessage, type ArrivedMessage } from './arrived';
+import { arrivalTeller } from './arrival-telling';
 import { connectToGateway, type GatewayConnection } from './gateway-socket';
 import { MessengerRelay } from './messenger-calls';
 import { messengerStoreOf } from './messenger-store';
@@ -136,9 +137,9 @@ async function freshHostAccessToken(): Promise<string> {
 
 let gateway: GatewayConnection | null = null;
 
-function tellBrowsers(conversationID: string, messageID: string): void {
+function tellBrowsers(conversationID: string, messageID: string, audienceMemberIDs?: string[]): void {
 	if (!conversationID) return;
-	gateway?.deliver({ kind: 'message.arrived', conversationID, messageID });
+	gateway?.deliver({ kind: 'message.arrived', conversationID, messageID }, audienceMemberIDs);
 }
 
 const workShownToBrowsers: WorkWatcher = {
@@ -433,6 +434,13 @@ async function tellThoseAddressed(arrived: ArrivedMessage): Promise<number> {
 	return spoken.told ?? 0;
 }
 
+const tellArrival = arrivalTeller({
+	memberIDsOf,
+	tellBrowsers,
+	tellThoseAddressed,
+	report: (line) => console.error(line)
+});
+
 const notificationPictureSources: NotificationPictureSources = {
 	pathOf: (digest) => messengerCopies.pathOf(digest),
 	keptSizeOf: (path) => keptSizeOf(hostAccess, path),
@@ -681,11 +689,7 @@ Bun.serve({
 		if (pathname === withdrawalsPath) return tellWithdrawal(offered);
 		const arrived = readArrivedMessage(offered);
 		if (!arrived) return new Response('that is not a message', { status: 400 });
-		const told = await tellThoseAddressed(arrived).catch((error) => {
-			console.error('arrival not told:', error instanceof Error ? error.message : error);
-			return 0;
-		});
-		return Response.json({ told });
+		return Response.json({ told: await tellArrival(arrived) });
 	}
 });
 console.log(`arrivals accepted on 127.0.0.1:${arrivalsPort}`);
