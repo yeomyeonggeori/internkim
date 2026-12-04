@@ -3,7 +3,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import FileQuestionIcon from '@lucide/svelte/icons/file-question';
 	import * as Empty from '$lib/components/ui/empty';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import DocumentPreviewSkeleton from './document-preview-skeleton.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { codeLanguageForFile } from '$lib/files/view';
 	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
@@ -88,7 +88,7 @@
 </script>
 
 {#snippet loadingPreview()}
-	<div role="status" aria-label={text.loading} class="flex h-full items-center justify-center"><Spinner /></div>
+	<DocumentPreviewSkeleton variant={kind === 'spreadsheet' ? 'sheet' : 'page'} {isMiniature} label={text.loading} />
 {/snippet}
 
 {#if kind === 'none' || isTooLarge}

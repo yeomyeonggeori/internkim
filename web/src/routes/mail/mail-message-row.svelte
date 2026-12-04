@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
+	import { intentPrefetch } from '$lib/ux';
 	import { mailMessageTimeLabel, mailSenderName } from './mail-message-utils';
 	import type { MailMessage } from './mail-types';
 	import type { mailText } from './text';
@@ -13,9 +14,10 @@
 		isInteractive?: boolean;
 		text: PageText<typeof mailText>;
 		selectMessage?: (message: MailMessage) => void;
+		prefetchMessage?: (message: MailMessage) => void;
 	};
 
-	let { message, isPlaceholder = false, isActive = false, isInteractive = true, text, selectMessage }: Props = $props();
+	let { message, isPlaceholder = false, isActive = false, isInteractive = true, text, selectMessage, prefetchMessage }: Props = $props();
 
 	const rowClass =
 		'flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-colors data-[active=true]:bg-muted';
@@ -62,7 +64,13 @@
 		{@render rowContent()}
 	</div>
 {:else if isInteractive}
-	<button type="button" class="{rowClass} hover:bg-accent" data-active={isActive} onclick={() => selectMessage?.(message)}>
+	<button
+		type="button"
+		class="{rowClass} hover:bg-accent"
+		data-active={isActive}
+		onclick={() => selectMessage?.(message)}
+		{@attach intentPrefetch(() => prefetchMessage?.(message))}
+	>
 		{@render rowContent()}
 	</button>
 {:else}

@@ -51,6 +51,7 @@
 	let openID = $state<string | null>(null);
 	let isDownloading = $state(false);
 	let isLoading = $state(!cachedSnapshot);
+	let isBrowserLoading = $state(!cachedSnapshot);
 	let errorMessage = $state('');
 	let loadGeneration = 0;
 	const categories = $derived(room?.categories ?? []);
@@ -83,23 +84,29 @@
 
 	async function load() {
 		const generation = ++loadGeneration;
-		isLoading = room === null && documents.length === 0 && company === null;
+		const hadBrowserData = room !== null || documents.length > 0;
+		isLoading = !hadBrowserData && company === null;
+		isBrowserLoading = !hadBrowserData;
 		errorMessage = '';
-		const results = await Promise.allSettled([
-			invokeTool('dataroom_get', {}).then((answer) => {
-				if (generation !== loadGeneration) return;
-				room = dataRoomGetResultSchema.parse(answer);
-			}),
-			invokeTool('company_document_list', {}).then((answer) => {
-				if (generation !== loadGeneration) return;
-				documents = companyDocumentListResultSchema.parse(answer).documents;
-			}),
-			dataRoomRequest('/api/v1/data-room/company').then((answer) => {
-				if (generation !== loadGeneration) return;
-				company = dataRoomCompanySchema.parse(answer);
-			})
-		]);
+		const roomPromise = invokeTool('dataroom_get', {}).then((answer) => dataRoomGetResultSchema.parse(answer));
+		const documentsPromise = invokeTool('company_document_list', {}).then(
+			(answer) => companyDocumentListResultSchema.parse(answer).documents
+		);
+		const companyPromise = dataRoomRequest('/api/v1/data-room/company').then((answer) => {
+			const parsed = dataRoomCompanySchema.parse(answer);
+			if (generation === loadGeneration) company = parsed;
+			return parsed;
+		});
+
+		const [roomResult, documentsResult] = await Promise.allSettled([roomPromise, documentsPromise]);
 		if (generation !== loadGeneration) return;
+		if (roomResult.status === 'fulfilled') room = roomResult.value;
+		if (documentsResult.status === 'fulfilled') documents = documentsResult.value;
+		isBrowserLoading = false;
+
+		const [companyResult] = await Promise.allSettled([companyPromise]);
+		if (generation !== loadGeneration) return;
+		const results = [roomResult, documentsResult, companyResult];
 		let denied = false;
 		for (const result of results) {
 			if (result.status === 'rejected') {
@@ -141,16 +148,34 @@
 		};
 	}
 
+	const inFlightSignedURLs = new Map<string, Promise<string>>();
+
 	async function signedURL(documentID: string, derivedFileName?: string): Promise<string> {
 		const cached = getCachedSignedURL(cacheScope, documentID, derivedFileName);
 		if (cached) return cached;
-		const answer = await invokeTool('company_document_download', {
+		const flightKey = `${cacheScope}\0${documentID}\0${derivedFileName ?? ''}`;
+		const existing = inFlightSignedURLs.get(flightKey);
+		if (existing) return existing;
+		const request = invokeTool('company_document_download', {
 			documentHint: documentID,
 			...(derivedFileName ? { fileName: derivedFileName } : {})
+		}).then((answer) => {
+			const url = z.object({ downloadURL: z.string().url() }).parse(answer).downloadURL;
+			setCachedSignedURL(cacheScope, documentID, derivedFileName, url);
+			return url;
+		}).finally(() => {
+			if (inFlightSignedURLs.get(flightKey) === request) inFlightSignedURLs.delete(flightKey);
 		});
-		const url = z.object({ downloadURL: z.string().url() }).parse(answer).downloadURL;
-		setCachedSignedURL(cacheScope, documentID, derivedFileName, url);
-		return url;
+		inFlightSignedURLs.set(flightKey, request);
+		return request;
+	}
+
+	function prefetchEntry(entry: FileBrowserEntry) {
+		if (entry.isDirectory) return;
+		const held = documents.find((candidate) => candidate.documentID === entry.id);
+		if (!held?.storagePath) return;
+		if (getCachedSignedURL(cacheScope, entry.id)) return;
+		void signedURL(entry.id).catch(() => {});
 	}
 
 	async function download(document: ViewerDocument) {
@@ -190,7 +215,7 @@
 <div class="min-h-full w-full">
 	<div class="grid max-w-5xl min-w-0 gap-12 p-4 md:p-6">
 		<div class="grid min-w-0 gap-4">
-			<div class="flex items-center justify-between gap-3">
+			<div class="flex min-h-9 items-center justify-between gap-3">
 				{#if selectedCode}<FolderBreadcrumb crumbs={breadcrumbs} onOpen={openCategory} />{:else}<h2 class="text-xl font-semibold">{companyText.documents}</h2>{/if}
 				<div class="flex items-center gap-2">
 					<RefreshButton label={text.refresh} variant="ghost" size="icon-sm" refresh={load} />
@@ -207,8 +232,8 @@
 				</div>{/if}
 			<AnimatedHeight>
 				<FileBrowserList
-					{entries}
-					{isLoading}
+					entries={isBrowserLoading ? [] : entries}
+					isLoading={isBrowserLoading}
 					hasLoadError={Boolean(errorMessage)}
 					title={text.title}
 					nameLabel={text.name}
@@ -221,6 +246,7 @@
 					emptyLabel={text.empty}
 					selectedID={openID ?? undefined}
 					onSelect={openEntry}
+					onPrefetch={prefetchEntry}
 				/>
 			</AnimatedHeight>
 		</div>

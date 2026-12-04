@@ -1,3 +1,5 @@
+import { withoutWebPMetadata } from '$lib/images/encode-webp';
+
 const jpegMarkerPrefix = 0xff;
 const jpegStartOfScan = 0xda;
 const jfifApplicationMarker = 0xe0;
@@ -15,6 +17,7 @@ const textEncoder = new TextEncoder();
 export function withoutPictureMetadata(bytes: Uint8Array<ArrayBuffer>, contentType: string): Uint8Array<ArrayBuffer> {
 	if (contentType === 'image/jpeg') return withoutJpegMetadata(bytes);
 	if (contentType === 'image/png') return withoutPngMetadata(bytes);
+	if (contentType === 'image/webp') return withoutWebPMetadata(bytes);
 	return bytes;
 }
 

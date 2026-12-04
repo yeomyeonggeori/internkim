@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Table from '$lib/components/ui/table';
 	import * as Empty from '$lib/components/ui/empty';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Collapsible from '$lib/components/ui/collapsible';
 	import { buttonVariants } from '$lib/components/ui/button';
 	import ListPaginationFooter from '$lib/components/list-pagination-footer.svelte';
@@ -19,10 +20,11 @@
 		organizations: CRMOrganization[];
 		people: UserRecord[];
 		text: CRMText;
+		isLoading?: boolean;
 		onEdit: (contactID: string) => void;
 	};
 
-	let { contacts, organizations, people, text, onEdit }: Props = $props();
+	let { contacts, organizations, people, text, isLoading = false, onEdit }: Props = $props();
 	const comparators: CRMSortComparators<CRMContact> = {
 		name: (contact) => contact.name,
 		organization: (contact) => findOrganizationByID(organizations, contact.organizationID)?.name ?? '',
@@ -86,6 +88,18 @@
 				</Table.Row>
 			</Table.Header>
 			<Table.Body class="text-left">
+				{#if isLoading && contacts.length === 0}
+					{#each [0, 1, 2, 3, 4, 5] as row (row)}
+						<Table.Row aria-hidden="true">
+							<Table.Cell class="w-full pl-4"><Skeleton class="h-4 w-28" /></Table.Cell>
+							<Table.Cell class="hidden sm:table-cell sm:pr-0"><Skeleton class="h-4 w-24" /></Table.Cell>
+							<Table.Cell class="hidden md:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
+							<Table.Cell class="hidden pr-6 sm:table-cell lg:pr-0"><Skeleton class="h-4 w-36" /></Table.Cell>
+							<Table.Cell class="hidden pr-6 lg:table-cell xl:pr-0"><Skeleton class="h-5 w-16 rounded-full" /></Table.Cell>
+							<Table.Cell class="hidden pr-6 xl:table-cell"><Skeleton class="h-4 w-24" /></Table.Cell>
+						</Table.Row>
+					{/each}
+				{:else}
 				{#each visibleContacts as contact (contact.id)}
 					{@const organization = findOrganizationByID(organizations, contact.organizationID)}
 					{@const owner = effectiveContactOwner(contact, organizations, people)}
@@ -119,6 +133,7 @@
 				{:else}
 					<Table.Row class="hover:bg-transparent"><Table.Cell colspan={6} class="whitespace-normal p-0"><Empty.Root><Empty.Header><Empty.Title>{text.contactsEmpty}</Empty.Title></Empty.Header></Empty.Root></Table.Cell></Table.Row>
 				{/each}
+				{/if}
 			</Table.Body>
 		</Table.Root>
 	</div>

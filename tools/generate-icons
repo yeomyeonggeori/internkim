@@ -52,7 +52,11 @@ WEB_FAVICON_SIDES = {"web/static/favicon.png": 32, "web/static/favicon-192.png":
 
 def save(image: Image.Image, relative_path: str, side: int, mode: str) -> None:
     output = image.resize((side, side), Image.LANCZOS).convert(mode)
-    output.save(REPOSITORY_ROOT / relative_path, optimize=True)
+    target = REPOSITORY_ROOT / relative_path
+    if target.suffix == ".webp":
+        output.save(target, format="WEBP", quality=85, method=6)
+    else:
+        output.save(target, optimize=True)
     print(relative_path, output.size, output.mode)
 
 
@@ -103,7 +107,7 @@ def main() -> None:
 
     square = Image.open(SQUARE_MASTER).convert("RGB")
     save(square, "assets/internkim.png", 512, "RGB")
-    save(square, "web/static/agent-avatar.png", 256, "RGB")
+    save(square, "web/static/agent-avatar.webp", 256, "RGB")
     write_mac_app_icon()
 
 

@@ -39,7 +39,7 @@ function googleSetupGuide(text: MailText): MailProviderSetupGuide {
 				title: text.settingsSheet.googleAppPasswordLink,
 				notes: [text.settingsSheet.googleAccountNote, text.settingsSheet.googleSetupNote],
 				image: {
-					src: '/mail/providers/google/app-password-created-example.png',
+					src: '/mail/providers/google/app-password-created-example.webp',
 					alt: text.settingsSheet.setupImageAlts.googleAppPasswordCreated
 				}
 			}
@@ -57,7 +57,7 @@ function naverSetupGuide(text: MailText): MailProviderSetupGuide {
 				title: text.settingsSheet.naverSetupSteps[0],
 				notes: [text.settingsSheet.naverAccountNote, text.settingsSheet.naverSetupNotes[0]],
 				image: {
-					src: '/mail/providers/naver/imap-smtp-example.png',
+					src: '/mail/providers/naver/imap-smtp-example.webp',
 					alt: text.settingsSheet.setupImageAlts.naverIMAPSMTP
 				}
 			},
@@ -66,7 +66,7 @@ function naverSetupGuide(text: MailText): MailProviderSetupGuide {
 				title: text.settingsSheet.naverSetupSteps[1],
 				notes: [text.settingsSheet.naverSetupNotes[1]],
 				image: {
-					src: '/mail/providers/naver/app-password-example.png',
+					src: '/mail/providers/naver/app-password-example.webp',
 					alt: text.settingsSheet.setupImageAlts.naverAppPassword
 				}
 			}
@@ -84,7 +84,7 @@ function daumSetupGuide(text: MailText): MailProviderSetupGuide {
 				title: text.settingsSheet.daumSetupSteps[0],
 				notes: [text.settingsSheet.daumSetupNotes[0]],
 				image: {
-					src: '/mail/providers/daum/imap-smtp-example.png',
+					src: '/mail/providers/daum/imap-smtp-example.webp',
 					alt: text.settingsSheet.setupImageAlts.daumIMAPSMTP
 				}
 			},
@@ -93,7 +93,7 @@ function daumSetupGuide(text: MailText): MailProviderSetupGuide {
 				title: text.settingsSheet.daumSetupSteps[1],
 				notes: [text.settingsSheet.daumSetupNotes[1]],
 				image: {
-					src: '/mail/providers/daum/app-password-example.png',
+					src: '/mail/providers/daum/app-password-example.webp',
 					alt: text.settingsSheet.setupImageAlts.daumAppPassword
 				}
 			}

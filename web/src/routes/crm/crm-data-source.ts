@@ -19,8 +19,12 @@ export function loadCRMOrganizationDirectory() {
 	return supabaseOrganizationDirectory();
 }
 
-export function loadCRMData(previous?: CRMDataResponse, changed?: readonly CRMReadPart[]) {
-	return central.loadSupabaseCRMData(previous, changed);
+export function loadCRMData(
+	previous?: CRMDataResponse,
+	changed?: readonly CRMReadPart[],
+	onFirstPaint?: (partial: CRMDataResponse) => void
+) {
+	return central.loadSupabaseCRMData(previous, changed, onFirstPaint);
 }
 
 export function createCRMOrganization(payload: CRMOrganizationPayload) {

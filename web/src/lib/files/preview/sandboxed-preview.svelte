@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Spinner } from '$lib/components/ui/spinner';
+	import DocumentPreviewSkeleton from './document-preview-skeleton.svelte';
 	import { frameMessageSchema } from './sandboxed-frame';
 
 	let {
@@ -38,7 +38,7 @@
 
 <div class="relative flex h-full min-h-0 flex-col">
 	{#if count === null}
-		<div class="absolute inset-0 flex items-center justify-center"><Spinner /></div>
+		<DocumentPreviewSkeleton {isMiniature} class="absolute inset-0" />
 	{:else if !isMiniature}
 		<p class="text-muted-foreground bg-background/80 border-b px-3 py-1.5 text-xs tabular-nums backdrop-blur">
 			{count} {countLabel}

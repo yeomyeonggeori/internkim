@@ -34,6 +34,7 @@
 		setUnreadOnly: (isUnreadOnly: boolean) => void | Promise<void>;
 		searchMessages: () => void | Promise<void>;
 		selectMessage: (message: MailMessage) => void;
+		prefetchMessage?: (message: MailMessage) => void;
 	};
 
 	let {
@@ -56,7 +57,8 @@
 		loadMoreMessages,
 		setUnreadOnly,
 		searchMessages,
-		selectMessage
+		selectMessage,
+		prefetchMessage
 	}: Props = $props();
 
 	function submitSearch(event: SubmitEvent) {
@@ -151,7 +153,7 @@
 		{:else if messages.length}
 			<div class="flex flex-col gap-2">
 				{#each messages as message (messageKey(message))}
-					<MailMessageRow {message} isActive={messageKey(selectedMessage) === messageKey(message)} {text} {selectMessage} />
+					<MailMessageRow {message} isActive={messageKey(selectedMessage) === messageKey(message)} {text} {selectMessage} {prefetchMessage} />
 				{/each}
 
 				{#if canLoadMoreMessages}

@@ -4,7 +4,7 @@
 	import MinusIcon from '@lucide/svelte/icons/minus';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import ScanIcon from '@lucide/svelte/icons/scan';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import DocumentPreviewSkeleton from './document-preview-skeleton.svelte';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { loadPdfLibrary } from './pdf-library';
@@ -127,7 +127,7 @@
 				{/each}
 			</div>
 		{:else}
-			<div class="flex h-full items-center justify-center"><Spinner /></div>
+			<DocumentPreviewSkeleton label={text.loading} />
 		{/if}
 	</div>
 </div>

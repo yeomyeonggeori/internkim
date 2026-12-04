@@ -48,6 +48,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { keepDeviceTimeZoneSaved } from '$lib/time-zone/device-time-zone-sync';
 	import { createLazyComponent, createLazyModule, LazyComponentView } from '$lib/lazy';
+	import NavigationProgressBar from '$lib/ux/navigation-progress-bar.svelte';
 	import { memberPresence } from '$lib/messenger/member-presence.svelte';
 	import { workspaceIdentityKey } from '$lib/workspace-identity';
 
@@ -287,6 +288,7 @@
 <svelte:window onkeydown={handleKeydown} onmessage={handleFrameShortcut} />
 
 <ModeWatcher disableHeadScriptInjection />
+<NavigationProgressBar />
 <Toaster position="bottom-center" visibleToasts={3} containerAriaLabel={text.notifications} closeButtonAriaLabel={text.close} />
 {#if needsLegacyIdentity}
 	<EffectErrorBoundary region="identity enrollment">

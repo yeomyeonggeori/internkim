@@ -20,7 +20,7 @@
 	import { untrack } from 'svelte';
 	import CRMActivityDetailSheet from './crm-activity-detail-sheet.svelte';
 	import CRMActivityTable from './crm-activity-table.svelte';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
 	import CRMContactEditSheet from './crm-contact-edit-sheet.svelte';
 	import CRMContactTable from './crm-contact-table.svelte';
@@ -36,6 +36,7 @@
 	import CRMKPICell from './crm-kpi-card.svelte';
 	import CRMOpportunityEditSheet from './crm-opportunity-edit-sheet.svelte';
 	import { CRMPageController } from './crm-page-controller.svelte';
+	import { rememberedCRMRole, rememberCRMRole } from './crm-data-cache';
 	import CRMPipelineBoard from './crm-pipeline-board.svelte';
 	import type { CRMPipelineBoardMoveRequest } from './crm-pipeline-board-drag';
 	import CRMProgressTable from './crm-progress-table.svelte';
@@ -121,8 +122,9 @@
 		importKind = kind;
 		isImportOpen = true;
 	}
-	let isAdmin = $state(crmFixtureMode);
-	let isRoleKnown = $state(crmFixtureMode);
+	const initialRole = crmFixtureMode ? true : rememberedCRMRole(page.data.session?.email ?? '');
+	let isAdmin = $state(initialRole ?? false);
+	let isRoleKnown = $state(initialRole !== undefined);
 	const tabItems: Array<{ value: CRMTab; label: string }> = $derived([
 		{ value: 'relationships', label: text.relationships },
 		{ value: 'contacts', label: text.contactDirectory },
@@ -241,11 +243,14 @@
 		});
 		let active = true;
 		untrack(() => { void controller.load(email); });
-		isAdmin = crmFixtureMode;
-		isRoleKnown = crmFixtureMode;
+		const cachedRole = crmFixtureMode ? true : rememberedCRMRole(email);
+		isAdmin = cachedRole ?? false;
+		isRoleKnown = cachedRole !== undefined;
 		if (isSupabaseConfigured()) void supabaseMemberRole().then((role) => {
 			if (!active) return;
-			isAdmin = role === 'admin';
+			const nextIsAdmin = role === 'admin';
+			rememberCRMRole(email, nextIsAdmin);
+			isAdmin = nextIsAdmin;
 			isRoleKnown = true;
 		}).catch(() => {});
 		return () => { active = false; controller.dispose(); };
@@ -459,7 +464,7 @@
 						</Collapsible.Content>
 					</Collapsible.Root>
 				</div>
-				<CRMRelationshipTable organizations={filteredOrganizations} contacts={controller.contacts} {organizationTypeDefinitions} {currencyCatalogue} {text} emptyLabel={hasRelationshipFacets || relationshipView !== 'all' ? text.noOrganizations : text.organizationsEmpty} {openOrganization} />
+				<CRMRelationshipTable organizations={filteredOrganizations} contacts={controller.contacts} {organizationTypeDefinitions} {currencyCatalogue} {text} emptyLabel={hasRelationshipFacets || relationshipView !== 'all' ? text.noOrganizations : text.organizationsEmpty} isContactsPending={controller.isHydratingContacts} {openOrganization} />
 			</UnderlineTabs.Content>
 
 			<UnderlineTabs.Content value="contacts" class="grid min-w-0 gap-3 pb-24">
@@ -467,7 +472,7 @@
 					<CRMMoreMenu {text} class="ml-auto" onExport={() => openExport('contacts')} onImport={() => openImport('contact')} />
 					<Button type="button" disabled={!controller.isDirectoryReady} onclick={() => openCreateSheet('contact')}><PlusIcon data-icon="inline-start" />{text.newContact}</Button>
 				</div>
-				<CRMContactTable contacts={controller.contacts} organizations={controller.organizations} people={controller.people} {text} onEdit={openContactEdit} />
+				<CRMContactTable contacts={controller.contacts} organizations={controller.organizations} people={controller.people} {text} isLoading={controller.isHydratingContacts} onEdit={openContactEdit} />
 			</UnderlineTabs.Content>
 
 			<UnderlineTabs.Content value="pipeline" class="grid min-w-0 gap-3 pb-24">
@@ -532,7 +537,22 @@
 						}}
 					>
 						{#snippet fallback()}
-							<div class="flex min-h-48 items-center justify-center"><Spinner /></div>
+							<div role="status" aria-busy="true" aria-label={text.reports} class="grid gap-4 pt-1">
+								<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+									{#each [0, 1] as card (card)}
+										<Card.Root class="p-4" aria-hidden="true">
+											<Skeleton class="h-5 w-36" />
+											<Skeleton class="mt-3 h-44 w-full rounded-lg" />
+										</Card.Root>
+									{/each}
+								</div>
+								<Card.Root class="p-4" aria-hidden="true">
+									<Skeleton class="h-5 w-44" />
+									<div class="mt-3 grid gap-2.5">
+										{#each [0, 1, 2] as row (row)}<Skeleton class="h-9 w-full rounded-md" />{/each}
+									</div>
+								</Card.Root>
+							</div>
 						{/snippet}
 					</LazyComponentView>
 				{/if}
@@ -549,7 +569,17 @@
 						}}
 					>
 						{#snippet fallback()}
-							<div class="flex min-h-48 items-center justify-center"><Spinner /></div>
+							<div role="status" aria-busy="true" aria-label={text.definitions.title} class="grid gap-4 pt-1">
+								{#each [0, 1] as section (section)}
+									<Card.Root class="p-4" aria-hidden="true">
+										<Skeleton class="h-5 w-32" />
+										<Skeleton class="mt-1.5 h-3.5 w-64" />
+										<div class="mt-4 grid gap-2">
+											{#each [0, 1, 2] as row (row)}<Skeleton class="h-10 w-full rounded-md" />{/each}
+										</div>
+									</Card.Root>
+								{/each}
+							</div>
 						{/snippet}
 					</LazyComponentView>
 				{/if}

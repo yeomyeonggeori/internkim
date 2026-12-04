@@ -12,7 +12,7 @@ describe('mail provider setup guides', () => {
 				{
 					href: 'https://myaccount.google.com/apppasswords',
 					image: {
-						src: '/mail/providers/google/app-password-created-example.png',
+						src: '/mail/providers/google/app-password-created-example.webp',
 						alt: 'Google 앱 비밀번호 생성 완료 예시'
 					}
 				}
@@ -29,8 +29,8 @@ describe('mail provider setup guides', () => {
 			'https://nid.naver.com/user2/help/2StepVerif'
 		]);
 		expect(guide?.items.map((item) => item.image.src)).toEqual([
-			'/mail/providers/naver/imap-smtp-example.png',
-			'/mail/providers/naver/app-password-example.png'
+			'/mail/providers/naver/imap-smtp-example.webp',
+			'/mail/providers/naver/app-password-example.webp'
 		]);
 	});
 
@@ -44,8 +44,8 @@ describe('mail provider setup guides', () => {
 		]);
 		expect(hanmailGuide).toEqual(daumGuide);
 		expect(daumGuide?.items.map((item) => item.image.src)).toEqual([
-			'/mail/providers/daum/imap-smtp-example.png',
-			'/mail/providers/daum/app-password-example.png'
+			'/mail/providers/daum/imap-smtp-example.webp',
+			'/mail/providers/daum/app-password-example.webp'
 		]);
 	});
 

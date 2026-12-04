@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Popover from '$lib/components/ui/popover/index.js';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
 	import { rememberEmojiGlyph } from '$lib/messenger/recent-emoji';
 	import type { Snippet } from 'svelte';
@@ -70,8 +70,13 @@
 		{#if open}
 			<LazyComponentView loader={emojiPickerContent} props={{ onPick: pickEmoji }}>
 				{#snippet fallback()}
-					<div class="flex h-[300px] items-center justify-center">
-						<Spinner />
+					<div role="status" aria-busy="true" class="flex h-[300px] flex-col gap-3 p-3">
+						<Skeleton class="h-8 w-full rounded-md" aria-hidden="true" />
+						<div class="grid grid-cols-8 gap-1.5" aria-hidden="true">
+							{#each Array.from({ length: 32 }, (_, index) => index) as cell (cell)}
+								<Skeleton class="aspect-square w-full rounded-md" />
+							{/each}
+						</div>
 					</div>
 				{/snippet}
 			</LazyComponentView>

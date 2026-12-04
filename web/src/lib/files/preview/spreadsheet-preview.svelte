@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Tabs from '$lib/components/ui/tabs';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import DocumentPreviewSkeleton from './document-preview-skeleton.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { maxPreviewRows, type SheetGrid } from './kind';
 	import SheetGridTable from './sheet-grid-table.svelte';
@@ -37,7 +37,7 @@
 {/snippet}
 
 {#if !sheets}
-	<div class="flex h-full items-center justify-center"><Spinner /></div>
+	<DocumentPreviewSkeleton variant="sheet" label={text.loading} />
 {:else if sheets.length === 1}
 	<div class="flex h-full min-h-0 flex-col">{@render sheetTable(sheets[0].grid)}</div>
 {:else}
