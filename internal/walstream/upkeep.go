@@ -137,7 +137,7 @@ func PruneBehindBaseBackups(ctx context.Context, destination offsite.Destination
 	if errorValue := removeInBatches(ctx, destination.Store, stalePaths); errorValue != nil {
 		return errorValue
 	}
-	if errorValue := prunePiecesBefore(ctx, destination, kept[0]); errorValue != nil {
+	if errorValue := prunePiecesNoKeptBaseBackupNeeds(ctx, destination, kept); errorValue != nil {
 		return errorValue
 	}
 	return sweepUnreferencedBaseChunks(ctx, destination, kept, now)
@@ -157,35 +157,76 @@ func baseBackupsToKeep(backups []BaseBackup, now time.Time) ([]BaseBackup, []Bas
 	return kept, stale
 }
 
-func prunePiecesBefore(ctx context.Context, destination offsite.Destination, oldestKept BaseBackup) error {
-	kept := KeptPieces{Destination: destination, SystemID: oldestKept.SystemID}
-	names, errorValue := kept.Names(ctx)
+func prunePiecesNoKeptBaseBackupNeeds(ctx context.Context, destination offsite.Destination, kept []BaseBackup) error {
+	systemID := kept[0].SystemID
+	keptPieces := KeptPieces{Destination: destination, SystemID: systemID}
+	names, errorValue := keptPieces.Names(ctx)
 	if errorValue != nil {
 		return errorValue
 	}
-	stale, errorValue := stalePieces(names, oldestKept)
+	stale, errorValue := stalePieces(names, baseBackupsOfSystem(kept, systemID))
 	if errorValue != nil {
 		return errorValue
 	}
 	paths := make([]string, 0, len(stale))
 	for _, name := range stale {
-		paths = append(paths, kept.pathOf(name.String()))
+		paths = append(paths, keptPieces.pathOf(name.String()))
 	}
 	return removeInBatches(ctx, destination.Store, paths)
 }
 
-func stalePieces(names []PieceName, oldestKept BaseBackup) ([]PieceName, error) {
-	first, errorValue := oldestKept.FirstWALNeeded()
+func baseBackupsOfSystem(backups []BaseBackup, systemID string) []BaseBackup {
+	ofSystem := []BaseBackup{}
+	for _, backup := range backups {
+		if backup.SystemID == systemID {
+			ofSystem = append(ofSystem, backup)
+		}
+	}
+	return ofSystem
+}
+
+type walNeed struct {
+	timeline int32
+	first    pglogrepl.LSN
+}
+
+func (need walNeed) isPastThe(name PieceName) bool {
+	return name.Timeline <= need.timeline && name.End <= need.first
+}
+
+func stalePieces(names []PieceName, kept []BaseBackup) ([]PieceName, error) {
+	needs, errorValue := walNeedsOf(kept)
 	if errorValue != nil {
 		return nil, errorValue
 	}
 	stale := []PieceName{}
 	for _, name := range names {
-		if name.Timeline <= oldestKept.Timeline && name.End <= first {
+		if isPastEveryNeed(name, needs) {
 			stale = append(stale, name)
 		}
 	}
 	return stale, nil
+}
+
+func walNeedsOf(kept []BaseBackup) ([]walNeed, error) {
+	needs := make([]walNeed, 0, len(kept))
+	for _, backup := range kept {
+		first, errorValue := backup.FirstWALNeeded()
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		needs = append(needs, walNeed{timeline: backup.Timeline, first: first})
+	}
+	return needs, nil
+}
+
+func isPastEveryNeed(name PieceName, needs []walNeed) bool {
+	for _, need := range needs {
+		if !need.isPastThe(name) {
+			return false
+		}
+	}
+	return true
 }
 
 func sweepUnreferencedBaseChunks(ctx context.Context, destination offsite.Destination, kept []BaseBackup, now time.Time) error {
