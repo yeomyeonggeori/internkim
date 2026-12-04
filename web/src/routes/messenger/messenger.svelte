@@ -12,7 +12,8 @@
 	import MessengerOfflineBanner from './messenger-offline-banner.svelte';
 	import MessengerThreadCrumbs from './messenger-thread-crumbs.svelte';
 	import { leaveOpenedThreadThroughHistory } from '$lib/components/channel/thread-history';
-	import { swipeToOpenChannelList } from './swipe-to-open-channel-list';
+	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
+	import { ChannelListSwipe } from './channel-list-swipe.svelte';
 	import type { InboxEntry } from '$lib/messenger/channel-over-bridge';
 	import MessengerListSkeleton from './messenger-list-skeleton.svelte';
 	import MessengerBrowseChannelsDialog from './messenger-browse-channels-dialog.svelte';
@@ -193,6 +194,7 @@
 	let areChannelMembersExpanded = $state(false);
 	const canManageChannels = isSupabaseConfigured();
 	let isChannelSheetOpen = $state(false);
+	const channelListSwipe = new ChannelListSwipe();
 	let people = $state<Person[]>([]);
 	let isLoadingPeople = $state(false);
 	let peopleError = $state('');
@@ -603,6 +605,7 @@
 
 	onDestroy(() => {
 		isDestroyed = true;
+		channelListSwipe.destroy();
 		conversationReadSequence += 1;
 		peopleReadSequence += 1;
 		stopListeningForArrivals();
@@ -699,7 +702,7 @@
 {/snippet}
 
 <Sheet.Root bind:open={isChannelSheetOpen}>
-	<Sheet.Content side="left" class="gap-0 p-0" closeLabel={text.closeChannelList}>
+	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 p-0" style={channelListSwipe.sheetStyle} closeLabel={text.closeChannelList}>
 		<Sheet.Header class="min-h-16 justify-center border-b px-4 py-3">
 			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
 			<Sheet.Description class="sr-only">{text.channelListDescription}</Sheet.Description>
@@ -762,7 +765,7 @@
 			{#if isInboxOpen}
 				<div
 					class="flex min-h-0 w-80 shrink-0 flex-col border-r max-sm:w-full max-sm:border-r-0"
-					use:swipeToOpenChannelList={{ onOpen: () => (isChannelSheetOpen = true), disabled: !isMobile.current }}
+					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isMobile.current })}
 				>
 					<MessengerInbox
 						class="min-h-0 flex-1"
@@ -789,7 +792,7 @@
 			{/if}
 			<div
 				class={['flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && 'max-sm:hidden', isChannelCoveredByInbox && 'hidden']}
-				use:swipeToOpenChannelList={{ onOpen: () => (isChannelSheetOpen = true), disabled: !isMobile.current || isThreadOpen }}
+				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isMobile.current || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:px-6">
 					{#if !isThreadOpenOnPhone || chosenInboxPlace}{@render channelListTrigger()}{/if}
