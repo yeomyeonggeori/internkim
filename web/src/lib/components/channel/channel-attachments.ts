@@ -3,6 +3,7 @@ import type { AttachmentState } from '$lib/components/ui/attachment/index.js';
 import type { AttachmentProgress, AttachmentSourceStatus } from '$lib/stores/attachment-source.svelte';
 import type { LightboxItem } from './channel-lightbox.svelte';
 import { previewKindOf } from '$lib/files/preview/kind';
+import { encodeCanvasAsWebP } from '$lib/images/encode-webp';
 import { withoutPictureMetadata } from './picture-metadata';
 
 export function openableAttachments(
@@ -92,11 +93,20 @@ export function formatReceivedBytes(receivedBytes: number, totalBytes: number): 
 	return `${(receivedBytes / megabyte).toFixed(1)} / ${(totalBytes / megabyte).toFixed(1)} MB`;
 }
 
-const maxImageDimension = 2048;
+const defaultMaxImageDimension = 2048;
+const defaultImageQuality = 0.85;
 const reencodedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
-export async function fileToAttachment(file: File): Promise<ChannelOutgoingAttachment> {
-	if (reencodedImageTypes.has(file.type)) return reencodeImage(file);
+export type AttachmentEncodeOptions = {
+	maxDimension?: number;
+	quality?: number;
+};
+
+export async function fileToAttachment(
+	file: File,
+	options: AttachmentEncodeOptions = {}
+): Promise<ChannelOutgoingAttachment> {
+	if (reencodedImageTypes.has(file.type)) return reencodeImage(file, options);
 	if (file.type.startsWith('video/')) {
 		const { convertVideoForRelay } = await import('./channel-video-conversion');
 		return convertVideoForRelay(file);
@@ -108,9 +118,11 @@ export async function fileToAttachment(file: File): Promise<ChannelOutgoingAttac
 	};
 }
 
-async function reencodeImage(file: File): Promise<ChannelOutgoingAttachment> {
+async function reencodeImage(file: File, options: AttachmentEncodeOptions): Promise<ChannelOutgoingAttachment> {
+	const maxDimension = options.maxDimension ?? defaultMaxImageDimension;
+	const quality = options.quality ?? defaultImageQuality;
 	const bitmap = await createImageBitmap(file);
-	const scale = Math.min(1, maxImageDimension / Math.max(bitmap.width, bitmap.height));
+	const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
 	const width = Math.max(1, Math.round(bitmap.width * scale));
 	const height = Math.max(1, Math.round(bitmap.height * scale));
 	const canvas = document.createElement('canvas');
@@ -120,27 +132,18 @@ async function reencodeImage(file: File): Promise<ChannelOutgoingAttachment> {
 	if (!context) throw new Error('canvas 2d context unavailable');
 	context.drawImage(bitmap, 0, 0, width, height);
 	bitmap.close();
-	const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-	const encoded = new Uint8Array(await (await canvasToBlob(canvas, outputType)).arrayBuffer());
+	const fallbackType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+	const { blob, contentType } = await encodeCanvasAsWebP(canvas, { quality, fallbackType });
+	const encoded = new Uint8Array(await blob.arrayBuffer());
 	return {
-		filename: withExtension(file.name, outputType),
-		contentType: outputType,
-		content: new Blob([withoutPictureMetadata(encoded, outputType)], { type: outputType })
+		filename: withExtension(file.name, contentType),
+		contentType,
+		content: new Blob([withoutPictureMetadata(encoded, contentType)], { type: contentType })
 	};
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
-	return new Promise((resolve, reject) => {
-		canvas.toBlob(
-			(blob) => (blob ? resolve(blob) : reject(new Error('canvas encode failed'))),
-			type,
-			0.9
-		);
-	});
-}
-
 function withExtension(filename: string, contentType: string): string {
-	const extension = contentType === 'image/png' ? 'png' : 'jpg';
+	const extension = contentType === 'image/webp' ? 'webp' : contentType === 'image/png' ? 'png' : 'jpg';
 	const base = filename.replace(/\.[^.]+$/, '');
 	return `${base || 'image'}.${extension}`;
 }

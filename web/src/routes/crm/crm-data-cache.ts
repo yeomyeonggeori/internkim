@@ -14,6 +14,7 @@ export type CRMDataSnapshot = {
 };
 
 let lastSnapshot: CRMDataSnapshot | undefined;
+let lastRole: { email: string; isAdmin: boolean } | undefined;
 
 export function rememberedCRMData(email: string): CRMDataSnapshot | undefined {
 	return lastSnapshot?.email === email ? lastSnapshot : undefined;
@@ -23,8 +24,17 @@ export function rememberCRMData(snapshot: CRMDataSnapshot): void {
 	lastSnapshot = snapshot;
 }
 
+export function rememberedCRMRole(email: string): boolean | undefined {
+	return lastRole?.email === email ? lastRole.isAdmin : undefined;
+}
+
+export function rememberCRMRole(email: string, isAdmin: boolean): void {
+	lastRole = { email, isAdmin };
+}
+
 export function forgetCRMData(): void {
 	lastSnapshot = undefined;
+	lastRole = undefined;
 }
 
 registerSignOutCleanup(forgetCRMData);

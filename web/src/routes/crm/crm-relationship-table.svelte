@@ -3,6 +3,7 @@
 	import PersonChip from '$lib/components/person-chip.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { Badge } from '$lib/components/ui/badge';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Table from '$lib/components/ui/table';
 	import * as Empty from '$lib/components/ui/empty';
 	import ListPaginationFooter from '$lib/components/list-pagination-footer.svelte';
@@ -27,10 +28,20 @@
 		currencyCatalogue: CurrencyCatalogue;
 		text: CRMText;
 		emptyLabel?: string;
+		isContactsPending?: boolean;
 		openOrganization: (organizationID: string) => void;
 	};
 
-	let { organizations, contacts, organizationTypeDefinitions, currencyCatalogue, text, emptyLabel, openOrganization }: Props = $props();
+	let {
+		organizations,
+		contacts,
+		organizationTypeDefinitions,
+		currencyCatalogue,
+		text,
+		emptyLabel,
+		isContactsPending = false,
+		openOrganization
+	}: Props = $props();
 
 	function openAmountOf(organization: CRMOrganization): number | undefined {
 		const collapsed = collapsedViewMoneyTotal(organization.expectedValues, crmViewCurrency);
@@ -134,7 +145,11 @@
 							{/if}
 						</Table.Cell>
 						<Table.Cell class="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
-							<CRMTableText text={findOrganizationContactLabel(organization.id, contacts) || text.none} />
+							{#if isContactsPending && contacts.length === 0}
+								<Skeleton class="h-4 w-16" aria-hidden="true" />
+							{:else}
+								<CRMTableText text={findOrganizationContactLabel(organization.id, contacts) || text.none} />
+							{/if}
 						</Table.Cell>
 						<Table.Cell class="whitespace-nowrap hidden text-right tabular-nums text-muted-foreground lg:table-cell">
 							{organization.lastContactDate ? formatCRMDate(organization.lastContactDate, currentLocale.value) : text.none}

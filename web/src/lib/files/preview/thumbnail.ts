@@ -1,3 +1,4 @@
+import { encodeCanvasAsWebP } from '$lib/images/encode-webp';
 import { previewKindOf, type SheetGrid } from './kind';
 import { loadPdfLibrary } from './pdf-library';
 import { readSheets } from './spreadsheet';
@@ -57,10 +58,9 @@ async function firstPageOf(bytes: ArrayBuffer): Promise<Thumbnail> {
 	}
 }
 
-function objectAddressOf(canvas: HTMLCanvasElement): Promise<string> {
-	return new Promise((resolve, reject) =>
-		canvas.toBlob((blob) => (blob ? resolve(URL.createObjectURL(blob)) : reject(new Error('the page did not draw'))), 'image/png')
-	);
+async function objectAddressOf(canvas: HTMLCanvasElement): Promise<string> {
+	const { blob } = await encodeCanvasAsWebP(canvas, { quality: 0.82, fallbackType: 'image/png' });
+	return URL.createObjectURL(blob);
 }
 
 async function firstRowsOf(bytes: ArrayBuffer, fileName: string): Promise<Thumbnail> {

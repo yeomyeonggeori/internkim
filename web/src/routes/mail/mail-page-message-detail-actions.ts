@@ -6,6 +6,33 @@ import type { MailMessage } from './mail-types';
 import { markMailMessageRead } from './mail-page-message-mutation-actions';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 
+const inFlightDetailPrefetches = new Map<string, Promise<MailMessage | null>>();
+
+function detailFlightKey(actorEmail: string, messageKey: string): string {
+	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\0${messageKey}`;
+}
+
+export function prefetchMessageDetail(controller: MailPageControllerState, text: MailPageText, message: MailMessage): void {
+	const actorEmail = controller.mailActorEmail();
+	const messageKey = mailPageMessageKey(message);
+	if (!messageKey || controller.messageDetailCache.has(messageKey)) return;
+	const flightKey = detailFlightKey(actorEmail, messageKey);
+	if (inFlightDetailPrefetches.has(flightKey)) return;
+	const normalizedActor = normalizeMailMessagePageCacheActorEmail(actorEmail);
+	const request = fetchMailMessage(message, controller.mailErrors(text.errors.loadMessage))
+		.then((detail) => {
+			if (normalizeMailMessagePageCacheActorEmail(controller.mailActorEmail()) !== normalizedActor) return null;
+			const merged: MailMessage = { ...message, ...detail };
+			controller.messageDetailCache.set(messageKey, merged);
+			return merged;
+		})
+		.catch(() => null)
+		.finally(() => {
+			if (inFlightDetailPrefetches.get(flightKey) === request) inFlightDetailPrefetches.delete(flightKey);
+		});
+	inFlightDetailPrefetches.set(flightKey, request);
+}
+
 export function selectMailPageMessage(controller: MailPageControllerState, text: MailPageText, message: MailMessage) {
 	controller.selectedMessage = message;
 	loadMessageDetail(controller, text, message);
@@ -29,6 +56,16 @@ export async function loadMessageDetail(controller: MailPageControllerState, tex
 	controller.isLoadingMessage = true;
 	controller.errorMessage = '';
 	try {
+		const inFlight = inFlightDetailPrefetches.get(detailFlightKey(actorEmail, messageKey));
+		const prefetched = inFlight ? await inFlight : null;
+		if (prefetched) {
+			if (!isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) return;
+			const currentMessage = controller.messages.find((candidateMessage) => mailPageMessageKey(candidateMessage) === messageKey) ?? message;
+			const mergedMessage = mergeMessageDetailEnvelope(prefetched, currentMessage);
+			controller.messageDetailCache.set(messageKey, mergedMessage);
+			controller.selectedMessage = mergedMessage;
+			return;
+		}
 		const detail = await fetchMailMessage(message, controller.mailErrors(text.errors.loadMessage));
 		if (!isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) return;
 		controller.selectedMessage = { ...message, ...detail };

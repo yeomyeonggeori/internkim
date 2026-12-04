@@ -17,7 +17,7 @@ export class PictureFormatRefused extends Error {
 export async function changeOwnPicture(chosen: File): Promise<void> {
 	const shown = await pictureFileEveryBrowserShows(chosen);
 	if (!formatsEveryBrowserShows.includes(shown.type)) throw new PictureFormatRefused(shown.type);
-	const kept = await keepAttachmentForSending(await fileToAttachment(shown));
+	const kept = await keepAttachmentForSending(await fileToAttachment(shown, { maxDimension: 512, quality: 0.85 }));
 	const known = await setOwnMessengerPicture(kept.address);
 	await personPicture.showChangedPicture(known.externalID, known.avatarURL);
 }

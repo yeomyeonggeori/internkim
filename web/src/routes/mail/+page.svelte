@@ -103,6 +103,7 @@
 				setUnreadOnly={page.setUnreadOnly}
 				searchMessages={page.searchMessages}
 				selectMessage={page.selectMessage}
+				prefetchMessage={page.prefetchMessage}
 			/>
 		{/if}
 

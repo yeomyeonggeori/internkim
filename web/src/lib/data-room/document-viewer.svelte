@@ -12,6 +12,7 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
 	import DocumentPreview from '$lib/files/preview/document-preview.svelte';
+	import DocumentPreviewSkeleton from '$lib/files/preview/document-preview-skeleton.svelte';
 	import { fileVisual } from '$lib/files/view';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { dataRoomText } from './text';
@@ -161,7 +162,7 @@
 							{:else if source === null}
 								<p class="text-muted-foreground flex h-full items-center justify-center p-6 text-center text-sm">{text.noPreview}</p>
 							{:else}
-								<div class="flex h-full items-center justify-center"><Spinner /></div>
+								<DocumentPreviewSkeleton />
 							{/if}
 						</div>
 					</div>

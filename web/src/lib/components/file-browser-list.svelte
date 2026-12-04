@@ -25,6 +25,7 @@
 	import * as Empty from '$lib/components/ui/empty';
 	import { cn } from '$lib/utils';
 	import { fileVisual } from '$lib/files/view';
+	import { intentPrefetch } from '$lib/ux';
 
 	let {
 		entries,
@@ -36,7 +37,8 @@
 		columns,
 		countBadgeVariant,
 		emptyLabel,
-		onSelect
+		onSelect,
+		onPrefetch
 	}: {
 		entries: FileBrowserEntry[];
 		selectedID?: string;
@@ -48,6 +50,7 @@
 		countBadgeVariant?: BadgeVariant;
 		emptyLabel: string;
 		onSelect: (entry: FileBrowserEntry) => void;
+		onPrefetch?: (entry: FileBrowserEntry) => void;
 	} = $props();
 
 	const columnWidths = { narrow: '5rem', wide: '7rem' };
@@ -102,6 +105,7 @@
 					selectedID === entry.id && 'bg-accent'
 				)}
 				onclick={() => onSelect(entry)}
+				{@attach intentPrefetch(() => onPrefetch?.(entry))}
 			>
 				<span class={cn('flex min-w-0 items-center gap-2.5', entry.entryCount === 0 && 'opacity-50')}>
 					{#if entry.isDirectory}<FolderIcon

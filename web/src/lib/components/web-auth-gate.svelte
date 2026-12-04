@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
@@ -101,7 +102,23 @@
 	{@render children?.()}
 {:else if buzzEnabled === null}
 	<div class="flex min-h-0 flex-1 items-center justify-center p-6" role="status" aria-busy="true" data-testid="web-auth-loading-status">
-		<Spinner class="size-5 text-muted-foreground" aria-hidden="true" />
+		<Card.Root class="mx-auto w-full max-w-sm" aria-hidden="true">
+			<Card.Header class="gap-2">
+				<Skeleton class="h-7 w-32" />
+				<Skeleton class="h-4 w-56" />
+			</Card.Header>
+			<Card.Content class="grid gap-4">
+				<div class="grid gap-2">
+					<Skeleton class="h-4 w-16" />
+					<Skeleton class="h-9 w-full rounded-md" />
+				</div>
+				<div class="grid gap-2">
+					<Skeleton class="h-4 w-20" />
+					<Skeleton class="h-9 w-full rounded-md" />
+				</div>
+				<Skeleton class="h-9 w-full rounded-md" />
+			</Card.Content>
+		</Card.Root>
 		<span class="sr-only">{text.checkingSession}</span>
 	</div>
 {:else if buzzEnabled}

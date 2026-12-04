@@ -90,6 +90,7 @@ export class CRMPageController {
 	groups = $state<OrgGroup[]>([]);
 	isLoading = $state(true);
 	hasData = $state(false);
+	isHydratingContacts = $state(false);
 	isDirectoryLoading = $state(false);
 	isDirectoryReady = $state(false);
 	directoryErrorMessage = $state('');
@@ -142,6 +143,7 @@ export class CRMPageController {
 		this.currentEmail = currentEmail;
 		this.isLoading = true;
 		this.hasData = false;
+		this.isHydratingContacts = false;
 		this.isSaving = false;
 		this.pendingMutations = 0;
 		this.mutationQueue = Promise.resolve();
@@ -165,15 +167,32 @@ export class CRMPageController {
 		} catch (error) {
 			if (generation === this.generation) this.applyError(error);
 		} finally {
-			if (generation === this.generation) this.isLoading = false;
+			if (generation === this.generation) {
+				this.isLoading = false;
+				this.isHydratingContacts = false;
+			}
 		}
 	}
 
 	private async fetchAll(generation: number): Promise<void> {
 		const readMutationVersion = this.mutationVersion;
 		void this.loadDirectory(generation);
+		const allowProgressiveFirstPaint = !this.hasData;
 		const [data, catalogue, baseCurrency] = await Promise.all([
-			loadCRMData(),
+			loadCRMData(
+				undefined,
+				undefined,
+				allowProgressiveFirstPaint
+					? (partial) => {
+							if (generation !== this.generation || readMutationVersion !== this.mutationVersion || this.hasData) return;
+							this.remoteData = partial;
+							this.applyViewData(mapCRMViewData(partial, this.people, browserTimeZone(), this.groups));
+							this.hasData = true;
+							this.isHydratingContacts = true;
+							this.isLoading = false;
+						}
+					: undefined
+			),
 			loadCurrencyCatalogue(),
 			loadCompanyBaseCurrency()
 		]);
@@ -184,6 +203,7 @@ export class CRMPageController {
 		this.remoteData = data;
 		this.applyViewData(mapCRMViewData(data, this.people, browserTimeZone(), this.groups));
 		this.hasData = true;
+		this.isHydratingContacts = false;
 		this.remember();
 	}
 
@@ -215,6 +235,7 @@ export class CRMPageController {
 	dispose(): void {
 		this.generation += 1;
 		this.hasData = false;
+		this.isHydratingContacts = false;
 		this.isDirectoryReady = false;
 		this.remoteData = undefined;
 	}

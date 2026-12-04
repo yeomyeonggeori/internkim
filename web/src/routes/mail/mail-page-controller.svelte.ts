@@ -14,6 +14,7 @@ import {
 	loadMessagesPage,
 	loadPageMailboxes,
 	moveSelectedMailMessage,
+	prefetchMessageDetail,
 	selectMailPageMailbox,
 	selectMailPageMessage,
 	setMailMessageRead,
@@ -214,9 +215,15 @@ class MailPageController {
 			}
 			this.isLoading = false;
 			this.persistCache();
+			const isDeepLink = this.requestedMessage !== null;
 			await Promise.all([loadPageMailboxes(this, this.text), this.loadMessages()]);
 			await this.resolveRequestedMessage();
 			this.persistCache();
+			if (!isDeepLink) {
+				for (const candidate of this.visibleMessages().slice(0, 2)) {
+					this.prefetchMessage(candidate);
+				}
+			}
 		} catch (error) {
 			if (isMailAccessDenied(error) && actorEmail === this.mailActorEmail()) {
 				discardDeniedMail(this);
@@ -297,6 +304,10 @@ class MailPageController {
 		this.requestedMessage = null;
 		selectMailPageMessage(this, this.text, message);
 		this.persistCache();
+	};
+
+	prefetchMessage = (message: MailMessage) => {
+		prefetchMessageDetail(this, this.text, message);
 	};
 
 	clearSelectedMessage = () => {

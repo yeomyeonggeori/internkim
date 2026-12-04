@@ -24,9 +24,28 @@ import type { PageText } from '$lib/i18n/page-text.svelte';
 type TaskPageText = PageText<typeof taskText>;
 
 const cachedNotes = createScopedCache<{ note: string; generation: number }>({ maxEntries: 100 });
+const inFlightNotePrefetches = new Map<string, Promise<void>>();
 
 export function clearCachedTaskNotes(): void {
 	cachedNotes.clear();
+	inFlightNotePrefetches.clear();
+}
+
+export function prefetchTaskNote(taskID: string): void {
+	if (!taskID || isOptimisticTaskID(taskID)) return;
+	const generation = taskSnapshotGeneration();
+	if (getCachedTaskNote(taskID, generation) !== undefined) return;
+	const flightKey = `${generation}:${taskID}`;
+	if (inFlightNotePrefetches.has(flightKey)) return;
+	const request = loadTaskNote(taskID, '')
+		.then((result) => {
+			if (result.status === 'loaded') setCachedTaskNote(taskID, result.note, generation);
+		})
+		.catch(() => {})
+		.finally(() => {
+			if (inFlightNotePrefetches.get(flightKey) === request) inFlightNotePrefetches.delete(flightKey);
+		});
+	inFlightNotePrefetches.set(flightKey, request);
 }
 
 function getCachedTaskNote(taskID: string, generation: number): string | undefined {
@@ -112,6 +131,17 @@ export class TaskEditorController {
 	};
 
 	private loadNote = async (taskID: string, generation: number): Promise<void> => {
+		const inFlight = inFlightNotePrefetches.get(`${generation}:${taskID}`);
+		if (inFlight) {
+			await inFlight;
+			const prefetched = getCachedTaskNote(taskID, generation);
+			if (prefetched !== undefined) {
+				if (this.taskDraft?.id !== taskID) return;
+				this.taskDraft.note = prefetched;
+				if (this.originalTask) this.originalTask.note = prefetched;
+				return;
+			}
+		}
 		const result = await loadTaskNote(taskID, this.text.task.noteLoadError);
 		if (result.status === 'loaded') setCachedTaskNote(taskID, result.note, generation);
 		if (this.taskDraft?.id !== taskID) return;

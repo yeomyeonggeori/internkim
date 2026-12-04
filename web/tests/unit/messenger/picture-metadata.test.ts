@@ -53,6 +53,35 @@ describe('what a picture carries to the messenger', () => {
 		expect([...withoutPictureMetadata(encoded, 'image/png')]).toEqual([...pngSignature, ...header, ...pixels, ...end]);
 	});
 
+	test('a WebP loses EXIF, XMP, and ICCP chunks, clears VP8X metadata flags, and updates RIFF size', () => {
+		const u32le = (value: number): number[] => [value & 0xff, (value >> 8) & 0xff, (value >> 16) & 0xff, (value >>> 24) & 0xff];
+		const riffChunk = (id: string, data: number[]): number[] => [
+			...ascii(id),
+			...u32le(data.length),
+			...data,
+			...(data.length % 2 === 1 ? [0] : [])
+		];
+		const webpContainer = (chunks: number[][]): number[] => {
+			const payload = chunks.flat();
+			return [...ascii('RIFF'), ...u32le(4 + payload.length), ...ascii('WEBP'), ...payload];
+		};
+
+		const vp8xWithMeta = riffChunk('VP8X', [0x10 | 0x20 | 0x08 | 0x04, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+		const vp8xClean = riffChunk('VP8X', [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+		const vp8Frame = riffChunk('VP8 ', [0xaa, 0xbb, 0xcc]);
+		const encoded = new Uint8Array(
+			webpContainer([
+				vp8xWithMeta,
+				riffChunk('ICCP', [1, 2, 3]),
+				vp8Frame,
+				riffChunk('EXIF', [4, 5]),
+				riffChunk('XMP ', [6, 7, 8, 9])
+			])
+		);
+
+		expect([...withoutPictureMetadata(encoded, 'image/webp')]).toEqual(webpContainer([vp8xClean, vp8Frame]));
+	});
+
 	test('bytes that are not the named picture are passed through untouched', () => {
 		const notAJpeg = new Uint8Array([1, 2, 3, 4, 5]);
 		expect(withoutPictureMetadata(notAJpeg, 'image/jpeg')).toBe(notAJpeg);
