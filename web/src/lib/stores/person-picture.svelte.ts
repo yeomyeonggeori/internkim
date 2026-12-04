@@ -5,6 +5,12 @@ import { accountsHeldBy, fetchMessengerDirectory, type MessengerDirectory } from
 import { assetBucket, readableAddresses } from '$lib/messenger/kept-attachment';
 import { messengerCacheKey, onMessengerCacheReset } from '$lib/messenger/cache-scope';
 import {
+	canonicalPersonSeed,
+	createAvatarIdentityIndex,
+	type AvatarIdentityDirectory,
+	type AvatarIdentityIndex
+} from '$lib/person-avatar-seed';
+import {
 	freshSignedURLOf,
 	keptPictureOf,
 	readKeptPictures,
@@ -32,6 +38,8 @@ class PersonPictureStore {
 	private readableOfExternal = $state<Map<string, string>>(new Map());
 	private urlOfEmail = $state<Map<string, string>>(new Map());
 	private resolved = $state<MessengerDirectory | null>(null);
+	private cachedIdentitySource: AvatarIdentityDirectory | null = null;
+	private cachedIdentityIndex: AvatarIdentityIndex | null = null;
 	private avatarURLOfExternal = new Map<string, string>();
 	private asked = new Set<string>();
 	private directory: Promise<MessengerDirectory | null> | null = null;
@@ -49,6 +57,8 @@ class PersonPictureStore {
 			this.readableOfExternal = new Map();
 			this.urlOfEmail = new Map();
 			this.resolved = null;
+			this.cachedIdentitySource = null;
+			this.cachedIdentityIndex = null;
 			this.avatarURLOfExternal.clear();
 			this.asked.clear();
 			this.directory = null;
@@ -73,6 +83,15 @@ class PersonPictureStore {
 
 	pictureOfExternal(externalID: string): string {
 		return this.readableOfExternal.get(externalID) ?? '';
+	}
+
+	seedOf(person: PersonIdentity): string {
+		const source = this.resolved ?? this.keptAccounts;
+		if (source !== this.cachedIdentitySource) {
+			this.cachedIdentitySource = source;
+			this.cachedIdentityIndex = createAvatarIdentityIndex(source);
+		}
+		return canonicalPersonSeed(person, this.cachedIdentityIndex);
 	}
 
 	get isRestoring(): boolean {

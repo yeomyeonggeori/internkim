@@ -28,9 +28,9 @@
 		class?: string;
 	} = $props();
 
-	const avatarSeed = $derived(personAvatarSeed(email, seed, name));
-	const avatarLabel = $derived(displayPersonName(name) || email || 'Person');
 	const identity = $derived({ memberID, email, externalID });
+	const avatarSeed = $derived(personAvatarSeed(email, personPicture.seedOf(identity) || seed, name));
+	const avatarLabel = $derived(displayPersonName(name) || email || 'Person');
 	const drawn = $derived(personPicture.pictureOf(identity) || image);
 	let failedPicture = $state('');
 	const showsGradient = $derived(!personPicture.isRestoring && (!drawn || failedPicture === drawn));

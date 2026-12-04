@@ -53,6 +53,7 @@
 				<PersonAvatar
 					class="size-6"
 					name={row.label}
+					memberID={row.person?.memberID ?? ''}
 					externalID={row.person?.externalID ?? ''}
 					image={row.person?.avatarURL ?? ''}
 				/>
