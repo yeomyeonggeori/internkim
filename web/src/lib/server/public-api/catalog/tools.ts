@@ -1344,10 +1344,10 @@ export enum WorkspaceAttendanceKind {
 }
 
 const attendanceDayDescription = 'The day it happened, as yyyy-mm-dd in the company time zone.';
-const attendanceTimeDescription = 'The time of day it happened, as 24-hour HH:MM in the company time zone.';
+const attendanceTimeDescription = 'The time of day it happened, as 24-hour HH:MM:SS in the company time zone. HH:MM is the start of that minute.';
 
 const attendanceHintSchema = z.string().min(1).max(256).describe(
-  'Identifies the attendance record: its exact event ID, or the line attendance_list shows for that row, written as it appeared there (name · kind · yyyy-mm-dd HH:MM). Resolved server-side; if it does not uniquely resolve, the call fails with a candidates list to retry against.',
+  'Identifies the attendance record: its exact event ID, or the line attendance_list shows for that row, written as it appeared there (name · kind · yyyy-mm-dd HH:MM:SS). Resolved server-side; if it does not uniquely resolve, the call fails with a candidates list to retry against.',
 );
 
 const attendanceReasonSchema = z.string();
@@ -2137,7 +2137,7 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_attendance',
     policyResource: 'tool:attendance_list',
-    description: "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM, both in the company time zone. Without from and to it covers the last thirty days. Each page is the newest records not yet shown, listed oldest first, and nextCursor reaches the older ones: while it is present, the records shown are not all the window holds. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
+    description: "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM:SS, both in the company time zone. Without from and to it covers the last thirty days. Each page is the newest records not yet shown, listed oldest first, and nextCursor reaches the older ones: while it is present, the records shown are not all the window holds. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
     version: '4',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: attendanceListInputSchema,
@@ -2150,7 +2150,7 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_attendance',
     policyResource: 'tool:attendance_changes_page_get',
-    description: "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM, both in the company time zone. Without from and to it covers the last thirty days. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
+    description: "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM:SS, both in the company time zone. Without from and to it covers the last thirty days. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
     version: '1',
     modelVisibility: CapabilityModelVisibility.Hidden,
     estimatedLatency: CapabilityEstimatedLatency.Low,
