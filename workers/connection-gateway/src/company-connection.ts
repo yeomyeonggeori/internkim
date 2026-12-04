@@ -1,6 +1,7 @@
 import { AskedCalls } from './asked-calls';
 import { WorkQueue } from './work-queue';
 import { MediaReads, type MediaRequest } from './media-reads';
+import { hasHostGoneSilent } from './host-liveness';
 import {
 	CallLedger,
 	WaitingCalls,
@@ -560,10 +561,26 @@ export class CompanyConnectionObject {
 
 	private async onServerClose(socket: WebSocket, attachment: HostAttachment): Promise<void> {
 		if (attachment.isRetired) return;
+		this.retireHost(socket, attachment, 'the company computer went away');
+		await this.announceHostGone(this.seenAtOf(socket, attachment));
+	}
+
+	private retireSilentHost(socket: WebSocket, attachment: HostAttachment): void {
+		const reason = 'the company computer stopped answering';
+		const seenAt = this.seenAtOf(socket, attachment);
+		this.retireHost(socket, attachment, reason);
+		this.closeQuietly(socket, streamCloseCode.hostGone, reason);
+		void this.announceHostGone(seenAt);
+	}
+
+	private retireHost(socket: WebSocket, attachment: HostAttachment, reason: string): void {
 		socket.serializeAttachment({ ...attachment, isRetired: true });
-		this.closeEveryStream(streamCloseCode.hostGone, 'the company computer went away');
-		this.mediaReads.failEverything('the company computer went away');
-		await this.state.storage.put(serverSeenAtStorageKey, this.seenAtOf(socket, attachment));
+		this.closeEveryStream(streamCloseCode.hostGone, reason);
+		this.mediaReads.failEverything(reason);
+	}
+
+	private async announceHostGone(seenAt: number): Promise<void> {
+		await this.state.storage.put(serverSeenAtStorageKey, seenAt);
 		this.deliver(JSON.stringify(await this.presence()));
 	}
 
@@ -580,7 +597,9 @@ export class CompanyConnectionObject {
 	private currentHost(): WebSocket | null {
 		for (const socket of this.state.getWebSockets(hostTag)) {
 			const attachment = socketAttachmentOf(socket);
-			if (attachment?.role === 'host' && !attachment.isRetired) return socket;
+			if (attachment?.role !== 'host' || attachment.isRetired) continue;
+			if (!hasHostGoneSilent(this.seenAtOf(socket, attachment), Date.now())) return socket;
+			this.retireSilentHost(socket, attachment);
 		}
 		return null;
 	}

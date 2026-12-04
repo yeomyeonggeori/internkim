@@ -12,12 +12,13 @@ import {
 	messengerMediaStreamCapability,
 	parseGatewayMediaMessage,
 	parseStreamMessage,
+	hostPingEveryMilliseconds,
 	pingFrame
 } from '../../workers/connection-gateway/src/host-protocol';
 
 const firstRetryMilliseconds = 500;
 const longestRetryMilliseconds = 30_000;
-export const pingEveryMilliseconds = 20_000;
+export const pingEveryMilliseconds = hostPingEveryMilliseconds;
 export const silenceBeforeRedialMilliseconds = 50_000;
 
 export function retryDelayMilliseconds(consecutiveFailures: number, random?: () => number): number {
