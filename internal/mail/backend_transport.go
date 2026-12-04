@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-message/charset"
 	messagemail "github.com/emersion/go-message/mail"
@@ -129,19 +128,7 @@ func (backend StandardBackend) appendSentMessage(account Account, messageDocumen
 		return errorValue
 	}
 	defer closeIMAPClient(imapClient)
-	appendCommand := imapClient.Append(account.SentMailbox, int64(len(messageDocument)), &imap.AppendOptions{
-		Flags: []imap.Flag{imap.FlagSeen},
-		Time:  time.Now(),
-	})
-	if _, errorValue := appendCommand.Write(messageDocument); errorValue != nil {
-		_ = appendCommand.Close()
-		return errorValue
-	}
-	if errorValue := appendCommand.Close(); errorValue != nil {
-		return errorValue
-	}
-	_, errorValue = appendCommand.Wait()
-	return errorValue
+	return appendSentMessageWithClient(imapClient, account.SentMailbox, messageDocument)
 }
 
 func closeIMAPClient(client *imapclient.Client) {

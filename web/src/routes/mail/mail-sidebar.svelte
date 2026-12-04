@@ -7,6 +7,7 @@
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import { createIntentPrefetch } from '$lib/ux';
 	import { mailboxUnreadCount, mailboxUnreadCountText } from './mail-page-utils';
 	import type { MailAccount, Mailbox } from './mail-types';
 	import type { mailText } from './text';
@@ -21,9 +22,25 @@
 		text: PageText<typeof mailText>;
 		openSettings: () => void;
 		selectMailbox: (mailboxName: string) => void;
+		prefetchMailbox?: (mailboxName: string) => void;
 	};
 
-	let { account, mailboxes, selectedMailbox, hasLoadedAccount, isLoadingMailboxes, text, openSettings, selectMailbox }: Props = $props();
+	let {
+		account,
+		mailboxes,
+		selectedMailbox,
+		hasLoadedAccount,
+		isLoadingMailboxes,
+		text,
+		openSettings,
+		selectMailbox,
+		prefetchMailbox
+	}: Props = $props();
+
+	const mailboxPrefetcher = createIntentPrefetch<string>((mailboxName) => {
+		if (!hasLoadedAccount || !account.isConfigured || mailboxName === selectedMailbox) return;
+		prefetchMailbox?.(mailboxName);
+	});
 
 	function accountText() {
 		if (!hasLoadedAccount) return text.checkingMail;
@@ -75,6 +92,10 @@
 								isActive={mailbox.name === selectedMailbox}
 								tooltipContent={mailboxLabel(mailbox)}
 								aria-disabled={!hasLoadedAccount || !account.isConfigured}
+								onpointerenter={() => mailboxPrefetcher.schedule(mailbox.name)}
+								onpointerleave={() => mailboxPrefetcher.cancel()}
+								onfocusin={() => mailboxPrefetcher.immediate(mailbox.name)}
+								ontouchstart={() => mailboxPrefetcher.immediate(mailbox.name)}
 								onclick={() => selectMailbox(mailbox.name)}
 							>
 								<Icon />

@@ -12,6 +12,7 @@ import {
 	mailMessageListResponses,
 	messageKey,
 	messagePageCacheKey,
+	prefetchMailboxPage,
 	resetMailPageMessageActionTestState,
 	selectMailPageMailbox,
 	type MailMessageListResult
@@ -146,5 +147,21 @@ describe('mail page message list cache actions', () => {
 
 		expect(fetchMailMessagesCallCount).toBe(1);
 		expect(controller.messages).toEqual([refreshedMessage]);
+	});
+
+	test('coalesces an in-flight mailbox hover prefetch when the mailbox is selected', async () => {
+		const controller = createController({ messages: [inboxMessage], selectedMessage: inboxMessage });
+		const response = createDeferred<MailMessageListResult>();
+		mailMessageListResponses.push(response.promise);
+
+		prefetchMailboxPage(controller, mailText.ko, 'Archive');
+		const selecting = selectMailPageMailbox(controller, mailText.ko, 'Archive');
+
+		expect(fetchMailMessagesCallCount).toBe(1);
+		response.resolve({ messages: [archiveMessage], nextCursor: '' });
+		await selecting;
+
+		expect(fetchMailMessagesCallCount).toBe(1);
+		expect(controller.messages).toEqual([archiveMessage]);
 	});
 });

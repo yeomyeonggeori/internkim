@@ -10,6 +10,7 @@ import {
 	normalizeMailMessagePageCacheActorEmail
 } from './mail-message-page-cache';
 import type { MailMessagePageCacheEntry, MailPageControllerState, MailPageText } from './mail-page-controller-types';
+import type { Mailbox, MailMessage } from './mail-types';
 import { loadMessageDetail } from './mail-page-message-detail-actions';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 
@@ -18,13 +19,91 @@ type MailMessagePageLoadOptions = {
 	pageIndex?: number;
 };
 
+type MailMessageListFetchResult = {
+	messages: MailMessage[];
+	nextCursor: string;
+};
+
+const inFlightMailboxLists = new Map<string, Promise<Mailbox[]>>();
+const inFlightMessagePages = new Map<string, Promise<MailMessageListFetchResult>>();
+
+function messagePageFlightKey(actorEmail: string, mailbox: string, searchText: string, pageIndex: number, cursor: string) {
+	return `${mailMessagePageCacheKey(actorEmail, mailbox, searchText, pageIndex)}\u0000${cursor}`;
+}
+
+export function resetInFlightMailListRequests(): void {
+	inFlightMailboxLists.clear();
+	inFlightMessagePages.clear();
+}
+
+export async function fetchMailboxesDeduped(actorEmail: string, errors: { fallback: string; serviceUnavailable: string }): Promise<Mailbox[]> {
+	const key = normalizeMailMessagePageCacheActorEmail(actorEmail);
+	const existing = inFlightMailboxLists.get(key);
+	if (existing) return existing;
+	const request = fetchMailboxes(errors).finally(() => {
+		if (inFlightMailboxLists.get(key) === request) inFlightMailboxLists.delete(key);
+	});
+	inFlightMailboxLists.set(key, request);
+	return request;
+}
+
+export async function fetchMessagePageDeduped(
+	actorEmail: string,
+	mailbox: string,
+	searchText: string,
+	pageIndex: number,
+	cursor: string,
+	errors: { fallback: string; serviceUnavailable: string }
+): Promise<MailMessageListFetchResult> {
+	const flightKey = messagePageFlightKey(actorEmail, mailbox, searchText, pageIndex, cursor);
+	const existing = inFlightMessagePages.get(flightKey);
+	if (existing) return existing;
+	const query = new URLSearchParams({ mailbox, limit: String(mailMessagePageSize) });
+	if (searchText) query.set('query', searchText);
+	if (cursor) query.set('cursor', cursor);
+	const request = fetchMailMessages(query, errors).finally(() => {
+		if (inFlightMessagePages.get(flightKey) === request) inFlightMessagePages.delete(flightKey);
+	});
+	inFlightMessagePages.set(flightKey, request);
+	return request;
+}
+
 export async function loadPageMailboxes(controller: MailPageControllerState, text: MailPageText) {
 	controller.isLoadingMailboxes = true;
 	try {
-		controller.mailboxes = await fetchMailboxes(controller.mailErrors(text.errors.loadMailboxes));
+		controller.mailboxes = await fetchMailboxesDeduped(
+			controller.mailActorEmail(),
+			controller.mailErrors(text.errors.loadMailboxes)
+		);
+		controller.onCacheUpdated?.();
 	} finally {
 		controller.isLoadingMailboxes = false;
 	}
+}
+
+export function prefetchMailboxPage(controller: MailPageControllerState, text: MailPageText, mailboxName: string): void {
+	if (!controller.account.isConfigured || !mailboxName || controller.selectedMailbox === mailboxName) return;
+	const actorEmail = controller.mailActorEmail();
+	const cacheKey = mailMessagePageCacheKey(actorEmail, mailboxName, '', 0);
+	const cachedPage = controller.messageListCache.get(cacheKey);
+	if (cachedPage && isFreshMessagePage(cachedPage)) return;
+	const normalizedActor = normalizeMailMessagePageCacheActorEmail(actorEmail);
+	void fetchMessagePageDeduped(actorEmail, mailboxName, '', 0, '', controller.mailErrors(text.errors.loadMessages))
+		.then((result) => {
+			if (normalizeMailMessagePageCacheActorEmail(controller.mailActorEmail()) !== normalizedActor) return;
+			const page = createMailMessagePageCacheEntry({
+				actorEmail,
+				mailbox: mailboxName,
+				searchText: '',
+				pageIndex: 0,
+				cursor: '',
+				messages: result.messages ?? [],
+				nextCursor: result.nextCursor ?? ''
+			});
+			controller.messageListCache.set(cacheKey, page);
+			controller.onCacheUpdated?.();
+		})
+		.catch(() => {});
 }
 
 export async function loadMessagesPage(controller: MailPageControllerState, text: MailPageText, loadOptions: boolean | MailMessagePageLoadOptions = { mode: 'force' }) {
@@ -38,19 +117,23 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 	const cachedPage = controller.messageListCache.get(cacheKey);
 	if (options.mode === 'cache-first' && cachedPage) {
 		const isFreshPage = isFreshMessagePage(cachedPage);
-		await applyMessagePage(controller, text, cachedPage, isFreshPage);
+		applyMessagePage(controller, text, cachedPage);
 		if (isFreshPage) return;
 	}
 	const cursor = mailMessagePageCursor(controller.messageListCache, actorEmail, mailbox, searchText, pageIndex, cachedPage);
 	if (pageIndex > 0 && !cursor) return;
 	const requestID = nextMessageListRequestID(controller);
 	prepareMessagePageLoading(controller, mailbox, searchText, pageIndex, cachedPage);
-	const query = new URLSearchParams({ mailbox, limit: String(mailMessagePageSize) });
-	if (searchText) query.set('query', searchText);
-	if (cursor) query.set('cursor', cursor);
 	controller.errorMessage = '';
 	try {
-		const result = await fetchMailMessages(query, controller.mailErrors(text.errors.loadMessages));
+		const result = await fetchMessagePageDeduped(
+			actorEmail,
+			mailbox,
+			searchText,
+			pageIndex,
+			cursor,
+			controller.mailErrors(text.errors.loadMessages)
+		);
 		if (!isCurrentMessageListRequest(controller, requestID, actorEmail, mailbox, searchText, pageIndex)) return;
 		const page = createMailMessagePageCacheEntry({
 			actorEmail,
@@ -62,7 +145,8 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 			nextCursor: result.nextCursor ?? ''
 		});
 		controller.messageListCache.set(cacheKey, page);
-		await applyMessagePage(controller, text, page, true);
+		applyMessagePage(controller, text, page);
+		controller.onCacheUpdated?.();
 	} catch (error) {
 		if (!isCurrentMessageListRequest(controller, requestID, actorEmail, mailbox, searchText, pageIndex)) return;
 		if (isMailAccessDenied(error)) {
@@ -132,7 +216,7 @@ function isCurrentVisiblePage(controller: MailPageControllerState, mailbox: stri
 	return controller.messages.every((message) => message.mailbox === mailbox);
 }
 
-async function applyMessagePage(controller: MailPageControllerState, text: MailPageText, page: MailMessagePageCacheEntry, shouldAwaitDetail: boolean) {
+function applyMessagePage(controller: MailPageControllerState, text: MailPageText, page: MailMessagePageCacheEntry) {
 	controller.activeSearchText = page.searchText;
 	controller.messagePageIndex = page.pageIndex;
 	controller.nextCursor = page.nextCursor;
@@ -149,6 +233,5 @@ async function applyMessagePage(controller: MailPageControllerState, text: MailP
 	controller.errorMessage = '';
 	controller.isLoadingMessages = false;
 	if (!controller.selectedMessage) return;
-	const loadSelectedMessage = loadMessageDetail(controller, text, controller.selectedMessage);
-	if (shouldAwaitDetail) await loadSelectedMessage;
+	void loadMessageDetail(controller, text, controller.selectedMessage);
 }

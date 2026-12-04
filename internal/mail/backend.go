@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
 )
 
 type Backend interface {
@@ -41,15 +43,7 @@ func (backend StandardBackend) ListMailboxes(ctx context.Context, account Accoun
 		return nil, errorValue
 	}
 	defer closeIMAPClient(imapClient)
-	listData, errorValue := collectMailboxListData(ctx, imapClient)
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	mailboxes := MailboxResponsesFromListData(listData)
-	sort.SliceStable(mailboxes, func(firstIndex int, secondIndex int) bool {
-		return MailboxSortKey(mailboxes[firstIndex].Name) < MailboxSortKey(mailboxes[secondIndex].Name)
-	})
-	return mailboxes, nil
+	return listMailboxesWithClient(ctx, imapClient)
 }
 
 func (backend StandardBackend) ListMessages(ctx context.Context, account Account, input MessageListRequest) (MessageListResponse, error) {
@@ -58,44 +52,7 @@ func (backend StandardBackend) ListMessages(ctx context.Context, account Account
 		return MessageListResponse{}, errorValue
 	}
 	defer closeIMAPClient(imapClient)
-	selectedMailbox, errorValue := imapClient.Select(input.Mailbox, &imap.SelectOptions{ReadOnly: true}).Wait()
-	if errorValue != nil {
-		return MessageListResponse{}, errorValue
-	}
-	pageUIDs, errorValue := messageListUIDs(imapClient, selectedMailbox, input)
-	if errorValue != nil {
-		return MessageListResponse{}, errorValue
-	}
-	visibleUIDs, hasMoreMessages := VisibleMessageUIDs(pageUIDs, input.Limit)
-	if len(visibleUIDs) == 0 {
-		return MessageListResponse{Messages: []MessageResponse{}}, nil
-	}
-	fetchOptions := &imap.FetchOptions{
-		UID:          true,
-		Envelope:     true,
-		Flags:        true,
-		InternalDate: true,
-	}
-	messages, errorValue := imapClient.Fetch(imap.UIDSetNum(visibleUIDs...), fetchOptions).Collect()
-	if errorValue != nil {
-		return MessageListResponse{}, errorValue
-	}
-	responses := make([]MessageResponse, 0, len(messages))
-	for _, message := range messages {
-		response := messageResponseFromBuffer(input.Mailbox, message, nil)
-		if response.UID != 0 {
-			responses = append(responses, response)
-		}
-	}
-	sort.SliceStable(responses, func(firstIndex int, secondIndex int) bool {
-		return responses[firstIndex].UID > responses[secondIndex].UID
-	})
-	return MessageListResponse{
-		Messages:    responses,
-		NextCursor:  NextMessageCursor(input, visibleUIDs, hasMoreMessages),
-		UIDNext:     uint32(selectedMailbox.UIDNext),
-		UIDValidity: uint32(selectedMailbox.UIDValidity),
-	}, nil
+	return listMessagesWithClient(imapClient, input)
 }
 
 func (backend StandardBackend) ReadMessage(ctx context.Context, account Account, mailbox string, uid uint32) (MessageDetailResponse, error) {
@@ -104,24 +61,7 @@ func (backend StandardBackend) ReadMessage(ctx context.Context, account Account,
 		return MessageDetailResponse{}, errorValue
 	}
 	defer closeIMAPClient(imapClient)
-	if _, errorValue := imapClient.Select(mailbox, &imap.SelectOptions{ReadOnly: true}).Wait(); errorValue != nil {
-		return MessageDetailResponse{}, errorValue
-	}
-	bodySection := &imap.FetchItemBodySection{Peek: true}
-	messages, errorValue := imapClient.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
-		UID:          true,
-		Envelope:     true,
-		Flags:        true,
-		InternalDate: true,
-		BodySection:  []*imap.FetchItemBodySection{bodySection},
-	}).Collect()
-	if errorValue != nil {
-		return MessageDetailResponse{}, errorValue
-	}
-	if len(messages) == 0 {
-		return MessageDetailResponse{}, errors.New("message not found")
-	}
-	return messageDetailFromBuffer(mailbox, messages[0], bodySection), nil
+	return readMessageWithClient(imapClient, mailbox, uid)
 }
 
 func (backend StandardBackend) SendMessage(ctx context.Context, account Account, input MessageSendRequest) (SendResult, error) {
@@ -150,11 +90,7 @@ func (backend StandardBackend) MoveMessage(ctx context.Context, account Account,
 		return errorValue
 	}
 	defer closeIMAPClient(imapClient)
-	if _, errorValue := imapClient.Select(mailbox, nil).Wait(); errorValue != nil {
-		return errorValue
-	}
-	_, errorValue = imapClient.Move(imap.UIDSetNum(imap.UID(uid)), targetMailbox).Wait()
-	return errorValue
+	return moveMessageWithClient(imapClient, mailbox, uid, targetMailbox)
 }
 
 func (backend StandardBackend) MarkMessage(ctx context.Context, account Account, mailbox string, uid uint32, input MessageMarkRequest) error {
@@ -163,6 +99,120 @@ func (backend StandardBackend) MarkMessage(ctx context.Context, account Account,
 		return errorValue
 	}
 	defer closeIMAPClient(imapClient)
+	return markMessageWithClient(imapClient, mailbox, uid, input)
+}
+
+func listMailboxesWithClient(ctx context.Context, imapClient *imapclient.Client) ([]MailboxResponse, error) {
+	listData, errorValue := collectMailboxListData(ctx, imapClient)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	mailboxes := MailboxResponsesFromListData(listData)
+	sort.SliceStable(mailboxes, func(firstIndex int, secondIndex int) bool {
+		return MailboxSortKey(mailboxes[firstIndex].Name) < MailboxSortKey(mailboxes[secondIndex].Name)
+	})
+	return mailboxes, nil
+}
+
+func listMessagesWithClient(imapClient *imapclient.Client, input MessageListRequest) (MessageListResponse, error) {
+	selectedMailbox, errorValue := imapClient.Select(input.Mailbox, &imap.SelectOptions{ReadOnly: true}).Wait()
+	if errorValue != nil {
+		return MessageListResponse{}, errorValue
+	}
+	if selectedMailbox == nil || selectedMailbox.NumMessages == 0 || input.BeforeUID == 1 {
+		response := MessageListResponse{Messages: []MessageResponse{}}
+		if selectedMailbox != nil {
+			response.UIDNext = uint32(selectedMailbox.UIDNext)
+			response.UIDValidity = uint32(selectedMailbox.UIDValidity)
+		}
+		return response, nil
+	}
+	fetchOptions := &imap.FetchOptions{
+		UID:          true,
+		Envelope:     true,
+		Flags:        true,
+		InternalDate: true,
+	}
+	var messages []*imapclient.FetchMessageBuffer
+	var hasMoreMessages bool
+	if strings.TrimSpace(input.Query) == "" && input.BeforeUID == 0 {
+		seqSet, hasMore := newestMessageSeqSet(selectedMailbox.NumMessages, input.Limit)
+		hasMoreMessages = hasMore
+		messages, errorValue = imapClient.Fetch(seqSet, fetchOptions).Collect()
+		if errorValue != nil {
+			return MessageListResponse{}, errorValue
+		}
+	} else {
+		pageUIDs, uidError := messageListUIDs(imapClient, selectedMailbox, input)
+		if uidError != nil {
+			return MessageListResponse{}, uidError
+		}
+		var visibleUIDs []imap.UID
+		visibleUIDs, hasMoreMessages = VisibleMessageUIDs(pageUIDs, input.Limit)
+		if len(visibleUIDs) == 0 {
+			return MessageListResponse{
+				Messages:    []MessageResponse{},
+				UIDNext:     uint32(selectedMailbox.UIDNext),
+				UIDValidity: uint32(selectedMailbox.UIDValidity),
+			}, nil
+		}
+		messages, errorValue = imapClient.Fetch(imap.UIDSetNum(visibleUIDs...), fetchOptions).Collect()
+		if errorValue != nil {
+			return MessageListResponse{}, errorValue
+		}
+	}
+	responses := make([]MessageResponse, 0, len(messages))
+	for _, message := range messages {
+		response := messageResponseFromBuffer(input.Mailbox, message, nil)
+		if response.UID != 0 {
+			responses = append(responses, response)
+		}
+	}
+	sort.SliceStable(responses, func(firstIndex int, secondIndex int) bool {
+		return responses[firstIndex].UID > responses[secondIndex].UID
+	})
+	visibleUIDs := make([]imap.UID, 0, len(responses))
+	for _, response := range responses {
+		visibleUIDs = append(visibleUIDs, imap.UID(response.UID))
+	}
+	return MessageListResponse{
+		Messages:    responses,
+		NextCursor:  NextMessageCursor(input, visibleUIDs, hasMoreMessages),
+		UIDNext:     uint32(selectedMailbox.UIDNext),
+		UIDValidity: uint32(selectedMailbox.UIDValidity),
+	}, nil
+}
+
+func readMessageWithClient(imapClient *imapclient.Client, mailbox string, uid uint32) (MessageDetailResponse, error) {
+	if _, errorValue := imapClient.Select(mailbox, &imap.SelectOptions{ReadOnly: true}).Wait(); errorValue != nil {
+		return MessageDetailResponse{}, errorValue
+	}
+	bodySection := &imap.FetchItemBodySection{Peek: true}
+	messages, errorValue := imapClient.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
+		UID:          true,
+		Envelope:     true,
+		Flags:        true,
+		InternalDate: true,
+		BodySection:  []*imap.FetchItemBodySection{bodySection},
+	}).Collect()
+	if errorValue != nil {
+		return MessageDetailResponse{}, errorValue
+	}
+	if len(messages) == 0 {
+		return MessageDetailResponse{}, errors.New("message not found")
+	}
+	return messageDetailFromBuffer(mailbox, messages[0], bodySection), nil
+}
+
+func moveMessageWithClient(imapClient *imapclient.Client, mailbox string, uid uint32, targetMailbox string) error {
+	if _, errorValue := imapClient.Select(mailbox, nil).Wait(); errorValue != nil {
+		return errorValue
+	}
+	_, errorValue := imapClient.Move(imap.UIDSetNum(imap.UID(uid)), targetMailbox).Wait()
+	return errorValue
+}
+
+func markMessageWithClient(imapClient *imapclient.Client, mailbox string, uid uint32, input MessageMarkRequest) error {
 	if _, errorValue := imapClient.Select(mailbox, nil).Wait(); errorValue != nil {
 		return errorValue
 	}
@@ -175,4 +225,20 @@ func (backend StandardBackend) MarkMessage(ctx context.Context, account Account,
 		return storeFlag(imapClient, uid, imap.FlagFlagged, *input.Flagged)
 	}
 	return nil
+}
+
+func appendSentMessageWithClient(imapClient *imapclient.Client, sentMailbox string, messageDocument []byte) error {
+	appendCommand := imapClient.Append(sentMailbox, int64(len(messageDocument)), &imap.AppendOptions{
+		Flags: []imap.Flag{imap.FlagSeen},
+		Time:  time.Now(),
+	})
+	if _, errorValue := appendCommand.Write(messageDocument); errorValue != nil {
+		_ = appendCommand.Close()
+		return errorValue
+	}
+	if errorValue := appendCommand.Close(); errorValue != nil {
+		return errorValue
+	}
+	_, errorValue := appendCommand.Wait()
+	return errorValue
 }

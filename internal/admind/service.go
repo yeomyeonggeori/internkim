@@ -46,6 +46,8 @@ type Service struct {
 	buzzKeySeedValue        string
 	mailBackend             mail.Backend
 	mailPasswords           mail.PasswordOpener
+	mailAccountCacheMutex   sync.Mutex
+	mailAccountCache        map[string]cachedMailAccount
 	companyShareMutex       sync.Mutex
 	companyShareAccessMutex sync.Mutex
 	companyShareAttempts    map[string]companyShareAttempt
@@ -69,8 +71,9 @@ func NewService(configuration Configuration) *Service {
 	configuration = configuration.withDefaults()
 	service := &Service{
 		Configuration:        configuration,
-		mailBackend:          mail.StandardBackend{},
+		mailBackend:          mail.NewPooledBackend(),
 		mailPasswords:        mail.BoxPasswords(blueclawruntime.CompanyHostBoxStatePath),
+		mailAccountCache:     map[string]cachedMailAccount{},
 		companyShareAttempts: map[string]companyShareAttempt{},
 		requestMetrics:       newAdminRequestMetrics(),
 		databaseSchemas:      newAdminDatabaseSchemas(),
@@ -103,6 +106,9 @@ func (service *Service) Run(ctx context.Context) error {
 		defer cancel()
 		_ = server.Shutdown(shutdownContext)
 		_ = socketServer.Shutdown(shutdownContext)
+		if closeable, ok := service.mailBackend.(interface{ Close() }); ok {
+			closeable.Close()
+		}
 	}()
 	service.startBackgroundWork(ctx)
 	errorValue = server.Serve(listener)

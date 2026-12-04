@@ -2,7 +2,7 @@ import type { MailMessagePageCacheEntry } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
 import { mailMessageKey } from './mail-message-utils';
 
-export const mailMessagePageSize = 15;
+export const mailMessagePageSize = 25;
 export const mailMessagePageCacheFreshMilliseconds = 30_000;
 
 export function normalizeMailMessagePageCacheActorEmail(actorEmail: string) {

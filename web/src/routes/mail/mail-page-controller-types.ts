@@ -65,4 +65,5 @@ export type MailPageControllerState = {
 	loadMessages: () => Promise<void>;
 	loadMoreMessages: () => Promise<void>;
 	setUnreadOnly: (isUnreadOnly: boolean) => Promise<void>;
+	onCacheUpdated?: () => void;
 };

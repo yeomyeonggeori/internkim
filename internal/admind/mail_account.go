@@ -2,10 +2,19 @@ package admind
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/centralplane"
 	"github.com/yeomyeonggeori/internkim/internal/mail"
 )
+
+const mailAccountCacheTTL = 15 * time.Second
+
+type cachedMailAccount struct {
+	account   mail.Account
+	expiresAt time.Time
+}
 
 func (service *Service) readMailAccount(ctx context.Context, actorEmail string) (mail.Account, bool, error) {
 	client := service.centralPlane()
@@ -26,6 +35,46 @@ func (service *Service) readMailAccount(ctx context.Context, actorEmail string) 
 	return mail.NormalizeAccount(opened), true, nil
 }
 
+func (service *Service) readConfiguredMailAccountCached(ctx context.Context, actorEmail string) (mail.Account, bool, error) {
+	key := strings.ToLower(strings.TrimSpace(actorEmail))
+	now := time.Now()
+	if key != "" {
+		service.mailAccountCacheMutex.Lock()
+		cached, ok := service.mailAccountCache[key]
+		if ok && now.Before(cached.expiresAt) {
+			service.mailAccountCacheMutex.Unlock()
+			return cached.account, true, nil
+		}
+		service.mailAccountCacheMutex.Unlock()
+	}
+	account, found, errorValue := service.readMailAccount(ctx, actorEmail)
+	if errorValue != nil {
+		return mail.Account{}, false, errorValue
+	}
+	if key != "" && found && account.IsConfigured() {
+		service.mailAccountCacheMutex.Lock()
+		if service.mailAccountCache == nil {
+			service.mailAccountCache = map[string]cachedMailAccount{}
+		}
+		service.mailAccountCache[key] = cachedMailAccount{
+			account:   account,
+			expiresAt: time.Now().Add(mailAccountCacheTTL),
+		}
+		service.mailAccountCacheMutex.Unlock()
+	}
+	return account, found, nil
+}
+
+func (service *Service) evictCachedMailAccount(actorEmail string) {
+	key := strings.ToLower(strings.TrimSpace(actorEmail))
+	if key == "" {
+		return
+	}
+	service.mailAccountCacheMutex.Lock()
+	delete(service.mailAccountCache, key)
+	service.mailAccountCacheMutex.Unlock()
+}
+
 func (service *Service) saveMailAccountRecord(ctx context.Context, account mail.Account) error {
 	client := service.centralPlane()
 	if client == nil {
@@ -35,6 +84,7 @@ func (service *Service) saveMailAccountRecord(ctx context.Context, account mail.
 	if errorValue := client.WriteMailAccount(ctx, account.ActorEmail, recordAccountOf(account)); errorValue != nil {
 		return errorValue
 	}
+	service.evictCachedMailAccount(account.ActorEmail)
 	return service.clearMailCache(ctx, account.ActorEmail)
 }
 

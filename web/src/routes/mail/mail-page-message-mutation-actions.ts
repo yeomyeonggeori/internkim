@@ -134,12 +134,6 @@ export async function setMailMessageRead(controller: MailPageControllerState, te
 		applyMessageReadState(controller, messageKey, previousIsRead);
 		controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, -unseenDelta);
 		controller.errorMessage = error instanceof Error ? error.message : text.errors.updateMessageFlags;
-		return;
-	}
-	try {
-		await loadPageMailboxes(controller, text);
-	} catch (error) {
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMailboxes;
 	}
 }
 

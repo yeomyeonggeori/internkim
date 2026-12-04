@@ -32,6 +32,7 @@ describe('mail page message mutation actions', () => {
 		await Promise.resolve();
 
 		expect(updateMailMessageFlagsCallCount).toBe(1);
+		expect(fetchMailboxesCallCount).toBe(0);
 		expect(controller.messages).toEqual([{ ...unreadMessage, isRead: true }]);
 	});
 

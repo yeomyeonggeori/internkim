@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Spinner } from '$lib/components/ui/spinner';
 	import { Button } from '$lib/components/ui/button';
 	import * as Sidebar from '$lib/components/ui/sidebar';
 	import { Input } from '$lib/components/ui/input';
@@ -72,12 +71,17 @@
 		if (activeSearchText) await searchMessages();
 	}
 
+	let listScrollContainer = $state<HTMLElement | null>(null);
+
 	function autoLoadMoreOnReach(sentinel: HTMLElement) {
-		const observer = new IntersectionObserver((entries) => {
-			if (!entries.some((entry) => entry.isIntersecting)) return;
-			if (!canLoadMoreMessages || isLoadingMessages) return;
-			loadMoreMessages();
-		});
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((entry) => entry.isIntersecting)) return;
+				if (!canLoadMoreMessages || isLoadingMessages) return;
+				loadMoreMessages();
+			},
+			{ root: listScrollContainer, rootMargin: '400px 0px' }
+		);
 		observer.observe(sentinel);
 		return { destroy: () => observer.disconnect() };
 	}
@@ -125,7 +129,7 @@
 		</div>
 	{/if}
 
-	<div class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-4">
+	<div bind:this={listScrollContainer} class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-4">
 		{#if errorMessage}
 			<div role="alert" class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
 				<p class="font-medium">{text.needsAttention}</p>
@@ -157,11 +161,16 @@
 				{/each}
 
 				{#if canLoadMoreMessages}
-					<div use:autoLoadMoreOnReach class="py-2">
-						<Button variant="outline" size="sm" class="w-full" onclick={loadMoreMessages} disabled={isLoadingMessages}>
-							{#if isLoadingMessages}<Spinner />{/if}
-							{isLoadingMessages ? text.loadingMessages : text.loadMoreMessages}
-						</Button>
+					<div use:autoLoadMoreOnReach class="flex flex-col gap-2 py-2">
+						{#if isLoadingMessages}
+							<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col gap-2">
+								{#each [0, 1] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
+							</div>
+						{:else}
+							<Button variant="outline" size="sm" class="w-full" onclick={loadMoreMessages}>
+								{text.loadMoreMessages}
+							</Button>
+						{/if}
 					</div>
 				{/if}
 			</div>
