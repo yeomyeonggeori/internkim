@@ -17,15 +17,13 @@
 		documentFileName,
 		type DataRoomDocument
 	} from '$lib/data-room/browser';
-	import { dataRoomGetResultSchema, companyDocumentListResultSchema } from '$lib/data-room/schemas';
 	import { dataRoomText } from '$lib/data-room/text';
-	import { dataRoomCompanySchema, isEmptyCompany, type DataRoomCompany } from '$lib/data-room/company';
+	import { isEmptyCompany, type DataRoomCompany } from '$lib/data-room/company';
 	import { dataRoomCompanyText } from '$lib/data-room/company-text';
 	import CurrencySwitcher from '$lib/components/currency-switcher.svelte';
 	import CompanyOverview from '$lib/data-room/company-overview.svelte';
 	import CompanyOverviewSkeleton from '$lib/data-room/company-overview-skeleton.svelte';
 	import FolderBreadcrumb from '$lib/data-room/folder-breadcrumb.svelte';
-	import { dataRoomRequest } from '$lib/data-room/guest';
 	import DocumentViewer from '$lib/data-room/document-viewer.svelte';
 	import { previewSourceOf, type ViewerDocument } from '$lib/data-room/viewer';
 	import { downloadFile } from '$lib/files/download';
@@ -39,13 +37,15 @@
 		getCachedSignedURL,
 		getDataRoomSnapshot,
 		setCachedSignedURL,
-		setDataRoomSnapshot
+		setDataRoomSnapshot,
+		type DataRoomRoom
 	} from './data-room-cache';
+	import { fetchDataRoom, fetchDataRoomCompany, fetchDataRoomDocuments } from './data-room-loader';
 
 	const text = createPageText(dataRoomText);
 	const cacheScope = page.data.workspaceScope ?? '';
 	const cachedSnapshot = getDataRoomSnapshot(cacheScope);
-	let room = $state<z.infer<typeof dataRoomGetResultSchema> | null>(cachedSnapshot?.room ?? null);
+	let room = $state<DataRoomRoom | null>(cachedSnapshot?.room ?? null);
 	let documents = $state<DataRoomDocument[]>(cachedSnapshot?.documents ?? []);
 	let company = $state<DataRoomCompany | null>(cachedSnapshot?.company ?? null);
 	let selectedCode = $state('');
@@ -102,12 +102,9 @@
 				return;
 			}
 		}
-		const roomPromise = invokeTool('dataroom_get', {}).then((answer) => dataRoomGetResultSchema.parse(answer));
-		const documentsPromise = invokeTool('company_document_list', {}).then(
-			(answer) => companyDocumentListResultSchema.parse(answer).documents
-		);
-		const companyPromise = dataRoomRequest('/api/v1/data-room/company').then((answer) => {
-			const parsed = dataRoomCompanySchema.parse(answer);
+		const roomPromise = fetchDataRoom();
+		const documentsPromise = fetchDataRoomDocuments();
+		const companyPromise = fetchDataRoomCompany().then((parsed) => {
 			if (generation === loadGeneration) company = parsed;
 			return parsed;
 		});

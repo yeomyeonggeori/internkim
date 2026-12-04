@@ -117,7 +117,6 @@
 							<Item.Media>
 								<PersonAvatar
 									name={entry.sender.name}
-									seed={entry.sender.id || entry.sender.name}
 									image={entry.sender.avatarURL ?? ''}
 									memberID={entry.sender.memberID ?? ''}
 									externalID={entry.sender.externalID ?? ''}

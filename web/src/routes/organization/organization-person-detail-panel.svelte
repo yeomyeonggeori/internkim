@@ -68,7 +68,7 @@
 	<div class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]" data-testid="organization-person-detail-panel">
 		<Item.Root class="px-6 py-5">
 			<Item.Media>
-				<PersonAvatar name={displayPersonName(record.name)} email={record.email} seed={record.memberID} image={record.image ?? ''} class="size-14" />
+				<PersonAvatar name={displayPersonName(record.name)} email={record.email} memberID={record.memberID} image={record.image ?? ''} class="size-14" />
 			</Item.Media>
 			<Item.Content>
 				<Item.Title class="w-full truncate text-lg">{personLabel(record)}</Item.Title>

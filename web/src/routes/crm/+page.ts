@@ -30,7 +30,6 @@ function preloadCRM(email: string): void {
 			if (!rememberedCRMData(email)) rememberCRMData(snapshot);
 			return snapshot;
 		} catch {
-			// Best-effort hover preload; mount-time controller.load handles visible errors.
 			return null;
 		}
 	});

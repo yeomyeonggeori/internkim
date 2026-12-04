@@ -6,8 +6,10 @@ import type { DataRoomDocument } from '$lib/data-room/browser';
 import type { DataRoomCompany } from '$lib/data-room/company';
 import type { dataRoomGetResultSchema } from '$lib/data-room/schemas';
 
+export type DataRoomRoom = z.infer<typeof dataRoomGetResultSchema>;
+
 export type DataRoomSnapshot = {
-	room: z.infer<typeof dataRoomGetResultSchema> | null;
+	room: DataRoomRoom | null;
 	documents: DataRoomDocument[];
 	company: DataRoomCompany | null;
 };
@@ -26,9 +28,9 @@ const snapshotsByScope = createPersistentCache<DataRoomSnapshot>({
 	maxEntries: MAX_SCOPES,
 	ttlMs: 24 * 60 * 60 * 1000,
 	clearOnSignOut: false,
-	validate(raw): DataRoomSnapshot | null {
-		if (!raw || typeof raw !== 'object') return null;
-		const snapshot = raw as Partial<DataRoomSnapshot>;
+	validate(stored): DataRoomSnapshot | null {
+		if (!stored || typeof stored !== 'object') return null;
+		const snapshot = stored as Partial<DataRoomSnapshot>;
 		if (!Array.isArray(snapshot.documents)) return null;
 		return {
 			room: snapshot.room ?? null,

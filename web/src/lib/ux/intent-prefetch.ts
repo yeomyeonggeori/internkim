@@ -1,7 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 
 export type IntentPrefetchOptions = {
-	/** Hover dwell time before firing prefetch, avoiding bursts when sweeping across rows. */
 	delayMs?: number;
 };
 
@@ -19,10 +18,9 @@ export function createIntentPrefetch<Key>(
 	let timer: ReturnType<typeof setTimeout> | null = null;
 
 	function cancel(): void {
-		if (timer !== null) {
-			clearTimeout(timer);
-			timer = null;
-		}
+		if (timer === null) return;
+		clearTimeout(timer);
+		timer = null;
 	}
 
 	function schedule(key: Key): void {
@@ -45,10 +43,6 @@ export function createIntentPrefetch<Key>(
 	return { schedule, immediate, cancel };
 }
 
-/**
- * Svelte 5 attachment that fires a prefetch after a short pointer hover dwell
- * or immediately on focus/touchstart, cancelling cleanly if the pointer leaves.
- */
 export function intentPrefetch(
 	prefetch: () => void,
 	options: IntentPrefetchOptions = {}

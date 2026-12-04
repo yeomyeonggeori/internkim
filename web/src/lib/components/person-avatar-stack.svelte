@@ -35,7 +35,7 @@
 		<PersonAvatar
 			name={displayPersonName(person.name)}
 			email={person.email ?? ''}
-			seed={person.seed ?? person.name}
+			seed={person.seed ?? ''}
 			image={person.image ?? ''}
 			memberID={person.memberID ?? ''}
 			externalID={person.externalID ?? ''}

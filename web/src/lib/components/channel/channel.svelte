@@ -991,7 +991,6 @@
 				people={thread.participants.map((participant) => ({
 					name: participant.name,
 					email: participant.email,
-					seed: participant.email || participant.id || participant.name,
 					image: participant.avatarURL,
 					memberID: participant.memberID,
 					externalID: participant.externalID
@@ -1014,7 +1013,6 @@
 		<PersonAvatar
 			name={sender.name}
 			email={sender.email ?? ''}
-			seed={sender.email || sender.id || sender.name}
 			image={sender.avatarURL ?? ''}
 			memberID={sender.memberID ?? ''}
 			externalID={sender.externalID ?? ''}

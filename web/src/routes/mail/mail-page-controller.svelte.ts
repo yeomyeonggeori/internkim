@@ -97,6 +97,14 @@ function stripMessageBodies(messages: MailMessage[]): MailMessage[] {
 	return messages.slice(0, mailMessagePageSize).map(({ body: _body, bodyHTML: _bodyHTML, ...envelope }) => envelope);
 }
 
+function persistEnvelopeSnapshot(scope: string, snapshot: PersistedMailSnapshot): void {
+	if (!scope || !snapshot.account.isConfigured) return;
+	persistedMailSnapshots.set(scope, {
+		...snapshot,
+		messages: stripMessageBodies(snapshot.messages)
+	});
+}
+
 export function clearMailScopeCache(scope?: string): void {
 	mailCacheGeneration += 1;
 	if (!scope) {
@@ -139,19 +147,9 @@ export function preloadMailScope(scope: string): Promise<void> {
 					messageDetailCache: new Map()
 				};
 				mailCacheByScope.set(scope, cached);
-				if (account.isConfigured) {
-					persistedMailSnapshots.set(scope, {
-						account,
-						mailboxes,
-						selectedMailbox,
-						messages: stripMessageBodies(messages),
-						nextCursor,
-						hasMoreMessages: nextCursor !== ''
-					});
-				}
+				persistEnvelopeSnapshot(scope, cached);
 				return cached;
 			} catch {
-				// Best-effort hover preload; mount-time loadMail handles visible errors.
 				return null;
 			}
 		})
@@ -206,32 +204,30 @@ class MailPageController {
 	) {
 		const cached = cacheScope ? mailCacheByScope.get(cacheScope) : undefined;
 		if (cached) {
-			this.account = cached.account;
-			this.accountDraft = createMailAccountDraft(cached.account);
+			this.applySnapshot(cached);
 			this.hasLoadedAccount = cached.hasLoadedAccount;
-			this.mailboxes = cached.mailboxes;
-			this.selectedMailbox = cached.selectedMailbox;
-			this.messages = cached.messages;
 			this.selectedMessage = cached.selectedMessage;
 			this.activeSearchText = cached.activeSearchText;
 			this.messagePageIndex = cached.messagePageIndex;
-			this.nextCursor = cached.nextCursor;
-			this.hasMoreMessages = cached.hasMoreMessages;
 			this.messageListCache = cached.messageListCache;
 			this.messageDetailCache = cached.messageDetailCache;
 		} else if (cacheScope) {
 			const persisted = persistedMailSnapshots.get(cacheScope);
 			if (persisted) {
-				this.account = persisted.account;
-				this.accountDraft = createMailAccountDraft(persisted.account);
+				this.applySnapshot(persisted);
 				this.hasLoadedAccount = true;
-				this.mailboxes = persisted.mailboxes;
-				this.selectedMailbox = persisted.selectedMailbox;
-				this.messages = persisted.messages;
-				this.nextCursor = persisted.nextCursor;
-				this.hasMoreMessages = persisted.hasMoreMessages;
 			}
 		}
+	}
+
+	private applySnapshot(snapshot: PersistedMailSnapshot): void {
+		this.account = snapshot.account;
+		this.accountDraft = createMailAccountDraft(snapshot.account);
+		this.mailboxes = snapshot.mailboxes;
+		this.selectedMailbox = snapshot.selectedMailbox;
+		this.messages = snapshot.messages;
+		this.nextCursor = snapshot.nextCursor;
+		this.hasMoreMessages = snapshot.hasMoreMessages;
 	}
 
 	pageMailboxes = () => displayedMailboxes(this.account, this.mailboxes, defaultMailboxes(this.text));
@@ -258,12 +254,12 @@ class MailPageController {
 			messageListCache: this.messageListCache,
 			messageDetailCache: this.messageDetailCache
 		});
-		if (this.account.isConfigured && !this.activeSearchText) {
-			persistedMailSnapshots.set(this.cacheScope, {
+		if (!this.activeSearchText) {
+			persistEnvelopeSnapshot(this.cacheScope, {
 				account: this.account,
 				mailboxes: this.mailboxes,
 				selectedMailbox: this.selectedMailbox,
-				messages: stripMessageBodies(this.messages),
+				messages: this.messages,
 				nextCursor: this.nextCursor,
 				hasMoreMessages: this.hasMoreMessages
 			});
@@ -285,13 +281,7 @@ class MailPageController {
 			const inFlight = canReuseInFlightPreload ? mailInFlightPreload.current(this.cacheScope) : undefined;
 			const preloaded = inFlight ? await inFlight : null;
 			if (preloaded) {
-				this.account = preloaded.account;
-				this.accountDraft = createMailAccountDraft(preloaded.account);
-				this.mailboxes = preloaded.mailboxes;
-				this.selectedMailbox = preloaded.selectedMailbox;
-				this.messages = preloaded.messages;
-				this.nextCursor = preloaded.nextCursor;
-				this.hasMoreMessages = preloaded.hasMoreMessages;
+				this.applySnapshot(preloaded);
 			} else {
 				await loadMailBootstrap(this, this.text);
 			}
