@@ -42,7 +42,8 @@ describe('the public read-only MCP resource', () => {
 		const client = await anMCPClient(permission, {}, true);
 		try {
 			const { tools } = await client.listTools();
-			const standard = toolsAModelReachesWith('read');
+			const standard = toolsAModelReachesWith('read').filter((descriptor) => descriptor.name !== 'artifact_review');
+			expect(standard).toHaveLength(50);
 			expect(tools.map((tool) => tool.name)).toEqual(standard.map((tool) => tool.name));
 			expect(client.getServerVersion()?.name).toBe('internkim-read-only');
 			for (const [index, tool] of tools.entries()) {
@@ -59,11 +60,21 @@ describe('the public read-only MCP resource', () => {
 	test('rejects calls outside the published tool set before any workspace operation is dispatched', async () => {
 		const client = await anMCPClient('delete', {}, true);
 		try {
-			for (const name of ['image_generate', 'message_send', 'schedule_create', 'task_delete', aToolOnlyTheAPIReaches()]) {
+			for (const name of ['artifact_review', 'image_generate', 'message_send', 'schedule_create', 'task_delete', aToolOnlyTheAPIReaches()]) {
 				const result = await client.callTool({ name, arguments: {} });
 				expect(result.isError).toBe(true);
 				expect(result.structuredContent).toEqual({ message: `no tool here goes by ${name}` });
 			}
+		} finally {
+			await client.close();
+		}
+	});
+
+	test('keeps screenshot review available on the existing workspace endpoint', async () => {
+		const client = await anMCPClient('read');
+		try {
+			const { tools } = await client.listTools();
+			expect(tools.some((tool) => tool.name === 'artifact_review')).toBe(true);
 		} finally {
 			await client.close();
 		}

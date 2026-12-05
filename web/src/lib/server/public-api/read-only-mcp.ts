@@ -19,7 +19,6 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["channel_list", ["List messenger channels", "Lists channels the requester has joined and open channels they can join, with each channel's exact ID and current name. Results are paginated."]],
 	["web_search", ["Search the public web", "Returns ranked public web results with snippets."]],
 	["web_fetch", ["Read public web pages", "Returns text from up to ten public URLs. Localhost and private network addresses are blocked."]],
-	["artifact_review", ["Review artifact screenshots", "Analyzes existing artifact screenshots against the supplied intent and rubric. Returns structured issues and suggested fixes."]],
 	["company_document_list", ["List company documents", "Lists permitted data room documents newest first with their numbers, counterparties, file paths, summaries, and categories. Filters include category, type, counterparty, and keyword."]],
 	["company_document_search", ["Search company documents", "Ranks permitted company documents against a natural-language query using titles, counterparties, summaries, and document types."]],
 	["company_document_download", ["Get a document download link", "Returns a download URL valid for ten minutes for an existing original or named derivative. Category permissions and the share's download setting control access."]],

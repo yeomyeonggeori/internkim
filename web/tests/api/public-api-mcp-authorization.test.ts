@@ -140,19 +140,19 @@ class RememberingClient implements OAuthClientProvider {
 	}
 }
 
-async function theMemberInTheirBrowser(): Promise<SupabaseClient> {
+async function theMemberInTheirBrowser(email = memberEmail): Promise<SupabaseClient> {
 	const browser = createClient(projectURL, publishableKey, { auth: { persistSession: false } });
-	const signedIn = await browser.auth.signInWithPassword({ email: memberEmail, password: memberPassword });
+	const signedIn = await browser.auth.signInWithPassword({ email, password: memberPassword });
 	expect(signedIn.error).toBeNull();
 	return browser;
 }
 
-async function consentAsTheMember(authorizationAddress: URL): Promise<string> {
+async function consentAsTheMember(authorizationAddress: URL, email = memberEmail): Promise<string> {
 	const toConsent = await fetch(authorizationAddress, { redirect: 'manual' });
 	const consentPage = new URL(toConsent.headers.get('location') ?? '');
 	expect(consentPage.pathname).toBe('/oauth/consent');
 
-	const browser = await theMemberInTheirBrowser();
+	const browser = await theMemberInTheirBrowser(email);
 	const authorizationID = consentPage.searchParams.get('authorization_id') ?? '';
 	const asked = await browser.auth.oauth.getAuthorizationDetails(authorizationID);
 	expect(asked.error).toBeNull();
@@ -181,6 +181,57 @@ async function toolNamesOf(provider: RememberingClient, address = toolServer): P
 	await connected.close();
 	return tools.map((tool) => tool.name);
 }
+
+test('separates two real signed-in companies on ordinary read-only MCP queries', async () => {
+	const otherEmail = `${slug}-other@example.test`;
+	const other = await provisionCompany(record, {
+		name: 'Second MCP Authorization Test', slug: slug + '-other', country: 'KR', locale: 'ko', timezone: 'Asia/Seoul'
+	}, `${slug}-other-admin@example.test`);
+	let otherAccountID = '';
+	try {
+		const memberID = await addMember(record, other.companyID, otherEmail);
+		const auth = await record.auth.admin.createUser({ email: otherEmail, password: memberPassword, email_confirm: true });
+		expect(auth.error).toBeNull();
+		otherAccountID = auth.data.user?.id ?? '';
+		expect(otherAccountID).toBeTruthy();
+		const link = await record.from('member').update({ user_id: otherAccountID, status: 'active' }).eq('id', memberID);
+		expect(link.error).toBeNull();
+		const original = { company_id: companyID, period: '2025', basis: 'reported', value: 17 };
+		const second = { ...original, company_id: other.companyID, value: 83 };
+		const seeded = await record.from('company_metric').insert([
+			{ ...original, metric: 'connectorSharedKey' }, { ...original, metric: 'connectorFirstOnly' },
+			{ ...second, metric: 'connectorSharedKey' }, { ...second, metric: 'connectorSecondOnly' }
+		]);
+		expect(seeded.error).toBeNull();
+		for (const [email, expected, own, foreign] of [
+			[memberEmail, 17, 'connectorFirstOnly', 'connectorSecondOnly'],
+			[otherEmail, 83, 'connectorSecondOnly', 'connectorFirstOnly']
+		] as const) {
+			const provider = new RememberingClient();
+			const first = new Client({ name: 'read-only-qa', version: '1' });
+			const transport = () => new StreamableHTTPClientTransport(readOnlyServer, { authProvider: provider, fetch: reachingThePlane });
+			await expect(first.connect(transport())).rejects.toBeInstanceOf(UnauthorizedError);
+			if (!provider.authorizationAddress) throw new Error('expected an OAuth consent URL');
+			await transport().finishAuth(await consentAsTheMember(provider.authorizationAddress, email));
+			const client = new Client({ name: 'read-only-qa', version: '1' });
+			await client.connect(transport());
+			try {
+				for (const metric of ['connectorSharedKey', own, foreign]) {
+					const reply = await client.callTool({ name: 'company_metric_list', arguments: { metric } });
+					expect(reply.isError).not.toBe(true);
+					expect(reply.structuredContent).toMatchObject({ result: metric === foreign
+						? { count: 0, metrics: [] }
+						: { count: 1, metrics: [expect.objectContaining({ metric, value: expected })] } });
+				}
+			} finally {
+				await client.close();
+			}
+		}
+	} finally {
+		await record.from('company').delete().eq('id', other.companyID);
+		if (otherAccountID) await record.auth.admin.deleteUser(otherAccountID);
+	}
+}, networkHookTimeout);
 
 describe('an MCP client with no credential', () => {
 	test('is challenged toward the metadata that names where to sign in', async () => {

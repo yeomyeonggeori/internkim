@@ -99,9 +99,11 @@ claude mcp login internkim
 
 For a read-only connection, use `https://api.intern.kim/v1/mcp/read-only` as
 the server URL and choose **Read** on the consent screen. This endpoint lists
-and runs only the published read tools, even when a personal token has broader
+and runs 50 published read tools, even when a personal token has broader
 permissions. It can read information the member can already access, such as
-company tasks, email, and data room documents. Self-hosted installations serve
+company tasks, email, and data room documents. Files from the data room are
+identified by an accessible document record. This connector accepts no local
+host file paths. Self-hosted installations serve
 the same resource at `/api/v1/mcp/read-only`.
 
 A call without a token answers `401` with
