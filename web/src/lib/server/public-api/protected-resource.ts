@@ -2,7 +2,7 @@ import { isHttpError, json } from '@sveltejs/kit';
 
 export const protectedResourceMetadataPath = '/.well-known/oauth-protected-resource';
 
-const toolServerPaths = new Set(['/v1/mcp', '/api/v1/mcp']);
+const toolServerPaths = new Set(['/v1/mcp', '/api/v1/mcp', '/v1/mcp/read-only', '/api/v1/mcp/read-only']);
 
 export type ProtectedResourceMetadata = {
 	resource: string;
@@ -25,7 +25,7 @@ export function protectedResourceMetadataOf(resource: URL, projectURL: string): 
 		resource: `${resource.origin}${resource.pathname}`,
 		authorization_servers: [authorizationServerOf(projectURL)],
 		bearer_methods_supported: ['header'],
-		resource_name: 'InternKim',
+		resource_name: resource.pathname.endsWith('/read-only') ? 'InternKim Read-only' : 'InternKim',
 		resource_documentation: 'https://docs.intern.kim/docs/api'
 	};
 }

@@ -92,6 +92,13 @@ claude mcp add --transport http internkim https://api.intern.kim/v1/mcp
 claude mcp login internkim
 ```
 
+읽기 전용으로 연결하려면 서버 주소에 `https://api.intern.kim/v1/mcp/read-only`를
+입력하고 동의 화면에서 **읽기**를 선택하세요. 이 주소는 더 넓은 권한을 가진 개인
+토큰으로 연결해도 공개된 조회 도구 50개만 제공하고 실행합니다. 구성원 본인이 열람할 수
+있는 업무, 이메일, 데이터룸 문서 등을 조회할 수 있습니다. 데이터룸 파일은 조회 권한이
+있는 문서의 식별자로 가져옵니다. 자체 호스팅 환경의 주소는
+`/api/v1/mcp/read-only`입니다.
+
 토큰 없이 부르면 `401`과 함께
 `WWW-Authenticate: Bearer resource_metadata="https://api.intern.kim/.well-known/oauth-protected-resource/v1/mcp"`를
 답합니다. 그 문서가 플레인의 Supabase Auth를 authorization server로 지목합니다.

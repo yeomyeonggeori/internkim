@@ -11,6 +11,7 @@ import type { Environment } from '$lib/server/agent-request';
 import { theAppAddressAnswering } from '$lib/server/company-host-redirect';
 import type { ToolPlace } from '$lib/server/public-api/record/company';
 import { filesAnsweredBy, type AnsweredFile } from '$lib/server/public-api/record/answered-files';
+import { publicReadOnlyTool } from './read-only-mcp';
 
 export { capabilityDescriptorMetaKey as descriptorMetaKey } from './catalog/protocol';
 
@@ -23,6 +24,12 @@ const serverInstructions =
 export function toolsOfferedTo(member: CallingMember): Tool[] {
 	return toolsAModelReachesWith(member.permission).map(mcpToolOf);
 }
+
+const readOnlyTools = toolsAModelReachesWith('read').flatMap((descriptor) => {
+	const tool = publicReadOnlyTool(mcpToolOf(descriptor));
+	return tool ? [tool] : [];
+});
+const readOnlyToolNames = new Set(readOnlyTools.map((tool) => tool.name));
 
 export function annotationsOf(descriptor: ToolDescriptor): ToolAnnotations {
 	return {
@@ -69,19 +76,23 @@ function keepsAnsweredFiles(meta: Record<string, unknown> | undefined): boolean 
 	return meta?.[capabilityAnsweredFilesMetaKey] === 'kept';
 }
 
-function companyToolServer(place: ToolPlace, member: CallingMember): Server {
+function companyToolServer(place: ToolPlace, member: CallingMember, readOnly: boolean): Server {
 	const server = new Server(
-		{ name: 'internkim', version: '1' },
-		{ capabilities: { tools: {} }, instructions: serverInstructions }
+		{ name: readOnly ? 'internkim-read-only' : 'internkim', version: '1' },
+		{ capabilities: { tools: {} }, instructions: readOnly
+			? "Read-only access to the signed-in member's InternKim workspace and its connected services."
+			: serverInstructions }
 	);
 
-	server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: toolsOfferedTo(member) }));
+	server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: readOnly ? readOnlyTools : toolsOfferedTo(member) }));
 
-	server.setRequestHandler(CallToolRequestSchema, (request) =>
-		answerToolCall(place, member, request.params).catch((failure: unknown) =>
-			toolFailureOf(request.params.name, failure)
-		)
-	);
+	server.setRequestHandler(CallToolRequestSchema, (request) => {
+		if (readOnly && !readOnlyToolNames.has(request.params.name)) {
+			return toolResultOf(404, { message: `no tool here goes by ${request.params.name}` });
+		}
+		return answerToolCall(place, member, request.params).catch((failure: unknown) =>
+			toolFailureOf(request.params.name, failure));
+	});
 
 	return server;
 }
@@ -112,14 +123,15 @@ function toolFailureOf(name: string, failure: unknown): CallToolResult {
 export async function answerMCP(
 	request: Request,
 	environment: Environment,
-	member: CallingMember
+	member: CallingMember,
+	readOnly = false
 ): Promise<Response> {
 	const transport = new WebStandardStreamableHTTPServerTransport({
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true
 	});
 	const appAddress = theAppAddressAnswering(environment, new URL(request.url));
-	const server = companyToolServer({ environment, appAddress }, member);
+	const server = companyToolServer({ environment, appAddress }, readOnly ? { ...member, permission: 'read' } : member, readOnly);
 	await server.connect(transport);
 	try {
 		return await transport.handleRequest(request);

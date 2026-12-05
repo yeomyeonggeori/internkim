@@ -16,6 +16,7 @@ mock.module('$env/dynamic/private', () => ({
 }));
 
 const { POST: reachMCP } = await import('../../src/routes/api/v1/mcp/+server');
+const { POST: reachReadOnlyMCP } = await import('../../src/routes/api/v1/mcp/read-only/+server');
 const { GET: readResourceMetadata } = await import(
 	'../../src/routes/.well-known/oauth-protected-resource/[...resource]/+server'
 );
@@ -28,6 +29,7 @@ const memberEmail = `${slug}-member@example.test`;
 const memberPassword = `${slug}-password`;
 const planeOrigin = 'https://api.example.test';
 const toolServer = new URL(`${planeOrigin}/v1/mcp`);
+const readOnlyServer = new URL(`${toolServer.href}/read-only`);
 
 let companyID = '';
 const registeredClientIDs: string[] = [];
@@ -74,6 +76,9 @@ function reachingThePlane(url: string | URL | Request, options?: RequestInit): P
 	const address = new URL(request.url);
 	if (address.origin !== planeOrigin) return fetch(request);
 	const event = { request, url: address, params: {}, platform: undefined };
+	if (address.pathname === readOnlyServer.pathname && request.method === 'POST') {
+		return answerOfRoute(() => reachReadOnlyMCP(event as unknown as Parameters<typeof reachReadOnlyMCP>[0]));
+	}
 	if (address.pathname === toolServer.pathname && request.method === 'POST') {
 		return answerOfRoute(() => reachMCP(event as unknown as Parameters<typeof reachMCP>[0]));
 	}
@@ -135,19 +140,19 @@ class RememberingClient implements OAuthClientProvider {
 	}
 }
 
-async function theMemberInTheirBrowser(): Promise<SupabaseClient> {
+async function theMemberInTheirBrowser(email = memberEmail): Promise<SupabaseClient> {
 	const browser = createClient(projectURL, publishableKey, { auth: { persistSession: false } });
-	const signedIn = await browser.auth.signInWithPassword({ email: memberEmail, password: memberPassword });
+	const signedIn = await browser.auth.signInWithPassword({ email, password: memberPassword });
 	expect(signedIn.error).toBeNull();
 	return browser;
 }
 
-async function consentAsTheMember(authorizationAddress: URL): Promise<string> {
+async function consentAsTheMember(authorizationAddress: URL, email = memberEmail): Promise<string> {
 	const toConsent = await fetch(authorizationAddress, { redirect: 'manual' });
 	const consentPage = new URL(toConsent.headers.get('location') ?? '');
 	expect(consentPage.pathname).toBe('/oauth/consent');
 
-	const browser = await theMemberInTheirBrowser();
+	const browser = await theMemberInTheirBrowser(email);
 	const authorizationID = consentPage.searchParams.get('authorization_id') ?? '';
 	const asked = await browser.auth.oauth.getAuthorizationDetails(authorizationID);
 	expect(asked.error).toBeNull();
@@ -169,13 +174,64 @@ async function choosePermissionWith(bearer: string, clientID: string, permission
 	return answered.status;
 }
 
-async function toolNamesOf(provider: RememberingClient): Promise<string[]> {
+async function toolNamesOf(provider: RememberingClient, address = toolServer): Promise<string[]> {
 	const connected = new Client({ name: 'mcp-authorization-test', version: '1' });
-	await connected.connect(new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane }));
+	await connected.connect(new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane }));
 	const { tools } = await connected.listTools();
 	await connected.close();
 	return tools.map((tool) => tool.name);
 }
+
+test('separates two real signed-in companies on ordinary read-only MCP queries', async () => {
+	const otherEmail = `${slug}-other@example.test`;
+	const other = await provisionCompany(record, {
+		name: 'Second MCP Authorization Test', slug: slug + '-other', country: 'KR', locale: 'ko', timezone: 'Asia/Seoul'
+	}, `${slug}-other-admin@example.test`);
+	let otherAccountID = '';
+	try {
+		const memberID = await addMember(record, other.companyID, otherEmail);
+		const auth = await record.auth.admin.createUser({ email: otherEmail, password: memberPassword, email_confirm: true });
+		expect(auth.error).toBeNull();
+		otherAccountID = auth.data.user?.id ?? '';
+		expect(otherAccountID).toBeTruthy();
+		const link = await record.from('member').update({ user_id: otherAccountID, status: 'active' }).eq('id', memberID);
+		expect(link.error).toBeNull();
+		const original = { company_id: companyID, period: '2025', basis: 'reported', value: 17 };
+		const second = { ...original, company_id: other.companyID, value: 83 };
+		const seeded = await record.from('company_metric').insert([
+			{ ...original, metric: 'connectorSharedKey' }, { ...original, metric: 'connectorFirstOnly' },
+			{ ...second, metric: 'connectorSharedKey' }, { ...second, metric: 'connectorSecondOnly' }
+		]);
+		expect(seeded.error).toBeNull();
+		for (const [email, expected, own, foreign] of [
+			[memberEmail, 17, 'connectorFirstOnly', 'connectorSecondOnly'],
+			[otherEmail, 83, 'connectorSecondOnly', 'connectorFirstOnly']
+		] as const) {
+			const provider = new RememberingClient();
+			const first = new Client({ name: 'read-only-qa', version: '1' });
+			const transport = () => new StreamableHTTPClientTransport(readOnlyServer, { authProvider: provider, fetch: reachingThePlane });
+			await expect(first.connect(transport())).rejects.toBeInstanceOf(UnauthorizedError);
+			if (!provider.authorizationAddress) throw new Error('expected an OAuth consent URL');
+			await transport().finishAuth(await consentAsTheMember(provider.authorizationAddress, email));
+			const client = new Client({ name: 'read-only-qa', version: '1' });
+			await client.connect(transport());
+			try {
+				for (const metric of ['connectorSharedKey', own, foreign]) {
+					const reply = await client.callTool({ name: 'company_metric_list', arguments: { metric } });
+					expect(reply.isError).not.toBe(true);
+					expect(reply.structuredContent).toMatchObject({ result: metric === foreign
+						? { count: 0, metrics: [] }
+						: { count: 1, metrics: [expect.objectContaining({ metric, value: expected })] } });
+				}
+			} finally {
+				await client.close();
+			}
+		}
+	} finally {
+		await record.from('company').delete().eq('id', other.companyID);
+		if (otherAccountID) await record.auth.admin.deleteUser(otherAccountID);
+	}
+}, networkHookTimeout);
 
 describe('an MCP client with no credential', () => {
 	test('is challenged toward the metadata that names where to sign in', async () => {
@@ -204,34 +260,35 @@ describe('an MCP client with no credential', () => {
 		expect(answered.status).toBe(404);
 	});
 
-	test('signs the member in through consent, reaches their tools, and loses them when disconnected', async () => {
+	test.each([toolServer, readOnlyServer])('signs the member in through consent, respects the resource permissions, and revokes access at %s', async (address) => {
 		const provider = new RememberingClient();
 		const unauthorized = new Client({ name: 'mcp-authorization-test', version: '1' });
 		const refused = unauthorized.connect(
-			new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane })
+			new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane })
 		);
 		await expect(refused).rejects.toBeInstanceOf(UnauthorizedError);
 		const authorizationAddress = provider.authorizationAddress;
 		if (!authorizationAddress) throw new Error('the client was never sent to sign in');
 
-		const finishing = new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane });
+		const finishing = new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane });
 		await finishing.finishAuth(await consentAsTheMember(authorizationAddress));
 
-		const readingTools = await toolNamesOf(provider);
+		const readingTools = await toolNamesOf(provider, address);
 		expect(readingTools).toContain('task_list');
 		expect(readingTools).not.toContain('task_add');
 
 		const clientID = provider.clientInformation()?.client_id ?? '';
 		const appToken = provider.tokens()?.access_token ?? '';
 		expect(await choosePermissionWith(appToken, clientID, 'write')).toBe(403);
-		expect(await toolNamesOf(provider)).not.toContain('task_add');
+		expect(await toolNamesOf(provider, address)).not.toContain('task_add');
 
 		const browser = await theMemberInTheirBrowser();
 		const { data: memberSession } = await browser.auth.getSession();
 		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'delete')).toBe(400);
 		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'write')).toBe(200);
-		const writingTools = await toolNamesOf(provider);
-		expect(writingTools).toContain('task_add');
+		const writingTools = await toolNamesOf(provider, address);
+		if (address === readOnlyServer) expect(writingTools).toEqual(readingTools);
+		else expect(writingTools).toContain('task_add');
 		expect(writingTools).not.toContain('task_delete');
 
 		const disconnected = await browser.auth.oauth.revokeGrant({ clientId: provider.clientInformation()?.client_id ?? '' });
@@ -239,7 +296,7 @@ describe('an MCP client with no credential', () => {
 		const afterDisconnecting = new Client({ name: 'mcp-authorization-test', version: '1' });
 		await expect(
 			afterDisconnecting.connect(
-				new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane })
+				new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane })
 			)
 		).rejects.toBeInstanceOf(UnauthorizedError);
 	}, networkHookTimeout);

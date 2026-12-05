@@ -14,12 +14,12 @@ function aMemberWhoMay(permission: PublicAPIPermission): CallingMember {
 
 const address = new URL('https://space.example.test/api/v1/mcp');
 
-async function anMCPClient(permission: PublicAPIPermission, environment: Environment = {}): Promise<Client> {
+async function anMCPClient(permission: PublicAPIPermission, environment: Environment = {}, readOnly = false): Promise<Client> {
 	const connected = new Client({ name: 'unit', version: '1' });
 	await connected.connect(
-		new StreamableHTTPClientTransport(address, {
+		new StreamableHTTPClientTransport(readOnly ? new URL(address.href + '/read-only') : address, {
 			fetch: (url, options) =>
-				answerMCP(new Request(url instanceof Request ? url : String(url), options), environment, aMemberWhoMay(permission))
+				answerMCP(new Request(url instanceof Request ? url : String(url), options), environment, aMemberWhoMay(permission), readOnly)
 		})
 	);
 	return connected;
@@ -30,6 +30,56 @@ function aToolOnlyTheAPIReaches(): string {
 	if (!hidden) throw new Error('the catalog hides no reachable tool from a model, so this case has nothing to hold');
 	return hidden.name;
 }
+
+function schemaConstraints(schema: unknown): unknown {
+	return JSON.parse(JSON.stringify(schema, (key, value) =>
+		key === 'description' && typeof value === 'string' ? undefined : value
+	));
+}
+
+describe('the public read-only MCP resource', () => {
+	test.each(['read', 'write', 'delete'] as const)('offers the reviewed read catalog even with %s permission', async (permission) => {
+		const client = await anMCPClient(permission, {}, true);
+		try {
+			const { tools } = await client.listTools();
+			const standard = toolsAModelReachesWith('read').filter((descriptor) => descriptor.name !== 'artifact_review');
+			expect(standard).toHaveLength(50);
+			expect(tools.map((tool) => tool.name)).toEqual(standard.map((tool) => tool.name));
+			expect(client.getServerVersion()?.name).toBe('internkim-read-only');
+			for (const [index, tool] of tools.entries()) {
+				expect(tool.title).toBeTruthy();
+				expect(tool.annotations).toEqual({ title: tool.title, readOnlyHint: true, destructiveHint: false });
+				expect(tool._meta).toBeUndefined();
+				expect(schemaConstraints(tool.inputSchema)).toEqual(schemaConstraints(standard[index].inputSchema));
+			}
+		} finally {
+			await client.close();
+		}
+	});
+
+	test('rejects calls outside the published tool set before any workspace operation is dispatched', async () => {
+		const client = await anMCPClient('delete', {}, true);
+		try {
+			for (const name of ['artifact_review', 'image_generate', 'message_send', 'schedule_create', 'task_delete', aToolOnlyTheAPIReaches()]) {
+				const result = await client.callTool({ name, arguments: {} });
+				expect(result.isError).toBe(true);
+				expect(result.structuredContent).toEqual({ message: `no tool here goes by ${name}` });
+			}
+		} finally {
+			await client.close();
+		}
+	});
+
+	test('keeps screenshot review available on the existing workspace endpoint', async () => {
+		const client = await anMCPClient('read');
+		try {
+			const { tools } = await client.listTools();
+			expect(tools.some((tool) => tool.name === 'artifact_review')).toBe(true);
+		} finally {
+			await client.close();
+		}
+	});
+});
 
 describe('the tools offered over MCP', () => {
 	test('are the catalog tools a model sees that the permission reaches, carrying their own descriptor', () => {
