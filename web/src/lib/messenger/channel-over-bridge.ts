@@ -9,6 +9,7 @@ import type { FailureCause } from './failure-cause';
 import { attachmentKindOf, type AttachmentKind } from './attachment-kind';
 import { customEmojiNamesIn } from './custom-emoji-names';
 import { messengerCacheScope, requireCurrentMessengerScope } from './cache-scope';
+import { postOfArrival } from './arrived-post';
 import {
 	addReaction,
 	deletePost,
@@ -254,12 +255,7 @@ export async function bridgeConversation(channelID?: string, before?: string): P
 	if (!channelID || !page) {
 		return { conversationID: '', currentUserID: viewer.key, messages: [], hasMoreBefore: false, historyCursor: '' };
 	}
-	const posts = page.posts;
-	void customEmoji.load().then(() => customEmoji.draw(customEmojiNamesIn(posts))).catch((failure: unknown) =>
-		console.warn('custom emoji did not load', failure)
-	);
-	void personPicture.rememberExternals(posts.map((post) => externalIDOf(post.author, people)));
-	void attachmentSource.wants(posts.flatMap((post) => post.attachments));
+	prepareToShow(page.posts, people);
 	return conversationPageOf(channelID, page, people, viewer);
 }
 
@@ -267,6 +263,23 @@ export async function bridgeConversationRecord(channelID: string, before?: strin
 	const [people, page] = await Promise.all([fetchMessengerPeople(), fetchPosts(channelID, before)]);
 	const viewer = await whoIsReading(people);
 	return conversationPageOf(channelID, page, people, viewer);
+}
+
+export async function bridgeArrivedMessage(arrival: unknown): Promise<Message | undefined> {
+	const post = postOfArrival(arrival);
+	if (!post) return undefined;
+	const people = await fetchMessengerPeople();
+	const viewer = await whoIsReading(people);
+	prepareToShow([post], people);
+	return messageOf(post, people, viewer);
+}
+
+function prepareToShow(posts: MessengerPost[], people: MessengerPeople): void {
+	void customEmoji.load().then(() => customEmoji.draw(customEmojiNamesIn(posts))).catch((failure: unknown) =>
+		console.warn('custom emoji did not load', failure)
+	);
+	void personPicture.rememberExternals(posts.map((post) => externalIDOf(post.author, people)));
+	void attachmentSource.wants(posts.flatMap((post) => post.attachments));
 }
 
 function conversationPageOf(

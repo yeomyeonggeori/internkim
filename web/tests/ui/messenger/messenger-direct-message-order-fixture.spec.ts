@@ -77,6 +77,7 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
 			if (message.capability === 'person.messages.list') return answer({ messages: [], hasMoreBefore: false });
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
+			if (message.capability === 'person.people.list') return answer({ people: [] });
 			answer({});
 		});
 	});
@@ -224,4 +225,62 @@ test('a direct conversation pinned from its menu stays under the agent in pin or
 	await waitForHydration(page);
 	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '새 대화', '최견본']);
 	await expect(pinnedMark('dm-park')).toBeVisible();
+});
+
+function arrivedFromPark(id: string, body: string, attachments: object[]) {
+	return { id, conversationID: 'dm-park', authorExternalID: parkExternalID, body, postedAt: new Date().toISOString(), mentions: { externalIDs: [], isEveryone: false }, reactions: [], attachments };
+}
+
+async function openTheConversationWithPark(page: Page, sockets: WebSocketRoute[], asked: string[]): Promise<() => number> {
+	await signInToTheCompanyApp(page, companyConversations(), sockets, asked);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/messenger?channel=dm-park');
+	await waitForHydration(page);
+	const listReads = () => asked.filter((capability) => capability === 'person.messages.list').length;
+	await expect.poll(listReads).toBeGreaterThan(0);
+	return listReads;
+}
+
+function deliverArrival(sockets: WebSocketRoute[], message: ReturnType<typeof arrivedFromPark>): void {
+	for (const socket of sockets) {
+		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-park', messageID: message.id, authorExternalID: parkExternalID, message } }));
+	}
+}
+
+test('a message that arrives carrying itself shows in the open conversation without reading the conversation again', async ({ page }) => {
+	const sockets: WebSocketRoute[] = [];
+	const asked: string[] = [];
+	const listReads = await openTheConversationWithPark(page, sockets, asked);
+	const listReadsBefore = listReads();
+
+	deliverArrival(sockets, arrivedFromPark('arrived-words', '오후 회의 자료 확인 부탁드려요', []));
+
+	await expect(page.getByText('오후 회의 자료 확인 부탁드려요')).toBeVisible();
+	await page.waitForTimeout(1000);
+	expect(listReads()).toBe(listReadsBefore);
+});
+
+test('a message that arrives carrying a file is shown and the conversation is still read again so the file resolves', async ({ page }) => {
+	const sockets: WebSocketRoute[] = [];
+	const asked: string[] = [];
+	const listReads = await openTheConversationWithPark(page, sockets, asked);
+	const listReadsBefore = listReads();
+
+	const file = { id: 'https://relay.example.com/media/minutes.pdf', filename: 'minutes.pdf', contentType: 'application/pdf', sizeBytes: 2048, digest: '' };
+	deliverArrival(sockets, arrivedFromPark('arrived-file', '회의록 첨부합니다', [file]));
+
+	await expect.poll(listReads).toBeGreaterThan(listReadsBefore);
+});
+
+test('a message shown on arrival leaves the screen when reading the conversation again finds it gone', async ({ page }) => {
+	const sockets: WebSocketRoute[] = [];
+	const asked: string[] = [];
+	const listReads = await openTheConversationWithPark(page, sockets, asked);
+	const listReadsBefore = listReads();
+
+	const file = { id: 'https://relay.example.com/media/withdrawn.pdf', filename: 'withdrawn.pdf', contentType: 'application/pdf', sizeBytes: 2048, digest: '' };
+	deliverArrival(sockets, arrivedFromPark('arrived-then-gone', '곧 지울 메시지입니다', [file]));
+
+	await expect.poll(listReads).toBeGreaterThan(listReadsBefore);
+	await expect(page.getByText('곧 지울 메시지입니다')).toHaveCount(0);
 });

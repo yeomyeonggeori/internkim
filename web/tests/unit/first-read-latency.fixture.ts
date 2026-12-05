@@ -144,6 +144,7 @@ if (scenario === 'mail') {
 		addReaction: async () => {}, deletePost: async () => {}, editPost: async () => {},
 		fetchChannels: async () => ({}), fetchPeople: async () => ({ people: [], agentExternalID: 'agent' }), openDirectChannel: async () => ({}),
 		removeReaction: async () => {}, searchPosts: async () => [], fetchInbox: async () => [], writePost: async () => {}, keepAttachmentForSending: async () => ({}),
+		asPost: () => ({}),
 		fetchPosts: async () => {
 			postsStarted = true;
 			return {

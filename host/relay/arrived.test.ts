@@ -43,6 +43,18 @@ describe('readArrivedMessage', () => {
 		expect(readArrivedMessage('a message')).toBeNull();
 	});
 
+	test('the message itself travels as the messenger wrote it', () => {
+		const message = { id: 'post-7', conversationID: 'channel-1', body: '오늘 회의 30분 미뤄도 될까요', attachments: [] };
+
+		expect(readArrivedMessage({ ...posted, message })?.message).toEqual(message);
+	});
+
+	test('a message field that is not an object is treated as absent', () => {
+		expect(readArrivedMessage({ ...posted, message: 'post-7' })).not.toHaveProperty('message');
+		expect(readArrivedMessage({ ...posted, message: ['post-7'] })).not.toHaveProperty('message');
+		expect(readArrivedMessage({ ...posted, message: null })).not.toHaveProperty('message');
+	});
+
 	test('a long message is cut before it travels, because a push has a ceiling', () => {
 		const arrived = readArrivedMessage({ ...posted, preview: '가'.repeat(500) });
 
@@ -126,6 +138,12 @@ describe('tellingOf', () => {
 });
 
 describe('notifyRequestOf', () => {
+	test('the push never carries the message itself', () => {
+		const arrived = readArrivedMessage({ ...posted, message: { id: 'post-7', body: 'secret words' } });
+
+		expect(arrived && notifyRequestOf(arrived, '이샘플', 'buzz', '', [], '')).not.toHaveProperty('message');
+	});
+
 	test('the project is told who wrote the message, so it can show their picture', () => {
 		const picturePath = '43000000-0000-0000-0000-0000000000a0/shared/sender-picture/ab.png';
 		const messagePicturePath = `43000000-0000-0000-0000-0000000000a0/shared/transfer/${'a'.repeat(64)}`;

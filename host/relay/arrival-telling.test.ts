@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { arrivalTeller, type ArrivalTellerDependencies } from './arrival-telling';
+import { arrivalTeller, largestCarriedMessageBytes, type ArrivalTellerDependencies } from './arrival-telling';
 import type { ArrivedMessage } from './arrived';
 
 const arrived: ArrivedMessage = {
@@ -31,11 +31,12 @@ async function membersAmong(externalIDs: string[]): Promise<Map<string, string>>
 }
 
 function tellerWith(overrides: Partial<ArrivalTellerDependencies>) {
-	const toldBrowsers: { conversationID: string; messageID: string; audienceMemberIDs: string[] }[] = [];
+	const toldBrowsers: { conversationID: string; messageID: string; audienceMemberIDs: string[]; message?: Record<string, unknown> }[] = [];
 	const reported: string[] = [];
 	const tell = arrivalTeller({
 		memberIDsOf: membersAmong,
-		tellBrowsers: (conversationID, messageID, audienceMemberIDs) => toldBrowsers.push({ conversationID, messageID, audienceMemberIDs }),
+		tellBrowsers: (conversationID, messageID, audienceMemberIDs, message) =>
+			toldBrowsers.push({ conversationID, messageID, audienceMemberIDs, ...(message && { message }) }),
 		tellThoseAddressed: async () => 1,
 		report: (line) => reported.push(line),
 		...overrides
@@ -53,6 +54,42 @@ describe('arrivalTeller', () => {
 		expect(toldBrowsers[0]?.conversationID).toBe(arrived.conversationID);
 		expect(toldBrowsers[0]?.messageID).toBe(arrived.messageID);
 		expect([...(toldBrowsers[0]?.audienceMemberIDs ?? [])].sort()).toEqual(['member-author', 'member-recipient-1', 'member-recipient-2']);
+	});
+
+	test('shows the browsers the message itself when the arrival carries it', async () => {
+		const { tell, toldBrowsers } = tellerWith({});
+		const message = { id: arrived.messageID, body: 'hello', attachments: [] };
+
+		await tell({ ...arrived, message });
+
+		expect(toldBrowsers[0]?.message).toEqual(message);
+	});
+
+	test('shows the browsers only the ids when the arrival carries no message', async () => {
+		const { tell, toldBrowsers } = tellerWith({});
+
+		await tell(arrived);
+
+		expect(toldBrowsers[0]).not.toHaveProperty('message');
+	});
+
+	test('leaves out a message too large to carry, so the browser reads the conversation instead', async () => {
+		const { tell, toldBrowsers } = tellerWith({});
+		const message = { id: arrived.messageID, body: 'a'.repeat(largestCarriedMessageBytes) };
+
+		await tell({ ...arrived, message });
+
+		expect(toldBrowsers).toHaveLength(1);
+		expect(toldBrowsers[0]).not.toHaveProperty('message');
+	});
+
+	test('counts the size in bytes, as the message travels', async () => {
+		const { tell, toldBrowsers } = tellerWith({});
+		const message = { body: '가'.repeat(Math.ceil(largestCarriedMessageBytes / 3)) };
+
+		await tell({ ...arrived, message });
+
+		expect(toldBrowsers[0]).not.toHaveProperty('message');
 	});
 
 	test('tells no browser when nobody in the conversation is a member', async () => {

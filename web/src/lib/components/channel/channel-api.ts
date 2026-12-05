@@ -2,6 +2,7 @@ import { isSupabaseConfigured } from '$lib/supabase';
 import {
 	bridgeAddReaction,
 	bridgeAgentConversation,
+	bridgeArrivedMessage,
 	bridgeConversation,
 	bridgeConversations,
 	bridgeDeleteMessage,
@@ -185,6 +186,10 @@ function conversationURL(channelID?: string, before?: string): string {
 	if (before) params.set('before', before);
 	const query = params.toString();
 	return query ? `/agent/api/dm?${query}` : '/agent/api/dm';
+}
+
+export async function arrivedChannelMessage(offered: unknown): Promise<ChannelMessage | undefined> {
+	return bridgeArrivedMessage(offered);
 }
 
 export async function fetchChannelConversation(

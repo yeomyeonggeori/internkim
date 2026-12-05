@@ -25,6 +25,7 @@
 	} from './choice-card';
 	import { toast } from 'svelte-sonner';
 	import { createOutgoingMessages } from './outgoing-messages.svelte';
+	import { decideOnArrival } from './arrived-message-insert';
 	import { heldMessages } from './device-held-messages';
 	import type { SettledHeldMessage } from './held-messages.svelte';
 	import MessageReactions from './message-reactions.svelte';
@@ -53,6 +54,7 @@
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import {
+		arrivedChannelMessage,
 		canChangeMessages,
 		fetchChannelConversation,
 		applyCustomEmoji,
@@ -204,6 +206,7 @@
 	let isDestroyed = false;
 	let channelGeneration = 0;
 	let nextReadSequence = 0;
+	let readsUnderWay = 0;
 	let previousChannelID: string | undefined;
 
 	function isCurrentChannel(
@@ -229,7 +232,7 @@
 		if (items.length === 0) return;
 		lightbox = { items, index: Math.max(0, items.findIndex(item => item.identity === url)) };
 	}
-	let lastConversationSignature = '';
+	let lastConversationSignature: string | undefined = '';
 	let cacheGeneration = $state(0);
 	let openThreadRoot = $state<ChannelMessage | null>(null);
 	let openThreadChannelID = $state<string | undefined>(undefined);
@@ -369,6 +372,7 @@
 		const deliveredBeforeReading = outgoing.deliveredSoFar();
 		const heldDeliveredBeforeReading = heldMessages.deliveredSoFar();
 		let scope: Awaited<ReturnType<typeof messengerCacheScope>> | undefined;
+		readsUnderWay += 1;
 		try {
 			scope = await messengerCacheScope();
 			messageCacheGeneration = channelMessageCacheGeneration();
@@ -407,6 +411,7 @@
 			if ((!scope || isCurrentMessengerScope(scope)) &&
 				isCurrentRead(requestedChannelID, generation, messageCacheGeneration, readSequence)) loadFailed = true;
 		} finally {
+			readsUnderWay -= 1;
 			if ((!scope || isCurrentMessengerScope(scope)) &&
 				isCurrentRead(requestedChannelID, generation, messageCacheGeneration, readSequence)) hasLoadedOnce = true;
 		}
@@ -648,6 +653,7 @@
 
 	async function readAgainOnArrival(event: CompanyEvent) {
 		if (event.kind !== 'message.arrived' || !channelId || event.conversationID !== channelId) return;
+		if (await needsNoReadOnArrival(event)) return;
 		if (isReadingAgain) {
 			isAnotherReadWanted = true;
 			return;
@@ -663,6 +669,27 @@
 			if (channelGeneration === generation) isReadingAgain = false;
 		}
 		if (channelGeneration === generation) scheduleRefresh();
+	}
+
+	async function needsNoReadOnArrival(event: CompanyEvent): Promise<boolean> {
+		const decision = await decideOnArrival(event, {
+			isShowingTheConversation: messagesChannelID === channelId,
+			channelGeneration: () => channelGeneration,
+			messages: () => messages,
+			cachedMessages: () => getCachedMessages(channelId),
+			isReadUnderWay: () => isReadingAgain || readsUnderWay > 0,
+			isMine,
+			agentExternalID: () => agent?.externalID,
+			decode: arrivedChannelMessage
+		});
+		if (decision.kind === 'read-again') return false;
+		if (decision.kind === 'ignore') return true;
+		messages = decision.messages;
+		lastConversationSignature = undefined;
+		if (decision.isLatest) agentWorkingSince = null;
+		if (decision.isReadAgainToo) return false;
+		if (decision.cachedMessages) setCachedMessages(channelId, decision.cachedMessages);
+		return true;
 	}
 
 	async function sendToConversation(draft: OutgoingMessage) {
