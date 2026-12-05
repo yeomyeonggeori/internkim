@@ -16,6 +16,7 @@ mock.module('$env/dynamic/private', () => ({
 }));
 
 const { POST: reachMCP } = await import('../../src/routes/api/v1/mcp/+server');
+const { POST: reachReadOnlyMCP } = await import('../../src/routes/api/v1/mcp/read-only/+server');
 const { GET: readResourceMetadata } = await import(
 	'../../src/routes/.well-known/oauth-protected-resource/[...resource]/+server'
 );
@@ -28,6 +29,7 @@ const memberEmail = `${slug}-member@example.test`;
 const memberPassword = `${slug}-password`;
 const planeOrigin = 'https://api.example.test';
 const toolServer = new URL(`${planeOrigin}/v1/mcp`);
+const readOnlyServer = new URL(`${toolServer.href}/read-only`);
 
 let companyID = '';
 const registeredClientIDs: string[] = [];
@@ -74,6 +76,9 @@ function reachingThePlane(url: string | URL | Request, options?: RequestInit): P
 	const address = new URL(request.url);
 	if (address.origin !== planeOrigin) return fetch(request);
 	const event = { request, url: address, params: {}, platform: undefined };
+	if (address.pathname === readOnlyServer.pathname && request.method === 'POST') {
+		return answerOfRoute(() => reachReadOnlyMCP(event as unknown as Parameters<typeof reachReadOnlyMCP>[0]));
+	}
 	if (address.pathname === toolServer.pathname && request.method === 'POST') {
 		return answerOfRoute(() => reachMCP(event as unknown as Parameters<typeof reachMCP>[0]));
 	}
@@ -169,9 +174,9 @@ async function choosePermissionWith(bearer: string, clientID: string, permission
 	return answered.status;
 }
 
-async function toolNamesOf(provider: RememberingClient): Promise<string[]> {
+async function toolNamesOf(provider: RememberingClient, address = toolServer): Promise<string[]> {
 	const connected = new Client({ name: 'mcp-authorization-test', version: '1' });
-	await connected.connect(new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane }));
+	await connected.connect(new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane }));
 	const { tools } = await connected.listTools();
 	await connected.close();
 	return tools.map((tool) => tool.name);
@@ -204,34 +209,35 @@ describe('an MCP client with no credential', () => {
 		expect(answered.status).toBe(404);
 	});
 
-	test('signs the member in through consent, reaches their tools, and loses them when disconnected', async () => {
+	test.each([toolServer, readOnlyServer])('signs the member in through consent, respects the resource permissions, and revokes access at %s', async (address) => {
 		const provider = new RememberingClient();
 		const unauthorized = new Client({ name: 'mcp-authorization-test', version: '1' });
 		const refused = unauthorized.connect(
-			new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane })
+			new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane })
 		);
 		await expect(refused).rejects.toBeInstanceOf(UnauthorizedError);
 		const authorizationAddress = provider.authorizationAddress;
 		if (!authorizationAddress) throw new Error('the client was never sent to sign in');
 
-		const finishing = new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane });
+		const finishing = new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane });
 		await finishing.finishAuth(await consentAsTheMember(authorizationAddress));
 
-		const readingTools = await toolNamesOf(provider);
+		const readingTools = await toolNamesOf(provider, address);
 		expect(readingTools).toContain('task_list');
 		expect(readingTools).not.toContain('task_add');
 
 		const clientID = provider.clientInformation()?.client_id ?? '';
 		const appToken = provider.tokens()?.access_token ?? '';
 		expect(await choosePermissionWith(appToken, clientID, 'write')).toBe(403);
-		expect(await toolNamesOf(provider)).not.toContain('task_add');
+		expect(await toolNamesOf(provider, address)).not.toContain('task_add');
 
 		const browser = await theMemberInTheirBrowser();
 		const { data: memberSession } = await browser.auth.getSession();
 		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'delete')).toBe(400);
 		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'write')).toBe(200);
-		const writingTools = await toolNamesOf(provider);
-		expect(writingTools).toContain('task_add');
+		const writingTools = await toolNamesOf(provider, address);
+		if (address === readOnlyServer) expect(writingTools).toEqual(readingTools);
+		else expect(writingTools).toContain('task_add');
 		expect(writingTools).not.toContain('task_delete');
 
 		const disconnected = await browser.auth.oauth.revokeGrant({ clientId: provider.clientInformation()?.client_id ?? '' });
@@ -239,7 +245,7 @@ describe('an MCP client with no credential', () => {
 		const afterDisconnecting = new Client({ name: 'mcp-authorization-test', version: '1' });
 		await expect(
 			afterDisconnecting.connect(
-				new StreamableHTTPClientTransport(toolServer, { authProvider: provider, fetch: reachingThePlane })
+				new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane })
 			)
 		).rejects.toBeInstanceOf(UnauthorizedError);
 	}, networkHookTimeout);

@@ -97,6 +97,13 @@ claude mcp add --transport http internkim https://api.intern.kim/v1/mcp
 claude mcp login internkim
 ```
 
+For a read-only connection, use `https://api.intern.kim/v1/mcp/read-only` as
+the server URL and choose **Read** on the consent screen. This endpoint lists
+and runs only the published read tools, even when a personal token has broader
+permissions. It can read information the member can already access, such as
+company tasks, email, and data room documents. Self-hosted installations serve
+the same resource at `/api/v1/mcp/read-only`.
+
 A call without a token answers `401` with
 `WWW-Authenticate: Bearer resource_metadata="https://api.intern.kim/.well-known/oauth-protected-resource/v1/mcp"`.
 That document names the plane's Supabase Auth as the authorization server. The
