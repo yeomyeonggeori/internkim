@@ -27,15 +27,16 @@ export const reservedFirstSegments = [
 
 const reserved = new Set(reservedFirstSegments);
 export const slugShape = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+export const privacyPolicyAlias = '/privacy';
+export const privacyPolicyPath = '/share/privacy-policy';
 
 export function isUsableCompanyAddress(slug: string): boolean {
-	return slugShape.test(slug) && !reserved.has(slug);
+	return slugShape.test(slug) && !reserved.has(slug) && `/${slug}` !== privacyPolicyAlias;
 }
 
 export function companySlugOf(pathname: string): string {
 	const [, first = ''] = pathname.split('/');
-	if (reserved.has(first)) return '';
-	return slugShape.test(first) ? first : '';
+	return isUsableCompanyAddress(first) ? first : '';
 }
 
 export function routePathOf(pathname: string): string {

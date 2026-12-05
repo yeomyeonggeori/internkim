@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
 	companyPathOf,
+	isOpenToAnyone,
 	isUsableCompanyAddress,
 	companySlugOf,
 	reservedFirstSegments,
@@ -31,6 +32,18 @@ describe('the company slug in the path', () => {
 });
 
 describe('routing a company path to the route that serves it', () => {
+	test('serves the public privacy policy without a company or login', () => {
+		for (const path of ['/share/privacy-policy', '/share/privacy-policy/']) {
+			expect(companySlugOf(path)).toBe('');
+			expect(routePathOf(path)).toBe(path);
+			expect(isOpenToAnyone(path)).toBe(true);
+			expect(wantsCompanyPrefix(path)).toBe(false);
+		}
+		expect(isUsableCompanyAddress('privacy')).toBe(false);
+		expect(companySlugOf('/privacy')).toBe('');
+		expect(isOpenToAnyone('/privacy-export')).toBe(false);
+	});
+
 	test('takes the slug off the front', () => {
 		expect(routePathOf('/samplecompany/flow')).toBe('/flow');
 		expect(routePathOf('/samplecompany/files/api/roots')).toBe('/files/api/roots');
