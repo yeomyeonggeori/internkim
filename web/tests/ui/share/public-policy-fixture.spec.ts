@@ -9,6 +9,7 @@ test('an anonymous visitor can read the policy without JavaScript or a company l
 		await expect(page).toHaveURL(/\/share\/privacy-policy\/?$/);
 		await expect(page.getByRole('heading', { level: 1, name: '개인정보처리방침' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '보관과 삭제' })).toBeVisible();
+		await expect(page.getByText(/앱 연결을 해제하거나 해당 회원 레코드가 삭제될 때까지.*30일/)).toBeVisible();
 		const contact = page.locator('address a[href^="mailto:"]');
 		await expect(contact).toBeVisible();
 		const alias = await context.request.get('/privacy', { maxRedirects: 0 });
@@ -27,4 +28,5 @@ test('the signup form links to the policy and an English-language browser can re
 	await page.goto('/privacy');
 	await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Retention and deletion' })).toBeVisible();
+	await expect(page.getByText(/until you disconnect the app or your workspace membership record is deleted, which can be longer than 30 days/)).toBeVisible();
 });
