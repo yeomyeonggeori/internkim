@@ -46,7 +46,7 @@ export const privacyPolicy = {
 			{
 				title: '보관과 삭제',
 				paragraphs: [
-					'로그아웃하면 해당 브라우저의 세션이 종료됩니다. 앱 연결을 해제하면 해당 앱의 접근 권한을 회수합니다. 이 두 동작으로 회사 워크스페이스의 업무 기록까지 삭제되지는 않습니다.',
+					'로그아웃하면 해당 브라우저의 세션이 종료됩니다. 외부 앱을 연결하면 김인턴은 회원 식별자, 연결한 앱의 식별자, 허용한 권한을 저장합니다. 이 연결 기록은 사용자가 앱 연결을 해제하거나 해당 회원 레코드가 삭제될 때까지 보관되므로 30일을 넘을 수 있습니다. 앱 연결을 해제하면 해당 앱의 접근 권한을 회수합니다. 회사 워크스페이스의 업무 기록은 로그아웃하거나 앱 연결을 해제한 뒤에도 남습니다.',
 					'직원의 퇴사 처리는 계정 접근을 차단합니다. 공동으로 작성한 업무 기록과 문서는 워크스페이스의 자료로 남으며, 권한 있는 회사 관리자가 관리합니다. 직접 운영하는 회사의 데이터베이스, 파일, 로그와 백업의 보관·파기 기준은 그 회사의 정책에 따릅니다. 여명거리의 기본 호스팅을 이용하고 있다면 개인정보보호책임자에게 특정 정보의 보유 여부, 보관 기준 또는 삭제를 요청할 수 있습니다.'
 				]
 			}
@@ -94,7 +94,7 @@ export const privacyPolicy = {
 			{
 				title: 'Retention and deletion',
 				paragraphs: [
-					'Signing out ends the session on that browser. Revoking an app connection removes that app’s access. Workspace records remain available to the company after either action.',
+					'Signing out ends the session on that browser. When you connect an external app, Intern Kim stores your member identifier, the app’s client identifier and the permission you granted. This connection record is kept until you disconnect the app or your workspace membership record is deleted, which can be longer than 30 days. Disconnecting the app revokes its access. Workspace records remain available to the company after signing out or disconnecting an app.',
 					'Offboarding an employee blocks their account access. Shared work records and documents remain in the workspace under the control of authorized company administrators. Operators of self-hosted installations set their policies for keeping or deleting databases, files, logs and backups. For Yeomyeonggeori’s hosted service, you can ask the privacy contact whether particular information is held, how long it is kept, or to have it deleted.'
 				]
 			}
