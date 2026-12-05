@@ -34,15 +34,14 @@ export const taskInvitationToolDefinitions: CapabilityToolDefinition[] = [
 		...invitationTool,
 		name: 'task_invite',
 		policyResource: 'tool:task_invite',
-		description: 'Invite someone outside the company by email to read the tasks of one or more businesses, and send them the invitation email. They sign in with that address and see those businesses\' tasks read-only, unmasked, and no other task. Inviting an address that already holds an open invitation replaces its businesses and sends the email again. Only a company administrator invites. Requires approval; the email reaches someone outside the company.',
+		description: 'Invite someone outside the company by email to read the tasks of one or more businesses, and send them the invitation email. They sign in with that address and see those businesses\' tasks read-only, unmasked, and no other task. Inviting an address that already holds an open invitation replaces its businesses and sends the email again. Only a company administrator invites. The email reaches someone outside the company.',
 		inputSchema: taskInviteInputSchema,
 		inputIntentSchema: taskInviteInputSchema.partial(),
 		result: { schema: taskInviteResultSchema, effects: [{
 			objectType: 'task_invitation', effect: ResourceMutationEffect.Sent,
 			resultField: 'invitationID', effectIdentity: ResourceEffectIdentity.ID
 		}] },
-		sideEffect: CapabilitySideEffect.ExternalSend,
-		requiresApproval: true
+		sideEffect: CapabilitySideEffect.ExternalSend
 	},
 	{
 		...invitationTool,
@@ -58,14 +57,13 @@ export const taskInvitationToolDefinitions: CapabilityToolDefinition[] = [
 		...invitationTool,
 		name: 'task_invitation_delete',
 		policyResource: 'tool:task_invitation_delete',
-		description: 'Delete an open task invitation by its invitationID from task_invitation_list, revoking it: its recipient sees nothing from their next read. Only a company administrator deletes one. Requires approval.',
+		description: 'Delete an open task invitation by its invitationID from task_invitation_list, revoking it: its recipient sees nothing from their next read. Only a company administrator deletes one.',
 		inputSchema: taskInvitationDeleteInputSchema,
 		inputIntentSchema: taskInvitationDeleteInputSchema.partial(),
 		result: { schema: taskInvitationDeleteResultSchema, effects: [{
 			objectType: 'task_invitation', effect: ResourceMutationEffect.Deleted,
 			resultField: 'invitationID', effectIdentity: ResourceEffectIdentity.ID
 		}] },
-		sideEffect: CapabilitySideEffect.WorkspaceWrite,
-		requiresApproval: true
+		sideEffect: CapabilitySideEffect.WorkspaceWrite
 	}
 ];

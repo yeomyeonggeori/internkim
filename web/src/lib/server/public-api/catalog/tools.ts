@@ -37,6 +37,7 @@ import {
 import {
   buildCapabilityCatalog,
   ResourceMutationEffect,
+  type ApprovalOverride,
   type CapabilityToolCatalog,
   type CapabilityToolDefinition,
 } from './definition';
@@ -180,6 +181,11 @@ export enum ArtifactIssueCategory {
   Responsiveness = 'responsiveness',
   RenderFidelity = 'renderFidelity',
 }
+
+const approvedWhenScheduled: ApprovalOverride = {
+  required: true,
+  because: 'A schedule acts later with nobody there to approve each run, so it is approved when it is made.',
+};
 
 export enum ArtifactEvidenceMimeType {
   PNG = 'image/png',
@@ -341,7 +347,7 @@ const scheduleToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
+    approval: approvedWhenScheduled,
     approvalQuotedField: 'taskInstruction',
     completionEvidence: { mode: 'success', action: 'write_schedule', targetKind: 'schedule' },
   },
@@ -366,7 +372,7 @@ const scheduleToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
+    approval: approvedWhenScheduled,
     approvalQuotedField: 'taskInstruction',
     completionEvidence: { mode: 'success', action: 'write_schedule', targetKind: 'schedule' },
   },
@@ -1132,7 +1138,7 @@ const taskToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_task',
     policyResource: 'tool:task_delete',
-    description: 'Permanently delete a task. taskHint is the exact task ID or exact task title from a task_list result, resolved server-side to the canonical task; use task_list first when neither is known. Only an admin, the member who asked for the task, or anyone taking part in it can delete it; task_list says so in canDelete. Requires approval; this action is irreversible.',
+    description: 'Permanently delete a task. taskHint is the exact task ID or exact task title from a task_list result, resolved server-side to the canonical task; use task_list first when neither is known. Only an admin, the member who asked for the task, or anyone taking part in it can delete it; task_list says so in canDelete. This action is irreversible.',
     version: '3',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: taskDeleteInputSchema,
@@ -1147,7 +1153,6 @@ const taskToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'delete_task', targetKind: 'task' },
   },
   {
@@ -1562,7 +1567,7 @@ const calendarToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_calendar',
     policyResource: 'tool:event_delete',
-    description: 'Permanently delete a calendar event. Only the people in it, the member who asked for it, or an admin can delete it, and anyone in the company can delete an event open to the whole company. eventHint is the exact event ID or exact event title from a event_list result, resolved server-side to the canonical event; use event_list first when neither is known. Requires approval; this action is irreversible.',
+    description: 'Permanently delete a calendar event. Only the people in it, the member who asked for it, or an admin can delete it, and anyone in the company can delete an event open to the whole company. eventHint is the exact event ID or exact event title from a event_list result, resolved server-side to the canonical event; use event_list first when neither is known. This action is irreversible.',
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: calendarDeleteInputSchema,
@@ -1577,7 +1582,6 @@ const calendarToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_calendar', targetKind: 'calendar' },
   },
 ];
@@ -1615,7 +1619,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'platform_message',
     policyResource: 'tool:message_send',
-    description: 'Send a message to a direct message, channel, or the current conversation after approval. attachments uploads workspace files with the message. For targetType=channel, name the channel with channelName; only pass a channelID a tool result gave you. Never answer the person you are replying to with this tool — the final reply is delivered for you. To correct a sent message, use message_update.',
+    description: 'Send a message to a direct message, channel, or the current conversation. attachments uploads workspace files with the message. For targetType=channel, name the channel with channelName; only pass a channelID a tool result gave you. Never answer the person you are replying to with this tool — the final reply is delivered for you. To correct a sent message, use message_update.',
     version: '3',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageSendInputSchema,
@@ -1631,7 +1635,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     },
     sideEffect: CapabilitySideEffect.ExternalSend,
     idempotency: { supported: true, required: false, scope: 'operation' },
-    requiresApproval: true,
     approvalQuotedField: 'message',
     completionEvidence: { mode: 'success', action: 'send_message', targetKind: 'message' },
   },
@@ -1656,7 +1659,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.ExternalWrite,
-    requiresApproval: false,
     completionEvidence: { mode: 'success', action: 'update_message', targetKind: 'message' },
   },
   {
@@ -1665,7 +1667,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'platform_message',
     policyResource: 'tool:message_delete',
-    description: 'Permanently delete exact message IDs from message_search after approval. You may delete yours, the assistant\'s, or anyone\'s if you hold the channel admin role. List only the exact messages the user asked to remove; when several search matches quote or mention the same text, pick the one message that is the target itself, never the whole match list.',
+    description: 'Permanently delete exact message IDs from message_search. You may delete yours, the assistant\'s, or anyone\'s if you hold the channel admin role. List only the exact messages the user asked to remove; when several search matches quote or mention the same text, pick the one message that is the target itself, never the whole match list.',
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageDeleteInputSchema,
@@ -1680,7 +1682,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'delete_message', targetKind: 'message' },
   },
   {
@@ -1696,7 +1697,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: messageReactionInputSchema.partial(),
     result: { schema: messageReactionResultSchema, effects: [{ objectType: 'message', effect: ResourceMutationEffect.Updated, resultField: 'messageID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.ExternalWrite,
-    requiresApproval: false,
   },
   {
     name: MessageToolName.ReactionDelete,
@@ -1711,7 +1711,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: messageReactionInputSchema.partial(),
     result: { schema: messageReactionResultSchema, effects: [{ objectType: 'message', effect: ResourceMutationEffect.Updated, resultField: 'messageID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.ExternalWrite,
-    requiresApproval: false,
   },
   {
     name: MessageToolName.ConversationHide,
@@ -1726,7 +1725,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: conversationVisibilityInputSchema.partial(),
     result: { schema: conversationVisibilityResultSchema, effects: [{ objectType: 'conversation', effect: ResourceMutationEffect.Updated, resultField: 'conversationID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.ExternalWrite,
-    requiresApproval: false,
   },
   {
     name: MessageToolName.ConversationReveal,
@@ -1741,7 +1739,6 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: conversationVisibilityInputSchema.partial(),
     result: { schema: conversationVisibilityResultSchema, effects: [{ objectType: 'conversation', effect: ResourceMutationEffect.Updated, resultField: 'conversationID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.ExternalWrite,
-    requiresApproval: false,
   },
 ];
 
@@ -2005,7 +2002,6 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_leave', targetKind: 'leave' },
   },
   {
@@ -2029,7 +2025,6 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_leave', targetKind: 'leave' },
   },
   {
@@ -2038,7 +2033,7 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_leave',
     policyResource: 'tool:leave_decide',
-    description: 'Approve or reject a leave request. Only an administrator may, and the record refuses anybody else. An approval is what spends the entitlement, so it requires approval from the person asking for it.',
+    description: 'Approve or reject a leave request. Only an administrator may, and the record refuses anybody else. An approval is what spends the entitlement.',
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: leaveDecideInputSchema,
@@ -2053,7 +2048,6 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_leave', targetKind: 'leave' },
   },
   {
@@ -2062,14 +2056,13 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_leave',
     policyResource: 'tool:leave_grant_set',
-    description: "Set how much leave one person is entitled to in a year. Only an administrator may, and the record refuses anybody else. The number replaces every grant they hold, so 'give them three more days' is read with leave_balance first and written as the total. Somebody who has never been given a number of their own holds the company's annual grant, which company_settings_get answers as leaveDays. Requires approval; an entitlement is what every later leave is spent against.",
+    description: "Set how much leave one person is entitled to in a year. Only an administrator may, and the record refuses anybody else. The number replaces every grant they hold, so 'give them three more days' is read with leave_balance first and written as the total. Somebody who has never been given a number of their own holds the company's annual grant, which company_settings_get answers as leaveDays.",
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: leaveGrantSetInputSchema,
     inputIntentSchema: leaveGrantSetInputIntentSchema,
     result: { schema: leaveGrantSetResultSchema, effects: [{ objectType: 'leave_grant', effect: ResourceMutationEffect.Updated, resultField: 'personID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
   },
   {
     name: 'leave_return_early',
@@ -2198,8 +2191,7 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     inputSchema: attendanceDeleteInputSchema,
     inputIntentSchema: attendanceDeleteInputIntentSchema,
     result: { schema: attendanceWriteResultSchema, effects: [{ objectType: 'attendance', effect: ResourceMutationEffect.Deleted, resultField: 'eventID', effectIdentity: ResourceEffectIdentity.ID, when: { resultField: 'status', equals: 'removed' } }] },
-    sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
   },
 ];
 

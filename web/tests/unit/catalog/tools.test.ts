@@ -897,7 +897,7 @@ describe('canonical capability tools', () => {
     expect(contextTool?.requiresApproval).toBeUndefined();
     expect(searchTool?.requiresApproval).toBeUndefined();
     expect(sendTool?.requiresApproval).toBe(true);
-    expect(updateTool?.requiresApproval).toBe(false);
+    expect(updateTool?.requiresApproval).toBeUndefined();
     expect(deleteTool?.requiresApproval).toBe(true);
     expect(sendTool?.idempotency).toEqual({ supported: true, required: false, scope: 'operation' });
     expect(updateTool?.idempotency).toEqual({ supported: false, required: false, scope: 'operation' });
@@ -1098,12 +1098,12 @@ describe('canonical capability tools', () => {
 });
 
 describe('the leave tools that write an entitlement and a return', () => {
-  test('ask before a grant is set and not before somebody says they are back', () => {
+  test('are both writes the record can set back, so neither asks first', () => {
     const catalog = buildCapabilityToolCatalog(protocolVersion);
     const grantTool = catalog.tools.find(tool => tool.name === 'leave_grant_set');
     const returnTool = catalog.tools.find(tool => tool.name === 'leave_return_early');
 
-    expect(grantTool?.requiresApproval).toBe(true);
+    expect(grantTool?.requiresApproval).toBeUndefined();
     expect(returnTool?.requiresApproval).toBeUndefined();
     expect(grantTool?.sideEffectClass).toBe(CapabilitySideEffect.WorkspaceWrite);
     expect(returnTool?.sideEffectClass).toBe(CapabilitySideEffect.WorkspaceWrite);

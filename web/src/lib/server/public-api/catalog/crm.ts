@@ -497,7 +497,6 @@ export const crmToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: crmOrganizationArchiveInputIntentSchema,
     result: { schema: crmArchivedResultSchema, effects: [{ objectType: 'crm_organization', effect: ResourceMutationEffect.Archived, resultField: 'recordID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_crm', targetKind: 'crm_organization' },
   },
   {
@@ -556,7 +555,6 @@ export const crmToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: crmContactArchiveInputIntentSchema,
     result: { schema: crmArchivedResultSchema, effects: [{ objectType: 'crm_contact', effect: ResourceMutationEffect.Archived, resultField: 'recordID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_crm', targetKind: 'crm_contact' },
   },
   {
@@ -615,7 +613,6 @@ export const crmToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: crmOpportunityMoveInputIntentSchema,
     result: { schema: crmOpportunityResultSchema, effects: [{ objectType: 'crm_opportunity', effect: ResourceMutationEffect.Updated, resultField: 'opportunityID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_crm', targetKind: 'crm_opportunity' },
   },
   {
@@ -631,7 +628,6 @@ export const crmToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: crmOpportunityArchiveInputIntentSchema,
     result: { schema: crmArchivedResultSchema, effects: [{ objectType: 'crm_opportunity', effect: ResourceMutationEffect.Archived, resultField: 'recordID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
     completionEvidence: { mode: 'success', action: 'write_crm', targetKind: 'crm_opportunity' },
   },
   {
@@ -699,11 +695,11 @@ export const crmToolDefinitions: CapabilityToolDefinition[] = [
     description: 'Import many organization or contact records from one CSV in one write: every record is written, or none is. Name the file in attachments and say in columns which of its columns fills each field. A record whose name is already held is skipped or updated as onDuplicate says, and an updated record keeps any field the file leaves empty. The person asking approves the import after seeing how many records it creates and updates; a file with a line that cannot be imported is refused with each such line and why. dryRun checks them all and writes nothing.',
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.High,
-    requiresApproval: true,
     inputSchema: crmRecordImportInputSchema,
     inputIntentSchema: crmRecordImportInputIntentSchema,
     result: { schema: crmRecordImportResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
+    approval: { required: true, because: 'One call writes many records, and no single call takes them back.' },
   },
 ];
 

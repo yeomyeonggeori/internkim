@@ -7,7 +7,7 @@ import {
   ResourceEffectIdentity,
 } from './protocol';
 
-import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
+import { ResourceMutationEffect, type ApprovalOverride, type CapabilityToolDefinition } from './definition';
 import { companyPictureImage } from '$lib/company/company-picture';
 
 const resourceIDSchema = z.string()
@@ -16,6 +16,11 @@ const resourceIDSchema = z.string()
 
 const dayDescription = 'A day as yyyy-mm-dd.';
 const clockDescription = 'A time of day as 24-hour HH:MM.';
+
+const countsEveryMemberAnew: ApprovalOverride = {
+  required: true,
+  because: "It changes how every member's attendance and leave are counted from the day it takes effect.",
+};
 
 export enum WorkspaceAttendanceWorkMode {
   Autonomous = 'autonomous',
@@ -286,7 +291,7 @@ export const settingsToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: companySettingsUpdateInputIntentSchema,
     result: { schema: companySettingsResultSchema, effects: [{ objectType: 'company_settings', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
+    approval: { required: true, because: "It overwrites the time zone, currency and credit limit every member's records are read against, and keeps no earlier value." },
     completionEvidence: { mode: 'success', action: 'write_company', targetKind: 'company' },
   },
   {
@@ -345,7 +350,6 @@ export const settingsToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: companyHolidayDeleteInputIntentSchema,
     result: { schema: companyHolidayResultSchema, effects: [{ objectType: 'company_holiday', effect: ResourceMutationEffect.Deleted, resultField: 'holidayID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.Destructive,
-    requiresApproval: true,
   },
   {
     name: 'attendance_work_policy_get',
@@ -373,7 +377,7 @@ export const settingsToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: attendanceWorkPolicySetInputIntentSchema,
     result: { schema: attendanceWorkPolicySetResultSchema, effects: [{ objectType: 'attendance_work_policy', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
+    approval: countsEveryMemberAnew,
     completionEvidence: { mode: 'success', action: 'write_company', targetKind: 'company' },
   },
   {
@@ -402,7 +406,7 @@ export const settingsToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: attendanceLeavePolicySetInputIntentSchema,
     result: { schema: attendanceLeavePolicyResultSchema, effects: [{ objectType: 'attendance_leave_policy', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
+    approval: countsEveryMemberAnew,
     completionEvidence: { mode: 'success', action: 'write_company', targetKind: 'company' },
   },
 ];
