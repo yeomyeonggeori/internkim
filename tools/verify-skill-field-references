@@ -49,7 +49,9 @@ GO_SCHEMA_FIELD = re.compile(r'jsonschema\.(?:Field|Required)\("([A-Za-z0-9_]+)"
 GO_DESCRIPTOR = re.compile(
     r'\{Name: "([a-z0-9_]+)".*?Description: "(.*?[^\\])".*?InputSchema: ([A-Za-z0-9_]+)\(\)'
 )
-GO_RAW_SCHEMA = re.compile(r"(?:^|\n)\s*(?:var\s+)?([A-Za-z0-9_]+)\s*=\s*json\.RawMessage\(`(.*?)`\)", re.S)
+GO_RAW_SCHEMA = re.compile(
+    r"(?:^|\n)\s*(?:var\s+)?([A-Za-z0-9_]+)\s*=\s*(?:[A-Za-z0-9_.]+\()?json\.RawMessage\(`(.*?)`\)", re.S
+)
 GO_TOOL_NAME = re.compile(r'^\s*Name:\s+"([a-z0-9_.]+)",\s*$')
 GO_TOOL_SCHEMA = re.compile(r"^\s*[A-Za-z]*Schema:\s+([A-Za-z0-9_]+),\s*$")
 
