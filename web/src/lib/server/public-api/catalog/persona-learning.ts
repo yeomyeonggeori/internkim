@@ -99,7 +99,6 @@ export const personaLearningToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: personaSoulChangeSchema,
     result: { schema: soulRevisionSchema, effects: [principlesEffect] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
   },
   {
     name: 'persona_principles_revert',
@@ -114,7 +113,6 @@ export const personaLearningToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: principlesRevertInputSchema.partial(),
     result: { schema: soulRevisionSchema, effects: [principlesEffect] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
-    requiresApproval: true,
   },
   {
     name: 'persona_learning_get',

@@ -109,7 +109,6 @@ function channelTool(
   effect: ResourceMutationEffect,
   sideEffect: CapabilitySideEffect,
 ): CapabilityToolDefinition {
-  const requiresApproval = sideEffect === CapabilitySideEffect.Destructive || name === ChannelToolName.OwnerUpdate;
   return {
     name,
     namespace: 'channel',
@@ -123,7 +122,6 @@ function channelTool(
     inputIntentSchema: inputSchema.partial(),
     result: { schema: channelResultSchema, effects: channelEffect(effect) },
     sideEffect,
-    requiresApproval,
   };
 }
 
@@ -143,7 +141,7 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
     `Leave a channel the requester is in. The only owner cannot leave; hand the channel over first with channel_owner_update. ${asTheRequester}`,
     channelHintInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
   channelTool(ChannelToolName.Delete,
-    `Permanently delete a channel for everyone in it. ${ownersOnly} ${asTheRequester} Requires approval; this action is irreversible.`,
+    `Permanently delete a channel for everyone in it. ${ownersOnly} ${asTheRequester} This action is irreversible.`,
     channelHintInputSchema, ResourceMutationEffect.Deleted, CapabilitySideEffect.Destructive),
   channelTool(ChannelToolName.Archive,
     `Archive a channel the requester is in: it leaves everyone's channel list and keeps its messages, and channel_restore brings it back. Use this, never channel_delete, when asked to archive, put away or close a channel. ${ownersOrAdministrators} ${asTheRequester}`,
@@ -153,7 +151,7 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
     archivedChannelHintInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
   channelTool(ChannelToolName.MemberAdd,
     `Add company members to a channel the requester is in. ${asTheRequester}`,
-    channelMembersInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
+    channelMembersInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalSend),
   channelTool(ChannelToolName.MemberDelete,
     `Remove one member from a channel. ${ownersOnly} An owner cannot be removed. ${asTheRequester}`,
     channelMemberInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
@@ -161,8 +159,8 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
     `Make a member of a channel a co-owner beside the requester. ${ownersOnly} ${asTheRequester}`,
     channelMemberInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
   channelTool(ChannelToolName.OwnerUpdate,
-    `Hand a channel over: the person named becomes its owner and the requester stays as a plain member, which only another owner can undo. ${ownersOnly} ${asTheRequester} Requires approval.`,
-    channelMemberInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
+    `Hand a channel over: the person named becomes its owner and the requester stays as a plain member, which only another owner can undo. ${ownersOnly} ${asTheRequester}`,
+    channelMemberInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.Destructive),
 ];
 
 export type ChannelToolResult = z.infer<typeof channelResultSchema>;

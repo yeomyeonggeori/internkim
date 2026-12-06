@@ -24,7 +24,7 @@ function calendarSubscriptionTool(
 			objectType: 'calendar_subscription', effect, effectIdentity: ResourceEffectIdentity.Singleton
 		}] : [] },
 		sideEffect,
-		...(effect ? { requiresApproval: true, inputIntentSchema: calendarSubscriptionInputSchema } : {})
+		...(effect ? { inputIntentSchema: calendarSubscriptionInputSchema } : {})
 	};
 }
 
@@ -33,9 +33,9 @@ export const calendarSubscriptionToolDefinitions: CapabilityToolDefinition[] = [
 		"Whether the company calendar has a subscription address, the .ics feed a calendar app such as Google Calendar or Apple Calendar subscribes to. The address itself is shown only when it is made, so this answers only whether one exists.",
 		calendarSubscriptionGetResultSchema, CapabilitySideEffect.Read),
 	calendarSubscriptionTool('calendar_subscription_add',
-		'Make a new subscription address for the company calendar and answer it. It is shown only this once. Any earlier address stops working at once, so every calendar app subscribed to it must subscribe again. Only a company administrator makes one. Requires approval.',
-		calendarSubscriptionAddResultSchema, CapabilitySideEffect.WorkspaceWrite, ResourceMutationEffect.Updated),
+		'Make a new subscription address for the company calendar and answer it. It is shown only this once. Any earlier address stops working at once, so every calendar app subscribed to it must subscribe again. Only a company administrator makes one.',
+		calendarSubscriptionAddResultSchema, CapabilitySideEffect.Destructive, ResourceMutationEffect.Updated),
 	calendarSubscriptionTool('calendar_subscription_delete',
-		'Revoke the company calendar subscription address, so no calendar app can read it any longer. Only a company administrator revokes it. Requires approval; a revoked address never works again, and calendar_subscription_add makes a new one.',
+		'Revoke the company calendar subscription address, so no calendar app can read it any longer. Only a company administrator revokes it. A revoked address never works again, and calendar_subscription_add makes a new one.',
 		calendarSubscriptionDeleteResultSchema, CapabilitySideEffect.Destructive, ResourceMutationEffect.Deleted)
 ];

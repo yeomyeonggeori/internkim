@@ -3338,7 +3338,7 @@
         "mode": "success",
         "targetKind": "task"
       },
-      "description": "Permanently delete a task. taskHint is the exact task ID or exact task title from a task_list result, resolved server-side to the canonical task; use task_list first when neither is known. Only an admin, the member who asked for the task, or anyone taking part in it can delete it; task_list says so in canDelete. Requires approval; this action is irreversible.",
+      "description": "Permanently delete a task. taskHint is the exact task ID or exact task title from a task_list result, resolved server-side to the canonical task; use task_list first when neither is known. Only an admin, the member who asked for the task, or anyone taking part in it can delete it; task_list says so in canDelete. This action is irreversible.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -4713,7 +4713,7 @@
         "state": "ok"
       },
       "canonicalName": "person_invite",
-      "description": "Invite somebody to the company: it creates their account, gives them a temporary password to sign in with once, and puts them in the directory. Only an administrator invites people. The answer carries the temporary password, which is the only time it is readable, so pass it to whoever is bringing the person in. Requires approval; an account and an address are hard to take back.",
+      "description": "Invite somebody to the company: it creates their account, gives them a temporary password to sign in with once, and puts them in the directory. Only an administrator invites people. The answer carries the temporary password, which is the only time it is readable, so pass it to whoever is bringing the person in. An account and an address are hard to take back.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -4864,8 +4864,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -4875,7 +4875,7 @@
         "state": "ok"
       },
       "canonicalName": "person_withdraw",
-      "description": "Withdraw one person from the company: their membership ends, they can no longer sign in, they leave the company messenger, and every screen stops showing them, while the attendance, leave and tasks they left behind still read. Only an administrator withdraws people, and never themselves. With purge, the person is deleted outright instead when nothing refers to them, and purge also reaches somebody who was already withdrawn. To delete what they wrote in the messenger, call person_message_delete first, while they are still in the directory. Requires approval. A withdrawal is undone by inviting the same address again, which brings the same person back; a purge cannot be undone.",
+      "description": "Withdraw one person from the company: their membership ends, they can no longer sign in, they leave the company messenger, and every screen stops showing them, while the attendance, leave and tasks they left behind still read. Only an administrator withdraws people, and never themselves. With purge, the person is deleted outright instead when nothing refers to them, and purge also reaches somebody who was already withdrawn. To delete what they wrote in the messenger, call person_message_delete first, while they are still in the directory. A withdrawal is undone by inviting the same address again, which brings the same person back; a purge cannot be undone.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -5014,7 +5014,7 @@
         "state": "ok"
       },
       "canonicalName": "person_password_reset",
-      "description": "Reset one person's password: their old password stops working and they get a temporary password to sign in with once. Only an administrator resets a password, and an administrator's password only its owner resets. The answer carries the temporary password, which is the only time it is readable, so pass it to the person who asked. Requires approval; the old password cannot be brought back.",
+      "description": "Reset one person's password: their old password stops working and they get a temporary password to sign in with once. Only an administrator resets a password, and an administrator's password only its owner resets. The answer carries the temporary password, which is the only time it is readable, so pass it to the person who asked. The old password cannot be brought back.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -5130,7 +5130,7 @@
         "state": "ok"
       },
       "canonicalName": "person_message_delete",
-      "description": "Delete every message one person has written in the company messenger, in every conversation, for somebody leaving or asking to be forgotten. Only an administrator may. It reaches only a person still in the directory, so call it before person_withdraw. The answer counts what was deleted. Requires approval; deleted messages cannot be brought back.",
+      "description": "Delete every message one person has written in the company messenger, in every conversation, for somebody leaving or asking to be forgotten. Only an administrator may. It reaches only a person still in the directory, so call it before person_withdraw. The answer counts what was deleted. Deleted messages cannot be brought back.",
       "estimatedLatency": "high",
       "idempotency": {
         "required": false,
@@ -5813,7 +5813,7 @@
         "state": "ok"
       },
       "canonicalName": "team_delete",
-      "description": "Remove one team from the organization chart, so that organization is gone. Everybody who belonged to it keeps their directory entry and belongs to no organization until somebody moves them. An organization with organizations under it is refused; remove or move those first. Requires approval; this action is irreversible.",
+      "description": "Remove one team from the organization chart, so that organization is gone. Everybody who belonged to it keeps their directory entry and belongs to no organization until somebody moves them. An organization with organizations under it is refused; remove or move those first. This action is irreversible.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -6848,7 +6848,7 @@
         "mode": "success",
         "targetKind": "calendar"
       },
-      "description": "Permanently delete a calendar event. Only the people in it, the member who asked for it, or an admin can delete it, and anyone in the company can delete an event open to the whole company. eventHint is the exact event ID or exact event title from a event_list result, resolved server-side to the canonical event; use event_list first when neither is known. Requires approval; this action is irreversible.",
+      "description": "Permanently delete a calendar event. Only the people in it, the member who asked for it, or an admin can delete it, and anyone in the company can delete an event open to the whole company. eventHint is the exact event ID or exact event title from a event_list result, resolved server-side to the canonical event; use event_list first when neither is known. This action is irreversible.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -7018,7 +7018,7 @@
         "state": "ok"
       },
       "canonicalName": "calendar_subscription_add",
-      "description": "Make a new subscription address for the company calendar and answer it. It is shown only this once. Any earlier address stops working at once, so every calendar app subscribed to it must subscribe again. Only a company administrator makes one. Requires approval.",
+      "description": "Make a new subscription address for the company calendar and answer it. It is shown only this once. Any earlier address stops working at once, so every calendar app subscribed to it must subscribe again. Only a company administrator makes one.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -7084,8 +7084,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
       "version": "1",
       "worksOffline": false
     },
@@ -7095,7 +7095,7 @@
         "state": "ok"
       },
       "canonicalName": "calendar_subscription_delete",
-      "description": "Revoke the company calendar subscription address, so no calendar app can read it any longer. Only a company administrator revokes it. Requires approval; a revoked address never works again, and calendar_subscription_add makes a new one.",
+      "description": "Revoke the company calendar subscription address, so no calendar app can read it any longer. Only a company administrator revokes it. A revoked address never works again, and calendar_subscription_add makes a new one.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -8369,7 +8369,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:leave_update",
       "privacyClass": "workspace_leave",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -8788,7 +8787,7 @@
         "mode": "success",
         "targetKind": "leave"
       },
-      "description": "Approve or reject a leave request. Only an administrator may, and the record refuses anybody else. An approval is what spends the entitlement, so it requires approval from the person asking for it.",
+      "description": "Approve or reject a leave request. Only an administrator may, and the record refuses anybody else. An approval is what spends the entitlement.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -8953,7 +8952,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:leave_decide",
       "privacyClass": "workspace_leave",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -9084,7 +9082,7 @@
         "state": "ok"
       },
       "canonicalName": "leave_grant_set",
-      "description": "Set how much leave one person is entitled to in a year. Only an administrator may, and the record refuses anybody else. The number replaces every grant they hold, so 'give them three more days' is read with leave_balance first and written as the total. Somebody who has never been given a number of their own holds the company's annual grant, which company_settings_get answers as leaveDays. Requires approval; an entitlement is what every later leave is spent against.",
+      "description": "Set how much leave one person is entitled to in a year. Only an administrator may, and the record refuses anybody else. The number replaces every grant they hold, so 'give them three more days' is read with leave_balance first and written as the total. Somebody who has never been given a number of their own holds the company's annual grant, which company_settings_get answers as leaveDays.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -9189,7 +9187,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:leave_grant_set",
       "privacyClass": "workspace_leave",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -13360,7 +13357,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:attendance_delete",
       "privacyClass": "workspace_attendance",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -13404,8 +13400,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "destructive",
-      "sideEffectClass": "destructive",
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
       "version": "1",
       "worksOffline": false
     },
@@ -13917,7 +13913,7 @@
         "mode": "success",
         "targetKind": "message"
       },
-      "description": "Send a message to a direct message, channel, or the current conversation after approval. attachments uploads workspace files with the message. For targetType=channel, name the channel with channelName; only pass a channelID a tool result gave you. Never answer the person you are replying to with this tool — the final reply is delivered for you. To correct a sent message, use message_update.",
+      "description": "Send a message to a direct message, channel, or the current conversation. attachments uploads workspace files with the message. For targetType=channel, name the channel with channelName; only pass a channelID a tool result gave you. Never answer the person you are replying to with this tool — the final reply is delivered for you. To correct a sent message, use message_update.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -14327,7 +14323,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:message_update",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -14379,7 +14374,7 @@
         "mode": "success",
         "targetKind": "message"
       },
-      "description": "Permanently delete exact message IDs from message_search after approval. You may delete yours, the assistant's, or anyone's if you hold the channel admin role. List only the exact messages the user asked to remove; when several search matches quote or mention the same text, pick the one message that is the target itself, never the whole match list.",
+      "description": "Permanently delete exact message IDs from message_search. You may delete yours, the assistant's, or anyone's if you hold the channel admin role. List only the exact messages the user asked to remove; when several search matches quote or mention the same text, pick the one message that is the target itself, never the whole match list.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -14651,7 +14646,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:message_reaction_add",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -14773,7 +14767,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:message_reaction_delete",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -14879,7 +14872,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:conversation_hide",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -14984,7 +14976,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:conversation_reveal",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -15294,7 +15285,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_add",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -15437,7 +15427,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_join",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -15580,7 +15569,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_leave",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -15641,7 +15629,7 @@
         "state": "ok"
       },
       "canonicalName": "channel_delete",
-      "description": "Permanently delete a channel for everyone in it. Only an owner of the channel may do this. It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons. Requires approval; this action is irreversible.",
+      "description": "Permanently delete a channel for everyone in it. Only an owner of the channel may do this. It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons. This action is irreversible.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -15866,7 +15854,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_archive",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -16009,7 +15996,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_restore",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -16173,7 +16159,7 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_member_add",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
+      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -16223,8 +16209,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "external_write",
-      "sideEffectClass": "external_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -16327,7 +16313,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_member_delete",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -16481,7 +16466,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:channel_owner_add",
       "privacyClass": "platform_message",
-      "requiresApproval": false,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -16542,7 +16526,7 @@
         "state": "ok"
       },
       "canonicalName": "channel_owner_update",
-      "description": "Hand a channel over: the person named becomes its owner and the requester stays as a plain member, which only another owner can undo. Only an owner of the channel may do this. It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons. Requires approval.",
+      "description": "Hand a channel over: the person named becomes its owner and the requester stays as a plain member, which only another owner can undo. Only an owner of the channel may do this. It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -16685,8 +16669,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "external_write",
-      "sideEffectClass": "external_write",
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
       "version": "1",
       "worksOffline": false
     },
@@ -26678,8 +26662,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -26770,8 +26754,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
       "version": "1",
       "worksOffline": false
     },
@@ -27352,7 +27336,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:dataroom_category_update",
       "privacyClass": "workspace_company",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -27473,7 +27456,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:dataroom_field_update",
       "privacyClass": "workspace_company",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -27604,7 +27586,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:dataroom_field_name_update",
       "privacyClass": "workspace_company",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -27784,8 +27765,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -27795,7 +27776,7 @@
         "state": "ok"
       },
       "canonicalName": "task_invite",
-      "description": "Invite someone outside the company by email to read the tasks of one or more businesses, and send them the invitation email. They sign in with that address and see those businesses' tasks read-only, unmasked, and no other task. Inviting an address that already holds an open invitation replaces its businesses and sends the email again. Only a company administrator invites. Requires approval; the email reaches someone outside the company.",
+      "description": "Invite someone outside the company by email to read the tasks of one or more businesses, and send them the invitation email. They sign in with that address and see those businesses' tasks read-only, unmasked, and no other task. Inviting an address that already holds an open invitation replaces its businesses and sends the email again. Only a company administrator invites. The email reaches someone outside the company.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -28063,7 +28044,7 @@
         "state": "ok"
       },
       "canonicalName": "task_invitation_delete",
-      "description": "Delete an open task invitation by its invitationID from task_invitation_list, revoking it: its recipient sees nothing from their next read. Only a company administrator deletes one. Requires approval.",
+      "description": "Delete an open task invitation by its invitationID from task_invitation_list, revoking it: its recipient sees nothing from their next read. Only a company administrator deletes one.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -28124,7 +28105,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:task_invitation_delete",
       "privacyClass": "workspace_task",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -28454,8 +28434,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -28559,8 +28539,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -28660,8 +28640,8 @@
           "type": "object"
         }
       },
-      "sideEffect": "workspace_write",
-      "sideEffectClass": "workspace_write",
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "version": "1",
       "worksOffline": false
     },
@@ -32720,7 +32700,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:crm_opportunity_move",
       "privacyClass": "workspace_crm",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -40364,7 +40343,7 @@
         "mode": "success",
         "targetKind": "email"
       },
-      "description": "Send an email message from the requester's connected mail account. Provide at least one recipient in 'to', a subject, and a body. Requires approval before sending.",
+      "description": "Send an email message from the requester's connected mail account. Provide at least one recipient in 'to', a subject, and a body.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -41350,7 +41329,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:persona_identity_update",
       "privacyClass": "workspace_persona",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -42765,7 +42743,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:persona_principles_update",
       "privacyClass": "workspace_persona",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [
@@ -43079,7 +43056,6 @@
       "outputSchemaStrict": true,
       "policyResource": "tool:persona_principles_revert",
       "privacyClass": "workspace_persona",
-      "requiresApproval": true,
       "requiresUserPresence": false,
       "resultContract": {
         "effects": [

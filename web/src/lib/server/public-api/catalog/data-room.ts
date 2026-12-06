@@ -36,18 +36,18 @@ export const recordSavedSchema = z.strictObject({ saved: z.boolean() });
 
 export function companyRecordTool(namespace: CapabilityNamespace, objectType: string, subject: string) {
 	return (name: string, description: string, inputSchema: z.ZodObject, resultSchema: z.ZodType,
-		isWrite = false): CapabilityToolDefinition => ({
+		sideEffect = CapabilitySideEffect.Read): CapabilityToolDefinition => ({
 		name, namespace, description: `${subject}: ${description}`,
 		answeredBy: CapabilityAnsweredBy.Record,
 		privacyClass: 'workspace_company', policyResource: `tool:${name}`,
 		version: '1', estimatedLatency: CapabilityEstimatedLatency.Low,
 		inputSchema,
-		result: { schema: resultSchema, effects: isWrite ? [{
+		result: { schema: resultSchema, effects: sideEffect !== CapabilitySideEffect.Read ? [{
 			objectType, effect: ResourceMutationEffect.Updated,
 			effectIdentity: ResourceEffectIdentity.Singleton
 		}] : [] },
-		sideEffect: isWrite ? CapabilitySideEffect.WorkspaceWrite : CapabilitySideEffect.Read,
-		...(isWrite ? { requiresApproval: true, inputIntentSchema: inputSchema.partial() } : {})
+		sideEffect,
+		...(sideEffect !== CapabilitySideEffect.Read ? { inputIntentSchema: inputSchema.partial() } : {})
 	});
 }
 
@@ -55,8 +55,8 @@ const dataRoomTool = companyRecordTool('dataroom', 'data_room', 'Company dataroo
 
 export const dataRoomToolDefinitions: CapabilityToolDefinition[] = [
 	dataRoomTool('dataroom_links_get', 'Read your share links. Administrators can also see links created by other employees. Access codes are never returned again.', dataRoomLinksGetInputSchema, dataRoomLinksSchema),
-	dataRoomTool('dataroom_link_add', 'Create a code-protected share link that reads as one circle, within your own permissions. Every category follows the circle and creator permissions. Lifetime defaults to three days and cannot exceed seven days. Returns a newly generated six digit code once. Recipients must acknowledge the confidentiality notice.', dataRoomLinkInputSchema, dataRoomLinkCreatedSchema, true),
-	dataRoomTool('dataroom_link_delete', 'Revoke a link created by you, or any company link if you are an administrator. Existing guest sessions lose access immediately; downloaded files cannot be recalled.', dataRoomLinkRevokeSchema, recordSavedSchema, true),
+	dataRoomTool('dataroom_link_add', 'Create a code-protected share link that reads as one circle, within your own permissions. Every category follows the circle and creator permissions. Lifetime defaults to three days and cannot exceed seven days. Returns a newly generated six digit code once. Recipients must acknowledge the confidentiality notice.', dataRoomLinkInputSchema, dataRoomLinkCreatedSchema, CapabilitySideEffect.ExternalSend),
+	dataRoomTool('dataroom_link_delete', 'Revoke a link created by you, or any company link if you are an administrator. Existing guest sessions lose access immediately; downloaded files cannot be recalled.', dataRoomLinkRevokeSchema, recordSavedSchema, CapabilitySideEffect.Destructive),
 	{
 		name: 'company_document_classify', namespace: 'company', answeredBy: CapabilityAnsweredBy.Company,
 		privacyClass: 'workspace_company', policyResource: 'tool:company_document_classify', version: '1',
@@ -71,14 +71,14 @@ export const dataRoomToolDefinitions: CapabilityToolDefinition[] = [
 		dataRoomGetInputSchema, dataRoomGetResultSchema),
 	dataRoomTool('dataroom_category_update',
 		'Create or rename a data room category. Use one uppercase mnemonic letter for a parent and two for a filing category. Code identity and ancestry remain stable. X is the reserved unclassified inbox. A new child is readable by every existing recipient of its parent; confirm that audience first.',
-		dataRoomCategorySetInputSchema, recordSavedSchema, true),
+		dataRoomCategorySetInputSchema, recordSavedSchema, CapabilitySideEffect.WorkspaceWrite),
 	dataRoomTool('dataroom_field_update',
 		'Choose who sees one company page field by naming the category whose readers see it; the field leaves the category that held it. Confirm the audience first: every circle and code link that reads the category sees the value. Whether the public page shows it is dataroom_publication_update.',
-		dataRoomFieldSetInputSchema, recordSavedSchema, true),
+		dataRoomFieldSetInputSchema, recordSavedSchema, CapabilitySideEffect.WorkspaceWrite),
 	dataRoomTool('dataroom_field_name_update',
 		"Name one company page field the way the company says it, in English and in Korean. Each call sets both names; a language left out shows the product's name, or the field as written when the product has none.",
-		dataRoomFieldNameSetInputSchema, recordSavedSchema, true),
+		dataRoomFieldNameSetInputSchema, recordSavedSchema, CapabilitySideEffect.WorkspaceWrite),
 	dataRoomTool('dataroom_publication_update',
 		'Update one publication on the company\'s public data room page: put one document or one company page field on it, or take it off. The public page is always at <company address>/room and anyone can open it without signing in; a new company starts with its introduction, its registration, representative and contact details, and its activity with names masked on it, and dataroom_get says which fields are public now. A published document can be read and downloaded by anyone, and a downloaded copy cannot be recalled, so confirm the exact document or field first. A document still in X is classified before it is published. Only a company administrator publishes.',
-		dataRoomPublicationUpdateInputSchema, dataRoomPublicationUpdatedSchema, true)
+		dataRoomPublicationUpdateInputSchema, dataRoomPublicationUpdatedSchema, CapabilitySideEffect.ExternalSend)
 ];
