@@ -3733,6 +3733,27 @@ def run_every_step(rig, options, releases, baseline):
         rig.restore_elsewhere(step_six, rig.plane)
 
 
+def judge_the_rig(rig):
+    passed = rig.verdict()
+    print(f"{'✓' if passed else '✗'} native install rig")
+    return 0 if passed else 1
+
+
+def leave_or_destroy_the_guests(rig, options, has_failed):
+    if options.keep or (options.keep_on_failure and has_failed):
+        print(f"the guest is still up: container exec {options.name} bash")
+        if rig.restored_machine:
+            print(f"the restored guest is still up: container exec {rig.restored_machine.name} bash")
+        for machine in rig.box_machines[1:]:
+            print(f"a box is still up: container exec {machine.name} bash")
+        print(f"its shared directory is {rig.working_directory}")
+        return
+    for machine in rig.every_machine():
+        machine.destroy()
+    if options.keep_on_failure:
+        shutil.rmtree(rig.working_directory, ignore_errors=True)
+
+
 def judge_the_boxes(rig, seconds):
     if rig.boxes_stopped_because:
         print(f"the scenario stopped early: {rig.boxes_stopped_because}")
@@ -3819,6 +3840,11 @@ def main():
     parser.add_argument("--name", default=f"internkim-installrig-{uuid.uuid4().hex[:8]}")
     parser.add_argument("--keep", action="store_true", help="leave the guest running for autopsy")
     parser.add_argument(
+        "--keep-on-failure",
+        action="store_true",
+        help="leave the guests and their shared directory running for autopsy only when the rig fails",
+    )
+    parser.add_argument(
         "--kernel",
         default=str(RUNTIME_KERNEL if ARCHITECTURE == "amd64" else KERNEL_IMAGE_PATH),
         help="the guest kernel; INTERNKIM_CONTAINER_KERNEL_PAGE_SIZE=16k tools/prepare-container-kernel builds the CM5's page size (default: %(default)s)",
@@ -3844,7 +3870,7 @@ def main():
     rig = Rig(options)
     # --keep leaves a guest for autopsy, and a guest whose shared directory has been
     # deleted cannot be driven: every command the rig runs is a script it writes there.
-    with kept_or_temporary_directory(options.keep) as temporary:
+    with kept_or_temporary_directory(options.keep or options.keep_on_failure) as temporary:
         rig.working_directory = Path(temporary)
         releases = rig.releases_under_test()
         if not releases:
@@ -3889,9 +3915,7 @@ def main():
                 print(rig.report())
                 print()
             print(f"✗ native install rig\n    {failure}", file=sys.stderr)
-            if not options.keep:
-                for machine in rig.every_machine():
-                    machine.destroy()
+            leave_or_destroy_the_guests(rig, options, has_failed=True)
             return 2
         finally:
             if rig.plane:
@@ -3909,22 +3933,9 @@ def main():
 
         print(rig.report())
         print()
-        if options.keep:
-            print(f"the guest is still up: container exec {options.name} bash")
-            if rig.restored_machine:
-                print(f"the restored guest is still up: container exec {rig.restored_machine.name} bash")
-            for machine in rig.box_machines[1:]:
-                print(f"a box is still up: container exec {machine.name} bash")
-            print(f"its shared directory is {rig.working_directory}")
-        else:
-            for machine in rig.every_machine():
-                machine.destroy()
-
-        if options.boxes:
-            return judge_the_boxes(rig, time.monotonic() - started)
-        passed = rig.verdict()
-        print(f"{'✓' if passed else '✗'} native install rig")
-        return 0 if passed else 1
+        exit_code = judge_the_boxes(rig, time.monotonic() - started) if options.boxes else judge_the_rig(rig)
+        leave_or_destroy_the_guests(rig, options, has_failed=exit_code != 0)
+        return exit_code
 
 
 if __name__ == "__main__":

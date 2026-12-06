@@ -316,6 +316,7 @@ def rig_command(shipment, extra_arguments):
         WITH_LOCAL_PLANE, INSTALL_RIG,
         "--distribution", RIG_DISTRIBUTION,
         "--package-directory", str(shipment.directory / package_directory_name(shipment.tag)),
+        "--keep-on-failure",
         *extra_arguments,
     ]
 

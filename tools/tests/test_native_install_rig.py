@@ -603,6 +603,35 @@ class RosterScopeTests(unittest.TestCase):
         self.driver.RELAY_MEMBERSHIP_EVIDENCE_COMMAND % {"path": "p", "admind": "a"}
 
 
+class KeepOnFailureTests(unittest.TestCase):
+    def guests_after(self, has_failed, keep=False, keep_on_failure=True):
+        driver = load_driver()
+        destroyed = []
+        machine = unittest.mock.Mock(name="guest")
+        machine.destroy.side_effect = lambda: destroyed.append(machine)
+        with tempfile.TemporaryDirectory() as parent:
+            shared = Path(parent) / "shared"
+            shared.mkdir()
+            the_rig = unittest.mock.Mock(restored_machine=None, box_machines=[], working_directory=shared)
+            the_rig.every_machine.return_value = [machine]
+            options = unittest.mock.Mock(keep=keep, keep_on_failure=keep_on_failure)
+            options.name = "internkim-installrig-test"
+            with unittest.mock.patch("sys.stdout", io.StringIO()):
+                driver.leave_or_destroy_the_guests(the_rig, options, has_failed=has_failed)
+            return destroyed, shared.exists()
+
+    def test_a_failed_rig_leaves_its_guest_and_shared_directory_for_autopsy(self):
+        self.assertEqual(self.guests_after(has_failed=True), ([], True))
+
+    def test_a_passing_rig_destroys_its_guest_and_shared_directory(self):
+        destroyed, is_shared_left = self.guests_after(has_failed=False)
+        self.assertEqual(len(destroyed), 1)
+        self.assertFalse(is_shared_left)
+
+    def test_keep_leaves_a_passing_rig_up(self):
+        self.assertEqual(self.guests_after(has_failed=False, keep=True, keep_on_failure=False), ([], True))
+
+
 if __name__ == "__main__":
     unittest.main()
 
