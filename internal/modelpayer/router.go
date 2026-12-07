@@ -42,12 +42,15 @@ type Configuration struct {
 type Router struct {
 	configuration Configuration
 	askAgain      chan struct{}
-	masker        personaldata.Masker
+	rulesRead     chan struct{}
+	readingRules  sync.Once
 
 	mutex              sync.RWMutex
 	isAnswered         bool
 	paysThroughGateway bool
 	lastFailure        error
+	masker             personaldata.Masker
+	companyRules       []personaldata.CompanyRule
 }
 
 type upstream struct {
@@ -66,7 +69,7 @@ func NewRouter(configuration Configuration) *Router {
 	if configuration.FirstRetry <= 0 {
 		configuration.FirstRetry = firstRetryBeforeAnAnswer
 	}
-	return &Router{configuration: configuration, askAgain: make(chan struct{}, 1), masker: personaldata.NewMasker()}
+	return &Router{configuration: configuration, askAgain: make(chan struct{}, 1), rulesRead: make(chan struct{}), masker: personaldata.NewMasker()}
 }
 
 // KeepAsking asks the plane who pays now, again every AskEvery, and at once
@@ -74,6 +77,7 @@ func NewRouter(configuration Configuration) *Router {
 // call is refused, so a failed ask is retried after a pause that doubles from
 // FirstRetry up to AskEvery.
 func (router *Router) KeepAsking(ctx context.Context) {
+	go router.keepFollowingCompanyRules(ctx)
 	retry := router.configuration.FirstRetry
 	for {
 		router.ask()
@@ -156,7 +160,7 @@ func (router *Router) maskPersonalData(request *http.Request) (*personaldata.Sub
 	if errorValue != nil {
 		return nil, fmt.Errorf("reading the model call to mask the personal data it carries: %w", errorValue)
 	}
-	masked, isJSON := router.masker.MaskJSON(body, substitutions)
+	masked, isJSON := router.currentMasker().MaskJSON(body, substitutions)
 	if !isJSON && len(body) > 0 {
 		log.Printf("model_route.unmasked_body: path=%s content_type=%q is not JSON, so it leaves unmasked", request.URL.Path, request.Header.Get("Content-Type"))
 	}

@@ -47,6 +47,7 @@ import { peopleToolDefinitions } from './people';
 import { personaToolDefinitions } from './persona';
 import { personaLearningToolDefinitions } from './persona-learning';
 import { settingsToolDefinitions } from './settings';
+import { modelRuleToolDefinitions } from './model-rule';
 import { creditsToolDefinitions } from './credits';
 import {
   WorkspaceTaskInitialStatus,
@@ -2218,6 +2219,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...circleToolDefinitions,
   ...crmToolDefinitions,
   ...settingsToolDefinitions,
+  ...modelRuleToolDefinitions,
   ...creditsToolDefinitions,
   ...notificationToolDefinitions,
   ...mailToolDefinitions,

@@ -38236,6 +38236,907 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "company_model_rule_list",
+      "description": "List the company's model rules by name. A model rule says what must not reach a model provider. A regex rule masks every match of its pattern as a token before the host calls a model and puts the original back in the answer. A jev rule carries a description the decision model judges each incoming message against, and either blocks a message that carries it from the agent or only logs how likely it was. Only an administrator reads them.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_model_rule_list",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "company_model_rule_list",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "mask",
+                    "block",
+                    "log"
+                  ],
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "matcher": {
+                  "enum": [
+                    "regex",
+                    "jev"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ruleID": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ruleID",
+                "name",
+                "matcher",
+                "pattern",
+                "description",
+                "action",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_model_rule_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "rules": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "mask",
+                      "block",
+                      "log"
+                    ],
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "matcher": {
+                    "enum": [
+                      "regex",
+                      "jev"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ruleID": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ruleID",
+                  "name",
+                  "matcher",
+                  "pattern",
+                  "description",
+                  "action",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "count",
+            "rules"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "company_model_rule_add",
+      "completionEvidence": {
+        "action": "write_company",
+        "mode": "success",
+        "targetKind": "company"
+      },
+      "description": "Add a model rule to the company. A model rule says what must not reach a model provider. A regex rule masks every match of its pattern as a token before the host calls a model and puts the original back in the answer. A jev rule carries a description the decision model judges each incoming message against, and either blocks a message that carries it from the agent or only logs how likely it was. A regex rule takes a pattern and masks; a jev rule takes a description and an action, block or log. Only an administrator adds one.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "mask for a regex rule, and it may be omitted there. block or log for a jev rule, where it is required: block keeps a message that carries it from the agent, log only records how likely it was.",
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "description": "A jev rule only: what a message must not carry, in plain words the decision model judges against, e.g. 'an unannounced contract amount'.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "matcher": {
+            "description": "regex to mask what a pattern matches, jev to have the decision model judge each incoming message against a description.",
+            "enum": [
+              "regex",
+              "jev"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "What the rule is called, e.g. 'project codes'. Unique within the company.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pattern": {
+            "description": "A regex rule only: the regular expression whose every match is masked. It must compile in JavaScript with the u flag and use nothing RE2 lacks: no lookahead or lookbehind, no backreference, no inline flag group such as (?i); write [Aa] for a case-insensitive letter.",
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "mask for a regex rule, and it may be omitted there. block or log for a jev rule, where it is required: block keeps a message that carries it from the agent, log only records how likely it was.",
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "description": "A jev rule only: what a message must not carry, in plain words the decision model judges against, e.g. 'an unannounced contract amount'.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "matcher": {
+            "description": "regex to mask what a pattern matches, jev to have the decision model judge each incoming message against a description.",
+            "enum": [
+              "regex",
+              "jev"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "What the rule is called, e.g. 'project codes'. Unique within the company.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pattern": {
+            "description": "A regex rule only: the regular expression whose every match is masked. It must compile in JavaScript with the u flag and use nothing RE2 lacks: no lookahead or lookbehind, no backreference, no inline flag group such as (?i); write [Aa] for a case-insensitive letter.",
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "matcher"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_model_rule_add",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "company_model_rule_add",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matcher": {
+            "enum": [
+              "regex",
+              "jev"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ruleID": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleID",
+          "name",
+          "matcher",
+          "pattern",
+          "description",
+          "action",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_model_rule_add",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "id",
+            "objectType": "company_model_rule",
+            "resultField": "ruleID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "mask",
+                "block",
+                "log"
+              ],
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "matcher": {
+              "enum": [
+                "regex",
+                "jev"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pattern": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ruleID": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ruleID",
+            "name",
+            "matcher",
+            "pattern",
+            "description",
+            "action",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "company_model_rule_update",
+      "completionEvidence": {
+        "action": "write_company",
+        "mode": "success",
+        "targetKind": "company"
+      },
+      "description": "Change one of the company's model rules: its name, its pattern or description, or a jev rule's action. Only the fields the call names change, and a rule keeps its kind: a regex rule stays one that masks, a jev rule stays one that blocks or logs. Only an administrator changes one.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "A jev rule only: block or log. Omit to keep it. A regex rule always masks.",
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "description": "A jev rule only: the description that replaces its own. Omit to keep it.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "What the rule should be called. Omit to keep its name.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pattern": {
+            "description": "A regex rule only: the regular expression that replaces its pattern, under the same limits as company_model_rule_add. Omit to keep it.",
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "A jev rule only: block or log. Omit to keep it. A regex rule always masks.",
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "description": "A jev rule only: the description that replaces its own. Omit to keep it.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "What the rule should be called. Omit to keep its name.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pattern": {
+            "description": "A regex rule only: the regular expression that replaces its pattern, under the same limits as company_model_rule_add. Omit to keep it.",
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ruleHint": {
+            "description": "The model rule: its ruleID from a company_model_rule_list result, or its exact current name. Never invent an id.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_model_rule_update",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "company_model_rule_update",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matcher": {
+            "enum": [
+              "regex",
+              "jev"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ruleID": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleID",
+          "name",
+          "matcher",
+          "pattern",
+          "description",
+          "action",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_model_rule_update",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "company_model_rule",
+            "resultField": "ruleID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "mask",
+                "block",
+                "log"
+              ],
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "matcher": {
+              "enum": [
+                "regex",
+                "jev"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pattern": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ruleID": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ruleID",
+            "name",
+            "matcher",
+            "pattern",
+            "description",
+            "action",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "company_model_rule_delete",
+      "description": "Delete one of the company's model rules, so what it masked or blocked reaches the model provider again. Only an administrator deletes one.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ruleHint": {
+            "description": "The model rule: its ruleID from a company_model_rule_list result, or its exact current name. Never invent an id.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_model_rule_delete",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "company_model_rule_delete",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "mask",
+              "block",
+              "log"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matcher": {
+            "enum": [
+              "regex",
+              "jev"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ruleID": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleID",
+          "name",
+          "matcher",
+          "pattern",
+          "description",
+          "action",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_model_rule_delete",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "company_model_rule",
+            "resultField": "ruleID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "mask",
+                "block",
+                "log"
+              ],
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "matcher": {
+              "enum": [
+                "regex",
+                "jev"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pattern": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ruleID": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ruleID",
+            "name",
+            "matcher",
+            "pattern",
+            "description",
+            "action",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "company_credits_get",
       "description": "How the company pays for AI and what it has left: whether a subscription, the company's own key or nothing pays, the subscription credits left this period, when it ends and how many credits each billed seat brings, the purchased credits left, the most one member may spend in a period, and what the requester spent. An administrator also gets the billed seats and every member's spending; anybody else gets an empty members list and no seat count. Read this to answer 'how many credits are left' or 'how much have I used'.",
       "estimatedLatency": "low",

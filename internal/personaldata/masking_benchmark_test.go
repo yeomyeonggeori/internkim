@@ -24,8 +24,11 @@ func conversationOf(turns int) []byte {
 }
 
 func benchmarkMasking(b *testing.B, turns int) {
+	benchmarkMaskingWith(b, turns, NewMasker())
+}
+
+func benchmarkMaskingWith(b *testing.B, turns int, masker Masker) {
 	document := conversationOf(turns)
-	masker := NewMasker()
 	b.SetBytes(int64(len(document)))
 	b.ResetTimer()
 	for range b.N {
@@ -36,3 +39,14 @@ func benchmarkMasking(b *testing.B, turns int) {
 func BenchmarkMaskingAConversationOf8KTokens(b *testing.B)   { benchmarkMasking(b, 27) }
 func BenchmarkMaskingAConversationOf32KTokens(b *testing.B)  { benchmarkMasking(b, 107) }
 func BenchmarkMaskingAConversationOf128KTokens(b *testing.B) { benchmarkMasking(b, 427) }
+
+func BenchmarkMaskingAConversationOf128KTokensUnderFiveCompanyRules(b *testing.B) {
+	masker, _ := NewMasker().WithCompanyRules([]CompanyRule{
+		{Name: "project code", Pattern: `PRJ-[0-9]{4}`},
+		{Name: "contract number", Pattern: `계약번호\s*\d+`},
+		{Name: "codename", Pattern: `[Pp]roject\s+[Aa]urora`},
+		{Name: "order", Pattern: `\b[A-Z]{3}-\d{6}\b`},
+		{Name: "team project", Pattern: `[가-힣]{2,4}\s*프로젝트`},
+	})
+	benchmarkMaskingWith(b, 427, masker)
+}

@@ -21,7 +21,8 @@ const HiddenValueMarker = "{{hidden}}"
 var tokenPattern = regexp.MustCompile(`\{\{[A-Za-z]+:[0-9a-f]{8,64}\}\}`)
 
 type Masker struct {
-	key []byte
+	key              []byte
+	companyRuleKinds []kind
 }
 
 func NewMasker() Masker {
@@ -43,6 +44,9 @@ func NewSubstitutions() *Substitutions {
 }
 
 func (masker Masker) MaskText(text string, substitutions *Substitutions) string {
+	if len(masker.companyRuleKinds) > 0 {
+		text = masker.maskWith(masker.companyRuleKinds, text, substitutions)
+	}
 	if containsKeyMarker(text) {
 		text = masker.maskWith(keyKinds, text, substitutions)
 	}

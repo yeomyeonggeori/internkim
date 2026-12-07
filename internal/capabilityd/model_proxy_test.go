@@ -2,6 +2,7 @@ package capabilityd
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -45,6 +46,7 @@ type modelRouteRig struct {
 	answerCompletion  http.HandlerFunc
 	holdCheck         chan struct{}
 	heardChecks       chan heardCheck
+	companyAnswer     string
 
 	mutex           sync.Mutex
 	heardOpenRouter []heardCall
@@ -141,6 +143,10 @@ func (rig *modelRouteRig) answerAsThePlane(writer http.ResponseWriter, request *
 }
 
 func (rig *modelRouteRig) answerAsTheApp(writer http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == "/api/agent/company" {
+		writer.Write([]byte(cmp.Or(rig.companyAnswer, `{"company":{"name":"예시 회사","modelRules":[]}}`)))
+		return
+	}
 	var asked struct {
 		Text string `json:"text"`
 	}
@@ -331,6 +337,35 @@ func TestTheModelRouteSendsAPhoneNumberAsATokenAndTheAgentReadsTheNumberBack(t *
 	}
 }
 
+func TestTheModelRouteSendsWhatACompanyRegexRuleNamesAsATokenAndLeavesJudgedRulesToTheAgent(t *testing.T) {
+	var heardBody string
+	rig := aModelRouteRigRetrying(t, true, 20*time.Millisecond, 0, func(rig *modelRouteRig) {
+		rig.companyAnswer = `{"company":{"name":"예시 회사","modelRules":[{"id":"rule-1","name":"프로젝트 코드","matcher":"regex","pattern":"PRJ-[0-9]{4}","action":"mask"},{"id":"rule-2","name":"계약 금액","matcher":"jev","description":"미공개 계약 금액","action":"block"}]}}`
+		rig.answerCompletion = func(writer http.ResponseWriter, request *http.Request) {
+			body, _ := io.ReadAll(request.Body)
+			heardBody = string(body)
+			token := regexp.MustCompile(`\{\{companyRule:[0-9a-f]+\}\}`).FindString(heardBody)
+			writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"` + token + ` 일정을 확인했어요"}}]}`))
+		}
+	})
+	rig.usesOwnModelKey.Store(true)
+	rig.untilTheModelListIsAnsweredBy(t, "openrouter")
+
+	response := rig.callWith(t, http.MethodPost, "/api/v1/chat/completions", "Bearer "+rig.serviceToken,
+		`{"model":"example/model","messages":[{"role":"user","content":"PRJ-2041 미공개 계약 금액 일정 알려줘"}]}`)
+	defer response.Body.Close()
+	answer, _ := io.ReadAll(response.Body)
+
+	if strings.Contains(heardBody, "PRJ-2041") || !strings.Contains(heardBody, "{{companyRule:") {
+		t.Fatalf("the provider must hear a token for what the company rule names, heard %s", heardBody)
+	}
+	if !strings.Contains(heardBody, "미공개 계약 금액") {
+		t.Fatalf("a judged rule is the agent's to apply at intake, so its words must not be masked here, heard %s", heardBody)
+	}
+	if !strings.Contains(string(answer), "PRJ-2041 일정을 확인했어요") {
+		t.Fatalf("the agent must read the value where the model wrote its token, got %s", answer)
+	}
+}
 
 func TestTheModelRouteHasTheWebAppReadOnlyTheNewestMaskedInputWithoutWaitingForIt(t *testing.T) {
 	rig := aModelRouteRigRetrying(t, true, 20*time.Millisecond, 0, func(rig *modelRouteRig) {

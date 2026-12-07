@@ -228,6 +228,7 @@ BOXES_GO_PACKAGE_PATTERNS = [
     "internal/buzzidentity/*",
     "internal/capabilities/*",
     "internal/capabilityd/*",
+    "internal/centralplane/*",
     "internal/companyhost/*",
     "internal/desktop/*",
     "internal/durablefile/*",

@@ -108,7 +108,8 @@ const notFoundCodes = {
 	crmOpportunity: 'crm_opportunity_not_found',
 	record: 'company_record_not_found',
 	document: 'company_document_not_found',
-	equityEntry: 'company_equity_entry_not_found'
+	equityEntry: 'company_equity_entry_not_found',
+	modelRule: 'company_model_rule_not_found'
 } as const;
 
 export type HintSubject = keyof typeof notFoundCodes;
@@ -117,7 +118,8 @@ const subjectNouns: Partial<Record<HintSubject, string>> = {
 	crmOrganization: 'organization',
 	crmContact: 'contact',
 	crmOpportunity: 'deal',
-	equityEntry: 'equity line'
+	equityEntry: 'equity line',
+	modelRule: 'model rule'
 };
 
 export type HintCandidate = {
