@@ -6,7 +6,7 @@ import { momentIn } from './days';
 import { eventOfHint } from './event-tools';
 import { personToRemove } from './people-tools';
 import { taskRowOfHint } from './task-tools';
-import type { RecordContext } from './company';
+import { requesterTimeZoneOf, type RecordContext } from './company';
 import type { TaskRow } from './tasks';
 import type { calendarDeleteInputSchema, taskDeleteInputSchema } from '../catalog/tools';
 import type { companyHolidayDeleteInputSchema } from '../catalog/settings';
@@ -94,6 +94,6 @@ function targetOf(inputField: string, row: TaskRow, context: RecordContext): Pre
 		inputField,
 		id: row.id,
 		title: row.title,
-		...(row.starts_at ? { startsAt: momentIn(context.labels.timezone, row.starts_at) } : {})
+		...(row.starts_at ? { startsAt: momentIn(requesterTimeZoneOf(context), row.starts_at) } : {})
 	};
 }

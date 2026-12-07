@@ -319,7 +319,7 @@ describe('scoped task board query', () => {
 			const context: RecordContext = {
 				caller, accountDirectory: caller, requesterID: 'member-1', companyID: 'company',
 				people: [personInTheDirectory({ personID: 'member-1', name: 'Example', email: 'member1@example.com' })],
-				labels: labelsOfVocabulary({}, timeZone), leaveKinds: [], leaveTypeNames: new Map(), leaveYearStart: { month: 1, day: 1 }, locale: 'en', now, decideTaskLabels: leavesTaskLabelsUndecided
+				timeZone, labels: labelsOfVocabulary({}), leaveKinds: [], leaveTypeNames: new Map(), leaveYearStart: { month: 1, day: 1 }, locale: 'en', now, decideTaskLabels: leavesTaskLabelsUndecided
 			};
 			for (const [weekFrom, weekTo] of [[0, 0], [-1, -1], [1, 1], [2, 2], [-2, 1]]) {
 				const asked = new Set(Array.from({ length: weekTo - weekFrom + 1 }, (_, index) => taskWeekCodeForDateISO(weekWindow(timeZone, now, weekFrom + index, weekFrom + index).from)));
@@ -340,7 +340,7 @@ describe('scoped task board query', () => {
 		const context: RecordContext = {
 			caller, accountDirectory: caller, requesterID: 'member-1', companyID: 'company',
 			people: [personInTheDirectory({ personID: 'member-1', name: 'Example', email: 'member1@example.com' }), personInTheDirectory({ personID: 'member-2', name: 'Sample', email: 'member2@example.com' })],
-			labels: labelsOfVocabulary({}, 'UTC'), leaveKinds: [], leaveTypeNames: new Map(), leaveYearStart: { month: 1, day: 1 }, locale: 'en', now, decideTaskLabels: leavesTaskLabelsUndecided
+			timeZone: 'UTC', labels: labelsOfVocabulary({}), leaveKinds: [], leaveTypeNames: new Map(), leaveYearStart: { month: 1, day: 1 }, locale: 'en', now, decideTaskLabels: leavesTaskLabelsUndecided
 		};
 		const mine = await taskBoard(context, { boardWeek: '2026-09-28' });
 		expect(taskBoardResultSchema.safeParse(mine).success).toBe(true);

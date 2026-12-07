@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { dayIn, instantWritten, weekWindow } from '$lib/server/public-api/record/days';
+import { companyTimeZoneOf } from '$lib/server/public-api/record/company';
+import { assertWeekdayMatches, dayIn, endWritten, instantWritten, weekWindow } from '$lib/server/public-api/record/days';
 import { labelOf, LabelUnresolved, labelsOfVocabulary } from '$lib/server/public-api/record/labels';
 
 describe('the day a moment falls on', () => {
@@ -44,25 +45,49 @@ describe('a date a caller wrote', () => {
 		expect(instantWritten('Asia/Seoul', '2026-08-31T09:30:00+09:00')).toBe('2026-08-31T00:30:00.000Z');
 	});
 
+	test('is refused when it lacks a timezone offset', () => {
+		expect(() => instantWritten('Asia/Seoul', '2026-12-07T09:00:00')).toThrow('timezone offset');
+	});
+
 	test('is refused when it is not a date at all', () => {
 		expect(() => instantWritten('Asia/Seoul', 'next tuesday')).toThrow('not a date');
+		expect(() => instantWritten('Asia/Seoul', '2026-02-30')).toThrow('valid calendar date');
+	});
+
+	test('does not double-shift an exclusive whole-day midnight', () => {
+		expect(endWritten('Asia/Seoul', '2026-12-09', true)).toBe('2026-12-09T15:00:00.000Z');
+		expect(endWritten('Asia/Seoul', '2026-12-10T00:00:00+09:00', true)).toBe('2026-12-09T15:00:00.000Z');
+	});
+});
+
+describe('weekday verification', () => {
+	test('accepts a date matching the expected weekday', () => {
+		expect(() => assertWeekdayMatches('startsAt', '2026-12-07', 'Mon')).not.toThrow();
+		expect(() => assertWeekdayMatches('endsAt', '2026-12-09', 'Wed')).not.toThrow();
+	});
+
+	test('refuses a mismatched weekday and names the real date in that week', () => {
+		expect(() => assertWeekdayMatches('startsAt', '2026-12-08', 'Mon')).toThrow(
+			'startsAt 2026-12-08 falls on Tue, not Mon (Mon of that week is 2026-12-07)'
+		);
 	});
 });
 
 describe('a label a company registered', () => {
-	const labels = labelsOfVocabulary(
-		{ businesses: [{ name: '영업' }, { name: '개발' }], types: [{ name: '문서' }] },
-		'Asia/Seoul'
-	);
+	const labels = labelsOfVocabulary({
+		businesses: [{ name: '영업' }, { name: '개발' }],
+		types: [{ name: '문서' }]
+	});
 
 	test('is read from the company’s own vocabulary', () => {
 		expect(labels.businesses).toEqual([{ name: '영업' }, { name: '개발' }]);
 		expect(labels.types).toEqual([{ name: '문서' }]);
 	});
 
-	test('falls back to the company timezone it was given', () => {
-		expect(labelsOfVocabulary({}, null).timezone).toBe('Asia/Seoul');
-		expect(labelsOfVocabulary({}, 'UTC').timezone).toBe('UTC');
+	test('companyTimeZoneOf keeps a valid zone and falls back only when missing', () => {
+		expect(companyTimeZoneOf(null)).toBe('Asia/Seoul');
+		expect(companyTimeZoneOf('UTC')).toBe('UTC');
+		expect(companyTimeZoneOf('America/Los_Angeles')).toBe('America/Los_Angeles');
 	});
 
 	test('is matched whole, or by a part only one label answers to', () => {

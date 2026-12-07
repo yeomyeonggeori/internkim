@@ -1064,7 +1064,7 @@
             "type": "array"
           },
           "endsAt": {
-            "description": "When the work is due. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+            "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
             "type": "string"
           },
           "note": {
@@ -1106,7 +1106,7 @@
             "type": "string"
           },
           "startsAt": {
-            "description": "When the work starts. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+            "description": "When the work starts. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
             "type": "string"
           },
           "status": {
@@ -1148,7 +1148,7 @@
             "type": "array"
           },
           "endsAt": {
-            "description": "When the work is due. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+            "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
             "type": "string"
           },
           "note": {
@@ -1190,7 +1190,7 @@
             "type": "string"
           },
           "startsAt": {
-            "description": "When the work starts. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+            "description": "When the work starts. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
             "type": "string"
           },
           "status": {
@@ -2929,7 +2929,7 @@
             "type": "boolean"
           },
           "endsAt": {
-            "description": "When the work is due. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
+            "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
             "type": "string"
           },
           "note": {
@@ -2971,7 +2971,7 @@
             "type": "string"
           },
           "startsAt": {
-            "description": "When the work starts. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
+            "description": "When the work starts. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
             "type": "string"
           },
           "status": {
@@ -3019,7 +3019,7 @@
             "type": "boolean"
           },
           "endsAt": {
-            "description": "When the work is due. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
+            "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
             "type": "string"
           },
           "note": {
@@ -3061,7 +3061,7 @@
             "type": "string"
           },
           "startsAt": {
-            "description": "When the work starts. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
+            "description": "When the work starts. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. An empty string takes the date off.",
             "type": "string"
           },
           "status": {
@@ -3929,7 +3929,7 @@
                   "type": "array"
                 },
                 "endsAt": {
-                  "description": "When the work is due. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+                  "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
                   "type": "string"
                 },
                 "opportunityHint": {
@@ -3967,7 +3967,7 @@
                   "type": "string"
                 },
                 "startsAt": {
-                  "description": "When the work starts. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+                  "description": "When the work starts. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
                   "type": "string"
                 },
                 "status": {
@@ -4031,7 +4031,7 @@
                     "type": "array"
                   },
                   "endsAt": {
-                    "description": "When the work is due. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+                    "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
                     "type": "string"
                   },
                   "opportunityHint": {
@@ -4069,7 +4069,7 @@
                     "type": "string"
                   },
                   "startsAt": {
-                    "description": "When the work starts. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
+                    "description": "When the work starts. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
                     "type": "string"
                   },
                   "status": {
@@ -5951,8 +5951,21 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "Event end. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. It must be after startsAt.",
+            "description": "Event end. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. It must be after startsAt.",
             "type": "string"
           },
           "everyoneAttends": {
@@ -5984,8 +5997,21 @@
             },
             "type": "array"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "Event start. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "Event start. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "title": {
@@ -5999,8 +6025,21 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "Event end. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. It must be after startsAt.",
+            "description": "Event end. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. It must be after startsAt.",
             "type": "string"
           },
           "everyoneAttends": {
@@ -6032,8 +6071,21 @@
             },
             "type": "array"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "Event start. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "Event start. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "title": {
@@ -6247,7 +6299,7 @@
             "type": "string"
           },
           "endsAt": {
-            "description": "Exclusive end of the window. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "Exclusive end of the window. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "limit": {
@@ -6276,7 +6328,7 @@
             "type": "string"
           },
           "startsAt": {
-            "description": "Inclusive start of the window. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "Inclusive start of the window. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "weekFrom": {
@@ -6555,8 +6607,21 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "New event end. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "New event end. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "everyoneAttends": {
@@ -6588,8 +6653,21 @@
             },
             "type": "array"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "New event start. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "New event start. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "title": {
@@ -6604,8 +6682,21 @@
         "additionalProperties": false,
         "minProperties": 2,
         "properties": {
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "New event end. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "New event end. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "eventHint": {
@@ -6647,8 +6738,21 @@
             },
             "type": "array"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "New event start. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "New event start. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "title": {
@@ -7189,7 +7293,7 @@
             "type": "string"
           },
           "from": {
-            "description": "Earliest day to include. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Omit for no lower bound.",
+            "description": "Earliest day to include. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Omit for no lower bound.",
             "type": "string"
           },
           "limit": {
@@ -7223,7 +7327,7 @@
             "type": "string"
           },
           "to": {
-            "description": "Latest day to include. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Omit for no upper bound.",
+            "description": "Latest day to include. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Omit for no upper bound.",
             "type": "string"
           }
         },
@@ -7846,8 +7950,21 @@
             "description": "How many days of entitlement this consumes, which is not the same as the span it covers: a Friday-to-Monday leave spans four days and consumes two, and a half day is one day costing 0.5.",
             "type": "number"
           },
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "Last day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "Last day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "kind": {
@@ -7866,8 +7983,21 @@
             "description": "The person the leave belongs to: name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Only an administrator files leave for somebody else. Omit for the requester.",
             "type": "string"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "First day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "First day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           }
         },
@@ -7881,8 +8011,21 @@
             "description": "How many days of entitlement this consumes, which is not the same as the span it covers: a Friday-to-Monday leave spans four days and consumes two, and a half day is one day costing 0.5.",
             "type": "number"
           },
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "Last day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "Last day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           },
           "kind": {
@@ -7901,8 +8044,21 @@
             "description": "The person the leave belongs to: name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Only an administrator files leave for somebody else. Omit for the requester.",
             "type": "string"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "First day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.",
+            "description": "First day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.",
             "type": "string"
           }
         },
@@ -8182,8 +8338,21 @@
             "description": "How many days of entitlement this consumes. Omit to keep the number it consumes.",
             "type": "number"
           },
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "Last day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it ends on.",
+            "description": "Last day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it ends on.",
             "type": "string"
           },
           "kind": {
@@ -8204,8 +8373,21 @@
             "description": "Why an administrator is correcting somebody else's leave, in their own words. It is not kept on the leave: the person whose leave it is reads it in the message that tells them of the change. Omit when correcting your own.",
             "type": "string"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "First day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it starts on.",
+            "description": "First day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it starts on.",
             "type": "string"
           }
         },
@@ -8219,8 +8401,21 @@
             "description": "How many days of entitlement this consumes. Omit to keep the number it consumes.",
             "type": "number"
           },
+          "endWeekday": {
+            "description": "Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "endsAt": {
-            "description": "Last day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it ends on.",
+            "description": "Last day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it ends on.",
             "type": "string"
           },
           "kind": {
@@ -8241,8 +8436,21 @@
             "description": "Why an administrator is correcting somebody else's leave, in their own words. It is not kept on the leave: the person whose leave it is reads it in the message that tells them of the change. Omit when correcting your own.",
             "type": "string"
           },
+          "startWeekday": {
+            "description": "Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.",
+            "enum": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "type": "string"
+          },
           "startsAt": {
-            "description": "First day of the leave. ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it starts on.",
+            "description": "First day of the leave. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Omit to keep the day it starts on.",
             "type": "string"
           }
         },

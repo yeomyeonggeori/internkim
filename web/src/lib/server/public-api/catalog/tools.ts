@@ -76,7 +76,10 @@ function whoseScopeDescription(records: string): string {
   return `Set to all to read the whole company's ${records}. Omit it for the requester's own; name people in personHints instead of listing everyone. Sending both is refused.`;
 }
 
-const momentDescription = 'ISO 8601 with timezone for a moment, or YYYY-MM-DD for a whole day.';
+const momentDescription = 'ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day.';
+const weekdaySchema = z.enum(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+const startWeekdayDescription = 'Expected weekday of startsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if startsAt falls on another day.';
+const endWeekdayDescription = 'Expected weekday of endsAt (Sun..Sat). Pass whenever the requester named a weekday; refused with the real calendar if endsAt falls on another day.';
 const resourceIDSchema = z.string()
   .min(1)
   .regex(/^\S(?:.*\S)?$/, 'Resource identity must not have leading or trailing whitespace.');
@@ -651,6 +654,8 @@ export const calendarAddInputSchema = z.strictObject({
   location: z.string().describe('Optional physical or virtual location.').optional(),
   startsAt: z.string().describe(`Event start. ${momentDescription}`),
   endsAt: z.string().describe(`Event end. ${momentDescription} It must be after startsAt.`),
+  startWeekday: weekdaySchema.describe(startWeekdayDescription).optional(),
+  endWeekday: weekdaySchema.describe(endWeekdayDescription).optional(),
   isWholeDay: z.boolean().describe('Set true for an event that takes the whole day.').optional(),
   participantPersonHints: z.array(z.string())
     .describe(`${describePersonHints('The people attending')} Naming nobody makes the event the requester\u2019s own.`)
@@ -696,6 +701,8 @@ const calendarEventHintSchema = z.string().min(1).max(256).describe(
 const calendarUpdateObjectSchema = z.strictObject({
   eventHint: calendarEventHintSchema,
   expectedUpdatedAt: calendarExpectedUpdatedAtSchema('update'),
+  startWeekday: weekdaySchema.describe(startWeekdayDescription).optional(),
+  endWeekday: weekdaySchema.describe(endWeekdayDescription).optional(),
   ...calendarMutableFields,
 });
 
@@ -1237,6 +1244,8 @@ export const leaveRequestInputSchema = z.strictObject({
   kind: z.string().describe('The kind of leave, named as this company registers it. leave_list returns registeredKinds; a kind outside that list fails with the registered ones.'),
   startsAt: z.string().describe(`First day of the leave. ${momentDescription}`),
   endsAt: z.string().describe(`Last day of the leave. ${momentDescription}`),
+  startWeekday: weekdaySchema.describe(startWeekdayDescription).optional(),
+  endWeekday: weekdaySchema.describe(endWeekdayDescription).optional(),
   days: z.number().describe('How many days of entitlement this consumes, which is not the same as the span it covers: a Friday-to-Monday leave spans four days and consumes two, and a half day is one day costing 0.5.'),
   note: z.string().describe('The reason, in the requester\'s own words. Omit when they gave none.').optional(),
   originalLeaveHint: z.string().describe('Only when the person wants different days for a leave already approved and not yet started: that approved leave, by its exact leave ID or enough of the line leave_list shows for it to name exactly one. Never a new or intended date. Omit for a leave that replaces nothing.').optional(),
@@ -1258,6 +1267,8 @@ export const leaveUpdateInputSchema = z.strictObject({
   kind: z.string().describe('The kind of leave, named as this company registers it. Omit to keep the kind it has.').optional(),
   startsAt: z.string().describe(`First day of the leave. ${momentDescription} Omit to keep the day it starts on.`).optional(),
   endsAt: z.string().describe(`Last day of the leave. ${momentDescription} Omit to keep the day it ends on.`).optional(),
+  startWeekday: weekdaySchema.describe(startWeekdayDescription).optional(),
+  endWeekday: weekdaySchema.describe(endWeekdayDescription).optional(),
   days: z.number().describe('How many days of entitlement this consumes. Omit to keep the number it consumes.').optional(),
   note: z.string().describe('The reason, in the requester\'s own words. Omit to keep the note it has.').optional(),
   reason: z.string().describe('Why an administrator is correcting somebody else\'s leave, in their own words. It is not kept on the leave: the person whose leave it is reads it in the message that tells them of the change. Omit when correcting your own.').optional(),

@@ -1,4 +1,13 @@
-import { companyDateString, companyDateTimeOf, companyInstantOf, companyTimeString } from '../company-time';
+import {
+	dayIn,
+	formatWallDate,
+	formatWallTime,
+	instantOfWall,
+	isClockTime,
+	isPlainDay,
+	shiftDay,
+	wallDateTimeIn
+} from '../time';
 import type {
 	EmployeeLeavePartialPeriod,
 	EmployeeLeavePreviewRequest
@@ -61,7 +70,7 @@ export function leaveTimestampRange(
 	if (request.unit === 'fullDay') {
 		return {
 			startsAt: companyDateTimeISO(request.startDate, '00:00', timeZone),
-			endsAt: companyDateTimeISO(shiftedDay(request.endDate ?? request.startDate, 1), '00:00', timeZone)
+			endsAt: companyDateTimeISO(shiftDay(request.endDate ?? request.startDate, 1), '00:00', timeZone)
 		};
 	}
 	const period = leavePreviewPeriod(request);
@@ -80,14 +89,14 @@ export function leaveDisplayRange(
 	if (days > 0.5) {
 		return {
 			startDate: leaveAllDayDate(startsAt, timeZone),
-			endDate: shiftedDay(leaveAllDayDate(endsAt, timeZone), -1)
+			endDate: shiftDay(leaveAllDayDate(endsAt, timeZone), -1)
 		};
 	}
-	const start = companyDateTimeOf(new Date(startsAt), timeZone);
-	const end = companyDateTimeOf(new Date(endsAt), timeZone);
-	const startDate = companyDateString(start);
-	const startTime = companyTimeString(start);
-	const endTime = companyTimeString(end);
+	const start = wallDateTimeIn(startsAt, timeZone);
+	const end = wallDateTimeIn(endsAt, timeZone);
+	const startDate = formatWallDate(start);
+	const startTime = formatWallTime(start);
+	const endTime = formatWallTime(end);
 	return {
 		startDate,
 		partialPeriod: partialPeriodOf(days, startTime, endTime),
@@ -97,7 +106,7 @@ export function leaveDisplayRange(
 }
 
 export function companyDateOfTimestamp(value: string, timeZone: string): string {
-	return companyDateString(companyDateTimeOf(new Date(value), timeZone));
+	return dayIn(timeZone, value);
 }
 
 export function leaveAllDayDate(value: string, timeZone: string): string {
@@ -139,30 +148,12 @@ function addWorkMinutes(startTime: string, workMinutes: number): string {
 }
 
 export function companyDateTimeISO(date: string, time: string, timeZone: string): string {
-	if (!isISODate(date) || !isClockTime(time)) throw new Error('Leave range contains an invalid date or time');
-	const instant = companyInstantOf(date, time, timeZone);
+	if (!isPlainDay(date) || !isClockTime(time)) throw new Error('Leave range contains an invalid date or time');
+	const instant = instantOfWall(date, time, timeZone);
 	if (!instant) {
 		throw new Error(`Leave time does not exist in company timezone: ${date} ${time} ${timeZone}`);
 	}
 	return instant;
-}
-
-function shiftedDay(date: string, days: number): string {
-	const moved = new Date(`${date}T00:00:00Z`);
-	moved.setUTCDate(moved.getUTCDate() + days);
-	return moved.toISOString().slice(0, 10);
-}
-
-function isClockTime(value: string): boolean {
-	const match = /^(\d{2}):(\d{2})$/.exec(value);
-	if (!match) return false;
-	return Number(match[1]) < 24 && Number(match[2]) < 60;
-}
-
-function isISODate(value: string): boolean {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-	const parsed = new Date(`${value}T00:00:00Z`);
-	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function twoDigits(value: number): string {

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { timeIn } from '$lib/time';
 import { Refusal, refusalOfPostgresError } from '../refusal';
 
 export type AttendanceRow = {
@@ -35,13 +36,7 @@ export class NoSuchAttendanceRecord extends Refusal {
 }
 
 export function timeOfInstant(timezone: string, instant: string): string {
-	return new Intl.DateTimeFormat('en-GB', {
-		timeZone: timezone,
-		hour12: false,
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit'
-	}).format(new Date(instant));
+	return timeIn(timezone, instant, true);
 }
 
 export const heldColumns = 'id, member_id, kind, location, occurred_at, original_occurred_at, edit_reason';

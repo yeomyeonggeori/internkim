@@ -438,7 +438,7 @@ export async function attendanceWorkPolicyGet(
 	const stored = rows.length > 0 ? rows[0].work_policy : null;
 	const policy = policyAnswered(stored);
 	return {
-		timeZone: context.labels.timezone,
+		timeZone: context.timeZone,
 		workMode: policy
 			? policy.revisions[policy.revisions.length - 1].workMode
 			: rows[0]?.work_mode ?? defaultWorkPolicy().workMode,
@@ -476,7 +476,7 @@ export async function attendanceWorkPolicySet(
 		revisions: [{ ...asked, effectiveDate: initialWorkPolicyEffectiveDate }]
 	};
 	return {
-		timeZone: context.labels.timezone,
+		timeZone: context.timeZone,
 		effectiveDate: policy.revisions[policy.revisions.length - 1].effectiveDate,
 		policy
 	};

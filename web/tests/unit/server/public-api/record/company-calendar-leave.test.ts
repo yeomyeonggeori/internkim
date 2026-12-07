@@ -53,8 +53,30 @@ describe('calendarEntryOfApprovedLeave', () => {
 			title: '이샘플 · 휴가',
 			startISO: '2026-08-03T07:00:00.000Z',
 			endISO: '2026-08-04T07:00:00.000Z',
+			timeZone: 'America/Los_Angeles',
 			isAllDay: true
 		});
+	});
+
+	test('keeps the member’s own timezone on approved leave when they set one', () => {
+		const travellingMembers = new Map([
+			['member-1', { id: 'member-1', name: '이샘플', email: 'sample@example.com', timeZone: 'America/Los_Angeles' }]
+		]);
+		const event = calendarEntryOfApprovedLeave(
+			{
+				id: 'leave-personal-zone',
+				member_id: 'member-1',
+				kind: '연차',
+				days: 1,
+				status: 'approved',
+				starts_at: '2026-08-03T07:00:00.000Z',
+				ends_at: '2026-08-04T07:00:00.000Z'
+			},
+			travellingMembers,
+			'Asia/Seoul'
+		);
+
+		expect(event.timeZone).toBe('America/Los_Angeles');
 	});
 
 	test('hands a two-day leave the midnight that ends its second day', () => {

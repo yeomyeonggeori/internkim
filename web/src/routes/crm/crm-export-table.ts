@@ -1,4 +1,5 @@
 import type { Money } from '$lib/money';
+import { formatWallDate, formatWallTime, wallDateTimeIn } from '$lib/time';
 import { taskStatusLabelFrom } from '../task/task-status';
 import { crmDefinitionLabel, crmLabel } from './crm-labels';
 import type {
@@ -216,15 +217,6 @@ function activityTime(dateTime: string | undefined, activity: CRMActivity, timeZ
 function localDateTime(dateTime: string, timeZone: string): string {
 	const instant = new Date(dateTime);
 	if (Number.isNaN(instant.getTime())) return dateTime;
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		hourCycle: 'h23'
-	}).formatToParts(instant);
-	const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((candidate) => candidate.type === type)?.value ?? '';
-	return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
+	const moment = wallDateTimeIn(instant, timeZone);
+	return `${formatWallDate(moment)} ${formatWallTime(moment)}`;
 }

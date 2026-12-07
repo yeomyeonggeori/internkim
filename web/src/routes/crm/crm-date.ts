@@ -1,3 +1,4 @@
+import { isPlainDay, shiftDay } from '$lib/time';
 import { browserTimeZone, utcToLocalDate } from './crm-mappers';
 
 export type CRMReportPeriodBounds = {
@@ -12,9 +13,8 @@ export function currentCRMDate(now = new Date(), timeZone = browserTimeZone()): 
 }
 
 export function shiftCRMDate(date: string, days: number): string {
-	const [year, month, day] = date.split('-').map(Number);
-	if (!year || !month || !day) return '';
-	return formatUTCDate(new Date(Date.UTC(year, month - 1, day + days)));
+	if (!isPlainDay(date)) return '';
+	return shiftDay(date, days);
 }
 
 export function buildCRMReportPeriodBounds(

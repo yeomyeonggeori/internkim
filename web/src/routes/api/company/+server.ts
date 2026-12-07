@@ -12,6 +12,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { memberAccessTokenOf } from '$lib/server/member-request';
 import { setUpNotificationsFor } from '$lib/server/notifications-at-founding';
+import { isValidTimeZone } from '$lib/time';
 
 export const GET: RequestHandler = async ({ platform, url }) => {
 	const environment = { ...env, ...((platform?.env ?? {}) as Record<string, string | undefined>) };
@@ -66,7 +67,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			slug,
 			country: 'KR',
 			locale: body.locale === 'en' ? 'en' : 'ko',
-			timezone: isTimeZone(body.timezone) ? body.timezone : 'Asia/Seoul'
+			timezone: typeof body.timezone === 'string' && isValidTimeZone(body.timezone) ? body.timezone : 'Asia/Seoul'
 		}
 	);
 
@@ -83,15 +84,5 @@ async function companyFoundedUnlessTheAddressIsTaken(
 	} catch (refusal) {
 		if (refusal instanceof CompanyAddressTaken) error(409, `${refusal.slug} is already a company's address`);
 		throw refusal;
-	}
-}
-
-function isTimeZone(value: unknown): value is string {
-	if (typeof value !== 'string' || !value) return false;
-	try {
-		new Intl.DateTimeFormat('en', { timeZone: value });
-		return true;
-	} catch {
-		return false;
 	}
 }

@@ -1,9 +1,7 @@
-import { companyTimeOf } from '../company-time';
+import { deviceTimeZone, timeIn } from '../time';
 
-export function deviceTimeZone(): string {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
+export { deviceTimeZone };
 
 export function viewerTimeOf(instant: string | Date): string {
-	return companyTimeOf(new Date(instant), deviceTimeZone());
+	return timeIn(deviceTimeZone() || 'UTC', instant);
 }

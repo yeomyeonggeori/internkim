@@ -31,17 +31,15 @@ export type CompanyLabels = {
 	types: NamedColour[];
 	etcBusinessColor: string | undefined;
 	etcTypeColor: string | undefined;
-	timezone: string;
 };
 
-export function labelsOfVocabulary(vocabulary: unknown, timezone: string | null): CompanyLabels {
+export function labelsOfVocabulary(vocabulary: unknown): CompanyLabels {
 	const read = vocabularyOf(vocabulary);
 	return {
 		businesses: read.businesses ?? [],
 		types: read.types ?? [],
 		etcBusinessColor: read.etcBusinessColor,
-		etcTypeColor: read.etcTypeColor,
-		timezone: timezone?.trim() || 'Asia/Seoul'
+		etcTypeColor: read.etcTypeColor
 	};
 }
 

@@ -1,3 +1,4 @@
+import { deviceTimeZone, isValidTimeZone } from '$lib/time';
 import type { MemoryText } from './text';
 
 export function formatScheduleDateTime(
@@ -125,14 +126,5 @@ function normalizeScheduleTimeZone(timeZone: string | undefined, fallbackTimeZon
 }
 
 function browserTimeZone(): string {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-}
-
-function isValidTimeZone(timeZone: string): boolean {
-	try {
-		new Intl.DateTimeFormat('en-US', { timeZone });
-		return true;
-	} catch {
-		return false;
-	}
+	return deviceTimeZone() || 'UTC';
 }

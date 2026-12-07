@@ -6,6 +6,7 @@ import {
 	type TransferProgress
 } from '$lib/transfer/company-transfer';
 import { callCompanyApp } from '$lib/host-bridge';
+import { deviceTimeZone } from '$lib/time';
 import { failureCauseOf, type FailureCause } from './failure-cause';
 import { z } from 'zod';
 import { messengerMentionsSchema, personalMessageSchema } from './personal-message-schema';
@@ -449,7 +450,7 @@ export async function writePost(
 		attachments,
 		mentions,
 		answer,
-		timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+		timeZone: deviceTimeZone() || undefined
 	});
 	return asPost(message);
 }

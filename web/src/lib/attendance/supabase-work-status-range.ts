@@ -1,4 +1,4 @@
-import { companyInstantOf } from '$lib/company-time';
+import { instantOfWall, isClockTime, shiftDay } from '$lib/time';
 
 export type SupabaseWorkStatusTimeRange = {
 	from: string;
@@ -34,16 +34,12 @@ export function companyMonthTimeRange(
 }
 
 export function shiftedDay(day: string, days: number): string {
-	const moved = new Date(`${day}T00:00:00Z`);
-	moved.setUTCDate(moved.getUTCDate() + days);
-	return moved.toISOString().slice(0, 10);
+	return shiftDay(day, days);
 }
 
 export function companyTimeInstant(day: string, time: string, timeZone: string): string {
-	if (!/^\d{2}:\d{2}$/.test(time)) throw new Error(`invalid company time: ${time}`);
-	const [hour, minute] = time.split(':').map(Number);
-	if (hour > 23 || minute > 59) throw new Error(`invalid company time: ${time}`);
-	const instant = companyInstantOf(day, time, timeZone);
+	if (!/^\d{2}:\d{2}$/.test(time) || !isClockTime(time)) throw new Error(`invalid company time: ${time}`);
+	const instant = instantOfWall(day, time, timeZone);
 	if (!instant) throw new Error(`work status date does not exist in company timezone: ${day} ${timeZone}`);
 	return instant;
 }

@@ -20,14 +20,14 @@ function named(dates: DatesWritten): DatesWritten {
 }
 
 function datesOfANewActivity(context: RecordContext, asked: ActivityDates): DatesWritten {
-	const startsAt = asked.startsAt?.trim() || dayIn(context.labels.timezone, context.now);
+	const startsAt = asked.startsAt?.trim() || dayIn(context.timeZone, context.now);
 	return { isWholeDay: asked.isWholeDay ?? isADay(startsAt), startsAt, endsAt: asked.endsAt?.trim() || startsAt };
 }
 
 function heldDatesIn(context: RecordContext, held: TaskRow, isWholeDay: boolean): DatesWritten {
 	if (!held.starts_at || !held.ends_at) return {};
 	if (!isWholeDay) return { startsAt: held.starts_at, endsAt: held.ends_at };
-	const timezone = context.labels.timezone;
+	const timezone = context.timeZone;
 	return {
 		startsAt: dayOfInstant(timezone, held.starts_at),
 		endsAt: held.task_last_day ?? ''
@@ -55,7 +55,7 @@ export function activityDatesAnswered(
 	context: RecordContext,
 	row: TaskRow
 ): { startsAt: string; endsAt: string } {
-	const timezone = context.labels.timezone;
+	const timezone = context.timeZone;
 	if (row.is_whole_day) {
 		return {
 			startsAt: dayOfInstant(timezone, row.starts_at),

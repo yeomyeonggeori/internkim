@@ -3,6 +3,7 @@ import { dayOffColor } from '$lib/calendar/day-off-color';
 import { eventReminderLeadOf } from '$lib/calendar/event-reminder-lead';
 import { localizedLeaveTypeName, localizedLeaveUnitName } from '$lib/i18n/leave-type-name';
 import { personName } from '$lib/person-name';
+import { timeZoneOfPerson } from '$lib/time';
 import type { Locale } from '$lib/i18n/locale';
 import type { RecordPerson } from './people';
 import { refusalOfPostgresError } from '../refusal';
@@ -40,6 +41,7 @@ export type CompanyCalendarMember = {
 	id: string;
 	name: string | null;
 	email: string | null;
+	timeZone?: string;
 };
 
 export type CompanyCalendarReader = {
@@ -94,23 +96,38 @@ export async function companyCalendarEntries(
 	return [...events, ...leave].sort((left, right) => left.startISO.localeCompare(right.startISO));
 }
 
+type CalendarMemberRow = {
+	id: string;
+	name: string | null;
+	email: string | null;
+	timezone: string | null;
+};
+
 export async function calendarMembers(
 	caller: SupabaseClient
 ): Promise<Map<string, CompanyCalendarMember>> {
 	const members = await caller
 		.from('member')
-		.select('id, name, email')
+		.select('id, name, email, timezone')
 		.eq('is_in_the_record', true)
-		.returns<CompanyCalendarMember[]>();
+		.returns<CalendarMemberRow[]>();
 	if (members.error) throw refusalOfPostgresError(members.error);
-	return new Map(members.data.map((member) => [member.id, member]));
+	return new Map(
+		members.data.map((member) => [
+			member.id,
+			{ id: member.id, name: member.name, email: member.email, timeZone: member.timezone ?? '' }
+		])
+	);
 }
 
 export function calendarMembersOfPeople(
 	people: RecordPerson[]
 ): Map<string, CompanyCalendarMember> {
 	return new Map(
-		people.map((person) => [person.personID, { id: person.personID, name: person.name, email: person.email }])
+		people.map((person) => [
+			person.personID,
+			{ id: person.personID, name: person.name, email: person.email, timeZone: person.timeZone }
+		])
 	);
 }
 
@@ -203,7 +220,7 @@ export function calendarEntryOfApprovedLeave(
 		location: '',
 		startISO: leave.starts_at,
 		endISO: leave.ends_at,
-		timeZone,
+		timeZone: timeZoneOfPerson(member, timeZone),
 		isAllDay,
 		color: dayOffColor,
 		reminderMinutesBefore: null,

@@ -15,6 +15,7 @@
 	import { returnPathOf } from '$lib/return-path';
 	import { isSupabaseConfigured } from '$lib/supabase';
 	import { signOutOfSupabase } from '$lib/supabase-session';
+	import { deviceTimeZone } from '$lib/time';
 	import { onMount } from 'svelte';
 	import { startCompanyText } from './text';
 
@@ -110,7 +111,7 @@
 				slug: slug.trim().toLowerCase(),
 				founderName: founderName.trim(),
 				locale: currentLocale.value,
-				timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+				timezone: deviceTimeZone()
 			});
 			await goto(pathAfterFounding(whereTheyWereGoing));
 		} catch {
