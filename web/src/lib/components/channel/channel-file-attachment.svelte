@@ -9,6 +9,7 @@
 	import { cardAspectRatioOf, cardPreviewOf, previewKindOf } from '$lib/files/preview/kind';
 	import SheetGridTable from '$lib/files/preview/sheet-grid-table.svelte';
 	import { thumbnailOf, usualPageAspectRatio, type Thumbnail } from '$lib/files/preview/thumbnail';
+	import FileName from '$lib/files/file-name.svelte';
 	import { fileVisual } from '$lib/files/view';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -133,13 +134,13 @@
 		{/if}
 	</Attachment.Media>
 	<Attachment.Content>
-		<Attachment.Title title={filename}>
+		<Attachment.Title>
 			{#if !onOpen && attachment.source && attachmentState === 'done'}
-				<button type="button" class="max-w-full truncate text-left hover:underline" onclick={downloadThisFile}>
-					{filename}
+				<button type="button" class="block max-w-full text-left hover:underline" onclick={downloadThisFile}>
+					<FileName name={filename} />
 				</button>
 			{:else}
-				{filename}
+				<FileName name={filename} />
 			{/if}
 		</Attachment.Title>
 		{#if attachmentState === 'uploading'}

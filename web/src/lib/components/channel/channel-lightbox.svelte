@@ -27,6 +27,7 @@
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { downloadAttachment } from './attachment-download';
 	import DownloadIndicator from '$lib/files/download-indicator.svelte';
+	import FileName from '$lib/files/file-name.svelte';
 	import ChannelVideoPlayer from './channel-video-player.svelte';
 	import { dragsToDismiss, LightboxDragDismiss } from './lightbox-drag-dismiss.svelte';
 	import { LightboxPan, pansWhenZoomed } from './lightbox-pan.svelte';
@@ -211,7 +212,7 @@
 			{/if}
 		{/key}
 		<div class="absolute inset-x-0 top-0 z-20 flex items-center gap-3 p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
-			<span class="min-w-0 flex-1 truncate text-sm text-white/90">{currentItem.filename}</span>
+			<FileName name={currentItem.filename} class="flex-1 text-sm text-white/90" />
 			<button
 				type="button"
 				class="flex size-9 items-center justify-center rounded-full transition hover:bg-white/20"
