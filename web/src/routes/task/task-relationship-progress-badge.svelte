@@ -20,7 +20,7 @@
 >
 	<svg
 		viewBox="0 0 16 16"
-		class="size-4 -rotate-90 text-violet-600 dark:text-violet-400"
+		class="size-4 -rotate-90 text-success"
 		aria-hidden="true"
 		data-task-relationship-progress-ring
 	>

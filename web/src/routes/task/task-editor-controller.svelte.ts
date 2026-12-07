@@ -7,7 +7,8 @@ import {
 	updateTaskParticipantIDs
 } from './task-draft';
 import { definitionsFromSummary } from './task-options';
-import { deleteTaskDraft, isOptimisticTaskID, loadTaskNote, type OptimisticTaskMutator } from './task-persistence';
+import { deleteTaskDraft, isOptimisticTaskID, loadTaskDetail, type OptimisticTaskMutator } from './task-persistence';
+import type { TaskDetail } from '$lib/task/task-state';
 import { snapshotTaskSaveDraft, TaskBackgroundSave, type TaskSaveDraft } from './task-background-save.svelte';
 import type { LoadTask } from './task-load-tracker';
 import { subscribeTaskSnapshotInvalidation, taskSnapshotGeneration } from './task-snapshot-storage';
@@ -23,43 +24,43 @@ import type { PageText } from '$lib/i18n/page-text.svelte';
 
 type TaskPageText = PageText<typeof taskText>;
 
-const cachedNotes = createScopedCache<{ note: string; generation: number }>({ maxEntries: 100 });
-const inFlightNotePrefetches = new Map<string, Promise<void>>();
+const cachedDetails = createScopedCache<{ detail: TaskDetail; generation: number }>({ maxEntries: 100 });
+const inFlightDetailPrefetches = new Map<string, Promise<void>>();
 
-export function clearCachedTaskNotes(): void {
-	cachedNotes.clear();
-	inFlightNotePrefetches.clear();
+export function clearCachedTaskDetails(): void {
+	cachedDetails.clear();
+	inFlightDetailPrefetches.clear();
 }
 
-export function prefetchTaskNote(taskID: string): void {
+export function prefetchTaskDetail(taskID: string): void {
 	if (!taskID || isOptimisticTaskID(taskID)) return;
 	const generation = taskSnapshotGeneration();
-	if (getCachedTaskNote(taskID, generation) !== undefined) return;
+	if (getCachedTaskDetail(taskID, generation) !== undefined) return;
 	const flightKey = `${generation}:${taskID}`;
-	if (inFlightNotePrefetches.has(flightKey)) return;
-	const request = loadTaskNote(taskID, '')
+	if (inFlightDetailPrefetches.has(flightKey)) return;
+	const request = loadTaskDetail(taskID, '')
 		.then((result) => {
-			if (result.status === 'loaded') setCachedTaskNote(taskID, result.note, generation);
+			if (result.status === 'loaded') setCachedTaskDetail(taskID, result.detail, generation);
 		})
 		.catch(() => {})
 		.finally(() => {
-			if (inFlightNotePrefetches.get(flightKey) === request) inFlightNotePrefetches.delete(flightKey);
+			if (inFlightDetailPrefetches.get(flightKey) === request) inFlightDetailPrefetches.delete(flightKey);
 		});
-	inFlightNotePrefetches.set(flightKey, request);
+	inFlightDetailPrefetches.set(flightKey, request);
 }
 
-function getCachedTaskNote(taskID: string, generation: number): string | undefined {
-	const entry = cachedNotes.get(taskID);
+function getCachedTaskDetail(taskID: string, generation: number): TaskDetail | undefined {
+	const entry = cachedDetails.get(taskID);
 	if (!entry || entry.generation !== generation) return undefined;
-	return entry.note;
+	return entry.detail;
 }
 
-function setCachedTaskNote(taskID: string, note: string, generation: number): void {
+function setCachedTaskDetail(taskID: string, detail: TaskDetail, generation: number): void {
 	if (generation !== taskSnapshotGeneration()) return;
-	cachedNotes.set(taskID, { note, generation });
+	cachedDetails.set(taskID, { detail, generation });
 }
 
-subscribeTaskSnapshotInvalidation(clearCachedTaskNotes);
+subscribeTaskSnapshotInvalidation(clearCachedTaskDetails);
 
 type TaskEditorControllerInput = {
 	summary: TaskSummary | null;
@@ -75,6 +76,7 @@ type TaskEditorControllerInput = {
 export class TaskEditorController {
 	taskDraft = $state<Task | null>(null);
 	draftChildTaskIDs = $state<string[]>([]);
+	relatedTasks = $state<Task[] | null | undefined>(undefined);
 	private originalTask: Task | undefined;
 	isEditingTask = $state(false);
 	taskErrorMessage = $state('');
@@ -114,43 +116,49 @@ export class TaskEditorController {
 		this.taskDraft = cloneTask(task);
 		this.draftChildTaskIDs = [];
 		this.originalTask = cloneTask(task);
+		this.relatedTasks = undefined;
 		this.isEditingTask = false;
 		this.taskErrorMessage = '';
 		const generation = taskSnapshotGeneration();
-		if (task.note !== undefined) {
-			setCachedTaskNote(task.id, task.note, generation);
+		const cached = getCachedTaskDetail(task.id, generation);
+		if (cached) {
+			this.applyDetail(task.id, cached);
 			return;
 		}
-		const cached = getCachedTaskNote(task.id, generation);
-		if (cached !== undefined) {
-			this.taskDraft.note = cached;
-			if (this.originalTask) this.originalTask.note = cached;
-			return;
-		}
-		void this.loadNote(task.id, generation);
+		void this.loadDetail(task.id, generation);
 	};
 
-	private loadNote = async (taskID: string, generation: number): Promise<void> => {
-		const inFlight = inFlightNotePrefetches.get(`${generation}:${taskID}`);
-		if (inFlight) {
-			await inFlight;
-			const prefetched = getCachedTaskNote(taskID, generation);
-			if (prefetched !== undefined) {
-				if (this.taskDraft?.id !== taskID) return;
-				this.taskDraft.note = prefetched;
-				if (this.originalTask) this.originalTask.note = prefetched;
-				return;
-			}
-		}
-		const result = await loadTaskNote(taskID, this.text.task.noteLoadError);
-		if (result.status === 'loaded') setCachedTaskNote(taskID, result.note, generation);
+	refreshDetail = (): void => {
+		const taskID = this.taskDraft?.id;
+		if (!taskID || this.isEditingTask) return;
+		void this.loadDetail(taskID, taskSnapshotGeneration());
+	};
+
+	private applyDetail = (taskID: string, detail: TaskDetail): void => {
 		if (this.taskDraft?.id !== taskID) return;
-		if (result.status === 'failed') {
-			this.taskErrorMessage = result.errorMessage;
+		this.relatedTasks = detail.relatives;
+		if (this.taskDraft.note !== undefined) return;
+		this.taskDraft.note = detail.note;
+		if (this.originalTask) this.originalTask.note = detail.note;
+	};
+
+	private loadDetail = async (taskID: string, generation: number): Promise<void> => {
+		const inFlight = inFlightDetailPrefetches.get(`${generation}:${taskID}`);
+		if (inFlight) await inFlight;
+		const prefetched = getCachedTaskDetail(taskID, generation);
+		if (prefetched) {
+			this.applyDetail(taskID, prefetched);
 			return;
 		}
-		this.taskDraft.note = result.note;
-		if (this.originalTask) this.originalTask.note = result.note;
+		const result = await loadTaskDetail(taskID, this.text.task.noteLoadError);
+		if (result.status === 'failed') {
+			if (this.taskDraft?.id !== taskID) return;
+			this.taskErrorMessage = result.errorMessage;
+			this.relatedTasks = null;
+			return;
+		}
+		setCachedTaskDetail(taskID, result.detail, generation);
+		this.applyDetail(taskID, result.detail);
 	};
 
 	startEditingTask = (): void => {
@@ -163,6 +171,7 @@ export class TaskEditorController {
 		if (!owner || !this.summary) return;
 		this.taskDraft = createTaskDraft(owner, definitionsFromSummary(this.summary), this.taskWeek());
 		this.draftChildTaskIDs = [];
+		this.relatedTasks = undefined;
 		this.originalTask = undefined;
 		this.isEditingTask = true;
 		if (typeof status === 'string' && status) this.taskDraft.status = status;
@@ -181,7 +190,7 @@ export class TaskEditorController {
 		if (!this.taskDraft || !this.canUpdateTask(this.taskDraft)) return;
 		const savedID = this.taskDraft.id;
 		const draft = snapshotTaskSaveDraft(this.taskDraft, this.originalTask, this.draftChildTaskIDs);
-		if (savedID) cachedNotes.delete(savedID);
+		if (savedID) cachedDetails.delete(savedID);
 		this.closeEditor();
 		await this.backgroundSave.save({
 			draft,
@@ -218,7 +227,7 @@ export class TaskEditorController {
 			applyOptimistic: this.applyOptimistic
 		});
 		if (result.status === 'deleted') {
-			cachedNotes.delete(task.id);
+			cachedDetails.delete(task.id);
 			this.taskDraft = null;
 		}
 		if (result.status === 'failed') {

@@ -4,25 +4,32 @@ export function statusBadgeClass(status: string): string {
 	if (isTaskStatusCompleted(status)) return 'bg-[#d4edbc] text-[#1f3826] dark:bg-[#1f3826] dark:text-[#d4edbc] border-transparent';
 	if (isTaskStatusInProgress(status)) return 'bg-[#bfe1f6] text-[#0b3d63] dark:bg-[#0b3d63] dark:text-[#bfe1f6] border-transparent';
 	if (isTaskStatusPlanned(status)) return 'bg-[#ffe5a0] text-[#473821] dark:bg-[#473821] dark:text-[#ffe5a0] border-transparent';
-	if (isTaskStatusRequested(status)) return 'bg-[#e6cff2] text-[#3d1c52] dark:bg-[#3d1c52] dark:text-[#e6cff2] border-transparent';
-	if (isTaskStatusPaused(status)) return 'bg-[#ffcfc9] text-[#5b1c14] dark:bg-[#5b1c14] dark:text-[#ffcfc9] border-transparent';
+	if (isTaskStatusRequested(status)) return 'bg-[#e2e8f0] text-[#1e293b] dark:bg-[#1e293b] dark:text-[#e2e8f0] border-transparent';
+	if (isTaskStatusPaused(status)) return 'bg-[#e9ddfb] text-[#3b1d6e] dark:bg-[#2e1a52] dark:text-[#e2d4fb] border-transparent';
 	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return 'bg-[#f6c1bd] text-[#5b1c14] dark:bg-[#5b1c14] dark:text-[#f6c1bd] border-transparent';
 	return 'bg-muted text-muted-foreground dark:bg-muted border-transparent';
 }
 
-export function statusIconClass(status: string): string {
-	if (isTaskStatusCompleted(status)) return 'text-success';
-	if (isTaskStatusInProgress(status)) return 'text-[#0284c7]';
-	if (isTaskStatusPlanned(status)) return 'text-[#d97706]';
-	if (isTaskStatusRequested(status)) return 'text-[#7c3aed]';
-	if (isTaskStatusPaused(status)) return 'text-[#e11d48]';
-	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return 'text-[#dc2626]';
-	return 'text-muted-foreground';
+type StatusTone = { icon: string; fill: string };
+
+const mutedTone: StatusTone = { icon: 'text-muted-foreground', fill: 'bg-muted-foreground' };
+
+function statusToneOf(status: string): StatusTone {
+	if (isTaskStatusCompleted(status)) return { icon: 'text-success', fill: 'bg-success' };
+	if (isTaskStatusInProgress(status)) return { icon: 'text-[#0284c7]', fill: 'bg-[#0284c7]' };
+	if (isTaskStatusPlanned(status)) return { icon: 'text-[#d97706]', fill: 'bg-[#d97706]' };
+	if (isTaskStatusRequested(status)) return { icon: 'text-[#64748b]', fill: 'bg-[#64748b]' };
+	if (isTaskStatusPaused(status)) return { icon: 'text-[#7c3aed]', fill: 'bg-[#7c3aed]' };
+	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return { icon: 'text-[#dc2626]', fill: 'bg-[#dc2626]' };
+	return mutedTone;
 }
 
-export function relationshipStatusIconClass(status: string): string {
-	if (isTaskStatusCompleted(status)) return 'text-success';
-	return 'text-[#7c3aed]';
+export function statusIconClass(status: string): string {
+	return statusToneOf(status).icon;
+}
+
+export function statusFillClass(status: string): string {
+	return statusToneOf(status).fill;
 }
 
 export function sizeBadgeClass(size: string): string {

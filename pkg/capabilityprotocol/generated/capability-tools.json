@@ -2268,6 +2268,496 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "task_relationship_get",
+      "description": "Get the relationship of one task: the task it sits under and the tasks under it, each answered as task_list answers a task.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskHint": {
+            "description": "Identifies the existing task to act on: its exact task ID or its exact CURRENT title as it appears in a task_list result. Never a new or intended title. Resolved server-side to the canonical task; if it does not uniquely resolve, the call fails with a candidates list of the matching tasks to retry against.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "task_relationship_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "task_relationship_get",
+      "namespace": "task",
+      "namespaceSummary": "The team's work items: add, find, update, and who takes part.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "children": {
+            "description": "The tasks that sit under this one, oldest first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "business": {
+                  "type": "string"
+                },
+                "canDelete": {
+                  "type": "boolean"
+                },
+                "canUpdate": {
+                  "type": "boolean"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "opportunityID": {
+                  "type": "string"
+                },
+                "organizationID": {
+                  "type": "string"
+                },
+                "ownerID": {
+                  "type": "string"
+                },
+                "ownerName": {
+                  "type": "string"
+                },
+                "parentTaskID": {
+                  "type": "string"
+                },
+                "participantIDs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "participantNames": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "participantPresentations": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "mention": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "requesterID": {
+                  "type": "string"
+                },
+                "requesterName": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "taskID": {
+                  "minLength": 1,
+                  "pattern": "^\\S(?:.*\\S)?$",
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "weekCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "taskID"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "parent": {
+            "additionalProperties": false,
+            "description": "The task this one sits under, when it has one.",
+            "properties": {
+              "business": {
+                "type": "string"
+              },
+              "canDelete": {
+                "type": "boolean"
+              },
+              "canUpdate": {
+                "type": "boolean"
+              },
+              "content": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "endDate": {
+                "type": "string"
+              },
+              "opportunityID": {
+                "type": "string"
+              },
+              "organizationID": {
+                "type": "string"
+              },
+              "ownerID": {
+                "type": "string"
+              },
+              "ownerName": {
+                "type": "string"
+              },
+              "parentTaskID": {
+                "type": "string"
+              },
+              "participantIDs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "participantNames": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "participantPresentations": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "mention": {
+                      "type": "string"
+                    },
+                    "personID": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "requesterID": {
+                "type": "string"
+              },
+              "requesterName": {
+                "type": "string"
+              },
+              "size": {
+                "type": "string"
+              },
+              "startDate": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "taskID": {
+                "minLength": 1,
+                "pattern": "^\\S(?:.*\\S)?$",
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "weekCode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "taskID"
+            ],
+            "type": "object"
+          },
+          "taskID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskID",
+          "children"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:task_relationship_get",
+      "privacyClass": "workspace_task",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "children": {
+              "description": "The tasks that sit under this one, oldest first.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "business": {
+                    "type": "string"
+                  },
+                  "canDelete": {
+                    "type": "boolean"
+                  },
+                  "canUpdate": {
+                    "type": "boolean"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "endDate": {
+                    "type": "string"
+                  },
+                  "opportunityID": {
+                    "type": "string"
+                  },
+                  "organizationID": {
+                    "type": "string"
+                  },
+                  "ownerID": {
+                    "type": "string"
+                  },
+                  "ownerName": {
+                    "type": "string"
+                  },
+                  "parentTaskID": {
+                    "type": "string"
+                  },
+                  "participantIDs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "participantNames": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "participantPresentations": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "mention": {
+                          "type": "string"
+                        },
+                        "personID": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "requesterID": {
+                    "type": "string"
+                  },
+                  "requesterName": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "string"
+                  },
+                  "startDate": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "taskID": {
+                    "minLength": 1,
+                    "pattern": "^\\S(?:.*\\S)?$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "weekCode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "taskID"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "parent": {
+              "additionalProperties": false,
+              "description": "The task this one sits under, when it has one.",
+              "properties": {
+                "business": {
+                  "type": "string"
+                },
+                "canDelete": {
+                  "type": "boolean"
+                },
+                "canUpdate": {
+                  "type": "boolean"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "opportunityID": {
+                  "type": "string"
+                },
+                "organizationID": {
+                  "type": "string"
+                },
+                "ownerID": {
+                  "type": "string"
+                },
+                "ownerName": {
+                  "type": "string"
+                },
+                "parentTaskID": {
+                  "type": "string"
+                },
+                "participantIDs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "participantNames": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "participantPresentations": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "mention": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "requesterID": {
+                  "type": "string"
+                },
+                "requesterName": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "taskID": {
+                  "minLength": 1,
+                  "pattern": "^\\S(?:.*\\S)?$",
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "weekCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "taskID"
+              ],
+              "type": "object"
+            },
+            "taskID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskID",
+            "children"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "task_board_get",
       "description": "Get one task board week: its visible cards, including undated and overdue carry-over work, with direct-child progress across all weeks. Counts describe this board selection; use task_list for complete history and reports. Uses the same person scope and read permissions as task_list. A nextCursor in the result means more cards match than this page holds: read the next page before concluding that a card is not on the board.",
       "estimatedLatency": "low",

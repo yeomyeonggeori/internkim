@@ -16,6 +16,9 @@ export type TaskRelationshipsText = {
 	createChild: string;
 	connectSelected: string;
 	removeRelationship: string;
+	removeChild: string;
+	copyLink: string;
+	linkCopied: string;
 	moreActions: string;
 	closeSelector: string;
 	updateError: string;
@@ -23,14 +26,33 @@ export type TaskRelationshipsText = {
 	discardChanges: string;
 };
 
+export type TaskTimelineText = {
+	title: string;
+	created: string;
+	requested: string;
+	started: string;
+	completed: string;
+	child: string;
+	childStarted: string;
+	childCompleted: string;
+};
+
 export type TaskEditorText = {
 	editTitle: string;
-	detailTitle: string;
 	createTitle: string;
 	requestTitle: string;
 	content: string;
 	contentPlaceholder: string;
 	note: string;
+	noteEmpty: string;
+	completeTask: string;
+	editTaskTitle: string;
+	closeSheet: string;
+	moreTaskActions: string;
+	reopenTask: string;
+	changeStatus: string;
+	createdOn: string;
+	dateLocale: string;
 	notePlaceholder: string;
 	goal: string;
 	goalPlaceholder: string;
@@ -44,12 +66,15 @@ export type TaskEditorText = {
 	size: string;
 	startDate: string;
 	endDate: string;
+	week: string;
+	noDate: string;
 	participants: string;
 	participantsPlaceholder: string;
 	noParticipants: string;
 	noMatchingParticipants: string;
 	removeParticipantAction: string;
 	relationships: TaskRelationshipsText;
+	timeline: TaskTimelineText;
 	requestReason: string;
 	reason: string;
 	dateRule: string;

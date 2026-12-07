@@ -37,6 +37,12 @@ export type RecordTask = {
 	canUpdate?: boolean;
 };
 
+export type RecordTaskRelationship = {
+	taskID: string;
+	parent?: RecordTask;
+	children: RecordTask[];
+};
+
 export type RecordTaskList = {
 	scope: string;
 	count: number;
@@ -75,6 +81,10 @@ function taskListOfPages(pages: RecordTaskListPage[]): RecordTaskList {
 
 export function readTask(taskID: string): Promise<RecordTask> {
 	return invokeTool<RecordTask>('task_get', { taskHint: taskID });
+}
+
+export function readTaskRelationship(taskID: string): Promise<RecordTaskRelationship> {
+	return invokeTool<RecordTaskRelationship>('task_relationship_get', { taskHint: taskID });
 }
 
 export function addTask(written: WrittenTask & { parentTaskHint?: string; childTaskHints?: string[] }): Promise<RecordTask> {

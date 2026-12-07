@@ -253,6 +253,7 @@ describe('canonical capability tools', () => {
       'task_invite',
       'task_label_get',
       'task_list',
+      'task_relationship_get',
       'task_update',
       'task_vocabulary_set',
       'team_add',

@@ -579,6 +579,16 @@ export const taskGetResultSchema = taskResultSchema.extend({
   note: z.string().optional(),
 });
 
+export const taskRelationshipGetInputSchema = z.strictObject({
+  taskHint: taskHintSchema,
+});
+
+export const taskRelationshipGetResultSchema = z.strictObject({
+  taskID: z.string(),
+  parent: taskResultSchema.optional().describe('The task this one sits under, when it has one.'),
+  children: z.array(taskResultSchema).describe('The tasks that sit under this one, oldest first.'),
+});
+
 export const taskDeleteInputIntentSchema = z.strictObject({});
 
 export const taskListResultSchema = z.strictObject({
@@ -1102,6 +1112,20 @@ const taskToolDefinitions: CapabilityToolDefinition[] = [
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: taskGetInputSchema,
     result: { schema: taskGetResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    name: 'task_relationship_get',
+    namespace: 'task',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_task',
+    policyResource: 'tool:task_relationship_get',
+    description: 'Get the relationship of one task: the task it sits under and the tasks under it, each answered as task_list answers a task.',
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: taskRelationshipGetInputSchema,
+    result: { schema: taskRelationshipGetResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Read,
   },
   {

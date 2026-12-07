@@ -1,30 +1,45 @@
 <script lang="ts">
-	import { Separator } from '$lib/components/ui/separator';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createDelayedVisible } from '$lib/ux';
+	import type { TaskMoment } from './task-date-range';
+	import TaskDetailCard from './task-detail-card.svelte';
 
 	type Props = {
 		note: string | undefined;
 		label: string;
+		emptyLabel: string;
+		createdOn: string;
+		createdMoment: TaskMoment | undefined;
 	};
 
-	let { note, label }: Props = $props();
+	let { note, label, emptyLabel, createdOn, createdMoment }: Props = $props();
+	const createdParts = $derived(createdOn.split('{date}'));
 	const pendingNote = createDelayedVisible(() => note === undefined, { delayMs: 120, minVisibleMs: 180 });
 </script>
 
-{#if note?.trim()}
-	<Separator />
-	<div>
-		<p class="text-xs text-muted-foreground">{label}</p>
-		<p class="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{note}</p>
-	</div>
-{:else if note === undefined && pendingNote.visible}
-	<Separator />
-	<div role="status" aria-busy="true" aria-label={label}>
-		<p class="text-xs text-muted-foreground">{label}</p>
-		<div class="mt-2 grid gap-2" aria-hidden="true">
-			<Skeleton class="h-4 w-5/6" />
-			<Skeleton class="h-4 w-2/3" />
+{#snippet created()}
+	{#if createdMoment}
+		<span class="ml-auto text-xs text-muted-foreground">
+			{createdParts[0]}<time
+				datetime={createdMoment.iso}
+				title={createdMoment.exact}
+				class="underline decoration-muted-foreground/40 underline-offset-2 hover:text-foreground"
+			>{createdMoment.day}</time>{createdParts[1] ?? ''}
+		</span>
+	{/if}
+{/snippet}
+
+<TaskDetailCard title={label} aside={created}>
+	{#if note?.trim()}
+		<p class="whitespace-pre-wrap break-words px-4 py-3 text-[15px] leading-7">{note}</p>
+	{:else if note === undefined}
+		<div role="status" aria-busy="true" aria-label={label} class="grid min-h-16 gap-2 px-4 py-4">
+			{#if pendingNote.visible}
+				<Skeleton class="h-4 w-5/6" aria-hidden="true" />
+				<Skeleton class="h-4 w-2/3" aria-hidden="true" />
+			{/if}
 		</div>
-	</div>
-{/if}
+	{:else}
+		<p class="px-4 py-3 text-sm text-muted-foreground">{emptyLabel}</p>
+	{/if}
+</TaskDetailCard>

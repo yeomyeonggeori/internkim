@@ -56,8 +56,7 @@ test('the detail shows the children the record hangs under the task', async ({ p
 	await openTaskCard(page, parentTaskID);
 
 	const sheet = taskSheet(page);
-	await sheet.getByRole('button', { name: '업무 관계', exact: true }).click();
-	await expect(sheet.getByRole('heading', { name: '업무 관계' })).toBeVisible();
+	await expect(sheet.getByRole('region', { name: '자녀 업무' })).toBeVisible();
 	await expect(sheet.locator(`[data-task-relationship-task="${completedChildTaskID}"]`)).toBeVisible();
 	await expect(sheet.locator(`[data-task-relationship-task="${openChildTaskID}"]`)).toBeVisible();
 	await expect(sheet.locator(`[data-task-relationship-task="${looseTaskID}"]`)).toHaveCount(0);
@@ -68,7 +67,6 @@ test('the detail shows the parent the record gives a child', async ({ page }) =>
 	await openTaskCard(page, openChildTaskID);
 
 	const sheet = taskSheet(page);
-	await sheet.getByRole('button', { name: '업무 관계', exact: true }).click();
 	const parentRow = sheet.locator(`[data-task-relationship-task="${parentTaskID}"]`);
 	await expect(parentRow).toBeVisible();
 	await expect(parentRow).toContainText(parentTitle);
@@ -80,7 +78,7 @@ test('the board card counts the children the record has completed', async ({ pag
 	const progress = taskCard(page, parentTaskID).getByRole('progressbar');
 	await expect(progress).toHaveAttribute('aria-valuenow', '1');
 	await expect(progress).toHaveAttribute('aria-valuemax', '2');
-	await expect(taskCard(page, parentTaskID).locator('[data-task-child-progress]')).toContainText('1/2');
+	await expect(taskCard(page, parentTaskID).locator('[data-task-child-progress]')).toContainText('1 / 2');
 });
 
 test('a child connected in the sheet is a child on the record', async ({ page }) => {

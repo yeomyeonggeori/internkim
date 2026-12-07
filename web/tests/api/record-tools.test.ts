@@ -909,6 +909,19 @@ describe('an event written through the record', () => {
 		expect(whole.note).toBe('목록에는 싣지 않는 글');
 	});
 
+	test('a task relationship names the task above it and the tasks below it', async () => {
+		const parent = resultOf(await run('task_add', { title: '관계를 읽는 부모 업무' }));
+		const child = resultOf(await run('task_add', { title: '관계를 읽는 자녀 업무', parentTaskHint: parent.taskID }));
+
+		const asParent = resultOf(await run('task_relationship_get', { taskHint: parent.taskID as string }));
+		expect(asParent.parent).toBeUndefined();
+		expect((asParent.children as { taskID: string }[]).map((task) => task.taskID)).toEqual([String(child.taskID)]);
+
+		const asChild = resultOf(await run('task_relationship_get', { taskHint: child.taskID as string }));
+		expect((asChild.parent as { taskID: string }).taskID).toBe(String(parent.taskID));
+		expect(asChild.children).toEqual([]);
+	});
+
 	test('matches a query against the note and the place, whatever the case', async () => {
 		const byPlace = resultOf(await run('event_list', { query: '회의실' }));
 		expect((byPlace.events as { title: string }[]).map((event) => event.title)).toContain(

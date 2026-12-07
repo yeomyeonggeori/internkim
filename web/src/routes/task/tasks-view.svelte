@@ -240,6 +240,9 @@
 	memberEmail={page.memberEmail}
 	bind:taskDraft={page.editor.taskDraft}
 	bind:draftChildTaskIDs={page.editor.draftChildTaskIDs}
+	relatedTasks={page.editor.relatedTasks}
+	isStatusPending={page.pendingStatusTaskID !== '' && page.pendingStatusTaskID === page.editor.taskDraft?.id}
+	changeTaskStatus={page.updateOpenTaskStatus}
 	isEditingTask={page.editor.isEditingTask}
 	isEditingLocked={isLoading}
 	members={page.members()}

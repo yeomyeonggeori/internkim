@@ -13,7 +13,7 @@
 	import { sizeBadgeClass } from './task-style';
 	import { taskDefinitionBadgeStyle } from './task-definition-colors';
 	import { isOptimisticTaskID } from './task-persistence';
-	import { prefetchTaskNote } from './task-editor-controller.svelte';
+	import { prefetchTaskDetail } from './task-editor-controller.svelte';
 	import { intentPrefetch } from '$lib/ux';
 	import type { TaskChildProgress as ChildProgress } from './task-relationships';
 	import type { Task } from './task-types';
@@ -160,7 +160,7 @@
 	ondragstart={handleTaskDragStart}
 	ondragend={handleTaskDragEnd}
 	{@attach intentPrefetch(() => {
-		if (isInteractive && !isDisabled && task.note === undefined) prefetchTaskNote(task.id);
+		if (isInteractive && !isDisabled) prefetchTaskDetail(task.id);
 	})}
 >
 	<div class="space-y-1 px-3 py-2">
