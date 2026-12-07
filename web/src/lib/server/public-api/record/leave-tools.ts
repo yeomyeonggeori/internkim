@@ -1,7 +1,16 @@
 import type { z } from 'zod';
 import type { leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema } from '../catalog/tools';
 import { leaveYearOf } from '$lib/attendance/leave-year-share';
-import { dayIn, dayOfInstant, dayShifted, instantOfDay, instantWritten } from './days';
+import {
+	assertWeekdayMatches,
+	dayIn,
+	dayOfInstant,
+	endWritten,
+	inclusiveEndDay,
+	instantWritten,
+	momentIn,
+	startWritten
+} from './days';
 import { personName } from '$lib/person-name';
 import { personOfHint } from './people';
 import { ownerNamedBy, whoseRecords, whoseRecordsHolds } from './whose';
@@ -15,7 +24,7 @@ import {
 	NoSuchLeave,
 	type LeaveRow
 } from './leave';
-import type { RecordContext } from './company';
+import { personTimeZoneOf, requesterTimeZoneOf, type RecordContext } from './company';
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import type { WorkspaceDecision } from '../catalog/tools';
 import { InputRefused, refusalOfPostgresError } from '../refusal';
@@ -41,18 +50,17 @@ export type AnsweredLeave = {
 
 const halfADay = 0.5;
 
-function midnightAfter(timezone: string, endsAt: string): string {
-	const lastDay = dayIn(timezone, new Date(instantWritten(timezone, endsAt, true)));
-	return instantOfDay(timezone, dayShifted(lastDay, 1));
-}
-
 function lastDayCovered(timezone: string, row: LeaveRow): string {
-	const ends = dayOfInstant(timezone, row.ends_at);
-	return Number(row.days) > halfADay ? dayShifted(ends, -1) : ends;
+	return Number(row.days) > halfADay
+		? inclusiveEndDay(timezone, row.ends_at)
+		: dayOfInstant(timezone, row.ends_at);
 }
 
 function answeredLeave(context: RecordContext, row: LeaveRow): AnsweredLeave {
 	const nameOf = new Map(context.people.map((person) => [person.personID, personName(person.name, context.locale)]));
+	const zone = personTimeZoneOf(context, row.member_id);
+	const startDate = dayOfInstant(zone, row.starts_at);
+	const endDate = lastDayCovered(zone, row);
 	return {
 		leaveID: row.id,
 		personID: row.member_id,
@@ -63,10 +71,10 @@ function answeredLeave(context: RecordContext, row: LeaveRow): AnsweredLeave {
 		status: row.status,
 		isPaid: row.is_paid,
 		isDeducted: row.is_deducted,
-		startDate: dayOfInstant(context.labels.timezone, row.starts_at),
-		endDate: lastDayCovered(context.labels.timezone, row),
-		startsAt: new Date(row.starts_at).toISOString(),
-		endsAt: new Date(row.ends_at).toISOString(),
+		startDate,
+		endDate,
+		startsAt: momentIn(zone, row.starts_at),
+		endsAt: momentIn(zone, row.ends_at),
 		note: row.note,
 		originalLeaveID: row.original_leave_id
 	};
@@ -113,14 +121,16 @@ const leaveNewestFirst = {
 
 export async function leaveList(context: RecordContext, input: LeaveListInput) {
 	const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);
-	const from = input.from ? dayIn(context.labels.timezone, new Date(instantWritten(context.labels.timezone, input.from))) : '';
-	const to = input.to ? dayIn(context.labels.timezone, new Date(instantWritten(context.labels.timezone, input.to, true))) : '';
+	const requesterZone = requesterTimeZoneOf(context);
+	const from = input.from ? dayIn(requesterZone, instantWritten(requesterZone, input.from)) : '';
+	const to = input.to ? dayIn(requesterZone, instantWritten(requesterZone, input.to, true)) : '';
 
 	const rows = (await leaveOfCompany(context.caller)).filter((row) => {
 		if (!whoseRecordsHolds(whose, row.member_id)) return false;
 		if (input.status && row.status !== input.status) return false;
-		const startDate = dayOfInstant(context.labels.timezone, row.starts_at);
-		const endDate = dayOfInstant(context.labels.timezone, row.ends_at);
+		const rowZone = personTimeZoneOf(context, row.member_id);
+		const startDate = dayOfInstant(rowZone, row.starts_at);
+		const endDate = lastDayCovered(rowZone, row);
 		if (from && endDate < from) return false;
 		if (to && startDate > to) return false;
 		return true;
@@ -182,14 +192,18 @@ export type LeaveBalanceInput = z.infer<typeof leaveBalanceInputSchema>;
 export async function leaveBalance(context: RecordContext, input: LeaveBalanceInput) {
 	const accrued = await context.caller.rpc('leave_accrue_due');
 	if (accrued.error) throw refusalOfPostgresError(accrued.error);
+	const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);
+	const balanceZone =
+		!whose.everyone && whose.personIDs.length === 1
+			? personTimeZoneOf(context, whose.personIDs[0])
+			: requesterTimeZoneOf(context);
 	const year =
 		input.year ??
 		leaveYearOf(
-			dayIn(context.labels.timezone, context.now),
+			dayIn(balanceZone, context.now),
 			context.leaveYearStart.month,
 			context.leaveYearStart.day
 		);
-	const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);
 	const balances = whose.everyone
 		? (await leaveBalancesOfCompany(context.caller, year)).map((row) =>
 				answeredBalance(context, row.memberID, row.grantedDays, row.remainingDays)
@@ -217,7 +231,11 @@ export async function leaveGrantSet(
 	});
 	if (error) throw refusalOfPostgresError(error);
 
-	const year = Number(dayIn(context.labels.timezone, context.now).slice(0, 4));
+	const year = leaveYearOf(
+		dayIn(personTimeZoneOf(context, memberID), context.now),
+		context.leaveYearStart.month,
+		context.leaveYearStart.day
+	);
 	return balanceOfOne(context, memberID, year);
 }
 
@@ -261,22 +279,34 @@ export async function leaveRequest(
 	const days = input.days ?? 0;
 	if (days <= 0) throw new InputRefused('a leave request says how many days it consumes; a half day is 0.5');
 
+	const memberID = targetMember(context, input.personHint);
+	const zone = personTimeZoneOf(context, memberID);
+	const isWholeDay = days > halfADay;
+	const startsAt = startWritten(zone, input.startsAt, isWholeDay);
+	const endsAt = endWritten(zone, input.endsAt, isWholeDay);
+	if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+		throw new InputRefused('a leave must end after it starts');
+	}
+	assertWeekdayMatches('startsAt', dayOfInstant(zone, startsAt), input.startWeekday);
+	assertWeekdayMatches(
+		'endsAt',
+		isWholeDay ? inclusiveEndDay(zone, endsAt) : dayOfInstant(zone, endsAt),
+		input.endWeekday
+	);
+
 	const kind = leaveKindOf(context.leaveKinds, input.kind ?? '');
 	const original = input.originalLeaveHint?.trim()
 		? answeredLeave(context, leaveOfHint(context, await leaveOfCompany(context.caller), input.originalLeaveHint))
 		: null;
 	const written = {
-		member_id: targetMember(context, input.personHint),
+		member_id: memberID,
 		kind: kind.id,
 		is_paid: kind.isPaid,
 		is_deducted: kind.isDeducted,
 		days: -days,
 		status: 'requested',
-		starts_at: instantWritten(context.labels.timezone, input.startsAt),
-		ends_at:
-			days > halfADay
-				? midnightAfter(context.labels.timezone, input.endsAt)
-				: instantWritten(context.labels.timezone, input.endsAt, true),
+		starts_at: startsAt,
+		ends_at: endsAt,
 		note: input.note?.trim() || null,
 		original_leave_id: original?.leaveID ?? null
 	};
@@ -306,14 +336,24 @@ export async function leaveUpdate(
 
 	const row = leaveOfHint(context, await leaveOfCompany(context.caller), input.leaveHint ?? '');
 	const held = answeredLeave(context, row);
+	const zone = personTimeZoneOf(context, row.member_id);
 	const days = input.days ?? held.days;
+	const isWholeDay = days > halfADay;
+	const startsAt = startWritten(zone, input.startsAt ?? held.startDate, isWholeDay);
+	const endsAt = endWritten(zone, input.endsAt ?? held.endDate, isWholeDay);
+	if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+		throw new InputRefused('a leave must end after it starts');
+	}
+	assertWeekdayMatches('startsAt', dayOfInstant(zone, startsAt), input.startWeekday);
+	assertWeekdayMatches(
+		'endsAt',
+		isWholeDay ? inclusiveEndDay(zone, endsAt) : dayOfInstant(zone, endsAt),
+		input.endWeekday
+	);
 	const corrected: Record<string, unknown> = {
 		days: -days,
-		starts_at: instantWritten(context.labels.timezone, input.startsAt ?? held.startDate),
-		ends_at:
-			days > halfADay
-				? midnightAfter(context.labels.timezone, input.endsAt ?? held.endDate)
-				: instantWritten(context.labels.timezone, input.endsAt ?? held.endDate, true)
+		starts_at: startsAt,
+		ends_at: endsAt
 	};
 	if (input.kind?.trim()) {
 		const kind = leaveKindOf(context.leaveKinds, input.kind);

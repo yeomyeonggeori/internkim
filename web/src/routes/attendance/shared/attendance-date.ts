@@ -1,8 +1,15 @@
-import { companyDateOf, companyInstantOf, companyTimeOf, isValidTimeZone } from '../../../lib/company-time';
-import { deviceTimeZone } from '../../../lib/time-zone/viewer-time-zone';
+import {
+	dayIn,
+	deviceTimeZone,
+	instantOfWall,
+	isValidTimeZone,
+	mondayOf,
+	shiftDay,
+	timeIn
+} from '../../../lib/time';
 
 export function todayDateInTimeZone(timeZone?: string, date: Date = new Date()): string {
-	return companyDateOf(date, normalizeTimeZone(timeZone));
+	return dayIn(normalizeTimeZone(timeZone), date);
 }
 
 export function currentMonthInTimeZone(timeZone?: string, date: Date = new Date()): string {
@@ -10,7 +17,7 @@ export function currentMonthInTimeZone(timeZone?: string, date: Date = new Date(
 }
 
 export function timeInTimeZone(timeZone?: string, date: Date = new Date()): string {
-	return companyTimeOf(date, normalizeTimeZone(timeZone));
+	return timeIn(normalizeTimeZone(timeZone), date);
 }
 
 export function isFutureAttendanceLocalTime(
@@ -46,7 +53,7 @@ export function attendanceInstantOfLocalTime(
 	if (!localDatePattern.test(localDate) || !localTimePattern.test(localTime)) {
 		return new Date(Number.NaN);
 	}
-	const instant = companyInstantOf(localDate, localTime, normalizeTimeZone(timeZone));
+	const instant = instantOfWall(localDate, localTime, normalizeTimeZone(timeZone));
 	return instant ? new Date(instant) : new Date(Number.NaN);
 }
 
@@ -80,10 +87,7 @@ export function eachDayOfMonth(month: string): string[] {
 }
 
 export function addDays(date: string, count: number): string {
-	const nextDate = new Date(`${date}T00:00:00Z`);
-	if (Number.isNaN(nextDate.getTime())) return date;
-	nextDate.setUTCDate(nextDate.getUTCDate() + count);
-	return utcDateKey(nextDate);
+	return shiftDay(date, count);
 }
 
 export function eachDayOfWeek(date: string): string[] {
@@ -101,11 +105,7 @@ export function isWeekend(date: string): boolean {
 }
 
 export function isoWeekStart(date: string): string {
-	const d = new Date(`${date}T00:00:00Z`);
-	const dow = d.getUTCDay();
-	const diff = dow === 0 ? -6 : 1 - dow;
-	d.setUTCDate(d.getUTCDate() + diff);
-	return utcDateKey(d);
+	return mondayOf(date);
 }
 
 const normalizedTimeZoneByInput = new Map<string, string>();

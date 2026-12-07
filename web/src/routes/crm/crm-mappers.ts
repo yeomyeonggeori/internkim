@@ -1,4 +1,5 @@
 import type { OrgGroup, UserRecord } from '$lib/organization/types';
+import { dayOfInstant, deviceTimeZone, instantOfWall, isPlainDay } from '$lib/time';
 import type {
 	CRMOrganizationPayload,
 	CRMOrganizationResponse,
@@ -240,32 +241,20 @@ export function resolveOwner(people: UserRecord[], hint: string, currentEmail: s
 }
 
 export function browserTimeZone(): string {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+	return deviceTimeZone() || 'UTC';
 }
 
 export function localDateToUTC(date: string, timeZone: string): string {
-	const [year, month, day] = date.split('-').map(Number);
-	if (!year || !month || !day) return '';
-	const desiredAsUTC = Date.UTC(year, month - 1, day, 23, 59, 59);
-	let instant = desiredAsUTC;
-	for (let attempt = 0; attempt < 3; attempt += 1) {
-		const parts = dateParts(new Date(instant), timeZone);
-		const representedAsUTC = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
-		instant += desiredAsUTC - representedAsUTC;
-	}
-	const resolved = dateParts(new Date(instant), timeZone);
-	if (resolved.year !== year || resolved.month !== month || resolved.day !== day || resolved.hour !== 23 || resolved.minute !== 59 || resolved.second !== 59) {
+	if (!isPlainDay(date)) return '';
+	const instant = instantOfWall(date, '23:59:59', timeZone);
+	if (!instant) {
 		throw new RangeError(`CRM due date ${date} does not exist in ${timeZone}`);
 	}
-	return new Date(instant).toISOString();
+	return instant;
 }
 
 export function utcToLocalDate(dateTime: string | undefined, timeZone: string): string {
-	if (!dateTime) return '';
-	const date = new Date(dateTime);
-	if (Number.isNaN(date.getTime())) return '';
-	const parts = dateParts(date, timeZone);
-	return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+	return dayOfInstant(timeZone, dateTime);
 }
 
 function mapOrganization(
@@ -414,19 +403,4 @@ function daysSince(dateTime: string): number {
 	const date = Date.parse(dateTime);
 	if (Number.isNaN(date)) return 0;
 	return Math.max(0, Math.floor((Date.now() - date) / 86400000));
-}
-
-function dateParts(date: Date, timeZone: string) {
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit',
-		hourCycle: 'h23'
-	}).formatToParts(date);
-	const value = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((part) => part.type === type)?.value ?? 0);
-	return { year: value('year'), month: value('month'), day: value('day'), hour: value('hour'), minute: value('minute'), second: value('second') };
 }

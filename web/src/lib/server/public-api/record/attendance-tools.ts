@@ -3,7 +3,6 @@ import type { attendanceAddInputSchema, attendanceDeleteInputSchema, attendanceL
 import { attendanceChangeReasonText, type AttendanceChangeReason } from '$lib/attendance/change-reason';
 import { dayIn, dayOfInstant, dayShifted, instantOfDay } from './days';
 import { personName } from '$lib/person-name';
-import { timeZoneOfPerson } from '$lib/person-time-zone';
 import { attendancePage } from './attendance-page';
 import { personOfHint } from './people';
 import { ownerNamedBy, whoseRecords, whoseRecordsHolds } from './whose';
@@ -16,7 +15,7 @@ import {
 	NoSuchAttendanceRecord,
 	type AttendanceRow
 } from './attendance';
-import type { RecordContext } from './company';
+import { personTimeZoneOf, requesterTimeZoneOf, type RecordContext } from './company';
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import { attendanceAddResultSchema, WorkspaceAttendanceKind } from '../catalog/tools';
 import { InputRefused, refusalOfPostgresError } from '../refusal';
@@ -43,7 +42,7 @@ export type AnsweredAttendance = {
 
 function answeredAttendance(context: RecordContext, row: AttendanceRow): AnsweredAttendance {
 	const nameOf = new Map(context.people.map((person) => [person.personID, personName(person.name, context.locale)]));
-	const zone = timeZoneOfPerson(context.people.find((person) => person.personID === row.member_id), context.labels.timezone);
+	const zone = personTimeZoneOf(context, row.member_id);
 	return {
 		eventID: row.id,
 		personID: row.member_id,
@@ -72,12 +71,8 @@ function describedAttendance(context: RecordContext, row: AttendanceRow): string
 	return `${answered.person} · ${answered.kind} · ${answered.date} ${answered.time}`;
 }
 
-function requesterZoneOf(context: RecordContext): string {
-	return timeZoneOfPerson(context.people.find((person) => person.personID === context.requesterID), context.labels.timezone);
-}
-
 function windowOf(context: RecordContext, from: string | undefined, to: string | undefined) {
-	const zone = requesterZoneOf(context);
+	const zone = requesterTimeZoneOf(context);
 	const today = dayIn(zone, context.now);
 	const firstDay = from?.trim() || dayShifted(today, -defaultWindowDays);
 	const lastDay = to?.trim() || today;
@@ -249,7 +244,7 @@ async function undoAttendanceChange(context: RecordContext, eventID: string) {
 }
 
 function reachableFrom(context: RecordContext): string {
-	return dayShifted(dayIn(requesterZoneOf(context), context.now), -hintWindowDays);
+	return dayShifted(dayIn(requesterTimeZoneOf(context), context.now), -hintWindowDays);
 }
 
 function answeredWrite(written: unknown) {

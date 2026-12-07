@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Environment } from '$lib/server/agent-request';
 import { localeOf, type Locale } from '$lib/i18n/locale';
+import { isValidTimeZone, timeZoneOfPerson } from '$lib/time';
 import { labelsOfVocabulary, type CompanyLabels } from './labels';
 import {
 	leaveKindsOfPolicy,
@@ -42,6 +43,7 @@ export type RecordContext = {
 	company?: RecordCompany;
 	people: RecordPerson[];
 	teams?: RecordTeam[];
+	timeZone: string;
 	labels: CompanyLabels;
 	leaveKinds: LeaveKind[];
 	leaveTypeNames: Map<string, string>;
@@ -97,7 +99,8 @@ export async function recordContextOf(
 		company: company.data,
 		people,
 		...(teams !== undefined ? { teams } : {}),
-		labels: labelsOfVocabulary(company.data.task_vocabulary, company.data.timezone),
+		timeZone: companyTimeZoneOf(company.data.timezone),
+		labels: labelsOfVocabulary(company.data.task_vocabulary),
 		leaveKinds: leaveKindsOfPolicy(company.data.rules),
 		leaveTypeNames: leaveTypeNamesOfPolicy(company.data.rules),
 		leaveYearStart: leaveYearStartOfPolicy(company.data.rules),
@@ -105,4 +108,19 @@ export async function recordContextOf(
 		now,
 		decideTaskLabels
 	};
+}
+
+export function companyTimeZoneOf(timezone: string | null | undefined): string {
+	const named = timezone?.trim() ?? '';
+	if (named && isValidTimeZone(named)) return named;
+	return 'Asia/Seoul';
+}
+
+export function personTimeZoneOf(context: RecordContext, personID: string): string {
+	const person = context.people.find((candidate) => candidate.personID === personID);
+	return timeZoneOfPerson(person, context.timeZone);
+}
+
+export function requesterTimeZoneOf(context: RecordContext): string {
+	return personTimeZoneOf(context, context.requesterID);
 }

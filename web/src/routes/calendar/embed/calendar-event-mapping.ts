@@ -3,6 +3,7 @@ import type { CalendarEvent, CalendarEventPayload } from './calendar-event-persi
 import type { CalendarHoliday } from './calendar-holiday-persistence';
 import { calendarParticipantInputs, calendarParticipantsFromUnknown } from './calendar-participants';
 import { eventReminderLeadOf } from '$lib/calendar/event-reminder-lead';
+import { dayIn, deviceTimeZone, shiftDay, wallDateTimeIn } from '$lib/time';
 
 export type CalendarDateParts = {
 	year: number;
@@ -113,14 +114,9 @@ function localDateFromCalendarDateParts(dateParts: CalendarDateParts): Date {
 }
 
 function calendarDatePartsInTimeZone(instant: string, timeZone: string | undefined): CalendarDateParts {
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).formatToParts(new Date(instant));
-	const valueOf = (partType: string) => Number(parts.find((part) => part.type === partType)?.value);
-	return { year: valueOf('year'), month: valueOf('month'), day: valueOf('day') };
+	const zone = timeZone || deviceTimeZone() || 'UTC';
+	const moment = wallDateTimeIn(instant, zone);
+	return { year: moment.year, month: moment.month, day: moment.day };
 }
 
 function localDateFromISODate(isoDate: string, timeZone: string | undefined): Date {
@@ -138,7 +134,6 @@ function calendarDatePartsFromISODate(isoDate: string): CalendarDateParts {
 }
 
 function dayBeforeLocalISODate(isoDate: string, timeZone: string | undefined): Date {
-	const date = localDateFromISODate(isoDate, timeZone);
-	date.setDate(date.getDate() - 1);
-	return date;
+	const zone = timeZone || deviceTimeZone() || 'UTC';
+	return localDateFromCalendarDateParts(calendarDatePartsFromISODate(shiftDay(dayIn(zone, isoDate), -1)));
 }

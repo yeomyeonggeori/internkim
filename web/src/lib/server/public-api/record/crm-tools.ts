@@ -466,8 +466,8 @@ async function opportunityChange(
 	}
 	if (input.expectedCloseDate !== undefined) {
 		const written = input.expectedCloseDate.trim();
-		change.due_at = written ? instantWritten(context.labels.timezone, written, true) : null;
-		change.due_time_zone = written ? context.labels.timezone : null;
+		change.due_at = written ? instantWritten(context.timeZone, written, true) : null;
+		change.due_time_zone = written ? context.timeZone : null;
 	}
 	if (input.pipeline !== undefined || !row) {
 		change.pipeline_id = pipelineOf(vocabulary, input.pipeline, row?.pipeline_id ?? null);
@@ -592,7 +592,7 @@ export async function crmOpportunityMove(
 		target_stage_id: stage,
 		target_stage_position: input.position ?? row.stage_position,
 		target_stage_changed_at: input.closedAt
-			? instantWritten(context.labels.timezone, input.closedAt)
+			? instantWritten(context.timeZone, input.closedAt)
 			: context.now.toISOString(),
 		target_lost_reason: input.reason?.trim() || null,
 		target_base_amount: settled

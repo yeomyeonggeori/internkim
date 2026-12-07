@@ -1,4 +1,5 @@
 import type { CompanyCalendarEntry } from '$lib/server/public-api/record/company-calendar';
+import { dayIn } from '$lib/time';
 
 const productIdentifier = '-//internkim//calendar//EN';
 const longestLine = 75;
@@ -34,14 +35,7 @@ export function momentOf(instant: string): string {
 }
 
 export function dayOf(instant: string, timezone: string): string {
-	return new Intl.DateTimeFormat('en-CA', {
-		timeZone: timezone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	})
-		.format(new Date(instant))
-		.replace(/-/g, '');
+	return dayIn(timezone, instant).replace(/-/g, '');
 }
 
 function eventLines(event: CompanyCalendarEntry, companyTimezone: string): string[] {

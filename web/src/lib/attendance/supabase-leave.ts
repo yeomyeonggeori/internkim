@@ -1,4 +1,5 @@
 import { invokeTool, ToolRefused } from '$lib/public-api-call';
+import { shiftDay } from '$lib/time';
 import {
 	companyDirectory,
 	companySettings,
@@ -135,7 +136,7 @@ export async function supabaseLeavePreview(request: EmployeeLeavePreviewRequest)
 	const endDate = request.endDate || startDate;
 	const period = leavePreviewPeriod(request);
 	const occurrences = [];
-	for (let date = startDate; date <= endDate; date = shiftedDay(date, 1)) {
+	for (let date = startDate; date <= endDate; date = shiftDay(date, 1)) {
 		occurrences.push({ date, ...period });
 	}
 	return {
@@ -254,12 +255,6 @@ function unitOf(days: number): EmployeeLeaveUnit {
 	if (days <= 0.25) return 'quarterDay';
 	if (days <= 0.5) return 'halfDay';
 	return 'fullDay';
-}
-
-function shiftedDay(date: string, days: number): string {
-	const moved = new Date(`${date}T00:00:00Z`);
-	moved.setUTCDate(moved.getUTCDate() + days);
-	return moved.toISOString().slice(0, 10);
 }
 
 async function companyTimeZone(): Promise<string> {

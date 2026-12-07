@@ -10,9 +10,13 @@ import {
 	type CompanyCalendarSource
 } from './company-calendar';
 import { crmColumnsWritten, writeCRMColumns } from './crm-tools';
+import type { Weekday } from '$lib/time';
 import {
+	assertWeekdayMatches,
 	dayIn,
+	dayOfInstant,
 	endWritten,
+	inclusiveEndDay,
 	instantOfDay,
 	instantWritten,
 	isTheSameMoment,
@@ -23,7 +27,7 @@ import {
 import { labelOf } from './labels';
 import { peopleOfHints } from './people';
 import { whoseRecords, whoseRecordsHoldsAny, type WhoseRecords } from './whose';
-import type { RecordContext } from './company';
+import { requesterTimeZoneOf, type RecordContext } from './company';
 import { ascendingPositions, pageOf } from './list-page';
 import { deleteTask, saveTask, savedTaskByID, taskFromHint, type TaskRow } from './tasks';
 import { Refusal, InputRefused, RecordAlreadyHolds } from '../refusal';
@@ -32,6 +36,8 @@ type EventWritten = {
 	title?: string;
 	startsAt?: string;
 	endsAt?: string;
+	startWeekday?: Weekday;
+	endWeekday?: Weekday;
 	note?: string;
 	location?: string;
 	isWholeDay?: boolean;
@@ -130,13 +136,14 @@ function attendeesOfRow(context: RecordContext, row: TaskRow): AnsweredAttendee[
 }
 
 function answeredEvent(context: RecordContext, row: TaskRow): AnsweredEvent {
+	const zone = row.is_whole_day ? context.timeZone : requesterTimeZoneOf(context);
 	return {
 		eventID: row.id,
 		title: row.title,
 		note: row.note ?? '',
 		location: locationNameOf(row.location),
-		startsAt: row.starts_at ? momentIn(context.labels.timezone, row.starts_at) : '',
-		endsAt: row.ends_at ? momentIn(context.labels.timezone, row.ends_at) : '',
+		startsAt: row.starts_at ? momentIn(zone, row.starts_at) : '',
+		endsAt: row.ends_at ? momentIn(zone, row.ends_at) : '',
 		isWholeDay: row.is_whole_day,
 		...(row.is_open_to_company ? { isOpenToCompany: true as const } : {}),
 		...(row.notify_minutes_before ? { notifyMinutesBefore: row.notify_minutes_before } : {}),
@@ -177,8 +184,8 @@ function eventWriteArguments(
 ): Record<string, unknown> {
 	const business = labelOf(context.labels.businesses, written.business, row ? row.business : null);
 	const type = labelOf(context.labels.types, written.type, row ? row.type : null);
-	const timezone = context.labels.timezone;
 	const isWholeDay = written.isWholeDay ?? row?.is_whole_day ?? false;
+	const timezone = isWholeDay ? context.timeZone : requesterTimeZoneOf(context);
 	const startsAt =
 		written.startsAt !== undefined ? startWritten(timezone, written.startsAt, isWholeDay) : row?.starts_at ?? '';
 	const endsAt =
@@ -187,6 +194,12 @@ function eventWriteArguments(
 			: row?.ends_at ?? '';
 	if (!startsAt || !endsAt) throw new InputRefused('an event runs from a moment to a moment');
 	if (endsAt <= startsAt) throw new InputRefused('an event ends after it starts');
+	assertWeekdayMatches('startsAt', dayOfInstant(timezone, startsAt), written.startWeekday);
+	assertWeekdayMatches(
+		'endsAt',
+		isWholeDay ? inclusiveEndDay(timezone, endsAt) : dayOfInstant(timezone, endsAt),
+		written.endWeekday
+	);
 
 	const location = written.location !== undefined ? written.location.trim() : locationNameOf(row?.location);
 	const notify =
@@ -325,33 +338,35 @@ const entriesByStart = {
 };
 
 export function eventWindowOf(context: RecordContext, input: EventListInput): { from: string; to: string } {
+	const zone = requesterTimeZoneOf(context);
 	if (input.weekFrom !== undefined || input.weekTo !== undefined) {
 		const window = weekWindow(
-			context.labels.timezone,
+			zone,
 			context.now,
 			input.weekFrom ?? 0,
 			input.weekTo ?? input.weekFrom ?? 0
 		);
 		return {
-			from: instantWritten(context.labels.timezone, window.from),
-			to: instantWritten(context.labels.timezone, window.to, true)
+			from: instantWritten(zone, window.from),
+			to: instantWritten(zone, window.to, true)
 		};
 	}
 	if (!input.startsAt && !input.endsAt) return upcomingWindow(context);
 	if (input.startsAt) {
-		const from = instantWritten(context.labels.timezone, input.startsAt);
+		const from = instantWritten(zone, input.startsAt);
 		const to = input.endsAt
-			? instantWritten(context.labels.timezone, input.endsAt, true)
+			? instantWritten(zone, input.endsAt, true)
 			: shiftedByDays(from, 1);
 		return { from, to };
 	}
-	const to = instantWritten(context.labels.timezone, input.endsAt as string, true);
+	const to = instantWritten(zone, input.endsAt as string, true);
 	return { from: shiftedByDays(to, -1), to };
 }
 
 function upcomingWindow(context: RecordContext): { from: string; to: string } {
-	const today = dayIn(context.labels.timezone, context.now);
-	const from = instantOfDay(context.labels.timezone, today);
+	const zone = requesterTimeZoneOf(context);
+	const today = dayIn(zone, context.now);
+	const from = instantOfDay(zone, today);
 	return { from, to: shiftedByDays(from, 7) };
 }
 
@@ -363,20 +378,23 @@ function calendarReaderOf(context: RecordContext): CompanyCalendarReader {
 	return {
 		caller: context.caller,
 		members: calendarMembersOfPeople(context.people),
-		timeZone: context.labels.timezone,
+		timeZone: context.timeZone,
 		locale: context.locale,
 		leaveTypeNames: context.leaveTypeNames
 	};
 }
 
 function answeredEntry(context: RecordContext, entry: CompanyCalendarEntry): AnsweredCalendarEntry {
+	const zone = entry.isAllDay
+		? entry.timeZone || context.timeZone
+		: requesterTimeZoneOf(context);
 	return {
 		eventID: entry.id,
 		title: entry.title,
 		note: entry.description,
 		location: entry.location,
-		startsAt: momentIn(context.labels.timezone, entry.startISO),
-		endsAt: momentIn(context.labels.timezone, entry.endISO),
+		startsAt: momentIn(zone, entry.startISO),
+		endsAt: momentIn(zone, entry.endISO),
 		isWholeDay: entry.isAllDay,
 		...(entry.isOpenToCompany ? { isOpenToCompany: true as const } : {}),
 		...(entry.reminderMinutesBefore ? { notifyMinutesBefore: entry.reminderMinutesBefore } : {}),

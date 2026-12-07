@@ -132,7 +132,7 @@ function answeredTask(context: RecordContext, row: TaskCardRow, people = peopleB
 		type: row.type ?? '',
 		size: row.size ?? '',
 		status: row.status,
-		startDate: dayOfInstant(context.labels.timezone, row.starts_at),
+		startDate: dayOfInstant(context.timeZone, row.starts_at),
 		endDate,
 		weekCode: endDate ? taskWeekCodeForDateISO(endDate) : '',
 		canDelete: row.task_deletable,
@@ -166,7 +166,7 @@ async function taskByID(context: RecordContext, taskID: string): Promise<TaskRow
 }
 
 function writtenFields(context: RecordContext, written: TaskWritten, row: TaskRow | null) {
-	const timezone = context.labels.timezone;
+	const timezone = context.timeZone;
 	const isWholeDay = written.isWholeDay ?? row?.is_whole_day ?? false;
 	return {
 		title: written.title,
@@ -402,7 +402,7 @@ const rollsForwardToTheWeekRead = ['planned', 'paused'];
 const staysInTheWeekItEnded = ['completed', 'rejected', 'stopped'];
 
 function weekDatesPredicate(context: RecordContext, weekFrom: number, weekTo: number): string {
-	const timeZone = context.labels.timezone;
+	const timeZone = context.timeZone;
 	const asked = weekWindow(timeZone, context.now, weekFrom, weekTo);
 	const thisWeek = weekWindow(timeZone, context.now, 0, 0);
 	const nextMonday = instantOfDay(timeZone, dayShifted(thisWeek.to, 1));
@@ -436,7 +436,7 @@ export async function taskList(context: RecordContext, input: TaskListInput) {
 
 export async function taskBoard(context: RecordContext, input: TaskBoardInput) {
 	const { boardWeek, ...filters } = input;
-	return readTaskList(context, filters, taskBoardWindow(boardWeek, context.labels.timezone, context.now));
+	return readTaskList(context, filters, taskBoardWindow(boardWeek, context.timeZone, context.now));
 }
 
 async function readTaskList(context: RecordContext, input: TaskListInput, board: TaskBoardWindow | undefined) {
@@ -521,7 +521,7 @@ async function labelsAfterTheWrite(context: RecordContext): Promise<CompanyLabel
 		.limit(1)
 		.single<{ task_vocabulary: unknown }>();
 	if (company.error) throw refusalOfPostgresError(company.error);
-	return labelsOfVocabulary(company.data.task_vocabulary, context.labels.timezone);
+	return labelsOfVocabulary(company.data.task_vocabulary);
 }
 
 function refusedVocabularyWrite(error: PostgresError): Refusal {
