@@ -1,4 +1,5 @@
-import { deleteTask, saveTask, taskNote } from './task-api';
+import { deleteTask, saveTask, taskDetail } from './task-api';
+import type { TaskDetail } from '$lib/task/task-state';
 import type { LoadTask } from './task-load-tracker';
 import type { Task } from './task-types';
 
@@ -106,8 +107,8 @@ type TaskStatusResult =
 	| { status: 'saved' }
 	| { status: 'failed'; errorMessage: string };
 
-type TaskNoteResult =
-	| { status: 'loaded'; note: string }
+type TaskDetailResult =
+	| { status: 'loaded'; detail: TaskDetail }
 	| { status: 'failed'; errorMessage: string };
 
 type SaveTaskDraftInput = {
@@ -169,9 +170,9 @@ export async function saveTaskDraft(input: SaveTaskDraftInput): Promise<TaskSave
 	return { status: 'saved' };
 }
 
-export async function loadTaskNote(taskID: string, loadErrorMessage: string): Promise<TaskNoteResult> {
+export async function loadTaskDetail(taskID: string, loadErrorMessage: string): Promise<TaskDetailResult> {
 	try {
-		return { status: 'loaded', note: await taskNote(taskID) };
+		return { status: 'loaded', detail: await taskDetail(taskID) };
 	} catch (error) {
 		return { status: 'failed', errorMessage: errorMessageFrom(error, loadErrorMessage) };
 	}

@@ -181,17 +181,17 @@ class TasksController {
 	};
 
 	createChildTask = (parentTaskID: string): void => {
-		if (isOptimisticTaskID(parentTaskID) || !this.relationshipsReady || this.summary?.completeness !== 'full') return;
+		if (isOptimisticTaskID(parentTaskID)) return;
 		this.editor.createTask(undefined, [], parentTaskID);
 	};
 
 	setTaskParent = async (taskID: string, parentTaskID?: string): Promise<boolean> => {
 		if (isOptimisticTaskID(taskID) || (parentTaskID && isOptimisticTaskID(parentTaskID))) return false;
-		if (!this.relationshipsReady || this.summary?.completeness !== 'full') return false;
 		const updated = await this.relationships.setParent(taskID, parentTaskID);
 		if (updated && this.editor.taskDraft?.id === taskID) {
 			this.editor.taskDraft = { ...this.editor.taskDraft, parentTaskID };
 		}
+		if (updated) this.editor.refreshDetail();
 		return updated;
 	};
 
@@ -219,6 +219,16 @@ class TasksController {
 		if (result.status === 'failed') this.setPageErrorMessage(result.errorMessage);
 		if (result.status === 'saved' && isTaskStatusCompleted(nextStatus)) feelHaptic('success');
 		this.pendingStatusTaskID = '';
+	};
+
+	updateOpenTaskStatus = async (nextStatus: string): Promise<void> => {
+		const task = this.editor.taskDraft;
+		if (!task?.id) return;
+		await this.updateTaskStatus(task, nextStatus);
+		const recorded = this.tasks().find((candidate) => candidate.id === task.id);
+		if (recorded && this.editor.taskDraft?.id === task.id) {
+			this.editor.taskDraft = { ...this.editor.taskDraft, status: recorded.status };
+		}
 	};
 
 	updateTaskDates = async (task: Task, startDate: string, endDate: string): Promise<boolean> => {

@@ -155,11 +155,11 @@ test('ordinary task editing avoids 1501 historical rows until relationships are 
 		const after = (await (await readBoard()).json()).result;
 		expect(after.tasks.map((task: { taskID: string }) => task.taskID).sort()).toEqual(before.tasks.map((task: { taskID: string }) => task.taskID).sort());
 		await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
-		await expect(taskCard(page, id).locator('[data-task-child-progress]')).toContainText('1/1');
+		await expect(taskCard(page, id).locator('[data-task-child-progress]')).toContainText('1 / 1');
 		await openTaskCard(page, id);
 		const sheet = taskSheet(page);
 		await expect(sheet.getByRole('button', { name: '업무 수정' })).toBeEnabled();
-		await expect(sheet.getByRole('button', { name: '업무 관계', exact: true })).toBeVisible();
+		await expect(sheet.getByRole('region', { name: '자녀 업무', exact: true })).toBeVisible();
 		await sheet.getByRole('button', { name: '업무 수정' }).click();
 		await sheet.getByPlaceholder('업무 제목').fill('전체 이력을 읽지 않고 저장한 업무');
 		const saving = page.waitForResponse(response => response.url().endsWith('/task_update/invoke'));

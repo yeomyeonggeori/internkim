@@ -13,6 +13,28 @@ export type TaskCardRow = Pick<TaskRow,
 
 export const cardColumns = 'id, parent_task_id, title, status, business, type, size, starts_at, ends_at, task_last_day, created_at, updated_at, requester_id, task_participant (member_id), task_deletable, task_updatable';
 const rowsPerPage = 500;
+
+export type RelatedTaskCards = { parent?: TaskCardRow; children: TaskCardRow[] };
+
+export async function relatedTaskCards(
+	caller: SupabaseClient,
+	task: Pick<TaskRow, 'id' | 'parent_task_id'>
+): Promise<RelatedTaskCards> {
+	const related = task.parent_task_id ? `id.eq.${task.parent_task_id},parent_task_id.eq.${task.id}` : `parent_task_id.eq.${task.id}`;
+	const { data, error } = await caller
+		.from('task')
+		.select(cardColumns)
+		.eq(workColumn, true)
+		.or(related)
+		.order('created_at')
+		.returns<TaskCardRow[]>();
+	if (error) throw refusalOfPostgresError(error);
+	const rows = data ?? [];
+	return {
+		parent: rows.find((row) => row.id === task.parent_task_id),
+		children: rows.filter((row) => row.parent_task_id === task.id)
+	};
+}
 const parentIDsPerQuery = 100;
 
 export type TaskBoardWindow = {

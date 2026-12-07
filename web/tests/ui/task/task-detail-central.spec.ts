@@ -66,14 +66,15 @@ test('the detail sheet shows what the record holds for the task', async ({ page 
 	await openTaskCard(page, taskID);
 
 	const sheet = taskSheet(page);
-	await expect(sheet.getByText('업무 상세')).toBeVisible();
-	await expect(sheet.getByText('E2E 상세 읽기 업무')).toBeVisible();
+	await expect(sheet.getByRole('heading', { name: 'E2E 상세 읽기 업무' })).toBeVisible();
 	await expect(sheet.getByText('사업둘', { exact: true })).toBeVisible();
 	await expect(sheet.getByText('개선', { exact: true })).toBeVisible();
 	await expect(sheet.getByText('L', { exact: true })).toBeVisible();
 	await expect(sheet.getByText(member1Name, { exact: true })).toBeVisible();
 	await expect(sheet.getByText(member3Name, { exact: true })).toBeVisible();
-	await expect(sheet.getByText(weekStartDay(), { exact: false })).toBeVisible();
+	const [startYear, startMonth, startDay] = weekStartDay().split('-').map(Number);
+	const startDateText = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(startYear, startMonth - 1, startDay));
+	await expect(sheet.getByText(startDateText, { exact: true })).toBeVisible();
 });
 
 test('an edit saved from the sheet is on the record', async ({ page }) => {
@@ -104,7 +105,7 @@ test('details written in the sheet show under the task when it is opened again',
 	await openTaskCard(page, taskID);
 
 	const sheet = taskSheet(page);
-	await expect(sheet.getByText('세부 내용')).not.toBeVisible();
+	await expect(sheet.getByText('세부 내용이 없습니다.')).toBeVisible();
 	await sheet.getByRole('button', { name: '업무 수정' }).click();
 	await sheet.getByLabel('세부 내용').fill('배경을 적는다\n둘째 줄');
 	await sheet.getByRole('button', { name: '업무 저장' }).click();
@@ -223,9 +224,7 @@ test('a member who neither participates nor administers is told the sheet is rea
 	await expect(sheet.getByRole('button', { name: '업무 수정' })).toHaveCount(0);
 	await expect(sheet.getByRole('button', { name: '업무 저장' })).toHaveCount(0);
 	await expect(sheet.getByRole('button', { name: '업무 삭제' })).toHaveCount(0);
-	await sheet.getByRole('button', { name: '업무 관계', exact: true }).click();
-	await expect(sheet.getByRole('heading', { name: '업무 관계', exact: true })).toBeVisible();
-	await expect(sheet.getByRole('button', { name: /부모 업무 추가|자녀 업무 추가|관계 작업 더보기/ })).toHaveCount(0);
+	await expect(sheet.getByRole('button', { name: /업무 관계|부모 업무 추가|자녀 업무 추가|관계 작업 더보기/ })).toHaveCount(0);
 });
 
 test('the member who asked for the work may change it and delete it', async ({ page }) => {

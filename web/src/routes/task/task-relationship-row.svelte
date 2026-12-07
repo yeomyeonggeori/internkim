@@ -3,15 +3,14 @@
 	import { Button } from '$lib/components/ui/button';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
-	import CircleDotIcon from '@lucide/svelte/icons/circle-dot';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import Unlink2Icon from '@lucide/svelte/icons/unlink-2';
 	import DefinitionBadge from '$lib/components/definition-badge.svelte';
 	import {
 		isTaskStatusCompleted
 	} from './task-status';
-	import { relationshipStatusIconClass } from './task-style';
+	import { statusIconClass } from './task-style';
+	import { taskStatusIcon } from './task-status-style';
 	import { taskDefinitionLabel } from './task-workspace-model';
 	import { taskDateRangeText } from './task-date-range';
 	import type { Task } from './task-types';
@@ -54,6 +53,7 @@
 		event.stopPropagation();
 	}
 
+	let StatusIcon = $derived(taskStatusIcon(task.status));
 	let dateRange = $derived(taskDateRangeText(task.startDate, task.endDate));
 
 	let statusKind = $derived(
@@ -80,15 +80,11 @@
 	{/if}
 
 	<span
-		class={`pointer-events-none relative z-[1] inline-flex size-5 shrink-0 items-center justify-center ${relationshipStatusIconClass(task.status)}`}
+		class={`pointer-events-none relative z-[1] inline-flex size-5 shrink-0 items-center justify-center ${statusIconClass(task.status)}`}
 		aria-label={statusLabel(task.status)}
 		data-relationship-status-kind={statusKind}
 	>
-		{#if isTaskStatusCompleted(task.status)}
-			<CircleCheckIcon class="size-5" />
-		{:else}
-			<CircleDotIcon class="size-5" />
-		{/if}
+		<StatusIcon class="size-5" />
 	</span>
 
 	<div class="pointer-events-none relative z-[1] min-w-0 flex-1 space-y-1.5">

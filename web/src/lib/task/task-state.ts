@@ -11,6 +11,7 @@ import {
 	everyTaskOfTheCompany,
 	linkTaskChildren,
 	readTask,
+	readTaskRelationship,
 	setTaskLabels,
 	setTaskParent,
 	updateTask,
@@ -144,8 +145,12 @@ export function taskOf(record: RecordTask): Task {
 	};
 }
 
-export async function taskNote(taskID: string): Promise<string> {
-	return (await readTask(taskID)).note ?? '';
+export type TaskDetail = { note: string; relatives: Task[] };
+
+export async function taskDetail(taskID: string): Promise<TaskDetail> {
+	const [record, relationship] = await Promise.all([readTask(taskID), readTaskRelationship(taskID)]);
+	const relatives = [...(relationship.parent ? [relationship.parent] : []), ...relationship.children];
+	return { note: record.note ?? '', relatives: relatives.map(taskOf) };
 }
 
 export function writtenTaskOf(task: Task): WrittenTask {

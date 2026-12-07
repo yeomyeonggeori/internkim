@@ -25,7 +25,7 @@ import { ownerNamedBy, whoseRecords } from './whose';
 import { labelsOfVocabulary, type CompanyLabels } from './labels';
 import { taskPage, type TaskSearch } from './task-page';
 import { taskChangeOf, type TaskChangeAnnouncer } from './task-change';
-import { lastDayBetween, taskBoardDatePredicate, taskBoardWindow, taskChildProgressForBoard, type TaskBoardWindow, type TaskCardRow } from './task-board';
+import { lastDayBetween, relatedTaskCards, taskBoardDatePredicate, taskBoardWindow, taskChildProgressForBoard, type TaskBoardWindow, type TaskCardRow } from './task-board';
 import { Refusal, InputRefused, RecordAlreadyHolds, ServiceUnanswered, refusalOfPostgresError, type PostgresError } from '../refusal';
 
 type TaskWritten = {
@@ -386,6 +386,19 @@ function unwrittenParticipants(written: string[] | undefined, row: TaskRow): str
 export async function taskGet(context: RecordContext, input: { taskHint: string }): Promise<AnsweredTask & { note?: string }> {
 	const row = await taskRowOfHint(context, input.taskHint);
 	return { ...answeredTask(context, row), ...(row.note ? { note: row.note } : {}) };
+}
+
+type AnsweredRelationship = { taskID: string; parent?: AnsweredTask; children: AnsweredTask[] };
+
+export async function taskRelationshipGet(context: RecordContext, input: { taskHint: string }): Promise<AnsweredRelationship> {
+	const row = await taskRowOfHint(context, input.taskHint);
+	const related = await relatedTaskCards(context.caller, row);
+	const people = peopleByID(context);
+	return {
+		taskID: row.id,
+		...(related.parent ? { parent: answeredTask(context, related.parent, people) } : {}),
+		children: related.children.map((child) => answeredTask(context, child, people))
+	};
 }
 
 export async function taskDelete(
