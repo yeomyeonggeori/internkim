@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/centralplane"
 )
 
 // The zone and the language are read once per calendar event, once per
@@ -15,8 +17,15 @@ const companySettingsFreshFor = 30 * time.Second
 const defaultCompanyTimeZone = "Asia/Seoul"
 
 type companySettings struct {
-	timeZone string
-	language string
+	timeZone    string
+	language    string
+	judgedRules []judgedRule
+}
+
+type judgedRule struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Action      string `json:"action"`
 }
 
 type heldCompanySettings struct {
@@ -39,9 +48,20 @@ func (service *Service) readCompanySettings(ctx context.Context) (companySetting
 		return service.lastCompanySettings()
 	}
 	return service.holdCompanySettings(companySettings{
-		timeZone: loadableTimeZoneName(company.Timezone),
-		language: workspaceLanguageOf(company.Locale),
+		timeZone:    loadableTimeZoneName(company.Timezone),
+		language:    workspaceLanguageOf(company.Locale),
+		judgedRules: judgedRulesOf(company.ModelRules),
 	}), true
+}
+
+func judgedRulesOf(modelRules []centralplane.ModelRule) []judgedRule {
+	rules := []judgedRule{}
+	for _, modelRule := range modelRules {
+		if modelRule.Matcher == centralplane.ModelRuleMatcherJev {
+			rules = append(rules, judgedRule{Name: modelRule.Name, Description: modelRule.Description, Action: modelRule.Action})
+		}
+	}
+	return rules
 }
 
 func (service *Service) freshCompanySettings() (companySettings, bool) {

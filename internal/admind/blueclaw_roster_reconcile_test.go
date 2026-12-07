@@ -164,6 +164,63 @@ func TestReconcileBlueclawRosterDeliversTheRosterFromTheHost(t *testing.T) {
 	}
 }
 
+func TestReconcileBlueclawRosterHandsTheAgentOnlyTheRulesItJudges(t *testing.T) {
+	deliveredPolicyPath := filepath.Join(t.TempDir(), "policy.json")
+	service := NewService(Configuration{
+		CentralPlaneAppURL:         "https://company.example.test",
+		CentralPlaneProjectURL:     "https://project.example.test",
+		CentralPlanePublishableKey: "publishable",
+		CentralPlaneAgentKeyPath:   writeTestFile(t, "agent-key"),
+		BlueclawBaseURL:            "http://blueclaw.local",
+		BlueclawPolicyDeliveryPath: deliveredPolicyPath,
+		AdminEmailPath:             writeTestFile(t, "owner@example.com"),
+		StateDirectory:             t.TempDir(),
+	})
+	company := `{"company":{"name":"예시회사","timezone":"Asia/Seoul","modelRules":[` +
+		`{"id":"rule-1","name":"프로젝트 코드","matcher":"regex","pattern":"PRJ-[0-9]{4}","action":"mask"},` +
+		`{"id":"rule-2","name":"계약 금액","matcher":"jev","description":"미공개 계약 금액","action":"block"},` +
+		`{"id":"rule-3","name":"인사 평가","matcher":"jev","description":"개인의 인사 평가 결과","action":"log"}]}}`
+	service.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch {
+		case request.Method == http.MethodGet && request.URL.String() == "https://company.example.test/api/agent/company":
+			return jsonResponse(http.StatusOK, company, nil), nil
+		case request.Method == http.MethodGet && request.URL.String() == "https://company.example.test/api/agent/member":
+			return jsonResponse(http.StatusOK, `{"members":[{"memberID":"user-1","email":"member@example.com","name":"Member","role":"member","status":"active","isWorking":true,"canReadTheCompany":true}]}`, nil), nil
+		case request.Method == http.MethodGet && request.URL.String() == "http://blueclaw.local/admin/api/policy":
+			return jsonResponse(http.StatusOK, `{"people":[]}`, nil), nil
+		case request.Method == http.MethodPost && request.URL.String() == "http://blueclaw.local/admin/api/policy/reload":
+			return jsonResponse(http.StatusOK, `{}`, nil), nil
+		default:
+			t.Fatalf("unexpected request %s %s", request.Method, request.URL.String())
+			return nil, nil
+		}
+	})}
+
+	if errorValue := service.applyDirectory(context.Background()); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	document, readError := os.ReadFile(deliveredPolicyPath)
+	if readError != nil {
+		t.Fatalf("expected the host to write the policy: %v", readError)
+	}
+	var delivered struct {
+		Company struct {
+			JudgedRules []judgedRule `json:"judgedRules"`
+		} `json:"company"`
+	}
+	if errorValue := json.Unmarshal(document, &delivered); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	expected := []judgedRule{
+		{Name: "계약 금액", Description: "미공개 계약 금액", Action: "block"},
+		{Name: "인사 평가", Description: "개인의 인사 평가 결과", Action: "log"},
+	}
+	if !slices.Equal(delivered.Company.JudgedRules, expected) {
+		t.Fatalf("the agent judges the description rules and the model route masks the patterns, so only the first reach the policy; got %+v", delivered.Company.JudgedRules)
+	}
+}
+
 func TestReconcileBlueclawRosterLeavesAnUnchangedRosterAlone(t *testing.T) {
 	deliveredPolicyPath := filepath.Join(t.TempDir(), "policy.json")
 	service := NewService(Configuration{

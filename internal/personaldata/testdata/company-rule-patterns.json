@@ -1,0 +1,20 @@
+{
+  "accepted": [
+    "PRJ-[0-9]{4}",
+    "[Pp]roject\\s+[Aa]urora",
+    "\\b[A-Z]{3}-\\d{6}\\b",
+    "계약번호\\s*\\d+",
+    "[가-힣]{2,4}\\s*프로젝트"
+  ],
+  "refused": [
+    "(?=secret)",
+    "foo(?!bar)",
+    "(?<=key:)\\w+",
+    "(?<!x)y",
+    "(a)\\1",
+    "(?<name>a)\\k<name>",
+    "[unclosed",
+    "a{2,1}",
+    "(?i)aurora"
+  ]
+}

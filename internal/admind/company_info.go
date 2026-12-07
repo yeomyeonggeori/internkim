@@ -111,6 +111,19 @@ func (service *Service) writeCompanySettingsIntoPolicy(ctx context.Context, poli
 	company := companySnapshotIn(policyDocument)
 	company["timeZone"] = settings.timeZone
 	company["locale"] = settings.language
+	writeJudgedRulesInto(company, settings.judgedRules)
+}
+
+func writeJudgedRulesInto(company map[string]any, rules []judgedRule) {
+	if len(rules) == 0 {
+		delete(company, "judgedRules")
+		return
+	}
+	written := make([]any, 0, len(rules))
+	for _, rule := range rules {
+		written = append(written, map[string]any{"name": rule.Name, "description": rule.Description, "action": rule.Action})
+	}
+	company["judgedRules"] = written
 }
 
 func writeCompanyProfileIntoPolicy(policyDocument map[string]any, profile centralplane.CompanyProfile) {

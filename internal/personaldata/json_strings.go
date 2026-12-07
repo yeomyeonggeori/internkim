@@ -10,7 +10,7 @@ func (masker Masker) MaskJSON(document []byte, substitutions *Substitutions) ([]
 	if !json.Valid(document) {
 		return document, false
 	}
-	return rewriteStringValues(document, mightHoldAValue, func(value string) string {
+	return rewriteStringValues(document, masker.mightHoldAValue, func(value string) string {
 		return masker.MaskText(value, substitutions)
 	}), true
 }
@@ -22,8 +22,8 @@ func (substitutions *Substitutions) UnmaskJSON(document []byte) []byte {
 	return rewriteStringValues(document, mightHoldAToken, substitutions.UnmaskText)
 }
 
-func mightHoldAValue(literal []byte) bool {
-	return containsKeyMarker(literal) || hasEnoughDigitsForAValue(literal)
+func (masker Masker) mightHoldAValue(literal []byte) bool {
+	return len(masker.companyRuleKinds) > 0 || containsKeyMarker(literal) || hasEnoughDigitsForAValue(literal)
 }
 
 func hasEnoughDigitsForAValue(literal []byte) bool {

@@ -61,9 +61,11 @@ func (service *Service) updateWorkspaceSettings(responseWriter http.ResponseWrit
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
+	held, _ := service.lastCompanySettings()
 	written := service.holdCompanySettings(companySettings{
-		timeZone: loadableTimeZoneName(answered.TimeZone),
-		language: workspaceLanguageOf(answered.Locale),
+		timeZone:    loadableTimeZoneName(answered.TimeZone),
+		language:    workspaceLanguageOf(answered.Locale),
+		judgedRules: held.judgedRules,
 	})
 	service.writeJSON(responseWriter, workspaceSettingsOf(written))
 }

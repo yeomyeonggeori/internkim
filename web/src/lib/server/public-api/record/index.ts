@@ -59,6 +59,7 @@ import {
 	companyRecordUpdate
 } from './company-ledger-tools';
 import { companyEquityAdd, companyEquityDelete, companyEquityList } from './company-equity-tools';
+import { companyModelRuleAdd, companyModelRuleDelete, companyModelRuleList, companyModelRuleUpdate } from './model-rule-tools';
 import {
 	eventAdd,
 	eventDelete,
@@ -119,6 +120,7 @@ import { personInviteInputSchema, personListInputSchema, personPasswordResetInpu
 import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
+import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
 import { companyDocumentDownloadInputSchema, companyDocumentListInputSchema, companyDocumentRegisterInputSchema, companyDocumentSearchInputSchema, companyDocumentUpdateInputSchema, companyDocumentUploadInputSchema, companyEquityAddInputSchema, companyEquityDeleteInputSchema, companyEquityListInputSchema, companyImageUploadInputSchema, companyInfoGetInputSchema, companyInfoSetInputSchema, companyMetricListInputSchema, companyMetricRecordInputSchema, companyRecordAddInputSchema, companyRecordDeleteInputSchema, companyRecordListInputSchema, companyRecordUpdateInputSchema } from '../catalog/company';
 import { recallSourceInputSchema } from '../catalog/protocol';
 import { circleChannelAddInputSchema, circleChannelDeleteInputSchema, circleListInputSchema, circleMemberSetInputSchema, circleSetInputSchema } from '../catalog/circle';
@@ -288,6 +290,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	company_equity_add: recordTool(companyEquityAddInputSchema, nobody, (context, input) => companyEquityAdd(context, input)),
 	company_equity_list: recordTool(companyEquityListInputSchema, requester, (context, input) => companyEquityList(context, input)),
 	company_equity_delete: recordTool(companyEquityDeleteInputSchema, nobody, (context, input) => companyEquityDelete(context, input)),
+	company_model_rule_list: recordTool(companyModelRuleListInputSchema, requester, (context) => companyModelRuleList(context)),
+	company_model_rule_add: recordTool(companyModelRuleAddInputSchema, requester, (context, input) => companyModelRuleAdd(context, input)),
+	company_model_rule_update: recordTool(companyModelRuleUpdateInputSchema, requester, (context, input) => companyModelRuleUpdate(context, input)),
+	company_model_rule_delete: recordTool(companyModelRuleDeleteInputSchema, requester, (context, input) => companyModelRuleDelete(context, input)),
 	company_document_register: recordTool(companyDocumentRegisterInputSchema, nobody, (context, input) => companyDocumentRegister(context, input)),
 	company_document_list: recordTool(companyDocumentListInputSchema, nobody, (context, input) => companyDocumentList(context, input)),
 	company_document_search: recordTool(companyDocumentSearchInputSchema, nobody, (context, input) => companyDocumentSearch(context, input)),
