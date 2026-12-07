@@ -11,6 +11,7 @@
 
 <script lang="ts">
 	import * as Attachment from '$lib/components/ui/attachment/index.js';
+	import FileName from '$lib/files/file-name.svelte';
 	import * as Popover from '$lib/components/ui/popover/index.js';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import ComposerFormatButtons from './composer-format-buttons.svelte';
@@ -236,7 +237,7 @@
 								</Attachment.Media>
 							{/if}
 							<Attachment.Content>
-								<Attachment.Title>{pending.filename}</Attachment.Title>
+								<Attachment.Title><FileName name={pending.filename} /></Attachment.Title>
 								{#if pending.state === 'processing'}
 									<Attachment.Description>{text.attachmentPreparing}</Attachment.Description>
 								{:else if pending.state === 'error'}

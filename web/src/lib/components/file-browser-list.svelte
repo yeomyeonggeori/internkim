@@ -24,6 +24,7 @@
 	import CountBadge from '$lib/components/count-badge.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import { cn } from '$lib/utils';
+	import FileName from '$lib/files/file-name.svelte';
 	import { fileVisual } from '$lib/files/view';
 	import { intentPrefetch } from '$lib/ux';
 
@@ -112,7 +113,7 @@
 							class="size-4 shrink-0 fill-amber-200 text-amber-500"
 						/>
 					{:else}<FileTypeIcon class={cn('size-4 shrink-0', visual.colorClass)} />{/if}
-					<span class="min-w-0 text-sm max-sm:line-clamp-2 max-sm:break-all sm:truncate">{entry.name}</span>
+					<FileName name={entry.name} class="text-sm" />
 					{#if entry.tag}<Badge variant="outline" class="shrink-0 font-mono">{entry.tag}</Badge>{/if}
 					{#if entry.entryCount}<CountBadge count={entry.entryCount} variant={countBadgeVariant} />{/if}
 				</span>
