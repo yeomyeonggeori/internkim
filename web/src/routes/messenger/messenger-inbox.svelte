@@ -79,7 +79,7 @@
 </script>
 
 <aside class={cn('flex min-h-0 flex-col', className)} aria-label={text.inbox}>
-	<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:px-4">
+	<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 @[960px]/messenger:px-4">
 		{@render leading?.()}
 		<Tabs.Root value={inbox.filter} onValueChange={(value) => (inbox.filter = value === 'unread' ? 'unread' : 'all')}>
 			<Tabs.List aria-label={text.inbox}>
