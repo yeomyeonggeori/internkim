@@ -48,12 +48,12 @@ export class MessengerInboxState {
 	}
 
 	async loadOlder(): Promise<void> {
-		const oldestMention = this.entries.findLast((entry) => entry.reason === 'mention');
-		if (this.isLoadingOlder || !this.hasMoreBefore || !oldestMention) return;
+		const oldest = this.entries.at(-1);
+		if (this.isLoadingOlder || !this.hasMoreBefore || !oldest) return;
 		this.isLoadingOlder = true;
 		try {
-			const answer = await bridgeInbox(oldestMention.sentAt);
-			if (this.entries.findLast((entry) => entry.reason === 'mention')?.id !== oldestMention.id) return;
+			const answer = await bridgeInbox(oldest.sentAt);
+			if (this.entries.at(-1)?.id !== oldest.id) return;
 			this.entries = appendOlderInbox(this.entries, answer.entries);
 			this.hasMoreBefore = answer.hasMoreBefore;
 		} catch (failure) {

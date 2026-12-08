@@ -23,5 +23,15 @@ export function keepCachedInbox(scope: MessengerCacheScope, entries: InboxEntry[
 
 export function appendOlderInbox(current: InboxEntry[], older: InboxEntry[]): InboxEntry[] {
 	const shownIDs = new Set(current.map((entry) => entry.id));
-	return [...current, ...older.filter((entry) => !shownIDs.has(entry.id))];
+	const shownThreadRoots = new Set(
+		current.filter((entry) => entry.reason === 'thread_reply' && entry.threadRootId).map((entry) => entry.threadRootId!)
+	);
+	return [
+		...current,
+		...older.filter((entry) => {
+			if (shownIDs.has(entry.id)) return false;
+			if (entry.reason === 'thread_reply' && entry.threadRootId && shownThreadRoots.has(entry.threadRootId)) return false;
+			return true;
+		})
+	];
 }
