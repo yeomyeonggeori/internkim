@@ -64,10 +64,17 @@ async function stopHoveringTheMessage(page: Page) {
 	await page.mouse.move(0, 0);
 }
 
+function composerOf(page: Page) {
+	return page.getByRole('combobox', { name: '메시지를 입력하세요' });
+}
+
 async function startEditing(page: Page) {
 	await page.getByText('회의 자료 올렸어요').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '수정', exact: true }).click();
-	return page.getByRole('textbox', { name: '메시지 수정' });
+	await expect(page.getByText('메시지 수정', { exact: true })).toBeVisible();
+	const composer = composerOf(page);
+	await expect(composer).toHaveText('@박예시 회의 자료 올렸어요');
+	return composer;
 }
 
 test('an edit keeps the people the message already called on and adds the one picked while editing', async ({ page }) => {
@@ -110,4 +117,90 @@ test('a person picked in the composer is highlighted there before the message is
 	await composer.pressSequentially('확인 부탁해요');
 
 	await expect(composer.locator('[data-mention]')).toHaveText('@최견본');
+});
+
+test('the save button appears only once the text differs from the message', async ({ page }) => {
+	const fixture = await openChannel(page);
+	const editor = await startEditing(page);
+	const save = page.getByRole('button', { name: '저장', exact: true });
+
+	await expect(save).toHaveCount(0);
+	await editor.press('End');
+	await editor.pressSequentially(' 확인');
+	await expect(save).toBeVisible();
+	await save.click();
+
+	await expect.poll(() => fixture.edits).toHaveLength(1);
+	expect(fixture.edits[0]).toMatchObject({ messageID: 'own-1', body: '@박예시 회의 자료 올렸어요 확인' });
+	await expect(page.getByText('메시지 수정', { exact: true })).toHaveCount(0);
+});
+
+test('cancelling an edit leaves the message alone and gives back the unsent draft', async ({ page }) => {
+	const fixture = await openChannel(page);
+	const composer = composerOf(page);
+	await composer.click();
+	await composer.pressSequentially('보내지 않은 글');
+
+	const editor = await startEditing(page);
+	await editor.press('End');
+	await editor.pressSequentially(' 바꾸려던 말');
+	await page.getByRole('button', { name: '취소', exact: true }).click();
+
+	await expect(page.getByText('메시지 수정', { exact: true })).toHaveCount(0);
+	await expect(composer).toHaveText('보내지 않은 글');
+	await expect(page.locator('[data-message-id="own-1"]')).toContainText('회의 자료 올렸어요');
+	await expect(page.locator('[data-message-id="own-1"]')).not.toContainText('바꾸려던 말');
+	expect(fixture.edits).toEqual([]);
+});
+
+test('Escape while editing in a thread ends the edit and leaves the thread open', async ({ page }) => {
+	const fixture = await openChannel(page);
+	await page.getByText('회의 자료 올렸어요').click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '답글', exact: true }).click();
+	const thread = page.getByRole('dialog', { name: '글타래' });
+	await expect(thread).toBeVisible();
+	await expect(page.getByRole('menuitem')).toHaveCount(0);
+
+	await thread.getByText('회의 자료 올렸어요').click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '수정', exact: true }).click();
+	await expect(thread.getByText('메시지 수정', { exact: true })).toBeVisible();
+	const editor = thread.getByRole('combobox');
+	await expect(editor).toHaveText('@박예시 회의 자료 올렸어요');
+	await editor.press('End');
+	await editor.pressSequentially(' 바꾸려던 말');
+	await editor.press('Escape');
+
+	await expect(page.getByText('메시지 수정', { exact: true })).toHaveCount(0);
+	await expect(thread).toBeVisible();
+	expect(fixture.edits).toEqual([]);
+});
+
+test('attaching files is not offered while a message is being edited', async ({ page }) => {
+	await openChannel(page);
+	await expect(page.getByRole('button', { name: '파일 첨부' })).not.toHaveCount(0);
+
+	await startEditing(page);
+
+	await expect(page.getByRole('button', { name: '파일 첨부' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: '대화 캡처' })).toHaveCount(0);
+});
+
+test.describe('editing on a touch keyboard', () => {
+	test.use({ hasTouch: true, isMobile: true });
+
+	test('Enter starts a new line and only the save button saves', async ({ page }) => {
+		const fixture = await openChannel(page);
+		const editor = await startEditing(page);
+		await expect(editor).toHaveAttribute('enterkeyhint', 'enter');
+
+		await editor.press('End');
+		await editor.press('Enter');
+		await editor.pressSequentially('둘째 줄');
+		await expect(page.getByText('메시지 수정', { exact: true })).toBeVisible();
+		expect(fixture.edits).toEqual([]);
+
+		await page.getByRole('button', { name: '저장', exact: true }).tap();
+		await expect.poll(() => fixture.edits).toHaveLength(1);
+		expect(fixture.edits[0]).toMatchObject({ body: '@박예시 회의 자료 올렸어요\n둘째 줄' });
+	});
 });
