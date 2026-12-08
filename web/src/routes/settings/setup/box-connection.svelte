@@ -8,6 +8,7 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
+	import { boxesTheCompanySwitchesTo } from '$lib/company/box-switch';
 	import type { BoxClaimIntent, BoxMove, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import BoxAdminPassword from './box-admin-password.svelte';
@@ -49,11 +50,12 @@
 	const hasBoxes = $derived(boxes.boxes.length > 0);
 	const hasSeveralBoxes = $derived(boxes.boxes.length > 1);
 	const isServed = $derived(isCompanyServed(boxes));
+	const switchingTo = $derived(new Set(boxesTheCompanySwitchesTo(boxes)));
 
 	onMount(() => {
 		void refresh();
 		refreshTimer = setInterval(() => {
-			if (step !== 'connected' || boxes.move || boxes.boxes.some((box) => !box.holdsCompanyKey || !box.isReady)) void refresh();
+			if (step !== 'connected' || boxes.move || hasSeveralBoxes || boxes.boxes.some((box) => !box.holdsCompanyKey || !box.isReady)) void refresh();
 		}, refreshMilliseconds);
 	});
 
@@ -219,7 +221,9 @@
 				{/if}
 			</Item.Content>
 			<Item.Actions>
-				{#if canServe(box)}
+				{#if switchingTo.has(box.publicKey)}
+					<span role="status" class="flex items-center gap-2 text-sm"><Spinner />{text.switching}</span>
+				{:else if switchingTo.size === 0 && canServe(box)}
 					<Button variant="outline" onclick={() => (takingOver = box)} disabled={connectingKey !== ''}>{text.makeServe}</Button>
 				{/if}
 				<Button variant="ghost" onclick={() => askToDisconnect(box)}>{text.disconnect}</Button>
