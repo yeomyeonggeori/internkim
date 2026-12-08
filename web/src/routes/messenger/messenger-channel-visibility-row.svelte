@@ -4,62 +4,69 @@
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Item from '$lib/components/ui/item';
+	import { Spinner } from '$lib/components/ui/spinner';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { changeChannel, type ChannelChange } from '$lib/messenger/messenger-api';
+	import { channelVisibilityChanges, type ChannelVisibility } from '$lib/messenger/channel-visibility-changes.svelte';
 	import { mergeProps } from 'bits-ui';
 	import { toast } from 'svelte-sonner';
 	import { channelChangeRefusalText } from './channel-change';
-
-	type Visibility = NonNullable<ChannelChange['visibility']>;
 
 	let {
 		channelID,
 		isPrivate,
 		canChange,
+		onStarted,
 		onChanged
 	}: {
 		channelID: string;
 		isPrivate: boolean;
 		canChange: boolean;
+		onStarted: () => void;
 		onChanged: () => void;
 	} = $props();
 
 	const text = createPageText(channelText);
 	const valueRowClass = 'text-muted-foreground h-7 min-w-0 justify-end text-sm';
-	const visibility = $derived<Visibility>(isPrivate ? 'private' : 'open');
-
-	let isSaving = $state(false);
+	const visibility = $derived<ChannelVisibility>(isPrivate ? 'private' : 'open');
+	const changeInFlight = $derived(channelVisibilityChanges.isChanging(channelID));
+	const shownVisibility = $derived(isPrivate ? text.channelPrivate : text.channelPublic);
 
 	async function choose(chosen: string) {
 		if (chosen !== 'open' && chosen !== 'private') return;
 		if (chosen === visibility) return;
-		isSaving = true;
+		const chosenText = chosen === 'private' ? text.channelPrivate : text.channelPublic;
+		const changing = channelVisibilityChanges.change(channelID, chosen);
+		onStarted();
 		try {
-			await changeChannel(channelID, { visibility: chosen });
+			await changing;
+			toast.success(text.channelVisibilityChanged.replace('{visibility}', chosenText));
 			onChanged();
 		} catch (failure) {
 			console.error('a channel visibility was not changed', { channelID, failure });
 			toast.error(channelChangeRefusalText(failure, text.notChannelManager, text.changeChannelVisibilityFailed));
-		} finally {
-			isSaving = false;
 		}
 	}
 </script>
 
 {#if canChange}
 	<DropdownMenu.Root>
-		<DropdownMenu.Trigger disabled={isSaving}>
+		<DropdownMenu.Trigger disabled={changeInFlight}>
 			{#snippet child({ props })}
 				<Item.Root>
 					{#snippet child({ props: itemProps })}
-						<button {...mergeProps(itemProps, props)} type="button" aria-label={`${text.changeChannelVisibility}: ${isPrivate ? text.channelPrivate : text.channelPublic}`}>
+						<button {...mergeProps(itemProps, props)} type="button" aria-label={`${text.changeChannelVisibility}: ${changeInFlight ? text.changingChannelVisibility : shownVisibility}`}>
 							<Item.Content class="text-left">
 								<Item.Title>{text.channelVisibility}</Item.Title>
 							</Item.Content>
 							<Item.Actions class={valueRowClass}>
-								{isPrivate ? text.channelPrivate : text.channelPublic}
-								<ChevronsUpDownIcon class="size-4 shrink-0" />
+								{#if changeInFlight}
+									<Spinner aria-hidden="true" />
+									{text.changingChannelVisibility}
+								{:else}
+									{shownVisibility}
+									<ChevronsUpDownIcon class="size-4 shrink-0" />
+								{/if}
 							</Item.Actions>
 						</button>
 					{/snippet}
@@ -91,7 +98,7 @@
 			<Item.Title>{text.channelVisibility}</Item.Title>
 		</Item.Content>
 		<Item.Actions class={valueRowClass}>
-			{isPrivate ? text.channelPrivate : text.channelPublic}
+			{shownVisibility}
 		</Item.Actions>
 	</Item.Root>
 {/if}

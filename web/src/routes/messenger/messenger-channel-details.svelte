@@ -84,6 +84,7 @@
 						channelID={channel.id}
 						isPrivate={channel.isPrivate ?? false}
 						canChange={canChange}
+						onStarted={() => (open = false)}
 						onChanged={onMembersChanged}
 					/>
 					<Separator />

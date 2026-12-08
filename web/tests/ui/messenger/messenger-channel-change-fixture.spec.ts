@@ -30,7 +30,7 @@ function launchChannel(readerRole: Role): Conversation {
 	};
 }
 
-async function signInWith(page: Page, channel: Conversation, changes: ChangeAsked[]): Promise<void> {
+async function signInWith(page: Page, channel: Conversation, changes: ChangeAsked[], changeHeld: Promise<void> = Promise.resolve()): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
 		const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -57,7 +57,7 @@ async function signInWith(page: Page, channel: Conversation, changes: ChangeAske
 	});
 	await page.routeWebSocket('**/company/*/client', (socket) => {
 		socket.send(JSON.stringify({ kind: 'presence', isServerConnected: true }));
-		socket.onMessage((raw) => {
+		socket.onMessage(async (raw) => {
 			const message: { kind: string; capability: string; requestID: string; body?: ChangeAsked } = JSON.parse(String(raw));
 			if (message.kind !== 'call') return;
 			const answer = (body: object) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
@@ -71,6 +71,7 @@ async function signInWith(page: Page, channel: Conversation, changes: ChangeAske
 				changes.push({ conversationID: asked.conversationID, name: asked.name, visibility: asked.visibility });
 				if (asked.name) channel.name = asked.name;
 				if (asked.visibility) channel.isPrivate = asked.visibility === 'private';
+				await changeHeld;
 				return answer(asked.name ? { name: asked.name } : {});
 			}
 			answer({});
@@ -112,16 +113,24 @@ test('an owner renames the channel in place from the pencil beside its name', as
 	expect(changes).toEqual([{ conversationID: channel.id, name: '출시-점검', visibility: undefined }]);
 });
 
-test('an admin makes the channel private from the visibility row', async ({ page }) => {
+test('an admin makes the channel private and the change finishes behind the closed details', async ({ page }) => {
 	const channel = launchChannel('admin');
 	const changes: ChangeAsked[] = [];
-	await signInWith(page, channel, changes);
+	let releaseChange = () => {};
+	const changeHeld = new Promise<void>((resolve) => (releaseChange = resolve));
+	await signInWith(page, channel, changes, changeHeld);
 	const details = await openDetails(page, channel);
 
 	await details.getByRole('button', { name: '공개 범위 바꾸기: 공개' }).click();
 	await page.getByRole('menuitemradio', { name: /비공개/ }).click();
+	await expect(details).toBeHidden();
 
-	await expect(details.getByRole('button', { name: '공개 범위 바꾸기: 비공개' })).toBeVisible();
+	await page.getByRole('button', { name: '채널 정보' }).click();
+	await expect(details.getByRole('button', { name: '공개 범위 바꾸기: 변경 중' })).toBeDisabled();
+
+	releaseChange();
+	await expect(page.getByText('채널을 비공개로 바꿨습니다.')).toBeVisible();
+	await expect(details.getByRole('button', { name: '공개 범위 바꾸기: 비공개' })).toBeEnabled();
 	expect(changes).toEqual([{ conversationID: channel.id, name: undefined, visibility: 'private' }]);
 });
 
