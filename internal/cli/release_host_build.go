@@ -35,7 +35,7 @@ func staleBuildReason(build cliBuild, head string) string {
 	case build.Revision != head:
 		return fmt.Sprintf("this internkim was built from %s and the tree is at %s, and it writes the package's units and scripts from its own code%s", shortRevision(build.Revision), shortRevision(head), rebuild)
 	case build.IsModified:
-		return "this internkim was built from a tree with uncommitted changes, which would ship in the package's units and scripts" + rebuild
+		return "this internkim was built from a tree with uncommitted changes, which would ship in the package's units and scripts; commit or clear them, run `make build`, and build again"
 	}
 	return ""
 }

@@ -7,6 +7,100 @@ if [ "$#" -eq 0 ]; then
   exit 2
 fi
 
+runWithinProgram='
+import os, signal, subprocess, sys, time
+
+seconds = float(sys.argv[1])
+grace = float(sys.argv[2])
+watched_parent = int(sys.argv[3])
+command = sys.argv[4:]
+parent_pid = os.getppid()
+ending = False
+
+def process_is_alive(pid):
+    if pid <= 1:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except ProcessLookupError:
+        return False
+
+def caller_died():
+    current_parent = os.getppid()
+    if current_parent <= 1 or current_parent != parent_pid:
+        return True
+    if watched_parent > 0 and not process_is_alive(watched_parent):
+        return True
+    return False
+
+if caller_died():
+    sys.exit(143)
+
+child = subprocess.Popen(command, start_new_session=True)
+
+def signal_the_group(sent):
+    try:
+        os.killpg(child.pid, sent)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+def group_is_alive():
+    child.poll()
+    try:
+        os.killpg(child.pid, 0)
+        return True
+    except (ProcessLookupError, PermissionError):
+        return False
+
+def end_the_group():
+    global ending
+    if ending:
+        signal_the_group(signal.SIGKILL)
+        return
+    ending = True
+    signal_the_group(signal.SIGTERM)
+    deadline = time.monotonic() + grace
+    while group_is_alive() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    signal_the_group(signal.SIGKILL)
+    try:
+        child.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        pass
+
+def end_on(received, frame):
+    end_the_group()
+    sys.exit(128 + received)
+
+for forwarded in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(forwarded, end_on)
+
+deadline = time.monotonic() + seconds
+while True:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        end_the_group()
+        print("%s did not finish within %gs" % (" ".join(command), seconds), file=sys.stderr)
+        sys.exit(124)
+    try:
+        sys.exit(child.wait(timeout=min(0.1, remaining)))
+    except subprocess.TimeoutExpired:
+        if caller_died():
+            end_the_group()
+            sys.exit(143)
+'
+
+if [ "$1" = "--within" ]; then
+  if [ "$#" -lt 3 ]; then
+    echo "usage: $0 --within <seconds> <command> [arguments...]" >&2
+    exit 2
+  fi
+  exec python3 -c "$runWithinProgram" "$2" 2 0 "${@:3}"
+fi
+
 if [ -n "${LOCAL_PLANE_LOCK_HOLDER:-}" ]; then
   exec "$@"
 fi
@@ -23,8 +117,10 @@ heldCommand="$(printf '%s' "$*" | tr '\n' ' ')"
 holderPath="${lockPath}.holder.$$"
 ticketPath=""
 weHoldTheLock=0
+activeStackIdentifier=""
 startLogPath=""
 startLogFollower=""
+scriptStartEpoch="$(date +%s)"
 
 releaseLock() {
   rm -f "$holderPath"
@@ -33,8 +129,16 @@ releaseLock() {
   fi
   if [ "$weHoldTheLock" -eq 1 ]; then
     weHoldTheLock=0
-    scheduleStopWhenIdle
+    local stackToStopWhenIdle="$activeStackIdentifier"
+    local useToken=""
+    if [ -n "$stackToStopWhenIdle" ]; then
+      useToken="$$.$((scriptStartEpoch + SECONDS))"
+      printf '%s\n' "$useToken" > "$lastUsedPath"
+    fi
     rm -f "$lockPath"
+    if [ -n "$stackToStopWhenIdle" ]; then
+      scheduleStopWhenIdle "$useToken" "$stackToStopWhenIdle"
+    fi
   fi
 }
 
@@ -51,33 +155,34 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-holderProcessID() {
-  sed -n 1p "$1" 2>/dev/null || true
-}
-
-holderWorktree() {
-  sed -n 2p "$1" 2>/dev/null || true
-}
-
-holderClaimedAt() {
-  sed -n 3p "$1" 2>/dev/null || true
-}
-
-holderCommand() {
-  sed -n 4p "$1" 2>/dev/null || true
-}
-
 holderIsRunning() {
-  local processID
-  processID="$(holderProcessID "$1")"
+  local processID=""
+  [ -r "$1" ] || return 1
+  { IFS= read -r processID < "$1"; } 2>/dev/null || return 1
   if [ -z "$processID" ]; then
     return 1
   fi
   kill -0 "$processID" 2>/dev/null
 }
 
+readLockMetadata() {
+  lockHolderPID=""
+  lockHolderWorktree=""
+  lockHolderClaimedAt=""
+  lockHolderCommand=""
+  [ -r "$1" ] || return 1
+  {
+    {
+      IFS= read -r lockHolderPID || true
+      IFS= read -r lockHolderWorktree || true
+      IFS= read -r lockHolderClaimedAt || true
+      IFS= read -r lockHolderCommand || true
+    } < "$1"
+  } 2>/dev/null
+}
+
 claimLock() {
-  printf '%s\n%s\n%s\n%s\n' "$$" "$repositoryRoot" "$(date +%s)" "$heldCommand" > "$holderPath"
+  printf '%s\n%s\n%s\n%s\n' "$$" "$repositoryRoot" "$((scriptStartEpoch + SECONDS))" "$heldCommand" > "$holderPath"
   ln "$holderPath" "$lockPath" 2>/dev/null
 }
 
@@ -95,13 +200,12 @@ releaseStaleHolder() {
   rm -f "$claimPath"
 }
 
-secondsHeld() {
-  local claimedAt
-  claimedAt="$(holderClaimedAt "$lockPath")"
+secondsHeldFrom() {
+  local claimedAt="$1"
   if [[ ! "$claimedAt" =~ ^[0-9]+$ ]]; then
     return 0
   fi
-  echo "$(($(date +%s) - claimedAt))"
+  echo "$((scriptStartEpoch + SECONDS - claimedAt))"
 }
 
 describeDuration() {
@@ -109,32 +213,33 @@ describeDuration() {
 }
 
 announceWait() {
-  local processID worktree heldSeconds
-  processID="$(holderProcessID "$lockPath")"
-  worktree="$(holderWorktree "$lockPath")"
-  heldSeconds="$(secondsHeld)"
+  local heldSeconds=""
+  readLockMetadata "$lockPath" 2>/dev/null || true
+  heldSeconds="$(secondsHeldFrom "$lockHolderClaimedAt")"
   printf 'waiting for the local plane held by %s in %s' \
-    "${processID:-another process}" "${worktree:-another worktree}" >&2
+    "${lockHolderPID:-another process}" "${lockHolderWorktree:-another worktree}" >&2
   if [ -n "$heldSeconds" ]; then
-    printf ' for %s, running %s' "$(describeDuration "$heldSeconds")" "$(holderCommand "$lockPath")" >&2
+    printf ' for %s, running %s' "$(describeDuration "$heldSeconds")" "$lockHolderCommand" >&2
   fi
   printf '\n' >&2
 }
 
 refuseToWaitOnAnOpenEndedHold() {
-  local heldSeconds processID
-  if ! holderIsRunning "$lockPath"; then
+  readLockMetadata "$lockPath" 2>/dev/null || return 0
+  if [ -z "$lockHolderPID" ] || ! kill -0 "$lockHolderPID" 2>/dev/null; then
     return 0
   fi
-  heldSeconds="$(secondsHeld)"
-  if [ -z "$heldSeconds" ] || [ "$heldSeconds" -lt "$longestBoundedHoldSeconds" ]; then
+  if [[ ! "$lockHolderClaimedAt" =~ ^[0-9]+$ ]]; then
     return 0
   fi
-  processID="$(holderProcessID "$lockPath")"
+  local heldSeconds=$((scriptStartEpoch + SECONDS - lockHolderClaimedAt))
+  if [ "$heldSeconds" -lt "$longestBoundedHoldSeconds" ]; then
+    return 0
+  fi
   printf 'the local plane has been held for %s by %s in %s, running %s\n' \
-    "$(describeDuration "$heldSeconds")" "$processID" "$(holderWorktree "$lockPath")" "$(holderCommand "$lockPath")" >&2
+    "$(describeDuration "$heldSeconds")" "$lockHolderPID" "$lockHolderWorktree" "$lockHolderCommand" >&2
   printf 'no bounded run holds it past %s, so this is not waiting; once that run is no longer needed, stop it with pkill -TERM -P %s and run this again\n' \
-    "$(describeDuration "$longestBoundedHoldSeconds")" "$processID" >&2
+    "$(describeDuration "$longestBoundedHoldSeconds")" "$lockHolderPID" >&2
   exit 1
 }
 
@@ -173,6 +278,9 @@ claimWhenFirstInLine() {
   if ! isAtTheHeadOfTheQueue; then
     return 1
   fi
+  if holderIsRunning "$lockPath"; then
+    return 1
+  fi
   if claimLock; then
     return 0
   fi
@@ -181,15 +289,15 @@ claimWhenFirstInLine() {
 }
 
 acquireLock() {
-  local waitedSeconds=0
+  local waitedChecks=0
   takeTicket
   while ! claimWhenFirstInLine; do
     refuseToWaitOnAnOpenEndedHold
-    if [ "$((waitedSeconds % 30))" -eq 0 ]; then
+    if [ "$((waitedChecks % 60))" -eq 0 ]; then
       announceWait
     fi
-    sleep 1
-    waitedSeconds=$((waitedSeconds + 1))
+    sleep 0.5
+    waitedChecks=$((waitedChecks + 1))
   done
   weHoldTheLock=1
   rm -f "$holderPath" "$ticketPath"
@@ -199,6 +307,7 @@ acquireLock() {
 minimumCommandLineVersion="2.119.0"
 stackRuntime="native"
 queryTimeoutSeconds=30
+queryGraceSeconds=2
 stopTimeoutSeconds="${LOCAL_PLANE_STOP_TIMEOUT_SECONDS:-120}"
 startTimeoutSeconds="${LOCAL_PLANE_START_TIMEOUT_SECONDS:-600}"
 reclaimGraceSeconds=10
@@ -223,51 +332,20 @@ runQuietlyUnlessItFails() {
 }
 
 runWithin() {
-  python3 -c '
-import os, signal, subprocess, sys, time
-seconds, grace, command = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
-child = subprocess.Popen(command, start_new_session=True)
-
-def signal_the_group(sent):
-    try:
-        os.killpg(child.pid, sent)
-    except ProcessLookupError:
-        pass
-
-def group_is_alive():
-    child.poll()
-    try:
-        os.killpg(child.pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-
-def end_the_group():
-    signal_the_group(signal.SIGTERM)
-    deadline = time.monotonic() + grace
-    while group_is_alive() and time.monotonic() < deadline:
-        time.sleep(0.1)
-    signal_the_group(signal.SIGKILL)
-
-def end_on(received, frame):
-    end_the_group()
-    sys.exit(128 + received)
-
-for forwarded in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-    signal.signal(forwarded, end_on)
-try:
-    sys.exit(child.wait(timeout=seconds))
-except subprocess.TimeoutExpired:
-    end_the_group()
-    print("%s did not finish within %gs" % (" ".join(command), seconds), file=sys.stderr)
-    sys.exit(124)
-' "$1" "$reclaimGraceSeconds" "${@:2}"
+  local seconds="$1"
+  local grace="$2"
+  shift 2
+  python3 -c "$runWithinProgram" "$seconds" "$grace" "$$" "$@"
 }
 
 supabaseWithin() {
   local seconds="$1"
   shift
-  runWithin "$seconds" supabase "$@"
+  runWithin "$seconds" "$reclaimGraceSeconds" supabase "$@"
+}
+
+supabaseQuery() {
+  runWithin "$queryTimeoutSeconds" "$queryGraceSeconds" supabase "$@"
 }
 
 versionIsAtLeast() {
@@ -276,7 +354,7 @@ versionIsAtLeast() {
 
 requireStackCommandLine() {
   local installedVersion
-  installedVersion="$(supabaseWithin "$queryTimeoutSeconds" --version 2>/dev/null | head -1 || true)"
+  installedVersion="$(supabaseQuery --version 2>/dev/null | head -1 || true)"
   if [ -n "$installedVersion" ] && versionIsAtLeast "$installedVersion" "$minimumCommandLineVersion"; then
     return 0
   fi
@@ -291,57 +369,73 @@ writeSigningKeyWhenMissing() {
   fi
   mkdir -p "$(dirname "$signingKeysPath")"
   printf 'writing a local signing key to %s\n' "$signingKeysPath" >&2
-  (umask 077 && cd "$repositoryRoot" && supabaseWithin "$queryTimeoutSeconds" gen signing-key --algorithm ES256 --output-format text 2>/dev/null \
-    | python3 -c 'import json, sys; json.dump([json.load(sys.stdin)], sys.stdout)' > "$signingKeysPath")
+  local temporaryKeyPath="${signingKeysPath}.$$"
+  (umask 077 && cd "$repositoryRoot" && supabaseQuery gen signing-key --algorithm ES256 --output-format text 2>/dev/null \
+    | python3 -c 'import json, sys; json.dump([json.load(sys.stdin)], sys.stdout)' > "$temporaryKeyPath")
+  if [ -s "$temporaryKeyPath" ] && [ ! -s "$signingKeysPath" ]; then
+    mv "$temporaryKeyPath" "$signingKeysPath"
+  else
+    rm -f "$temporaryKeyPath"
+  fi
 }
 
 localPlaneStatus() {
-  (cd "$repositoryRoot" && supabaseWithin "$queryTimeoutSeconds" status --output-format json 2>/dev/null) || true
+  (cd "$repositoryRoot" && supabaseQuery status --output-format json 2>/dev/null) || true
 }
 
-servingStackIdentifier() {
-  localPlaneStatus | python3 -c '
+readStatusFields() {
+  python3 -c '
 import json, sys
-status = json.load(sys.stdin)
-if status.get("owner", "unavailable") != "unavailable":
-    print(status["identity"]["id"])
-' 2>/dev/null || true
+try:
+    status = json.loads(sys.argv[1])
+except Exception:
+    print("\n\nunknown, supabase status did not answer\n\n0")
+    sys.exit(0)
+identity = status.get("identity") or {}
+recorded = str(identity.get("id", "")).replace("\n", " ")
+serving = recorded if status.get("owner", "unavailable") != "unavailable" else ""
+services = status.get("services") or []
+not_ready = ", ".join("%s (%s)" % (service["service"], service["state"]) for service in services if service["state"] != "running").replace("\n", " ")
+starting = " ".join(service["service"] for service in services if service["state"] == "starting").replace("\n", " ")
+sleeping = "1" if any(service["state"] == "sleeping" for service in services) else "0"
+print("\n".join((serving, recorded, not_ready, starting, sleeping)))
+' "$1"
 }
 
-recordedStackIdentifier() {
-  localPlaneStatus | python3 -c '
-import json, sys
-print(json.load(sys.stdin)["identity"]["id"])
-' 2>/dev/null || true
-}
-
-servicesNotReady() {
-  localPlaneStatus | python3 -c '
-import json, sys
-services = json.load(sys.stdin).get("services", [])
-print(", ".join("%s (%s)" % (service["service"], service["state"]) for service in services if service["state"] != "running"))
-' 2>/dev/null || printf 'unknown, supabase status did not answer'
-}
-
-stackIsServing() {
-  [ -n "$(servingStackIdentifier)" ]
-}
-
-servingStackHasSleepingServices() {
-  localPlaneStatus | python3 -c '
-import json, sys
-services = json.load(sys.stdin).get("services", [])
-sys.exit(0 if any(service["state"] == "sleeping" for service in services) else 1)
-' 2>/dev/null
+loadStatusFields() {
+  local parsed
+  parsed="$(readStatusFields "$1")"
+  statusServingIdentifier=""
+  statusRecordedIdentifier=""
+  statusNotReady=""
+  statusStartingServices=""
+  statusHasSleeping="0"
+  {
+    IFS= read -r statusServingIdentifier || true
+    IFS= read -r statusRecordedIdentifier || true
+    IFS= read -r statusNotReady || true
+    IFS= read -r statusStartingServices || true
+    IFS= read -r statusHasSleeping || true
+  } <<< "$parsed"
 }
 
 currentBranchContext() {
   git -C "$repositoryRoot" symbolic-ref -q HEAD 2>/dev/null || true
 }
 
+fetchStackList() {
+  (cd "$repositoryRoot" && supabaseQuery stack list --output-format json 2>/dev/null) || true
+}
+
 stacksOfThisRepository() {
-  local stackList
-  stackList="$(cd "$repositoryRoot" && supabaseWithin "$queryTimeoutSeconds" stack list --output-format json 2>/dev/null)" || return 0
+  local selection="$1"
+  local stackList="${2:-}"
+  if [ -z "$stackList" ]; then
+    stackList="$(fetchStackList)"
+  fi
+  if [ -z "$stackList" ]; then
+    return 0
+  fi
   python3 -c '
 import json, os, re, sys
 repository_root, branch_context, project_identifier, stack_runtime, selection, stack_list = sys.argv[1:7]
@@ -371,7 +465,7 @@ def is_selected(stack):
 for stack in json.loads(stack_list)["stacks"]:
     if is_selected(stack):
         print(stack["id"])
-' "$repositoryRoot" "$(currentBranchContext)" "$projectIdentifier" "$stackRuntime" "$1" "$stackList"
+' "$repositoryRoot" "$(currentBranchContext)" "$projectIdentifier" "$stackRuntime" "$selection" "$stackList"
 }
 
 destroyStack() {
@@ -380,7 +474,11 @@ destroyStack() {
 }
 
 stackProjectRoot() {
-  (cd "$repositoryRoot" && supabaseWithin "$queryTimeoutSeconds" stack list --output-format json 2>/dev/null) \
+  local stackList="${2:-}"
+  if [ -z "$stackList" ]; then
+    stackList="$(fetchStackList)"
+  fi
+  printf '%s' "$stackList" \
     | python3 -c '
 import json, sys
 stack_identifier = sys.argv[1]
@@ -474,40 +572,34 @@ stackRunsAnything() {
 }
 
 freePortsFromOtherCheckouts() {
+  local stackList="$1"
   local stackIdentifier
-  for stackIdentifier in $(stacksOfThisRepository other-checkouts); do
+  for stackIdentifier in $(stacksOfThisRepository other-checkouts "$stackList"); do
     if stackRunsAnything "$stackIdentifier"; then
       stopStack "$stackIdentifier" "held by another checkout or branch that is not running a command"
     fi
   done
-  for stackIdentifier in $(stacksOfThisRepository removed-checkouts); do
+  for stackIdentifier in $(stacksOfThisRepository removed-checkouts "$stackList"); do
     destroyStack "$stackIdentifier" "its checkout no longer exists"
   done
 }
 
 destroyOwnStacksOnAnotherRuntime() {
+  local stackList="$1"
   local stackIdentifier
-  for stackIdentifier in $(stacksOfThisRepository own-on-another-runtime); do
+  for stackIdentifier in $(stacksOfThisRepository own-on-another-runtime "$stackList"); do
     destroyStack "$stackIdentifier" "recorded on a runtime other than $stackRuntime"
   done
 }
 
-stopOwnStackWhenAsleep() {
-  local stackIdentifier
-  stackIdentifier="$(servingStackIdentifier)"
-  if [ -z "$stackIdentifier" ] || ! servingStackHasSleepingServices; then
-    return 0
-  fi
-  stopStack "$stackIdentifier" "started without --eager, so a service sleeps until a request wakes it"
-}
-
 followStartLogs() {
   startLogPath="$(mktemp)"
+  local ownerPID="$$"
   (
     stream=""
-    trap 'kill "$stream" 2>/dev/null; exit 0' TERM
+    trap 'if [ -n "$stream" ]; then kill "$stream" 2>/dev/null; fi; exit 0' TERM
     cd "$repositoryRoot"
-    while :; do
+    while kill -0 "$ownerPID" 2>/dev/null; do
       supabase stack logs --output-format text >>"$startLogPath" 2>/dev/null &
       stream=$!
       wait "$stream" || true
@@ -526,34 +618,36 @@ stopFollowingStartLogs() {
   startLogFollower=""
 }
 
-servicesStillStarting() {
-  localPlaneStatus | python3 -c '
-import json, sys
-for service in json.load(sys.stdin).get("services", []):
-    if service["state"] == "starting":
-        print(service["service"])
-' 2>/dev/null || true
-}
-
 describeWhatStartingServicesLogged() {
   local service
-  for service in $(servicesStillStarting); do
+  for service in $1; do
     printf 'the last lines %s logged while it started:\n' "$service" >&2
     grep -F " $service/" "$startLogPath" | tail -n 20 >&2 || printf '(none: it wrote nothing)\n' >&2
   done
 }
 
 startStackWhenDown() {
-  destroyOwnStacksOnAnotherRuntime
-  stopOwnStackWhenAsleep
-  if stackIsServing; then
+  local stackList statusJson
+  stackList="$(fetchStackList)"
+  destroyOwnStacksOnAnotherRuntime "$stackList"
+  statusJson="$(localPlaneStatus)"
+  loadStatusFields "$statusJson"
+  if [ -n "$statusServingIdentifier" ] && [ "$statusHasSleeping" = "1" ]; then
+    stopStack "$statusServingIdentifier" "started without --eager, so a service sleeps until a request wakes it"
+    statusServingIdentifier=""
+  fi
+  if [ -n "$statusServingIdentifier" ]; then
+    activeStackIdentifier="$statusServingIdentifier"
     return 0
   fi
-  freePortsFromOtherCheckouts
+  freePortsFromOtherCheckouts "$stackList"
   printf 'starting the local plane\n' >&2
   followStartLogs
   if (cd "$repositoryRoot" && runQuietlyUnlessItFails supabaseWithin "$startTimeoutSeconds" start --runtime "$stackRuntime" --eager --output-format text); then
     stopFollowingStartLogs
+    statusJson="$(localPlaneStatus)"
+    loadStatusFields "$statusJson"
+    activeStackIdentifier="$statusServingIdentifier"
     return 0
   fi
   stopFollowingStartLogs
@@ -569,13 +663,13 @@ applyMigrationsNotYetApplied() {
 }
 
 failToStart() {
-  local notReady stackIdentifier
-  notReady="$(servicesNotReady)"
-  printf 'the local plane did not become ready; not ready: %s\n' "${notReady:-none reported}" >&2
-  describeWhatStartingServicesLogged
-  stackIdentifier="$(recordedStackIdentifier)"
-  if [ -n "$stackIdentifier" ]; then
-    reclaimStack "$stackIdentifier" "it did not become ready"
+  local statusJson
+  statusJson="$(localPlaneStatus)"
+  loadStatusFields "$statusJson"
+  printf 'the local plane did not become ready; not ready: %s\n' "${statusNotReady:-none reported}" >&2
+  describeWhatStartingServicesLogged "$statusStartingServices"
+  if [ -n "$statusRecordedIdentifier" ]; then
+    reclaimStack "$statusRecordedIdentifier" "it did not become ready"
   fi
   exit 1
 }
@@ -585,34 +679,32 @@ ownerLogOf() {
 }
 
 describeAnUnwellPlane() {
-  local notReady stackIdentifier ownerLog
-  notReady="$(servicesNotReady)"
-  if [ -z "$notReady" ]; then
+  local statusJson ownerLog
+  statusJson="$(localPlaneStatus)"
+  loadStatusFields "$statusJson"
+  if [ -z "$statusNotReady" ]; then
     return 0
   fi
-  printf 'the command failed while the local plane was not ready: %s\n' "$notReady" >&2
-  stackIdentifier="$(recordedStackIdentifier)"
-  ownerLog="$(ownerLogOf "$stackIdentifier")"
-  if [ -n "$stackIdentifier" ] && [ -f "$ownerLog" ]; then
+  printf 'the command failed while the local plane was not ready: %s\n' "$statusNotReady" >&2
+  ownerLog="$(ownerLogOf "$statusRecordedIdentifier")"
+  if [ -n "$statusRecordedIdentifier" ] && [ -f "$ownerLog" ]; then
     printf 'the last lines of its owner log, %s:\n' "$ownerLog" >&2
     tail -n 40 "$ownerLog" >&2
   fi
 }
 
 scheduleStopWhenIdle() {
-  local stackIdentifier
-  stackIdentifier="$(servingStackIdentifier)"
-  if [ -z "$stackIdentifier" ]; then
-    return 0
-  fi
-  local useToken="$$.$(date +%s)"
-  printf '%s\n' "$useToken" > "$lastUsedPath"
+  local useToken="$1"
+  local stackIdentifier="$2"
   env -u LOCAL_PLANE_LOCK_HOLDER nohup "$0" --stop-when-idle "$useToken" "$stackIdentifier" \
     >> "$idleStopLogPath" 2>&1 < /dev/null &
 }
 
 isTheLastUse() {
-  [ "$(sed -n 1p "$lastUsedPath" 2>/dev/null || true)" = "$1" ]
+  local lastUse=""
+  [ -r "$lastUsedPath" ] || return 1
+  { IFS= read -r lastUse < "$lastUsedPath"; } 2>/dev/null || true
+  [ "$lastUse" = "$1" ]
 }
 
 stopWhenIdle() {
@@ -636,10 +728,10 @@ if [ "$1" = "--stop-when-idle" ]; then
   exit 0
 fi
 
-acquireLock
 requireStackCommandLine
 writeSigningKeyWhenMissing
 export SUPABASE_AUTH_SIGNING_KEYS_PATH="$signingKeysPath"
+acquireLock
 startStackWhenDown
 applyMigrationsNotYetApplied
 

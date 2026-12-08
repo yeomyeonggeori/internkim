@@ -1314,7 +1314,10 @@ def free_port():
 
 
 def local_plane_settings():
-    completed = run(["supabase", "status", "--env", "--output-format", "text"], cwd=REPOSITORY_ROOT)
+    completed = run(
+        [str(REPOSITORY_ROOT / "tools" / "with-local-plane"), "--within", "30", "supabase", "status", "--env", "--output-format", "text"],
+        cwd=REPOSITORY_ROOT,
+    )
     if completed.returncode != 0:
         raise RigFailure(
             "this Mac is running no local plane, so there is no company to install. "

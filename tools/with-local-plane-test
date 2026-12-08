@@ -466,6 +466,65 @@ if grep -q "not ready" "$runDirectory/ordinary-failure-diagnostics"; then
   fail "a command that failed on a healthy plane was reported as a plane that was not ready"
 fi
 
+resetFakes stack
+"$withLocalPlane" true 2> /dev/null
+statusCalls="$(grep -cx -- "supabase status --output-format json" "$fakeState/calls" || true)"
+if [ "$statusCalls" -ne 1 ]; then
+  fail "a healthy plane run called supabase status $statusCalls times instead of once"
+fi
+
+resetFakes stack
+printf '2.118.0\n' > "$fakeState/version"
+sleep 600 &
+busyHolder=$!
+printf '%s\n%s\n%s\n%s\n' "$busyHolder" "$checkoutRoot" "$(date +%s)" "busy" > "$lockPath"
+"$withLocalPlane" true 2> "$runDirectory/old-cli-while-busy" &
+oldCliWaiter=$!
+if ! finishesWithin "$oldCliWaiter" 5; then
+  fail "an old Supabase CLI waited behind a held lock instead of failing immediately"
+elif wait "$oldCliWaiter"; then
+  fail "an old Supabase CLI reported success"
+fi
+kill "$busyHolder" 2>/dev/null || true
+wait "$busyHolder" 2>/dev/null || true
+rm -f "$lockPath"
+
+withinTimeoutStatus=0
+"$withLocalPlane" --within 0.3 "$fakeBinaries/fake-stop-client" 2> "$runDirectory/within-timeout-diagnostics" || withinTimeoutStatus=$?
+if [ "$withinTimeoutStatus" -ne 124 ]; then
+  fail "--within exited $withinTimeoutStatus on a timed-out command instead of 124"
+fi
+if pgrep -f "$fakeBinaries/fake-stop-client" > /dev/null; then
+  fail "--within left a timed-out command's child process running"
+fi
+
+orphanMarker="$runDirectory/orphan-child-pid"
+bash -c '
+  "$1" --within 30 sh -c "echo \$\$ > \"\$1\"; exec \"$2\"" _ "$3" &
+  sleep 600
+' _ "$withLocalPlane" "$fakeBinaries/fake-stop-client" "$orphanMarker" &
+parentShell=$!
+deadline=$(($(date +%s) + 10))
+until [ -s "$orphanMarker" ]; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    fail "the child launched under --within never started"
+    break
+  fi
+  sleep 0.05
+done
+orphanChildPID="$(cat "$orphanMarker" 2>/dev/null || true)"
+kill -KILL "$parentShell" 2>/dev/null || true
+wait "$parentShell" 2>/dev/null || true
+deadline=$(($(date +%s) + 5))
+while [ -n "$orphanChildPID" ] && kill -0 "$orphanChildPID" 2>/dev/null; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    fail "killing a --within caller left its child process orphaned"
+    kill -KILL "$orphanChildPID" 2>/dev/null || true
+    break
+  fi
+  sleep 0.05
+done
+
 if [ "$failures" -ne 0 ]; then
   printf '%s check(s) failed\n' "$failures" >&2
   exit 1

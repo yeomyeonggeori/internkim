@@ -53,14 +53,19 @@ def main() -> int:
     if not catalog_path.is_file():
         print(f"no capability catalog at {catalog_path}: make generate-protocol", file=sys.stderr)
         return 1
-    preparation_status = prepare_skills(skill_roots)
-    if preparation_status != 0:
-        return preparation_status
+    arguments = sys.argv[1:]
+    already_prepared = arguments[:1] == ["--prepared"]
+    if already_prepared:
+        arguments = arguments[1:]
+    if not already_prepared:
+        preparation_status = prepare_skills(skill_roots)
+        if preparation_status != 0:
+            return preparation_status
     environment = dict(os.environ)
     environment[declared_variable("ScenarioSkillRootsVariable", "scenarios.go")] = os.pathsep.join(skill_roots)
     environment[declared_variable("ScenarioCapabilityCatalogVariable", "virtual_session.go")] = str(catalog_path)
-    arguments = sys.argv[1:] or ["-tags", "appliance", "./internal/defaultharness/e2e/"]
-    return subprocess.run(["go", "test", *arguments], cwd=SUBMODULE_PATH, env=environment).returncode
+    test_arguments = arguments or ["-tags", "appliance", "./internal/defaultharness/e2e/"]
+    return subprocess.run(["go", "test", *test_arguments], cwd=SUBMODULE_PATH, env=environment).returncode
 
 
 if __name__ == "__main__":

@@ -28,19 +28,23 @@ fi
 
 (cd "$repository" && supabase db reset)
 
+API_URL=
+DB_URL=
+PUBLISHABLE_KEY=
+SECRET_KEY=
+
 read_local_plane() {
-  API_URL=
-  DB_URL=
-  PUBLISHABLE_KEY=
-  SECRET_KEY=
-  eval "$(cd "$repository" && supabase status --env --output-format text 2>/dev/null | grep -E '^(API_URL|DB_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"
+  if [ -n "$API_URL" ] && [ -n "$PUBLISHABLE_KEY" ] && [ -n "$SECRET_KEY" ]; then
+    return 0
+  fi
+  eval "$(cd "$repository" && "$repository/tools/with-local-plane" --within 30 supabase status --env --output-format text 2>/dev/null | grep -E '^(API_URL|DB_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"
   [ -n "$API_URL" ] && [ -n "$PUBLISHABLE_KEY" ] && [ -n "$SECRET_KEY" ]
 }
 
 local_plane_signs_someone_in() {
   read_local_plane \
-    && curl --silent --fail --output /dev/null --header "apikey: $PUBLISHABLE_KEY" "$API_URL/rest/v1/company?select=id&limit=1" \
-    && curl --silent --fail --output /dev/null \
+    && curl --silent --fail --max-time 5 --output /dev/null --header "apikey: $PUBLISHABLE_KEY" "$API_URL/rest/v1/company?select=id&limit=1" \
+    && curl --silent --fail --max-time 5 --output /dev/null \
       --header "apikey: $PUBLISHABLE_KEY" \
       --header 'Content-Type: application/json' \
       --data '{"email":"member1@example.com","password":"seed-password"}' \

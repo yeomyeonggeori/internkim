@@ -42,10 +42,20 @@ function databaseURL(): string {
 	return named;
 }
 
+let cachedLocalPlaneStatusOutput: string | null = null;
+
 function localPlaneSetting(name: string): string {
-	const status = Bun.spawnSync(['supabase', 'status', '--env', '--output-format', 'text'], { cwd: repositoryRoot });
-	const line = status.stdout
-		.toString()
+	if (cachedLocalPlaneStatusOutput === null) {
+		const status = Bun.spawnSync(
+			[join(repositoryRoot, 'tools/with-local-plane'), '--within', '30', 'supabase', 'status', '--env', '--output-format', 'text'],
+			{ cwd: repositoryRoot }
+		);
+		if (status.exitCode !== 0) {
+			throw new Error(`supabase status failed (exit ${status.exitCode}): ${status.stderr.toString()}`);
+		}
+		cachedLocalPlaneStatusOutput = status.stdout.toString();
+	}
+	const line = cachedLocalPlaneStatusOutput
 		.split('\n')
 		.find((entry) => entry.startsWith(`${name}=`));
 	const value = line?.slice(name.length + 1).replace(/^(["'])(.*)\1$/, '$2') ?? '';

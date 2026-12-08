@@ -278,11 +278,22 @@ class VerificationPlanTests(unittest.TestCase):
 
     def test_the_boxes_group_selects_every_package_the_box_daemon_compiles(self):
         module = verification_module()
+        self.assertFalse(hasattr(module, "BOXES_GO_PACKAGE_PATTERNS"))
         derived = module.go_package_patterns(module.BOXES_GO_PACKAGE)
-        self.assertEqual(module.BOXES_GO_PACKAGE_PATTERNS, derived, f"set BOXES_GO_PACKAGE_PATTERNS in tools/verify to {derived}")
         boxes = next(group for group in module.GROUPS if group.name == "boxes")
         for pattern in derived:
             self.assertTrue(boxes.matches(pattern) or boxes.matches(pattern.replace("*", "any.go")), pattern)
+        with patch.object(module, "go_package_patterns", return_value=("internal/newly_imported/*",)):
+            self.assertTrue(boxes.matches("internal/newly_imported/example.go"))
+
+    def test_non_plane_web_groups_run_before_local_plane_groups_and_lock_tests_have_their_own_lane(self):
+        groups = verification_module().GROUPS
+        web_lane = [group.name for group in groups if group.lane == "web"]
+        first_plane_index = min(web_lane.index(name) for name in ("plane", "file-transfer", "messenger-gateway", "ui"))
+        for non_plane in ("generated-protocol", "web", "web-tests", "web-build", "captive-page", "host"):
+            self.assertLess(web_lane.index(non_plane), first_plane_index, f"{non_plane} would sit behind local-plane waits")
+        lock_group = next(group for group in groups if group.name == "local-plane-lock")
+        self.assertEqual(lock_group.lane, "local-plane-lock")
 
     def test_the_boxes_group_builds_the_package_before_the_scenario_runs_and_has_a_lane_of_its_own(self):
         boxes = next(group for group in verification_module().GROUPS if group.name == "boxes")
@@ -524,6 +535,55 @@ class VerificationPlanTests(unittest.TestCase):
                     result = module.run_group(group)
                 self.assertFalse(result[1])
                 self.assertIsNotNone(result[2])
+
+    def test_repeated_frozen_bun_installs_for_one_directory_run_once_per_verify_run(self):
+        module = verification_module()
+        with tempfile.TemporaryDirectory() as directory, patch.object(module, "REPOSITORY_ROOT", Path(directory)):
+            root = Path(directory)
+            (root / "web").mkdir()
+            (root / "host" / "relay").mkdir(parents=True)
+            module.verification_run_directory = root / "logs"
+            module.completed_bun_installs.clear()
+            executed = []
+
+            def fake_run(command, cwd=None, **keywords):
+                executed.append((tuple(command), Path(cwd).resolve()))
+                return subprocess.CompletedProcess(command, 0)
+
+            first = module.Group("web", [], [module.BUN_INSTALL, [*module.BUN_INSTALL, "--cwd", "../host/relay"]], working_directory="web")
+            second = module.Group("web-build", [], [module.BUN_INSTALL], working_directory="web")
+            third = module.Group("relay", [], [module.BUN_INSTALL], working_directory="host/relay")
+            with patch.object(module.subprocess, "run", side_effect=fake_run), redirect_stdout(io.StringIO()):
+                self.assertTrue(module.run_group(first)[1])
+                self.assertTrue(module.run_group(second)[1])
+                self.assertTrue(module.run_group(third)[1])
+            self.assertEqual(len(executed), 2)
+            self.assertEqual(executed[0][1], (root / "web").resolve())
+            self.assertEqual(executed[1][0], tuple([*module.BUN_INSTALL, "--cwd", "../host/relay"]))
+
+    def test_group_input_key_caches_entry_content_across_groups_until_entries_reload(self):
+        module = verification_module()
+        with tempfile.TemporaryDirectory() as directory, patch.object(module, "REPOSITORY_ROOT", Path(directory)):
+            root = Path(directory)
+            a_repository_with_a_branch(root)
+            calls = []
+            original = module.entry_content
+
+            def counted(path, mode):
+                calls.append(path)
+                return original(path, mode)
+
+            first = module.Group("one", ["docs/*"], [["true"]])
+            second = module.Group("two", ["docs/*"], [["true"]])
+            with patch.object(module, "entry_content", side_effect=counted):
+                module.repository_entries.cache_clear()
+                module.group_input_key(first)
+                first_pass_calls = list(calls)
+                module.group_input_key(second)
+                self.assertEqual(calls, first_pass_calls)
+                module.repository_entries.cache_clear()
+                module.group_input_key(second)
+                self.assertEqual(len(calls), 2 * len(first_pass_calls))
 
 
 if __name__ == "__main__":
