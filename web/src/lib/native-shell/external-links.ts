@@ -20,6 +20,31 @@ export async function goToPageOutsideTheApp(url: string): Promise<'navigated' | 
 	return 'opened-in-browser';
 }
 
+type BlankTab = { opener: unknown; location: { replace(url: string): void }; close(): void };
+
+export async function openPageOutsideTheAppInNewTab(
+	pendingURL: Promise<string>,
+	openBlankTab: () => BlankTab | null = () => window.open('', '_blank')
+): Promise<'opened-in-new-tab' | 'opened-in-browser' | 'blocked'> {
+	if (isInsideTauriShell()) {
+		await openInDefaultBrowser(await pendingURL);
+		return 'opened-in-browser';
+	}
+	const tab = openBlankTab();
+	if (!tab) {
+		await pendingURL;
+		return 'blocked';
+	}
+	tab.opener = null;
+	try {
+		tab.location.replace(await pendingURL);
+	} catch (error) {
+		tab.close();
+		throw error;
+	}
+	return 'opened-in-new-tab';
+}
+
 export function openLinksLeavingTheAppInBrowser(): () => void {
 	if (!isInsideTauriShell()) return () => {};
 	const openInBrowser = (event: MouseEvent) => {
