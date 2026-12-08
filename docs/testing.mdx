@@ -90,8 +90,9 @@ repository-wide rule, are guards. They live in
   not hold yet and the pull request expected to fix it. The run passes only
   while what fails is exactly that list, so the list can only shrink.
 
-`tools/verify --plan` prints what a change would run without running it, and
-`tools/verify --all` runs everything.
+`tools/verify --plan` prints what a change would run without running it,
+`tools/verify --all` runs everything, and `tools/verify --skip boxes` leaves a
+group out and prints it as not run.
 
 A group that keeps every core busy, such as a Go test run, the web suite or the
 UI tests, holds one of a few slots shared by every `tools/verify` on the

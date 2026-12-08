@@ -137,6 +137,21 @@ class VerificationPlanTests(unittest.TestCase):
         self.assertNotIn("plane", selected)
         self.assertNotIn("web-build", selected)
 
+    def test_a_go_test_file_does_not_build_and_install_a_box(self):
+        selected, _ = groups_selected_for(["internal/capabilityd/catalog_gate_test.go"])
+        self.assertNotIn("boxes", selected)
+        selected, _ = groups_selected_for(["internal/capabilityd/catalog_gate.go"])
+        self.assertIn("boxes", selected)
+
+    def test_skipped_groups_are_left_out_and_named(self):
+        module = verification_module()
+        groups = [group for group in module.GROUPS if group.name in {"web", "boxes"}]
+        kept, skipped = module.without_skipped(groups, "boxes")
+        self.assertEqual([group.name for group in kept], ["web"])
+        self.assertEqual(skipped, ["boxes"])
+        with self.assertRaises(SystemExit):
+            module.without_skipped(groups, "nowhere")
+
     def test_an_api_route_change_runs_the_unit_tests_and_the_api_suite(self):
         selected, _ = groups_selected_for(["web/src/routes/api/v1/tools/+server.ts"])
         self.assertIn("web-tests", selected)
@@ -254,7 +269,7 @@ class VerificationPlanTests(unittest.TestCase):
         built, packaged, scenario = boxes.commands
         self.assertEqual(built[:2], ["go", "build"])
         self.assertEqual(built[built.index("-o") + 1], packaged[0])
-        self.assertEqual(packaged[1:], ["release", "packages", "--format", "deb", "--architecture", "arm64"])
+        self.assertEqual(packaged[1:], ["release", "packages", "--format", "deb", "--architecture", "arm64", "--for-a-test"])
         self.assertIn("tools/test-native-install --boxes", scenario[-1])
         self.assertEqual(boxes.lane, "boxes")
         self.assertTrue(boxes.fills_the_machine)

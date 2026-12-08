@@ -23,6 +23,7 @@ the same: the same files under its patterns, the same submodule commits, the
 same tools and the same commands. The record of a pass is kept for the whole
 machine, so a fresh clone or a rebase that left a group's files alone reuses
 it. A failure is never kept, and --all or --only runs what they name afresh.
+--skip leaves the named groups out of a run and prints each as not run.
 """
 
 import argparse
@@ -43,9 +44,10 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Group:
-    def __init__(self, name, patterns, commands, working_directory=".", lane=None, fills_the_machine=False):
+    def __init__(self, name, patterns, commands, working_directory=".", lane=None, fills_the_machine=False, ignored_patterns=()):
         self.name = name
         self.patterns = patterns
+        self.ignored_patterns = ignored_patterns
         self.commands = commands
         self.working_directory = working_directory
         self.lane = lane or name
@@ -55,6 +57,8 @@ class Group:
         return any(self.matches(path) for path in changed_paths)
 
     def matches(self, path):
+        if any(fnmatch.fnmatch(path, pattern) for pattern in self.ignored_patterns):
+            return False
         return any(fnmatch.fnmatch(path, pattern) for pattern in self.patterns)
 
     def needs_the_local_plane(self, command):
@@ -675,10 +679,11 @@ GROUPS = [
         ],
         [
             ["go", "build", "-o", ".artifacts/boxes/internkim", "./cmd/internkim"],
-            [".artifacts/boxes/internkim", "release", "packages", "--format", "deb", "--architecture", "arm64"],
+            [".artifacts/boxes/internkim", "release", "packages", "--format", "deb", "--architecture", "arm64", "--for-a-test"],
             holding_the_local_plane(["monkeys", "run", "@test", "tools/test-native-install", "--boxes"]),
         ],
         fills_the_machine=True,
+        ignored_patterns=["*_test.go"],
     ),
     Group(
         "ship-host",
@@ -914,6 +919,16 @@ def groups_to_run(arguments):
     return touched
 
 
+def without_skipped(groups, skip):
+    if not skip:
+        return groups, []
+    wanted = set(skip.split(","))
+    unknown = wanted - {group.name for group in GROUPS}
+    if unknown:
+        raise SystemExit(f"no such group: {', '.join(sorted(unknown))}")
+    return [group for group in groups if group.name not in wanted], sorted(wanted & {group.name for group in groups})
+
+
 def print_plan(groups):
     for group in groups:
         print(f"{group.name} [lane={group.lane}]")
@@ -934,8 +949,11 @@ def main():
     parser.add_argument("--only", help="comma-separated group names")
     parser.add_argument("--ui", help="comma-separated UI areas to run, chosen by reading the diff")
     parser.add_argument("--plan", action="store_true", help="show selected groups and commands without running them")
+    parser.add_argument("--skip", help="comma-separated group names to leave out; they are reported as not run")
     arguments = parser.parse_args()
-    groups = groups_to_run(arguments)
+    groups, skipped = without_skipped(groups_to_run(arguments), arguments.skip)
+    for name in skipped:
+        print(f"skip {name}: left out with --skip, so nothing checked it", flush=True)
     reusing_passes = not (arguments.all or arguments.only)
 
     if arguments.plan:

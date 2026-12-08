@@ -46,10 +46,10 @@ Nothing lands on `main` by direct push. Branch, run
 `tools/verify`, open a pull request, merge.
 
 `tools/verify` is the whole check. It runs, at once, the groups your diff can
-break; the top of the file declares each group and its commands. `--all` runs
-every group, like `make check`, `--only <names>` the ones named, and
-`--ui <areas>` the browser tests of the areas you judge it can break; they
-run no other way. Nothing runs it for you after you push: the free plan cannot
+break, declared atop the file. `--all` runs every group, `--only <names>` the
+ones named, `--ui <areas>` the browser tests of those areas, and
+`--skip <names>` leaves out a group the change cannot reach; name what you
+skipped in the pull request. Nothing runs it for you after you push: the free plan cannot
 require a GitHub Actions check, so a push that skipped `verify` is a push
 nobody checked.
 
