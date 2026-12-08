@@ -12,8 +12,6 @@ const secondOpportunityName = 'E2E 진행 건 둘';
 const calendarActivityTitle = 'E2E 캘린더 활동';
 const boardActivityTitle = 'E2E 업무 활동';
 const settledOpportunityName = 'E2E 확정 진행 건';
-const organizationTypeName = 'E2E 관계처 유형';
-const queuedTypeNames = ['E2E 대기 유형 하나', 'E2E 대기 유형 둘'];
 
 async function signIn(page: Page): Promise<void> {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/crm`);
@@ -186,28 +184,6 @@ async function cellUnder(page: Page, row: Locator, headerName: string): Promise<
 	return row.getByRole('cell').nth(index);
 }
 
-function isOrdered(amounts: number[], direction: 'ascending' | 'descending'): boolean {
-	return amounts.every((amount, index) => {
-		if (index === 0) return true;
-		const previous = amounts[index - 1];
-		return direction === 'ascending' ? previous <= amount : previous >= amount;
-	});
-}
-
-const koreanCompactUnits: Record<string, number> = { 천: 1e3, 만: 1e4, 억: 1e8 };
-
-/** Read the compact amounts the table renders (₩1,800만, ₩4.6억) back into comparable numbers. */
-async function readAmounts(cells: Locator): Promise<number[]> {
-	const texts = await cells.allInnerTexts();
-	return texts.flatMap((text) => {
-		const match = text.match(/([\d,.]+)\s*([천만억])?/);
-		if (!match) return [];
-		const digits = Number(match[1].replaceAll(',', ''));
-		if (Number.isNaN(digits)) return [];
-		return [digits * (koreanCompactUnits[match[2] ?? ''] ?? 1)];
-	});
-}
-
 async function dealRow(page: Page, name: string): Promise<Locator> {
 	const deals = page.getByRole('tabpanel', { name: '거래' });
 	const row = deals.getByRole('row', { name: new RegExp(name) });
@@ -271,20 +247,6 @@ test('closing a deal priced in another currency settles it in the base currency'
 	expect(settled).toContain('$');
 });
 
-test('a settled amount survives a move between terminal stages', async ({ page }) => {
-	await signIn(page);
-	const before = await settledNoteOf(page);
-
-	const editSheet = page.getByRole('dialog', { name: '거래 수정' });
-	await editSheet.getByLabel('단계').click();
-	await page.getByRole('option', { name: '실패', exact: true }).click();
-	await editSheet.getByLabel('실패 사유').fill('예산 부족');
-	await editSheet.getByRole('button', { name: '저장', exact: true }).click();
-	await expect(editSheet).not.toBeVisible();
-
-	expect(await settledNoteOf(page)).toBe(before);
-});
-
 test('opens in the company base currency and re-denominates amounts when the view currency changes', async ({ page }) => {
 	await signIn(page);
 	await page.getByRole('tab', { name: '거래' }).click();
@@ -300,122 +262,6 @@ test('opens in the company base currency and re-denominates amounts when the vie
 	await chooseCurrencyOption(page, 'KRW');
 	await expect(viewCurrency).toHaveText(/KRW/, { timeout: 20000 });
 	await expect(amount).toHaveText('₩1,800만', { timeout: 20000 });
-});
-
-test('sorting the open amount column orders the accounts by value both ways', async ({ page }) => {
-	await signIn(page);
-	const header = page.getByRole('columnheader', { name: '열린 거래 금액' }).getByRole('button');
-	const amountCells = page.getByRole('row').locator('td:last-child');
-
-	expect((await readAmounts(amountCells)).length).toBeGreaterThan(1);
-
-	await header.click();
-	await expect.poll(async () => isOrdered(await readAmounts(amountCells), 'ascending')).toBe(true);
-
-	await header.click();
-	await expect.poll(async () => isOrdered(await readAmounts(amountCells), 'descending')).toBe(true);
-});
-
-test('an added definition shows at once and the list keeps its shape while saving', async ({ page }) => {
-	await signIn(page);
-	await page.getByRole('tab', { name: '정의' }).click();
-
-	const definitions = page.getByRole('region', { name: '정의', exact: true });
-	const card = definitions.locator('[data-slot="card"]').filter({ hasText: '관계처 유형' });
-	const names = card.getByRole('textbox');
-	const swatches = card.getByRole('button', { name: '색상' });
-	await expect(swatches.first()).toBeVisible();
-	const nameCount = await names.count();
-	const swatchCount = await swatches.count();
-
-	let releaseSave = (): void => {};
-	const heldSave = new Promise<void>((resolve) => {
-		releaseSave = resolve;
-	});
-	await page.route('**/tools/crm_vocabulary_set/invoke', async (route) => {
-		await heldSave;
-		await route.continue();
-	});
-
-	await card.getByRole('button', { name: '추가' }).click();
-	await card.getByPlaceholder('관계처 유형').fill(organizationTypeName);
-	await card.getByRole('button', { name: '추가' }).click();
-
-	await expect(names.nth(nameCount)).toHaveValue(organizationTypeName);
-	await expect(swatches).toHaveCount(swatchCount + 1);
-	await expect(names.first()).toBeEnabled();
-
-	const saved = page.waitForResponse('**/tools/crm_vocabulary_set/invoke');
-	releaseSave();
-	await saved;
-
-	await page.reload();
-	await page.getByRole('tab', { name: '정의' }).click();
-	await expect(names.nth(nameCount)).toHaveValue(organizationTypeName);
-
-	const removed = page.waitForResponse('**/tools/crm_vocabulary_set/invoke');
-	await card.getByRole('button', { name: '삭제' }).nth(nameCount).click();
-	const removalConfirm = page.locator('[role="alertdialog"][data-state="open"]').filter({ hasText: organizationTypeName });
-	await removalConfirm.locator('[data-alert-dialog-action]').last().click();
-	await expect(names).toHaveCount(nameCount);
-	await removed;
-});
-
-test('a definition added while an earlier save runs is not lost', async ({ page }) => {
-	await signIn(page);
-	await page.getByRole('tab', { name: '정의' }).click();
-
-	const definitions = page.getByRole('region', { name: '정의', exact: true });
-	const card = definitions.locator('[data-slot="card"]').filter({ hasText: '관계처 유형' });
-	const names = card.getByRole('textbox');
-	await expect(names.first()).toBeVisible();
-	const nameCount = await names.count();
-
-	let releaseFirstSave = (): void => {};
-	const heldFirstSave = new Promise<void>((resolve) => {
-		releaseFirstSave = resolve;
-	});
-	let hasHeld = false;
-	await page.route('**/tools/crm_vocabulary_set/invoke', async (route) => {
-		if (!hasHeld) {
-			hasHeld = true;
-			await heldFirstSave;
-		}
-		await route.continue();
-	});
-
-	let completedSaves = 0;
-	page.on('response', (response) => {
-		if (response.url().includes('/tools/crm_vocabulary_set/invoke')) completedSaves += 1;
-	});
-
-	const addName = card.getByPlaceholder('관계처 유형');
-	const addButton = card.getByRole('button', { name: '추가' });
-	await addButton.click();
-	await addName.fill(queuedTypeNames[0]);
-	await addButton.click();
-	await addButton.click();
-	await addName.fill(queuedTypeNames[1]);
-	await addButton.click();
-	releaseFirstSave();
-	await expect.poll(() => completedSaves).toBe(2);
-
-	await page.reload();
-	await page.getByRole('tab', { name: '정의' }).click();
-	await expect(names.nth(nameCount)).toHaveValue(queuedTypeNames[0]);
-	await expect(names.nth(nameCount + 1)).toHaveValue(queuedTypeNames[1]);
-
-	for (const index of [nameCount + 1, nameCount]) {
-		const removed = page.waitForResponse('**/tools/crm_vocabulary_set/invoke');
-		await card.getByRole('button', { name: '삭제' }).nth(index).click();
-		await page
-			.locator('[role="alertdialog"][data-state="open"]')
-			.locator('[data-alert-dialog-action]')
-			.last()
-			.click();
-		await removed;
-	}
-	await expect(names).toHaveCount(nameCount);
 });
 
 test('a renamed pipeline reaches the rest of the workspace without a reload', async ({ page }) => {

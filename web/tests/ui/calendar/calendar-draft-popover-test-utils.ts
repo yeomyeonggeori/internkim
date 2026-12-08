@@ -116,33 +116,3 @@ export async function dragBetweenCells(page: Page, startDateKey: string, endDate
 	await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 8 });
 	await page.mouse.up();
 }
-
-export async function startDragBetweenCells(page: Page, startDateKey: string, endDateKey: string): Promise<void> {
-	const startBox = await monthDayCellBox(page, startDateKey);
-	const endBox = await monthDayCellBox(page, endDateKey);
-	await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
-	await page.mouse.down();
-	await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 8 });
-}
-
-export async function cancelMonthRangeDrag(page: Page): Promise<void> {
-	await page.evaluate(() => {
-		const scrollElement = document.querySelector('[role="grid"]');
-		if (!(scrollElement instanceof HTMLElement)) throw new Error('missing month scroll element');
-		scrollElement.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, cancelable: true, pointerId: 1 }));
-	});
-}
-
-export async function scrollMonthViewBy(page: Page, deltaY: number): Promise<void> {
-	await page.locator('[role="grid"]').evaluate((element, deltaY) => {
-		element.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
-		element.scrollTop += deltaY;
-		element.dispatchEvent(new Event('scroll', { bubbles: true }));
-	}, deltaY);
-	await page.evaluate(
-		() =>
-			new Promise<void>((resolve) => {
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-			})
-	);
-}

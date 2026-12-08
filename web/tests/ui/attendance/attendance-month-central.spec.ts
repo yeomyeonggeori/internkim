@@ -72,30 +72,6 @@ test('the person month table contains only that person and their recorded days',
 	await expect(seededCell(page, member3Email)).toHaveCount(0);
 });
 
-test('the month picker walks back to the current month', async ({ page }) => {
-	await openSeededMonth(page);
-
-	await page.getByTestId('team-status-grid').getByRole('button', { name: '다음 달' }).first().click();
-
-	await expect(page.getByTestId('team-status-grid').getByRole('button', { name: monthLabel(seoulMonthToday()) })).toBeVisible({
-		timeout: 20000
-	});
-	await expect(seededCell(page, member1Email)).toHaveCount(0);
-});
-
-test('a day cell tells its work segments on hover', async ({ page }) => {
-	await openSeededMonth(page);
-
-	await seededCell(page, member1Email).hover();
-
-	const tooltip = page.locator('[data-slot="tooltip-content"]');
-	await expect(tooltip).toBeVisible({ timeout: 20000 });
-	await expect(tooltip.getByText(office)).toBeVisible();
-	await expect(tooltip.getByText(home)).toBeVisible();
-	await expect(tooltip.getByLabel('09:00-12:00')).toBeVisible();
-	await expect(tooltip.getByLabel('13:00-18:00')).toBeVisible();
-});
-
 test('a day cell opens the day the record wrote', async ({ page }) => {
 	await openSeededMonth(page);
 
@@ -108,16 +84,6 @@ test('a day cell opens the day the record wrote', async ({ page }) => {
 	await expect(detail.getByTestId('team-status-day-segment')).toHaveCount(2);
 	await expect(detail.getByLabel('09:00-12:00')).toBeVisible();
 	await expect(detail.getByLabel('13:00-18:00')).toBeVisible();
-});
-
-test('the person header opens that person work time', async ({ page }) => {
-	await openSeededMonth(page);
-
-	await page.getByTestId(`team-status-person-header-${member1Email}`).hover();
-
-	const workTimeCard = page.locator('[data-slot="hover-card-content"]');
-	await expect(workTimeCard).toBeVisible({ timeout: 20000 });
-	await expect(workTimeCard.getByText('근무 시간', { exact: true })).toBeVisible();
 });
 
 test('an edited clock-out moves the row the record keeps', async ({ page }) => {

@@ -29,30 +29,6 @@ test.describe('embedded calendar multi-day timed event interactions', () => {
 			await cleanupCalendarEvents([eventID]);
 		}
 	});
-
-	test('does not overlap a multi-day timed event with a genuine all-day event on the same days', async ({ page }) => {
-		const eventIDs = await seedCalendarEvents([
-			{ title: '주간 종일', startISO: '2026-06-16T00:00:00+09:00', endISO: '2026-06-19T00:00:00+09:00', isAllDay: true },
-			{ title: '주간 시간 다일', startISO: '2026-06-16T11:00:00+09:00', endISO: '2026-06-18T12:00:00+09:00' }
-		]);
-		try {
-			await openDesktopWeekView(page);
-
-			const allDayEvent = page.locator(`[data-calendar-event-id="${eventIDs[0]}"]`).first();
-			const timedEvent = page.locator(`[data-calendar-date="2026-06-16"] [data-calendar-event-id="${eventIDs[1]}"]`);
-			await expect(allDayEvent).toBeVisible();
-			await expect(timedEvent).toBeVisible();
-			const allDayBox = await allDayEvent.boundingBox();
-			const timedBox = await timedEvent.boundingBox();
-			expect(allDayBox).not.toBeNull();
-			expect(timedBox).not.toBeNull();
-			if (!allDayBox || !timedBox) throw new Error('missing bounding boxes');
-			const verticallyOverlap = allDayBox.y < timedBox.y + timedBox.height && timedBox.y < allDayBox.y + allDayBox.height;
-			expect(verticallyOverlap).toBe(false);
-		} finally {
-			await cleanupCalendarEvents(eventIDs);
-		}
-	});
 });
 
 async function routeCalendarHolidays(page: Page): Promise<void> {

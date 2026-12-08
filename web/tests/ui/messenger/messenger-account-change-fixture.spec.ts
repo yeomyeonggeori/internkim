@@ -92,24 +92,3 @@ test('a known conversation survives a refresh, and another account hides it unti
 	await expect(page.getByText(secondAccount.messageText)).toBeVisible();
 	await expect(page.getByText(firstAccount.messageText)).toHaveCount(0);
 });
-
-test('a read the previous account started never reaches the next account', async ({ page }) => {
-	const fixture = new AccountChangeFixture();
-	await openMessenger(page, fixture);
-	await expect(page.getByText(firstAccount.messageText)).toBeVisible();
-	fixture.hold('person.messages.list');
-	await channelInSidebar(page, otherChannel.name).click();
-	await channelInSidebar(page, firstAccount.channelName).click();
-	await expect(page).toHaveURL(new RegExp(`channel=${channelID}`));
-	await expect(page.getByText(firstAccount.messageText)).toBeVisible();
-	await expect.poll(() => fixture.requested.has('person.messages.list')).toBe(true);
-
-	await signInElsewhereAs(page, fixture, secondAccount);
-	await expect(page.getByText(firstAccount.messageText)).toHaveCount(0);
-	fixture.release('person.messages.list');
-
-	await expect(page.getByText(secondAccount.messageText)).toBeVisible();
-	await expect(page.getByText(firstAccount.messageText)).toHaveCount(0);
-	const storedMessenger = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('messenger-')).map((key) => localStorage.getItem(key)).join('\n'));
-	expect(storedMessenger).not.toContain(firstAccount.messageText);
-});

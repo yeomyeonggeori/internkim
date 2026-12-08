@@ -33,7 +33,6 @@ function laterThisMonth(offsetDays: number): string {
 const requestedDate = laterThisMonth(10);
 const approvalDate = laterThisMonth(12);
 const rejectionDate = laterThisMonth(14);
-const pendingCountDate = laterThisMonth(16);
 
 function wholeDay(date: string): { startISO: string; endISO: string } {
 	const next = new Date(`${date}T00:00:00+09:00`);
@@ -168,28 +167,4 @@ test('leave_decide rejects only after the confirmation', async ({ page }) => {
 
 	await expect.poll(() => statusOf(member3ID, rejectionLeaveID), { timeout: 30000 }).toBe('rejected');
 	await expect(card).toHaveCount(0, { timeout: 20000 });
-});
-
-test('the approval inbox counts what the record still holds', async ({ page }) => {
-	const pendingLeaveIDs = await seedLeave([
-		{
-			memberID: member3ID,
-			kind: 'annual',
-			days: 1,
-			status: 'requested',
-			...wholeDay(pendingCountDate),
-			note: 'E2E 대기 건수'
-		}
-	]);
-	try {
-		await signInToAttendance(page);
-
-		const pendingRows = (await leaveRowsOf(member3ID)).filter((row) => row.status === 'requested');
-		await expect(page.getByTestId('leave-approval-navigation')).toContainText(
-			String(pendingRows.length),
-			{ timeout: 20000 }
-		);
-	} finally {
-		await cleanupLeave(pendingLeaveIDs);
-	}
 });

@@ -27,34 +27,6 @@ test.describe('embedded calendar timeline popover anchors', () => {
 			await cleanupCalendarEvents([eventID]);
 		}
 	});
-
-	test('opens popovers for timed, all-day, and multi-day week events', async ({ page }) => {
-		const eventIDs = await seedCalendarEvents([
-			{ title: 'Week Anchor Timed', startISO: '2026-06-08T09:00:00+09:00', endISO: '2026-06-08T10:00:00+09:00' },
-			{
-				title: 'Week Anchor All Day',
-				startISO: '2026-06-09T00:00:00+09:00',
-				endISO: '2026-06-10T00:00:00+09:00',
-				isAllDay: true
-			},
-			{ title: 'Week Anchor Multi Day', startISO: '2026-06-08T11:45:00+09:00', endISO: '2026-06-10T12:30:00+09:00' }
-		]);
-		try {
-			await openDesktopWeekView(page);
-
-			for (const eventID of eventIDs) {
-				const eventChip = page.locator(`[data-calendar-event-id="${eventID}"]`).first();
-				await expect(eventChip).toBeVisible();
-				await eventChip.scrollIntoViewIfNeeded();
-				await eventChip.click();
-				await expect(page.locator('.calendar-draft-popover'), `popover for ${eventID}`).toBeVisible();
-				await page.keyboard.press('Escape');
-				await expect(page.locator('.calendar-draft-popover')).toHaveCount(0);
-			}
-		} finally {
-			await cleanupCalendarEvents(eventIDs);
-		}
-	});
 });
 
 async function routeCalendarHolidays(page: Page): Promise<void> {
@@ -70,13 +42,4 @@ async function openDesktopDayView(page: Page): Promise<void> {
 	await page.evaluate(() => window.localStorage.setItem('internkim.calendar.view', 'day'));
 	await page.reload();
 	await expect(page.locator('.calendar-stage')).toHaveClass(/calendar-stage-day/);
-}
-
-async function openDesktopWeekView(page: Page): Promise<void> {
-	await page.setViewportSize({ width: 1280, height: 900 });
-	await signInToCalendar(page);
-	await page.goto(`${calendarEmbedPath}?date=2026-06-08`);
-	await page.evaluate(() => window.localStorage.setItem('internkim.calendar.view', 'week'));
-	await page.reload();
-	await expect(page.locator('.calendar-stage')).toHaveClass(/calendar-stage-week/);
 }

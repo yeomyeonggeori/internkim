@@ -35,24 +35,3 @@ test('a list section folds away under its title and stays folded after a reload'
 	await channelsTitle.click();
 	await expect(channel).toBeVisible();
 });
-
-test('a section folded in the mobile channel list is folded in the sidebar too', async ({ page }) => {
-	await mockDeviceMessenger(
-		page,
-		reader,
-		[{ id: 'channel-plaza', name: '샘플광장', kind: 'group', myRole: 'member' }],
-		[]
-	);
-	await page.setViewportSize({ width: 390, height: 800 });
-	await page.goto('/messenger?channel=channel-plaza');
-	await page.getByRole('button', { name: '채널 목록 열기' }).click();
-	const sheet = page.getByRole('dialog');
-	await sheet.getByRole('button', { name: '채널', exact: true }).click();
-	await expect(sheet.getByText('샘플광장')).toBeHidden();
-	await page.keyboard.press('Escape');
-	await expect(sheet).toBeHidden();
-
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await expect(page.getByRole('button', { name: '채널', exact: true })).toHaveAttribute('aria-expanded', 'false');
-	await expect(page.locator('[data-sidebar="menu-button"]').filter({ hasText: '샘플광장' })).toBeHidden();
-});

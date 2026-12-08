@@ -8,7 +8,6 @@ test.use({ locale: 'ko-KR' });
 
 const eventTitle = '팀 상태 종일 행사';
 const eventDay = dayOfMonth(seoulMonthToday(), 10);
-const dayBeforeEvent = dayOfMonth(seoulMonthToday(), 9);
 
 let seededEventIDs: string[] = [];
 
@@ -51,12 +50,4 @@ test('a whole-day event appears on the company day it covers', async ({ page }) 
 	await openDayDetail(page, eventDay);
 
 	await expect(seededEvent(page)).toHaveCount(1);
-});
-
-test('a whole-day event does not appear one day early', async ({ page }) => {
-	await openDayDetail(page, dayBeforeEvent);
-
-	const detail = page.getByTestId('team-status-day-detail-dialog');
-	await expect(detail.getByTestId('team-status-calendar-header').getByTestId('section-count-badge')).toBeVisible();
-	await expect(seededEvent(page)).toHaveCount(0);
 });

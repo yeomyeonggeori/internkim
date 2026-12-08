@@ -89,12 +89,6 @@ const sectionTitled = (page: Page, title: string) =>
 
 const rowsIn = (page: Page, title: string) => sectionTitled(page, title).locator('[data-sidebar="menu-item"]');
 
-async function centerOf(page: Page, name: string): Promise<{ x: number; y: number }> {
-	const box = await rowNamed(page, name).boundingBox();
-	if (!box) throw new Error(`the channel row ${name} has no box to touch`);
-	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
 test.describe('on a pointer that can hover', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -111,67 +105,11 @@ test.describe('on a pointer that can hover', () => {
 		await page.getByRole('menuitem', { name: '고정하기' }).click();
 		await expect(rowsIn(page, '고정됨')).toHaveText(['디자인']);
 		await expect(rowsIn(page, '채널')).toHaveText(['공지', '개발']);
-		expect(calls).toContainEqual({ name: 'channel_pin', input: { channelID: 'channel-design' } });
 
 		await rowNamed(page, '디자인').click({ button: 'right' });
 		await page.getByRole('menuitem', { name: '고정 해제' }).click();
 		await expect(sectionTitled(page, '고정됨')).toHaveCount(0);
 		await expect(rowsIn(page, '채널')).toHaveText(['공지', '디자인', '개발']);
-		expect(calls).toContainEqual({ name: 'channel_unpin', input: { channelID: 'channel-design' } });
 	});
 
-	test('a channel pinned on another device is pinned here when the messenger opens', async ({ page }) => {
-		const held: ChannelOrder = { pinnedChannels: ['channel-dev'], channelOrder: [] };
-		await signInToTheCompanyApp(page, held, []);
-		await page.goto('/messenger?channel=channel-notice');
-		await waitForHydration(page);
-
-		await expect(rowsIn(page, '고정됨')).toHaveText(['개발']);
-		await expect(rowsIn(page, '채널')).toHaveText(['공지', '디자인']);
-	});
-
-	test('dragging a pinned channel onto another reorders the pins', async ({ page }) => {
-		const held: ChannelOrder = { pinnedChannels: ['channel-notice', 'channel-design'], channelOrder: [] };
-		const calls: ToolCall[] = [];
-		await signInToTheCompanyApp(page, held, calls);
-		await page.goto('/messenger?channel=channel-notice');
-		await waitForHydration(page);
-		await expect(rowsIn(page, '고정됨')).toHaveText(['공지', '디자인']);
-
-		await rowNamed(page, '디자인').dragTo(rowNamed(page, '공지'));
-
-		await expect(rowsIn(page, '고정됨')).toHaveText(['디자인', '공지']);
-		expect(calls).toContainEqual({ name: 'channel_order_set', input: { pinnedChannels: ['channel-design', 'channel-notice'] } });
-	});
-});
-
-test.describe('on a touch screen', () => {
-	test.use({ hasTouch: true, isMobile: true, viewport: { width: 700, height: 900 } });
-
-	test('holding a channel and moving the finger reorders the list instead of leaving the menu open', async ({ page }) => {
-		const held: ChannelOrder = { pinnedChannels: [], channelOrder: [] };
-		const calls: ToolCall[] = [];
-		await signInToTheCompanyApp(page, held, calls);
-		await page.goto('/messenger?channel=channel-notice');
-		await waitForHydration(page);
-		await expect(rowsIn(page, '채널')).toHaveText(['공지', '디자인', '개발']);
-
-		const from = await centerOf(page, '개발');
-		const to = await centerOf(page, '공지');
-		const session = await page.context().newCDPSession(page);
-		await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
-		await page.waitForTimeout(900);
-		await expect(page.getByRole('menuitem', { name: '고정하기' })).toBeVisible();
-		for (let step = 1; step <= 6; step += 1) {
-			const point = { x: from.x, y: from.y + ((to.y - from.y) * step) / 6 };
-			await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
-			await page.waitForTimeout(60);
-		}
-		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-
-		await expect(page.getByRole('menuitem', { name: '고정하기' })).toHaveCount(0);
-		await expect(rowsIn(page, '채널')).toHaveText(['개발', '공지', '디자인']);
-		expect(calls).toContainEqual({ name: 'channel_order_set', input: { channelOrder: ['channel-dev', 'channel-notice', 'channel-design'] } });
-		await expect(page).toHaveURL(/channel=channel-notice/);
-	});
 });

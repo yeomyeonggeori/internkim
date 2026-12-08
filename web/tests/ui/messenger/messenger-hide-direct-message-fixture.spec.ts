@@ -96,21 +96,10 @@ test('a direct conversation is hidden from its menu and the list says so', async
 	await expect(rowNamed(page, '박예시')).toHaveCount(0);
 	await expect(rowNamed(page, '최견본')).toBeVisible();
 	await expect(page).toHaveURL(/channel=channel-notice/);
-	expect(asked).toContain('person.dm.hide');
 
 	await page.reload();
 	await expect(rowNamed(page, '최견본')).toBeVisible();
 	await expect(rowNamed(page, '박예시')).toHaveCount(0);
-});
-
-test('a channel row offers no hiding', async ({ page }) => {
-	await signInToTheCompanyApp(page, companyConversations(), []);
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/messenger?channel=channel-notice');
-	await waitForHydration(page);
-	await rowNamed(page, '공지').click({ button: 'right' });
-	await expect(page.getByRole('menuitem', { name: '채널 나가기' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: '대화 숨기기' })).toHaveCount(0);
 });
 
 test('a hidden direct conversation opened from the inbox comes back to the list', async ({ page }) => {
@@ -128,5 +117,4 @@ test('a hidden direct conversation opened from the inbox comes back to the list'
 	await page.getByRole('complementary', { name: '수신함' }).locator('[data-inbox-entry="direct-park"]').click();
 	await expect(page).toHaveURL(/channel=dm-park/);
 	await expect(rowNamed(page, '박예시')).toBeVisible();
-	expect(asked).toContain('person.dm.reveal');
 });

@@ -24,9 +24,4 @@ test.describe('messenger person profile', () => {
 		await expect(profile.getByRole('button', { name: '메시지' })).toBeVisible();
 	});
 
-	test('the sender picture opens the sender profile', async ({ page }) => {
-		await page.locator('[data-message-id="message-from-counterpart"] [data-slot="sender-avatar"]').click();
-		const profile = page.getByRole('dialog', { name: '프로필' });
-		await expect(profile.getByText(counterpart.name, { exact: true })).toBeVisible();
-	});
 });

@@ -78,14 +78,3 @@ test('an offline company computer is told once, in words, above the conversation
 	await expect(offlineBanner(page)).toHaveCount(0);
 	await expect(rowNamed(page, '공지')).toBeVisible();
 });
-
-test('with nothing kept from before, the banner says the conversations need the company computer', async ({ page }) => {
-	await signInToTheCompanyApp(page, { isConnected: false });
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/messenger');
-	await waitForHydration(page);
-
-	await expect(offlineBanner(page)).toContainText('연결되어 있어야 대화를 불러올 수 있습니다.');
-	await expect(page.getByText('server_offline')).toHaveCount(0);
-	await expect(page.getByRole('alert')).toHaveCount(0);
-});

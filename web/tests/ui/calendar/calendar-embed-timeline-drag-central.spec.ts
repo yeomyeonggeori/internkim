@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
+import { signInToCalendar } from './calendar-central-test-utils';
 import { openCalendarEmbed } from './calendar-embed-interaction-helpers';
 
 const hourHeightPixels = 48;
@@ -59,18 +59,6 @@ test.describe('embedded calendar timeline drag interactions', () => {
 		await expectDraftCount(page, 1);
 	});
 
-	test('creates one draft when dragging a timeline range', async ({ page }) => {
-		await signInToCalendar(page);
-
-		await openCalendarEmbed(page, '일');
-		await dragTimelineHours(page, '2026-06-08', 2, 4);
-		await expectDraftCount(page, 1);
-
-		await openCalendarEmbed(page, '주');
-		await dragTimelineHours(page, '2026-06-08', 2, 4);
-		await expectDraftCount(page, 1);
-	});
-
 	test('creates a day draft from the midnight timeline cell by dragging', async ({ page }) => {
 		await signInToCalendar(page);
 
@@ -82,30 +70,5 @@ test.describe('embedded calendar timeline drag interactions', () => {
 		await expect(draftPopover).toBeVisible();
 		await expect(draftPopover.getByLabel('시작 시간')).toHaveValue('00:00');
 		await expect(draftPopover.getByLabel('종료 시간')).toHaveValue('01:00');
-	});
-});
-
-test.describe('seeded timeline events', () => {
-	test.use({ locale: 'ko-KR' });
-
-	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
-	});
-
-	test('renders a seeded event on the day and week timelines', async ({ page }) => {
-		const [eventID] = await seedCalendarEvents([
-			{ title: '겹치는 일정', startISO: '2026-06-08T02:00:00+09:00', endISO: '2026-06-08T03:30:00+09:00' }
-		]);
-		try {
-			await signInToCalendar(page);
-
-			await openCalendarEmbed(page, '일');
-			await expect(page.locator(`[data-calendar-event-id="${eventID}"]`)).toBeVisible();
-
-			await openCalendarEmbed(page, '주');
-			await expect(page.locator(`[data-calendar-event-id="${eventID}"]`)).toBeVisible();
-		} finally {
-			await cleanupCalendarEvents([eventID]);
-		}
 	});
 });

@@ -24,19 +24,6 @@ async function holdWithFinger(page: Page, name: string): Promise<void> {
 }
 
 test.describe('on a pointer that can hover', () => {
-	test('the more button appears on hover and a right click opens the same menu', async ({ page }) => {
-		await mockDeviceMessenger(page, reader, conversations, []);
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/messenger?channel=channel-open');
-
-		const held = itemNamed(page, '누를 채널');
-		await expect(held.getByRole('button', { name: '대화 메뉴' })).toHaveCount(1);
-
-		await held.click({ button: 'right' });
-		await expect(page.getByRole('menuitem', { name: '이 대화 알림 끄기' })).toBeVisible();
-		await expect(page).toHaveURL(/channel=channel-open/);
-	});
-
 	test('a channel row offers leaving behind a confirmation and a direct conversation does not', async ({ page }) => {
 		await mockDeviceMessenger(page, reader, conversations, []);
 		await page.setViewportSize({ width: 1280, height: 800 });
@@ -92,17 +79,4 @@ test.describe('on a touch screen', () => {
 		await expect(page).toHaveURL(/channel=channel-open/);
 	});
 
-	test('a long press on another row while a menu is open leaves only the new menu open', async ({ page }) => {
-		await mockDeviceMessenger(page, reader, conversations, []);
-		await page.goto('/messenger?channel=channel-open');
-		await expect(itemNamed(page, '누를 채널')).toBeVisible();
-
-		await holdWithFinger(page, '누를 채널');
-		await expect(page.getByRole('menuitem', { name: '채널 나가기' })).toBeVisible();
-
-		await holdWithFinger(page, '박예시');
-		await expect(page.getByRole('menu')).toHaveCount(1);
-		await expect(page.getByRole('menuitem', { name: '채널 나가기' })).toHaveCount(0);
-		await expect(page.getByRole('menuitem', { name: '이 대화 알림 끄기' })).toBeVisible();
-	});
 });

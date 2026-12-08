@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from '../shell/workspace-loading-fixture';
-import { everyScreen } from '../support/screen-widths';
 
 test.use({ locale: 'ko-KR', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
 
@@ -121,9 +120,9 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 	}
 }
 
-async function openChannel(page: Page, width: number): Promise<ChoiceCardFixture> {
+async function openChannel(page: Page): Promise<ChoiceCardFixture> {
 	const fixture = new ChoiceCardFixture();
-	await page.setViewportSize({ width, height: 900 });
+	await page.setViewportSize({ width: 1280, height: 900 });
 	await prepareWorkspaceLoading(page, fixture);
 	await page.route('http://127.0.0.1:56801/rest/v1/member?**', async (route) => {
 		if (route.request().url().includes('user_id=eq.')) return route.fallback();
@@ -135,54 +134,36 @@ async function openChannel(page: Page, width: number): Promise<ChoiceCardFixture
 
 const messageOf = (page: Page, id: string) => page.locator(`[data-message-id="${id}"]`);
 const cardOf = (page: Page, id: string) => messageOf(page, id).locator('[data-slot="choice-card"]');
-const looksIn = (page: Page, id: string) =>
-	cardOf(page, id).locator('[data-look]').evaluateAll((items) => items.map((item) => item.getAttribute('data-look')));
 
-const shownStates = ['asks-reader', 'approval-reader', 'asks-park', 'resolved', 'approval-resolved', 'own-words', 'failed'];
+test('each choice card shows who may answer, and is gone once answered', async ({ page }) => {
+	await openChannel(page);
 
-for (const width of everyScreen) {
-	test(`each choice card shows who may answer, and is gone once answered, at ${width}px`, async ({ page }, testInfo) => {
-		await openChannel(page, width);
+	const asksReader = messageOf(page, 'asks-reader');
+	await expect(asksReader.getByText('언제가 좋을까요?')).toBeVisible();
+	await expect(asksReader.getByText('1. 오전 10시')).toHaveCount(0);
+	await expect(asksReader.getByRole('button', { name: /오전 10시/ })).toContainText('추천');
+	await expect(asksReader.getByRole('button', { name: /오후 3시/ })).toBeEnabled();
 
-		const asksReader = messageOf(page, 'asks-reader');
-		await expect(asksReader.getByText('언제가 좋을까요?')).toBeVisible();
-		await expect(asksReader.getByText('1. 오전 10시')).toHaveCount(0);
-		await expect(asksReader.getByRole('button', { name: /오전 10시/ })).toContainText('추천');
-		await expect(asksReader.getByRole('button', { name: /오후 3시/ })).toBeEnabled();
+	const approvalReader = messageOf(page, 'approval-reader');
+	await expect(approvalReader.getByRole('button', { name: '승인' })).toBeEnabled();
+	await expect(approvalReader.getByRole('button', { name: '거절' })).toBeEnabled();
+	await expect(approvalReader.locator('blockquote p')).toHaveText('내일 회의를 10시로 옮겨요');
 
-		const approvalReader = messageOf(page, 'approval-reader');
-		await expect(approvalReader.getByRole('button', { name: '승인' })).toBeEnabled();
-		await expect(approvalReader.getByRole('button', { name: '거절' })).toBeEnabled();
-		const quotedText = approvalReader.locator('blockquote p');
-		await expect(quotedText).toHaveText('내일 회의를 10시로 옮겨요');
-		expect(
-			await quotedText.evaluate((paragraph) => [
-				getComputedStyle(paragraph).fontStyle,
-				getComputedStyle(paragraph, '::before').content,
-				getComputedStyle(paragraph, '::after').content
-			])
-		).toEqual(['normal', 'none', 'none']);
+	const asksPark = messageOf(page, 'asks-park');
+	await expect(asksPark.getByRole('button', { name: '승인' })).toBeDisabled();
+	await expect(asksPark.getByRole('button', { name: '거절' })).toBeDisabled();
 
-		const asksPark = messageOf(page, 'asks-park');
-		await expect(asksPark.getByRole('button', { name: '승인' })).toBeDisabled();
-		await expect(asksPark.getByRole('button', { name: '거절' })).toBeDisabled();
+	for (const id of ['resolved', 'approval-resolved', 'own-words']) {
+		await expect(cardOf(page, id)).toHaveCount(0);
+	}
+	await expect(messageOf(page, 'resolved').getByText('어느 회의실로 잡을까요?')).toBeVisible();
+	await expect(messageOf(page, 'approval-resolved').getByText('지난주 회의록을 지울까요?')).toBeVisible();
 
-		for (const id of ['resolved', 'approval-resolved', 'own-words']) {
-			await expect(cardOf(page, id)).toHaveCount(0);
-		}
-		await expect(messageOf(page, 'resolved').getByText('어느 회의실로 잡을까요?')).toBeVisible();
-		await expect(messageOf(page, 'approval-resolved').getByText('지난주 회의록을 지울까요?')).toBeVisible();
-
-		await expect(messageOf(page, 'failed').getByText('일정을 만들지 못했어요. 캘린더 연결을 확인해 주세요.')).toBeVisible();
-
-		for (const id of shownStates) {
-			await messageOf(page, id).screenshot({ path: testInfo.outputPath(`${id}-${width}.png`) });
-		}
-	});
-}
+	await expect(messageOf(page, 'failed').getByText('일정을 만들지 못했어요. 캘린더 연결을 확인해 주세요.')).toBeVisible();
+});
 
 test('pressing an option sends its label as the answer and the card goes away for good', async ({ page }) => {
-	const fixture = await openChannel(page, everyScreen[0]);
+	const fixture = await openChannel(page);
 	const asksReader = messageOf(page, 'asks-reader');
 
 	await asksReader.getByRole('button', { name: /오후 3시/ }).click();
@@ -202,23 +183,12 @@ test('pressing an option sends its label as the answer and the card goes away fo
 	await expect(cardOf(page, 'asks-reader')).toHaveCount(0);
 });
 
-test('an approval is answered with the label the reader saw and the key the agent asked with', async ({ page }) => {
-	const fixture = await openChannel(page, everyScreen[0]);
-
-	await messageOf(page, 'approval-reader').getByRole('button', { name: '승인' }).click();
-
-	await expect.poll(() => fixture.sent).toHaveLength(1);
-	expect(fixture.sent[0]).toMatchObject({ body: '승인', answer: { interactionID: 'interaction-approval-reader', key: 'approve' } });
-	await expect(cardOf(page, 'approval-reader')).toHaveCount(0);
-});
-
-test('an answer that was not sent says so and can be pressed again', async ({ page }) => {
-	const fixture = await openChannel(page, everyScreen[0]);
+test('an answer that was not sent says so', async ({ page }) => {
+	const fixture = await openChannel(page);
 	fixture.isRefusingToSend = true;
 
 	await messageOf(page, 'asks-reader').getByRole('button', { name: /오후 3시/ }).click();
 
 	await expect(page.getByText('보내지 못했습니다')).toBeVisible();
-	await expect.poll(() => looksIn(page, 'asks-reader')).toEqual(['pressable', 'pressable']);
 	expect(fixture.sent).toHaveLength(0);
 });

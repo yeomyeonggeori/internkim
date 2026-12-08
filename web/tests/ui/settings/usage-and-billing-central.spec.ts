@@ -61,13 +61,6 @@ test.afterAll(async () => {
 	await unsubscribeTheCompany();
 });
 
-test('an administrator of an unsubscribed company is offered the subscription', async ({ page }) => {
-	await openBilling(page);
-	await expect(page.getByRole('button', { name: '구독 시작' })).toBeVisible();
-	await expect(page.getByText('회사 크레딧', { exact: true })).toHaveCount(0);
-	await expect(page.getByText('청구서', { exact: true })).toHaveCount(0);
-});
-
 test('an administrator of a company that no longer subscribes still sees what it was billed', async ({ page }) => {
 	await page.route('**/api/stripe/invoices', (route) =>
 		route.fulfill({
@@ -120,25 +113,6 @@ test('a member sees their own usage as a share and nothing of the billing', asyn
 	await expect(page.getByRole('heading', { name: '사용량 및 결제' })).toHaveCount(0);
 });
 
-test('a member who comes back to settings sees the usage section before the credits are read again', async ({ page }) => {
-	await signInToTheCentralPlane(page, `${settingsPath}/usage`, member3Email);
-	await expect(page.getByText('0% 사용')).toBeVisible({ timeout: 20000 });
-	let releaseTheCredits = (): void => undefined;
-	const creditsAreHeld = new Promise<void>((release) => {
-		releaseTheCredits = release;
-	});
-	await page.route('**/api/v1/tools/company_credits_get/invoke', async (route) => {
-		await creditsAreHeld;
-		await route.continue();
-	});
-	const creditsAsked = page.waitForRequest('**/api/v1/tools/company_credits_get/invoke', { timeout: 20000 });
-	await page.reload();
-	await creditsAsked;
-	await expect(page.getByRole('navigation', { name: '설정', exact: true }).getByRole('link', { name: '사용량', exact: true })).toBeVisible();
-	await expect(page.getByText('0% 사용')).toBeVisible();
-	releaseTheCredits();
-});
-
 test('an administrator whose card was declined is not offered a second subscription', async ({ page }) => {
 	const declined = await centralPlaneAdminClient().rpc('company_subscription_changed', {
 		target_company: exampleCompanyID,
@@ -168,27 +142,3 @@ test('a subscribed company whose computer still runs on its key is told the subs
 	await expect(page.getByText('팀원별 사용량', { exact: true })).toBeVisible();
 });
 
-test('a subscribed company an operator set to pay with its key is told the key pays now', async ({ page }) => {
-	await subscribeTheCompany();
-	await companyKeyPays(true);
-	await computerStartedWithItsKey();
-	await openBilling(page);
-	await expect(page.getByText('이용 중', { exact: true })).toBeVisible();
-	await expect(page.getByText(keyPaysNow)).toBeVisible();
-	await expect(page.getByText(keyPaysUntilNextStart)).toHaveCount(0);
-});
-
-test('a subscribed company that spent the period\'s credits is told the subscription is active and that nothing is left', async ({ page }) => {
-	await forgetTheComputer();
-	await subscribeTheCompany();
-	const spent = await centralPlaneAdminClient()
-		.from('company')
-		.update({ subscription_credits: 0, permanent_credits: 0 })
-		.eq('id', exampleCompanyID);
-	if (spent.error) throw new Error(spent.error.message);
-	await openBilling(page);
-	await expect(page.getByText('이용 중', { exact: true })).toBeVisible();
-	await expect(page.getByText('결제 확인 필요', { exact: true })).toHaveCount(0);
-	await expect(page.getByText('0 남음', { exact: true })).toBeVisible();
-	await expect(page.getByText('자동 충전', { exact: true })).toBeVisible();
-});

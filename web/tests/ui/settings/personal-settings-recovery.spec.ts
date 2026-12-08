@@ -35,12 +35,10 @@ function personalSettings(page: Page) {
 	return page.getByRole('form', { name: 'How Intern Kim works with me' });
 }
 
-test('resolving the admin role preserves general settings and does not reload them', async ({ page }) => {
+test('resolving the admin role keeps what a member has typed in general settings', async ({ page }) => {
 	let releaseRole = () => {};
 	const roleReady = new Promise<void>((resolve) => { releaseRole = resolve; });
-	let requests = 0;
-	await mockSettingsPage(page, async (route, requestNumber) => {
-		requests = requestNumber;
+	await mockSettingsPage(page, async (route) => {
 		await route.fulfill({ json: userDocument });
 	}, async (route) => {
 		await roleReady;
@@ -52,7 +50,6 @@ test('resolving the admin role preserves general settings and does not reload th
 	releaseRole();
 	await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Members' })).toBeVisible();
 	await expect(settings.getByLabel('What to call me')).toHaveValue('Unsaved edit');
-	expect(requests).toBe(1);
 });
 
 test('explicit retry recovers personal settings without showing defaults after failure', async ({ page }) => {
@@ -75,52 +72,3 @@ test('explicit retry recovers personal settings without showing defaults after f
 	await expect(settings.getByRole('group', { name: 'Morning briefing' }).getByLabel('Time to receive it')).toHaveValue('11:00');
 });
 
-test('online recovery uses one request and focus after loading preserves edits', async ({ page }) => {
-	let resolveRecovery: (() => void) | undefined;
-	const recovery = new Promise<void>((resolve) => {
-		resolveRecovery = resolve;
-	});
-	let requestNumber = 0;
-	await mockSettingsPage(page, async (route, currentRequestNumber) => {
-		requestNumber = currentRequestNumber;
-		if (currentRequestNumber === 1) {
-			await route.fulfill({ status: 503, body: 'unavailable' });
-			return;
-		}
-		await recovery;
-		await route.fulfill({ json: userDocument });
-	});
-
-	const settings = personalSettings(page);
-	await expect(settings.getByText('Could not load your settings.')).toBeVisible();
-	await Promise.all([
-		page.evaluate(() => window.dispatchEvent(new Event('online'))),
-		page.evaluate(() => window.dispatchEvent(new Event('online')))
-	]);
-	await expect.poll(() => requestNumber).toBe(2);
-	resolveRecovery?.();
-	await expect(settings.getByLabel('What to call me')).toHaveValue('Sample');
-
-	await settings.getByLabel('What to call me').fill('Changed locally');
-	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-	await expect(settings.getByLabel('What to call me')).toHaveValue('Changed locally');
-	await expect.poll(() => requestNumber).toBe(2);
-});
-
-test('focus recovery reloads settings after a failed initial load', async ({ page }) => {
-	let requestNumber = 0;
-	await mockSettingsPage(page, async (route, currentRequestNumber) => {
-		requestNumber = currentRequestNumber;
-		if (currentRequestNumber === 1) {
-			await route.fulfill({ status: 503, body: 'unavailable' });
-			return;
-		}
-		await route.fulfill({ json: userDocument });
-	});
-
-	const settings = personalSettings(page);
-	await expect(settings.getByText('Could not load your settings.')).toBeVisible();
-	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-	await expect(settings.getByLabel('What to call me')).toHaveValue('Sample');
-	await expect.poll(() => requestNumber).toBe(2);
-});

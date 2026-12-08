@@ -376,10 +376,6 @@
     "process": "tools/render-company-runtime",
     "description": "the Blueclaw migrations directory rendered into the company plane's runtime document; defaults to /opt/blueclaw/migrations"
   },
-  "MOBILE_UX_SCREENSHOTS": {
-    "process": "web UI tests",
-    "description": "optional output directory for the mobile route and messenger screenshot fixtures; unset skips screenshots"
-  },
   "MODEL_API_KEY_PATH": {
     "process": "tools/render-company-runtime",
     "description": "the path to the file holding the key the rendered model ladder names on every endpoint when no central plane is named or MODEL_ENDPOINT is set, so the key never lands in the runtime document; defaults to the file capabilityd is given"
@@ -448,10 +444,6 @@
   "LOADING_EVIDENCE_PHASE": {
     "process": "web fixture tests",
     "description": "before or after label for attendance, calendar, messenger, task and authorization evidence; defaults to after"
-  },
-  "LOADING_EVIDENCE_SCENES": {
-    "process": "web fixture tests",
-    "description": "optional comma-separated attendance scene names to save during a targeted evidence refresh; all scene assertions still run"
   },
   "SKELETON_FIDELITY_DIRECTORY": {
     "process": "web fixture tests",
@@ -528,10 +520,6 @@
   "TEST_PARALLEL_INDEX": {
     "process": "web UI tests",
     "description": "the Playwright worker's parallel index, which web/tests/ui/support/worker-company.ts turns into the seeded company that worker runs against; Playwright sets it"
-  },
-  "TILES_SCREENSHOT": {
-    "process": "web UI tests",
-    "description": "optional path for the messenger attachment tiles screenshot; unset skips it"
   },
   "TMPDIR": {
     "process": "tools",

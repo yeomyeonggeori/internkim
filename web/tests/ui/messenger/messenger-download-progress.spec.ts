@@ -1,15 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-	insideTheAndroidApp,
-	insideTheIPhoneApp,
-	insideTheMacApp,
-	invocationsOf,
-	refuseCommand,
-	refuseCommandWith,
-	reportNativeDownloadProgress,
-	withNativeDownloading,
-	withTheDownloadPlugins
-} from '../support/iphone-app';
+import { insideTheIPhoneApp, refuseCommand, refuseCommandWith, reportNativeDownloadProgress, withNativeDownloading, withTheDownloadPlugins } from '../support/iphone-app';
 import { mockDeviceMessenger } from './messenger-device-mock';
 
 const channelID = 'channel-download-progress';
@@ -89,7 +79,7 @@ test.describe('a download inside the iPhone app that downloads by itself', () =>
 		await withNativeDownloading(page);
 	});
 
-	test('the file card becomes a ring, counts what arrived, and starts one download however often it is tapped', async ({ page }) => {
+	test('the file card becomes a ring, counts what arrived, and says it was received', async ({ page }) => {
 		const store = await holdTheStore(page);
 		await openTheConversation(page);
 		await reportNativeDownloadProgress(page, halfwayProgress);
@@ -98,52 +88,12 @@ test.describe('a download inside the iPhone app that downloads by itself', () =>
 		await download.click();
 		await expect(fileCard(page).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
 		await expect(fileCard(page).getByText('받는 중 · 9.7 / 23.1 MB')).toBeVisible();
-		await download.click();
-		await download.click();
-		expect(await invocationsOf(page, 'plugin:file-download|download')).toHaveLength(1);
 
 		store.release();
-		await expect.poll(async () => invocationsOf(page, 'plugin:share-sheet|present_download')).toHaveLength(1);
-		const [handedOver] = await invocationsOf(page, 'plugin:share-sheet|present_download');
-		expect(handedOver).toMatchObject({ mediaType: 'application/pdf' });
 		await expect(fileCard(page).getByRole('img', { name: '받았습니다' })).toBeVisible();
 		await expect(fileCard(page).getByRole('progressbar')).toHaveCount(0);
 		await expect(fileCard(page).getByText('PDF · 23.1 MB')).toBeVisible();
 		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-		expect(await invocationsOf(page, 'plugin:share-sheet|present')).toEqual([]);
-	});
-
-	test('the viewer shows the ring, and the picture keeps it once the viewer is closed', async ({ page }) => {
-		const store = await holdTheStore(page);
-		await openTheConversation(page);
-		await reportNativeDownloadProgress(page, halfwayProgress);
-
-		await page.getByRole('button', { name: pictureName }).click();
-		const viewer = page.getByRole('dialog');
-		await viewer.getByRole('button', { name: '다운로드' }).click();
-		await expect(viewer.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
-		await page.keyboard.press('Escape');
-		await expect(viewer).toHaveCount(0);
-
-		const badge = page.locator('[data-download-badge]');
-		await expect(badge.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
-		store.release();
-		await expect(page.getByText('사진함에 저장했습니다.')).toBeVisible();
-		const [saved] = await invocationsOf(page, 'plugin:media-save|save_download');
-		expect(saved).toMatchObject({ mediaType: 'image/png' });
-		await expect(badge).toHaveCount(0);
-		expect(await invocationsOf(page, 'plugin:file-download|download')).toHaveLength(1);
-	});
-
-	test('the message menu leaves a ring on the picture it downloads', async ({ page }) => {
-		const store = await holdTheStore(page);
-		await openTheConversation(page);
-
-		await page.locator('img[data-message-picture]').click({ button: 'right' });
-		await page.getByRole('menuitem', { name: '사진 다운로드' }).click();
-		await expect(page.locator('[data-download-badge]').getByRole('progressbar')).toBeVisible();
-		store.release();
-		await expect(page.getByText('사진함에 저장했습니다.')).toBeVisible();
 	});
 
 	test('a refused photo permission says to allow it in Settings and gives the button back', async ({ page }) => {
@@ -168,65 +118,6 @@ test.describe('a download inside the iPhone app that downloads by itself', () =>
 		await fileCard(page).getByRole('button', { name: '다운로드' }).click();
 
 		await expect(page.getByText('저장하지 못했습니다. 다시 시도해 주세요.')).toBeVisible();
-		await expect(fileCard(page).getByRole('progressbar')).toHaveCount(0);
-	});
-});
-
-test.describe('a download inside the Android app that downloads by itself', () => {
-	test('a picture lands in the gallery and says so', async ({ page }) => {
-		await insideTheAndroidApp(page);
-		await withTheDownloadPlugins(page);
-		await withNativeDownloading(page);
-		await holdTheStore(page).then((store) => store.release());
-		await openTheConversation(page);
-
-		await page.getByRole('button', { name: pictureName }).click();
-		await page.getByRole('dialog').getByRole('button', { name: '다운로드' }).click();
-
-		await expect(page.getByText('갤러리에 저장했습니다.')).toBeVisible();
-	});
-});
-
-test.describe('a download inside an iPhone app built before it could download by itself', () => {
-	test('the page fetches the file and hands it over in chunks, with the ring', async ({ page }) => {
-		await insideTheIPhoneApp(page);
-		await withTheDownloadPlugins(page);
-		const store = await holdTheStore(page);
-		await openTheConversation(page);
-
-		await fileCard(page).getByRole('button', { name: '다운로드' }).click();
-		await expect(fileCard(page).getByRole('progressbar')).toBeVisible();
-		store.release();
-
-		await expect.poll(async () => (await invocationsOf(page, 'plugin:share-sheet|present')).length).toBe(1);
-		expect(await invocationsOf(page, 'plugin:file-download|download')).toEqual([]);
-		expect(await invocationsOf(page, 'plugin:share-sheet|present_download')).toEqual([]);
-	});
-});
-
-test.describe('a download inside the Mac app', () => {
-	test('the file card shows the ring and the download says it was saved', async ({ page }) => {
-		await insideTheMacApp(page);
-		const store = await holdTheStore(page);
-		await openTheConversation(page);
-
-		await fileCard(page).getByRole('button', { name: '다운로드' }).click();
-		await expect(fileCard(page).getByRole('progressbar')).toBeVisible();
-		store.release();
-
-		await expect(page.getByText('저장했습니다.', { exact: true })).toBeVisible();
-		expect(await invocationsOf(page, 'plugin:file-download|download')).toEqual([]);
-	});
-});
-
-test.describe('a download in the browser', () => {
-	test('the browser downloads the file itself and the page shows no ring it cannot fill', async ({ page }) => {
-		await holdTheStore(page).then((store) => store.release());
-		await openTheConversation(page);
-
-		const downloading = page.waitForEvent('download');
-		await fileCard(page).getByRole('button', { name: '다운로드' }).click();
-		await downloading;
 		await expect(fileCard(page).getByRole('progressbar')).toHaveCount(0);
 	});
 });

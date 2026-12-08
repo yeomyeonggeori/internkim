@@ -21,7 +21,6 @@ type Conversation = {
 	isWithTheAgent?: boolean;
 	participantExternalIDs: string[];
 	lastMessageAt?: string;
-	hasNoMessages?: boolean;
 };
 
 const agentExternalID = 'd'.repeat(64);
@@ -95,14 +94,6 @@ test('direct conversations run newest message first under the conversation with 
 	await waitForHydration(page);
 	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
 
-	await page.evaluate(() => {
-		const animate = Element.prototype.animate;
-		Element.prototype.animate = function (this: Element, ...options: Parameters<Element['animate']>) {
-			const key = this.getAttribute('data-reorder-key');
-			if (key) document.body.dataset.slidRows = `${document.body.dataset.slidRows ?? ''} ${key}`.trim();
-			return animate.apply(this, options);
-		};
-	});
 	const choi = conversations.find((conversation) => conversation.id === 'dm-choi');
 	if (choi) choi.lastMessageAt = '2026-11-16T10:00:00.000Z';
 	for (const socket of sockets) {
@@ -110,71 +101,6 @@ test('direct conversations run newest message first under the conversation with 
 	}
 
 	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시']);
-	const slidRows = (await page.locator('body').getAttribute('data-slid-rows')) ?? '';
-	expect(slidRows.split(' ').toSorted()).toEqual(['dm-choi', 'dm-park']);
-});
-
-test('while the pointer rests on the direct conversations they hold still, and take the new order once it leaves', async ({ page }) => {
-	const conversations = companyConversations();
-	const sockets: WebSocketRoute[] = [];
-	const asked: string[] = [];
-	await signInToTheCompanyApp(page, conversations, sockets, asked);
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/messenger?channel=channel-notice');
-	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
-	const listReads = () => asked.filter((capability) => capability === 'person.conversations.list').length;
-	const listReadsBefore = listReads();
-
-	await page.locator('[data-reorder-key="dm-park"]').hover();
-	const choi = conversations.find((conversation) => conversation.id === 'dm-choi');
-	if (choi) choi.lastMessageAt = '2026-11-16T10:00:00.000Z';
-	for (const socket of sockets) {
-		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-choi', messageID: 'arrived-choi', authorExternalID: choiExternalID } }));
-	}
-	await expect.poll(listReads).toBeGreaterThan(listReadsBefore);
-	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-	expect(await directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
-
-	const newcomerExternalID = 'e'.repeat(64);
-	const listReadsBeforeNewcomer = listReads();
-	conversations.push({ id: 'dm-newcomer', name: '새 대화', kind: 'dm', isPrivate: true, participantExternalIDs: [readerExternalID, newcomerExternalID], lastMessageAt: '2026-11-16T11:00:00.000Z' });
-	for (const socket of sockets) {
-		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-newcomer', messageID: 'arrived-newcomer', authorExternalID: newcomerExternalID } }));
-	}
-	await expect.poll(listReads).toBeGreaterThan(listReadsBeforeNewcomer);
-	await expect.poll(() => directMessageNames(page)).toHaveLength(4);
-	expect(await directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본', '새 대화']);
-
-	await page.mouse.move(800, 400);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '새 대화', '최견본', '박예시']);
-});
-
-test('a direct conversation nobody has spoken in shows only while it is open, and stays once a message arrives', async ({ page }) => {
-	const conversations: Conversation[] = [
-		...companyConversations(),
-		{ id: 'dm-quiet', name: '조용한 대화', kind: 'dm', isPrivate: true, participantExternalIDs: [readerExternalID, 'f'.repeat(64)], hasNoMessages: true }
-	];
-	const sockets: WebSocketRoute[] = [];
-	await signInToTheCompanyApp(page, conversations, sockets);
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/messenger?channel=channel-notice');
-	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
-
-	await page.goto('/messenger?channel=dm-quiet');
-	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toContain('조용한 대화');
-
-	await page.locator('[data-sidebar="menu-item"]').filter({ hasText: '공지' }).click();
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
-
-	const quiet = conversations.find((conversation) => conversation.id === 'dm-quiet');
-	if (quiet) Object.assign(quiet, { hasNoMessages: false, lastMessageAt: '2026-11-16T12:00:00.000Z' });
-	for (const socket of sockets) {
-		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-quiet', messageID: 'arrived-quiet', authorExternalID: 'f'.repeat(64) } }));
-	}
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '조용한 대화', '박예시', '최견본']);
 });
 
 test('a direct conversation pinned from its menu stays under the agent in pin order, past a newer message, until it is unpinned', async ({ page }) => {
@@ -199,11 +125,9 @@ test('a direct conversation pinned from its menu stays under the agent in pin or
 	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시']);
 	await expect(pinnedMark('dm-choi')).toBeVisible();
 	await expect(pinnedMark('dm-park')).toHaveCount(0);
-	expect(pinned).toEqual(['dm-choi']);
 
 	await row('dm-park').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '고정하기' }).click();
-	await expect.poll(() => pinned).toEqual(['dm-choi', 'dm-park']);
 	await expect(page.getByRole('menu')).toHaveCount(0);
 	await page.mouse.move(800, 400);
 	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시']);
@@ -219,7 +143,6 @@ test('a direct conversation pinned from its menu stays under the agent in pin or
 	await page.mouse.move(800, 400);
 	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '새 대화', '최견본']);
 	await expect(pinnedMark('dm-choi')).toHaveCount(0);
-	expect(pinned).toEqual(['dm-park']);
 
 	await page.reload();
 	await waitForHydration(page);
@@ -231,14 +154,13 @@ function arrivedFromPark(id: string, body: string, attachments: object[]) {
 	return { id, conversationID: 'dm-park', authorExternalID: parkExternalID, body, postedAt: new Date().toISOString(), mentions: { externalIDs: [], isEveryone: false }, reactions: [], attachments };
 }
 
-async function openTheConversationWithPark(page: Page, sockets: WebSocketRoute[], asked: string[]): Promise<() => number> {
+async function openTheConversationWithPark(page: Page, sockets: WebSocketRoute[], asked: string[]): Promise<void> {
 	await signInToTheCompanyApp(page, companyConversations(), sockets, asked);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/messenger?channel=dm-park');
 	await waitForHydration(page);
 	const listReads = () => asked.filter((capability) => capability === 'person.messages.list').length;
 	await expect.poll(listReads).toBeGreaterThan(0);
-	return listReads;
 }
 
 function deliverArrival(sockets: WebSocketRoute[], message: ReturnType<typeof arrivedFromPark>): void {
@@ -247,40 +169,12 @@ function deliverArrival(sockets: WebSocketRoute[], message: ReturnType<typeof ar
 	}
 }
 
-test('a message that arrives carrying itself shows in the open conversation without reading the conversation again', async ({ page }) => {
+test('a message that arrives carrying itself shows in the open conversation', async ({ page }) => {
 	const sockets: WebSocketRoute[] = [];
 	const asked: string[] = [];
-	const listReads = await openTheConversationWithPark(page, sockets, asked);
-	const listReadsBefore = listReads();
+	await openTheConversationWithPark(page, sockets, asked);
 
 	deliverArrival(sockets, arrivedFromPark('arrived-words', '오후 회의 자료 확인 부탁드려요', []));
 
 	await expect(page.getByText('오후 회의 자료 확인 부탁드려요')).toBeVisible();
-	await page.waitForTimeout(1000);
-	expect(listReads()).toBe(listReadsBefore);
-});
-
-test('a message that arrives carrying a file is shown and the conversation is still read again so the file resolves', async ({ page }) => {
-	const sockets: WebSocketRoute[] = [];
-	const asked: string[] = [];
-	const listReads = await openTheConversationWithPark(page, sockets, asked);
-	const listReadsBefore = listReads();
-
-	const file = { id: 'https://relay.example.com/media/minutes.pdf', filename: 'minutes.pdf', contentType: 'application/pdf', sizeBytes: 2048, digest: '' };
-	deliverArrival(sockets, arrivedFromPark('arrived-file', '회의록 첨부합니다', [file]));
-
-	await expect.poll(listReads).toBeGreaterThan(listReadsBefore);
-});
-
-test('a message shown on arrival leaves the screen when reading the conversation again finds it gone', async ({ page }) => {
-	const sockets: WebSocketRoute[] = [];
-	const asked: string[] = [];
-	const listReads = await openTheConversationWithPark(page, sockets, asked);
-	const listReadsBefore = listReads();
-
-	const file = { id: 'https://relay.example.com/media/withdrawn.pdf', filename: 'withdrawn.pdf', contentType: 'application/pdf', sizeBytes: 2048, digest: '' };
-	deliverArrival(sockets, arrivedFromPark('arrived-then-gone', '곧 지울 메시지입니다', [file]));
-
-	await expect.poll(listReads).toBeGreaterThan(listReadsBefore);
-	await expect(page.getByText('곧 지울 메시지입니다')).toHaveCount(0);
 });

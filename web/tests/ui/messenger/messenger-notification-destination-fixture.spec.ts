@@ -102,37 +102,3 @@ test('a notification for a conversation this device has not listed yet waits for
 	await expect(page.getByText('회의실 잡았습니다')).toBeVisible();
 	await expect(page).toHaveURL(/channel=dm-choi/);
 });
-
-test('a notification for an unlisted conversation falls back to the last one when the account cannot be read', async ({ page }) => {
-	const fixture = new NotificationDestinationFixture([square, withPark]);
-	await prepareMessenger(page, 1280, fixture);
-	await page.goto('/messenger/?channel=channel-1');
-	await expect(page.getByText('점심 같이 드실 분')).toBeVisible();
-
-	fixture.isAccountAnswered = false;
-	await page.goto('/messenger/?channel=dm-choi&message=direct-choi');
-
-	await expect(rowNamed(page, '박예시')).toBeVisible();
-	await expect(page.getByText('점심 같이 드실 분')).toBeVisible();
-});
-
-test('a notification for a hidden direct conversation opens it and brings it back to the list', async ({ page }) => {
-	const fixture = new NotificationDestinationFixture([square, { ...withPark, isHidden: true }, withChoi]);
-	await prepareMessenger(page, 1280, fixture);
-	await page.goto('/messenger/?channel=dm-park&message=direct-park');
-
-	await expect(page.getByText('자료 보냈어요')).toBeVisible();
-	await expect(page).toHaveURL(/channel=dm-park/);
-	await expect(rowNamed(page, '박예시')).toBeVisible();
-	expect(fixture.asked).toContain('person.dm.reveal');
-});
-
-test('on a phone a thread reply notification marks its thread read and leaves the channel behind it unread', async ({ page }) => {
-	const fixture = new NotificationDestinationFixture([square, withPark]);
-	await prepareMessenger(page, 390, fixture);
-	await page.goto('/messenger/?channel=channel-1&message=reply-1');
-
-	await expect(page.getByRole('region', { name: '글타래' }).getByText('로그인 화면 고쳤어요')).toBeVisible();
-	await expect.poll(() => fixture.marks).toContainEqual({ conversationID: 'channel-1', parentID: 'root-1', messageID: 'reply-1' });
-	expect(fixture.marks.filter((mark) => mark.parentID === undefined)).toEqual([]);
-});

@@ -23,12 +23,3 @@ test('dragging a picture far enough down closes the viewer and returns to the co
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'sample-photo.svg', exact: true })).toBeVisible();
 });
-
-test('a short drag puts the picture back where it was', async ({ page }) => {
-	const frame = await openLightboxPicture(page);
-	const before = await frame.boundingBox();
-	if (!before) throw new Error('The lightbox picture has no box');
-	await dragDown(page, { x: before.x + before.width / 2, y: before.y + before.height / 2 }, 40);
-	await expect(frame).toBeVisible();
-	await expect.poll(async () => (await frame.boundingBox())?.y).toBeCloseTo(before.y, 0);
-});

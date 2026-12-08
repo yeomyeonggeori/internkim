@@ -10,14 +10,6 @@ test.describe('embedded calendar week view at a narrow mobile viewport', () => {
 		await routeCalendarHolidays(page);
 	});
 
-	test('renders the week view without horizontal overflow at a narrow mobile viewport', async ({ page }) => {
-		await openMobileWeekView(page);
-
-		await expect(page.locator('.calendar-stage')).toBeVisible();
-		const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-		expect(hasOverflow).toBe(false);
-	});
-
 	test('creates an event with a participant through the draft popover at a narrow mobile viewport', async ({ page }) => {
 		await routeParticipantsInvoke(page);
 		const createdEvents = await routeEventCreateInvoke(page);

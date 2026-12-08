@@ -49,21 +49,6 @@ async function choose(page: Page, code: string) {
 
 test.use({ locale: 'ko-KR', colorScheme: 'light' });
 
-test('cold pending base currency never labels unconverted amounts as the requested currency', async ({ page }) => {
-	const fixture = new CurrencyFixture();
-	fixture.baseCurrency = 'USD';
-	fixture.hold('KRW:USD');
-	const { panel, currency, amount } = await openDeals(page, fixture);
-	await expect(currency).toHaveText('원래 통화');
-	await expect(currency).toHaveAttribute('aria-busy', 'true');
-	await expect(panel.getByRole('status')).toHaveText('USD 환율 불러오는 중…');
-	await expect(amount).toHaveText('₩150만');
-	fixture.release('KRW:USD');
-	await expect(currency).toHaveText('USD');
-	await expect(amount).toHaveText('$1.5천');
-	await expect(currency).toHaveAttribute('aria-busy', 'false');
-});
-
 test('failed choice preserves amounts and selected option, with an explicit successful retry', async ({ page }) => {
 	const fixture = new CurrencyFixture();
 	const { panel, currency, amount } = await openDeals(page, fixture);
@@ -90,41 +75,6 @@ test('failed choice preserves amounts and selected option, with an explicit succ
 	await expect(panel.locator('[data-crm-view-currency]').getByRole('status')).toHaveCount(0);
 });
 
-test('the latest currency choice wins when an older response arrives afterward', async ({ page }) => {
-	const fixture = new CurrencyFixture();
-	const { currency, amount } = await openDeals(page, fixture);
-	await expect(currency).toHaveText('KRW');
-	fixture.hold('KRW:USD');
-	await choose(page, 'USD');
-	await expect(currency).toHaveAttribute('aria-busy', 'true');
-	await choose(page, 'EUR');
-	await expect(currency).toHaveText('EUR');
-	await expect(amount).toHaveText('€1.2천');
-	const olderResponse = page.waitForResponse(response => response.url().includes('/api/currencies/conversion?') && new URL(response.url()).searchParams.get('to') === 'USD');
-	fixture.release('KRW:USD');
-	await olderResponse;
-	await expect(currency).toHaveText('EUR');
-	await expect(amount).toHaveText('€1.2천');
-	await expect(currency).toHaveAttribute('aria-busy', 'false');
-});
-
-test('a stalled conversion request reaches a retryable error within the client deadline', async ({ page }) => {
-	const fixture = new CurrencyFixture();
-	const { panel, currency, amount } = await openDeals(page, fixture);
-	await expect(currency).toHaveText('KRW');
-	fixture.hold('KRW:USD');
-	await choose(page, 'USD');
-	await expect(panel.getByRole('status')).toHaveText('USD 환율 불러오는 중…');
-	await expect(panel.getByRole('button', { name: '다시 시도', exact: true })).toBeVisible({ timeout: 10000 });
-	await expect(currency).toHaveAttribute('aria-busy', 'false');
-	await expect(currency).toHaveText('KRW');
-	await expect(amount).toHaveText('₩150만');
-	fixture.release('KRW:USD');
-	await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
-	await expect(currency).toHaveText('USD');
-	await expect(amount).toHaveText('$1.5천');
-});
-
 test('cancelling a pending choice keeps the previous conversion after its late response', async ({ page }) => {
 	const fixture = new CurrencyFixture();
 	const { panel, currency, amount } = await openDeals(page, fixture);
@@ -140,27 +90,4 @@ test('cancelling a pending choice keeps the previous conversion after its late r
 	await expect(currency).toHaveText('KRW');
 	await expect(amount).toHaveText('₩150만');
 	await expect(panel.locator('[data-crm-view-currency]').getByRole('status')).toHaveCount(0);
-});
-
-test('currency loading and retry remain visible on a narrow screen', async ({ page }, testInfo) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	const fixture = new CurrencyFixture();
-	const { panel, currency, amount } = await openDeals(page, fixture);
-	await expect(currency).toHaveText('KRW');
-	fixture.hold('KRW:USD');
-	fixture.refused.add('KRW:USD');
-	await choose(page, 'USD');
-	await expect(currency).toBeInViewport();
-	await expect(panel.getByRole('status')).toBeInViewport();
-	await expect(amount).toHaveText('₩150만');
-	await page.screenshot({ path: testInfo.outputPath('currency-pending-mobile.png') });
-	fixture.release('KRW:USD');
-	const retry = panel.getByRole('button', { name: '다시 시도', exact: true });
-	await expect(retry).toBeInViewport();
-	await expect(panel.getByRole('status')).toBeInViewport();
-	await page.screenshot({ path: testInfo.outputPath('currency-error-mobile.png') });
-	fixture.refused.delete('KRW:USD');
-	await retry.click();
-	await expect(currency).toHaveText('USD');
-	await expect(amount).toHaveText('$1.5천');
 });

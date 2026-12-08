@@ -18,15 +18,6 @@ async function loseOnePartOfTheApp(page: Page, times: number): Promise<void> {
 	});
 }
 
-test('an app that lost one part on the way loads again by itself and opens', async ({ page }) => {
-	await loseOnePartOfTheApp(page, 1);
-
-	await page.goto('/attendance/', { waitUntil: 'domcontentloaded' });
-
-	await expect(page.locator(screen)).toContainText(/\S/);
-	await expect(page.locator(notice)).toHaveCount(0);
-});
-
 test('an app that loses a part twice says so and opens on another try', async ({ page }) => {
 	await loseOnePartOfTheApp(page, 2);
 

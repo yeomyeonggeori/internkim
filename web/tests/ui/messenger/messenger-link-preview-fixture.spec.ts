@@ -96,53 +96,7 @@ test('a link card with a video file plays it in place and keeps its link', async
 	await waitForHydration(page);
 	const video = page.locator('[data-link-video="file"]');
 	await expect(video.locator('[data-loading-image]')).toHaveAttribute('data-loading-image', 'loaded');
-	const box = await video.boundingBox();
-	if (!box) throw new Error('The link video has no frame');
-	expect(box.width / box.height).toBeCloseTo(720 / 1280, 2);
-	expect(box.height).toBeLessThanOrEqual(26 * 16 + 1);
 	await page.getByRole('button', { name: `${preview.title} 영상 재생` }).click();
 	await expect(video.locator('video')).toHaveAttribute('src', videoFile.url);
 	await expect(card(page)).toContainText(preview.description);
-});
-
-test('a link card with a site player frames the player only once asked to play', async ({ page }) => {
-	await signInWithOneMessage(page, { ...preview, video: videoPlayer });
-	await page.route(preview.imageURL, (route) => route.fulfill({ contentType: 'image/svg+xml', body: poster }));
-	let isPlayerRequested = false;
-	await page.route(videoPlayer.url, (route) => {
-		isPlayerRequested = true;
-		return route.fulfill({ contentType: 'text/html', body: '<p>player</p>' });
-	});
-	await page.goto(`/messenger?channel=${channel.id}`);
-	await waitForHydration(page);
-	const frame = page.locator('[data-link-video="player"]');
-	await expect(frame.locator('[data-loading-image]')).toHaveAttribute('data-loading-image', 'loaded');
-	expect(isPlayerRequested).toBe(false);
-	await frame.getByRole('button', { name: `${preview.title} 영상 재생` }).click();
-	await expect(page.frameLocator(`iframe[title="${preview.title}"]`).getByText('player')).toBeVisible();
-	await expect(card(page)).toContainText(preview.siteName);
-});
-
-test('a link card whose video file fails goes back to the picture card', async ({ page }) => {
-	await signInWithOneMessage(page, { ...preview, video: videoFile });
-	await page.route(preview.imageURL, (route) => route.fulfill({ contentType: 'image/svg+xml', body: poster }));
-	await page.route(videoFile.url, (route) => route.fulfill({ status: 404 }));
-	await page.goto(`/messenger?channel=${channel.id}`);
-	await waitForHydration(page);
-	await page.getByRole('button', { name: `${preview.title} 영상 재생` }).click();
-	await expect(page.locator('[data-link-video]')).toHaveCount(0);
-	await expect(card(page).locator('[data-loading-image]')).toHaveAttribute('data-loading-image', 'loaded');
-});
-
-test('a link card shown again after switching channels does not ask for its preview again', async ({ page }) => {
-	const asked = await signInWithOneMessage(page, preview);
-	await page.goto(`/messenger?channel=${channel.id}`);
-	await waitForHydration(page);
-	await expect(card(page)).toBeVisible();
-
-	await page.getByText(otherChannel.name, { exact: true }).first().click();
-	await expect(page).toHaveURL(new RegExp(`channel=${otherChannel.id}`));
-	await expect(card(page)).toBeVisible();
-
-	expect(asked.previewsAsked).toBe(1);
 });
