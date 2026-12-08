@@ -37,6 +37,7 @@ import native_install_boxes as boxes  # noqa: E402
 import native_install_unset_clock as unset_clock  # noqa: E402
 import native_install_line_cut as line_cut  # noqa: E402
 import native_install_task_in_flight as task_in_flight  # noqa: E402
+import native_install_model_stand_in as model_stand_in  # noqa: E402
 from native_install_rig import (  # noqa: E402
     AGENT_HEALTH,
     RELAY_UNIT_NAME,
@@ -104,7 +105,6 @@ from native_install_rig import (  # noqa: E402
     CANDIDATE_CHOICE_COMMAND,
     package_fields,
     CAPABILITYD_UNIT,
-    MODEL_KEY_FILE_NAME,
     RIG_MODEL_KEY,
     rig_model_key,
     write_release_directory,
@@ -115,7 +115,6 @@ DEFAULT_PACKAGE_DIRECTORY = Path(".artifacts/native-package")
 ADMIND_UNIT_NAME = "internkim-admind.service"
 AGENT_UNIT_NAME = "blueclaw.service"
 PREPARE_UNIT_NAME = "internkim-prepare.service"
-COMPANY_MODEL_KEY_PATH = STATE_DIRECTORY + "/current/secrets/openrouter-key"
 AGENT_HEALTH_COMMAND = "printf 'agent=%%s\\n' \"$(curl -s -o /dev/null -w '%%{http_code}' --max-time 5 http://127.0.0.1:%d%s)\"" % AGENT_HEALTH
 TAKE_OVER_STATE_COMMAND = "systemctl show -p ActiveState -p Result %s"
 TAKE_OVER_EVIDENCE_COMMAND = r"""
@@ -1716,6 +1715,9 @@ class Rig:
         """Three boxes from one install keep the company through a power cut and a move, whichever box dies, and more of them restore it sooner; when all of them die, an administrator's passkey restores it on a fresh one."""
         step = self.step(15, "three boxes from one install keep the company whichever of them loses its power, faster with more")
         self.acknowledgements = boxes.Acknowledgements(self.working_directory / "acknowledgements.log", self.machine.host_gateway())
+        self.model = model_stand_in.ModelStandIn(
+            model_stand_in.build(self.working_directory), self.working_directory / "model-stand-in.log", self.machine.host_gateway()
+        )
         self.chance = random.Random(self.options.boxes_seed)
         print(f"the boxes' random choices come from seed {self.options.boxes_seed}; --boxes-seed {self.options.boxes_seed} makes them again", flush=True)
         try:
@@ -1738,6 +1740,7 @@ class Rig:
             self.boxes_stopped_because = str(failure)
         finally:
             self.acknowledgements.stop_the_messages()
+            self.model.stop()
             if self.member_conversation:
                 self.member_conversation.close()
 
@@ -2464,8 +2467,8 @@ class Rig:
     def the_power_goes_as_a_reply_lands(self, step, serving):
         """A member asks the agent for a file and to be told once it is written; the power goes the moment that reply lands.
 
-        It runs last because it gives the company its own model key, and with a model the agent would answer
-        every counted message the writers of the scenarios before it send.
+        From here the boxes reach the rig's model stand-in, which answers only the runs the rig scripts. Before it
+        they reach no model, so the counted messages the writers send are answered with the agent's own refusal.
         """
         if not serving:
             raise RigFailure("no box serves the company to ask for a file")
@@ -2473,8 +2476,9 @@ class Rig:
         if not standbys:
             raise RigFailure(f"no standby runs beside {serving.name} to take the company over once the reply lands")
         self.acknowledgements.pause_the_messages()
-        self.give_the_company_its_model_key(serving)
+        self.point_the_boxes_at_the_model(serving)
         token = uuid.uuid4().hex
+        self.model.play(model_stand_in.a_file_and_its_token(token))
         with self.driving(serving, self.files_command):
             reply = self.observe_the_reply_lands(step, token)
         keys, since, powered_off = self.cut_the_power([serving], standbys)
@@ -2491,7 +2495,7 @@ class Rig:
     def the_power_goes_with_a_task_in_flight(self, step, serving):
         """A member's slow task and a scheduled run are running when the power goes, and the member writes into the gap.
 
-        It runs after the reply scenario, whose model key the take-over carries in the company's secrets.
+        It runs after the reply scenario, which pointed every box at the rig's model stand-in.
         """
         commands = task_in_flight.Commands(
             task_status=lambda marker: AGENT_TASK_STATUS_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": marker},
@@ -2504,19 +2508,13 @@ class Rig:
         names = (boxes.TASK_IN_FLIGHT_TAKE_OVER, boxes.TASK_IN_FLIGHT_FINISHED, boxes.TASK_IN_FLIGHT_ANSWERED_ONCE, boxes.GAP_MESSAGE_NOT_LOST, boxes.SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE)
         return task_in_flight.the_power_goes_with_a_task_in_flight(self, step, serving, names, commands)
 
-    def give_the_company_its_model_key(self, machine):
-        """What an administrator's --model-key-file gives a company at install, put on the box that serves it."""
-        key_path = machine.share_directory / MODEL_KEY_FILE_NAME
-        key_path.write_text(rig_model_key() + "\n")
-        try:
-            machine.checked_shell(
-                f"install -m 0600 {SHARE_PATH}/{MODEL_KEY_FILE_NAME} {COMPANY_MODEL_KEY_PATH}\n"
-                f"systemctl restart {PREPARE_UNIT_NAME}\n"
-                f"systemctl restart {CAPABILITYD_UNIT} {AGENT_UNIT_NAME}\n"
-            )
-        finally:
-            key_path.unlink()
-        machine.wait_until(AGENT_HEALTH_COMMAND, lambda said: said.strip().endswith("200"), timeout_seconds=300)
+    def point_the_boxes_at_the_model(self, serving):
+        """Every box's operator settings name the rig's model stand-in; the serving box's services read them now, a standby's when it takes over."""
+        for machine in self.box_machines:
+            if machine.created and machine.container_state() == "running":
+                machine.checked_shell(model_stand_in.settings_pointing_at(self.model.endpoint))
+        serving.checked_shell(f"systemctl restart {PREPARE_UNIT_NAME}\nsystemctl restart {CAPABILITYD_UNIT} {AGENT_UNIT_NAME}\n")
+        serving.wait_until(AGENT_HEALTH_COMMAND, lambda said: said.strip().endswith("200"), timeout_seconds=300)
 
     def observe_the_reply_lands(self, step, token):
         session = self.plane.member_session(
@@ -3855,14 +3853,6 @@ def main():
             "✗ native install rig\n"
             "    --agent-update needs a model: the agent reports the update's result in words, and step 10\n"
             "    fails without one. Run it under `monkeys run @test tools/test-native-install ...`.",
-            file=sys.stderr,
-        )
-        return 2
-    if options.boxes and rig_model_key() == RIG_MODEL_KEY:
-        print(
-            "✗ native install rig\n"
-            "    --boxes needs a model: the agent writes the file a member asks for before the power goes,\n"
-            "    and step 15 fails without one. Run it under `monkeys run @test tools/test-native-install --boxes`.",
             file=sys.stderr,
         )
         return 2

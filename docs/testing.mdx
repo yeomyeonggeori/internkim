@@ -87,7 +87,10 @@ repository-wide rule, are guards. They live in
   One cut lands while the agent works: a member's slow task and a scheduled
   run are running, and the member writes again before another box serves. The
   box that takes over has to answer the task once, refuse or answer the late
-  message, and leave the scheduled run's effect once.
+  message, and leave the scheduled run's effect once. The agent's model there
+  is blueclaw's model stand-in, which plays each run the rig scripts by the
+  step its transcript has reached. The rig judges what the boxes keep and
+  send; what a real model says is bluecollar's evaluations to judge.
   A list in `tools/native_install_boxes.py` names each observation that does
   not hold yet and the pull request expected to fix it. The run passes only
   while what fails is exactly that list, so the list can only shrink.

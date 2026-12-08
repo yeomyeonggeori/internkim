@@ -628,6 +628,9 @@ GROUPS = [
             "tools/tests/test_native_install_line_cut.py",
             "tools/native_install_task_in_flight.py",
             "tools/tests/test_native_install_task_in_flight.py",
+            "tools/native_install_model_stand_in.py",
+            "tools/tests/test_native_install_model_stand_in.py",
+            ".dependency/blueclaw*",
             "tools/native_install_assets/*",
             "internal/admind/host_update.go",
             "internal/hostupdate/*",
@@ -646,6 +649,7 @@ GROUPS = [
             ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_native_install_boxes.py"],
             ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_native_install_line_cut.py"],
             ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_native_install_task_in_flight.py"],
+            ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_native_install_model_stand_in.py"],
         ],
     ),
     GoPackageGroup(
