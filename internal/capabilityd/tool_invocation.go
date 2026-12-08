@@ -83,6 +83,7 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: channelMemberDeleteToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelOwnerAddToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelOwnerUpdateToolName, Handler: Service.invokeChannelTool},
+	{ToolName: channelUpdateToolName, Handler: Service.invokeChannelTool},
 	{ToolName: "mail_mailbox_list", Handler: Service.invokeMailTool},
 	{ToolName: "mail_message_list", Handler: Service.invokeMailTool},
 	{ToolName: "mail_message_search", Handler: Service.invokeMailTool},

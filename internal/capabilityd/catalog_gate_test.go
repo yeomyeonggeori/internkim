@@ -508,6 +508,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"channelID":"channel-1"`)
 			},
 		},
+		"channel_update": {
+			kind:    provesBehaviour,
+			reaches: reachingTheMessengerAsTheRequester(),
+			input:   `{"channelHint":"전사-공지","name":"#전사-안내","visibility":"private"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"channelName":"전사-안내"`)
+			},
+		},
 		"channel_archive": {
 			kind:    provesBehaviour,
 			reaches: reachingTheChannelArchiveAsTheRequester(),
@@ -1773,6 +1782,8 @@ func answeringChannelsAsTheRequester(request *http.Request) (int, string) {
 		return http.StatusOK, `{"id":"channel-9","name":"launch","kind":"group","uninvitedExternalIDs":[]}`
 	case strings.HasSuffix(request.URL.Path, "/requester.channel.members.add"):
 		return http.StatusOK, `{"uninvitedExternalIDs":[]}`
+	case strings.HasSuffix(request.URL.Path, "/requester.channel.change"):
+		return http.StatusOK, `{"name":"전사-안내"}`
 	}
 	return http.StatusOK, `{}`
 }

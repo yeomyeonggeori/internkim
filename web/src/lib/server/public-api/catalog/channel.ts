@@ -14,6 +14,7 @@ export enum ChannelToolName {
   Add = 'channel_add',
   Join = 'channel_join',
   Leave = 'channel_leave',
+  Update = 'channel_update',
   Delete = 'channel_delete',
   Archive = 'channel_archive',
   Restore = 'channel_restore',
@@ -39,6 +40,12 @@ export const channelAddInputSchema = z.strictObject({
   visibility: z.enum(ChannelVisibility).describe('open lets anyone in the company find and join it, and takes the assistant in; private holds only the people added.'),
   description: z.string().describe('What the channel is for, shown under its name.').optional(),
   personHints: personHintsSchema.describe(describePersonHints('Members to add besides the requester, who joins as its owner')).optional(),
+});
+
+export const channelUpdateInputSchema = z.strictObject({
+  channelHint: channelHintSchema,
+  name: z.string().min(1).describe('The name the channel is to have from now on. Omit to keep its name.').optional(),
+  visibility: z.enum(ChannelVisibility).describe('open lets anyone in the company find and join it; private hides it from everyone not already in it. Omit to keep its visibility. Name at least one of name and visibility.').optional(),
 });
 
 export const channelHintInputSchema = z.strictObject({
@@ -127,6 +134,7 @@ function channelTool(
 
 const asTheRequester = 'It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons.';
 const ownersOnly = 'Only an owner of the channel may do this.';
+const ownersOrChannelAdministrators = 'Only an owner or an admin of the channel may do this.';
 const ownersOrAdministrators = 'Only an owner of the channel or a company administrator may do this.';
 
 export const channelToolDefinitions: CapabilityToolDefinition[] = [
@@ -140,6 +148,9 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
   channelTool(ChannelToolName.Leave,
     `Leave a channel the requester is in. The only owner cannot leave; hand the channel over first with channel_owner_update. ${asTheRequester}`,
     channelHintInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
+  channelTool(ChannelToolName.Update,
+    `Rename a channel, make it open or private, or both. Its members stay; a channel made private is hidden from everyone not already in it. ${ownersOrChannelAdministrators} ${asTheRequester}`,
+    channelUpdateInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
   channelTool(ChannelToolName.Delete,
     `Permanently delete a channel for everyone in it. ${ownersOnly} ${asTheRequester} This action is irreversible.`,
     channelHintInputSchema, ResourceMutationEffect.Deleted, CapabilitySideEffect.Destructive),

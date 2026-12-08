@@ -16326,6 +16326,174 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "channel_update",
+      "description": "Rename a channel, make it open or private, or both. Its members stay; a channel made private is hidden from everyone not already in it. Only an owner or an admin of the channel may do this. It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the channel is to have from now on. Omit to keep its name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "description": "open lets anyone in the company find and join it; private hides it from everyone not already in it. Omit to keep its visibility. Name at least one of name and visibility.",
+            "enum": [
+              "open",
+              "private"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the channel is to have from now on. Omit to keep its name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "description": "open lets anyone in the company find and join it; private hides it from everyone not already in it. Omit to keep its visibility. Name at least one of name and visibility.",
+            "enum": [
+              "open",
+              "private"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "channel_update",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "channel_update",
+      "namespace": "channel",
+      "namespaceSummary": "Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelID": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "notAddedPeople": {
+            "description": "The people named who were not added; the messenger refused them.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "personID": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personID",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "channelID",
+          "channelName"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:channel_update",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "channel",
+            "resultField": "channelID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "channelID": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "channelName": {
+              "type": "string"
+            },
+            "notAddedPeople": {
+              "description": "The people named who were not added; the messenger refused them.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "personID",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "channelID",
+            "channelName"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "external_write",
+      "sideEffectClass": "external_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "channel_delete",
       "description": "Permanently delete a channel for everyone in it. Only an owner of the channel may do this. It is done as the requester, exactly as their messenger screen does it, and refused for the same reasons. This action is irreversible.",
       "estimatedLatency": "medium",
