@@ -23,10 +23,12 @@ afterAll(() => {
 async function outboxAnswering(
 	answers: (() => Promise<void>)[],
 	isHoldAccepted = true
-): Promise<{ outbox: Outbox; delivered: OutgoingEntry[]; held: HeldDraft[] }> {
+): Promise<{ outbox: Outbox; delivered: OutgoingEntry[]; held: HeldDraft[]; kept: HeldMessage[]; forgotten: string[] }> {
 	const { createOutgoingMessages } = await outboxModule();
 	const delivered: OutgoingEntry[] = [];
 	const held: HeldDraft[] = [];
+	const kept: HeldMessage[] = [];
+	const forgotten: string[] = [];
 	const outbox = createOutgoingMessages({
 		sender: () => ({ id: 'member-1', name: '이샘플' }),
 		deliver: async (entry) => {
@@ -38,9 +40,17 @@ async function outboxAnswering(
 			held.push(draft);
 			return isHoldAccepted;
 		},
-		afterDelivered: async () => undefined
+		afterDelivered: async () => undefined,
+		keepFailed: (heldDraft) => {
+			const message: HeldMessage = { ...heldDraft, id: `pending-held-kept-${kept.length}`, scopeKey: 'scope-a' };
+			kept.push(message);
+			return message;
+		},
+		forgetFailed: (messageID) => {
+			forgotten.push(messageID);
+		}
 	});
-	return { outbox, delivered, held };
+	return { outbox, delivered, held, kept, forgotten };
 }
 
 const refusedWhileOffline = async (): Promise<void> => {
@@ -144,23 +154,94 @@ describe('a message refused for another reason', () => {
 	});
 });
 
+const keptFailure: HeldMessage = {
+	id: 'pending-held-1',
+	scopeKey: 'scope-a',
+	channelID: 'channel-1',
+	text: 'hello',
+	mentions,
+	sender: { id: 'member-1', name: '이샘플' },
+	sentAt: '2026-12-03T00:00:00.000Z'
+};
+
+const refusedOtherwise = async (): Promise<void> => {
+	throw new Error('refused');
+};
+
 describe('a held message whose resend failed', () => {
 	test('shows as failed and sends again on retry', async () => {
-		const { outbox, delivered } = await outboxAnswering([]);
-		const failure: HeldMessage = {
-			id: 'pending-held-1',
-			scopeKey: 'scope-a',
-			channelID: 'channel-1',
-			text: 'hello',
-			mentions,
-			sender: { id: 'member-1', name: '이샘플' },
-			sentAt: '2026-12-03T00:00:00.000Z'
-		};
+		const { outbox, delivered, forgotten } = await outboxAnswering([]);
 
-		outbox.adoptFailed(failure);
+		outbox.adoptFailed(keptFailure);
 
 		expect(outbox.hasFailed('pending-held-1')).toBe(true);
 		await outbox.retry('pending-held-1');
 		expect(delivered).toEqual([expect.objectContaining({ channelID: 'channel-1', draft: { text: 'hello', attachments: [], mentions } })]);
+		expect(forgotten).toEqual(['pending-held-1']);
+	});
+
+	test('adopted twice is shown once', async () => {
+		const { outbox } = await outboxAnswering([]);
+
+		outbox.adoptFailed(keptFailure);
+		outbox.adoptFailed(keptFailure);
+
+		expect(outbox.messagesIn('channel-1')).toHaveLength(1);
+	});
+});
+
+describe('a text message whose send failed', () => {
+	test('is kept on the device once, however often its retry fails', async () => {
+		const { outbox, kept } = await outboxAnswering([refusedOtherwise, refusedOtherwise]);
+
+		await outbox.send(draft, 'channel-1', 'root-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		await outbox.retry(failed.id);
+
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+		expect(kept).toEqual([expect.objectContaining({ channelID: 'channel-1', threadRootID: 'root-1', text: 'hello', mentions })]);
+	});
+
+	test('leaves the device when its retry is delivered', async () => {
+		const { outbox, kept, forgotten } = await outboxAnswering([refusedOtherwise]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		await outbox.retry(failed.id);
+
+		expect(forgotten).toEqual([kept[0].id]);
+	});
+
+	test('leaves the device when its retry is handed to the held messages', async () => {
+		const { outbox, kept, forgotten, held } = await outboxAnswering([refusedOtherwise, refusedWhileOffline]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		await outbox.retry(failed.id);
+
+		expect(held).toHaveLength(1);
+		expect(forgotten).toEqual([kept[0].id]);
+	});
+
+	test('leaves the device when it is deleted', async () => {
+		const { outbox, kept, forgotten } = await outboxAnswering([refusedOtherwise]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		outbox.discard(failed.id);
+
+		expect(outbox.messagesIn('channel-1')).toHaveLength(0);
+		expect(forgotten).toEqual([kept[0].id]);
+	});
+
+	test('with an attachment is not kept on the device', async () => {
+		const { outbox, kept } = await outboxAnswering([refusedOtherwise]);
+		const attachment = { filename: 'notes.txt', contentType: 'text/plain', content: new Blob(['notes']) };
+
+		await outbox.send({ ...draft, attachments: [attachment] }, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+		expect(kept).toHaveLength(0);
 	});
 });

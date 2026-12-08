@@ -15,6 +15,7 @@ export type OutgoingEntry = {
 	isTooLarge: boolean;
 	isUnanswered: boolean;
 	deliveredSerial?: number;
+	keptFailureID?: string;
 };
 
 export type OutgoingMessages = ReturnType<typeof createOutgoingMessages>;
@@ -61,7 +62,8 @@ function failedEntryOf(message: HeldMessage): OutgoingEntry {
 		threadRootID: message.threadRootID,
 		hasFailed: true,
 		isTooLarge: false,
-		isUnanswered: false
+		isUnanswered: false,
+		keptFailureID: message.id
 	};
 }
 
@@ -78,6 +80,8 @@ export function createOutgoingMessages(options: {
 	deliver: (entry: OutgoingEntry) => Promise<void>;
 	hold: (draft: HeldDraft) => boolean;
 	afterDelivered: (entry: OutgoingEntry) => Promise<void>;
+	keepFailed: (draft: HeldDraft) => HeldMessage | undefined;
+	forgetFailed: (messageID: string) => void;
 }) {
 	let entries = $state<OutgoingEntry[]>([]);
 	let serial = 0;
@@ -98,22 +102,38 @@ export function createOutgoingMessages(options: {
 		return draft !== undefined && options.hold(draft);
 	}
 
+	function keptFailureIDOf(entry: OutgoingEntry): string | undefined {
+		if (entry.keptFailureID) return entry.keptFailureID;
+		if (!entries.some((candidate) => candidate.message.id === entry.message.id)) return undefined;
+		const draft = heldDraftOf(entry);
+		if (!draft) return undefined;
+		return options.keepFailed(draft)?.id;
+	}
+
+	function forgetKeptFailureOf(entry: OutgoingEntry): void {
+		if (!entry.keptFailureID) return;
+		options.forgetFailed(entry.keptFailureID);
+	}
+
 	async function attempt(entry: OutgoingEntry): Promise<void> {
 		try {
 			await options.deliver(entry);
 		} catch (failure) {
 			if (isHandedOver(entry, failure)) {
+				forgetKeptFailureOf(entry);
 				keepOnly((candidate) => candidate.message.id !== entry.message.id);
 				return;
 			}
 			replace(entry.message.id, {
 				hasFailed: true,
 				isTooLarge: isRefusedAsTooLarge(failure),
-				isUnanswered: failure instanceof HostUnreachableError
+				isUnanswered: failure instanceof HostUnreachableError,
+				keptFailureID: keptFailureIDOf(entry)
 			});
 			feelHaptic('failure');
 			return;
 		}
+		forgetKeptFailureOf(entry);
 		deliveredSerial++;
 		replace(entry.message.id, { deliveredSerial });
 		void options.afterDelivered(entry);
@@ -174,9 +194,12 @@ export function createOutgoingMessages(options: {
 			return attempt({ ...entry, hasFailed: false, isTooLarge: false, isUnanswered: false });
 		},
 		adoptFailed(message: HeldMessage): void {
+			if (entries.some((entry) => entry.keptFailureID === message.id)) return;
 			entries = [...entries, failedEntryOf(message)];
 		},
 		discard(messageID: string): void {
+			const discarded = entries.find((entry) => entry.message.id === messageID);
+			if (discarded) forgetKeptFailureOf(discarded);
 			keepOnly((entry) => entry.message.id !== messageID);
 		}
 	};
