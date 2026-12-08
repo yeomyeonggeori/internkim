@@ -24,6 +24,9 @@
 	import EmojiPicker from './emoji-picker.svelte';
 	import ComposerFormatToolbar from './composer-format-toolbar.svelte';
 	import ComposerEditor from './composer-editor.svelte';
+	import ComposerEditBanner from './composer-edit-banner.svelte';
+	import { ComposerMessageEdit, type MessageEditTarget, type StashedDraft } from './composer-message-edit.svelte';
+	import type { EditOutcome } from './message-edit';
 	import type { ComposerFormat } from './composer-formatting';
 	import { canChangeMessages } from './channel-api';
 	import { formatAttachmentMeta } from './channel-attachments';
@@ -38,6 +41,7 @@
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import AtSignIcon from '@lucide/svelte/icons/at-sign';
 	import CaseSensitiveIcon from '@lucide/svelte/icons/case-sensitive';
+	import CheckIcon from '@lucide/svelte/icons/check';
 	import CropIcon from '@lucide/svelte/icons/crop';
 	import FileIcon from '@lucide/svelte/icons/file';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -45,7 +49,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import { hideKeyboardAccessoryBarInside } from '$lib/native-shell/keyboard-accessory-bar';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 
 	let {
@@ -55,7 +59,10 @@
 		isGroup,
 		disabled = false,
 		isSending = false,
+		editing,
 		onSend,
+		onSaveEdit,
+		onCancelEdit,
 		onTyping,
 		onCapture
 	}: {
@@ -65,7 +72,10 @@
 		isGroup: boolean;
 		disabled?: boolean;
 		isSending?: boolean;
+		editing?: MessageEditTarget;
 		onSend: (outgoing: OutgoingMessage) => Promise<void>;
+		onSaveEdit?: (text: string, mentions: DraftMentions) => Promise<EditOutcome>;
+		onCancelEdit?: () => void;
 		onTyping?: () => void;
 		onCapture?: () => void;
 	} = $props();
@@ -84,6 +94,7 @@
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
+	const messageEdit = new ComposerMessageEdit();
 	let showsFormatToolbar = $state(false);
 	const formatToggleLabel = $derived(showsFormatToolbar ? text.hideFormatting : text.showFormatting);
 	const canMention = $derived(canChangeMessages() && participants.length > 0);
@@ -101,6 +112,7 @@
 		submitGeneration += 1;
 		isLocalSending = false;
 		pendingAttachments.clear();
+		messageEdit.forget();
 		value = '';
 		mentions.forget();
 		showsSelectionFormatting = false;
@@ -110,11 +122,41 @@
 	}
 
 	export function attach(files: File[]): Promise<void> {
+		if (messageEdit.isEditing) return Promise.resolve();
 		return pendingAttachments.add(files);
+	}
+
+	function followEditing(target: MessageEditTarget | undefined): void {
+		if (target) return beginEditing(target);
+		if (messageEdit.isEditing) showDraft(messageEdit.end());
+	}
+
+	function beginEditing(target: MessageEditTarget): void {
+		if (messageEdit.isEditingMessage(target)) return;
+		messageEdit.begin(target, { text: value, mentions: mentions.mentionsIn(value) });
+		showDraft(target);
+		void tick().then(() => composerEditor?.focus());
+	}
+
+	function showDraft(draft: StashedDraft | MessageEditTarget): void {
+		value = draft.text;
+		mentions.forget();
+		mentions.remember(draft.mentions);
+	}
+
+	async function saveEdit(): Promise<void> {
+		if (isCurrentlySending || !onSaveEdit) return;
+		const trimmed = value.trim();
+		const generation = submitGeneration;
+		isLocalSending = true;
+		await onSaveEdit(trimmed, mentions.mentionsIn(trimmed)).finally(() => {
+			if (submitGeneration === generation) isLocalSending = false;
+		});
 	}
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
+		if (messageEdit.isEditing) return saveEdit();
 		const trimmed = value.trim();
 		const attachments = pendingAttachments.outgoing;
 		if ((!trimmed && attachments.length === 0) || !pendingAttachments.isReady || isCurrentlySending) return;
@@ -145,7 +187,7 @@
 
 	function handleInput(): void {
 		refreshMentions();
-		if (value.trim() !== '') onTyping?.();
+		if (value.trim() !== '' && !messageEdit.isEditing) onTyping?.();
 	}
 
 	function refreshMentions(): void {
@@ -195,8 +237,17 @@
 		return true;
 	}
 
+	function handledByEditing(event: KeyboardEvent): boolean {
+		if (event.key !== 'Escape' || !messageEdit.isEditing) return false;
+		event.preventDefault();
+		event.stopPropagation();
+		onCancelEdit?.();
+		return true;
+	}
+
 	function handleKeydown(event: KeyboardEvent): boolean {
 		if (handledByMentions(event)) return true;
+		if (handledByEditing(event)) return true;
 		if (event.key !== 'Enter' || event.shiftKey || event.isComposing || typesOnTouchKeyboard.current) return false;
 		event.preventDefault();
 		form?.requestSubmit();
@@ -205,6 +256,10 @@
 
 	onMount(() => {
 		showsFormatToolbar = isFormatToolbarShown();
+	});
+	$effect(() => {
+		const target = editing;
+		untrack(() => followEditing(target));
 	});
 	onDestroy(() => pendingAttachments.clear());
 </script>
@@ -221,8 +276,10 @@
 			onPick={(candidate) => takeMention(candidate)}
 		/>
 	{/if}
-	<InputGroup.Root class="composer-input frosted-surface rounded-xl">
-		{#if pendingAttachments.items.length > 0}
+	<InputGroup.Root class={['composer-input frosted-surface rounded-xl', messageEdit.isEditing && 'composer-input-editing']}>
+		{#if messageEdit.original}
+			<ComposerEditBanner originalText={messageEdit.original.text} onCancel={() => onCancelEdit?.()} />
+		{:else if pendingAttachments.items.length > 0}
 			<InputGroup.Addon align="block-start" class="composer-attachments">
 				<Attachment.Group class="w-full">
 					{#each pendingAttachments.items as pending (pending.id)}
@@ -272,25 +329,27 @@
 			ariaAttributes={editorAriaAttributes}
 			mentionLabels={() => mentions.labels}
 			{disabled}
-			acceptsDrop={!typesOnTouchKeyboard.current}
+			acceptsDrop={!typesOnTouchKeyboard.current && !messageEdit.isEditing}
 			onKeydown={handleKeydown}
 			onInput={handleInput}
 			onSelectionChange={handleSelectionChange}
 			onBlur={() => mentions.close()}
-			onPasteFiles={(files) => void pendingAttachments.add(files)}
+			onPasteFiles={(files) => void attach(files)}
 		/>
-		<InputGroup.Addon align="inline-start" class="composer-tools-start sm:hidden">
-			<InputGroup.Button
-				variant="ghost"
-				size="icon-sm"
-				aria-label={text.addAttachment}
-				onclick={() => openOnceKeyboardDismissed(() => fileInput?.click())}
-				onpointerdown={(event) => event.preventDefault()}
-				{disabled}
-			>
-				<PlusIcon />
-			</InputGroup.Button>
-		</InputGroup.Addon>
+		{#if !messageEdit.isEditing}
+			<InputGroup.Addon align="inline-start" class="composer-tools-start sm:hidden">
+				<InputGroup.Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label={text.addAttachment}
+					onclick={() => openOnceKeyboardDismissed(() => fileInput?.click())}
+					onpointerdown={(event) => event.preventDefault()}
+					{disabled}
+				>
+					<PlusIcon />
+				</InputGroup.Button>
+			</InputGroup.Addon>
+		{/if}
 		<InputGroup.Addon align="inline-end" class="composer-send-end sm:hidden">
 			{@render sendButton('')}
 		</InputGroup.Addon>
@@ -304,16 +363,18 @@
 						<AtSignIcon />
 					</InputGroup.Button>
 				{/if}
-				<InputGroup.Button
-					type="button"
-					variant="ghost"
-					size="icon-sm"
-					aria-label={text.addAttachment}
-					onclick={() => fileInput?.click()}
-					{disabled}
-				>
-					<PaperclipIcon />
-				</InputGroup.Button>
+				{#if !messageEdit.isEditing}
+					<InputGroup.Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label={text.addAttachment}
+						onclick={() => fileInput?.click()}
+						{disabled}
+					>
+						<PaperclipIcon />
+					</InputGroup.Button>
+				{/if}
 				<EmojiPicker onPick={insertEmoji} side="top" align="start">
 					{#snippet trigger({ props })}
 						<InputGroup.Button {...props} variant="ghost" size="icon-sm" aria-label={text.addEmoji} {disabled}>
@@ -321,7 +382,7 @@
 						</InputGroup.Button>
 					{/snippet}
 				</EmojiPicker>
-				{#if onCapture}
+				{#if onCapture && !messageEdit.isEditing}
 					<InputGroup.Button variant="ghost" size="icon-sm" aria-label={text.captureConversation} {disabled} onclick={onCapture}>
 						<CropIcon />
 					</InputGroup.Button>
@@ -369,21 +430,38 @@
 </form>
 
 {#snippet sendButton(className: string)}
-	<InputGroup.Button
-		type="submit"
-		variant="default"
-		size="icon-sm"
-		class={className}
-		onclick={() => feelHaptic('touch')}
-		onpointerdown={(event) => event.preventDefault()}
-		disabled={disabled ||
-			(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
-			!pendingAttachments.isReady ||
-			isCurrentlySending}
-	>
-		<ArrowUpIcon />
-		<span class="sr-only">{text.send}</span>
-	</InputGroup.Button>
+	{#if messageEdit.isEditing}
+		{#if messageEdit.hasChanged(value)}
+			<InputGroup.Button
+				type="submit"
+				variant="default"
+				size="icon-sm"
+				class={className}
+				onclick={() => feelHaptic('touch')}
+				onpointerdown={(event) => event.preventDefault()}
+				disabled={disabled || isCurrentlySending}
+			>
+				<CheckIcon />
+				<span class="sr-only">{text.saveEdit}</span>
+			</InputGroup.Button>
+		{/if}
+	{:else}
+		<InputGroup.Button
+			type="submit"
+			variant="default"
+			size="icon-sm"
+			class={className}
+			onclick={() => feelHaptic('touch')}
+			onpointerdown={(event) => event.preventDefault()}
+			disabled={disabled ||
+				(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
+				!pendingAttachments.isReady ||
+				isCurrentlySending}
+		>
+			<ArrowUpIcon />
+			<span class="sr-only">{text.send}</span>
+		</InputGroup.Button>
+	{/if}
 {/snippet}
 
 <style>
@@ -407,7 +485,8 @@
 			padding: 3px;
 			border-radius: 20px;
 		}
-		.channel-composer :global(.composer-attachments) {
+		.channel-composer :global(.composer-attachments),
+		.channel-composer :global(.composer-edit-banner) {
 			grid-column: 1 / -1;
 			grid-row: 1;
 		}
@@ -441,6 +520,13 @@
 		.channel-composer :global([data-slot="input-group-control"]) {
 			grid-column: 2;
 			grid-row: 2;
+		}
+		.channel-composer :global(.composer-edit-banner) {
+			padding-right: 0;
+		}
+		.channel-composer :global(.composer-input-editing [data-slot="input-group-control"]) {
+			grid-column: 1 / 3;
+			padding-left: 8px;
 		}
 		.channel-composer :global(.tiptap) {
 			min-height: 32px;

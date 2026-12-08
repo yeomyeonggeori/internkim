@@ -40,8 +40,8 @@
 	import { createMessageCapture } from './message-capture.svelte';
 	import { chooseMessageOnClick } from './choose-message-on-click';
 	import { messageTextBeside } from './message-text-beside';
-	import { canEditMessage, saveEditing } from './message-edit';
-	import MessageInlineEditor from './message-inline-editor.svelte';
+	import { canEditMessage, editableTextOf, saveEditing, type EditOutcome } from './message-edit';
+	import type { MessageEditTarget } from './composer-message-edit.svelte';
 	import { firstLinkIn } from './channel-link';
 	import { ConversationFileDrag, receivesFileDrag } from './conversation-file-drag.svelte';
 	import ConversationFileDropOverlay from './conversation-file-drop-overlay.svelte';
@@ -185,7 +185,8 @@
 	const isThreadSending = $derived((threadSendingCountByChannel.get(sendingKeyOf(channelId)) ?? 0) > 0);
 	let dockHeight = $state(0);
 	let threadDockHeight = $state(0);
-	let editingMessageID = $state('');
+	let editingMessage = $state<MessageEditTarget | undefined>(undefined);
+	let isEditingInThread = $state(false);
 	let threadComposer = $state<ChannelComposer | null>(null);
 	let conversationComposer = $state<ChannelComposer | null>(null);
 	const fileDrag = new ConversationFileDrag({
@@ -731,6 +732,7 @@
 
 	function dismissThread() {
 		threadComposer?.clear();
+		if (isEditingInThread) editingMessage = undefined;
 		openThreadRoot = null;
 		openThreadChannelID = undefined;
 	}
@@ -791,7 +793,7 @@
 			loadFailed = false;
 			openThreadRoot = null;
 			openThreadChannelID = undefined;
-			editingMessageID = '';
+			editingMessage = undefined;
 			lightbox = null;
 			agentWorkingSince = null;
 			pressedChoices = new Map();
@@ -842,7 +844,7 @@
 			if (openThreadRoot !== null) forgetOpenedThreadInHistory();
 			openThreadRoot = null;
 			openThreadChannelID = undefined;
-			editingMessageID = '';
+			editingMessage = undefined;
 			lightbox = null;
 			agentWorkingSince = null;
 			liveWork = [];
@@ -864,16 +866,14 @@
 		scheduleRefresh();
 	});
 
-	async function saveInlineEdit(
-		messageID: string,
-		originalText: string,
-		editedText: string,
-		mentions: DraftMentions
-	): Promise<void> {
-		const outcome = await saveEditing(messageID, originalText, editedText, (id, text) =>
+	async function saveMessageEdit(editedText: string, mentions: DraftMentions): Promise<EditOutcome> {
+		const edited = editingMessage;
+		if (!edited) return 'unchanged';
+		const outcome = await saveEditing(edited.messageID, edited.text, editedText, (id, text) =>
 			messageActions.saveEdit(id, text, mentions)
 		);
-		if (outcome !== 'failed') editingMessageID = '';
+		if (outcome !== 'failed' && editingMessage?.messageID === edited.messageID) editingMessage = undefined;
+		return outcome;
 	}
 
 	onDestroy(() => {
@@ -918,15 +918,6 @@
 		<AgentErrorBubble text={bodyText} isRawReason={message.isRawError === true} cause={message.failureCause}>
 			{@render timeStamp(message)}
 		</AgentErrorBubble>
-	{:else if bodyText && message.id === editingMessageID}
-		<MessageInlineEditor
-			originalText={bodyText}
-			originalMentions={message.mentions}
-			{participants}
-			{isGroup}
-			onSave={(editedText, mentions) => saveInlineEdit(message.id, bodyText, editedText, mentions)}
-			onCancel={() => (editingMessageID = '')}
-		/>
 	{:else if bodyText}
 		<ChannelTextBubble
 			{mine}
@@ -1084,7 +1075,10 @@
 		)}
 		{pictures}
 		onReply={() => openThread(message)}
-		onEdit={() => (editingMessageID = message.id)}
+		onEdit={() => {
+			isEditingInThread = !isInTimeline;
+			editingMessage = { messageID: message.id, text: editableTextOf(message), mentions: message.mentions };
+		}}
 		onCopy={(wanted) => messageActions.copy(wanted)}
 		onDelete={() => messageActions.askToDelete(message)}
 		onReact={(glyph) => messageActions.reactWith(message, glyph)}
@@ -1211,7 +1205,10 @@
 			placeholder={text.threadComposerPlaceholder}
 			{participants}
 			{isGroup}
+			editing={isEditingInThread ? editingMessage : undefined}
 			onSend={sendThreadReply}
+			onSaveEdit={saveMessageEdit}
+			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce(openThreadRoot?.id)}
 			onCapture={threadCapture.begin}
 		/>{/key}
@@ -1305,7 +1302,10 @@
 			placeholder={text.composerPlaceholder}
 			{participants}
 			{isGroup}
+			editing={isEditingInThread ? undefined : editingMessage}
 			onSend={sendToConversation}
+			onSaveEdit={saveMessageEdit}
+			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce()}
 			onCapture={capture.begin}
 		/>
@@ -1374,9 +1374,9 @@
 					lightbox = null;
 					return;
 				}
-				if (!editingMessageID) return;
+				if (!editingMessage) return;
 				event.preventDefault();
-				editingMessageID = '';
+				editingMessage = undefined;
 			}}
 		>
 			<Sheet.Header class="border-b">
