@@ -275,16 +275,16 @@ describe('task_period_list over real company rows', () => {
 		};
 		const row = (id: string, startsAt: string | null, endsAt: string | null, status = 'planned') => ({ id, company_id: companyID, title: prefix, status, starts_at: startsAt, ends_at: endsAt });
 		const rows = [
-			row(ids.inside, '2030-03-06T03:00:00Z', '2030-03-08T03:00:00Z', 'completed'),
-			row(ids.startsBefore, '2030-02-20T03:00:00Z', '2030-03-05T03:00:00Z'),
-			row(ids.endsAfter, '2030-03-15T03:00:00Z', '2030-03-30T03:00:00Z'),
-			row(ids.openEnded, '2030-03-10T03:00:00Z', null),
-			row(ids.endsBefore, '2030-02-01T03:00:00Z', '2030-03-01T03:00:00Z', 'completed'),
-			row(ids.startsAfter, '2030-03-20T03:00:00Z', '2030-03-22T03:00:00Z'),
+			row(ids.inside, '2020-03-06T03:00:00Z', '2020-03-08T03:00:00Z', 'completed'),
+			row(ids.startsBefore, '2020-02-20T03:00:00Z', '2020-03-05T03:00:00Z'),
+			row(ids.endsAfter, '2020-03-15T03:00:00Z', '2020-03-30T03:00:00Z'),
+			row(ids.openEnded, '2020-03-10T03:00:00Z', null),
+			row(ids.endsBefore, '2020-02-01T03:00:00Z', '2020-03-01T03:00:00Z', 'completed'),
+			row(ids.startsAfter, '2020-03-20T03:00:00Z', '2020-03-22T03:00:00Z'),
 			row(ids.undated, null, null)
 		];
 		const listed = async (input: Record<string, unknown>) => {
-			const page = resultOf(await run('task_period_list', { query: prefix, fromDate: '2030-03-04', toDate: '2030-03-17', ...input }));
+			const page = resultOf(await run('task_period_list', { query: prefix, fromDate: '2020-03-04', toDate: '2020-03-17', ...input }));
 			return (page.tasks as { taskID: string }[]).map(task => task.taskID).sort();
 		};
 		try {
