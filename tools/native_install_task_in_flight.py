@@ -7,6 +7,7 @@ to the message sent into the gap, and the scheduled run's effect once.
 """
 
 import concurrent.futures
+import json
 import shlex
 import time
 import uuid
@@ -14,9 +15,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import native_install_boxes as boxes
-from native_install_rig import RigFailure
+from native_install_rig import REPOSITORY_ROOT, RigFailure
 
-SLEEP_SECONDS = 120
+RUNTIME_TEMPLATE_PATH = REPOSITORY_ROOT / "host" / "runtime.template.json"
+SHELL_HEADROOM_SECONDS = 30
+
+
+def shell_call_limit_seconds():
+    """How long one shell call may run on a host, as the runtime template every host renders sets it."""
+    return json.loads(RUNTIME_TEMPLATE_PATH.read_text())["terminal"]["timeoutSecond"]
+
+
+SLEEP_SECONDS = shell_call_limit_seconds() - SHELL_HEADROOM_SECONDS
 SCHEDULE_DUE_SECONDS = 15
 READING_INTERVAL_SECONDS = 5
 LONGEST_WAIT_FOR_THE_WORK_IN_FLIGHT_SECONDS = 300

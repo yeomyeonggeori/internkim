@@ -1,3 +1,4 @@
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -40,6 +41,10 @@ class AskingTests(unittest.TestCase):
 
     def test_the_scheduled_run_appends_its_own_token(self):
         self.assertIn(TOKEN, task_in_flight.instruction_for_a_slow_run(TOKEN))
+
+    def test_the_slow_work_finishes_inside_one_shell_call_of_a_host(self):
+        template = json.loads((repository_root / "host" / "runtime.template.json").read_text())
+        self.assertLess(task_in_flight.SLEEP_SECONDS, template["terminal"]["timeoutSecond"])
 
 
 class AnsweredOnceTests(unittest.TestCase):
