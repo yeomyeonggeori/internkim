@@ -256,6 +256,8 @@ export const channelText = {
 		renameChannelFailed: '채널 이름을 바꾸지 못했습니다.',
 		changeChannelVisibility: '공개 범위 바꾸기',
 		changeChannelVisibilityFailed: '공개 범위를 바꾸지 못했습니다.',
+		changingChannelVisibility: '변경 중',
+		channelVisibilityChanged: '채널을 {visibility}로 바꿨습니다.',
 		notChannelManager: '이 채널의 주인이나 관리자만 할 수 있습니다.'
 	},
 	en: {
@@ -515,6 +517,8 @@ export const channelText = {
 		renameChannelFailed: 'The channel was not renamed.',
 		changeChannelVisibility: 'Change visibility',
 		changeChannelVisibilityFailed: 'The channel\'s visibility was not changed.',
+		changingChannelVisibility: 'Changing',
+		channelVisibilityChanged: 'Visibility changed to {visibility}.',
 		notChannelManager: 'Only an owner or admin of this channel can do that.'
 	}
 };
