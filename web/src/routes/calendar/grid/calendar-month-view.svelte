@@ -198,20 +198,21 @@
 		});
 	}
 
+	function stopScrollAnimation(element: HTMLElement): void {
+		element.scrollTo({ top: element.scrollTop, behavior: 'instant' });
+	}
+
 	function scheduleWindowExtend(): void {
 		if (!scrollElement || isExtendingWindow || isScrollingToWeek) return;
 		const distanceToTop = scrollElement.scrollTop;
 		const distanceToBottom = scrollElement.scrollHeight - scrollElement.scrollTop - scrollElement.clientHeight;
-		if (distanceToTop > windowExtendMarginPixels && distanceToBottom > windowExtendMarginPixels) {
-			cancelScheduledWindowExtend();
-			return;
-		}
-		if (distanceToTop <= windowExtendImmediateMarginPixels || distanceToBottom <= windowExtendImmediateMarginPixels) {
-			cancelScheduledWindowExtend();
+		cancelScheduledWindowExtend();
+		if (distanceToTop > windowExtendMarginPixels && distanceToBottom > windowExtendMarginPixels) return;
+		if (distanceToBottom <= windowExtendImmediateMarginPixels) weeksAfterAnchor += weeksAfterVisibleDate;
+		if (distanceToTop <= windowExtendImmediateMarginPixels) {
 			void extendWindowNearEdges();
 			return;
 		}
-		cancelScheduledWindowExtend();
 		windowExtendTimer = window.setTimeout(() => {
 			windowExtendTimer = null;
 			void extendWindowNearEdges();
@@ -236,6 +237,7 @@
 		if (!isNearTop && !isNearBottom) return;
 		const referenceKey = anchorWeekStartKey || (isNearTop ? weeks[0]?.startDateKey : weeks.at(-1)?.startDateKey) || '';
 		if (!referenceKey) return;
+		stopScrollAnimation(scrollElement);
 		const referenceElement = scrollElement.querySelector<HTMLElement>(`[data-week-start="${referenceKey}"]`);
 		const referenceTopBefore = referenceElement ? referenceElement.getBoundingClientRect().top : null;
 		isExtendingWindow = true;
