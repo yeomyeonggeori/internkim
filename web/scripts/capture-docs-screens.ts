@@ -74,7 +74,10 @@ const englishTaskTitles: Record<string, string> = {
 type LocalPlane = { API_URL: string; PUBLISHABLE_KEY: string; SECRET_KEY: string };
 
 function localPlane(): LocalPlane {
-	const status = Bun.spawnSync(['supabase', 'status', '--env'], { cwd: repositoryRoot });
+	const status = Bun.spawnSync(
+		[join(repositoryRoot, 'tools/with-local-plane'), '--within', '30', 'supabase', 'status', '--env'],
+		{ cwd: repositoryRoot }
+	);
 	if (status.exitCode !== 0) throw new Error(`supabase status failed: ${status.stderr.toString()}`);
 	return JSON.parse(status.stdout.toString()) as LocalPlane;
 }

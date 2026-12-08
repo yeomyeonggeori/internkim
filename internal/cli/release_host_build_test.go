@@ -23,10 +23,12 @@ func TestACLIBuiltFromAnotherCommitIsRefused(t *testing.T) {
 }
 
 func TestACLIBuiltFromADirtyTreeOrWithoutACommitIsRefused(t *testing.T) {
-	for _, build := range []cliBuild{{Revision: releasedHead, IsModified: true}, {}} {
-		if staleBuildReason(build, releasedHead) == "" {
-			t.Errorf("%+v was allowed to release", build)
-		}
+	dirtyReason := staleBuildReason(cliBuild{Revision: releasedHead, IsModified: true}, releasedHead)
+	if !strings.Contains(dirtyReason, "commit or clear") || !strings.Contains(dirtyReason, "make build") {
+		t.Errorf("a CLI from a dirty tree must tell the caller to clean the tree before rebuilding, got %q", dirtyReason)
+	}
+	if staleBuildReason(cliBuild{}, releasedHead) == "" {
+		t.Errorf("a CLI without a commit was allowed to release")
 	}
 }
 
