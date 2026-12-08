@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -302,6 +303,9 @@ func runReleasePackages(arguments []string) error {
 		return errorValue
 	}
 	outputDirectory := firstNonEmptyString(commandArgumentValue(arguments, "--out", ""), filepath.Join(repositoryRootPath, defaultPackageDirectory))
+	if slices.Contains(arguments, "--for-a-test") {
+		return buildHostReleaseFiles(repositoryRootPath, targets, version, outputDirectory, formats, os.Stdout)
+	}
 	return buildHostRelease(repositoryRootPath, targets, version, outputDirectory, formats, os.Stdout)
 }
 
@@ -313,6 +317,10 @@ func buildHostRelease(repositoryRootPath string, targets []packageTarget, versio
 	if errorValue := refuseAStaleCLI(repositoryRootPath); errorValue != nil {
 		return errorValue
 	}
+	return buildHostReleaseFiles(repositoryRootPath, targets, version, outputDirectory, formats, output)
+}
+
+func buildHostReleaseFiles(repositoryRootPath string, targets []packageTarget, version string, outputDirectory string, formats releaseFormats, output io.Writer) error {
 	if formats.Homebrew {
 		if errorValue := buildHomebrewRelease(repositoryRootPath, version, outputDirectory, output); errorValue != nil {
 			return errorValue
