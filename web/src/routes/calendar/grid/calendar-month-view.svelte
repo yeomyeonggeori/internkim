@@ -54,6 +54,7 @@
 		visibleRangeChanged = () => {}
 	}: CalendarMonthViewProps = $props();
 
+	const visibleWeekCount = 6;
 	const weeksBeforeVisibleDate = 12;
 	const weeksAfterVisibleDate = 12;
 	const windowBufferWeeks = 15;
@@ -68,6 +69,7 @@
 	const rangeDragThresholdPixels = 6;
 
 	let scrollElement = $state<HTMLElement | null>(null);
+	let scrollViewportHeight = $state(0);
 	let anchorWeekStartKey = $state('');
 	let isScrollOverlayVisible = $state(false);
 	let isScrollingToWeek = false;
@@ -88,6 +90,7 @@
 	let weeksBeforeAnchor = $state(weeksBeforeVisibleDate);
 	let weeksAfterAnchor = $state(weeksAfterVisibleDate);
 
+	const weekHeightPixels = $derived(scrollViewportHeight / visibleWeekCount);
 	const weeks = $derived(calendarGridWeeks(calendarGridDateFromKey(windowAnchorDateKey), weeksBeforeAnchor, weeksAfterAnchor));
 	const weekLayouts = $derived(
 		new Map<string, CalendarGridWeekLayout>(weeks.map((week) => [week.startDateKey, calendarGridWeekLayout(week, events)]))
@@ -155,6 +158,13 @@
 			if (scrollOverlayTimer !== null) clearTimeout(scrollOverlayTimer);
 			if (longPressTimer !== null) clearTimeout(longPressTimer);
 		};
+	});
+
+	$effect(() => {
+		if (weekHeightPixels <= 0) return;
+		untrack(() => {
+			if (anchorWeekStartKey) scrollWeekIntoView(anchorWeekStartKey);
+		});
 	});
 
 	onMount(() => {
@@ -398,6 +408,8 @@
 	</div>
 	<div
 		bind:this={scrollElement}
+		bind:clientHeight={scrollViewportHeight}
+		style={weekHeightPixels > 0 ? `--calendar-week-height: ${weekHeightPixels}px` : undefined}
 		role="grid"
 		tabindex="-1"
 		aria-label={monthLabelFormatter.format(visibleDate)}
