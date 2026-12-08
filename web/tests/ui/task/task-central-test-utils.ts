@@ -69,8 +69,7 @@ export function weekEndInstant(): string {
 
 export async function signInToTheTaskBoard(page: Page, email?: string): Promise<void> {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/task`, email);
-	await page.locator('[data-task-ready="true"]').waitFor({ state: 'visible', timeout: 30000 });
-	await expect(taskColumn(page, 'in_progress')).toBeVisible();
+	await expect(page.getByRole('button', { name: '진행 업무 추가' }).first()).toBeVisible({ timeout: 30000 });
 }
 
 export async function seedTasks(tasks: CentralTaskSeed[]): Promise<string[]> {
@@ -183,20 +182,12 @@ export async function setCompanyTaskVocabulary(vocabulary: CentralTaskVocabulary
 	if (updated.error) throw new Error(`Failed to write the task vocabulary: ${updated.error.message}`);
 }
 
-export function taskColumn(page: Page, status: string): Locator {
-	return page.locator(`[data-task-board-column="${status}"]`);
-}
-
 export function taskCard(page: Page, taskID: string): Locator {
 	return page.locator(`[data-task-board-card="${taskID}"]`);
 }
 
 export function columnDropZone(page: Page, status: string): Locator {
 	return page.locator(`[data-task-board-drop-zone="${status}"]`);
-}
-
-export function columnTaskCount(page: Page, status: string): Locator {
-	return taskColumn(page, status).locator('[data-task-board-task-count]');
 }
 
 export function taskSheet(page: Page): Locator {
@@ -210,13 +201,6 @@ export async function openTaskCard(page: Page, taskID: string): Promise<void> {
 
 export function editorSelect(sheet: Locator, fieldLabel: string): Locator {
 	return sheet.locator('label').filter({ hasText: fieldLabel }).locator('[data-slot="select-trigger"]');
-}
-
-export async function openEditorSelectOptions(page: Page, sheet: Locator, fieldLabel: string): Promise<string[]> {
-	await editorSelect(sheet, fieldLabel).click();
-	const options = page.getByRole('option');
-	await expect(options.first()).toBeVisible();
-	return options.allTextContents();
 }
 
 export async function chooseEditorOption(page: Page, sheet: Locator, fieldLabel: string, optionLabel: string): Promise<void> {
@@ -246,7 +230,7 @@ async function dragBetween(source: Locator, target: Locator): Promise<void> {
 }
 
 export async function openTaskFilters(page: Page): Promise<Locator> {
-	await page.getByRole('button', { name: /^필터/ }).click();
+	await page.getByRole('button', { name: /^필터(\s*\d+)*$/ }).click();
 	const panel = page.locator('[data-task-filter-panel]');
 	await expect(panel).toBeVisible();
 	return panel;

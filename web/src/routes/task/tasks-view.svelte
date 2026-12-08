@@ -227,7 +227,8 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="roadmap" class="min-h-[36rem]">
-			{#if summary?.window.kind === 'period'}
+			{#if taskViewTab !== 'roadmap'}
+			{:else if summary?.window.kind === 'period'}
 			<div aria-busy={!isWindowShown}>
 			<TaskRoadmap
 				bind:this={roadmapView}

@@ -221,28 +221,31 @@
 
 	function loadRelationshipHistory(): Promise<boolean> {
 		if (relationshipHistoryRead) return relationshipHistoryRead;
-		const scope = taskScope;
-		const generation = taskSnapshotGeneration();
 		isRelationshipHistoryLoading = true;
 		relationshipHistoryError = '';
-		const reading = taskHistory().then(
-			(history) => {
-				if (scope !== taskScope || generation !== taskSnapshotGeneration()) return false;
-				relationshipHistory = history;
-				relationshipHistoryGeneration = generation;
-				return true;
-			},
-			(error: unknown) => {
-				if (scope === taskScope) relationshipHistoryError = error instanceof Error ? error.message : text.loadError;
-				return false;
-			}
-		).finally(() => {
-			if (relationshipHistoryRead !== reading) return;
+		const reading = readRelationshipHistory(taskScope).finally(() => {
 			relationshipHistoryRead = null;
 			isRelationshipHistoryLoading = false;
 		});
 		relationshipHistoryRead = reading;
 		return reading;
+	}
+
+	async function readRelationshipHistory(scope: string): Promise<boolean> {
+		const generation = taskSnapshotGeneration();
+		try {
+			const history = await taskHistory();
+			if (scope !== taskScope) return false;
+			if (generation !== taskSnapshotGeneration()) return readRelationshipHistory(scope);
+			relationshipHistory = history;
+			relationshipHistoryGeneration = generation;
+			return true;
+		} catch (error) {
+			if (scope !== taskScope) return false;
+			if (generation !== taskSnapshotGeneration()) return readRelationshipHistory(scope);
+			relationshipHistoryError = error instanceof Error ? error.message : text.loadError;
+			return false;
+		}
 	}
 
 	async function applyTaskRead(taskRead: NonNullable<typeof data.taskRead>, scope: string, readGeneration: number, windowKey: string, options: TaskLoadOptions = {}, taskPreviewRead: typeof data.taskPreviewRead = null): Promise<boolean> {
