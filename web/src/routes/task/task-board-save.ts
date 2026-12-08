@@ -29,7 +29,7 @@ export async function saveTaskBoardMove(input: TaskBoardSaveInput): Promise<Task
 	if (input.currentWeek() !== input.week) return 'saved';
 
 	try {
-		const didLoad = await input.loadTask(input.week, { preserveActiveTabOnError: true });
+		const didLoad = await input.loadTask(input.week);
 		if (!didLoad && input.currentWeek() === input.week) {
 			input.setPageErrorMessage(input.loadErrorMessage);
 			return 'saved_with_reload_error';

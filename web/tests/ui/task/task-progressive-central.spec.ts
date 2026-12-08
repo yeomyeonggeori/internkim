@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { centralPlaneAdminClient, exampleCompanyID, member1ID, exampleCompanySlug } from '../support/central-test-utils';
 import { seedTasks, removeTasks, taskCard, weekStartInstant, openTaskCard, taskSheet, taskParticipantIDsOf } from './task-central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
-import { taskWeekOfDate } from '../../../src/lib/task/task-week-code';
 
 test.use({ locale: 'ko-KR' });
 
@@ -16,8 +15,7 @@ test('task startup creates report content only after the report tab is opened', 
 	await expect(report).toHaveCount(0);
 	await page.getByRole('tab', { name: '보고', exact: true }).click();
 	await expect(report).toBeVisible();
-	await page.getByRole('tab', { name: '업무', exact: true }).click();
-	await expect(report).toHaveCount(1);
+	await page.getByRole('tab', { name: '보드', exact: true }).click();
 	await expect(report).toBeHidden();
 	await page.getByRole('tab', { name: '보고', exact: true }).click();
 	await expect(report).toBeVisible();
@@ -40,19 +38,20 @@ test('task avatars paint when their cards enter the visible scroll area', async 
 	} finally { await removeTasks(ids); }
 });
 
-test('a closed browser restores a scoped snapshot and preserves stale age on a week change', async ({ baseURL }) => {
+test('a closed browser restores a scoped snapshot and keeps its age through a failed refresh', async ({ baseURL }) => {
 	const [id] = await seedTasks([{ title: '재시작 후 유지하는 실제 업무', status: 'planned', participantIDs: [member1ID] }]);
 	const path = await mkdtemp(join(tmpdir(), 'internkim-cache-e2e-'));
 	let context = await chromium.launchPersistentContext(path, { baseURL, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
 	let release!: () => void;
 	const gate = new Promise<void>(resolve => { release = resolve; });
-	const key = 'internkim:task-snapshot:v1';
+	const key = 'internkim:task-window-snapshots:v1';
+	const savedAt = (key: string) => JSON.parse(localStorage.getItem(key) ?? '[]')[0]?.savedAt;
 	try {
 		let page = context.pages()[0];
 		await signInToTheCentralPlane(page, `/${exampleCompanySlug}/task`);
-		await page.getByRole('tab', { name: '보고', exact: true }).click();
+		await expect(taskCard(page, id)).toBeVisible();
 		await expect.poll(() => page.evaluate(key => localStorage.getItem(key), key)).not.toBeNull();
-		const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).savedAt, key);
+		const before = await page.evaluate(savedAt, key);
 		await context.close();
 		context = await chromium.launchPersistentContext(path, { baseURL, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
 		page = context.pages()[0];
@@ -62,13 +61,10 @@ test('a closed browser restores a scoped snapshot and preserves stale age on a w
 		await expect(taskCard(page, id)).toBeVisible();
 		await expect(page.locator('[data-task-ready="false"]')).toBeVisible();
 		await expect(page.getByRole('button', { name: '이전 주', exact: true })).toBeDisabled();
-		const previousWeek = taskWeekOfDate(new Date(Date.now() - 7 * 86400000)).code;
-		await page.goto(`/${exampleCompanySlug}/task?week=${previousWeek}`);
-		await expect(page.locator('[data-task-progress="snapshot"]')).toBeVisible();
-		expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).savedAt, key)).toBe(before);
 		release();
 		await expect(page.locator('main')).toContainText('Temporarily unavailable');
 		await expect(page.locator('[data-task-progress="snapshot"]')).toBeVisible();
+		expect(await page.evaluate(savedAt, key)).toBe(before);
 	} finally { release(); await context.close(); await rm(path, { recursive: true, force: true }); await removeTasks([id]); }
 });
 
@@ -84,7 +80,7 @@ test('first task visit shows structure then real cards before directory completi
 	try {
 		await signInToTheCentralPlane(page, `/${exampleCompanySlug}/organization`);
 		await expect(page.getByTestId('organization-board')).toBeVisible();
-		await page.evaluate(() => { localStorage.removeItem('internkim:task-snapshot:v1'); localStorage.removeItem('internkim:task-board-snapshots:v1'); });
+		await page.evaluate(() => localStorage.removeItem('internkim:task-window-snapshots:v1'));
 		await page.route('**/task_board_get/invoke', async route => { await tasks; await route.continue(); });
 		await page.route('**/person_list/invoke', async route => { await people; await route.continue(); });
 		await page.goto(`/${exampleCompanySlug}/task`);
@@ -96,7 +92,7 @@ test('first task visit shows structure then real cards before directory completi
 		await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 		await expect(page.getByRole('status').filter({ hasText: '구성원 정보를 준비' })).toHaveCount(0);
 		await page.screenshot({ path: test.info().outputPath('task-progressive-desktop.png') });
-		expect(await page.evaluate(() => localStorage.getItem('internkim:task-board-snapshots:v1'))).toBeNull();
+		expect(await page.evaluate(() => localStorage.getItem('internkim:task-window-snapshots:v1'))).toBeNull();
 		await openTaskCard(page, id);
 		const sheet = taskSheet(page);
 		await sheet.getByRole('button', { name: '업무 수정' }).click();
@@ -112,8 +108,7 @@ test('first task visit shows structure then real cards before directory completi
 		expect(saved.error).toBeNull();
 		expect(saved.data?.note).toBe('보드에 포함하지 않는 상세 메모');
 		expect(await taskParticipantIDsOf(id)).toEqual([member1ID]);
-		await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-board-snapshots:v1'))).not.toBeNull();
-		expect(await page.evaluate(() => localStorage.getItem('internkim:task-snapshot:v1'))).toBeNull();
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-window-snapshots:v1'))).not.toBeNull();
 	} finally { releaseTasks(); releasePeople(); await removeTasks([id]); }
 });
 
@@ -173,8 +168,7 @@ test('ordinary task editing avoids 1501 historical rows until relationships are 
 		const saved = await admin.from('task').select('note').eq('id', id).single();
 		expect(saved.error).toBeNull();
 		expect(saved.data?.note).toBe('일반 편집 뒤에도 유지하는 메모');
-		expect(await page.evaluate(() => localStorage.getItem('internkim:task-snapshot:v1'))).toBeNull();
-		await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-board-snapshots:v1'))).not.toBeNull();
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-window-snapshots:v1'))).not.toBeNull();
 		await openTaskCard(page, id);
 		await sheet.getByRole('button', { name: '업무 수정' }).click();
 		const historyGate = new Promise<void>(resolve => { releaseHistory = resolve; });
@@ -186,7 +180,6 @@ test('ordinary task editing avoids 1501 historical rows until relationships are 
 		releaseHistory();
 		await expect(sheet.locator(`[data-task-relationship-task="${historicalIDs[0]}"]`)).toBeVisible();
 		await expect(sheet.getByLabel('자녀 업무 1 / 1 완료, 100%', { exact: true })).toBeVisible();
-		await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-snapshot:v1'))).not.toBeNull();
 		const pages = await Promise.all(historyPages);
 		page.off('response', collectHistoryPage);
 		const historicalTasks = pages.flatMap(historyPage => historyPage.tasks);
@@ -272,8 +265,7 @@ test('directory denial wins over a later task preview and cannot reappear on rev
 		release();
 		await page.waitForTimeout(200);
 		await expect(page.locator('[data-task-board-card]')).toHaveCount(0);
-		expect(await page.evaluate(() => localStorage.getItem('internkim:task-snapshot:v1'))).toBeNull();
-		expect(await page.evaluate(() => localStorage.getItem('internkim:task-board-snapshots:v1'))).toBeNull();
+		expect(await page.evaluate(() => localStorage.getItem('internkim:task-window-snapshots:v1'))).toBeNull();
 		await page.goto(`/${exampleCompanySlug}/organization`);
 		await page.goto(`/${exampleCompanySlug}/task`);
 		await expect(page.locator('[data-task-board-card]')).toHaveCount(0);
@@ -283,11 +275,13 @@ test('directory denial wins over a later task preview and cannot reappear on rev
 test('a restored snapshot lets the report tab open before the fresh read lands', async ({ page }) => {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/task`);
 	await page.getByRole('tab', { name: '보고', exact: true }).click();
-	await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-snapshot:v1'))).not.toBeNull();
-	await page.getByRole('tab', { name: '업무', exact: true }).click();
+	await expect(page.getByText('이번 주간 업무 일별 종류 거리 분포', { exact: true })).toBeVisible();
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-window-snapshots:v1') ?? '')).toContain('"windowKey":"report:');
+	await page.getByRole('tab', { name: '보드', exact: true }).click();
+	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 	let release = () => {};
 	const gate = new Promise<void>((resolve) => { release = resolve; });
-	await page.route(/\/(task_list|task_board_get)\/invoke$/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+	await page.route(/\/(task_period_list|task_board_get)\/invoke$/, async (route) => { await gate; await route.continue().catch(() => undefined); });
 	try {
 		await page.reload();
 		await expect(page.locator('[data-task-progress="snapshot"]')).toBeVisible();
@@ -296,7 +290,7 @@ test('a restored snapshot lets the report tab open before the fresh read lands',
 	} finally { release(); }
 });
 
-test('saving a task never locks the tabs or brings back a skeleton', async ({ page }) => {
+test('saving a task never locks the tabs or brings back a skeleton on a window already seen', async ({ page }) => {
 	const [id] = await seedTasks([{ title: '전환 중에도 보이는 업무', status: 'planned', participantIDs: [member1ID], startsAtISO: weekStartInstant(), endsAtISO: weekStartInstant() }]);
 	try {
 		await signInToTheCentralPlane(page, `/${exampleCompanySlug}/task`);
@@ -306,10 +300,12 @@ test('saving a task never locks the tabs or brings back a skeleton', async ({ pa
 		await page.getByRole('tab', { name: '보드', exact: true }).click();
 		await page.getByRole('tab', { name: '보고', exact: true }).click();
 		await expect(page.locator('[data-task-content-skeleton]')).toHaveCount(0);
-		await page.getByRole('tab', { name: '업무', exact: true }).click();
+		await page.getByRole('tab', { name: '표', exact: true }).click();
+		await expect(page.locator('[data-task-content-skeleton]')).toHaveCount(0);
+		await page.getByRole('tab', { name: '보드', exact: true }).click();
 		await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 		await page.evaluate(() => {
-			const interruptions = '[data-task-skeleton], [data-task-roadmap-skeleton], [data-task-content-skeleton], [data-task-active-tab] [role="tab"]:disabled';
+			const interruptions = '[data-task-skeleton], [data-task-roadmap-skeleton], [data-task-content-skeleton], [data-task-results] [role="tab"]:disabled';
 			const seen = window as Window & { taskInterrupted?: boolean };
 			seen.taskInterrupted = false;
 			new MutationObserver(() => { if (document.querySelector(interruptions)) seen.taskInterrupted = true; }).observe(document.body, { childList: true, subtree: true, attributes: true });
@@ -323,7 +319,7 @@ test('saving a task never locks the tabs or brings back a skeleton', async ({ pa
 		expect((await saving).ok()).toBe(true);
 		await expect(sheet).not.toBeVisible();
 		await page.getByRole('tab', { name: '보고', exact: true }).click();
-		await page.getByRole('tab', { name: '업무', exact: true }).click();
+		await page.getByRole('tab', { name: '표', exact: true }).click();
 		await page.getByRole('tab', { name: '로드맵', exact: true }).click();
 		await page.getByRole('tab', { name: '보드', exact: true }).click();
 		await expect(taskCard(page, id)).toContainText('저장한 뒤에도 보이는 업무');

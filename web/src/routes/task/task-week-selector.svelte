@@ -1,10 +1,11 @@
 <script lang="ts">
+	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
 	import * as Select from '$lib/components/ui/select';
 	import { cn } from '$lib/utils';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import { formatTaskWeekDateRange, taskWeekOptions } from './task-week-label';
+	import { formatTaskWeekDateRange, taskWeekOfMonth, taskWeekOptions } from './task-week-label';
 	import type { TaskWeek } from './task-types';
 
 	type Props = {
@@ -16,6 +17,8 @@
 		lastWeekLabel: string;
 		previousWeekLabel: string;
 		nextWeekLabel: string;
+		weekOfMonthLabel: string;
+		monthLocale: string;
 		onSelectWeek: (weekCode: string) => void;
 		class?: string;
 	};
@@ -29,6 +32,8 @@
 		lastWeekLabel,
 		previousWeekLabel,
 		nextWeekLabel,
+		weekOfMonthLabel,
+		monthLocale,
 		onSelectWeek,
 		class: className
 	}: Props = $props();
@@ -39,12 +44,23 @@
 			label: weekChoiceLabel(option.offsetFromCurrent, option.label)
 		}))
 	);
-	const selectedWeekLabel = $derived(week?.startISO ? formatTaskWeekDateRange(week) : selectWeekLabel);
+	const weekName = $derived(week?.startISO ? nameOfWeek(week.startISO) : '');
+	const dateRange = $derived(week?.startISO ? formatTaskWeekDateRange(week) : selectWeekLabel);
 	let selectedWeekCode = $state('');
 
 	$effect(() => {
 		selectedWeekCode = week?.code ?? '';
 	});
+
+	function nameOfWeek(startISO: string): string {
+		const ofMonth = taskWeekOfMonth(startISO);
+		if (!ofMonth) return '';
+		const monthName = new Intl.DateTimeFormat(monthLocale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, ofMonth.month - 1, 1)));
+		return weekOfMonthLabel
+			.replace('{month}', String(ofMonth.month))
+			.replace('{monthName}', monthName)
+			.replace('{week}', String(ofMonth.week));
+	}
 
 	function weekChoiceLabel(offsetFromCurrent: number, dateRangeLabel: string): string {
 		if (offsetFromCurrent === 0) return currentWeekLabel;
@@ -54,13 +70,14 @@
 	}
 </script>
 
-<div class={cn('flex shrink-0 items-center gap-1', className)}>
-	<TooltipIconButton label={previousWeekLabel} variant="outline" size="icon-sm" class="max-sm:hidden" {disabled} onclick={() => onSelectWeek(week?.previous ?? '')}>
+<ButtonGroup.Root class={cn('shrink-0', className)}>
+	<TooltipIconButton label={previousWeekLabel} variant="outline" size="icon" class="max-sm:hidden" {disabled} onclick={() => onSelectWeek(week?.previous ?? '')}>
 		<ChevronLeftIcon />
 	</TooltipIconButton>
 	<Select.Root type="single" bind:value={selectedWeekCode} {disabled} onValueChange={(weekCode) => weekCode && onSelectWeek(weekCode)}>
-		<Select.Trigger class="h-8 w-auto justify-between sm:w-[9.5rem] rounded-[min(var(--radius-md),10px)] tabular-nums" aria-label={selectWeekLabel}>
-			{selectedWeekLabel}
+		<Select.Trigger class="gap-2 tabular-nums" aria-label={selectWeekLabel}>
+			{#if weekName}<span class="font-medium">{weekName}</span>{/if}
+			<span class="text-muted-foreground">{dateRange}</span>
 		</Select.Trigger>
 		<Select.Content><Select.Group>
 			{#each weekChoices as choice (choice.value)}
@@ -68,7 +85,7 @@
 			{/each}
 		</Select.Group></Select.Content>
 	</Select.Root>
-	<TooltipIconButton label={nextWeekLabel} variant="outline" size="icon-sm" class="max-sm:hidden" {disabled} onclick={() => onSelectWeek(week?.next ?? '')}>
+	<TooltipIconButton label={nextWeekLabel} variant="outline" size="icon" class="max-sm:hidden" {disabled} onclick={() => onSelectWeek(week?.next ?? '')}>
 		<ChevronRightIcon />
 	</TooltipIconButton>
-</div>
+</ButtonGroup.Root>

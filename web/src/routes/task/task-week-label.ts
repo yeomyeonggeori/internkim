@@ -25,6 +25,17 @@ export function formatTaskWeekCodeRange(weekCode: string): string {
 	});
 }
 
+export type TaskWeekOfMonth = { month: number; week: number };
+
+export function taskWeekOfMonth(weekStartISO: string): TaskWeekOfMonth | undefined {
+	const monday = taskWeekDateFromISO(weekStartISO);
+	if (!monday) return undefined;
+	const thursdayISO = taskWeekDateISO(addTaskWeekDays(monday, 3));
+	const month = Number(thursdayISO.slice(5, 7));
+	const day = Number(thursdayISO.slice(8, 10));
+	return { month, week: Math.ceil(day / 7) };
+}
+
 export type TaskWeekOption = {
 	value: string;
 	label: string;

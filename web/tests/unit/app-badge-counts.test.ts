@@ -40,7 +40,7 @@ function task(id: string, status: string, ownerID: string, participantIDs: strin
 
 function taskState(tasks: Task[]): TaskState {
 	return {
-		completeness: 'full',
+		window: { kind: 'history' },
 		peopleReady: true,
 		members: [
 			{

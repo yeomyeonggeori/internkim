@@ -2,7 +2,7 @@ import { taskSizes } from '$lib/task/task-sizes';
 import { taskWeekMondayOfDate } from '$lib/task/task-week-code';
 import type { TaskMemberScoreDetail, Task } from '../../routes/task/task-types';
 
-const scorePeriodCount = 5;
+export const scorePeriodCount = 5;
 const periodWeights = [1.5, 1.4, 1.3, 1.2, 1.1];
 const completedStatus = 'completed';
 const inactiveStatuses = new Set(['rejected', 'stopped']);

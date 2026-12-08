@@ -1,6 +1,5 @@
 export type TaskLoadOptions = {
 	reloadState?: boolean;
-	preserveActiveTabOnError?: boolean;
 };
 
 export type LoadTask = (week: string, options?: TaskLoadOptions) => Promise<boolean>;

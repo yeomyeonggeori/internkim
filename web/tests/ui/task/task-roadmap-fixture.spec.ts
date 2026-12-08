@@ -30,19 +30,23 @@ function taskFixture(taskID: string, content: string, fields: Partial<RecordTask
 	};
 }
 
-function extraTasks(month: 'october' | 'december', count: number): RecordTask[] {
-	const monthNumber = month === 'october' ? 10 : 12;
+function longTasks(count: number): RecordTask[] {
 	return Array.from({ length: count }, (_, index) => {
-		const dateISO = `2026-${monthNumber}-${String(index + 10).padStart(2, '0')}`;
-		const taskID = `30000000-0000-4000-8000-${monthNumber}00000000${String(index).padStart(2, '0')}`;
-		return taskFixture(taskID, `Fixture 로드맵 ${monthNumber}월 업무 ${index + 1}`, { status: 'planned', startDate: dateISO, endDate: dateISO });
+		const taskID = `30000000-0000-4000-8000-1200000000${String(index).padStart(2, '0')}`;
+		return taskFixture(taskID, `Fixture 로드맵 긴 업무 ${index + 1}`, { status: 'planned', startDate: november(8 + (index % 7)), endDate: '2026-12-24' });
 	});
 }
 
 function scrollingFixture(): TaskRoadmapFixture {
 	const fixture = new TaskRoadmapFixture();
-	fixture.tasks = [...extraTasks('october', 15), ...fixture.tasks, ...extraTasks('december', 15)];
+	fixture.tasks = [...fixture.tasks, ...longTasks(30)];
 	return fixture;
+}
+
+function overlapsPeriod(task: RecordTask, fromDate: string, toDate: string): boolean {
+	const firstDay = task.startDate ?? task.endDate;
+	const lastDay = task.endDate ?? task.startDate;
+	return firstDay !== undefined && lastDay !== undefined && firstDay <= toDate && lastDay >= fromDate;
 }
 
 type TaskDateWrite = { taskHint: string; startsAt?: string; endsAt?: string };
@@ -59,11 +63,11 @@ class TaskRoadmapFixture {
 		taskFixture(undatedID, 'Fixture 로드맵 날짜 없는 업무', { status: 'planned' })
 	];
 	writes: TaskDateWrite[] = [];
-	heldList: Promise<void> | null = null;
+	heldPeriod: Promise<void> | null = null;
 
-	listed(): RecordTaskList {
+	listed(tasks = this.tasks): RecordTaskList {
 		return {
-			scope: 'all', count: this.tasks.length, tasks: this.tasks,
+			scope: 'all', count: tasks.length, tasks,
 			registeredLabels: { businesses: [{ name: businessName }], types: [], sizes: ['S', 'M', 'L'], statuses: ['requested', 'planned', 'in_progress', 'completed', 'paused', 'rejected', 'stopped'] }
 		};
 	}
@@ -74,9 +78,14 @@ class TaskRoadmapFixture {
 			await route.fulfill({ json: { result: { requesterID: memberID, count: 1, people: [{ personID: memberID, name: '이샘플', email: 'member@example.com', isAdmin: true, hireDate: '2026-01-01' }] } } });
 			return;
 		}
-		if (toolName === 'task_list' && this.heldList) await this.heldList;
 		if (toolName === 'task_list' || toolName === 'task_board_get') {
 			await route.fulfill({ json: { result: this.listed() } });
+			return;
+		}
+		if (toolName === 'task_period_list') {
+			if (this.heldPeriod) await this.heldPeriod;
+			const { input }: { input: { fromDate: string; toDate: string } } = route.request().postDataJSON();
+			await route.fulfill({ json: { result: this.listed(this.tasks.filter(task => overlapsPeriod(task, input.fromDate, input.toDate))) } });
 			return;
 		}
 		if (toolName === 'company_settings_get') {
@@ -293,46 +302,23 @@ test('supplementary fixture: the roadmap opens with the first task of this windo
 	const roadmap = await openRoadmap(page, scrollingFixture());
 	await expect(shownDays(roadmap).first()).toHaveAttribute('data-roadmap-day', november(8));
 	await expect.poll(() => rowOffsetBelowHeader(roadmap, parentID)).toBe(0);
-	expect(await scrollTop(roadmap)).toBeGreaterThan(0);
-});
-
-test('supplementary fixture: on first open the window keeps its first task at the top when the full history adds rows above it', async ({ page }) => {
-	const fixture = new TaskRoadmapFixture();
-	await openRoadmap(page, fixture);
-	let releaseList = () => {};
-	fixture.heldList = new Promise(resolve => { releaseList = resolve; });
-	await page.evaluate(() => sessionStorage.removeItem('internkim:task-view:v1'));
-	await page.reload();
-	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
-	fixture.tasks = scrollingFixture().tasks;
-	const roadmap = await showRoadmapTab(page);
-	await expect(roadmapRow(roadmap, parentID)).toBeVisible();
-	await expect(roadmapRow(roadmap, '30000000-0000-4000-8000-100000000000')).toHaveCount(0);
-	releaseList();
-	fixture.heldList = null;
-	await expect(roadmapRow(roadmap, '30000000-0000-4000-8000-100000000000')).toHaveCount(1);
-	await expect.poll(() => rowOffsetBelowHeader(roadmap, parentID)).toBe(0);
-	expect(await scrollTop(roadmap)).toBeGreaterThan(0);
 });
 
 test('supplementary fixture: choosing a week brings its first task to the top, and the week arrows leave the list where it is', async ({ page }) => {
 	const roadmap = await openRoadmap(page, scrollingFixture());
-	await expect.poll(() => scrollTop(roadmap)).toBeGreaterThan(0);
-	await roadmap.evaluate(element => { element.scrollTop = 0; });
-	await expect.poll(() => scrollTop(roadmap)).toBe(0);
+	await roadmap.evaluate(element => { element.scrollTop = 200; });
+	await expect.poll(() => scrollTop(roadmap)).toBe(200);
 	await chooseWeek(page, '11/22 – 12/5');
 	await expect(shownDays(roadmap).first()).toHaveAttribute('data-roadmap-day', november(22));
 	await expect.poll(() => rowOffsetBelowHeader(roadmap, parentID)).toBe(0);
-	const revealedTop = await scrollTop(roadmap);
-	expect(revealedTop).toBeGreaterThan(0);
+	await roadmap.evaluate(element => { element.scrollTop = 200; });
 	await page.getByRole('button', { name: '다음 주' }).click();
 	await expect(shownDays(roadmap).first()).toHaveAttribute('data-roadmap-day', november(29));
 	await page.getByRole('button', { name: '이전 주' }).click();
 	await page.getByRole('button', { name: '이전 주' }).click();
 	await expect(shownDays(roadmap).first()).toHaveAttribute('data-roadmap-day', november(15));
-	expect(await scrollTop(roadmap)).toBe(revealedTop);
+	expect(await scrollTop(roadmap)).toBe(200);
 });
-
 test('supplementary fixture: the roadmap, its first day and its scroll come back after the page is left', async ({ page }) => {
 	const roadmap = await openRoadmap(page, scrollingFixture());
 	await page.getByRole('button', { name: '다음 주' }).click();
@@ -381,27 +367,19 @@ test('supplementary fixture: holidays and weekends are red, and child progress s
 test('supplementary fixture: tasks are one list in start order, with no status groups and no title inside a bar', async ({ page }) => {
 	const roadmap = await openRoadmap(page, new TaskRoadmapFixture());
 	const order = await roadmap.locator('[data-roadmap-task]').evaluateAll(rows => rows.map(row => row.getAttribute('data-roadmap-task')));
-	expect(order).toEqual([oldCompletedID, parentID, childID, completedID, strangerID, siblingID, laterID, undatedID]);
+	expect(order).toEqual([parentID, childID, completedID, strangerID, siblingID]);
 	await expect(roadmap.getByRole('button', { name: '진행', exact: true })).toHaveCount(0);
 	await expect(roadmap.locator(`[data-roadmap-bar="${childID}"]`)).toHaveText('');
 	await expect(roadmapRow(roadmap, childID).getByRole('img', { name: '진행' })).toBeVisible();
 });
 
-test('supplementary fixture: completed work outside the window keeps its row and says when it was', async ({ page }) => {
+test('supplementary fixture: work outside the window appears once the window reaches it', async ({ page }) => {
 	const roadmap = await openRoadmap(page, new TaskRoadmapFixture());
 	await expect(roadmap.locator(`[data-roadmap-bar="${completedID}"]`)).toBeVisible();
-	await expect(roadmap.locator(`[data-roadmap-bar="${oldCompletedID}"]`)).toHaveCount(0);
-	await expect(roadmap.locator(`[data-roadmap-away="${oldCompletedID}"]`)).toHaveText('11/1 – 11/4');
+	await expect(roadmapRow(roadmap, oldCompletedID)).toHaveCount(0);
+	await expect(roadmapRow(roadmap, undatedID)).toHaveCount(0);
 	await page.getByRole('button', { name: '이전 주' }).click();
 	await expect(roadmap.locator(`[data-roadmap-bar="${oldCompletedID}"]`)).toBeVisible();
-});
-
-test('supplementary fixture: add-dates waits for the pointer', async ({ page }) => {
-	const roadmap = await openRoadmap(page, new TaskRoadmapFixture());
-	const addDates = roadmap.locator(`[data-roadmap-add-dates="${undatedID}"]`);
-	await expect(addDates).toHaveCSS('opacity', '0');
-	await roadmapRow(roadmap, undatedID).hover();
-	await expect(addDates).toHaveCSS('opacity', '1');
 });
 
 test('supplementary fixture: pressing a bar leaves it where it is', async ({ page }) => {
@@ -454,16 +432,6 @@ test('supplementary fixture: a task title opens the task on the first click', as
 	await expect(taskSheet(page)).toBeVisible();
 });
 
-test('supplementary fixture: the dates of a task outside the window bring its bar into view', async ({ page }) => {
-	const roadmap = await openRoadmap(page, new TaskRoadmapFixture());
-	const away = roadmap.locator(`[data-roadmap-away="${laterID}"]`);
-	await expect(away).toHaveText('11/24 – 11/26');
-	await away.click();
-	await expect(shownDays(roadmap).first()).toHaveAttribute('data-roadmap-day', november(22));
-	await expect(roadmap.locator(`[data-roadmap-bar="${laterID}"]`)).toHaveAttribute('aria-pressed', 'true');
-	await expect(taskSheet(page)).not.toBeVisible();
-});
-
 test('supplementary fixture: the date at either end of a cut bar moves to that end', async ({ page }) => {
 	const roadmap = await openRoadmap(page, new TaskRoadmapFixture());
 	const parentRow = roadmapRow(roadmap, parentID);
@@ -496,17 +464,18 @@ test('supplementary fixture: sliding a bar with a finger moves nothing and saves
 	await expect.poll(() => fixture.writes).toEqual([{ taskHint: childID, startsAt: november(12), endsAt: november(15) }]);
 });
 
-test('supplementary fixture: the stored history draws the roadmap first, and bars drag only once the full history arrives', async ({ page }) => {
+test('supplementary fixture: the stored window draws the roadmap first, and bars drag only once the fresh read arrives', async ({ page }) => {
 	const fixture = new TaskRoadmapFixture();
 	await openRoadmap(page, fixture);
-	let releaseList = () => {};
-	fixture.heldList = new Promise(resolve => { releaseList = resolve; });
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('internkim:task-window-snapshots:v1') ?? '')).toContain(`"windowKey":"period:${november(8)}:${november(21)}"`);
+	let releasePeriod = () => {};
+	fixture.heldPeriod = new Promise(resolve => { releasePeriod = resolve; });
 	await page.reload();
-	const roadmap = await showRoadmapTab(page);
+	const roadmap = page.locator('[data-task-roadmap]');
 	await expect(roadmap.locator(`[data-roadmap-bar="${childID}"]`)).toBeVisible();
 	await dragBarByDays(page, roadmap, childID, 3);
-	releaseList();
-	fixture.heldList = null;
+	releasePeriod();
+	fixture.heldPeriod = null;
 	await expect(roadmap.locator(`[data-roadmap-bar="${childID}"]`)).toHaveClass(/cursor-grab/);
 	await dragBarByDays(page, roadmap, childID, 3);
 	await expect.poll(() => fixture.writes).toEqual([{ taskHint: childID, startsAt: november(12), endsAt: november(15) }]);

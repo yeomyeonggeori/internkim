@@ -160,7 +160,7 @@ function taskOf(overrides: Partial<Task>): Task {
 
 function taskSummary(tasks: Task[]): TaskSummary {
 	return {
-		completeness: 'full',
+		window: { kind: 'history' },
 		peopleReady: true,
 		week: {
 			code: '26W23',

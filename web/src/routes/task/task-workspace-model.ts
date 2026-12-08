@@ -2,8 +2,6 @@ import type { TaskDefinitions, TaskMember, TaskSummary, Task } from './task-type
 
 export const ETC_TASK_OPTION_VALUE = '__etc_task_option__';
 
-export type TaskWorkspaceTab = 'tasks' | 'report' | 'definitions' | 'members';
-
 export type TaskFilterState = {
 	searchText: string;
 	statusFilter: string;
@@ -20,10 +18,6 @@ export type TaskOption = {
 };
 
 const taskListStatusOrder = ['requested', 'planned', 'in_progress', 'paused', 'stopped', 'rejected', 'completed'];
-
-export function buildTaskTabs(): TaskWorkspaceTab[] {
-	return ['tasks', 'report', 'definitions', 'members'];
-}
 
 export function defaultParticipantFilterIDs(summary: TaskSummary | null): string[] {
 	const member = currentTaskMember(summary);

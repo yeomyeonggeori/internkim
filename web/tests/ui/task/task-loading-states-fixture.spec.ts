@@ -17,12 +17,12 @@ function gate() {
 
 class LoadingFixture {
 	boardGate = Promise.resolve();
-	historyGate = Promise.resolve();
+	periodGate = Promise.resolve();
 	peopleGate = Promise.resolve();
 	boardStarted = gate();
-	historyStarted = gate();
+	periodStarted = gate();
 	boardFailure = false;
-	historyFailure = false;
+	periodFailure = false;
 	peopleFailure = false;
 	taskCanUpdate = false;
 
@@ -34,11 +34,11 @@ class LoadingFixture {
 			await route.fulfill({ json: { result: { requesterID: memberID, count: 1, people: [{ personID: memberID, name: '이샘플', email: 'member@example.com', isAdmin: true, hireDate: '2026-01-01' }] } } });
 			return;
 		}
-		if (tool === 'task_board_get' || tool === 'task_list') {
-			const history = tool === 'task_list';
-			(history ? this.historyStarted : this.boardStarted).release();
-			await (history ? this.historyGate : this.boardGate);
-			if (history ? this.historyFailure : this.boardFailure) { await route.fulfill({ status: 503, json: { error: 'Task read unavailable' } }); return; }
+		if (tool === 'task_board_get' || tool === 'task_period_list') {
+			const period = tool === 'task_period_list';
+			(period ? this.periodStarted : this.boardStarted).release();
+			await (period ? this.periodGate : this.boardGate);
+			if (period ? this.periodFailure : this.boardFailure) { await route.fulfill({ status: 503, json: { error: 'Task read unavailable' } }); return; }
 			await route.fulfill({ json: { result: {
 				scope: 'all', count: 1,
 				tasks: [{ taskID: '30000000-0000-4000-8000-000000000001', content: taskTitle, status: 'planned', size: 'M', ownerID: memberID, ownerName: '이샘플', participantIDs: [memberID], participantNames: ['이샘플'], createdAt: fixedDate, weekCode: taskWeekOfDate(new Date(fixedDate)).code, canUpdate: this.taskCanUpdate }],
@@ -92,9 +92,8 @@ async function capture(page: Page, scene: string) {
 		window.scrollTo({ top: 0, left: window.scrollX, behavior: 'instant' });
 	});
 	await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-	for (const name of ['업무', '보고', '정의', '구성원']) await expect(page.getByRole('tab', { name, exact: true })).toBeInViewport({ ratio: 1 });
+	for (const name of ['보드', '표', '로드맵', '보고']) await expect(page.getByRole('tab', { name, exact: true })).toBeInViewport({ ratio: 1 });
 	if (scene.startsWith('task-board-') || scene.startsWith('task-list-')) {
-		await expect(page.getByRole('tab', { name: '표', exact: true })).toBeInViewport({ ratio: 1 });
 		const isPhone = (page.viewportSize()?.width ?? 1280) < 640;
 		const weekControl = isPhone ? page.getByLabel('날짜로 주차 이동', { exact: true }) : page.getByRole('button', { name: '이전 주', exact: true });
 		await expect(weekControl).toBeInViewport({ ratio: 1 });
@@ -104,10 +103,10 @@ async function capture(page: Page, scene: string) {
 		expect(animatedSkeletons).toBe(0);
 	}
 	await mkdir(directory, { recursive: true });
-	const chrome = await page.locator('[data-task-active-tab]').evaluate(element => ({ top: element.getBoundingClientRect().top, height: element.getBoundingClientRect().height, scrollTop: document.querySelector('[data-app-shell-scroll]')?.scrollTop ?? 0 }));
+	const chrome = await page.locator('[data-task-results] [role="tablist"]').evaluate(element => ({ top: element.getBoundingClientRect().top, height: element.getBoundingClientRect().height, scrollTop: document.querySelector('[data-app-shell-scroll]')?.scrollTop ?? 0 }));
 	await import('node:fs/promises').then(files => files.writeFile(`${directory}/${scene}-${isBaseline ? 'before' : 'after'}.geometry.json`, JSON.stringify(chrome)));
 	await page.screenshot({ path: `${directory}/${scene}-${isBaseline ? 'before' : 'after'}.png`, animations: 'allow', caret: 'initial' });
-	const capturedChrome = await page.locator('[data-task-active-tab]').evaluate(element => ({ top: element.getBoundingClientRect().top, height: element.getBoundingClientRect().height, scrollTop: document.querySelector('[data-app-shell-scroll]')?.scrollTop ?? 0 }));
+	const capturedChrome = await page.locator('[data-task-results] [role="tablist"]').evaluate(element => ({ top: element.getBoundingClientRect().top, height: element.getBoundingClientRect().height, scrollTop: document.querySelector('[data-app-shell-scroll]')?.scrollTop ?? 0 }));
 	await import('node:fs/promises').then(files => files.writeFile(`${directory}/${scene}-${isBaseline ? 'before' : 'after'}.captured-geometry.json`, JSON.stringify(capturedChrome)));
 	expect(capturedChrome).toEqual(chrome);
 }
@@ -115,13 +114,13 @@ async function capture(page: Page, scene: string) {
 test.use({ locale: 'ko-KR', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
 
 for (const width of everyScreen) {
-	test(`cold board and history list reserve content at ${width}px`, async ({ page }) => {
+	test(`cold board and week table reserve content at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		const fixture = new LoadingFixture();
 		const board = gate();
-		const history = gate();
+		const period = gate();
 		fixture.boardGate = board.promise;
-		fixture.historyGate = history.promise;
+		fixture.periodGate = period.promise;
 		await installFixture(page, fixture);
 		await page.goto('/example-co/task');
 		await fixture.boardStarted.promise;
@@ -130,11 +129,10 @@ for (const width of everyScreen) {
 		board.release();
 		await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 		await page.getByRole('tab', { name: '표', exact: true }).click();
-		await fixture.historyStarted.promise;
-		if (!isBaseline) await expect(page.locator('[data-task-content-skeleton="list"]')).toBeVisible();
-		else await expect(page.getByRole('status').filter({ hasText: '전체 업무 내역을 불러오고 있습니다' })).toBeVisible();
+		await fixture.periodStarted.promise;
+		await expect(page.locator('[data-task-content-skeleton="list"]')).toBeVisible();
 		await capture(page, `task-list-${width}`);
-		history.release();
+		period.release();
 		await expect(page.getByText(taskTitle, { exact: true }).last()).toBeVisible();
 		await expect(page.locator('[data-task-content-skeleton="list"]')).toHaveCount(0);
 		await capture(page, `task-list-loaded-${width}`);
@@ -142,25 +140,22 @@ for (const width of everyScreen) {
 }
 
 for (const width of everyScreen) {
-	for (const pane of [{ name: '보고', variant: 'report' }, { name: '구성원', variant: 'members' }]) {
-		test(`${pane.variant} pending geometry at ${width}px`, async ({ page }) => {
-			await page.setViewportSize({ width, height: 900 });
-			const fixture = new LoadingFixture();
-			const history = gate();
-			fixture.historyGate = history.promise;
-			await installFixture(page, fixture);
-			await page.goto('/example-co/task');
-			await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
-			await page.getByRole('tab', { name: pane.name, exact: true }).click();
-			await fixture.historyStarted.promise;
-			if (!isBaseline) await expect(page.locator(`[data-task-content-skeleton="${pane.variant}"]`)).toBeVisible();
-			else await expect(page.getByRole('status').filter({ hasText: '전체 업무 내역을 불러오고 있습니다' })).toBeVisible();
-			await capture(page, `task-${pane.variant}-${width}`);
-			history.release();
-			await expect(page.getByRole('status').filter({ hasText: '전체 업무 내역을 불러오고 있습니다' })).toHaveCount(0);
-			await capture(page, `task-${pane.variant}-loaded-${width}`);
-		});
-	}
+	test(`report pending geometry at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		const fixture = new LoadingFixture();
+		const period = gate();
+		fixture.periodGate = period.promise;
+		await installFixture(page, fixture);
+		await page.goto('/example-co/task');
+		await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
+		await page.getByRole('tab', { name: '보고', exact: true }).click();
+		await fixture.periodStarted.promise;
+		await expect(page.locator('[data-task-content-skeleton="report"]')).toBeVisible();
+		await capture(page, `task-report-${width}`);
+		period.release();
+		await expect(page.locator('[data-task-content-skeleton="report"]')).toHaveCount(0);
+		await capture(page, `task-report-loaded-${width}`);
+	});
 }
 
 test('initial task failure ends the pending skeleton', async ({ page }) => {
@@ -173,17 +168,17 @@ test('initial task failure ends the pending skeleton', async ({ page }) => {
 	else await expect(page.locator('[data-task-skeleton]')).toBeVisible();
 });
 
-test('history failure shows retry rather than a perpetual content skeleton', async ({ page }) => {
+test('a failed table read says so rather than leaving a perpetual content skeleton', async ({ page }) => {
 	const fixture = new LoadingFixture();
-	fixture.historyFailure = true;
+	fixture.periodFailure = true;
 	await installFixture(page, fixture);
 	await page.goto('/example-co/task');
 	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 	await page.getByRole('tab', { name: '표', exact: true }).click();
-	await expect(page.getByRole('button', { name: '다시 불러오기', exact: true })).toBeVisible();
+	await expect(page.locator('main').filter({ hasText: 'Task read unavailable' }).last()).toBeVisible();
 	await expect(page.locator('[data-task-content-skeleton="list"]')).toHaveCount(0);
-	fixture.historyFailure = false;
-	await page.getByRole('button', { name: '다시 불러오기', exact: true }).click();
+	fixture.periodFailure = false;
+	await page.getByRole('button', { name: '새로고침', exact: true }).click();
 	await expect(page.getByText(taskTitle, { exact: true }).last()).toBeVisible();
 });
 
@@ -213,10 +208,10 @@ test('same-week refresh retains the settled task list', async ({ page }) => {
 	await page.getByRole('tab', { name: '표', exact: true }).click();
 	await expect(page.getByText(taskTitle, { exact: true }).last()).toBeVisible();
 	const pending = gate();
-	fixture.historyGate = pending.promise;
-	fixture.historyStarted = gate();
+	fixture.periodGate = pending.promise;
+	fixture.periodStarted = gate();
 	await page.getByRole('button', { name: '새로고침', exact: true }).click();
-	await fixture.historyStarted.promise;
+	await fixture.periodStarted.promise;
 	await expect(page.getByText(taskTitle, { exact: true }).last()).toBeVisible();
 	await expect(page.locator('[data-task-content-skeleton="list"]')).toHaveCount(0);
 	pending.release();

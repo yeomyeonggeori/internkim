@@ -100,7 +100,7 @@ class TasksController {
 			this.summary = this.fallbackOptimistic.setBase(input.summary, { clearSettled: true, readGeneration: taskSnapshotGeneration() });
 		}
 		if (!this.summary) this.editor.closeEditor();
-		this.relationshipsReady = input.relationshipsReady ?? this.summary?.completeness === 'full';
+		this.relationshipsReady = input.relationshipsReady ?? false;
 		this.text = input.text;
 		this.loadTask = input.loadTask;
 		this.setPageErrorMessage = input.setPageErrorMessage;
@@ -196,7 +196,7 @@ class TasksController {
 	};
 
 	setTaskParents = (taskIDs: string[], parentTaskID: string): Promise<boolean> =>
-		!isOptimisticTaskID(parentTaskID) && !taskIDs.some(isOptimisticTaskID) && this.relationshipsReady && this.summary?.completeness === 'full'
+		!isOptimisticTaskID(parentTaskID) && !taskIDs.some(isOptimisticTaskID) && this.relationshipsReady
 			? this.relationships.setParents(taskIDs, parentTaskID)
 			: Promise.resolve(false);
 

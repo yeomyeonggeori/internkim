@@ -53,7 +53,7 @@ describe('task board save', () => {
 
 		expect(result).toBe('saved_with_reload_error');
 		expect(written).toEqual([{ name: 'task_update', input: { taskHint: 'requested', status: 'in_progress' } }]);
-		expect(loadOptions).toEqual([{ preserveActiveTabOnError: true }]);
+		expect(loadOptions).toEqual([undefined]);
 		expect(messages).toEqual(['업무 데이터를 불러오지 못했습니다.']);
 	});
 });

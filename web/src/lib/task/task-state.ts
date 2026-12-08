@@ -8,10 +8,10 @@ import { centralStatusFromWord, centralStatusWord, centralTaskStatusOptions } fr
 import {
 	addTask,
 	deleteTask,
-	everyTaskOfTheCompany,
 	linkTaskChildren,
 	readTask,
 	readTaskRelationship,
+	readTaskWindow,
 	setTaskLabels,
 	setTaskParent,
 	updateTask,
@@ -28,6 +28,7 @@ import {
 } from '$lib/task/task-scores';
 import { taskDefinitionsOf, taskVocabularyOfDefinitions } from '$lib/task/task-vocabulary';
 import { taskWeekForCode, taskWeekOfDate } from '$lib/task/task-week-code';
+import { taskWindowKey, windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-window';
 import type {
 	TaskDefinitions,
 	TaskMember,
@@ -42,7 +43,7 @@ export const taskStatusOptions = centralTaskStatusOptions;
 
 const untitledTask = '(제목 없음)';
 
-type ListedTasks = Awaited<ReturnType<typeof everyTaskOfTheCompany>>;
+type ListedTasks = Awaited<ReturnType<typeof readTaskWindow>>;
 type TaskViewer = { memberID: string; email: string; name: string; isAdmin: boolean };
 const beingRead = new Map<string, { scope: string; generation: number; listed: Promise<ListedTasks>; value: Promise<TaskState> }>();
 
@@ -50,30 +51,39 @@ export function forgetTaskStateRead(scope: string): void {
 	for (const [key, reading] of beingRead) if (reading.scope === scope) beingRead.delete(key);
 }
 
-export function taskState(scope?: string, boardWeek?: string): Promise<TaskState> {
+export function taskState(scope?: string, window: TaskWindow = { kind: 'history' }): Promise<TaskState> {
 	if (scope === undefined) {
-		return supabaseMember().then((member) => taskState(taskAccountScope(member, projectURL()), boardWeek));
+		return supabaseMember().then((member) => taskState(taskAccountScope(member, projectURL()), window));
 	}
-	return taskReadFor(scope, boardWeek).value;
+	return taskReadFor(scope, window).value;
 }
 
-export function taskBoardState(scope: string, viewer: TaskViewer, boardWeek?: string): Promise<TaskState> {
-	return taskReadFor(scope, boardWeek).listed.then(listed => taskBoardStateOf(listed, viewer, boardWeek));
+export function taskStatePreview(scope: string, viewer: TaskViewer, window: TaskWindow): Promise<TaskState> {
+	return taskReadFor(scope, window).listed.then(listed => taskStatePreviewOf(listed, viewer, window));
 }
 
-export function taskBoardStateOf(listed: ListedTasks, viewer: TaskViewer, boardWeek?: string): TaskState {
+export function taskStatePreviewOf(listed: ListedTasks, viewer: TaskViewer, window: TaskWindow): TaskState {
 	return stateOfListedTasks(listed, [{
 		personID: viewer.memberID, email: viewer.email, name: viewer.name, isAdmin: viewer.isAdmin
-	}], viewer.memberID, boardWeek, viewer);
+	}], viewer.memberID, window, viewer);
 }
 
-function taskReadFor(scope: string, boardWeek?: string) {
+export async function taskHistory(): Promise<Task[]> {
+	const listed = await readTaskWindow({ kind: 'history' });
+	return listed.tasks.map(taskOf);
+}
+
+export async function taskByID(taskID: string): Promise<Task> {
+	return taskOf(await readTask(taskID));
+}
+
+function taskReadFor(scope: string, window: TaskWindow) {
 	const generation = taskSnapshotGeneration();
-	const key = JSON.stringify([scope, boardWeek ?? 'full']);
+	const key = JSON.stringify([scope, taskWindowKey(window)]);
 	const current = beingRead.get(key);
 	if (current?.generation === generation) return current;
-	const listed = everyTaskOfTheCompany(boardWeek);
-	const reading = { scope, generation, listed, value: readTaskState(listed, boardWeek) };
+	const listed = readTaskWindow(window);
+	const reading = { scope, generation, listed, value: readTaskState(listed, window) };
 	beingRead.set(key, reading);
 	void reading.value.catch(() => undefined).finally(() => {
 		if (beingRead.get(key) === reading) beingRead.delete(key);
@@ -81,22 +91,22 @@ function taskReadFor(scope: string, boardWeek?: string) {
 	return reading;
 }
 
-async function readTaskState(listedTasks: Promise<ListedTasks>, boardWeek?: string): Promise<TaskState> {
+async function readTaskState(listedTasks: Promise<ListedTasks>, window: TaskWindow): Promise<TaskState> {
 	const [listed, directory] = await Promise.all([listedTasks, companyDirectory()]);
-	return stateOfListedTasks(listed, directory.people, directory.requesterID, boardWeek);
+	return stateOfListedTasks(listed, directory.people, directory.requesterID, window);
 }
 
-function stateOfListedTasks(listed: ListedTasks, people: RecordPerson[], requesterID: string, boardWeek?: string, viewer?: TaskViewer): TaskState {
+function stateOfListedTasks(listed: ListedTasks, people: RecordPerson[], requesterID: string, window: TaskWindow, viewer?: TaskViewer): TaskState {
 	const tasks = sortedByEnd(listed.tasks.map(taskOf));
 	const memberIDs = people.map((person) => person.personID);
 	const tallies = memberTaskTallies(tasks, memberIDs);
-	const standingMetrics = boardWeek ? {} : standingMetricsOf(memberScoreDetails(tasks, memberIDs, startOfISOWeek(new Date())), tallies);
+	const standingMetrics = !windowCarriesStandingScores(window) ? {} : standingMetricsOf(memberScoreDetails(tasks, memberIDs, startOfISOWeek(new Date())), tallies);
 	const me = people.find((person) => person.personID === requesterID);
 
 	return {
-		completeness: boardWeek ? 'board' : 'full',
+		window,
 		peopleReady: viewer === undefined,
-		...(boardWeek ? { boardWeek, childProgressByParent: Object.fromEntries((listed.childProgress ?? []).map(({ parentTaskID, ...progress }) => [parentTaskID, progress])) } : {}),
+		...(listed.childProgress ? { childProgressByParent: Object.fromEntries(listed.childProgress.map(({ parentTaskID, ...progress }) => [parentTaskID, progress])) } : {}),
 		currentWeek: taskWeekOfDate(new Date()),
 		members: people.map((person) => memberOf(person, tallies[person.personID])),
 		tasks,

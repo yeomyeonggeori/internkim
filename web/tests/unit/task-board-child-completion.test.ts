@@ -84,7 +84,7 @@ async function boardShowing(summary: TaskSummary): Promise<TaskBoardController> 
 
 function boardSummary(progress: { completed: number; total: number }): TaskSummary {
 	return {
-		completeness: 'board',
+		window: { kind: 'board', weekStartISO: '2026-06-01' },
 		peopleReady: true,
 		childProgressByParent: { parent: { ...progress, percent: Math.round((100 * progress.completed) / progress.total) } },
 		week: { code: '26W45', startISO: '2026-11-02', endISO: '2026-11-08', previous: '26W44', next: '26W46', isCurrent: true },

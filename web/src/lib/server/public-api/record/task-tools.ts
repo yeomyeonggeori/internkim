@@ -5,6 +5,7 @@ import {
 	WorkspaceTaskSize,
 	WorkspaceTaskStatus,
 	type TaskBoardInput,
+	type TaskPeriodInput,
 	type TaskLabelVocabulary,
 	type TaskListInput,
 	type TaskVocabularySetInput
@@ -25,7 +26,7 @@ import { ownerNamedBy, whoseRecords } from './whose';
 import { labelsOfVocabulary, type CompanyLabels } from './labels';
 import { taskPage, type TaskSearch } from './task-page';
 import { taskChangeOf, type TaskChangeAnnouncer } from './task-change';
-import { lastDayBetween, relatedTaskCards, taskBoardDatePredicate, taskBoardWindow, taskChildProgressForBoard, type TaskBoardWindow, type TaskCardRow } from './task-board';
+import { lastDayBetween, relatedTaskCards, taskBoardDatePredicate, taskPeriodDatePredicate, taskBoardWindow, taskChildProgressForBoard, type TaskCardRow } from './task-board';
 import { Refusal, InputRefused, RecordAlreadyHolds, ServiceUnanswered, refusalOfPostgresError, type PostgresError } from '../refusal';
 
 type TaskWritten = {
@@ -449,10 +450,19 @@ export async function taskList(context: RecordContext, input: TaskListInput) {
 
 export async function taskBoard(context: RecordContext, input: TaskBoardInput) {
 	const { boardWeek, ...filters } = input;
-	return readTaskList(context, filters, taskBoardWindow(boardWeek, context.timeZone, context.now));
+	const board = taskBoardWindow(boardWeek, context.timeZone, context.now);
+	return readTaskList(context, filters, { toolName: 'task_board_get', dates: taskBoardDatePredicate(board), answered: { boardWeek: board.week } });
 }
 
-async function readTaskList(context: RecordContext, input: TaskListInput, board: TaskBoardWindow | undefined) {
+export async function taskPeriod(context: RecordContext, input: TaskPeriodInput) {
+	const { fromDate, toDate, ...filters } = input;
+	const [firstDay, lastDay] = fromDate <= toDate ? [fromDate, toDate] : [toDate, fromDate];
+	return readTaskList(context, filters, { toolName: 'task_period_list', dates: taskPeriodDatePredicate(context.timeZone, firstDay, lastDay), answered: {} });
+}
+
+type TaskListWindow = { toolName: string; dates: string; answered: Record<string, string> };
+
+async function readTaskList(context: RecordContext, input: TaskListInput, window: TaskListWindow | undefined) {
 	const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);
 	const deal = input.opportunityHint ? await opportunityOfCRMHint(context, input.opportunityHint) : null;
 	const organization = input.organizationHint
@@ -468,20 +478,20 @@ async function readTaskList(context: RecordContext, input: TaskListInput, board:
 		status: input.status,
 		organizationID: organization?.id,
 		opportunityID: deal?.id,
-		dates: board ? taskBoardDatePredicate(board) : everyWeek ? undefined : weekDatesPredicate(context, weekFrom, weekTo),
+		dates: window ? window.dates : everyWeek ? undefined : weekDatesPredicate(context, weekFrom, weekTo),
 		search: taskSearchOf(context, input.query),
-		carriesLinks: !board
-	}, input, board ? 'task_board_get' : 'task_list');
+		carriesLinks: !window
+	}, input, window?.toolName ?? 'task_list');
 	const people = peopleByID(context);
 	return {
-		...(board ? {
-			boardWeek: board.week,
+		...(window ? {
+			...window.answered,
 			childProgress: Object.entries(await taskChildProgressForBoard(context.caller, page.items.map(row => row.id)))
 				.map(([parentTaskID, progress]) => ({ parentTaskID, ...progress }))
 		} : {}),
 		scope: whose.everyone ? 'everyone' : 'person',
 		ownerID: ownerNamedBy(whose),
-		...(!board ? { weekFrom, weekTo } : {}),
+		...(!window ? { weekFrom, weekTo } : {}),
 		statusFilter: input.status ?? '',
 		count: page.items.length,
 		totalCount: page.totalCount,

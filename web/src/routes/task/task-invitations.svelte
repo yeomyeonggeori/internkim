@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { z } from 'zod';
+	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Empty from '$lib/components/ui/empty';
@@ -15,12 +16,11 @@
 	import { taskInvitationListResultSchema } from '$lib/task-invitation/invitations';
 
 	type Invitation = z.infer<typeof taskInvitationListResultSchema>['invitations'][number];
-	type Props = { businesses: string[]; businessColor: (business: string) => string };
+	type Props = { businesses: string[]; businessColor: (business: string) => string; isOpen?: boolean };
 
-	let { businesses, businessColor }: Props = $props();
+	let { businesses, businessColor, isOpen = $bindable(false) }: Props = $props();
 	const text = createPageText(taskInvitationText);
 	const fieldID = $props.id();
-	let isOpen = $state(false);
 	let isBusy = $state(false);
 	let email = $state('');
 	let chosenBusinesses = $state<string[]>([]);
@@ -48,10 +48,9 @@
 		}
 	}
 
-	function open() {
-		isOpen = true;
-		void act(refresh);
-	}
+	$effect(() => {
+		if (isOpen) untrack(() => { void act(refresh); });
+	});
 
 	function invite(recipient: string, invited: string[]) {
 		return act(async () => {
@@ -83,7 +82,6 @@
 	}
 </script>
 
-<Button size="sm" variant="outline" onclick={open}>{text.open}</Button>
 <Dialog.Root bind:open={isOpen}>
 	<Dialog.Content class="max-h-[85vh] overflow-auto sm:max-w-xl">
 		<Dialog.Header>

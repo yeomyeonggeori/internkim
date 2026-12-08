@@ -1,7 +1,6 @@
 import type { TaskReportSnapshot } from './report/task-report-data';
 import type { TaskChildProgress } from './task-relationships';
-
-export type TaskCompleteness = 'board' | 'full';
+import type { TaskWindow } from '$lib/task/task-window';
 
 export type TaskWeek = {
 	code: string;
@@ -92,9 +91,8 @@ export type TaskDefinitions = {
 };
 
 export type TaskSummary = {
-	completeness: TaskCompleteness;
+	window: TaskWindow;
 	peopleReady: boolean;
-	boardWeek?: string;
 	childProgressByParent?: Record<string, TaskChildProgress>;
 	week: TaskWeek;
 	currentWeek?: TaskWeek;
@@ -119,9 +117,8 @@ export type TaskWeeklySummary = {
 };
 
 export type TaskState = {
-	completeness: TaskCompleteness;
+	window: TaskWindow;
 	peopleReady: boolean;
-	boardWeek?: string;
 	childProgressByParent?: Record<string, TaskChildProgress>;
 	currentWeek?: TaskWeek;
 	members: TaskMember[];

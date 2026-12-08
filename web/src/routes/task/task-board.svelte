@@ -164,7 +164,7 @@
 					</header>
 
 					<div
-						class={cn('min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 max-sm:overflow-visible', column.tasks.length === 0 && 'max-sm:hidden')}
+						class={cn('relative min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 max-sm:overflow-visible', column.tasks.length === 0 && 'max-sm:hidden')}
 						role="list"
 						aria-label={statusLabel(column.status)}
 						ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
