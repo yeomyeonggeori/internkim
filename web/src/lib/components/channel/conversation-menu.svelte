@@ -9,6 +9,7 @@
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PinIcon from '@lucide/svelte/icons/pin';
 	import PinOffIcon from '@lucide/svelte/icons/pin-off';
 	import { mergeProps } from 'bits-ui';
@@ -32,6 +33,8 @@
 		onSwitchPinned?: () => void;
 		exportLabel?: string;
 		onExport?: () => void;
+		renameLabel?: string;
+		onRename?: () => void;
 		leaveLabel?: string;
 		onLeave?: () => void;
 		archiveLabel?: string;
@@ -55,6 +58,8 @@
 		onSwitchPinned,
 		exportLabel = '',
 		onExport,
+		renameLabel = '',
+		onRename,
 		leaveLabel = '',
 		onLeave,
 		archiveLabel = '',
@@ -95,6 +100,11 @@
 {#snippet exportConversationLabel()}
 	<FileDownIcon />
 	<span>{exportLabel}</span>
+{/snippet}
+
+{#snippet renameConversationLabel()}
+	<PencilIcon />
+	<span>{renameLabel}</span>
 {/snippet}
 
 {#snippet leaveConversationLabel()}
@@ -149,6 +159,11 @@
 									{@render exportConversationLabel()}
 								</DropdownMenu.Item>
 							{/if}
+							{#if onRename}
+								<DropdownMenu.Item onSelect={onRename}>
+									{@render renameConversationLabel()}
+								</DropdownMenu.Item>
+							{/if}
 							{#if onLeave}
 								<DropdownMenu.Item onSelect={onLeave}>
 									{@render leaveConversationLabel()}
@@ -182,6 +197,11 @@
 		{#if onExport}
 			<ContextMenu.Item onSelect={onExport}>
 				{@render exportConversationLabel()}
+			</ContextMenu.Item>
+		{/if}
+		{#if onRename}
+			<ContextMenu.Item onSelect={onRename}>
+				{@render renameConversationLabel()}
 			</ContextMenu.Item>
 		{/if}
 		{#if onLeave}

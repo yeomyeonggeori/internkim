@@ -26,6 +26,7 @@
 	import type { ConversationSearchMatch } from '$lib/messenger/channel-over-bridge';
 	import MessengerLeaveChannelDialog from './messenger-leave-channel-dialog.svelte';
 	import MessengerArchiveChannelDialog from './messenger-archive-channel-dialog.svelte';
+	import MessengerRenameChannelDialog from './messenger-rename-channel-dialog.svelte';
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
 	import MessengerNewChannelDialog from './messenger-new-channel-dialog.svelte';
 	import MessengerPersonProfile from './messenger-person-profile.svelte';
@@ -191,6 +192,13 @@
 	function archiveChannel(channel: ChannelSummary) {
 		archivingChannel = channel;
 		isArchiveOpen = true;
+	}
+	let isRenameOpen = $state(false);
+	let renamingChannel = $state<ChannelSummary | null>(null);
+
+	function renameChannel(channel: ChannelSummary) {
+		renamingChannel = channel;
+		isRenameOpen = true;
 	}
 	let areChannelMembersExpanded = $state(false);
 	const canManageChannels = isSupabaseConfigured();
@@ -722,6 +730,7 @@
 			{exportConversation}
 			{leaveChannel}
 			{archiveChannel}
+			{renameChannel}
 			hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
 			openNewDirectMessage={openNewDirectMessageFromSheet}
 			openNewChannel={canManageChannels ? openNewChannel : undefined}
@@ -756,6 +765,7 @@
 				{exportConversation}
 				{leaveChannel}
 				{archiveChannel}
+				{renameChannel}
 				hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
 				{openNewDirectMessage}
 				openNewChannel={canManageChannels ? openNewChannel : undefined}
@@ -889,6 +899,11 @@
 <MessengerLeaveChannelDialog bind:open={isLeaveOpen} channel={leavingChannel} onLeft={leftChannel} />
 
 <MessengerArchiveChannelDialog bind:open={isArchiveOpen} channel={archivingChannel} onArchived={leftChannel} />
+<MessengerRenameChannelDialog
+	bind:open={isRenameOpen}
+	channel={renamingChannel}
+	onRenamed={() => refreshConversations('the channel list did not refresh after renaming a channel')}
+/>
 
 <MessengerPersonProfile bind:open={isPersonProfileOpen} person={profilePerson} onMessage={messagePerson} />
 

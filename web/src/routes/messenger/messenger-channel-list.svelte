@@ -26,6 +26,7 @@
 	import { avatarPresenceOf } from '$lib/messenger/member-presence.svelte';
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
 	import { pinnedChannelsOf } from './channel-order';
+	import { canChangeChannel } from './channel-change';
 	import { noticeWhenChannelOrderFails } from './channel-order-notice';
 	import type { ChannelOrderState } from './channel-order-state.svelte';
 	import { ChannelListReorder, type ChannelListSection } from './channel-list-reorder.svelte';
@@ -48,6 +49,7 @@
 		exportConversation,
 		leaveChannel,
 		archiveChannel,
+		renameChannel,
 		hideDirectMessage,
 		openNewDirectMessage,
 		openNewChannel,
@@ -70,6 +72,7 @@
 		exportConversation: (conversation: ChannelSummary) => void;
 		leaveChannel: (channel: ChannelSummary) => void;
 		archiveChannel: (channel: ChannelSummary) => void;
+		renameChannel: (channel: ChannelSummary) => void;
 		hideDirectMessage?: (conversation: ChannelSummary) => void;
 		openNewDirectMessage: () => void;
 		openNewChannel?: () => void;
@@ -133,6 +136,8 @@
 		pinLabel={text.pinChannel}
 		unpinLabel={text.unpinChannel}
 		onSwitchPinned={() => switchPinned(channel)}
+		renameLabel={text.renameChannel}
+		onRename={canChangeChannel(channel.myRole, Boolean(circleChannels.circleNameOf(channel.id))) ? () => renameChannel(channel) : undefined}
 		leaveLabel={text.leaveChannel}
 		onLeave={circleChannels.circleNameOf(channel.id) ? undefined : () => leaveChannel(channel)}
 		archiveLabel={text.archiveChannel}

@@ -15,8 +15,11 @@
 	import type { ChannelSummary } from '$lib/components/channel/channel-api';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
+	import { canChangeChannel } from './channel-change';
 	import MessengerChannelMembersSection from './messenger-channel-members-section.svelte';
+	import MessengerChannelNameEditor from './messenger-channel-name-editor.svelte';
 	import MessengerChannelOwnersSection from './messenger-channel-owners-section.svelte';
+	import MessengerChannelVisibilityRow from './messenger-channel-visibility-row.svelte';
 
 	let {
 		open = $bindable(false),
@@ -45,6 +48,7 @@
 	const members = $derived(channel.members ?? []);
 	const amOwner = $derived(channel.myRole === 'owner');
 	const keepingCircleName = $derived(circleChannels.circleNameOf(channel.id));
+	const canChange = $derived(canChangeChannel(channel.myRole, Boolean(keepingCircleName)));
 
 	$effect(() => {
 		if (!open) ownersExpanded = false;
@@ -67,7 +71,7 @@
 						{#if channel.isPrivate}<LockIcon class="size-7" />{:else}<HashIcon class="size-7" />{/if}
 					</Avatar.Fallback>
 				</Avatar.Root>
-				<p class="text-lg font-semibold break-all">{channel.name}</p>
+				<MessengerChannelNameEditor channelID={channel.id} name={channel.name} canEdit={canChange} onChanged={onMembersChanged} />
 				{#if channel.description}
 					<p class="text-muted-foreground text-sm break-words whitespace-pre-line">{channel.description}</p>
 				{/if}
@@ -76,14 +80,12 @@
 			<div class="grid gap-2 px-4 pb-6">
 				<p class="text-muted-foreground px-2 text-xs font-medium">{text.channelDetailsSection}</p>
 				<div class="rounded-lg border">
-					<Item.Root>
-						<Item.Content>
-							<Item.Title>{text.channelVisibility}</Item.Title>
-						</Item.Content>
-						<Item.Actions class={valueRowClass}>
-							{channel.isPrivate ? text.channelPrivate : text.channelPublic}
-						</Item.Actions>
-					</Item.Root>
+					<MessengerChannelVisibilityRow
+						channelID={channel.id}
+						isPrivate={channel.isPrivate ?? false}
+						canChange={canChange}
+						onChanged={onMembersChanged}
+					/>
 					<Separator />
 					<MessengerChannelOwnersSection
 						bind:expanded={ownersExpanded}

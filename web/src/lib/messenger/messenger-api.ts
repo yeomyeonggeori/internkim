@@ -311,6 +311,15 @@ export async function removeChannelMember(channelID: string, externalID: string)
 	await ask('person.channel.member.remove', { conversationID: channelID, externalID });
 }
 
+export type ChannelChange = {
+	name?: string;
+	visibility?: NewChannel['visibility'];
+};
+
+export async function changeChannel(channelID: string, change: ChannelChange): Promise<{ name?: string }> {
+	return await ask<{ name?: string }>('person.channel.change', { conversationID: channelID, ...change });
+}
+
 export async function archiveChannel(channelID: string): Promise<void> {
 	await ask('person.channel.archive', { conversationID: channelID });
 }

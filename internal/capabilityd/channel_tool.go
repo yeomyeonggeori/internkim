@@ -14,6 +14,7 @@ const (
 	channelAddToolName          = "channel_add"
 	channelJoinToolName         = "channel_join"
 	channelLeaveToolName        = "channel_leave"
+	channelUpdateToolName       = "channel_update"
 	channelDeleteToolName       = "channel_delete"
 	channelMemberAddToolName    = "channel_member_add"
 	channelMemberDeleteToolName = "channel_member_delete"
@@ -123,6 +124,8 @@ func (service Service) changeChannel(ctx context.Context, request capabilities.T
 		}
 		result.NotAddedPeople = peopleWithPubkeys(members, added.UninvitedExternalIDs)
 		return platformToolSuccessResponse(request.ToolName, status, result)
+	case channelUpdateToolName:
+		return service.updateChannel(ctx, request, requesterPubkeyHex, capability, result, fields, input)
 	case channelMemberDeleteToolName, channelOwnerAddToolName, channelOwnerUpdateToolName:
 		member, response, isRefused := service.messengerPersonNamed(ctx, request, input.PersonHint)
 		if isRefused {
@@ -136,12 +139,33 @@ func (service Service) changeChannel(ctx context.Context, request capabilities.T
 	return platformToolSuccessResponse(request.ToolName, status, result)
 }
 
+func (service Service) updateChannel(ctx context.Context, request capabilities.ToolInvokeRequest, requesterPubkeyHex string, capability string, result channelToolResult, fields map[string]any, input channelToolInput) (capabilities.ToolInvokeResponse, error) {
+	if input.Name != "" {
+		fields["name"] = input.Name
+	}
+	if input.Visibility != "" {
+		fields["visibility"] = input.Visibility
+	}
+	var changed struct {
+		Name string `json:"name"`
+	}
+	if errorValue := service.askChatdAsTheRequester(ctx, capability, requesterPubkeyHex, fields, &changed); errorValue != nil {
+		return channelChangeRefusedResponse(request.ToolName, errorValue), nil
+	}
+	if changed.Name != "" {
+		result.ChannelName = changed.Name
+	}
+	return platformToolSuccessResponse(request.ToolName, "updated", result)
+}
+
 func channelCapabilityFor(toolName string) (string, string) {
 	switch toolName {
 	case channelJoinToolName:
 		return "requester.channel.join", "joined"
 	case channelLeaveToolName:
 		return "requester.channel.leave", "left"
+	case channelUpdateToolName:
+		return "requester.channel.change", "updated"
 	case channelDeleteToolName:
 		return "requester.channel.delete", "deleted"
 	case channelMemberAddToolName:
@@ -277,6 +301,7 @@ func decodeChannelToolInput(document json.RawMessage) (channelToolInput, error) 
 	input.ChannelHint = strings.TrimSpace(input.ChannelHint)
 	input.Name = strings.TrimSpace(input.Name)
 	input.Description = strings.TrimSpace(input.Description)
+	input.Visibility = strings.TrimSpace(input.Visibility)
 	input.PersonHint = strings.TrimSpace(input.PersonHint)
 	input.PersonHints = uniqueTrimmedPlatformMessageHints(input.PersonHints)
 	return input, nil

@@ -62,6 +62,32 @@ func TestARemovalIsAskedOfChatdAsTheRequesterAgainstTheResolvedChannel(t *testin
 	}
 }
 
+func TestAChannelUpdateAsksChatdForOnlyTheFieldsNamedAndReportsTheNameItKept(t *testing.T) {
+	chatd := answeringPerCall(answeringChannelsAsTheRequester)
+
+	answered, errorValue := channelService(t, chatd).invokeChannelTool(context.Background(),
+		channelToolCall(channelUpdateToolName, `{"channelHint":"전사-공지","visibility":"private"}`))
+
+	if errorValue != nil || answered.IsError {
+		t.Fatalf("expected the change to be carried, got %+v %v", answered, errorValue)
+	}
+	changes := askedOf(chatd, "requester.channel.change")
+	if len(changes) != 1 {
+		t.Fatalf("expected one change asked of chatd, got %+v", chatd.asked)
+	}
+	var body map[string]any
+	_ = json.Unmarshal([]byte(changes[0].Body), &body)
+	if body["conversationID"] != "channel-1" || body["visibility"] != "private" || body["requesterPubkeyHex"] != requesterPubkeyHex {
+		t.Fatalf("expected the resolved channel, the visibility and the requester's key, got %s", changes[0].Body)
+	}
+	if _, isNamed := body["name"]; isNamed {
+		t.Fatalf("a change that names no new name must not send one, got %s", changes[0].Body)
+	}
+	if !strings.Contains(string(answered.Result), `"channelName":"전사-안내"`) {
+		t.Fatalf("expected the name chatd kept, got %s", answered.Result)
+	}
+}
+
 func TestAChannelChangeChatdRefusesIsAFailureCarryingItsReason(t *testing.T) {
 	chatd := answeringPerCall(func(request *http.Request) (int, string) {
 		if strings.HasSuffix(request.URL.Path, "/requester.channel.delete") {
