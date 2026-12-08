@@ -256,6 +256,18 @@ test('choosing a channel tag inside an inbox entry opens that channel', async ({
 	await expect(conversationHeader(page)).toBeVisible();
 });
 
+test('a medium window collapses the channel sidebar while the inbox is open so the conversation stays readable', async ({ page }) => {
+	await openMessenger(page, 800);
+	await expect(inboxPanel(page)).toBeVisible();
+	await expect(conversationHeader(page)).toBeVisible();
+
+	const headerBox = await conversationHeader(page).locator('xpath=ancestor::header').boundingBox();
+	expect(headerBox?.width ?? 0).toBeGreaterThanOrEqual(350);
+
+	await inboxPanel(page).getByRole('button', { name: '채널 목록 열기' }).click();
+	await expect(page.locator('[data-slot="sheet-content"]').getByRole('button', { name: '광장', exact: true })).toBeVisible();
+});
+
 test('a tapped message notification leaves the open inbox for its conversation', async ({ page }) => {
 	await openMessenger(page, 1280);
 	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveCount(3);

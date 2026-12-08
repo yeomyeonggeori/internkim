@@ -131,7 +131,7 @@
 		isChannelSheetOpen = false;
 		pendingEmptyInboxToast = !inbox.hasLoaded;
 		isInboxOpen = true;
-		if (!isMobile.current && hasLoadedConversations && inbox.entries.length > 0) {
+		if (!isSinglePane && hasLoadedConversations && inbox.entries.length > 0) {
 			const current = chosenInboxEntryID ? inbox.entries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
 			const next = current ?? inbox.shown[0] ?? inbox.entries[0];
 			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
@@ -151,7 +151,7 @@
 	async function chooseInboxEntry(entry: InboxEntry) {
 		const sequence = ++inboxRevealSequence;
 		chosenInboxEntryID = entry.id;
-		if (isMobile.current) isInboxOpen = false;
+		if (isSinglePane) isInboxOpen = false;
 		inbox.markRead(entry).catch((failure: unknown) => console.warn('the messenger did not record this thread as read', failure));
 		if (activeID !== entry.conversationID) selectChannel(entry.conversationID);
 		if (conversations.some((conversation) => conversation.id === entry.conversationID && conversation.isHidden === true)) {
@@ -161,7 +161,7 @@
 		try {
 			await tick();
 			if (sequence !== inboxRevealSequence) return;
-			await channelView?.revealMessage(entry.id, inboxThreadRootOf(entry, conversationOf(entry.conversationID), !isMobile.current));
+			await channelView?.revealMessage(entry.id, inboxThreadRootOf(entry, conversationOf(entry.conversationID), !isSinglePane));
 		} finally {
 			revealsUnderway -= 1;
 		}
@@ -249,12 +249,19 @@
 	});
 
 	const isMobile = new IsMobile();
+	const singlePaneContainerWidth = 640;
+	const threePaneContainerWidth = 960;
+	let messengerWidth = $state(0);
+	const isSinglePane = $derived(messengerWidth > 0 ? messengerWidth < singlePaneContainerWidth : isMobile.current);
+	const isChannelSidebarCollapsed = $derived(
+		isSinglePane || (isInboxOpen && messengerWidth > 0 && messengerWidth < threePaneContainerWidth)
+	);
 	let isThreadOpen = $state(false);
-	const isThreadOpenOnPhone = $derived(isMobile.current && isThreadOpen);
-	const isChannelCoveredByInbox = $derived(isInboxOpen && (isMobile.current || chosenInboxEntryID === undefined));
+	const isThreadOpenOnPhone = $derived(isSinglePane && isThreadOpen);
+	const isChannelCoveredByInbox = $derived(isInboxOpen && (isSinglePane || chosenInboxEntryID === undefined));
 
 	$effect(() => {
-		if (isMobile.current) return;
+		if (isChannelSidebarCollapsed) return;
 		isChannelSheetOpen = false;
 	});
 
@@ -270,7 +277,7 @@
 			return;
 		}
 		pendingEmptyInboxToast = false;
-		if (isMobile.current || !hasLoadedConversations) return;
+		if (isSinglePane || !hasLoadedConversations) return;
 		if (chosenInboxEntryID !== undefined && inbox.entries.some((entry) => entry.id === chosenInboxEntryID)) return;
 		const newest = inbox.shown[0] ?? inbox.entries[0];
 		if (newest) void chooseInboxEntry(newest);
@@ -738,13 +745,15 @@
 
 
 {#snippet channelListTrigger()}
-	<Sheet.Trigger>
-		{#snippet child({ props })}
-			<Button {...props} variant="ghost" size="icon-sm" class="shrink-0 sm:hidden" aria-label={text.openChannelList}>
-				<PanelLeftIcon />
-			</Button>
-		{/snippet}
-	</Sheet.Trigger>
+	{#if isChannelSidebarCollapsed}
+		<Sheet.Trigger>
+			{#snippet child({ props })}
+				<Button {...props} variant="ghost" size="icon-sm" class="shrink-0" aria-label={text.openChannelList}>
+					<PanelLeftIcon />
+				</Button>
+			{/snippet}
+		</Sheet.Trigger>
+	{/if}
 {/snippet}
 
 <Sheet.Root bind:open={isChannelSheetOpen}>
@@ -778,7 +787,7 @@
 		/>
 	</Sheet.Content>
 
-	<div class="flex min-h-0 w-full flex-1 flex-col">
+	<div bind:clientWidth={messengerWidth} class="@container/messenger flex min-h-0 w-full flex-1 flex-col">
 		{#if isCompanyComputerOffline}
 			<MessengerOfflineBanner
 				isShowingSavedConversations={hasLoadedConversations}
@@ -788,7 +797,7 @@
 		{/if}
 		<div class="flex min-h-0 w-full flex-1 flex-row overflow-hidden">
 			<MessengerChannelList
-				class="border-r max-sm:hidden"
+				class={isChannelSidebarCollapsed ? 'hidden' : 'border-r'}
 				isLoading={isLoadingConversations && !hasLoadedConversations}
 				error={conversationError}
 				retry={() => refreshConversations('the channel list did not refresh')}
@@ -812,8 +821,11 @@
 			/>
 			{#if isInboxOpen}
 				<div
-					class="flex min-h-0 w-80 shrink-0 flex-col border-r max-sm:w-full max-sm:border-r-0"
-					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isMobile.current })}
+					class={[
+						'flex min-h-0 shrink-0 flex-col border-r',
+						isSinglePane ? 'w-full border-r-0' : 'w-72 @[720px]/messenger:w-80'
+					]}
+					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isChannelSidebarCollapsed })}
 				>
 					<MessengerInbox
 						class="min-h-0 flex-1"
@@ -831,7 +843,7 @@
 				</div>
 			{/if}
 			{#if isInboxOpen && chosenInboxEntryID === undefined}
-				<div class="flex min-h-0 min-w-0 flex-1 flex-col max-sm:hidden">
+				<div class={['flex min-h-0 min-w-0 flex-1 flex-col', isSinglePane && 'hidden']}>
 					{#if isCompanyComputerOffline}
 						<div class="flex-1"></div>
 					{:else}
@@ -840,12 +852,12 @@
 				</div>
 			{/if}
 			<div
-				class={['flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && 'max-sm:hidden', isChannelCoveredByInbox && 'hidden']}
-				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isMobile.current || isThreadOpen })}
+				class={['flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
+				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-6 sm:pr-3">
 					{#if chosenInboxPlace}
-						{@render channelListTrigger()}
+						{#if isSinglePane}{@render channelListTrigger()}{/if}
 						<MessengerInboxPlaceLink place={chosenInboxPlace} go={leaveInboxForChosenPlace} />
 					{:else if isThreadOpenOnPhone && activeConversation}
 						<div class="relative flex min-w-0 flex-1 items-center self-stretch overflow-hidden">
