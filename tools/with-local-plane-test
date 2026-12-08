@@ -525,6 +525,30 @@ while [ -n "$orphanChildPID" ] && kill -0 "$orphanChildPID" 2>/dev/null; do
   sleep 0.05
 done
 
+lifelineMarker="$runDirectory/lifeline-child-pid"
+"$withLocalPlane" --within 30 sh -c "echo \$\$ > \"\$1\"; exec \"$fakeBinaries/fake-stop-client\"" _ "$lifelineMarker" &
+watcher=$!
+deadline=$(($(date +%s) + 10))
+until [ -s "$lifelineMarker" ]; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    fail "the child launched under --within never started"
+    break
+  fi
+  sleep 0.05
+done
+lifelineChildPID="$(cat "$lifelineMarker" 2>/dev/null || true)"
+kill -KILL "$watcher" 2>/dev/null || true
+wait "$watcher" 2>/dev/null || true
+deadline=$(($(date +%s) + 5))
+while [ -n "$lifelineChildPID" ] && kill -0 "$lifelineChildPID" 2>/dev/null; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    fail "a SIGKILL to the --within watcher left its child process orphaned"
+    kill -KILL "$lifelineChildPID" 2>/dev/null || true
+    break
+  fi
+  sleep 0.05
+done
+
 if [ "$failures" -ne 0 ]; then
   printf '%s check(s) failed\n' "$failures" >&2
   exit 1

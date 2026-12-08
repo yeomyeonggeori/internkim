@@ -17,6 +17,13 @@ command = sys.argv[4:]
 parent_pid = os.getppid()
 ending = False
 
+ending_guard = """
+read -r _ <&"$1"
+kill -TERM -- "-$2" 2>/dev/null
+sleep "$3"
+kill -KILL -- "-$2" 2>/dev/null
+"""
+
 def process_is_alive(pid):
     if pid <= 1:
         return False
@@ -40,6 +47,20 @@ if caller_died():
     sys.exit(143)
 
 child = subprocess.Popen(command, start_new_session=True)
+lifeline, held_open = os.pipe()
+guard = subprocess.Popen(
+    ["sh", "-c", ending_guard, "sh", str(lifeline), str(child.pid), str(grace)],
+    start_new_session=True,
+    pass_fds=(lifeline,),
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+)
+os.close(lifeline)
+
+def dismiss_the_guard():
+    guard.kill()
+    guard.wait()
 
 def signal_the_group(sent):
     try:
@@ -70,6 +91,7 @@ def end_the_group():
         child.wait(timeout=1)
     except subprocess.TimeoutExpired:
         pass
+    dismiss_the_guard()
 
 def end_on(received, frame):
     end_the_group()
@@ -86,11 +108,14 @@ while True:
         print("%s did not finish within %gs" % (" ".join(command), seconds), file=sys.stderr)
         sys.exit(124)
     try:
-        sys.exit(child.wait(timeout=min(0.1, remaining)))
+        status = child.wait(timeout=min(0.1, remaining))
     except subprocess.TimeoutExpired:
         if caller_died():
             end_the_group()
             sys.exit(143)
+        continue
+    dismiss_the_guard()
+    sys.exit(status)
 '
 
 if [ "$1" = "--within" ]; then
