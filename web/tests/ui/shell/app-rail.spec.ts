@@ -132,7 +132,7 @@ test.describe('app rail', () => {
 		await expect(railTooltip(page, '업무')).toBeHidden();
 	});
 
-	test('shows a dot on a collapsed rail and a count badge when expanded for unread direct messages', async ({ page }) => {
+	test('shows a dot on a collapsed rail carrying the total unread count across direct messages and channels', async ({ page }) => {
 		await answerConversations(page, [
 			{ id: 'dm-1', name: '박예시', kind: 'dm', unread: { status: 'exact', value: 2 } },
 			{ id: 'dm-2', name: '최견본', kind: 'dm', unread: { status: 'exact', value: 1 } },
@@ -141,7 +141,7 @@ test.describe('app rail', () => {
 		await page.setViewportSize({ width: 930, height: 1904 });
 		await page.goto('/memory/');
 
-		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-dot')).toHaveText(/^읽지 않은 메시지\s*3$/);
+		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-dot')).toHaveText(/^읽지 않은 메시지\s*10$/);
 		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-badge')).toHaveCount(0);
 		await expect(railItem(page, '업무').getByTestId('app-rail-nav-badge')).toHaveCount(0);
 		await expect(railItem(page, '업무').getByTestId('app-rail-nav-dot')).toHaveCount(0);
@@ -177,16 +177,22 @@ test.describe('app rail', () => {
 		expect(badgeBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
 	});
 
-	test('marks the messenger rail item with a dot when only channels have new posts', async ({ page }) => {
+	test('switches from a dot to a count badge when hovering expands the rail even when only channels have unread posts', async ({ page }) => {
+		await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'hover'));
 		await answerConversations(page, [
 			{ id: 'dm-1', name: '박예시', kind: 'dm', unread: { status: 'exact', value: 0 } },
 			{ id: 'channel-1', name: '공지', kind: 'group', unread: { status: 'exact', value: 7 } }
 		]);
-		await page.setViewportSize({ width: 930, height: 1904 });
+		await page.setViewportSize({ width: 1280, height: 900 });
 		await page.goto('/memory/');
 
-		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-dot')).toHaveText('채널에 새 글 있음');
-		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-badge')).toHaveCount(0);
+		const messengerItem = railItem(page, '메신저');
+		await expect(messengerItem.getByTestId('app-rail-nav-dot')).toHaveText(/^읽지 않은 메시지\s*7$/);
+		await expect(messengerItem.getByTestId('app-rail-nav-badge')).toHaveCount(0);
+
+		await messengerItem.hover();
+		await expect(messengerItem.getByTestId('app-rail-nav-badge')).toHaveText(/^읽지 않은 메시지\s*7$/);
+		await expect(messengerItem.getByTestId('app-rail-nav-dot')).toHaveCount(0);
 	});
 
 	test('leaves the messenger rail item unmarked when everything is read', async ({ page }) => {

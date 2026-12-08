@@ -19,7 +19,6 @@
 	const Icon = $derived(item.icon);
 	const badgeLabel = $derived(unreadBadgeLabel({ status: 'exact', value: item.badgeCount ?? 0 }));
 	const isCollapsed = $derived(!appRailMode.isOpen);
-	const isDot = $derived(isCollapsed || !badgeLabel);
 	const badgeArrivals = $derived(item.badgeArrivals ?? 0);
 	let settledArrivals = $state(untrack(() => item.badgeArrivals ?? 0));
 	const hasArrived = $derived(badgeArrivals > settledArrivals);
@@ -53,34 +52,25 @@
 			{/if}
 		{/snippet}
 	</Sidebar.MenuButton>
-	{#if badgeLabel || item.badgeDotLabel}
+	{#if badgeLabel}
 		<span
 			class="mark-anchor pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2"
 		>
 			<span
 				class="mark-position flex"
 				data-collapsed={isCollapsed ? 'true' : 'false'}
-				data-dot-only={!badgeLabel ? 'true' : undefined}
 			>
 				{#key badgeArrivals}
 					<span
 						class={['mark flex', hasArrived && 'has-arrived']}
 						onanimationend={settleArrival}
 					>
-						{#if badgeLabel}
-							<UnreadBadge
-								data-testid={isDot ? 'app-rail-nav-dot' : 'app-rail-nav-badge'}
-								dot={isCollapsed}
-								label={badgeLabel}
-								srLabel={item.badgeCountLabel}
-							/>
-						{:else}
-							<UnreadBadge
-								data-testid="app-rail-nav-dot"
-								dot
-								srLabel={item.badgeDotLabel ?? ''}
-							/>
-						{/if}
+						<UnreadBadge
+							data-testid={isCollapsed ? 'app-rail-nav-dot' : 'app-rail-nav-badge'}
+							dot={isCollapsed}
+							label={badgeLabel}
+							srLabel={item.badgeCountLabel}
+						/>
 					</span>
 				{/key}
 			</span>
@@ -93,10 +83,6 @@
 		transform: translate3d(0, 0, 0);
 		transition: transform 200ms var(--ease-in-out);
 		will-change: transform;
-	}
-
-	.mark-position[data-dot-only='true'] {
-		transform: translate3d(-4px, 0, 0);
 	}
 
 	.mark-position[data-collapsed='true'] {

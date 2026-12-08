@@ -6,7 +6,6 @@ export type AppRailItem = {
 	icon: typeof MailIcon;
 	badgeCount?: number;
 	badgeCountLabel?: string;
-	badgeDotLabel?: string;
 	badgeArrivals?: number;
 };
 

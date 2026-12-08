@@ -49,9 +49,8 @@ class AppNavigation {
 			href: this.link('/messenger/'),
 			label: text.messenger,
 			icon: appSectionIcons.messenger,
-			badgeCount: messengerUnread.total.addressedToMe,
+			badgeCount: messengerUnread.total,
 			badgeCountLabel: text.unreadMessages,
-			badgeDotLabel: messengerUnread.total.hasChannelNews ? text.unreadChannelPosts : undefined,
 			badgeArrivals: messengerUnread.arrivals
 		},
 		{ href: this.link('/task/'), label: text.task, icon: appSectionIcons.task, badgeCount: this.badgeCounts?.requestedTasks ?? 0 },

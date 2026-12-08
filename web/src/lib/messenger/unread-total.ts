@@ -5,30 +5,33 @@ import type { MessengerReadCount } from './messenger-api';
 
 export type UnreadInboxEntry = Pick<InboxEntry, 'conversationID' | 'isUnread'>;
 
-export type MessengerUnreadTotal = {
-	addressedToMe: number;
-	hasChannelNews: boolean;
-};
-
 export function messengerUnreadTotal(
 	conversations: ChannelSummary[],
 	inboxEntries: UnreadInboxEntry[],
 	mutedIDs: ReadonlySet<string>
-): MessengerUnreadTotal {
+): number {
 	const heard = shownConversations(conversations).filter((conversation) => !mutedIDs.has(conversation.id));
-	const directIDs = new Set(conversations.filter(isDirect).map((conversation) => conversation.id));
-	const directMessages = heard.filter(isDirect).reduce((sum, conversation) => sum + unreadCountOf(conversation.unread), 0);
-	const channelMentions = inboxEntries.filter(
-		(entry) => entry.isUnread && !directIDs.has(entry.conversationID) && !mutedIDs.has(entry.conversationID)
-	).length;
-	return {
-		addressedToMe: directMessages + channelMentions,
-		hasChannelNews: heard.some((conversation) => !isDirect(conversation) && unreadCountOf(conversation.unread) > 0)
-	};
+	const unreadByConversation = unreadInboxCounts(inboxEntries, mutedIDs);
+	const knownIDs = new Set(conversations.map((conversation) => conversation.id));
+
+	const fromConversations = heard.reduce(
+		(sum, conversation) => sum + Math.max(unreadCountOf(conversation.unread), unreadByConversation.get(conversation.id) ?? 0),
+		0
+	);
+	const fromUnlisted = [...unreadByConversation].reduce(
+		(sum, [conversationID, count]) => sum + (knownIDs.has(conversationID) ? 0 : count),
+		0
+	);
+	return fromConversations + fromUnlisted;
 }
 
-function isDirect(conversation: ChannelSummary): boolean {
-	return conversation.kind === 'dm';
+function unreadInboxCounts(inboxEntries: UnreadInboxEntry[], mutedIDs: ReadonlySet<string>): Map<string, number> {
+	const counts = new Map<string, number>();
+	for (const entry of inboxEntries) {
+		if (!entry.isUnread || mutedIDs.has(entry.conversationID)) continue;
+		counts.set(entry.conversationID, (counts.get(entry.conversationID) ?? 0) + 1);
+	}
+	return counts;
 }
 
 function unreadCountOf(unread: MessengerReadCount | undefined): number {

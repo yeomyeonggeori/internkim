@@ -147,10 +147,10 @@ class MessengerUnread {
 			await requireCurrentMessengerScope(scope);
 			if (this.openMessengers > 0) return;
 			if (mutedIDs) this.showMuted(mutedIDs);
-			const before = this.total.addressedToMe;
+			const before = this.total;
 			this.conversations = conversations;
 			this.inboxEntries = inboxEntries;
-			if (this.hasCounted && this.total.addressedToMe > before) this.arrivals += 1;
+			if (this.hasCounted && this.total > before) this.arrivals += 1;
 			this.hasCounted = true;
 			keepCachedConversations(scope, conversations);
 			if (isSupabaseConfigured()) keepCachedInbox(scope, inboxEntries);
