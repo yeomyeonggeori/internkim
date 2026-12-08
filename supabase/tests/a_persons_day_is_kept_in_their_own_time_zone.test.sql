@@ -25,17 +25,21 @@ select is((select timezone from public.member where id = '43200000-0000-0000-000
 select is((select timezone from public.member where id = '43200000-0000-0000-0000-000000000012'), null, 'a colleague''s zone is left alone');
 
 insert into public.attendance (id, member_id, kind, occurred_at, location) values
-  ('43200000-0000-0000-0000-000000000021', '43200000-0000-0000-0000-000000000011', 'clock_in',
+  ('43200000-0000-0000-0000-000000000020', '43200000-0000-0000-0000-000000000011', 'clock_in',
+   (date_trunc('day', now() at time zone 'Pacific/Kiritimati') at time zone 'Pacific/Kiritimati') - interval '3 hours', null),
+  ('43200000-0000-0000-0000-000000000021', '43200000-0000-0000-0000-000000000011', 'clock_out',
    (date_trunc('day', now() at time zone 'Pacific/Kiritimati') at time zone 'Pacific/Kiritimati') - interval '2 minutes', null),
+  ('43200000-0000-0000-0000-000000000023', '43200000-0000-0000-0000-000000000011', 'clock_in',
+   (date_trunc('day', now() at time zone 'Pacific/Kiritimati') at time zone 'Pacific/Kiritimati') + interval '1 second', null),
   ('43200000-0000-0000-0000-000000000022', '43200000-0000-0000-0000-000000000011', 'clock_out',
-   (date_trunc('day', now() at time zone 'Pacific/Kiritimati') at time zone 'Pacific/Kiritimati') + interval '1 second', null);
+   (date_trunc('day', now() at time zone 'Pacific/Kiritimati') at time zone 'Pacific/Kiritimati') + interval '2 seconds', null);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '43200000-0000-0000-0000-000000000001', true);
 select is(public.attendance_current()->>'timeZone', 'Pacific/Kiritimati', 'a member''s own attendance names the zone their day is kept in');
 select is(
   (select jsonb_agg(event->>'id') from jsonb_array_elements(public.attendance_current()->'todayEvents') as event),
-  '["43200000-0000-0000-0000-000000000022"]'::jsonb,
+  '["43200000-0000-0000-0000-000000000023", "43200000-0000-0000-0000-000000000022"]'::jsonb,
   'today runs from midnight in the member''s own zone, not the company''s'
 );
 select is(

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('43100000-0000-0000-0000-000000000001', 'current-owner@example.com'),
@@ -29,6 +29,22 @@ select is(jsonb_array_length(public.attendance_current()->'todayEvents'),0,'a co
 select is(public.attendance_current()->'latestEvent'->>'id','43100000-0000-0000-0000-000000000021','old unclosed clock before the month remains visible');
 select is(public.attendance_current()->'authorization'->>'teamViewVisibleToAll','false','team visibility is reported without granting it');
 reset role;
+
+insert into public.attendance (id, member_id, kind, occurred_at, location) values
+  ('43100000-0000-0000-0000-000000000023', '43100000-0000-0000-0000-000000000011', 'clock_out', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York' - interval '30 days', null),
+  ('43100000-0000-0000-0000-000000000024', '43100000-0000-0000-0000-000000000011', 'clock_in', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York' - interval '2 hours', 'Office');
+set local role authenticated;
+select is(public.attendance_current()->'todayEvents'->0->>'id','43100000-0000-0000-0000-000000000024','a shift still open at midnight starts today''s events');
+reset role;
+insert into public.attendance (id, member_id, kind, occurred_at, location) values
+  ('43100000-0000-0000-0000-000000000025', '43100000-0000-0000-0000-000000000011', 'clock_out', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York' - interval '1 hour', null);
+set local role authenticated;
+select is(jsonb_array_length(public.attendance_current()->'todayEvents'),0,'a shift that ended before midnight stays in its own day');
+reset role;
+select is(
+  internal.attendance_first_shift_start('43100000-0000-0000-0000-000000000011', (now() at time zone 'America/New_York')::date - 40, 'America/New_York'),
+  ((now() at time zone 'America/New_York')::date - 40)::timestamp at time zone 'America/New_York',
+  'a clock-in left open days ago is not that day''s shift');
 
 insert into public.leave (member_id, kind, is_paid, is_deducted, days, status, starts_at, ends_at)
 values ('43100000-0000-0000-0000-000000000011','retired',true,false,-0.5,'approved',now()-interval '1 hour',now()+interval '1 hour');

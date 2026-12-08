@@ -39,8 +39,10 @@ const own = previewMembers[0];
 const clockFixture = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('clock') : null;
 if (['not_started','not_started_error','no_locations'].includes(clockFixture ?? '')) {own.status = 'not_started';const team=teams.find(team=>team.teamKey===own.teamKey);if(team) Object.assign(team,totals(previewMembers.filter(member=>member.teamKey===team.teamKey)));}
 if (clockFixture === 'no_locations') settings.workLocations = [];
-const ownEvent = {id:'sample-clock-in',personID:own.memberID,kind:'clock_in' as const,occurredAt:instant(0),location:'사무실'};
-const ownEvents = ['not_started','not_started_error','no_locations'].includes(clockFixture ?? '') ? [] : [ownEvent];
+type PreviewEvent = {id:string;personID:string;kind:'clock_in'|'clock_out';occurredAt:string;location:string|null};
+const ownEvent: PreviewEvent = {id:'sample-clock-in',personID:own.memberID,kind:'clock_in',occurredAt:instant(0),location:'사무실'};
+const overnightShift: PreviewEvent[] = clockFixture === 'overnight' ? [{id:'sample-overnight-in',personID:own.memberID,kind:'clock_in',occurredAt:instant(-600),location:'재택'},{id:'sample-overnight-out',personID:own.memberID,kind:'clock_out',occurredAt:instant(-360),location:null}] : [];
+const ownEvents: PreviewEvent[] = ['not_started','not_started_error','no_locations'].includes(clockFixture ?? '') ? [] : [...overnightShift, ownEvent];
 const previewState = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('state') : null;
 const dateShift = (days:number) => new Date(Date.parse(today+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
 const previewLeaves = Array.from({length:48}, (_,index) => {
@@ -63,8 +65,8 @@ export function attendancePreviewAnswer(name: string, input: Record<string, unkn
   await new Promise(resolve=>setTimeout(resolve,300));
   if(['synthetic-error','not_started_error'].includes(clockFixture ?? '')) throw new Error('Synthetic clock failure; no record changed');
   const kind = input.kind === 'clock_out' ? 'clock_out' : 'clock_in';
-  const event = {id:'synthetic-clock-'+(ownEvents.length+1),personID:own.memberID,kind,occurredAt:new Date().toISOString(),location:kind==='clock_in'?String(input.location || '사무실'):null};
-  ownEvents.push(event as typeof ownEvent);
+  const event: PreviewEvent = {id:'synthetic-clock-'+(ownEvents.length+1),personID:own.memberID,kind,occurredAt:new Date().toISOString(),location:kind==='clock_in'?String(input.location || '사무실'):null};
+  ownEvents.push(event);
   own.status = kind==='clock_out'?'done':'working';if(kind==='clock_in') own.location=event.location;
   const team=teams.find(team=>team.teamKey===own.teamKey);if(team){Object.assign(team,totals(previewMembers.filter(member=>member.teamKey===team.teamKey)));team.recordedLocations=['사무실','재택','외근'].map(name=>({name,count:previewMembers.filter(member=>member.teamKey===team.teamKey && member.status==='working' && member.location===name).length})).filter(value=>value.count);}
   return {status:'added',event};
