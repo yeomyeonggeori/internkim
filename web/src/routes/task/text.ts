@@ -10,6 +10,7 @@ export const taskText = {
 		currentWeek: '이번 주',
 		currentWeekAction: '이번 주로 이동',
 		selectWeekDate: '날짜로 주차 이동',
+		weekOfMonth: '{month}월 {week}주',
 		refresh: '새로고침',
 		loading: '업무 보드를 준비하고 있습니다',
 		loadingHistory: '전체 업무 내역을 불러오고 있습니다',
@@ -24,11 +25,9 @@ export const taskText = {
 			requestedDescription: '타인 시트에 추가 요청',
 			blockedDescription: '일시정지 + 중단'
 		},
-		tabs: {
-			report: '보고',
-			tasks: '업무',
-			definitions: '정의',
-			members: '구성원'
+		settings: {
+			open: '업무 설정',
+			definitions: '정의 편집'
 		},
 		report: {
 			personalScoreTitle: '개인 상세 점수',
@@ -114,6 +113,9 @@ export const taskText = {
 			searchPlaceholder: '내용, 목표, 참여자 검색',
 			filterButton: '필터',
 			filterCount: '필터 {count}',
+			search: '검색',
+			addFilter: '필터 추가',
+			removeFilter: '{name} 필터 지우기',
 			status: '상태',
 			owner: '담당자',
 			participants: '참여자',
@@ -233,7 +235,8 @@ export const taskText = {
 			viewTabs: {
 				board: '보드',
 				list: '표',
-				roadmap: '로드맵'
+				roadmap: '로드맵',
+				report: '보고'
 			},
 			roadmap: {
 				dateLocale: 'ko-KR',
@@ -272,18 +275,6 @@ export const taskText = {
 				summary: '{total}개 중 {from}–{to}'
 			}
 		},
-		members: {
-			title: '구성원',
-			name: '이름',
-			email: '이메일',
-			hireDate: '입사일',
-			role: '권한',
-			mattermost: 'Mattermost',
-			active: '진행',
-			completed: '완료',
-			distance: '거리',
-			empty: '구성원이 아직 없습니다.'
-		},
 		status: {
 			planned: '예정',
 			requested: '요청',
@@ -319,6 +310,7 @@ export const taskText = {
 		currentWeek: 'This week',
 		currentWeekAction: 'Go to this week',
 		selectWeekDate: 'Go to date',
+		weekOfMonth: '{monthName} week {week}',
 		refresh: 'Refresh',
 		loading: 'Preparing the task board',
 		loadingHistory: 'Loading task history',
@@ -333,11 +325,9 @@ export const taskText = {
 			requestedDescription: 'Tasks requested on another member sheet',
 			blockedDescription: 'Paused + stopped'
 		},
-		tabs: {
-			report: 'Report',
-			tasks: 'Tasks',
-			definitions: 'Definitions',
-			members: 'Members'
+		settings: {
+			open: 'Task settings',
+			definitions: 'Edit definitions'
 		},
 		report: {
 			personalScoreTitle: 'Personal score detail',
@@ -423,6 +413,9 @@ export const taskText = {
 			searchPlaceholder: 'Search content, goal, or participant',
 			filterButton: 'Filters',
 			filterCount: 'Filters {count}',
+			search: 'Search',
+			addFilter: 'Add filter',
+			removeFilter: 'Remove the {name} filter',
 			status: 'Status',
 			owner: 'Owner',
 			participants: 'Participants',
@@ -542,7 +535,8 @@ export const taskText = {
 			viewTabs: {
 				board: 'Board',
 				list: 'Table',
-				roadmap: 'Roadmap'
+				roadmap: 'Roadmap',
+				report: 'Report'
 			},
 			roadmap: {
 				dateLocale: 'en-US',
@@ -580,18 +574,6 @@ export const taskText = {
 				next: 'Next',
 				summary: '{from}–{to} of {total}'
 			}
-		},
-		members: {
-			title: 'Members',
-			name: 'Name',
-			email: 'Email',
-			hireDate: 'Hire date',
-			role: 'Role',
-			mattermost: 'Mattermost',
-			active: 'Active',
-			completed: 'Completed',
-			distance: 'Distance',
-			empty: 'No members yet.'
 		},
 		status: {
 			planned: 'Planned',

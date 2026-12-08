@@ -3,7 +3,6 @@ import {
 	ETC_TASK_OPTION_VALUE,
 	buildBusinessFilterOptions,
 	buildTypeSelectOptions,
-	buildTaskTabs,
 	buildMemberFilterOptions,
 	canDeleteTask,
 	canRemoveTaskParticipant,
@@ -19,10 +18,6 @@ import {
 import type { TaskMember, TaskSummary, Task } from '../../src/routes/task/task-types';
 
 describe('flow task workspace model', () => {
-	test('opens the task workspace without personal member tabs', () => {
-		expect(buildTaskTabs()).toEqual(['tasks', 'report', 'definitions', 'members']);
-	});
-
 	test('defaults participant filtering to the signed-in member', () => {
 		const summary = taskSummary({
 			currentUserEmail: 'member1@example.com',
@@ -169,7 +164,7 @@ describe('flow task workspace model', () => {
 
 function taskSummary(overrides: Partial<TaskSummary>): TaskSummary {
 	return {
-		completeness: 'full',
+		window: { kind: 'history' },
 		peopleReady: true,
 		week: {
 			code: '26W23',

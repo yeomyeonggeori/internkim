@@ -57,6 +57,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"boardWeek":"2026-09-28"`)
 			},
 		},
+		"task_period_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"task_period_list","result":{"tasks":[],"count":0,"unfinishedCount":0,"scope":"person","childProgress":[],"registeredLabels":{"businesses":[],"types":[],"sizes":[],"statuses":[]}}}`)},
+			input:   `{"fromDate":"2026-09-28","toDate":"2026-10-11"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"childProgress":[]`)
+			},
+		},
 		"task_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"task_get","result":{"taskID":"task-1","content":"분기 계획 정리","note":"배경과 조건"}}`)},

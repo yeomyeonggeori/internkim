@@ -2,7 +2,9 @@ import type { Action } from 'svelte/action';
 import { taskWeekDateFromISO } from '$lib/task/task-week-code';
 import { isTaskRoadmapStartAllowed, taskRoadmapWeekStart } from './task-roadmap-window';
 
-export type TaskViewTab = 'board' | 'list' | 'roadmap';
+export const taskViewTabs = ['board', 'list', 'roadmap', 'report'] as const;
+
+export type TaskViewTab = (typeof taskViewTabs)[number];
 
 export type TaskViewMemory = {
 	tab: TaskViewTab;
@@ -15,7 +17,7 @@ type StoredRecord = Record<string, unknown>;
 const taskViewMemoryKey = 'internkim:task-view:v1';
 
 export function isTaskViewTab(value: unknown): value is TaskViewTab {
-	return value === 'board' || value === 'list' || value === 'roadmap';
+	return taskViewTabs.some((tab) => tab === value);
 }
 
 export function rememberedTaskView(todayISO: string): TaskViewMemory {

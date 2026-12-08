@@ -1,0 +1,162 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+	expectFixtureBoardLoaded,
+	fixtureTask,
+	november,
+	openFixtureTaskScreen,
+	taskListOf,
+	tasksOverlapping,
+	type ToolAnswer
+} from './task-fixture-support';
+import { openTaskCard, taskSheet } from './task-central-test-utils';
+
+test.use({ locale: 'ko-KR' });
+
+const parentID = '30000000-0000-4000-8000-000000000011';
+const childID = '30000000-0000-4000-8000-000000000012';
+const laterID = '30000000-0000-4000-8000-000000000018';
+const undatedID = '30000000-0000-4000-8000-000000000015';
+const completedID = '30000000-0000-4000-8000-000000000016';
+const parentTitle = 'Fixture 부모 업무';
+const childTitle = 'Fixture 자녀 업무';
+const laterTitle = 'Fixture 나중 업무';
+const undatedTitle = 'Fixture 날짜 없는 업무';
+const completedTitle = 'Fixture 완료 업무';
+
+type TaskDateWrite = { taskHint: string; startsAt?: string; endsAt?: string };
+
+class TaskFixture {
+	tasks = [
+		fixtureTask(parentID, parentTitle, { startDate: november(2), endDate: november(27) }),
+		fixtureTask(childID, childTitle, { parentTaskID: parentID, startDate: november(9), endDate: november(12) }),
+		fixtureTask(completedID, completedTitle, { status: 'completed', startDate: november(9), endDate: november(11) }),
+		fixtureTask(laterID, laterTitle, { status: 'planned', startDate: november(24), endDate: november(26) }),
+		fixtureTask(undatedID, undatedTitle, { status: 'planned' })
+	];
+	writes: TaskDateWrite[] = [];
+	isBoardFailing = false;
+	isPeriodFailing = false;
+	failingRelationshipReads = 0;
+
+	answer: ToolAnswer = async (tool, input, route) => {
+		if (tool === 'task_board_get' && this.isBoardFailing) {
+			await route.fulfill({ status: 503, json: { error: 'Task read unavailable' } });
+			return true;
+		}
+		if (tool === 'task_period_list' && this.isPeriodFailing) {
+			await route.fulfill({ status: 503, json: { error: 'Task read unavailable' } });
+			return true;
+		}
+		if (tool === 'task_list' && this.failingRelationshipReads > 0) {
+			this.failingRelationshipReads -= 1;
+			await route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } });
+			return true;
+		}
+		if (tool === 'task_board_get' || tool === 'task_list') {
+			await route.fulfill({ json: { result: taskListOf(this.tasks) } });
+			return true;
+		}
+		if (tool === 'task_period_list') {
+			const overlapping = tasksOverlapping(this.tasks, input);
+			const shown = input.status === 'completed' ? overlapping.filter((task) => task.status === 'completed') : overlapping;
+			await route.fulfill({ json: { result: taskListOf(shown) } });
+			return true;
+		}
+		if (tool === 'task_update') {
+			const write = input as TaskDateWrite;
+			this.writes.push(write);
+			const task = this.tasks.find((candidate) => candidate.taskID === write.taskHint);
+			if (!task) return false;
+			if (write.startsAt !== undefined) task.startDate = write.startsAt;
+			if (write.endsAt !== undefined) task.endDate = write.endsAt;
+			await route.fulfill({ json: { result: task } });
+			return true;
+		}
+		return false;
+	};
+}
+
+async function openBoard(page: Page, fixture: TaskFixture): Promise<void> {
+	await openFixtureTaskScreen(page, fixture.answer);
+	await expectFixtureBoardLoaded(page, childTitle);
+}
+
+async function openRoadmap(page: Page, fixture: TaskFixture): Promise<void> {
+	await openBoard(page, fixture);
+	await page.getByRole('tab', { name: '로드맵', exact: true }).click();
+	await expect(page.getByText(parentTitle, { exact: true }).first()).toBeVisible();
+}
+
+test('the roadmap shows the window\'s tasks and its week arrows move the window', async ({ page }) => {
+	await openRoadmap(page, new TaskFixture());
+	await expect(page.getByText(childTitle, { exact: true }).first()).toBeVisible();
+	await expect(page.getByText(laterTitle, { exact: true })).toHaveCount(0);
+	await expect(page.getByText(undatedTitle, { exact: true })).toHaveCount(0);
+
+	await page.getByRole('button', { name: '다음 주' }).click();
+	await expect(page.getByText(laterTitle, { exact: true }).first()).toBeVisible();
+
+	await page.getByRole('button', { name: '이전 주' }).click();
+	await expect(page.getByText(laterTitle, { exact: true })).toHaveCount(0);
+});
+
+test('dragging a roadmap bar moves both dates and saves them', async ({ page }) => {
+	const fixture = new TaskFixture();
+	await openRoadmap(page, fixture);
+
+	const bar = page.locator(`[data-roadmap-bar="${childID}"]`);
+	const box = await bar.boundingBox();
+	if (!box) throw new Error('The roadmap draws the child bar');
+	const dayWidth = box.width / 4;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2 + dayWidth * 3, box.y + box.height / 2, { steps: 8 });
+	await page.mouse.up();
+
+	await expect.poll(() => fixture.writes).toEqual([{ taskHint: childID, startsAt: november(12), endsAt: november(15) }]);
+});
+
+test('the table shows the week\'s tasks, and a failed read says so until retried', async ({ page }) => {
+	const fixture = new TaskFixture();
+	fixture.isPeriodFailing = true;
+	await openBoard(page, fixture);
+
+	await page.getByRole('tab', { name: '표', exact: true }).click();
+	await expect(page.getByText('Task read unavailable').first()).toBeVisible();
+
+	fixture.isPeriodFailing = false;
+	await page.getByRole('button', { name: '새로고침', exact: true }).click();
+	await expect(page.getByRole('row', { name: new RegExp(childTitle) })).toBeVisible();
+	await expect(page.getByRole('row', { name: new RegExp(laterTitle) })).toHaveCount(0);
+});
+
+test('the report tab shows the report', async ({ page }) => {
+	await openBoard(page, new TaskFixture());
+
+	await page.getByRole('tab', { name: '보고', exact: true }).click();
+
+	await expect(page.getByText('이번 주간 업무 일별 종류 거리 분포', { exact: true })).toBeVisible();
+});
+
+test('a failed board load shows its error', async ({ page }) => {
+	const fixture = new TaskFixture();
+	fixture.isBoardFailing = true;
+	await openFixtureTaskScreen(page, fixture.answer);
+
+	await expect(page.getByText('Task read unavailable').first()).toBeVisible();
+});
+
+test('a failed relationship read shows its error and a retry recovers', async ({ page }) => {
+	const fixture = new TaskFixture();
+	await openBoard(page, fixture);
+	await openTaskCard(page, childID);
+	const sheet = taskSheet(page);
+	await sheet.getByRole('button', { name: '업무 수정' }).click();
+	fixture.failingRelationshipReads = 1;
+
+	await sheet.getByRole('button', { name: '업무 관계', exact: true }).click();
+	await expect(sheet.getByRole('status')).toContainText('Temporarily unavailable');
+
+	await sheet.getByRole('button', { name: '다시 불러오기', exact: true }).click();
+	await expect(sheet.getByRole('button', { name: '부모 업무 추가' })).toBeVisible();
+});

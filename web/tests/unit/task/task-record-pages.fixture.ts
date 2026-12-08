@@ -23,11 +23,11 @@ mock.module('../../../src/lib/public-api-call', () => ({
 	}
 }));
 
-const { everyTaskOfTheCompany } = await import('../../../src/lib/task/task-record');
+const { readTaskWindow } = await import('../../../src/lib/task/task-record');
 
-describe('every task of the company', () => {
+describe('reading a task window', () => {
 	test('follows nextCursor until the last page and joins the pages into one list', async () => {
-		const listed = await everyTaskOfTheCompany('2026-09-28');
+		const listed = await readTaskWindow({ kind: 'board', weekStartISO: '2026-09-28' });
 
 		expect(calls).toEqual([
 			{ name: 'task_board_get', input: { scope: 'all', boardWeek: '2026-09-28', limit: 100 } },

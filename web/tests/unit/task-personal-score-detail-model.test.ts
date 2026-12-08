@@ -38,7 +38,7 @@ describe('flow personal score detail model', () => {
 
 function taskSummary(overrides: Partial<TaskSummary>): TaskSummary {
 	return {
-		completeness: 'full',
+		window: { kind: 'history' },
 		peopleReady: true,
 		week: {
 			code: '26W23',

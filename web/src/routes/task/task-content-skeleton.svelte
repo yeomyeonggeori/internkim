@@ -7,7 +7,7 @@
 	import type { PageText } from '$lib/i18n/page-text.svelte';
 	import ListPaginationLoading from '$lib/components/list-pagination-loading.svelte';
 	import type { taskText } from './text';
-	let { label, variant = 'list', text }: { label: string; variant?: 'list' | 'members' | 'report' | 'definitions'; text: PageText<typeof taskText> } = $props();
+	let { label, variant = 'list', text }: { label: string; variant?: 'list' | 'report' | 'definitions'; text: PageText<typeof taskText> } = $props();
 </script>
 
 {#snippet reportCard(title: string, description: string, heightClass: string, size: 'sm' | 'default')}
@@ -63,33 +63,6 @@
 					{/each}
 				</div>
 			</div>
-		{:else if variant === 'members'}
-			<Card.Root>
-				<Card.Header><Card.Title>{text.members.title}</Card.Title></Card.Header>
-				<Card.Content>
-					<div class="divide-y rounded-lg border sm:hidden">
-						{#each [0, 1, 2, 3] as row (row)}
-							<div class="grid min-w-0 gap-3 p-3" data-task-member-skeleton>
-								<div class="flex min-w-0 items-start gap-3">
-									<Skeleton class="size-10 shrink-0 rounded-full" />
-									<div class="min-w-0 flex-1"><div class="flex h-5 items-center"><Skeleton class="h-4 w-24" /></div><div class="flex h-5 items-center"><Skeleton class="h-4 w-44 max-w-full" /></div><div class="mt-2 flex flex-wrap items-center gap-2"><Skeleton class="h-5 w-12 rounded-full" /><Skeleton class="h-3 w-28" /></div></div>
-								</div>
-								<div class="grid grid-cols-3 gap-2 text-sm">{#each [text.members.active, text.members.completed, text.members.distance] as heading, column (column)}<div><div class="h-4 text-xs text-muted-foreground">{heading}</div><div class="flex h-5 items-center"><Skeleton class="h-4 w-6" /></div></div>{/each}</div>
-							</div>
-						{/each}
-					</div>
-					<div class="hidden overflow-x-auto rounded-lg border sm:block">
-						<Table.Root class="min-w-[760px]">
-							<Table.Header class="bg-muted/40"><Table.Row class="hover:bg-transparent">{#each [text.members.name, text.members.email, text.members.hireDate, text.members.role, text.members.active, text.members.completed, text.members.distance] as heading, column (column)}<Table.Head class={`h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground ${column > 3 ? 'text-right' : ''}`}>{heading}</Table.Head>{/each}</Table.Row></Table.Header>
-							<Table.Body>{#each [0, 1, 2, 3, 4, 5] as row (row)}<Table.Row>
-								<Table.Cell><div class="flex items-center gap-2"><Skeleton class="size-7 shrink-0 rounded-full" /><Skeleton class="h-4 w-20" /></div></Table.Cell>
-								<Table.Cell><Skeleton class="h-4 w-44" /></Table.Cell><Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell><Table.Cell><Skeleton class="h-5 w-12 rounded-full" /></Table.Cell>
-								{#each [0, 1, 2] as column (column)}<Table.Cell><Skeleton class="ml-auto h-4 w-6" /></Table.Cell>{/each}
-							</Table.Row>{/each}</Table.Body>
-						</Table.Root>
-					</div>
-				</Card.Content>
-			</Card.Root>
 		{:else}
 			<div class="space-y-3">
 				<div class="overflow-hidden rounded-lg border bg-card">

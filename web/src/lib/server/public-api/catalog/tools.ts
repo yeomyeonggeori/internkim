@@ -610,6 +610,17 @@ export const taskBoardInputSchema = taskListInputSchema.omit({ everyWeek: true, 
     .describe('Monday of the displayed board week as YYYY-MM-DD. Includes carry-over work according to the board status rules.'),
 });
 
+export const taskPeriodListInputSchema = taskListInputSchema.omit({ everyWeek: true, weekFrom: true, weekTo: true }).extend({
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('First day of the period as YYYY-MM-DD.'),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Last day of the period as YYYY-MM-DD.'),
+});
+
+export const taskPeriodListResultSchema = taskListResultSchema.extend({
+  childProgress: z.array(z.strictObject({
+    parentTaskID: z.string(), completed: z.number().int(), total: z.number().int(), percent: z.number().int(),
+  })),
+});
+
 export const taskBoardResultSchema = taskListResultSchema.extend({
   boardWeek: z.string(),
   childProgress: z.array(z.strictObject({
@@ -1126,6 +1137,20 @@ const taskToolDefinitions: CapabilityToolDefinition[] = [
     modelVisibility: CapabilityModelVisibility.Hidden,
     inputSchema: taskRelationshipGetInputSchema,
     result: { schema: taskRelationshipGetResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    name: 'task_period_list',
+    namespace: 'task',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_task',
+    policyResource: 'tool:task_period_list',
+    description: 'List the tasks whose dates overlap a period of days, from fromDate to toDate, with direct-child progress across all weeks. Uses the same person scope and read permissions as task_list. A nextCursor in the result means more tasks fall in the period than this page holds.',
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: taskPeriodListInputSchema,
+    result: { schema: taskPeriodListResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Read,
   },
   {
@@ -2266,6 +2291,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
 export type TaskAddInput = z.infer<typeof taskAddInputSchema>;
 export type TaskListInput = z.infer<typeof taskListInputSchema>;
 export type TaskBoardInput = z.infer<typeof taskBoardInputSchema>;
+export type TaskPeriodInput = z.infer<typeof taskPeriodListInputSchema>;
 export type TaskUpdateInput = z.infer<typeof taskUpdateInputSchema>;
 export type TaskDeleteInput = z.infer<typeof taskDeleteInputSchema>;
 export type TaskResult = z.infer<typeof taskResultSchema>;

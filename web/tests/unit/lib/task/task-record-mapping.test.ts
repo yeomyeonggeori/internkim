@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { taskOf, writtenTaskOf, taskBoardStateOf, taskWeeklySummaryOf } from '../../../../src/lib/task/task-state';
+import { taskOf, writtenTaskOf, taskStatePreviewOf, taskWeeklySummaryOf } from '../../../../src/lib/task/task-state';
 import { mergeTaskSummary } from '../../../../src/routes/task/task-api';
 import { defaultParticipantFilterIDs, filterTasks } from '../../../../src/routes/task/task-workspace-model';
 import type { RecordTask } from '../../../../src/lib/task/task-record';
@@ -39,11 +39,11 @@ function drafted(fields: Partial<Task> = {}): Task {
 
 describe('a task the record answered', () => {
 	test('the progressive board uses verified viewer identity before the directory arrives', () => {
-		const state = taskBoardStateOf({
+		const state = taskStatePreviewOf({
 			scope: 'everyone', count: 2,
 			tasks: [answered(), answered({ taskID: 'other-task', participantIDs: ['member-2'] })],
 			registeredLabels: { businesses: [], types: [], sizes: [], statuses: [] }
-		}, { memberID: 'member-1', email: 'member1@example.com', name: '이샘플', isAdmin: false });
+		}, { memberID: 'member-1', email: 'member1@example.com', name: '이샘플', isAdmin: false }, { kind: 'board', weekStartISO: '2026-08-31' });
 		const summary = mergeTaskSummary(state, taskWeeklySummaryOf(state, '26W36'));
 		const participantFilterIDs = defaultParticipantFilterIDs(summary);
 		expect(participantFilterIDs).toEqual(['member-1']);

@@ -73,6 +73,15 @@ function lastDayOnOrBefore(timeZone: string, day: string): string {
 	return `or(and(is_whole_day.is.true,ends_at.lte.${end}),and(is_whole_day.is.false,ends_at.lt.${end}))`;
 }
 
+export function taskPeriodDatePredicate(timeZone: string, fromDay: string, toDay: string): string {
+	const windowStart = instantOfDay(timeZone, fromDay);
+	const dayAfterWindow = instantOfDay(timeZone, dayShifted(toDay, 1));
+	return [
+		`and(${lastDayOnOrAfter(timeZone, fromDay)},or(starts_at.is.null,starts_at.lt.${dayAfterWindow}))`,
+		`and(ends_at.is.null,starts_at.gte.${windowStart},starts_at.lt.${dayAfterWindow})`
+	].join(',');
+}
+
 export function taskBoardDatePredicate(window: TaskBoardWindow): string {
 	const weekEnd = dayShifted(window.week, 6);
 	const endsThisWeek = lastDayBetween(window.timeZone, window.week, weekEnd);

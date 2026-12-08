@@ -250,7 +250,7 @@ function calendarEvent(
 
 function taskStateFixture(tasks: Task[]): TaskState {
 	return {
-		completeness: 'full',
+		window: { kind: 'history' },
 		peopleReady: true,
 		members: [
 			taskMember('kim', '김철수', 'kim@example.com'),

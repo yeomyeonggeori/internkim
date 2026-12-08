@@ -37,10 +37,12 @@
 		text: TaskPageText['filters'];
 		resetFilters: () => void;
 		setParticipantFilterIDs: (memberIDs: string[]) => void;
+		isOpen?: boolean;
 		class?: string;
 	};
 
 	let {
+		isOpen = $bindable(false),
 		searchText = $bindable(''),
 		statusFilter = $bindable('all'),
 		businessFilter = $bindable('all'),
@@ -96,10 +98,10 @@
 {/snippet}
 
 <div class={cn('flex min-w-0 flex-wrap items-center gap-2', className)}>
-	<DropdownMenu.Root>
+	<DropdownMenu.Root bind:open={isOpen}>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} type="button" variant="outline" size="sm" class="gap-2 max-sm:gap-1">
+				<Button {...props} type="button" variant="outline" class="gap-2 max-sm:gap-1">
 					<FilterIcon class="size-4" />
 					<span class="max-sm:sr-only">{filterButtonLabel}</span>
 					{#if activeFilterCount > 0}<span class="tabular-nums sm:hidden" aria-hidden="true">{activeFilterCount}</span>{/if}

@@ -2,6 +2,7 @@ import { invokeTool } from '$lib/public-api-call';
 import { everyPageOf } from '$lib/record/every-page';
 import { markTaskSnapshotStale } from '../../routes/task/task-snapshot-storage';
 import type { TaskChildProgress } from '../../routes/task/task-relationships';
+import { taskWindowToolCall, type TaskWindow } from './task-window';
 
 export type RecordLabel = { name: string; color?: string };
 
@@ -65,11 +66,9 @@ export type WrittenTask = {
 
 type RecordTaskListPage = RecordTaskList & { nextCursor?: string };
 
-export async function everyTaskOfTheCompany(boardWeek?: string): Promise<RecordTaskList> {
-	const pages = boardWeek
-		? await everyPageOf<RecordTaskListPage>('task_board_get', { scope: 'all', boardWeek })
-		: await everyPageOf<RecordTaskListPage>('task_list', { scope: 'all', everyWeek: true });
-	return taskListOfPages(pages);
+export async function readTaskWindow(window: TaskWindow): Promise<RecordTaskList> {
+	const call = taskWindowToolCall(window);
+	return taskListOfPages(await everyPageOf<RecordTaskListPage>(call.name, call.input));
 }
 
 function taskListOfPages(pages: RecordTaskListPage[]): RecordTaskList {

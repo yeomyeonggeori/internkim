@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { clearStoredTaskSnapshot, storeTaskSnapshot, storedTaskSnapshot, storeTaskBoardSnapshot, storedTaskBoardSnapshot, subscribeTaskSnapshotInvalidation } from '../../../src/routes/task/task-snapshot-storage';
+import { clearStoredTaskSnapshot, storeTaskWindowSnapshot, storedTaskWindowSnapshot, subscribeTaskSnapshotInvalidation } from '../../../src/routes/task/task-snapshot-storage';
+import { taskWindowKey } from '../../../src/lib/task/task-window';
 import type { TaskState } from '../../../src/routes/task/task-types';
 
+const boardWindow = { kind: 'board' as const, weekStartISO: '2026-09-28' };
+const boardKey = taskWindowKey(boardWindow);
 const state: TaskState = {
-	completeness: 'full',
+	window: boardWindow,
 	peopleReady: true,
 	tasks: [], members: [], statusOptions: [], currentUserEmail: 'member@example.com', currentUserName: 'Sample', isAdmin: false,
 	metrics: { totalTasks: 0, completedTasks: 0, requestedTasks: 0, pausedTasks: 0, stoppedTasks: 0, statusCounts: {}, businessCounts: {}, typeCounts: {} },
 	definitions: { categories: [], types: [], sizes: [] }
 };
 const scope = JSON.stringify(['plane', 'company', 'member', 'member']);
+const storageKey = 'internkim:task-window-snapshots:v1';
 let previousWindow: PropertyDescriptor | undefined;
 let values: Map<string, string>;
 let storage: Storage;
@@ -27,84 +31,83 @@ afterEach(() => {
 
 describe('durable task snapshots', () => {
 	test('a fetched preview without a validated directory is never persisted', () => {
-		const preview: TaskState = { ...state, completeness: 'board', peopleReady: false, boardWeek: '2026-09-28' };
-		storeTaskBoardSnapshot(scope, preview, 1000);
-		storeTaskSnapshot(scope, { ...preview, completeness: 'full' }, 1000);
+		storeTaskWindowSnapshot(scope, { ...state, peopleReady: false }, 1000);
 		expect(values.size).toBe(0);
 	});
-	test('a partial board never enters full history storage and is scoped by account and week', () => {
-		const board: TaskState = { ...state, completeness: 'board', boardWeek: '2026-09-28', childProgressByParent: { parent: { completed: 3, total: 5, percent: 60 } } };
-		storeTaskSnapshot(scope, board, 1000);
-		expect(storedTaskSnapshot(scope, 2000)).toBeNull();
-		storeTaskBoardSnapshot(scope, board, 1000);
-		expect(storedTaskBoardSnapshot(scope, '2026-09-28', 2000)?.state).toEqual(board);
-		expect(storedTaskBoardSnapshot(scope, '2026-10-05', 2000)).toBeNull();
-		expect(storedTaskBoardSnapshot('other-scope', '2026-09-28', 2000)).toBeNull();
-		expect(storedTaskSnapshot(scope, 2000)).toBeNull();
+
+	test('the whole history is never persisted', () => {
+		storeTaskWindowSnapshot(scope, { ...state, window: { kind: 'history' } }, 1000);
+		expect(values.size).toBe(0);
 	});
-	test('board snapshots are bounded and expire', () => {
-		for (let index = 0; index < 8; index++) storeTaskBoardSnapshot(`scope-${index}`, { ...state, completeness: 'board', boardWeek: '2026-09-28' }, 1000 + index);
-		expect(storedTaskBoardSnapshot('scope-0', '2026-09-28', 2000)).toBeNull();
-		expect(storedTaskBoardSnapshot('scope-7', '2026-09-28', 2000)).not.toBeNull();
-		expect(storedTaskBoardSnapshot('scope-7', '2026-09-28', 1007 + 86400001)).toBeNull();
+
+	test('a window is scoped by account and by window', () => {
+		const board: TaskState = { ...state, childProgressByParent: { parent: { completed: 3, total: 5, percent: 60 } } };
+		storeTaskWindowSnapshot(scope, board, 1000);
+		expect(storedTaskWindowSnapshot(scope, boardKey, 2000)?.state).toEqual(board);
+		expect(storedTaskWindowSnapshot(scope, taskWindowKey({ kind: 'board', weekStartISO: '2026-10-05' }), 2000)).toBeNull();
+		expect(storedTaskWindowSnapshot(scope, taskWindowKey({ kind: 'period', fromDate: '2026-09-28', toDate: '2026-10-04' }), 2000)).toBeNull();
+		expect(storedTaskWindowSnapshot('other-scope', boardKey, 2000)).toBeNull();
 	});
-	test('a write clears both datasets and immediately notifies mounted read guards', () => {
-		storeTaskSnapshot(scope, state, 1000);
-		storeTaskBoardSnapshot(scope, { ...state, completeness: 'board', boardWeek: '2026-09-28' }, 1000);
+
+	test('window snapshots are bounded and expire', () => {
+		for (let index = 0; index < 8; index++) storeTaskWindowSnapshot(`scope-${index}`, state, 1000 + index);
+		expect(storedTaskWindowSnapshot('scope-0', boardKey, 2000)).toBeNull();
+		expect(storedTaskWindowSnapshot('scope-7', boardKey, 2000)).not.toBeNull();
+		expect(storedTaskWindowSnapshot('scope-7', boardKey, 1007 + 86400001)).toBeNull();
+	});
+
+	test('a write clears the scope and immediately notifies mounted read guards', () => {
+		storeTaskWindowSnapshot(scope, state, 1000);
 		let invalidations = 0;
 		const unsubscribe = subscribeTaskSnapshotInvalidation(() => { invalidations++; });
 		clearStoredTaskSnapshot(scope);
 		expect(invalidations).toBe(1);
-		expect(storedTaskSnapshot(scope, 2000)).toBeNull();
-		expect(storedTaskBoardSnapshot(scope, '2026-09-28', 2000)).toBeNull();
+		expect(storedTaskWindowSnapshot(scope, boardKey, 2000)).toBeNull();
 		unsubscribe();
 		clearStoredTaskSnapshot(scope);
 		expect(invalidations).toBe(1);
 	});
-	test('survives a new browser window and expires after one day', () => {
-		storeTaskSnapshot(scope, state, 1000);
-		Object.defineProperty(globalThis, 'window', { value: { localStorage: storage }, configurable: true });
-		expect(storedTaskSnapshot(scope, 2000)?.state).toEqual(state);
-		expect(storedTaskSnapshot(scope, 1000 + 86400001)).toBeNull();
-		expect(values.size).toBe(0);
-	});
-	test('a different account or permission scope cannot read the previous data', () => {
-		storeTaskSnapshot(scope, state, 1000);
-		expect(storedTaskSnapshot(JSON.stringify(['plane', 'company', 'member', 'admin']), 2000)).toBeNull();
-		expect(values.size).toBe(0);
-	});
-	test('rejects a changed version, invalid data and future timestamps', () => {
-		for (const change of [{ version: 2 }, { state: {} }, { savedAt: 3000 }]) {
-			storeTaskSnapshot(scope, state, 1000);
-			const key = [...values.keys()][0];
-			values.set(key, JSON.stringify({ ...JSON.parse(values.get(key)!), ...change }));
-			expect(storedTaskSnapshot(scope, 2000)).toBeNull();
-		}
-	});
-	test('storage read and quota failures leave server loading available', () => {
-		Object.defineProperty(globalThis, 'window', { value: { get localStorage() { throw new Error('blocked'); } }, configurable: true });
-		expect(() => storeTaskSnapshot(scope, state)).not.toThrow();
-		expect(storedTaskSnapshot(scope)).toBeNull();
-		expect(() => clearStoredTaskSnapshot()).not.toThrow();
-	});
-	test('targeted invalidation preserves another scope and logout removes this dataset', () => {
-		storeTaskSnapshot(scope, state, 1000);
-		clearStoredTaskSnapshot('another-scope');
-		expect(storedTaskSnapshot(scope, 2000)).not.toBeNull();
+
+	test('clearing removes the snapshots that older builds left behind', () => {
+		values.set('internkim:task-snapshot:v1', '{}');
+		values.set('internkim:task-board-snapshots:v1', '[]');
 		clearStoredTaskSnapshot();
 		expect(values.size).toBe(0);
 	});
+
+	test('rejects a changed version, invalid data, a mismatched window key and future timestamps', () => {
+		for (const change of [{ version: 2 }, { state: {} }, { windowKey: 'board:2026-10-05' }, { savedAt: 3000 }]) {
+			storeTaskWindowSnapshot(scope, state, 1000);
+			const stored: unknown[] = JSON.parse(values.get(storageKey) ?? '[]');
+			values.set(storageKey, JSON.stringify([{ ...(stored[0] as object), ...change }]));
+			expect(storedTaskWindowSnapshot(scope, boardKey, 2000)).toBeNull();
+		}
+	});
+
+	test('storage read and quota failures leave server loading available', () => {
+		Object.defineProperty(globalThis, 'window', { value: { get localStorage() { throw new Error('blocked'); } }, configurable: true });
+		expect(() => storeTaskWindowSnapshot(scope, state)).not.toThrow();
+		expect(storedTaskWindowSnapshot(scope, boardKey)).toBeNull();
+		expect(() => clearStoredTaskSnapshot()).not.toThrow();
+	});
+
+	test('targeted invalidation preserves another scope and logout removes everything', () => {
+		storeTaskWindowSnapshot(scope, state);
+		clearStoredTaskSnapshot('another-scope');
+		expect(storedTaskWindowSnapshot(scope, boardKey)).not.toBeNull();
+		clearStoredTaskSnapshot();
+		expect(values.size).toBe(0);
+	});
+
 	test('reuses parsed snapshots when raw storage is unchanged and re-parses when mutated externally', () => {
-		const board: TaskState = { ...state, completeness: 'board', boardWeek: '2026-09-28' };
-		storeTaskBoardSnapshot(scope, board, 1000);
-		const first = storedTaskBoardSnapshot(scope, '2026-09-28', 2000);
-		const second = storedTaskBoardSnapshot(scope, '2026-09-28', 2500);
+		storeTaskWindowSnapshot(scope, state, 1000);
+		const first = storedTaskWindowSnapshot(scope, boardKey, 2000);
+		const second = storedTaskWindowSnapshot(scope, boardKey, 2500);
 		expect(first).not.toBeNull();
 		expect(second).toBe(first);
 
-		const raw = values.get('internkim:task-board-snapshots:v1')!;
-		const updatedBoard: TaskState = { ...board, currentUserName: 'Updated' };
-		values.set('internkim:task-board-snapshots:v1', JSON.stringify([{ ...JSON.parse(raw)[0], state: updatedBoard }]));
-		expect(storedTaskBoardSnapshot(scope, '2026-09-28', 2500)?.state.currentUserName).toBe('Updated');
+		const stored: { state: TaskState }[] = JSON.parse(values.get(storageKey) ?? '[]');
+		values.set(storageKey, JSON.stringify([{ ...stored[0], state: { ...state, currentUserName: 'Updated' } }]));
+		expect(storedTaskWindowSnapshot(scope, boardKey, 2500)?.state.currentUserName).toBe('Updated');
 	});
 });

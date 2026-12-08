@@ -12,20 +12,20 @@ import {
 	updateTaskParent as setTaskParentOnRecord,
 	updateTaskParents as setTaskParentsOnRecord
 } from '$lib/task/task-state';
+import { windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-window';
 
 export const taskStateDependency = 'app:task-state';
 
-export function fetchTaskState(scope?: string, boardWeek?: string): Promise<TaskState> {
-	return taskState(scope, boardWeek);
+export function fetchTaskState(scope?: string, window: TaskWindow = { kind: 'history' }): Promise<TaskState> {
+	return taskState(scope, window);
 }
 
 export { taskWeeklySummaryOf, forgetTaskStateRead, taskDetail };
 
 export function mergeTaskSummary(state: TaskState, weeklySummary: TaskWeeklySummary): TaskSummary {
 	return {
-		completeness: state.completeness,
+		window: state.window,
 		peopleReady: state.peopleReady,
-		boardWeek: state.boardWeek,
 		childProgressByParent: state.childProgressByParent,
 		week: weeklySummary.week,
 		currentWeek: state.currentWeek ?? weeklySummary.currentWeek,
@@ -34,7 +34,7 @@ export function mergeTaskSummary(state: TaskState, weeklySummary: TaskWeeklySumm
 		weeklyTasks: weeklySummary.weeklyTasks,
 		metrics: {
 			...weeklySummary.metrics,
-			...(state.completeness === 'full' ? {
+			...(windowCarriesStandingScores(state.window) ? {
 				memberScores: state.metrics.memberScores ?? {},
 				memberScoreDetails: state.metrics.memberScoreDetails ?? {},
 				totalScore: state.metrics.totalScore ?? 0

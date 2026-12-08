@@ -12,7 +12,7 @@ describe('flow tasks controller', () => {
 			const { createTasksController } = await import('../../src/routes/task/tasks-controller.svelte');
 			const controller = createTasksController();
 			const task = taskOf({ id: 'task', participantIDs: ['viewer', 'other'], participantNames: ['이샘플', '박예시'], canUpdate: true });
-			const preview = taskSummary({ completeness: 'board', peopleReady: false, currentUserEmail: 'viewer@example.com', members: [taskMember({ id: 'viewer', email: 'viewer@example.com' })], tasks: [task] });
+			const preview = taskSummary({ window: { kind: 'board', weekStartISO: '2026-06-01' }, peopleReady: false, currentUserEmail: 'viewer@example.com', members: [taskMember({ id: 'viewer', email: 'viewer@example.com' })], tasks: [task] });
 			const sync = (summary: TaskSummary | null) => controller.sync({ summary, text: taskText.ko, loadTask: async () => true, setPageErrorMessage: () => {} });
 			sync(preview);
 			expect(controller.canUpdateTask(task)).toBe(true);
@@ -27,7 +27,7 @@ describe('flow tasks controller', () => {
 			expect(controller.canManageTaskAssignment(task)).toBe(false);
 			expect(await controller.setTaskParent('task', 'parent')).toBe(false);
 			expect(await controller.setTaskParents(['task'], 'parent')).toBe(false);
-			sync({ ...preview, completeness: 'full', peopleReady: true });
+			sync({ ...preview, window: { kind: 'history' }, peopleReady: true });
 			expect(controller.taskDraft.content).toBe('Unsaved edit');
 			expect(controller.taskDraft.participantIDs).toEqual(['viewer', 'other']);
 			expect(controller.editor.isEditingTask).toBe(true);
@@ -359,7 +359,7 @@ async function syncedController(members: TaskMember[] = [
 
 function taskSummary(overrides: Partial<TaskSummary>): TaskSummary {
 	return {
-		completeness: 'full',
+		window: { kind: 'history' },
 		peopleReady: true,
 		week: {
 			code: '26W23',

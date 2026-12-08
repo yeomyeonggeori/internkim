@@ -2,78 +2,87 @@ import { describe, expect, test } from 'bun:test';
 import { forgetLastSeenTask, lastSeenTask, rememberTask } from '../../../src/routes/task/task-last-seen';
 import type { TaskState, TaskSummary } from '../../../src/routes/task/task-types';
 import { markTaskSnapshotStale, taskSnapshotGeneration } from '../../../src/routes/task/task-snapshot-storage';
+import type { TaskWindow } from '../../../src/lib/task/task-window';
 
-const state = { completeness: 'full', peopleReady: true, tasks: [], members: [] } as unknown as TaskState;
+const board = (weekStartISO: string): TaskWindow => ({ kind: 'board', weekStartISO });
+const week: TaskWindow = { kind: 'period', fromDate: '2026-09-28', toDate: '2026-10-04' };
+const state = { window: board('2026-09-28'), peopleReady: true, tasks: [], members: [] } as unknown as TaskState;
 const summary = { tasks: [], weeklyTasks: [] } as unknown as TaskSummary;
 
-describe('what the flow screen shows before its refresh arrives', () => {
-	test('an interactive card preview is never remembered as a validated board', () => {
+describe('what the task screen shows before its refresh arrives', () => {
+	test('an interactive card preview is never remembered as a validated window', () => {
 		forgetLastSeenTask();
-		rememberTask({ ...state, completeness: 'board', peopleReady: false, boardWeek: '2026-09-28' }, summary, 'scope');
-		expect(lastSeenTask('scope', '2026-09-28').state).toBeNull();
-	});
-	test('nothing has been seen until a load succeeds', () => {
-		forgetLastSeenTask();
-		expect(lastSeenTask()).toEqual({ state: null, summary: null });
+		rememberTask({ ...state, peopleReady: false }, summary, 'scope');
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBeNull();
 	});
 
-	test('a finished load is what the next visit paints straight away', () => {
-		rememberTask(state, summary);
-		expect(lastSeenTask().state).toBe(state);
-		expect(lastSeenTask().summary).toBe(summary);
+	test('nothing has been seen until a load succeeds', () => {
+		forgetLastSeenTask();
+		expect(lastSeenTask('scope', board('2026-09-28'))).toEqual({ state: null, summary: null });
+	});
+
+	test('a finished load is what the next visit to the same window paints straight away', () => {
+		rememberTask(state, summary, 'scope');
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBe(state);
+		expect(lastSeenTask('scope', board('2026-09-28')).summary).toBe(summary);
+		expect(lastSeenTask('scope', week).state).toBeNull();
+	});
+
+	test('the table and the board of one week are remembered apart', () => {
+		const weekState = { ...state, window: week } as unknown as TaskState;
+		rememberTask(state, summary, 'scope');
+		rememberTask(weekState, summary, 'scope');
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBe(state);
+		expect(lastSeenTask('scope', week).state).toBe(weekState);
 	});
 
 	test('shows a snapshot only to the same project, company and account', () => {
 		rememberTask(state, summary, 'plane:company-a:member-a');
-		expect(lastSeenTask('plane:company-a:member-a').state).toBe(state);
-		expect(lastSeenTask('plane:company-a:member-b').state).toBeNull();
-		expect(lastSeenTask('plane:company-b:member-a').summary).toBeNull();
+		expect(lastSeenTask('plane:company-a:member-a', board('2026-09-28')).state).toBe(state);
+		expect(lastSeenTask('plane:company-a:member-b', board('2026-09-28')).state).toBeNull();
+		expect(lastSeenTask('plane:company-b:member-a', board('2026-09-28')).summary).toBeNull();
 	});
 
 	test('signing out leaves nothing for the next account to open on', () => {
-		rememberTask(state, summary);
+		rememberTask(state, summary, 'scope');
 		forgetLastSeenTask();
-		expect(lastSeenTask().state).toBe(null);
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBeNull();
 	});
-	test('a write clears stale full and week memory entries immediately, and a pre-write response cannot replace them', () => {
+
+	test('a write clears remembered windows immediately, and a pre-write response cannot replace them', () => {
 		const generation = taskSnapshotGeneration();
-		const weekState = { ...state, completeness: 'board', boardWeek: '2026-09-28' } as unknown as TaskState;
-		rememberTask(state, summary, 'scope-full', generation);
-		rememberTask(weekState, summary, 'scope-board', generation);
-		expect(lastSeenTask('scope-full').state).toBe(state);
-		expect(lastSeenTask('scope-board', '2026-09-28').state).toBe(weekState);
+		rememberTask(state, summary, 'scope', generation);
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBe(state);
 
 		markTaskSnapshotStale();
-		expect(lastSeenTask('scope-full').state).toBeNull();
-		expect(lastSeenTask('scope-board', '2026-09-28').state).toBeNull();
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBeNull();
 
-		const staleRead = { ...state, tasks: [] };
-		rememberTask(staleRead, summary, 'scope-full', generation);
-		expect(lastSeenTask('scope-full').state).toBeNull();
+		rememberTask({ ...state, tasks: [] }, summary, 'scope', generation);
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBeNull();
 
 		const freshState = { ...state, tasks: [] } as unknown as TaskState;
-		rememberTask(freshState, summary, 'scope-full', taskSnapshotGeneration());
-		expect(lastSeenTask('scope-full').state).toBe(freshState);
-	});
-	test('permission denial clears only the denied memory scope', () => {
-		rememberTask(state, summary, 'scope');
-		forgetLastSeenTask('scope');
-		expect(lastSeenTask('scope').state).toBeNull();
+		rememberTask(freshState, summary, 'scope', taskSnapshotGeneration());
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBe(freshState);
 	});
 
-	test('remembers multiple board weeks in memory with bounded eviction and sign-out cleanup', async () => {
+	test('permission denial clears the denied memory scope', () => {
+		rememberTask(state, summary, 'scope');
+		forgetLastSeenTask('scope');
+		expect(lastSeenTask('scope', board('2026-09-28')).state).toBeNull();
+	});
+
+	test('remembers several windows in memory with bounded eviction and sign-out cleanup', async () => {
 		const { runSignOutCleanups } = await import('../../../src/lib/sign-out-cleanup');
 		forgetLastSeenTask();
-		for (let i = 0; i < 14; i++) {
-			const week = `2026-01-${String(i + 1).padStart(2, '0')}`;
-			const weekState = { ...state, completeness: 'board', boardWeek: week } as unknown as TaskState;
-			rememberTask(weekState, summary, 'scope');
+		for (let index = 0; index < 14; index++) {
+			const weekStartISO = `2026-01-${String(index + 1).padStart(2, '0')}`;
+			rememberTask({ ...state, window: board(weekStartISO) } as unknown as TaskState, summary, 'scope');
 		}
-		expect(lastSeenTask('scope', '2026-01-01').state).toBeNull();
-		expect(lastSeenTask('scope', '2026-01-02').state).toBeNull();
-		expect(lastSeenTask('scope', '2026-01-03').state?.boardWeek).toBe('2026-01-03');
-		expect(lastSeenTask('scope', '2026-01-14').state?.boardWeek).toBe('2026-01-14');
+		expect(lastSeenTask('scope', board('2026-01-01')).state).toBeNull();
+		expect(lastSeenTask('scope', board('2026-01-02')).state).toBeNull();
+		expect(lastSeenTask('scope', board('2026-01-03')).state?.window).toEqual(board('2026-01-03'));
+		expect(lastSeenTask('scope', board('2026-01-14')).state?.window).toEqual(board('2026-01-14'));
 		await runSignOutCleanups();
-		expect(lastSeenTask('scope', '2026-01-14').state).toBeNull();
+		expect(lastSeenTask('scope', board('2026-01-14')).state).toBeNull();
 	});
 });

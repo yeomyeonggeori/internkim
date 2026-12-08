@@ -1,5 +1,12 @@
 <script lang="ts">
 	import TaskFilters from './task-filters.svelte';
+	import TaskFilterChips from './task-filter-chips.svelte';
+	import TaskSettingsMenu from './task-settings-menu.svelte';
+	import BoardIcon from '@lucide/svelte/icons/square-kanban';
+	import TableIcon from '@lucide/svelte/icons/table-2';
+	import RoadmapIcon from '@lucide/svelte/icons/chart-gantt';
+	import ReportIcon from '@lucide/svelte/icons/chart-pie';
+	import type { Snippet } from 'svelte';
 	import TaskListView from './task-list-view.svelte';
 	import TaskEditor from './task-editor.svelte';
 	import TaskQuickAdd from './task-quick-add.svelte';
@@ -8,7 +15,7 @@
 	import TaskRoadmap from './task-roadmap.svelte';
 	import TaskRoadmapSkeleton from './task-roadmap-skeleton.svelte';
 	import { localDateISO } from './task-roadmap-model';
-	import { isTaskViewTab, rememberedTaskView, rememberTaskView } from './task-view-memory';
+	import { isTaskViewTab, type TaskViewTab } from './task-view-memory';
 	import TaskBoard from './task-board.svelte';
 	import TaskBoardSkeleton from './task-board-skeleton.svelte';
 	import TaskChildCompletionDialog from './task-child-completion-dialog.svelte';
@@ -31,49 +38,49 @@
 		summary: TaskSummary | null;
 		shownWeek: TaskSummary['week'] | undefined;
 		canNavigateWeek: boolean;
-		focusedTaskID: string;
+		focusedTask: Task | null;
 		text: TaskPageText;
 		isLoading: boolean;
 		isPendingRead: boolean;
 		loadError: string;
-		ensureFullState: () => Promise<boolean>;
-		relationshipSnapshotTasks: Task[] | null;
-		isHistoryLoading: boolean;
-		historyError: string;
+		relationshipHistory: Task[] | null;
+		isRelationshipHistoryReady: boolean;
+		relationshipHistoryError: string;
+		loadRelationshipHistory: () => Promise<boolean>;
 		loadTask: LoadTask;
 		selectWeek: (weekCode: string) => void;
 		applyOptimistic?: OptimisticTaskMutator;
 		setPageErrorMessage: (message: string) => void;
+		report: Snippet;
+		taskViewTab: TaskViewTab;
+		roadmapStartISO: string;
+		selectTab: (tab: TaskViewTab) => void;
+		selectRoadmapStart: (startISO: string) => void;
+		isWindowShown: boolean;
+		isAdmin: boolean;
+		openDefinitions: () => void;
+		openInvitations: () => void;
 	};
 
-	let { summary, shownWeek, canNavigateWeek, focusedTaskID, text, isLoading, isPendingRead, loadError, ensureFullState, relationshipSnapshotTasks, isHistoryLoading, historyError, loadTask, selectWeek, applyOptimistic, setPageErrorMessage }: Props = $props();
-	const hasShownWeek = $derived(Boolean(summary && summary.week.code === shownWeek?.code));
+	let { summary, shownWeek, canNavigateWeek, focusedTask, text, isLoading, isPendingRead, loadError, relationshipHistory, isRelationshipHistoryReady, relationshipHistoryError, loadRelationshipHistory, loadTask, selectWeek, applyOptimistic, setPageErrorMessage, report, taskViewTab, roadmapStartISO, selectTab, selectRoadmapStart, isWindowShown, isAdmin, openDefinitions, openInvitations }: Props = $props();
 
 	const page = createTasksController();
-	let relationshipTasks = $derived(summary?.completeness !== 'full' && relationshipSnapshotTasks ? relationshipTasksWithSnapshot(page.tasks(), relationshipSnapshotTasks) : page.tasks());
+	let relationshipTasks = $derived(relationshipHistory ? relationshipTasksWithSnapshot(page.tasks(), relationshipHistory) : page.tasks());
+	let relationshipsReady = $derived(isRelationshipHistoryReady && !isLoading);
 	const todayISO = localDateISO(new Date());
-	const rememberedView = rememberedTaskView(todayISO);
-	let taskViewTab = $state<string>(rememberedView.tab);
-	let roadmapStartISO = $state(rememberedView.roadmapStartISO);
 	let roadmapView = $state<ReturnType<typeof TaskRoadmap>>();
-	$effect(() => {
-		if (isTaskViewTab(taskViewTab)) rememberTaskView({ tab: taskViewTab, roadmapStartISO });
-	});
-	$effect(() => {
-		if (!shownWeek?.code) return;
-		if (taskViewTab === 'list' || taskViewTab === 'roadmap') untrack(() => { void ensureFullState(); });
-	});
+	let isFilterPanelOpen = $state(false);
 	$effect(() => {
 		const nextSummary = summary;
 		const nextText = text;
 		const nextLoadTask = loadTask;
 		const nextApplyOptimistic = applyOptimistic;
 		const nextSetPageErrorMessage = setPageErrorMessage;
-		const relationshipsReady = nextSummary?.completeness === 'full' && !isLoading && !isHistoryLoading;
+		const nextRelationshipsReady = relationshipsReady;
 		untrack(() => {
 			page.sync({
 				summary: nextSummary,
-				relationshipsReady,
+				relationshipsReady: nextRelationshipsReady,
 				text: nextText,
 				loadTask: nextLoadTask,
 				applyOptimistic: nextApplyOptimistic,
@@ -89,47 +96,71 @@
 	let openedFocusedTaskID = '';
 
 	$effect(() => {
-		if (!focusedTaskID || focusedTaskID === openedFocusedTaskID) return;
-		const focusedTask = page.tasks().find((task) => task.id === focusedTaskID);
-		if (!focusedTask) return;
-		openedFocusedTaskID = focusedTaskID;
-		untrack(() => page.openTask(focusedTask));
+		const task = focusedTask;
+		if (!task || task.id === openedFocusedTaskID) return;
+		openedFocusedTaskID = task.id;
+		untrack(() => page.openTask(task));
 	});
 </script>
 
 <div class={taskViewTab === 'board' ? 'flex flex-col gap-4 pb-0 max-sm:pb-24' : 'flex flex-col gap-4 pb-36 md:pb-16'}>
-	<Tabs.Root bind:value={taskViewTab} class="flex flex-col gap-4" data-task-results>
-		<div class="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
-			<Tabs.List>
-				<Tabs.Trigger value="board">{text.task.viewTabs.board}</Tabs.Trigger>
-				<Tabs.Trigger value="list" disabled={!summary}>{text.task.viewTabs.list}</Tabs.Trigger>
-				<Tabs.Trigger value="roadmap" disabled={!summary}>{text.task.viewTabs.roadmap}</Tabs.Trigger>
-			</Tabs.List>
-			{#if taskViewTab === 'roadmap'}
-			<TaskRoadmapWeekSelector
-				class="ml-auto"
-				startISO={roadmapStartISO}
-				{todayISO}
-				selectWeekLabel={text.task.roadmap.selectWeek}
-				currentWeekLabel={text.task.roadmap.currentWeek}
-				onSelectWeek={(weekStartISO) => { roadmapStartISO = weekStartISO; void roadmapView?.revealShownWindow(); }}
-			/>
-			{:else}
-			<TaskWeekSelector
-				class="ml-auto"
-				week={shownWeek}
-				currentWeekStartISO={summary?.currentWeek?.startISO ?? ''}
-				disabled={!canNavigateWeek}
-				selectWeekLabel={text.selectWeekDate}
-				currentWeekLabel={text.currentWeek}
-				lastWeekLabel={text.lastWeek}
-				previousWeekLabel={text.previousWeek}
-				nextWeekLabel={text.nextWeek}
-				onSelectWeek={selectWeek}
-			/>
-			{/if}
-			<TaskFilters
-				class="justify-end"
+	<Tabs.Root value={taskViewTab} onValueChange={(tab) => { if (isTaskViewTab(tab)) selectTab(tab); }} class="flex flex-col gap-4" data-task-results>
+		<div class="flex flex-col gap-3">
+			<div class="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+				<Tabs.List>
+					<Tabs.Trigger value="board"><BoardIcon />{text.task.viewTabs.board}</Tabs.Trigger>
+					<Tabs.Trigger value="list" disabled={!summary}><TableIcon />{text.task.viewTabs.list}</Tabs.Trigger>
+					<Tabs.Trigger value="roadmap" disabled={!summary}><RoadmapIcon />{text.task.viewTabs.roadmap}</Tabs.Trigger>
+					<Tabs.Trigger value="report" disabled={!summary}><ReportIcon />{text.task.viewTabs.report}</Tabs.Trigger>
+				</Tabs.List>
+				{#if taskViewTab === 'roadmap'}
+				<TaskRoadmapWeekSelector
+					class="ml-auto"
+					startISO={roadmapStartISO}
+					{todayISO}
+					selectWeekLabel={text.task.roadmap.selectWeek}
+					currentWeekLabel={text.task.roadmap.currentWeek}
+					onSelectWeek={(weekStartISO) => { selectRoadmapStart(weekStartISO); void roadmapView?.revealShownWindow(); }}
+				/>
+				{:else}
+				<TaskWeekSelector
+					class="ml-auto"
+					week={shownWeek}
+					currentWeekStartISO={summary?.currentWeek?.startISO ?? ''}
+					disabled={!canNavigateWeek}
+					selectWeekLabel={text.selectWeekDate}
+					currentWeekLabel={text.currentWeek}
+					lastWeekLabel={text.lastWeek}
+					previousWeekLabel={text.previousWeek}
+					nextWeekLabel={text.nextWeek}
+					weekOfMonthLabel={text.weekOfMonth}
+					monthLocale={text.task.roadmap.dateLocale}
+					onSelectWeek={selectWeek}
+				/>
+				{/if}
+				{#if taskViewTab !== 'report'}
+				<TaskFilters
+					bind:isOpen={isFilterPanelOpen}
+					bind:searchText={page.filters.searchText}
+					bind:statusFilter={page.filters.statusFilter}
+					bind:businessFilter={page.filters.businessFilter}
+					bind:typeFilter={page.filters.typeFilter}
+					participantFilterIDs={page.filters.participantFilterIDs}
+					statusOptions={page.statusFilterOptions()}
+					participantOptions={page.memberFilterOptions()}
+					peopleReady={summary?.peopleReady ?? false}
+					businessOptions={page.categoryFilterOptions()}
+					typeOptions={page.typeFilterOptions()}
+					hasBusinessFilter={page.definitions().categories.length > 0}
+					text={text.filters}
+					resetFilters={page.resetFilters}
+					setParticipantFilterIDs={page.setParticipantFilterIDs}
+				/>
+				{/if}
+				<TaskSettingsMenu text={text.settings} canInvite={isAdmin} disabled={!summary} {openDefinitions} {openInvitations} />
+			</div>
+			{#if taskViewTab !== 'report'}
+			<TaskFilterChips
 				bind:searchText={page.filters.searchText}
 				bind:statusFilter={page.filters.statusFilter}
 				bind:businessFilter={page.filters.businessFilter}
@@ -137,17 +168,17 @@
 				participantFilterIDs={page.filters.participantFilterIDs}
 				statusOptions={page.statusFilterOptions()}
 				participantOptions={page.memberFilterOptions()}
-				peopleReady={summary?.peopleReady ?? false}
 				businessOptions={page.categoryFilterOptions()}
 				typeOptions={page.typeFilterOptions()}
-				hasBusinessFilter={page.definitions().categories.length > 0}
 				text={text.filters}
 				resetFilters={page.resetFilters}
 				setParticipantFilterIDs={page.setParticipantFilterIDs}
+				openFilters={() => { isFilterPanelOpen = true; }}
 			/>
+			{/if}
 		</div>
-		<Tabs.Content value="board" class="min-h-[36rem] max-sm:min-h-0">
-			{#if !hasShownWeek}
+		<Tabs.Content value="board">
+			{#if !isWindowShown}
 				{#if isPendingRead && !loadError}<TaskBoardSkeleton label={text.loading} statusLabel={page.statusLabel} />{/if}
 			{:else}
 			<TaskBoard
@@ -174,11 +205,10 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="list" class="min-h-[36rem]">
-			{#if historyError}<p role="alert" class="text-sm text-destructive">{historyError}</p><button class="mt-2 text-sm underline" onclick={ensureFullState}>{text.retryHistory}</button>{/if}
-			{#if summary?.completeness === 'full' && hasShownWeek}
+			{#if isWindowShown}
 			<TaskListView
 				emptyLabel={page.tasks().length > 0 ? text.task.empty : text.task.noTasks}
-				showEmpty={!isPendingRead && !isLoading && !loadError && !historyError}
+				showEmpty={!isPendingRead && !loadError}
 				memberEmail={page.memberEmail}
 				businessColor={page.businessColor}
 				taskTypeColor={page.taskTypeColor}
@@ -190,22 +220,21 @@
 				updateTaskStatus={page.updateTaskStatus}
 				openTask={page.openTask}
 				canUpdateTask={isLoading ? () => false : page.canUpdateTask}
-				{focusedTaskID}
+				focusedTaskID={focusedTask?.id ?? ''}
 			/>
-			{:else if !historyError && !loadError}
-				<TaskContentSkeleton label={text.loadingHistory} {text} />
+			{:else if !loadError}
+				<TaskContentSkeleton label={text.loading} {text} />
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="roadmap" class="min-h-[36rem]">
-			{#if taskViewTab === 'roadmap'}
-			{#if historyError}<p role="alert" class="text-sm text-destructive">{historyError}</p><button class="mt-2 text-sm underline" onclick={ensureFullState}>{text.retryHistory}</button>{/if}
-			{#if summary?.completeness === 'full' || relationshipSnapshotTasks}
-			{@const isHistoryFresh = summary?.completeness === 'full'}
+			{#if taskViewTab !== 'roadmap'}
+			{:else if summary?.window.kind === 'period'}
+			<div aria-busy={!isWindowShown}>
 			<TaskRoadmap
 				bind:this={roadmapView}
-				tasks={page.filters.tasks(relationshipTasks)}
-				allTasks={relationshipTasks}
-				serverChildProgress={isHistoryFresh ? summary?.childProgressByParent : undefined}
+				tasks={page.filteredTasks()}
+				allTasks={page.tasks()}
+				serverChildProgress={summary.childProgressByParent}
 				startISO={roadmapStartISO}
 				{todayISO}
 				text={text.task}
@@ -213,14 +242,17 @@
 				businessColor={page.businessColor}
 				taskTypeColor={page.taskTypeColor}
 				openTask={page.openTask}
-				canUpdateTask={isLoading || !isHistoryFresh ? () => false : page.canUpdateTask}
+				canUpdateTask={isLoading ? () => false : page.canUpdateTask}
 				updateTaskDates={page.updateTaskDates}
-				selectStart={(startISO) => { roadmapStartISO = startISO; }}
+				selectStart={selectRoadmapStart}
 			/>
-			{:else if !historyError && !loadError}
+			</div>
+			{:else if !loadError}
 				<TaskRoadmapSkeleton label={text.task.roadmap.loading} startISO={roadmapStartISO} {todayISO} text={text.task.roadmap} />
 			{/if}
-			{/if}
+		</Tabs.Content>
+		<Tabs.Content value="report">
+			{#if taskViewTab === 'report'}{@render report()}{/if}
 		</Tabs.Content>
 	</Tabs.Root>
 </div>
@@ -270,10 +302,10 @@
 	setTaskParent={page.setTaskParent}
 	setTaskParents={page.setTaskParents}
 	createChildTask={page.createChildTask}
-	hasRelationshipData={summary?.completeness === 'full' || relationshipSnapshotTasks !== null}
-	relationshipsReady={summary?.completeness === 'full' && !isHistoryLoading && !isLoading}
+	hasRelationshipData={relationshipHistory !== null}
+	{relationshipsReady}
 	relationshipsLoadingLabel={text.loadingHistory}
-	relationshipsError={historyError}
+	relationshipsError={relationshipHistoryError}
 	relationshipsRetryLabel={text.retryHistory}
-	loadRelationships={ensureFullState}
+	loadRelationships={loadRelationshipHistory}
 />
