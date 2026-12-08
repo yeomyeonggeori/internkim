@@ -30,6 +30,8 @@
 	const adminPageText = createPageText(adminText);
 	const adminBaseURL = '/admin/api';
 	const detailSheetViewport = new IsMobile(1024);
+	let orgContainerWidth = $state(0);
+	let isCompactOrg = $derived(orgContainerWidth > 0 ? orgContainerWidth < 960 : detailSheetViewport.current);
 	const controller = new OrganizationDirectoryController(adminBaseURL, text, adminPageText, () => currentLocale.value, page.data.workspaceScope ?? '');
 
 	const orderedRecords = $derived([
@@ -82,7 +84,7 @@
 
 	function selectOrganization(organizationID: string): void {
 		controller.selectGroup(organizationID);
-		if (detailSheetViewport.current) isOrganizationSheetOpen = false;
+		if (isCompactOrg) isOrganizationSheetOpen = false;
 	}
 </script>
 
@@ -90,14 +92,14 @@
 	<title>{text.title}</title>
 </svelte:head>
 
-<main class="h-full min-h-0 w-full flex-1 overflow-hidden bg-background text-foreground">
+<main bind:clientWidth={orgContainerWidth} class="@container/org h-full min-h-0 w-full flex-1 overflow-hidden bg-background text-foreground">
 	<div class="grid h-full min-h-0">
 		<section class="min-h-0 overflow-hidden">
 			{#if controller.isLoading}
 					<OrganizationLoadingSkeleton label={text.title} {text} canManage={controller.canManage} />
 			{:else}
-				<div class="grid h-full min-h-0 lg:grid-cols-[270px_minmax(0,1fr)]" data-testid="organization-board">
-					<div class="hidden min-h-0 lg:block">
+				<div class="grid h-full min-h-0 @[960px]/org:grid-cols-[270px_minmax(0,1fr)]" data-testid="organization-board">
+					<div class="hidden min-h-0 @[960px]/org:block">
 						<OrganizationOrganizationTree
 							tree={controller.organizationTree}
 							canManage={controller.canManage}
@@ -122,7 +124,7 @@
 										<UserPlusIcon />
 									</Button>
 								{/if}
-								{#if detailSheetViewport.current}
+								{#if isCompactOrg}
 									<Button type="button" size="icon" variant="outline" aria-label={text.openOrganizations} onclick={() => (isOrganizationSheetOpen = true)}>
 										<NetworkIcon />
 									</Button>
@@ -133,7 +135,7 @@
 									options={organizationOptions}
 									label={text.selectOrganization}
 									searchPlaceholder={text.organization}
-									class="min-w-0 flex-1 max-sm:hidden sm:ml-auto sm:w-52 sm:flex-none"
+									class="min-w-0 flex-1 @max-[639px]/org:hidden @[640px]/org:ml-auto @[640px]/org:w-52 @[640px]/org:flex-none"
 								>
 								</FilterCombobox>
 								<FilterCombobox
@@ -141,7 +143,7 @@
 									options={personOptions}
 									label={text.selectEmployee}
 									searchPlaceholder={text.searchPlaceholder}
-									class="order-first w-full min-w-0 max-sm:w-auto max-sm:flex-1 sm:order-none sm:w-72 sm:flex-none"
+									class="order-first w-full min-w-0 @max-[639px]/org:w-auto @max-[639px]/org:flex-1 @[640px]/org:order-none @[640px]/org:w-72 @[640px]/org:flex-none"
 								>
 									{#snippet selectedContent(option)}
 										<PersonAvatar

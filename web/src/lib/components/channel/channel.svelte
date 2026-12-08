@@ -184,6 +184,7 @@
 	const isSending = $derived((sendingCountByChannel.get(sendingKeyOf(channelId)) ?? 0) > 0);
 	const isThreadSending = $derived((threadSendingCountByChannel.get(sendingKeyOf(channelId)) ?? 0) > 0);
 	let dockHeight = $state(0);
+	let threadDockHeight = $state(0);
 	let editingMessageID = $state('');
 	let threadComposer = $state<ChannelComposer | null>(null);
 	let conversationComposer = $state<ChannelComposer | null>(null);
@@ -559,18 +560,26 @@
 		return revealMessage(messageID, messages.find((message) => message.id === messageID)?.threadRootId);
 	}
 
+	let revealSequence = 0;
+
 	export async function revealMessage(messageID: string, threadRootID?: string): Promise<boolean> {
+		const sequence = ++revealSequence;
 		const timelineID = threadRootID ?? messageID;
 		const held = await loadHistoryHolding(timelineID);
-		if (!held || !scrollContainer) return false;
+		if (sequence !== revealSequence || !held || !scrollContainer) return false;
 		await tick();
+		if (sequence !== revealSequence) return false;
 		const revealedInTimeline = revealMessageElement(scrollContainer, timelineID);
-		if (!threadRootID) return revealedInTimeline;
+		if (!threadRootID) {
+			if (openThreadRoot) closeThread();
+			return revealedInTimeline;
+		}
 		const threadRoot = visibleMessages.find((message) => message.id === threadRootID);
 		if (!threadRoot) return false;
 		openThread(threadRoot);
 		await tick();
 		await new Promise((resolve) => requestAnimationFrame(resolve));
+		if (sequence !== revealSequence) return false;
 		return threadScroller ? revealMessageElement(threadScroller, messageID) : false;
 	}
 
@@ -1150,15 +1159,19 @@
 {/snippet}
 
 {#snippet threadBody()}
-	<div class="relative flex min-h-0 flex-1 flex-col" use:receivesFileDrag={threadFileDrag}>
+	<div
+		class="relative flex min-h-0 flex-1 flex-col"
+		style:--dock-height="{threadDockHeight}px"
+		use:receivesFileDrag={threadFileDrag}
+	>
 	<ConversationFileDropOverlay visible={threadFileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
-	<div class="relative flex min-h-0 flex-1 flex-col">
+	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 		<div
 			bind:this={threadScroller}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
-			class="@container/conversation flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-y-auto px-4 py-8"
+			class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+2.5rem)] [scrollbar-gutter:stable]"
 		>
 			{#if openThreadRoot}
 				{@render typingRows(peopleTypingInThread, threadTypingLabel)}
@@ -1169,7 +1182,7 @@
 		{#if threadCapture.isCapturing}
 			<MessageCaptureOverlay scroller={threadScroller} firstID={threadCapture.firstID} lastID={threadCapture.lastID} />
 		{:else}
-			<div class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+			<div class="pointer-events-none absolute inset-x-0 bottom-(--dock-height) z-10 flex justify-center">
 				<JumpToLatestButton
 					isVisible={threadAnchor.isAwayFromLatest}
 					label={jumpToLatestLabel(threadAnchor.unseenCount, text)}
@@ -1178,28 +1191,30 @@
 			</div>
 		{/if}
 	</div>
-	{#if threadCapture.isCapturing}
-		<MessageCaptureBar
-			scroller={threadScroller}
-			chosenIDs={threadCapture.chosenIDs}
-			onClearChoice={threadCapture.clearChoice}
-			onCancel={threadCapture.end}
-			onDone={threadCapture.end}
-		/>
-	{/if}
-	<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
-	{#key cacheGeneration}<ChannelComposer
-		bind:this={threadComposer}
-		isSending={isThreadSending}
-		name="thread"
-		placeholder={text.threadComposerPlaceholder}
-		{participants}
-		{isGroup}
-		onSend={sendThreadReply}
-		onTyping={() => typing.announce(openThreadRoot?.id)}
-		onCapture={threadCapture.begin}
-	/>{/key}
-	</div>
+	<ConversationDock activity="" bind:height={threadDockHeight}>
+		{#if threadCapture.isCapturing}
+			<MessageCaptureBar
+				scroller={threadScroller}
+				chosenIDs={threadCapture.chosenIDs}
+				onClearChoice={threadCapture.clearChoice}
+				onCancel={threadCapture.end}
+				onDone={threadCapture.end}
+			/>
+		{/if}
+		<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
+		{#key cacheGeneration}<ChannelComposer
+			bind:this={threadComposer}
+			isSending={isThreadSending}
+			name="thread"
+			placeholder={text.threadComposerPlaceholder}
+			{participants}
+			{isGroup}
+			onSend={sendThreadReply}
+			onTyping={() => typing.announce(openThreadRoot?.id)}
+			onCapture={threadCapture.begin}
+		/>{/key}
+		</div>
+	</ConversationDock>
 	</div>
 {/snippet}
 

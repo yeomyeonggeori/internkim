@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Badge } from '$lib/components/ui/badge/index.js';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
 	import type { AppRailItem } from '$lib/components/app-rail-types';
@@ -18,6 +18,8 @@
 
 	const Icon = $derived(item.icon);
 	const badgeLabel = $derived(unreadBadgeLabel({ status: 'exact', value: item.badgeCount ?? 0 }));
+	const isCollapsed = $derived(!appRailMode.isOpen);
+	const isDot = $derived(isCollapsed || !badgeLabel);
 	const badgeArrivals = $derived(item.badgeArrivals ?? 0);
 	let settledArrivals = $state(untrack(() => item.badgeArrivals ?? 0));
 	const hasArrived = $derived(badgeArrivals > settledArrivals);
@@ -52,38 +54,70 @@
 		{/snippet}
 	</Sidebar.MenuButton>
 	{#if badgeLabel || item.badgeDotLabel}
-		{#key badgeArrivals}
+		<span
+			class="mark-anchor pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2"
+		>
 			<span
-				class={[
-					'mark pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:translate-x-1 group-data-[collapsible=icon]:-translate-y-1',
-					hasArrived && 'has-arrived'
-				]}
-				onanimationend={settleArrival}
+				class="mark-position flex"
+				data-collapsed={isCollapsed ? 'true' : 'false'}
+				data-dot-only={!badgeLabel ? 'true' : undefined}
 			>
-				{#if badgeLabel}
-					<Badge data-testid="app-rail-nav-badge" class="bg-muted-foreground text-background h-4 min-w-4 rounded-full px-1 text-[10px] tabular-nums">
-						{#if item.badgeCountLabel}<span class="sr-only">{item.badgeCountLabel}</span>{/if}
-						{badgeLabel}
-					</Badge>
-				{:else}
-					<span data-testid="app-rail-nav-dot" class="bg-muted-foreground m-1 size-2 rounded-full">
-						<span class="sr-only">{item.badgeDotLabel}</span>
+				{#key badgeArrivals}
+					<span
+						class={['mark flex', hasArrived && 'has-arrived']}
+						onanimationend={settleArrival}
+					>
+						{#if badgeLabel}
+							<UnreadBadge
+								data-testid={isDot ? 'app-rail-nav-dot' : 'app-rail-nav-badge'}
+								dot={isCollapsed}
+								label={badgeLabel}
+								srLabel={item.badgeCountLabel}
+							/>
+						{:else}
+							<UnreadBadge
+								data-testid="app-rail-nav-dot"
+								dot
+								srLabel={item.badgeDotLabel ?? ''}
+							/>
+						{/if}
 					</span>
-				{/if}
+				{/key}
 			</span>
-		{/key}
+		</span>
 	{/if}
 </Sidebar.MenuItem>
 
 <style>
+	.mark-position {
+		transform: translate3d(0, 0, 0);
+		transition: transform 200ms var(--ease-in-out);
+		will-change: transform;
+	}
+
+	.mark-position[data-dot-only='true'] {
+		transform: translate3d(-4px, 0, 0);
+	}
+
+	.mark-position[data-collapsed='true'] {
+		transform: translate3d(4px, -8px, 0);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.mark-position {
+			transition: none;
+			will-change: auto;
+		}
+	}
+
 	@media (prefers-reduced-motion: no-preference) {
 		.mark.has-arrived {
-			animation: pop 320ms ease-out;
+			animation: pop 320ms var(--ease-out-strong);
 		}
 
 		:global([data-collapsible='icon']) .mark.has-arrived,
 		:global([data-collapsible='icon']) a.has-arrived > :global(svg) {
-			animation: hop 420ms ease-out;
+			animation: hop 420ms var(--ease-out-strong);
 		}
 	}
 

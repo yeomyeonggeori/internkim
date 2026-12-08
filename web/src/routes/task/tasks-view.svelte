@@ -14,7 +14,9 @@
 	import TaskRoadmapWeekSelector from './task-roadmap-week-selector.svelte';
 	import TaskRoadmap from './task-roadmap.svelte';
 	import TaskRoadmapSkeleton from './task-roadmap-skeleton.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { localDateISO } from './task-roadmap-model';
+	import { taskRoadmapDayCount } from './task-roadmap-window';
 	import { isTaskViewTab, type TaskViewTab } from './task-view-memory';
 	import TaskBoard from './task-board.svelte';
 	import TaskBoardSkeleton from './task-board-skeleton.svelte';
@@ -68,6 +70,12 @@
 	let relationshipTasks = $derived(relationshipHistory ? relationshipTasksWithSnapshot(page.tasks(), relationshipHistory) : page.tasks());
 	let relationshipsReady = $derived(isRelationshipHistoryReady && !isLoading);
 	const todayISO = localDateISO(new Date());
+	const isPhoneViewport = new IsMobile();
+	const roadmapNarrowContainerWidth = 820;
+	let taskContainerWidth = $state(0);
+	let roadmapDayCount = $derived(
+		taskRoadmapDayCount(taskContainerWidth > 0 ? taskContainerWidth < roadmapNarrowContainerWidth : isPhoneViewport.current)
+	);
 	let roadmapView = $state<ReturnType<typeof TaskRoadmap>>();
 	let isFilterPanelOpen = $state(false);
 	$effect(() => {
@@ -103,10 +111,13 @@
 	});
 </script>
 
-<div class={taskViewTab === 'board' ? 'flex flex-col gap-4 pb-0 max-sm:pb-24' : 'flex flex-col gap-4 pb-36 md:pb-16'}>
+<div
+	bind:clientWidth={taskContainerWidth}
+	class={taskViewTab === 'board' ? '@container/task flex flex-col gap-4 pb-0 max-sm:pb-24' : '@container/task flex flex-col gap-4 pb-36 md:pb-16'}
+>
 	<Tabs.Root value={taskViewTab} onValueChange={(tab) => { if (isTaskViewTab(tab)) selectTab(tab); }} class="flex flex-col gap-4" data-task-results>
 		<div class="flex flex-col gap-3">
-			<div class="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+			<div class="flex flex-wrap items-center gap-2 @max-[559px]/task:gap-1.5">
 				<Tabs.List>
 					<Tabs.Trigger value="board"><BoardIcon />{text.task.viewTabs.board}</Tabs.Trigger>
 					<Tabs.Trigger value="list" disabled={!summary}><TableIcon />{text.task.viewTabs.list}</Tabs.Trigger>
@@ -118,6 +129,7 @@
 					class="ml-auto"
 					startISO={roadmapStartISO}
 					{todayISO}
+					dayCount={roadmapDayCount}
 					selectWeekLabel={text.task.roadmap.selectWeek}
 					currentWeekLabel={text.task.roadmap.currentWeek}
 					onSelectWeek={(weekStartISO) => { selectRoadmapStart(weekStartISO); void roadmapView?.revealShownWindow(); }}
@@ -183,6 +195,8 @@
 			{:else}
 			<TaskBoard
 				memberEmail={page.memberEmail}
+				emptyLabel={page.tasks().length > 0 ? text.task.empty : text.task.noTasks}
+				showEmpty={!isPendingRead && !loadError}
 				tasks={page.filteredTasks()}
 				allTasks={page.tasks()}
 				serverChildProgress={summary?.childProgressByParent}
@@ -232,11 +246,14 @@
 			<div aria-busy={!isWindowShown}>
 			<TaskRoadmap
 				bind:this={roadmapView}
+				emptyLabel={page.tasks().length > 0 ? text.task.empty : text.task.noTasks}
+				showEmpty={!isPendingRead && !loadError}
 				tasks={page.filteredTasks()}
 				allTasks={page.tasks()}
 				serverChildProgress={summary.childProgressByParent}
 				startISO={roadmapStartISO}
 				{todayISO}
+				dayCount={roadmapDayCount}
 				text={text.task}
 				statusLabel={page.statusLabel}
 				businessColor={page.businessColor}
@@ -248,7 +265,7 @@
 			/>
 			</div>
 			{:else if !loadError}
-				<TaskRoadmapSkeleton label={text.task.roadmap.loading} startISO={roadmapStartISO} {todayISO} text={text.task.roadmap} />
+				<TaskRoadmapSkeleton label={text.task.roadmap.loading} startISO={roadmapStartISO} {todayISO} dayCount={roadmapDayCount} text={text.task.roadmap} />
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="report">

@@ -70,8 +70,8 @@
 	}
 </script>
 
-<div class={cn(taskRoadmapColumnsClass, 'group border-b transition-opacity [contain-intrinsic-size:auto_3rem] [content-visibility:auto] max-sm:grid-rows-[auto_auto]', dimmed && 'opacity-40', isOptimistic && 'pointer-events-none opacity-75')} data-roadmap-task={row.task.id} data-roadmap-dimmed={dimmed ? 'true' : undefined}>
-	<div class="min-w-0 border-r p-0.5 max-sm:col-span-3 max-sm:border-r-0 max-sm:pb-0">
+<div class={cn(taskRoadmapColumnsClass, 'group border-b transition-opacity [contain-intrinsic-size:auto_3rem] [content-visibility:auto] @max-[639px]/task:grid-rows-[auto_auto]', dimmed && 'opacity-40', isOptimistic && 'pointer-events-none opacity-75')} data-roadmap-task={row.task.id} data-roadmap-dimmed={dimmed ? 'true' : undefined}>
+	<div class="min-w-0 border-r p-0.5 @max-[639px]/task:col-span-3 @max-[639px]/task:border-r-0 @max-[639px]/task:pb-0">
 		<Item.Root size="xs" class={cn('min-w-0 text-left hover:bg-muted', selected && 'bg-muted')}>
 			{#snippet child({ props })}
 				<button type="button" {...props} onclick={openTask} data-roadmap-title={row.task.id}>
@@ -92,17 +92,17 @@
 						{/if}
 					</Item.Content>
 					<Item.Actions>
-						{#if row.task.business}<span class="flex shrink-0 sm:max-lg:hidden"><TaskListBusinessCell label={row.task.business} color={businessColor} /></span>{/if}
-						<span class="flex shrink-0 max-sm:hidden"><DefinitionBadge label={typeLabel} color={typeColor} /></span>
+						{#if row.task.business}<span class="hidden shrink-0 @max-[639px]/task:flex @[1024px]/task:flex"><TaskListBusinessCell label={row.task.business} color={businessColor} /></span>{/if}
+						<span class="flex shrink-0 @max-[639px]/task:hidden"><DefinitionBadge label={typeLabel} color={typeColor} /></span>
 					</Item.Actions>
 				</button>
 			{/snippet}
 		</Item.Root>
 	</div>
 	<div></div>
-	<div class="relative h-12 overflow-hidden max-sm:h-9 sm:[background-image:var(--roadmap-red-days)]" style={`--roadmap-red-days: ${redDayBackground}`} bind:clientWidth={laneWidth}>
+	<div class="relative h-12 overflow-hidden @max-[639px]/task:h-9 @[640px]/task:[background-image:var(--roadmap-red-days)]" style={`--roadmap-red-days: ${redDayBackground}`} bind:clientWidth={laneWidth}>
 		{#if todayIndex >= 0}
-			<div class="pointer-events-none absolute inset-y-0 w-px bg-primary/25 max-sm:hidden" style={`left: ${taskRoadmapTodayLineLeft(todayIndex, dayCount)}`} data-roadmap-today-line></div>
+			<div class="pointer-events-none absolute inset-y-0 w-px bg-primary/25 @max-[639px]/task:hidden" style={`left: ${taskRoadmapTodayLineLeft(todayIndex, dayCount)}`} data-roadmap-today-line></div>
 		{/if}
 		{#if bar.kind === 'span'}
 			<div class="absolute inset-y-0 z-[1] my-auto h-7" style={`${taskRoadmapSpanStyle(bar, dayCount)}; ${barColorStyle}`} data-roadmap-slide="move">
@@ -123,7 +123,7 @@
 							<ArrowLeftIcon class="size-3.5" aria-hidden="true" />{formatTaskRoadmapShortDate(bar.startDate)}
 						</button>
 					{/if}
-					{#if labelPlace === 'inside'}<span class="min-w-0 truncate font-semibold sm:hidden" data-roadmap-bar-label="inside">{typeLabel}</span>{/if}
+					{#if labelPlace === 'inside'}<span class="min-w-0 truncate font-semibold @[640px]/task:hidden" data-roadmap-bar-label="inside">{typeLabel}</span>{/if}
 					{#if bar.endsAfter}
 						<button type="button" class="pointer-events-auto ml-auto flex shrink-0 items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={moveToLabel(formatTaskRoadmapShortDate(bar.endDate))} onclick={() => jumpTo(bar.endDate)} data-roadmap-jump="end">
 							{formatTaskRoadmapShortDate(bar.endDate)}<ArrowRightIcon class="size-3.5" aria-hidden="true" />
@@ -131,7 +131,7 @@
 					{/if}
 				</div>
 				{#if labelPlace !== 'inside'}
-					<span class={cn('pointer-events-none absolute inset-y-0 flex items-center text-[0.8rem] font-semibold whitespace-nowrap sm:hidden', labelPlace === 'after' ? 'left-full ml-1.5' : 'right-full mr-1.5')} data-roadmap-bar-label={labelPlace}>{typeLabel}</span>
+					<span class={cn('pointer-events-none absolute inset-y-0 flex items-center text-[0.8rem] font-semibold whitespace-nowrap @[640px]/task:hidden', labelPlace === 'after' ? 'left-full ml-1.5' : 'right-full mr-1.5')} data-roadmap-bar-label={labelPlace}>{typeLabel}</span>
 				{/if}
 			</div>
 		{:else if bar.kind === 'before'}

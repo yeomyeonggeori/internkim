@@ -57,6 +57,35 @@ test.describe('app rail', () => {
 		await expect.poll(async () => profileMenuRailGap(page)).toBeLessThanOrEqual(maximumProfileMenuRailGap);
 	});
 
+	test('matches the profile avatar image radius to its rounded-square container', async ({ page }) => {
+		const squareImage =
+			'data:image/svg+xml,' +
+			encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#0e59b4"/></svg>');
+		await page.route('**/admin/api/session', async (route) => {
+			await route.fulfill({ json: { email: 'tester@example.com', image: squareImage } });
+		});
+		await page.setViewportSize({ width: 930, height: 1904 });
+		await page.goto('/memory/');
+
+		const profileButton = page.locator(appRailSelector).getByRole('button', { name: 'tester' });
+		const avatarRoot = profileButton.locator('[data-slot="avatar"]');
+		const avatarImage = profileButton.locator('[data-slot="avatar-image"]');
+		await expect(avatarImage).toBeVisible();
+
+		const radii = await avatarRoot.evaluate((root) => {
+			const img = root.querySelector('[data-slot="avatar-image"]');
+			if (!(img instanceof HTMLElement)) return null;
+			return {
+				root: getComputedStyle(root).borderRadius,
+				image: getComputedStyle(img).borderRadius
+			};
+		});
+		expect(radii).not.toBeNull();
+		expect(radii!.image).toBe(radii!.root);
+		expect(radii!.image).not.toBe('9999px');
+		expect(radii!.image).not.toBe('50%');
+	});
+
 	test('marks only the current rail item as active', async ({ page }) => {
 		await page.setViewportSize({ width: 930, height: 1904 });
 		await page.goto('/memory/');
@@ -103,7 +132,7 @@ test.describe('app rail', () => {
 		await expect(railTooltip(page, '업무')).toBeHidden();
 	});
 
-	test('counts unread direct messages on the messenger rail item while another page is open', async ({ page }) => {
+	test('shows a dot on a collapsed rail and a count badge when expanded for unread direct messages', async ({ page }) => {
 		await answerConversations(page, [
 			{ id: 'dm-1', name: '박예시', kind: 'dm', unread: { status: 'exact', value: 2 } },
 			{ id: 'dm-2', name: '최견본', kind: 'dm', unread: { status: 'exact', value: 1 } },
@@ -112,9 +141,25 @@ test.describe('app rail', () => {
 		await page.setViewportSize({ width: 930, height: 1904 });
 		await page.goto('/memory/');
 
-		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-badge')).toHaveText(/^읽지 않은 메시지\s*3$/);
-		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-dot')).toHaveCount(0);
+		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-dot')).toHaveText(/^읽지 않은 메시지\s*3$/);
+		await expect(railItem(page, '메신저').getByTestId('app-rail-nav-badge')).toHaveCount(0);
 		await expect(railItem(page, '업무').getByTestId('app-rail-nav-badge')).toHaveCount(0);
+		await expect(railItem(page, '업무').getByTestId('app-rail-nav-dot')).toHaveCount(0);
+	});
+
+	test('switches from a dot to a count badge when hovering expands the rail', async ({ page }) => {
+		await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'hover'));
+		await answerConversations(page, [{ id: 'dm-1', name: '박예시', kind: 'dm', unread: { status: 'exact', value: 4 } }]);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto('/memory/');
+
+		const messengerItem = railItem(page, '메신저');
+		await expect(messengerItem.getByTestId('app-rail-nav-dot')).toBeVisible();
+		await expect(messengerItem.getByTestId('app-rail-nav-badge')).toHaveCount(0);
+
+		await messengerItem.hover();
+		await expect(messengerItem.getByTestId('app-rail-nav-badge')).toHaveText(/^읽지 않은 메시지\s*4$/);
+		await expect(messengerItem.getByTestId('app-rail-nav-dot')).toHaveCount(0);
 	});
 
 	test('keeps the unread count beside the messenger label on an expanded rail', async ({ page }) => {

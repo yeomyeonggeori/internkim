@@ -1,9 +1,10 @@
 <script lang="ts">
 	import CheckCheckIcon from '@lucide/svelte/icons/check-check';
+	import HashIcon from '@lucide/svelte/icons/hash';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
+	import LockIcon from '@lucide/svelte/icons/lock';
 	import { toast } from 'svelte-sonner';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Empty from '$lib/components/ui/empty/index.js';
@@ -29,6 +30,7 @@
 		isOfflineNoticeShown = false,
 		chosenID,
 		choose,
+		openChannel,
 		onAllRead,
 		leading,
 		class: className = ''
@@ -39,6 +41,7 @@
 		isOfflineNoticeShown?: boolean;
 		chosenID: string | undefined;
 		choose: (entry: InboxEntry) => void;
+		openChannel?: (conversationID: string) => void;
 		onAllRead: () => void;
 		leading?: Snippet;
 		class?: string;
@@ -111,38 +114,58 @@
 		<Item.Group class="relative min-h-0 flex-1 gap-1 overflow-y-auto p-2">
 			{#each inbox.shown as entry (entry.id)}
 				{@const place = inboxPlaceOf(entry, conversationOf.get(entry.conversationID))}
-				<Item.Root size="sm" class={cn('hover:bg-muted text-left', entry.id === chosenID && 'bg-muted')}>
-					{#snippet child({ props })}
-						<button {...props} type="button" data-inbox-entry={entry.id} onclick={() => choose(entry)}>
-							<Item.Media>
-								<PersonAvatar
-									name={entry.sender.name}
-									image={entry.sender.avatarURL ?? ''}
-									memberID={entry.sender.memberID ?? ''}
-									externalID={entry.sender.externalID ?? ''}
-									class="size-8"
-								/>
-							</Item.Media>
-							<Item.Content class="min-w-0">
-								<Item.Title class="w-full">
-									<span class={cn('truncate', entry.isUnread && 'font-semibold')}>{entry.sender.name || text.unknownAuthor}</span>
-									{#if entry.isUnread}
-										<UnreadDot label={text.unread} />
+				<Item.Root
+					size="sm"
+					data-inbox-entry={entry.id}
+					class={cn('relative hover:bg-muted text-left', entry.id === chosenID && 'bg-muted')}
+				>
+					<button
+						type="button"
+						class="absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						aria-label={entry.sender.name || text.unknownAuthor}
+						onclick={() => choose(entry)}
+					></button>
+					<Item.Media class="pointer-events-none relative">
+						<PersonAvatar
+							name={entry.sender.name}
+							image={entry.sender.avatarURL ?? ''}
+							memberID={entry.sender.memberID ?? ''}
+							externalID={entry.sender.externalID ?? ''}
+							class="size-8"
+						/>
+					</Item.Media>
+					<Item.Content class="pointer-events-none relative min-w-0">
+						<Item.Title class="w-full">
+							<span class={cn('truncate', entry.isUnread && 'font-semibold')}>{entry.sender.name || text.unknownAuthor}</span>
+							{#if entry.isUnread}
+								<UnreadDot label={text.unread} />
+							{/if}
+							<time class="text-muted-foreground ml-auto shrink-0 text-xs font-normal">{relativeTime(entry.sentAt)}</time>
+						</Item.Title>
+						{#if place?.kind === 'direct'}
+							<p class="text-muted-foreground flex h-5 items-center truncate text-xs">{text.directFrom} {place.personName}</p>
+						{:else if place}
+							<div class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+								<span class="shrink-0">{place.kind === 'thread' ? text.threadIn : text.channelIn}</span>
+								<button
+									type="button"
+									class="pointer-events-auto relative z-10 inline-flex h-5 min-w-0 cursor-pointer items-center gap-0.5 rounded-[5px] border border-border bg-background pl-1 pr-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-accent hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									onclick={(event) => {
+										event.stopPropagation();
+										openChannel?.(entry.conversationID);
+									}}
+								>
+									{#if place.isPrivate}
+										<LockIcon class="text-muted-foreground size-3 shrink-0" />
+									{:else}
+										<HashIcon class="text-muted-foreground size-3 shrink-0" />
 									{/if}
-									<time class="text-muted-foreground ml-auto shrink-0 text-xs font-normal">{relativeTime(entry.sentAt)}</time>
-								</Item.Title>
-								{#if place?.kind === 'direct'}
-									<p class="text-muted-foreground truncate text-xs">{text.directFrom} {place.personName}</p>
-								{:else if place}
-									<p class="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
-										{place.kind === 'thread' ? text.threadIn : text.channelIn}
-										<Badge variant="secondary" class="h-4 min-w-0 truncate px-1.5 py-0"># {place.channelName}</Badge>
-									</p>
-								{/if}
-								<Item.Description class={cn('line-clamp-2', entry.isUnread && 'text-foreground')}>{messagePlainText(entry.text)}</Item.Description>
-							</Item.Content>
-						</button>
-					{/snippet}
+									<span class="truncate">{place.channelName}</span>
+								</button>
+							</div>
+						{/if}
+						<Item.Description class={cn('line-clamp-2', entry.isUnread && 'text-foreground')}>{messagePlainText(entry.text)}</Item.Description>
+					</Item.Content>
 				</Item.Root>
 			{/each}
 			{#if inbox.hasMoreBefore}

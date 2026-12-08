@@ -35,9 +35,9 @@
 </script>
 
 <div class={cn(taskRoadmapColumnsClass, 'sticky top-0 z-20 overflow-x-clip border-b bg-background')}>
-	<div class="flex items-center border-r px-3 text-xs font-medium text-muted-foreground max-sm:hidden">{text.taskColumn}</div>
+	<div class="flex items-center border-r px-3 text-xs font-medium text-muted-foreground @max-[639px]/task:hidden">{text.taskColumn}</div>
 	<div class="grid place-items-center">
-		<TooltipIconButton label={text.previousWeek} variant="secondary" size="icon-sm" disabled={!canMoveBack} onclick={() => moveWeek(-1)} data-roadmap-move="previous">
+		<TooltipIconButton label={text.previousWeek} variant="secondary" size="icon" disabled={!canMoveBack} onclick={() => moveWeek(-1)} data-roadmap-move="previous">
 			<ChevronLeftIcon />
 		</TooltipIconButton>
 	</div>
@@ -64,7 +64,7 @@
 		{/each}
 	</div>
 	<div class="grid place-items-center">
-		<TooltipIconButton label={text.nextWeek} variant="secondary" size="icon-sm" disabled={!canMoveForward} onclick={() => moveWeek(1)} data-roadmap-move="next">
+		<TooltipIconButton label={text.nextWeek} variant="secondary" size="icon" disabled={!canMoveForward} onclick={() => moveWeek(1)} data-roadmap-move="next">
 			<ChevronRightIcon />
 		</TooltipIconButton>
 	</div>

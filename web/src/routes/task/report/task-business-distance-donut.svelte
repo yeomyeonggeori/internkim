@@ -32,8 +32,9 @@
 	}
 </script>
 
-<div class="grid min-h-44 items-center gap-5 sm:grid-cols-[10rem_1fr]">
-	<div class="relative mx-auto size-32 rounded-full sm:size-36" style={`background: ${donutGradient(section.items)}`}>
+<div class="@container">
+<div class="grid min-h-44 items-center gap-5 @[420px]:grid-cols-[10rem_1fr]">
+	<div class="relative mx-auto size-32 rounded-full @[420px]:size-36" style={`background: ${donutGradient(section.items)}`}>
 		<div class="absolute inset-6 grid place-items-center rounded-full bg-card text-center">
 			<div>
 				<div class="text-2xl font-semibold leading-none tabular-nums">{formatValue(section.total, section.unit)}</div>
@@ -51,4 +52,5 @@
 			</div>
 		{/each}
 	</div>
+</div>
 </div>

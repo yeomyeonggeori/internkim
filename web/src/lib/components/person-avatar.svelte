@@ -41,9 +41,13 @@
 
 </script>
 
-{#snippet avatar()}
+{#snippet avatar(hasPresenceCutout: boolean)}
 	<Avatar.Root
-		class={cn('size-8 overflow-hidden rounded-full bg-background', className)}
+		class={cn(
+			'size-8 overflow-hidden rounded-full bg-background',
+			hasPresenceCutout && 'avatar-presence-cutout',
+			className
+		)}
 		onLoadingStatusChange={(status) => {
 			if (status === 'error') failedPicture = drawn;
 		}}
@@ -60,17 +64,44 @@
 {/snippet}
 
 {#if isOnline === undefined}
-	{@render avatar()}
+	{@render avatar(false)}
 {:else}
 	<span class="relative inline-flex shrink-0">
-		{@render avatar()}
+		{@render avatar(true)}
 		<span
 			data-presence={isOnline ? 'online' : 'offline'}
 			class={cn(
-				'absolute -right-px -bottom-px size-[38%] rounded-full ring-[1.5px] ring-background',
+				'absolute -right-px -bottom-px size-[38%] rounded-full',
 				isOnline ? 'bg-success' : 'bg-muted-foreground'
 			)}
 		></span>
 		<span class="sr-only">{presenceLabel}</span>
 	</span>
 {/if}
+
+<style>
+	:global([data-slot='avatar'].avatar-presence-cutout) {
+		-webkit-mask-image:
+			linear-gradient(#000, #000),
+			radial-gradient(circle closest-side, #000 calc(100% - 0.5px), transparent 100%);
+		mask-image:
+			linear-gradient(#000, #000),
+			radial-gradient(circle closest-side, #000 calc(100% - 0.5px), transparent 100%);
+		-webkit-mask-size:
+			100% 100%,
+			calc(38% + 3px) calc(38% + 3px);
+		mask-size:
+			100% 100%,
+			calc(38% + 3px) calc(38% + 3px);
+		-webkit-mask-position:
+			0 0,
+			right -2.5px bottom -2.5px;
+		mask-position:
+			0 0,
+			right -2.5px bottom -2.5px;
+		-webkit-mask-repeat: no-repeat;
+		mask-repeat: no-repeat;
+		-webkit-mask-composite: xor;
+		mask-composite: exclude;
+	}
+</style>

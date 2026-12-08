@@ -110,7 +110,7 @@
 
 <svelte:head><title>{board ? `${board.company.name} · ${text.pageTitle}` : text.pageTitle}</title><meta name="robots" content="noindex" /></svelte:head>
 <div class="overflow-x-clip">
-<main class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 [--task-board-gutter:1rem] md:px-6 md:[--task-board-gutter:max(1.5rem,calc((100vw-64rem)/2+1.5rem))]">
+<main class="@container/task mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 [--task-board-gutter:1rem] md:px-6 md:[--task-board-gutter:max(1.5rem,calc((100vw-64rem)/2+1.5rem))]">
 	<header class="flex flex-wrap items-end justify-between gap-3">
 		<div class="grid gap-1">
 			{#if isLoading}<Skeleton class="h-7 w-48" />{:else}<h1 class="text-2xl font-semibold">{board?.company.name ?? text.pageTitle}</h1>{/if}

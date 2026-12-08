@@ -50,7 +50,13 @@
   ::backdrop,
   ::file-selector-button {
     border-color: var(--color-border);
+    corner-shape: squircle;
   }
+}
+
+@utility rounded-full {
+  border-radius: calc(infinity * 1px);
+  corner-shape: round;
 }
 
 @layer base {
@@ -121,6 +127,8 @@
     --warning-subtle: oklch(0.26 0.07 75);
     --warning-subtle-foreground: oklch(0.86 0.13 80);
     --info: hsl(199 90% 60%);
+    --brand: hsl(213 86% 48%);
+    --brand-foreground: hsl(0 0% 100%);
     --info-foreground: hsl(240 10% 3.9%);
     --ring: oklch(0.552 0.016 285.9);
     --sidebar: hsl(240 5.9% 10%);
@@ -131,6 +139,12 @@
     --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
     --sidebar-border: hsl(240 3.7% 15.9%);
     --sidebar-ring: hsl(217.2 91.2% 59.8%);
+  }
+}
+
+@supports (corner-shape: squircle) {
+  :root {
+    --radius: 0.75rem;
   }
 }
 

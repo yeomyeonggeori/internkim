@@ -27,7 +27,7 @@ function companyConversations(): Conversation[] {
 	];
 }
 
-async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[]): Promise<void> {
+async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], reads: { conversations: number }): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
 		const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -53,7 +53,10 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 			const message: { kind: string; capability: string; requestID: string } = JSON.parse(String(raw));
 			if (message.kind !== 'call') return;
 			const answer = (body: object) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
-			if (message.capability === 'person.conversations.list') return answer({ conversations });
+			if (message.capability === 'person.conversations.list') {
+				reads.conversations += 1;
+				return answer({ conversations });
+			}
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
 			if (message.capability === 'person.messages.list') return answer({ messages: [], hasMoreBefore: false });
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
@@ -88,46 +91,51 @@ function hearMessageFromPark(conversations: Conversation[], sockets: WebSocketRo
 	}
 }
 
-test('a direct message that arrives while another page is open is counted on the folded rail, and the icon and the count move once', async ({ page }) => {
+test('a direct message that arrives while another page is open shows a dot on the folded rail, and the icon and the mark move once', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
-	await signInToTheCompanyApp(page, conversations, sockets);
+	const reads = { conversations: 0 };
+	await signInToTheCompanyApp(page, conversations, sockets, reads);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/example-co/memory');
 	await waitForHydration(page);
-	const badge = messengerRailItem(page).getByTestId('app-rail-nav-badge');
+	const dot = messengerRailItem(page).getByTestId('app-rail-nav-dot');
 	await expect(messengerRailItem(page)).toBeVisible();
 	await expect.poll(() => sockets.length).toBeGreaterThan(0);
-	await expect(badge).toHaveCount(0);
+	await expect.poll(() => reads.conversations).toBeGreaterThan(0);
+	await expect(dot).toHaveCount(0);
 	await recordRailMotion(page);
 
 	hearMessageFromPark(conversations, sockets, 2, 'arrived-park-1');
 
-	await expect(badge).toHaveText(/^읽지 않은 메시지\s*2$/);
+	await expect(dot).toHaveText(/^읽지 않은 메시지\s*2$/);
+	await expect(messengerRailItem(page).getByTestId('app-rail-nav-badge')).toHaveCount(0);
 	await expect.poll(() => railMotion(page)).toEqual(['icon', 'mark']);
 
 	hearMessageFromPark(conversations, sockets, 0, 'arrived-park-2');
-	await expect(badge).toHaveCount(0);
+	await expect(dot).toHaveCount(0);
 	await page.evaluate(() => delete document.body.dataset.railMotion);
 	await page.goto('/example-co/messenger?channel=channel-notice');
 	await waitForHydration(page);
 	await recordRailMotion(page);
 	hearMessageFromPark(conversations, sockets, 1, 'arrived-park-3');
 
-	await expect(badge).toHaveText(/^읽지 않은 메시지\s*1$/);
+	await expect(dot).toHaveText(/^읽지 않은 메시지\s*1$/);
 	expect(await railMotion(page)).toEqual([]);
 });
 
 test('on an expanded rail only the count moves when a direct message arrives', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
+	const reads = { conversations: 0 };
 	await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'expanded'));
-	await signInToTheCompanyApp(page, conversations, sockets);
+	await signInToTheCompanyApp(page, conversations, sockets, reads);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/example-co/memory');
 	await waitForHydration(page);
 	await expect(messengerRailItem(page)).toBeVisible();
 	await expect.poll(() => sockets.length).toBeGreaterThan(0);
+	await expect.poll(() => reads.conversations).toBeGreaterThan(0);
 	await recordRailMotion(page);
 
 	hearMessageFromPark(conversations, sockets, 1, 'arrived-park-1');

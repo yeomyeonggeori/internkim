@@ -101,10 +101,10 @@
 	<DropdownMenu.Root bind:open={isOpen}>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} type="button" variant="outline" class="gap-2 max-sm:gap-1">
+				<Button {...props} type="button" variant="outline" class="gap-2 @max-[559px]/task:gap-1">
 					<FilterIcon class="size-4" />
-					<span class="max-sm:sr-only">{filterButtonLabel}</span>
-					{#if activeFilterCount > 0}<span class="tabular-nums sm:hidden" aria-hidden="true">{activeFilterCount}</span>{/if}
+					<span class="@max-[559px]/task:sr-only">{filterButtonLabel}</span>
+					{#if activeFilterCount > 0}<span class="tabular-nums @[560px]/task:hidden" aria-hidden="true">{activeFilterCount}</span>{/if}
 				</Button>
 			{/snippet}
 		</DropdownMenu.Trigger>

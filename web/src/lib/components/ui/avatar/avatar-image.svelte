@@ -14,6 +14,6 @@
 	data-slot="avatar-image"
 	loading="lazy"
 	decoding="async"
-	class={cn('aspect-square size-full rounded-full object-cover', className)}
+	class={cn('aspect-square size-full rounded-[inherit] object-cover', className)}
 	{...restProps}
 />

@@ -149,10 +149,15 @@
 {/snippet}
 
 <Sheet.Root bind:open={isMoreSheetOpen}>
-	<Sheet.Content side="right" class="w-[min(20rem,calc(100vw-1.5rem))] gap-0 bg-sidebar p-0 text-sidebar-foreground" showCloseButton={true} closeLabel={text.close}>
-		<Sheet.Header class="min-h-16 justify-center border-b border-sidebar-border px-4 py-3">
+	<Sheet.Content
+		side="right"
+		class="w-[min(20rem,calc(100vw-1.5rem))] gap-0 bg-sidebar p-0 pt-[env(safe-area-inset-top)] text-sidebar-foreground"
+		overlayProps={{ class: 'bg-black/40 backdrop-blur-none' }}
+		showCloseButton={false}
+	>
+		<Sheet.Header class="sr-only">
 			<Sheet.Title>{text.more}</Sheet.Title>
-			<Sheet.Description class="sr-only">{text.moreDescription}</Sheet.Description>
+			<Sheet.Description>{text.moreDescription}</Sheet.Description>
 		</Sheet.Header>
 		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
 			{#if onSearch}

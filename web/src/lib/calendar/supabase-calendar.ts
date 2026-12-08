@@ -1,5 +1,6 @@
 import { companyTimeZone } from '$lib/company/company-settings';
 import { eventReminderLeadOf } from './event-reminder-lead';
+import { normalizedEventSpan } from './whole-day-span';
 import { invokeTool } from '$lib/public-api-call';
 import { companyDirectory } from '$lib/record/person-directory';
 import type { CalendarEvent, CalendarEventPayload } from '../../routes/calendar/embed/calendar-event-persistence';
@@ -62,6 +63,7 @@ export async function supabaseCalendarParticipants(): Promise<CalendarParticipan
 }
 
 export function calendarEventFromAnswer(answered: AnsweredEvent, timeZone: string): CalendarEvent {
+	const span = normalizedEventSpan(answered.startsAt, answered.endsAt, timeZone, answered.isWholeDay);
 	return {
 		id: answered.eventID,
 		uid: answered.eventID,
@@ -69,9 +71,9 @@ export function calendarEventFromAnswer(answered: AnsweredEvent, timeZone: strin
 		description: answered.note,
 		location: answered.location,
 		startISO: answered.startsAt,
-		endISO: answered.endsAt,
+		endISO: span.endISO,
 		timeZone,
-		isAllDay: answered.isWholeDay,
+		isAllDay: span.isAllDay,
 		color: '',
 		isOpenToCompany: answered.isOpenToCompany === true,
 		participants: answered.participants.map((attendee) => ({

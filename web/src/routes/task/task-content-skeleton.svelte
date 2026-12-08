@@ -26,7 +26,7 @@
 	<span class="sr-only">{label}</span>
 	<div aria-hidden="true">
 		{#if variant === 'report'}
-			<div class="grid min-w-0 gap-4 lg:grid-cols-2">
+			<div class="grid min-w-0 gap-4 @[900px]/task:grid-cols-2">
 				<div class="grid gap-4">
 					{@render reportCard(text.report.weeklyStatus, text.report.weeklyStatusDescription, 'min-h-[23rem]', 'sm')}
 					{@render reportCard(text.report.businessDistance, text.report.businessDistanceDescription, 'min-h-[18rem]', 'default')}

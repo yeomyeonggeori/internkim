@@ -39,6 +39,7 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: 9999px;
+		corner-shape: round;
 		background: oklch(0.55 0.19 255);
 		color: #ffffff !important;
 		font-weight: 700;
@@ -127,6 +128,7 @@
 		left: 18px;
 		height: 2px;
 		border-radius: 999px;
+		corner-shape: round;
 		background: var(--df-color-primary);
 		content: '';
 	}
@@ -139,6 +141,7 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: 9999px;
+		corner-shape: round;
 		background: transparent !important;
 		color: inherit !important;
 		font-weight: 700;
@@ -173,6 +176,7 @@
 
 	.calendar-stage .df-mini-calendar-day[data-selected='true'] {
 		border-radius: 9999px;
+		corner-shape: round;
 		background: var(--calendar-mini-selected-background);
 		color: #111827;
 		font-weight: 800;

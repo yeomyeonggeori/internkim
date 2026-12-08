@@ -45,7 +45,6 @@
 	import { personProfileContext, type PersonProfileActions } from '$lib/messenger/person-profile';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { messengerInboxText } from '$lib/i18n/messenger-inbox-text';
-	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import {
 		ensureDirectMessage,
 		ensureAgentConversation,
@@ -115,24 +114,42 @@
 	const inbox = new MessengerInboxState();
 	let isInboxOpen = $state(isSupabaseConfigured() && !page.url.searchParams.has('channel'));
 	let chosenInboxEntryID = $state<string | undefined>(undefined);
+	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
+	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.entries.length === 0);
 	const inboxEntry = $derived(
-		isSupabaseConfigured() ? { isActive: isInboxOpen, unread: inbox.unread, open: openInbox } : undefined
+		isSupabaseConfigured()
+			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inbox.unread, open: openInbox }
+			: undefined
 	);
 
 	function openInbox() {
+		if (isInboxEmpty) {
+			toast.info(inboxText.emptyToast);
+			return;
+		}
 		isChannelSheetOpen = false;
+		pendingEmptyInboxToast = !inbox.hasLoaded;
 		isInboxOpen = true;
-		chosenInboxEntryID = undefined;
-		void inbox.load();
+		if (!isMobile.current && hasLoadedConversations && inbox.entries.length > 0) {
+			const current = chosenInboxEntryID ? inbox.entries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
+			const next = current ?? inbox.shown[0] ?? inbox.entries[0];
+			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
+		}
+		void inbox.refresh();
 	}
 
 	function chooseChannel(channelID: string) {
 		isInboxOpen = false;
+		chosenInboxEntryID = undefined;
+		pendingEmptyInboxToast = false;
 		selectChannel(channelID);
 	}
 
+	let inboxRevealSequence = 0;
+
 	async function chooseInboxEntry(entry: InboxEntry) {
+		const sequence = ++inboxRevealSequence;
 		chosenInboxEntryID = entry.id;
 		if (isMobile.current) isInboxOpen = false;
 		inbox.markRead(entry).catch((failure: unknown) => console.warn('the messenger did not record this thread as read', failure));
@@ -143,6 +160,7 @@
 		revealsUnderway += 1;
 		try {
 			await tick();
+			if (sequence !== inboxRevealSequence) return;
 			await channelView?.revealMessage(entry.id, inboxThreadRootOf(entry, conversationOf(entry.conversationID), !isMobile.current));
 		} finally {
 			revealsUnderway -= 1;
@@ -238,6 +256,24 @@
 	$effect(() => {
 		if (isMobile.current) return;
 		isChannelSheetOpen = false;
+	});
+
+	$effect(() => {
+		if (!isInboxOpen || !inbox.hasLoaded) return;
+		if (inbox.entries.length === 0) {
+			isInboxOpen = false;
+			chosenInboxEntryID = undefined;
+			if (pendingEmptyInboxToast) {
+				pendingEmptyInboxToast = false;
+				toast.info(inboxText.emptyToast);
+			}
+			return;
+		}
+		pendingEmptyInboxToast = false;
+		if (isMobile.current || !hasLoadedConversations) return;
+		if (chosenInboxEntryID !== undefined && inbox.entries.some((entry) => entry.id === chosenInboxEntryID)) return;
+		const newest = inbox.shown[0] ?? inbox.entries[0];
+		if (newest) void chooseInboxEntry(newest);
 	});
 
 	function selectChannelFromSheet(channelID: string) {
@@ -712,10 +748,10 @@
 {/snippet}
 
 <Sheet.Root bind:open={isChannelSheetOpen}>
-	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 p-0" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle }} closeLabel={text.closeChannelList}>
-		<Sheet.Header class="min-h-16 justify-center border-b px-4 py-3">
+	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 p-0 pt-[env(safe-area-inset-top)]" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }} showCloseButton={false}>
+		<Sheet.Header class="sr-only">
 			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
-			<Sheet.Description class="sr-only">{text.channelListDescription}</Sheet.Description>
+			<Sheet.Description>{text.channelListDescription}</Sheet.Description>
 		</Sheet.Header>
 		<MessengerChannelList
 			isLoading={isLoadingConversations && !hasLoadedConversations}
@@ -787,6 +823,7 @@
 						isOfflineNoticeShown={isCompanyComputerOffline}
 						chosenID={chosenInboxEntryID}
 						choose={chooseInboxEntry}
+						openChannel={chooseChannel}
 						onAllRead={() => refreshConversations('the channel list did not refresh after marking everything read')}
 					>
 						{#snippet leading()}{@render channelListTrigger()}{/snippet}
@@ -794,19 +831,19 @@
 				</div>
 			{/if}
 			{#if isInboxOpen && chosenInboxEntryID === undefined}
-				<Empty.Root class="min-w-0 flex-1 max-sm:hidden">
-					<Empty.Header>
-						<Empty.Media variant="icon"><InboxIcon /></Empty.Media>
-						<Empty.Title>{inboxText.chooseEntry}</Empty.Title>
-						<Empty.Description>{inboxText.chooseEntryDescription}</Empty.Description>
-					</Empty.Header>
-				</Empty.Root>
+				<div class="flex min-h-0 min-w-0 flex-1 flex-col max-sm:hidden">
+					{#if isCompanyComputerOffline}
+						<div class="flex-1"></div>
+					{:else}
+						<ChannelLoadingSkeleton label={text.loadingConversations} />
+					{/if}
+				</div>
 			{/if}
 			<div
 				class={['flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && 'max-sm:hidden', isChannelCoveredByInbox && 'hidden']}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isMobile.current || isThreadOpen })}
 			>
-				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:px-6">
+				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-6 sm:pr-3">
 					{#if chosenInboxPlace}
 						{@render channelListTrigger()}
 						<MessengerInboxPlaceLink place={chosenInboxPlace} go={leaveInboxForChosenPlace} />

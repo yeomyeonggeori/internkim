@@ -1,5 +1,5 @@
 export const taskRoadmapColumnsClass =
-	'grid grid-cols-[15.5rem_2.25rem_minmax(0,1fr)_2.25rem] lg:grid-cols-[20rem_2.25rem_minmax(0,1fr)_2.25rem] max-sm:grid-cols-[2.25rem_minmax(0,1fr)_2.25rem]';
+	'grid grid-cols-[15.5rem_3rem_minmax(0,1fr)_3rem] @[1024px]/task:grid-cols-[20rem_3rem_minmax(0,1fr)_3rem] @max-[639px]/task:grid-cols-[3rem_minmax(0,1fr)_3rem]';
 
 const redDayShade = 'color-mix(in srgb, var(--muted) 45%, transparent)';
 

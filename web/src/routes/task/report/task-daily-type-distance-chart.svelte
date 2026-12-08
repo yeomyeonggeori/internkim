@@ -51,7 +51,8 @@
 	}
 </script>
 
-<div class="grid h-full min-h-0 gap-3 xl:grid-cols-[1fr_8.5rem]">
+<div class="@container h-full min-h-0">
+<div class="grid h-full min-h-0 gap-3 @[520px]:grid-cols-[1fr_8.5rem]">
 	<div class="min-w-0">
 		<div class="grid grid-cols-[2.5rem_1fr] gap-2">
 			<div class="relative h-72 text-[11px] text-muted-foreground">
@@ -140,4 +141,5 @@
 			</div>
 		{/each}
 	</div>
+</div>
 </div>

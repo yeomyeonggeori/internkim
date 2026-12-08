@@ -1,3 +1,4 @@
+import { normalizedEventSpan } from '$lib/calendar/whole-day-span';
 import { dayTaskEventFromCalendarEvent, eventEndDate, eventStartDate } from '../../calendar/embed/calendar-event-mapping';
 import type { CalendarEvent } from '../../calendar/embed/calendar-event-persistence';
 import { calendarParticipantsFromUnknown, type CalendarParticipant } from '../../calendar/embed/calendar-participants';
@@ -12,8 +13,15 @@ export function calendarEventDetailsForPersonDay(
 	allDayLabel: string
 ): TeamStatusCalendarEventDetail[] {
 	return calendarEvents
+		.map(normalizedCalendarEvent)
 		.filter((event) => isCalendarEventVisibleForPersonDay(event, person, date))
 		.map((event) => calendarEventDetail(event, localeCode, allDayLabel));
+}
+
+function normalizedCalendarEvent(event: CalendarEvent): CalendarEvent {
+	const span = normalizedEventSpan(event.startISO, event.endISO, event.timeZone, event.isAllDay);
+	if (span.isAllDay === event.isAllDay && span.endISO === event.endISO) return event;
+	return { ...event, isAllDay: span.isAllDay, endISO: span.endISO };
 }
 
 function isCalendarEventVisibleForPersonDay(

@@ -104,7 +104,7 @@
 			<div class="font-medium">{title}</div>
 			<div class="font-mono text-sm tabular-nums text-muted-foreground">{text.scoreTotal} {period.totalScore}</div>
 		</div>
-		<div class="overflow-x-auto">
+		<div class="no-scrollbar overflow-x-auto">
 			<Table.Root class="w-full min-w-max table-auto">
 				<Table.Header class="bg-muted/20">
 					<Table.Row class="hover:bg-transparent">

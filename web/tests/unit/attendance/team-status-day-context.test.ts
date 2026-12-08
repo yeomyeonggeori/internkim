@@ -192,6 +192,45 @@ describe('team status day context', () => {
 		expect(dayAfterContext.calendarEvents).toEqual([]);
 	});
 
+	test('treats a 00:00-24:00 timed event as all-day', () => {
+		const event = calendarEvent(
+			'full-day-midnight-span',
+			'종일 행사',
+			'2026-09-01T15:00:00.000Z',
+			'2026-09-02T15:00:00.000Z',
+			[{ personID: 'kim', name: '김철수', email: 'kim@example.com' }]
+		);
+
+		const dayContext = buildTeamStatusDayContext(
+			{ email: 'kim@example.com', displayName: '김철수' },
+			'2026-09-02',
+			[event],
+			null,
+			'ko-KR',
+			'종일',
+			loadedContext()
+		);
+		const nextDayContext = buildTeamStatusDayContext(
+			{ email: 'kim@example.com', displayName: '김철수' },
+			'2026-09-03',
+			[event],
+			null,
+			'ko-KR',
+			'종일',
+			loadedContext()
+		);
+
+		expect(dayContext.calendarEvents).toEqual([
+			{
+				id: 'full-day-midnight-span',
+				title: '종일 행사',
+				timeLabel: '종일',
+				calendarEvent: { ...event, isAllDay: true }
+			}
+		]);
+		expect(nextDayContext.calendarEvents).toEqual([]);
+	});
+
 	test('hides calendar events with invalid dates', () => {
 		const context = buildTeamStatusDayContext(
 			{ email: 'kim@example.com', displayName: '김철수' },

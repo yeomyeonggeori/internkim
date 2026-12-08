@@ -18,7 +18,7 @@
 	let { sections, summary, text, showEmpty }: Props = $props();
 </script>
 
-<section class="grid min-w-0 gap-4 lg:grid-cols-2">
+<section class="grid min-w-0 gap-4 @[900px]/task:grid-cols-2">
 	<div class="grid min-w-0 gap-4">
 		<TaskReportCard section={sections.weeklyStatus} definitions={summary?.definitions} {showEmpty} />
 		<TaskReportCard section={sections.businessDistance} definitions={summary?.definitions} {showEmpty} />

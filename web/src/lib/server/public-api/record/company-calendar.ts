@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayOffColor } from '$lib/calendar/day-off-color';
 import { eventReminderLeadOf } from '$lib/calendar/event-reminder-lead';
+import { normalizedEventSpan } from '$lib/calendar/whole-day-span';
 import { localizedLeaveTypeName, localizedLeaveUnitName } from '$lib/i18n/leave-type-name';
 import { personName } from '$lib/person-name';
 import { timeZoneOfPerson } from '$lib/time';
@@ -176,6 +177,7 @@ async function approvedLeave(
 }
 
 function calendarEntryOfEvent(event: EventRow, reader: CompanyCalendarReader): CompanyCalendarEntry {
+	const span = normalizedEventSpan(event.starts_at, event.ends_at, reader.timeZone, event.is_whole_day);
 	return {
 		id: event.id,
 		uid: event.id,
@@ -183,9 +185,9 @@ function calendarEntryOfEvent(event: EventRow, reader: CompanyCalendarReader): C
 		description: event.note ?? '',
 		location: event.location?.name ?? '',
 		startISO: event.starts_at,
-		endISO: event.ends_at,
+		endISO: span.endISO,
 		timeZone: reader.timeZone,
-		isAllDay: event.is_whole_day,
+		isAllDay: span.isAllDay,
 		color: '',
 		reminderMinutesBefore: eventReminderLeadOf(event.notify_minutes_before),
 		participants: event.task_participant.map((participant) =>
@@ -211,7 +213,8 @@ export function calendarEntryOfApprovedLeave(
 	const email = member?.email ?? '';
 	const name = personName(member?.name || email.split('@')[0] || anonymousMemberName(locale), locale);
 	const id = `leave:${leave.id}`;
-	const isAllDay = leave.days > wholeDayLeaveThreshold;
+	const leaveTimeZone = timeZoneOfPerson(member, timeZone);
+	const span = normalizedEventSpan(leave.starts_at, leave.ends_at, leaveTimeZone, leave.days > wholeDayLeaveThreshold);
 	return {
 		id,
 		uid: id,
@@ -219,9 +222,9 @@ export function calendarEntryOfApprovedLeave(
 		description: '',
 		location: '',
 		startISO: leave.starts_at,
-		endISO: leave.ends_at,
-		timeZone: timeZoneOfPerson(member, timeZone),
-		isAllDay,
+		endISO: span.endISO,
+		timeZone: leaveTimeZone,
+		isAllDay: span.isAllDay,
 		color: dayOffColor,
 		reminderMinutesBefore: null,
 		participants: [{ personID: leave.member_id, name, ...(email ? { email } : {}) }],
