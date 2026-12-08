@@ -6,7 +6,7 @@
 	import { buildTeamRowsForDates } from './team-status-table-model';
 	import { companyDateOf, companyTimeOf } from '$lib/company-time';
 	import { deviceTimeZone } from '$lib/time-zone/viewer-time-zone';
-	import AttendancePersonRow from './attendance-person-row.svelte';
+	import OwnAttendanceStrip from './own-attendance-strip.svelte';
 	import TeamStatusDayProgress from './team-status-day-progress.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import TeamPersonMonth from './team-person-month.svelte';
@@ -205,9 +205,9 @@
 
         {#if myAttendanceToday.loadFailure && !myAttendanceToday.isShowingStored}<p role="alert" class="text-sm text-destructive">{myAttendanceToday.loadFailure}</p>{/if}
         <Card.Root class="gap-0 py-0" data-testid="attendance-own-strip" aria-busy={myAttendanceToday.isLoading}>
-            <AttendancePersonRow name={ownName} email={ownEmail} status={ownStatusKind} statusLabel={ownStatus} day={ownDay} location={ownLocation === '—' ? null : ownLocation} onclick={openOwnRecord}>
+            <OwnAttendanceStrip name={ownName} email={ownEmail} status={ownStatusKind} statusLabel={ownStatus} day={ownDay} location={ownLocation === '—' ? null : ownLocation} now={progressNow} onclick={openOwnRecord}>
                 {#snippet action()}<OwnClockAction />{/snippet}
-            </AttendancePersonRow>
+            </OwnAttendanceStrip>
         </Card.Root>
         {#if !teamState.selectedTeamKey && teamState.isLoadingTeams && !companyTotals && !teamState.error}
             <AttendanceLoadingSkeleton kind="metrics" />

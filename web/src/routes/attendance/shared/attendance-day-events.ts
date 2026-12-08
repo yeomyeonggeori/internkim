@@ -51,6 +51,14 @@ export function elapsedWorkedMinutes(day: DayEvents, now: Date): number {
 	return day.workedMinutes + Math.max(0, Math.round(elapsed));
 }
 
+export function shiftMinutes(segment: AttendanceWorkSegment, now: Date): number {
+	return minutesBetween(segment.clockIn.occurredAt, segment.endEvent?.occurredAt ?? now.toISOString());
+}
+
+export function minutesWorkedSinceFirstShiftBegan(day: DayEvents, now: Date): number {
+	return day.segments.reduce((total, segment) => total + shiftMinutes(segment, now), 0);
+}
+
 export function minutesBetween(start: string, end: string): number {
 	const startMs = new Date(start).getTime();
 	const endMs = new Date(end).getTime();
