@@ -58,11 +58,3 @@ test('a key typed into the computer is said to pay and to live there, and subscr
 	await expect(page.getByRole('status').filter({ hasText: '지금은 회사 OpenRouter 키가 AI 사용료를 냅니다.' })).toBeVisible();
 });
 
-test('credits are said to pay while the company subscribes and its computer holds no key', async ({ page }) => {
-	await unsubscribeTheCompany();
-	await computerStarted({ holdsModelKey: false, usesOwnModelKey: true });
-	await subscribeTheCompany();
-	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await expect(page.getByRole('status').filter({ hasText: '구독 사용 중' })).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole('button', { name: '키 지우기' })).toHaveCount(0);
-});

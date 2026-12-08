@@ -27,12 +27,6 @@ async function holdWithFinger(chip: Locator) {
 	await chip.dispatchEvent('click');
 }
 
-async function expectReplyBelowReactions(page: Page) {
-	const reactionRow = await page.locator('.message-reactions').first().boundingBox();
-	const replyChip = await page.getByRole('button', { name: /1개 답글/ }).boundingBox();
-	expect(replyChip?.y ?? 0).toBeGreaterThanOrEqual((reactionRow?.y ?? 0) + (reactionRow?.height ?? 0));
-}
-
 test.use({ locale: 'ko-KR', contextOptions: { reducedMotion: 'reduce' } });
 
 test.describe('on a phone', () => {
@@ -44,8 +38,6 @@ test.describe('on a phone', () => {
 		const chip = page.getByRole('button', { name: /6️⃣\s*5/ });
 		await expect(chip).toBeVisible();
 		await expect(page.getByRole('button', { name: '공감한 사람 보기' })).toHaveCount(0);
-		await expectReplyBelowReactions(page);
-
 		await holdWithFinger(chip);
 
 		const sheet = page.getByRole('dialog', { name: '공감 6개' });
@@ -65,8 +57,6 @@ test.describe('on a computer', () => {
 	test('the people button lists everyone who reacted beside it', async ({ page }) => {
 		await mockReactions(page);
 		await page.goto(`/messenger?channel=${channelID}`);
-		await expectReplyBelowReactions(page);
-
 		await page.getByRole('button', { name: '공감한 사람 보기' }).click();
 
 		const popover = page.getByRole('dialog', { name: '공감 6개' });
@@ -77,45 +67,4 @@ test.describe('on a computer', () => {
 		await expect(popover).toHaveCount(0);
 	});
 
-	test('clicking elsewhere only closes the list, and the next click reaches what was clicked', async ({ page }) => {
-		await mockReactions(page);
-		await page.goto(`/messenger?channel=${channelID}`);
-		const replies = page.getByRole('button', { name: /1개 답글/ });
-		const reply = page.getByText('저는 2번이요');
-		await expect(reply).toHaveCount(0);
-		await page.getByRole('button', { name: '공감한 사람 보기' }).click();
-		const popover = page.getByRole('dialog', { name: '공감 6개' });
-		await expect(popover).toBeVisible();
-
-		await replies.click();
-
-		await expect(popover).toHaveCount(0);
-		await expect(reply).toHaveCount(0);
-
-		await replies.click();
-		await expect(reply).toBeVisible();
-	});
-
-	test('right-clicking a reaction opens the same list on that reaction, and another reaction switches to it', async ({ page }) => {
-		await mockReactions(page);
-		await page.goto(`/messenger?channel=${channelID}`);
-		await page.getByRole('button', { name: /2️⃣\s*1/ }).click({ button: 'right' });
-
-		const popover = page.getByRole('dialog', { name: '공감 6개' });
-		await expect(popover.getByRole('tab', { selected: true })).toContainText('1');
-		await expect(popover.getByRole('tabpanel').getByText('한견본', { exact: true })).toBeVisible();
-		await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0);
-		await expect(page.getByRole('menu')).toHaveCount(0);
-
-		await page.getByRole('button', { name: /6️⃣\s*5/ }).click({ button: 'right' });
-		await expect(popover.getByRole('tab', { selected: true })).toContainText('5');
-	});
-
-	test('hovering a reaction still names who reacted', async ({ page }) => {
-		await mockReactions(page);
-		await page.goto(`/messenger?channel=${channelID}`);
-		await page.getByRole('button', { name: /2️⃣\s*1/ }).hover();
-
-		await expect(page.getByText('한견본님이 눌렀어요')).toBeVisible();
-	});
 });

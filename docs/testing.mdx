@@ -28,11 +28,13 @@ checked by the same call that checks the answer.
 A screen is a UI test in the directory named after its route, such as
 `web/tests/ui/crm/` for `/crm`. Screens that belong to no single route, like the
 navigation rail or the workspace loading states, live in `web/tests/ui/shell/`.
-Cover the states a person actually meets: loading, empty, an error, a missing
-permission and a phone-width screen. The widths are named once, in
-`web/tests/ui/support/screen-widths.ts`. A state runs at `everyScreen`, a
-desktop and a phone. A spec whose subject is whether the layout fits runs at
-`everyLayoutBand`, the narrowest width of each band the breakpoints divide.
+One test covers one flow a person finishes: open the screen and see the data,
+create, edit, delete, find, and the empty, error or missing-permission state
+they meet on the way. It runs once, on a desktop; a flow that exists only on a
+phone runs once, on a phone. The widths are named in
+`web/tests/ui/support/screen-widths.ts`. Pixels, request counts, storage keys
+and other implementation details are not asserted: they break on a correct
+rewrite and pass on a broken screen.
 
 A UI test drives the screen and asserts what is on it. It never imports an app
 module into the page: logic it would reach for is a unit test of that module.

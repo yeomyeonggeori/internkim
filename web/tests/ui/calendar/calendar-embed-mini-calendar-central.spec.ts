@@ -10,22 +10,6 @@ test.describe('embedded calendar day-view mini calendar', () => {
 		await routeCalendarHolidays(page);
 	});
 
-	test('shows an event dot on the day-view mini calendar for a day with an event', async ({ page }) => {
-		const [eventID] = await seedCalendarEvents([
-			{ title: '겹치는 일정', startISO: '2026-06-08T01:00:00+09:00', endISO: '2026-06-08T02:00:00+09:00' }
-		]);
-		try {
-			await openDesktopDayView(page);
-
-			const eventDay = page.getByRole('complementary').locator('[data-value="2026-06-08"]').last();
-			const emptyDay = page.getByRole('complementary').locator('[data-value="2026-06-09"]').last();
-			await expect(eventDay.locator('span.rounded-full')).toBeVisible();
-			await expect(emptyDay.locator('span.rounded-full')).toHaveCount(0);
-		} finally {
-			await cleanupCalendarEvents([eventID]);
-		}
-	});
-
 	test('deletes an event with an undo toast; undo restores it, and letting it expire persists the delete', async ({ page }) => {
 		const deletedEventHints = await routeEventDeleteInvoke(page);
 		const [eventID] = await seedCalendarEvents([

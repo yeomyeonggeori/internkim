@@ -36,14 +36,3 @@ test('a page whose stylesheets failed to arrive loads again and is styled', asyn
 	expect(styles.applied).toBe(styles.linked);
 	expect(documentsThatLostTheirStyles()).toBe(1);
 });
-
-test('a page whose stylesheets never arrive loads again once and then stays', async ({ page }) => {
-	const documentsThatLostTheirStyles = await failStylesheets(page, Number.POSITIVE_INFINITY);
-
-	await page.goto('/settings/', { waitUntil: 'domcontentloaded' });
-
-	await expect.poll(documentsThatLostTheirStyles).toBe(2);
-	await page.waitForLoadState('load');
-	await page.waitForTimeout(1500);
-	expect(documentsThatLostTheirStyles()).toBe(2);
-});

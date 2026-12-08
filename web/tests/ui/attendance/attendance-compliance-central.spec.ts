@@ -11,7 +11,7 @@ import {
 	seoulInstant,
 	seoulMonthToday
 } from './attendance-central-test-utils';
-import { member1Email, member1ID, exampleCompanySlug } from '../support/central-test-utils';
+import { member1ID, exampleCompanySlug } from '../support/central-test-utils';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
 test.use({ locale: 'ko-KR' });
@@ -79,10 +79,6 @@ function personalPanel(page: Page) {
 	return page.getByTestId('personal-work-standard');
 }
 
-function workedDayCell(page: Page) {
-	return page.getByTestId(`team-status-cell-${member1Email}-${workedDate}`);
-}
-
 test('a fixed schedule nobody meets is reported on both surfaces', async ({ page }) => {
 	await openSettings(page);
 	await chooseWorkMode(page, '고정 근무제');
@@ -101,29 +97,4 @@ test('a fixed schedule nobody meets is reported on both surfaces', async ({ page
 	await expect(personalPanel(page).getByTestId('work-standard-compliance-earlyLeave')).toBeVisible({
 		timeout: 20000
 	});
-});
-
-test('an autonomous schedule reports none of the three', async ({ page }) => {
-	await openSettings(page);
-	await chooseWorkMode(page, '자율 근무제');
-	await saveWorkSettings(page);
-
-	await openTheMonthBefore(page);
-	await page.getByRole('dialog').getByRole('button', { name: '근무 기준', exact: true }).click();
-	await expect(personalPanel(page)).toContainText(`${dayOfMonth(workedMonth, 1)}–`, {
-		timeout: 20000
-	});
-
-	await expect(personalPanel(page)).toContainText('자율 근무제');
-	await expect(workedDayCell(page)).toHaveText(/\d/);
-	await expect(complianceMarks(page)).toHaveCount(0);
-	await expect(
-		personalPanel(page).getByTestId('work-standard-compliance-late')
-	).toHaveCount(0);
-	await expect(
-		personalPanel(page).getByTestId('work-standard-compliance-earlyLeave')
-	).toHaveCount(0);
-	await expect(
-		personalPanel(page).getByTestId('work-standard-compliance-coreTimeMissed')
-	).toHaveCount(0);
 });

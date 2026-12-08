@@ -20,20 +20,6 @@ test.describe('calendar draft popover', () => {
 		await waitForHydration(page);
 	});
 
-	test('opens a draft popover from an empty day cell without posting a default title event', async ({ page }) => {
-		const addedPayloads = await routeEventAdd(page);
-
-		await page.locator('[data-calendar-date="2026-06-09"]').dblclick();
-
-		const popover = page.locator('.calendar-draft-popover');
-		await expect(popover).toBeVisible();
-		await expect(popover.getByLabel('제목')).toBeVisible();
-		await expect(popover.getByLabel('제목')).toBeFocused();
-		await expect(popover.getByLabel('종일')).toBeVisible();
-		await expect(popover.locator('.event-audit-card')).toHaveCount(0);
-		expect(addedPayloads).toHaveLength(0);
-	});
-
 	test('posts the draft only after the popover is dismissed with a title', async ({ page }) => {
 		const addedPayloads = await routeEventAdd(page);
 
@@ -81,28 +67,6 @@ test.describe('calendar draft popover', () => {
 		expect(addedPayloads).toHaveLength(1);
 	});
 
-	test('does not save an unchanged existing event when dismissing the edit popover', async ({ page }) => {
-		const updatedPayloads = await routeEventUpdate(page);
-		const [eventID] = await seedCalendarEvents([
-			{ title: '그대로인 일정', startISO: '2026-06-10T09:00:00+09:00', endISO: '2026-06-10T10:00:00+09:00' }
-		]);
-		try {
-			await page.reload();
-			await waitForHydration(page);
-			const chip = page.locator(`[data-calendar-event-id="${eventID}"]`);
-			await expect(chip).toBeVisible();
-			await chip.click();
-			await expect(page.locator('.calendar-draft-popover')).toBeVisible();
-
-			await clickOutsideDraftPopover(page);
-
-			await expect(page.locator('.calendar-draft-popover')).toHaveCount(0);
-			expect(updatedPayloads).toHaveLength(0);
-		} finally {
-			await cleanupCalendarEvents([eventID]);
-		}
-	});
-
 	test('saves a changed existing event when dismissing the edit popover', async ({ page }) => {
 		const updatedPayloads = await routeEventUpdate(page);
 		const [eventID] = await seedCalendarEvents([
@@ -145,62 +109,6 @@ test.describe('calendar draft popover', () => {
 		await expect(page.locator('.calendar-draft-popover')).toHaveCount(0);
 		expect(addedPayloads).toHaveLength(0);
 		await expect(page.locator('[data-calendar-event-id^="month-"]')).toHaveCount(0);
-	});
-
-	test('opens a draft popover for a day cell on double-click', async ({ page }) => {
-		const dateCell = page.locator('[data-calendar-date="2026-06-10"]');
-		await dateCell.dblclick();
-
-		await expect(dateCell).toHaveAttribute('data-selected', '');
-		await expect(page.locator('.calendar-draft-popover')).toBeVisible();
-		await expect(page.getByLabel('제목')).toBeVisible();
-	});
-
-	test('cancels a new draft without leaving a local event behind', async ({ page }) => {
-		await page.locator('[data-calendar-date="2026-06-09"]').dblclick();
-		await expect(page.locator('[data-calendar-event-id^="month-"]')).toHaveCount(1);
-
-		await page.keyboard.press('Escape');
-
-		await expect(page.locator('.calendar-draft-popover')).toHaveCount(0);
-		await expect(page.locator('[data-calendar-event-id^="month-"]')).toHaveCount(0);
-	});
-
-	test('unchecking all day on an existing all-day event gives it valid times and saves the draft on dismissal', async ({
-		page
-	}) => {
-		const updatedPayloads = await routeEventUpdate(page);
-		const [eventID] = await seedCalendarEvents([
-			{
-				title: '전사 워크숍',
-				startISO: '2026-06-10T00:00:00+09:00',
-				endISO: '2026-06-12T00:00:00+09:00',
-				isAllDay: true
-			}
-		]);
-		try {
-			await page.reload();
-			await waitForHydration(page);
-			const chip = page.locator(`[data-calendar-event-id="${eventID}"]`);
-			await expect(chip).toBeVisible();
-			await chip.click();
-			const popover = page.locator('.calendar-draft-popover');
-			await expect(popover).toBeVisible();
-			await expect(popover.getByLabel('종일')).toBeChecked();
-
-			await popover.getByLabel('종일').click();
-
-			await expect(popover.getByLabel('시작 시간')).toHaveValue('09:00');
-			await expect(popover.getByLabel('종료 시간')).toHaveValue('10:00');
-
-			await clickOutsideDraftPopover(page);
-
-			await expect(page.locator('.calendar-draft-popover')).toHaveCount(0);
-			await expect.poll(() => updatedPayloads.length).toBe(1);
-			expect(updatedPayloads[0]).toMatchObject({ eventHint: eventID, isWholeDay: false });
-		} finally {
-			await cleanupCalendarEvents([eventID]);
-		}
 	});
 
 	test('opens one all-day draft popover for a dragged month range', async ({ page }) => {

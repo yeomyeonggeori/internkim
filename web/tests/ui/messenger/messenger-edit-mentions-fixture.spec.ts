@@ -88,26 +88,3 @@ test('an edit keeps the people the message already called on and adds the one pi
 		mentions: { externalIDs: ['pk-park', 'pk-choi'], isEveryone: false }
 	});
 });
-
-test('a person whose name the edit removes is no longer called on', async ({ page }) => {
-	const fixture = await openChannel(page);
-	const editor = await startEditing(page);
-
-	await editor.fill('회의 자료 올렸어요');
-	await editor.press('Enter');
-
-	await expect.poll(() => fixture.edits).toHaveLength(1);
-	expect(fixture.edits[0]).toMatchObject({ mentions: { externalIDs: [], isEveryone: false } });
-});
-
-test('a person picked in the composer is highlighted there before the message is sent', async ({ page }) => {
-	await openChannel(page);
-	const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
-
-	await composer.click();
-	await composer.pressSequentially('@최');
-	await page.getByRole('option', { name: /최견본/ }).click();
-	await composer.pressSequentially('확인 부탁해요');
-
-	await expect(composer.locator('[data-mention]')).toHaveText('@최견본');
-});

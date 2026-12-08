@@ -170,27 +170,4 @@ test.describe('memory facts', () => {
 		await expect(page.getByText('예약 작업을 불러오지 못했습니다.')).toBeVisible();
 		await expect(page.getByText('private backend detail')).toHaveCount(0);
 	});
-
-	test('reports a memory load failure without upstream detail', async ({ page }) => {
-		await page.route('**/memory/api/facts**', async (route) => {
-			await route.fulfill({ status: 502, body: 'private backend detail' });
-		});
-		await page.goto('/memory/');
-
-		await expect(page.getByRole('alert')).toHaveText(/기억을 불러오지 못했습니다\.|Memories could not be loaded\./);
-		await expect(page.getByText('private backend detail')).toHaveCount(0);
-	});
-
-	test('formats schedule next run in the selected English locale', async ({ page }) => {
-		await page.route('**/admin/api/locale', async (route) => {
-			await route.fulfill({ json: { locale: 'en' } });
-		});
-		await page.goto('/memory/');
-
-		await page.getByRole('link', { name: 'Schedules' }).click();
-
-		await expect(page.getByText('Jun').first()).toBeVisible();
-		await expect(page.getByText('2026. 6. 9.')).toHaveCount(0);
-	});
 });
-

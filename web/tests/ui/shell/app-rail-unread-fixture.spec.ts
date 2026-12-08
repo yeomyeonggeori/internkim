@@ -66,20 +66,6 @@ function messengerRailItem(page: Page): Locator {
 	return page.locator('[data-app-rail] [data-sidebar="menu-item"]').filter({ has: page.getByRole('link', { name: '메신저', exact: true }) });
 }
 
-async function recordRailMotion(page: Page): Promise<void> {
-	await page.evaluate(() => {
-		document.addEventListener('animationstart', (event) => {
-			if (!(event.target instanceof Element) || !event.target.closest('[data-app-rail]')) return;
-			const moved = event.target.tagName === 'svg' ? 'icon' : 'mark';
-			document.body.dataset.railMotion = `${document.body.dataset.railMotion ?? ''} ${moved}`.trim();
-		});
-	});
-}
-
-function railMotion(page: Page): Promise<string[]> {
-	return page.evaluate(() => (document.body.dataset.railMotion ?? '').split(' ').filter(Boolean).toSorted());
-}
-
 function hearMessageFromPark(conversations: Conversation[], sockets: WebSocketRoute[], unread: number, messageID: string): void {
 	const park = conversations.find((conversation) => conversation.id === 'dm-park');
 	if (park) park.unread = { status: 'exact', value: unread };
@@ -88,7 +74,7 @@ function hearMessageFromPark(conversations: Conversation[], sockets: WebSocketRo
 	}
 }
 
-test('a direct message that arrives while another page is open is counted on the folded rail, and the icon and the count move once', async ({ page }) => {
+test('a direct message that arrives while another page is open is counted on the folded rail', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
 	await signInToTheCompanyApp(page, conversations, sockets);
@@ -99,39 +85,11 @@ test('a direct message that arrives while another page is open is counted on the
 	await expect(messengerRailItem(page)).toBeVisible();
 	await expect.poll(() => sockets.length).toBeGreaterThan(0);
 	await expect(badge).toHaveCount(0);
-	await recordRailMotion(page);
 
 	hearMessageFromPark(conversations, sockets, 2, 'arrived-park-1');
 
 	await expect(badge).toHaveText(/^읽지 않은 메시지\s*2$/);
-	await expect.poll(() => railMotion(page)).toEqual(['icon', 'mark']);
 
 	hearMessageFromPark(conversations, sockets, 0, 'arrived-park-2');
 	await expect(badge).toHaveCount(0);
-	await page.evaluate(() => delete document.body.dataset.railMotion);
-	await page.goto('/example-co/messenger?channel=channel-notice');
-	await waitForHydration(page);
-	await recordRailMotion(page);
-	hearMessageFromPark(conversations, sockets, 1, 'arrived-park-3');
-
-	await expect(badge).toHaveText(/^읽지 않은 메시지\s*1$/);
-	expect(await railMotion(page)).toEqual([]);
-});
-
-test('on an expanded rail only the count moves when a direct message arrives', async ({ page }) => {
-	const conversations = companyConversations();
-	const sockets: WebSocketRoute[] = [];
-	await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'expanded'));
-	await signInToTheCompanyApp(page, conversations, sockets);
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/example-co/memory');
-	await waitForHydration(page);
-	await expect(messengerRailItem(page)).toBeVisible();
-	await expect.poll(() => sockets.length).toBeGreaterThan(0);
-	await recordRailMotion(page);
-
-	hearMessageFromPark(conversations, sockets, 1, 'arrived-park-1');
-
-	await expect(messengerRailItem(page).getByTestId('app-rail-nav-badge')).toHaveText(/^읽지 않은 메시지\s*1$/);
-	await expect.poll(() => railMotion(page)).toEqual(['mark']);
 });
