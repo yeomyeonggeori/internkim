@@ -26,7 +26,7 @@
 						<Skeleton class="h-3.5 {row.name}" />
 						<Skeleton class="ml-auto h-3 w-8" />
 					</Item.Title>
-					<div class="flex h-4 items-center"><Skeleton class="h-3 {row.reason}" /></div>
+					<div class="flex h-5 items-center"><Skeleton class="h-3.5 {row.reason}" /></div>
 					<Item.Description class="flex h-[1lh] items-center"><Skeleton class="h-3.5 {row.text}" /></Item.Description>
 				</Item.Content>
 			</Item.Root>

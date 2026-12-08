@@ -97,6 +97,13 @@ class ReadEverythingFixture extends MessengerInboxFixture {
 	}
 }
 
+class EmptyInboxFixture extends MessengerInboxFixture {
+	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+		if (capability === 'person.inbox.list') return { status: 200, body: { items: [] } };
+		return super.host(capability, body);
+	}
+}
+
 async function openMessenger(page: Page, width: number, fixture = new MessengerInboxFixture(), path = '/messenger'): Promise<MessengerInboxFixture> {
 	await page.setViewportSize({ width, height: 900 });
 	await prepareWorkspaceLoading(page, fixture);
@@ -116,19 +123,47 @@ function inboxPanel(page: Page) {
 	return page.getByRole('complementary', { name: '수신함' });
 }
 
-test('the inbox opens first and gathers unread threads and the messages that call on the reader, newest first', async ({ page }) => {
-	await openMessenger(page, 1280);
+test('the inbox opens first on desktop with the newest item already shown instead of an empty picker', async ({ page }) => {
+	const fixture = await openMessenger(page, 1280);
 
 	const panel = inboxPanel(page);
-	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*Thread in # 광장.*로그인 화면 고쳤어요/s, /최견본.*Channel # 광장/s, /박예시.*DM from 박예시.*감사합니다/s]);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*글타래\s*광장.*로그인 화면 고쳤어요/s, /최견본.*채널\s*광장/s, /박예시.*개인 메시지 · 박예시.*감사합니다/s]);
 	const inboxButton = page.getByRole('button', { name: '수신함', exact: true });
 	await expect(inboxButton).toHaveAttribute('data-active', 'true');
-	await expect(page.getByText('항목을 고르세요')).toBeVisible();
-	await expect(conversationHeader(page)).toBeHidden();
-	await expect(page.getByRole('listitem').filter({ has: inboxButton })).toContainText('2');
+	await expect(page.getByText('항목을 고르세요')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: '글타래 광장', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: '글타래' }).getByText('로그인 화면 고쳤어요')).toBeVisible();
+	await expect.poll(() => fixture.marks).toContainEqual({ conversationID: 'channel-1', parentID: 'root-1', messageID: 'reply-1' });
+	await expect(page.getByRole('listitem').filter({ has: inboxButton })).toContainText('1');
 
 	await panel.getByRole('tab', { name: '안 읽음' }).click();
-	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(2);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(1);
+});
+
+test('an empty inbox cannot be selected and clicking it tells the reader with a toast', async ({ page }) => {
+	await openMessenger(page, 1280, new EmptyInboxFixture());
+
+	await expect(inboxPanel(page)).toBeHidden();
+	await expect(conversationHeader(page)).toBeVisible();
+	const inboxButton = page.getByRole('button', { name: '수신함', exact: true });
+	await expect(inboxButton).toHaveAttribute('data-empty', 'true');
+	await expect(inboxButton).not.toHaveAttribute('data-active', 'true');
+
+	await inboxButton.click();
+
+	await expect(inboxPanel(page)).toBeHidden();
+	await expect(page.getByText('수신함이 비어 있습니다.')).toBeVisible();
+});
+
+test('returning to the inbox from a channel opens the newest item right away', async ({ page }) => {
+	await openMessenger(page, 1280, new MessengerInboxFixture(), '/messenger?channel=channel-1');
+	await expect(inboxPanel(page)).toBeHidden();
+
+	await page.getByRole('button', { name: '수신함', exact: true }).click();
+
+	await expect(inboxPanel(page)).toBeVisible();
+	await expect(page.getByRole('button', { name: '글타래 광장', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: '글타래' }).getByText('로그인 화면 고쳤어요')).toBeVisible();
 });
 
 test('reaching the end of the inbox brings the page before its oldest entry, then stops offering more', async ({ page }) => {
@@ -136,7 +171,7 @@ test('reaching the end of the inbox brings the page before its oldest entry, the
 	await openMessenger(page, 1280, fixture);
 
 	const panel = inboxPanel(page);
-	await expect(panel.locator('[data-inbox-entry="channel-older-1"]')).toHaveText(/최견본.*Channel # 광장.*지난주 회의록이에요/s);
+	await expect(panel.locator('[data-inbox-entry="channel-older-1"]')).toHaveText(/최견본.*채널\s*광장.*지난주 회의록이에요/s);
 	expect(fixture.pagesAsked).toEqual(['2026-10-05T01:00:00.000Z']);
 	await expect(panel.getByRole('button', { name: '이전 소식 더 보기' })).toBeHidden();
 });
@@ -146,7 +181,7 @@ test('choosing a thread reply shows only that thread beside the inbox and marks 
 
 	await inboxPanel(page).locator('[data-inbox-entry="reply-1"]').click();
 
-	await expect(page.getByRole('button', { name: 'Thread in #광장', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: '글타래 광장', exact: true })).toBeVisible();
 	const thread = page.getByRole('region', { name: '글타래' });
 	await expect(thread.getByText('로그인 화면 고쳤어요')).toBeVisible();
 	await expect(page.getByText('@이샘플 확인 부탁드려요').filter({ visible: true })).toHaveCount(1);
@@ -161,7 +196,7 @@ test('the thread title leaves the inbox for the channel with that thread open', 
 	await openMessenger(page, 1280);
 	await inboxPanel(page).locator('[data-inbox-entry="reply-1"]').click();
 
-	await page.getByRole('button', { name: 'Thread in #광장', exact: true }).click();
+	await page.getByRole('button', { name: '글타래 광장', exact: true }).click();
 
 	await expect(inboxPanel(page)).toBeHidden();
 	await expect(conversationHeader(page)).toBeVisible();
@@ -182,10 +217,10 @@ test('the direct message title leaves the inbox for that conversation', async ({
 	await inboxPanel(page).locator('[data-inbox-entry="direct-1"]').click();
 	await expect(page.getByText('감사합니다').last()).toBeVisible();
 
-	await page.getByRole('button', { name: 'DM from 박예시', exact: true }).click();
+	await page.getByRole('button', { name: '개인 메시지 · 박예시', exact: true }).click();
 
 	await expect(inboxPanel(page)).toBeHidden();
-	await expect(page.getByRole('button', { name: 'DM from 박예시', exact: true })).toBeHidden();
+	await expect(page.getByRole('button', { name: '개인 메시지 · 박예시', exact: true })).toBeHidden();
 });
 
 test('the inbox waits for the channel list so every entry names its place', async ({ page }) => {
@@ -198,14 +233,24 @@ test('the inbox waits for the channel list so every entry names its place', asyn
 
 	fixture.release('person.conversations.list');
 
-	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveText([/Thread in # 광장/, /Channel # 광장/, /DM from 박예시/]);
+	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveText([/글타래\s*광장/, /채널\s*광장/, /개인 메시지 · 박예시/]);
 });
 
 test('choosing a channel from the sidebar leaves the inbox', async ({ page }) => {
 	await openMessenger(page, 1280);
 	await expect(inboxPanel(page)).toBeVisible();
 
-	await page.getByRole('button', { name: '광장', exact: true }).click();
+	await page.locator('[data-sidebar="menu-button"]').filter({ hasText: '광장' }).click();
+
+	await expect(inboxPanel(page)).toBeHidden();
+	await expect(conversationHeader(page)).toBeVisible();
+});
+
+test('choosing a channel tag inside an inbox entry opens that channel', async ({ page }) => {
+	await openMessenger(page, 1280);
+	await expect(inboxPanel(page)).toBeVisible();
+
+	await inboxPanel(page).getByRole('button', { name: '광장', exact: true }).first().click();
 
 	await expect(inboxPanel(page)).toBeHidden();
 	await expect(conversationHeader(page)).toBeVisible();
@@ -460,6 +505,6 @@ test('marking everything read clears every unread mark at once and leaves nothin
 	await expect(markAllRead).toBeDisabled();
 	await panel.getByRole('tab', { name: '안 읽음' }).click();
 	await expect(panel.getByText('안 읽은 소식이 없어요')).toBeVisible();
-	await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) })).not.toContainText('2');
+	await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')).toHaveCount(0);
 	expect(fixture.timesEverythingMarkedRead).toBe(1);
 });

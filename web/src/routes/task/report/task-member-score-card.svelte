@@ -24,9 +24,9 @@
 	}
 </script>
 
-<Card.Root class="flex h-full min-h-[28rem] min-w-0 w-full flex-col">
+<Card.Root class="@container flex h-full min-h-[28rem] min-w-0 w-full flex-col">
 	<Card.Header class="pb-3">
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+		<div class="flex flex-col gap-3 @[420px]:flex-row @[420px]:items-start @[420px]:justify-between">
 			<div class="min-w-0 space-y-1">
 				<Card.Title class="text-base">{section.title}</Card.Title>
 				{#if section.description}

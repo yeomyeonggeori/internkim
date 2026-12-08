@@ -1,6 +1,8 @@
 <script lang="ts">
 	import './task-board-layout.css';
 	import { Button } from '$lib/components/ui/button';
+	import * as Empty from '$lib/components/ui/empty';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { cn } from '$lib/utils';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TaskBoardCard from './task-board-card.svelte';
@@ -47,6 +49,8 @@
 		memberEmail: (memberID: string) => string;
 		participantScope: TaskBoardParticipantScope;
 		fitsViewport?: boolean;
+		emptyLabel?: string;
+		showEmpty?: boolean;
 	};
 
 	let {
@@ -69,19 +73,21 @@
 		childProgressLabel,
 		memberEmail,
 		participantScope,
-		fitsViewport = true
+		fitsViewport = true,
+		emptyLabel = '',
+		showEmpty = true
 	}: Props = $props();
 
 	const columnClass = [
 		'task-board-column group flex h-full min-h-0',
 		'shrink-0 snap-start flex-col overflow-hidden rounded-lg border bg-muted/30',
-		'max-sm:h-auto'
+		'@max-[559px]/task:h-auto'
 	].join(' ');
 	const boardScrollClass = [
 		'h-[var(--task-board-height,32rem)] min-h-80 min-w-0',
-		'overflow-x-auto overflow-y-hidden px-[var(--task-board-gutter,1rem)] pb-2 scroll-px-[var(--task-board-gutter,1rem)] md:px-[var(--task-board-gutter,2rem)] md:scroll-px-[var(--task-board-gutter,2rem)]',
+		'overflow-x-auto overflow-y-hidden px-[var(--task-board-gutter,1rem)] scroll-px-[var(--task-board-gutter,1rem)] md:px-[var(--task-board-gutter,2rem)] md:scroll-px-[var(--task-board-gutter,2rem)]',
 		'snap-x snap-mandatory',
-		'max-sm:h-auto max-sm:min-h-0 max-sm:overflow-visible max-sm:snap-none max-sm:pb-0'
+		'@max-[559px]/task:h-auto @max-[559px]/task:min-h-0 @max-[559px]/task:overflow-visible @max-[559px]/task:snap-none'
 	].join(' ');
 	const boardDrag = new TaskBoardDragController({
 		isTaskPending,
@@ -98,6 +104,7 @@
 		hideEmptyRequestColumn: shouldHideEmptyRequestColumn(participantScope),
 		parentTaskIDs: new Set(childProgressByParent.keys())
 	}));
+	let hasNoTasks = $derived(columns.every((column) => column.tasks.length === 0));
 
 	function addTaskLabel(status: string): string {
 		return boardText.addTask.replace('{status}', statusLabel(status));
@@ -117,9 +124,17 @@
 	}
 </script>
 
-<div class="sticky top-0 -mx-[var(--task-board-gutter,1rem)] min-w-0 bg-background max-sm:static md:-mx-[var(--task-board-gutter,2rem)]">
+{#if hasNoTasks && showEmpty && emptyLabel}
+	<Empty.Root class="border @[560px]/task:hidden">
+		<Empty.Header>
+			<Empty.Title>{emptyLabel}</Empty.Title>
+		</Empty.Header>
+	</Empty.Root>
+{/if}
+
+<div class={cn('sticky top-0 -mx-[var(--task-board-gutter,1rem)] min-w-0 bg-background @max-[559px]/task:static md:-mx-[var(--task-board-gutter,2rem)]', hasNoTasks && showEmpty && emptyLabel && '@max-[559px]/task:hidden')}>
 	<div class={boardScrollClass} data-task-board-scroll use:taskBoardViewportHeight={fitsViewport}>
-		<div class="flex h-full min-w-max gap-3 pr-[var(--task-board-gutter,1rem)] max-sm:min-w-0 max-sm:flex-col max-sm:gap-3 max-sm:pr-0 md:pr-[var(--task-board-gutter,2rem)]">
+		<div class="flex h-full min-w-max gap-3 pr-[var(--task-board-gutter,1rem)] @max-[559px]/task:min-w-0 @max-[559px]/task:flex-col @max-[559px]/task:gap-3 @max-[559px]/task:pr-0 md:pr-[var(--task-board-gutter,2rem)]">
 			{#each columns as column (column.status)}
 				{@const StatusIcon = taskStatusIcon(column.status)}
 				<section
@@ -130,22 +145,16 @@
 					ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 					ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 				>
-					<header class="flex h-11 items-center justify-between gap-3 border-b bg-card px-3">
+					<header class={cn('flex h-11 items-center justify-between gap-3 border-b bg-card pl-3 pr-2', column.tasks.length === 0 && '@max-[559px]/task:border-b-0')}>
 						<div class="flex min-w-0 items-center gap-2">
 							<StatusIcon class={cn('size-4 shrink-0', statusIconClass(column.status))} aria-hidden="true" />
 							<h3 class="truncate text-sm font-semibold text-foreground">{statusLabel(column.status)}</h3>
-							<span
-								class={cn(
-									'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums',
-									column.status === 'requested' && column.tasks.length > 0
-										? 'bg-destructive text-background'
-										: 'bg-muted text-muted-foreground'
-								)}
+							<UnreadBadge
+								label={String(column.tasks.length)}
+								tone={column.status === 'requested' && column.tasks.length > 0 ? 'destructive' : 'muted'}
 								aria-label={taskCountLabel(column.tasks.length)}
 								data-task-board-task-count
-							>
-								{column.tasks.length}
-							</span>
+							/>
 						</div>
 						{#if createTask}
 							<Button
@@ -164,13 +173,13 @@
 					</header>
 
 					<div
-						class={cn('relative min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 max-sm:overflow-visible', column.tasks.length === 0 && 'max-sm:hidden')}
+						class={cn('no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-3 pt-3 @max-[559px]/task:overflow-visible', column.tasks.length === 0 && '@max-[559px]/task:hidden')}
 						role="list"
 						aria-label={statusLabel(column.status)}
 						ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 						ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 					>
-						<div class="space-y-2">
+						<div class="flex flex-1 flex-col gap-2">
 							{#each column.tasks as task (task.id)}
 								<div role="listitem">
 									<TaskBoardCard
@@ -190,10 +199,18 @@
 										onTaskDragEnd={boardDrag.handleTaskDragEnd}
 									/>
 								</div>
+							{:else}
+								{#if showEmpty && emptyLabel}
+									<Empty.Root class="@max-[559px]/task:hidden">
+										<Empty.Header>
+											<Empty.Title>{emptyLabel}</Empty.Title>
+										</Empty.Header>
+									</Empty.Root>
+								{/if}
 							{/each}
 
 							<div
-								class="space-y-2 max-sm:hidden"
+								class="space-y-2 @max-[559px]/task:hidden"
 								role="listitem"
 								data-task-board-drop-zone={column.status}
 								ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
@@ -204,7 +221,7 @@
 										type="button"
 										variant="ghost"
 										size="sm"
-										class="h-8 w-full justify-center text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:pointer-events-auto sm:opacity-0 sm:pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
+										class="h-8 w-full justify-center text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:pointer-events-auto @[560px]/task:opacity-0 @[560px]/task:pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
 										aria-label={addTaskLabel(column.status)}
 										title={addTaskLabel(column.status)}
 										data-task-board-footer-add-task={column.status}

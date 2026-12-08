@@ -71,7 +71,7 @@
 </script>
 
 <ButtonGroup.Root class={cn('shrink-0', className)}>
-	<TooltipIconButton label={previousWeekLabel} variant="outline" size="icon" class="max-sm:hidden" {disabled} onclick={() => onSelectWeek(week?.previous ?? '')}>
+	<TooltipIconButton label={previousWeekLabel} variant="outline" size="icon" class="@max-[559px]/task:hidden" {disabled} onclick={() => onSelectWeek(week?.previous ?? '')}>
 		<ChevronLeftIcon />
 	</TooltipIconButton>
 	<Select.Root type="single" bind:value={selectedWeekCode} {disabled} onValueChange={(weekCode) => weekCode && onSelectWeek(weekCode)}>
@@ -85,7 +85,7 @@
 			{/each}
 		</Select.Group></Select.Content>
 	</Select.Root>
-	<TooltipIconButton label={nextWeekLabel} variant="outline" size="icon" class="max-sm:hidden" {disabled} onclick={() => onSelectWeek(week?.next ?? '')}>
+	<TooltipIconButton label={nextWeekLabel} variant="outline" size="icon" class="@max-[559px]/task:hidden" {disabled} onclick={() => onSelectWeek(week?.next ?? '')}>
 		<ChevronRightIcon />
 	</TooltipIconButton>
 </ButtonGroup.Root>

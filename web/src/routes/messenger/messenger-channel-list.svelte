@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
-	import { Badge } from '$lib/components/ui/badge/index.js';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import CompassIcon from '@lucide/svelte/icons/compass';
@@ -60,7 +60,7 @@
 		sidebarWidth = '16rem'
 	}: {
 		activeID: string | undefined;
-		inbox?: { isActive: boolean; unread: MessengerReadCount; open: () => void };
+		inbox?: { isActive: boolean; isEmpty?: boolean; unread: MessengerReadCount; open: () => void };
 		isLoading?: boolean;
 		error?: string;
 		retry?: () => void;
@@ -164,10 +164,7 @@
 	{@const label = unreadBadgeLabel(unread)}
 	{#if label}
 		<Sidebar.MenuBadge class={cn('px-0', givesWayToMenu && givesWayToMenuClass)}>
-			<Badge variant="secondary">
-				<span class="sr-only">{text.unreadMessages}</span>
-				{label}
-			</Badge>
+			<UnreadBadge {label} srLabel={text.unreadMessages} />
 		</Sidebar.MenuBadge>
 	{/if}
 {/snippet}
@@ -182,10 +179,7 @@
 			class={cn('size-3.5 text-muted-foreground transition-transform', !label && stepsAsideForMenuClass)}
 		/>
 		{#if label}
-			<Badge variant="secondary" class={givesWayToMenuClass}>
-				<span class="sr-only">{text.unreadMessages}</span>
-				{label}
-			</Badge>
+			<UnreadBadge {label} srLabel={text.unreadMessages} class={givesWayToMenuClass} />
 		{/if}
 	</Sidebar.MenuBadge>
 {/snippet}
@@ -200,9 +194,14 @@
 			<Sidebar.Group class="pb-0">
 				<Sidebar.Menu>
 					<Sidebar.MenuItem>
-						<Sidebar.MenuButton isActive={inbox.isActive} onclick={inbox.open}>
+						<Sidebar.MenuButton
+							isActive={inbox.isActive}
+							data-empty={inbox.isEmpty ? 'true' : undefined}
+							class={inbox.isEmpty ? 'text-sidebar-foreground/45 hover:bg-transparent hover:text-sidebar-foreground/45 active:bg-transparent active:text-sidebar-foreground/45' : undefined}
+							onclick={inbox.open}
+						>
 							<InboxIcon />
-							<span class={conversationNameClass(inbox.unread, false, inbox.isActive)}>{inboxText.inbox}</span>
+							<span class={cn(conversationNameClass(inbox.unread, false, inbox.isActive), inbox.isEmpty && 'text-sidebar-foreground/45')}>{inboxText.inbox}</span>
 						</Sidebar.MenuButton>
 						{@render unreadBadge(inbox.unread, false)}
 					</Sidebar.MenuItem>

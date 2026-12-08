@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import ChangeReasonSelect from '../shared/change-reason-select.svelte';
 	import Clock3Icon from '@lucide/svelte/icons/clock-3';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -29,10 +30,9 @@
 	type Props = {
 		text: AttendanceText;
 		detail: TeamStatusDayDetail;
-		sectionCountBadgeClass: string;
 	};
 
-	let { text, detail, sectionCountBadgeClass }: Props = $props();
+	let { text, detail }: Props = $props();
 	const attendance = getAttendanceState();
 
 	const workRecordEditor = new WorkRecordEditorState({
@@ -106,17 +106,16 @@
 	<div class="flex min-w-0 items-center gap-2">
 		<Clock3Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 		<h3 class="truncate text-sm font-semibold">{text.workRecords}</h3>
-		<span
-			class={sectionCountBadgeClass}
+		<UnreadBadge
+			label={text.locationSegmentCountTemplate.replace('{count}', String(displayedSegmentCount))}
+			tone="muted"
 			aria-label={text.locationSegmentCountTemplate.replace(
 				'{count}',
 				String(displayedSegmentCount)
 			)}
 			data-slot="section-count-badge"
 			data-testid="section-count-badge"
-		>
-			{text.locationSegmentCountTemplate.replace('{count}', String(displayedSegmentCount))}
-		</span>
+		/>
 	</div>
 	<div class="flex shrink-0 items-center gap-2">
 		{#if detail.day.durationMinutes !== undefined}

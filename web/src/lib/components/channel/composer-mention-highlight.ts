@@ -5,7 +5,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { mentionPieces, type MentionLabel } from '$lib/messenger/mention-text';
 
 const mentionHighlightKey = new PluginKey<DecorationSet>('composer-mention-highlight');
-const mentionAttributes = { class: 'rounded-sm bg-current/15 font-semibold', 'data-mention': '' };
+const mentionAttributes = { class: 'rounded-[5px] bg-current/15 px-0.5 py-0.5 font-semibold', 'data-mention': '' };
 
 function mentionDecorations(document: Node, labels: MentionLabel[]): DecorationSet {
 	const decorations: Decoration[] = [];

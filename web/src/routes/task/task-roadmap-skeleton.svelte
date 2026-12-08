@@ -22,16 +22,18 @@
 		label,
 		startISO,
 		todayISO,
+		dayCount: requestedDayCount,
 		text
 	}: {
 		label: string;
 		startISO: string;
 		todayISO: string;
+		dayCount?: number;
 		text: TaskRoadmapText;
 	} = $props();
 
 	const isNarrow = new IsMobile();
-	const dayCount = $derived(taskRoadmapDayCount(isNarrow.current));
+	const dayCount = $derived(requestedDayCount ?? taskRoadmapDayCount(isNarrow.current));
 	const days = $derived(taskRoadmapDays(startISO, dayCount));
 
 	const barRows = [
@@ -46,9 +48,9 @@
 
 <div class="overflow-hidden rounded-lg border" role="status" aria-label={label} data-task-roadmap-skeleton>
 	<div class={cn(taskRoadmapColumnsClass, 'overflow-x-clip border-b bg-background')}>
-		<div class="flex items-center border-r px-3 text-xs font-medium text-muted-foreground max-sm:hidden">{text.taskColumn}</div>
+		<div class="flex items-center border-r px-3 text-xs font-medium text-muted-foreground @max-[639px]/task:hidden">{text.taskColumn}</div>
 		<div class="grid place-items-center">
-			<Button variant="secondary" size="icon-sm" disabled aria-label={text.previousWeek}>
+			<Button variant="secondary" size="icon" disabled aria-label={text.previousWeek}>
 				<ChevronLeftIcon />
 			</Button>
 		</div>
@@ -63,19 +65,19 @@
 			{/each}
 		</div>
 		<div class="grid place-items-center">
-			<Button variant="secondary" size="icon-sm" disabled aria-label={text.nextWeek}>
+			<Button variant="secondary" size="icon" disabled aria-label={text.nextWeek}>
 				<ChevronRightIcon />
 			</Button>
 		</div>
 	</div>
 	{#each barRows as bar, index (index)}
 		<div class={cn(taskRoadmapColumnsClass, 'border-b last:border-b-0')} aria-hidden="true">
-			<div class="flex h-12 min-w-0 items-center gap-2.5 border-r px-3 max-sm:col-span-3 max-sm:h-10 max-sm:border-r-0">
+			<div class="flex h-12 min-w-0 items-center gap-2.5 border-r px-3 @max-[639px]/task:col-span-3 @max-[639px]/task:h-10 @max-[639px]/task:border-r-0">
 				<Skeleton class="size-6 rounded-full" />
 				<Skeleton class="h-4 flex-1" />
 			</div>
 			<div></div>
-			<div class="relative h-12 max-sm:h-9">
+			<div class="relative h-12 @max-[639px]/task:h-9">
 				<Skeleton class="absolute inset-y-0 my-auto h-7" style={`left: ${bar.left}%; width: ${bar.width}%`} />
 			</div>
 			<div></div>

@@ -22,6 +22,8 @@ export const taskBoardViewportHeight: Action<HTMLElement, boolean | undefined> =
 	resizeObserver.observe(document.body);
 	resizeObserver.observe(node);
 	if (scrollTarget instanceof HTMLElement) resizeObserver.observe(scrollTarget);
+	const toolbar = node.closest('[data-task-results]')?.firstElementChild;
+	if (toolbar instanceof HTMLElement && toolbar !== node) resizeObserver.observe(toolbar);
 	scrollTarget.addEventListener('scroll', updateHeight, { passive: true });
 	window.addEventListener('resize', updateHeight);
 	window.visualViewport?.addEventListener('resize', updateHeight);

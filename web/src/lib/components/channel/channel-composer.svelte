@@ -221,7 +221,7 @@
 			onPick={(candidate) => takeMention(candidate)}
 		/>
 	{/if}
-	<InputGroup.Root class="composer-input frosted-surface">
+	<InputGroup.Root class="composer-input frosted-surface rounded-xl">
 		{#if pendingAttachments.items.length > 0}
 			<InputGroup.Addon align="block-start" class="composer-attachments">
 				<Attachment.Group class="w-full">
@@ -429,6 +429,7 @@
 			height: 32px;
 			min-height: 32px;
 			border-radius: 9999px;
+			corner-shape: round;
 			transition-property: transform, opacity, background-color, color;
 			transition-duration: 150ms;
 			transition-timing-function: var(--ease-out-strong);

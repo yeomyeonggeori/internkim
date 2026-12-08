@@ -3,6 +3,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import * as Empty from '$lib/components/ui/empty';
 	import { Button } from '$lib/components/ui/button';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import type { CRMOrganization, CRMNextAction, CRMOpportunity, CRMPipeline, CRMPipelineStage } from './crm-types';
 	import { CRMPipelineBoardDragController } from './crm-pipeline-board-drag-controller.svelte';
 	import { crmLabel } from './crm-labels';
@@ -33,7 +34,7 @@
 	].join(' ');
 	const boardScrollClass = [
 		'h-[var(--crm-pipeline-board-height,32rem)] min-h-80 min-w-0',
-		'overflow-x-auto overflow-y-hidden px-4 pb-2 scroll-px-4 sm:px-6 sm:scroll-px-6 lg:px-8 lg:scroll-px-8',
+		'overflow-x-auto overflow-y-hidden px-4 scroll-px-4 sm:px-6 sm:scroll-px-6 lg:px-8 lg:scroll-px-8',
 		'snap-x snap-mandatory'
 	].join(' ');
 	const cardClass = [
@@ -78,17 +79,16 @@
 							<StageIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 							<span class="truncate">{opportunityStageLabel(stages, stage, text)}</span>
 						</h2>
-						<span
-							class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-muted-foreground"
+						<UnreadBadge
+							label={String(stageOpportunities.length)}
+							tone="muted"
 							aria-label={`${opportunityStageLabel(stages, stage, text)} ${stageOpportunities.length}`}
 							data-crm-pipeline-count
-						>
-							{stageOpportunities.length}
-						</span>
+						/>
 					</header>
 
 					<div
-						class="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3"
+						class="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3"
 						role="list"
 						aria-label={opportunityStageLabel(stages, stage, text)}
 						ondragover={(event) => boardDrag.handleColumnDragOver(event, stage, stageOpportunities)}

@@ -2,6 +2,7 @@ import { companyTimeZone } from '$lib/company/company-settings';
 import { everyPageOf } from '$lib/record/every-page';
 import { dayOffColor } from './day-off-color';
 import { eventReminderLeadOf } from './event-reminder-lead';
+import { normalizedEventSpan } from './whole-day-span';
 import type { CalendarEvent } from '../../routes/calendar/embed/calendar-event-persistence';
 import type { CalendarParticipant } from '../../routes/calendar/embed/calendar-participants';
 
@@ -41,6 +42,7 @@ export async function companyCalendarEntries(from: Date, to: Date, requestedTime
 function calendarEventOfEntry(entry: AnsweredEntry, timeZone: string): CalendarEvent {
 	const isDayOff = entry.source === 'leave';
 	const person = entry.participants[0];
+	const span = normalizedEventSpan(entry.startsAt, entry.endsAt, timeZone, entry.isWholeDay);
 	return {
 		id: entry.eventID,
 		uid: entry.eventID,
@@ -48,9 +50,9 @@ function calendarEventOfEntry(entry: AnsweredEntry, timeZone: string): CalendarE
 		description: entry.note,
 		location: entry.location,
 		startISO: entry.startsAt,
-		endISO: entry.endsAt,
+		endISO: span.endISO,
 		timeZone,
-		isAllDay: entry.isWholeDay,
+		isAllDay: span.isAllDay,
 		color: isDayOff ? dayOffColor : '',
 		participants: entry.participants.map(calendarParticipant),
 		isOpenToCompany: entry.isOpenToCompany === true,

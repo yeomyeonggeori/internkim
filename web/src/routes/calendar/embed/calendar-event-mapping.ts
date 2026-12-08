@@ -3,6 +3,7 @@ import type { CalendarEvent, CalendarEventPayload } from './calendar-event-persi
 import type { CalendarHoliday } from './calendar-holiday-persistence';
 import { calendarParticipantInputs, calendarParticipantsFromUnknown } from './calendar-participants';
 import { eventReminderLeadOf } from '$lib/calendar/event-reminder-lead';
+import { normalizedEventSpan } from '$lib/calendar/whole-day-span';
 import { dayIn, deviceTimeZone, shiftDay, wallDateTimeIn } from '$lib/time';
 
 export type CalendarDateParts = {
@@ -13,13 +14,14 @@ export type CalendarDateParts = {
 
 export function dayTaskEventFromCalendarEvent(event: CalendarEvent): DayTaskEvent {
 	const timeZone = event.timeZone.trim() || undefined;
+	const span = normalizedEventSpan(event.startISO, event.endISO, event.timeZone, event.isAllDay);
 	return createEvent({
 		id: event.id,
 		title: event.title,
 		description: event.description,
-		start: event.isAllDay ? localDateFromISODate(event.startISO, timeZone) : new Date(event.startISO),
-		end: event.isAllDay ? dayBeforeLocalISODate(event.endISO, timeZone) : new Date(event.endISO),
-		allDay: event.isAllDay,
+		start: span.isAllDay ? localDateFromISODate(event.startISO, timeZone) : new Date(event.startISO),
+		end: span.isAllDay ? dayBeforeLocalISODate(span.endISO, timeZone) : new Date(span.endISO),
+		allDay: span.isAllDay,
 		calendarId: 'internkim',
 		meta: {
 			uid: event.uid,

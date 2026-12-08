@@ -63,7 +63,7 @@
 	<div class="relative min-h-0 flex-1">
 		<div
 			bind:this={rowScrollViewport}
-			class="divide-border/50 h-full min-h-28 divide-y overflow-y-auto pb-8 pr-1"
+			class="no-scrollbar divide-border/50 h-full min-h-28 divide-y overflow-y-auto pb-8 pr-1"
 			onscroll={updateRowScrollFade}
 		>
 			{#each section.rows as row (row.label)}

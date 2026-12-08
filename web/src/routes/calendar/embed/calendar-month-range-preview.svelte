@@ -45,6 +45,7 @@
 		height: 6px;
 		flex: 0 0 auto;
 		border-radius: 9999px;
+		corner-shape: round;
 		background: color-mix(in oklab, var(--primary-foreground) 80%, transparent);
 	}
 

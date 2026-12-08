@@ -43,7 +43,7 @@
 		<Item.Media variant="icon"><MailIcon /></Item.Media>
 		<Item.Content>
 			<Item.Description>{text.email}</Item.Description>
-			<Item.Title class="w-full truncate">{record.email}</Item.Title>
+			<Item.Title class="w-full truncate">{record.email || text.notProvided}</Item.Title>
 		</Item.Content>
 	</Item.Root>
 	<Item.Root variant="muted" size="sm">

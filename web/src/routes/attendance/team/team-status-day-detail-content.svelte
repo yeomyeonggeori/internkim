@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import CheckCircle2Icon from '@lucide/svelte/icons/circle-check-big';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
@@ -20,7 +21,6 @@
 	};
 
 	let { text, detail }: Props = $props();
-	const sectionCountBadgeClass = 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-muted-foreground';
 
 	const taskEtcLabel = $derived(
 		text.dateLocale === 'ko-KR' ? taskText.ko.task.etcLabel : taskText.en.task.etcLabel
@@ -37,7 +37,7 @@
 
 <div class="divide-y" data-testid="team-status-day-detail-content">
 	<section class="px-5 py-5">
-		<TeamStatusWorkRecordSection {text} {detail} {sectionCountBadgeClass} />
+		<TeamStatusWorkRecordSection {text} {detail} />
 	</section>
 
 	<section class="px-5 py-5">
@@ -47,14 +47,13 @@
 				<h3 class="text-sm font-semibold">{text.calendarEvents}</h3>
 			</div>
 			{#if !detail.context.isCalendarEventsLoading && !detail.context.hasCalendarEventsLoadFailed}
-				<span
-					class={sectionCountBadgeClass}
+				<UnreadBadge
+					label={String(detail.context.calendarEvents.length)}
+					tone="muted"
 					aria-label={`${text.calendarEvents} ${detail.context.calendarEvents.length}`}
 					data-slot="section-count-badge"
 					data-testid="section-count-badge"
-				>
-					{detail.context.calendarEvents.length}
-				</span>
+				/>
 			{/if}
 		</div>
 
@@ -113,14 +112,13 @@
 				<h3 class="text-sm font-semibold">{text.completedWork}</h3>
 			</div>
 			{#if !detail.context.isCompletedWorkLoading && !detail.context.hasCompletedWorkLoadFailed}
-				<span
-					class={sectionCountBadgeClass}
+				<UnreadBadge
+					label={String(detail.context.completedTasks.length)}
+					tone="muted"
 					aria-label={`${text.completedWork} ${detail.context.completedTasks.length}`}
 					data-slot="section-count-badge"
 					data-testid="section-count-badge"
-				>
-					{detail.context.completedTasks.length}
-				</span>
+				/>
 			{/if}
 		</div>
 

@@ -1,15 +1,10 @@
 [data-task-board-scroll] {
 		container-type: inline-size;
+		scrollbar-width: none;
 	}
 
-	@media (hover: none), (pointer: coarse) {
-		[data-task-board-scroll] {
-			scrollbar-width: none;
-		}
-
-		[data-task-board-scroll]::-webkit-scrollbar {
-			display: none;
-		}
+	[data-task-board-scroll]::-webkit-scrollbar {
+		display: none;
 	}
 
 	.task-board-column {
@@ -34,7 +29,7 @@
 		}
 	}
 
-	@media (max-width: 639px) {
+	@container (max-width: 559px) {
 		.task-board-column {
 			width: auto;
 		}

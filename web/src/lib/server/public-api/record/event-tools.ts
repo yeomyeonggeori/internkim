@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { calendarListInputSchema } from '../catalog/tools';
 import { sizeOfHours, sizeOfWholeDays } from '$lib/task/task-sizes';
+import { normalizedEventSpan } from '$lib/calendar/whole-day-span';
 import { personName } from '$lib/person-name';
 import {
 	calendarMembersOfPeople,
@@ -136,15 +137,20 @@ function attendeesOfRow(context: RecordContext, row: TaskRow): AnsweredAttendee[
 }
 
 function answeredEvent(context: RecordContext, row: TaskRow): AnsweredEvent {
-	const zone = row.is_whole_day ? context.timeZone : requesterTimeZoneOf(context);
+	const initialZone = row.is_whole_day ? context.timeZone : requesterTimeZoneOf(context);
+	const span =
+		row.starts_at && row.ends_at
+			? normalizedEventSpan(row.starts_at, row.ends_at, initialZone, row.is_whole_day)
+			: { isAllDay: row.is_whole_day, endISO: row.ends_at ?? '' };
+	const zone = span.isAllDay ? context.timeZone : initialZone;
 	return {
 		eventID: row.id,
 		title: row.title,
 		note: row.note ?? '',
 		location: locationNameOf(row.location),
 		startsAt: row.starts_at ? momentIn(zone, row.starts_at) : '',
-		endsAt: row.ends_at ? momentIn(zone, row.ends_at) : '',
-		isWholeDay: row.is_whole_day,
+		endsAt: span.endISO ? momentIn(zone, span.endISO) : '',
+		isWholeDay: span.isAllDay,
 		...(row.is_open_to_company ? { isOpenToCompany: true as const } : {}),
 		...(row.notify_minutes_before ? { notifyMinutesBefore: row.notify_minutes_before } : {}),
 		participants: attendeesOfRow(context, row),
@@ -184,16 +190,19 @@ function eventWriteArguments(
 ): Record<string, unknown> {
 	const business = labelOf(context.labels.businesses, written.business, row ? row.business : null);
 	const type = labelOf(context.labels.types, written.type, row ? row.type : null);
-	const isWholeDay = written.isWholeDay ?? row?.is_whole_day ?? false;
-	const timezone = isWholeDay ? context.timeZone : requesterTimeZoneOf(context);
+	const rawIsWholeDay = written.isWholeDay ?? row?.is_whole_day ?? false;
+	const timezone = rawIsWholeDay ? context.timeZone : requesterTimeZoneOf(context);
 	const startsAt =
-		written.startsAt !== undefined ? startWritten(timezone, written.startsAt, isWholeDay) : row?.starts_at ?? '';
-	const endsAt =
+		written.startsAt !== undefined ? startWritten(timezone, written.startsAt, rawIsWholeDay) : row?.starts_at ?? '';
+	const rawEndsAt =
 		written.endsAt !== undefined
-			? endWritten(timezone, written.endsAt, isWholeDay)
+			? endWritten(timezone, written.endsAt, rawIsWholeDay)
 			: row?.ends_at ?? '';
-	if (!startsAt || !endsAt) throw new InputRefused('an event runs from a moment to a moment');
-	if (endsAt <= startsAt) throw new InputRefused('an event ends after it starts');
+	if (!startsAt || !rawEndsAt) throw new InputRefused('an event runs from a moment to a moment');
+	if (rawEndsAt <= startsAt) throw new InputRefused('an event ends after it starts');
+	const span = normalizedEventSpan(startsAt, rawEndsAt, timezone, rawIsWholeDay);
+	const isWholeDay = span.isAllDay;
+	const endsAt = span.endISO;
 	assertWeekdayMatches('startsAt', dayOfInstant(timezone, startsAt), written.startWeekday);
 	assertWeekdayMatches(
 		'endsAt',

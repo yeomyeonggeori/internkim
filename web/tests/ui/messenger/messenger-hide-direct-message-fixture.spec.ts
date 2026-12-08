@@ -120,12 +120,12 @@ test('a hidden direct conversation opened from the inbox comes back to the list'
 	);
 	await signInToTheCompanyApp(page, conversations, asked);
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/messenger');
+	await page.goto('/messenger?channel=channel-notice');
 	await waitForHydration(page);
 	await expect(rowNamed(page, '최견본')).toBeVisible();
 	await expect(rowNamed(page, '박예시')).toHaveCount(0);
 
-	await page.getByRole('complementary', { name: '수신함' }).locator('[data-inbox-entry="direct-park"]').click();
+	await page.getByRole('button', { name: '수신함', exact: true }).click();
 	await expect(page).toHaveURL(/channel=dm-park/);
 	await expect(rowNamed(page, '박예시')).toBeVisible();
 	expect(asked).toContain('person.dm.reveal');
