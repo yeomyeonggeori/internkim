@@ -295,6 +295,14 @@ class VerificationPlanTests(unittest.TestCase):
         lock_group = next(group for group in groups if group.name == "local-plane-lock")
         self.assertEqual(lock_group.lane, "local-plane-lock")
 
+    def test_the_messenger_gateway_group_runs_against_a_relay_built_from_the_current_patches(self):
+        group = next(group for group in verification_module().GROUPS if group.name == "messenger-gateway")
+        commands = [" ".join(command) for command in group.commands]
+        preparing = next(index for index, command in enumerate(commands) if "prepare-buzz-relay" in command)
+        testing = next(index for index, command in enumerate(commands) if "test:messenger-gateway" in command)
+        self.assertLess(preparing, testing)
+        self.assertTrue(group.matches("tools/buzz-relay-patches/archived-delete.patch"))
+
     def test_the_boxes_group_builds_the_package_before_the_scenario_runs_and_has_a_lane_of_its_own(self):
         boxes = next(group for group in verification_module().GROUPS if group.name == "boxes")
         built, packaged, scenario = boxes.commands
