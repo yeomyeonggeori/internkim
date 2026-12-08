@@ -24,6 +24,9 @@ same tools and the same commands. The record of a pass is kept for the whole
 machine, so a fresh clone or a rebase that left a group's files alone reuses
 it. A failure is never kept, and --all or --only runs what they name afresh.
 --skip leaves the named groups out of a run and prints each as not run.
+
+A group left to something else, such as the release, is never chosen by what a
+change touches: the run names it as not run, and --only or --all runs it.
 """
 
 import argparse
@@ -44,8 +47,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Group:
-    def __init__(self, name, patterns, commands, working_directory=".", lane=None, fills_the_machine=False, ignored_patterns=()):
+    def __init__(self, name, patterns, commands, working_directory=".", lane=None, fills_the_machine=False, ignored_patterns=(), left_to=None):
         self.name = name
+        self.left_to = left_to
         self.patterns = patterns
         self.ignored_patterns = ignored_patterns
         self.commands = commands
@@ -684,6 +688,7 @@ GROUPS = [
         ],
         fills_the_machine=True,
         ignored_patterns=["*_test.go"],
+        left_to="tools/ship-host --release, which runs it on the release's own packages",
     ),
     Group(
         "ship-host",
@@ -912,6 +917,10 @@ def groups_to_run(arguments):
     changed = changed_paths_against(arguments.base)
     user_interface = next(group for group in GROUPS if isinstance(group, UserInterfaceGroup))
     touched = [group.for_changes(changed) for group in GROUPS if group is not user_interface and group.is_touched_by(changed)]
+    for group in touched:
+        if group.left_to:
+            print(f"{group.name} not run: left to {group.left_to}; name it with --only {group.name} to run it now", flush=True)
+    touched = [group for group in touched if not group.left_to]
     if arguments.ui:
         return [*touched, user_interface.chosen(arguments.ui)]
     if user_interface.is_touched_by(changed):

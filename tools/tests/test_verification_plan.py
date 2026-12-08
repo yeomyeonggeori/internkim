@@ -138,10 +138,21 @@ class VerificationPlanTests(unittest.TestCase):
         self.assertNotIn("web-build", selected)
 
     def test_a_go_test_file_does_not_build_and_install_a_box(self):
-        selected, _ = groups_selected_for(["internal/capabilityd/catalog_gate_test.go"])
+        _, printed = groups_selected_for(["internal/capabilityd/catalog_gate_test.go"])
+        self.assertNotIn("boxes not run", printed)
+        _, printed = groups_selected_for(["internal/capabilityd/catalog_gate.go"])
+        self.assertIn("boxes not run", printed)
+
+    def test_boxes_runs_only_when_named_and_says_so_when_a_change_reaches_it(self):
+        selected, printed = groups_selected_for(["host/runtime.template.json"])
         self.assertNotIn("boxes", selected)
-        selected, _ = groups_selected_for(["internal/capabilityd/catalog_gate.go"])
+        self.assertIn("boxes not run: left to tools/ship-host --release", printed)
+        selected, _ = groups_selected_for(["host/runtime.template.json"], only="boxes")
         self.assertIn("boxes", selected)
+        selected, _ = groups_selected_for([], all=True)
+        self.assertIn("boxes", selected)
+        _, printed = groups_selected_for(["web/src/routes/crm/text.ts"])
+        self.assertNotIn("boxes", printed)
 
     def test_skipped_groups_are_left_out_and_named(self):
         module = verification_module()
