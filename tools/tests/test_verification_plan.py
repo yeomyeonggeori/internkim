@@ -154,6 +154,15 @@ class VerificationPlanTests(unittest.TestCase):
         _, printed = groups_selected_for(["web/src/routes/crm/text.ts"])
         self.assertNotIn("boxes", printed)
 
+    def test_a_pointer_move_leaves_the_submodule_suites_to_their_own_ci_and_runs_what_meets_this_repository(self):
+        selected, printed = groups_selected_for([".dependency/blueclaw"])
+        self.assertNotIn("blueclaw", selected)
+        self.assertNotIn("bluecollar", selected)
+        self.assertIn("blueclaw not run: left to blueclaw's own CI", printed)
+        self.assertIn("bluecollar not run: left to bluecollar's own CI", printed)
+        self.assertIn("blueclaw-pointer", selected)
+        self.assertIn("blueclaw-scenarios", selected)
+
     def test_skipped_groups_are_left_out_and_named(self):
         module = verification_module()
         groups = [group for group in module.GROUPS if group.name in {"web", "boxes"}]

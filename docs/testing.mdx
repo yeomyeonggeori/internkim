@@ -92,6 +92,11 @@ repository-wide rule, are guards. They live in
   not hold yet and the pull request expected to fix it. The run passes only
   while what fails is exactly that list, so the list can only shrink.
 
+- Moving `.dependency/blueclaw` runs `blueclaw-pointer` and blueclaw's
+  scenarios against this repository's skills and catalog. Blueclaw's and
+  bluecollar's own suites are left to their CI, which ran them on the commit
+  the pointer names, and the run prints them as not run.
+
 `tools/verify --plan` prints what a change would run without running it,
 `tools/verify --all` runs everything, and `tools/verify --skip boxes` leaves a
 group out and prints it as not run.

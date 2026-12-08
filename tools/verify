@@ -336,6 +336,7 @@ GROUPS = [
         ],
         working_directory=".dependency/blueclaw",
         fills_the_machine=True,
+        left_to="blueclaw's own CI, which ran it on the commit the pointer names: blueclaw-pointer refuses one that is not on blueclaw's main",
     ),
     Group(
         "bluecollar",
@@ -348,6 +349,7 @@ GROUPS = [
         ],
         working_directory=".dependency/blueclaw/.dependency/bluecollar",
         fills_the_machine=True,
+        left_to="bluecollar's own CI, which ran it on the commit blueclaw's main points at",
     ),
     Group(
         "blueclaw-scenarios",
