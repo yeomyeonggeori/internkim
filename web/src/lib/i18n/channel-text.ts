@@ -244,7 +244,17 @@ export const channelText = {
 		archiveChannelFailed: '채널을 아카이브하지 못했습니다.',
 		channelArchived: '{name} 채널을 아카이브했습니다.',
 		delete: '삭제',
-		cancel: '취소'
+		cancel: '취소',
+		renameChannel: '이름 바꾸기',
+		renameChannelTitle: '채널 이름 바꾸기',
+		editChannelName: '채널 이름 고치기',
+		saveChannelName: '저장',
+		channelNameRequired: '이름을 입력해 주세요.',
+		channelRenamed: '채널 이름을 {name}(으)로 바꿨습니다.',
+		renameChannelFailed: '채널 이름을 바꾸지 못했습니다.',
+		changeChannelVisibility: '공개 범위 바꾸기',
+		changeChannelVisibilityFailed: '공개 범위를 바꾸지 못했습니다.',
+		notChannelManager: '이 채널의 주인이나 관리자만 할 수 있습니다.'
 	},
 	en: {
 		title: 'internkim',
@@ -491,6 +501,16 @@ export const channelText = {
 		archiveChannelFailed: 'The channel was not archived.',
 		channelArchived: '{name} is archived.',
 		delete: 'Delete',
-		cancel: 'Cancel'
+		cancel: 'Cancel',
+		renameChannel: 'Rename',
+		renameChannelTitle: 'Rename channel',
+		editChannelName: 'Edit channel name',
+		saveChannelName: 'Save',
+		channelNameRequired: 'Enter a name.',
+		channelRenamed: 'Channel renamed to {name}.',
+		renameChannelFailed: 'The channel was not renamed.',
+		changeChannelVisibility: 'Change visibility',
+		changeChannelVisibilityFailed: 'The channel\'s visibility was not changed.',
+		notChannelManager: 'Only an owner or admin of this channel can do that.'
 	}
 };
