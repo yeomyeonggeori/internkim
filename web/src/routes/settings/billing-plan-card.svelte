@@ -6,7 +6,7 @@
 	import { billingPortalURL, subscriptionCheckoutURL } from '$lib/company/credits';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
-	import { goToPageOutsideTheApp } from '$lib/native-shell/external-links';
+	import { goToPageOutsideTheApp, openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { toast } from 'svelte-sonner';
 	import { billingText } from './billing-text';
@@ -23,9 +23,10 @@
 	async function subscribe() {
 		isOpeningCheckout = true;
 		try {
-			if ((await goToPageOutsideTheApp(await subscriptionCheckoutURL())) === 'opened-in-browser') isOpeningCheckout = false;
+			if ((await openPageOutsideTheAppInNewTab(subscriptionCheckoutURL())) === 'blocked') toast.error(text.subscribeFailed);
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : text.subscribeFailed);
+		} finally {
 			isOpeningCheckout = false;
 		}
 	}
