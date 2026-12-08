@@ -160,3 +160,32 @@ test('a message the company computer never answers says so, is not held, and is 
 	await expect(page.getByText(written)).toHaveCount(1);
 	expect(companyComputer.sent).toEqual([expect.objectContaining({ conversationID: channelID, body: written })]);
 });
+
+test('a message that failed to send stays failed through a reload until it is deleted', async ({ page }) => {
+	const companyComputer = new CompanyComputerFixture();
+	await signInToTheCompanyApp(page, companyComputer);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto(`/messenger?channel=${channelID}`);
+	await waitForHydration(page);
+
+	companyComputer.losesPowerOnNextSend = true;
+	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('button', { name: '보내기' }).click();
+	await expect(unansweredActions(page)).toBeVisible();
+
+	await page.reload();
+	await waitForHydration(page);
+
+	await expect(page.getByText(written)).toBeVisible();
+	await expect(failureActions(page).getByRole('button', { name: '다시 전송' })).toBeVisible();
+	await failureActions(page).getByRole('button', { name: '삭제' }).click();
+	await expect(page.getByText(written)).toHaveCount(0);
+
+	await page.reload();
+	await waitForHydration(page);
+
+	await expect(page.getByRole('combobox', { name: '메시지를 입력하세요' })).toBeVisible();
+	await expect(page.getByText(written)).toHaveCount(0);
+	await expect(failureActions(page)).toHaveCount(0);
+	expect(companyComputer.sent).toHaveLength(0);
+});

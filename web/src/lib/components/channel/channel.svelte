@@ -280,6 +280,8 @@
 				entry.draft.mentions
 			),
 		hold: heldMessages.hold,
+		keepFailed: heldMessages.keepFailed,
+		forgetFailed: heldMessages.forgetFailed,
 		afterDelivered: async (entry) => {
 			if (entry.channelID !== channelId) {
 				if (entry.channelID) {
@@ -308,7 +310,7 @@
 	const shownMessages = $derived([...messages, ...heldMessages.messagesIn(channelId), ...outgoing.messagesIn(channelId)]);
 
 	$effect(() => {
-		for (const failure of heldMessages.takeFailuresIn(channelId)) untrack(() => outgoing.adoptFailed(failure));
+		for (const failure of heldMessages.failuresIn(channelId)) untrack(() => outgoing.adoptFailed(failure));
 	});
 
 	const repliesByRoot = $derived(threadRepliesByRoot(shownMessages));

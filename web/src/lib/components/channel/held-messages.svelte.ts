@@ -195,12 +195,24 @@ export function createHeldMessages(options: {
 		forgetDeliveredThrough(serialSeen: number): void {
 			entries = entries.filter((entry) => entry.deliveredSerial === undefined || entry.deliveredSerial > serialSeen);
 		},
-		takeFailuresIn(channelID: string | undefined): HeldMessage[] {
-			const taken = failures.filter((message) => message.channelID === channelID);
-			if (taken.length === 0) return [];
-			failures = failures.filter((message) => message.channelID !== channelID);
-			for (const message of taken) options.storage.remove(message.scopeKey, message.id);
-			return taken;
+		keepFailed(draft: HeldDraft): HeldMessage | undefined {
+			const scopeKey = options.currentScopeKey();
+			if (!scopeKey) return undefined;
+			const message: HeldMessage = { ...draft, id: options.newID(), scopeKey };
+			knownScopeKeys.add(scopeKey);
+			options.storage.add(message);
+			options.storage.markFailed(scopeKey, message.id);
+			failures = [...failures, message];
+			return message;
+		},
+		forgetFailed(messageID: string): void {
+			const forgotten = failures.find((message) => message.id === messageID);
+			if (!forgotten) return;
+			failures = failures.filter((message) => message.id !== messageID);
+			options.storage.remove(forgotten.scopeKey, messageID);
+		},
+		failuresIn(channelID: string | undefined): HeldMessage[] {
+			return failures.filter((message) => message.channelID === channelID);
 		},
 		forgetAll(): void {
 			entries = [];

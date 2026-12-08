@@ -244,7 +244,7 @@ describe('a held message', () => {
 		expect(device.storage.kept('scope-a')).toHaveLength(0);
 	});
 
-	test('whose resend fails otherwise is kept as a failure, restored as one, never resent, and leaves the device once adopted', async () => {
+	test('whose resend fails otherwise is kept as a failure, restored as one, never resent, and leaves the device once forgotten', async () => {
 		const device = sharedDevice();
 		const first = await heldMessagesOver(device, [timedOut]);
 		first.held.hold(draftSaying('hello'));
@@ -264,7 +264,10 @@ describe('a held message', () => {
 
 		expect(restarted.delivered).toHaveLength(0);
 		expect(restarted.held.messagesIn('channel-1')).toHaveLength(0);
-		expect(restarted.held.takeFailuresIn('channel-1')).toEqual([expect.objectContaining({ text: 'hello' })]);
+		const [failure] = restarted.held.failuresIn('channel-1');
+		expect(failure).toEqual(expect.objectContaining({ text: 'hello' }));
+		expect(device.storage.kept('scope-a')).toHaveLength(1);
+		restarted.held.forgetFailed(failure.id);
 		expect(device.storage.kept('scope-a')).toHaveLength(0);
 	});
 
@@ -309,5 +312,52 @@ describe('a held message', () => {
 		expect(device.storage.kept('scope-a')).toHaveLength(0);
 		expect(held.messagesIn('channel-1')).toHaveLength(0);
 		expect(delivered).toHaveLength(0);
+	});
+});
+
+describe('a message whose send failed', () => {
+	test('is kept on the device as failed and read back for its conversation', async () => {
+		const device = sharedDevice();
+		const { held } = await heldMessagesOver(device);
+
+		const kept = held.keepFailed(draftSaying('hello'));
+
+		expect(device.storage.kept('scope-a')).toEqual([expect.objectContaining({ id: kept?.id, text: 'hello', hasFailed: true })]);
+		expect(held.failuresIn('channel-1')).toEqual([expect.objectContaining({ id: kept?.id, text: 'hello' })]);
+		expect(held.failuresIn('channel-2')).toHaveLength(0);
+	});
+
+	test('is read back after a reload, and reading it leaves it on the device', async () => {
+		const device = sharedDevice();
+		const before = await heldMessagesOver(device);
+		const kept = before.held.keepFailed(draftSaying('hello'));
+
+		const after = await heldMessagesOver(device);
+		after.held.restore('scope-a');
+		after.held.failuresIn('channel-1');
+
+		expect(after.held.failuresIn('channel-1')).toEqual([expect.objectContaining({ id: kept?.id, text: 'hello' })]);
+		expect(after.held.messagesIn('channel-1')).toHaveLength(0);
+		expect(device.storage.kept('scope-a')).toHaveLength(1);
+	});
+
+	test('leaves the device once forgotten', async () => {
+		const device = sharedDevice();
+		const { held } = await heldMessagesOver(device);
+		const kept = held.keepFailed(draftSaying('hello'));
+
+		held.forgetFailed(kept?.id ?? '');
+		held.forgetFailed('pending-held-unknown');
+
+		expect(held.failuresIn('channel-1')).toHaveLength(0);
+		expect(device.storage.kept('scope-a')).toHaveLength(0);
+	});
+
+	test('is not kept without a scope', async () => {
+		const device = sharedDevice();
+		const { held } = await heldMessagesOver(device, [], '');
+
+		expect(held.keepFailed(draftSaying('hello'))).toBeUndefined();
+		expect(held.failuresIn('channel-1')).toHaveLength(0);
 	});
 });
