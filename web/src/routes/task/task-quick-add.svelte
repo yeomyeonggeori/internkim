@@ -83,6 +83,11 @@
 </AppFloatingActionButton>
 
 <style>
+	:global([data-task-quick-add-launcher][aria-expanded='true']) {
+		pointer-events: none;
+		opacity: 0;
+		transform: scale(0.92);
+	}
 	:global(body:has([data-slot='sheet-content'][data-state='open']) [data-task-quick-add-launcher][aria-expanded='false']),
 	:global(body:has([data-slot='sheet-content'][data-open]) [data-task-quick-add-launcher][aria-expanded='false']) {
 		pointer-events: none;

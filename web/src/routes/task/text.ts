@@ -128,8 +128,8 @@ export const taskText = {
 		},
 		task: {
 			quickAddTitle: '업무 추가',
-			quickAddHint: '할 일을 적으면 업무로 추가합니다. 한 번에 여러 개를 적어도 됩니다.',
-			quickAddPlaceholder: '예: 금요일까지 견적서 보내기\n다음 주 화요일 박예시 님과 디자인 리뷰',
+			quickAddHint: '날짜·담당자·사업을 포함해 메모하듯 적으면 여러 업무도 한 번에 정리합니다.',
+			quickAddPlaceholder: '예: 금요일까지 견적서 정리, 다음 주 화요일 디자인 리뷰',
 			quickAddSubmit: '추가',
 			quickAddAdding: '추가하는 중',
 			quickAddClose: '업무 추가 닫기',
@@ -428,8 +428,8 @@ export const taskText = {
 		},
 		task: {
 			quickAddTitle: 'Add tasks',
-			quickAddHint: 'Write what needs doing and it is added as tasks. Several at once is fine.',
-			quickAddPlaceholder: 'Example: Send the quote by Friday\nDesign review with Example Park next Tuesday',
+			quickAddHint: 'Write naturally with dates, assignees, or projects — even multiple tasks at once.',
+			quickAddPlaceholder: 'e.g. Finalize the quote by Friday, design review next Tuesday',
 			quickAddSubmit: 'Add',
 			quickAddAdding: 'Adding',
 			quickAddClose: 'Close add tasks',

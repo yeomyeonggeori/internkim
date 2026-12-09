@@ -1,18 +1,18 @@
 const panelBaseClass = [
-	'fixed bottom-[calc(9.75rem+var(--app-safe-bottom))] right-[max(0.75rem,calc((100vw-30rem)/2))]',
-	'z-[55] flex max-h-[min(500px,calc(100vh-10rem))] w-[calc(100vw-2rem)] max-w-[400px] flex-col overflow-hidden',
-	'rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/10',
-	'transition-all duration-[400ms] sm:bottom-[6.25rem] sm:right-6 sm:h-[min(500px,calc(100vh-7rem))] sm:max-h-none'
+	'fixed inset-x-3 bottom-[calc(var(--app-viewport-bottom,0px)+var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height,0px)+0.75rem)] z-[55]',
+	'flex max-h-[min(80dvh,calc(var(--app-viewport-height,100dvh)-var(--app-safe-top)-2rem))] flex-col gap-2.5',
+	'transition-all duration-200 ease-out',
+	'sm:inset-x-auto sm:bottom-8 sm:left-1/2 sm:w-[min(600px,calc(100vw-3rem))] sm:-translate-x-1/2'
 ].join(' ');
 
 export function quickAddPanelClass(isVisible: boolean): string {
 	const visibilityClass = isVisible
 		? 'translate-y-0 scale-100 opacity-100'
-		: 'pointer-events-none translate-y-3 scale-95 opacity-0';
+		: 'pointer-events-none translate-y-4 scale-[0.98] opacity-0';
 	return `${panelBaseClass} ${visibilityClass}`;
 }
 
 export function quickAddOverlayClass(isVisible: boolean): string {
 	const visibilityClass = isVisible ? 'opacity-100' : 'pointer-events-none opacity-0';
-	return `fixed inset-0 z-50 cursor-default bg-black/10 transition-opacity duration-[400ms] supports-backdrop-filter:backdrop-blur-xs ${visibilityClass}`;
+	return `fixed inset-0 z-50 cursor-default bg-black/45 transition-opacity duration-200 supports-backdrop-filter:backdrop-blur-[2px] ${visibilityClass}`;
 }
