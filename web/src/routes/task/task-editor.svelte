@@ -1,9 +1,10 @@
 <script lang="ts">
 	import TaskRelationshipsSkeleton from './task-relationships-skeleton.svelte';
 	import { Spinner } from '$lib/components/ui/spinner';
+	import EditorSheetLayout, { mobileBottomSheetClass } from '$lib/components/editor-sheet-layout.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
-	import { Separator } from '$lib/components/ui/separator';
 	import * as Sheet from '$lib/components/ui/sheet';
 	import TaskDetailNote from './task-detail-note.svelte';
 	import TaskDetailView from './task-detail-view.svelte';
@@ -16,6 +17,7 @@
 	import TaskEditorFields from './task-editor-fields.svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import CopyIcon from '@lucide/svelte/icons/copy';
+	import Link2Icon from '@lucide/svelte/icons/link-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -24,7 +26,6 @@
 	import { copyText } from '$lib/hooks/use-clipboard.svelte';
 	import { taskLinkOf } from './task-link';
 	import TaskEditorParticipants from './task-editor-participants.svelte';
-	import TaskEditorSummary from './task-editor-summary.svelte';
 	import { cn } from '$lib/utils';
 	import TaskRelationshipsSection from './task-relationships-section.svelte';
 	import TaskDraftRelationships from './task-draft-relationships.svelte';
@@ -130,6 +131,7 @@
 		loadRelationships
 	}: Props = $props();
 
+	const isMobile = new IsMobile();
 	const draftRelationshipKey = 'draft';
 	let requestedRelationshipTaskID = $state('');
 	$effect(() => {
@@ -200,7 +202,10 @@
 				/>
 			{/if}
 		{:else if requestedRelationshipTaskID !== taskDraft.id}
-			<Button variant="outline" class="self-start" onclick={requestRelationships}>{text.relationships.title}</Button>
+			<Button variant="outline" size="sm" class="self-start text-muted-foreground hover:text-foreground" onclick={requestRelationships}>
+				<Link2Icon class="size-3.5" aria-hidden="true" />
+				{text.relationships.title}
+			</Button>
 		{:else if hasRelationshipData}
 				{#if !relationshipsReady && relationshipsError}
 					<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
@@ -228,7 +233,10 @@
 		{/if}
 	{:else if taskDraft}
 		{#if !hasRelationshipData && requestedRelationshipTaskID !== draftRelationshipKey}
-			<Button variant="outline" class="self-start" onclick={requestRelationships}>{text.relationships.title}</Button>
+			<Button variant="outline" size="sm" class="self-start text-muted-foreground hover:text-foreground" onclick={requestRelationships}>
+				<Link2Icon class="size-3.5" aria-hidden="true" />
+				{text.relationships.title}
+			</Button>
 		{:else if hasRelationshipData}
 			<TaskDraftRelationships
 				{taskDraft}
@@ -255,7 +263,19 @@
 <Sheet.Root open={taskDraft !== null} onOpenChange={(open) => {
 	if (!open) closeEditor();
 }}>
-	<Sheet.Content class={cn('w-full gap-0 sm:max-w-xl', isViewingTask && 'lg:max-w-3xl')} showCloseButton={!isViewingTask}>
+	<Sheet.Content
+		side={!isViewingTask && isMobile.current ? 'bottom' : 'right'}
+		class={cn(
+			'w-full gap-0',
+			isViewingTask
+				? 'sm:max-w-xl lg:max-w-3xl'
+				: cn(
+						mobileBottomSheetClass,
+						'sm:max-w-[520px] sm:data-[side=right]:inset-auto sm:data-[side=right]:top-1/2 sm:data-[side=right]:right-auto sm:data-[side=right]:bottom-auto sm:data-[side=right]:left-1/2 sm:data-[side=right]:h-auto sm:data-[side=right]:max-h-[min(88dvh,780px)] sm:data-[side=right]:w-[calc(100vw-2rem)] sm:data-[side=right]:-translate-x-1/2 sm:data-[side=right]:-translate-y-1/2 sm:data-[side=right]:rounded-xl sm:data-[side=right]:border sm:data-[side=right]:shadow-2xl sm:data-[side=right]:data-open:slide-in-from-right-0 sm:data-[side=right]:data-closed:slide-out-to-right-0 sm:data-[side=right]:data-open:zoom-in-95 sm:data-[side=right]:data-closed:zoom-out-95'
+					)
+		)}
+		showCloseButton={false}
+	>
 		{#if taskDraft && isViewingTask}
 			<Sheet.Header class="gap-3 border-b px-6 pt-4 pb-4 pr-4">
 				<div class="flex items-start gap-1">
@@ -352,27 +372,48 @@
 					{/snippet}
 				</TaskDetailView>
 			</div>
-		{:else}
-			<Sheet.Header>
-				<Sheet.Title>{sheetTitle()}</Sheet.Title>
-				<Sheet.Description>{sheetDescription}</Sheet.Description>
-			</Sheet.Header>
-		{/if}
-		{#if taskDraft}
-			{#if !isViewingTask}
-				<div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-					<TaskEditorSummary {taskDraft} {text} {statusLabel} {businessColor} {taskTypeColor} />
-					<TaskEditorFields
-						bind:taskDraft
-						{categoryOptions}
-						{typeOptions}
-						{sizeOptions}
-						{statusOptions}
-						{canEditTask}
-						{text}
-						{statusLabel}
-						{memberEmail}
-					/>
+		{:else if taskDraft}
+			<EditorSheetLayout
+				title={sheetTitle()}
+				description={sheetDescription}
+				useSheetTitle
+				showHandle
+				closeLabel={text.closeSheet}
+				onClose={closeEditor}
+				submitLabel={text.save}
+				submitDisabled={!taskDraft.content.trim()}
+				onSubmit={canEditTask ? saveTask : undefined}
+				bodyClass="space-y-5 sm:px-6 sm:py-5"
+			>
+				{#snippet leadingFooter()}
+					{#if canRemoveTask}
+						<Button
+							variant="ghost"
+							size="sm"
+							class="text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
+							onclick={() => {
+								if (taskDraft) confirmTaskDelete(taskDraft);
+							}}
+							disabled={isDeletingTask}
+							aria-busy={isDeletingTask}
+						>
+							{#if isDeletingTask}<Spinner aria-hidden="true" />{/if}
+							{isDeletingTask ? text.deleting : text.deleteAction}
+						</Button>
+					{/if}
+				{/snippet}
+				<TaskEditorFields
+					bind:taskDraft
+					{categoryOptions}
+					{typeOptions}
+					{sizeOptions}
+					{statusOptions}
+					{canEditTask}
+					{text}
+					{statusLabel}
+					{memberEmail}
+				/>
+				<div class="space-y-4 border-t border-border/50 pt-4">
 					<TaskEditorParticipants
 						{taskDraft}
 						{members}
@@ -384,36 +425,11 @@
 						{canRemoveParticipant}
 					/>
 					{@render relationships(canEditTask, false)}
-					<Separator />
-					<div class="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
-						{text.dateRule}
-					</div>
-					{#if taskErrorMessage}
-						<p class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{taskErrorMessage}</p>
-					{/if}
 				</div>
-				<Sheet.Footer class="flex-row items-center justify-end gap-2 border-t">
-					{#if canRemoveTask}
-						<Button
-							variant="destructive"
-							class="mr-auto"
-							onclick={() => {
-								if (taskDraft) confirmTaskDelete(taskDraft);
-							}}
-							disabled={isDeletingTask}
-							aria-busy={isDeletingTask}
-						>
-							{#if isDeletingTask}<Spinner aria-hidden="true" />{/if}
-							{isDeletingTask ? text.deleting : text.deleteAction}
-						</Button>
-					{/if}
-					{#if canEditTask}
-						<Button onclick={saveTask} disabled={!taskDraft.content.trim()}>
-							{text.save}
-						</Button>
-					{/if}
-				</Sheet.Footer>
-			{/if}
+				{#if taskErrorMessage}
+					<p class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{taskErrorMessage}</p>
+				{/if}
+			</EditorSheetLayout>
 		{/if}
 	</Sheet.Content>
 </Sheet.Root>
