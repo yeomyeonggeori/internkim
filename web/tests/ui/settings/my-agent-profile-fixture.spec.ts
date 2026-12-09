@@ -14,7 +14,7 @@ test('a member empties a field and it is cleared through persona_profile_update'
 	await recordCompanyComputerCalls(page, capabilities);
 
 	await page.goto('/example-co/settings/my-agent/');
-	const form = page.getByRole('form', { name: '김인턴이 나를 대하는 방식' });
+	const form = page.getByRole('form', { name: '나를 대하는 방식' });
 	const about = form.getByLabel('알아두면 좋은 것');
 	await expect(about).toHaveValue('예시 소개입니다.');
 	await about.fill('');

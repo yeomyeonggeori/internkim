@@ -18,13 +18,13 @@ class SupplementaryFixture extends WorkspaceLoadingFixture {
 		if (name === 'dataroom_get') return { categories, fields: [], publicDocumentIDs: [], canManage: false };
 		if (name === 'company_document_list') return { count: documents.length, documents };
 		if (name === 'person_token_list') return { tokens: [{ tokenName: 'fixture-review-token', permission: 'read', expiresAt: '2027-01-01T00:00:00Z', lastUsedAt: null, madeThroughClientID: null, isMakingThisCall: false }], totalCount: 1 };
+		if (name === 'persona_profile_get') return { schemaVersion: 1, callMe: '샘플 님' };
 		return super.tool(name, input);
 	}
 	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		const status = this.statuses.get(capability);
 		if (status) return { status, body: { error: 'Fixture read refused' } };
 		if (capability === 'person.files.download') return { status: 200, body: { transfer: { state: 'ready', address: 'http://127.0.0.1:56801/storage/v1/object/sign/asset/loading/sample.md?token=fixture', sizeBytes: 64 } } };
-		if (capability === 'person.persona.user') return { status: 200, body: { schemaVersion: 1, callMe: '샘플 님' } };
 		return super.host(capability, body);
 	}
 }
