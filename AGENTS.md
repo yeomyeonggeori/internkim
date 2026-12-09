@@ -407,21 +407,20 @@ and delete the duplicates.
   lifecycle, and that an invocation is refused rather than answered here when
   no gateway is configured. Add a case there when an endpoint is
   added, and run it before deploying the web app.
-- **The web UI reaches the record through that API, never through Supabase
-  itself.** A browser `.rpc()` or `.from(...).insert()` is a second
-  implementation of something the API already answers, and the two drift. Call
-  `invokeTool` in `web/src/lib/public-api-call.ts`.
-  Where the browser's behaviour is the better one, move that behaviour into the
-  API and retire the browser copy; do not weaken the screen to fit a thinner
-  tool. `web/tests/conventions/browser-supabase-call-sites.json` is the inventory of
-  what has not migrated, by file and call, split into `record` (still needs a
-  tool) and `allowed` (kept on purpose, grouped by a declared reason: `auth`
-  resolves the session, `realtime` names a channel or subscription, `storage`
-  is a bucket handle, `messenger` reads the account-routing map
-  `record/people.ts` and `record/crm.ts` deliberately never select). The test
-  fails when a call appears that its file does not hold or names an undeclared
-  reason, and is edited by hand when one changes. Never add a direct-Supabase
-  call site outside `allowed`.
+- **The web UI reaches the record and the company's computer through that API,
+  never around it.** A browser `.rpc()` or `.from(...).insert()`, a `person.*`
+  bridge capability or a host admin path (`adminApiFetch`, `/agent/api/…`) is a
+  second implementation of something the API answers; the two drift, and what
+  only the web can do, the plugin and the agent cannot. Call `invokeTool` in
+  `web/src/lib/public-api-call.ts`. Where the browser's behaviour is the better
+  one, move that behaviour into the API and retire the browser copy; do not
+  weaken the screen to fit a thinner tool. Two inventories in
+  `web/tests/conventions/` hold what has not migrated, by file and call:
+  `browser-supabase-call-sites.json` and `catalog-bypass-call-sites.json`. Each
+  splits what still needs a tool from `allowed`, grouped by a reason its test
+  declares. The test fails when a call appears that its file does not hold or
+  names an undeclared reason, and is edited by hand when one changes. Never add
+  a call site outside `allowed`.
 
 ## Central Plane (Supabase)
 

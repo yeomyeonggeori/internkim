@@ -1,0 +1,193 @@
+{
+ "operation": {
+  "src/lib/buzz-mm-sync.ts": {
+   "fetch(`/agent/api/buzz-mm-pending?since=${cursor}`)": 1,
+   "fetch('/agent/api/buzz-mm-mirrored')": 1
+  },
+  "src/lib/components/channel/channel-api.ts": {
+   "fetch('/agent/api/channels')": 1,
+   "fetch('/agent/api/people')": 1,
+   "fetch('/agent/api/dm/ensure')": 1
+  },
+  "src/lib/i18n/locale.svelte.ts": {
+   "adminApiFetch('/admin/api/locale')": 2
+  },
+  "src/lib/messenger/messenger-account.ts": {
+   "person.credential.requirement": 1,
+   "person.credential.issue": 1
+  },
+  "src/lib/messenger/messenger-api.ts": {
+   "person.conversations.list": 1,
+   "person.read_state.mark": 1,
+   "person.read_state.mark_all": 1,
+   "person.people.list": 1,
+   "person.dm.ensure": 1,
+   "person.dm.hide": 1,
+   "person.dm.reveal": 1,
+   "person.channel.create": 1,
+   "person.channels.open.list": 1,
+   "person.channel.join": 1,
+   "person.channel.members.add": 1,
+   "person.channel.leave": 1,
+   "person.channel.owner.set": 1,
+   "person.channel.owner.add": 1,
+   "person.channel.member.remove": 1,
+   "person.channel.change": 1,
+   "person.channel.archive": 1,
+   "person.channels.archived.list": 1,
+   "person.channel.restore": 1,
+   "person.channel.archived.delete": 1,
+   "person.messages.list": 1,
+   "person.inbox.list": 1,
+   "person.messages.search": 1,
+   "person.message.send": 1,
+   "person.message.edit": 1,
+   "person.message.delete": 1,
+   "person.reaction.add": 1,
+   "person.reaction.remove": 1,
+   "person.emoji.list": 1,
+   "person.emoji.image": 1,
+   "person.profile.picture.set": 1
+  },
+  "src/lib/organization/invite-member.ts": {
+   "directory.changed": 1
+  },
+  "src/lib/stores/custom-emoji.svelte.ts": {
+   "fetch('/agent/api/custom-emoji')": 1
+  },
+  "src/routes/admin/admin-api.ts": {
+   "fetch(`${adminBaseURL}/workspace-settings`)": 2
+  },
+  "src/routes/admin/learned-skills-api.ts": {
+   "person.agent_learning.settings.get": 1,
+   "person.agent_learning.settings.update": 1,
+   "person.agent_learning.skills.get": 1,
+   "person.agent_learning.skills.list": 1,
+   "person.agent_learning.skills.action": 1,
+   "adminApiFetch(path)": 1,
+   "adminApiFetch('/agent-learning/api/settings')": 2,
+   "adminApiFetch(`/agent-learning/api/skills/${encodeURIComponent(id)}?includeHistory=true`)": 1,
+   "adminApiFetch('/agent-learning/api/skills?includeRetired=true')": 1
+  },
+  "src/routes/admin/learning-soul-api.ts": {
+   "person.agent_learning.soul.get": 1,
+   "person.agent_learning.soul.history": 1,
+   "person.agent_learning.soul.update": 1,
+   "adminApiFetch('/agent-learning/api/soul')": 2,
+   "adminApiFetch('/agent-learning/api/soul/history')": 1
+  },
+  "src/routes/admin/skills-api.ts": {
+   "person.skills.list": 1,
+   "adminApiFetch('/skills/api')": 1
+  },
+  "src/routes/files/files-api.ts": {
+   "person.files.roots": 1,
+   "person.files.list": 1,
+   "fetch('/files/api/roots')": 1,
+   "fetch(`/files/api/list?path=${encodeURIComponent(path)}`)": 1
+  },
+  "src/routes/mail/mail-account-api.ts": {
+   "person.mail.test": 1
+  },
+  "src/routes/memory/memory-facts-api.ts": {
+   "person.memory.facts.forget": 1,
+   "person.memory.facts": 1,
+   "person.memory.recall": 1,
+   "adminApiFetch(`/memory/api/facts?limit=${defaultLimit}`)": 1,
+   "adminApiFetch(`/memory/api/recall?${new URLSearchParams({ query })}`)": 1,
+   "adminApiFetch(change.path)": 1
+  },
+  "src/routes/memory/memory-schedule-api.ts": {
+   "person.memory.schedule_cancel": 1,
+   "person.memory.schedule_delete": 1,
+   "person.memory.schedule_update": 1,
+   "person.memory.schedules": 1,
+   "adminApiFetch(memorySchedulesURL(request))": 1,
+   "adminApiFetch(change.path)": 1
+  },
+  "src/routes/runs/llm-calls.ts": {
+   "person.runs.llm_call": 1,
+   "person.runs.turn_input": 1,
+   "person.runs.inbound": 1,
+   "adminApiFetch(`${path}?${new URLSearchParams(parameters).toString()}`)": 1
+  },
+  "src/routes/runs/runs-api.ts": {
+   "person.runs.approve": 1,
+   "person.runs.retry": 1,
+   "person.runs.detail": 1,
+   "person.runs.list": 1,
+   "adminApiFetch(taskRunsAPIPath(request))": 1,
+   "adminApiFetch(`/runs/api/${encodeURIComponent(taskRunID)}`)": 1,
+   "adminApiFetch('/runs/api/approve')": 1,
+   "adminApiFetch('/runs/api/retry')": 1,
+   "adminApiFetch(`/admin/api/diagnostics/service-logs?${query.toString()}`)": 1,
+   "adminApiFetch(`/runs/api/detail?${query.toString()}`)": 1
+  },
+  "src/routes/settings/persona-api.ts": {
+   "person.persona.identity": 1,
+   "person.persona.identity.update": 1,
+   "person.persona.user": 1,
+   "person.persona.user.update": 1,
+   "adminApiFetch('/persona/api/identity')": 2,
+   "fetch(`/persona/api/${name}`)": 2
+  }
+ },
+ "allowed": {
+  "auth": {
+   "src/lib/components/app-navigation.svelte.ts": {
+    "adminApiFetch('/admin/api/session')": 1
+   },
+   "src/routes/admin/admin-api.ts": {
+    "fetch(`${adminBaseURL}/session`)": 1
+   },
+   "src/routes/settings/settings-role.svelte.ts": {
+    "fetch('/admin/api/session')": 1
+   }
+  },
+  "transfer": {
+   "src/lib/messenger/messenger-api.ts": {
+    "person.media.prepare": 1,
+    "person.media.upload": 1,
+    "person.picture": 1
+   },
+   "src/lib/stores/person-picture.svelte.ts": {
+    "fetch('/agent/api/person-pictures')": 1
+   },
+   "src/routes/files/files-api.ts": {
+    "person.files.download": 1,
+    "person.files.upload": 1,
+    "fetch(`/files/api/upload?path=${encodeURIComponent(path)}`)": 1
+   }
+  },
+  "live": {
+   "src/lib/browser-handoff/handoff-api.ts": {
+    "person.browser.handoff.watch": 1,
+    "person.browser.handoff.input": 1,
+    "person.browser.handoff.finish": 1
+   },
+   "src/lib/messenger/messenger-api.ts": {
+    "person.typing.send": 1
+   }
+  },
+  "bootstrap": {
+   "src/lib/buzz-identity-central-login.ts": {
+    "person.buzz.claim": 1
+   },
+   "src/lib/buzz-mm-sync.ts": {
+    "fetch('/agent/api/buzz-relay-config')": 1
+   },
+   "src/lib/buzz-relay-central-address.ts": {
+    "person.buzz.relay": 1
+   },
+   "src/lib/components/buzz/buzz-connect-dialog.svelte": {
+    "fetch('/agent/api/buzz-relay-config')": 1
+   },
+   "src/lib/components/channel/channel-api.ts": {
+    "fetch('/agent/api/buzz-relay-config')": 1
+   },
+   "src/lib/components/web-auth-gate.svelte": {
+    "fetch('/agent/api/buzz-relay-config')": 1
+   }
+  }
+ }
+}
