@@ -1,6 +1,7 @@
 import { adminApiFetch } from '$lib/admin-api';
 import { callCompanyApp } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
+import { invokeTool } from '$lib/public-api-call';
 import type { AgentUser } from '../admin/admin-types';
 
 export type AgentIdentity = {
@@ -24,13 +25,17 @@ function readOptionalIdentityFields(record: Record<string, unknown>): Omit<Agent
 }
 
 export async function fetchAgentIdentity(): Promise<AgentIdentity> {
-	if (isSupabaseConfigured()) { const answer = await callCompanyApp({ capability: 'person.persona.identity' }); if (answer.status >= 400) throw new Error(`persona identity request returned ${answer.status}`); return readAgentIdentity(answer.body); }
+	if (isSupabaseConfigured()) return readAgentIdentity(await invokeTool('persona_identity_get', {}));
 	return readAgentIdentity(await (await adminApiFetch('/persona/api/identity')).json());
 }
 
 export async function updateAgentIdentity(identity: AgentIdentity): Promise<AgentIdentity> {
-	if (isSupabaseConfigured()) { const answer = await callCompanyApp({ capability: 'person.persona.identity.update', body: identity }); if (answer.status >= 400) throw new Error(`persona identity save returned ${answer.status}`); return readAgentIdentity(answer.body); }
+	if (isSupabaseConfigured()) return readAgentIdentity(await invokeTool('persona_identity_update', identityChangeOf(identity)));
 	return readAgentIdentity(await (await adminApiFetch('/persona/api/identity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(identity) })).json());
+}
+
+export function identityChangeOf({ schemaVersion: _schemaVersion, ...change }: AgentIdentity): Omit<AgentIdentity, 'schemaVersion'> {
+	return change;
 }
 
 export function fetchMyAgentDocument(): Promise<AgentUser> {
