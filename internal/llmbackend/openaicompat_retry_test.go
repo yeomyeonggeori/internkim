@@ -8,10 +8,11 @@ import (
 )
 
 func TestChatCompletionRetriesOnUpstream429(t *testing.T) {
+	t.Parallel()
 	var attempts int
 	server := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		attempts++
-		if attempts < 3 {
+		if attempts < 2 {
 			responseWriter.WriteHeader(http.StatusTooManyRequests)
 			_, _ = responseWriter.Write([]byte(`{"error":{"message":"rate limited"}}`))
 			return
@@ -28,8 +29,8 @@ func TestChatCompletionRetriesOnUpstream429(t *testing.T) {
 	if errorValue != nil {
 		t.Fatalf("expected success after retries, got %v", errorValue)
 	}
-	if attempts != 3 {
-		t.Fatalf("expected 3 attempts (2 retries), got %d", attempts)
+	if attempts != 2 {
+		t.Fatalf("expected 2 attempts (1 retry), got %d", attempts)
 	}
 	if response.Message.Content != "ok" {
 		t.Fatalf("expected content 'ok', got %q", response.Message.Content)

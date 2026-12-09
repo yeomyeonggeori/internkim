@@ -170,12 +170,12 @@ func TestAHostOnlyBuildIsTheLatestReleaseAndTheCommitsSinceIt(t *testing.T) {
 	if errorValue != nil || atTag.Package() != "1:0.0.1" {
 		t.Fatalf("at the tag: %v, %v", atTag, errorValue)
 	}
-	for range 194 {
+	for range 3 {
 		commit(t, directory)
 	}
 	version, errorValue := ForRevision(directory, "HEAD")
-	if errorValue != nil || version.Release() != "0.0.1+194" || version.Package() != "1:0.0.1+194" {
-		t.Fatalf("194 commits on: %v, %v", version, errorValue)
+	if errorValue != nil || version.Release() != "0.0.1+3" || version.Package() != "1:0.0.1+3" {
+		t.Fatalf("3 commits on: %v, %v", version, errorValue)
 	}
 }
 

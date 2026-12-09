@@ -73,9 +73,16 @@ import {
   protocolVersion,
 } from '../../../src/lib/server/public-api/catalog/protocol';
 
+let catalogBuiltOnce: ReturnType<typeof buildCapabilityToolCatalog> | undefined;
+
+function builtCatalog() {
+  catalogBuiltOnce ??= buildCapabilityToolCatalog(protocolVersion);
+  return catalogBuiltOnce;
+}
+
 describe('canonical capability tools', () => {
   test('offers exactly this roster', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
 
     expect(catalog.tools.map(tool => tool.name).sort()).toEqual([
       'artifact_review',
@@ -268,7 +275,7 @@ describe('canonical capability tools', () => {
   });
 
   test('publishes every tool exactly once, strictly, under this protocol version', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
 
     expect(catalog.protocolVersion).toBe(protocolVersion);
     expect(catalog.tools.length).toBeGreaterThan(0);
@@ -278,7 +285,7 @@ describe('canonical capability tools', () => {
   });
 
   test('quotes beneath an approval question only an input the tool takes', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const quotedInputsTheToolDoesNotTake = catalog.tools
       .filter(tool => tool.approvalQuotedField !== undefined && !inputNames(tool.inputSchema).includes(tool.approvalQuotedField))
       .map(tool => `${tool.name}.${tool.approvalQuotedField}`);
@@ -291,7 +298,7 @@ describe('canonical capability tools', () => {
   // tool carrying none answers in the invoke envelope and is never shown to the
   // model, because there would be nothing to tell it about the answer.
   test('never shows the model a tool whose answer has no shape', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
 
     for (const tool of catalog.tools) {
       if (tool.resultContract === undefined) {
@@ -304,7 +311,7 @@ describe('canonical capability tools', () => {
   });
 
   test('names the answerer of every tool', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const answerers = Object.values(CapabilityAnsweredBy);
 
     expect(catalog.tools.every(tool => answerers.includes(tool.answeredBy))).toBe(true);
@@ -314,7 +321,7 @@ describe('canonical capability tools', () => {
   });
 
   test('runs every browser tool in the company browser', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const browserTools = catalog.tools.filter(tool => tool.namespace === 'browser');
 
     expect(browserTools.length).toBeGreaterThan(0);
@@ -326,7 +333,7 @@ describe('canonical capability tools', () => {
   });
 
   test("runs every desktop tool on the requester's own computer, and only while they are there", () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const desktopTools = catalog.tools.filter(tool => tool.namespace === 'desktop');
 
     expect(desktopTools.map(tool => tool.name).sort()).toEqual(['desktop_act', 'desktop_read']);
@@ -338,7 +345,7 @@ describe('canonical capability tools', () => {
   });
 
   test('publishes explicit intent schemas for model-visible state changes', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const stateChangingTools = catalog.tools.filter(tool =>
       tool.modelVisibility === CapabilityModelVisibility.Visible
       && tool.sideEffectClass !== CapabilitySideEffect.Read
@@ -499,7 +506,7 @@ describe('canonical capability tools', () => {
     expect(webSearchResultSchema.safeParse({ ...result, extra: true }).success).toBe(false);
     expect(webSearchResultSchema.safeParse({ ...result, results: [{ title: 'InternKim' }] }).success).toBe(false);
 
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const descriptor = catalog.tools.find(tool => tool.name === WebToolName.Search);
     expect(descriptor?.resultContract?.effects).toEqual([]);
     expect(descriptor?.requiresApproval).toBeUndefined();
@@ -518,7 +525,7 @@ describe('canonical capability tools', () => {
     expect(webFetchResultSchema.safeParse({ ...result, errors: undefined }).success).toBe(false);
     expect(webFetchResultSchema.safeParse({ ...result, results: [{ url: 'https://example.com', title: 'Example' }] }).success).toBe(false);
 
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const descriptor = catalog.tools.find(tool => tool.name === WebToolName.Fetch);
     expect(descriptor?.modelVisible).toBe(true);
     expect(descriptor?.resultContract?.effects).toEqual([]);
@@ -526,7 +533,7 @@ describe('canonical capability tools', () => {
   });
 
   test('shows the model the mail tools the mail skill calls, with the answers admind gives', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const visibleMailToolNames = catalog.tools
       .filter(tool => tool.namespace === 'mail' && tool.modelVisible)
       .map(tool => tool.name);
@@ -669,7 +676,7 @@ describe('canonical capability tools', () => {
       issues: [{ ...reviewResult.issues[0], category: 'performance' }],
     }).success).toBe(false);
 
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     for (const toolName of [
       BrowserToolName.Open,
       BrowserToolName.Snapshot,
@@ -686,7 +693,7 @@ describe('canonical capability tools', () => {
   });
 
   test('keeps task mutation contracts exact', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const addTool = catalog.tools.find(tool => tool.name === 'task_add');
     const updateTool = catalog.tools.find(tool => tool.name === 'task_update');
     const deleteTool = catalog.tools.find(tool => tool.name === 'task_delete');
@@ -711,7 +718,7 @@ describe('canonical capability tools', () => {
   });
 
   test('keeps calendar metadata and mutation contracts explicit', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const addTool = catalog.tools.find(tool => tool.name === CalendarToolName.Add);
     const listTool = catalog.tools.find(tool => tool.name === CalendarToolName.List);
     const updateTool = catalog.tools.find(tool => tool.name === CalendarToolName.Update);
@@ -743,7 +750,7 @@ describe('canonical capability tools', () => {
   });
 
   test('keeps schedule write contracts explicit', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const createTool = catalog.tools.find(tool => tool.name === ScheduleToolName.Create);
     const updateTool = catalog.tools.find(tool => tool.name === ScheduleToolName.Update);
     const cancelTool = catalog.tools.find(tool => tool.name === ScheduleToolName.Cancel);
@@ -887,7 +894,7 @@ describe('canonical capability tools', () => {
   });
 
   test('publishes exact message effects and approvals', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const contextTool = catalog.tools.find(tool => tool.name === MessageToolName.Context);
     const searchTool = catalog.tools.find(tool => tool.name === MessageToolName.Search);
     const sendTool = catalog.tools.find(tool => tool.name === MessageToolName.Send);
@@ -942,7 +949,7 @@ describe('canonical capability tools', () => {
   });
 
   test('describes a CRM activity\'s kind as the company task type it writes', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const describedProperties = z.looseObject({ properties: z.record(z.string(), z.looseObject({ description: z.string().optional() })) });
     const descriptionOf = (toolName: string, field: string): string => {
       const inputSchema = catalog.tools.find(candidate => candidate.name === toolName)?.inputSchema;
@@ -984,7 +991,7 @@ describe('canonical capability tools', () => {
   });
 
   test('publishes provider-portable minimum mutation property counts', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const taskUpdateTool = catalog.tools.find(tool => tool.name === 'task_update');
     const calendarAddTool = catalog.tools.find(tool => tool.name === CalendarToolName.Add);
     const calendarUpdateTool = catalog.tools.find(tool => tool.name === CalendarToolName.Update);
@@ -1065,7 +1072,7 @@ describe('canonical capability tools', () => {
       crm_record_import: 'it writes many records in one call and names each one in its rows, which an effect cannot list',
       person_message_delete: 'it deletes every message one person wrote and answers how many, which an effect cannot list',
     };
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const writes = catalog.tools.filter(tool => tool.sideEffectClass !== CapabilitySideEffect.Read
       && tool.sideEffectClass !== CapabilitySideEffect.Computation);
 
@@ -1075,7 +1082,7 @@ describe('canonical capability tools', () => {
   });
 
   test('publishes mandatory read result contracts without effects', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const documentTool = catalog.tools.find(tool => tool.name === DocumentToolName.Read);
     const imageTool = catalog.tools.find(tool => tool.name === ImageToolName.Read);
 
@@ -1110,7 +1117,7 @@ describe('canonical capability tools', () => {
 
 describe('the leave tools that write an entitlement and a return', () => {
   test('are both writes the record can set back, so neither asks first', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const grantTool = catalog.tools.find(tool => tool.name === 'leave_grant_set');
     const returnTool = catalog.tools.find(tool => tool.name === 'leave_return_early');
 
@@ -1141,7 +1148,7 @@ describe('catalog descriptions stay messenger-neutral', () => {
   }
 
   test('no tool description names a messenger the way its adapter does', () => {
-    const catalog = buildCapabilityToolCatalog(protocolVersion);
+    const catalog = builtCatalog();
     const violations = catalog.tools.flatMap(tool =>
       stringsIn(tool)
         .filter(text => namedMessengers.some(messenger => text.toLowerCase().includes(messenger)))

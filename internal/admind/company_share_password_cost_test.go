@@ -11,6 +11,7 @@ import (
 )
 
 func TestCompanySharePasswordIsHashedAtTheOWASPCost(t *testing.T) {
+	t.Parallel()
 	service := NewService(Configuration{StateDirectory: t.TempDir()})
 	settings := saveCompanyShareTestSettings(t, service, "a-chosen-password")
 	if cost := companySharePasswordHashCost(t, settings.PasswordHash); cost < companySharePasswordCost {
@@ -19,6 +20,7 @@ func TestCompanySharePasswordIsHashedAtTheOWASPCost(t *testing.T) {
 }
 
 func TestCompanyShareUnlockStrengthensAHashFromBeforeTheCostRose(t *testing.T) {
+	t.Parallel()
 	service := NewService(Configuration{StateDirectory: t.TempDir()})
 	settings := publishCompanyShareWithHashCost(t, service, "a-chosen-password", bcrypt.DefaultCost)
 
@@ -47,6 +49,7 @@ func TestCompanyShareUnlockStrengthensAHashFromBeforeTheCostRose(t *testing.T) {
 }
 
 func TestCompanyShareUnlockDoesNotStrengthenOverARotatedPassword(t *testing.T) {
+	t.Parallel()
 	service := NewService(Configuration{StateDirectory: t.TempDir()})
 	settings := publishCompanyShareWithHashCost(t, service, "the-old-password", bcrypt.DefaultCost)
 	rotated := saveCompanyShareTestSettings(t, service, "the-new-password")

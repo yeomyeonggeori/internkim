@@ -9,8 +9,13 @@ interface ShellOutcome {
 	thrown: string | null;
 }
 
-async function mountShellInBrowserEnvironment(): Promise<{ contained: ShellOutcome; uncontained: ShellOutcome; page: ShellOutcome; left: ShellOutcome }> {
-	return JSON.parse(await runInItsOwnProcess(new URL('./effect-error-boundary.fixture.ts', import.meta.url), 'browser'));
+type ShellOutcomes = { contained: ShellOutcome; uncontained: ShellOutcome; page: ShellOutcome; left: ShellOutcome };
+
+let mountedOnce: Promise<ShellOutcomes> | undefined;
+
+function mountShellInBrowserEnvironment(): Promise<ShellOutcomes> {
+	mountedOnce ??= runInItsOwnProcess(new URL('./effect-error-boundary.fixture.ts', import.meta.url), 'browser').then((output) => JSON.parse(output));
+	return mountedOnce;
 }
 
 describe('an effect that throws inside the app rail', () => {

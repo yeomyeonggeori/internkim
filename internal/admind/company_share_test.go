@@ -279,6 +279,7 @@ func TestCompanyShareMetricContextsPreserveMeaningWithoutAssumingDirection(t *te
 }
 
 func TestCompanySharePasswordRotationInvalidatesSession(t *testing.T) {
+	t.Parallel()
 	service := NewService(Configuration{StateDirectory: t.TempDir()})
 	settings := saveCompanyShareTestSettings(t, service, "first-password")
 	snapshot := companyShareSnapshot{Revision: 1, PublishedAt: time.Now().UTC().Format(time.RFC3339), Profiles: map[string]companyShareProfile{"ko": {Name: "테스트 회사"}}}
@@ -321,6 +322,7 @@ func TestCompanySharePasswordRotationInvalidatesSession(t *testing.T) {
 }
 
 func TestCompanyShareUnlockRateLimit(t *testing.T) {
+	t.Parallel()
 	service := NewService(Configuration{StateDirectory: t.TempDir()})
 	settings := saveCompanyShareTestSettings(t, service, "correct-password")
 	settings.PublishedAt = time.Now().UTC().Format(time.RFC3339)

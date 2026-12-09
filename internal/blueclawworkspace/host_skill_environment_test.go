@@ -1,7 +1,7 @@
 package blueclawworkspace
 
 import (
-	"io/fs"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,28 +16,16 @@ import (
 // that one did. The conversion environment is capabilityd's own and no skill
 // runs in it.
 func TestOnlyThePluginDeclaresTheSkillsPackages(t *testing.T) {
-	repositoryRootPath := filepath.Join("..", "..")
 	conversionLock := filepath.Join("assets", "document-conversion")
-	skippedDirectoryNames := map[string]bool{".git": true, ".dependency": true, ".local": true, "node_modules": true, ".svelte-kit": true}
-	walkError := filepath.WalkDir(repositoryRootPath, func(path string, entry fs.DirEntry, walkError error) error {
-		if walkError != nil {
-			return walkError
-		}
-		if entry.IsDir() && skippedDirectoryNames[entry.Name()] {
-			return filepath.SkipDir
-		}
-		if entry.IsDir() || !isRequirementsList(entry.Name()) {
-			return nil
-		}
-		relativePath, _ := filepath.Rel(repositoryRootPath, path)
-		if filepath.Dir(relativePath) != conversionLock {
+	tracked, errorValue := exec.Command("git", "-C", filepath.Join("..", ".."), "ls-files").Output()
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	for _, relativePath := range strings.Split(strings.TrimSpace(string(tracked)), "\n") {
+		if isRequirementsList(filepath.Base(relativePath)) && filepath.Dir(relativePath) != conversionLock {
 			t.Errorf("%s lists Python packages outside the plugin; a skill declares its own in scripts/requirements.txt and `internkim %s` prepares it from there",
 				relativePath, blueclaw.SkillPreparationVerb)
 		}
-		return nil
-	})
-	if walkError != nil {
-		t.Fatal(walkError)
 	}
 }
 
