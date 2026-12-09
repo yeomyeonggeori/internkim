@@ -27,7 +27,7 @@ test('a note adds every task drafted from it, leaving out a person nobody answer
 	await signInToTheTaskBoard(page);
 	await page.getByRole('button', { name: '업무 추가', exact: true }).click();
 	const panel = page.getByRole('dialog', { name: '업무 추가' });
-	const note = panel.getByPlaceholder('예: 금요일까지 견적서 보내기');
+	const note = panel.getByPlaceholder('예: 금요일까지 견적서 정리, 다음 주 화요일 디자인 리뷰');
 	await expect(panel.getByRole('button', { name: '추가', exact: true })).toBeDisabled();
 
 	await note.fill('적은 업무 하나, 아무도아닌이름에게 맡긴 업무 하나');

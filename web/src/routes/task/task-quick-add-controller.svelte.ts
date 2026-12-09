@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
 
-const closeAnimationDurationMilliseconds = 400;
+const closeAnimationDurationMilliseconds = 200;
 
 export class TaskQuickAddController {
 	isOpen = $state(false);
