@@ -127,7 +127,11 @@ export const mailTextEn = {
 		inbox: 'Inbox',
 		sent: 'Sent',
 		drafts: 'Drafts',
+		starred: 'Starred',
+		important: 'Important',
 		archive: 'Archive',
+		all: 'All mail',
+		spam: 'Spam',
 		trash: 'Trash'
 	},
 	errors: {

@@ -14,4 +14,10 @@ export {
 	resetInFlightMailListRequests,
 	selectMailPageMailbox
 } from './mail-page-message-list-actions';
-export { markMailMessageRead, moveSelectedMailMessage, setMailMessageRead, setMailPageUnreadOnly } from './mail-page-message-mutation-actions';
+export {
+	markMailMessageRead,
+	moveSelectedMailMessage,
+	resetPendingReadStates,
+	setMailMessageRead,
+	setMailPageUnreadOnly
+} from './mail-page-message-mutation-actions';

@@ -7,11 +7,14 @@ import {
 	defaultMailboxes,
 	displayedMailboxes,
 	mailApiErrorMessages,
+	mailboxDisplayLabel,
 	mailboxNameByHint,
+	mailboxRoleOf,
 	mailboxUnreadCount,
 	mailboxUnreadCountText,
 	mailMessageBody,
 	mailMessageBodyHTML,
+	selectedMailboxLabel,
 	visibleMailMessages
 } from '../../../src/routes/mail/mail-page-utils';
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
@@ -32,12 +35,51 @@ describe('mail page utils', () => {
 		expect(defaultMailboxes(mailText.ko).map((mailbox) => mailbox.displayName)).toEqual(['받은편지함', '보낸메일', '임시보관함', '보관함', '휴지통']);
 	});
 
-	test('uses remote mailboxes only for configured accounts', () => {
+	test('uses remote mailboxes only for configured accounts and hides empty virtual container folders', () => {
 		const fallbackMailboxes = defaultMailboxes(mailText.ko);
 		const remoteMailboxes = [{ name: 'Remote', displayName: 'Remote', unseen: 0, total: 1 }];
 
 		expect(displayedMailboxes(emptyMailAccount, remoteMailboxes, fallbackMailboxes)).toBe(fallbackMailboxes);
-		expect(displayedMailboxes({ ...emptyMailAccount, isConfigured: true }, remoteMailboxes, fallbackMailboxes)).toBe(remoteMailboxes);
+		expect(displayedMailboxes({ ...emptyMailAccount, isConfigured: true }, remoteMailboxes, fallbackMailboxes)).toEqual(remoteMailboxes);
+
+		const gmailMailboxes = [
+			{ name: '[Gmail]', displayName: '[Gmail]', unseen: 0, total: 0 },
+			{ name: '[Gmail]/휴지통', displayName: '[Gmail]/휴지통', unseen: 0, total: 2 },
+			{ name: '[Gmail]/보낸편지함', displayName: '[Gmail]/보낸편지함', unseen: 0, total: 5 },
+			{ name: '[Gmail]/스팸함', displayName: '[Gmail]/스팸함', unseen: 3, total: 3 },
+			{ name: '[Gmail]/전체보관함', displayName: '[Gmail]/전체보관함', unseen: 41, total: 100 },
+			{ name: '[Gmail]/별표편지함', displayName: '[Gmail]/별표편지함', unseen: 0, total: 1 },
+			{ name: '[Gmail]/중요', displayName: '[Gmail]/중요', unseen: 18, total: 20 },
+			{ name: '[Gmail]/임시보관함', displayName: '[Gmail]/임시보관함', unseen: 0, total: 1 },
+			{ name: '[Gmail]/프로젝트', displayName: '[Gmail]/프로젝트', unseen: 0, total: 2 },
+			{ name: 'INBOX', displayName: 'INBOX', unseen: 41, total: 50 }
+		];
+		const shown = displayedMailboxes({ ...emptyMailAccount, isConfigured: true }, gmailMailboxes, fallbackMailboxes);
+
+		expect(shown.map((mailbox) => mailboxRoleOf(mailbox))).toEqual([
+			'inbox',
+			'sent',
+			'drafts',
+			'starred',
+			'important',
+			'all',
+			'spam',
+			'trash',
+			'other'
+		]);
+		expect(shown.map((mailbox) => mailboxDisplayLabel(mailbox, mailText.ko))).toEqual([
+			'받은편지함',
+			'보낸메일',
+			'임시보관함',
+			'별표편지함',
+			'중요',
+			'전체메일',
+			'스팸함',
+			'휴지통',
+			'프로젝트'
+		]);
+		expect(selectedMailboxLabel(shown, '[Gmail]/휴지통', mailText.ko)).toBe('휴지통');
+		expect(selectedMailboxLabel(shown, 'INBOX', mailText.ko)).toBe('받은편지함');
 	});
 
 	test('filters unread messages', () => {

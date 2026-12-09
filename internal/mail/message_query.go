@@ -144,7 +144,7 @@ func containsFlag(flags []imap.Flag, flag imap.Flag) bool {
 
 func containsMailboxAttribute(attributes []imap.MailboxAttr, attribute imap.MailboxAttr) bool {
 	for _, value := range attributes {
-		if value == attribute {
+		if strings.EqualFold(string(value), string(attribute)) {
 			return true
 		}
 	}

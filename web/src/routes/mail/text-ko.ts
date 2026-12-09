@@ -127,7 +127,11 @@ export const mailTextKo = {
 		inbox: '받은편지함',
 		sent: '보낸메일',
 		drafts: '임시보관함',
+		starred: '별표편지함',
+		important: '중요',
 		archive: '보관함',
+		all: '전체메일',
+		spam: '스팸함',
 		trash: '휴지통'
 	},
 	errors: {

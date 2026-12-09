@@ -1,12 +1,33 @@
 import { moveMailMessage, updateMailMessageFlags } from './mail-api';
 import { mailPageMessageKey, selectedVisibleMessage } from './mail-message-detail-cache';
-import { removeMessageFromPageCache, updateMessageInPageCache } from './mail-message-page-cache';
-import { MAIL_MOVE_TARGET_HINTS, mailboxNameByHint } from './mail-page-utils';
+import { normalizeMailMessagePageCacheActorEmail, removeMessageFromPageCache, updateMessageInPageCache } from './mail-message-page-cache';
+import { hasOverlappingMailboxes, MAIL_MOVE_TARGET_HINTS, mailboxNameByHint } from './mail-page-utils';
 import type { MailMoveTarget } from './mail-page-utils';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { Mailbox, MailMessage } from './mail-types';
 import { loadMessageDetail } from './mail-page-message-detail-actions';
 import { loadPageMailboxes } from './mail-page-message-list-actions';
+
+type PendingReadState = { isRead: boolean; token: number };
+const pendingReadStates = new Map<string, PendingReadState>();
+let pendingReadSequence = 0;
+
+function pendingReadKey(actorEmail: string, messageKey: string): string {
+	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\0${messageKey}`;
+}
+
+export function applyPendingReadStates(actorEmail: string, messages: MailMessage[]): MailMessage[] {
+	if (pendingReadStates.size === 0) return messages;
+	return messages.map((message) => {
+		const pending = pendingReadStates.get(pendingReadKey(actorEmail, mailPageMessageKey(message)));
+		if (!pending || message.isRead === pending.isRead) return message;
+		return { ...message, isRead: pending.isRead };
+	});
+}
+
+export function resetPendingReadStates(): void {
+	pendingReadStates.clear();
+}
 
 function adjustMailboxCounts(mailboxes: Mailbox[], mailboxName: string, totalDelta: number, unseenDelta: number): Mailbox[] {
 	return mailboxes.map((mailbox) => {
@@ -122,18 +143,30 @@ export function markMailMessageRead(controller: MailPageControllerState, text: M
 export async function setMailMessageRead(controller: MailPageControllerState, text: MailPageText, message: MailMessage, isRead: boolean) {
 	if (message.isRead === isRead) return;
 	const messageKey = mailPageMessageKey(message);
+	const key = pendingReadKey(controller.mailActorEmail(), messageKey);
+	const token = ++pendingReadSequence;
 	const previousIsRead = message.isRead;
 	const unseenDelta = isRead ? -1 : 1;
 
+	pendingReadStates.set(key, { isRead, token });
 	applyMessageReadState(controller, messageKey, isRead);
 	controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, unseenDelta);
+	controller.onCacheUpdated?.();
 
 	try {
 		await updateMailMessageFlags(message, isRead, controller.mailErrors(text.errors.updateMessageFlags));
+		if (hasOverlappingMailboxes(controller.mailboxes)) {
+			void loadPageMailboxes(controller, text).catch(() => {});
+		}
 	} catch (error) {
 		applyMessageReadState(controller, messageKey, previousIsRead);
 		controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, -unseenDelta);
+		controller.onCacheUpdated?.();
 		controller.errorMessage = error instanceof Error ? error.message : text.errors.updateMessageFlags;
+	} finally {
+		if (pendingReadStates.get(key)?.token === token) {
+			pendingReadStates.delete(key);
+		}
 	}
 }
 

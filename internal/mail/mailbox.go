@@ -17,6 +17,13 @@ type MailboxResponse struct {
 
 func collectMailboxListData(ctx context.Context, imapClient *imapclient.Client) ([]*imap.ListData, error) {
 	listData, errorValue := imapClient.List("", "*", &imap.ListOptions{
+		ReturnStatus:     &imap.StatusOptions{NumMessages: true, NumUnseen: true},
+		ReturnSpecialUse: true,
+	}).Collect()
+	if errorValue == nil || ctx.Err() != nil {
+		return listData, errorValue
+	}
+	listData, errorValue = imapClient.List("", "*", &imap.ListOptions{
 		ReturnStatus: &imap.StatusOptions{NumMessages: true, NumUnseen: true},
 	}).Collect()
 	if errorValue == nil || ctx.Err() != nil {
@@ -45,19 +52,23 @@ func displayMailboxName(mailboxData *imap.ListData) string {
 	if mailboxData == nil {
 		return ""
 	}
-	for _, attribute := range mailboxData.Attrs {
-		switch attribute {
-		case imap.MailboxAttrSent:
-			return "Sent"
-		case imap.MailboxAttrDrafts:
-			return "Drafts"
-		case imap.MailboxAttrArchive:
-			return "Archive"
-		case imap.MailboxAttrTrash:
-			return "Trash"
-		case imap.MailboxAttrJunk:
-			return "Junk"
-		}
+	switch {
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrSent):
+		return "Sent"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrDrafts):
+		return "Drafts"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrArchive):
+		return "Archive"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrTrash):
+		return "Trash"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrJunk):
+		return "Junk"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrAll):
+		return "All Mail"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrFlagged):
+		return "Starred"
+	case containsMailboxAttribute(mailboxData.Attrs, imap.MailboxAttrImportant):
+		return "Important"
 	}
 	return mailboxData.Mailbox
 }

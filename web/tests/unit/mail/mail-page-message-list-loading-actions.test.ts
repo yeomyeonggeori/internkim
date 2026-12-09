@@ -36,8 +36,8 @@ describe('mail page message list loading actions', () => {
 		firstResponse.resolve({ messages: [inboxMessage], nextCursor: 'older' });
 		await firstLoad;
 
-		expect(controller.messages).toEqual([archiveMessage]);
-		expect(controller.selectedMessage).toEqual(archiveMessage);
+		expect(controller.messages).toEqual([{ ...archiveMessage, isRead: true }]);
+		expect(controller.selectedMessage).toEqual({ ...archiveMessage, isRead: true });
 		expect(controller.nextCursor).toBe('');
 	});
 
@@ -54,8 +54,8 @@ describe('mail page message list loading actions', () => {
 		response.resolve({ messages: [archiveMessage], nextCursor: '' });
 		await loadMessages;
 
-		expect(controller.messages).toEqual([archiveMessage]);
-		expect(controller.selectedMessage).toEqual(archiveMessage);
+		expect(controller.messages).toEqual([{ ...archiveMessage, isRead: true }]);
+		expect(controller.selectedMessage).toEqual({ ...archiveMessage, isRead: true });
 	});
 
 	test('hides previous mailbox messages while loading a mailbox without cached messages', () => {
@@ -85,7 +85,7 @@ describe('mail page message list loading actions', () => {
 		await loadMessages;
 
 		expect(controller.isLoadingMessages).toBe(false);
-		expect(controller.messages).toEqual([archiveMessage]);
+		expect(controller.messages).toEqual([{ ...archiveMessage, isRead: true }]);
 	});
 
 	test('keeps existing messages visible when replacing the current message list fails', async () => {
