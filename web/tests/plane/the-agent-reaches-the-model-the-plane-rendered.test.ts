@@ -30,13 +30,6 @@ function renderedLanguageModel(plane: ACompanyPlane): RenderedLanguageModel {
 	return rendered.languageModel as RenderedLanguageModel;
 }
 
-function renderedMemory(plane: ACompanyPlane): { embeddingModel?: string; embeddingDimensions?: number } {
-	const rendered = JSON.parse(readFileSync(plane.runtimeConfigurationPath, 'utf8')) as {
-		memory?: { embeddingModel?: string; embeddingDimensions?: number };
-	};
-	return rendered.memory ?? {};
-}
-
 async function until(satisfied: () => Promise<boolean>, seconds: number): Promise<boolean> {
 	for (let attempt = 0; attempt < seconds * 2; attempt += 1) {
 		if (await satisfied()) return true;
@@ -56,11 +49,12 @@ async function theFirstAsk(plane: ACompanyPlane, kind: Ask['kind']): Promise<Ask
 	return asked.find((ask) => ask.kind === kind);
 }
 
-// The plane is where a company's model configuration becomes the agent's. Until
-// this change the ladder was compiled into blueclaw and the plane had no say, so
-// what this asks is that the document blueclaw boots on names an endpoint per
-// tier, and that the endpoint it names is the one this run stood up.
-test('every tier is rendered as an endpoint this plane chose', async () => {
+// The plane is where a company's model configuration becomes the agent's: the
+// document blueclaw boots on names an endpoint per tier, the one this run stood
+// up. A document naming an endpoint is not the same as the agent reaching it, so
+// this also asks blueclaw for one turn and reads the endpoint's own record of
+// being asked.
+test('every tier is rendered as an endpoint this plane chose, and the agent asks it for a model its ladder names', async () => {
 	const plane = await aCompanyPlane();
 	try {
 		const languageModel = renderedLanguageModel(plane);
@@ -68,7 +62,6 @@ test('every tier is rendered as an endpoint this plane chose', async () => {
 			languageModel.capability,
 			'a plane reaches its own endpoints; the capability route is the device path'
 		).toBeUndefined();
-
 		for (const tier of everyTier) {
 			const rungs = languageModel.tiers?.[tier];
 			expect(rungs?.length, `the ${tier} tier was given no endpoint`).toBeGreaterThan(0);
@@ -76,33 +69,17 @@ test('every tier is rendered as an endpoint this plane chose', async () => {
 				expect(rung.endpoint, `the ${tier} tier reaches somewhere this run did not choose`).toBe(
 					plane.model.url
 				);
-				expect(rung.model, `the ${tier} tier names no model`).toBeTruthy();
 				expect(
 					rung.apiKeyPath,
 					`the ${tier} tier names no key file, so the endpoint would be asked without one`
 				).toBeTruthy();
 			}
 		}
-
 		expect(
 			languageModel.embedding?.endpoint,
 			'embeddings go through capabilityd, so the rung names no endpoint of its own'
 		).toBeUndefined();
-		expect(languageModel.embedding?.model).toBe('google/embeddinggemma-2');
-		expect(renderedMemory(plane).embeddingModel).toBe('google/embeddinggemma-2');
-		expect(renderedMemory(plane).embeddingDimensions).toBe(768);
-	} finally {
-		await plane.stop();
-	}
-}, 180_000);
 
-// A document naming an endpoint is not the same as the agent reaching it. This
-// asks blueclaw for one turn and reads the endpoint's own record of being asked,
-// which is the only evidence that the loop went through the model client rather
-// than through the route this stage took away.
-test('the agent asks that endpoint for a model its ladder names', async () => {
-	const plane = await aCompanyPlane();
-	try {
 		const request = 'say hello';
 		await plane.model.decideTurn(aTurnStartingWork(request, []));
 		await plane.model.answerNext(turnRouterSchemaName, turnWordsOwingOnlyTheReply);

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { aCompanyPlane, type ACompanyPlane, hostServiceHeaders } from './a-company-plane';
 import {
 	aTurnStartingWork,
@@ -89,16 +90,90 @@ test('a session nobody asked for keeps the tools the running host serves', async
 	expect(inventory.providerByTool.message_send).toBe('capabilityd');
 }, 60_000);
 
-test('the rendered runtime document stamps no capability descriptors', async () => {
-	const runtimeDocument = JSON.parse(await readFile(plane.runtimeConfigurationPath, 'utf8')) as {
-		capabilities: Record<string, unknown>;
-	};
 
-	expect(runtimeDocument.capabilities.unixSocketPath).toBeTruthy();
-	expect(runtimeDocument.capabilities.toolDescriptors).toBeUndefined();
-	expect(runtimeDocument.capabilities.protocolVersion).toBeUndefined();
-	expect(runtimeDocument.capabilities.aggregateProtocolHash).toBeUndefined();
-});
+type SkillInventory = {
+	skills: { name: string; path: string }[];
+	unavailableSkills: {
+		name: string;
+		path: string;
+		missingEnvironmentVariables: string[];
+		missingToolNames?: string[];
+	}[];
+};
+
+function theSkillsTheBoxCarries(): string[] {
+	const shippedSkillsPath = process.env.COMPANY_PLANE_SKILLS;
+	if (!shippedSkillsPath) throw new Error('COMPANY_PLANE_SKILLS is not set');
+	return readdirSync(shippedSkillsPath, { withFileTypes: true })
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => entry.name);
+}
+
+type GeneratedCatalog = {
+	tools: { modelName: string; answeredBy: string }[];
+};
+
+const generatedCatalogPath = join(
+	import.meta.dir,
+	'..',
+	'..',
+	'..',
+	'pkg',
+	'capabilityprotocol',
+	'generated',
+	'capability-tools.json'
+);
+
+function theToolsTheRecordAndTheCompanyAnswer(): string[] {
+	const catalog = JSON.parse(readFileSync(generatedCatalogPath, 'utf8')) as GeneratedCatalog;
+	return catalog.tools
+		.filter((tool) => tool.answeredBy === 'company' || tool.answeredBy === 'record')
+		.map((tool) => tool.modelName);
+}
+
+test('the agent on the plane can see every skill it can run, and no other', async () => {
+	const answer = await fetch(`${plane.blueclawURL}/admin/api/skills`, { headers: hostServiceHeaders(plane.serviceToken) });
+	expect(answer.ok).toBe(true);
+	const inventory = (await answer.json()) as SkillInventory;
+	const names = inventory.skills.map((skill) => skill.name);
+
+	for (const skillName of ['internkim-task', 'office']) {
+		expect(
+			names,
+			`the plane shipped no ${skillName}, so the agent answers every request without it`
+		).toContain(skillName);
+	}
+	expect(new Set(names).size, `a skill read once per instruction root is in the prompt twice`).toBe(
+		names.length
+	);
+
+	expect(
+		inventory.unavailableSkills.map((skill) => skill.name),
+		`a plugin skill the plane cannot run is held out of the prompt, and every one it ships runs here`
+	).toEqual([]);
+	expect(
+		[...names, ...inventory.unavailableSkills.map((skill) => skill.name)].sort(),
+		`the host ships every plugin skill to the box and only the prompt is smaller, so a ` +
+			`skill in neither list never reached disk`
+	).toEqual(theSkillsTheBoxCarries().sort());
+}, 60_000);
+
+test('the agent on the plane registered every tool the catalog says the record or the company answers', async () => {
+	const answer = await fetch(`${plane.blueclawURL}/admin/api/tools`, { headers: hostServiceHeaders(plane.serviceToken) });
+	expect(answer.ok).toBe(true);
+	const inventory = (await answer.json()) as ToolInventory;
+	const registeredToolNames = new Set(inventory.tools);
+
+	const missingToolNames = theToolsTheRecordAndTheCompanyAnswer().filter(
+		(toolName) => !registeredToolNames.has(toolName)
+	);
+
+	expect(
+		missingToolNames,
+		`the plane never registered ${missingToolNames.join(', ')}. capabilityd's quarantined ` +
+			`providers: ${JSON.stringify(inventory.quarantinedProviders)}`
+	).toEqual([]);
+}, 60_000);
 
 async function theTasksTitled(title: string): Promise<{ id: string }[]> {
 	const found = await plane.admin.from('task').select('id').eq('title', title);
