@@ -130,7 +130,14 @@
 		const windowKey = `${visibleDate.getFullYear()}-${visibleDate.getMonth()}-${currentLocale.value}`;
 		if (windowKey === loadedEventWindowKey) return;
 		loadedEventWindowKey = windowKey;
-		void eventLoader.loadEvents(startOfMonthWindow(visibleDate), endOfMonthWindow(visibleDate));
+		const monthStart = new Date(visibleDate.getFullYear(), visibleDate.getMonth(), 1);
+		const monthEnd = new Date(visibleDate.getFullYear(), visibleDate.getMonth() + 1, 1);
+		void eventLoader.ensureRangeLoaded(
+			startOfMonthWindow(visibleDate),
+			endOfMonthWindow(visibleDate),
+			monthStart,
+			monthEnd
+		);
 	});
 
 	const stageEvents = $derived(
