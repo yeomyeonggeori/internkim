@@ -16,10 +16,6 @@ type replayPlan struct {
 	Histories []TimelineHistory
 }
 
-func (plan replayPlan) replaysTo() pglogrepl.LSN {
-	return plan.Pieces[len(plan.Pieces)-1].End
-}
-
 const endless = pglogrepl.LSN(math.MaxUint64)
 
 var errANewerBaseBackupIsNeeded = errors.New("the company no longer keeps the start of the WAL segment the base backup begins in, so a newer base backup is needed")

@@ -305,6 +305,7 @@ func CompanyHostDataServiceScriptFor(layout CompanyHostLayout) string {
 		"@REFUSE_ANOTHER_MAJOR@", CompanyHostRefusalOfAnotherMajorsCluster(),
 		"@CARRIED_MAJOR@", CarriedDatabaseMajor,
 		"@DATA@", CompanyHostDatabaseDataPath,
+		"@LIVE_DATA@", CompanyHostLiveDatabasePath,
 		"@SOCKET_DIRECTORY@", layout.DatabaseSocketDirectory,
 		"@SOCKET_MODE@", companyHostDataSocketMode,
 		"@PORT@", layout.DatabasePort(),
@@ -336,6 +337,7 @@ set -eu
 
 programs="@DATABASE_PROGRAMS@"
 data="@DATA@"
+live_data="@LIVE_DATA@"
 socket_directory="@SOCKET_DIRECTORY@"
 cache_socket="@CACHE_SOCKET@"
 @CACHE_SEARCH@
@@ -415,6 +417,16 @@ wait_for_recovery_to_end() {
   fail "PostgreSQL was still replaying the kept WAL after @RECOVERY_SECONDS@ seconds"
 }
 
+run_live_postgres() {
+  [ -e "$live_data/standby.signal" ] || fail "$live_data holds no live copy of the company database"
+  exec "$programs/postgres" -D "$live_data" \
+    -c listen_addresses= \
+    -c logging_collector=off \
+    -c port=@PORT@ \
+    -c unix_socket_directories="$live_data" \
+    -c hot_standby=on
+}
+
 recover_postgres() {
   refuse_a_cluster_another_major_made
   write_access_rules
@@ -454,12 +466,13 @@ case "${1:-}" in
   postgres-ready) postgres_ready ;;
   postgres-access) reload_access_rules ;;
   postgres-recover) recover_postgres ;;
+  postgres-live) run_live_postgres ;;
   psql) shift; exec "$programs/psql" --host "$socket_directory" --no-psqlrc "$@" ;;
   pg_dump|pg_restore) program="$1"; shift; exec "$programs/$program" --host "$socket_directory" "$@" ;;
   postgres-major) echo @CARRIED_MAJOR@ ;;
   cache) run_cache ;;
   cache-ready) wait_until cache_answers || fail "the cache did not answer on $cache_socket" ;;
   cache-ping) client="$(cache_client)"; exec "$client" -s "$cache_socket" ping ;;
-  *) fail "usage: data-service postgres|postgres-ready|postgres-access|postgres-recover|psql|pg_dump|pg_restore|postgres-major|cache|cache-ready|cache-ping" ;;
+  *) fail "usage: data-service postgres|postgres-ready|postgres-access|postgres-recover|postgres-live|psql|pg_dump|pg_restore|postgres-major|cache|cache-ready|cache-ping" ;;
 esac
 `

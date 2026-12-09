@@ -176,8 +176,12 @@ wants its data keeps a backup before it disconnects.
 
 A company runs on one box or several. One of them is the service box: it runs the
 company's services, answers the gateway and holds the company's data. Every other
-box stands by. A standby box holds the company key and installs nothing, and the
-gateway refuses it, so two boxes never answer for one company at once.
+box stands by. A standby box holds the company key and installs none of the
+company's services, and the gateway refuses it, so two boxes never answer for
+one company at once. What it runs is a live copy of the company database: it
+writes each piece of WAL the hosted service keeps into a PostgreSQL in standby
+mode, at most ten seconds after the piece is kept, and builds the copy again
+from the newest base backup when it falls behind what the hosted service keeps.
 
 The company key is what the model key, mail passwords and backups are sealed to.
 The first box's own encryption key becomes it. A box added later announces its
@@ -235,10 +239,12 @@ box, so the old box's writes to the hosted service are refused from that moment.
 When the service box has gone unseen for the lapse, the new box takes the
 company over at once. A move whose service box goes silent before it stops
 becomes such a take-over by the new box once the lapse passes, and the setup
-page says when. A take-over rebuilds the database from the newest base backup
-and every piece of WAL kept after it, replays the file journal from its newest
-full entry, and starts the company from them while keeping its own identity. It reads the pieces of its own share from its disk
-and fetches the rest from the hosted service sixteen at a time. A company that keeps no base backup yet is taken over
+page says when. A take-over moves the live copy into place and replays only the
+WAL kept since it last caught up. A box without a usable live copy rebuilds the
+database from the newest base backup and every piece of WAL kept after it,
+reading the pieces of its own share from its disk and fetching the rest from the
+hosted service sixteen at a time. Either way it replays the file journal from
+its newest full entry and starts the company while keeping its own identity. A company that keeps no base backup yet is taken over
 from its newest snapshot instead. While the company keeps neither, the switch is
 refused, since the new box would have nothing to start from, and a box that
 cannot open what the company keeps stops with an error instead of starting the
