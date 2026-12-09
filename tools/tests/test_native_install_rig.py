@@ -835,6 +835,21 @@ class WhatThePackageCarriesHasOneSpelling(unittest.TestCase):
         self.assertEqual(rig.TAKE_OVER_SERVICE_NAME, self.declared("company_host_box_services.go", "CompanyHostTakeOverServiceName"))
         self.assertEqual(rig.expected_enablement(rig.TAKE_OVER_UNIT_NAME), "static")
 
+    def test_every_unit_the_package_starts_only_when_asked_is_one_the_rig_expects_to_wait(self):
+        services = [
+            (file_name, body)
+            for file_name in ("company_host_box_services.go", "company_host_package.go")
+            for body in re.findall(r"CompanyHostService\{\n(.*?)\n\t\}", self.blueclaw_source(file_name), re.DOTALL)
+        ]
+        asked_for = {
+            self.declared(file_name, re.search(r"Name:\s+(\w+),", body).group(1)) + ".service"
+            for file_name, body in services
+            if re.search(r"StartsOnlyWhenAsked:\s+true", body)
+        }
+        self.assertIn(rig.TAKE_OVER_UNIT_NAME, asked_for)
+        self.assertLessEqual(asked_for, set(rig.STATIC_UNIT_NAMES))
+        self.assertEqual(rig.LIVE_DATABASE_SERVICE_NAME, self.declared("company_host_box_services.go", "CompanyHostLiveDatabaseServiceName"))
+
     def test_every_distribution_the_rig_boots_is_one_the_package_is_promised_to_install_on(self):
         self.assertEqual(sorted(rig.DISTRIBUTIONS), ["debian-13", "ubuntu-22.04", "ubuntu-24.04"])
 
