@@ -116,7 +116,7 @@ test('the command palette clocks in at the location it names', async ({ page }) 
 
 	await expect.poll(recordedClockKinds, { timeout: 20000 }).toEqual(['clock_in']);
 	await expect.poll(recordedLocations).toEqual([home]);
-	await expect(quickActions(page).getByText(home)).toBeVisible({ timeout: 20000 });
+	await expect(quickActions(page).getByRole('button', { name: new RegExp(`${home} 근무 중`) })).toBeVisible({ timeout: 20000 });
 	await expect(quickActions(page).getByRole('button', { name: '퇴근', exact: true })).toBeVisible();
 	invokes.stop();
 	expect(invokes.names).toContain('attendance_add');
