@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import native_install_boxes as boxes
+import native_install_model_stand_in as model_stand_in
 from native_install_rig import REPOSITORY_ROOT, RigFailure
 
 RUNTIME_TEMPLATE_PATH = REPOSITORY_ROOT / "host" / "runtime.template.json"
@@ -107,6 +108,28 @@ def request_for_the_gap_token(token):
     return f"Reply to me with nothing but {token}."
 
 
+def the_slow_request_played(token):
+    """The member's slow work as the stand-in plays it: the shell sleeps, the file whose only line is the token, then the token alone."""
+    return model_stand_in.a_file_and_its_token(token, [model_stand_in.shell(f"sleep {SLEEP_SECONDS}")])
+
+
+def the_slow_scheduled_run_played(token):
+    """The scheduled run as the stand-in plays it: the shell sleeps, appends the token's own line, and the run says it did."""
+    return model_stand_in.play(
+        token,
+        ["bash"],
+        [
+            model_stand_in.shell(f"sleep {SLEEP_SECONDS}"),
+            model_stand_in.shell(f"printf '%s\\n' {token} >> rig-scheduled-{token}.txt"),
+            model_stand_in.replying("Appended the line."),
+        ],
+    )
+
+
+def the_gap_message_played(token):
+    return model_stand_in.play(token, [], [model_stand_in.replying(token)])
+
+
 def replies_carrying(ledger_reading, token):
     """Every answer the messenger holds after the member's request that carries the token."""
     return [line for line in ledger_reading.splitlines() if line.startswith(ANSWERED_PREFIX) and token in line]
@@ -197,6 +220,8 @@ def the_power_goes_with_a_task_in_flight(rig, step, serving, names, commands):
     schedule_token = uuid.uuid4().hex
     gap_token = uuid.uuid4().hex
     gap_message = request_for_the_gap_token(gap_token)
+    for played in (the_slow_request_played(token), the_slow_scheduled_run_played(schedule_token), the_gap_message_played(gap_token)):
+        rig.model.play(played)
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         asked = pool.submit(
             rig.plane.member_session,
@@ -221,6 +246,7 @@ def the_power_goes_with_a_task_in_flight(rig, step, serving, names, commands):
         observe_the_gap_message(rig, step, commands, (gap_message, gap_token), (gap_session, gap_told, taken_over_at_milliseconds, in_flight.conversation_id), gap_name)
         observe_the_scheduled_run(rig, step, commands, (schedule_id, schedule_token), (in_flight, taken_over), ran_once_name)
     if not all(observation.passed for observation in step.observations if observation.name in names):
+        print(f"the model stand-in's leftovers: {json.dumps(rig.model.leftovers())}", flush=True)
         rig.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
     return successor
 
