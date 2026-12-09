@@ -757,7 +757,7 @@
 {/snippet}
 
 <Sheet.Root bind:open={isChannelSheetOpen}>
-	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 p-0 pt-[env(safe-area-inset-top)]" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }} showCloseButton={false}>
+	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 bg-sidebar p-0 pt-[env(safe-area-inset-top)]" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }} showCloseButton={false}>
 		<Sheet.Header class="sr-only">
 			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
 			<Sheet.Description>{text.channelListDescription}</Sheet.Description>

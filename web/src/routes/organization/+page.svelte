@@ -204,7 +204,7 @@
 	</div>
 
 	<Sheet.Root bind:open={isOrganizationSheetOpen}>
-		<Sheet.Content side="left" class="grid w-[min(20rem,90vw)] grid-rows-[auto_minmax(0,1fr)] gap-0 p-0 pt-12 lg:hidden" closeLabel={text.closeDetail}>
+		<Sheet.Content side="left" class="grid w-[min(20rem,90vw)] grid-rows-[auto_minmax(0,1fr)] gap-0 p-0 pt-[calc(env(safe-area-inset-top)+3rem)] [--sheet-top-offset:3rem] lg:hidden" closeLabel={text.closeDetail}>
 			<Sheet.Header class="sr-only">
 				<Sheet.Title>{text.openOrganizations}</Sheet.Title>
 				<Sheet.Description>{text.allOrganizations}</Sheet.Description>
