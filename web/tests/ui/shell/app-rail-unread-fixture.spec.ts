@@ -143,3 +143,35 @@ test('on an expanded rail only the count moves when a direct message arrives', a
 	await expect(messengerRailItem(page).getByTestId('app-rail-nav-badge')).toHaveText(/^읽지 않은 메시지\s*1$/);
 	await expect.poll(() => railMotion(page)).toEqual(['mark']);
 });
+
+function mailRailItem(page: Page): Locator {
+	return page.locator('[data-app-rail] [data-sidebar="menu-item"]').filter({ has: page.getByRole('link', { name: '메일', exact: true }) });
+}
+
+test('the mail rail item shows unseen inbox mail on the expanded rail and skips mailbox calls when unconfigured', async ({ page }) => {
+	const conversations = companyConversations();
+	const sockets: WebSocketRoute[] = [];
+	const reads = { conversations: 0 };
+	await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'expanded'));
+	await signInToTheCompanyApp(page, conversations, sockets, reads);
+	await page.route('**/api/member/mail-account', (route) =>
+		route.fulfill({ json: { account: { email: email, isConfigured: true, defaultMailbox: 'INBOX' } } })
+	);
+	await page.route('**/api/v1/tools/mail_mailbox_list/invoke', (route) =>
+		route.fulfill({
+			json: {
+				result: {
+					mailboxes: [
+						{ name: 'INBOX', displayName: 'INBOX', unseen: 3, total: 10 },
+						{ name: 'Trash', displayName: 'Trash', unseen: 8, total: 8 }
+					]
+				}
+			}
+		})
+	);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/example-co/memory');
+	await waitForHydration(page);
+
+	await expect(mailRailItem(page).getByTestId('app-rail-nav-badge')).toHaveText(/^읽지 않은 메일\s*3$/);
+});

@@ -6,6 +6,8 @@
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { createIntentPrefetch } from '$lib/ux';
 	import { mailboxUnreadCount, mailboxUnreadCountText } from './mail-page-utils';
 	import type { MailAccount, Mailbox } from './mail-types';
@@ -78,7 +80,7 @@
 				<Sidebar.Menu>
 					{#each mailboxes as mailbox (mailbox.name)}
 						{@const Icon = mailboxIcon(mailbox.name)}
-						{@const unreadCount = mailboxUnreadCount(mailbox)}
+						{@const unreadLabel = unreadBadgeLabel({ status: 'exact', value: mailboxUnreadCount(mailbox) })}
 						<Sidebar.MenuItem>
 							<Sidebar.MenuButton
 								isActive={mailbox.name === selectedMailbox}
@@ -93,8 +95,10 @@
 								<Icon />
 								<span>{mailboxLabel(mailbox)}</span>
 							</Sidebar.MenuButton>
-							{#if unreadCount}
-								<Sidebar.MenuBadge aria-label={mailboxUnreadCountText(mailbox, text)}>{unreadCount}</Sidebar.MenuBadge>
+							{#if unreadLabel}
+								<Sidebar.MenuBadge class="px-0">
+									<UnreadBadge label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} />
+								</Sidebar.MenuBadge>
 							{/if}
 						</Sidebar.MenuItem>
 					{/each}

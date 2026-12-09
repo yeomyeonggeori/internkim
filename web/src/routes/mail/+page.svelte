@@ -11,6 +11,7 @@
 	import MailComposeSheet from './mail-compose-sheet.svelte';
 	import MailMessageDetail from './mail-message-detail.svelte';
 	import MailMessageList from './mail-message-list.svelte';
+	import { countUnreadFromOpenMail } from '$lib/mail/unread-total.svelte';
 	import { createMailPageController } from './mail-page-controller.svelte';
 	import MailSettingsSheet from './mail-settings-sheet.svelte';
 	import MailSidebar from './mail-sidebar.svelte';
@@ -18,6 +19,11 @@
 
 	const text = createPageText(mailText);
 	const page = createMailPageController(text, navigationPage.data.workspaceScope ?? '');
+	countUnreadFromOpenMail({
+		hasLoadedAccount: () => page.hasLoadedAccount,
+		account: () => page.account,
+		mailboxes: () => page.mailboxes
+	});
 	const requestedMessage = $derived(requestedMailboxMessage(navigationPage.url.searchParams));
 	let appliedMessageKey = '';
 

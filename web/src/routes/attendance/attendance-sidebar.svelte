@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
@@ -16,6 +17,7 @@
 	const text = createPageText(attendanceText);
 	const attendanceView = getAttendanceViewState();
 	const leaveApproval = getLeaveApprovalState();
+	const pendingApprovalLabel = $derived(unreadBadgeLabel({ status: 'exact', value: leaveApproval.inbox?.pendingCount ?? 0 }));
 	const isSidebarHidden = new IsMobile(768);
 </script>
 
@@ -53,8 +55,8 @@
 				>
 					<InboxIcon />
 					<span class="flex-1 text-left">{text.approval.pendingNavigation}</span>
-					{#if leaveApproval.inbox}
-						<Badge variant="secondary">{leaveApproval.inbox.pendingCount}</Badge>
+					{#if pendingApprovalLabel}
+						<UnreadBadge label={pendingApprovalLabel} />
 					{/if}
 				</Button>
 				<Button
