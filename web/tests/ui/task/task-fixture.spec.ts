@@ -9,6 +9,7 @@ import {
 	type ToolAnswer
 } from './task-fixture-support';
 import { openTaskCard, taskSheet } from './task-central-test-utils';
+import { everyPhoneScreen } from '../support/screen-widths';
 
 test.use({ locale: 'ko-KR' });
 
@@ -160,3 +161,42 @@ test('a failed relationship read shows its error and a retry recovers', async ({
 	await sheet.getByRole('button', { name: '다시 불러오기', exact: true }).click();
 	await expect(sheet.getByRole('button', { name: '부모 업무 추가' })).toBeVisible();
 });
+
+for (const width of everyPhoneScreen) {
+	test(`narrow task header stacks period controls cleanly above full-width view tabs at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await openBoard(page, new TaskFixture());
+
+		const layout = await page.evaluate(() => {
+			const container = document.querySelector('[data-task-results]');
+			const tabsList = container?.querySelector('[data-slot="tabs-list"]');
+			const weekTrigger = container?.querySelector('[data-slot="select-trigger"]');
+			const buttons = Array.from(container?.querySelectorAll('button') ?? []).filter(
+				(button) => button.getAttribute('role') !== 'tab' && button.getAttribute('data-slot') !== 'select-trigger'
+			);
+			const filterButton = buttons.find((button) => button.getBoundingClientRect().width > 0 && button.closest('[data-task-filter-chips]') === null);
+			const settingsButton = buttons.find((button) => button !== filterButton && button.getAttribute('aria-haspopup') === 'menu');
+			if (!container || !tabsList || !weekTrigger || !filterButton || !settingsButton) return null;
+			const containerBox = container.getBoundingClientRect();
+			const tabsBox = tabsList.getBoundingClientRect();
+			const weekBox = weekTrigger.getBoundingClientRect();
+			const filterBox = filterButton.getBoundingClientRect();
+			const settingsBox = settingsButton.getBoundingClientRect();
+			return {
+				containerWidth: containerBox.width,
+				tabsWidth: tabsBox.width,
+				tabsTop: tabsBox.top,
+				weekTop: weekBox.top,
+				weekBottom: weekBox.bottom,
+				filterTop: filterBox.top,
+				settingsTop: settingsBox.top
+			};
+		});
+
+		expect(layout).not.toBeNull();
+		expect(Math.abs((layout?.weekTop ?? 0) - (layout?.filterTop ?? 0))).toBeLessThan(8);
+		expect(Math.abs((layout?.weekTop ?? 0) - (layout?.settingsTop ?? 0))).toBeLessThan(8);
+		expect(layout?.tabsTop).toBeGreaterThanOrEqual((layout?.weekBottom ?? 0) - 1);
+		expect(layout?.tabsWidth).toBeGreaterThanOrEqual((layout?.containerWidth ?? 0) - 2);
+	});
+}

@@ -21,6 +21,7 @@
 		monthLocale: string;
 		onSelectWeek: (weekCode: string) => void;
 		class?: string;
+		triggerClass?: string;
 	};
 
 	let {
@@ -35,7 +36,8 @@
 		weekOfMonthLabel,
 		monthLocale,
 		onSelectWeek,
-		class: className
+		class: className,
+		triggerClass
 	}: Props = $props();
 
 	const weekChoices = $derived(
@@ -71,13 +73,13 @@
 </script>
 
 <ButtonGroup.Root class={cn('shrink-0', className)}>
-	<TooltipIconButton label={previousWeekLabel} variant="outline" size="icon" class="@max-[559px]/task:hidden" {disabled} onclick={() => onSelectWeek(week?.previous ?? '')}>
+	<TooltipIconButton label={previousWeekLabel} variant="outline" size="icon" class="@max-[719px]/task:hidden" {disabled} onclick={() => onSelectWeek(week?.previous ?? '')}>
 		<ChevronLeftIcon />
 	</TooltipIconButton>
 	<Select.Root type="single" bind:value={selectedWeekCode} {disabled} onValueChange={(weekCode) => weekCode && onSelectWeek(weekCode)}>
-		<Select.Trigger class="gap-2 tabular-nums" aria-label={selectWeekLabel}>
-			{#if weekName}<span class="font-medium">{weekName}</span>{/if}
-			<span class="text-muted-foreground">{dateRange}</span>
+		<Select.Trigger class={cn('gap-2 tabular-nums @max-[719px]/task:rounded-lg!', triggerClass)} aria-label={selectWeekLabel}>
+			{#if weekName}<span class="font-medium @max-[719px]/task:font-semibold">{weekName}</span>{/if}
+			<span class="text-muted-foreground @max-[719px]/task:text-xs">{dateRange}</span>
 		</Select.Trigger>
 		<Select.Content><Select.Group>
 			{#each weekChoices as choice (choice.value)}
@@ -85,7 +87,7 @@
 			{/each}
 		</Select.Group></Select.Content>
 	</Select.Root>
-	<TooltipIconButton label={nextWeekLabel} variant="outline" size="icon" class="@max-[559px]/task:hidden" {disabled} onclick={() => onSelectWeek(week?.next ?? '')}>
+	<TooltipIconButton label={nextWeekLabel} variant="outline" size="icon" class="@max-[719px]/task:hidden" {disabled} onclick={() => onSelectWeek(week?.next ?? '')}>
 		<ChevronRightIcon />
 	</TooltipIconButton>
 </ButtonGroup.Root>
