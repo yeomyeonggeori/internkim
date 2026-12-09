@@ -11,6 +11,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import type { ComponentProps } from "svelte";
+	import { isSideSheet, sheetClose, swipeToClose } from "./swipe-to-close.js";
 
 	let {
 		ref = $bindable(null),
@@ -30,6 +31,13 @@
 		closeLabel?: string;
 		children: Snippet;
 	} = $props();
+
+	const close = sheetClose();
+
+	$effect(() => {
+		if (!ref || !close || !isSideSheet(side)) return;
+		return swipeToClose(ref, side, close);
+	});
 
 	const sideWidthClass = $derived(
 		side === "left" || side === "right" ? "w-3/4 sm:max-w-sm" : ""

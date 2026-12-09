@@ -307,7 +307,7 @@
 <Tooltip.Provider delayDuration={120}>
 {#if usesAppShell(page.url.pathname)}
 		{#if !isEmbeddedFrame()}
-			<div data-app-chrome data-app-status-bar-backdrop aria-hidden="true" class="internkim-app-status-bar-backdrop sm:hidden"></div>
+			<div data-app-chrome data-app-status-bar-backdrop aria-hidden="true" class="internkim-status-bar-fade internkim-app-status-bar-backdrop sm:hidden"></div>
 		{/if}
 		<Sidebar.Provider bind:open={() => appRailMode.isOpen, appRailMode.setOpen} style="--sidebar-width: 11rem;" class="flex h-[min(var(--app-viewport-height,100dvh),100%)] min-h-0 w-full bg-background text-foreground max-sm:relative max-sm:top-[var(--app-viewport-top,0px)] sm:pt-[var(--app-safe-top)]">
 			{#if !isEmbeddedFrame()}
