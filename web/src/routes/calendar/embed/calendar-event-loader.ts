@@ -13,6 +13,14 @@ import {
 	type CalendarHolidayLocale
 } from './calendar-holiday-persistence';
 import { forgetStoredCalendarRanges, readStoredCalendarRange, storeCalendarRange } from './calendar-range-cache';
+import {
+	expandedCalendarPrefetchInterval,
+	hasCalendarTimeIntervalOverlap,
+	isCalendarTimeIntervalCovered,
+	mergeCalendarTimeIntervals,
+	uncoveredCalendarTimeIntervals,
+	type CalendarTimeInterval
+} from './calendar-loaded-intervals';
 
 type CalendarEventLoaderContext = {
 	isBrowser: () => boolean;
@@ -36,6 +44,7 @@ type CalendarEventLoaderContext = {
 };
 
 export type CalendarEventLoader = {
+	ensureRangeLoaded: (startDate: Date, endDate: Date, activeStartDate?: Date, activeEndDate?: Date) => Promise<void>;
 	hasVisibleRange: () => boolean;
 	invalidatePendingLoad: (preserveHolidays?: boolean) => void;
 	loadEvents: (startDate: Date, endDate: Date) => Promise<void>;
@@ -55,15 +64,124 @@ export function createCalendarEventLoader(
 	let visibleRange: { startDate: Date; endDate: Date } | null = null;
 	let loadEventsRequestID = 0;
 	let loadHolidaysRequestID = 0;
+	let invalidationGeneration = 0;
 	let isLoadPending = false;
 	const loadedRanges = new Set<string>();
+	let coveredLocale: CalendarHolidayLocale | null = null;
+	let coveredIntervals: CalendarTimeInterval[] = [];
+	let inFlightIntervals: CalendarTimeInterval[] = [];
+
+	function syncLocaleCoverage(): void {
+		const locale = context.getLocale();
+		if (coveredLocale === locale) return;
+		coveredLocale = locale;
+		coveredIntervals = [];
+		inFlightIntervals = [];
+	}
 
 	function hasVisibleRange(): boolean {
 		return visibleRange !== null;
 	}
 
+	async function ensureRangeLoaded(
+		startDate: Date,
+		endDate: Date,
+		activeStartDate: Date = startDate,
+		activeEndDate: Date = endDate
+	): Promise<void> {
+		if (!context.isBrowser()) return;
+		syncLocaleCoverage();
+		visibleRange = { startDate, endDate };
+		const activeCovered = isCalendarTimeIntervalCovered(
+			coveredIntervals,
+			activeStartDate.getTime(),
+			activeEndDate.getTime()
+		);
+		if (!activeCovered) {
+			await loadEvents(startDate, endDate);
+			return;
+		}
+		const knownIntervals = mergeCalendarTimeIntervals([...coveredIntervals, ...inFlightIntervals]);
+		const rawGaps = uncoveredCalendarTimeIntervals(knownIntervals, startDate.getTime(), endDate.getTime());
+		if (rawGaps.length === 0) return;
+		const chunks: CalendarTimeInterval[] = [];
+		let scheduled = knownIntervals;
+		for (const rawGap of rawGaps) {
+			const expanded = expandedCalendarPrefetchInterval(rawGap, startDate.getTime(), endDate.getTime());
+			for (const chunk of uncoveredCalendarTimeIntervals(scheduled, expanded.start, expanded.end)) {
+				chunks.push(chunk);
+				scheduled = mergeCalendarTimeIntervals([...scheduled, chunk]);
+			}
+		}
+		if (chunks.length === 0) return;
+		const generation = invalidationGeneration;
+		const locale = context.getLocale();
+		await Promise.all(chunks.map((chunk) => prefetchInterval(chunk, generation, locale)));
+	}
+
+	async function prefetchInterval(
+		interval: CalendarTimeInterval,
+		generation: number,
+		locale: CalendarHolidayLocale
+	): Promise<void> {
+		inFlightIntervals = [...inFlightIntervals, interval];
+		const startDate = new Date(interval.start);
+		const endDate = new Date(interval.end);
+		let timeZone: Promise<string> | undefined;
+		const sharedTimeZone = () => timeZone ??= companyTimeZone();
+		try {
+			const holidays = Promise.resolve().then(() => dependencies.fetchHolidays
+				? dependencies.fetchHolidays(startDate, endDate, locale)
+				: fetchCalendarHolidays(startDate, endDate, locale, sharedTimeZone()))
+				.then((result) => ({ ...result, error: null }))
+				.catch((error: unknown) => ({ holidays: [], degraded: false, error }));
+			const calendarEvents = await (dependencies.fetchEvents
+				? dependencies.fetchEvents(startDate, endDate)
+				: fetchCalendarEvents(startDate, endDate, sharedTimeZone()));
+			if (generation !== invalidationGeneration || locale !== context.getLocale()) return;
+			const events = mergePreservedLocalEvents(calendarEvents.map(dayTaskEventFromCalendarEvent));
+			const existingEvents = context.getVisibleEvents();
+			const staleEventIDs = context
+				.getCalendarEvents()
+				.filter((event) => !holidayInRange(event, startDate, endDate) && !isEventOutsideRange(event, startDate, endDate))
+				.map((event) => event.id);
+			const mergedEvents = uniqueEventsByID([
+				...eventsOutsideRange(existingEvents, startDate, endDate),
+				...existingEvents.filter((event) => holidayInRange(event, startDate, endDate)),
+				...events
+			]);
+			context.setVisibleEvents(mergedEvents);
+			context.setEventCount(mergedEvents.length);
+			context.applyCalendarEventsChanges({ delete: staleEventIDs, add: events });
+			context.triggerCalendarRender();
+			context.refreshSelectedMonthDateCell();
+			coveredIntervals = mergeCalendarTimeIntervals([...coveredIntervals, interval]);
+			context.afterRenderEvents?.(events);
+			const holidayResult = await holidays;
+			if (generation !== invalidationGeneration || locale !== context.getLocale()) return;
+			const holidayEvents = holidayResult.holidays.map(dayTaskEventFromCalendarHoliday);
+			mergeHolidaysIntoRange(startDate, endDate, holidayEvents);
+			if (holidayResult.error || holidayResult.degraded) {
+				context.setErrorMessage(context.holidayErrorFallback());
+			}
+		} catch (error) {
+			if (generation !== invalidationGeneration) return;
+			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
+				loadedRanges.clear();
+				coveredIntervals = [];
+				inFlightIntervals = [];
+				forgetStoredCalendarRanges();
+				publishEvents([]);
+				context.setErrorMessage(error.message);
+			}
+		} finally {
+			inFlightIntervals = inFlightIntervals.filter((candidate) => candidate !== interval);
+		}
+	}
+
 	async function loadEvents(startDate: Date, endDate: Date): Promise<void> {
 		if (!context.isBrowser()) return;
+		syncLocaleCoverage();
 		const requestID = (loadEventsRequestID += 1);
 		const holidayRequestID = (loadHolidaysRequestID += 1);
 		isLoadPending = true;
@@ -71,7 +189,8 @@ export function createCalendarEventLoader(
 		const rangeKey = `${startDate.getTime()}:${endDate.getTime()}`;
 		const cacheScope = context.getCacheScope?.() ?? '';
 		const cacheKey = `${rangeKey}:${context.getLocale()}`;
-		const hasShownStoredRange = !loadedRanges.has(rangeKey) && showStoredRange(cacheScope, cacheKey, startDate, endDate);
+		const hasLiveOverlap = hasCalendarTimeIntervalOverlap(coveredIntervals, startDate.getTime(), endDate.getTime());
+		const hasShownStoredRange = !loadedRanges.has(rangeKey) && !hasLiveOverlap && showStoredRange(cacheScope, cacheKey, startDate, endDate);
 		context.setIsInitialLoading?.(!loadedRanges.has(rangeKey) && !hasShownStoredRange);
 		context.setIsLoading(true);
 		context.setErrorMessage('');
@@ -97,6 +216,10 @@ export function createCalendarEventLoader(
 			]);
 			publishEvents(mergedEvents);
 			loadedRanges.add(rangeKey);
+			coveredIntervals = mergeCalendarTimeIntervals([
+				...coveredIntervals,
+				{ start: startDate.getTime(), end: endDate.getTime() }
+			]);
 			context.setIsInitialLoading?.(false);
 			context.setIsLoading(false);
 			context.afterRenderEvents?.(events);
@@ -104,31 +227,7 @@ export function createCalendarEventLoader(
 			if (holidayRequestID !== loadHolidaysRequestID) return;
 			if (!holidayResult.error) storeCalendarRange(cacheScope, cacheKey, { holidays: holidayResult.holidays });
 			const holidayEvents = holidayResult.holidays.map(dayTaskEventFromCalendarHoliday);
-			const currentEvents = context.getVisibleEvents();
-			const staleHolidaysInRange = currentEvents.filter((event) => holidayInRange(event, startDate, endDate));
-			if (holidayEvents.length > 0 || staleHolidaysInRange.length > 0) {
-				const holidayIDSet = new Set(holidayEvents.map((event) => event.id));
-				const calendarHolidaysToReplace = context
-					.getCalendarEvents()
-					.filter((event) => holidayInRange(event, startDate, endDate) || holidayIDSet.has(event.id));
-				const nextVisibleEvents = uniqueEventsByID([
-					...currentEvents.filter((event) => !holidayInRange(event, startDate, endDate)),
-					...holidayEvents
-				]);
-				const isUnchanged =
-					sameHolidaySet(staleHolidaysInRange, holidayEvents) &&
-					sameHolidaySet(calendarHolidaysToReplace, holidayEvents);
-				if (!isUnchanged) {
-					const deleteIDs = Array.from(
-						new Set([
-							...staleHolidaysInRange.map((event) => event.id),
-							...calendarHolidaysToReplace.map((event) => event.id)
-						])
-					);
-					publishHolidayChanges(nextVisibleEvents, deleteIDs, holidayEvents);
-				}
-				context.afterRenderEvents?.(holidayEvents);
-			}
+			mergeHolidaysIntoRange(startDate, endDate, holidayEvents);
 			if (holidayRequestID !== loadHolidaysRequestID) return;
 			if (holidayResult.error || holidayResult.degraded) {
 				context.setErrorMessage(context.holidayErrorFallback());
@@ -137,6 +236,9 @@ export function createCalendarEventLoader(
 			if (requestID !== loadEventsRequestID) return;
 			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
 				loadedRanges.clear();
+				coveredIntervals = [];
+				inFlightIntervals = [];
+				invalidationGeneration += 1;
 				forgetStoredCalendarRanges();
 				publishEvents([]);
 			}
@@ -147,6 +249,33 @@ export function createCalendarEventLoader(
 			context.setIsLoading(false);
 			context.setIsInitialLoading?.(false);
 		}
+	}
+
+	function mergeHolidaysIntoRange(startDate: Date, endDate: Date, holidayEvents: DayTaskEvent[]): void {
+		const currentEvents = context.getVisibleEvents();
+		const staleHolidaysInRange = currentEvents.filter((event) => holidayInRange(event, startDate, endDate));
+		if (holidayEvents.length === 0 && staleHolidaysInRange.length === 0) return;
+		const holidayIDSet = new Set(holidayEvents.map((event) => event.id));
+		const calendarHolidaysToReplace = context
+			.getCalendarEvents()
+			.filter((event) => holidayInRange(event, startDate, endDate) || holidayIDSet.has(event.id));
+		const nextVisibleEvents = uniqueEventsByID([
+			...currentEvents.filter((event) => !holidayInRange(event, startDate, endDate)),
+			...holidayEvents
+		]);
+		const isUnchanged =
+			sameHolidaySet(staleHolidaysInRange, holidayEvents) &&
+			sameHolidaySet(calendarHolidaysToReplace, holidayEvents);
+		if (!isUnchanged) {
+			const deleteIDs = Array.from(
+				new Set([
+					...staleHolidaysInRange.map((event) => event.id),
+					...calendarHolidaysToReplace.map((event) => event.id)
+				])
+			);
+			publishHolidayChanges(nextVisibleEvents, deleteIDs, holidayEvents);
+		}
+		context.afterRenderEvents?.(holidayEvents);
 	}
 
 	function showStoredRange(cacheScope: string, cacheKey: string, startDate: Date, endDate: Date): boolean {
@@ -202,6 +331,8 @@ export function createCalendarEventLoader(
 	}
 
 	function invalidatePendingLoad(preserveHolidays = false): void {
+		invalidationGeneration += 1;
+		inFlightIntervals = [];
 		if (!preserveHolidays) loadHolidaysRequestID += 1;
 		if (!isLoadPending) return;
 		loadEventsRequestID += 1;
@@ -216,6 +347,9 @@ export function createCalendarEventLoader(
 
 	async function refreshCurrentRange(): Promise<void> {
 		if (!visibleRange) return;
+		coveredIntervals = [];
+		inFlightIntervals = [];
+		invalidationGeneration += 1;
 		await loadEvents(visibleRange.startDate, visibleRange.endDate);
 	}
 
@@ -234,8 +368,12 @@ export function createCalendarEventLoader(
 		context.refreshSelectedMonthDateCell();
 	}
 
+	function isEventOutsideRange(event: DayTaskEvent, startDate: Date, endDate: Date): boolean {
+		return eventEndDate(event) <= startDate || eventStartDate(event) >= endDate;
+	}
+
 	function eventsOutsideRange(events: DayTaskEvent[], startDate: Date, endDate: Date): DayTaskEvent[] {
-		return events.filter((event) => eventEndDate(event) <= startDate || eventStartDate(event) >= endDate);
+		return events.filter((event) => isEventOutsideRange(event, startDate, endDate));
 	}
 
 	function mergePreservedLocalEvents(events: DayTaskEvent[]): DayTaskEvent[] {
@@ -255,6 +393,7 @@ export function createCalendarEventLoader(
 	}
 
 	return {
+		ensureRangeLoaded,
 		hasVisibleRange,
 		invalidatePendingLoad,
 		loadEvents,

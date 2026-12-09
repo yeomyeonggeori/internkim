@@ -60,3 +60,52 @@ for (const key of ['PageDown', 'PageUp'] as const) {
 		expect(crossed.every((months) => months <= monthsOnePageCanCross), `months crossed by each ${key}: ${crossed.join(', ')}`).toBe(true);
 	});
 }
+
+test('keeps adjacent month events visible without flashing loading or jumping when scrolling across months', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	const fixture = new AttendanceLoadingFixture();
+	await fixture.install(page);
+	await page.addInitScript((key) => localStorage.setItem(key, 'month'), calendarViewStorageKey);
+
+	const multiMonthEvents = [
+		{ eventID: 'dec-meeting', title: '12월 정례 회의', startsAt: '2026-12-22T01:00:00.000Z', endsAt: '2026-12-22T02:00:00.000Z' },
+		{ eventID: 'jan-meeting', title: '1월 킥오프', startsAt: '2027-01-05T01:00:00.000Z', endsAt: '2027-01-05T02:00:00.000Z' },
+		{ eventID: 'feb-meeting', title: '2월 점검', startsAt: '2027-02-09T01:00:00.000Z', endsAt: '2027-02-09T02:00:00.000Z' }
+	].map((event) => ({ ...event, note: '', location: '', isWholeDay: false, participants: [], updatedAt: '2026-12-09T00:00:00.000Z', source: 'event', readOnly: false }));
+
+	let apiCalls = 0;
+	await page.route('**/api/v1/tools/event_list/invoke', async (route) => {
+		apiCalls += 1;
+		const posted: { input: { startsAt?: string; endsAt?: string } } = route.request().postDataJSON();
+		const from = posted.input.startsAt ? Date.parse(posted.input.startsAt) : -Infinity;
+		const to = posted.input.endsAt ? Date.parse(posted.input.endsAt) : Infinity;
+		const events = multiMonthEvents.filter((event) => Date.parse(event.endsAt) >= from && Date.parse(event.startsAt) < to);
+		await route.fulfill({ json: { result: { count: events.length, events } } });
+	});
+
+	await page.goto('/example-co/calendar?date=2026-12-08');
+	const grid = page.locator('.calendar-stage [role="grid"]');
+	await expect(grid).toBeVisible();
+	await expect(page.locator('.calendar-toolbar-title')).toHaveText(/2026년 12월/);
+	await expect(page.locator('[data-calendar-event-id="dec-meeting"]')).toBeVisible();
+	await expect(page.locator('[data-calendar-event-id="jan-meeting"]')).toBeVisible();
+
+	const box = await grid.boundingBox();
+	expect(box).not.toBeNull();
+	await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+
+	let previousScrollTop = await grid.evaluate((element) => element.scrollTop);
+	for (let step = 0; step < 3; step += 1) {
+		await page.mouse.wheel(0, 160);
+		await page.waitForTimeout(180);
+		const currentScrollTop = await grid.evaluate((element) => element.scrollTop);
+		expect(currentScrollTop).toBeGreaterThanOrEqual(previousScrollTop);
+		previousScrollTop = currentScrollTop;
+		await expect(page.locator('[data-calendar-loading-status]')).toHaveCount(0);
+	}
+
+	await expect(page.locator('.calendar-toolbar-title')).toHaveText(/2027년 1월/);
+	await expect(page.locator('[data-calendar-event-id="dec-meeting"]')).toBeAttached();
+	await expect(page.locator('[data-calendar-event-id="jan-meeting"]')).toBeVisible();
+	expect(apiCalls).toBeLessThanOrEqual(2);
+});

@@ -36,7 +36,7 @@
 	data-calendar-date={calendarGridDateKey(day)}
 	data-selected={isSelected ? '' : undefined}
 	class={cn(
-		'border-border/50 flex min-w-0 flex-col gap-1 overflow-hidden border-r border-b px-1.5 pt-1 pb-1 last:border-r-0',
+		'border-border/50 flex min-w-0 flex-col gap-1 overflow-hidden border-r border-b px-1.5 pt-1 pb-1 transition-colors duration-200 last:border-r-0 motion-reduce:transition-none',
 		'focus-visible:ring-ring/50 outline-none focus-visible:ring-2 focus-visible:ring-inset',
 		isOutsideMonth && 'text-muted-foreground',
 		isSelected && 'bg-accent/40'
@@ -52,7 +52,7 @@
 >
 	<span
 		class={cn(
-			'flex size-6 shrink-0 items-center justify-center self-start rounded-full text-xs font-medium tabular-nums',
+			'flex size-6 shrink-0 items-center justify-center self-start rounded-full text-xs font-medium tabular-nums transition-opacity duration-200 motion-reduce:transition-none',
 			isOutsideMonth && !isToday && 'opacity-40',
 			!isToday && isRedDate && 'text-destructive',
 			isToday && !isRedDate && 'bg-primary text-primary-foreground',
