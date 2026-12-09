@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import fcntl
+import functools
 import importlib.machinery
 import importlib.util
 import io
@@ -18,6 +19,7 @@ from unittest.mock import patch
 import unittest
 
 
+@functools.cache
 def verification_module():
     script = Path(__file__).resolve().parents[1] / "verify"
     loader = importlib.machinery.SourceFileLoader("verification_plan", str(script))

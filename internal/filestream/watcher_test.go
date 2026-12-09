@@ -27,9 +27,10 @@ func TestADatabaseAtRestStopsBeingKeptAfterItIsRead(t *testing.T) {
 	ended := make(chan error, 1)
 	go func() { ended <- follower.Run(ctx) }()
 
-	time.Sleep(6 * time.Second)
+	waitForTheFullEntry(t, follower)
+	time.Sleep(longestWait)
 	settled := kept.journalEntries()
-	time.Sleep(3 * time.Second)
+	time.Sleep(longestWait)
 	later := kept.journalEntries()
 
 	if settled == 0 {
