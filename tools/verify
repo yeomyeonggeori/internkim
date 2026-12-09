@@ -493,6 +493,11 @@ GROUPS = [
                 LOCAL_PLANE_INPUTS,
                 [["supabase", "test", "db"], ["bun", "test", "./supabase/tests/concurrency"]],
             ),
+            Group(
+                "relay-database-tests",
+                ["internal/admind/buzz_*", "internal/admind/circle_channel*"],
+                [["go", "test", "./internal/admind"]],
+            ),
             ImportingGroup(
                 "api-suite",
                 [*LOCAL_PLANE_INPUTS, *API_SUITE_INPUTS],

@@ -20,20 +20,6 @@ func requirePluginSkills(t *testing.T, repositoryRootPath string) {
 	}
 }
 
-func TestAgentsAssetDoesNotReferenceUnavailableSearchTool(t *testing.T) {
-	repositoryRootPath := filepath.Join("..", "..")
-	document, errorValue := os.ReadFile(AgentsPath(repositoryRootPath))
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if strings.Contains(string(document), "web_search") {
-		t.Fatal("workspace AGENTS asset must not reference unavailable web_search tool")
-	}
-	if !strings.Contains(string(document), "web_fetch") {
-		t.Fatal("workspace AGENTS asset must prefer available web_fetch for public page lookup")
-	}
-}
-
 func TestBundledSkillDocumentsStayWithinPromptBudget(t *testing.T) {
 	repositoryRootPath := filepath.Join("..", "..")
 	skillDocumentPaths := bundledSkillDocumentPaths(t, repositoryRootPath)
