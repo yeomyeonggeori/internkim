@@ -70,7 +70,7 @@
 	import { spokenDirectMessages } from '$lib/messenger/spoken-direct-messages';
 	import { ChannelOrderState } from './channel-order-state.svelte';
 	import { holdBackNotificationsFor } from '$lib/native-shell/open-conversation';
-	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
+	import { adoptRememberedMessengerScope, isCurrentMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
 	import { keepCachedConversations, readCachedConversations } from '$lib/messenger/conversation-list-cache';
 	import { readCachedInbox } from '$lib/messenger/inbox-cache';
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
@@ -107,13 +107,36 @@
 	let isCompanyComputerOffline = $state(false);
 	let reconnectGeneration = $state(0);
 	let conversationReadSequence = 0;
+	let verifiedScope: MessengerCacheScope | null = null;
 	let isDestroyed = false;
 	let activeID = $state<string | undefined>(undefined);
 	let isSearchOpen = $state(false);
 	let channelView = $state<Channel | null>(null);
 
 	let muted = $state<Set<string>>(new Set());
+	let mutedReady: Promise<void> = Promise.resolve();
 	const inbox = new MessengerInboxState();
+
+	async function loadMutedFor(expectedGeneration: number): Promise<void> {
+		if (!isSupabaseConfigured()) return;
+		try {
+			const scope = await messengerCacheScope();
+			const held = await mutedConversations();
+			await requireCurrentMessengerScope(scope);
+			if (isDestroyed || expectedGeneration !== cacheGeneration) return;
+			muted = held;
+			inbox.setMuted(held);
+		} catch {
+			return;
+		}
+	}
+
+	async function reloadInbox(mode: 'load' | 'refresh', expectedGeneration = cacheGeneration): Promise<void> {
+		if (!isSupabaseConfigured()) return;
+		await mutedReady;
+		if (isDestroyed || expectedGeneration !== cacheGeneration) return;
+		await inbox[mode]();
+	}
 	let isInboxOpen = $state(isSupabaseConfigured() && !page.url.searchParams.has('channel'));
 	let chosenInboxEntryID = $state<string | undefined>(undefined);
 	let pendingEmptyInboxToast = false;
@@ -139,7 +162,7 @@
 			const next = current ?? inbox.shown[0] ?? inbox.visibleEntries[0];
 			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
 		}
-		void inbox.refresh();
+		void reloadInbox('refresh');
 	}
 
 	function chooseChannel(channelID: string) {
@@ -351,7 +374,7 @@
 
 	function reconnect() {
 		refreshConversations('the channel list did not refresh on reconnect');
-		if (isSupabaseConfigured()) void inbox.load();
+		void reloadInbox('load');
 	}
 
 	async function leftChannel(channelID: string) {
@@ -387,6 +410,7 @@
 			const next = await fetchConversations();
 			await requireCurrentMessengerScope(scope);
 			if (sequence !== conversationReadSequence) return;
+			verifiedScope = scope;
 			conversations = next;
 			hasLoadedConversations = true;
 			recordConversationsAnswered();
@@ -523,7 +547,7 @@
 		conversations = conversations.map((candidate) =>
 			candidate.id === conversation.id ? { ...candidate, isHidden: true } : candidate
 		);
-		if (isSupabaseConfigured()) void inbox.refresh();
+		void reloadInbox('refresh');
 		toast.success(text.conversationHidden);
 		if (activeID !== conversation.id) return;
 		const next = groupChannels[0] ?? directMessages[0];
@@ -565,7 +589,7 @@
 		try {
 			if (wasMuted) await unmuteConversation(conversationID);
 			else await muteConversation(conversationID);
-			if (isSupabaseConfigured()) void inbox.refresh();
+			if (isSupabaseConfigured()) void inbox.load();
 		} catch (error) {
 			const restored = new Set(muted);
 			if (wasMuted) restored.add(conversationID);
@@ -620,7 +644,7 @@
 				isReadingList = null;
 			});
 		prefetchArrivedConversation(event, activeID);
-		void inbox.refresh();
+		void reloadInbox('refresh');
 	}
 
 	$effect(() => {
@@ -639,6 +663,11 @@
 
 	const markRead = createReadMarker(markReadThrough);
 
+	function keepCachedConversationList(): void {
+		if (!verifiedScope || !isCurrentMessengerScope(verifiedScope)) return;
+		keepCachedConversations(verifiedScope, conversations);
+	}
+
 	function markConversationUnreadCleared(conversationID: string): void {
 		const target = conversations.find((conversation) => conversation.id === conversationID);
 		if (!target) return;
@@ -648,6 +677,7 @@
 				? { ...conversation, unread: { status: 'exact', value: 0 } }
 				: conversation
 		);
+		keepCachedConversationList();
 	}
 
 	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
@@ -670,6 +700,7 @@
 			...conversation,
 			unread: { status: 'exact', value: 0 }
 		}));
+		keepCachedConversationList();
 		refreshConversations('the channel list did not refresh after marking everything read');
 	}
 
@@ -706,6 +737,7 @@
 			cacheGeneration += 1;
 			conversationReadSequence += 1;
 			peopleReadSequence += 1;
+			verifiedScope = null;
 			hasLoadedConversations = false;
 			conversationError = '';
 			isCompanyComputerOffline = false;
@@ -724,7 +756,8 @@
 			conversationsNotMine.clear();
 			inbox.reset();
 			chosenInboxEntryID = undefined;
-			if (isSupabaseConfigured()) void inbox.load();
+			mutedReady = loadMutedFor(cacheGeneration);
+			void reloadInbox('load', cacheGeneration);
 			void channelOrder.load();
 			void loadConversationList().then(() => selectInitialChannel()).catch(() => undefined);
 		});
@@ -734,10 +767,14 @@
 		const remembered = await adoptRememberedMessengerScope();
 		if (isDestroyed || mountedGeneration !== cacheGeneration) return;
 		if (isSupabaseConfigured()) {
-			if (remembered) inbox.showCached(readCachedInbox(remembered));
-			void inbox.load();
+			if (remembered) inbox.showCached(remembered, readCachedInbox(remembered));
+			mutedReady = loadMutedFor(mountedGeneration);
+			void reloadInbox('load', mountedGeneration);
 		}
-		if (remembered) channelOrder.showCached(remembered);
+		if (remembered) {
+			verifiedScope = remembered;
+			channelOrder.showCached(remembered);
+		}
 		const cached = remembered ? readCachedConversations(remembered) : [];
 		if (cached.length > 0) {
 			conversations = cached;
@@ -753,15 +790,8 @@
 			return;
 		}
 		if (isDestroyed || mountedGeneration !== cacheGeneration) return;
+		verifiedScope = scope;
 		heldMessages.restore(scope.key);
-		mutedConversations()
-			.then(async (held) => {
-				await requireCurrentMessengerScope(scope);
-				muted = held;
-				inbox.setMuted(held);
-				if (held.size > 0 && isSupabaseConfigured()) void inbox.refresh();
-			})
-			.catch(() => undefined);
 		void channelOrder.load();
 		try {
 			await loadConversationList();

@@ -1,5 +1,5 @@
 import { bridgeInbox, type InboxEntry } from '$lib/messenger/channel-over-bridge';
-import { messengerCacheScope, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
+import { isCurrentMessengerScope, messengerCacheScope, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
 import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
 import { markEveryConversationRead, markReadThrough } from '$lib/messenger/messenger-api';
 import { heardInboxEntries } from '$lib/messenger/unread-total';
@@ -12,7 +12,7 @@ export class MessengerInboxState {
 	hasLoaded = $state(false);
 	error = $state('');
 	filter = $state<InboxFilter>('all');
-	hasMoreBefore = $state(true);
+	hasMoreBefore = $state(false);
 	isLoadingOlder = $state(false);
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
 
@@ -21,30 +21,39 @@ export class MessengerInboxState {
 
 	private readSequence = 0;
 	private isRefreshWanted = false;
+	private cacheScope: MessengerCacheScope | null = null;
+
+	private keepCached(): void {
+		if (!this.cacheScope || !isCurrentMessengerScope(this.cacheScope)) return;
+		keepCachedInbox(this.cacheScope, this.entries);
+	}
 
 	setMuted(mutedIDs: ReadonlySet<string>): void {
 		this.mutedIDs = mutedIDs;
 	}
 
-	showCached(cached: InboxEntry[]): void {
+	showCached(scope: MessengerCacheScope, cached: InboxEntry[]): void {
 		if (this.hasLoaded || cached.length === 0) return;
+		this.cacheScope = scope;
 		this.entries = cached;
 		this.hasLoaded = true;
 	}
 
 	async load(): Promise<void> {
 		const sequence = ++this.readSequence;
+		const excluded = new Set(this.mutedIDs);
 		this.isLoading = true;
 		this.error = '';
 		try {
 			const scope = await messengerCacheScope();
-			const answer = await bridgeInbox(undefined, this.mutedIDs);
+			const answer = await bridgeInbox(undefined, excluded);
 			await requireCurrentMessengerScope(scope);
 			if (sequence !== this.readSequence) return;
+			this.cacheScope = scope;
 			this.entries = answer.entries;
 			this.hasMoreBefore = answer.hasMoreBefore;
 			this.hasLoaded = true;
-			keepCachedInbox(scope, this.entries);
+			this.keepCached();
 		} catch (failure) {
 			console.warn('the inbox did not load', failure);
 			if (sequence === this.readSequence) this.error = failure instanceof Error ? failure.message : String(failure);
@@ -55,11 +64,13 @@ export class MessengerInboxState {
 
 	async loadOlder(): Promise<void> {
 		const oldest = this.entries.at(-1);
-		if (this.isLoadingOlder || !this.hasMoreBefore || !oldest) return;
+		if (this.isLoading || this.isLoadingOlder || !this.hasMoreBefore || !oldest) return;
+		const sequence = this.readSequence;
+		const excluded = new Set(this.mutedIDs);
 		this.isLoadingOlder = true;
 		try {
-			const answer = await bridgeInbox(oldest.sentAt, this.mutedIDs);
-			if (this.entries.at(-1)?.id !== oldest.id) return;
+			const answer = await bridgeInbox(oldest.sentAt, excluded);
+			if (sequence !== this.readSequence || this.entries.at(-1)?.id !== oldest.id) return;
 			this.entries = appendOlderInbox(this.entries, answer.entries);
 			this.hasMoreBefore = answer.hasMoreBefore;
 		} catch (failure) {
@@ -81,11 +92,13 @@ export class MessengerInboxState {
 			}
 			return entry;
 		});
+		this.keepCached();
 		await markReadThrough(chosen.conversationID, chosen.id, chosen.threadRootId);
 	}
 
 	async markAllRead(): Promise<void> {
 		this.entries = this.entries.map((entry) => (entry.isUnread ? { ...entry, isUnread: false } : entry));
+		this.keepCached();
 		await markEveryConversationRead();
 	}
 
@@ -93,6 +106,7 @@ export class MessengerInboxState {
 		const isReadNow = (entry: InboxEntry) => entry.isUnread && entry.conversationID === conversationID && entry.threadRootId === threadRootID;
 		if (!this.entries.some(isReadNow)) return;
 		this.entries = this.entries.map((entry) => (isReadNow(entry) ? { ...entry, isUnread: false } : entry));
+		this.keepCached();
 	}
 
 	async refresh(): Promise<void> {
@@ -109,12 +123,13 @@ export class MessengerInboxState {
 	reset(): void {
 		this.readSequence += 1;
 		this.isRefreshWanted = false;
+		this.cacheScope = null;
 		this.entries = [];
 		this.mutedIDs = new Set();
 		this.hasLoaded = false;
 		this.isLoading = false;
 		this.isLoadingOlder = false;
-		this.hasMoreBefore = true;
+		this.hasMoreBefore = false;
 		this.error = '';
 	}
 

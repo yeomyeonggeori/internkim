@@ -137,9 +137,12 @@ class MessengerUnread {
 	}
 
 	private async read(): Promise<void> {
+		if (this.openMessengers > 0) return;
 		try {
 			const scope = await messengerCacheScope();
+			if (this.openMessengers > 0) return;
 			const mutedIDs = await this.readMutedOnce();
+			if (this.openMessengers > 0) return;
 			const activeMuted = mutedIDs ?? this.mutedIDs;
 			const [conversations, inboxEntries] = await Promise.all([
 				readConversations(),
