@@ -63,6 +63,12 @@ releaseWrite(); await pendingWrite;
 const lateWriteIgnored = myAttendanceToday.summary === null && !myAttendanceToday.isSubmitting && myAttendanceToday.clockFailure === '';
 
 await myAttendanceToday.load();
+let toggledWhileOpen = false;
+toggle = async () => { toggledWhileOpen = true; return { outcome: 'saved' }; };
+await myAttendanceToday.clock('clock_in', 'Office');
+const clockInAsksForMissedClockOut = !toggledWhileOpen && myAttendanceToday.pendingClockIn?.locationID === 'Office';
+myAttendanceToday.cancelPendingClockIn();
+const cancelForgetsPendingClockIn = myAttendanceToday.pendingClockIn === undefined;
 toggle = async () => { throw new Error('second write refused'); };
 let partialFailure = false;
 try { await myAttendanceToday.closeAndClockIn('23:59', 'Office'); }
@@ -76,4 +82,4 @@ await myAttendanceToday.clock('clock_out', 'Office');
 const mutationClearsReadBusy = pendingFlag && !myAttendanceToday.isLoading;
 releaseRead(); await overlappingRead;
 const oldReadKeepsBusyCleared = !myAttendanceToday.isLoading;
-console.log(JSON.stringify({ freshShared, forceRefreshes, undoRefreshes, lateReadIgnored, lateWriteIgnored, partialFailure, partialCloseRefreshed, mutationClearsReadBusy, oldReadKeepsBusyCleared }));
+console.log(JSON.stringify({ freshShared, forceRefreshes, undoRefreshes, lateReadIgnored, lateWriteIgnored, clockInAsksForMissedClockOut, cancelForgetsPendingClockIn, partialFailure, partialCloseRefreshed, mutationClearsReadBusy, oldReadKeepsBusyCleared }));

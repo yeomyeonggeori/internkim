@@ -154,7 +154,7 @@
 	onMount(() => {
 		lastReturnRefreshAt = Date.now();
 		myAttendanceToday.setClockEventHandler((event) => workStatus.applyAttendanceEvent(event));
-		myAttendanceToday.setClockMutationHandler(() => { void teamState.refresh(true); });
+		myAttendanceToday.setClockMutationHandler(() => { void teamState.refresh(true); void refreshLoadedSummary(); });
 		myAttendanceToday.showStored(page.data.workspaceScope ?? '');
 		void myAttendanceToday.load();
 		const releaseRefresh = pageActions.setRefresh(async () => {
