@@ -151,7 +151,8 @@
 <Sheet.Root bind:open={isMoreSheetOpen}>
 	<Sheet.Content
 		side="right"
-		class="w-[min(20rem,calc(100vw-1.5rem))] gap-0 bg-sidebar p-0 pt-[var(--app-safe-top)] text-sidebar-foreground"
+		data-scrolls-under-status-bar
+		class="w-[min(20rem,calc(100vw-1.5rem))] gap-0 bg-sidebar p-0 text-sidebar-foreground"
 		overlayProps={{ class: 'bg-black/40 backdrop-blur-none' }}
 		showCloseButton={false}
 	>
@@ -159,7 +160,8 @@
 			<Sheet.Title>{text.more}</Sheet.Title>
 			<Sheet.Description>{text.moreDescription}</Sheet.Description>
 		</Sheet.Header>
-		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 pb-[calc(var(--app-safe-bottom)+0.75rem)]">
+		<div data-sheet-status-bar-fade aria-hidden="true" class="internkim-status-bar-fade absolute inset-x-0 top-0 z-10 [--status-bar-fade-color:var(--sidebar)]"></div>
+		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 pt-[calc(var(--app-safe-top)+0.75rem)] pb-[calc(var(--app-safe-bottom)+0.75rem)]">
 			{#if onSearch}
 				<Button variant="outline" class="justify-start" onclick={() => void searchFromMobile()}>
 					<SearchIcon data-icon="inline-start" />{shellText.search}

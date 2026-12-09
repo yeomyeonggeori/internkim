@@ -235,4 +235,59 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 	expect(sidebarLayering?.contentZIndex).toBeGreaterThan(sidebarLayering?.overlayZIndex ?? 0);
 	expect(sidebarLayering?.topLeftHitSlot).toBe('sheet-overlay');
 	expect(sidebarLayering?.topRightHitSlot).toBe('sheet-content');
+
+	const sheetUnderTheStatusBar = await sheetContent.evaluate((sheet) => {
+		const fade = sheet.querySelector('[data-sheet-status-bar-fade]');
+		const scroller = fade?.nextElementSibling;
+		if (!fade || !scroller) return null;
+		return {
+			fadeBackground: getComputedStyle(fade).backgroundImage,
+			fadeHeight: fade.getBoundingClientRect().height,
+			scrollerTop: scroller.getBoundingClientRect().top
+		};
+	});
+	expect(sheetUnderTheStatusBar?.fadeBackground).toContain('linear-gradient');
+	expect(sheetUnderTheStatusBar?.fadeHeight).toBe(47);
+	expect(sheetUnderTheStatusBar?.scrollerTop, 'the sheet scrolls under the status bar, where the fade covers it').toBe(0);
+});
+
+async function swipeAcross(page: Page, from: number, to: number, y: number) {
+	await page.locator('[data-slot="sheet-content"]').evaluate(
+		(sheet, { from, to, y }) => {
+			const at = (type: string, x: number, pointY: number) =>
+				new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: x, clientY: pointY, bubbles: true });
+			sheet.dispatchEvent(at('pointerdown', from, y));
+			for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', from + ((to - from) * step) / 6, y));
+			window.dispatchEvent(at('pointerup', to, y));
+		},
+		{ from, to, y }
+	);
+}
+
+test('a side sheet closes when it is swiped toward its edge, and stays when the swipe is up and down', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await routeCalendarShellAPI(page);
+	await page.route('**/api/v1/tools/event_list/invoke', route => route.fulfill({ json: { result: { events: [] } } }));
+	await page.route('**/api/v1/tools/company_settings_get/invoke', route => route.fulfill({ json: { result: { timeZone: 'Asia/Seoul' } } }));
+	await page.goto('/calendar/');
+	await expect(page.locator('.calendar-toolbar')).toBeVisible();
+	const navigation = page.locator('.internkim-app-mobile-navigation');
+	await navigation.locator('button').last().click();
+	const sheetContent = page.locator('[data-slot="sheet-content"]');
+	await expect(sheetContent).toBeVisible();
+
+	await page.locator('[data-slot="sheet-content"]').evaluate((sheet) => {
+		const at = (type: string, y: number) =>
+			new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: 200, clientY: y, bubbles: true });
+		sheet.dispatchEvent(at('pointerdown', 300));
+		for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', 300 + step * 30));
+		window.dispatchEvent(at('pointerup', 480));
+	});
+	await expect(sheetContent).toBeVisible();
+
+	await swipeAcross(page, 150, 160, 400);
+	await expect(sheetContent).toBeVisible();
+
+	await swipeAcross(page, 150, 330, 400);
+	await expect(sheetContent).toBeHidden();
 });
