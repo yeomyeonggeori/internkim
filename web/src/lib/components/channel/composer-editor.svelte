@@ -210,7 +210,7 @@
 	});
 
 	$effect(() => {
-		editor?.setEditable(!disabled);
+		editor?.setEditable(!disabled, false);
 	});
 
 	$effect(() => {
