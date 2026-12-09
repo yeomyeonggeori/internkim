@@ -99,10 +99,7 @@ func derivedKey(t *testing.T, subject string) string {
 
 func disposableRelayDatabase(t *testing.T) *sql.DB {
 	t.Helper()
-	connectionString := os.Getenv("BUZZ_RELAY_TEST_DATABASE_URL")
-	if connectionString == "" {
-		t.Skip("set BUZZ_RELAY_TEST_DATABASE_URL to a Postgres the test may create a database in")
-	}
+	connectionString := localPlaneDatabaseURL(t)
 	administration := openRelayDatabase(t, connectionString)
 	databaseName := "relay_" + randomHex(6)
 	if _, errorValue := administration.Exec("CREATE DATABASE " + databaseName); errorValue != nil {
@@ -123,6 +120,25 @@ func disposableRelayDatabase(t *testing.T) *sql.DB {
 		t.Fatalf("create relay_members: %v", errorValue)
 	}
 	return relay
+}
+
+// The local plane's PostgreSQL speaks no TLS, which lib/pq requires unless told otherwise.
+func localPlaneDatabaseURL(t *testing.T) string {
+	t.Helper()
+	connectionString := os.Getenv("SUPABASE_DB_URL")
+	if connectionString == "" {
+		t.Skip("runs in tools/verify's plane group, which exports SUPABASE_DB_URL for the local plane's database")
+	}
+	parsed, errorValue := url.Parse(connectionString)
+	if errorValue != nil {
+		t.Fatalf("parse SUPABASE_DB_URL: %v", errorValue)
+	}
+	query := parsed.Query()
+	if query.Get("sslmode") == "" {
+		query.Set("sslmode", "disable")
+	}
+	parsed.RawQuery = query.Encode()
+	return parsed.String()
 }
 
 func openRelayDatabase(t *testing.T, connectionString string) *sql.DB {

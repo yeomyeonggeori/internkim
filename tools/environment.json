@@ -55,10 +55,6 @@
     "process": "relaymedia live tests",
     "description": "path to an image file internal/relaymedia's live upload test uploads; optional"
   },
-  "BUZZ_RELAY_TEST_DATABASE_URL": {
-    "process": "admind relay tests",
-    "description": "a Postgres internal/admind's relay membership tests create a disposable relay database in; they skip without it"
-  },
   "CAPABILITY_SOCKET_PATH": {
     "process": "tools/render-company-runtime",
     "description": "the capabilityd Unix socket rendered into the company plane's runtime document; defaults to /run/internkim/capability.sock"
@@ -491,7 +487,7 @@
   },
   "SUPABASE_DB_URL": {
     "process": "tooling",
-    "description": "the database supabase/scripts/generate-record-surface.ts reads pg_proc from and supabase/tests/concurrency races two sessions against, both through supabase/scripts/local-database-url.ts; defaults to the local Supabase at postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+    "description": "the database supabase/scripts/generate-record-surface.ts reads pg_proc from and supabase/tests/concurrency races two sessions against, both through supabase/scripts/local-database-url.ts, and that internal/admind's relay membership tests create a disposable relay database in, skipping without it; defaults to the local Supabase at postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
   },
   "SUPABASE_EXPERIMENTAL_STACK": {
     "process": "tools/with-local-plane",
