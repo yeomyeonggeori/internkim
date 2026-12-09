@@ -234,7 +234,7 @@ let contentPane = $state<HTMLDivElement>();
 <div class="flex min-h-0 min-w-0 flex-1">
 	<AttendanceSidebar />
 
-	<div bind:this={contentPane} class="min-w-0 flex-1 overflow-y-auto p-3 md:p-6">
+	<div bind:this={contentPane} class="min-w-0 flex-1 overflow-y-auto p-3 max-sm:-mt-[env(safe-area-inset-top)] max-sm:pt-[calc(env(safe-area-inset-top)+0.75rem)] md:p-6">
 		{@render children()}
 	</div>
 </div>

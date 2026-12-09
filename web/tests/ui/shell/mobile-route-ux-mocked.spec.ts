@@ -179,8 +179,21 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 	const navigation = page.locator('.internkim-app-mobile-navigation');
 	await expect(navigation).toBeVisible();
 	await expect(page.locator('.internkim-app-header')).toBeHidden();
-	const contentTop = await page.locator('[data-app-shell-scroll]').evaluate(content => content.getBoundingClientRect().top);
+	const contentTop = await page.locator('.calendar-toolbar').evaluate(toolbar => toolbar.getBoundingClientRect().top);
 	expect(contentTop).toBeGreaterThanOrEqual(47);
+	const statusBarBackdrop = await page.locator('[data-app-status-bar-backdrop]').evaluate(backdrop => {
+		const bounds = backdrop.getBoundingClientRect();
+		const style = getComputedStyle(backdrop);
+		return {
+			top: bounds.top,
+			height: bounds.height,
+			backgroundImage: style.backgroundImage,
+			zIndex: Number(style.zIndex)
+		};
+	});
+	expect(statusBarBackdrop.top).toBe(0);
+	expect(statusBarBackdrop.height).toBeGreaterThanOrEqual(47);
+	expect(statusBarBackdrop.backgroundImage).toContain('linear-gradient');
 	const lastLabelBottom = await navigation.locator('a, button').last().locator('span').evaluate(label => label.getBoundingClientRect().bottom);
 	expect(844 - lastLabelBottom).toBeGreaterThanOrEqual(34);
 	const tabsUnderTheScreenEdge = await navigation.locator('a, button').evaluateAll(items =>
@@ -190,4 +203,36 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 		})
 	);
 	expect(tabsUnderTheScreenEdge).toEqual([true, true, true, true, true]);
+
+	await navigation.locator('button').last().click();
+	const sheetContent = page.locator('[data-slot="sheet-content"]');
+	const sheetOverlay = page.locator('[data-slot="sheet-overlay"]');
+	await expect(sheetContent).toBeVisible();
+	await expect(sheetOverlay).toBeVisible();
+	const sidebarLayering = await page.evaluate(() => {
+		const overlay = document.querySelector('[data-slot="sheet-overlay"]');
+		const content = document.querySelector('[data-slot="sheet-content"]');
+		const firstItem = content?.querySelector('button, a');
+		if (!overlay || !content || !firstItem) return null;
+		const overlayBounds = overlay.getBoundingClientRect();
+		const contentBounds = content.getBoundingClientRect();
+		const firstItemBounds = firstItem.getBoundingClientRect();
+		return {
+			overlayTop: overlayBounds.top,
+			overlayZIndex: Number(getComputedStyle(overlay).zIndex),
+			contentTop: contentBounds.top,
+			contentZIndex: Number(getComputedStyle(content).zIndex),
+			firstItemTop: firstItemBounds.top,
+			topLeftHitSlot: document.elementFromPoint(16, 20)?.getAttribute('data-slot'),
+			topRightHitSlot: document.elementFromPoint(374, 20)?.closest('[data-slot="sheet-content"]')?.getAttribute('data-slot')
+		};
+	});
+	expect(sidebarLayering).not.toBeNull();
+	expect(sidebarLayering?.overlayTop).toBe(0);
+	expect(sidebarLayering?.contentTop).toBe(0);
+	expect(sidebarLayering?.firstItemTop).toBeGreaterThanOrEqual(47);
+	expect(sidebarLayering?.overlayZIndex).toBeGreaterThan(statusBarBackdrop.zIndex);
+	expect(sidebarLayering?.contentZIndex).toBeGreaterThan(sidebarLayering?.overlayZIndex ?? 0);
+	expect(sidebarLayering?.topLeftHitSlot).toBe('sheet-overlay');
+	expect(sidebarLayering?.topRightHitSlot).toBe('sheet-content');
 });

@@ -13,7 +13,7 @@
 </script>
 
 <main class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground max-sm:scroll-pb-[calc(var(--app-mobile-nav-height)+var(--app-mobile-nav-bottom))]">
-	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pb-[calc(var(--app-mobile-nav-height)+var(--app-mobile-nav-bottom)+1.5rem)] sm:px-6">
+	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pt-[calc(env(safe-area-inset-top)+1.5rem)] max-sm:pb-[calc(var(--app-mobile-nav-height)+var(--app-mobile-nav-bottom)+1.5rem)] sm:px-6">
 		<header class="flex items-center gap-2">
 			<Button href={settingsPath(page.url.pathname)} variant="ghost" size="icon-sm" aria-label={text.title} class="sm:hidden">
 				<ChevronLeftIcon />

@@ -116,60 +116,64 @@
 	class={taskViewTab === 'board' ? '@container/task flex flex-col gap-4 pb-0 max-sm:pb-24' : '@container/task flex flex-col gap-4 pb-36 md:pb-16'}
 >
 	<Tabs.Root value={taskViewTab} onValueChange={(tab) => { if (isTaskViewTab(tab)) selectTab(tab); }} class="flex flex-col gap-4" data-task-results>
-		<div class="flex flex-col gap-3">
-			<div class="flex flex-wrap items-center gap-2 @max-[559px]/task:gap-1.5">
-				<Tabs.List>
+		<div class="flex flex-col gap-3 @max-[719px]/task:gap-2.5">
+			<div class="flex flex-wrap items-center gap-2 @max-[719px]/task:gap-y-2.5">
+				<Tabs.List class="@max-[719px]/task:order-2 @max-[719px]/task:grid @max-[719px]/task:w-full @max-[719px]/task:grid-cols-4 @max-[379px]/task:[&_svg]:hidden">
 					<Tabs.Trigger value="board"><BoardIcon />{text.task.viewTabs.board}</Tabs.Trigger>
 					<Tabs.Trigger value="list" disabled={!summary}><TableIcon />{text.task.viewTabs.list}</Tabs.Trigger>
 					<Tabs.Trigger value="roadmap" disabled={!summary}><RoadmapIcon />{text.task.viewTabs.roadmap}</Tabs.Trigger>
 					<Tabs.Trigger value="report" disabled={!summary}><ReportIcon />{text.task.viewTabs.report}</Tabs.Trigger>
 				</Tabs.List>
-				{#if taskViewTab === 'roadmap'}
-				<TaskRoadmapWeekSelector
-					class="ml-auto"
-					startISO={roadmapStartISO}
-					{todayISO}
-					dayCount={roadmapDayCount}
-					selectWeekLabel={text.task.roadmap.selectWeek}
-					currentWeekLabel={text.task.roadmap.currentWeek}
-					onSelectWeek={(weekStartISO) => { selectRoadmapStart(weekStartISO); void roadmapView?.revealShownWindow(); }}
-				/>
-				{:else}
-				<TaskWeekSelector
-					class="ml-auto"
-					week={shownWeek}
-					currentWeekStartISO={summary?.currentWeek?.startISO ?? ''}
-					disabled={!canNavigateWeek}
-					selectWeekLabel={text.selectWeekDate}
-					currentWeekLabel={text.currentWeek}
-					lastWeekLabel={text.lastWeek}
-					previousWeekLabel={text.previousWeek}
-					nextWeekLabel={text.nextWeek}
-					weekOfMonthLabel={text.weekOfMonth}
-					monthLocale={text.task.roadmap.dateLocale}
-					onSelectWeek={selectWeek}
-				/>
-				{/if}
-				{#if taskViewTab !== 'report'}
-				<TaskFilters
-					bind:isOpen={isFilterPanelOpen}
-					bind:searchText={page.filters.searchText}
-					bind:statusFilter={page.filters.statusFilter}
-					bind:businessFilter={page.filters.businessFilter}
-					bind:typeFilter={page.filters.typeFilter}
-					participantFilterIDs={page.filters.participantFilterIDs}
-					statusOptions={page.statusFilterOptions()}
-					participantOptions={page.memberFilterOptions()}
-					peopleReady={summary?.peopleReady ?? false}
-					businessOptions={page.categoryFilterOptions()}
-					typeOptions={page.typeFilterOptions()}
-					hasBusinessFilter={page.definitions().categories.length > 0}
-					text={text.filters}
-					resetFilters={page.resetFilters}
-					setParticipantFilterIDs={page.setParticipantFilterIDs}
-				/>
-				{/if}
-				<TaskSettingsMenu text={text.settings} canInvite={isAdmin} disabled={!summary} {openDefinitions} {openInvitations} />
+				<div class="ml-auto flex items-center gap-2 @max-[719px]/task:order-1 @max-[719px]/task:ml-0 @max-[719px]/task:w-full @max-[719px]/task:gap-1.5">
+					{#if taskViewTab === 'roadmap'}
+						<TaskRoadmapWeekSelector
+							class="@max-[719px]/task:mr-auto"
+							triggerClass="@max-[719px]/task:-ml-1.5 @max-[719px]/task:h-9 @max-[719px]/task:border-transparent @max-[719px]/task:bg-transparent @max-[719px]/task:px-1.5 @max-[719px]/task:text-[15px] @max-[719px]/task:dark:bg-transparent @max-[719px]/task:hover:bg-accent"
+							startISO={roadmapStartISO}
+							{todayISO}
+							dayCount={roadmapDayCount}
+							selectWeekLabel={text.task.roadmap.selectWeek}
+							currentWeekLabel={text.task.roadmap.currentWeek}
+							onSelectWeek={(weekStartISO) => { selectRoadmapStart(weekStartISO); void roadmapView?.revealShownWindow(); }}
+						/>
+					{:else}
+						<TaskWeekSelector
+							class="@max-[719px]/task:mr-auto"
+							triggerClass="@max-[719px]/task:-ml-1.5 @max-[719px]/task:h-9 @max-[719px]/task:border-transparent @max-[719px]/task:bg-transparent @max-[719px]/task:px-1.5 @max-[719px]/task:text-[15px] @max-[719px]/task:dark:bg-transparent @max-[719px]/task:hover:bg-accent"
+							week={shownWeek}
+							currentWeekStartISO={summary?.currentWeek?.startISO ?? ''}
+							disabled={!canNavigateWeek}
+							selectWeekLabel={text.selectWeekDate}
+							currentWeekLabel={text.currentWeek}
+							lastWeekLabel={text.lastWeek}
+							previousWeekLabel={text.previousWeek}
+							nextWeekLabel={text.nextWeek}
+							weekOfMonthLabel={text.weekOfMonth}
+							monthLocale={text.task.roadmap.dateLocale}
+							onSelectWeek={selectWeek}
+						/>
+					{/if}
+					{#if taskViewTab !== 'report'}
+						<TaskFilters
+							bind:isOpen={isFilterPanelOpen}
+							bind:searchText={page.filters.searchText}
+							bind:statusFilter={page.filters.statusFilter}
+							bind:businessFilter={page.filters.businessFilter}
+							bind:typeFilter={page.filters.typeFilter}
+							participantFilterIDs={page.filters.participantFilterIDs}
+							statusOptions={page.statusFilterOptions()}
+							participantOptions={page.memberFilterOptions()}
+							peopleReady={summary?.peopleReady ?? false}
+							businessOptions={page.categoryFilterOptions()}
+							typeOptions={page.typeFilterOptions()}
+							hasBusinessFilter={page.definitions().categories.length > 0}
+							text={text.filters}
+							resetFilters={page.resetFilters}
+							setParticipantFilterIDs={page.setParticipantFilterIDs}
+						/>
+					{/if}
+					<TaskSettingsMenu text={text.settings} canInvite={isAdmin} disabled={!summary} {openDefinitions} {openInvitations} />
+				</div>
 			</div>
 			{#if taskViewTab !== 'report'}
 			<TaskFilterChips

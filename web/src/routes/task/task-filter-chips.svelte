@@ -60,9 +60,9 @@
 </script>
 
 {#if chips.length > 0}
-	<div class="flex flex-wrap items-center gap-1.5" data-task-filter-chips>
+	<div class="flex flex-wrap items-center gap-1.5 @max-[719px]/task:flex-nowrap @max-[719px]/task:overflow-x-auto @max-[719px]/task:no-scrollbar" data-task-filter-chips>
 		{#each chips as chip (chip.key)}
-			<span class="inline-flex h-7 items-center gap-1 rounded-full border bg-muted/40 pr-1 pl-2.5 text-xs">
+			<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-muted/40 pr-1 pl-2.5 text-xs">
 				<span class="text-muted-foreground">{chip.name}</span>
 				<span class="max-w-48 truncate font-medium">{chip.value}</span>
 				<Button variant="ghost" size="icon-xs" class="size-5 rounded-full text-muted-foreground" aria-label={text.removeFilter.replace('{name}', chip.name)} onclick={chip.clear}>
@@ -70,10 +70,10 @@
 				</Button>
 			</span>
 		{/each}
-		<Button variant="ghost" size="sm" class="h-7 gap-1 px-2 text-xs text-muted-foreground" onclick={openFilters}>
+		<Button variant="ghost" size="sm" class="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground" onclick={openFilters}>
 			<PlusIcon />
 			{text.addFilter}
 		</Button>
-		<Button variant="ghost" size="sm" class="ml-auto h-7 px-2 text-xs text-muted-foreground" onclick={resetFilters}>{text.reset}</Button>
+		<Button variant="ghost" size="sm" class="ml-auto h-7 shrink-0 px-2 text-xs text-muted-foreground" onclick={resetFilters}>{text.reset}</Button>
 	</div>
 {/if}

@@ -12,9 +12,10 @@
 		currentWeekLabel: string;
 		onSelectWeek: (weekStartISO: string) => void;
 		class?: string;
+		triggerClass?: string;
 	};
 
-	let { startISO, todayISO, dayCount: requestedDayCount, selectWeekLabel, currentWeekLabel, onSelectWeek, class: className }: Props = $props();
+	let { startISO, todayISO, dayCount: requestedDayCount, selectWeekLabel, currentWeekLabel, onSelectWeek, class: className, triggerClass }: Props = $props();
 
 	const isNarrow = new IsMobile();
 	const dayCount = $derived(requestedDayCount ?? taskRoadmapDayCount(isNarrow.current));
@@ -33,7 +34,7 @@
 </script>
 
 <Select.Root type="single" bind:value={selectedWeekStart} onValueChange={(weekStartISO) => weekStartISO && onSelectWeek(weekStartISO)}>
-	<Select.Trigger class={cn('h-8 w-auto shrink-0 justify-between @[560px]/task:w-[11rem] rounded-[min(var(--radius-md),10px)] tabular-nums', className)} aria-label={selectWeekLabel}>
+	<Select.Trigger class={cn('h-8 w-auto shrink-0 justify-between @[720px]/task:w-[11rem] rounded-[min(var(--radius-md),10px)] tabular-nums', className, triggerClass)} aria-label={selectWeekLabel}>
 		{formatTaskRoadmapWindow(startISO, dayCount, todayISO)}
 	</Select.Trigger>
 	<Select.Content><Select.Group>

@@ -341,6 +341,7 @@
     --app-floating-action-gap: 0.75rem;
     --app-floating-action-size: 3.5rem;
 
+    --layer-status-bar: 45;
     --layer-app-rail: 49;
     --layer-overlay: 50;
     --layer-panel: 51;
@@ -350,6 +351,23 @@
     --layer-alert-popout: 55;
     --layer-tooltip: 56;
     --layer-dragged: 57;
+  }
+
+  .internkim-app-status-bar-backdrop {
+    position: fixed;
+    top: var(--app-viewport-top, 0px);
+    right: 0;
+    left: 0;
+    z-index: var(--layer-status-bar);
+    height: env(safe-area-inset-top, 0px);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--background) 0%,
+      color-mix(in oklab, var(--background) 95%, transparent) 40%,
+      color-mix(in oklab, var(--background) 62%, transparent) 72%,
+      transparent 100%
+    );
   }
 
   .internkim-app-mobile-navigation {
@@ -596,10 +614,14 @@ html.internkim-embedded [data-app-shell-scroll] {
     translate: -50% 0;
   }
   [data-slot='dialog-content'][data-mobile-fullscreen] {
-    top: calc(var(--app-viewport-top, 0px) + env(safe-area-inset-top));
-    height: calc(var(--app-viewport-height, 100dvh) - env(safe-area-inset-top));
+    top: var(--app-viewport-top, 0px);
+    height: var(--app-viewport-height, 100dvh);
+    padding-top: env(safe-area-inset-top);
     max-height: none;
     max-width: none;
+  }
+  [data-slot='dialog-content'][data-mobile-fullscreen] > [data-slot='dialog-close'] {
+    top: calc(env(safe-area-inset-top) + 0.5rem);
   }
   [data-slot='command-list'] {
     max-height: min(288px, calc(var(--app-viewport-height, 100dvh) - 100px));
@@ -610,10 +632,16 @@ html.internkim-embedded [data-app-shell-scroll] {
   }
   [data-slot='sheet-content'][data-side='left'],
   [data-slot='sheet-content'][data-side='right'],
+  [data-slot='sidebar'][data-mobile='true'],
   [data-slot='conversation-search'] {
     bottom: auto;
-    top: calc(var(--app-viewport-top, 0px) + env(safe-area-inset-top));
-    height: calc(var(--app-viewport-height, 100dvh) - env(safe-area-inset-top));
+    top: var(--app-viewport-top, 0px);
+    height: var(--app-viewport-height, 100dvh);
+    padding-top: calc(env(safe-area-inset-top) + var(--sheet-top-offset, 0px));
+  }
+  [data-slot='sheet-content'][data-side='left'] > [data-slot='sheet-close'],
+  [data-slot='sheet-content'][data-side='right'] > [data-slot='sheet-close'] {
+    top: calc(env(safe-area-inset-top) + 0.75rem);
   }
   [data-slot='sheet-content'][data-side='bottom'] {
     bottom: var(--app-viewport-bottom, 0px);
