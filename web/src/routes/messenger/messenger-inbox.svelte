@@ -17,7 +17,6 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { InboxEntry } from '$lib/messenger/channel-over-bridge';
 	import { messagePlainText } from '$lib/messenger/message-plain-text';
-	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { cn } from '$lib/utils.js';
 	import { inboxPlaceOf } from './messenger-inbox-place';
 	import MessengerInboxSkeleton from './messenger-inbox-skeleton.svelte';
@@ -26,6 +25,7 @@
 	let {
 		inbox,
 		conversations,
+		hasAnythingUnread = false,
 		hasLoadedConversations,
 		isOfflineNoticeShown = false,
 		chosenID,
@@ -37,6 +37,7 @@
 	}: {
 		inbox: MessengerInboxState;
 		conversations: ChannelSummary[];
+		hasAnythingUnread?: boolean;
 		hasLoadedConversations: boolean;
 		isOfflineNoticeShown?: boolean;
 		chosenID: string | undefined;
@@ -50,9 +51,6 @@
 	const text = createPageText(messengerInboxText);
 
 	const conversationOf = $derived(new Map(conversations.map((conversation) => [conversation.id, conversation])));
-	const hasAnythingUnread = $derived(
-		inbox.entries.some((entry) => entry.isUnread) || conversations.some((conversation) => unreadBadgeLabel(conversation.unread) !== '')
-	);
 	let isMarkingAllRead = $state(false);
 
 	async function markAllRead() {

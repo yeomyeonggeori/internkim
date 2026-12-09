@@ -76,6 +76,7 @@
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
 	import { isChannelChange } from '$lib/messenger/channel-change';
+	import { messengerUnreadCount } from '$lib/messenger/unread-total';
 	import { countUnreadFromOpenMessenger } from '$lib/messenger/unread-total.svelte';
 	import { prefetchArrivedConversation } from '$lib/messenger/arrived-message-prefetch';
 
@@ -111,15 +112,17 @@
 	let isSearchOpen = $state(false);
 	let channelView = $state<Channel | null>(null);
 
+	let muted = $state<Set<string>>(new Set());
 	const inbox = new MessengerInboxState();
 	let isInboxOpen = $state(isSupabaseConfigured() && !page.url.searchParams.has('channel'));
 	let chosenInboxEntryID = $state<string | undefined>(undefined);
 	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
-	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.entries.length === 0);
+	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.visibleEntries.length === 0);
+	const inboxUnread = $derived(messengerUnreadCount(conversations, inbox.visibleEntries, muted));
 	const inboxEntry = $derived(
 		isSupabaseConfigured()
-			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inbox.unread, open: openInbox }
+			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inboxUnread, open: openInbox }
 			: undefined
 	);
 
@@ -131,9 +134,9 @@
 		isChannelSheetOpen = false;
 		pendingEmptyInboxToast = !inbox.hasLoaded;
 		isInboxOpen = true;
-		if (!isSinglePane && hasLoadedConversations && inbox.entries.length > 0) {
-			const current = chosenInboxEntryID ? inbox.entries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
-			const next = current ?? inbox.shown[0] ?? inbox.entries[0];
+		if (!isSinglePane && hasLoadedConversations && inbox.visibleEntries.length > 0) {
+			const current = chosenInboxEntryID ? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
+			const next = current ?? inbox.shown[0] ?? inbox.visibleEntries[0];
 			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
 		}
 		void inbox.refresh();
@@ -152,7 +155,24 @@
 		const sequence = ++inboxRevealSequence;
 		chosenInboxEntryID = entry.id;
 		if (isSinglePane) isInboxOpen = false;
-		inbox.markRead(entry).catch((failure: unknown) => console.warn('the messenger did not record this thread as read', failure));
+		const wasUnreadRoot = entry.isUnread && !entry.threadRootId;
+		const markPromise = inbox.markRead(entry);
+		if (
+			wasUnreadRoot &&
+			!inbox.visibleEntries.some(
+				(candidate) => candidate.isUnread && candidate.conversationID === entry.conversationID && !candidate.threadRootId
+			)
+		) {
+			markConversationUnreadCleared(entry.conversationID);
+		}
+		markPromise
+			.then(() => {
+				if (wasUnreadRoot) rereadConversationList();
+			})
+			.catch((failure: unknown) => {
+				console.warn('the messenger did not record this thread as read', failure);
+				if (wasUnreadRoot) rereadConversationList();
+			});
 		if (activeID !== entry.conversationID) selectChannel(entry.conversationID);
 		if (conversations.some((conversation) => conversation.id === entry.conversationID && conversation.isHidden === true)) {
 			bringBackHiddenConversation(entry.conversationID);
@@ -227,7 +247,6 @@
 	let isLoadingPeople = $state(false);
 	let peopleError = $state('');
 	let peopleReadSequence = 0;
-	let muted = $state<Set<string>>(new Set());
 	let syncedIdentityRevision = -1;
 	const channelOrder = new ChannelOrderState();
 	let profilePerson = $state<MentionPerson | undefined>(undefined);
@@ -267,7 +286,7 @@
 
 	$effect(() => {
 		if (!isInboxOpen || !inbox.hasLoaded) return;
-		if (inbox.entries.length === 0) {
+		if (inbox.visibleEntries.length === 0) {
 			isInboxOpen = false;
 			chosenInboxEntryID = undefined;
 			if (pendingEmptyInboxToast) {
@@ -278,8 +297,8 @@
 		}
 		pendingEmptyInboxToast = false;
 		if (isSinglePane || !hasLoadedConversations) return;
-		if (chosenInboxEntryID !== undefined && inbox.entries.some((entry) => entry.id === chosenInboxEntryID)) return;
-		const newest = inbox.shown[0] ?? inbox.entries[0];
+		if (chosenInboxEntryID !== undefined && inbox.visibleEntries.some((entry) => entry.id === chosenInboxEntryID)) return;
+		const newest = inbox.shown[0] ?? inbox.visibleEntries[0];
 		if (newest) void chooseInboxEntry(newest);
 	});
 
@@ -504,6 +523,7 @@
 		conversations = conversations.map((candidate) =>
 			candidate.id === conversation.id ? { ...candidate, isHidden: true } : candidate
 		);
+		if (isSupabaseConfigured()) void inbox.refresh();
 		toast.success(text.conversationHidden);
 		if (activeID !== conversation.id) return;
 		const next = groupChannels[0] ?? directMessages[0];
@@ -513,7 +533,7 @@
 	const activeConversation = $derived(
 		conversations.find((conversation) => conversation.id === activeID)
 	);
-	const chosenInboxEntry = $derived(isInboxOpen ? inbox.entries.find((entry) => entry.id === chosenInboxEntryID) : undefined);
+	const chosenInboxEntry = $derived(isInboxOpen ? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID) : undefined);
 	const chosenInboxPlace = $derived(chosenInboxEntry && inboxPlaceOf(chosenInboxEntry, conversationOf(chosenInboxEntry.conversationID)));
 
 	function platformLabel(platform: string): string {
@@ -541,14 +561,17 @@
 		if (wasMuted) next.delete(conversationID);
 		else next.add(conversationID);
 		muted = next;
+		inbox.setMuted(next);
 		try {
 			if (wasMuted) await unmuteConversation(conversationID);
 			else await muteConversation(conversationID);
+			if (isSupabaseConfigured()) void inbox.refresh();
 		} catch (error) {
 			const restored = new Set(muted);
 			if (wasMuted) restored.add(conversationID);
 			else restored.delete(conversationID);
 			muted = restored;
+			inbox.setMuted(restored);
 			toast.error(error instanceof Error ? error.message : text.muteFailed);
 		}
 	}
@@ -610,7 +633,7 @@
 
 	countUnreadFromOpenMessenger({
 		conversations: () => (hasLoadedConversations ? conversations : undefined),
-		inboxEntries: () => (inbox.hasLoaded ? inbox.entries : undefined),
+		inboxEntries: () => (inbox.hasLoaded ? inbox.visibleEntries : undefined),
 		mutedIDs: () => muted
 	});
 
@@ -640,6 +663,14 @@
 				console.warn('the messenger did not record how far this conversation was read', failure);
 				rereadConversationList();
 			});
+	}
+
+	function markEveryConversationUnreadCleared(): void {
+		conversations = conversations.map((conversation) => ({
+			...conversation,
+			unread: { status: 'exact', value: 0 }
+		}));
+		refreshConversations('the channel list did not refresh after marking everything read');
 	}
 
 	function rereadConversationList(): void {
@@ -724,7 +755,12 @@
 		if (isDestroyed || mountedGeneration !== cacheGeneration) return;
 		heldMessages.restore(scope.key);
 		mutedConversations()
-			.then(async (held) => { await requireCurrentMessengerScope(scope); muted = held; })
+			.then(async (held) => {
+				await requireCurrentMessengerScope(scope);
+				muted = held;
+				inbox.setMuted(held);
+				if (held.size > 0 && isSupabaseConfigured()) void inbox.refresh();
+			})
 			.catch(() => undefined);
 		void channelOrder.load();
 		try {
@@ -831,12 +867,13 @@
 						class="min-h-0 flex-1"
 						{inbox}
 						{conversations}
+						hasAnythingUnread={inboxUnread.value > 0}
 						{hasLoadedConversations}
 						isOfflineNoticeShown={isCompanyComputerOffline}
 						chosenID={chosenInboxEntryID}
 						choose={chooseInboxEntry}
 						openChannel={chooseChannel}
-						onAllRead={() => refreshConversations('the channel list did not refresh after marking everything read')}
+						onAllRead={markEveryConversationUnreadCleared}
 					>
 						{#snippet leading()}{@render channelListTrigger()}{/snippet}
 					</MessengerInbox>

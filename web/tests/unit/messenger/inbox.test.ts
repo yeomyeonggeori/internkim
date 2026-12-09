@@ -71,6 +71,21 @@ describe('the inbox over the company bridge', () => {
 		expect(asked).toEqual([{ capability: 'person.inbox.list', body: { until: '2026-10-12T04:00:00.000Z' } }]);
 	});
 
+	test('asked with muted conversations, sends them sorted and deduplicated and omits empty sets', async () => {
+		asked.length = 0;
+
+		await fetchInbox(undefined, new Set());
+		await fetchInbox('2026-10-12T04:00:00.000Z', ['channel-b', 'channel-a', 'channel-b']);
+
+		expect(asked).toEqual([
+			{ capability: 'person.inbox.list', body: undefined },
+			{
+				capability: 'person.inbox.list',
+				body: { until: '2026-10-12T04:00:00.000Z', excludeConversationIDs: ['channel-a', 'channel-b'] }
+			}
+		]);
+	});
+
 	test('marks a thread read through the reply seen, naming its root alongside its conversation', async () => {
 		asked.length = 0;
 

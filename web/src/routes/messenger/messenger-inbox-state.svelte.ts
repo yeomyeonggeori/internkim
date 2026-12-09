@@ -1,7 +1,8 @@
 import { bridgeInbox, type InboxEntry } from '$lib/messenger/channel-over-bridge';
 import { messengerCacheScope, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
 import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
-import { markEveryConversationRead, markReadThrough, type MessengerReadCount } from '$lib/messenger/messenger-api';
+import { markEveryConversationRead, markReadThrough } from '$lib/messenger/messenger-api';
+import { heardInboxEntries } from '$lib/messenger/unread-total';
 
 export type InboxFilter = 'all' | 'unread';
 
@@ -13,12 +14,17 @@ export class MessengerInboxState {
 	filter = $state<InboxFilter>('all');
 	hasMoreBefore = $state(true);
 	isLoadingOlder = $state(false);
+	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
 
-	readonly unread: MessengerReadCount = $derived({ status: 'exact', value: this.entries.filter((entry) => entry.isUnread).length });
-	readonly shown = $derived(this.filter === 'unread' ? this.entries.filter((entry) => entry.isUnread) : this.entries);
+	readonly visibleEntries = $derived(heardInboxEntries(this.entries, this.mutedIDs));
+	readonly shown = $derived(this.filter === 'unread' ? this.visibleEntries.filter((entry) => entry.isUnread) : this.visibleEntries);
 
 	private readSequence = 0;
 	private isRefreshWanted = false;
+
+	setMuted(mutedIDs: ReadonlySet<string>): void {
+		this.mutedIDs = mutedIDs;
+	}
 
 	showCached(cached: InboxEntry[]): void {
 		if (this.hasLoaded || cached.length === 0) return;
@@ -32,7 +38,7 @@ export class MessengerInboxState {
 		this.error = '';
 		try {
 			const scope = await messengerCacheScope();
-			const answer = await bridgeInbox();
+			const answer = await bridgeInbox(undefined, this.mutedIDs);
 			await requireCurrentMessengerScope(scope);
 			if (sequence !== this.readSequence) return;
 			this.entries = answer.entries;
@@ -52,7 +58,7 @@ export class MessengerInboxState {
 		if (this.isLoadingOlder || !this.hasMoreBefore || !oldest) return;
 		this.isLoadingOlder = true;
 		try {
-			const answer = await bridgeInbox(oldest.sentAt);
+			const answer = await bridgeInbox(oldest.sentAt, this.mutedIDs);
 			if (this.entries.at(-1)?.id !== oldest.id) return;
 			this.entries = appendOlderInbox(this.entries, answer.entries);
 			this.hasMoreBefore = answer.hasMoreBefore;
@@ -65,7 +71,16 @@ export class MessengerInboxState {
 
 	async markRead(chosen: InboxEntry): Promise<void> {
 		if (!chosen.isUnread) return;
-		this.entries = this.entries.map((entry) => (entry.id === chosen.id ? { ...entry, isUnread: false } : entry));
+		const chosenAt = Date.parse(chosen.sentAt);
+		this.entries = this.entries.map((entry) => {
+			if (!entry.isUnread || entry.conversationID !== chosen.conversationID || entry.threadRootId !== chosen.threadRootId) {
+				return entry;
+			}
+			if (entry.id === chosen.id || (!Number.isNaN(chosenAt) && Date.parse(entry.sentAt) <= chosenAt)) {
+				return { ...entry, isUnread: false };
+			}
+			return entry;
+		});
 		await markReadThrough(chosen.conversationID, chosen.id, chosen.threadRootId);
 	}
 
@@ -95,6 +110,7 @@ export class MessengerInboxState {
 		this.readSequence += 1;
 		this.isRefreshWanted = false;
 		this.entries = [];
+		this.mutedIDs = new Set();
 		this.hasLoaded = false;
 		this.isLoading = false;
 		this.isLoadingOlder = false;
