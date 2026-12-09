@@ -350,7 +350,7 @@
 				</InputGroup.Button>
 			</InputGroup.Addon>
 		{/if}
-		<InputGroup.Addon align="inline-end" class="composer-send-end sm:hidden">
+		<InputGroup.Addon align="inline-end" class="composer-send-end sm:hidden" onpointerdown={(event) => event.preventDefault()}>
 			{@render sendButton('')}
 		</InputGroup.Addon>
 		{#if showsFormatToolbar && !isMobile.current}
