@@ -99,6 +99,9 @@ repository-wide rule, are guards. They live in
   scenarios against this repository's skills and catalog. Blueclaw's and
   bluecollar's own suites are left to their CI, which ran them on the commit
   the pointer names, and the run prints them as not run.
+- Moving `.dependency/internkim-plugin` runs the checks that hold the plugin
+  against this repository. Its own suite, `tests/run`, is the plugin
+  repository's required check, and the run prints it as not run.
 
 `tools/verify --plan` prints what a change would run without running it,
 `tools/verify --all` runs everything, and `tools/verify --skip boxes` leaves a

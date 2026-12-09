@@ -98,6 +98,9 @@ mocked plane은 샘플 데이터가 있는 개발 서버에서 돕니다. 실행
   카탈로그로 도는 blueclaw 시나리오가 돕니다. blueclaw와 bluecollar 자체의
   테스트는 포인터가 가리키는 커밋에서 이미 돈 각자의 CI에 맡기고, 돌리지
   않았다고 출력합니다.
+- `.dependency/internkim-plugin`을 옮기면 플러그인을 이 저장소에 맞춰 보는 검사가
+  돕니다. 플러그인 자체의 스위트 `tests/run`은 플러그인 저장소의 필수 검사이고,
+  돌리지 않았다고 출력합니다.
 
 `tools/verify --plan`은 돌리지 않고 무엇을 돌릴지만 보여 주고,
 `tools/verify --all`은 전부 돌리며, `tools/verify --skip boxes`는 그룹을 빼고

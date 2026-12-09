@@ -265,9 +265,14 @@ GROUPS = [
         [
             ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_verify_agent_plugin.py"],
             ["tools/verify-agent-plugin"],
-            [".dependency/internkim-plugin/tests/run"],
         ],
+    ),
+    Group(
+        "internkim-plugin-suite",
+        [".dependency/internkim-plugin*"],
+        [[".dependency/internkim-plugin/tests/run"]],
         fills_the_machine=True,
+        left_to="the plugin's own required check, which ran it on the commit the pointer names",
     ),
     Group(
         "skill-tool-references",
