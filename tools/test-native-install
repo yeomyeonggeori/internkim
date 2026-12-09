@@ -18,6 +18,7 @@ import json
 import random
 import shlex
 import shutil
+import signal
 import sys
 import tarfile
 import tempfile
@@ -3737,8 +3738,8 @@ def judge_the_rig(rig):
     return 0 if passed else 1
 
 
-def leave_or_destroy_the_guests(rig, options, has_failed):
-    if options.keep or (options.keep_on_failure and has_failed):
+def leave_or_destroy_the_guests(rig, options):
+    if options.keep:
         print(f"the guest is still up: container exec {options.name} bash")
         if rig.restored_machine:
             print(f"the restored guest is still up: container exec {rig.restored_machine.name} bash")
@@ -3748,8 +3749,6 @@ def leave_or_destroy_the_guests(rig, options, has_failed):
         return
     for machine in rig.every_machine():
         machine.destroy()
-    if options.keep_on_failure:
-        shutil.rmtree(rig.working_directory, ignore_errors=True)
 
 
 def judge_the_boxes(rig, seconds):
@@ -3838,11 +3837,6 @@ def main():
     parser.add_argument("--name", default=f"internkim-installrig-{uuid.uuid4().hex[:8]}")
     parser.add_argument("--keep", action="store_true", help="leave the guest running for autopsy")
     parser.add_argument(
-        "--keep-on-failure",
-        action="store_true",
-        help="leave the guests and their shared directory running for autopsy only when the rig fails",
-    )
-    parser.add_argument(
         "--kernel",
         default=str(RUNTIME_KERNEL if ARCHITECTURE == "amd64" else KERNEL_IMAGE_PATH),
         help="the guest kernel; INTERNKIM_CONTAINER_KERNEL_PAGE_SIZE=16k tools/prepare-container-kernel builds the CM5's page size (default: %(default)s)",
@@ -3858,75 +3852,79 @@ def main():
         return 2
 
     rig = Rig(options)
+    signal.signal(signal.SIGTERM, lambda signal_number, frame: sys.exit(128 + signal_number))
     # --keep leaves a guest for autopsy, and a guest whose shared directory has been
     # deleted cannot be driven: every command the rig runs is a script it writes there.
-    with kept_or_temporary_directory(options.keep or options.keep_on_failure) as temporary:
+    with kept_or_temporary_directory(options.keep) as temporary:
         rig.working_directory = Path(temporary)
-        releases = rig.releases_under_test()
-        if not releases:
-            print(
-                f"✗ native install rig\n"
-                f"    No {asset_name('.deb')} under {options.package_directory}.\n"
-                f"    Build it with `internkim release packages --format deb --architecture {ARCHITECTURE}`.\n"
-                f"    To exercise the rig itself against a stand-in, pass --stand-in.",
-                file=sys.stderr,
-            )
-            return 1
-
-        print(f"the machine: {ARCHITECTURE} {options.distribution}, named {options.name}")
-        print(f"under test:  {', '.join(str(directory) for directory in releases)}")
-        print(f"pre-seeded:  {', '.join(PRESEEDED_PACKAGES)}, then the package's own Depends:")
-        print()
-
-        started = time.monotonic()
         try:
-            rig.package_under_test = releases[0] / asset_name(".deb")
-            rig.is_an_upgrade = len(releases) > 1
-            rig.prepare_release(releases[0])
-            rig.start_machine()
-            rig.dependencies = rig.install_declared_dependencies(rig.package_under_test)
-            baseline = rig.snapshot()
-
-            step_one = rig.step(1, "one command installs the company host")
-            rig.run_step_one(step_one)
-
-            if options.people_upgrade:
-                rig.run_people_upgrade(releases)
-            elif options.another_company:
-                rig.run_another_company()
-            elif options.unset_clock:
-                rig.run_unset_clock()
-            elif options.boxes:
-                rig.run_boxes()
-            else:
-                run_every_step(rig, options, releases, baseline)
-        except RigFailure as failure:
-            if rig.steps:
-                print(rig.report())
-                print()
-            print(f"✗ native install rig\n    {failure}", file=sys.stderr)
-            leave_or_destroy_the_guests(rig, options, has_failed=True)
-            return 2
+            return run_the_rig(rig, options)
         finally:
-            if rig.plane:
-                try:
-                    if rig.company_id:
-                        rig.plane.forget_the_company_computer(rig.company_id)
-                        rig.plane.forget_the_company_backups(rig.company_id)
-                        rig.plane.forget_the_company_boxes(rig.company_id)
-                except RigFailure as failure:
-                    print(f"✗ the rig's clean-up of the plane\n    {failure}", file=sys.stderr)
-                finally:
-                    rig.plane.stop()
-            if rig.release:
-                rig.release.stop()
+            leave_or_destroy_the_guests(rig, options)
 
-        print(rig.report())
-        print()
-        exit_code = judge_the_boxes(rig, time.monotonic() - started) if options.boxes else judge_the_rig(rig)
-        leave_or_destroy_the_guests(rig, options, has_failed=exit_code != 0)
-        return exit_code
 
+def run_the_rig(rig, options):
+    releases = rig.releases_under_test()
+    if not releases:
+        print(
+            f"✗ native install rig\n"
+            f"    No {asset_name('.deb')} under {options.package_directory}.\n"
+            f"    Build it with `internkim release packages --format deb --architecture {ARCHITECTURE}`.\n"
+            f"    To exercise the rig itself against a stand-in, pass --stand-in.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(f"the machine: {ARCHITECTURE} {options.distribution}, named {options.name}")
+    print(f"under test:  {', '.join(str(directory) for directory in releases)}")
+    print(f"pre-seeded:  {', '.join(PRESEEDED_PACKAGES)}, then the package's own Depends:")
+    print()
+
+    started = time.monotonic()
+    try:
+        rig.package_under_test = releases[0] / asset_name(".deb")
+        rig.is_an_upgrade = len(releases) > 1
+        rig.prepare_release(releases[0])
+        rig.start_machine()
+        rig.dependencies = rig.install_declared_dependencies(rig.package_under_test)
+        baseline = rig.snapshot()
+
+        step_one = rig.step(1, "one command installs the company host")
+        rig.run_step_one(step_one)
+
+        if options.people_upgrade:
+            rig.run_people_upgrade(releases)
+        elif options.another_company:
+            rig.run_another_company()
+        elif options.unset_clock:
+            rig.run_unset_clock()
+        elif options.boxes:
+            rig.run_boxes()
+        else:
+            run_every_step(rig, options, releases, baseline)
+    except RigFailure as failure:
+        if rig.steps:
+            print(rig.report())
+            print()
+        print(f"✗ native install rig\n    {failure}", file=sys.stderr)
+        return 2
+    finally:
+        if rig.plane:
+            try:
+                if rig.company_id:
+                    rig.plane.forget_the_company_computer(rig.company_id)
+                    rig.plane.forget_the_company_backups(rig.company_id)
+                    rig.plane.forget_the_company_boxes(rig.company_id)
+            except RigFailure as failure:
+                print(f"✗ the rig's clean-up of the plane\n    {failure}", file=sys.stderr)
+            finally:
+                rig.plane.stop()
+        if rig.release:
+            rig.release.stop()
+
+    print(rig.report())
+    print()
+    return judge_the_boxes(rig, time.monotonic() - started) if options.boxes else judge_the_rig(rig)
 
 if __name__ == "__main__":
     sys.exit(main())

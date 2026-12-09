@@ -603,33 +603,39 @@ class RosterScopeTests(unittest.TestCase):
         self.driver.RELAY_MEMBERSHIP_EVIDENCE_COMMAND % {"path": "p", "admind": "a"}
 
 
-class KeepOnFailureTests(unittest.TestCase):
-    def guests_after(self, has_failed, keep=False, keep_on_failure=True):
+class GuestsLeftBehindTests(unittest.TestCase):
+    def guests_after(self, run_the_rig, keep=False):
         driver = load_driver()
         destroyed = []
         machine = unittest.mock.Mock(name="guest")
         machine.destroy.side_effect = lambda: destroyed.append(machine)
-        with tempfile.TemporaryDirectory() as parent:
-            shared = Path(parent) / "shared"
-            shared.mkdir()
-            the_rig = unittest.mock.Mock(restored_machine=None, box_machines=[], working_directory=shared)
-            the_rig.every_machine.return_value = [machine]
-            options = unittest.mock.Mock(keep=keep, keep_on_failure=keep_on_failure)
-            options.name = "internkim-installrig-test"
-            with unittest.mock.patch("sys.stdout", io.StringIO()):
-                driver.leave_or_destroy_the_guests(the_rig, options, has_failed=has_failed)
-            return destroyed, shared.exists()
+        the_rig = unittest.mock.Mock(restored_machine=None, box_machines=[])
+        the_rig.every_machine.return_value = [machine]
+        arguments = ["test-native-install", *(["--keep"] if keep else [])]
+        with (
+            unittest.mock.patch.object(driver, "Rig", return_value=the_rig),
+            unittest.mock.patch.object(driver, "run_the_rig", side_effect=run_the_rig),
+            unittest.mock.patch.object(driver.signal, "signal"),
+            unittest.mock.patch("sys.argv", arguments),
+            unittest.mock.patch("sys.stdout", io.StringIO()),
+        ):
+            try:
+                driver.main()
+            except OSError:
+                pass
+        return destroyed
 
-    def test_a_failed_rig_leaves_its_guest_and_shared_directory_for_autopsy(self):
-        self.assertEqual(self.guests_after(has_failed=True), ([], True))
+    def test_a_failed_rig_destroys_its_guests(self):
+        self.assertEqual(len(self.guests_after(lambda rig, options: 1)), 1)
 
-    def test_a_passing_rig_destroys_its_guest_and_shared_directory(self):
-        destroyed, is_shared_left = self.guests_after(has_failed=False)
-        self.assertEqual(len(destroyed), 1)
-        self.assertFalse(is_shared_left)
+    def test_a_rig_that_dies_on_an_unexpected_error_still_destroys_its_guests(self):
+        def disk_full(rig, options):
+            raise OSError(28, "No space left on device")
 
-    def test_keep_leaves_a_passing_rig_up(self):
-        self.assertEqual(self.guests_after(has_failed=False, keep=True, keep_on_failure=False), ([], True))
+        self.assertEqual(len(self.guests_after(disk_full)), 1)
+
+    def test_keep_leaves_the_guests_up_for_autopsy(self):
+        self.assertEqual(self.guests_after(lambda rig, options: 1, keep=True), [])
 
 
 if __name__ == "__main__":
