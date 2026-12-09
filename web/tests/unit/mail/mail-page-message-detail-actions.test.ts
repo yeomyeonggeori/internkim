@@ -9,12 +9,33 @@ import {
 	inboxMessage,
 	loadMessageDetail,
 	mailMessageDetailResponses,
-	resetMailPageMessageActionTestState
+	resetMailPageMessageActionTestState,
+	selectMailPageMessage
 } from './mail-page-message-actions-test-helpers';
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
 
 describe('mail page message detail actions', () => {
 	beforeEach(resetMailPageMessageActionTestState);
+
+	test('preserves optimistic isRead=true when BODY.PEEK detail resolves with isRead=false', async () => {
+		const unread = { ...inboxMessage, isRead: false };
+		const controller = createController({ messages: [unread] });
+		const detailResponse = createDeferred<Partial<MailMessage>>();
+		mailMessageDetailResponses.push(detailResponse.promise);
+
+		selectMailPageMessage(controller, mailText.ko, unread);
+		expect(controller.messages[0].isRead).toBe(true);
+		expect(controller.selectedMessage?.isRead).toBe(true);
+
+		detailResponse.resolve({ ...unread, body: 'Full body', isRead: false });
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(controller.messages[0].isRead).toBe(true);
+		expect(controller.selectedMessage?.isRead).toBe(true);
+		expect(controller.selectedMessage?.body).toBe('Full body');
+		expect(controller.messageDetailCache.get('INBOX:1')?.isRead).toBe(true);
+	});
 
 	test('ignores stale message details after selected message changes', async () => {
 		const controller = createController({ messages: [inboxMessage, archiveMessage], selectedMessage: inboxMessage });

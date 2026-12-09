@@ -2,14 +2,19 @@
 	import * as Sidebar from '$lib/components/ui/sidebar';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import AtSignIcon from '@lucide/svelte/icons/at-sign';
+	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
+	import FolderIcon from '@lucide/svelte/icons/folder';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
+	import MailIcon from '@lucide/svelte/icons/mail';
 	import SendIcon from '@lucide/svelte/icons/send';
+	import ShieldAlertIcon from '@lucide/svelte/icons/shield-alert';
+	import StarIcon from '@lucide/svelte/icons/star';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { createIntentPrefetch } from '$lib/ux';
-	import { mailboxUnreadCount, mailboxUnreadCountText } from './mail-page-utils';
+	import { mailboxDisplayLabel, mailboxRoleOf, mailboxUnreadCount, mailboxUnreadCountText, type MailMailboxRole } from './mail-page-utils';
 	import type { MailAccount, Mailbox } from './mail-types';
 	import type { mailText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -47,17 +52,21 @@
 		return account.displayName || account.email || text.transportLabel;
 	}
 
-	function mailboxLabel(mailbox: Mailbox) {
-		return mailbox.displayName || mailbox.name;
-	}
+	const MAILBOX_ROLE_ICONS: Record<MailMailboxRole, typeof InboxIcon> = {
+		inbox: InboxIcon,
+		sent: SendIcon,
+		drafts: FileTextIcon,
+		starred: StarIcon,
+		important: BookmarkIcon,
+		archive: ArchiveIcon,
+		all: MailIcon,
+		spam: ShieldAlertIcon,
+		trash: Trash2Icon,
+		other: FolderIcon
+	};
 
-	function mailboxIcon(mailboxName: string) {
-		const normalizedMailboxName = mailboxName.toLowerCase();
-		if (normalizedMailboxName.includes('sent')) return SendIcon;
-		if (normalizedMailboxName.includes('draft')) return FileTextIcon;
-		if (normalizedMailboxName.includes('archive')) return ArchiveIcon;
-		if (normalizedMailboxName.includes('trash')) return Trash2Icon;
-		return InboxIcon;
+	function mailboxIcon(mailbox: Mailbox) {
+		return MAILBOX_ROLE_ICONS[mailboxRoleOf(mailbox)];
 	}
 </script>
 
@@ -79,12 +88,13 @@
 			<Sidebar.GroupContent>
 				<Sidebar.Menu>
 					{#each mailboxes as mailbox (mailbox.name)}
-						{@const Icon = mailboxIcon(mailbox.name)}
+						{@const Icon = mailboxIcon(mailbox)}
+						{@const label = mailboxDisplayLabel(mailbox, text)}
 						{@const unreadLabel = unreadBadgeLabel({ status: 'exact', value: mailboxUnreadCount(mailbox) })}
 						<Sidebar.MenuItem>
 							<Sidebar.MenuButton
 								isActive={mailbox.name === selectedMailbox}
-								tooltipContent={mailboxLabel(mailbox)}
+								tooltipContent={label}
 								aria-disabled={!hasLoadedAccount || !account.isConfigured}
 								onpointerenter={() => mailboxPrefetcher.schedule(mailbox.name)}
 								onpointerleave={() => mailboxPrefetcher.cancel()}
@@ -93,7 +103,7 @@
 								onclick={() => selectMailbox(mailbox.name)}
 							>
 								<Icon />
-								<span>{mailboxLabel(mailbox)}</span>
+								<span>{label}</span>
 							</Sidebar.MenuButton>
 							{#if unreadLabel}
 								<Sidebar.MenuBadge class="px-0">

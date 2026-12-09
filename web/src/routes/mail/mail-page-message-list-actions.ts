@@ -12,6 +12,7 @@ import {
 import type { MailMessagePageCacheEntry, MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { Mailbox, MailMessage } from './mail-types';
 import { loadMessageDetail } from './mail-page-message-detail-actions';
+import { applyPendingReadStates, markMailMessageRead } from './mail-page-message-mutation-actions';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 
 type MailMessagePageLoadOptions = {
@@ -141,7 +142,7 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 			searchText,
 			pageIndex,
 			cursor,
-			messages: result.messages ?? [],
+			messages: applyPendingReadStates(actorEmail, result.messages ?? []),
 			nextCursor: result.nextCursor ?? ''
 		});
 		controller.messageListCache.set(cacheKey, page);
@@ -234,4 +235,7 @@ function applyMessagePage(controller: MailPageControllerState, text: MailPageTex
 	controller.isLoadingMessages = false;
 	if (!controller.selectedMessage) return;
 	void loadMessageDetail(controller, text, controller.selectedMessage);
+	if (!controller.isUnreadOnly && !controller.selectedMessage.isRead) {
+		void markMailMessageRead(controller, text, controller.selectedMessage);
+	}
 }

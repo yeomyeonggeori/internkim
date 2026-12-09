@@ -43,7 +43,7 @@ describe('mail page message pagination cache actions', () => {
 
 		expect(fetchMailMessagesCallCount).toBe(0);
 		expect(controller.messagePageIndex).toBe(1);
-		expect(controller.messages).toEqual([olderInboxMessage]);
+		expect(controller.messages).toEqual([{ ...olderInboxMessage, isRead: true }]);
 	});
 
 	test('appends the next page onto the messages already shown', async () => {
@@ -72,7 +72,7 @@ describe('mail page message pagination cache actions', () => {
 
 		await loadMessagesPage(controller, mailText.ko, { mode: 'cache-first', pageIndex: 1 });
 
-		expect(controller.messages).toEqual([inboxMessage, olderInboxMessage]);
+		expect(controller.messages).toEqual([{ ...inboxMessage, isRead: true }, olderInboxMessage]);
 		expect(controller.hasMoreMessages).toBe(false);
 	});
 
@@ -89,7 +89,7 @@ describe('mail page message pagination cache actions', () => {
 		await loadMessagesPage(controller, mailText.ko, false);
 
 		expect(fetchMailMessageCallCount).toBe(0);
-		expect(controller.selectedMessage).toEqual({ ...freshMessage, body: 'Cached detail' });
-		expect(controller.messageDetailCache.get('INBOX:1')).toEqual({ ...freshMessage, body: 'Cached detail' });
+		expect(controller.selectedMessage).toEqual({ ...freshMessage, isRead: true, body: 'Cached detail' });
+		expect(controller.messageDetailCache.get('INBOX:1')).toEqual({ ...freshMessage, isRead: true, body: 'Cached detail' });
 	});
 });

@@ -23,11 +23,13 @@ import {
 	loadMessageDetail,
 	loadMessagesPage,
 	loadPageMailboxes,
+	markMailMessageRead,
 	moveSelectedMailMessage,
 	prefetchMailboxPage,
 	prefetchMessageDetail,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,
+	resetPendingReadStates,
 	selectMailPageMailbox,
 	selectMailPageMessage,
 	setMailMessageRead,
@@ -206,6 +208,7 @@ export function clearMailScopeCache(scope?: string): void {
 		mailInFlightPreload.invalidate();
 		resetInFlightMailListRequests();
 		resetInFlightMailDetailRequests();
+		resetPendingReadStates();
 		return;
 	}
 	mailCacheByScope.delete(scope);
@@ -452,7 +455,7 @@ class MailPageController {
 	canLoadMoreMessages = () => this.hasMoreMessages || hasCachedNextMessagePage(this);
 	selectedMessageBody = () => mailMessageBody(this.selectedMessage);
 	selectedMessageBodyHTML = () => mailMessageBodyHTML(this.selectedMessage);
-	selectedMailboxLabel = () => selectedMailboxLabel(this.pageMailboxes(), this.selectedMailbox);
+	selectedMailboxLabel = () => selectedMailboxLabel(this.pageMailboxes(), this.selectedMailbox, this.text);
 	onCacheUpdated = () => this.persistCache();
 
 	private persistCache(): void {
@@ -506,7 +509,12 @@ class MailPageController {
 				);
 				if (preloadedPage && preloadedPage.fetchedAt > 0 && this.mailboxes.length > 0) {
 					this.selectedMessage = selectedVisibleMessage(this.visibleMessages(), this.selectedMessage, this.canSelectFirstMessage);
-					if (this.selectedMessage) void loadMessageDetail(this, this.text, this.selectedMessage);
+					if (this.selectedMessage) {
+						void loadMessageDetail(this, this.text, this.selectedMessage);
+						if (!this.isUnreadOnly && !this.selectedMessage.isRead) {
+							void markMailMessageRead(this, this.text, this.selectedMessage);
+						}
+					}
 					this.persistCache();
 					this.prefetchInitialMessages();
 					return;

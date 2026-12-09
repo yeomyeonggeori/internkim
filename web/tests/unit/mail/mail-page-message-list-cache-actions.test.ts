@@ -46,8 +46,8 @@ describe('mail page message list cache actions', () => {
 		await selectMailPageMailbox(controller, mailText.ko, 'Archive');
 
 		expect(fetchMailMessagesCallCount).toBe(0);
-		expect(controller.messages).toEqual([archiveMessage]);
-		expect(controller.selectedMessage).toEqual({ ...archiveMessage, body: 'Archive detail' });
+		expect(controller.messages).toEqual([{ ...archiveMessage, isRead: true }]);
+		expect(controller.selectedMessage).toEqual({ ...archiveMessage, isRead: true, body: 'Archive detail' });
 	});
 
 	test('does not reuse a legacy page cache entry from another actor', async () => {
@@ -77,7 +77,7 @@ describe('mail page message list cache actions', () => {
 		await selectMailPageMailbox(controller, mailText.ko, 'Archive');
 
 		expect(fetchMailMessagesCallCount).toBe(1);
-		expect(controller.messages).toEqual([currentAccountMessage]);
+		expect(controller.messages).toEqual([{ ...currentAccountMessage, isRead: true }]);
 	});
 
 	test('shows stale cached mailbox messages before refreshing them', async () => {
@@ -109,14 +109,14 @@ describe('mail page message list cache actions', () => {
 		await Promise.resolve();
 		await Promise.resolve();
 
-		expect(controller.messages).toEqual([archiveMessage]);
+		expect(controller.messages).toEqual([{ ...archiveMessage, isRead: true }]);
 		expect(controller.isLoadingMessages).toBe(true);
 
 		response.resolve({ messages: [refreshedMessage], nextCursor: '' });
 		await selectMailbox;
 
 		expect(fetchMailMessagesCallCount).toBe(1);
-		expect(controller.messages).toEqual([refreshedMessage]);
+		expect(controller.messages).toEqual([{ ...refreshedMessage, isRead: true }]);
 		expect(controller.isLoadingMessages).toBe(false);
 	});
 
@@ -146,7 +146,7 @@ describe('mail page message list cache actions', () => {
 		await loadMessagesPage(controller, mailText.ko, { mode: 'force', pageIndex: 0 });
 
 		expect(fetchMailMessagesCallCount).toBe(1);
-		expect(controller.messages).toEqual([refreshedMessage]);
+		expect(controller.messages).toEqual([{ ...refreshedMessage, isRead: true }]);
 	});
 
 	test('coalesces an in-flight mailbox hover prefetch when the mailbox is selected', async () => {
@@ -162,6 +162,6 @@ describe('mail page message list cache actions', () => {
 		await selecting;
 
 		expect(fetchMailMessagesCallCount).toBe(1);
-		expect(controller.messages).toEqual([archiveMessage]);
+		expect(controller.messages).toEqual([{ ...archiveMessage, isRead: true }]);
 	});
 });

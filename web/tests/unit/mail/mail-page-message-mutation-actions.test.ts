@@ -8,7 +8,9 @@ import {
 	fetchMailboxesCallCount,
 	fetchMailMessagesCallCount,
 	inboxMessage,
+	loadMessagesPage,
 	mailboxListResponses,
+	mailMessageListResponses,
 	moveMailMessageCallCount,
 	moveMessageResponses,
 	moveSelectedMailMessage,
@@ -257,5 +259,51 @@ describe('mail page message mutation actions', () => {
 
 		refreshMailboxes.resolve([{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 2 }]);
 		await pendingB;
+	});
+
+	test('keeps a message marked read when an earlier message list fetch resolves with stale isRead=false', async () => {
+		const unread = { ...inboxMessage, uid: 20, isRead: false };
+		const controller = createController({ messages: [unread], mailboxes: [{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 1 }] });
+		const staleList = createDeferred<{ messages: typeof controller.messages; nextCursor: string }>();
+		const flagWrite = createDeferred<void>();
+		mailMessageListResponses.push(staleList.promise);
+		updateMessageFlagResponses.push(flagWrite.promise);
+
+		const loading = loadMessagesPage(controller, mailText.ko, false);
+		const marking = markMailMessageRead(controller, mailText.ko, unread);
+		expect(controller.messages[0].isRead).toBe(true);
+
+		staleList.resolve({ messages: [{ ...unread, isRead: false }], nextCursor: '' });
+		await loading;
+		expect(controller.messages[0].isRead).toBe(true);
+
+		flagWrite.resolve();
+		await marking;
+		expect(controller.messages[0].isRead).toBe(true);
+	});
+
+	test('refreshes shared Gmail mailbox counts after marking a message read', async () => {
+		const unread = { ...inboxMessage, uid: 30, isRead: false };
+		const controller = createController({
+			messages: [unread],
+			mailboxes: [
+				{ name: 'INBOX', displayName: 'INBOX', unseen: 41, total: 50 },
+				{ name: '[Gmail]/전체보관함', displayName: '[Gmail]/전체보관함', unseen: 41, total: 100 }
+			]
+		});
+		updateMessageFlagResponses.push(Promise.resolve());
+		mailboxListResponses.push(
+			Promise.resolve([
+				{ name: 'INBOX', displayName: 'INBOX', unseen: 40, total: 50 },
+				{ name: '[Gmail]/전체보관함', displayName: '[Gmail]/전체보관함', unseen: 40, total: 100 }
+			])
+		);
+
+		await markMailMessageRead(controller, mailText.ko, unread);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(fetchMailboxesCallCount).toBe(1);
+		expect(controller.mailboxes[0].unseen).toBe(40);
+		expect(controller.mailboxes[1].unseen).toBe(40);
 	});
 });

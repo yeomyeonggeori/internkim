@@ -32,6 +32,7 @@ export const {
 	prefetchMailboxPage,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,
+	resetPendingReadStates,
 	selectMailPageMessage,
 	selectMailPageMailbox
 } = await import('../../../src/routes/mail/mail-page-message-actions');
@@ -40,6 +41,7 @@ export function resetMailPageMessageActionTestState() {
 	resetMailApiTestMockState();
 	resetInFlightMailListRequests();
 	resetInFlightMailDetailRequests();
+	resetPendingReadStates();
 }
 
 export const inboxMessage: MailMessage = {

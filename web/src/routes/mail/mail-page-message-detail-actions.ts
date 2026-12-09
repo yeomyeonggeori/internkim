@@ -73,7 +73,8 @@ export async function loadMessageDetail(controller: MailPageControllerState, tex
 		}
 		const detail = await fetchMailMessage(message, controller.mailErrors(text.errors.loadMessage));
 		if (!isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) return;
-		controller.selectedMessage = { ...message, ...detail };
+		const currentMessage = controller.messages.find((candidateMessage) => mailPageMessageKey(candidateMessage) === messageKey) ?? message;
+		controller.selectedMessage = mergeMessageDetailEnvelope({ ...message, ...detail }, currentMessage);
 		controller.messageDetailCache.set(messageKey, controller.selectedMessage);
 		controller.onCacheUpdated?.();
 	} catch (error) {
