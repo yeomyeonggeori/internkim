@@ -18,7 +18,7 @@ describe('the field a push names a read conversation in', () => {
 
 	test('is the one the Android app reads', () => {
 		expect(
-			sourceOf('../../../../.dependency/internkim-app/sender-notification/android/src/main/java/app/intern/kim/notification/ReadNotificationClearing.java')
+			sourceOf('../../../../.dependency/internkim-app/sender-notification/android/src/main/java/ai/intern/kim/notification/ReadNotificationClearing.java')
 		).toContain(`readTagKey = "${sharedReadTagKey}"`);
 	});
 });
