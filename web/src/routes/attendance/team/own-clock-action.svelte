@@ -11,10 +11,7 @@
  import { attendanceText } from '../text';
  const text = createPageText(attendanceText);
  let earlyOpen = $state(false);
- let priorOpen = $state(false);
  let selectedLocation = $state('');
- let closeTime = $state('');
- const fieldID = $props.id();
  const selectedLocationEntry = $derived(myAttendanceToday.locations.find(location=>location.id===selectedLocation));
  const otherLocations = $derived(myAttendanceToday.locations.filter(location=>location.id!==myAttendanceToday.currentLocationID));
  const isUnavailable = $derived(!myAttendanceToday.summary || myAttendanceToday.isSubmitting || myAttendanceToday.isShowingStored);
@@ -29,7 +26,6 @@
  }
  function continueClockIn() {
   if (myAttendanceToday.activeLeave) earlyOpen = true;
-  else if (myAttendanceToday.clockInNobodyClosed) priorOpen = true;
   else void clock();
  }
  function beginClock() {
@@ -40,9 +36,6 @@
  }
  async function moveTo(locationID: string) {
   try {await myAttendanceToday.clock('clock_in', locationID);} catch {}
- }
- async function closeAndClockIn() {
-  try {await myAttendanceToday.closeAndClockIn(closeTime, selectedLocation);priorOpen = false;closeTime = '';} catch {}
  }
 </script>
 <div class="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
@@ -74,4 +67,3 @@
 </div>
 
 <AlertDialog.Root bind:open={earlyOpen}><AlertDialog.Content><AlertDialog.Header><AlertDialog.Title>{text.earlyReturnConfirmTitle}</AlertDialog.Title><AlertDialog.Description>{text.earlyReturnConfirmDescriptionTemplate.replace('{endTime}',myAttendanceToday.activeLeave?.endTime ?? '')}</AlertDialog.Description></AlertDialog.Header><AlertDialog.Footer><AlertDialog.Cancel>{text.cancel}</AlertDialog.Cancel><AlertDialog.Action onclick={()=>void clock(true)} disabled={myAttendanceToday.isSubmitting}>{text.earlyReturnConfirmAction}</AlertDialog.Action></AlertDialog.Footer></AlertDialog.Content></AlertDialog.Root>
-<AlertDialog.Root bind:open={priorOpen}><AlertDialog.Content><AlertDialog.Header><AlertDialog.Title>{text.clockOutNobodyRecordedTitle}</AlertDialog.Title><AlertDialog.Description>{text.clockOutNobodyRecordedDescriptionTemplate.replace('{date}',myAttendanceToday.clockInNobodyClosed?.localDate ?? '').replace('{time}',myAttendanceToday.clockInNobodyClosed?.localTime ?? '')}</AlertDialog.Description></AlertDialog.Header><label class="grid gap-2 text-sm" for={fieldID}>{text.clockOutNobodyRecordedLabel}<input id={fieldID} class="h-9 rounded-md border bg-background px-3" type="time" bind:value={closeTime} required /></label><AlertDialog.Footer><AlertDialog.Cancel>{text.cancel}</AlertDialog.Cancel><AlertDialog.Action onclick={closeAndClockIn} disabled={!closeTime || myAttendanceToday.isSubmitting}>{text.clockOutNobodyRecordedAction}</AlertDialog.Action></AlertDialog.Footer></AlertDialog.Content></AlertDialog.Root>

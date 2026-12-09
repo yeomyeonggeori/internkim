@@ -57,6 +57,7 @@
 	const memberPictureSync = createLazyModule(() => import('$lib/profile/keep-member-picture'));
 	const buzzIdentityGate = createLazyComponent(() => import('$lib/components/buzz/buzz-identity-gate.svelte'));
 	const appCommandPalette = createLazyComponent(() => import('$lib/components/app-command-palette.svelte'));
+	const missedClockOutDialog = createLazyComponent(() => import('$lib/attendance/missed-clock-out-dialog.svelte'));
 
 
 	let { children, data } = $props();
@@ -292,6 +293,11 @@
 <ModeWatcher disableHeadScriptInjection />
 <NavigationProgressBar />
 <Toaster position="bottom-center" visibleToasts={3} containerAriaLabel={text.notifications} closeButtonAriaLabel={text.close} />
+{#if myAttendanceToday.clockInNobodyClosed}
+	<EffectErrorBoundary region="missed clock-out">
+		<LazyComponentView loader={missedClockOutDialog} props={{}} />
+	</EffectErrorBoundary>
+{/if}
 {#if needsLegacyIdentity}
 	<EffectErrorBoundary region="identity enrollment">
 		<LazyComponentView loader={buzzIdentityGate} props={{}} />

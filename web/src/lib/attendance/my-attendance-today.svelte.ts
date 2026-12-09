@@ -35,6 +35,11 @@ const menuShortcutCode = 'Period';
 const ownStateFreshForMilliseconds = 15000;
 const text = createPageText(attendanceText);
 
+export type PendingClockIn = {
+	locationID: string;
+	confirmedEarlyReturn: boolean;
+};
+
 class MyAttendanceToday {
 	summary = $state<AttendanceSummary | null>(null);
 	loadFailure = $state<string>('');
@@ -43,6 +48,7 @@ class MyAttendanceToday {
 	isSubmitting = $state(false);
 	isLoading = $state(false);
 	isShowingStored = $state(false);
+	pendingClockIn = $state<PendingClockIn | undefined>();
 	private storageScope = '';
 	private clockEventHandler: ((event: AttendanceWriteEvent) => void) | undefined;
 	private clockMutationHandler: (() => void) | undefined;
@@ -75,9 +81,11 @@ class MyAttendanceToday {
 	// The record refuses a clock-in while an earlier one is still open, and that
 	// one is invisible here once its day has passed. Clocking in has to close it
 	// first, so the screen has to know it is there.
-	clockInNobodyClosed = $derived(
-		this.nextKind === 'clock_in' ? clockInNobodyClosed(this.myEvents) : undefined
-	);
+	clockInNobodyClosed = $derived.by(() => {
+		if (this.nextKind !== 'clock_in') return undefined;
+		const stillOpen = clockInNobodyClosed(this.myEvents);
+		return stillOpen && stillOpen.localDate < this.today ? stillOpen : undefined;
+	});
 
 	setClockEventHandler = (handler: ((event: AttendanceWriteEvent) => void) | undefined) => {
 		this.clockEventHandler = handler;
@@ -96,6 +104,7 @@ class MyAttendanceToday {
 		this.isSubmitting = false;
 		this.isLoading = false;
 		this.isShowingStored = false;
+		this.pendingClockIn = undefined;
 		this.storageScope = '';
 		this.loadedAt = Number.NEGATIVE_INFINITY;
 	};
@@ -179,6 +188,10 @@ class MyAttendanceToday {
 
 	clock = async (kind: AttendanceKind, locationID: string, confirmedEarlyReturn = false) => {
 		if (this.isSubmitting || this.isShowingStored) return;
+		if (kind === 'clock_in' && this.clockInNobodyClosed) {
+			this.pendingClockIn = { locationID, confirmedEarlyReturn };
+			return;
+		}
 		const authorityGeneration = this.authorityGeneration;
 		this.isSubmitting = true;
 		this.clockFailure = '';
@@ -239,7 +252,11 @@ class MyAttendanceToday {
 	// so a clock-in that never got its clock-out cannot leave them recorded as
 	// still at work yesterday. The close goes first: the record refuses today's
 	// clock-in until it lands.
-	closeAndClockIn = async (clockOutTime: string, locationID: string) => {
+	cancelPendingClockIn = () => {
+		this.pendingClockIn = undefined;
+	};
+
+	closeAndClockIn = async (clockOutTime: string, locationID: string, confirmedEarlyReturn = false) => {
 		const stillOpen = this.clockInNobodyClosed;
 		if (!stillOpen || this.isSubmitting || this.isShowingStored) return;
 		const authorityGeneration = this.authorityGeneration;
@@ -257,10 +274,11 @@ class MyAttendanceToday {
 				reason: text.clockOutNobodyRecordedReason
 			});
 			if (authorityGeneration !== this.authorityGeneration) return;
+			this.pendingClockIn = undefined;
 			this.clockMutationHandler?.();
 			await this.refresh();
 			if (authorityGeneration !== this.authorityGeneration) return;
-			await toggleAttendanceOnServer('clock_in', locationID, false);
+			await toggleAttendanceOnServer('clock_in', locationID, confirmedEarlyReturn);
 			if (authorityGeneration !== this.authorityGeneration) return;
 			this.clockMutationHandler?.();
 			await this.refresh();
