@@ -17,13 +17,13 @@ class SupplementaryFixture extends WorkspaceLoadingFixture {
 		if (name === 'host_version_get') return { installedVersion: 'v2026.10.06.000001', channel: 'stable', updateMethod: 'apt', isUpdateAvailable: false };
 		if (name === 'dataroom_get') return { categories, shares: [], canManage: false };
 		if (name === 'company_document_list') return { count: documents.length, documents };
+		if (name === 'persona_profile_get') return { schemaVersion: 1, callMe: '샘플 님' };
 		return super.tool(name, input);
 	}
 	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		const status = this.statuses.get(capability);
 		if (status) return { status, body: { error: 'Fixture read refused' } };
 		if (capability === 'person.files.download') return { status: 200, body: { transfer: { state: 'ready', address: 'http://127.0.0.1:56801/storage/v1/object/asset/loading/sample.md', sizeBytes: 64 } } };
-		if (capability === 'person.persona.user') return { status: 200, body: { schemaVersion: 1, callMe: '샘플 님' } };
 		const paths: Record<string, string> = { 'person.runs.inbound': '/runs/api/inbound', 'person.runs.llm_call': '/runs/api/llm-call', 'person.runs.turn_input': '/runs/api/turn-input' };
 		if (paths[capability]) return createDevTasksMockResponse(this.runs, { method: 'GET', pathname: paths[capability], searchParams: new URLSearchParams(Object.entries(body).map(([key, value]) => [key, String(value)])), body: '' }) ?? { status: 404, body: {} };
 		return super.host(capability, body);
