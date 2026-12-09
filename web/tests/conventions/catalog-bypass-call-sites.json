@@ -124,10 +124,8 @@
    "adminApiFetch(`/runs/api/detail?${query.toString()}`)": 1
   },
   "src/routes/settings/persona-api.ts": {
-   "person.persona.user": 1,
-   "person.persona.user.update": 1,
    "adminApiFetch('/persona/api/identity')": 2,
-   "fetch(`/persona/api/${name}`)": 2
+   "fetch('/persona/api/user')": 2
   }
  },
  "allowed": {

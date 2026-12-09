@@ -1,7 +1,7 @@
 import { adminApiFetch } from '$lib/admin-api';
-import { callCompanyApp } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
 import { invokeTool } from '$lib/public-api-call';
+import { clearableProfileFields } from '$lib/persona/persona-schema';
 import type { AgentUser } from '../admin/admin-types';
 
 export type AgentIdentity = {
@@ -38,45 +38,29 @@ export function identityChangeOf({ schemaVersion: _schemaVersion, ...change }: A
 	return change;
 }
 
-export function fetchMyAgentDocument(): Promise<AgentUser> {
-	return readPersona<AgentUser>('user', 'person.persona.user');
+export type ProfileChange = Omit<AgentUser, 'schemaVersion'> & { clear?: string[] };
+
+export function profileChangeOf({ schemaVersion: _schemaVersion, ...given }: AgentUser): ProfileChange {
+	const present = new Set(Object.entries(given).filter(([, value]) => value !== undefined).map(([name]) => name));
+	const cleared = clearableProfileFields.filter((field) => !present.has(field));
+	return cleared.length > 0 ? { ...given, clear: cleared } : given;
 }
 
-export function updateMyAgentDocument(user: AgentUser): Promise<AgentUser> {
-	return writePersona<AgentUser>('user', 'person.persona.user.update', user);
+export async function fetchMyAgentDocument(): Promise<AgentUser> {
+	if (isSupabaseConfigured()) return invokeTool<AgentUser>('persona_profile_get', {});
+	const response = await fetch('/persona/api/user', { credentials: 'include' });
+	if (!response.ok) throw new Error(`persona user request returned ${response.status}`);
+	return (await response.json()) as AgentUser;
 }
 
-async function readPersona<T>(name: string, capability: string): Promise<T> {
-	if (isSupabaseConfigured()) {
-		const answer = await callCompanyApp({ capability });
-		if (answer.status >= 400) throw new Error(`persona ${name} request returned ${answer.status}`);
-		return answer.body as T;
-	}
-	const response = await fetch(`/persona/api/${name}`, { credentials: 'include' });
-	if (!response.ok) throw new Error(`persona ${name} request returned ${response.status}`);
-	return (await response.json()) as T;
-}
-
-async function writePersona<T>(name: string, capability: string, document: T): Promise<T> {
-	if (isSupabaseConfigured()) {
-		const answer = await callCompanyApp({ capability, body: document as Record<string, unknown> });
-		if (answer.status >= 400) throw new Error(personaErrorText(answer.body) ?? `persona ${name} save returned ${answer.status}`);
-		return answer.body as T;
-	}
-	const response = await fetch(`/persona/api/${name}`, {
+export async function updateMyAgentDocument(user: AgentUser): Promise<AgentUser> {
+	if (isSupabaseConfigured()) return invokeTool<AgentUser>('persona_profile_update', profileChangeOf(user));
+	const response = await fetch('/persona/api/user', {
 		method: 'POST',
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(document)
+		body: JSON.stringify(user)
 	});
-	if (!response.ok) throw new Error((await response.text()).trim() || `persona ${name} save returned ${response.status}`);
-	return (await response.json()) as T;
-}
-
-function personaErrorText(body: unknown): string | undefined {
-	if (typeof body === 'string' && body.trim()) return body.trim();
-	if (body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string') {
-		return (body as { error: string }).error;
-	}
-	return undefined;
+	if (!response.ok) throw new Error((await response.text()).trim() || `persona user save returned ${response.status}`);
+	return (await response.json()) as AgentUser;
 }
