@@ -36,7 +36,7 @@ const messages = {
 const inbox = [
 	{ reason: 'thread_reply', isUnread: true, message: { id: 'reply-1', conversationID: 'channel-1', parentID: 'root-1', authorExternalID: 'pk-park', body: '로그인 화면 고쳤어요', postedAt } },
 	{ reason: 'mention', isUnread: true, message: { id: 'mention-1', conversationID: 'channel-1', authorExternalID: 'pk-choi', body: '@이샘플 확인 부탁드려요', postedAt: '2026-10-06T01:30:00.000Z' } },
-	{ reason: 'mention', isUnread: false, message: { id: 'direct-1', conversationID: 'dm-1', authorExternalID: 'pk-park', body: '감사합니다', postedAt: '2026-10-05T01:00:00.000Z' } }
+	{ reason: 'direct', isUnread: false, message: { id: 'direct-1', conversationID: 'dm-1', authorExternalID: 'pk-park', body: '감사합니다', postedAt: '2026-10-05T01:00:00.000Z' } }
 ];
 
 class MessengerInboxFixture extends WorkspaceLoadingFixture {
@@ -519,4 +519,29 @@ test('marking everything read clears every unread mark at once and leaves nothin
 	await expect(panel.getByText('안 읽은 소식이 없어요')).toBeVisible();
 	await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')).toHaveCount(0);
 	expect(fixture.timesEverythingMarkedRead).toBe(1);
+});
+
+test('a muted conversation leaves both the inbox list and the inbox badge', async ({ page }) => {
+	const inboxBodies: Record<string, unknown>[] = [];
+	class MutedChannelInboxFixture extends MessengerInboxFixture {
+		tool(name: string, input: Record<string, unknown>): unknown {
+			if (name === 'notification_settings_get') {
+				return { categories: [], attendanceReach: 'everyone', taskReach: 'team', mutedConversationIDs: ['channel-1'] };
+			}
+			return super.tool(name, input);
+		}
+
+		host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+			if (capability === 'person.inbox.list') inboxBodies.push(body);
+			return super.host(capability, body);
+		}
+	}
+	await openMessenger(page, 1280, new MutedChannelInboxFixture());
+
+	const panel = inboxPanel(page);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*개인 메시지 · 박예시.*감사합니다/s]);
+	await expect(
+		page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')
+	).toHaveCount(0);
+	await expect.poll(() => inboxBodies).toContainEqual({ excludeConversationIDs: ['channel-1'] });
 });

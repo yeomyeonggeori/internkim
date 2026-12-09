@@ -355,7 +355,7 @@ export async function fetchPosts(channelID: string, before?: string): Promise<Me
 	return { posts: answer.messages.map(asPost), hasMoreBefore: answer.hasMoreBefore };
 }
 
-export type MessengerInboxReason = 'mention' | 'thread_reply';
+export type MessengerInboxReason = 'mention' | 'direct' | 'thread_reply' | 'channel';
 
 export type MessengerInboxItem = {
 	reason: MessengerInboxReason;
@@ -365,11 +365,18 @@ export type MessengerInboxItem = {
 
 export type MessengerInbox = { items: MessengerInboxItem[]; hasMoreBefore: boolean };
 
-export async function fetchInbox(until?: string): Promise<MessengerInbox> {
+export async function fetchInbox(
+	until?: string,
+	excludeConversationIDs?: ReadonlySet<string> | readonly string[]
+): Promise<MessengerInbox> {
+	const excluded = excludeConversationIDs ? [...new Set(excludeConversationIDs)].sort() : [];
+	const body: Record<string, unknown> = {};
+	if (until) body.until = until;
+	if (excluded.length > 0) body.excludeConversationIDs = excluded;
 	const answer = await ask<{
 		items: { reason: MessengerInboxReason; isUnread: boolean; message: PersonalMessageMatch }[];
 		hasMoreBefore?: boolean;
-	}>('person.inbox.list', until ? { until } : undefined);
+	}>('person.inbox.list', Object.keys(body).length > 0 ? body : undefined);
 	const items = answer.items.map((item) => ({
 		reason: item.reason,
 		isUnread: item.isUnread,

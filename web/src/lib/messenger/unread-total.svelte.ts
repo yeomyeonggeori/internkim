@@ -139,10 +139,11 @@ class MessengerUnread {
 	private async read(): Promise<void> {
 		try {
 			const scope = await messengerCacheScope();
-			const [conversations, inboxEntries, mutedIDs] = await Promise.all([
+			const mutedIDs = await this.readMutedOnce();
+			const activeMuted = mutedIDs ?? this.mutedIDs;
+			const [conversations, inboxEntries] = await Promise.all([
 				readConversations(),
-				isSupabaseConfigured() ? readInboxEntries() : this.inboxEntries,
-				this.readMutedOnce()
+				isSupabaseConfigured() ? readInboxEntries(activeMuted) : this.inboxEntries
 			]);
 			await requireCurrentMessengerScope(scope);
 			if (this.openMessengers > 0) return;
@@ -167,9 +168,9 @@ async function readConversations(): Promise<ChannelSummary[]> {
 	return fetchConversations();
 }
 
-async function readInboxEntries(): Promise<InboxEntry[]> {
+async function readInboxEntries(mutedIDs: ReadonlySet<string>): Promise<InboxEntry[]> {
 	const { bridgeInbox } = await import('./channel-over-bridge');
-	return (await bridgeInbox()).entries;
+	return (await bridgeInbox(undefined, mutedIDs)).entries;
 }
 
 async function readMutedIDs(): Promise<ReadonlySet<string>> {

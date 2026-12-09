@@ -376,8 +376,11 @@ export type InboxEntry = {
 
 export type BridgedInbox = { entries: InboxEntry[]; hasMoreBefore: boolean };
 
-export async function bridgeInbox(until?: string): Promise<BridgedInbox> {
-	const [people, inbox] = await Promise.all([fetchMessengerPeople(), fetchInbox(until)]);
+export async function bridgeInbox(
+	until?: string,
+	excludeConversationIDs?: ReadonlySet<string> | readonly string[]
+): Promise<BridgedInbox> {
+	const [people, inbox] = await Promise.all([fetchMessengerPeople(), fetchInbox(until, excludeConversationIDs)]);
 	void personPicture.rememberExternals(inbox.items.map((item) => externalIDOf(item.message.author, people)));
 	const entries = inbox.items.map(({ reason, isUnread, message }) => ({
 		id: message.id,
