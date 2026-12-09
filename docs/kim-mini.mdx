@@ -254,13 +254,16 @@ it succeeds or another box is made to serve.
 A company with a standby box lets its boxes do this by themselves. The service
 box holds a lease on the company, and the lease is its writes: while idle it
 rewrites one heartbeat object in the hosted service every two seconds, which
-the hosted service accepts only from the box that serves. A ready standby that
-holds the company key asks the record every two seconds whether it may take the
+the hosted service accepts only from the box that serves. A standby that holds
+the company key asks the record every two seconds whether it may take the
 company, and the record answers yes, in one transaction, once the service box's
-heartbeat has gone unwritten for ten seconds. It answers no while the company
-keeps no backup to take over from, so two standby boxes never both serve and
-nobody starts the company empty. A company with no box serving it, as after an
-administrator removed one, is taken by the first ready standby to ask.
+heartbeat has gone unwritten for ten seconds. A ready standby takes it from the
+share of the log it holds. One still seeding is let take it from the store only
+while no standby is ready, so a company never waits on seeding and never takes
+the slower way when a faster one is there. The record answers no while the
+company keeps no backup to take over from, so two standby boxes never both serve
+and nobody starts the company empty. A company with no box serving it, as after
+an administrator removed one, is taken the same way by the first standby to ask.
 
 The lease binds the service box from the moment the company has a standby
 box, ready or not. The record then raises the lease's transition, the service

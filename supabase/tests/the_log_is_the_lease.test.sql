@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 delete from public.company;
 
@@ -121,6 +121,32 @@ select is(
   (select role from public.box where public_key = 'holder'),
   'service',
   'and serves it'
+);
+
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'seeder', repeat('s', 43), null, false);
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'ready-one', repeat('r', 43), null, false);
+update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key in ('seeder', 'ready-one');
+update public.box
+  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 1, held_pieces = 0, share_kept_through = now()
+  where public_key = 'seeder';
+update public.box
+  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
+  where public_key = 'ready-one';
+select public.note_lease_seen_by_holder('holder', -1);
+select public.note_lease_seen_by_holder('holder', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'));
+update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000000f1';
+
+select results_eq(
+  $$select outcome from public.take_the_company_if_its_holder_stopped('seeder')$$,
+  $$values ('not_ready'::text)$$,
+  'a standby still seeding leaves the company to a standby that is ready'
+);
+
+delete from public.box where public_key = 'ready-one';
+select results_eq(
+  $$select outcome from public.take_the_company_if_its_holder_stopped('seeder')$$,
+  $$values ('taken'::text)$$,
+  'and takes it from the store once no standby is ready'
 );
 
 select * from finish();

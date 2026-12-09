@@ -134,6 +134,23 @@ $$;
 
 revoke all on function internal.company_has_a_standby(uuid) from public, anon, authenticated;
 
+create function internal.company_has_a_ready_standby(leased_company uuid)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select exists (
+    select 1 from internal.live_standbys(leased_company) as standby
+    where internal.box_is_ready(standby)
+  );
+$$;
+
+revoke all on function internal.company_has_a_ready_standby(uuid) from public, anon, authenticated;
+
+comment on function internal.company_has_a_ready_standby(uuid) is
+  'whether a standby could take the company from the share of the log it holds, which lets no other standby take it from the store instead';
+
 comment on function internal.company_has_a_standby(uuid) is
   'whether another box could ever take the company, which is when the holder''s lease is bounded. Readiness is not asked: a bound is only safe to rely on once the holder acknowledged it, and a holder that dies before a standby is ready can be taken over once that standby is ready only if its bound was acknowledged while it still ran';
 
@@ -223,7 +240,11 @@ begin
       return;
     end if;
   end if;
-  if not internal.box_is_ready(claimant) then
+  if not internal.box_is_ready(claimant)
+    and (
+      internal.company_has_a_ready_standby(claimant.company_id)
+      or not exists (select 1 from internal.live_standbys(claimant.company_id) as standby where standby.public_key = box_key)
+    ) then
     return query select 'not_ready'::text, leased.epoch;
     return;
   end if;
@@ -240,7 +261,7 @@ revoke all on function public.take_the_company_if_its_holder_stopped(text) from 
 grant execute on function public.take_the_company_if_its_holder_stopped(text) to service_role;
 
 comment on function public.take_the_company_if_its_holder_stopped(text) is
-  'a standby takes the company, in one transaction under the company''s lock, when the lease is bounded and acknowledged and the store has accepted no heartbeat from the holder under the current epoch for internal.company_lease_lapse(), or when no box holds the company, as after an administrator removed it. The standby must be ready and the company must keep a backup. Answers taken with the new epoch, or why not';
+  'a standby takes the company, in one transaction under the company''s lock, when the lease is bounded and acknowledged and the store has accepted no heartbeat from the holder under the current epoch for internal.company_lease_lapse(), or when no box holds the company, as after an administrator removed it. A ready standby takes it from the share of the log it holds; a live standby holding the company key that is still seeding takes it from the store, but only while no standby is ready. The company must keep a backup. Answers taken with the new epoch, or why not';
 
 create or replace function internal.role_after_seen(seen public.box)
 returns text
