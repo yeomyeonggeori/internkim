@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/durablefile"
@@ -100,6 +101,13 @@ func (daemon Daemon) catchUp(ctx context.Context, session Session, keyring Keyri
 	}
 	_, errorValue := daemon.takeOver(ctx, session, keyring)
 	return moveCheckInterval, errorValue
+}
+
+const stoodDownFileName = "stood-down"
+
+func (daemon Daemon) hasStoodDown() bool {
+	_, errorValue := os.Stat(daemon.statePath(stoodDownFileName))
+	return errorValue == nil
 }
 
 func (daemon Daemon) noteStoodDown(reason string) error {

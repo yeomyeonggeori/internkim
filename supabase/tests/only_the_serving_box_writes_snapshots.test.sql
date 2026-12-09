@@ -35,6 +35,8 @@ select throws_ok(
 );
 
 reset role;
+insert into public.company_lease (company_id, held_since) values ('7d000000-0000-0000-0000-0000000000c1', now() - interval '1 hour')
+  on conflict (company_id) do update set held_since = excluded.held_since;
 select public.make_box_serve('7d000000-0000-0000-0000-0000000000c1', 'standing-by');
 set local role authenticated;
 

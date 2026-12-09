@@ -52,8 +52,7 @@ func (session takeOverSession) keepFresh(ctx context.Context) {
 }
 
 func untilTheNextRenewal(renewed box.Session) time.Duration {
-	untilTheSessionRunsOut := max(time.Until(time.Unix(renewed.Session.ExpiresAt, 0))-box.SessionRenewalMargin, takeOverSessionRetryWait)
-	return min(untilTheSessionRunsOut, box.UntilTheTakeOverNeedsACheck(renewed))
+	return max(time.Until(time.Unix(renewed.Session.ExpiresAt, 0))-box.SessionRenewalMargin, takeOverSessionRetryWait)
 }
 
 func (session takeOverSession) fresh() (string, error) {
@@ -72,16 +71,6 @@ func (session takeOverSession) fresh() (string, error) {
 	}
 }
 
-func confirmingTheLeaseOf(ask func(context.Context) (box.Session, error), boxStatePath string) func(context.Context) (box.Session, error) {
-	return func(ctx context.Context) (box.Session, error) {
-		claim, errorValue := ask(ctx)
-		if errorValue != nil || claim.Role != box.RoleService {
-			return claim, errorValue
-		}
-		return claim, box.ConfirmTheLease(boxStatePath, time.Now())
-	}
-}
-
 func askingForThisBoxClaim() (func(context.Context) (box.Session, error), error) {
 	identity, errorValue := box.LoadIdentity(blueclaw.CompanyHostBoxStatePath)
 	if errorValue != nil {
@@ -93,7 +82,7 @@ func askingForThisBoxClaim() (func(context.Context) (box.Session, error), error)
 	}
 	client := box.Client{AppURL: appURL}
 	return func(ctx context.Context) (box.Session, error) {
-		session, isClaimed, errorValue := client.Session(ctx, identity, thisBoxRelease())
+		session, isClaimed, errorValue := client.Session(ctx, identity, thisBoxRelease(), nil)
 		if errorValue != nil {
 			return box.Session{}, errorValue
 		}

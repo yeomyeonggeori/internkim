@@ -55,13 +55,6 @@ export type BoxPlacement = z.infer<typeof boxPlacementSchema>;
 
 export const boxPlacementChangeSchema = boxPlacementSchema.extend({ publicKey: boxKeySchema }).strict();
 
-export const takeOverSchema = z.object({
-	isAutomatic: z.boolean(),
-	lapseSeconds: z.number().int()
-}).strict();
-
-export type TakeOver = z.infer<typeof takeOverSchema>;
-
 export const verifiedBoxSchema = z.object({
 	ticket: z.string(),
 	publicKey: boxKeySchema,
@@ -135,8 +128,7 @@ export const boxMoveSchema = z.object({
 	toBox: boxKeySchema,
 	askedAt: z.string(),
 	isToBoxListening: z.boolean(),
-	stoppedAt: z.string().nullable(),
-	fromBoxLapsesAt: z.string().nullable()
+	stoppedAt: z.string().nullable()
 }).strict();
 
 export type BoxMove = z.infer<typeof boxMoveSchema>;
@@ -162,7 +154,6 @@ export const companyBoxesSchema = z.object({
 	sealingKey: boxKeySchema.nullable(),
 	hasModelKey: z.boolean(),
 	newestBackupAt: z.string().nullable(),
-	takeOver: takeOverSchema,
 	creditsCanPayForModels: z.boolean(),
 	usesOwnModelKey: z.boolean(),
 	paidBy: z.enum(shownModelPayers),

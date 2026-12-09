@@ -36,8 +36,10 @@ type fakePlane struct {
 	ownKey           func() string
 	keepsBackups     bool
 	isAway           bool
-	takeOver         TakeOverPolicy
-	lapsesIn         *int
+	lease            *Lease
+	acknowledgments  []int64
+	leaseOutcome     string
+	leaseAsks        int
 	isHanging        bool
 	targetVersion    string
 	releases         int
@@ -87,7 +89,17 @@ func (plane *fakePlane) serve(t *testing.T) *httptest.Server {
 			plane.claimedWith = append(plane.claimedWith, body["connectionKey"])
 			plane.isClaimed = true
 			writer.Write([]byte(`{"companyID":"` + sampleCompanyID + `"}`))
+		case "/api/box/lease":
+			plane.leaseAsks++
+			json.NewEncoder(writer).Encode(LeaseClaim{Outcome: plane.leaseOutcome})
 		case "/api/box/session":
+			var asked struct {
+				AcknowledgedLeaseTransition *int64 `json:"acknowledgedLeaseTransition"`
+			}
+			json.NewDecoder(request.Body).Decode(&asked)
+			if asked.AcknowledgedLeaseTransition != nil {
+				plane.acknowledgments = append(plane.acknowledgments, *asked.AcknowledgedLeaseTransition)
+			}
 			if plane.isHanging {
 				io.Copy(io.Discard, request.Body)
 				<-request.Context().Done()
@@ -109,18 +121,17 @@ func (plane *fakePlane) serve(t *testing.T) *httptest.Server {
 					CentralPlane:  companyhost.CentralPlane{ProjectURL: "https://project.example.test", PublishableKey: "publishable"},
 					GatewayURL:    "wss://gateway.example.test",
 				},
-				Session:                HostSession{CompanyID: sampleCompanyID, AccessToken: plane.accessToken, ExpiresAt: time.Now().Add(time.Hour).Unix()},
-				Role:                   plane.sessionRole(),
-				SealingKey:             plane.sessionSealingKey(),
-				SealedCompanyKey:       plane.sealedCompanyKey,
-				SealedModelKey:         plane.sealedModelKey,
-				AwaitingCompanyKey:     plane.awaiting,
-				AwaitsAnAdministrator:  plane.awaitsAdmin,
-				KeepsBackups:           plane.keepsBackups,
-				TakeOver:               plane.takeOver,
-				ServiceLapsesInSeconds: plane.lapsesIn,
-				TargetVersion:          plane.targetVersion,
-				Move:                   plane.move,
+				Session:               HostSession{CompanyID: sampleCompanyID, AccessToken: plane.accessToken, ExpiresAt: time.Now().Add(time.Hour).Unix()},
+				Role:                  plane.sessionRole(),
+				SealingKey:            plane.sessionSealingKey(),
+				SealedCompanyKey:      plane.sealedCompanyKey,
+				SealedModelKey:        plane.sealedModelKey,
+				AwaitingCompanyKey:    plane.awaiting,
+				AwaitsAnAdministrator: plane.awaitsAdmin,
+				KeepsBackups:          plane.keepsBackups,
+				Lease:                 plane.lease,
+				TargetVersion:         plane.targetVersion,
+				Move:                  plane.move,
 			}})
 		case "/api/box/move":
 			var position LogPosition

@@ -22,7 +22,6 @@ import {
 	type BoxShareReport,
 	type BoxPlacement,
 	type BoxRole,
-	type TakeOver,
 	type CompanyBoxes,
 	type ConnectedBox,
 	type EmptyBox,
@@ -438,14 +437,12 @@ export async function companyBoxesOf(client: SupabaseClient, companyID: string):
 		boxReadinessOf(client, companyID)
 	]);
 	const payer = await modelPayerOf(client, companyID, keyring);
-	const takeOver = await takeOverOf(client, companyID);
 	return {
 		boxes: boxes.map((box) => connectedBoxOf(box, keyring, readiness.get(box.publicKey))),
-		move: await moveOfCompany(client, companyID, boxes, takeOver),
+		move: await moveOfCompany(client, companyID, boxes),
 		sealingKey: keyring?.sealingKey ?? null,
 		hasModelKey: Boolean(keyring?.sealedModelKey),
 		newestBackupAt: keyring ? await newestKeptBackupAt(client, companyID, keyring.sealingKey) : null,
-		takeOver,
 		...payer
 	};
 }
@@ -560,18 +557,16 @@ async function moveRecordOf(client: SupabaseClient, companyID: string): Promise<
 	return data ? moveRecordSchema.parse(data) : null;
 }
 
-async function moveOfCompany(client: SupabaseClient, companyID: string, boxes: BoxRow[], takeOver: TakeOver): Promise<BoxMove | null> {
+async function moveOfCompany(client: SupabaseClient, companyID: string, boxes: BoxRow[]): Promise<BoxMove | null> {
 	const move = await moveRecordOf(client, companyID);
 	if (!move) return null;
-	const lastSeenAt = boxes.find((box) => box.publicKey === move.from_box)?.lastSeenAt ?? null;
 	const target = boxes.find((box) => box.publicKey === move.to_box) ?? null;
 	return {
 		fromBox: move.from_box,
 		toBox: move.to_box,
 		askedAt: move.asked_at,
 		isToBoxListening: hasCheckedInSinceAsked(target, move),
-		stoppedAt: move.stopped_at,
-		fromBoxLapsesAt: lastSeenAt ? new Date(Date.parse(lastSeenAt) + takeOver.lapseSeconds * 1000).toISOString() : null
+		stoppedAt: move.stopped_at
 	};
 }
 
@@ -773,9 +768,8 @@ export type BoxSession = {
 	boxesAwaitingCompanyKey: BoxAwaitingByBothKeys[];
 	awaitsAnAdministrator: boolean;
 	keepsBackups: boolean;
-	takeOver: TakeOver;
+	lease: CompanyLease | null;
 	move: MoveForBox | null;
-	serviceLapsesInSeconds: number | null;
 	targetVersion: string | null;
 	restartsToFollowTheModelPayer: boolean;
 };
@@ -785,7 +779,8 @@ export async function boxSessionFor(
 	publicKey: string,
 	environment: Environment,
 	appURL: string,
-	packageVersion: string | null = null
+	packageVersion: string | null = null,
+	acknowledgedLeaseTransition: number | null = null
 ): Promise<BoxSession | null> {
 	const client = controlPlane(credentials);
 	const box = await boxOfPublicKey(client, publicKey);
@@ -808,9 +803,8 @@ export async function boxSessionFor(
 		boxesAwaitingCompanyKey: boxesAwaitingByBothKeys(awaitingBoxes),
 		awaitsAnAdministrator: !holdsKey && (await awaitsAnAdministrator(client, box.companyID, keyring)),
 		keepsBackups: await companyKeepsABackup(client, box.companyID),
-		takeOver: await takeOverOf(client, box.companyID),
+		lease: role === 'service' ? await noteLeaseSeenByHolder(client, box, acknowledgedLeaseTransition) : null,
 		move,
-		serviceLapsesInSeconds: role === 'standby' ? await secondsUntilTheServiceBoxLapses(client, box.companyID) : null,
 		targetVersion: role === 'standby' ? targetAStandbyTakes(await targetVersionOf(client, box.companyID), packageVersion) : null,
 		restartsToFollowTheModelPayer: role === 'service' && (await payerChangeWaitsOn(client, box))
 	};
@@ -866,32 +860,33 @@ async function noteBoxSeen(client: SupabaseClient, box: BoxRow, packageVersion: 
 	return boxRoleSchema.parse(data);
 }
 
-const takeOverRecordSchema = z.object({ is_automatic: z.boolean(), lapse_seconds: z.number().int() });
+export type CompanyLease = { epoch: number; transition: number; isBounded: boolean };
 
-export async function takeOverOf(client: SupabaseClient, companyID: string): Promise<TakeOver> {
-	const { data, error } = await client.rpc('take_over_of', { taken_company: companyID }).single();
-	if (error) throw new Error(`take-over of ${companyID}: ${error.message}`);
-	const record = takeOverRecordSchema.parse(data);
-	return { isAutomatic: record.is_automatic, lapseSeconds: record.lapse_seconds };
+const companyLeaseRecordSchema = z.object({ epoch: z.number().int().positive(), transition: z.number().int().nonnegative(), is_bounded: z.boolean() });
+
+async function noteLeaseSeenByHolder(client: SupabaseClient, box: BoxRow, acknowledged: number | null): Promise<CompanyLease | null> {
+	const { data, error } = await client.rpc('note_lease_seen_by_holder', { box_key: box.publicKey, acknowledged: acknowledged ?? -1 }).maybeSingle();
+	if (error) throw new Error(`the lease box ${box.publicKey} holds: ${error.message}`);
+	if (!data) return null;
+	const lease = companyLeaseRecordSchema.parse(data);
+	return { epoch: lease.epoch, transition: lease.transition, isBounded: lease.is_bounded };
 }
 
-async function secondsUntilTheServiceBoxLapses(client: SupabaseClient, companyID: string): Promise<number | null> {
-	const { data, error } = await client.rpc('seconds_until_the_service_box_lapses', { lapsing_company: companyID });
-	if (error) throw new Error(`when the service box of ${companyID} lapses: ${error.message}`);
-	return z.number().int().nullable().parse(data);
+export const leaseClaimOutcomes = ['taken', 'not_a_standby', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
+
+export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null };
+
+const leaseClaimRecordSchema = z.object({ outcome: z.enum(leaseClaimOutcomes), epoch: z.number().int().positive().nullable() });
+
+export async function takeTheCompanyIfItsHolderStopped(credentials: SigningCredentials, publicKey: string): Promise<LeaseClaim> {
+	const { data, error } = await controlPlane(credentials).rpc('take_the_company_if_its_holder_stopped', { box_key: publicKey }).single();
+	if (error) throw new Error(`box ${publicKey} asking for the company: ${error.message}`);
+	return leaseClaimRecordSchema.parse(data);
 }
 
 const checkViolation = '23514';
 
 const insufficientPrivilege = '42501';
-
-export async function keepTakeOver(client: SupabaseClient, companyID: string, takeOver: TakeOver): Promise<void> {
-	const { error } = await client
-		.from('box_take_over')
-		.upsert({ company_id: companyID, is_automatic: takeOver.isAutomatic, lapse_seconds: takeOver.lapseSeconds });
-	if (error?.code === checkViolation) throw new BoxRefused(`the record refused this lapse: ${error.message}`, 400);
-	if (error) throw new Error(`take-over of ${companyID}: ${error.message}`);
-}
 
 export async function placeBox(client: SupabaseClient, companyID: string, publicKey: string, placement: BoxPlacement): Promise<boolean> {
 	const { data, error } = await client

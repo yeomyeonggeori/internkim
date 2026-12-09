@@ -68,8 +68,8 @@ a box can be made to serve as soon as the log has one.
 ## Placement
 
 A piece belongs to the standby whose public key, hashed with the piece's path,
-scores highest among the standbys that hold the company key and were seen
-within the take-over lapse. The answer to a box's share report carries that
+scores highest among the standbys that hold the company key and checked in
+within three minutes. The answer to a box's share report carries that
 list, and every box computes its share from it and the listing of the store. No table assigns
 pieces, and a box that joins or leaves moves only the pieces it wins. One
 standby holds the whole log. Four hold a quarter each.
@@ -106,7 +106,7 @@ content included, which a WAL position and a file entry cannot.
 `internal.box_is_ready` reads it. A standby is ready once the log holds a base
 backup, it ranked against the list as it stands, holds its share through the newest piece the store keeps,
 and holds no piece of another standby's share. The service box is ready while
-it holds the company key and is seen within the lapse. The setup page and
+it holds the company key and checked in within three minutes. The setup page and
 `GET /api/company/box` show that and each standby's share. A box deciding
 whether to drop a piece that left its share reads the same report. Fetching
 does without it, so a stale report costs one request to the store.

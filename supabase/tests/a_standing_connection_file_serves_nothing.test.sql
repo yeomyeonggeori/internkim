@@ -21,17 +21,16 @@ select is(
   'a second box stands by beside it'
 );
 
-insert into public.box_take_over (company_id, is_automatic, lapse_seconds)
-values ('7d000000-0000-0000-0000-0000000000c1', true, 300);
 insert into storage.objects (bucket_id, name)
 values ('box_backup', '7d000000-0000-0000-0000-0000000000c1/snapshots/internkim-snapshot-20261031T000000Z/manifest.json');
 update public.box set sealed_company_key = '{"sealed":"sample"}'::jsonb, last_seen_at = now() where public_key = 'kim-mini-two';
-update public.box set last_seen_at = now() - interval '1 hour' where public_key = 'kim-mini';
+insert into public.company_lease (company_id, held_since) values ('7d000000-0000-0000-0000-0000000000c1', now() - interval '1 hour')
+  on conflict (company_id) do update set held_since = excluded.held_since;
 
 select is(
-  public.note_box_seen('kim-mini-two', null),
-  'service',
-  'the standby takes the company over from a lapsed box, though the connection file still stands'
+  public.make_box_serve('7d000000-0000-0000-0000-0000000000c1', 'kim-mini-two'),
+  'serving',
+  'the standby takes the company over from a box whose heartbeat went unwritten, though the connection file still stands'
 );
 select is(
   public.make_box_serve('7d000000-0000-0000-0000-0000000000c1', 'kim-mini'),

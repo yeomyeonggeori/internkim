@@ -7,7 +7,7 @@ import (
 
 func servingBoxAskedToMove(t *testing.T) (*fakePlane, Daemon, *serviceSwitches, *[]Session) {
 	t.Helper()
-	plane := &fakePlane{isClaimed: true, accessToken: "service.session.token", keepsBackups: true, takeOver: TakeOverPolicy{IsAutomatic: true, LapseSeconds: 90}, moveOutcome: MoveStopped}
+	plane := &fakePlane{isClaimed: true, accessToken: "service.session.token", keepsBackups: true, moveOutcome: MoveStopped}
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
@@ -76,7 +76,7 @@ func TestAMoveCalledOffStartsTheServicesItStopped(t *testing.T) {
 }
 
 func TestABoxAMoveIsAskedToTakesOverOnlyOnceTheOldBoxHasStopped(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", role: RoleStandby, keepsBackups: true, takeOver: TakeOverPolicy{IsAutomatic: true, LapseSeconds: 90}}
+	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", role: RoleStandby, keepsBackups: true}
 	daemon, places := daemonFor(t, plane, &installs{})
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
 	plane.move = &Move{FromBox: freshTestIdentity(t).PublicKey(), ToBox: identityOf(t, places).PublicKey()}

@@ -18,7 +18,7 @@ type ReleaseOrder struct {
 }
 
 func (order ReleaseOrder) StandbyBoxesTakeItFirst(ctx context.Context, targetVersion string) error {
-	session, isKnown, errorValue := order.Client.Session(ctx, order.Identity, order.PackageVersion)
+	session, isKnown, errorValue := order.Client.Session(ctx, order.Identity, order.PackageVersion, nil)
 	if errorValue != nil {
 		return fmt.Errorf("asking whether this box serves its company before it takes %s: %w", targetVersion, errorValue)
 	}

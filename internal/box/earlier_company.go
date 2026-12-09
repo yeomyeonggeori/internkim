@@ -93,7 +93,6 @@ func (daemon Daemon) forgetTheEarlierCompanyHere() error {
 	daemon.forgetTheQueueAddress()
 	return errors.Join(
 		ForgetInstalledCompany(daemon.Places.StateDirectoryPath),
-		daemon.forgetServiceLease(),
 		removeIfPresent(daemon.statePath(modelKeyAwaitingRestartFileName)),
 		removeIfPresent(daemon.statePath(modelKeyFromCompanyFileName)),
 		removeIfPresent(daemon.statePath(TakeOverRetryFileName)),

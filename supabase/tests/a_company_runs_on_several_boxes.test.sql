@@ -93,6 +93,8 @@ select is(
 
 insert into storage.objects (bucket_id, name)
 values ('box_backup', '7e000000-0000-0000-0000-0000000000c1/snapshots/internkim-snapshot-20261020T000000Z.json');
+insert into public.company_lease (company_id, held_since) values ('7e000000-0000-0000-0000-0000000000c1', now() - interval '1 hour')
+  on conflict (company_id) do update set held_since = excluded.held_since;
 
 select is(
   public.make_box_serve('7e000000-0000-0000-0000-0000000000c1', 'box-five'),
@@ -110,6 +112,8 @@ select is(
   'not_its_box',
   'another company''s box is never made this company''s service box'
 );
+insert into public.company_lease (company_id, held_since) values ('7e000000-0000-0000-0000-0000000000c1', now() - interval '1 hour')
+  on conflict (company_id) do update set held_since = excluded.held_since;
 select public.make_box_serve('7e000000-0000-0000-0000-0000000000c1', 'box-four');
 
 set local role authenticated;

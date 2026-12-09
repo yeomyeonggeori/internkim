@@ -9,7 +9,6 @@ import {
 	type CompanyBoxes,
 	type ConnectedBox,
 	type EmptyBox,
-	type TakeOver,
 	type VerifiedBoxAnswer
 } from '$lib/company/box';
 import { hostConfigurationSchema, hostSetupStatusSchema, type HostConfiguration } from '$lib/company/host-setup';
@@ -75,10 +74,6 @@ export async function makeBoxServe(box: ConnectedBox): Promise<CompanyBoxes> {
 
 export async function placeBox(box: ConnectedBox, placement: BoxPlacement): Promise<CompanyBoxes> {
 	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'PUT', { publicKey: box.publicKey, ...placement }));
-}
-
-export async function keepTakeOver(takeOver: TakeOver): Promise<CompanyBoxes> {
-	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box/take-over', 'PUT', takeOver));
 }
 
 export async function giveModelKey(companyID: string, sealingKey: string, modelKey: string): Promise<CompanyBoxes> {
