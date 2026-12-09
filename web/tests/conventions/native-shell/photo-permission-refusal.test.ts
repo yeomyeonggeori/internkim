@@ -17,7 +17,7 @@ describe('a refused photo permission reaches the page as a reason it reads', () 
 	});
 
 	test('the Kotlin plugin rejects with the code the Rust plugin reads', () => {
-		const kotlin = readFileSync('../.dependency/internkim-app/src-tauri/gen/android/app/src/main/java/app/intern/kim/MediaSavePlugin.kt', 'utf8');
+		const kotlin = readFileSync('../.dependency/internkim-app/src-tauri/gen/android/app/src/main/java/ai/intern/kim/MediaSavePlugin.kt', 'utf8');
 		expect(kotlin).toContain(`private const val PHOTO_PERMISSION_REFUSED = "${rustRejectionCode()}"`);
 	});
 
