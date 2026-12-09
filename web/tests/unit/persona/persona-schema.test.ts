@@ -15,14 +15,22 @@ function documentFieldNamesOf(document: { properties: Record<string, unknown> })
 
 describe('the persona tool schemas', () => {
 	test('change exactly the fields admind’s documents carry', () => {
-		expect(fieldNamesOf(personaProfileChangeSchema)).toEqual(documentFieldNamesOf(userSchemaDocument));
-		expect(fieldNamesOf(personaIdentityChangeSchema)).toEqual(documentFieldNamesOf(identitySchemaDocument));
+		expect(fieldNamesOf(personaProfileChangeSchema)).toEqual([...documentFieldNamesOf(userSchemaDocument), 'clear'].sort());
+		expect(fieldNamesOf(personaIdentityChangeSchema)).toEqual([...documentFieldNamesOf(identitySchemaDocument), 'clear'].sort());
 	});
 
 	test('take one nested field alone and refuse a field the document does not name', () => {
 		expect(personaProfileChangeSchema.safeParse({ morningBriefing: { enabled: false } }).success).toBe(true);
 		expect(personaProfileChangeSchema.safeParse({ personID: 'somebody-else' }).success).toBe(false);
 		expect(personaProfileChangeSchema.safeParse({ schemaVersion: 1 }).success).toBe(false);
+	});
+
+	test('clear names only fields the document may go without', () => {
+		expect(personaProfileChangeSchema.safeParse({ clear: ['about', 'preferences'] }).success).toBe(true);
+		expect(personaIdentityChangeSchema.safeParse({ clear: ['introduction'] }).success).toBe(true);
+		expect(personaIdentityChangeSchema.safeParse({ clear: ['names'] }).success).toBe(false);
+		expect(personaProfileChangeSchema.safeParse({ clear: ['schemaVersion'] }).success).toBe(false);
+		expect(personaProfileChangeSchema.safeParse({ clear: ['personID'] }).success).toBe(false);
 	});
 
 	test('answer the document admind keeps', () => {

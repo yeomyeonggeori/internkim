@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -74,7 +75,10 @@ func (service Service) invokePersonaPrinciplesUpdateTool(ctx context.Context, re
 	if errorValue != nil || refusal != nil {
 		return personaLearningOutcome(refusal, errorValue)
 	}
-	patch, errorValue := json.Marshal(changes)
+	patch, errorValue := mergePatchOf(changes)
+	if refused, isRefused := errors.AsType[personaChangeRefused](errorValue); isRefused {
+		return personaLearningRefusal(request, http.StatusBadRequest, refused.reason), nil
+	}
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}

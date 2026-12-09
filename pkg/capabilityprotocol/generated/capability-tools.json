@@ -43608,6 +43608,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "clear": {
+            "description": "Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.",
+            "items": {
+              "enum": [
+                "handle",
+                "role",
+                "introduction"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "handle": {
             "description": "The machine handle people mention the agent by, on a messenger that has handles.",
             "pattern": "^[a-z0-9][a-z0-9_.-]{0,31}$",
@@ -43641,6 +43653,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "clear": {
+            "description": "Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.",
+            "items": {
+              "enum": [
+                "handle",
+                "role",
+                "introduction"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "handle": {
             "description": "The machine handle people mention the agent by, on a messenger that has handles.",
             "pattern": "^[a-z0-9][a-z0-9_.-]{0,31}$",
@@ -44074,6 +44098,22 @@
             "maxLength": 64,
             "type": "string"
           },
+          "clear": {
+            "description": "Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.",
+            "items": {
+              "enum": [
+                "callMe",
+                "about",
+                "preferences",
+                "tone",
+                "language",
+                "morningBriefing",
+                "weeklyReport"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "additionalProperties": false,
             "properties": {
@@ -44180,6 +44220,22 @@
             "description": "What the person wants to be called.",
             "maxLength": 64,
             "type": "string"
+          },
+          "clear": {
+            "description": "Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.",
+            "items": {
+              "enum": [
+                "callMe",
+                "about",
+                "preferences",
+                "tone",
+                "language",
+                "morningBriefing",
+                "weeklyReport"
+              ],
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "additionalProperties": false,
@@ -44856,6 +44912,20 @@
             "maxItems": 8,
             "type": "array"
           },
+          "clear": {
+            "description": "Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.",
+            "items": {
+              "enum": [
+                "values",
+                "boundaries",
+                "workingStyle",
+                "tone",
+                "language"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "additionalProperties": false,
             "properties": {
@@ -44937,6 +45007,20 @@
               "type": "string"
             },
             "maxItems": 8,
+            "type": "array"
+          },
+          "clear": {
+            "description": "Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.",
+            "items": {
+              "enum": [
+                "values",
+                "boundaries",
+                "workingStyle",
+                "tone",
+                "language"
+              ],
+              "type": "string"
+            },
             "type": "array"
           },
           "language": {

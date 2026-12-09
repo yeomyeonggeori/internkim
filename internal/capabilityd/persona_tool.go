@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,7 +15,16 @@ import (
 const (
 	personaIdentityAdmindPath = "/persona/api/identity"
 	personaProfileAdmindPath  = "/persona/api/user"
+	clearedFieldsName         = "clear"
 )
+
+type personaChangeRefused struct {
+	reason string
+}
+
+func (refused personaChangeRefused) Error() string {
+	return refused.reason
+}
 
 var personaAdmindPathByToolName = map[string]string{
 	"persona_identity_get":    personaIdentityAdmindPath,
@@ -36,6 +46,17 @@ func (service Service) invokePersonaGetTool(ctx context.Context, request capabil
 }
 
 func (service Service) invokePersonaUpdateTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	var change map[string]json.RawMessage
+	if errorValue := json.Unmarshal(request.Input, &change); errorValue != nil {
+		return personaLearningRefusal(request, http.StatusBadRequest, "the persona update input is not a JSON object"), nil
+	}
+	patch, errorValue := mergePatchOf(change)
+	if refused, isRefused := errors.AsType[personaChangeRefused](errorValue); isRefused {
+		return personaLearningRefusal(request, http.StatusBadRequest, refused.reason), nil
+	}
+	if errorValue != nil {
+		return capabilities.ToolInvokeResponse{}, errorValue
+	}
 	path := personaAdmindPath(request)
 	current, refusal, errorValue := service.readPersonaDocument(ctx, request, path)
 	if errorValue != nil {
@@ -44,7 +65,7 @@ func (service Service) invokePersonaUpdateTool(ctx context.Context, request capa
 	if refusal != nil {
 		return *refusal, nil
 	}
-	updated, errorValue := mergedPersonaDocument(current, request.Input)
+	updated, errorValue := mergedPersonaDocument(current, patch)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
@@ -70,6 +91,38 @@ func (service Service) readPersonaDocument(ctx context.Context, request capabili
 		return nil, &refusal, nil
 	}
 	return document, nil, nil
+}
+
+func mergePatchOf(change map[string]json.RawMessage) (json.RawMessage, error) {
+	cleared, errorValue := clearedFieldsOf(change)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	patch := make(map[string]json.RawMessage, len(change)+len(cleared))
+	for name, value := range change {
+		if name != clearedFieldsName {
+			patch[name] = value
+		}
+	}
+	for _, name := range cleared {
+		if _, isGiven := patch[name]; isGiven {
+			return nil, personaChangeRefused{reason: fmt.Sprintf("%s is both given a value and named in clear; send it in only one of them", name)}
+		}
+		patch[name] = json.RawMessage("null")
+	}
+	return json.Marshal(patch)
+}
+
+func clearedFieldsOf(change map[string]json.RawMessage) ([]string, error) {
+	listed, isListed := change[clearedFieldsName]
+	if !isListed {
+		return nil, nil
+	}
+	var cleared []string
+	if errorValue := json.Unmarshal(listed, &cleared); errorValue != nil {
+		return nil, personaChangeRefused{reason: "clear is a list of field names"}
+	}
+	return cleared, nil
 }
 
 func mergedPersonaDocument(current json.RawMessage, patch json.RawMessage) ([]byte, error) {
