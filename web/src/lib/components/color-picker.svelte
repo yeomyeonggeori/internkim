@@ -148,7 +148,7 @@
 				{@render swatchTrigger(props)}
 			{/snippet}
 		</Drawer.Trigger>
-		<Drawer.Content class="pb-[max(1rem,env(safe-area-inset-bottom))]">
+		<Drawer.Content class="pb-[max(1rem,var(--app-safe-bottom))]">
 			<Drawer.Header class="items-start">
 				<Drawer.Title class="sr-only">{label}</Drawer.Title>
 				<span class="ring-border size-14 rounded-md ring-1" style={`background: ${selectedColor}`}></span>

@@ -16,7 +16,7 @@
 {#if isOutdated}
 	<div
 		role="status"
-		class="flex shrink-0 items-center gap-2.5 border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-sm text-warning-subtle-foreground max-sm:pt-[calc(env(safe-area-inset-top)+0.375rem)]"
+		class="flex shrink-0 items-center gap-2.5 border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-sm text-warning-subtle-foreground max-sm:pt-[calc(var(--app-safe-top)+0.375rem)]"
 	>
 		<TriangleAlertIcon class="size-4 shrink-0" aria-hidden="true" />
 		<p class="min-w-0 flex-1 break-keep">

@@ -132,7 +132,7 @@
 		</Card.Content>
 	</Card.Root>
 {:else}
-	<Card.Root class="min-w-0 max-md:mb-[calc(5rem+env(safe-area-inset-bottom))]">
+	<Card.Root class="min-w-0 max-md:mb-[calc(5rem+var(--app-safe-bottom))]">
 		<Card.Content class="px-0">
 			<div class="divide-y md:hidden">
 				{#each inboundMessages as inboundMessage (inboundMessage.messageID)}

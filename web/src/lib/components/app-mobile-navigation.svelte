@@ -151,7 +151,7 @@
 <Sheet.Root bind:open={isMoreSheetOpen}>
 	<Sheet.Content
 		side="right"
-		class="w-[min(20rem,calc(100vw-1.5rem))] gap-0 bg-sidebar p-0 pt-[env(safe-area-inset-top)] text-sidebar-foreground"
+		class="w-[min(20rem,calc(100vw-1.5rem))] gap-0 bg-sidebar p-0 pt-[var(--app-safe-top)] text-sidebar-foreground"
 		overlayProps={{ class: 'bg-black/40 backdrop-blur-none' }}
 		showCloseButton={false}
 	>
@@ -159,7 +159,7 @@
 			<Sheet.Title>{text.more}</Sheet.Title>
 			<Sheet.Description>{text.moreDescription}</Sheet.Description>
 		</Sheet.Header>
-		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 pb-[calc(var(--app-safe-bottom)+0.75rem)]">
 			{#if onSearch}
 				<Button variant="outline" class="justify-start" onclick={() => void searchFromMobile()}>
 					<SearchIcon data-icon="inline-start" />{shellText.search}
@@ -187,7 +187,7 @@
 
 <nav
 	data-app-chrome
-	class="internkim-app-mobile-navigation grid grid-cols-5 border-t border-sidebar-border bg-background sm:hidden"
+	class="internkim-app-mobile-navigation grid grid-cols-5 border-t border-sidebar-border bg-background/80 backdrop-blur-md sm:hidden"
 	aria-label={text.apps}
 >
 	{#each primaryItems as item (item.href)}

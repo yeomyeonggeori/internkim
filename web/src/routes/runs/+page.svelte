@@ -533,7 +533,7 @@
 				</div>
 			</Card.Content>
 		</Card.Root>
-		<div class="max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]">
+		<div class="max-md:pb-[calc(5rem+var(--app-safe-bottom))]">
 			<ListPaginationFooter
  onPageChange={(page) => void loadTaskRuns(page)}
  disabled={isLoading}

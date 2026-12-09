@@ -321,7 +321,7 @@
 					{/if}
 				</div>
 			</Sheet.Header>
-			<div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+			<div class="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-[calc(1.25rem+var(--app-safe-bottom))]">
 				<TaskDetailView task={taskDraft} {text} {businessColor} {taskTypeColor} {memberEmail} {canEditTask} {parentTask} onOpenTask={openRelatedTask}>
 					{#snippet body()}
 						<TaskDetailNote note={taskDraft?.note} label={text.note} emptyLabel={text.noteEmpty} createdOn={text.createdOn} {createdMoment} />

@@ -34,7 +34,7 @@
 	}
 </script>
 
-<div class={cn(taskRoadmapColumnsClass, 'sticky top-0 z-20 overflow-x-clip border-b bg-background max-sm:top-[env(safe-area-inset-top)]')}>
+<div class={cn(taskRoadmapColumnsClass, 'sticky top-0 z-20 overflow-x-clip border-b bg-background max-sm:top-[var(--app-safe-top)]')}>
 	<div class="flex items-center border-r px-3 text-xs font-medium text-muted-foreground @max-[639px]/task:hidden">{text.taskColumn}</div>
 	<div class="grid place-items-center">
 		<TooltipIconButton label={text.previousWeek} variant="secondary" size="icon" disabled={!canMoveBack} onclick={() => moveWeek(-1)} data-roadmap-move="previous">

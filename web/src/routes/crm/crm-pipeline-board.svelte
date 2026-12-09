@@ -55,7 +55,7 @@
 	}
 </script>
 
-<div class="sticky top-0 -mx-4 min-w-0 bg-background max-sm:top-[env(safe-area-inset-top)] sm:-mx-6 lg:-mx-8">
+<div class="sticky top-0 -mx-4 min-w-0 bg-background max-sm:top-[var(--app-safe-top)] sm:-mx-6 lg:-mx-8">
 	<div
 		class={boardScrollClass}
 		data-crm-pipeline-board-scroll
