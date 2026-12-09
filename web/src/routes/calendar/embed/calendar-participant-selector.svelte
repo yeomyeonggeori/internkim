@@ -23,6 +23,7 @@
 		summaryTemplate: string;
 		onChange?: (participants: CalendarParticipant[]) => void;
 		disabled?: boolean;
+		class?: string;
 	};
 
 	let {
@@ -33,7 +34,8 @@
 		emptyText,
 		summaryTemplate,
 		onChange,
-		disabled = false
+		disabled = false,
+		class: className
 	}: Props = $props();
 
 	let isPickerOpen = $state(false);
@@ -71,7 +73,7 @@
 				aria-expanded={isPickerOpen}
 				aria-label={label}
 				disabled={!canAddParticipants}
-				class="h-8 w-full justify-between px-2 text-sm font-normal"
+				class={cn('h-8 w-full justify-between px-2 text-sm font-normal', className)}
 			>
 				<span class="flex min-w-0 items-center gap-1.5">
 					{#if participants.length > 0}

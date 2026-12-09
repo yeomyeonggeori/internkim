@@ -20,7 +20,7 @@ export function installCalendarDraftPopoverDismiss(options: CalendarDraftPopover
 	const handlePointerDown = (event: PointerEvent): void => {
 		const popover = options.getDraftPopover();
 		if (!popover || !(event.target instanceof Element)) return;
-		if (event.target.closest('[data-slot="popover-content"]')) return;
+		if (isDraftPopoverElement(event.target)) return;
 		const isInsideCalendarStage = options.stageElement.contains(event.target);
 		const isCalendarEvent = Boolean(event.target.closest('[data-calendar-event-id]'));
 		dismissPopover(popover);
@@ -35,7 +35,7 @@ export function installCalendarDraftPopoverDismiss(options: CalendarDraftPopover
 	const handleClick = (event: MouseEvent): void => {
 		if (!shouldSuppressNextClick) return;
 		shouldSuppressNextClick = false;
-		if (event.target instanceof Element && event.target.closest('[data-slot="popover-content"]')) return;
+		if (event.target instanceof Element && isDraftPopoverElement(event.target)) return;
 		event.preventDefault();
 		event.stopPropagation();
 		event.stopImmediatePropagation();
@@ -68,8 +68,14 @@ export function installCalendarDraftPopoverDismiss(options: CalendarDraftPopover
 	};
 }
 
+function isDraftPopoverElement(element: Element): boolean {
+	return Boolean(
+		element.closest('[data-slot="popover-content"], [data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="select-content"]')
+	);
+}
+
 function isDraftPopoverTarget(target: EventTarget | null): boolean {
-	if (target instanceof Element) return Boolean(target.closest('[data-slot="popover-content"]'));
-	if (target instanceof Text) return Boolean(target.parentElement?.closest('[data-slot="popover-content"]'));
+	if (target instanceof Element) return isDraftPopoverElement(target);
+	if (target instanceof Text) return Boolean(target.parentElement && isDraftPopoverElement(target.parentElement));
 	return false;
 }

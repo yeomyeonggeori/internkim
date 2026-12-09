@@ -12,7 +12,7 @@ export function installCalendarKeyboardSave(context: CalendarKeyboardSaveContext
 		if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
 		if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
 		if (!context.getDraftPopover()) return;
-		if (document.activeElement?.closest('[data-slot="popover-content"]')) return;
+		if (document.activeElement?.closest('[data-slot="popover-content"], [data-slot="sheet-content"]')) return;
 		event.preventDefault();
 		void context.saveDraftPopover();
 	};

@@ -59,7 +59,8 @@ export function anchorFromElement(element: EventTarget | Element | null): DraftP
 		leftClientX: rectangle.left,
 		topClientY: rectangle.top,
 		bottomClientY: rectangle.top + titleHeight,
-		preferredSide: preferredPopoverSideFromElement(element)
+		preferredSide: preferredPopoverSideFromElement(element),
+		preferredAlign: preferredPopoverAlignFromElement(element)
 	};
 }
 
@@ -68,7 +69,13 @@ function isEventBlockAnchor(anchor: DraftPopoverAnchor | null): boolean {
 }
 
 function preferredPopoverSideFromElement(element: Element): DraftPopoverAnchor['preferredSide'] {
+	if (element.classList.contains('internkim-app-floating-action') || element.closest('.internkim-app-floating-action')) return 'top';
 	if (element.classList.contains('df-right-panel-event-card') || element.closest('.df-right-panel-events')) return 'left';
+	return undefined;
+}
+
+function preferredPopoverAlignFromElement(element: Element): DraftPopoverAnchor['preferredAlign'] {
+	if (element.classList.contains('internkim-app-floating-action') || element.closest('.internkim-app-floating-action')) return 'end';
 	return undefined;
 }
 

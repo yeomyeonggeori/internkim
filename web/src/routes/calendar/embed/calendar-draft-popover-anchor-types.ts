@@ -9,5 +9,6 @@ export type DraftPopoverAnchor = {
 	titleEndClientX?: number;
 	titleTopClientY?: number;
 	titleBottomClientY?: number;
-	preferredSide?: 'left' | 'right';
+	preferredSide?: 'left' | 'right' | 'top' | 'bottom';
+	preferredAlign?: 'start' | 'center' | 'end';
 };
