@@ -60,16 +60,9 @@ test('a direct message leaves on the messenger this company runs', async () => {
 			`  the plane answered: ${await answer.clone().text()}`
 	).toBeGreaterThan(0);
 	expect(delivered.map(platformOf)).toContain(plane.messengerPlatform);
+	expect(
+		delivered.some((call) => JSON.stringify(call.body ?? '').includes(marker)),
+		'the connector was called but the message was not the one that was written'
+	).toBe(true);
 });
 
-test('it carries what the person actually wrote', async () => {
-	const marker = `평면 점검 본문 ${Date.now()}`;
-	await askThePlaneToWrite(marker);
-
-	const carried = directMessagesDelivered(plane.connector).some((call) =>
-		JSON.stringify(call.body ?? '').includes(marker)
-	);
-	expect(carried, 'the connector was called but the message was not the one that was written').toBe(
-		true
-	);
-});
