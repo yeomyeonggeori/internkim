@@ -291,14 +291,14 @@ class OrderTest(unittest.TestCase):
         self.assertNotIn("--older-package-directory", boxes_rig)
         self.assertIn("--older-package-directory", commands.calls[commands.matching("--people-upgrade")[0]])
 
-    def test_every_rig_leaves_its_guests_up_when_it_fails(self):
+    def test_no_rig_a_release_runs_leaves_its_guests_behind(self):
         commands = ScriptedCommands()
         with tempfile.TemporaryDirectory() as directory:
             ship_quietly(shipment_with(commands, directory=directory))
         rigs = commands.matching("test-native-install")
         self.assertEqual(len(rigs), 3)
         for index in rigs:
-            self.assertIn("--keep-on-failure", commands.calls[index])
+            self.assertNotIn("--keep", commands.calls[index])
 
     def test_skip_host_leaves_the_release_on_testing(self):
         commands = ScriptedCommands()
