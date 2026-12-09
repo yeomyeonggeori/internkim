@@ -12,7 +12,7 @@ const nameBoundToTheClient = /\b([A-Za-z_$][\w$]*)\s*(?::\s*SupabaseClient\s*)?=
 const memberChain = /^\s*\.\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*(?:<[^>]*>)?\s*(\()?/;
 const namedByTheirFirstArgument = new Set(['from', 'rpc', 'invoke']);
 
-function everySourceFile(directory: string): string[] {
+export function everySourceFile(directory: string): string[] {
 	return readdirSync(directory)
 		.sort()
 		.flatMap((entry) => {
@@ -28,7 +28,7 @@ export function isBrowserReachable(path: string): boolean {
 	return !path.endsWith('/+server.ts');
 }
 
-function firstArgumentText(source: string, openParenthesis: number): string {
+export function firstArgumentText(source: string, openParenthesis: number): string {
 	let depth = 0;
 	for (let index = openParenthesis; index < source.length; index += 1) {
 		const character = source[index];
