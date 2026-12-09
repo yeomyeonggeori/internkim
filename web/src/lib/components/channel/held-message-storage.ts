@@ -3,11 +3,11 @@ import type { DraftMentions } from '$lib/messenger/mention-draft';
 import type { ChannelParticipant } from './channel-api';
 import type { HeldMessage, HeldMessageStorage, StoredHeldMessage } from './held-messages.svelte';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-function isMentions(value: unknown): value is DraftMentions {
+export function isMentions(value: unknown): value is DraftMentions {
 	if (!isRecord(value) || typeof value.isEveryone !== 'boolean') return false;
 	return Array.isArray(value.externalIDs) && value.externalIDs.every((externalID) => typeof externalID === 'string');
 }

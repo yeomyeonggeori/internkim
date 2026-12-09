@@ -113,7 +113,14 @@
 	import ChannelLoadingSkeleton from './channel-loading-skeleton.svelte';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import { customEmoji } from '$lib/stores/custom-emoji.svelte';
-	import { isCurrentMessengerScope, messengerCacheScope, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
+	import {
+		composerDraftStorageKey,
+		isCurrentMessengerScope,
+		messengerCacheKey,
+		messengerCacheScope,
+		onMessengerCacheReset,
+		requireCurrentMessengerScope
+	} from '$lib/messenger/cache-scope';
 	import { prefetchConversationNow } from '$lib/messenger/channel-intent-prefetch';
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
@@ -236,6 +243,7 @@
 	}
 	let lastConversationSignature: string | undefined = '';
 	let cacheGeneration = $state(0);
+	let draftScopeKey = $state(messengerCacheKey());
 	let openThreadRoot = $state<ChannelMessage | null>(null);
 	let openThreadChannelID = $state<string | undefined>(undefined);
 
@@ -336,6 +344,16 @@
 	);
 
 	const openThreadRootID = $derived(openThreadRoot?.id);
+	const conversationDraftKey = $derived(
+		draftScopeKey === '' || channelId === undefined
+			? undefined
+			: composerDraftStorageKey(draftScopeKey, channelId, undefined)
+	);
+	const threadDraftKey = $derived(
+		draftScopeKey === '' || channelId === undefined || openThreadRootID === undefined
+			? undefined
+			: composerDraftStorageKey(draftScopeKey, channelId, openThreadRootID)
+	);
 
 	$effect(() => {
 		void channelId;
@@ -379,6 +397,7 @@
 		readsUnderWay += 1;
 		try {
 			scope = await messengerCacheScope();
+			draftScopeKey = scope.key;
 			messageCacheGeneration = channelMessageCacheGeneration();
 			if (!isCurrentRead(requestedChannelID, generation, messageCacheGeneration, readSequence)) return;
 			const conversation = await fetchChannelConversation(requestedChannelID);
@@ -496,6 +515,7 @@
 		isLoadingOlder = true;
 		try {
 			const scope = await messengerCacheScope();
+			draftScopeKey = scope.key;
 			messageCacheGeneration = channelMessageCacheGeneration();
 			if (!isCurrentChannel(requestedChannelID, generation, messageCacheGeneration) || historyCursor !== requestedCursor)
 				return;
@@ -834,6 +854,7 @@
 	onMount(async () => {
 		stopFollowingCacheScope = onMessengerCacheReset(() => {
 			cacheGeneration += 1;
+			draftScopeKey = messengerCacheKey();
 			messages = [];
 			messagesChannelID = undefined;
 			olderMessages = [];
@@ -1206,6 +1227,7 @@
 			{participants}
 			{isGroup}
 			editing={isEditingInThread ? editingMessage : undefined}
+			draftKey={threadDraftKey}
 			onSend={sendThreadReply}
 			onSaveEdit={saveMessageEdit}
 			onCancelEdit={() => (editingMessage = undefined)}
@@ -1303,6 +1325,7 @@
 			{participants}
 			{isGroup}
 			editing={isEditingInThread ? undefined : editingMessage}
+			draftKey={conversationDraftKey}
 			onSend={sendToConversation}
 			onSaveEdit={saveMessageEdit}
 			onCancelEdit={() => (editingMessage = undefined)}
