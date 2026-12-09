@@ -5,6 +5,7 @@
 	import ColorMarker from '$lib/components/color-marker.svelte';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import AttendanceCompanyMetrics from './team/attendance-company-metrics.svelte';
+	import OwnAttendanceCardFrame from './team/own-attendance-card-frame.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { attendanceText } from './text';
 	let { kind = 'dashboard', rowCount = 6 }: {
@@ -19,6 +20,35 @@
 		{ label: text.teamNotStarted, color: 'var(--color-border)' }
 	]);
 </script>
+
+{#snippet ownIdentity()}
+	<div class="flex min-w-0 items-center gap-3">
+		<Skeleton class="size-9 shrink-0 rounded-full" />
+		<div class="min-w-0">
+			<Skeleton class="h-5 w-20" />
+			<Skeleton class="mt-1 h-5 w-28" />
+		</div>
+	</div>
+{/snippet}
+
+{#snippet ownWorkedTime()}
+	<Skeleton class="ml-auto h-6.5 w-28" />
+	<span class="text-muted-foreground block pt-1 text-xs">{text.workTime}</span>
+{/snippet}
+
+{#snippet ownProgress(className: string)}
+	<Skeleton class="{className} w-full rounded-full" />
+{/snippet}
+
+{#snippet ownShift()}
+	<dt><Skeleton class="h-4 w-14" /></dt>
+	<dd><Skeleton class="h-4 w-24" /></dd>
+	<dd><Skeleton class="ml-auto h-4 w-14" /></dd>
+{/snippet}
+
+{#snippet ownAction()}
+	<Skeleton class="h-9 w-full sm:h-8 sm:w-56" />
+{/snippet}
 
 {#snippet metrics()}
 	<AttendanceCompanyMetrics />
@@ -45,13 +75,9 @@
 <div role="status" aria-busy="true" aria-label={text.loading} data-testid="attendance-skeleton" data-attendance-skeleton={kind}>
 	<div aria-hidden="true" class="flex flex-col gap-6 max-sm:gap-4">
 		{#if kind === 'dashboard'}
-			<Card.Root class="gap-0 py-0"><Card.Content class="py-3">
-				<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-					<div class="col-span-2 flex items-center gap-3 sm:col-span-1"><Skeleton class="size-9 rounded-full" /><div class="space-y-0.5 sm:space-y-1"><Skeleton class="h-5 w-24" /><Skeleton class="h-4 w-32 sm:h-5" /></div></div>
-					<Skeleton class="order-3 col-span-2 mt-3 h-9 w-full sm:order-none sm:col-span-1 sm:mt-0 sm:h-11 sm:w-56" />
-					<Skeleton class="order-2 col-span-2 mt-3 h-1.5 w-full rounded-full sm:order-3 sm:mt-3" />
-				</div>
-			</Card.Content></Card.Root>
+			<Card.Root class="gap-0 py-0">
+				<OwnAttendanceCardFrame identity={ownIdentity} workedTime={ownWorkedTime} progress={ownProgress} shifts={ownShift} action={ownAction} />
+			</Card.Root>
 			{@render metrics()}
 			<div class="flex items-end justify-between gap-3"><h2 class="text-xl font-semibold tracking-tight max-sm:text-lg">{text.teamTodayTitle}</h2><Skeleton class="h-4 w-20" /></div>
 			{@render teams()}

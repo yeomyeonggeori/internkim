@@ -17,9 +17,9 @@ test('a reloaded attendance page shows its last view while the own record is sti
 	try {
 		await page.reload();
 		await expect(ownStrip).toBeVisible();
-		await expect(ownStrip.getByRole('button', { name: /출근|퇴근/ })).toBeDisabled();
+		await expect(ownStrip.getByRole('button', { name: /^(출근|퇴근)$/ })).toBeDisabled();
 		release();
-		await expect(ownStrip.getByRole('button', { name: /출근|퇴근/ })).toBeEnabled();
+		await expect(ownStrip.getByRole('button', { name: /^(출근|퇴근)$/ })).toBeEnabled();
 	} finally {
 		release();
 	}
@@ -38,5 +38,5 @@ test('a failed read behind the last attendance view says so and offers a refresh
 	await page.unroute(/\/api\/v1\/tools\/attendance_current_get\/invoke$/);
 	await page.getByRole('button', { name: '근태 새로고침', exact: true }).first().click();
 	await expect(page.getByRole('alert').filter({ hasText: 'Temporarily unavailable' })).toHaveCount(0);
-	await expect(ownStrip.getByRole('button', { name: /출근|퇴근/ })).toBeEnabled();
+	await expect(ownStrip.getByRole('button', { name: /^(출근|퇴근)$/ })).toBeEnabled();
 });

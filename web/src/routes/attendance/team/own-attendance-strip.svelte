@@ -14,6 +14,7 @@
 	import DurationText from '../shared/duration-text.svelte';
 	import LocationLabel from '../shared/location-label.svelte';
 	import { attendanceText } from '../text';
+	import OwnAttendanceCardFrame from './own-attendance-card-frame.svelte';
 	import TeamStatusDayProgress from './team-status-day-progress.svelte';
 	import type { TeamStatusPersonDay } from './team-status-table-model';
 
@@ -77,31 +78,31 @@
 	</span>
 {/snippet}
 
-<Card.Content class="py-3 sm:py-4">
-	{#if shifts.length}
-		<div class="flex items-start justify-between gap-3">
-			{@render identity()}
-			<div class="shrink-0 text-right" data-testid="own-worked-time">
-				<span class="text-2xl leading-none font-semibold"><DurationText minutes={workedMinutes} size="inherit" tone="default" /></span>
-				<span class="text-muted-foreground block pt-1 text-xs">{text.workTime}</span>
-			</div>
-		</div>
-		{#if day}<TeamStatusDayProgress {day} class="mt-3 {barClass}" />{/if}
-		<div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-			<dl class="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 text-xs tabular-nums sm:grid-cols-[auto_auto_auto]" data-testid="own-shifts">
-				{#each shifts as shift (shift.id)}
-					<dt class="flex min-w-0 items-center gap-2"><ColorMarker color={locationColorOf(shift)} /><span class="truncate">{shift.locationName || text.location}</span></dt>
-					<dd class="text-muted-foreground">{@render shiftRange(shift)}</dd>
-					<dd class="text-right">{formatHoursMinutes(shiftMinutes(shift, now), text)}</dd>
-				{/each}
-			</dl>
-			<div class="w-full sm:w-auto">{@render action()}</div>
-		</div>
-	{:else}
+{#snippet workedTime()}
+	<span class="text-2xl leading-none font-semibold"><DurationText minutes={workedMinutes} size="inherit" tone="default" /></span>
+	<span class="text-muted-foreground block pt-1 text-xs">{text.workTime}</span>
+{/snippet}
+
+{#snippet progress(className: string)}
+	{#if day}<TeamStatusDayProgress {day} class={className} />{/if}
+{/snippet}
+
+{#snippet shiftRows()}
+	{#each shifts as shift (shift.id)}
+		<dt class="flex min-w-0 items-center gap-2"><ColorMarker color={locationColorOf(shift)} /><span class="truncate">{shift.locationName || text.location}</span></dt>
+		<dd class="text-muted-foreground">{@render shiftRange(shift)}</dd>
+		<dd class="text-right">{formatHoursMinutes(shiftMinutes(shift, now), text)}</dd>
+	{/each}
+{/snippet}
+
+{#if shifts.length}
+	<OwnAttendanceCardFrame {identity} {workedTime} {progress} shifts={shiftRows} {action} />
+{:else}
+	<Card.Content class="py-3 sm:py-4">
 		<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
 			{@render identity()}
 			<div class="order-3 col-span-2 mt-3 sm:order-none sm:col-span-1 sm:mt-0">{@render action()}</div>
 			{#if day}<div class="order-2 col-span-2 mt-3 sm:order-3"><TeamStatusDayProgress {day} class={barClass} /></div>{/if}
 		</div>
-	{/if}
-</Card.Content>
+	</Card.Content>
+{/if}
