@@ -257,10 +257,11 @@ rewrites one heartbeat object in the hosted service every two seconds, which
 the hosted service accepts only from the box that serves. A standby that holds
 the company key asks the record every two seconds whether it may take the
 company, and the record answers yes, in one transaction, once the service box's
-heartbeat has gone unwritten for ten seconds. A ready standby takes it from the
-share of the log it holds. One still seeding is let take it from the store only
-while no standby is ready, so a company never waits on seeding and never takes
-the slower way when a faster one is there. The record answers no while the
+heartbeat has gone unwritten for ten seconds, to a ready standby, which takes it
+from the share of the log it holds, or to the box an administrator asked the
+company to move to. A standby still seeding is answered yes after a minute, and
+takes the company from the store, so a company never waits on seeding and a
+ready standby that is alive always goes first. The record answers no while the
 company keeps no backup to take over from, so two standby boxes never both serve
 and nobody starts the company empty. A company with no box serving it, as after
 an administrator removed one, is taken the same way by the first standby to ask.

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(19);
 
 delete from public.company;
 
@@ -124,29 +124,35 @@ select is(
 );
 
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'seeder', repeat('s', 43), null, false);
-select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'ready-one', repeat('r', 43), null, false);
-update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key in ('seeder', 'ready-one');
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'late-one', repeat('l', 43), null, false);
+update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key in ('seeder', 'late-one');
 update public.box
   set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 1, held_pieces = 0, share_kept_through = now()
-  where public_key = 'seeder';
-update public.box
-  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
-  where public_key = 'ready-one';
+  where public_key in ('seeder', 'late-one');
 select public.note_lease_seen_by_holder('holder', -1);
 select public.note_lease_seen_by_holder('holder', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'));
-update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000000f1';
+update public.company_lease set held_since = now() - interval '30 seconds' where company_id = '7f000000-0000-0000-0000-0000000000f1';
 
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('seeder')$$,
   $$values ('not_ready'::text)$$,
-  'a standby still seeding leaves the company to a standby that is ready'
+  'a standby still seeding leaves a holder silent for less than a minute to a ready standby'
 );
 
-delete from public.box where public_key = 'ready-one';
+insert into public.box_move (company_id, from_box, to_box) values ('7f000000-0000-0000-0000-0000000000f1', 'holder', 'seeder');
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('seeder')$$,
   $$values ('taken'::text)$$,
-  'and takes it from the store once no standby is ready'
+  'but the box a move was asked to takes it as soon as a ready standby could, seeding or not'
+);
+
+select public.note_lease_seen_by_holder('seeder', -1);
+select public.note_lease_seen_by_holder('seeder', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'));
+update public.company_lease set held_since = now() - interval '2 minutes' where company_id = '7f000000-0000-0000-0000-0000000000f1';
+select results_eq(
+  $$select outcome from public.take_the_company_if_its_holder_stopped('late-one')$$,
+  $$values ('taken'::text)$$,
+  'and a standby still seeding takes it from the store once no ready standby took it within the minute'
 );
 
 select * from finish();
