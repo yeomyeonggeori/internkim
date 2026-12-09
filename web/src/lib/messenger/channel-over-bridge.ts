@@ -7,6 +7,7 @@ import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 import { emojifyText, glyphOfEmojiName } from './emoji-glyph';
 import type { FailureCause } from './failure-cause';
 import { attachmentKindOf, type AttachmentKind } from './attachment-kind';
+import { messageTextBeside } from '$lib/components/channel/message-text-beside';
 import { customEmojiNamesIn } from './custom-emoji-names';
 import { messengerCacheScope, requireCurrentMessengerScope } from './cache-scope';
 import { postOfArrival } from './arrived-post';
@@ -371,6 +372,7 @@ export type InboxEntry = {
 	isUnread: boolean;
 	sender: Participant;
 	text: string;
+	attachmentKinds: AttachmentKind[];
 	sentAt: string;
 };
 
@@ -389,7 +391,8 @@ export async function bridgeInbox(
 		reason,
 		isUnread,
 		sender: participantOf(message.author, people),
-		text: emojifyText(message.body),
+		text: emojifyText(messageTextBeside(message.body, message.attachments.map((attachment) => attachment.url))),
+		attachmentKinds: message.attachments.map((attachment) => attachmentKindOf(attachment.contentType)),
 		sentAt: message.postedAt
 	}));
 	return { entries, hasMoreBefore: inbox.hasMoreBefore };

@@ -90,7 +90,10 @@ export type MessengerPost = {
 	failureCause?: FailureCause;
 };
 
-export type MessengerSearchMatch = Pick<MessengerPost, 'id' | 'channelID' | 'parentID' | 'author' | 'body' | 'postedAt'>;
+export type MessengerSearchMatch = Pick<
+	MessengerPost,
+	'id' | 'channelID' | 'parentID' | 'author' | 'body' | 'postedAt' | 'attachments'
+>;
 
 export type { LinkPreview, LinkVideo };
 
@@ -114,7 +117,7 @@ export type PersonalMessage = z.infer<typeof personalMessageSchema>;
 
 type PersonalMessageMatch = Pick<
 	PersonalMessage,
-	'id' | 'conversationID' | 'parentID' | 'authorExternalID' | 'body' | 'postedAt'
+	'id' | 'conversationID' | 'parentID' | 'authorExternalID' | 'body' | 'postedAt' | 'attachments'
 >;
 
 export class MessengerRefusal extends Error {
@@ -202,15 +205,7 @@ export function asPost(message: PersonalMessage): MessengerPost {
 			imageURL: reaction.imageURL,
 			people: reaction.byExternalIDs.map((externalID) => ({ externalID }))
 		})),
-		attachments: (message.attachments ?? []).map((attachment) => ({
-			url: attachment.id,
-			filename: attachment.filename,
-			contentType: attachment.contentType,
-			sizeBytes: attachment.sizeBytes,
-			digest: attachment.digest ?? '',
-			widthPixels: attachment.widthPixels,
-			heightPixels: attachment.heightPixels
-		})),
+		attachments: attachmentsOf(message),
 		ask: askOf(message),
 		isError: message.isFailure === true,
 		isRawError: message.isRawFailure === true,
@@ -392,8 +387,21 @@ function asSearchMatch(match: PersonalMessageMatch): MessengerSearchMatch {
 		parentID: match.parentID,
 		author: { externalID: match.authorExternalID },
 		body: match.body,
-		postedAt: match.postedAt
+		postedAt: match.postedAt,
+		attachments: attachmentsOf(match)
 	};
+}
+
+function attachmentsOf(message: Pick<PersonalMessage, 'attachments'>): MessengerAttachment[] {
+	return (message.attachments ?? []).map((attachment) => ({
+		url: attachment.id,
+		filename: attachment.filename,
+		contentType: attachment.contentType,
+		sizeBytes: attachment.sizeBytes,
+		digest: attachment.digest ?? '',
+		widthPixels: attachment.widthPixels,
+		heightPixels: attachment.heightPixels
+	}));
 }
 
 export async function searchPosts(channelID: string, query: string): Promise<MessengerSearchMatch[]> {

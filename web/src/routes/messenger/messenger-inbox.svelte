@@ -16,7 +16,8 @@
 	import { messengerInboxText } from '$lib/i18n/messenger-inbox-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { InboxEntry } from '$lib/messenger/channel-over-bridge';
-	import { messagePlainText } from '$lib/messenger/message-plain-text';
+	import { currentLocale } from '$lib/i18n/locale.svelte';
+	import { inboxPreviewOf } from '$lib/messenger/inbox-preview';
 	import { cn } from '$lib/utils.js';
 	import { inboxPlaceOf } from './messenger-inbox-place';
 	import MessengerInboxSkeleton from './messenger-inbox-skeleton.svelte';
@@ -162,7 +163,7 @@
 								</button>
 							</div>
 						{/if}
-						<Item.Description class={cn('line-clamp-2', entry.isUnread && 'text-foreground')}>{messagePlainText(entry.text)}</Item.Description>
+						<Item.Description class={cn('line-clamp-2', entry.isUnread && 'text-foreground')}>{inboxPreviewOf(entry, currentLocale.value)}</Item.Description>
 					</Item.Content>
 				</Item.Root>
 			{/each}

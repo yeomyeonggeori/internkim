@@ -57,7 +57,8 @@ describe('the inbox over the company bridge', () => {
 					parentID: 'root-1',
 					author: { externalID: 'person-a' },
 					body: '고쳤어요',
-					postedAt: '2026-10-12T05:00:00.000Z'
+					postedAt: '2026-10-12T05:00:00.000Z',
+					attachments: []
 				}
 			}
 		]);
