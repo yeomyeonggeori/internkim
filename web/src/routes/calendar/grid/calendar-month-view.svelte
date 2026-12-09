@@ -17,7 +17,14 @@
 	} from './calendar-grid-dates';
 	import { defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridWeekLayout, type CalendarGridEvent, type CalendarGridWeekLayout } from './calendar-grid-layout';
-	import { calendarMonthDayRows, calendarMonthVisibleLaneCount, isCalendarMonthSpanVisible } from './calendar-month-day-rows';
+	import {
+		calendarMonthDayRowCountForHeight,
+		calendarMonthDayRows,
+		calendarMonthEventLaneHeightPixels,
+		calendarMonthEventRowGapPixels,
+		calendarMonthVisibleLaneCount,
+		calendarMonthVisibleSpans
+	} from './calendar-month-day-rows';
 	import { measureVisibleWeekElements, type VisibleMonthWeeksMeasurement } from './calendar-month-visible-weeks';
 
 	type CalendarMonthViewProps = {
@@ -58,9 +65,6 @@
 	const weeksBeforeVisibleDate = 12;
 	const weeksAfterVisibleDate = 12;
 	const windowBufferWeeks = 15;
-	const monthEventRowHeightPixels = 18;
-	const monthEventRowGapPixels = 1;
-	const monthEventLaneHeightPixels = monthEventRowHeightPixels + monthEventRowGapPixels;
 	const scrollOverlayHideDelayMilliseconds = 700;
 	const windowExtendMarginPixels = 450;
 	const windowExtendImmediateMarginPixels = 80;
@@ -91,6 +95,7 @@
 	let weeksAfterAnchor = $state(weeksAfterVisibleDate);
 
 	const weekHeightPixels = $derived(scrollViewportHeight / visibleWeekCount);
+	const maxDayRowCount = $derived(calendarMonthDayRowCountForHeight(weekHeightPixels));
 	const weeks = $derived(calendarGridWeeks(calendarGridDateFromKey(windowAnchorDateKey), weeksBeforeAnchor, weeksAfterAnchor));
 	const weekLayouts = $derived(
 		new Map<string, CalendarGridWeekLayout>(weeks.map((week) => [week.startDateKey, calendarGridWeekLayout(week, events)]))
@@ -311,7 +316,7 @@
 	}
 
 	function laneSpacerHeightPixels(laneCount: number): number {
-		return laneCount * monthEventLaneHeightPixels - monthEventRowGapPixels;
+		return laneCount * calendarMonthEventLaneHeightPixels - calendarMonthEventRowGapPixels;
 	}
 
 	function isOutsideVisibleMonth(day: Date): boolean {
@@ -438,7 +443,7 @@
 					</div>
 				{/if}
 				{#each week.days as day, dayIndex (day.getTime())}
-					{@const dayRows = calendarMonthDayRows(layout, dayIndex)}
+					{@const dayRows = calendarMonthDayRows(layout, dayIndex, maxDayRowCount)}
 					<CalendarDayCell
 						{day}
 						dayLabel={String(day.getDate())}
@@ -480,17 +485,17 @@
 					<div class="pointer-events-none absolute inset-x-0 top-8 grid grid-cols-7">
 						<div
 							class="px-1.5"
-							style={`grid-column: ${(draftRange?.startColumn ?? 0) + 1} / span ${draftRange?.columnCount ?? 1}; grid-row: 1; margin-top: ${calendarMonthVisibleLaneCount(layout) * monthEventLaneHeightPixels}px`}
+							style={`grid-column: ${(draftRange?.startColumn ?? 0) + 1} / span ${draftRange?.columnCount ?? 1}; grid-row: 1; margin-top: ${calendarMonthVisibleLaneCount(layout, maxDayRowCount) * calendarMonthEventLaneHeightPixels}px`}
 						>
 							<CalendarEventChip event={draftEventPreview} isSelected class="h-[18px] shrink-0" openEvent={() => {}} />
 						</div>
 					</div>
 				{/if}
 				<div class="pointer-events-none absolute inset-x-0 top-8 grid grid-cols-7">
-					{#each layout.spans.filter(isCalendarMonthSpanVisible) as span (span.event.id)}
+					{#each calendarMonthVisibleSpans(layout, maxDayRowCount) as span (span.event.id)}
 						<div
 							class="pointer-events-auto px-1.5"
-							style={`grid-column: ${span.startColumn + 1} / span ${span.columnCount}; grid-row: 1; margin-top: ${span.lane * monthEventLaneHeightPixels}px`}
+							style={`grid-column: ${span.startColumn + 1} / span ${span.columnCount}; grid-row: 1; margin-top: ${span.lane * calendarMonthEventLaneHeightPixels}px`}
 						>
 							<CalendarEventChip
 								event={span.event}
