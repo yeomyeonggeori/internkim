@@ -21,11 +21,31 @@ function documentSchemaOf(document: SchemaDocument): z.ZodType {
 	return z.fromJSONSchema(schema);
 }
 
+function requiredFieldsOf(document: SchemaDocument): string[] {
+	const { required } = document;
+	return Array.isArray(required) ? required.filter((name): name is string => typeof name === 'string') : [];
+}
+
+function clearFieldOf(clearableFields: string[]): SchemaDocument {
+	return {
+		type: 'array',
+		uniqueItems: true,
+		items: { type: 'string', enum: clearableFields },
+		description: 'Fields to remove, so the document no longer says anything about them. A field named here is not also given a value in the same call.'
+	};
+}
+
 function changeSchemaOf(document: SchemaDocument, extraFields: SchemaDocument = {}): z.ZodType {
 	const { properties } = withoutDefaults(document);
 	if (!isSchemaDocument(properties)) throw new Error('a persona schema has no properties');
 	const { schemaVersion: _schemaVersion, ...fields } = properties;
-	const changeDocument: SchemaDocument = { type: 'object', additionalProperties: false, properties: { ...fields, ...extraFields } };
+	const required = requiredFieldsOf(document);
+	const clearableFields = Object.keys(fields).filter((name) => !required.includes(name));
+	const changeDocument: SchemaDocument = {
+		type: 'object',
+		additionalProperties: false,
+		properties: { ...fields, ...extraFields, clear: clearFieldOf(clearableFields) }
+	};
 	return z.fromJSONSchema(changeDocument);
 }
 

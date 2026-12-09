@@ -44,6 +44,32 @@ func TestPersonaUpdateWritesTheMergedDocumentToTheRouteTheScreenUses(t *testing.
 	}
 }
 
+func TestPersonaUpdateRemovesTheFieldsTheChangeClears(t *testing.T) {
+	admind := echoingWritesOver(`{"schemaVersion":1,"callMe":"샘플 님","about":"예시 소개","preferences":["짧게"]}`)
+	service := serviceReaching(t, map[gateBackend]*standingIn{admindOverTheSocket: admind})
+	request := capabilities.ToolInvokeRequest{ToolName: "persona_profile_update", Input: json.RawMessage(`{"callMe":"박예시 님","clear":["about","preferences"]}`), Context: capabilityprotocol.ToolInvokeContext{RequesterEmail: "member@example.com"}}
+	response, errorValue := service.invokePersonaUpdateTool(t.Context(), request)
+	if errorValue != nil || response.IsError {
+		t.Fatalf("the update failed: %+v, %v", response, errorValue)
+	}
+	if admind.asked[1].Body != `{"callMe":"박예시 님","schemaVersion":1}` {
+		t.Fatalf("the cleared fields were not removed, or clear was written as a field: %s", admind.asked[1].Body)
+	}
+}
+
+func TestPersonaUpdateRefusesAFieldBothGivenAndCleared(t *testing.T) {
+	admind := echoingWritesOver(`{"schemaVersion":1,"about":"예시 소개"}`)
+	service := serviceReaching(t, map[gateBackend]*standingIn{admindOverTheSocket: admind})
+	request := capabilities.ToolInvokeRequest{ToolName: "persona_profile_update", Input: json.RawMessage(`{"about":"새 소개","clear":["about"]}`), Context: capabilityprotocol.ToolInvokeContext{RequesterEmail: "member@example.com"}}
+	response, errorValue := service.invokePersonaUpdateTool(t.Context(), request)
+	if errorValue != nil || !response.IsError || !strings.Contains(response.Content+string(response.Result), "about is both given a value and named in clear") {
+		t.Fatalf("a contradictory change was not refused: %+v, %v", response, errorValue)
+	}
+	if len(admind.asked) != 0 {
+		t.Fatalf("a refused change still reached admind: %+v", admind.asked)
+	}
+}
+
 func TestPersonaUpdateKeepsTheAdministratorRefusal(t *testing.T) {
 	admind := answeringPerCall(func(request *http.Request) (int, string) {
 		if request.Method == http.MethodGet {
@@ -101,6 +127,22 @@ func TestPrinciplesUpdateMergesOntoTheCurrentRevisionAndCarriesItsVersion(t *tes
 	}
 	if !strings.Contains(string(written.Document), `"traits":["차분한"]`) || !strings.Contains(string(written.Document), `"register":"polite"`) || strings.Contains(string(written.Document), "sample reason") {
 		t.Fatalf("the document was not the current one with only the named fields changed: %s", written.Document)
+	}
+}
+
+func TestPrinciplesUpdateRemovesTheFieldsTheChangeClears(t *testing.T) {
+	admind := principlesAnswering(`{"version":2,"document":{"schemaVersion":1,"values":["성실하게 일한다"],"language":{"default":"ko"}},"reason":"","createdAt":"2026-11-01T00:00:00Z","origin":"administrator"}`)
+	service := serviceReaching(t, map[gateBackend]*standingIn{admindOverTheSocket: admind})
+	response, errorValue := service.invokePersonaPrinciplesUpdateTool(t.Context(), principlesRequest("persona_principles_update", `{"clear":["language"],"reason":"sample reason"}`))
+	if errorValue != nil || response.IsError {
+		t.Fatalf("the update failed: %+v, %v", response, errorValue)
+	}
+	var written soulRevisionRequestBody
+	if errorValue := json.Unmarshal([]byte(admind.asked[1].Body), &written); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if string(written.Document) != `{"schemaVersion":1,"values":["성실하게 일한다"]}` {
+		t.Fatalf("the cleared field was not removed: %s", written.Document)
 	}
 }
 
