@@ -700,20 +700,20 @@ describe('connecting an empty box', () => {
 		const first = await aBox();
 		const second = await aBox();
 		await claimWithCode(leased.companyID, first.publicKey, await announcedCode(first));
+		const alone = await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		expect(alone?.lease).toMatchObject({ epoch: 1, isBounded: false });
+
 		await claimWithCode(leased.companyID, second.publicKey, await announcedCode(second), 'add');
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
 		await keepSealedCompanyKeys(client, holder, [sealed]);
-
-		const alone = await boxSessionFor(credentials, first.publicKey, environment, appURL);
-		expect(alone?.lease).toMatchObject({ epoch: 1, isBounded: false });
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'unbounded', epoch: 1 });
 
-		const kept = await aReadyStandby(leased.companyID, second.publicKey);
 		const bounded = await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		if (!bounded?.lease) throw new Error('the holder is told its lease');
 		expect(bounded.lease.isBounded).toBe(true);
+		const kept = await aReadyStandby(leased.companyID, second.publicKey);
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'unbounded' });
 
 		await boxSessionFor(credentials, first.publicKey, environment, appURL, null, bounded.lease.transition);
@@ -730,7 +730,7 @@ describe('connecting an empty box', () => {
 		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.role).toBe('standby');
 		expect(await boxSessionFor(credentials, second.publicKey, environment, appURL)).toMatchObject({
 			role: 'service',
-			lease: { epoch: bounded.lease.epoch + 1, isBounded: false }
+			lease: { epoch: bounded.lease.epoch + 1, isBounded: true }
 		});
 		await client.storage.from('box_backup').remove(kept);
 	});

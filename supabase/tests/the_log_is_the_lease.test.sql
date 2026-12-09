@@ -8,14 +8,16 @@ insert into public.company (id, name, slug, country, locale, timezone) values
   ('7f000000-0000-0000-0000-0000000000f1', 'Company F', 'company-f', 'KR', 'ko', 'Asia/Seoul');
 
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'holder', repeat('h', 43), null, false);
-select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'follower', repeat('f', 43), null, false);
 update public.box set last_seen_at = now();
 
 select results_eq(
   $$select epoch, is_bounded from public.note_lease_seen_by_holder('holder', -1)$$,
   $$values (1::bigint, false)$$,
-  'a holder with no standby that could take the company holds an unbounded lease'
+  'a holder with no standby box holds an unbounded lease'
 );
+
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'follower', repeat('f', 43), null, false);
+update public.box set last_seen_at = now() where public_key = 'follower';
 select is(
   (select count(*)::integer from public.note_lease_seen_by_holder('follower', -1)),
   0,
@@ -26,6 +28,11 @@ select results_eq(
   $$values ('unbounded'::text)$$,
   'no standby takes the company while the holder''s lease is unbounded'
 );
+select results_eq(
+  $$select transition, is_bounded from public.note_lease_seen_by_holder('holder', -1)$$,
+  $$values (1::bigint, true)$$,
+  'a standby box bounds the holder''s lease before it is ready, and raises the transition'
+);
 
 update public.box set sealed_company_key = '{"version":1}'::jsonb where public_key = 'follower';
 insert into storage.objects (bucket_id, name)
@@ -34,12 +41,6 @@ update public.box
   set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
   where public_key = 'follower';
 select ok(internal.box_is_ready((select box from public.box as box where public_key = 'follower')), 'the follower is ready to take the company');
-
-select results_eq(
-  $$select transition, is_bounded from public.note_lease_seen_by_holder('holder', -1)$$,
-  $$values (1::bigint, true)$$,
-  'a ready standby bounds the holder''s lease and raises the transition'
-);
 update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000000f1';
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('follower')$$,

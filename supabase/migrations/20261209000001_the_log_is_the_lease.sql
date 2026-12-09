@@ -16,7 +16,7 @@ alter table public.company_lease enable row level security;
 grant select, insert, update, delete on public.company_lease to service_role;
 
 comment on table public.company_lease is
-  'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded exactly while a standby is ready to take the company';
+  'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded exactly while the company has a standby box';
 
 insert into public.company_lease (company_id)
 select distinct company_id from public.box
@@ -121,22 +121,21 @@ $$;
 comment on function internal.box_is_ready(public.box) is
   'whether a box would carry the company: the service box when it holds the company key and checked in within three minutes; a standby when the company''s log holds a base backup, it is one of internal.live_standbys, placed its share against the list as it stands, holds its whole share through every piece kept 30 seconds ago or earlier, and holds no piece of another standby''s share';
 
-create function internal.company_has_a_ready_standby(leased_company uuid)
+create function internal.company_has_a_standby(leased_company uuid)
 returns boolean
 language sql
 stable
 set search_path = ''
 as $$
   select exists (
-    select 1 from internal.live_standbys(leased_company) as standby
-    where internal.box_is_ready(standby)
+    select 1 from public.box where company_id = leased_company and role = 'standby'
   );
 $$;
 
-revoke all on function internal.company_has_a_ready_standby(uuid) from public, anon, authenticated;
+revoke all on function internal.company_has_a_standby(uuid) from public, anon, authenticated;
 
-comment on function internal.company_has_a_ready_standby(uuid) is
-  'whether a standby could take the company now, which is when the holder''s lease is bounded';
+comment on function internal.company_has_a_standby(uuid) is
+  'whether another box could ever take the company, which is when the holder''s lease is bounded. Readiness is not asked: a bound is only safe to rely on once the holder acknowledged it, and a holder that dies before a standby is ready can be taken over once that standby is ready only if its bound was acknowledged while it still ran';
 
 create or replace function internal.switch_the_service_box(switching_company uuid, box_key text)
 returns void
@@ -180,7 +179,7 @@ begin
       where company_id = holder.company_id
       returning * into leased;
   end if;
-  should_be_bounded := internal.company_has_a_ready_standby(holder.company_id);
+  should_be_bounded := internal.company_has_a_standby(holder.company_id);
   if should_be_bounded <> leased.is_bounded then
     update public.company_lease
       set is_bounded = should_be_bounded, transition = company_lease.transition + 1
@@ -195,7 +194,7 @@ revoke all on function public.note_lease_seen_by_holder(text, bigint) from publi
 grant execute on function public.note_lease_seen_by_holder(text, bigint) to service_role;
 
 comment on function public.note_lease_seen_by_holder(text, bigint) is
-  'records the transition the holder says it applies, bounds the lease while a standby is ready and unbounds it when none is, and answers the lease. Bounding raises the transition, and the bound holds only once the holder acknowledges it; unbounding needs no acknowledgement, since it only lets the holder keep running. Answers nothing for a box that does not hold the company';
+  'records the transition the holder says it applies, bounds the lease while the company has a standby box and unbounds it when it has none, and answers the lease. Bounding raises the transition, and the bound holds only once the holder acknowledges it; unbounding needs no acknowledgement, since it only lets the holder keep running. Answers nothing for a box that does not hold the company';
 
 create function public.take_the_company_if_its_holder_stopped(box_key text)
 returns table (outcome text, epoch bigint)

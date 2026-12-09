@@ -262,16 +262,19 @@ keeps no backup to take over from, so two standby boxes never both serve and
 nobody starts the company empty. A company with no box serving it, as after an
 administrator removed one, is taken by the first ready standby to ask.
 
-The lease binds the service box only while a standby is ready to take its
-place. The record then raises the lease's transition, and the service box
-acknowledges it at its next check-in, five seconds later. From that point the
-service box stops its own services five seconds after the last write the hosted
-service accepted was sent, by its own clock, and starts them again once a write
-is accepted while it still serves. So a box cut off from the internet stops
-before the box that takes its place starts. A company on one box, or one whose
-standbys are not ready, has nowhere to move, so its service box never stops
-itself. A break shorter than five seconds goes unnoticed, and a longer one moves
-the company to a ready standby, with the take-over's outage.
+The lease binds the service box from the moment the company has a standby
+box, ready or not. The record then raises the lease's transition, the service
+box learns it at its next check-in, within a minute, and acknowledges it five
+seconds later. From that point the service box stops its own services five
+seconds after the last write the hosted service accepted was sent, by its own
+clock, and starts them again once a write is accepted while it still serves.
+So a box cut off from the internet stops before the box that takes its place
+starts. The bound is in place before the standby is ready because a service
+box that dies unbound can never be taken from: nothing proves it stopped. A
+company on one box has nowhere to move, so its service box never stops itself.
+A break shorter than five seconds goes unnoticed. A longer one stops the
+service box, and the company moves to a ready standby with the take-over's
+outage, or comes back when the break ends if no standby is ready yet.
 
 Standby boxes also share the work. The service box runs a browser call itself
 while one of its four browsers is free. When all four are busy it puts the call
