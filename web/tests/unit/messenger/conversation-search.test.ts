@@ -48,7 +48,8 @@ describe('searching the open conversation', () => {
 				parentID: 'root-1',
 				author: { externalID: 'person-a' },
 				body: '회의록 올렸어요',
-				postedAt: '2026-10-12T05:00:00.000Z'
+				postedAt: '2026-10-12T05:00:00.000Z',
+				attachments: []
 			}
 		]);
 	});

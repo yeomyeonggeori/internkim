@@ -15,6 +15,7 @@ function entry(
 		isUnread: true,
 		sender: { id: 'person-a', name: '이샘플' },
 		text: id,
+		attachmentKinds: [],
 		sentAt
 	};
 }
