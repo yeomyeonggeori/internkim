@@ -3,16 +3,38 @@ import type { CalendarGridDayEntry, CalendarGridSpan, CalendarGridWeekLayout } f
 export const calendarMonthMinimumDayRowCount = 1;
 export const calendarMonthDefaultDayRowCount = 3;
 export const calendarMonthMaximumDayRowCount = 6;
+export const calendarMonthMinimumWeekCount = 4;
+export const calendarMonthMaximumWeekCount = 6;
 export const calendarMonthEventRowHeightPixels = 18;
 export const calendarMonthEventRowGapPixels = 1;
 export const calendarMonthEventLaneHeightPixels = calendarMonthEventRowHeightPixels + calendarMonthEventRowGapPixels;
 const calendarMonthCellChromeHeightPixels = 37;
+const calendarMonthComfortableDayRowCount = 4;
 
 export type CalendarMonthDayRows = {
 	spanLaneCount: number;
 	visibleTimedEntries: CalendarGridDayEntry[];
 	hiddenCount: number;
 };
+
+export function calendarMonthHeightForDayRowCount(rowCount: number): number {
+	const clamped = Math.max(calendarMonthMinimumDayRowCount, Math.floor(rowCount));
+	return (
+		calendarMonthCellChromeHeightPixels +
+		clamped * calendarMonthEventRowHeightPixels +
+		(clamped - 1) * calendarMonthEventRowGapPixels
+	);
+}
+
+export const calendarMonthMinimumComfortableWeekHeightPixels = calendarMonthHeightForDayRowCount(
+	calendarMonthComfortableDayRowCount
+);
+
+export function calendarMonthVisibleWeekCountForHeight(viewportHeightPixels: number): number {
+	if (!Number.isFinite(viewportHeightPixels) || viewportHeightPixels <= 0) return calendarMonthMaximumWeekCount;
+	const fittingWeeks = Math.floor(viewportHeightPixels / calendarMonthMinimumComfortableWeekHeightPixels);
+	return Math.min(calendarMonthMaximumWeekCount, Math.max(calendarMonthMinimumWeekCount, fittingWeeks));
+}
 
 export function calendarMonthDayRowCountForHeight(weekHeightPixels: number): number {
 	if (!Number.isFinite(weekHeightPixels) || weekHeightPixels <= 0) return calendarMonthDefaultDayRowCount;

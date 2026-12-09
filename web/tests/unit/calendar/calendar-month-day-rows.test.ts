@@ -5,7 +5,8 @@ import { calendarGridWeekLayout, type CalendarGridEvent } from '../../../src/rou
 import {
 	calendarMonthDayRowCountForHeight,
 	calendarMonthDayRows,
-	calendarMonthVisibleSpans
+	calendarMonthVisibleSpans,
+	calendarMonthVisibleWeekCountForHeight
 } from '../../../src/routes/calendar/grid/calendar-month-day-rows';
 
 function event(overrides: Partial<CalendarGridEvent> & Pick<CalendarGridEvent, 'id' | 'start' | 'end'>): CalendarGridEvent {
@@ -24,6 +25,16 @@ const week = calendarGridWeek(new Date(2026, 9, 4));
 const wednesdayIndex = 3;
 
 describe('calendar month day rows', () => {
+	test('steps visible week rows from 6 down to 4 as viewport height shrinks', () => {
+		expect(calendarMonthVisibleWeekCountForHeight(0)).toBe(6);
+		expect(calendarMonthVisibleWeekCountForHeight(900)).toBe(6);
+		expect(calendarMonthVisibleWeekCountForHeight(672)).toBe(6);
+		expect(calendarMonthVisibleWeekCountForHeight(671)).toBe(5);
+		expect(calendarMonthVisibleWeekCountForHeight(560)).toBe(5);
+		expect(calendarMonthVisibleWeekCountForHeight(559)).toBe(4);
+		expect(calendarMonthVisibleWeekCountForHeight(360)).toBe(4);
+	});
+
 	test('steps available event rows from 6 down to 1 as week height shrinks', () => {
 		expect(calendarMonthDayRowCountForHeight(0)).toBe(3);
 		expect(calendarMonthDayRowCountForHeight(220)).toBe(6);

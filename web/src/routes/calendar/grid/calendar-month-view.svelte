@@ -22,7 +22,8 @@
 		calendarMonthEventLaneHeightPixels,
 		calendarMonthEventRowGapPixels,
 		calendarMonthVisibleLaneCount,
-		calendarMonthVisibleSpans
+		calendarMonthVisibleSpans,
+		calendarMonthVisibleWeekCountForHeight
 	} from './calendar-month-day-rows';
 	import {
 		dominantVisibleMonth,
@@ -65,7 +66,6 @@
 		visibleRangeChanged = () => {}
 	}: CalendarMonthViewProps = $props();
 
-	const visibleWeekCount = 6;
 	const weeksBeforeVisibleDate = 26;
 	const weeksAfterVisibleDate = 26;
 	const windowBufferWeeks = 26;
@@ -102,6 +102,7 @@
 	let weeksBeforeAnchor = $state(weeksBeforeVisibleDate);
 	let weeksAfterAnchor = $state(weeksAfterVisibleDate);
 
+	const visibleWeekCount = $derived(calendarMonthVisibleWeekCountForHeight(scrollViewportHeight));
 	const weekHeightPixels = $derived(scrollViewportHeight / visibleWeekCount);
 	const maxDayRowCount = $derived(calendarMonthDayRowCountForHeight(weekHeightPixels));
 	const weeks = $derived(calendarGridWeeks(calendarGridDateFromKey(windowAnchorDateKey), weeksBeforeAnchor, weeksAfterAnchor));

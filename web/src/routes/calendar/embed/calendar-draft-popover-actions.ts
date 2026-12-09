@@ -106,7 +106,9 @@ export function createCalendarDraftPopoverActions(
 	): void {
 		if (mode === 'create') context.selectEvent(event.id);
 		context.setDraftPopover(draftPopoverStateFromEvent(event, mode, anchor, context.getStageElement()));
-		scheduleRenderedEventPopoverPosition(event.id, mode, anchor, 0);
+		if (shouldWaitForRenderedAnchor || !anchor) {
+			scheduleRenderedEventPopoverPosition(event.id, mode, anchor, 0);
+		}
 	}
 
 	function scheduleRenderedEventPopoverPosition(

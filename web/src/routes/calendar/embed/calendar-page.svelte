@@ -332,7 +332,13 @@
 />
 
 {#if !embedded}
-	<AppFloatingActionButton label={text.newEvent} onclick={() => draftPopoverActions.createQuickDraftPopover(null)}>
+	<AppFloatingActionButton
+		label={text.newEvent}
+		onclick={(event) => {
+			if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
+			draftPopoverActions.createQuickDraftPopover(event);
+		}}
+	>
 		<PlusIcon />
 	</AppFloatingActionButton>
 {/if}
