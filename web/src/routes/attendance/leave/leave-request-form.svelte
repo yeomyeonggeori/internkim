@@ -265,7 +265,7 @@
 	</div>
 
 	<div
-		class="sticky bottom-0 mt-auto flex flex-col-reverse gap-2 border-t bg-popover/95 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:flex-row sm:justify-end sm:px-6 sm:pb-4"
+		class="sticky bottom-0 mt-auto flex flex-col-reverse gap-2 border-t bg-popover/95 px-4 pt-4 pb-[max(1rem,var(--app-safe-bottom))] backdrop-blur-sm sm:flex-row sm:justify-end sm:px-6 sm:pb-4"
 	>
 		<Button type="button" variant="outline" class="sm:min-w-32" onclick={onClose}>
 			{text.cancel}

@@ -42,7 +42,7 @@
 
 	<Tabs.Root
 		bind:value={attendanceView.selected}
-		class="min-h-0 min-w-0 flex-1 gap-3 max-sm:pb-[calc(var(--app-mobile-nav-bottom)+var(--app-mobile-nav-height)+0.75rem)]"
+		class="min-h-0 min-w-0 flex-1 gap-3 max-sm:pb-[calc(var(--app-safe-bottom)+var(--app-mobile-nav-height)+0.75rem)]"
 	>
     <nav class="flex items-center gap-2 md:hidden" aria-label={text.title}>
         <Button size="sm" disabled={!myAttendanceToday.summary} variant={attendanceView.selected === 'status' ? 'secondary' : 'ghost'} onclick={() => attendanceView.select('status')}><HistoryIcon class="size-4" />{text.navigation.status}</Button>

@@ -83,7 +83,7 @@
 		{#key file}<DocumentPreview fileName={file.name} size={file.size} readURL={() => readableAddressOf(file)} />{/key}
 	</div>
 
-	<div class="flex flex-col gap-2 border-t p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+	<div class="flex flex-col gap-2 border-t p-4 max-sm:pb-[max(1rem,var(--app-safe-bottom))]">
 		{#if isOnTheCompanyComputer}
 			<Button onclick={downloadFromTheCompanyComputer} disabled={isPreparingDownload} class="w-full">
 				<DownloadIcon />

@@ -146,7 +146,7 @@
 	{@const hasMultiple = view.items.length > 1}
 	{@const shown = attachmentSource.openable(currentItem.identity) || currentItem.source}
 	<div
-		class="pointer-events-auto fixed inset-0 z-(--layer-alert) flex items-center justify-center pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+3.75rem)]"
+		class="pointer-events-auto fixed inset-0 z-(--layer-alert) flex items-center justify-center pt-[calc(var(--app-safe-top)+3.75rem)] pb-[calc(var(--app-safe-bottom)+3.75rem)]"
 		data-channel-lightbox
 		role="dialog"
 		aria-modal="true"
@@ -204,14 +204,14 @@
 							height={currentItem.height}
 							alt=""
 							loading="eager"
-							maxHeight="calc(100dvh - 7.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))"
+							maxHeight="calc(100dvh - 7.5rem - var(--app-safe-top) - var(--app-safe-bottom))"
 							class="max-w-[calc(100vw-3rem)] rounded-md"
 						/>
 					</div>
 				</LightboxPictureMenu>
 			{/if}
 		{/key}
-		<div class="absolute inset-x-0 top-0 z-20 flex items-center gap-3 p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
+		<div class="absolute inset-x-0 top-0 z-20 flex items-center gap-3 p-3 pt-[calc(var(--app-safe-top)+0.75rem)] text-white">
 			<FileName name={currentItem.filename} class="flex-1 text-sm text-white/90" />
 			<button
 				type="button"
@@ -282,7 +282,7 @@
 				<ChevronRightIcon class="size-6" />
 			</button>
 			<div
-				class="absolute bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-20 rounded-full bg-black/50 px-3 py-1 text-sm text-white/90"
+				class="absolute bottom-[calc(var(--app-safe-bottom)+1.25rem)] z-20 rounded-full bg-black/50 px-3 py-1 text-sm text-white/90"
 			>
 				{view.index + 1} / {view.items.length}
 			</div>

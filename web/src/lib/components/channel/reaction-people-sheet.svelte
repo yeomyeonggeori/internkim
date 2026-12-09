@@ -20,7 +20,7 @@
 </script>
 
 <Drawer.Root bind:open>
-	<Drawer.Content class="pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md">
+	<Drawer.Content class="pb-[max(1rem,var(--app-safe-bottom))] sm:mx-auto sm:max-w-md">
 		<Drawer.Header>
 			<Drawer.Title>{text.reactionSheetTitle.replace('{count}', String(totalCount))}</Drawer.Title>
 		</Drawer.Header>

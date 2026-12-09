@@ -269,7 +269,7 @@ test('software keyboard viewport and bottom safe area keep the composer reachabl
 	await page.evaluate(() => {
 		const viewport = window.visualViewport;
 		if (!viewport) throw new Error('This browser must support visualViewport');
-		document.documentElement.style.setProperty('--app-mobile-nav-bottom', '34px');
+		document.documentElement.style.setProperty('--app-safe-bottom', '34px');
 		Object.defineProperty(viewport, 'height', { configurable: true, value: 440 });
 		Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 24 });
 		viewport.dispatchEvent(new Event('resize'));

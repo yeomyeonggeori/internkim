@@ -96,7 +96,7 @@
 				bind:value={composeDraft.body}
 			/>
 
-			<Sheet.Footer class="flex-row items-center justify-between gap-3 border-t p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+			<Sheet.Footer class="flex-row items-center justify-between gap-3 border-t p-4 max-sm:pb-[max(1rem,var(--app-safe-bottom))]">
 				<p class="min-w-0 flex-1 text-xs leading-5 text-destructive">{composeMessage}</p>
 				<Button type="submit" size="lg" class="shrink-0 gap-2" disabled={!canSend}>
 					<SendIcon />

@@ -12,6 +12,7 @@
 	import PageFailureNotice from '$lib/components/page-failure-notice.svelte';
 	import { appSectionPathOf, isFullScreenApp, usesAppShell, usesWebAuthGate } from '$lib/app-shell';
 	import { keepAppInVisualViewport } from '$lib/app-viewport';
+	import { followNativeSafeArea } from '$lib/native-shell/safe-area';
 	import { markDocumentHydrated } from '$lib/hydrated-document';
 	import { routePathOf } from '$lib/company-path';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
@@ -163,6 +164,7 @@
 	});
 	onMount(markDocumentHydrated);
 	onMount(keepAppInVisualViewport);
+	onMount(followNativeSafeArea);
 	onMount(watchCentralBuzzIdentity);
 	onMount(() => {
 		needsLegacyIdentity = !isSupabaseConfigured();
@@ -301,7 +303,7 @@
 		{#if !isEmbeddedFrame()}
 			<div data-app-chrome data-app-status-bar-backdrop aria-hidden="true" class="internkim-app-status-bar-backdrop sm:hidden"></div>
 		{/if}
-		<Sidebar.Provider bind:open={() => appRailMode.isOpen, appRailMode.setOpen} style="--sidebar-width: 11rem;" class="flex h-[min(var(--app-viewport-height,100dvh),100%)] min-h-0 w-full bg-background text-foreground max-sm:relative max-sm:top-[var(--app-viewport-top,0px)] sm:pt-[env(safe-area-inset-top)]">
+		<Sidebar.Provider bind:open={() => appRailMode.isOpen, appRailMode.setOpen} style="--sidebar-width: 11rem;" class="flex h-[min(var(--app-viewport-height,100dvh),100%)] min-h-0 w-full bg-background text-foreground max-sm:relative max-sm:top-[var(--app-viewport-top,0px)] sm:pt-[var(--app-safe-top)]">
 			{#if !isEmbeddedFrame()}
 				<EffectErrorBoundary region="app rail">
 					<AppRail session={data.session} {workspaceScope} onSearch={openCommandPalette} />
@@ -379,7 +381,7 @@
 						</div>
 					</header>
 				{/if}
-				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-mobile-nav-bottom))+var(--app-mobile-nav-height))] sm:pb-0">
+				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:pt-[var(--app-safe-top)] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height))] sm:pb-0">
 					{#if usesWebAuthGate(page.url.pathname)}
 						<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
 							{@render contained()}
