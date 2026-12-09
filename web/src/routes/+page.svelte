@@ -11,15 +11,13 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import LandingDay from '$lib/landing/landing-day.svelte';
 	import LandingDemo from '$lib/landing/landing-demo.svelte';
-	import GithubMark from '$lib/landing/github-mark.svelte';
+	import LandingFooter from '$lib/landing/landing-footer.svelte';
 	import LandingHeader from '$lib/landing/landing-header.svelte';
 	import LandingInvestors from '$lib/landing/landing-investors.svelte';
 	import LandingOwnership from '$lib/landing/landing-ownership.svelte';
 	import { heldWhileSignedInAttribute, holdWhileSignedInScript } from '$lib/landing/hold-while-signed-in';
-	import { docsURL, makerURL, repositoryURL, signInPath, startCompanyPath } from '$lib/landing/links';
+	import { docsURL, signInPath, startCompanyPath } from '$lib/landing/links';
 	import { landingText } from '$lib/landing/text';
-	import { privacyPolicyPath } from '$lib/company-path';
-	import { privacyLabel } from '$lib/i18n/privacy-label';
 
 	const text = createPageText(landingText);
 
@@ -152,15 +150,7 @@
 		</section>
 	</main>
 
-	<footer class="border-t">
-		<div class="text-muted-foreground mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 text-sm sm:px-6">
-			<a href={makerURL} class="hover:text-foreground mr-auto">© {new Date().getFullYear()} {text.footer.owner}. {text.footer.rights}</a>
-			<a href={privacyPolicyPath} class="hover:text-foreground">{privacyLabel[currentLocale.value]}</a>
-			<a href={docsURL(currentLocale.value)} class="hover:text-foreground">{text.navigation.docs}</a>
-			<a href={repositoryURL} class="hover:text-foreground flex items-center gap-1.5"><GithubMark class="size-3.5" />{text.navigation.github}</a>
-			<span>{text.footer.license}</span>
-		</div>
-	</footer>
+	<LandingFooter />
 </div>
 
 <style>
