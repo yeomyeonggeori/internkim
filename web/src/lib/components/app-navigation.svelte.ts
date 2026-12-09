@@ -1,6 +1,7 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { page } from '$app/state';
 import { adminApiFetch } from '$lib/admin-api';
+import { mailUnread } from '$lib/mail/unread-total.svelte';
 import { messengerUnread } from '$lib/messenger/unread-total.svelte';
 import { feedbackFormURL } from '$lib/components/app-rail-config';
 import type { AppRailItem } from '$lib/components/app-rail-types';
@@ -55,7 +56,14 @@ class AppNavigation {
 		},
 		{ href: this.link('/task/'), label: text.task, icon: appSectionIcons.task, badgeCount: this.badgeCounts?.requestedTasks ?? 0 },
 		{ href: this.link('/calendar/'), label: text.calendar, icon: appSectionIcons.calendar, badgeCount: this.badgeCounts?.participatingEvents ?? 0 },
-		{ href: this.link('/mail/'), label: text.mail, icon: appSectionIcons.mail },
+		{
+			href: this.link('/mail/'),
+			label: text.mail,
+			icon: appSectionIcons.mail,
+			badgeCount: mailUnread.total,
+			badgeCountLabel: text.unreadMail,
+			badgeArrivals: mailUnread.arrivals
+		},
 		{ href: this.link('/attendance/'), label: text.attendance, icon: appSectionIcons.attendance },
 		{ href: this.link('/organization/'), label: text.organization, icon: appSectionIcons.organization },
 		{ href: this.link('/crm/'), label: text.crm, icon: appSectionIcons.crm },
@@ -92,6 +100,7 @@ class AppNavigation {
 		this.userImage = session.image;
 		this.canViewTasks = session.canViewTasks;
 		messengerUnread.follow();
+		mailUnread.follow(session.email);
 		if (isSupabaseConfigured()) {
 			const member = await supabaseMember();
 			if (generation !== this.loadGeneration) return;
@@ -159,6 +168,7 @@ class AppNavigation {
 		this.loadGeneration += 1;
 		hostUpdate.forget();
 		messengerUnread.forget();
+		mailUnread.forget();
 		this.userEmail = '';
 		this.userName = '';
 		this.userImage = '';

@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Badge } from '$lib/components/ui/badge';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import HistoryIcon from '@lucide/svelte/icons/history';
@@ -29,6 +30,7 @@
 	const text = createPageText(attendanceText);
 	const attendanceView = getAttendanceViewState();
 	const leaveApproval = getLeaveApprovalState();
+	const pendingApprovalLabel = $derived(unreadBadgeLabel({ status: 'exact', value: leaveApproval.inbox?.pendingCount ?? 0 }));
 	const isMobile = new IsMobile();
 
 	$effect(() => {
@@ -51,7 +53,7 @@
             <DropdownMenu.Root>
                 <DropdownMenu.Trigger class="ml-auto inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm">{text.navigation.management}<ChevronDownIcon class="size-3.5" /></DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end">
-                    <DropdownMenu.Item onpointerenter={() => leaveApprovalView.preload()} onclick={() => attendanceView.select('approvals')}><InboxIcon class="size-4" />{text.approval.pendingNavigation}{#if leaveApproval.inbox}<Badge variant="secondary">{leaveApproval.inbox.pendingCount}</Badge>{/if}</DropdownMenu.Item>
+                    <DropdownMenu.Item onpointerenter={() => leaveApprovalView.preload()} onclick={() => attendanceView.select('approvals')}><InboxIcon class="size-4" />{text.approval.pendingNavigation}{#if pendingApprovalLabel}<UnreadBadge label={pendingApprovalLabel} class="ml-auto" />{/if}</DropdownMenu.Item>
                     <DropdownMenu.Item onpointerenter={() => leaveManagementView.preload()} onclick={() => attendanceView.select('leaveManagement')}><UsersRoundIcon class="size-4" />{text.management.navigation}</DropdownMenu.Item>
                     <DropdownMenu.Item onpointerenter={() => handWrittenView.preload()} onclick={() => attendanceView.select('handWritten')}><EraserIcon class="size-4" />{text.handWritten.navigation}</DropdownMenu.Item>
                 </DropdownMenu.Content>
