@@ -543,5 +543,37 @@ test('a muted conversation leaves both the inbox list and the inbox badge', asyn
 	await expect(
 		page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')
 	).toHaveCount(0);
-	await expect.poll(() => inboxBodies).toContainEqual({ excludeConversationIDs: ['channel-1'] });
+	await expect.poll(() => inboxBodies).toEqual([{ excludeConversationIDs: ['channel-1'] }]);
+});
+
+test('marking everything read keeps the cached inbox cleared across reload before the host answers', async ({ page }) => {
+	const fixture = new ReadEverythingFixture();
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await prepareWorkspaceLoading(page, fixture);
+	await page.route('http://127.0.0.1:56801/auth/v1/user', (route) =>
+		route.fulfill({ json: { id: '10000000-0000-4000-8000-000000000001', email: 'member@example.com' } })
+	);
+	await page.route('http://127.0.0.1:56801/rest/v1/member?**', async (route) => {
+		if (route.request().url().includes('user_id=eq.')) return route.fallback();
+		await route.fulfill({ json: members });
+	});
+	await page.goto('/messenger');
+	const panel = inboxPanel(page);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
+
+	await panel.getByRole('button', { name: '모두 읽음' }).click();
+	await expect(panel.getByRole('button', { name: '모두 읽음' })).toBeDisabled();
+
+	fixture.hold('person.inbox.list');
+	fixture.hold('person.conversations.list');
+	await page.goto('/messenger');
+
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
+	await expect(panel.getByRole('button', { name: '모두 읽음' })).toBeDisabled();
+	await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')).toHaveCount(0);
+	await panel.getByRole('tab', { name: '안 읽음' }).click();
+	await expect(panel.getByText('안 읽은 소식이 없어요')).toBeVisible();
+
+	fixture.release('person.inbox.list');
+	fixture.release('person.conversations.list');
 });
