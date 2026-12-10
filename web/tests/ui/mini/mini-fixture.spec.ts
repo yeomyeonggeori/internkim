@@ -26,7 +26,7 @@ test('an anonymous Korean visitor reads the Kim mini page and each pre-order ope
 		await page.goto('/mini');
 		await expect(page).toHaveURL(/\/mini\/?$/);
 		await expect(page.getByRole('heading', { level: 1, name: '김미니' })).toBeVisible();
-		await expect(page.getByText('김인턴이 설치된 채로 도착하는 작은 컴퓨터')).toBeVisible();
+		await expect(page.getByText('김인턴에 맞춰 만든 미니 컴퓨터', { exact: false })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '꺼내서 세 단계면 끝납니다' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '회사 데이터는 회사 안에' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '어떤 김미니가 맞을까요?' })).toBeVisible();

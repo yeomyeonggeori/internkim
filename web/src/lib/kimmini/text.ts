@@ -1,17 +1,18 @@
 export const kimMiniText = {
 	ko: {
 		title: '김미니 사전구매 · 김인턴',
-		description: '김인턴이 설치된 채로 도착하는 작은 컴퓨터. 전원과 인터넷만 연결하면 회사의 AI 동료가 일을 시작합니다.',
+		description: '김인턴에 맞춰 만든 미니 컴퓨터. 전원과 인터넷만 연결하면 회사의 AI 동료가 일을 시작합니다.',
 		hero: {
 			badge: '사전구매 진행 중',
 			name: '김미니',
-			headline: '김인턴이 설치된 채로 도착하는 작은 컴퓨터',
+			headline: '김인턴에 맞춰 만든\n미니 컴퓨터',
 			lead: '전원과 인터넷만 연결하면 회사의 AI 동료가 일을 시작합니다. 따로 빌릴 서버가 없습니다.',
 			preorder: '사전구매하기',
 			docs: '문서 읽기',
 			fromPrice: '$399부터',
-			pictureAlt: '김미니 세 대'
+			pictureAlt: '위에서 내려다본 김미니'
 		},
+		viewer: { title: '이리저리 돌려 보세요', label: '김미니를 돌려 보는 360도 사진', hint: '끌거나 화살표 키로 돌려 보세요' },
 		setup: {
 			title: '꺼내서 세 단계면 끝납니다',
 			steps: [
@@ -61,17 +62,18 @@ export const kimMiniText = {
 	},
 	en: {
 		title: 'Pre-order Kim mini · Intern Kim',
-		description: 'A small computer that arrives with Intern Kim installed. Connect power and the internet, and your company’s AI coworker gets to work.',
+		description: 'A mini computer tailored for Intern Kim. Connect power and the internet, and your company’s AI coworker gets to work.',
 		hero: {
 			badge: 'Pre-orders open',
 			name: 'Kim mini',
-			headline: 'A small computer that arrives with Intern Kim installed',
+			headline: 'A mini computer\ntailored for Intern Kim',
 			lead: 'Connect power and the internet, and your company’s AI coworker gets to work. There is no server to rent.',
 			preorder: 'Pre-order',
 			docs: 'Read the docs',
 			fromPrice: 'From $399',
-			pictureAlt: 'Three Kim minis'
+			pictureAlt: 'Kim mini, seen from above'
 		},
+		viewer: { title: 'Turn it around', label: 'A 360-degree view of Kim mini', hint: 'Drag or use the arrow keys to turn it' },
 		setup: {
 			title: 'Three steps out of the box',
 			steps: [
