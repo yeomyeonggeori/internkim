@@ -65,7 +65,7 @@
 	const summary = $derived(detail ? summarizeTimeline(detail.taskEvents) : undefined);
 	const story = $derived(buildTaskStory(detail?.taskEvents ?? []));
 	const runDuration = $derived(detail ? formatDuration(Date.parse(detail.taskRun.updatedAt ?? '') - Date.parse(detail.taskRun.createdAt ?? '')) : '');
-	const runFacts = $derived(factsOf(summary, runDuration, detail?.taskRun.learningCostUSD));
+	const runFacts = $derived(factsOf(summary, runDuration));
 	const loadingFactLabels = $derived([
 		text.factDuration,
 		text.factModelCalls,
@@ -159,7 +159,7 @@
 		openStepValues = [...untrack(() => openStepValues), ...newlyFailedKeys];
 	});
 
-	function factsOf(timelineSummary: TimelineSummary | undefined, duration: string, learningCostUSD: number | undefined): Fact[] {
+	function factsOf(timelineSummary: TimelineSummary | undefined, duration: string): Fact[] {
 		const facts: Fact[] = duration ? [{ label: text.factDuration, value: duration }] : [];
 		if (!timelineSummary) return facts;
 		return [
@@ -168,7 +168,7 @@
 			{ label: text.factModelLatency, value: formatLatency(timelineSummary.llmLatencyMS) },
 			{ label: text.factTotalTokens, value: timelineSummary.llmTotalTokens.toLocaleString() },
 			{ label: text.factCost, value: formatCostUSD(timelineSummary.llmCostUSD) },
-			...(learningCostUSD ? [{ label: text.factLearningCost, value: formatCostUSD(learningCostUSD) }] : []),
+			...(timelineSummary.learningCostUSD > 0 ? [{ label: text.factLearningCost, value: formatCostUSD(timelineSummary.learningCostUSD) }] : []),
 			{ label: text.factToolCalls, value: text.timesValue.replace('{count}', timelineSummary.toolCallCount.toLocaleString()) }
 		];
 	}
