@@ -1,6 +1,7 @@
 package capabilityd
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
@@ -22,6 +24,7 @@ const (
 type browserCall struct {
 	station  browserstation.Request
 	resumeAt int
+	place    commandline.Place
 }
 
 func (service Service) companyStations() browserstation.Pool {
@@ -43,7 +46,7 @@ func (service Service) browserCallOf(request capabilities.ToolInvokeRequest) (br
 		return browserCall{}, errorValue.Error()
 	}
 	call := browserCall{station: browserstation.Request{
-		Requester: request.Context.RequesterEmail,
+		Requester: requesterKeyOf(request.Context),
 		Kind:      commandKindByToolName[request.ToolName],
 		Commands:  input.Commands,
 	}}
@@ -60,6 +63,7 @@ func (service Service) browserCallOf(request capabilities.ToolInvokeRequest) (br
 		return browserCall{}, errorValue.Error()
 	}
 	call.station.Resend, call.station.ResumeAt, call.resumeAt = resend, withheld.ResumeAt, withheld.ResumeAt
+	call.place = cmp.Or(withheld.Place, commandline.TheCompanyComputer)
 	return call, ""
 }
 
@@ -81,7 +85,7 @@ func (service Service) browserResponse(request capabilities.ToolInvokeRequest, c
 
 func (service Service) ranResponse(request capabilities.ToolInvokeRequest, call browserCall, answer browserstation.Answer) (capabilities.ToolInvokeResponse, error) {
 	if len(answer.Withheld) > 0 {
-		return service.heldResponse(request, answer.Withheld, answer.Run, call.resumeAt), nil
+		return service.heldResponse(request, answer.Withheld, answer.Run, withheldCall{ResumeAt: call.resumeAt, Place: call.place}), nil
 	}
 	return commandLinesResponse(request.ToolName, browserProvider, answer.Run, interruptionAsItSays)
 }

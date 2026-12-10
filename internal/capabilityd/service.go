@@ -76,9 +76,11 @@ type Service struct {
 	handedElsewhere  *handedElsewhere
 	observedWindows  *observedWindows
 
-	browserRequestGuards *browserstation.RequestGuards
-	keptRequestBodies    *keptRequestBodies
-	browserHandoffs      *browserHandoffs
+	browserRequestGuards     *browserstation.RequestGuards
+	keptRequestBodies        *keptRequestBodies
+	browserHandoffs          *browserHandoffs
+	browserLocations         *browserLocations
+	requesterBrowserStations browserStations
 }
 
 type platformHealthState struct {
@@ -140,6 +142,12 @@ func (service Service) Run(ctx context.Context) error {
 	}
 	if service.browserHandoffs == nil {
 		service.browserHandoffs = &browserHandoffs{}
+	}
+	if service.browserLocations == nil {
+		service.browserLocations = &browserLocations{}
+	}
+	if service.requesterBrowserStations == nil {
+		service.requesterBrowserStations = relayedBrowserStations{service: service}
 	}
 	go service.DeviceBrowsers.KeepTidy(ctx)
 	listener, errorValue := service.listen()

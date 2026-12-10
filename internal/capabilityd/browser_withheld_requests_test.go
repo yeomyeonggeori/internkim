@@ -107,7 +107,7 @@ func TestAnApprovedWriteGoesOutAndTheCommandsAfterItRunInTheSameCall(t *testing.
 
 	sent := invokeBrowserToolFor(t, service, browserActToolName, approvedInput, onHold)
 
-	if sent.Outcome != capabilities.ToolOutcomeSucceeded || !strings.HasPrefix(sent.Content, "The requester approved, and the browser sent: POST https://bank.example/transfer.") {
+	if sent.Outcome != capabilities.ToolOutcomeSucceeded || !strings.HasPrefix(sent.Content, "Browser on the company computer.\n\nThe requester approved, and the browser sent: POST https://bank.example/transfer.") {
 		t.Fatalf("the approved call answered %+v", sent)
 	}
 	want := [][]string{{"fill", "@e3", "b", "--json"}, {"snapshot", "-i", "--json"}}

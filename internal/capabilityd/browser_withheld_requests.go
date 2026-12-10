@@ -23,6 +23,7 @@ const keptBodiesLimit = 64
 type withheldCall struct {
 	Requests []withheldRequestRecord `json:"requests"`
 	ResumeAt int                     `json:"resumeAt"`
+	Place    commandline.Place       `json:"place,omitempty"`
 }
 
 type withheldRequestRecord struct {
@@ -86,9 +87,10 @@ func withheldRequestOf(input json.RawMessage) string {
 	return strings.TrimSpace(document.WithheldRequest)
 }
 
-func (service Service) heldResponse(request capabilities.ToolInvokeRequest, held []browserruntime.HeldRequest, run commandline.Run, resumeAt int) capabilities.ToolInvokeResponse {
+func (service Service) heldResponse(request capabilities.ToolInvokeRequest, held []browserruntime.HeldRequest, run commandline.Run, call withheldCall) capabilities.ToolInvokeResponse {
 	message := heldMessage(run, withheldRequestTitles(held), request.ToolName)
-	return service.withheldRequestsResponse(request, held, message, withheldCall{ResumeAt: resumeAt + resumeIndexOf(run)})
+	call.ResumeAt += resumeIndexOf(run)
+	return service.withheldRequestsResponse(request, held, message, call)
 }
 
 func heldMessage(run commandline.Run, titles string, toolName string) string {

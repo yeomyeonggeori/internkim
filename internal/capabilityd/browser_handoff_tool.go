@@ -12,9 +12,11 @@ import (
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const browserHandoffToolName = "browser_handoff"
+const handoffPlace = commandline.TheCompanyComputer
 const handoffInputField = "handoff"
 const browserHandoffLifetime = 15 * time.Minute
 const handoffWatchInterval = 2 * time.Second
@@ -32,6 +34,12 @@ type browserHandoffResult struct {
 }
 
 func (service Service) invokeBrowserHandoffTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	placement := service.browserLocations.move(requesterKeyOf(request.Context), handoffPlace)
+	response, errorValue := service.answerBrowserHandoff(ctx, request)
+	return placement.on(response), errorValue
+}
+
+func (service Service) answerBrowserHandoff(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
 	var input browserHandoffInput
 	if errorValue := decodeBrowserToolInput(request.Input, &input); errorValue != nil {
 		return capabilityInvalidInputResponse(request.ToolName, errorValue), nil

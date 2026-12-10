@@ -55,7 +55,11 @@ func explainedDesktopInterruption(errorValue error) (string, bool) {
 }
 
 func (computer requestersComputer) Run(ctx context.Context, call commandline.Call) (commandline.Step, error) {
-	document, errorValue := computer.service.handDesktopWorkToTheRelay(ctx, desktopWork{RequestID: newWorkID(), DesktopOwner: computer.owner, Work: call})
+	work, errorValue := json.Marshal(call)
+	if errorValue != nil {
+		return commandline.Step{}, errorValue
+	}
+	document, errorValue := computer.service.handDesktopWorkToTheRelay(ctx, desktopWork{RequestID: newWorkID(), DesktopOwner: computer.owner, Work: work})
 	if errorValue != nil {
 		return commandline.Step{}, errorValue
 	}

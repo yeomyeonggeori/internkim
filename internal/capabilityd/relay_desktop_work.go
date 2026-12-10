@@ -11,8 +11,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
@@ -30,9 +28,10 @@ var (
 )
 
 type desktopWork struct {
-	RequestID    string           `json:"requestID"`
-	DesktopOwner string           `json:"desktopOwner"`
-	Work         commandline.Call `json:"work"`
+	RequestID    string          `json:"requestID"`
+	DesktopOwner string          `json:"desktopOwner"`
+	Needs        string          `json:"needs,omitempty"`
+	Work         json.RawMessage `json:"work"`
 }
 
 type gatewayAnswer struct {
