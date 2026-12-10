@@ -21,7 +21,7 @@
 	import { rememberTask, forgetLastSeenTask, lastSeenTask } from './task-last-seen';
 	import { OptimisticPatchStack, type OptimisticTaskHandle } from './task-persistence';
 	import { markTaskSnapshotStale, taskSnapshotGeneration, subscribeTaskSnapshotInvalidation } from './task-snapshot-storage';
-		import { rememberedTaskView, rememberTaskView, type TaskViewTab } from './task-view-memory';
+	import { rememberedTaskView, rememberTaskView, type TaskViewTab } from './task-view-memory';
 	import { taskViewWindow } from './task-view-window';
 	import type { Task, TaskState, TaskSummary } from './task-types';
 	import { createLazyComponent, createLazyModule } from '$lib/lazy';

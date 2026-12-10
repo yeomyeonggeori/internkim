@@ -3,7 +3,7 @@
 	import CirclePlusIcon from '@lucide/svelte/icons/circle-plus';
 	import { taskStatusIcon } from './task-status-style';
 	import { taskDayMomentOf, taskMomentOf, type TaskMoment } from './task-date-range';
-		import { statusFillClass } from './task-style';
+	import { statusFillClass } from './task-style';
 	import { taskStatus } from './task-status';
 	import { buildTaskTimeline, type TaskTimelineEvent } from './task-timeline';
 	import type { TaskTimelineText } from './task-editor-types';

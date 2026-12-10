@@ -15,7 +15,7 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import CalendarTimeView from '../grid/calendar-time-view.svelte';
 	import { calendarGridEventsFromDayTaskEvents } from '../grid/calendar-grid-events';
-		import { calendarRangeHasEvents, type CalendarVisibleDateRange } from '../grid/calendar-visible-event-range';
+	import { calendarRangeHasEvents, type CalendarVisibleDateRange } from '../grid/calendar-visible-event-range';
 	import type { CalendarGridEvent } from '../grid/calendar-grid-layout';
 	import CalendarMonthRangePreview from './calendar-month-range-preview.svelte';
 	import type { DraftPopoverAnchor } from './calendar-draft-popover-state';

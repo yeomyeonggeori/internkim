@@ -25,7 +25,7 @@
 	import { koreanSearchScore } from '$lib/korean-search';
 	import { goto } from '$app/navigation';
 	import { calendarNavigation } from '../../routes/calendar/refresh-signal.svelte';
-		import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
+	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import type { MailMessage } from '../../routes/mail/mail-types';
 	import type { Task } from '../../routes/task/task-types';

@@ -16,7 +16,7 @@
 	import TaskRoadmap from './task-roadmap.svelte';
 	import TaskRoadmapSkeleton from './task-roadmap-skeleton.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-		import { taskRoadmapDayCount } from './task-roadmap-window';
+	import { taskRoadmapDayCount } from './task-roadmap-window';
 	import { isTaskViewTab, type TaskViewTab } from './task-view-memory';
 	import TaskBoard from './task-board.svelte';
 	import TaskBoardSkeleton from './task-board-skeleton.svelte';

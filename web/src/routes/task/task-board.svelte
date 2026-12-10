@@ -11,7 +11,7 @@
 	import type { TaskBoardMoveRequest } from './task-board-drag';
 	import { taskBoardViewportHeight } from './task-board-viewport-height';
 	import { buildTaskBoard, isTaskBoardStatus, isTaskPastItsEnd, type TaskBoardWeekPosition } from './task-board-model';
-		import { taskStatusIcon } from './task-status-style';
+	import { taskStatusIcon } from './task-status-style';
 	import { statusIconClass } from './task-style';
 	import { buildTaskChildProgressByParent, type TaskChildProgress } from './task-relationships';
 	import {

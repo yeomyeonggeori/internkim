@@ -10,7 +10,7 @@
 		type DraftPopoverAnchor,
 		type DraftPopoverState
 	} from './calendar-draft-popover-state';
-		import type { CalendarGridEvent } from '../grid/calendar-grid-layout';
+	import type { CalendarGridEvent } from '../grid/calendar-grid-layout';
 	import type { MonthRangePreviewSegment } from './calendar-month-range-action';
 	import CalendarPageDraftPopover from './calendar-page-draft-popover.svelte';
 	import type { CalendarSearchResult } from './calendar-search';

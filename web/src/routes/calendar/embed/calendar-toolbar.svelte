@@ -14,7 +14,7 @@
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { tick } from 'svelte';
 	import { calendarText } from '../text';
-		import CalendarToolbarDatePicker from './calendar-toolbar-date-picker.svelte';
+	import CalendarToolbarDatePicker from './calendar-toolbar-date-picker.svelte';
 	import CalendarViewSwitcher from './calendar-view-switcher.svelte';
 
 	type CalendarToolbarProps = {
