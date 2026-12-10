@@ -26,6 +26,7 @@
 	import ComposerEditor from './composer-editor.svelte';
 	import ComposerEditBanner from './composer-edit-banner.svelte';
 	import { ComposerMessageEdit, type MessageEditTarget, type StashedDraft } from './composer-message-edit.svelte';
+	import { keepComposerDraft, readComposerDraft } from './composer-draft-storage';
 	import type { EditOutcome } from './message-edit';
 	import type { ComposerFormat } from './composer-formatting';
 	import { canChangeMessages } from './channel-api';
@@ -60,6 +61,7 @@
 		disabled = false,
 		isSending = false,
 		editing,
+		draftKey,
 		onSend,
 		onSaveEdit,
 		onCancelEdit,
@@ -73,6 +75,7 @@
 		disabled?: boolean;
 		isSending?: boolean;
 		editing?: MessageEditTarget;
+		draftKey?: string;
 		onSend: (outgoing: OutgoingMessage) => Promise<void>;
 		onSaveEdit?: (text: string, mentions: DraftMentions) => Promise<EditOutcome>;
 		onCancelEdit?: () => void;
@@ -95,6 +98,7 @@
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
 	const messageEdit = new ComposerMessageEdit();
+	let shownDraftKey: string | undefined = undefined;
 	let showsFormatToolbar = $state(false);
 	const formatToggleLabel = $derived(showsFormatToolbar ? text.hideFormatting : text.showFormatting);
 	const canMention = $derived(canChangeMessages() && participants.length > 0);
@@ -119,6 +123,7 @@
 		selectionAnchor = null;
 		activeFormats = [];
 		composerEditor?.reset();
+		showKeptDraft();
 	}
 
 	export function attach(files: File[]): Promise<void> {
@@ -133,7 +138,7 @@
 
 	function beginEditing(target: MessageEditTarget): void {
 		if (messageEdit.isEditingMessage(target)) return;
-		messageEdit.begin(target, { text: value, mentions: mentions.mentionsIn(value) });
+		messageEdit.begin(target, typedDraft());
 		showDraft(target);
 		void tick().then(() => composerEditor?.focus());
 	}
@@ -142,6 +147,38 @@
 		value = draft.text;
 		mentions.forget();
 		mentions.remember(draft.mentions);
+	}
+
+	function typedDraft(): StashedDraft {
+		return { text: value, mentions: mentions.mentionsIn(value) };
+	}
+
+	function showKeptDraft(): void {
+		shownDraftKey = draftKey;
+		const kept = draftKey === undefined ? undefined : readComposerDraft(draftKey);
+		if (kept) return showDraft(kept);
+		value = '';
+		mentions.forget();
+	}
+
+	function keepTypedDraft(): void {
+		if (draftKey === undefined || messageEdit.isEditing) return;
+		keepComposerDraft(draftKey, typedDraft());
+	}
+
+	function followDraftKey(nextKey: string | undefined): void {
+		if (nextKey === shownDraftKey) return;
+		const previousKey = shownDraftKey;
+		if (messageEdit.isEditing) {
+			shownDraftKey = nextKey;
+			return;
+		}
+		if (previousKey === undefined && value.trim() !== '') {
+			shownDraftKey = nextKey;
+			keepTypedDraft();
+			return;
+		}
+		showKeptDraft();
 	}
 
 	async function saveEdit(): Promise<void> {
@@ -164,6 +201,7 @@
 		const generation = submitGeneration;
 		isLocalSending = true;
 		value = '';
+		keepTypedDraft();
 		mentions.forget();
 		pendingAttachments.clear();
 		showsSelectionFormatting = false;
@@ -187,6 +225,7 @@
 
 	function handleInput(): void {
 		refreshMentions();
+		keepTypedDraft();
 		if (value.trim() !== '' && !messageEdit.isEditing) onTyping?.();
 	}
 
@@ -256,6 +295,10 @@
 
 	onMount(() => {
 		showsFormatToolbar = isFormatToolbarShown();
+	});
+	$effect(() => {
+		const nextKey = draftKey;
+		untrack(() => followDraftKey(nextKey));
 	});
 	$effect(() => {
 		const target = editing;
