@@ -7,7 +7,8 @@
       "namespace": "android_app",
       "package_name": "ai.intern.kim",
       "sha256_cert_fingerprints": [
-        "DE:FB:85:DC:88:02:69:5A:B8:60:53:3D:48:62:00:BE:D5:22:01:C7:F2:E9:89:DC:FA:53:34:BE:3B:46:CD:5D"
+        "DE:FB:85:DC:88:02:69:5A:B8:60:53:3D:48:62:00:BE:D5:22:01:C7:F2:E9:89:DC:FA:53:34:BE:3B:46:CD:5D",
+        "B5:41:C0:EC:C4:83:9A:65:82:66:E4:23:AC:03:7F:54:BF:61:AD:32:5D:5E:8A:21:F4:98:86:8E:C8:9D:F3:A9"
       ]
     }
   },
