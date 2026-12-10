@@ -105,6 +105,7 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 
 	holder := newSimulatedBox(t, record, company, "a", start)
 	holder.network.hangUntil(start.Add(described.holderStoreHangsAtStart))
+	holder.noteAFault(span{from: start, to: start.Add(described.holderStoreHangsAtStart)})
 	record.claim(t, company, holder.key, described.inheritsABoundLease)
 	boxes := []*simulatedBox{holder}
 	holder.startIn(running)
@@ -135,6 +136,7 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 	}
 	assertNoTwoBoxesServedAtOnce(t, boxes, start)
 	assertOneLiveBoxServes(t, boxes, upAtTheEnd, servingAtTheEnd)
+	assertNoBoxStoppedByItsClockWithoutAFault(t, boxes, start)
 }
 
 // A holder that dies before it acknowledged a bound can never be taken from,
@@ -186,6 +188,8 @@ type simulatedBox struct {
 	isServing bool
 	upSince   time.Time
 	served    []span
+	faults    []span
+	stoppedAt []time.Time
 	happened  []string
 }
 
@@ -240,7 +244,7 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 	if simulated.network.isCut() {
 		return announceInterval
 	}
-	role, lease, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isSeeding, simulated.heartbeat.Acknowledgment())
+	role, session, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isSeeding, simulated.heartbeat.Acknowledgment())
 	if errorValue != nil {
 		simulated.note("its check-in failed: %v", errorValue)
 		return announceInterval
@@ -255,8 +259,8 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 	}
 	simulated.watch.end()
 	simulated.becomeService()
-	simulated.heartbeat.Hold(ctx, Session{Lease: lease}, StandingHooks{
-		StandDown: func() error { simulated.servicesDown("its own clock ran past its last accepted heartbeat"); return nil },
+	simulated.heartbeat.Hold(ctx, session, StandingHooks{
+		StandDown: func() error { simulated.stopByItsOwnClock(); return nil },
 		StandUp:   func() error { simulated.servicesUp("the store accepts its heartbeat again"); return nil },
 	})
 	return simulated.heartbeat.CheckWithin(companyCheckInterval)
@@ -307,9 +311,41 @@ func (simulated *simulatedBox) suffer(planned fault) {
 		simulated.network.cutThePower()
 	case lineCut:
 		simulated.network.cutUntil(time.Now().Add(planned.lasts))
+		simulated.noteAFault(span{from: time.Now(), to: time.Now().Add(planned.lasts)})
 	case storeHangs:
 		simulated.network.hangUntil(time.Now().Add(planned.lasts))
+		simulated.noteAFault(span{from: time.Now(), to: time.Now().Add(planned.lasts)})
 	}
+}
+
+func (simulated *simulatedBox) noteAFault(window span) {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	simulated.faults = append(simulated.faults, window)
+}
+
+func (simulated *simulatedBox) stopByItsOwnClock() {
+	simulated.mutex.Lock()
+	simulated.stoppedAt = append(simulated.stoppedAt, time.Now())
+	simulated.mutex.Unlock()
+	simulated.servicesDown("its own clock ran past its last accepted heartbeat")
+}
+
+func (simulated *simulatedBox) sufferedAFaultWithin(window span) bool {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	for _, suffered := range simulated.faults {
+		if !suffered.from.After(window.to) && !suffered.to.Before(window.from) {
+			return true
+		}
+	}
+	return false
+}
+
+func (simulated *simulatedBox) momentsItStoppedByItsClock() []time.Time {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return append([]time.Time(nil), simulated.stoppedAt...)
 }
 
 func (simulated *simulatedBox) becomeService() {
@@ -465,6 +501,18 @@ func assertOneLiveBoxServes(t *testing.T, boxes []*simulatedBox, upAtTheEnd []*s
 	}
 }
 
+func assertNoBoxStoppedByItsClockWithoutAFault(t *testing.T, boxes []*simulatedBox, start time.Time) {
+	for _, simulated := range boxes {
+		for _, moment := range simulated.momentsItStoppedByItsClock() {
+			window := span{from: moment.Add(-StopAfterTheLastAcceptedSend - heartbeatTick), to: moment}
+			if !simulated.sufferedAFaultWithin(window) {
+				t.Errorf("box %s stopped its services by its own clock at %.1fs with no line cut or unanswered store in the %s before\n%s",
+					simulated.name, moment.Sub(start).Seconds(), StopAfterTheLastAcceptedSend+heartbeatTick, whatHappened(boxes))
+			}
+		}
+	}
+}
+
 func whatHappened(boxes []*simulatedBox) string {
 	lines := []string{}
 	for _, simulated := range boxes {
@@ -474,13 +522,6 @@ func whatHappened(boxes []*simulatedBox) string {
 	}
 	sort.Strings(lines)
 	return strings.Join(lines, "\n")
-}
-
-func latest(one, other time.Time) time.Time {
-	if one.After(other) {
-		return one
-	}
-	return other
 }
 
 func earliest(one, other time.Time) time.Time {
@@ -573,29 +614,30 @@ const checkInAndReportTheShare = "update public.box set last_seen_at = now(), " 
 	"share_kept_through = case when role = 'standby' then now() else share_kept_through end " +
 	"where public_key = $1 returning role"
 
-func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeeding bool, acknowledged *int64) (Role, *Lease, error) {
+func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeeding bool, acknowledged *int64) (Role, Session, error) {
+	askedAt := time.Now()
 	var role Role
 	errorValue := record.database.QueryRowContext(ctx, checkInAndReportTheShare, key, isSeeding).Scan(&role)
 	if errors.Is(errorValue, sql.ErrNoRows) {
-		return "", nil, nil
+		return "", Session{}, nil
 	}
 	if errorValue != nil || role != RoleService {
-		return role, nil, errorValue
+		return role, Session{}, errorValue
 	}
 	sent := int64(-1)
 	if acknowledged != nil {
 		sent = *acknowledged
 	}
-	lease := Lease{}
-	errorValue = record.database.QueryRowContext(ctx, "select epoch, transition, is_bounded from public.note_lease_seen_by_holder($1, $2)", key, sent).
-		Scan(&lease.Epoch, &lease.Transition, &lease.IsBounded)
+	lease := Lease{QuietMilliseconds: new(int64)}
+	errorValue = record.database.QueryRowContext(ctx, "select epoch, transition, is_bounded, quiet_milliseconds from public.note_lease_seen_by_holder($1, $2)", key, sent).
+		Scan(&lease.Epoch, &lease.Transition, &lease.IsBounded, lease.QuietMilliseconds)
 	if errors.Is(errorValue, sql.ErrNoRows) {
-		return RoleStandby, nil, nil
+		return RoleStandby, Session{}, nil
 	}
 	if errorValue != nil {
-		return "", nil, errorValue
+		return "", Session{}, errorValue
 	}
-	return RoleService, &lease, nil
+	return RoleService, Session{Lease: &lease, askedAt: askedAt}, nil
 }
 
 func (record *simulatedRecord) take(ctx context.Context, key string) (LeaseClaim, error) {

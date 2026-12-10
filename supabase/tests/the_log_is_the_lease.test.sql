@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(26);
 
 delete from public.company;
 
@@ -64,6 +64,11 @@ select lives_ok(
   'the holder writes its heartbeat under the current epoch'
 );
 reset role;
+select is(
+  (select quiet_milliseconds from public.note_lease_seen_by_holder('holder', 1)),
+  0::bigint,
+  'the holder is told it has been quiet for no time right after the store accepted its heartbeat'
+);
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('follower')$$,
   $$values ('holder_writes'::text)$$,
@@ -74,6 +79,11 @@ set local storage.allow_delete_query = 'true';
 delete from storage.objects where bucket_id = 'box_backup' and name = '7f000000-0000-0000-0000-0000000000f1/lease/1';
 insert into storage.objects (bucket_id, name, created_at, updated_at)
 values ('box_backup', '7f000000-0000-0000-0000-0000000000f1/lease/1', now() - interval '1 minute', now() - interval '1 minute');
+select is(
+  (select quiet_milliseconds from public.note_lease_seen_by_holder('holder', 1)),
+  60000::bigint,
+  'and is told how long ago the store accepted its last heartbeat once it has accepted none since'
+);
 select results_eq(
   $$select outcome, epoch from public.take_the_company_if_its_holder_stopped('follower')$$,
   $$values ('taken'::text, 2::bigint)$$,
@@ -182,13 +192,19 @@ select results_eq(
 );
 create temporary table lease_before_the_replace as
   select epoch, transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1';
-select public.note_lease_seen_by_holder('replacing', (select transition from lease_before_the_replace));
+create temporary table replacing_first_check_in as
+  select * from public.note_lease_seen_by_holder('replacing', (select transition from lease_before_the_replace));
 select results_eq(
   $$select l.epoch > before.epoch, l.transition > before.transition, l.acknowledged_transition = l.transition
     from public.company_lease as l, lease_before_the_replace as before
     where l.company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
   $$values (true, true, false)$$,
   'and its first check-in starts an epoch of its own, which an acknowledgement of the old one cannot satisfy'
+);
+select is(
+  (select quiet_milliseconds from replacing_first_check_in),
+  0::bigint,
+  'and counts the new holder quiet from the epoch it just started, whatever the old epoch''s heartbeat says'
 );
 
 select * from finish();

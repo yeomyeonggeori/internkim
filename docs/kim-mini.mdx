@@ -274,7 +274,10 @@ acknowledging its bound while it is still restoring; a box made the service
 box any other way, as a claim that replaces every box, starts an epoch of its
 own, so it never inherits another box's acknowledgement. The service box
 checks its own clock every second whatever its writes are doing, so a write
-the store never answers stops it as surely as one the store refuses. A company on one box has
+the store never answers stops it as surely as one the store refuses. A box
+that has just started or taken the company counts from the last heartbeat the
+record shows, reckoned back from when it asked, so it does not stop before its
+first write lands, and its deadline is never later than the record's. A company on one box has
 nowhere to move, so its service box never stops itself.
 A break shorter than five seconds goes unnoticed. A longer one stops the
 service box, and the company moves to a ready standby with the take-over's

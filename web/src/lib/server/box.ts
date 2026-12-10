@@ -776,16 +776,21 @@ async function noteBoxSeen(client: SupabaseClient, box: BoxRow, packageVersion: 
 	return boxRoleSchema.parse(data);
 }
 
-export type CompanyLease = { epoch: number; transition: number; isBounded: boolean };
+export type CompanyLease = { epoch: number; transition: number; isBounded: boolean; quietMilliseconds: number };
 
-const companyLeaseRecordSchema = z.object({ epoch: z.number().int().positive(), transition: z.number().int().nonnegative(), is_bounded: z.boolean() });
+const companyLeaseRecordSchema = z.object({
+	epoch: z.number().int().positive(),
+	transition: z.number().int().nonnegative(),
+	is_bounded: z.boolean(),
+	quiet_milliseconds: z.number().int().nonnegative()
+});
 
 async function noteLeaseSeenByHolder(client: SupabaseClient, box: BoxRow, acknowledged: number | null): Promise<CompanyLease | null> {
 	const { data, error } = await client.rpc('note_lease_seen_by_holder', { box_key: box.publicKey, acknowledged: acknowledged ?? -1 }).maybeSingle();
 	if (error) throw new Error(`the lease box ${box.publicKey} holds: ${error.message}`);
 	if (!data) return null;
 	const lease = companyLeaseRecordSchema.parse(data);
-	return { epoch: lease.epoch, transition: lease.transition, isBounded: lease.is_bounded };
+	return { epoch: lease.epoch, transition: lease.transition, isBounded: lease.is_bounded, quietMilliseconds: lease.quiet_milliseconds };
 }
 
 export const leaseClaimOutcomes = ['taken', 'not_a_standby', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
