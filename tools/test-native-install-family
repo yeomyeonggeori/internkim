@@ -782,6 +782,7 @@ def main():
             if rig.machine and not options.keep:
                 rig.machine.destroy()
             elif rig.machine:
+                rig.machine.keep()
                 print(f"the guest is still up: container exec {options.name} bash")
         print(rig.report())
         print()

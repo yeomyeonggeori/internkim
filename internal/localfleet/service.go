@@ -13,7 +13,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -70,20 +72,26 @@ func (service Service) Run(contextValue context.Context, logger Logger, request 
 		return service.runAction(contextValue, logger, request)
 	}
 	service.logEphemeralContext(logger)
-	service.reapOrphanedEphemeralContainers(contextValue, logger)
-	if !request.KeepArtifacts {
-		return service.runWithEphemeralCleanup(contextValue, logger, request)
+	if request.KeepArtifacts {
+		return service.runAction(contextValue, logger, request)
 	}
-	return service.runAction(contextValue, logger, request)
+	if errorValue := service.leaseTheBoxToThisProcess(); errorValue != nil {
+		return errorValue
+	}
+	return service.runWithEphemeralCleanup(contextValue, logger, request)
 }
 
-func (service Service) reapOrphanedEphemeralContainers(contextValue context.Context, logger Logger) {
-	reapContext, cancel := context.WithTimeout(contextValue, time.Minute)
-	defer cancel()
-	plan := service.shellPlan("reap orphaned ephemeral containers", service.reapOrphanedEphemeralContainersCommand())
-	if errorValue := service.runCleanupPlans(reapContext, logger, []CommandPlan{plan}); errorValue != nil {
-		logger.Info("orphaned container reap skipped: " + errorValue.Error())
+func (service Service) leaseTheBoxToThisProcess() error {
+	lease := exec.Command(
+		filepath.Join(service.options.RepositoryRootPath, "tools", "box-dies-with-its-owner"),
+		strconv.Itoa(os.Getpid()),
+		service.options.VirtualMachineName,
+	)
+	lease.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if errorValue := lease.Start(); errorValue != nil {
+		return fmt.Errorf("start the lease that deletes %s when this run ends: %w", service.options.VirtualMachineName, errorValue)
 	}
+	return lease.Process.Release()
 }
 
 func (service Service) CleanupEphemeral(contextValue context.Context, logger Logger) error {

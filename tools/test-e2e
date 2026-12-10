@@ -83,6 +83,7 @@ def install_a_company_host(package_directory):
     HOST_FILE.write_text(json.dumps({
         "name": machine.name, "companyID": company_id, "address": plane.address, "plane": plane.held(),
     }, indent=2))
+    machine.keep()
     return machine, plane, company_id
 
 
