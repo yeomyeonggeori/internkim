@@ -1,3 +1,5 @@
+import { clamp } from '$lib/clamp';
+
 export type Modifiers = {
 	alt: boolean;
 	control: boolean;
@@ -123,10 +125,6 @@ export function withQueuedInput(queued: HandoffInput[], input: HandoffInput): Ha
 
 function isHover(input: HandoffInput | undefined): boolean {
 	return input?.type === 'mouse' && input.action === 'move' && input.button === 'none';
-}
-
-function clamp(value: number, smallest: number, largest: number): number {
-	return Math.min(Math.max(value, smallest), largest);
 }
 
 export function isOnAField(point: Point, fields: FieldBox[]): boolean {
