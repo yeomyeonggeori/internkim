@@ -1,8 +1,10 @@
 package capabilityd
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -49,7 +51,7 @@ func (relay *stationRelay) asked() []postedBrowserWork {
 func routedBrowserService(t *testing.T, recorder *commandLineRecorder, station requestersStation) (Service, *stationRelay) {
 	t.Helper()
 	relay := &stationRelay{}
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	service := serviceBehindARelay(t, recorder, func(writer http.ResponseWriter, request *http.Request) {
 		var posted postedBrowserWork
 		if json.NewDecoder(request.Body).Decode(&posted) != nil {
 			t.Errorf("the relay was sent something other than desktop work")
@@ -64,20 +66,31 @@ func routedBrowserService(t *testing.T, recorder *commandLineRecorder, station r
 			body = []byte(`{"error":"this person has no desktop that can run this"}`)
 		}
 		fmt.Fprintf(writer, `{"requestID":%q,"status":%d,"body":%s}`, posted.RequestID, status, body)
-	}))
+	})
+	return service, relay
+}
+
+func serviceBehindARelay(t *testing.T, recorder *commandLineRecorder, relay http.HandlerFunc) Service {
+	t.Helper()
+	server := httptest.NewServer(relay)
 	t.Cleanup(server.Close)
+	return serviceWithItsRelayAt(t, recorder, server.URL)
+}
+
+func serviceWithItsRelayAt(t *testing.T, recorder *commandLineRecorder, relayURL string) Service {
+	t.Helper()
 	tokenPath := filepath.Join(t.TempDir(), "service-token")
 	if errorValue := os.WriteFile(tokenPath, []byte("host-service-token\n"), 0o600); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	service := browserServiceRecordedBy(recorder)
-	service.Configuration.RelayBaseURL = server.URL
+	service.Configuration.RelayBaseURL = relayURL
 	service.Configuration.ServiceTokenPath = tokenPath
 	service.keptRequestBodies = &keptRequestBodies{}
 	service.browserHandoffs = &browserHandoffs{}
 	service.browserLocations = &browserLocations{}
 	service.requesterBrowserStations = relayedBrowserStations{service: service}
-	return service, relay
+	return service
 }
 
 func noStationOfTheRequester(browserstation.Request) (int, browserstation.Answer) {
@@ -133,6 +146,65 @@ func TestABrowserCallRunsOnTheRequestersComputerWhenItsStationTakesIt(t *testing
 	}
 	if asked := relay.asked(); len(asked) != 2 || asked[1].Work.Kind != commandline.KindRead || len(recorder.ran) != 0 {
 		t.Fatalf("the requester's station was asked %+v and the company browser ran %v", asked, recorder.commands())
+	}
+}
+
+func TestABrowserCallRunsOnTheCompanyComputerWhenItCertainlyRanNowhereElse(t *testing.T) {
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	for name, service := range map[string]func(*commandLineRecorder) Service{
+		"a relay that refuses the connection": func(recorder *commandLineRecorder) Service {
+			return serviceWithItsRelayAt(t, recorder, closed.URL)
+		},
+		"a relay with no gateway": func(recorder *commandLineRecorder) Service {
+			return serviceBehindARelay(t, recorder, func(writer http.ResponseWriter, _ *http.Request) {
+				writer.WriteHeader(relayHasNoGatewayStatus)
+			})
+		},
+		"a station that could not run the call": func(recorder *commandLineRecorder) Service {
+			service, _ := routedBrowserService(t, recorder, func(browserstation.Request) (int, browserstation.Answer) {
+				return http.StatusOK, browserstation.Answer{Error: "the device browser on port 9230 did not start"}
+			})
+			return service
+		},
+	} {
+		recorder := &commandLineRecorder{}
+
+		response := invokeBrowser(t, service(recorder), browserActToolName, `{"commands":[["click","@e2"]]}`)
+
+		if response.Outcome != capabilities.ToolOutcomeSucceeded || !strings.HasPrefix(response.Content, onTheCompanyComputer) || len(recorder.ran) == 0 {
+			t.Errorf("after %s answered %+v and the company browser ran %v", name, response, recorder.commands())
+		}
+	}
+}
+
+func TestABrowserCallThatMayHaveRunOnTheRequestersComputerRunsNowhereElse(t *testing.T) {
+	for name, relay := range map[string]http.HandlerFunc{
+		"a relay that got no answer from the gateway": func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(relayDidNotReachGatewayStatus)
+		},
+		"a gateway that stopped waiting for the desktop": func(writer http.ResponseWriter, request *http.Request) {
+			fmt.Fprint(writer, `{"requestID":"x","status":504,"body":{"error":"call_timed_out"}}`)
+		},
+		"a relay still holding the call when it ran out of time": func(_ http.ResponseWriter, request *http.Request) {
+			_, _ = io.Copy(io.Discard, request.Body)
+			<-request.Context().Done()
+		},
+	} {
+		recorder := &commandLineRecorder{}
+		service := serviceBehindARelay(t, recorder, relay)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+
+		response, errorValue := service.invokeDeviceBrowserTool(ctx, capabilities.ToolInvokeRequest{ToolName: browserActToolName, Input: []byte(`{"commands":[["click","@e2"]]}`), Context: capabilities.ToolInvokeContext{RequesterEmail: "kim@example.test"}})
+		cancel()
+
+		place, isKnown := service.browserLocations.placeOf("kim@example.test")
+		if errorValue != nil || response.Outcome != capabilities.ToolOutcomeFailed || !strings.HasPrefix(response.Content, onTheRequestersComputer+"it is not known whether the call ran on the requester's computer") || !strings.HasSuffix(response.Content, "read the page there before acting again") {
+			t.Errorf("after %s answered %+v (%v)", name, response, errorValue)
+		}
+		if len(recorder.ran) != 0 || !isKnown || place != commandline.TheRequestersComputer {
+			t.Errorf("after %s the company browser ran %v and the browser is kept on %q", name, recorder.commands(), place)
+		}
 	}
 }
 

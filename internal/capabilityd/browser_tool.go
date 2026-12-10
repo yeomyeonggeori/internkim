@@ -71,13 +71,13 @@ func (service Service) answerOnTheRequestersComputer(ctx context.Context, reques
 		return capabilities.ToolInvokeResponse{}, false, nil
 	}
 	answer, errorValue := service.requesterBrowserStations.Answer(ctx, call.station)
-	if isTakenByNoStation(errorValue) {
+	if isDesktopWorkNotRun(errorValue) {
 		return capabilities.ToolInvokeResponse{}, false, nil
 	}
-	if errorValue != nil {
-		return capabilities.ToolInvokeResponse{}, true, errorValue
-	}
 	service.browserLocations.record(call.station.Requester, commandline.TheRequestersComputer)
+	if errorValue != nil {
+		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; read the page there before acting again"), true, nil
+	}
 	call.place = commandline.TheRequestersComputer
 	response, errorValue := service.browserResponse(request, call, answer)
 	return response, true, errorValue
