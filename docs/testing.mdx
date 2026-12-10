@@ -107,6 +107,15 @@ repository-wide rule, are guards. They live in
   against this repository. Its own suite, `tests/run`, is the plugin
   repository's required check, and the run prints it as not run.
 
+Every pull request, and every push to `main`, runs
+`tools/verify --needing-the-plane` on GitHub Actions, from
+`.github/workflows/plane.yml`. It chooses the groups that hold the local plane
+from the diff the same way, on a runner with a plane of its own, so they never
+wait for another checkout. Two plane suites are left to a machine:
+`-central` UI specs, because nobody there names the areas a change can break,
+and the messenger gateway suite, because `tools/prepare-buzz-relay` builds its
+Linux messenger in Apple's `container`, which a Linux runner does not have.
+
 `tools/verify --plan` prints what a change would run without running it,
 `tools/verify --all` runs every group that runs here, and `tools/verify --skip
 plane` leaves a group out and prints it as not run.

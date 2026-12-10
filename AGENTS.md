@@ -49,9 +49,9 @@ Nothing lands on `main` by direct push. Branch, run
 break, declared atop the file. `--all` runs every group, `--only <names>` the
 ones named, `--ui <areas>` the browser tests of those areas, and
 `--skip <names>` leaves out a group the change cannot reach; name what you
-skipped in the pull request. Nothing runs it for you after you push: the free plan cannot
-require a GitHub Actions check, so a push that skipped `verify` is a push
-nobody checked.
+skipped in the pull request. After you push, GitHub Actions runs only the
+groups that need the local plane; a push that skipped the rest of `verify` is
+a push nobody checked.
 
 ### Branch names
 

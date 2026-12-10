@@ -1,0 +1,85 @@
+name: plane
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plane:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock', 'host/relay/bun.lock', '.dependency/blueclaw/protocol/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: install what the web suites import
+        run: |
+          bun install --frozen-lockfile --cwd web
+          bun install --frozen-lockfile --cwd .dependency/blueclaw/protocol
+          bun install --frozen-lockfile --cwd host/relay
+
+      - name: choose what this change can break
+        id: plan
+        run: |
+          tools/verify --base "$BASE" --needing-the-plane --skip messenger-gateway --plan | tee "$RUNNER_TEMP/plan"
+          grep -q '\[lane=' "$RUNNER_TEMP/plan" && echo "runs=true" >> "$GITHUB_OUTPUT"
+          true
+
+      - name: read the Supabase CLI version tools/with-local-plane requires
+        id: supabase
+        if: steps.plan.outputs.runs
+        run: echo "version=$(sed -n 's/^minimumCommandLineVersion="\(.*\)"$/\1/p' tools/with-local-plane)" >> "$GITHUB_OUTPUT"
+
+      - uses: supabase/setup-cli@v1
+        if: steps.plan.outputs.runs
+        with:
+          version: ${{ steps.supabase.outputs.version }}
+
+      - uses: actions/cache@v4
+        if: steps.plan.outputs.runs
+        with:
+          path: ~/.supabase/cache
+          key: supabase-${{ runner.os }}-${{ runner.arch }}-${{ steps.supabase.outputs.version }}
+
+      - name: run what needs the local plane
+        if: steps.plan.outputs.runs
+        run: tools/verify --base "$BASE" --needing-the-plane --wait-for-plane --skip messenger-gateway
+
+      - name: print the logs of the run
+        if: failure()
+        run: |
+          [ -d .artifacts/verification ] || exit 0
+          find .artifacts/verification -name '*.log' -print0 | sort -z | while IFS= read -r -d '' log; do
+            echo "::group::$log"
+            cat "$log"
+            echo "::endgroup::"
+          done
