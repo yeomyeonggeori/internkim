@@ -360,6 +360,20 @@ test.describe('the keyboard on a touch screen', () => {
 		await expect(thread(page)).toBeVisible();
 	});
 
+	test('a tap on the send button while there is nothing to send leaves the keyboard open', async ({ page }) => {
+		await openConversation(page, 390);
+		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).tap();
+		expect(await composerHasFocus(page)).toBe(true);
+		const send = page.getByRole('button', { name: '보내기', exact: true });
+		await expect(send).toBeDisabled();
+		const box = await send.boundingBox();
+		if (!box) throw new Error('the send button is not on screen');
+
+		await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+
+		expect(await composerHasFocus(page)).toBe(true);
+	});
+
 	test('dragging the conversation back toward older messages closes the keyboard', async ({ page }) => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
