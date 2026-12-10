@@ -1,9 +1,13 @@
 /// <reference lib="dom.asynciterable" />
 import type { WorkersAI } from '$lib/server/residual-personal-data';
 import type { CompanyCallsBinding } from '$lib/server/public-api/company-call';
+import type { Locale } from '$lib/i18n/locale';
 
 declare global {
 	namespace App {
+		interface Locals {
+			locale: Locale;
+		}
 		interface PageState {
 			openThreadRootID?: string;
 			isPictureOpen?: boolean;

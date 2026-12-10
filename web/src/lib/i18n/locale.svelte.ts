@@ -3,13 +3,12 @@ import { browser } from '$app/environment';
 import { adminApiFetch } from '$lib/admin-api';
 import { isSupabaseConfigured } from '$lib/supabase';
 
-import type { Locale } from './locale';
+import { chosenLocaleCookie, chosenLocaleInCookies, chosenLocaleKey, parseLocale, resolveLocale, type Locale } from './locale';
 
 export type { Locale };
 
-const localeStorageKey = 'internkim.locale';
-
-let localeValue = $state<Locale>('ko');
+let localeValue = $state<Locale>(browser ? renderedLocale() : 'ko');
+let requestLocale: (() => Locale) | undefined;
 
 export const localeOptions: { value: Locale; label: string; shortLabel: string }[] = [
 	{ value: 'ko', label: '한국어', shortLabel: 'KO' },
@@ -18,32 +17,39 @@ export const localeOptions: { value: Locale; label: string; shortLabel: string }
 
 export const currentLocale = {
 	get value() {
-		return localeValue;
+		return requestLocale ? requestLocale() : localeValue;
 	}
 };
+
+export function readLocaleFromRequest(reader: () => Locale) {
+	requestLocale = reader;
+}
 
 export function initializeLocale() {
 	if (!browser) return;
 	if (attendancePreviewEnabled()) { localeValue = 'ko'; return; }
 
-	const storedLocale = parseLocale(localStorage.getItem(localeStorageKey));
-	localeValue = storedLocale ?? localeFromBrowser();
+	const storedLocale = parseLocale(localStorage.getItem(chosenLocaleKey));
+	const cookieLocale = chosenLocaleInCookies(document.cookie);
+	localeValue = resolveLocale(storedLocale ?? cookieLocale, navigator.language);
+	if (storedLocale && storedLocale !== cookieLocale) rememberChosenLocale(storedLocale);
 	void loadServerLocale();
 }
 
 export function setLocale(nextLocale: Locale) {
 	localeValue = nextLocale;
-	if (browser) localStorage.setItem(localeStorageKey, nextLocale);
+	if (browser) rememberChosenLocale(nextLocale);
 	if (browser) void saveServerLocale(nextLocale);
 }
 
-function localeFromBrowser(): Locale {
-	return navigator.language.toLowerCase().startsWith('en') ? 'en' : 'ko';
+function renderedLocale(): Locale {
+	if (attendancePreviewEnabled()) return 'ko';
+	return parseLocale(document.documentElement.lang) ?? 'ko';
 }
 
-function parseLocale(value: string | null): Locale | undefined {
-	if (value === 'ko' || value === 'en') return value;
-	return undefined;
+function rememberChosenLocale(locale: Locale) {
+	localStorage.setItem(chosenLocaleKey, locale);
+	document.cookie = chosenLocaleCookie(locale);
 }
 
 async function loadServerLocale() {
@@ -55,7 +61,7 @@ async function loadServerLocale() {
 		const locale = parseLocale(payload.locale ?? null);
 		if (!locale) return;
 		localeValue = locale;
-		localStorage.setItem(localeStorageKey, locale);
+		rememberChosenLocale(locale);
 	} catch {
 		return;
 	}
