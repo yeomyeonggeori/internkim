@@ -68,16 +68,20 @@ repository-wide rule, are guards. They live in
   for a change to a route file or the build's configuration.
 - What needs the local plane shares one start and one reset. The database
   tests run for a change under `supabase/`, and the API suite for a change to
-  the schema, an API route, server code, or any file the suite imports.
+  the schema, an API route, server code, or any file the suite imports. When
+  another checkout holds the plane, `tools/verify` does not wait: it prints
+  those groups as not run with who holds the plane, names them again on its
+  last line, and exits 0 if everything that ran passed.
+  `tools/verify --wait-for-plane` waits for the plane and runs them.
 - UI tests run only for the areas named with `tools/verify --ui <area,...>`.
   Whoever makes the change reads the diff, names the areas whose screens it can
   break, and says in the pull request which ran and why. A web change run
   without `--ui` prints `ui not run`.
-- `tools/test-native-install --boxes` is left to `tools/ship-host --release`,
-  which runs it on the release's own packages. It takes about two hours and
-  holds the local plane throughout, so `tools/verify` never chooses it: a
-  change to anything the box daemon compiles, the schema, the box routes, the
-  gateway or the rig prints `boxes not run`, and `--only boxes` runs it. It
+- `tools/test-native-install --boxes` runs only in `tools/ship-host --release`,
+  on the release's own packages. It takes about two hours and holds the one
+  local plane throughout, so `tools/verify` never runs it, even when it is
+  named: a change to anything the box daemon compiles, the schema, the box
+  routes, the gateway or the rig prints `boxes not run`. It
   installs three guests with one install line, cuts the service box's power
   while writers run, moves the company to another box, cuts the power on a
   standby chosen at random and then on the service box, on the service box and
@@ -104,14 +108,14 @@ repository-wide rule, are guards. They live in
   repository's required check, and the run prints it as not run.
 
 `tools/verify --plan` prints what a change would run without running it,
-`tools/verify --all` runs everything, and `tools/verify --skip boxes` leaves a
-group out and prints it as not run.
+`tools/verify --all` runs every group that runs here, and `tools/verify --skip
+plane` leaves a group out and prints it as not run.
 
-A group that keeps every core busy, such as a Go test run, the web suite or the
-UI tests, holds one of a few slots shared by every `tools/verify` on the
-machine: one for each six cores. When several checkouts verify at once, those
-groups queue for a slot and print `wait`, so one run's load never becomes
-another's timeout.
+A group that keeps every core busy, such as a Go test run or the UI tests,
+holds one of a few slots shared by every `tools/verify` on the machine: one for
+each six cores. When several checkouts verify at once, those groups queue for a
+slot, so one run's load never becomes another's timeout. A group waiting for a
+slot prints `wait` with who holds it. Each group prints its verdict as it ends.
 
 A group that passed is not run again while the files its patterns select, the
 submodule commits, the tools and the commands are all the same. The record is

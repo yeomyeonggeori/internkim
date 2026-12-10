@@ -1,11 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+heldElsewhereStatus=75
+
 if [ "$#" -eq 0 ]; then
-  echo "usage: $0 <command> [arguments...]" >&2
+  echo "usage: $0 [--if-free] <command> [arguments...]" >&2
   echo "Runs the command while holding this machine's one local Supabase stack." >&2
+  echo "With --if-free it does not wait: while another process holds the stack it names the holder and exits $heldElsewhereStatus." >&2
   exit 2
 fi
+
+waitNoticeDescriptor=""
+if [[ "${LOCAL_PLANE_WAIT_NOTICES:-}" =~ ^[0-9]+$ ]]; then
+  waitNoticeDescriptor="$LOCAL_PLANE_WAIT_NOTICES"
+fi
+unset LOCAL_PLANE_WAIT_NOTICES
+
+tellTheWaitingConsole() {
+  if [ -n "$waitNoticeDescriptor" ]; then
+    printf '%s\n' "$1" >&"$waitNoticeDescriptor" 2>/dev/null || true
+  fi
+}
+
+stopTellingTheWaitingConsole() {
+  if [ -n "$waitNoticeDescriptor" ]; then
+    eval "exec $waitNoticeDescriptor>&-"
+    waitNoticeDescriptor=""
+  fi
+}
 
 runWithinProgram='
 import os, signal, subprocess, sys, time
@@ -123,10 +145,22 @@ if [ "$1" = "--within" ]; then
     echo "usage: $0 --within <seconds> <command> [arguments...]" >&2
     exit 2
   fi
+  stopTellingTheWaitingConsole
   exec python3 -c "$runWithinProgram" "$2" 2 0 "${@:3}"
 fi
 
+takesThePlaneOnlyIfFree=0
+if [ "$1" = "--if-free" ]; then
+  takesThePlaneOnlyIfFree=1
+  shift
+  if [ "$#" -eq 0 ]; then
+    echo "usage: $0 --if-free <command> [arguments...]" >&2
+    exit 2
+  fi
+fi
+
 if [ -n "${LOCAL_PLANE_LOCK_HOLDER:-}" ]; then
+  stopTellingTheWaitingConsole
   exec "$@"
 fi
 
@@ -237,16 +271,33 @@ describeDuration() {
   printf '%dh%02dm' "$(($1 / 3600))" "$(($1 % 3600 / 60))"
 }
 
-announceWait() {
+describeTheHolder() {
   local heldSeconds=""
   readLockMetadata "$lockPath" 2>/dev/null || true
   heldSeconds="$(secondsHeldFrom "$lockHolderClaimedAt")"
-  printf 'waiting for the local plane held by %s in %s' \
-    "${lockHolderPID:-another process}" "${lockHolderWorktree:-another worktree}" >&2
+  printf 'held by %s in %s' "${lockHolderPID:-another process}" "${lockHolderWorktree:-another worktree}"
   if [ -n "$heldSeconds" ]; then
-    printf ' for %s, running %s' "$(describeDuration "$heldSeconds")" "$lockHolderCommand" >&2
+    printf ' for %s, running %s' "$(describeDuration "$heldSeconds")" "$lockHolderCommand"
   fi
-  printf '\n' >&2
+}
+
+refuseBecauseHeldElsewhere() {
+  local notice
+  notice="the local plane is $(describeTheHolder)"
+  printf '%s\n' "$notice" >&2
+  tellTheWaitingConsole "$notice"
+  exit "$heldElsewhereStatus"
+}
+
+announceWait() {
+  local notice
+  notice="waiting for the local plane $(describeTheHolder)"
+  readLockMetadata "$lockPath" 2>/dev/null || true
+  printf '%s\n' "$notice" >&2
+  if [ "$lockHolderPID" != "$lastAnnouncedHolderPID" ]; then
+    tellTheWaitingConsole "$notice"
+    lastAnnouncedHolderPID="$lockHolderPID"
+  fi
 }
 
 refuseToWaitOnAnOpenEndedHold() {
@@ -315,8 +366,13 @@ claimWhenFirstInLine() {
 
 acquireLock() {
   local waitedChecks=0
+  local waitStartedAt="$SECONDS"
+  lastAnnouncedHolderPID="none announced"
   takeTicket
   while ! claimWhenFirstInLine; do
+    if [ "$takesThePlaneOnlyIfFree" -eq 1 ]; then
+      refuseBecauseHeldElsewhere
+    fi
     refuseToWaitOnAnOpenEndedHold
     if [ "$((waitedChecks % 60))" -eq 0 ]; then
       announceWait
@@ -327,6 +383,9 @@ acquireLock() {
   weHoldTheLock=1
   rm -f "$holderPath" "$ticketPath"
   ticketPath=""
+  if [ "$waitedChecks" -gt 0 ]; then
+    tellTheWaitingConsole "took the local plane after waiting $(describeDuration "$((SECONDS - waitStartedAt))")"
+  fi
 }
 
 minimumCommandLineVersion="2.119.0"
@@ -718,11 +777,24 @@ describeAnUnwellPlane() {
   fi
 }
 
+closeInheritedDescriptors() {
+  local descriptor
+  for descriptor in /dev/fd/*; do
+    descriptor="${descriptor##*/}"
+    if [ "$descriptor" -gt 2 ] && [ "$descriptor" -ne 255 ]; then
+      eval "exec $descriptor>&-" 2>/dev/null || true
+    fi
+  done
+}
+
 scheduleStopWhenIdle() {
   local useToken="$1"
   local stackIdentifier="$2"
-  env -u LOCAL_PLANE_LOCK_HOLDER nohup "$0" --stop-when-idle "$useToken" "$stackIdentifier" \
-    >> "$idleStopLogPath" 2>&1 < /dev/null &
+  (
+    closeInheritedDescriptors
+    exec env -u LOCAL_PLANE_LOCK_HOLDER nohup "$0" --stop-when-idle "$useToken" "$stackIdentifier" \
+      >> "$idleStopLogPath" 2>&1 < /dev/null
+  ) &
 }
 
 isTheLastUse() {
@@ -757,6 +829,7 @@ requireStackCommandLine
 writeSigningKeyWhenMissing
 export SUPABASE_AUTH_SIGNING_KEYS_PATH="$signingKeysPath"
 acquireLock
+stopTellingTheWaitingConsole
 startStackWhenDown
 applyMigrationsNotYetApplied
 
