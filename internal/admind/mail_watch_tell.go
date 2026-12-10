@@ -27,6 +27,7 @@ func (service *Service) tellMailChangesAsTheySettle(ctx context.Context, watched
 		default:
 		}
 		service.tellMailChanged(ctx, watched)
+		service.announceWatchedMail(ctx, watched.account)
 	}
 }
 

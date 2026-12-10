@@ -15,9 +15,10 @@ const idleEndWait = 30 * time.Second
 var ErrIdleUnsupported = errors.New("the IMAP server does not offer IDLE")
 
 type MailboxWatch struct {
-	Account Account
-	Renewal time.Duration
-	Changed func()
+	Account  Account
+	Renewal  time.Duration
+	Watching func()
+	Changed  func()
 }
 
 func (watch MailboxWatch) Watch(ctx context.Context) error {
@@ -32,6 +33,7 @@ func (watch MailboxWatch) Watch(ctx context.Context) error {
 	if _, errorValue := client.Select(watch.Account.DefaultMailbox, &imap.SelectOptions{ReadOnly: true}).Wait(); errorValue != nil {
 		return fmt.Errorf("examining %s: %w", watch.Account.DefaultMailbox, errorValue)
 	}
+	watch.Watching()
 	for {
 		if errorValue := idleUntilRenewal(ctx, client, watch.Renewal); errorValue != nil {
 			return errorValue

@@ -147,11 +147,7 @@ func (service *Service) watchMailAccount(ctx context.Context, watched watchedMai
 	retry := timing.firstRetry
 	for {
 		startedAt := time.Now()
-		errorValue := mail.MailboxWatch{
-			Account: watched.account,
-			Renewal: timing.idleRenewal,
-			Changed: func() { noteMailChange(changes) },
-		}.Watch(ctx)
+		errorValue := service.watchMailboxUntilItEnds(ctx, watched, changes)
 		if ctx.Err() != nil {
 			return
 		}
@@ -170,6 +166,26 @@ func (service *Service) watchMailAccount(ctx context.Context, watched watchedMai
 		}
 		retry = min(retry*2, timing.longestRetry)
 	}
+}
+
+func (service *Service) watchMailboxUntilItEnds(ctx context.Context, watched watchedMailAccount, changes chan<- struct{}) error {
+	inbox := service.mailInboxes.of(watched.account.ActorEmail)
+	isWatching := false
+	defer func() {
+		if isWatching {
+			inbox.watchers.Add(-1)
+		}
+	}()
+	return mail.MailboxWatch{
+		Account: watched.account,
+		Renewal: service.mailWatchTiming.idleRenewal,
+		Watching: func() {
+			isWatching = true
+			inbox.watchers.Add(1)
+			go service.announceWatchedMail(ctx, watched.account)
+		},
+		Changed: func() { noteMailChange(changes) },
+	}.Watch(ctx)
 }
 
 func noteMailChange(changes chan<- struct{}) {
