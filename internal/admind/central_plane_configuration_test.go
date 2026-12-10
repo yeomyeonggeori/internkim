@@ -36,6 +36,34 @@ func TestACompanyNamesItsOwnRecordInFiles(t *testing.T) {
 	}
 }
 
+func TestTheCompanyAppAddressComesFromTheFirstThingThatNamesOne(t *testing.T) {
+	directory := t.TempDir()
+	appURLFile := writeSettingForTest(t, directory, "central-plane-app-url", "https://from-file.example")
+	absentFile := filepath.Join(directory, "absent-app-url")
+	blankFile := writeSettingForTest(t, directory, "blank-app-url", "   ")
+	cases := []struct {
+		name          string
+		configuration Configuration
+		expected      string
+	}{
+		{"explicit value wins over file and API address", Configuration{CentralPlaneAppURL: "https://explicit.example", CentralPlaneAppURLPath: appURLFile, APIBaseURL: "https://api.zone.example"}, "https://explicit.example"},
+		{"surrounding whitespace is trimmed", Configuration{CentralPlaneAppURL: "  https://explicit.example \n", CentralPlaneAppURLPath: appURLFile}, "https://explicit.example"},
+		{"whitespace-only explicit value is unset", Configuration{CentralPlaneAppURL: "  ", CentralPlaneAppURLPath: appURLFile}, "https://from-file.example"},
+		{"file wins over API address", Configuration{CentralPlaneAppURLPath: appURLFile, APIBaseURL: "https://api.zone.example"}, "https://from-file.example"},
+		{"whitespace-only file is unset", Configuration{CentralPlaneAppURLPath: blankFile, APIBaseURL: "https://api.zone.example"}, companyAddressFrom("https://api.zone.example")},
+		{"absent file falls to the API address", Configuration{CentralPlaneAppURLPath: absentFile, APIBaseURL: "https://api.zone.example"}, companyAddressFrom("https://api.zone.example")},
+		{"nothing named leaves it empty", Configuration{CentralPlaneAppURLPath: absentFile}, ""},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			configuration := testCase.configuration.withCentralPlaneDefaults(Configuration{})
+			if configuration.CentralPlaneAppURL != testCase.expected {
+				t.Fatalf("app url = %q, want %q", configuration.CentralPlaneAppURL, testCase.expected)
+			}
+		})
+	}
+}
+
 func TestADeviceThatNamesNoRecordKeepsTheCompiledOne(t *testing.T) {
 	stampCompiledCentralPlane(t, "https://compiled.example.test", "compiled-publishable")
 	directory := t.TempDir()

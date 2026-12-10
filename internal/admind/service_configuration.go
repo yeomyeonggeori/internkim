@@ -22,7 +22,6 @@ type Configuration struct {
 	ServiceTokenPath               string
 	MattermostTeamName             string
 	BotUsername                    string
-	TaskPublicURL                  string
 	APIBaseURL                     string
 	BlueclawBaseURL                string
 	BlueclawPolicyDeliveryPath     string
@@ -51,7 +50,6 @@ type Configuration struct {
 	AdminEmailPath                 string
 	ClaimedAdminEmailPath          string
 	APIURLPath                     string
-	TaskPublicURLPath              string
 	AdminUIPath                    string
 	RepositoryRoot                 string
 	FontsDirectory                 string
@@ -111,7 +109,6 @@ func DefaultConfiguration() Configuration {
 		CentralPlaneProjectURLPath:     "/root/.internkim/env/central-plane-project-url",
 		CentralPlanePublishableKey:     centralplane.DefaultPublishableKey,
 		CentralPlanePublishableKeyPath: "/root/.internkim/env/central-plane-publishable-key",
-		TaskPublicURLPath:              "/root/.internkim/env/flow-public-url",
 		AdminUIPath:                    "/opt/internkim/admin-ui",
 		RepositoryRoot:                 "/",
 		FontsDirectory:                 "/opt/internkim/fonts",
@@ -262,19 +259,15 @@ func (configuration Configuration) withCentralPlaneDefaults(defaultConfiguration
 	if configuration.CentralPlanePublishableKey == "" {
 		configuration.CentralPlanePublishableKey = defaultConfiguration.CentralPlanePublishableKey
 	}
-	if configuration.CentralPlaneAppURL == "" {
-		configuration.CentralPlaneAppURL = readTrimmedFile(configuration.CentralPlaneAppURLPath)
-	}
-	if configuration.CentralPlaneAppURL == "" {
-		configuration.CentralPlaneAppURL = companyAddressFrom(configuration.APIBaseURL)
-	}
+	configuration.CentralPlaneAppURL = firstNonEmpty(
+		configuration.CentralPlaneAppURL,
+		readTrimmedFile(configuration.CentralPlaneAppURLPath),
+		companyAddressFrom(configuration.APIBaseURL),
+	)
 	return configuration
 }
 
 func (configuration Configuration) withFleetDefaults(defaultConfiguration Configuration) Configuration {
-	if configuration.TaskPublicURLPath == "" {
-		configuration.TaskPublicURLPath = defaultConfiguration.TaskPublicURLPath
-	}
 	if configuration.AdminUIPath == "" {
 		configuration.AdminUIPath = defaultConfiguration.AdminUIPath
 	}

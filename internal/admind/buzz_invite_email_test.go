@@ -28,10 +28,10 @@ func TestBuildBuzzInviteMessageFallsBackToGenericGreeting(t *testing.T) {
 	}
 }
 
-func TestMessengerPublicURLPrefersTaskPublicURL(t *testing.T) {
-	service := &Service{Configuration: Configuration{TaskPublicURL: "https://example.test/"}}
+func TestMessengerPublicURLIsTheCompanyAppAddress(t *testing.T) {
+	service := &Service{Configuration: Configuration{CentralPlaneAppURL: "https://example.test/"}}
 	if got := service.messengerPublicURL(); got != "https://example.test/messenger" {
-		t.Fatalf("expected flow public URL based link, got %q", got)
+		t.Fatalf("expected a link on the company app address, got %q", got)
 	}
 }
 

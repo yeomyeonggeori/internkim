@@ -1,9 +1,6 @@
 package admind
 
-import (
-	"context"
-	"strings"
-)
+import "context"
 
 func (service *Service) taskActorOrAdminEmail(ctx context.Context) string {
 	if actorEmail := taskActorOf(ctx); actorEmail != "" {
@@ -13,14 +10,4 @@ func (service *Service) taskActorOrAdminEmail(ctx context.Context) string {
 		return claimedEmail
 	}
 	return service.seedAdminEmail()
-}
-
-func (service *Service) taskLinkBaseURL() string {
-	if appURL := strings.TrimSpace(service.Configuration.CentralPlaneAppURL); appURL != "" {
-		return appURL
-	}
-	if taskPublicURL := strings.TrimSpace(service.Configuration.TaskPublicURL); taskPublicURL != "" {
-		return taskPublicURL
-	}
-	return strings.TrimSpace(readTrimmedFile(service.Configuration.TaskPublicURLPath))
 }
