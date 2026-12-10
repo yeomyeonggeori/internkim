@@ -22,14 +22,14 @@ test('the policy arrives from the server already in the language the visitor rea
 	const koreanHeading = /<h1[^>]*>(?:<!--[^>]*-->)*개인정보처리방침(?:<!--[^>]*-->)*<\/h1>/;
 	const context = await browser.newContext({ baseURL, javaScriptEnabled: false, locale: 'en-US' });
 	try {
-		const englishBrowser = await context.request.get('/share/privacy-policy', { headers: { 'accept-language': 'en-US,en;q=0.9' } });
+		const englishBrowser = await context.request.get('/privacy', { headers: { 'accept-language': 'en-US,en;q=0.9' } });
 		const englishHtml = await englishBrowser.text();
 		expect(englishHtml).toContain('<html lang="en">');
 		expect(englishHtml).toMatch(englishHeading);
 		expect(englishHtml).not.toMatch(koreanHeading);
 
 		await context.addCookies([{ name: 'internkim.locale', value: 'ko', url: baseURL ?? '' }]);
-		const chosenKorean = await context.request.get('/share/privacy-policy', { headers: { 'accept-language': 'en-US,en;q=0.9' } });
+		const chosenKorean = await context.request.get('/privacy', { headers: { 'accept-language': 'en-US,en;q=0.9' } });
 		const koreanHtml = await chosenKorean.text();
 		expect(koreanHtml).toContain('<html lang="ko">');
 		expect(koreanHtml).toMatch(koreanHeading);
