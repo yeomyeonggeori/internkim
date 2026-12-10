@@ -257,14 +257,14 @@ func withAdminPasswordFor(daemon box.Daemon, account string) box.Daemon {
 }
 
 func lockPassword(ctx context.Context, account string) error {
-	if output, errorValue := exec.CommandContext(ctx, "passwd", "--lock", account).CombinedOutput(); errorValue != nil {
+	if output, errorValue := exec.CommandContext(ctx, blueclaw.PasswdProgramName, "--lock", account).CombinedOutput(); errorValue != nil {
 		return fmt.Errorf("passwd could not lock %s: %v: %s", account, errorValue, strings.TrimSpace(string(output)))
 	}
 	return nil
 }
 
 func setPassword(ctx context.Context, account, password string) error {
-	command := exec.CommandContext(ctx, "chpasswd")
+	command := exec.CommandContext(ctx, blueclaw.ChpasswdProgramName)
 	command.Stdin = strings.NewReader(account + ":" + password + "\n")
 	if output, errorValue := command.CombinedOutput(); errorValue != nil {
 		return fmt.Errorf("chpasswd refused the password for %s: %v: %s", account, errorValue, strings.TrimSpace(string(output)))

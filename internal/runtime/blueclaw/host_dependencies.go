@@ -84,6 +84,9 @@ type HostDependency struct {
 	HomebrewFormula              string
 	ArrivesAsPayload             bool
 	ProgramsTheHostRuns          []string
+	// ProgramsOnlyALinuxHostRuns are programs a Mac has no counterpart of, so
+	// the Mac preflight does not look for them.
+	ProgramsOnlyALinuxHostRuns []string
 	// OneOfThesePrograms is for a dependency any one of several programs
 	// satisfies, such as the cache's server, which is valkey-server on some
 	// distributions and redis-server on others.
@@ -107,6 +110,34 @@ type HostDependency struct {
 type HostReadableFile struct {
 	Path          string
 	DebianPackage string
+}
+
+const (
+	RunuserProgramName   = "runuser"
+	SystemctlProgramName = "systemctl"
+	EnvProgramName       = "env"
+	ChownProgramName     = "chown"
+	ShellProgramName     = "sh"
+	PasswdProgramName    = "passwd"
+	ChpasswdProgramName  = "chpasswd"
+	CurlProgramName      = "curl"
+)
+
+// HostProgramsTheLinuxHostExecutes is every program the Linux host starts by
+// name, apart from the ones the package carries. Each call site names its
+// program through one of these constants, and a test holds this list to the
+// rows below, so a program the host starts cannot be one no package asked for.
+func HostProgramsTheLinuxHostExecutes() []string {
+	return []string{
+		RunuserProgramName,
+		SystemctlProgramName,
+		EnvProgramName,
+		ChownProgramName,
+		ShellProgramName,
+		PasswdProgramName,
+		ChpasswdProgramName,
+		CurlProgramName,
+	}
 }
 
 var hostDependencies = []HostDependency{
@@ -172,7 +203,7 @@ var hostDependencies = []HostDependency{
 		DnfPackages:         []string{"curl"},
 		PacmanPackages:      []string{"curl"},
 		WhatAnswersItOnAMac: "macOS ships curl",
-		ProgramsTheHostRuns: []string{"curl"},
+		ProgramsTheHostRuns: []string{CurlProgramName},
 		NeededBy:            []HostPart{HostPartAgent, HostPartMessenger},
 	},
 	{
@@ -182,6 +213,54 @@ var hostDependencies = []HostDependency{
 		HomebrewFormula:     "jq",
 		ProgramsTheHostRuns: []string{"jq"},
 		NeededBy:            []HostPart{HostPartAgent},
+	},
+	{
+		DebianPackage:              "util-linux",
+		DnfPackages:                []string{"util-linux"},
+		PacmanPackages:             []string{"util-linux"},
+		ProgramsOnlyALinuxHostRuns: []string{RunuserProgramName},
+		WhatAnswersItOnAMac:        "a Mac has no runuser, and the host becomes another account there with sudo",
+		NeededBy:                   []HostPart{HostPartDatabase},
+	},
+	{
+		DebianPackage:              "systemd",
+		DnfPackages:                []string{"systemd"},
+		PacmanPackages:             []string{"systemd"},
+		ProgramsOnlyALinuxHostRuns: []string{SystemctlProgramName},
+		WhatAnswersItOnAMac:        "a Mac supervises the host with launchd",
+		NeededBy:                   []HostPart{HostPartAgent, HostPartDatabase},
+	},
+	{
+		DebianPackage:       "coreutils",
+		DnfPackages:         []string{"coreutils"},
+		PacmanPackages:      []string{"coreutils"},
+		ProgramsTheHostRuns: []string{EnvProgramName, ChownProgramName},
+		WhatAnswersItOnAMac: "macOS ships env and chown",
+		NeededBy:            []HostPart{HostPartAgent, HostPartDatabase, HostPartDocumentSkills},
+	},
+	{
+		DebianPackage:       "dash",
+		DnfPackages:         []string{"bash"},
+		PacmanPackages:      []string{"bash"},
+		ProgramsTheHostRuns: []string{ShellProgramName},
+		WhatAnswersItOnAMac: "macOS ships sh",
+		NeededBy:            []HostPart{HostPartDatabase},
+	},
+	{
+		DebianPackage:              "passwd",
+		DnfPackages:                []string{"passwd"},
+		PacmanPackages:             []string{"shadow"},
+		ProgramsOnlyALinuxHostRuns: []string{PasswdProgramName},
+		WhatAnswersItOnAMac:        "a Mac keeps the administrator's password in its directory service",
+		NeededBy:                   []HostPart{HostPartAgent},
+	},
+	{
+		DebianPackage:              "passwd",
+		DnfPackages:                []string{"shadow-utils"},
+		PacmanPackages:             []string{"shadow"},
+		ProgramsOnlyALinuxHostRuns: []string{ChpasswdProgramName},
+		WhatAnswersItOnAMac:        "a Mac keeps the administrator's password in its directory service",
+		NeededBy:                   []HostPart{HostPartAgent},
 	},
 	{
 		DebianPackage:                "python3",

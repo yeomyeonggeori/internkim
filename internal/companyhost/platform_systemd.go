@@ -44,7 +44,7 @@ func (platform linuxPlatform) StartTheDatabaseAndTheCache(machine Machine) error
 			"%s could not be started. They are this package's own database and cache, run from the PostgreSQL this package carries and the Redis or Valkey server this machine installed, and the company server keeps everything it knows in them: %w",
 			strings.Join(platform.unitsNamed(names), " and "), errorValue)
 	}
-	if errorValue := machine.Run("systemctl", []string{"reload", database}, nil, io.Discard); errorValue != nil {
+	if errorValue := machine.Run(blueclaw.SystemctlProgramName, []string{"reload", database}, nil, io.Discard); errorValue != nil {
 		return fmt.Errorf(
 			"%s would not take this release's access rules, so the services that reach the database as root would be refused: %w",
 			database, errorValue)
@@ -58,20 +58,20 @@ func (platform linuxPlatform) StartTheDatabaseAndTheCache(machine Machine) error
 // /proc.
 func (platform linuxPlatform) RunDatabaseStatements(machine Machine, statements string, progress io.Writer) error {
 	arguments := asAnotherAccount(blueclaw.CompanyHostDatabaseUser,
-		"sh", "-c", `printf '%s' "$`+databasePreparationVariable+`" | `+platform.Layout().DataServicePath()+
+		blueclaw.ShellProgramName, "-c", `printf '%s' "$`+databasePreparationVariable+`" | `+platform.Layout().DataServicePath()+
 			` psql --set ON_ERROR_STOP=1 --quiet --dbname postgres`,
 	)
-	return machine.Run("runuser", arguments, []string{databasePreparationVariable + "=" + statements}, progress)
+	return machine.Run(blueclaw.RunuserProgramName, arguments, []string{databasePreparationVariable + "=" + statements}, progress)
 }
 
 func (linuxPlatform) AsTheDatabaseAccount(command []string) (string, []string) {
-	return "runuser", asAnotherAccount(blueclaw.CompanyHostDatabaseUser, command...)
+	return blueclaw.RunuserProgramName, asAnotherAccount(blueclaw.CompanyHostDatabaseUser, command...)
 }
 
 const neutralWorkingDirectory = "/"
 
 func asAnotherAccount(account string, command ...string) []string {
-	return append([]string{"-u", account, "--", "env", "--chdir=" + neutralWorkingDirectory}, command...)
+	return append([]string{"-u", account, "--", blueclaw.EnvProgramName, "--chdir=" + neutralWorkingDirectory}, command...)
 }
 
 func (platform linuxPlatform) SuperviseTheBundle(machine Machine, progress io.Writer) error {
@@ -142,7 +142,7 @@ func (platform linuxPlatform) systemctl(machine Machine, verb string, names []st
 		return nil
 	}
 	units := platform.unitsNamed(names)
-	if errorValue := machine.Run("systemctl", append([]string{verb}, units...), nil, output); errorValue != nil {
+	if errorValue := machine.Run(blueclaw.SystemctlProgramName, append([]string{verb}, units...), nil, output); errorValue != nil {
 		return fmt.Errorf("systemctl %s %s: %w", verb, strings.Join(units, " "), errorValue)
 	}
 	return nil
@@ -211,6 +211,10 @@ func (linuxPlatform) WhereItKeepsTheProgram(blueclaw.HostDependency, string) str
 	return ""
 }
 
+func (linuxPlatform) ProgramsItRuns(dependency blueclaw.HostDependency) []string {
+	return append(append([]string{}, dependency.ProgramsTheHostRuns...), dependency.ProgramsOnlyALinuxHostRuns...)
+}
+
 func (linuxPlatform) SupervisorIdentityFor(serviceName string) string {
 	if name, isDataService := companyHostDataServiceNames[serviceName]; isDataService {
 		return name + ".service"
@@ -219,7 +223,7 @@ func (linuxPlatform) SupervisorIdentityFor(serviceName string) string {
 }
 
 func (linuxPlatform) SupervisorStateOf(machine Machine, identity string) string {
-	state, errorValue := machine.Output("systemctl", []string{"is-active", identity})
+	state, errorValue := machine.Output(blueclaw.SystemctlProgramName, []string{"is-active", identity})
 	if errorValue != nil && state == "" {
 		return ""
 	}

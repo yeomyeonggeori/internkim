@@ -527,6 +527,10 @@ func (platform macPlatform) WhereItKeepsTheProgram(dependency blueclaw.HostDepen
 	return blueclaw.HomebrewFormulaProgramDirectory(platform.homebrewPrefix, dependency.HomebrewFormula) + "/" + programName
 }
 
+func (macPlatform) ProgramsItRuns(dependency blueclaw.HostDependency) []string {
+	return dependency.ProgramsTheHostRuns
+}
+
 func (macPlatform) SupervisorIdentityFor(serviceName string) string {
 	if name, isDataService := companyHostDataServiceNames[serviceName]; isDataService {
 		serviceName = name

@@ -119,7 +119,7 @@ func cacheProbe(layout blueclaw.CompanyHostLayout) serviceProbe {
 }
 
 func curlCommand(address string) []string {
-	return []string{"curl", "--fail", "--silent", "--show-error", "--max-time", "5", address}
+	return []string{blueclaw.CurlProgramName, "--fail", "--silent", "--show-error", "--max-time", "5", address}
 }
 
 func waitUntilTheServerAnswers(platform companyHostPlatform, machine Machine, progress io.Writer) error {

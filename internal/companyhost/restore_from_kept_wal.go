@@ -28,7 +28,7 @@ func rebuildTheDatabaseFromKeptWAL(platform companyHostPlatform, machine Machine
 	}
 	replay := func() error {
 		owner := blueclaw.CompanyHostDatabaseUser + ":" + blueclaw.CompanyHostDatabaseUser
-		if errorValue := machine.Run("chown", []string{"-R", owner, dataPath}, nil, progress); errorValue != nil {
+		if errorValue := machine.Run(blueclaw.ChownProgramName, []string{"-R", owner, dataPath}, nil, progress); errorValue != nil {
 			return fmt.Errorf("giving the rebuilt database to %s: %w", blueclaw.CompanyHostDatabaseUser, errorValue)
 		}
 		fmt.Fprintln(progress, "  replaying the kept WAL; a day of it can take some minutes")

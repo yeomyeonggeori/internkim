@@ -254,7 +254,7 @@ func writeCompanyFile(machine Machine, file companyFile) error {
 	if file.Owner == "" {
 		return nil
 	}
-	if errorValue := machine.Run("chown", []string{file.Owner + ":" + file.Owner, file.Path}, nil, io.Discard); errorValue != nil {
+	if errorValue := machine.Run(blueclaw.ChownProgramName, []string{file.Owner + ":" + file.Owner, file.Path}, nil, io.Discard); errorValue != nil {
 		return fmt.Errorf("give %s to the %s account that reads it: %w", file.Path, file.Owner, errorValue)
 	}
 	return nil
