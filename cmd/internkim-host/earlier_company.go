@@ -1,11 +1,12 @@
 package main
 
 import (
+	"errors"
 	"os"
 
 	"github.com/yeomyeonggeori/internkim/internal/companyhost"
 )
 
 func forgetEveryCompany() error {
-	return companyhost.ForgetEveryCompany(thisComputer{}, os.Stdout)
+	return errors.Join(forgetTheLiveDatabase(), companyhost.ForgetEveryCompany(thisComputer{}, os.Stdout))
 }

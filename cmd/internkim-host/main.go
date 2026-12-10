@@ -346,10 +346,13 @@ func boxDaemon(appURL string) box.Daemon {
 		RestartServices: func() error {
 			return companyhost.RestartTheServices(thisComputer{}, os.Stdout)
 		},
-		KeepTheShare:   keepThisBoxShare,
-		FollowRelease:  followTheServiceBoxRelease,
-		StartWorking:   startWorkingForTheServiceBox,
-		PackageVersion: thisBoxRelease(),
+		KeepTheShare:          keepThisBoxShare,
+		KeepTheDatabaseLive:   keepTheDatabaseLive,
+		StopKeepingItLive:     stopKeepingTheDatabaseLive,
+		ForgetTheLiveDatabase: forgetTheLiveDatabase,
+		FollowRelease:         followTheServiceBoxRelease,
+		StartWorking:          startWorkingForTheServiceBox,
+		PackageVersion:        thisBoxRelease(),
 	}
 }
 

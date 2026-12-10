@@ -1,11 +1,16 @@
 package blueclaw
 
-const CompanyHostTakeOverServiceName = "internkim-take-over"
+const (
+	CompanyHostTakeOverServiceName     = "internkim-take-over"
+	CompanyHostLiveDatabaseServiceName = "internkim-postgres-live"
+	CompanyHostLiveDatabasePath        = CompanyHostDatabaseDataPath + "-live"
+)
 
 func CompanyHostBoxServices(layout CompanyHostLayout) []CompanyHostService {
 	return []CompanyHostService{
 		companyHostBoxService(layout),
 		companyHostTakeOverService(layout),
+		companyHostLiveDatabaseService(layout),
 	}
 }
 
@@ -24,6 +29,17 @@ func companyHostBoxService(layout CompanyHostLayout) CompanyHostService {
 		Description:         "internkim box, which a company claims from its own network",
 		Command:             []string{layout.CommandPath(), "box"},
 		RestartAfterSeconds: 30,
+	}
+}
+
+func companyHostLiveDatabaseService(layout CompanyHostLayout) CompanyHostService {
+	return CompanyHostService{
+		Name:                CompanyHostLiveDatabaseServiceName,
+		Description:         "internkim live copy of the company database, which a standby box keeps",
+		Command:             layout.DataServiceCommand("postgres-live"),
+		Account:             CompanyHostDatabaseUser,
+		RestartAfterSeconds: 5,
+		StartsOnlyWhenAsked: true,
 	}
 }
 

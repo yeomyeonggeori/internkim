@@ -59,7 +59,7 @@ LAUNCH_DAEMON_ROOT = Path("/Library/LaunchDaemons")
 LAUNCH_DAEMON_PREFIX = "kim.intern."
 STATE_ROOT = Path("/var/lib/internkim")
 SERVICE_ACCOUNTS = ("blueclaw", "internkim", "internkim-embedding", "internkim-postgres", "internkim-cache")
-DAEMON_COUNT = 17
+DAEMON_COUNT = 18
 STARTS_ONLY_WHEN_ASKED = "<key>RunAtLoad</key>\n\t<false/>"
 DATA_DIRECTORIES = (
     Path("/var/lib/internkim-postgres"),

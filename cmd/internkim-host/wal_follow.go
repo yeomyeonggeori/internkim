@@ -72,7 +72,16 @@ func keepNoWAL(ctx context.Context, layout blueclaw.CompanyHostLayout) error {
 
 func rebuildTheDatabaseFromKeptWAL(kept keptOffTheBox, through walstream.Position) func(dataDirectoryPath string) error {
 	return func(dataDirectoryPath string) error {
+		adopted, errorValue := adoptTheLiveDatabase(kept, through, dataDirectoryPath)
+		if errorValue == nil {
+			fmt.Printf("  the live copy of the database, kept from %s, caught up with %d pieces of kept WAL to %s\n", adopted.BaseBackup, adopted.Pieces, adopted.Through)
+			return nil
+		}
+		if !errors.Is(errorValue, walstream.ErrNoLiveDatabase) {
+			fmt.Printf("  the live copy of the database could not be used, so it is rebuilt: %v\n", errorValue)
+		}
 		cache := offsite.ChunkCache{DirectoryPath: filepath.Join(blueclaw.CompanyHostBackupsPath, "base-chunks")}
+		defer os.RemoveAll(cache.DirectoryPath)
 		rebuilt, errorValue := walstream.RebuildDataDirectory(context.Background(), kept.destination, kept.keyring, cache, dataDirectoryPath, through)
 		if errors.Is(errorValue, walstream.ErrNoBaseBackup) {
 			return companyhost.ErrNoKeptWAL

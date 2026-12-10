@@ -56,6 +56,9 @@ type Daemon struct {
 	HandOver               func(ctx context.Context, session Session) (LogPosition, error)
 	RestartServices        func() error
 	KeepTheShare           func(ctx context.Context, keeping ShareKeeping)
+	KeepTheDatabaseLive    func(ctx context.Context, session Session, keyring Keyring)
+	StopKeepingItLive      func()
+	ForgetTheLiveDatabase  func() error
 	FollowRelease          func(targetVersion string) error
 	StartWorking           func(ctx context.Context, session Session)
 	PackageVersion         string
@@ -145,6 +148,9 @@ func (daemon Daemon) step(ctx context.Context, identity Identity, page *pairingP
 		if errorValue := daemon.stopServing("no company holds this box any longer"); errorValue != nil {
 			return 0, false, errorValue
 		}
+		if errorValue := daemon.forgetTheLiveDatabase(); errorValue != nil {
+			return 0, false, errorValue
+		}
 		return announceInterval, false, daemon.announce(ctx, identity, page.localPage())
 	}
 	daemon.nameHost(ctx, session.Configuration.Company.Slug)
@@ -173,6 +179,7 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	}
 	daemon.keepTheShare(ctx, session, identity)
 	if session.Role == RoleStandby {
+		daemon.keepTheDatabaseLive(ctx, session, keyring)
 		if session.MoveTo(identity.PublicKey()) != nil {
 			return daemon.catchUp(ctx, session, keyring)
 		}
@@ -181,9 +188,10 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	if session.isMovingFrom(identity.PublicKey()) && daemon.installedCompany() == session.Configuration.Company.ID {
 		return moveCheckInterval, daemon.handOver(ctx, session, identity)
 	}
+	daemon.stopKeepingItLive()
 	daemon.keepTheQueueAddress(session)
 	if daemon.installedCompany() == session.Configuration.Company.ID {
-		return daemon.untilNextCheck(session), daemon.keepServing(session, keyring)
+		return daemon.untilNextCheck(session), errors.Join(daemon.forgetTheLiveDatabase(), daemon.keepServing(session, keyring))
 	}
 	if isTakingOver, errorValue := daemon.takeOver(ctx, session, keyring); errorValue != nil || isTakingOver {
 		return min(announceInterval, daemon.untilNextCheck(session)), errorValue

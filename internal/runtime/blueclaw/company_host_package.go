@@ -225,6 +225,10 @@ func companyHostOrderingFor(serviceName string) companyHostUnitOrdering {
 		return companyHostUnitOrdering{
 			DocumentationURL: "https://docs.intern.kim/kim-mini/",
 		}
+	case CompanyHostLiveDatabaseServiceName:
+		return companyHostUnitOrdering{
+			DocumentationURL: companyHostSnapshotDocumentation,
+		}
 	case CompanyHostTakeOverServiceName:
 		return companyHostUnitOrdering{
 			OnFailure:        []string{BoxServiceName + ".service"},

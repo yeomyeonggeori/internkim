@@ -106,7 +106,13 @@ BACKUP_TIMER_NAME = BACKUP_SERVICE_NAME + ".timer"
 SNAPSHOT_SERVICE_NAME = "internkim-snapshot"
 TAKE_OVER_SERVICE_NAME = "internkim-take-over"
 TAKE_OVER_UNIT_NAME = TAKE_OVER_SERVICE_NAME + ".service"
-STATIC_UNIT_NAMES = (BACKUP_UNIT_NAME, SNAPSHOT_SERVICE_NAME + ".service", TAKE_OVER_UNIT_NAME)
+LIVE_DATABASE_SERVICE_NAME = "internkim-postgres-live"
+STATIC_UNIT_NAMES = (
+    BACKUP_UNIT_NAME,
+    SNAPSHOT_SERVICE_NAME + ".service",
+    TAKE_OVER_UNIT_NAME,
+    LIVE_DATABASE_SERVICE_NAME + ".service",
+)
 BACKUPS_DIRECTORY = "/var/lib/internkim-backups"
 DATABASE_USER = "internkim-postgres"
 DATA_SERVICE_PATH = "/usr/lib/internkim/data-service"

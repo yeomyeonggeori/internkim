@@ -30,9 +30,10 @@ const (
 )
 
 type Rebuilt struct {
-	BaseBackup BaseBackup
-	ReplaysTo  pglogrepl.LSN
-	Pieces     int
+	BaseBackup   BaseBackup
+	ReplaysTo    pglogrepl.LSN
+	Pieces       int
+	lastTimeline int32
 }
 
 func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, dataDirectoryPath string, through Position) (Rebuilt, error) {
@@ -40,6 +41,10 @@ func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, 
 	if errorValue != nil {
 		return Rebuilt{}, errorValue
 	}
+	return rebuildFrom(ctx, destination, keyring, cache, backup, dataDirectoryPath, through, recoverySignalName)
+}
+
+func rebuildFrom(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, backup BaseBackup, dataDirectoryPath string, through Position, signalName string) (Rebuilt, error) {
 	kept := KeptPieces{Destination: destination, SystemID: backup.SystemID}
 	plan, errorValue := planTheReplay(ctx, kept, backup, keyring, through)
 	if errorValue != nil {
@@ -55,6 +60,17 @@ func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, 
 	if errorValue := os.MkdirAll(walDirectoryPath, dataDirectoryMode); errorValue != nil {
 		return Rebuilt{}, errorValue
 	}
+	if errorValue := writeThePlan(ctx, kept, keyring, plan, walDirectoryPath); errorValue != nil {
+		return Rebuilt{}, errorValue
+	}
+	if errorValue := askForRecovery(dataDirectoryPath, signalName); errorValue != nil {
+		return Rebuilt{}, errorValue
+	}
+	last := plan.Pieces[len(plan.Pieces)-1]
+	return Rebuilt{BaseBackup: backup, ReplaysTo: last.End, Pieces: len(plan.Pieces), lastTimeline: last.Timeline}, nil
+}
+
+func writeThePlan(ctx context.Context, kept KeptPieces, keyring box.Keyring, plan replayPlan, walDirectoryPath string) error {
 	read := func(reading context.Context, name PieceName) (Piece, error) {
 		return kept.Read(reading, name, keyring)
 	}
@@ -62,21 +78,18 @@ func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, 
 		return writeIntoSegments(walDirectoryPath, piece)
 	}
 	if errorValue := offsite.FetchAhead(ctx, plan.Pieces, read, write); errorValue != nil {
-		return Rebuilt{}, errorValue
+		return errorValue
 	}
 	for _, history := range plan.Histories {
-		if errorValue := os.WriteFile(filepath.Join(walDirectoryPath, history.FileName()), history.Content, dataFileMode); errorValue != nil {
-			return Rebuilt{}, errorValue
+		if errorValue := writeOwnedLikeItsDirectory(filepath.Join(walDirectoryPath, history.FileName()), history.Content); errorValue != nil {
+			return errorValue
 		}
 	}
-	if errorValue := askForArchiveRecovery(dataDirectoryPath); errorValue != nil {
-		return Rebuilt{}, errorValue
-	}
-	return Rebuilt{BaseBackup: backup, ReplaysTo: plan.replaysTo(), Pieces: len(plan.Pieces)}, nil
+	return nil
 }
 
-func askForArchiveRecovery(dataDirectoryPath string) error {
-	if errorValue := os.WriteFile(filepath.Join(dataDirectoryPath, recoverySignalName), nil, dataFileMode); errorValue != nil {
+func askForRecovery(dataDirectoryPath string, signalName string) error {
+	if errorValue := writeOwnedLikeItsDirectory(filepath.Join(dataDirectoryPath, signalName), nil); errorValue != nil {
 		return errorValue
 	}
 	settings, errorValue := os.OpenFile(filepath.Join(dataDirectoryPath, automaticSettingsName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, dataFileMode)
@@ -190,6 +203,10 @@ func writeIntoSegments(walDirectoryPath string, piece Piece) error {
 func writeIntoSegment(segmentPath string, offset int64, contents []byte) error {
 	file, errorValue := os.OpenFile(segmentPath, os.O_CREATE|os.O_WRONLY, dataFileMode)
 	if errorValue != nil {
+		return errorValue
+	}
+	if errorValue := ownLikeItsDirectory(segmentPath); errorValue != nil {
+		file.Close()
 		return errorValue
 	}
 	if errorValue := file.Truncate(walSegmentBytes); errorValue != nil {
