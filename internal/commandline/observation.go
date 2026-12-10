@@ -110,7 +110,7 @@ func (call Call) observationsOf(option string, value string) []Call {
 }
 
 func (call Call) observations(scope []string) []Call {
-	observation, errorValue := NewCall(KindRead, call.Program, slices.Concat([]string{call.program().Observation.Command}, scope), "", call.Place)
+	observation, errorValue := NewCall(KindRead, call.Program, slices.Concat([]string{call.program().Observation.Command}, scope), call.Place)
 	if errorValue != nil {
 		return nil
 	}

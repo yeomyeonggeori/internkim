@@ -12,14 +12,9 @@ import (
 //go:embed commands.json
 var commandsDocument []byte
 
-const (
-	textByStandardInput = "standardInput"
-	textByLastArgument  = "lastArgument"
-)
-
 type Program struct {
 	Version           string               `json:"version"`
-	TextTravelsBy     string               `json:"textTravelsBy"`
+	StandardInputText map[string]int       `json:"standardInputText"`
 	AppendedArguments []string             `json:"appendedArguments"`
 	OmittedFields     []string             `json:"omittedFields"`
 	Places            map[Place]PlaceRules `json:"places"`
@@ -38,9 +33,15 @@ type PlaceRules struct {
 	PictureOptionsWithAValue []string `json:"pictureOptionsWithAValue"`
 }
 
+const endOfOptions = "--"
+
 var placeNames = map[Place]string{
 	TheCompanyComputer:    "the company computer",
 	TheRequestersComputer: "the requester's computer",
+}
+
+func (place Place) Name() string {
+	return placeNames[place]
 }
 
 var Programs = mustReadPrograms()
@@ -83,8 +84,9 @@ func (program Program) refusalOn(place Place, programName string, arguments []st
 		return fmt.Errorf("%s %s does not run on %s, where what it makes would stay out of reach", programName, command, placeNames[place])
 	}
 	refused := slices.Concat(program.RefusedOptions, rules.RefusedOptions)
-	if index := slices.IndexFunc(arguments, func(argument string) bool { return names(refused, argument) }); index >= 0 {
-		return fmt.Errorf("%s is never run with %q here", programName, arguments[index])
+	options := optionsOf(arguments)
+	if index := slices.IndexFunc(options, func(argument string) bool { return names(refused, argument) }); index >= 0 {
+		return fmt.Errorf("%s is never run with %q on %s", programName, options[index], placeNames[place])
 	}
 	if !slices.Contains(rules.PictureCommands, command) {
 		return nil
@@ -93,6 +95,13 @@ func (program Program) refusalOn(place Place, programName string, arguments []st
 		return fmt.Errorf("%s %s takes only its options on %s, where a word such as %q would name a file it writes; the picture comes back attached", programName, command, placeNames[place], word)
 	}
 	return nil
+}
+
+func optionsOf(arguments []string) []string {
+	if index := slices.Index(arguments, endOfOptions); index >= 0 {
+		return arguments[:index]
+	}
+	return arguments
 }
 
 func (rules PlaceRules) wordNamingAFile(arguments []string) (string, bool) {

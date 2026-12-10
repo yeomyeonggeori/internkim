@@ -205,21 +205,6 @@ func TestAnActStandsWhenTooLittleOfItsCallIsLeftToReadTheScreen(t *testing.T) {
 	}
 }
 
-func TestABrowserActAnswersWithThePage(t *testing.T) {
-	opened := `{"success":true,"data":{"title":"Example Domain","url":"https://example.com/"},"error":null}`
-	page := `{"success":true,"data":{"refs":{"e1":{"name":"Learn more","role":"link"}},"snapshot":"- link \"Learn more\" [ref=e1]"},"error":null}`
-	service, relay := serviceWithARelay(t, answeredPerCommand(map[string]commandline.Answer{"open": {Output: opened}, "snapshot": {Output: page}}))
-
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"program":"agent-browser","commands":[["open","https://example.com"]]}`))
-
-	if errorValue != nil || response.IsError || !strings.Contains(response.Content, `- link \"Learn more\" [ref=e1]`) || strings.Contains(response.Content, `"refs"`) {
-		t.Fatalf("answered %+v, %v", response, errorValue)
-	}
-	if len(relay.posted) != 2 || relay.posted[1].Work.Program != "agent-browser" || !slices.Equal(relay.posted[1].Work.Arguments, []string{"snapshot", "-i", "--json"}) {
-		t.Fatalf("the desktop was asked %+v", relay.posted)
-	}
-}
-
 func TestTheScreenAfterAnActIsShallowerToo(t *testing.T) {
 	lengthAtDepth := map[string]int{"": 40000, "3": 900}
 	service, _ := serviceWithARelay(t, func(posted postedDesktopWork) (int, string) {

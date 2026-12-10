@@ -140,18 +140,38 @@ func TestAnActThatOnlyReadsIsRunLikeARead(t *testing.T) {
 	}
 }
 
-func TestTextArrivesOnStandardInputBesideTheCommandItIsTypedWith(t *testing.T) {
+func TestEachLineSendsItsOwnTextOnStandardInputWhereverItStands(t *testing.T) {
 	typed := `{"version":"2.6","ok":true,"command":"type","data":{"typed":true}}`
 	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: typed}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["type","@s8f3k2p9:e4"]],"text":"분기 보고서 --session other"}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["type","@s8f3k2p9:e4","분기 보고서 --session other"],["check","@s8f3k2p9:e2"]]}`))
 
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	work := relay.posted[0].Work
-	if !slices.Equal(work.Arguments, []string{"type", "@s8f3k2p9:e4", "--stdin"}) || work.Text != "분기 보고서 --session other" {
-		t.Fatalf("the desktop was asked %+v", work)
+	typedWork, checkedWork := relay.posted[0].Work, relay.posted[1].Work
+	if !slices.Equal(typedWork.Arguments, []string{"type", "@s8f3k2p9:e4", "--stdin"}) || typedWork.Text != "분기 보고서 --session other" {
+		t.Fatalf("the desktop was asked %+v", typedWork)
+	}
+	if !slices.Equal(checkedWork.Arguments, []string{"check", "@s8f3k2p9:e2"}) || checkedWork.Text != "" {
+		t.Fatalf("the desktop was asked %+v", checkedWork)
+	}
+}
+
+func TestTheDesktopToolsTakeNeitherAProgramNorASeparateText(t *testing.T) {
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope}))
+
+	for _, input := range []string{
+		`{"program":"agent-browser","commands":[["open","https://example.com"]]}`,
+		`{"commands":[["type","@s8f3k2p9:e4"]],"text":"분기 보고서"}`,
+	} {
+		response, errorValue := service.invokeCapabilityTool(context.Background(), desktopActToolName, strings.NewReader(`{"input":`+input+`,"context":{"requesterEmail":"sample@example.com"}}`))
+		if errorValue != nil || !response.IsError {
+			t.Errorf("%s answered %+v, %v", input, response, errorValue)
+		}
+	}
+	if len(relay.posted) != 0 {
+		t.Fatalf("the desktop was asked %+v", relay.posted)
 	}
 }
 

@@ -153,7 +153,7 @@ func browserCallsOf(request capabilities.ToolInvokeRequest) ([]commandline.Call,
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], browserProgram, input.Commands, "", commandline.TheCompanyComputer)
+	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], browserProgram, input.Commands, commandline.TheCompanyComputer)
 	if errorValue != nil {
 		return nil, errors.New(commandLinesRefusal(errorValue, browserActToolName))
 	}

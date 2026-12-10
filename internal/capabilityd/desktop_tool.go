@@ -1,22 +1,20 @@
 package capabilityd
 
 import (
-	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"strings"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
-	desktopReadToolName   = "desktop_read"
-	desktopActToolName    = "desktop_act"
-	desktopDefaultProgram = "agent-desktop"
-	desktopProvider       = "desktop"
+	desktopReadToolName = "desktop_read"
+	desktopActToolName  = "desktop_act"
+	desktopProgram      = "agent-desktop"
+	desktopProvider     = "desktop"
 )
 
 const desktopUnreachableMessage = "desktop_unreachable: no computer of the requester's is taking desktop work right now. " +
@@ -29,7 +27,7 @@ type requestersComputer struct {
 }
 
 func (service Service) invokeDesktopTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	owner := strings.ToLower(strings.TrimSpace(request.Context.RequesterEmail))
+	owner := requesterKeyOf(request.Context)
 	if owner == "" {
 		return commandFailedResponse(request.ToolName, desktopProvider, "a desktop call needs a requester, because it runs on the requester's own computer"), nil
 	}
@@ -37,7 +35,7 @@ func (service Service) invokeDesktopTool(ctx context.Context, request capabiliti
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, errorValue.Error()), nil
 	}
-	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], cmp.Or(input.Program, desktopDefaultProgram), input.Commands, input.Text, commandline.TheRequestersComputer)
+	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], desktopProgram, input.Commands, commandline.TheRequestersComputer)
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, commandLinesRefusal(errorValue, desktopActToolName)), nil
 	}
