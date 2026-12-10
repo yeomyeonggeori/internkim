@@ -58,10 +58,18 @@ func (service *Service) legacyStateDatabaseCandidates() []legacyStateDatabase {
 	}
 }
 
-func (service *Service) openStateDatabase(ctx context.Context, schemaName string, ensureSchema func(context.Context, *sql.DB) error, options sqliteDatabaseOptions) (*sql.DB, error) {
+func (service *Service) openStateDatabase(ctx context.Context, schemaName string, ensureSchema func(context.Context, *sql.DB) error) (*sql.DB, error) {
 	databasePath := service.stateDatabasePath()
 	service.migrateLegacyStateDatabasesOnce(ctx, databasePath)
-	return service.openSQLiteDatabaseWithSchemaName(ctx, databasePath, databasePath+"|"+schemaName, ensureSchema, options)
+	database, errorValue := openSQLiteDatabase(ctx, databasePath)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	if errorValue := service.ensureSQLiteSchema(ctx, databasePath+"|"+schemaName, database, ensureSchema); errorValue != nil {
+		_ = database.Close()
+		return nil, errorValue
+	}
+	return database, nil
 }
 
 func (service *Service) migrateLegacyStateDatabasesOnce(ctx context.Context, databasePath string) {
@@ -82,7 +90,7 @@ func (service *Service) migrateLegacyStateDatabase(ctx context.Context, database
 	if _, errorValue := os.Stat(legacyPath); errorValue != nil {
 		return nil
 	}
-	database, errorValue := service.openSQLiteDatabaseWithOptions(ctx, databasePath, nil, sqliteDatabaseOptions{})
+	database, errorValue := openSQLiteDatabase(ctx, databasePath)
 	if errorValue != nil {
 		return errorValue
 	}

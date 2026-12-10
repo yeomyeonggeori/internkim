@@ -22,7 +22,7 @@ func TestStateDatabaseAdoptsLegacyDatabasesOnce(t *testing.T) {
 		TaskDatabasePath:     legacyTaskPath,
 		CalendarDatabasePath: legacyCalendarPath,
 	})
-	taskDatabase, errorValue := service.openStateDatabase(context.Background(), "flow", keepTheSchemaAsFound, sqliteDatabaseOptions{})
+	taskDatabase, errorValue := service.openStateDatabase(context.Background(), "flow", keepTheSchemaAsFound)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -52,7 +52,7 @@ func TestStateDatabaseAdoptsLegacyDatabasesOnce(t *testing.T) {
 		}
 	}
 
-	database, errorValue := service.openStateDatabase(context.Background(), "calendar", keepTheSchemaAsFound, sqliteDatabaseOptions{})
+	database, errorValue := service.openStateDatabase(context.Background(), "calendar", keepTheSchemaAsFound)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -83,8 +83,4 @@ func seedLegacyStateDatabase(t *testing.T, databasePath string, statements ...st
 			t.Fatal(errorValue)
 		}
 	}
-}
-
-func sqliteDatabaseDSN(databasePath string) string {
-	return sqliteDatabaseDSNWithOptions(databasePath, sqliteDatabaseOptions{})
 }
