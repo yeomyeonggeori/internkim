@@ -106,3 +106,71 @@ describe('the APNs payload for a notification with a sender picture', () => {
 		expect((payload.aps as Record<string, unknown>)['mutable-content']).toBeUndefined();
 	});
 });
+
+describe('the APNs payload for a message a person can answer from the notification', () => {
+	test('names the reply category and where a reply in a group goes', () => {
+		const payload = apnsPayload({
+			...message,
+			reply: { conversationID: 'channel-a', kind: 'group', senderID: 'member-2' }
+		});
+		expect(payload).toEqual({
+			aps: {
+				alert: { title: '이샘플', body: '보냈어요' },
+				sound: 'default',
+				'thread-id': 'message:channel-a',
+				category: 'message-reply'
+			},
+			openPath: '/messenger/',
+			replyConversationID: 'channel-a',
+			replyKind: 'group',
+			replySenderID: 'member-2'
+		});
+	});
+
+	test('names who wrote a direct message, beside the sender picture', () => {
+		const payload = apnsPayload({
+			...message,
+			icon: 'https://example.com/picture.png',
+			reply: { conversationID: 'dm-a', kind: 'dm', senderID: 'member-2' }
+		});
+		expect(payload).toEqual({
+			aps: {
+				alert: { title: '이샘플', body: '보냈어요' },
+				sound: 'default',
+				'thread-id': 'message:channel-a',
+				'mutable-content': 1,
+				category: 'message-reply'
+			},
+			openPath: '/messenger/',
+			senderName: '이샘플',
+			pictureURL: 'https://example.com/picture.png',
+			replyConversationID: 'dm-a',
+			replyKind: 'dm',
+			replySenderID: 'member-2'
+		});
+	});
+
+	test('leaves out the sender when a group message names none', () => {
+		const payload = apnsPayload({ ...message, reply: { conversationID: 'channel-a', kind: 'group', senderID: '' } });
+		expect(payload).not.toHaveProperty('replySenderID');
+		expect(payload).toMatchObject({ replyConversationID: 'channel-a', replyKind: 'group' });
+	});
+
+	test('names a direct conversation with the agent without any sender', () => {
+		const payload = apnsPayload({ ...message, reply: { conversationID: 'dm-agent', kind: 'agent', senderID: '' } });
+		expect(payload).not.toHaveProperty('replySenderID');
+		expect(payload).toMatchObject({
+			aps: { category: 'message-reply' },
+			replyConversationID: 'dm-agent',
+			replyKind: 'agent'
+		});
+	});
+
+	test('carries no reply category when the notification has no reply target', () => {
+		const payload = apnsPayload(message);
+		expect(payload).toEqual({
+			aps: { alert: { title: '이샘플', body: '보냈어요' }, sound: 'default', 'thread-id': 'message:channel-a' },
+			openPath: '/messenger/'
+		});
+	});
+});

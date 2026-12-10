@@ -83,3 +83,64 @@ describe('the FCM message for a notification with a sender picture', () => {
 		expect(message.message).not.toHaveProperty('notification');
 	});
 });
+
+describe('the FCM message for a message a person can answer from the notification', () => {
+	const sent = { title: '이샘플', body: '보냈어요', openPath: '/messenger/', tag: 'message:channel-a' };
+
+	test('carries where a reply in a group goes, even with no sender picture', () => {
+		const message = fcmMessage(token, {
+			...sent,
+			reply: { conversationID: 'channel-a', kind: 'group', senderID: 'member-2' }
+		});
+		expect(dataOf(message)).toEqual({
+			title: '이샘플',
+			body: '보냈어요',
+			openPath: '/messenger/',
+			tag: 'message:channel-a',
+			replyConversationID: 'channel-a',
+			replyKind: 'group',
+			replySenderID: 'member-2'
+		});
+	});
+
+	test('carries who wrote a direct message, beside the sender picture', () => {
+		const message = fcmMessage(token, {
+			...sent,
+			senderID: 'member-2',
+			icon: 'https://example.com/picture.png',
+			reply: { conversationID: 'dm-a', kind: 'dm', senderID: 'member-2' }
+		});
+		expect(dataOf(message)).toEqual({
+			title: '이샘플',
+			body: '보냈어요',
+			openPath: '/messenger/',
+			tag: 'message:channel-a',
+			senderID: 'member-2',
+			senderName: '이샘플',
+			pictureURL: 'https://example.com/picture.png',
+			replyConversationID: 'dm-a',
+			replyKind: 'dm',
+			replySenderID: 'member-2'
+		});
+	});
+
+	test('leaves out the sender when a group message names none', () => {
+		const message = fcmMessage(token, { ...sent, reply: { conversationID: 'channel-a', kind: 'group', senderID: '' } });
+		expect(dataOf(message)).not.toHaveProperty('replySenderID');
+	});
+
+	test('carries a direct conversation with the agent without any sender', () => {
+		const message = fcmMessage(token, { ...sent, reply: { conversationID: 'dm-agent', kind: 'agent', senderID: '' } });
+		expect(dataOf(message)).not.toHaveProperty('replySenderID');
+		expect(dataOf(message)).toMatchObject({ replyConversationID: 'dm-agent', replyKind: 'agent' });
+	});
+
+	test('carries no reply target when the notification has none', () => {
+		expect(dataOf(fcmMessage(token, sent))).toEqual({
+			title: '이샘플',
+			body: '보냈어요',
+			openPath: '/messenger/',
+			tag: 'message:channel-a'
+		});
+	});
+});

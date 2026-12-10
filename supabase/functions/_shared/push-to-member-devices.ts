@@ -54,7 +54,8 @@ async function sendToDevice(
 	if (device.kind === 'web-push') {
 		const target = asWebPushTarget(device);
 		if (!target || !keys.vapid) return 'refused';
-		return sendWebPush(target, notification, keys.vapid, nowInSeconds);
+		const { reply: _reply, ...webNotification } = notification;
+		return sendWebPush(target, webNotification, keys.vapid, nowInSeconds);
 	}
 	if (device.kind === 'apns') {
 		if (!keys.apns) return 'refused';

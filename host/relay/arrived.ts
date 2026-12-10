@@ -1,10 +1,14 @@
 import { messageNotificationTag } from '../../web/src/lib/notifications/message-tag';
 import { plainPreviewOf } from './plain-preview';
 
+export type ConversationKind = 'dm' | 'group';
+
 export type ArrivedMessage = {
 	conversationID: string;
+	conversationKind?: ConversationKind;
 	messageID: string;
 	authorExternalID: string;
+	authorIsTheAgent?: true;
 	authorName: string;
 	recipientExternalIDs: string[];
 	preview: string;
@@ -34,8 +38,10 @@ export function readArrivedMessage(offered: unknown): ArrivedMessage | null {
 
 	return {
 		conversationID: text(held.conversationID),
+		...conversationKindOf(held.conversationKind),
 		messageID,
 		authorExternalID,
+		...(held.authorIsTheAgent === true ? { authorIsTheAgent: true } : {}),
 		authorName: text(held.authorName),
 		recipientExternalIDs: externalIDs(held.recipientExternalIDs, authorExternalID),
 		preview: limitedPreviewOf(text(held.preview)),
@@ -44,6 +50,11 @@ export function readArrivedMessage(offered: unknown): ArrivedMessage | null {
 		pictureContentType: text(held.pictureContentType),
 		...carriedMessageOf(held.message)
 	};
+}
+
+function conversationKindOf(offered: unknown): { conversationKind?: ConversationKind } {
+	if (offered === 'dm' || offered === 'group') return { conversationKind: offered };
+	return {};
 }
 
 function carriedMessageOf(offered: unknown): { message?: Record<string, unknown> } {
@@ -59,8 +70,10 @@ export type NotifyRequest = Told & {
 	platform: string;
 	externalIDs: string[];
 	senderExternalID: string;
+	senderIsTheAgent?: true;
 	category: 'message';
 	conversationID: string;
+	conversationKind?: ConversationKind;
 	messageID: string;
 	withdrawnMessageIDs: string[];
 	senderPicturePath: string;
@@ -94,8 +107,10 @@ export function notifyRequestOf(
 		platform,
 		externalIDs: arrived.recipientExternalIDs,
 		senderExternalID: arrived.authorExternalID,
+		...(arrived.authorIsTheAgent ? { senderIsTheAgent: true } : {}),
 		category: 'message',
 		conversationID: arrived.conversationID,
+		...(arrived.conversationKind ? { conversationKind: arrived.conversationKind } : {}),
 		messageID: arrived.messageID,
 		withdrawnMessageIDs,
 		senderPicturePath,
