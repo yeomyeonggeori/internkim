@@ -537,6 +537,11 @@ GROUPS = [
                 ["internal/admind/buzz_*", "internal/admind/circle_channel*"],
                 [["go", "test", "./internal/admind"]],
             ),
+            Group(
+                "lease-simulation",
+                ["internal/box/lease*", "internal/box/holder_watch*", "supabase/migrations/*lease*"],
+                [["go", "test", "-run", "TestTheLease", "./internal/box"]],
+            ),
             ImportingGroup(
                 "api-suite",
                 [*LOCAL_PLANE_INPUTS, *API_SUITE_INPUTS],
