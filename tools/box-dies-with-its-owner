@@ -5,33 +5,26 @@
 
 It runs in a session of its own, so it outlives its owner however the owner
 ends. A SIGTERM releases the box: the owner sends one when it keeps the box.
+The binary defaults to the guest runtime of this host, `container` on macOS
+and `docker` on Linux.
 """
 
-import select
 import signal
 import subprocess
 import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-def wait_until_gone(process_id):
-    watch = select.kevent(
-        process_id,
-        filter=select.KQ_FILTER_PROC,
-        flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
-        fflags=select.KQ_NOTE_EXIT,
-    )
-    try:
-        select.kqueue().control([watch], 1)
-    except ProcessLookupError:
-        return
+from native_install_rig import GUEST_RUNTIME  # noqa: E402
 
 
 def main(arguments):
     owner_process_id, box_name = int(arguments[0]), arguments[1]
-    container_binary = arguments[2] if len(arguments) > 2 else "container"
+    container_binary = arguments[2] if len(arguments) > 2 else GUEST_RUNTIME.binary
     signal.signal(signal.SIGTERM, lambda signal_number, frame: sys.exit(0))
-    wait_until_gone(owner_process_id)
-    subprocess.run([container_binary, "delete", "--force", box_name], capture_output=True)
+    GUEST_RUNTIME.wait_until_gone(owner_process_id)
+    subprocess.run([container_binary, "rm", "--force", box_name], capture_output=True)
     return 0
 
 
