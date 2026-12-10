@@ -1,4 +1,5 @@
-import { mailRefreshMinimumGapMilliseconds, refreshWhileVisible } from './refresh-while-visible';
+import { followMailChanges } from './follow-mail-changes';
+import { mailRefreshMinimumGapMilliseconds } from './mail-refresh-timing';
 import { mailUnreadTotal, type MailUnreadMailbox } from './unread-total';
 
 type OpenMail = {
@@ -32,8 +33,8 @@ class MailUnread {
 			if (this.openMailPages === 0) void this.reread();
 		}, 0);
 
-		const stopRefreshing = refreshWhileVisible({
-			onInterval: () => {
+		const stopRefreshing = followMailChanges({
+			onChange: () => {
 				if (this.openMailPages > 0 || this.isConfigured === false) return;
 				void this.reread();
 			},
