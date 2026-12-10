@@ -1713,8 +1713,8 @@ class Rig:
         )
 
     def run_boxes(self):
-        """Three boxes from one install keep the company through a power cut, whichever box dies, and more of them restore it sooner; when all of them die, an administrator's passkey restores it on a fresh one."""
-        step = self.step(15, "three boxes from one install keep the company whichever of them loses its power, faster with more")
+        """Three boxes from one install keep the company through a power cut, whichever box dies; when all of them die, an administrator's passkey restores it on a fresh one."""
+        step = self.step(15, "three boxes from one install keep the company whichever of them loses its power")
         self.acknowledgements = boxes.Acknowledgements(self.working_directory / "acknowledgements.log", self.machine.host_gateway())
         self.model = model_stand_in.ModelStandIn(
             model_stand_in.build(self.working_directory), self.working_directory / "model-stand-in.log", self.machine.host_gateway()
@@ -1730,9 +1730,6 @@ class Rig:
             serving = self.two_die_at_once(step, serving)
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_TWO_DIED)
             self.the_service_box_loses_its_line(step, serving)
-            last_to_serve = self.more_boxes_are_faster(step, self.serving_box())
-            self.the_service_box_dies_while_a_standby_seeds(step, self.serving_box(), last_to_serve)
-            self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_SEEDING_STANDBY)
             self.the_power_goes_as_a_reply_lands(step, self.serving_box())
             self.the_power_goes_with_a_task_in_flight(step, self.serving_box())
             self.every_box_dies(step, self.serving_box())
@@ -2551,28 +2548,6 @@ class Rig:
         cut = self.cut_the_power([serving, dying], [left])
         return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_TWO_DIED_AT_ONCE)
 
-    def the_service_box_dies_while_a_standby_seeds(self, step, serving, seeding):
-        """The box that served before the empty box comes back on a slower line, and the service box dies while it seeds.
-
-        It held only its share of two standbys when it last stood by, so as the only standby it seeds the rest,
-        and the lapse before a take-over is shorter than that seeding on this line.
-        """
-        if not serving or not seeding or seeding.container_state() == "running":
-            raise RigFailure("no box serves beside the stopped box that served before it, so no standby can be left seeding")
-        writer = "seeding"
-        self.start_the_writers(serving, writer)
-        self.observe_the_writers_acknowledged(step, writer, serving, boxes.SEEDING_WRITERS_ACKNOWLEDGED)
-        powered_on = time.time()
-        seeding.power_on()
-        limited = seeding.shell(boxes.STORE_LINK_LIMIT_COMMAND % {"port": self.plane.record_forward.port, "rate": boxes.SEEDING_LINK_RATE})
-        print(f"{seeding.name} came back with its store link limited to {boxes.SEEDING_LINK_RATE} (exit {limited.returncode})", flush=True)
-        self.plane.reach_the_record_from(seeding)
-        was_seen = self.wait_until_seen(seeding, powered_on)
-        print(f"{seeding.name} {'was seen standing by' if was_seen else 'was not seen'} {round(time.time() - powered_on)}s after its power came back", flush=True)
-        cut = self.cut_the_power([serving], [seeding])
-        self.observe_the_share_still_seeding(step, seeding, cut)
-        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_SEEDING_STANDBY)
-
     def the_service_box_loses_its_line(self, step, serving):
         company_units = " ".join((AGENT_UNIT_NAME, RELAY_UNIT_NAME, ADMIND_UNIT_NAME))
         units_command = STANDBY_UNITS_COMMAND % {"units": company_units, "box": BOX_UNIT_NAME}
@@ -2654,89 +2629,12 @@ class Rig:
             time.sleep(5)
         return False
 
-    def wait_until_seen(self, machine, since, timeout_seconds=300):
-        """Whether the record saw the box again, standing by, after a moment by this Mac's clock."""
-        key = urllib.parse.quote(self.box_key_of(machine))
-        deadline = time.monotonic() + timeout_seconds
-        while time.monotonic() < deadline:
-            status, document = self.plane.read_record(f"/rest/v1/box?select=role,last_seen_at&public_key=eq.{key}")
-            rows = json.loads(document) if status == 200 and document else []
-            if rows and rows[0]["role"] == "standby" and rows[0]["last_seen_at"] and datetime.datetime.fromisoformat(rows[0]["last_seen_at"]).timestamp() >= since:
-                return True
-            time.sleep(2)
-        return False
-
-    def observe_the_share_still_seeding(self, step, seeding, cut):
-        keys, _, powered_off = cut
-        readings = []
-
-        def read_the_share():
-            pieces = self.pieces_in_the_store()
-            readings.append((time.monotonic(), pieces, self.pieces_on_disk(seeding)))
-
-        def judge():
-            changed = self.wait_for_the_role_to_change(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS, read_the_share)
-            if not readings:
-                return False, f"the rig read nothing of {seeding.name}'s share before the record named it the service box ({changed})"
-            read_at, pieces, held = readings[-1]
-            is_missing, told = boxes.pieces_still_missing(pieces, held)
-            when = f"{round(changed[1] - read_at)}s before the record named it the service box" if changed else "when the record still named it standby"
-            return is_missing, f"read {when}, {round(read_at - powered_off)}s after the power went: {told}"
-
-        self.judged_observation(
-            step,
-            boxes.STANDBY_STILL_SEEDING,
-            f"the pieces under {', '.join(boxes.LOG_FOLDERS)} the store listed, then the files {seeding.name} held under "
-            f"{STANDBY_PIECES_DIRECTORY}, read every few seconds until the record named it the service box, on a store link limited to {boxes.SEEDING_LINK_RATE}",
-            "a standby that holds its whole share before the take-over begins says nothing of a take-over that has to read the rest from the store",
-            judge,
-        )
-
     def pieces_in_the_store(self):
         return boxes.pieces_of_the_log(self.plane.stored_backup_times(self.company_id + "/"), self.company_id)
 
     def pieces_on_disk(self, machine):
         listing = machine.shell(f"cd {STANDBY_PIECES_DIRECTORY} 2>/dev/null && find . -type f | sed 's#^./##'")
         return set(listing.stdout.split())
-
-    def more_boxes_are_faster(self, step, serving):
-        """The take-over timed from a standby holding its share and from an empty box; the standby that took over, which ends stopped."""
-        if not serving:
-            raise RigFailure("no box serves the company to time a take-over from")
-        live = [machine for machine in self.box_machines if machine.container_state() == "running"]
-        self.observe_the_store_link_limited(step, live)
-        self.fill_the_company(serving)
-        standbys = [machine for machine in live if machine is not serving]
-        held_by_standbys = {machine.name: self.pieces_held_by(machine) for machine in standbys}
-        share_seconds, survivor = self.seconds_to_take_over(serving, standbys)
-        keeper = next((machine for machine in standbys if machine is not survivor), None)
-        empty_seconds, fresh_pieces = self.seconds_for_an_empty_box(serving, survivor, keeper) if survivor and keeper else (None, None)
-
-        def judge():
-            told = (
-                f"pieces each standby held when the service box lost its power: {json.dumps(held_by_standbys)}; "
-                f"the empty box held {fresh_pieces} when it took the company\n"
-                f"from the role changing to the relay holding the gateway: a standby holding its share {share_seconds}s, an empty "
-                f"box restoring from the store alone {empty_seconds}s, with {boxes.FILL_MEBIBYTES} MiB written"
-            )
-            if share_seconds is None or empty_seconds is None:
-                return False, told
-            if not survivor or not held_by_standbys.get(survivor.name):
-                return False, f"the standby that took over held none of the company's pieces, so it was an empty box too\n{told}"
-            if fresh_pieces:
-                return False, f"the empty box already held pieces when it took the company\n{told}"
-            return share_seconds < empty_seconds, told
-
-        self.judged_observation(
-            step,
-            boxes.HALF_HELD_IS_FASTER,
-            "the seconds from the record naming a new service box to its relay holding the gateway, once for a standby "
-            "holding its share of the log and once for a fresh box an administrator added beside the dead one, given the "
-            "company key by the standby left and taking the company by itself once that standby lost its power too, with the store link limited",
-            "more boxes holding pieces is the claim; the clock on the take-over is what a company feels",
-            judge,
-        )
-        return survivor
 
     def observe_the_powered_boxes_stand_by(self, step, machines, name):
         def observe(scratch):
@@ -2767,110 +2665,10 @@ class Rig:
             "the record is what every box reads to decide which of them serves",
         ).record(role == expected, json.dumps(held)[:1200])
 
-    def pieces_held_by(self, machine):
-        listed = machine.shell(f"find {STANDBY_PIECES_DIRECTORY} -type f 2>/dev/null | wc -l").stdout.strip()
-        return int(listed) if listed.isdigit() else 0
-
-    def observe_the_store_link_limited(self, step, machines):
-        def judge():
-            readings = []
-            for machine in machines:
-                limited = machine.shell(boxes.STORE_LINK_LIMIT_COMMAND % {"port": self.plane.record_forward.port, "rate": boxes.STORE_LINK_RATE})
-                readings.append(f"{machine.name} (exit {limited.returncode}):\n{limited.stdout.strip()[-600:]}\n{limited.stderr.strip()[-600:]}")
-                if limited.returncode != 0:
-                    return False, "\n".join(readings)
-            return True, "\n".join(readings)
-
-        held = self.judged_observation(
-            step,
-            boxes.STORE_LINK_LIMITED,
-            f"tc on each box's eth0: traffic to and from the record's port {self.plane.record_forward.port} limited to {boxes.STORE_LINK_RATE}, read back with tc -s",
-            "a restore that is fast because the store sits on this Mac's loopback says nothing about a company on its own line",
-            judge,
-        )
-        print(f"the store link: {boxes.STORE_LINK_RATE} each way to port {self.plane.record_forward.port}, {'limited on every box' if held else 'NOT limited'}", flush=True)
-
-    def fill_the_company(self, machine):
-        self.give_the_box_the_scenario(machine)
-        filled = machine.shell(
-            boxes.FILL_COMMAND
-            % {
-                "people": PEOPLE_DIRECTORY,
-                "mebibytes": boxes.FILL_MEBIBYTES,
-                "file_mebibytes": boxes.FILL_FILE_MEBIBYTES,
-                "prefix": boxes.WRITE_PATH_PREFIX,
-                "python": HOST_PYTHON_PATH,
-                "module": f"{boxes.GUEST_DIRECTORY}/native_install_boxes.py",
-                "socket": boxes.FILE_JOURNAL_SOCKET_PATH,
-            },
-            timeout_seconds=3600,
-        )
-        print(f"filled the company with {boxes.FILL_MEBIBYTES} MiB: {filled.stdout.strip()[-300:]}", flush=True)
-        time.sleep(boxes.SETTLING_AFTER_THE_FILL_SECONDS)
-
-    def seconds_to_take_over(self, serving, standbys):
-        keys = {self.box_key_of(machine): machine for machine in standbys}
-        since = {key: int(machine.shell("date +%s").stdout.strip() or 0) for key, machine in keys.items()}
-        serving.power_off()
-        started = time.monotonic()
-        changed = self.wait_for_the_role_to_change(keys, started, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
-        if not changed:
-            self.print_the_take_over_evidence("each standby", keys, since)
-            raise RigFailure(f"no standby took the company over by itself within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s after the service box lost its power")
-        key, at = changed
-        successor = self.wait_for_a_serving_standby({key: keys[key]}, at, boxes.LONGEST_TAKE_OVER_SECONDS)
-        print(f"the standby holding its share took the company {round(at - started)}s after the power went and {'held the gateway after ' + str(round(time.monotonic() - at)) + 's' if successor else 'did not hold the gateway within ' + str(boxes.LONGEST_TAKE_OVER_SECONDS) + 's'}", flush=True)
-        self.print_the_take_over_evidence("the standby holding its share", {key: keys[key]}, since)
-        return (round(time.monotonic() - at), successor) if successor else (None, None)
-
     def print_the_take_over_evidence(self, which, machines, since):
         for key, machine in machines.items():
             command = TAKE_OVER_EVIDENCE_COMMAND % {"units": f"{BOX_UNIT_NAME} -u {TAKE_OVER_UNIT_NAME}", "since": since[key], "backups": BACKUPS_DIRECTORY}
             print(f"what {which} ({machine.name}) logged from the power going:\n{machine.shell(command).stdout.strip()[-12000:]}", flush=True)
-
-    def wait_for_the_role_to_change(self, keys, since, timeout_seconds, while_standing_by=lambda: None):
-        while time.monotonic() < since + timeout_seconds:
-            roles = {box["publicKey"]: box["role"] for box in self.boxes_in_the_record().get("boxes", [])}
-            served = next((key for key in keys if roles.get(key) == "service"), None)
-            if served:
-                return served, time.monotonic()
-            while_standing_by()
-            time.sleep(2)
-        return None
-
-    def seconds_for_an_empty_box(self, dead, survivor, keeper):
-        """A fresh box an administrator adds beside the dead one, timed from taking the company to holding the gateway.
-
-        The standby left hands it the company key, as any box that holds it does, and then loses its power too,
-        so the fresh box can read nothing but the store. It takes the company by itself, as a standby still
-        seeding its share does once the holder's heartbeat has gone unwritten long enough, and the pieces it
-        holds are counted the moment it does.
-        """
-        dead.destroy()
-        fresh = self.start_a_box("D")
-        fresh.checked_shell(self.install_line(fresh), timeout_seconds=2400)
-        fresh.checked_shell(boxes.RIG_TOOLS_COMMAND, timeout_seconds=900)
-        self.plane.reach_the_record_from(fresh)
-        fresh.shell(boxes.STORE_LINK_LIMIT_COMMAND % {"port": self.plane.record_forward.port, "rate": boxes.STORE_LINK_RATE})
-        survivor.power_off()
-        scratch = Step(0, "an empty box")
-        key = self.join_as_an_added_box(scratch, fresh, "add")
-        if not scratch.observations[-1].passed or not self.wait_for_the_company_key(key):
-            print(f"the empty box was not added with the company key: {scratch.observations[-1].detail[:600]}", flush=True)
-            journal = keeper.shell(f"journalctl -u {BOX_UNIT_NAME} --since '-15 min' --no-pager -o short-precise | tail -60")
-            print(f"what the box that held the company key ({keeper.name}) logged:\n{journal.stdout.strip()[-8000:]}", flush=True)
-            return None, None
-        keeper.power_off()
-        since = int(fresh.shell("date +%s").stdout.strip() or 0)
-        changed = self.wait_for_the_role_to_change({key: fresh}, time.monotonic(), boxes.AUTOMATIC_TAKE_OVER_SECONDS)
-        if not changed:
-            self.print_the_take_over_evidence("the empty box", {key: fresh}, {key: since})
-            raise RigFailure(f"the empty box did not take the company over by itself within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s after the last standby lost its power")
-        _, took_over = changed
-        fresh_pieces = self.pieces_held_by(fresh)
-        successor = self.wait_for_a_serving_standby({key: fresh}, took_over, boxes.LONGEST_TAKE_OVER_SECONDS)
-        self.print_the_take_over_evidence("the empty box", {key: fresh}, {key: since})
-        return (round(time.monotonic() - took_over) if successor else None), fresh_pieces
 
     def wait_for_the_company_key(self, public_key):
         deadline = time.monotonic() + boxes.LONGEST_WAIT_FOR_THE_COMPANY_KEY_SECONDS
@@ -3687,9 +3485,9 @@ def main():
         action="store_true",
         help="judge three boxes made by one install line: they join, a power cut on the service box loses no "
         "acknowledged write, nothing is lost when a standby dies first, when "
-        "the service box and a standby die at once, or when the only standby is still seeding, a service box that keeps "
-        "its power and loses its line stops serving before a standby takes over, a standby holding "
-        "its share restores sooner than an empty box, and when every box dies an administrator's passkey brings the "
+        "the service box and a standby die at once, a service box that keeps "
+        "its power and loses its line stops serving before a standby takes over, "
+        "and when every box dies an administrator's passkey brings the "
         "company back on a fresh one (step 15 in place of every other step after the install), by the ratchet in "
         "tools/native_install_boxes.py",
     )

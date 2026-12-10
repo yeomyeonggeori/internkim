@@ -85,9 +85,9 @@ repository-wide rule, are guards. They live in
   installs three guests with one install line, cuts the service box's power
   while writers run, cuts the power on a
   standby chosen at random and then on the service box, on the service box and
-  a standby at once, and on the service box while the only standby is still
-  seeding, cuts the service box's line while it keeps its power, and times a
-  restore.
+  a standby at once, and cuts the service box's line while it keeps its power.
+  How much sooner a standby holding its share takes over than an empty box is
+  timed by hand on real hardware, not in this rig.
   One cut lands while the agent works: a member's slow task and a scheduled
   run are running, and the member writes again before another box serves. The
   box that takes over has to answer the task once, refuse or answer the late

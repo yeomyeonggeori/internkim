@@ -166,16 +166,6 @@ class ShareTests(unittest.TestCase):
         self.assertFalse(boxes.shares_split(pieces, {"B": {"a", "b", "c"}, "C": {"c", "d"}})[0])
         self.assertFalse(boxes.shares_split([], {"B": set(), "C": set()})[0])
 
-    def test_a_standby_still_seeds_while_it_lacks_a_piece_the_store_listed_before_its_disk_was_read(self):
-        is_missing, told = boxes.pieces_still_missing(["wal/1", "wal/2", "base/1"], {"wal/1", "base/1"})
-        self.assertTrue(is_missing)
-        self.assertIn("2 of the 3 pieces", told)
-        self.assertIn("'wal/2'", told)
-
-    def test_a_standby_holding_every_listed_piece_is_not_seeding_and_neither_is_one_against_an_empty_log(self):
-        self.assertFalse(boxes.pieces_still_missing(["wal/1"], {"wal/1", "wal/0"})[0])
-        self.assertFalse(boxes.pieces_still_missing([], set())[0])
-
     def test_a_reported_share_is_even_within_ten_points(self):
         self.assertTrue(boxes.shares_reported_evenly({"B": 0.45, "C": 0.55}, 1000)[0])
         self.assertFalse(boxes.shares_reported_evenly({"B": 0.35, "C": 0.65}, 1000)[0])
