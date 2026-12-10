@@ -103,7 +103,7 @@ func (browsers *DeviceBrowsers) BrowserFor(ctx context.Context, requesterEmail s
 		return DeviceBrowser{}, member.launchError
 	}
 	return DeviceBrowser{
-		DevtoolsURL: fmt.Sprintf("http://127.0.0.1:%d", member.port),
+		DevtoolsURL: member.devtoolsURL(),
 		SessionName: "internkim-device-" + member.key,
 	}, nil
 }
@@ -255,8 +255,17 @@ func (browsers *DeviceBrowsers) freePort() int {
 
 func stopEach(members []*memberBrowser) {
 	for _, member := range members {
-		member.running.Stop()
+		member.stop()
 	}
+}
+
+func (member *memberBrowser) stop() {
+	closeThroughDevtools(member.devtoolsURL(), member.running.Exited())
+	member.running.Stop()
+}
+
+func (member *memberBrowser) devtoolsURL() string {
+	return fmt.Sprintf("http://127.0.0.1:%d", member.port)
 }
 
 func memberKeyOf(requesterEmail string) string {
