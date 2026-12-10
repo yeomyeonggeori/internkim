@@ -1,9 +1,8 @@
 import type { CompanyEvent } from '$lib/company-event';
 import { onCompanyEvent } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
+import { mailChangedEventKind } from './mail-changed-signal';
 import { mailSafetyRefreshMilliseconds } from './mail-refresh-timing';
-
-export const mailChangedEventKind = 'mail.changed';
 
 export type MailChangeFollower = {
 	onChange: () => void;
