@@ -77,8 +77,8 @@ mocked plane은 샘플 데이터가 있는 개발 서버에서 돕니다. 실행
   변경한 사람이 diff를 읽고 그 변경이 깨뜨릴 수 있는 화면의 영역을 고르며, 어느
   영역을 왜 돌렸는지 풀 리퀘스트에 적습니다. 웹 변경을 `--ui` 없이 돌리면
   `ui not run`을 출력합니다.
-- `tools/test-native-install --boxes`는 `tools/ship-host --release`에서만,
-  릴리스의 패키지로 돕니다. 두 시간쯤 걸리고 그동안 하나뿐인 로컬 plane을 잡고
+- `tools/test-native-install --boxes`는 GitHub Actions의 `rigs.yml` 워크플로에서만,
+  릴리스의 패키지로 돕니다. `tools/ship-host --release`는 그 실행이 끝나기를 기다립니다. 두 시간쯤 걸리고 그동안 하나뿐인 로컬 plane을 잡고
   있어서 `tools/verify`는 이름으로 불러도 돌리지 않습니다. 박스 데몬이
   컴파일하는 코드, 스키마, 박스 라우트, 게이트웨이, 리그가 바뀌면
   `boxes not run`을 출력합니다. 설치 한 줄로 게스트 세 대를

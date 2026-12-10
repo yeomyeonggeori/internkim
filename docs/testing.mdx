@@ -77,8 +77,8 @@ repository-wide rule, are guards. They live in
   Whoever makes the change reads the diff, names the areas whose screens it can
   break, and says in the pull request which ran and why. A web change run
   without `--ui` prints `ui not run`.
-- `tools/test-native-install --boxes` runs only in `tools/ship-host --release`,
-  on the release's own packages. It takes about two hours and holds the one
+- `tools/test-native-install --boxes` runs only in the `rigs.yml` workflow on
+  GitHub Actions, which `tools/ship-host --release` waits on, on the release's own packages. It takes about two hours and holds the one
   local plane throughout, so `tools/verify` never runs it, even when it is
   named: a change to anything the box daemon compiles, the schema, the box
   routes, the gateway or the rig prints `boxes not run`. It
