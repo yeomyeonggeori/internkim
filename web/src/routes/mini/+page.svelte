@@ -9,6 +9,8 @@
 	import LandingFooter from '$lib/landing/landing-footer.svelte';
 	import LandingHeader from '$lib/landing/landing-header.svelte';
 	import { docsURL } from '$lib/landing/links';
+	import KimMiniHero from './kim-mini-hero.svelte';
+	import KimMiniTurntable from './kim-mini-turntable.svelte';
 
 	const text = createPageText(kimMiniText);
 </script>
@@ -28,23 +30,10 @@
 	<LandingHeader />
 
 	<main lang={currentLocale.value}>
-		<section class="px-4 pt-12 text-center sm:px-6 sm:pt-20">
-			<p class="text-brand text-sm font-semibold sm:text-base">{text.hero.badge}</p>
-			<h1 class="mt-2 text-5xl font-bold tracking-tight sm:text-7xl">{text.hero.name}</h1>
-			<p class="mx-auto mt-4 max-w-2xl text-xl leading-snug font-semibold tracking-tight break-keep text-balance sm:text-3xl">{text.hero.headline}</p>
-			<p class="text-muted-foreground mx-auto mt-4 max-w-xl leading-7 break-keep sm:text-lg">{text.hero.lead}</p>
-			<div class="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-				<Button size="lg" href="#models" class="bg-brand hover:bg-brand/90 text-brand-foreground h-11 rounded-full px-6 text-base">{text.hero.preorder}</Button>
-				<a href={docsURL(currentLocale.value, 'kim-mini')} class="text-brand flex items-center gap-0.5 font-medium underline-offset-4 hover:underline">
-					{text.hero.docs}
-					<ChevronRightIcon class="size-4" />
-				</a>
-			</div>
-			<p class="text-muted-foreground mt-4 text-sm tabular-nums">{text.hero.fromPrice}</p>
-			<img src="/landing/kim-mini.webp" alt={text.hero.pictureAlt} width="1440" height="990" class="mx-auto mt-10 aspect-[16/11] w-full max-w-5xl rounded-2xl object-cover sm:mt-14 sm:rounded-3xl" />
-		</section>
+		<KimMiniHero text={text.hero} />
 
-		<section class="px-4 py-16 sm:px-6 sm:py-24" aria-labelledby="kimmini-setup">
+
+		<section class="bg-muted/50 px-4 py-16 sm:px-6 sm:py-24" aria-labelledby="kimmini-setup">
 			{@render sectionHeading('kimmini-setup', text.setup.title)}
 			<ol class="mx-auto mt-10 grid max-w-5xl gap-x-10 gap-y-8 sm:mt-14 md:grid-cols-3">
 				{#each text.setup.steps as step, index (step.title)}
@@ -66,6 +55,18 @@
 					</div>
 				{/each}
 			</dl>
+		</section>
+
+		<section class="px-4 py-16 sm:px-6 sm:py-24" aria-labelledby="kimmini-viewer">
+			<div class="mt-10 sm:mt-16">
+				<KimMiniTurntable title={text.viewer.title} titleID="kimmini-viewer" label={text.viewer.label} hint={text.viewer.hint} frameCount={120} />
+			</div>
+			<p class="mt-6 text-center">
+				<a href={docsURL(currentLocale.value, 'kim-mini')} class="text-brand inline-flex items-center gap-0.5 font-medium underline-offset-4 hover:underline">
+					{text.hero.docs}
+					<ChevronRightIcon class="size-4" />
+				</a>
+			</p>
 		</section>
 
 		<section id="models" class="scroll-mt-14 px-4 py-16 sm:px-6 sm:py-24" aria-labelledby="kimmini-models">

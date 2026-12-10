@@ -292,6 +292,14 @@
 	unicode-range: U+0000-00FF, U+2000-2025, U+2027-206F, U+2190-21FF, U+3000-303F;
 }
 
+@font-face {
+	font-family: 'Freesentation';
+	src: url('./lib/fonts/Freesentation-9Black.latin.woff2') format('woff2');
+	font-weight: 900;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+2000-2025, U+2027-206F, U+2190-21FF, U+3000-303F;
+}
+
 @custom-variant dark (&:is(.dark *):not(:where(.dark .light *)));
 
 @layer components {
