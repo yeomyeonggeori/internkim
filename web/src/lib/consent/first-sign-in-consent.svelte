@@ -5,7 +5,7 @@
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import * as Field from '$lib/components/ui/field';
 	import { Spinner } from '$lib/components/ui/spinner';
-	import { privacyPolicyPath } from '$lib/company-path';
+	import { privacyPolicyPath, termsOfServicePath } from '$lib/company-path';
 	import { aiServicesSectionId } from '$lib/privacy-policy';
 	import { firstSignInConsentText } from '$lib/i18n/first-sign-in-consent-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -15,9 +15,10 @@
 	const fieldId = $props.id();
 	let agreesToPrivacy = $state(false);
 	let agreesToAiProcessing = $state(false);
+	let agreesToTerms = $state(false);
 	let hasTriedToStart = $state(false);
 	let isSigningOut = $state(false);
-	const agreesToEverything = $derived(agreesToPrivacy && agreesToAiProcessing);
+	const agreesToEverything = $derived(agreesToTerms && agreesToPrivacy && agreesToAiProcessing);
 	const showsRequirement = $derived(hasTriedToStart && !agreesToEverything);
 
 	function start() {
@@ -41,6 +42,13 @@
 		<Card.Content>
 			<form onsubmit={(event) => { event.preventDefault(); start(); }}>
 				<Field.Group>
+					<Field.Field orientation="horizontal" data-invalid={showsRequirement && !agreesToTerms}>
+						<Checkbox id="consent-terms-{fieldId}" bind:checked={agreesToTerms} aria-invalid={showsRequirement && !agreesToTerms} />
+						<Field.Content>
+							<Field.Label for="consent-terms-{fieldId}">{text.termsAgreement}</Field.Label>
+						</Field.Content>
+						<a href={termsOfServicePath} target="_blank" rel="noopener" class="text-muted-foreground shrink-0 text-sm underline underline-offset-4 hover:text-foreground">{text.view}</a>
+					</Field.Field>
 					<Field.Field orientation="horizontal" data-invalid={showsRequirement && !agreesToPrivacy}>
 						<Checkbox id="consent-privacy-{fieldId}" bind:checked={agreesToPrivacy} aria-invalid={showsRequirement && !agreesToPrivacy} />
 						<Field.Content>

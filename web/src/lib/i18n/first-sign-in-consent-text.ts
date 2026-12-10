@@ -2,6 +2,7 @@ export const firstSignInConsentText = {
 	ko: {
 		title: '시작하기 전에',
 		description: '김인턴을 쓰려면 아래 내용에 동의해 주세요.',
+		termsAgreement: '이용약관에 동의합니다',
 		privacyAgreement: '개인정보처리방침에 동의합니다',
 		aiProcessingAgreement: 'AI 처리에 동의합니다',
 		aiProcessingDescription: '메시지와 파일이 외부 AI 서비스로 전송됩니다.',
@@ -13,6 +14,7 @@ export const firstSignInConsentText = {
 	en: {
 		title: 'Before you start',
 		description: 'To use Intern Kim, please agree to the following.',
+		termsAgreement: 'I agree to the terms of service',
 		privacyAgreement: 'I agree to the privacy policy',
 		aiProcessingAgreement: 'I agree to AI processing',
 		aiProcessingDescription: 'Your messages and files are sent to external AI services.',
