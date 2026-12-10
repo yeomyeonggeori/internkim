@@ -59,6 +59,7 @@ type Service struct {
 	buzzDatabaseOwner       buzzDatabaseHandle
 	legacyDatabaseMigration sync.Once
 	mailNotifyMarkMutex     sync.Mutex
+	mailInboxes             mailInboxes
 	mailWatchAsked          chan struct{}
 	mailWatchTiming         mailWatchTiming
 	taskNotifyMarkMutex     sync.Mutex

@@ -28,7 +28,7 @@ func startMailWatchScene(t *testing.T, timing mailWatchTiming, mailboxes ...stri
 	t.Helper()
 	scene := mailWatchScene{
 		server: startWatchedMailServer(t, mailboxes...),
-		plane:  &planeListingMailAccounts{},
+		plane:  &planeListingMailAccounts{notifications: make(chan heardNotification, 16)},
 		relay:  startRelayHearingMailChanges(t),
 	}
 	scene.plane.hold(watchedMailAccountAt(scene.server.address, "INBOX"))

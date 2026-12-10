@@ -216,8 +216,43 @@ func (relay *relayHearingMailChanges) expectQuiet(t *testing.T, period time.Dura
 }
 
 type planeListingMailAccounts struct {
-	mutex    sync.Mutex
-	accounts []map[string]any
+	mutex         sync.Mutex
+	accounts      []map[string]any
+	notifications chan heardNotification
+	notifyDelay   time.Duration
+}
+
+type heardNotification struct {
+	Emails []string `json:"emails"`
+	Tag    string   `json:"tag"`
+}
+
+func (plane *planeListingMailAccounts) nextNotification(t *testing.T) heardNotification {
+	t.Helper()
+	select {
+	case heard := <-plane.notifications:
+		return heard
+	case <-time.After(5 * time.Second):
+		t.Fatal("nobody was notified within five seconds")
+		return heardNotification{}
+	}
+}
+
+func (plane *planeListingMailAccounts) expectNoNotification(t *testing.T, period time.Duration) {
+	t.Helper()
+	select {
+	case heard := <-plane.notifications:
+		t.Fatalf("somebody was notified again: %+v", heard)
+	case <-time.After(period):
+	}
+}
+
+func (plane *planeListingMailAccounts) hearNotification(writer http.ResponseWriter, request *http.Request) {
+	var heard heardNotification
+	_ = json.NewDecoder(request.Body).Decode(&heard)
+	time.Sleep(plane.notifyDelay)
+	plane.notifications <- heard
+	_, _ = writer.Write([]byte(`{"told":1,"reached":1}`))
 }
 
 func (plane *planeListingMailAccounts) hold(accounts ...map[string]any) {
@@ -230,6 +265,10 @@ func startPlaneListingMailAccounts(t *testing.T, plane *planeListingMailAccounts
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
+		if request.URL.Path == "/functions/v1/notify" {
+			plane.hearNotification(writer, request)
+			return
+		}
 		if request.URL.Path != "/api/agent/mail-accounts" {
 			_, _ = writer.Write([]byte(`{}`))
 			return

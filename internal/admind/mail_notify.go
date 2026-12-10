@@ -24,11 +24,11 @@ func (service *Service) keepMailAnnounced(ctx context.Context) {
 			return
 		case <-time.After(mailNotifyInterval):
 		}
-		service.announceMailOnce(ctx)
+		service.announceUnwatchedMail(ctx)
 	}
 }
 
-func (service *Service) announceMailOnce(ctx context.Context) {
+func (service *Service) announceUnwatchedMail(ctx context.Context) {
 	client := service.centralPlane()
 	if client == nil {
 		return
@@ -39,18 +39,39 @@ func (service *Service) announceMailOnce(ctx context.Context) {
 		return
 	}
 	for _, held := range accounts {
-		account, errorValue := service.mailPasswords(accountOfRecord(held.ActorEmail, held), held.MemberID)
+		opened, errorValue := service.mailPasswords(accountOfRecord(held.ActorEmail, held), held.MemberID)
 		if errorValue != nil {
 			log.Printf("mail notify: %v", errorValue)
+			continue
+		}
+		account := mail.NormalizeAccount(opened)
+		if service.mailInboxes.of(account.ActorEmail).isWatched() {
 			continue
 		}
 		service.announceMailFor(ctx, client, account)
 	}
 }
 
+func (service *Service) announceWatchedMail(ctx context.Context, account mail.Account) {
+	if !service.Configuration.MailNotifyEnabled {
+		return
+	}
+	client := service.centralPlane()
+	if client == nil {
+		return
+	}
+	service.announceMailFor(ctx, client, account)
+}
+
 func (service *Service) announceMailFor(ctx context.Context, client *centralplane.Client, account mail.Account) {
+	inbox := service.mailInboxes.of(account.ActorEmail)
+	inbox.announcing.Lock()
+	defer inbox.announcing.Unlock()
+	service.announceMailArrivedSinceTheMark(ctx, client, account)
+}
+
+func (service *Service) announceMailArrivedSinceTheMark(ctx context.Context, client *centralplane.Client, account mail.Account) {
 	actorEmail := account.ActorEmail
-	account = mail.NormalizeAccount(account)
 	answered, errorValue := service.mailBackend.ListMessages(ctx, account, mail.MessageListRequest{
 		Mailbox: account.DefaultMailbox,
 		Limit:   mailNotifyBatch,
