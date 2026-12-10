@@ -1,0 +1,152 @@
+package main
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
+)
+
+const stationRequester = "sample@example.com"
+
+type runningStation struct {
+	command *exec.Cmd
+	input   io.WriteCloser
+	answers *bufio.Scanner
+	logs    *strings.Builder
+	exited  chan error
+}
+
+func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.T) {
+	moliPath, agentBrowserPath := os.Getenv("INTERNKIM_TEST_MOLI"), os.Getenv("INTERNKIM_AGENT_BROWSER_PATH")
+	if moliPath == "" || agentBrowserPath == "" {
+		t.Skip("INTERNKIM_TEST_MOLI and INTERNKIM_AGENT_BROWSER_PATH name the Moli and agent-browser the station runs")
+	}
+	home := shortHome(t)
+	port := freeLocalPort(t)
+	station := startStation(t, home, "--state-directory", filepath.Join(home, "browsers"), "--moli", moliPath, "--agent-browser", agentBrowserPath, "--first-port", strconv.Itoa(port))
+	t.Cleanup(func() { closeAgentBrowserSession(home, agentBrowserPath) })
+
+	answer := station.ask(t, browserstation.Request{RequestID: "request-1", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{
+		{"open", "about:blank"},
+		{"eval", "document.body.innerHTML = '<p id=\"greeting\">hello from the station</p>'; 'written'"},
+		{"get", "text", "#greeting"},
+	}})
+
+	if answer.RequestID != "request-1" || answer.Error != "" || len(answer.Run.Steps) != 3 || !strings.Contains(answer.Run.Output(), "hello from the station") {
+		t.Fatalf("answered %+v\n%s", answer, station.logs)
+	}
+	if !devtoolsAnswers(port) {
+		t.Fatalf("no browser answers on port %d while the station runs", port)
+	}
+	station.input.Close()
+	select {
+	case errorValue := <-station.exited:
+		station.exited <- errorValue
+		if errorValue != nil {
+			t.Fatalf("the station ended with %v\n%s", errorValue, station.logs)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatalf("the station did not end when its input did\n%s", station.logs)
+	}
+	if devtoolsAnswers(port) {
+		t.Fatalf("the browser on port %d outlived the station", port)
+	}
+}
+
+func startStation(t *testing.T, home string, arguments ...string) *runningStation {
+	t.Helper()
+	program := filepath.Join(t.TempDir(), "internkim-browser-station")
+	if built, errorValue := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); errorValue != nil {
+		t.Fatalf("the station did not build: %v\n%s", errorValue, built)
+	}
+	command := exec.Command(program, arguments...)
+	command.Env = append(os.Environ(), "HOME="+home)
+	input, _ := command.StdinPipe()
+	output, _ := command.StdoutPipe()
+	logs := &strings.Builder{}
+	command.Stderr = logs
+	if errorValue := command.Start(); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	station := &runningStation{command: command, input: input, answers: bufio.NewScanner(output), logs: logs, exited: make(chan error, 1)}
+	station.answers.Buffer(make([]byte, 0, 1<<20), 64<<20)
+	go func() { station.exited <- command.Wait() }()
+	t.Cleanup(station.stop)
+	return station
+}
+
+func (station *runningStation) stop() {
+	station.input.Close()
+	select {
+	case <-station.exited:
+	case <-time.After(30 * time.Second):
+		_ = station.command.Process.Kill()
+	}
+}
+
+func (station *runningStation) ask(t *testing.T, request browserstation.Request) browserstation.Answer {
+	t.Helper()
+	line, _ := json.Marshal(request)
+	if _, errorValue := station.input.Write(append(line, '\n')); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !station.answers.Scan() {
+		t.Fatalf("the station answered nothing: %v\n%s", station.answers.Err(), station.logs)
+	}
+	var answer browserstation.Answer
+	if errorValue := json.Unmarshal(station.answers.Bytes(), &answer); errorValue != nil {
+		t.Fatalf("the station answered %q: %v", station.answers.Text(), errorValue)
+	}
+	return answer
+}
+
+func shortHome(t *testing.T) string {
+	t.Helper()
+	home, errorValue := os.MkdirTemp("/tmp", "station-")
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	return home
+}
+
+func devtoolsAnswers(port int) bool {
+	client := http.Client{Timeout: 2 * time.Second}
+	response, errorValue := client.Get(fmt.Sprintf("http://127.0.0.1:%d/json/version", port))
+	if errorValue != nil {
+		return false
+	}
+	response.Body.Close()
+	return response.StatusCode == http.StatusOK
+}
+
+func freeLocalPort(t *testing.T) int {
+	listener, errorValue := net.Listen("tcp", "127.0.0.1:0")
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	defer listener.Close()
+	return listener.Addr().(*net.TCPAddr).Port
+}
+
+func closeAgentBrowserSession(home string, agentBrowserPath string) {
+	digest := sha256.Sum256([]byte(stationRequester))
+	command := exec.Command(agentBrowserPath, "--session", "internkim-device-"+hex.EncodeToString(digest[:8]), "close")
+	command.Env = append(os.Environ(), "HOME="+home)
+	_ = command.Run()
+}

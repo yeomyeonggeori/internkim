@@ -6,6 +6,7 @@ import (
 )
 
 type Request struct {
+	RequestID string                `json:"requestID,omitempty"`
 	Requester string                `json:"requester"`
 	Kind      commandline.Kind      `json:"kind"`
 	Commands  [][]string            `json:"commands"`
@@ -14,6 +15,8 @@ type Request struct {
 }
 
 type Answer struct {
+	RequestID           string                    `json:"requestID,omitempty"`
+	Error               string                    `json:"error,omitempty"`
 	Sent                []browser.WithheldRequest `json:"sent,omitempty"`
 	Unsent              *Unsent                   `json:"unsent,omitempty"`
 	Refusal             string                    `json:"refusal,omitempty"`
