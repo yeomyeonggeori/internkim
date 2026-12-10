@@ -494,6 +494,89 @@ class VerificationPlanTests(unittest.TestCase):
         os.close(writing)
         self.assertEqual(announced, "wait heavy for one of 1 machine slots\n")
 
+    def test_a_wait_for_a_machine_slot_names_who_holds_the_slots_and_a_finished_holder_clears_its_name(self):
+        module = verification_module()
+        reading, writing = os.pipe()
+        with tempfile.TemporaryDirectory() as directory, patch.object(module, "MACHINE_SLOT_DIRECTORY", Path(directory)), patch.object(module, "MACHINE_SLOTS", 1), patch.object(module, "console_descriptor", return_value=writing):
+            module.verification_run_directory = Path(directory) / "logs"
+            slot_path = Path(directory) / "internkim-verify-slot-0.lock"
+            slot_path.write_text("boxes in elsewhere since 12:00:00")
+            slot_held_elsewhere = slot_path.open("a")
+            fcntl.flock(slot_held_elsewhere, fcntl.LOCK_EX)
+            heavy = module.Group("heavy", [], [[sys.executable, "-c", "pass"]], fills_the_machine=True)
+            waiting = threading.Thread(target=lambda: module.run_group(heavy))
+            with redirect_stdout(io.StringIO()):
+                waiting.start()
+                announced = os.read(reading, 200).decode()
+                slot_held_elsewhere.close()
+                waiting.join(timeout=10)
+            left_behind = slot_path.read_text()
+        os.close(reading)
+        os.close(writing)
+        self.assertEqual(announced, "wait heavy for one of 1 machine slots, held by boxes in elsewhere since 12:00:00\n")
+        self.assertEqual(left_behind, "")
+
+    def test_a_wait_for_the_local_plane_reaches_the_console_under_the_group_that_waits(self):
+        module = verification_module()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.verification_run_directory = root / "logs"
+            plane = root / "with-local-plane"
+            plane.write_text('#!/bin/sh\necho "waiting for the local plane held by 4242 in elsewhere" >&"$LOCAL_PLANE_WAIT_NOTICES"\nexec "$@"\n')
+            plane.chmod(0o755)
+            output = io.StringIO()
+            with patch.object(module, "WITH_LOCAL_PLANE", str(plane)), redirect_stdout(output):
+                group = module.Group("plane", [], [module.holding_the_local_plane([sys.executable, "-c", "pass"])])
+                self.assertTrue(module.run_group(group)[1])
+                deadline = time.monotonic() + 10
+                while "wait plane:" not in output.getvalue() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+        self.assertIn("wait plane: waiting for the local plane held by 4242 in elsewhere", output.getvalue())
+
+    def test_a_group_reports_its_verdict_when_it_finishes_rather_than_when_its_lane_does(self):
+        module = verification_module()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.verification_run_directory = root / "logs"
+            release = root / "release"
+            waiting_for_release = f"import pathlib, time\nwhile not pathlib.Path({str(release)!r}).exists(): time.sleep(0.02)"
+            groups = [
+                module.Group("quick", [], [[sys.executable, "-c", "pass"]], lane="serial"),
+                module.Group("slow", [], [[sys.executable, "-c", waiting_for_release]], lane="serial"),
+            ]
+            output = io.StringIO()
+            with redirect_stdout(output):
+                lane = threading.Thread(target=module.run_lane, args=(groups,))
+                lane.start()
+                deadline = time.monotonic() + 10
+                while "ok   quick" not in output.getvalue() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                reported_while_the_lane_ran = "ok   quick" in output.getvalue()
+                release.write_text("release")
+                lane.join(timeout=10)
+        self.assertTrue(reported_while_the_lane_ran)
+        self.assertIn("ok   slow", output.getvalue())
+
+    def test_installs_and_the_box_rig_waiting_on_its_guests_hold_no_machine_slot(self):
+        module = verification_module()
+        boxes = next(group for group in module.GROUPS if group.name == "boxes")
+        built, packaged, scenario = boxes.commands
+        self.assertIn(module.HOLD_A_MACHINE_SLOT, boxes.command_to_run(built))
+        self.assertIn(module.HOLD_A_MACHINE_SLOT, boxes.command_to_run(packaged))
+        self.assertNotIn(module.HOLD_A_MACHINE_SLOT, boxes.command_to_run(scenario))
+        heavy = module.Group("heavy", [], [], working_directory="web", fills_the_machine=True)
+        self.assertEqual(heavy.command_to_run(module.BUN_INSTALL), module.BUN_INSTALL)
+        self.assertEqual(heavy.command_to_run([*module.BUN_INSTALL, "--cwd", "../host/relay"]), [*module.BUN_INSTALL, "--cwd", "../host/relay"])
+
+    def test_groups_that_keep_about_one_core_busy_hold_no_machine_slot(self):
+        module = verification_module()
+        for name in ["web", "web-tests", "web-build", "plane", "file-transfer", "messenger-gateway"]:
+            group = next(group for group in module.GROUPS if group.name == name)
+            for command in group.commands:
+                self.assertNotIn(module.HOLD_A_MACHINE_SLOT, group.command_to_run(command), name)
+        go = next(group for group in module.GROUPS if group.name == "go")
+        self.assertIn(module.HOLD_A_MACHINE_SLOT, go.command_to_run(go.commands[-1]))
+
     def test_a_slot_holder_refuses_a_command_line_without_its_separator(self):
         script = Path(__file__).resolve().parents[1] / "verify"
         refused = subprocess.run([sys.executable, str(script), "--hold-a-machine-slot", "/tmp", "1", "1", "heavy", "true"], capture_output=True, text=True)

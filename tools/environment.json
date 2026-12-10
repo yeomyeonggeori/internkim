@@ -276,6 +276,10 @@
     "process": "tools/with-local-plane",
     "description": "how long tools/with-local-plane waits for supabase stack stop or destroy before it kills the stack's processes, keeping its data; defaults to 120, and only tools/with-local-plane-test sets it"
   },
+  "LOCAL_PLANE_WAIT_NOTICES": {
+    "process": "tools/with-local-plane",
+    "description": "an open file descriptor tools/with-local-plane tells, while it waits, who holds the local plane and when it takes it, and closes before it runs the command; tools/verify sets it so a group's wait reaches the console instead of only its log"
+  },
   "LOG_DIRECTORY_PATH": {
     "process": "tools/render-company-runtime",
     "description": "the log directory rendered into the company plane's runtime document; defaults to /var/log/internkim"

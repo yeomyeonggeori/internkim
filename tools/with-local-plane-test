@@ -20,7 +20,11 @@ idleStopsWaiting() {
 }
 
 stopTheIdleStopsThisTestStarted() {
-  comm -13 "$runDirectory/idle-stops-before-the-test" <(idleStopsWaiting) | xargs kill 2>/dev/null || true
+  local idleStop
+  for idleStop in $(comm -13 "$runDirectory/idle-stops-before-the-test" <(idleStopsWaiting)); do
+    pkill -P "$idleStop" 2>/dev/null || true
+    kill "$idleStop" 2>/dev/null || true
+  done
 }
 
 cleanUp() {
@@ -153,6 +157,29 @@ if ! grep -q "waiting for the local plane held by .* in $checkoutRoot" "$runDire
   cat "$runDirectory/second-diagnostics" >&2
 fi
 
+resetFakes stack
+rm -f "$runDirectory/first-holding"
+"$withLocalPlane" sh -c "touch '$runDirectory/first-holding' && sleep 2" &
+noticedHolder=$!
+if ! waitUntilTheFirstCommandHoldsTheLock; then
+  fail "the holder a waiting console is told about never took the lock"
+fi
+exec 7> "$runDirectory/wait-notices"
+LOCAL_PLANE_WAIT_NOTICES=7 "$withLocalPlane" sh -c "[ -z \"\${LOCAL_PLANE_WAIT_NOTICES:-}\" ] && ! { true >&7; } 2>/dev/null && touch '$runDirectory/ran-without-the-waiting-console'" 2> /dev/null || true
+exec 7>&-
+wait "$noticedHolder" || fail "the holder a waiting console is told about failed while it held the lock"
+if [ "$(grep -c "^waiting for the local plane held by .* in $checkoutRoot" "$runDirectory/wait-notices")" -ne 1 ]; then
+  fail "a waiter did not tell its console once who held the plane"
+  cat "$runDirectory/wait-notices" >&2
+fi
+if ! grep -q "^took the local plane after waiting " "$runDirectory/wait-notices"; then
+  fail "a waiter did not tell its console when it took the plane"
+  cat "$runDirectory/wait-notices" >&2
+fi
+if [ ! -e "$runDirectory/ran-without-the-waiting-console" ]; then
+  fail "a command that took the plane inherited the console its waits were told to"
+fi
+
 finishesWithin() {
   local processID="$1"
   local deadline=$(($(date +%s) + $2))
@@ -165,6 +192,13 @@ finishesWithin() {
     sleep 0.1
   done
 }
+
+resetFakes stack
+{ "$withLocalPlane" sh -c 'true' 9>&1 | cat > /dev/null 2>&1; } &
+descriptorReader=$!
+if ! finishesWithin "$descriptorReader" 10; then
+  fail "the idle stop kept open a descriptor its caller handed the command, so whoever reads it waits for the idle stop"
+fi
 
 resetFakes stack
 sleep 600 &

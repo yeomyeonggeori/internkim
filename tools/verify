@@ -31,6 +31,7 @@ change touches: the run names it as not run, and --only or --all runs it.
 
 import argparse
 import concurrent.futures
+import contextlib
 import fcntl
 import fnmatch
 import functools
@@ -48,7 +49,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Group:
-    def __init__(self, name, patterns, commands, working_directory=".", lane=None, fills_the_machine=False, ignored_patterns=(), left_to=None):
+    def __init__(self, name, patterns, commands, working_directory=".", lane=None, fills_the_machine=False, idle_commands=(), ignored_patterns=(), left_to=None):
         self.name = name
         self.left_to = left_to
         self.patterns = patterns
@@ -57,6 +58,7 @@ class Group:
         self.working_directory = working_directory
         self.lane = lane or name
         self.fills_the_machine = fills_the_machine
+        self.idle_commands = idle_commands
 
     def is_touched_by(self, changed_paths):
         return any(self.matches(path) for path in changed_paths)
@@ -75,8 +77,13 @@ class Group:
     def for_changes(self, changed_paths):
         return self
 
+    def fills_the_machine_with(self, command):
+        if not self.fills_the_machine or command in self.idle_commands:
+            return False
+        return frozen_bun_install_directory(self, command) is None
+
     def command_to_run(self, command):
-        if not self.fills_the_machine:
+        if not self.fills_the_machine_with(command):
             return command
         holder = machine_slot_holder(self.name)
         if command[0] == WITH_LOCAL_PLANE:
@@ -131,7 +138,7 @@ class GoPackageGroup(Group):
 class LocalPlaneGroup(Group):
     def __init__(self, name, suites, lane):
         command = " && ".join(f"(cd ../{suite.working_directory} && {shlex.join(suite_command)})" for suite in suites for suite_command in suite.commands)
-        super().__init__(name, [], [holding_the_local_plane(["scripts/test-against-local-plane.sh", "--run", "sh", "-c", command])], working_directory="web", lane=lane, fills_the_machine=True)
+        super().__init__(name, [], [holding_the_local_plane(["scripts/test-against-local-plane.sh", "--run", "sh", "-c", command])], working_directory="web", lane=lane)
         self.suites = suites
 
     def matches(self, path):
@@ -157,6 +164,7 @@ verification_run_directory = None
 MACHINE_SLOT_DIRECTORY = Path("/tmp")
 MACHINE_SLOTS = max(1, (os.cpu_count() or 1) // 6)
 HOLD_A_MACHINE_SLOT = "--hold-a-machine-slot"
+LOCAL_PLANE_WAIT_NOTICES = "LOCAL_PLANE_WAIT_NOTICES"
 NEEDS_THE_LOCAL_PLANE = "--needs-the-local-plane"
 PASSED_GROUP_DIRECTORY = Path.home() / ".cache" / "internkim-verify" / "passed"
 reusing_passes = False
@@ -239,6 +247,7 @@ def go_package_patterns(package):
 
 
 BOXES_GO_PACKAGE = "./cmd/internkim-host"
+BOXES_SCENARIO = holding_the_local_plane(["monkeys", "run", "@test", "tools/test-native-install", "--boxes"])
 
 
 GROUPS = [
@@ -425,7 +434,6 @@ GROUPS = [
         [*WEB_INSTALLS, ["bun", "run", "check"]],
         working_directory="web",
         lane="web",
-        fills_the_machine=True,
     ),
     Group(
         "web-tests",
@@ -433,7 +441,6 @@ GROUPS = [
         [["bun", "run", "test"]],
         working_directory="web",
         lane="web",
-        fills_the_machine=True,
     ),
     Group(
         "web-build",
@@ -454,7 +461,6 @@ GROUPS = [
         [*WEB_INSTALLS, ["bun", "run", "build"]],
         working_directory="web",
         lane="web",
-        fills_the_machine=True,
     ),
     Group(
         "captive-page",
@@ -687,9 +693,10 @@ GROUPS = [
         [
             ["go", "build", "-o", ".artifacts/boxes/internkim", "./cmd/internkim"],
             [".artifacts/boxes/internkim", "release", "packages", "--format", "deb", "--architecture", "arm64", "--for-a-test"],
-            holding_the_local_plane(["monkeys", "run", "@test", "tools/test-native-install", "--boxes"]),
+            BOXES_SCENARIO,
         ],
         fills_the_machine=True,
+        idle_commands=[BOXES_SCENARIO],
         ignored_patterns=["*_test.go"],
         left_to="tools/ship-host --release, which runs it on the release's own packages",
     ),
@@ -775,26 +782,49 @@ def machine_slot_holder(group_name):
     return [sys.executable, str(Path(__file__).resolve()), HOLD_A_MACHINE_SLOT, str(MACHINE_SLOT_DIRECTORY), str(MACHINE_SLOTS), str(console_descriptor()), group_name, "--"]
 
 
-def claim_free_machine_slot(slot_directory, slot_count):
-    for index in range(slot_count):
-        handle = (slot_directory / f"internkim-verify-slot-{index}.lock").open("a")
+def machine_slot_paths(slot_directory, slot_count):
+    return [slot_directory / f"internkim-verify-slot-{index}.lock" for index in range(slot_count)]
+
+
+def claim_free_machine_slot(slot_directory, slot_count, holder):
+    for path in machine_slot_paths(slot_directory, slot_count):
+        handle = path.open("a")
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return handle
         except BlockingIOError:
             handle.close()
+            continue
+        handle.truncate(0)
+        handle.write(holder)
+        handle.flush()
+        return handle
     return None
 
 
+def machine_slot_holders(slot_directory, slot_count):
+    holders = [path.read_text().strip() for path in machine_slot_paths(slot_directory, slot_count) if path.exists()]
+    return [holder for holder in holders if holder]
+
+
+def announce_machine_slot_wait(console, slot_directory, slot_count, group_name):
+    holders = machine_slot_holders(slot_directory, slot_count)
+    held_by = f", held by {'; '.join(holders)}" if holders else ""
+    os.write(console, f"wait {group_name} for one of {slot_count} machine slots{held_by}\n".encode())
+
+
 def run_holding_a_machine_slot(slot_directory, slot_count, console, group_name, command):
-    slot = claim_free_machine_slot(slot_directory, slot_count)
+    holder = f"{group_name} in {REPOSITORY_ROOT.name} since {time.strftime('%H:%M:%S')}"
+    slot = claim_free_machine_slot(slot_directory, slot_count, holder)
     if slot is None:
-        os.write(console, f"wait {group_name} for one of {slot_count} machine slots\n".encode())
+        announce_machine_slot_wait(console, slot_directory, slot_count, group_name)
     while slot is None:
         time.sleep(0.5)
-        slot = claim_free_machine_slot(slot_directory, slot_count)
-    with slot:
+        slot = claim_free_machine_slot(slot_directory, slot_count, holder)
+    try:
         return subprocess.run(command).returncode
+    finally:
+        slot.truncate(0)
+        slot.close()
 
 
 def run_group(group):
@@ -915,12 +945,38 @@ def bun_install_lock_for(directory):
         return bun_install_locks.setdefault(directory, threading.Lock())
 
 
+def forward_local_plane_waits(group_name, reading):
+    with os.fdopen(reading) as notices:
+        for notice in notices:
+            print(f"wait {group_name}: {notice.rstrip()}", flush=True)
+
+
+@contextlib.contextmanager
+def local_plane_waits_on_the_console(group_name, command_line):
+    if command_line[0] != WITH_LOCAL_PLANE:
+        yield ()
+        return
+    reading, writing = os.pipe()
+    threading.Thread(target=forward_local_plane_waits, args=(group_name, reading), daemon=True).start()
+    try:
+        yield (writing,)
+    finally:
+        os.close(writing)
+
+
+def environment_with_wait_notices(notices):
+    if not notices:
+        return None
+    return os.environ | {LOCAL_PLANE_WAIT_NOTICES: str(notices[0])}
+
+
 def run_one_command(group, command, attempted, log_path):
-    with log_path.open("w") as log:
+    command_line = group.command_to_run(command)
+    console = (console_descriptor(),) if group.fills_the_machine_with(command) else ()
+    with log_path.open("w") as log, local_plane_waits_on_the_console(group.name, command_line) as notices:
         log.write(f"$ {attempted}\n")
         log.flush()
-        passed_descriptors = (console_descriptor(),) if group.fills_the_machine else ()
-        return subprocess.run(group.command_to_run(command), cwd=REPOSITORY_ROOT / group.working_directory, stdout=log, stderr=subprocess.STDOUT, pass_fds=passed_descriptors)
+        return subprocess.run(command_line, cwd=REPOSITORY_ROOT / group.working_directory, stdout=log, stderr=subprocess.STDOUT, pass_fds=(*console, *notices), env=environment_with_wait_notices(notices))
 
 
 def failure_of_command(group, command_index, command, log_path):
@@ -965,11 +1021,18 @@ def run_group_commands(group):
             failure = failure_of_bun_install(group, command_index, command, log_path, install_directory)
         if failure:
             return group.name, False, time.monotonic() - started, failure
-    print(f"done {group.name}", flush=True)
     return group.name, True, time.monotonic() - started, ""
 
+
+def reported(result):
+    name, passed, seconds, _ = result
+    took = "unchanged since it passed" if seconds is None else f"{seconds:.0f}s"
+    print(f"{'ok  ' if passed else 'FAIL'} {name} ({took})", flush=True)
+    return result
+
+
 def run_lane(groups):
-    return [run_group(group) for group in groups]
+    return [reported(run_group(group)) for group in groups]
 
 
 def lanes_of(groups):
@@ -1052,18 +1115,13 @@ def main():
     completed_bun_installs.clear()
     verification_run_directory = VERIFICATION_ARTIFACTS / time.strftime("%Y%m%d-%H%M%S") / uuid.uuid4().hex[:8]
     lanes = lanes_of(groups)
-    failed = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(lanes)) as pool:
-        futures = [pool.submit(run_lane, lane) for lane in lanes]
-        for future in concurrent.futures.as_completed(futures):
-            for name, passed, seconds, output in future.result():
-                took = "unchanged since it passed" if seconds is None else f"{seconds:.0f}s"
-                print(f"{'ok  ' if passed else 'FAIL'} {name} ({took})", flush=True)
-                if not passed:
-                    failed.append((name, output))
+        results = [result for lane_results in pool.map(run_lane, lanes) for result in lane_results]
+    failed = [(name, output) for name, passed, _, output in results if not passed]
 
     for name, output in failed:
         print(f"\n=== {name} ===\n{output}")
+    print(f"\n{len(results) - len(failed)} of {len(results)} groups passed" + (f"; failed: {', '.join(name for name, _ in failed)}" if failed else ""))
     return 1 if failed else 0
 
 

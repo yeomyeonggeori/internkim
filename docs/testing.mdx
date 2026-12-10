@@ -107,11 +107,13 @@ repository-wide rule, are guards. They live in
 `tools/verify --all` runs everything, and `tools/verify --skip boxes` leaves a
 group out and prints it as not run.
 
-A group that keeps every core busy, such as a Go test run, the web suite or the
-UI tests, holds one of a few slots shared by every `tools/verify` on the
-machine: one for each six cores. When several checkouts verify at once, those
-groups queue for a slot and print `wait`, so one run's load never becomes
-another's timeout.
+A group that keeps every core busy, such as a Go test run or the UI tests,
+holds one of a few slots shared by every `tools/verify` on the machine: one for
+each six cores. When several checkouts verify at once, those groups queue for a
+slot, so one run's load never becomes another's timeout. A group waiting for a
+slot or for the local plane prints `wait` with who holds it. Each group prints
+its verdict as it ends, so the checks that need no plane report while a group
+on the plane is still waiting.
 
 A group that passed is not run again while the files its patterns select, the
 submodule commits, the tools and the commands are all the same. The record is
