@@ -20,7 +20,7 @@ func TestEverySharedLibraryIsSuppliedByOneRow(t *testing.T) {
 
 func TestEverySharedLibraryRowNamesItsPackageForEveryManagerThatAsksByName(t *testing.T) {
 	for _, row := range blueclaw.HostSharedLibraries() {
-		if row.IsTheCLibrary {
+		if row.IsGlibc {
 			continue
 		}
 		if len(row.DebianPackages) == 0 || row.PacmanPackage == "" {

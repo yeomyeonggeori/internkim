@@ -86,8 +86,6 @@ func packageTargetsNamed(requested string) ([]packageTarget, error) {
 	return chosen, nil
 }
 
-// linuxPayload is what one architecture's packages carry and the libraries
-// its programs need from the distribution.
 type linuxPayload struct {
 	Contents  files.Contents
 	Libraries []blueclaw.DeclaredLibrary
@@ -131,7 +129,7 @@ func packagedFiles(repositoryRootPath string, target packageTarget, version stri
 }
 
 func librariesThePackageNeeds(packaged []packagedFile) ([]blueclaw.DeclaredLibrary, error) {
-	linked, errorValue := linkedLibrariesOf(packaged)
+	linked, errorValue := librariesLinkedAndNotCarried(packaged)
 	if errorValue != nil {
 		return nil, errorValue
 	}

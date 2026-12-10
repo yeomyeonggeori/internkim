@@ -198,10 +198,7 @@ func packagedPathsOf(file packagedFile) ([]packagedPath, error) {
 	return paths, walkError
 }
 
-// linkedLibrariesOf is every shared library a packaged ELF links that the
-// package does not carry under that name, each with the first program found
-// linking it.
-func linkedLibrariesOf(packaged []packagedFile) ([]blueclaw.LinkedLibrary, error) {
+func librariesLinkedAndNotCarried(packaged []packagedFile) ([]blueclaw.LinkedLibrary, error) {
 	carried := map[string]bool{}
 	linked := []blueclaw.LinkedLibrary{}
 	for _, file := range packaged {
