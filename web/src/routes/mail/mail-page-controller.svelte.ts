@@ -28,6 +28,7 @@ import {
 	moveSelectedMailMessage,
 	prefetchMailboxPage,
 	prefetchMessageDetail,
+	refreshShownMessages,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,
 	resetPendingReadStates,
@@ -51,6 +52,9 @@ import {
 import type { MailMoveTarget } from './mail-page-utils';
 import type { ComposeDraft, MailAccount, MailAccountDraft, Mailbox, MailMessage } from './mail-types';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
+import { createMailboxCountChanges } from './mail-page-mailbox-count-actions';
+import { nothingReadInView, visibleMailMessages, type MailReadInView } from './mail-read-in-view';
+import { mailRefreshMinimumGapMilliseconds } from '$lib/mail/refresh-while-visible';
 import type { MailComposeFocusField, MailMessagePageCacheEntry, MailPageText, RequestedMailMessage } from './mail-page-controller-types';
 
 const maxPersistedMailboxPages = 6;
@@ -382,6 +386,9 @@ class MailPageController {
 	composeMessage = $state('');
 	messageListRequestID = 0;
 	messageDetailRequestID = 0;
+	readInView = $state<MailReadInView>(nothingReadInView);
+	mailboxCountChanges = createMailboxCountChanges();
+	private lastRefreshedAt = 0;
 
 	constructor(
 		private readonly text: MailPageText,
@@ -459,7 +466,7 @@ class MailPageController {
 
 	pageMailboxes = () => displayedMailboxes(this.account, this.mailboxes, defaultMailboxes(this.text));
 	moveTargets = () => availableMailMoveTargets(this.pageMailboxes());
-	visibleMessages = () => this.messages;
+	visibleMessages = () => visibleMailMessages(this);
 	canLoadMoreMessages = () => this.hasMoreMessages || hasCachedNextMessagePage(this);
 	selectedMessageBody = () => mailMessageBody(this.selectedMessage);
 	selectedMessageBodyHTML = () => mailMessageBodyHTML(this.selectedMessage);
@@ -567,7 +574,24 @@ class MailPageController {
 		} finally {
 			this.isLoading = false;
 			this.isSyncing = false;
+			this.lastRefreshedAt = Date.now();
 		}
+	};
+
+	refreshInBackground = async () => {
+		if (!this.hasLoadedAccount || !this.account.isConfigured || this.isSyncing) return;
+		this.lastRefreshedAt = Date.now();
+		try {
+			await Promise.all([loadPageMailboxes(this, this.text), refreshShownMessages(this, this.text)]);
+			this.persistCache();
+		} catch (failure) {
+			console.warn('mail did not refresh in the background', failure);
+		}
+	};
+
+	refreshInBackgroundIfStale = () => {
+		if (Date.now() - this.lastRefreshedAt < mailRefreshMinimumGapMilliseconds) return;
+		void this.refreshInBackground();
 	};
 
 	private prefetchInitialMessages(): void {

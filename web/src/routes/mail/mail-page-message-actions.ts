@@ -6,12 +6,11 @@ export {
 	showVisibleMessage
 } from './mail-page-message-detail-actions';
 export {
-	fetchMailboxesDeduped,
 	fetchMessagePageDeduped,
 	hasCachedNextMessagePage,
 	loadMessagesPage,
-	loadPageMailboxes,
 	prefetchMailboxPage,
+	refreshShownMessages,
 	resetInFlightMailListRequests,
 	selectMailPageMailbox,
 	setMailPageUnreadOnly
@@ -22,3 +21,4 @@ export {
 	resetPendingReadStates,
 	setMailMessageRead
 } from './mail-page-message-mutation-actions';
+export { changeMailboxCounts, fetchMailboxesDeduped, loadPageMailboxes } from './mail-page-mailbox-count-actions';

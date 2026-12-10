@@ -4,6 +4,8 @@ import { emptyComposeDraft, emptyMailAccount } from '../../../src/routes/mail/ma
 import type { MailPageControllerState } from '../../../src/routes/mail/mail-page-controller-types';
 import type { MailAccount, MailMessage } from '../../../src/routes/mail/mail-types';
 import { mailText } from '../../../src/routes/mail/text';
+import { createMailboxCountChanges } from '../../../src/routes/mail/mail-page-mailbox-count-actions';
+import { nothingReadInView } from '../../../src/routes/mail/mail-read-in-view';
 import {
 	resetMailApiTestMockState,
 	saveMailAccountCallCount,
@@ -114,6 +116,8 @@ function createController() {
 		composeMessage: '',
 		messageListRequestID: 0,
 		messageDetailRequestID: 0,
+		readInView: nothingReadInView,
+		mailboxCountChanges: createMailboxCountChanges(),
 		pageMailboxes: () => controller.mailboxes,
 		visibleMessages: () => controller.messages,
 		canLoadMoreMessages: () => false,

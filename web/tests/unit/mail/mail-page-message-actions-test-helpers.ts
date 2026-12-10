@@ -2,6 +2,8 @@ import { emptyComposeDraft, emptyMailAccount } from '../../../src/routes/mail/ma
 import type { MailPageControllerState } from '../../../src/routes/mail/mail-page-controller-types';
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
 import { mailText } from '../../../src/routes/mail/text';
+import { createMailboxCountChanges } from '../../../src/routes/mail/mail-page-mailbox-count-actions';
+import { nothingReadInView, visibleMailMessages } from '../../../src/routes/mail/mail-read-in-view';
 import { resetMailApiTestMockState } from './mail-api-test-mock';
 export type { MailMessageListResult } from './mail-api-test-mock';
 export {
@@ -31,6 +33,7 @@ export const {
 	markMailMessageRead,
 	moveSelectedMailMessage,
 	prefetchMailboxPage,
+	refreshShownMessages,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,
 	resetPendingReadStates,
@@ -103,8 +106,10 @@ export function createController(overrides: Partial<MailPageControllerState> = {
 		composeMessage: '',
 		messageListRequestID: 0,
 		messageDetailRequestID: 0,
+		readInView: nothingReadInView,
+		mailboxCountChanges: createMailboxCountChanges(),
 		pageMailboxes: () => [],
-		visibleMessages: () => controller.messages,
+		visibleMessages: () => visibleMailMessages(controller),
 		canLoadMoreMessages: () => controller.hasMoreMessages,
 		mailActorEmail: () => 'member@example.com',
 		mailErrors: (fallback: string) => ({ fallback, serviceUnavailable: 'service unavailable' }),

@@ -12,6 +12,7 @@
 	import MailMessageDetail from './mail-message-detail.svelte';
 	import MailMessageList from './mail-message-list.svelte';
 	import { countUnreadFromOpenMail } from '$lib/mail/unread-total.svelte';
+	import { refreshWhileVisible } from '$lib/mail/refresh-while-visible';
 	import { createMailPageController } from './mail-page-controller.svelte';
 	import MailSettingsSheet from './mail-settings-sheet.svelte';
 	import MailSidebar from './mail-sidebar.svelte';
@@ -72,7 +73,15 @@
 			appliedMessageKey = `${requestedMessage.mailbox}:${requestedMessage.uid}`;
 		}
 		void page.loadMail();
-		return pageActions.setRefresh(page.loadMail);
+		const stopRefreshing = refreshWhileVisible({
+			onInterval: page.refreshInBackground,
+			onReturn: page.refreshInBackgroundIfStale
+		});
+		const stopOfferingRefresh = pageActions.setRefresh(page.loadMail);
+		return () => {
+			stopRefreshing();
+			stopOfferingRefresh();
+		};
 	});
 </script>
 
