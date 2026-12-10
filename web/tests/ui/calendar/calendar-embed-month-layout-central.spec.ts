@@ -47,7 +47,7 @@ test.describe('embedded calendar month layout', () => {
 			await expect(page.locator(`[data-calendar-event-id="${timedID}"]:visible`)).toContainText('Single Timed Event');
 			await expect(page.locator(`[data-calendar-event-id="${timedID}"]:visible`)).toContainText('8:00');
 			await expect(page.locator(`[data-calendar-event-id="${twentyFourHourID}"]:visible`)).toContainText('Single 24h Timed Event');
-			await expect(page.locator(`[data-calendar-event-id="${twentyFourHourID}"]:visible`)).toContainText('12:00');
+			await expect(page.locator(`[data-calendar-event-id="${twentyFourHourID}"]:visible`)).not.toContainText('12:00');
 		} finally {
 			await cleanupCalendarEvents(eventIDs);
 		}
