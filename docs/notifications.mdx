@@ -30,6 +30,13 @@ The first five come from the central plane and need nothing else installed.
 runs and the mailbox are things only it can see. Every category is on by
 default except `mail`.
 
+A `message` push to the iPhone or Android app also names where a reply goes:
+the conversation, whether it is a direct message, a group, or a direct
+conversation with the agent, and for a direct message the member who wrote it.
+The app answers from the notification with `message_send`; an answer to the
+agent goes to the requester's own conversation with it. A web push carries none
+of this.
+
 A change to an approved leave is told by direct message alone. The
 administrators are told when a member takes back an approved leave or asks to
 move it to other days, and the member is told when an administrator moves
