@@ -1062,6 +1062,26 @@
       ]
     },
     {
+      "name": "member_consent_add",
+      "arguments": "",
+      "returns": "timestamp with time zone",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "member_consent_get",
+      "arguments": "",
+      "returns": "timestamp with time zone",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "member_hr_file",
       "arguments": "target_member uuid",
       "returns": "TABLE(member_id uuid, leave_days numeric, note text)",

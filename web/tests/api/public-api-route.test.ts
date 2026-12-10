@@ -579,6 +579,24 @@ describe('a tool whose rows live in the record', () => {
 		expect((resultOf(answered).businesses as { name: string }[]).map((label) => label.name)).toEqual(['사업하나']);
 	});
 
+	test("records the requester's own consent once, and leaves every colleague's alone", async () => {
+		const before = await invoke('person_consent_get', sessionToken, {});
+		expect(before.status).toBe(200);
+		expect(resultOf(before)).toEqual({ hasConsented: false, consentedAt: '' });
+
+		const added = await invoke('person_consent_add', sessionToken, {});
+		expect(added.status).toBe(200);
+		expect(resultOf(added).hasConsented).toBe(true);
+		const consentedAt = String(resultOf(added).consentedAt);
+		expect(Number.isNaN(Date.parse(consentedAt))).toBe(false);
+
+		const addedAgain = await invoke('person_consent_add', holdersToken, {});
+		expect(resultOf(addedAgain).consentedAt).toBe(consentedAt);
+
+		const administrators = await invoke('person_consent_get', administratorsToken, {});
+		expect(resultOf(administrators)).toEqual({ hasConsented: false, consentedAt: '' });
+	});
+
 	test('is refused by rung before it runs', async () => {
 		const answered = await reach('/tools/task_delete/invoke', readersToken, {
 			method: 'POST',

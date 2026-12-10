@@ -907,6 +907,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"isMuted":false`)
 			},
 		},
+		"person_consent_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_consent_get","result":{"hasConsented":false,"consentedAt":""}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"hasConsented":false`)
+			},
+		},
+		"person_consent_add": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_consent_add","result":{"hasConsented":true,"consentedAt":"2026-12-10T00:00:00.000Z"}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"hasConsented":true`)
+			},
+		},
 		"channel_order_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"channel_order_get","result":{"pinnedChannels":["channel-1"],"channelOrder":["channel-2","channel-1"]}}`)},

@@ -18598,6 +18598,160 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_consent_get",
+      "description": "Whether the requester, the person signed in, has given the consent the app asks for before their first use, to the terms of service, the privacy policy, and sending their messages and files to outside AI services, and when they first gave it. It is the requester's own, and nobody else's consent is read.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_consent_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_consent_get",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "consentedAt": {
+            "description": "When the requester first agreed, as an ISO 8601 moment, or empty while they have not.",
+            "type": "string"
+          },
+          "hasConsented": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hasConsented",
+          "consentedAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_consent_get",
+      "privacyClass": "user_consent",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "consentedAt": {
+              "description": "When the requester first agreed, as an ISO 8601 moment, or empty while they have not.",
+              "type": "string"
+            },
+            "hasConsented": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "hasConsented",
+            "consentedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_consent_add",
+      "description": "Record that the requester gives the consent the app asks for before their first use, to the terms of service, the privacy policy, and sending their messages and files to outside AI services. Only the requester can give their own, and the person pressing agree is the requester. Giving it again keeps the moment it was first given.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_consent_add",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_consent_add",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "consentedAt": {
+            "description": "When the requester first agreed, as an ISO 8601 moment, or empty while they have not.",
+            "type": "string"
+          },
+          "hasConsented": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hasConsented",
+          "consentedAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_consent_add",
+      "privacyClass": "user_consent",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "singleton",
+            "objectType": "person_consent"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "consentedAt": {
+              "description": "When the requester first agreed, as an ISO 8601 moment, or empty while they have not.",
+              "type": "string"
+            },
+            "hasConsented": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "hasConsented",
+            "consentedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "company",
       "availability": {
         "state": "ok"

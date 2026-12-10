@@ -230,6 +230,8 @@ describe('canonical capability tools', () => {
       'message_update',
       'notification_settings_get',
       'notification_settings_set',
+      'person_consent_add',
+      'person_consent_get',
       'person_invite',
       'person_list',
       'person_message_delete',

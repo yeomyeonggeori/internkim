@@ -307,7 +307,7 @@
 {/if}
 
 <Tooltip.Provider delayDuration={120}>
-{#if data.session?.authenticated && usesWebAuthGate(page.url.pathname) && !firstSignInConsent.isAccepted}
+{#if data.session?.authenticated && usesWebAuthGate(page.url.pathname) && data.hasConsented === false && !firstSignInConsent.isAccepted}
 	<FirstSignInConsent />
 {:else if usesAppShell(page.url.pathname)}
 		{#if !isEmbeddedFrame()}

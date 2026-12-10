@@ -116,6 +116,8 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `leave_return_early` | `work_location text` | `jsonb` | definer | authenticated, service_role |
 | `make_box_serve` | `serving_company uuid, box_key text` | `text` | definer | service_role |
 | `member_circles_set` | `target_company uuid, target_member uuid, circle_ids text[]` | `void` | definer | authenticated, service_role |
+| `member_consent_add` | — | `timestamp with time zone` | definer | authenticated, service_role |
+| `member_consent_get` | — | `timestamp with time zone` | definer | authenticated, service_role |
 | `member_hr_file` | `target_member uuid` | `TABLE(member_id uuid, leave_days numeric, note text)` | definer | authenticated, service_role |
 | `member_leave_days` | `target_member uuid` | `numeric` | definer | anon, authenticated, service_role |
 | `member_leave_days_set` | `target_member uuid, granted_days numeric` | `numeric` | definer | anon, authenticated, service_role |
