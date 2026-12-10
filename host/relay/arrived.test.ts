@@ -107,6 +107,24 @@ describe('readArrivedMessage', () => {
 		expect(arrived?.pictureContentType).toBe('');
 	});
 
+	test('the kind of conversation travels when the messenger names one it knows', () => {
+		expect(readArrivedMessage({ ...posted, conversationKind: 'dm' })?.conversationKind).toBe('dm');
+		expect(readArrivedMessage({ ...posted, conversationKind: 'group' })?.conversationKind).toBe('group');
+	});
+
+	test('a kind of conversation that is missing or unknown is treated as absent', () => {
+		expect(readArrivedMessage(posted)).not.toHaveProperty('conversationKind');
+		expect(readArrivedMessage({ ...posted, conversationKind: 'channel' })).not.toHaveProperty('conversationKind');
+		expect(readArrivedMessage({ ...posted, conversationKind: true })).not.toHaveProperty('conversationKind');
+	});
+
+	test('that the agent wrote a message travels only when the messenger says so plainly', () => {
+		expect(readArrivedMessage({ ...posted, authorIsTheAgent: true })?.authorIsTheAgent).toBe(true);
+		expect(readArrivedMessage(posted)).not.toHaveProperty('authorIsTheAgent');
+		expect(readArrivedMessage({ ...posted, authorIsTheAgent: 'true' })).not.toHaveProperty('authorIsTheAgent');
+		expect(readArrivedMessage({ ...posted, authorIsTheAgent: false })).not.toHaveProperty('authorIsTheAgent');
+	});
+
 	test('a recipient list of the wrong shape leaves nobody to tell', () => {
 		expect(readArrivedMessage({ ...posted, recipientExternalIDs: 'U-first' })?.recipientExternalIDs).toEqual([]);
 		expect(readArrivedMessage({ ...posted, recipientExternalIDs: [7, null] })?.recipientExternalIDs).toEqual([]);
@@ -165,5 +183,22 @@ describe('notifyRequestOf', () => {
 			openPath: '/messenger/?channel=channel-1&message=post-7',
 			tag: 'message:channel-1'
 		});
+	});
+
+	test('the project is told the kind of conversation, so the device knows where a reply goes', () => {
+		const arrived = readArrivedMessage({ ...posted, conversationKind: 'group' });
+
+		const withoutKind = readArrivedMessage(posted);
+
+		expect(arrived && notifyRequestOf(arrived, '이샘플', 'buzz', '', [], '')).toHaveProperty('conversationKind', 'group');
+		expect(withoutKind && notifyRequestOf(withoutKind, '이샘플', 'buzz', '', [], '')).not.toHaveProperty('conversationKind');
+	});
+
+	test('the project is told when the agent wrote the message, so a reply goes back to the agent', () => {
+		const fromTheAgent = readArrivedMessage({ ...posted, conversationKind: 'dm', authorIsTheAgent: true });
+		const fromAPerson = readArrivedMessage({ ...posted, conversationKind: 'dm' });
+
+		expect(fromTheAgent && notifyRequestOf(fromTheAgent, '김인턴', 'buzz', '', [], '')).toHaveProperty('senderIsTheAgent', true);
+		expect(fromAPerson && notifyRequestOf(fromAPerson, '이샘플', 'buzz', '', [], '')).not.toHaveProperty('senderIsTheAgent');
 	});
 });

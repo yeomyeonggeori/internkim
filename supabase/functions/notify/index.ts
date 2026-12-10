@@ -9,6 +9,7 @@ import { isCompanySharedPath, pictureURLOfSender } from '../_shared/sender-pictu
 import { notifyMember, type Delivery, type Notification } from '../_shared/notify-member.ts';
 import type { SupabaseClient } from '../_shared/service-client.ts';
 import { pushKeysFromVault, reachesSomeDevice } from '../_shared/push-keys.ts';
+import { replyTargetOf } from '../_shared/reply-target.ts';
 import type { PushKeys } from '../_shared/push-keys.ts';
 
 type NotifyRequest = {
@@ -21,9 +22,11 @@ type NotifyRequest = {
 	openPath?: unknown;
 	tag?: unknown;
 	conversationID?: unknown;
+	conversationKind?: unknown;
 	messageID?: unknown;
 	withdrawnMessageIDs?: unknown;
 	senderExternalID?: unknown;
+	senderIsTheAgent?: unknown;
 	senderPicturePath?: unknown;
 	attachmentKinds?: unknown;
 	messagePicturePath?: unknown;
@@ -50,12 +53,21 @@ Deno.serve(
 			.map((key) => memberOf.get(key))
 			.filter((id): id is string => Boolean(id));
 		const conversationID = typeof asked.conversationID === 'string' ? asked.conversationID : '';
+		const category = askedCategory(asked.category);
+		const reply = replyTargetOf({
+			category,
+			conversationID,
+			conversationKind: asked.conversationKind,
+			senderID: sender ?? '',
+			senderIsTheAgent: asked.senderIsTheAgent === true
+		});
 		const delivered = await tellEach(
 			client,
 			recipientMemberIDs,
-			askedCategory(asked.category),
+			category,
 			{
 				...askedNotification(asked),
+				...(reply ? { reply } : {}),
 				senderID: sender ?? '',
 				icon: await pictureURLOfSender(client, companyID, asked.senderPicturePath, sender ?? ''),
 				...(await messagePictureOf(client, companyID, asked.messagePicturePath))

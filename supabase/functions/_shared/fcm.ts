@@ -1,6 +1,13 @@
 import { pkcs8FromPEM, signedJWT } from './jwt.ts';
 import { sayPushNotDelivered } from './push-diagnostics.ts';
-import { readTagKey, secureImageURLOf, senderOf, type Notification, type PushOutcome } from './push-vocabulary.ts';
+import {
+	readTagKey,
+	replyFieldsOf,
+	secureImageURLOf,
+	senderOf,
+	type Notification,
+	type PushOutcome
+} from './push-vocabulary.ts';
 
 export type FcmKey = {
 	projectID: string;
@@ -34,7 +41,8 @@ export function fcmMessage(deviceToken: string, notification: Notification): Rec
 				tag: notification.tag,
 				...(sender ? { senderName: sender.name, pictureURL: sender.pictureURL } : {}),
 				...(sender?.id ? { senderID: sender.id } : {}),
-				...(imageURL ? { imageURL } : {})
+				...(imageURL ? { imageURL } : {}),
+				...(notification.reply ? replyFieldsOf(notification.reply) : {})
 			},
 			android: { priority: 'HIGH' }
 		}
