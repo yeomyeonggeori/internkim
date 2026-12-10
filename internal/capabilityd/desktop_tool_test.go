@@ -16,13 +16,13 @@ import (
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
-	"github.com/yeomyeonggeori/internkim/internal/desktop"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 type postedDesktopWork struct {
-	RequestID    string       `json:"requestID"`
-	DesktopOwner string       `json:"desktopOwner"`
-	Work         desktop.Call `json:"work"`
+	RequestID    string           `json:"requestID"`
+	DesktopOwner string           `json:"desktopOwner"`
+	Work         commandline.Call `json:"work"`
 }
 
 type standInRelay struct {
@@ -63,7 +63,7 @@ func answeredByTheGateway(status int, body string) func(postedDesktopWork) (int,
 	}
 }
 
-func answeredByTheDesktop(answer desktop.Answer) func(postedDesktopWork) (int, string) {
+func answeredByTheDesktop(answer commandline.Answer) func(postedDesktopWork) (int, string) {
 	body, _ := json.Marshal(answer)
 	return answeredByTheGateway(http.StatusOK, string(body))
 }
@@ -79,9 +79,9 @@ func desktopCall(toolName string, requesterEmail string, input string) capabilit
 const snapshotEnvelope = `{"version":"2.6","ok":true,"command":"snapshot","data":{"snapshot_id":"s8f3k2p9","tree":{"role":"window","name":"Finder","ref":"@s8f3k2p9:e1"}}}`
 
 func TestDesktopWorkIsAddressedToTheRequesterAloneWhateverCaseTheirAddressArrivesIn(t *testing.T) {
-	service, relay := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: snapshotEnvelope}))
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, " Sample@Example.com ", `{"arguments":["snapshot","--app","Finder","-i"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, " Sample@Example.com ", `{"commands":[["snapshot","--app","Finder","-i"]]}`))
 
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -102,9 +102,9 @@ func TestDesktopWorkIsAddressedToTheRequesterAloneWhateverCaseTheirAddressArrive
 }
 
 func TestADesktopCallWithNoRequesterIsRefusedBeforeAnythingIsPosted(t *testing.T) {
-	service, relay := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: snapshotEnvelope}))
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "  ", `{"arguments":["snapshot"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "  ", `{"commands":[["snapshot"]]}`))
 
 	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -115,9 +115,9 @@ func TestADesktopCallWithNoRequesterIsRefusedBeforeAnythingIsPosted(t *testing.T
 }
 
 func TestAReadThatChangesTheDesktopIsRefusedBeforeAnythingIsPostedAndNamesTheToolThatRunsIt(t *testing.T) {
-	service, relay := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: snapshotEnvelope}))
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["click","@s8f3k2p9:e4"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["click","@s8f3k2p9:e4"]]}`))
 
 	if errorValue != nil || !response.IsError || !strings.Contains(response.Content, desktopActToolName) {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -128,9 +128,9 @@ func TestAReadThatChangesTheDesktopIsRefusedBeforeAnythingIsPostedAndNamesTheToo
 }
 
 func TestAnActThatOnlyReadsIsRunLikeARead(t *testing.T) {
-	service, relay := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: snapshotEnvelope}))
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"arguments":["snapshot","-i"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["snapshot","-i"]]}`))
 
 	if errorValue != nil || response.IsError || response.Content != snapshotEnvelope {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -142,9 +142,9 @@ func TestAnActThatOnlyReadsIsRunLikeARead(t *testing.T) {
 
 func TestTextArrivesOnStandardInputBesideTheCommandItIsTypedWith(t *testing.T) {
 	typed := `{"version":"2.6","ok":true,"command":"type","data":{"typed":true}}`
-	service, relay := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: typed}))
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: typed}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"arguments":["type","@s8f3k2p9:e4"],"text":"분기 보고서 --session other"}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["type","@s8f3k2p9:e4"]],"text":"분기 보고서 --session other"}`))
 
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -157,9 +157,9 @@ func TestTextArrivesOnStandardInputBesideTheCommandItIsTypedWith(t *testing.T) {
 
 func TestAFailedEnvelopeComesBackAsAFailedCallCarryingAgentDesktopsOwnSuggestion(t *testing.T) {
 	failed := `{"version":"2.6","ok":false,"command":"click","error":{"code":"SNAPSHOT_NOT_FOUND","message":"Snapshot 's0000' not found","suggestion":"Re-run a snapshot and retry with a ref from the returned snapshot"}}`
-	service, _ := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: failed + "\n"}))
+	service, _ := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: failed + "\n"}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"arguments":["click","@s0000:e1"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["click","@s0000:e1"]]}`))
 
 	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -172,9 +172,9 @@ func TestAFailedEnvelopeComesBackAsAFailedCallCarryingAgentDesktopsOwnSuggestion
 func TestArgumentsTheProgramRefusedComeBackWithItsUsageForThatCommandAfterItsOwnError(t *testing.T) {
 	refused := `{"version":"2.6","ok":false,"command":"type","error":{"code":"INVALID_ARGS","message":"error: unexpected argument '--app' found"}}`
 	usage := "Insert text into a text target\n\nUsage: agent-desktop type [OPTIONS] <REF> [TEXT]\n"
-	service, _ := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: refused + "\n", Usage: usage}))
+	service, _ := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: refused + "\n", Usage: usage}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"arguments":["type","--app","Ghostty"],"text":"ls"}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["type","--app","Ghostty"]],"text":"ls"}`))
 
 	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -186,9 +186,9 @@ func TestArgumentsTheProgramRefusedComeBackWithItsUsageForThatCommandAfterItsOwn
 }
 
 func TestARefusalFromTheDesktopComesBackAsAFailedCall(t *testing.T) {
-	service, _ := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Refusal: "the person turned desktop control off"}))
+	service, _ := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Refusal: "the person turned desktop control off"}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["list-apps"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["list-apps"]]}`))
 
 	if errorValue != nil || !response.IsError || !strings.Contains(response.Content, "the person turned desktop control off") {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -198,7 +198,7 @@ func TestARefusalFromTheDesktopComesBackAsAFailedCall(t *testing.T) {
 func TestADesktopNobodyHasOpenIsAnsweredUnreachable(t *testing.T) {
 	service, _ := serviceWithARelay(t, answeredByTheGateway(http.StatusServiceUnavailable, `{"error":"this person has no desktop connected"}`))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["list-apps"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["list-apps"]]}`))
 
 	if errorValue != nil || !response.IsError || response.Content != desktopUnreachableMessage {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -206,12 +206,12 @@ func TestADesktopNobodyHasOpenIsAnsweredUnreachable(t *testing.T) {
 }
 
 func TestARelayThatDoesNotAnswerIsNamedAsTheCauseAndNotTheRequestersComputer(t *testing.T) {
-	service, _ := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: snapshotEnvelope}))
+	service, _ := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope}))
 	closed := httptest.NewServer(http.NotFoundHandler())
 	service.Configuration.RelayBaseURL = closed.URL
 	closed.Close()
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["list-apps"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["list-apps"]]}`))
 
 	if errorValue != nil || !response.IsError || !strings.HasPrefix(response.Content, "desktop_unavailable_on_this_host: the relay at "+closed.URL+"/desktop-work did not answer") {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -223,7 +223,7 @@ func TestARelayThatGotNoAnswerFromTheGatewaySaysTheOutcomeIsNotKnown(t *testing.
 		return relayDidNotReachGatewayStatus, `{"error":"desktop work did not reach the gateway at https://gateway.example.test: connection reset"}`
 	})
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["list-apps"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["list-apps"]]}`))
 
 	if errorValue != nil || !response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -240,7 +240,7 @@ func TestARelayWithNoGatewayIsNamedAsTheCauseWithoutTheGatewayBeingAsked(t *test
 		return relayHasNoGatewayStatus, `{"error":"this relay is given no GATEWAY_URL"}`
 	})
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["list-apps"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["list-apps"]]}`))
 
 	if errorValue != nil || !response.IsError || !strings.Contains(response.Content, "desktop_unavailable_on_this_host: the relay at ") || !strings.Contains(response.Content, "has no gateway") {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -259,7 +259,7 @@ func TestAnyOtherAnswerIsAnErrorNamingItsStatus(t *testing.T) {
 	} {
 		service, _ := serviceWithARelay(t, answer)
 
-		_, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["list-apps"]}`))
+		_, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["list-apps"]]}`))
 
 		if errorValue == nil || !strings.Contains(errorValue.Error(), named) {
 			t.Errorf("answered %v, wanted an error naming %q", errorValue, named)
@@ -270,9 +270,9 @@ func TestAnyOtherAnswerIsAnErrorNamingItsStatus(t *testing.T) {
 func TestAScreenshotComesBackAsAnAttachmentAndTheEnvelopeWithoutThePicture(t *testing.T) {
 	picture := base64.StdEncoding.EncodeToString([]byte("a png the desktop took"))
 	screenshot := `{"version":"2.6","ok":true,"command":"screenshot","data":{"data":"` + picture + `","format":"png","height":2,"width":3}}`
-	service, _ := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: screenshot}))
+	service, _ := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: screenshot}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["screenshot","--app","Finder"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["screenshot","--app","Finder"]]}`))
 
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -281,7 +281,7 @@ func TestAScreenshotComesBackAsAnAttachmentAndTheEnvelopeWithoutThePicture(t *te
 	if errorValue := validateContractedCapabilityResponse(descriptor, response, "", ""); errorValue != nil {
 		t.Fatalf("the answer breaks its contract: %v", errorValue)
 	}
-	var result desktopToolResult
+	var result commandLinesResult
 	if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil {
 		t.Fatal(errorValue)
 	}

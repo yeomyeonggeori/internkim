@@ -361,14 +361,14 @@ describe("a token whose owner has left", () => {
 
 describe('a tool a runtime beside the agent answers', () => {
 	test('is refused rather than carried', async () => {
-		const answered = await reach('/tools/browser_open/invoke', holdersToken, {
+		const answered = await reach('/tools/browser_act/invoke', holdersToken, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ input: { url: 'https://example.test/' } })
+			body: JSON.stringify({ input: { commands: [['open', 'https://example.test/']] } })
 		});
 
 		expect(answered.status).toBe(400);
-		expect((answered.body as { error: string }).error).toContain('browser_open');
+		expect((answered.body as { error: string }).error).toContain('browser_act');
 	});
 });
 

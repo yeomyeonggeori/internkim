@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
 
+import { commandLinesPerCall } from '../../../src/lib/server/public-api/catalog/command-lines';
+
 import {
   ArtifactKind,
   ArtifactToolName,
-  BrowserToolName,
   CalendarToolName,
   DocumentToolName,
   ImageToolName,
@@ -19,14 +20,6 @@ import {
   WorkspaceTaskSize,
   artifactReviewInputSchema,
   artifactReviewResultSchema,
-  browserClickInputSchema,
-  browserClickResultSchema,
-  browserOpenInputSchema,
-  browserOpenResultSchema,
-  browserScreenshotInputSchema,
-  browserScreenshotResultSchema,
-  browserSnapshotInputSchema,
-  browserSnapshotResultSchema,
   buildCapabilityToolCatalog,
   calendarAddInputSchema,
   capabilityToolResultSchema,
@@ -98,15 +91,9 @@ describe('canonical capability tools', () => {
       'attendance_update',
       'attendance_work_policy_get',
       'attendance_work_policy_set',
-      'browser_click',
-      'browser_fill',
+      'browser_act',
       'browser_handoff',
-      'browser_open',
-      'browser_press',
-      'browser_screenshot',
-      'browser_select',
-      'browser_snapshot',
-      'browser_wait',
+      'browser_read',
       'calendar_subscription_add',
       'calendar_subscription_delete',
       'calendar_subscription_get',
@@ -401,11 +388,7 @@ describe('canonical capability tools', () => {
       'channel_owner_add',
       'channel_owner_update',
       'image_generate',
-      BrowserToolName.Open,
-      BrowserToolName.Click,
-      'browser_fill',
-      'browser_press',
-      'browser_select',
+      'browser_act',
       'desktop_act',
       'company_document_register',
       'company_document_update',
@@ -573,70 +556,22 @@ describe('canonical capability tools', () => {
     expect(capabilityToolResultSchema('mail_message_move')?.safeParse({ moved: true, uid: 42 }).success).toBe(false);
   });
 
-  test('defines exact browser inputs and successful results', () => {
-    expect(browserOpenInputSchema.safeParse({ url: 'https://preview.example/site-1' }).success).toBe(true);
-    expect(browserSnapshotInputSchema.safeParse({}).success).toBe(true);
-    expect(browserScreenshotInputSchema.safeParse({}).success).toBe(true);
-    expect(browserClickInputSchema.safeParse({ ref: '@e1' }).success).toBe(true);
+  test('holds the browser tools to command lines and what each one printed', () => {
+    const catalog = builtCatalog();
+    for (const name of ['browser_read', 'browser_act']) {
+      const tool = catalog.tools.find(candidate => candidate.name === name);
+      expect(tool?.inputSchema).toMatchObject({
+        required: ['commands'],
+        properties: { commands: { maxItems: commandLinesPerCall, items: { type: 'array', items: { type: 'string' } } } },
+      });
+      expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(['commands', 'withheldRequest']);
+    }
+    const picture = { filename: 'shot.png', contentType: 'image/png', sizeBytes: 3, contentBase64: 'AAAA' };
 
-    expect(browserOpenInputSchema.safeParse({ startURL: 'https://preview.example/site-1' }).success).toBe(false);
-    expect(browserSnapshotInputSchema.safeParse({ interactive: true }).success).toBe(false);
-    expect(browserScreenshotInputSchema.safeParse({ ttlSeconds: 1 }).success).toBe(false);
-    expect(browserClickInputSchema.safeParse({}).success).toBe(false);
-
-    expect(browserOpenResultSchema.safeParse({
-      url: 'https://preview.example/site-1',
-      requestedURL: 'https://preview.example/site-1',
-      title: 'Quarterly support',
-      snapshotText: '- button "Open report" [ref=e1]',
-      interactiveRefs: ['@e1'],
-      capturedAt: '2026-07-19T00:00:00Z',
-    }).success).toBe(true);
-    expect(browserSnapshotResultSchema.safeParse({
-      url: 'https://preview.example/site-1',
-      title: 'Quarterly support',
-      snapshotText: '- button "Open report" [ref=e1]',
-      interactiveRefs: ['@e1'],
-      hasMore: false,
-      capturedAt: '2026-07-19T00:00:00Z',
-    }).success).toBe(true);
-    expect(browserScreenshotResultSchema.safeParse({
-      ok: true,
-      action: 'screenshot',
-      attachments: [{ filename: 'shot.png', contentType: 'image/png', sizeBytes: 3, contentBase64: 'AAAA' }],
-      capturedAt: '2026-07-19T00:00:00Z',
-    }).success).toBe(true);
-    expect(browserScreenshotResultSchema.safeParse({
-      ok: true,
-      action: 'screenshot',
-      attachments: [{ devicePath: 'shot.png', filename: 'shot.png', contentType: 'image/png', sizeBytes: 3, contentBase64: 'AAAA' }],
-      capturedAt: '2026-07-19T00:00:00Z',
-    }).success).toBe(false);
-    expect(browserClickResultSchema.safeParse({
-      ok: true,
-      action: 'click',
-      target: '@e1',
-      capturedAt: '2026-07-19T00:00:00Z',
-    }).success).toBe(true);
-    expect(browserClickResultSchema.safeParse({
-      ok: true,
-      action: 'fill',
-      capturedAt: '2026-07-19T00:00:00Z',
-    }).success).toBe(false);
-  });
-
-  test('holds each browser control action to the answer the browser runtime gives', () => {
-    const capturedAt = '2026-07-19T00:00:00Z';
-
-    expect(capabilityToolResultSchema('browser_fill')?.safeParse({ ok: true, action: 'fill', target: '@e1', capturedAt }).success).toBe(true);
-    expect(capabilityToolResultSchema('browser_fill')?.safeParse({ ok: true, action: 'fill', capturedAt }).success).toBe(false);
-    expect(capabilityToolResultSchema('browser_select')?.safeParse({ ok: true, action: 'select', target: '@e2', capturedAt }).success).toBe(true);
-    expect(capabilityToolResultSchema('browser_select')?.safeParse({ ok: true, action: 'fill', target: '@e2', capturedAt }).success).toBe(false);
-    expect(capabilityToolResultSchema('browser_press')?.safeParse({ ok: true, action: 'press', capturedAt }).success).toBe(true);
-    expect(capabilityToolResultSchema('browser_press')?.safeParse({ ok: true, action: 'press', target: '', capturedAt }).success).toBe(false);
-    expect(capabilityToolResultSchema('browser_wait')?.safeParse({ ok: true, action: 'wait', capturedAt }).success).toBe(true);
-    expect(capabilityToolResultSchema('browser_wait')?.safeParse({ ok: true, action: 'wait', target: '@e3', capturedAt }).success).toBe(true);
-    expect(capabilityToolResultSchema('browser_wait')?.safeParse({ ok: false, action: 'wait', capturedAt }).success).toBe(false);
+    expect(capabilityToolResultSchema('browser_act')?.safeParse({ output: '{"success":true,"data":{}}' }).success).toBe(true);
+    expect(capabilityToolResultSchema('browser_read')?.safeParse({ output: '{"success":true}', attachments: [picture] }).success).toBe(true);
+    expect(capabilityToolResultSchema('browser_read')?.safeParse({ output: '', attachments: [{ ...picture, devicePath: 'shot.png' }] }).success).toBe(false);
+    expect(capabilityToolResultSchema('browser_act')?.safeParse({ ok: true, action: 'click', target: '@e1', capturedAt: '2026-07-19T00:00:00Z' }).success).toBe(false);
   });
 
   test('defines exact artifact review evidence and result contracts', () => {
@@ -678,10 +613,8 @@ describe('canonical capability tools', () => {
 
     const catalog = builtCatalog();
     for (const toolName of [
-      BrowserToolName.Open,
-      BrowserToolName.Snapshot,
-      BrowserToolName.Screenshot,
-      BrowserToolName.Click,
+      'browser_read',
+      'browser_act',
       ArtifactToolName.Review,
     ]) {
       expect(catalog.tools.find(tool => tool.name === toolName)?.resultContract?.effects).toEqual([]);
@@ -1060,11 +993,7 @@ describe('canonical capability tools', () => {
 
   test('says what every write changes, or why it names nothing', () => {
     const changesNoRecordItCanName: Record<string, string> = {
-      browser_open: 'the device browser answers it and reports no effect',
-      browser_click: 'the device browser answers it and reports no effect',
-      browser_fill: 'the device browser answers it and reports no effect',
-      browser_press: 'the device browser answers it and reports no effect',
-      browser_select: 'the device browser answers it and reports no effect',
+      browser_act: 'the device browser answers it and reports no effect',
       desktop_act: "the requester's own computer answers it and reports no effect",
       mail_connection_start: 'it hands back a setup address and writes nothing',
       company_document_upload: 'it hands back an upload address; company_document_register records the document',

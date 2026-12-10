@@ -57,16 +57,14 @@ func TestGeneratedToolDescriptorsReturnClones(t *testing.T) {
 		"message_delete",
 		"document_read",
 		"image_read",
-		"browser_open",
-		"browser_snapshot",
-		"browser_screenshot",
-		"browser_click",
+		"browser_read",
+		"browser_act",
 		"artifact_review",
 		"web_search",
 	}
 	firstDescriptors := MustGeneratedToolDescriptors(names...)
-	if len(firstDescriptors) != 22 {
-		t.Fatalf("expected twenty-two tool descriptors, got %d", len(firstDescriptors))
+	if len(firstDescriptors) != 20 {
+		t.Fatalf("expected twenty tool descriptors, got %d", len(firstDescriptors))
 	}
 	firstDescriptors[0].InputSchema[0] = 'x'
 	firstDescriptors[0].InputIntentSchema[0] = 'x'

@@ -5,51 +5,27 @@ import {
   CapabilityEstimatedLatency,
   CapabilitySideEffect,
 } from './protocol';
+import { commandLinesResultSchema, commandLinesSchema } from './command-lines';
 
 import type { CapabilityToolDefinition } from './definition';
 
-const resourceIDSchema = z.string()
-  .min(1)
-  .regex(/^\S(?:.*\S)?$/, 'Resource identity must not have leading or trailing whitespace.');
+export const browserWorkTimeoutSecond = 120;
 
 export const browserWithheldRequestSchema = z.string()
   .describe('Leave unset. The runtime sets it when the requester approves a request the page tried to send.')
   .optional();
 
-const browserFillInputSchema = z.strictObject({
-  ref: z.string().optional(),
-  selector: z.string().optional(),
-  target: z.string().optional(),
-  text: z.string(),
+const browserReadInputSchema = z.strictObject({
+  commands: commandLinesSchema('agent-browser command lines without the program name, one word per entry, run in order in this one call: [["snapshot"], ["get", "text", "@e12"]]. The first word of each line is the command.'),
   withheldRequest: browserWithheldRequestSchema,
 });
 
-const browserFillInputIntentSchema = browserFillInputSchema.partial();
-
-const browserPressInputSchema = z.strictObject({
-  key: z.string(),
+const browserActInputSchema = z.strictObject({
+  commands: commandLinesSchema('agent-browser command lines without the program name, one word per entry, run in order in this one call: [["open", "https://example.com/form"], ["fill", "@e3", "이샘플"], ["select", "@e5", "sales"], ["click", "@e7"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.'),
   withheldRequest: browserWithheldRequestSchema,
 });
 
-const browserPressInputIntentSchema = browserPressInputSchema.partial();
-
-const browserSelectInputSchema = z.strictObject({
-  ref: z.string().optional(),
-  selector: z.string().optional(),
-  target: z.string().optional(),
-  value: z.string(),
-  withheldRequest: browserWithheldRequestSchema,
-});
-
-const browserSelectInputIntentSchema = browserSelectInputSchema.partial();
-
-const browserWaitInputSchema = z.strictObject({
-  milliseconds: z.int().optional(),
-  ref: z.string().optional(),
-  selector: z.string().optional(),
-  target: z.string().optional(),
-  withheldRequest: browserWithheldRequestSchema,
-});
+const browserActInputIntentSchema = browserActInputSchema.partial();
 
 const browserHandoffInputSchema = z.strictObject({
   step: z.string()
@@ -70,34 +46,36 @@ const browserHandoffResultSchema = z.strictObject({
     .optional(),
 });
 
-const browserFillResultSchema = z.strictObject({
-  ok: z.literal(true),
-  action: z.literal('fill'),
-  target: resourceIDSchema,
-  capturedAt: resourceIDSchema,
-});
-
-const browserSelectResultSchema = z.strictObject({
-  ok: z.literal(true),
-  action: z.literal('select'),
-  target: resourceIDSchema,
-  capturedAt: resourceIDSchema,
-});
-
-const browserPressResultSchema = z.strictObject({
-  ok: z.literal(true),
-  action: z.literal('press'),
-  capturedAt: resourceIDSchema,
-});
-
-const browserWaitResultSchema = z.strictObject({
-  ok: z.literal(true),
-  action: z.literal('wait'),
-  target: resourceIDSchema.describe('The target that was waited for. Absent when the wait was a bounded interval.').optional(),
-  capturedAt: resourceIDSchema,
-});
-
-export const browserControlToolDefinitions: CapabilityToolDefinition[] = [
+export const browserToolDefinitions: CapabilityToolDefinition[] = [
+  {
+    name: 'browser_read',
+    namespace: 'browser',
+    answeredBy: CapabilityAnsweredBy.Local,
+    privacyClass: 'device_browser',
+    policyResource: 'tool:browser_read',
+    description: "Read the page in the company computer's browser with agent-browser commands that change nothing, several in one call: snapshot, the page as a tree whose refs such as @e3 name elements for later commands; get text, value, attribute, title or url; is visible, enabled or checked; wait a number of milliseconds, for a load state such as --load networkidle, or with --fn until a JavaScript condition holds; screenshot, whose picture comes back attached and which takes only its options here; console; errors. A snapshot that names no size is taken interactive, and one too long for an answer comes back shallower with how to read one region in full. eval, which runs JavaScript in the page, is in browser_act, because a script can change the page.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Interactive,
+    timeoutSecond: browserWorkTimeoutSecond,
+    inputSchema: browserReadInputSchema,
+    result: { schema: commandLinesResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    name: 'browser_act',
+    namespace: 'browser',
+    answeredBy: CapabilityAnsweredBy.Local,
+    privacyClass: 'device_browser',
+    policyResource: 'tool:browser_act',
+    description: "Operate the page in the company computer's browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, and eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A request the page would send with this browser's cookies for its site, other than a GET, is held for the requester's approval and the call stops there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Interactive,
+    timeoutSecond: browserWorkTimeoutSecond,
+    inputSchema: browserActInputSchema,
+    inputIntentSchema: browserActInputIntentSchema,
+    result: { schema: commandLinesResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.ExternalWrite,
+  },
   {
     name: "browser_handoff",
     namespace: "browser",
@@ -109,61 +87,6 @@ export const browserControlToolDefinitions: CapabilityToolDefinition[] = [
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     inputSchema: browserHandoffInputSchema,
     result: { schema: browserHandoffResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.Read,
-  },
-  {
-    name: "browser_fill",
-    namespace: "browser",
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: "device_browser",
-    policyResource: "tool:browser_fill",
-    description: "Fill text into a target on the current browser page.",
-    version: "1",
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserFillInputSchema,
-    inputIntentSchema: browserFillInputIntentSchema,
-    result: { schema: browserFillResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.ExternalWrite,
-  },
-  {
-    name: "browser_press",
-    namespace: "browser",
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: "device_browser",
-    policyResource: "tool:browser_press",
-    description: "Press a key on the current browser page.",
-    version: "1",
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserPressInputSchema,
-    inputIntentSchema: browserPressInputIntentSchema,
-    result: { schema: browserPressResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.ExternalWrite,
-  },
-  {
-    name: "browser_select",
-    namespace: "browser",
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: "device_browser",
-    policyResource: "tool:browser_select",
-    description: "Select a value in a target on the current browser page.",
-    version: "1",
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserSelectInputSchema,
-    inputIntentSchema: browserSelectInputIntentSchema,
-    result: { schema: browserSelectResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.ExternalWrite,
-  },
-  {
-    name: "browser_wait",
-    namespace: "browser",
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: "device_browser",
-    policyResource: "tool:browser_wait",
-    description: "Wait for a browser target or a bounded interval.",
-    version: "1",
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserWaitInputSchema,
-    result: { schema: browserWaitResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Read,
   },
 ];

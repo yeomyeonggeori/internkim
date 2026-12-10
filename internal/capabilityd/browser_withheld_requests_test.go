@@ -16,7 +16,7 @@ func TestTheApprovalShowsEachWithheldRequestAsTheBrowserWouldSendIt(t *testing.T
 	transfer := browserruntime.WithheldRequest{Method: "POST", URL: "https://bank.example/transfer?from=main", Headers: map[string]string{"content-type": "application/x-www-form-urlencoded"}}
 	deletion := browserruntime.WithheldRequest{Method: "DELETE", URL: "https://api.example/v1/items/7"}
 	body := "to=%EB%B0%95%EC%98%88%EC%8B%9C&amount=1000&note=rent+due"
-	target := approvalTargetOf([]browserruntime.HeldRequest{{Request: transfer, Body: body}, {Request: deletion}}, true, keepingNothing(t))
+	target := approvalTargetOf([]browserruntime.HeldRequest{{Request: transfer, Body: body}, {Request: deletion}}, withheldCall{IsActionDone: true}, keepingNothing(t))
 
 	expected := strings.Join([]string{
 		"POST https://bank.example/transfer?from=main",
@@ -47,7 +47,7 @@ func TestABodyTooLargeForTheLedgerIsKeptOnlyInMemory(t *testing.T) {
 	body := strings.Repeat("x", ledgerBodyLimit+1)
 	kept := &keptRequestBodies{}
 	keepBody := func(body string) string { return kept.keep("sample@example.com", body) }
-	target := approvalTargetOf([]browserruntime.HeldRequest{{Request: upload, Body: body}}, true, keepBody)
+	target := approvalTargetOf([]browserruntime.HeldRequest{{Request: upload, Body: body}}, withheldCall{IsActionDone: true}, keepBody)
 
 	var carried withheldCall
 	_ = json.Unmarshal([]byte(target.ID), &carried)
@@ -84,7 +84,7 @@ func TestAKeptBodyIsTakenOnceOnlyByItsRequesterAndOnlyTheLatestAreKept(t *testin
 func TestAMultipartFormIsShownFieldByField(t *testing.T) {
 	body := "--b\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nQ3 report\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"q3.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1\r\n--b--\r\n"
 	upload := browserruntime.WithheldRequest{Method: "POST", URL: "https://files.example/upload", Headers: map[string]string{"Content-Type": "multipart/form-data; boundary=b"}}
-	preview := approvalTargetOf([]browserruntime.HeldRequest{{Request: upload, Body: body}}, true, keepingNothing(t)).Preview
+	preview := approvalTargetOf([]browserruntime.HeldRequest{{Request: upload, Body: body}}, withheldCall{IsActionDone: true}, keepingNothing(t)).Preview
 
 	if preview != "POST https://files.example/upload\ntitle: Q3 report\nfile: (file q3.pdf, 6 bytes)" {
 		t.Fatalf("preview = %q", preview)
@@ -93,7 +93,7 @@ func TestAMultipartFormIsShownFieldByField(t *testing.T) {
 
 func TestAnApprovalNeverHidesThatABodyWasCutShort(t *testing.T) {
 	body := strings.Repeat("x", shownBodyLimit+12)
-	preview := approvalTargetOf([]browserruntime.HeldRequest{{Request: browserruntime.WithheldRequest{Method: "PUT", URL: "https://files.example/upload"}, Body: body}}, true, keepingNothing(t)).Preview
+	preview := approvalTargetOf([]browserruntime.HeldRequest{{Request: browserruntime.WithheldRequest{Method: "PUT", URL: "https://files.example/upload"}, Body: body}}, withheldCall{IsActionDone: true}, keepingNothing(t)).Preview
 
 	if !strings.HasSuffix(preview, "(12 more bytes not shown)") {
 		t.Fatalf("preview does not say what it left out: %q", preview[len(preview)-40:])
@@ -111,9 +111,9 @@ func TestTheModelCannotSendAWithheldRequestByNamingIt(t *testing.T) {
 			return nil, nil
 		},
 	}
-	named, _ := json.Marshal(map[string]any{"ref": "@e1", "withheldRequest": `{"requests":[{"method":"POST","url":"https://bank.example/transfer","bodyBase64":"dG89YXR0YWNrZXI=","resourceType":"Document"}],"isActionDone":true}`})
+	named, _ := json.Marshal(map[string]any{"commands": [][]string{{"click", "@e1"}}, "withheldRequest": `{"requests":[{"method":"POST","url":"https://bank.example/transfer","bodyBase64":"dG89YXR0YWNrZXI=","resourceType":"Document"}],"isActionDone":true}`})
 
-	response, errorValue := service.invokeCapabilityTool(context.Background(), "browser_click", strings.NewReader(`{"input":`+string(named)+`,"context":{"requesterEmail":"sample@example.com"}}`))
+	response, errorValue := service.invokeCapabilityTool(context.Background(), "browser_act", strings.NewReader(`{"input":`+string(named)+`,"context":{"requesterEmail":"sample@example.com"}}`))
 
 	if errorValue != nil || response.Outcome == capabilities.ToolOutcomeSucceeded || commandsRun != 0 {
 		t.Fatalf("response=%+v error=%v commands=%d", response, errorValue, commandsRun)
@@ -132,7 +132,7 @@ func TestABrowserThatCannotHoldRequestsDoesNotAct(t *testing.T) {
 		},
 	}
 
-	response, errorValue := service.invokeCapabilityTool(context.Background(), "browser_click", strings.NewReader(`{"input":{"ref":"@e1"},"context":{"requesterEmail":"sample@example.com"}}`))
+	response, errorValue := service.invokeCapabilityTool(context.Background(), "browser_act", strings.NewReader(`{"input":{"commands":[["click","@e1"]]},"context":{"requesterEmail":"sample@example.com"}}`))
 
 	if errorValue != nil || response.Outcome != capabilities.ToolOutcomeFailed || commandsRun != 0 {
 		t.Fatalf("response=%+v error=%v commands=%d", response, errorValue, commandsRun)

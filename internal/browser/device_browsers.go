@@ -16,6 +16,10 @@ const DeviceBrowsersStateDirectory = "/var/lib/internkim-browsers"
 const DeviceBrowsersFirstPort = 9230
 const DeviceBrowsersCapacity = 4
 const DeviceBrowsersUserName = "blueclaw"
+
+const DeviceBrowserExecutablePath = "/usr/local/bin/moli"
+
+const DeviceBrowserStateDirectory = "/var/lib/internkim-moli"
 const deviceBrowserIdleTimeout = 10 * time.Minute
 const deviceBrowserTidyInterval = time.Minute
 const unattributedBrowserKey = "unattributed"

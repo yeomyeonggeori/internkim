@@ -48,12 +48,12 @@ func TestWorkGoesIntoTheQueueNamingNoBoxAndItsAnswerComesBack(t *testing.T) {
 		if request.URL.Path != "/company/company-1/work" || request.Header.Get("Authorization") != "Bearer host.session.token" || namesABox || string(posted["affinityKey"]) != `"person-1"` {
 			t.Errorf("the gateway was asked %s with %s", request.URL.Path, body)
 		}
-		writer.Write([]byte(`{"requestID":"work-1","status":200,"body":{"toolName":"browser_open"}}`))
+		writer.Write([]byte(`{"requestID":"work-1","status":200,"body":{"toolName":"browser_act"}}`))
 	})
 
-	answer, errorValue := queue.Post(context.Background(), address, "work-1", "person-1", json.RawMessage(`{"toolName":"browser_open"}`))
+	answer, errorValue := queue.Post(context.Background(), address, "work-1", "person-1", json.RawMessage(`{"toolName":"browser_act"}`))
 
-	if errorValue != nil || string(answer) != `{"toolName":"browser_open"}` {
+	if errorValue != nil || string(answer) != `{"toolName":"browser_act"}` {
 		t.Fatalf("answered %s, %v", answer, errorValue)
 	}
 }

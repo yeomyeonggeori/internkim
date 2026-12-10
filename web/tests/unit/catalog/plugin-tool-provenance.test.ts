@@ -43,17 +43,17 @@ describe('plugin tool provenance', () => {
 				version: '1',
 				skills: [{
 					name: 'fixture',
-					document: '---\nmetadata:\n  kim.intern.tool-references: "event_add browser_open schedule_create"\n---\nBody'
+					document: '---\nmetadata:\n  kim.intern.tool-references: "event_add browser_act schedule_create"\n---\nBody'
 				}]
 			},
 			[descriptor('event_add', CapabilityAnsweredBy.Record)],
-			[descriptor('event_add', CapabilityAnsweredBy.Record), descriptor('browser_open', CapabilityAnsweredBy.Local)],
+			[descriptor('event_add', CapabilityAnsweredBy.Record), descriptor('browser_act', CapabilityAnsweredBy.Local)],
 			0
 		);
 
 		expect(report.skills[0]).toMatchObject({
 			serviceReferences: ['event_add'],
-			localReferences: ['browser_open'],
+			localReferences: ['browser_act'],
 			unresolvedReferences: ['schedule_create']
 		});
 		expect(report.summary).toMatchObject({

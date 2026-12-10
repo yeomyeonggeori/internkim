@@ -17,8 +17,8 @@ type schemaDocument struct {
 
 func TestToolInvokeRequestRoundTrip(t *testing.T) {
 	request := ToolInvokeRequest{
-		ToolName:             "browser_open",
-		Input:                json.RawMessage(`{"url":"https://example.com"}`),
+		ToolName:             "browser_act",
+		Input:                json.RawMessage(`{"commands":[["open","https://example.com"]]}`),
 		ExecutionMode:        ExecutionModeDevice,
 		RequiresUserPresence: true,
 		PrivacyClass:         "user_browser",
@@ -429,45 +429,24 @@ func TestImageReadDescriptorIsReadOnlyDefaultTool(t *testing.T) {
 	}
 }
 
-func TestWebsiteBrowserDescriptorsUseCanonicalGeneratedContracts(t *testing.T) {
-	for _, descriptorSet := range []struct {
-		descriptors []Descriptor
-		toolNames   []string
-	}{
-		{descriptors: BrowserToolDescriptors(), toolNames: []string{"browser_open", "browser_snapshot", "browser_screenshot", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_wait"}},
-	} {
-		for _, toolName := range descriptorSet.toolNames {
-			descriptor := descriptorForTool(t, descriptorSet.descriptors, toolName)
-			if descriptor.ResultContract == nil || len(descriptor.ResultContract.Effects) != 0 {
-				t.Fatalf("%s result contract = %+v", toolName, descriptor.ResultContract)
-			}
+func TestBrowserToolsTakeCommandLinesAndAnswerWhatTheyPrinted(t *testing.T) {
+	for _, toolName := range []string{"browser_read", "browser_act"} {
+		descriptor := descriptorForTool(t, BrowserToolDescriptors(), toolName)
+		if descriptor.ResultContract == nil || len(descriptor.ResultContract.Effects) != 0 {
+			t.Fatalf("%s result contract = %+v", toolName, descriptor.ResultContract)
 		}
-	}
-
-	openSchema := descriptorSchema(t, BrowserToolDescriptors(), "browser_open")
-	snapshotSchema := descriptorSchema(t, BrowserToolDescriptors(), "browser_snapshot")
-	clickSchema := descriptorSchema(t, BrowserToolDescriptors(), "browser_click")
-	assertSchemaHasProperties(t, openSchema, "url")
-	assertSchemaRequires(t, openSchema, "url")
-	assertSchemaOmitsProperties(t, openSchema, "startURL")
-	assertSchemaOmitsProperties(t, snapshotSchema, "interactive")
-	assertSchemaHasProperties(t, clickSchema, "target", "ref", "selector")
-	if clickSchema.MinProperties != 1 {
-		t.Fatalf("browser_click minProperties = %d, want 1", clickSchema.MinProperties)
+		schema := descriptorSchema(t, BrowserToolDescriptors(), toolName)
+		assertSchemaHasProperties(t, schema, "commands", "withheldRequest")
+		assertSchemaRequires(t, schema, "commands")
+		assertSchemaOmitsProperties(t, schema, "url", "ref", "selector", "text")
 	}
 }
 
 func TestContractedDefaultToolsRemainModelVisible(t *testing.T) {
 	defaultDescriptors := DefaultToolDescriptors()
 	for _, toolName := range []string{
-		"browser_open",
-		"browser_snapshot",
-		"browser_screenshot",
-		"browser_click",
-		"browser_fill",
-		"browser_select",
-		"browser_press",
-		"browser_wait",
+		"browser_read",
+		"browser_act",
 		"image_generate",
 		"mail_message_mark",
 		"mail_message_move",

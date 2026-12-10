@@ -214,7 +214,7 @@ WEB_PATTERNS = [
     "internal/admind/persona-schema/*",
     "internal/admind/persona.go",
     "internal/companyzone/*",
-    "internal/desktop/commands.json",
+    "internal/commandline/commands.json",
     "internal/*/testdata/*",
     "tools/environment.json",
 ]

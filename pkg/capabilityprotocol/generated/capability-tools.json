@@ -19545,315 +19545,54 @@
       "availability": {
         "state": "ok"
       },
-      "canonicalName": "browser_open",
-      "description": "Open an exact HTTP or HTTPS URL in the browser and return the resulting page identity and initial structure.",
+      "canonicalName": "browser_read",
+      "description": "Read the page in the company computer's browser with agent-browser commands that change nothing, several in one call: snapshot, the page as a tree whose refs such as @e3 name elements for later commands; get text, value, attribute, title or url; is visible, enabled or checked; wait a number of milliseconds, for a load state such as --load networkidle, or with --fn until a JavaScript condition holds; screenshot, whose picture comes back attached and which takes only its options here; console; errors. A snapshot that names no size is taken interactive, and one too long for an answer comes back shallower with how to read one region in full. eval, which runs JavaScript in the page, is in browser_act, because a script can change the page.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
         "scope": "operation",
         "supported": false
       },
-      "inputIntentSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "url": {
-            "description": "Absolute HTTP or HTTPS URL to open.",
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "url": {
-            "description": "Absolute HTTP or HTTPS URL to open.",
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "type": "object"
-      },
-      "inputSchemaStrict": true,
-      "modelName": "browser_open",
-      "modelVisibility": "visible",
-      "modelVisible": true,
-      "name": "browser_open",
-      "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "interactiveRefs": {
+          "commands": {
+            "description": "agent-browser command lines without the program name, one word per entry, run in order in this one call: [[\"snapshot\"], [\"get\", \"text\", \"@e12\"]]. The first word of each line is the command.",
             "items": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "requestedURL": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "snapshotText": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "url": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "requestedURL",
-          "capturedAt"
-        ],
-        "type": "object"
-      },
-      "outputSchemaStrict": true,
-      "policyResource": "tool:browser_open",
-      "privacyClass": "device_browser",
-      "requiresUserPresence": false,
-      "resultContract": {
-        "effects": [],
-        "schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "interactiveRefs": {
               "items": {
-                "minLength": 1,
-                "pattern": "^\\S(?:.*\\S)?$",
                 "type": "string"
               },
+              "minItems": 1,
               "type": "array"
             },
-            "requestedURL": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "snapshotText": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "url": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "url",
-            "requestedURL",
-            "capturedAt"
-          ],
-          "type": "object"
-        }
-      },
-      "sideEffect": "connect",
-      "sideEffectClass": "connect",
-      "version": "2",
-      "worksOffline": false
-    },
-    {
-      "answeredBy": "local",
-      "availability": {
-        "state": "ok"
-      },
-      "canonicalName": "browser_snapshot",
-      "description": "Read the current browser page structure and return stable interactive references for inspection and control.",
-      "estimatedLatency": "interactive",
-      "idempotency": {
-        "required": false,
-        "scope": "operation",
-        "supported": false
-      },
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "inputSchemaStrict": true,
-      "modelName": "browser_snapshot",
-      "modelVisibility": "visible",
-      "modelVisible": true,
-      "name": "browser_snapshot",
-      "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "hasMore": {
-            "type": "boolean"
-          },
-          "interactiveRefs": {
-            "items": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
+            "maxItems": 20,
+            "minItems": 1,
             "type": "array"
           },
-          "snapshotText": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "url": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
+          "withheldRequest": {
+            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
             "type": "string"
           }
         },
         "required": [
-          "snapshotText",
-          "interactiveRefs",
-          "hasMore",
-          "capturedAt"
+          "commands"
         ],
         "type": "object"
       },
-      "outputSchemaStrict": true,
-      "policyResource": "tool:browser_snapshot",
-      "privacyClass": "device_browser",
-      "requiresUserPresence": false,
-      "resultContract": {
-        "effects": [],
-        "schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "hasMore": {
-              "type": "boolean"
-            },
-            "interactiveRefs": {
-              "items": {
-                "minLength": 1,
-                "pattern": "^\\S(?:.*\\S)?$",
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "snapshotText": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "url": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "snapshotText",
-            "interactiveRefs",
-            "hasMore",
-            "capturedAt"
-          ],
-          "type": "object"
-        }
-      },
-      "sideEffect": "read",
-      "sideEffectClass": "read",
-      "version": "2",
-      "worksOffline": false
-    },
-    {
-      "answeredBy": "local",
-      "availability": {
-        "state": "ok"
-      },
-      "canonicalName": "browser_screenshot",
-      "description": "Capture the visible browser page as a PNG attachment for visual inspection.",
-      "estimatedLatency": "interactive",
-      "idempotency": {
-        "required": false,
-        "scope": "operation",
-        "supported": false
-      },
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "inputSchemaStrict": true,
-      "modelName": "browser_screenshot",
+      "modelName": "browser_read",
       "modelVisibility": "visible",
       "modelVisible": true,
-      "name": "browser_screenshot",
+      "name": "browser_read",
       "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
+      "namespaceSummary": "Operate web pages in the company computer's browser with agent-browser command lines, several in one call: read them, act on them, run JavaScript in them, and hand the browser to the requester for a sign-in.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "action": {
-            "const": "screenshot",
-            "type": "string"
-          },
           "attachments": {
+            "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -19863,12 +19602,10 @@
                 },
                 "contentType": {
                   "minLength": 1,
-                  "pattern": "^\\S(?:.*\\S)?$",
                   "type": "string"
                 },
                 "filename": {
                   "minLength": 1,
-                  "pattern": "^\\S(?:.*\\S)?$",
                   "type": "string"
                 },
                 "sizeBytes": {
@@ -19885,29 +19622,20 @@
               ],
               "type": "object"
             },
-            "minItems": 1,
             "type": "array"
           },
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
+          "output": {
+            "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
             "type": "string"
-          },
-          "ok": {
-            "const": true,
-            "type": "boolean"
           }
         },
         "required": [
-          "ok",
-          "action",
-          "attachments",
-          "capturedAt"
+          "output"
         ],
         "type": "object"
       },
       "outputSchemaStrict": true,
-      "policyResource": "tool:browser_screenshot",
+      "policyResource": "tool:browser_read",
       "privacyClass": "device_browser",
       "requiresUserPresence": false,
       "resultContract": {
@@ -19916,11 +19644,8 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
-            "action": {
-              "const": "screenshot",
-              "type": "string"
-            },
             "attachments": {
+              "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -19930,12 +19655,10 @@
                   },
                   "contentType": {
                     "minLength": 1,
-                    "pattern": "^\\S(?:.*\\S)?$",
                     "type": "string"
                   },
                   "filename": {
                     "minLength": 1,
-                    "pattern": "^\\S(?:.*\\S)?$",
                     "type": "string"
                   },
                   "sizeBytes": {
@@ -19952,31 +19675,23 @@
                 ],
                 "type": "object"
               },
-              "minItems": 1,
               "type": "array"
             },
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
+            "output": {
+              "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
               "type": "string"
-            },
-            "ok": {
-              "const": true,
-              "type": "boolean"
             }
           },
           "required": [
-            "ok",
-            "action",
-            "attachments",
-            "capturedAt"
+            "output"
           ],
           "type": "object"
         }
       },
       "sideEffect": "read",
       "sideEffectClass": "read",
-      "version": "4",
+      "timeoutSecond": 120,
+      "version": "1",
       "worksOffline": false
     },
     {
@@ -19984,8 +19699,8 @@
       "availability": {
         "state": "ok"
       },
-      "canonicalName": "browser_click",
-      "description": "Click one exact target from the current browser snapshot and return the completed action.",
+      "canonicalName": "browser_act",
+      "description": "Operate the page in the company computer's browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, and eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A request the page would send with this browser's cookies for its site, other than a GET, is held for the requester's approval and the call stops there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -19996,20 +19711,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "ref": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "selector": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "target": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
+          "commands": {
+            "description": "agent-browser command lines without the program name, one word per entry, run in order in this one call: [[\"open\", \"https://example.com/form\"], [\"fill\", \"@e3\", \"이샘플\"], [\"select\", \"@e5\", \"sales\"], [\"click\", \"@e7\"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
           },
           "withheldRequest": {
             "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
@@ -20021,70 +19734,86 @@
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "minProperties": 1,
         "properties": {
-          "ref": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "selector": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "target": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
+          "commands": {
+            "description": "agent-browser command lines without the program name, one word per entry, run in order in this one call: [[\"open\", \"https://example.com/form\"], [\"fill\", \"@e3\", \"이샘플\"], [\"select\", \"@e5\", \"sales\"], [\"click\", \"@e7\"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
           },
           "withheldRequest": {
             "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
             "type": "string"
           }
         },
+        "required": [
+          "commands"
+        ],
         "type": "object"
       },
       "inputSchemaStrict": true,
-      "modelName": "browser_click",
+      "modelName": "browser_act",
       "modelVisibility": "visible",
       "modelVisible": true,
-      "name": "browser_click",
+      "name": "browser_act",
       "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
+      "namespaceSummary": "Operate web pages in the company computer's browser with agent-browser command lines, several in one call: read them, act on them, run JavaScript in them, and hand the browser to the requester for a sign-in.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "action": {
-            "const": "click",
-            "type": "string"
+          "attachments": {
+            "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentBase64": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "contentType": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "filename": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "filename",
+                "contentType",
+                "sizeBytes",
+                "contentBase64"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "ok": {
-            "const": true,
-            "type": "boolean"
-          },
-          "target": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
+          "output": {
+            "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
             "type": "string"
           }
         },
         "required": [
-          "ok",
-          "action",
-          "target",
-          "capturedAt"
+          "output"
         ],
         "type": "object"
       },
       "outputSchemaStrict": true,
-      "policyResource": "tool:browser_click",
+      "policyResource": "tool:browser_act",
       "privacyClass": "device_browser",
       "requiresUserPresence": false,
       "resultContract": {
@@ -20093,37 +19822,54 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
-            "action": {
-              "const": "click",
-              "type": "string"
+            "attachments": {
+              "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "contentBase64": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "contentType": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "filename": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "sizeBytes": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "filename",
+                  "contentType",
+                  "sizeBytes",
+                  "contentBase64"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "ok": {
-              "const": true,
-              "type": "boolean"
-            },
-            "target": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
+            "output": {
+              "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
               "type": "string"
             }
           },
           "required": [
-            "ok",
-            "action",
-            "target",
-            "capturedAt"
+            "output"
           ],
           "type": "object"
         }
       },
       "sideEffect": "external_write",
       "sideEffectClass": "external_write",
-      "version": "2",
+      "timeoutSecond": 120,
+      "version": "1",
       "worksOffline": false
     },
     {
@@ -20164,7 +19910,7 @@
       "modelVisible": true,
       "name": "browser_handoff",
       "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
+      "namespaceSummary": "Operate web pages in the company computer's browser with agent-browser command lines, several in one call: read them, act on them, run JavaScript in them, and hand the browser to the requester for a sign-in.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -20248,526 +19994,8 @@
       "availability": {
         "state": "ok"
       },
-      "canonicalName": "browser_fill",
-      "description": "Fill text into a target on the current browser page.",
-      "estimatedLatency": "interactive",
-      "idempotency": {
-        "required": false,
-        "scope": "operation",
-        "supported": false
-      },
-      "inputIntentSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "ref": {
-            "type": "string"
-          },
-          "selector": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "ref": {
-            "type": "string"
-          },
-          "selector": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "type": "object"
-      },
-      "inputSchemaStrict": true,
-      "modelName": "browser_fill",
-      "modelVisibility": "visible",
-      "modelVisible": true,
-      "name": "browser_fill",
-      "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "const": "fill",
-            "type": "string"
-          },
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "ok": {
-            "const": true,
-            "type": "boolean"
-          },
-          "target": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ok",
-          "action",
-          "target",
-          "capturedAt"
-        ],
-        "type": "object"
-      },
-      "outputSchemaStrict": true,
-      "policyResource": "tool:browser_fill",
-      "privacyClass": "device_browser",
-      "requiresUserPresence": false,
-      "resultContract": {
-        "effects": [],
-        "schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "action": {
-              "const": "fill",
-              "type": "string"
-            },
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "ok": {
-              "const": true,
-              "type": "boolean"
-            },
-            "target": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "ok",
-            "action",
-            "target",
-            "capturedAt"
-          ],
-          "type": "object"
-        }
-      },
-      "sideEffect": "external_write",
-      "sideEffectClass": "external_write",
-      "version": "1",
-      "worksOffline": false
-    },
-    {
-      "answeredBy": "local",
-      "availability": {
-        "state": "ok"
-      },
-      "canonicalName": "browser_press",
-      "description": "Press a key on the current browser page.",
-      "estimatedLatency": "interactive",
-      "idempotency": {
-        "required": false,
-        "scope": "operation",
-        "supported": false
-      },
-      "inputIntentSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key"
-        ],
-        "type": "object"
-      },
-      "inputSchemaStrict": true,
-      "modelName": "browser_press",
-      "modelVisibility": "visible",
-      "modelVisible": true,
-      "name": "browser_press",
-      "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "const": "press",
-            "type": "string"
-          },
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "ok": {
-            "const": true,
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ok",
-          "action",
-          "capturedAt"
-        ],
-        "type": "object"
-      },
-      "outputSchemaStrict": true,
-      "policyResource": "tool:browser_press",
-      "privacyClass": "device_browser",
-      "requiresUserPresence": false,
-      "resultContract": {
-        "effects": [],
-        "schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "action": {
-              "const": "press",
-              "type": "string"
-            },
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "ok": {
-              "const": true,
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "ok",
-            "action",
-            "capturedAt"
-          ],
-          "type": "object"
-        }
-      },
-      "sideEffect": "external_write",
-      "sideEffectClass": "external_write",
-      "version": "1",
-      "worksOffline": false
-    },
-    {
-      "answeredBy": "local",
-      "availability": {
-        "state": "ok"
-      },
-      "canonicalName": "browser_select",
-      "description": "Select a value in a target on the current browser page.",
-      "estimatedLatency": "interactive",
-      "idempotency": {
-        "required": false,
-        "scope": "operation",
-        "supported": false
-      },
-      "inputIntentSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "ref": {
-            "type": "string"
-          },
-          "selector": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "ref": {
-            "type": "string"
-          },
-          "selector": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value"
-        ],
-        "type": "object"
-      },
-      "inputSchemaStrict": true,
-      "modelName": "browser_select",
-      "modelVisibility": "visible",
-      "modelVisible": true,
-      "name": "browser_select",
-      "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "const": "select",
-            "type": "string"
-          },
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "ok": {
-            "const": true,
-            "type": "boolean"
-          },
-          "target": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ok",
-          "action",
-          "target",
-          "capturedAt"
-        ],
-        "type": "object"
-      },
-      "outputSchemaStrict": true,
-      "policyResource": "tool:browser_select",
-      "privacyClass": "device_browser",
-      "requiresUserPresence": false,
-      "resultContract": {
-        "effects": [],
-        "schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "action": {
-              "const": "select",
-              "type": "string"
-            },
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "ok": {
-              "const": true,
-              "type": "boolean"
-            },
-            "target": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "ok",
-            "action",
-            "target",
-            "capturedAt"
-          ],
-          "type": "object"
-        }
-      },
-      "sideEffect": "external_write",
-      "sideEffectClass": "external_write",
-      "version": "1",
-      "worksOffline": false
-    },
-    {
-      "answeredBy": "local",
-      "availability": {
-        "state": "ok"
-      },
-      "canonicalName": "browser_wait",
-      "description": "Wait for a browser target or a bounded interval.",
-      "estimatedLatency": "interactive",
-      "idempotency": {
-        "required": false,
-        "scope": "operation",
-        "supported": false
-      },
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "milliseconds": {
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "ref": {
-            "type": "string"
-          },
-          "selector": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "inputSchemaStrict": true,
-      "modelName": "browser_wait",
-      "modelVisibility": "visible",
-      "modelVisible": true,
-      "name": "browser_wait",
-      "namespace": "browser",
-      "namespaceSummary": "Operate a web page step by step in the company computer's browser: open it, read it, click, fill, press keys, and screenshot.",
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "const": "wait",
-            "type": "string"
-          },
-          "capturedAt": {
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          },
-          "ok": {
-            "const": true,
-            "type": "boolean"
-          },
-          "target": {
-            "description": "The target that was waited for. Absent when the wait was a bounded interval.",
-            "minLength": 1,
-            "pattern": "^\\S(?:.*\\S)?$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ok",
-          "action",
-          "capturedAt"
-        ],
-        "type": "object"
-      },
-      "outputSchemaStrict": true,
-      "policyResource": "tool:browser_wait",
-      "privacyClass": "device_browser",
-      "requiresUserPresence": false,
-      "resultContract": {
-        "effects": [],
-        "schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "action": {
-              "const": "wait",
-              "type": "string"
-            },
-            "capturedAt": {
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            },
-            "ok": {
-              "const": true,
-              "type": "boolean"
-            },
-            "target": {
-              "description": "The target that was waited for. Absent when the wait was a bounded interval.",
-              "minLength": 1,
-              "pattern": "^\\S(?:.*\\S)?$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "ok",
-            "action",
-            "capturedAt"
-          ],
-          "type": "object"
-        }
-      },
-      "sideEffect": "read",
-      "sideEffectClass": "read",
-      "version": "1",
-      "worksOffline": false
-    },
-    {
-      "answeredBy": "local",
-      "availability": {
-        "state": "ok"
-      },
       "canonicalName": "desktop_read",
-      "description": "Read the requester's own computer through agent-desktop, which runs inside the internkim desktop app they have open: running apps and windows, an app's accessibility tree with refs, one element's state, a screenshot. A snapshot that names no size is taken interactive and compact. It reaches only the computer of the person who asked, never a colleague's and never the company computer. A call whose arguments the program refuses comes back with that command's usage. [\"skills\", \"get\", \"desktop\"] prints the program's guide to refs, retries and headless input. For a web page use program agent-browser, whose guide is [\"skills\", \"get\", \"core\"]: desktop_act [\"open\", url] opens the page in a browser window of its own, and [\"snapshot\"] reads it.",
+      "description": "Read the requester's own computer through agent-desktop, which runs inside the internkim desktop app they have open, with commands that change nothing, several in one call: running apps and windows, an app's accessibility tree with refs, one element's state, a screenshot. A snapshot that names no size is taken interactive and compact. It reaches only the computer of the person who asked, never a colleague's and never the company computer. A command whose arguments the program refuses comes back with that command's usage. [\"skills\", \"get\", \"desktop\"] prints the program's guide to refs, retries and headless input. For a web page use program agent-browser, whose guide is [\"skills\", \"get\", \"core\"]: desktop_act [[\"open\", url]] opens the page in a browser window of its own, and [[\"snapshot\"]] reads it.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -20778,11 +20006,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "arguments": {
-            "description": "One command line of the program without its name, one word per entry: [\"snapshot\", \"--app\", \"Finder\"]. The first entry is the command.",
+          "commands": {
+            "description": "Command lines of the program without its name, one word per entry, run in order in this one call: [[\"list-windows\"], [\"snapshot\", \"--app\", \"Finder\"]]. The first word of each line is the command.",
             "items": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
             },
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           },
@@ -20796,7 +20029,7 @@
           }
         },
         "required": [
-          "arguments"
+          "commands"
         ],
         "type": "object"
       },
@@ -20806,13 +20039,13 @@
       "modelVisible": true,
       "name": "desktop_read",
       "namespace": "desktop",
-      "namespaceSummary": "Operate the requester's own computer through the desktop app they have open: read apps and windows, click, type, press keys, and screenshot.",
+      "namespaceSummary": "Operate the requester's own computer through the desktop app they have open with agent-desktop command lines, several in one call: read apps and windows, click, type, press keys, and screenshot.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "The picture a screenshot command took. The envelope then carries its size without the picture.",
+            "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -20845,7 +20078,7 @@
             "type": "array"
           },
           "output": {
-            "description": "The program's JSON envelope for the command, as it printed it. Under a snapshot the host asked for again at a smaller depth, a note says so. Under a delivered act, the snapshot the host then took of the window or page it left.",
+            "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
             "type": "string"
           }
         },
@@ -20865,7 +20098,7 @@
           "additionalProperties": false,
           "properties": {
             "attachments": {
-              "description": "The picture a screenshot command took. The envelope then carries its size without the picture.",
+              "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -20898,7 +20131,7 @@
               "type": "array"
             },
             "output": {
-              "description": "The program's JSON envelope for the command, as it printed it. Under a snapshot the host asked for again at a smaller depth, a note says so. Under a delivered act, the snapshot the host then took of the window or page it left.",
+              "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
               "type": "string"
             }
           },
@@ -20911,7 +20144,7 @@
       "sideEffect": "read",
       "sideEffectClass": "read",
       "timeoutSecond": 120,
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {
@@ -20920,7 +20153,7 @@
         "state": "ok"
       },
       "canonicalName": "desktop_act",
-      "description": "Operate the requester's own computer through agent-desktop: click, type into or set a ref, press keys, launch or close an app, move a window, write the clipboard. It also runs every desktop_read command, snapshot included. The requester sees it happen on their screen. A delivered act answers with a new snapshot of the window or page it left, and the next ref comes from that snapshot, because refs belong to the snapshot that printed them. A call whose arguments the program refuses comes back with that command's usage. Never type a password or a one-time code; ask the requester to enter it themselves.",
+      "description": "Operate the requester's own computer through agent-desktop, several commands in one call, in order: click, type into or set a ref, press keys, launch or close an app, move a window, write the clipboard. It also runs every desktop_read command, snapshot included. The requester sees it happen on their screen. The call stops at the first command that fails and runs none after it. When the last command that ran acted, the answer carries a new snapshot of the window or page it left, and the next ref comes from that snapshot, because refs belong to the snapshot that printed them. A command whose arguments the program refuses comes back with that command's usage. Never type a password or a one-time code; ask the requester to enter it themselves.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -20931,11 +20164,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "arguments": {
-            "description": "One command line of the program without its name, one word per entry: [\"click\", \"@s8f3k2p9:e4\"]. The first entry is the command; a ref is copied exactly from the latest snapshot.",
+          "commands": {
+            "description": "Command lines of the program without its name, one word per entry, run in order in this one call: [[\"click\", \"@s8f3k2p9:e4\"], [\"press\", \"cmd+s\"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.",
             "items": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
             },
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           },
@@ -20948,7 +20186,7 @@
             "type": "string"
           },
           "text": {
-            "description": "The text a type, set-value, clipboard-set or fill command writes. Give it here and leave it out of arguments.",
+            "description": "The text the last command line writes with type, set-value, clipboard-set or fill. Give it here and leave it out of that line.",
             "type": "string"
           }
         },
@@ -20958,11 +20196,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "arguments": {
-            "description": "One command line of the program without its name, one word per entry: [\"click\", \"@s8f3k2p9:e4\"]. The first entry is the command; a ref is copied exactly from the latest snapshot.",
+          "commands": {
+            "description": "Command lines of the program without its name, one word per entry, run in order in this one call: [[\"click\", \"@s8f3k2p9:e4\"], [\"press\", \"cmd+s\"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.",
             "items": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
             },
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           },
@@ -20975,12 +20218,12 @@
             "type": "string"
           },
           "text": {
-            "description": "The text a type, set-value, clipboard-set or fill command writes. Give it here and leave it out of arguments.",
+            "description": "The text the last command line writes with type, set-value, clipboard-set or fill. Give it here and leave it out of that line.",
             "type": "string"
           }
         },
         "required": [
-          "arguments"
+          "commands"
         ],
         "type": "object"
       },
@@ -20990,13 +20233,13 @@
       "modelVisible": true,
       "name": "desktop_act",
       "namespace": "desktop",
-      "namespaceSummary": "Operate the requester's own computer through the desktop app they have open: read apps and windows, click, type, press keys, and screenshot.",
+      "namespaceSummary": "Operate the requester's own computer through the desktop app they have open with agent-desktop command lines, several in one call: read apps and windows, click, type, press keys, and screenshot.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "The picture a screenshot command took. The envelope then carries its size without the picture.",
+            "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -21029,7 +20272,7 @@
             "type": "array"
           },
           "output": {
-            "description": "The program's JSON envelope for the command, as it printed it. Under a snapshot the host asked for again at a smaller depth, a note says so. Under a delivered act, the snapshot the host then took of the window or page it left.",
+            "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
             "type": "string"
           }
         },
@@ -21049,7 +20292,7 @@
           "additionalProperties": false,
           "properties": {
             "attachments": {
-              "description": "The picture a screenshot command took. The envelope then carries its size without the picture.",
+              "description": "The pictures screenshot commands took. Their envelopes then carry their size without the picture.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -21082,7 +20325,7 @@
               "type": "array"
             },
             "output": {
-              "description": "The program's JSON envelope for the command, as it printed it. Under a snapshot the host asked for again at a smaller depth, a note says so. Under a delivered act, the snapshot the host then took of the window or page it left.",
+              "description": "Each command's JSON envelope as the program printed it, in order, under the line that asked for it when there were several. A snapshot asked for again at a smaller depth carries a note saying so. When the call stopped early, a line says at which command. When the last command that ran acted, the snapshot then taken of what it left follows.",
               "type": "string"
             }
           },
@@ -21095,7 +20338,7 @@
       "sideEffect": "external_write",
       "sideEffectClass": "external_write",
       "timeoutSecond": 120,
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {

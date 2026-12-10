@@ -1,4 +1,4 @@
-package desktop
+package commandline
 
 import (
 	"cmp"
@@ -62,7 +62,7 @@ func names(options []string, argument string) bool {
 func (call Call) Shallower(depth int) Call {
 	observation := call.program().Observation
 	shallow := slices.Concat(observation.Shallow, []string{observation.DepthOptions[0], strconv.Itoa(depth)})
-	return Call{Program: call.Program, Arguments: slices.Concat(observation.withoutSizing(call.Arguments), shallow)}
+	return Call{Program: call.Program, Arguments: slices.Concat(observation.withoutSizing(call.Arguments), shallow), Place: call.Place, Line: slices.Concat(observation.withoutSizing(call.Line), shallow)}
 }
 
 func (observation Observation) withoutSizing(arguments []string) []string {
@@ -109,7 +109,7 @@ func (call Call) observationsOf(option string, value string) []Call {
 }
 
 func (call Call) observations(scope []string) []Call {
-	observation, errorValue := NewCall(KindRead, call.Program, slices.Concat([]string{call.program().Observation.Command}, scope), "")
+	observation, errorValue := NewCall(KindRead, call.Program, slices.Concat([]string{call.program().Observation.Command}, scope), "", call.Place)
 	if errorValue != nil {
 		return nil
 	}

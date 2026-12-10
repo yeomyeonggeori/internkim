@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,13 @@ const signupPage = `<!doctype html>
 <button type="submit">Send</button>
 </form></body></html>`
 
+const invoiceTablePage = `<!doctype html>
+<html><body><table>
+<tr><td>최견본상사</td><td class="amount">120,000</td></tr>
+<tr><td>박예시물산</td><td class="amount">300,000</td></tr>
+<tr><td>최견본상사</td><td class="amount">45,000</td></tr>
+</table></body></html>`
+
 type headlessBrowser struct {
 	command *exec.Cmd
 	exited  chan struct{}
@@ -45,51 +53,39 @@ func (browser *headlessBrowser) Stop() {
 	<-browser.exited
 }
 
-func TestCompanyBrowserToolsDriveARealPage(t *testing.T) {
+func TestOneCallFillsAFormSendsItAndReadsWhatThePageShowsAfter(t *testing.T) {
 	service := companyBrowserService(t)
-	page := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = writer.Write([]byte(signupPage))
-	}))
-	t.Cleanup(page.Close)
+	page := servingPage(t, signupPage)
 
-	invokeCompanyBrowserTool(t, service, "browser_open", fmt.Sprintf(`{"url":%q}`, page.URL))
+	response := invokeCompanyBrowserTool(t, service, browserActToolName, fmt.Sprintf(`{"commands":[["open",%q],["fill","#name","이샘플"],["select","#team","support"],["press","Enter"],["get","text","#received"]]}`, page.URL))
 
-	t.Run("browser_fill", func(t *testing.T) {
-		invokeCompanyBrowserTool(t, service, "browser_fill", `{"selector":"#name","text":"이샘플"}`)
-		expectCompanyBrowserPageShows(t, service, "이샘플")
-	})
-	t.Run("browser_select", func(t *testing.T) {
-		invokeCompanyBrowserTool(t, service, "browser_select", `{"selector":"#team","value":"support"}`)
-		expectCompanyBrowserPageShows(t, service, "Support")
-	})
-	t.Run("browser_press", func(t *testing.T) {
-		invokeCompanyBrowserTool(t, service, "browser_press", `{"key":"Enter"}`)
-	})
-	t.Run("browser_wait", func(t *testing.T) {
-		invokeCompanyBrowserTool(t, service, "browser_wait", `{"selector":"#received"}`)
-		expectCompanyBrowserPageShows(t, service, "received 이샘플 support")
-	})
+	if !strings.Contains(response.Content, "[5 of 5]") || !strings.Contains(response.Content, "received 이샘플 support") {
+		t.Fatalf("the five commands were not answered one by one: %s", response.Content)
+	}
+	if strings.Contains(response.Content, "lifecycle") || strings.Contains(response.Content, "behind the current stable release") {
+		t.Fatalf("what agent-browser keeps for itself reached the answer: %s", response.Content)
+	}
+}
+
+func TestEvalReadsEveryRowOfATableInOneCommand(t *testing.T) {
+	service := companyBrowserService(t)
+	page := servingPage(t, invoiceTablePage)
+
+	response := invokeCompanyBrowserTool(t, service, browserActToolName, fmt.Sprintf(`{"commands":[["open",%q],["eval","[...document.querySelectorAll('tr')].filter(row => row.cells[0].textContent === '최견본상사').reduce((total, row) => total + Number(row.cells[1].textContent.replaceAll(',', '')), 0)"]]}`, page.URL))
+
+	if !strings.Contains(response.Content, `"result":165000`) {
+		t.Fatalf("eval did not answer the sum of the rows: %s", response.Content)
+	}
 }
 
 func TestCompanyBrowserScreenshotReturnsTheRenderedPage(t *testing.T) {
 	service := companyBrowserService(t)
-	page := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = writer.Write([]byte(`<!doctype html><body style="margin:0;background:#fff"><div style="width:300px;height:200px;background:#0a0"></div></body>`))
-	}))
-	t.Cleanup(page.Close)
-	invokeCompanyBrowserTool(t, service, "browser_open", fmt.Sprintf(`{"url":%q}`, page.URL))
+	page := servingPage(t, `<!doctype html><body style="margin:0;background:#fff"><div style="width:300px;height:200px;background:#0a0"></div></body>`)
+	invokeCompanyBrowserTool(t, service, browserActToolName, fmt.Sprintf(`{"commands":[["open",%q]]}`, page.URL))
 
-	response := invokeCompanyBrowserTool(t, service, "browser_screenshot", `{}`)
+	response := invokeCompanyBrowserTool(t, service, browserReadToolName, `{"commands":[["screenshot"]]}`)
 
-	var result struct {
-		Attachments []struct {
-			ContentType   string `json:"contentType"`
-			SizeBytes     int64  `json:"sizeBytes"`
-			ContentBase64 string `json:"contentBase64"`
-		} `json:"attachments"`
-	}
+	var result commandLinesResult
 	if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil || len(result.Attachments) != 1 {
 		t.Fatalf("expected one screenshot attachment, got %s (%v)", response.Result, errorValue)
 	}
@@ -104,6 +100,16 @@ func TestCompanyBrowserScreenshotReturnsTheRenderedPage(t *testing.T) {
 	if !showsMoreThanOneColor(picture) {
 		t.Fatal("screenshot is blank: the green block on the white page did not render")
 	}
+}
+
+func servingPage(t *testing.T, document string) *httptest.Server {
+	t.Helper()
+	page := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = writer.Write([]byte(document))
+	}))
+	t.Cleanup(page.Close)
+	return page
 }
 
 func showsMoreThanOneColor(picture image.Image) bool {
@@ -121,10 +127,7 @@ func showsMoreThanOneColor(picture image.Image) bool {
 }
 
 func companyBrowserService(t *testing.T) Service {
-	executablePath := strings.TrimSpace(os.Getenv("INTERNKIM_TEST_CDP_BROWSER"))
-	if executablePath == "" {
-		t.Skip("INTERNKIM_TEST_CDP_BROWSER names a Chromium-family executable to stand in for Moli")
-	}
+	executablePath, launch := testDeviceBrowser(t)
 	agentBrowserPath := firstNonEmpty(os.Getenv("INTERNKIM_AGENT_BROWSER_PATH"), "agent-browser")
 	if _, errorValue := exec.LookPath(agentBrowserPath); errorValue != nil {
 		t.Skip("agent-browser is not installed")
@@ -134,12 +137,15 @@ func companyBrowserService(t *testing.T) Service {
 		StateDirectory: t.TempDir(),
 		FirstPort:      freeLocalPort(t),
 		Capacity:       1,
-		Launch:         launchHeadlessBrowser,
+		Launch:         launch,
 	})
 	t.Cleanup(browsers.StopAll)
 	service := Service{
-		Configuration:  Configuration{AgentBrowserPath: agentBrowserPath},
-		DeviceBrowsers: browsers,
+		Configuration:        Configuration{AgentBrowserPath: agentBrowserPath},
+		DeviceBrowsers:       browsers,
+		browserRequestGuards: &browserRequestGuards{},
+		keptRequestBodies:    &keptRequestBodies{},
+		browserHandoffs:      &browserHandoffs{},
 	}
 	t.Cleanup(func() { closeCompanyBrowserSession(service) })
 	return service
@@ -211,22 +217,28 @@ func invokeCompanyBrowserTool(t *testing.T, service Service, toolName string, in
 
 func expectCompanyBrowserPageShows(t *testing.T, service Service, text string) {
 	t.Helper()
-	response := invokeCompanyBrowserTool(t, service, "browser_snapshot", `{}`)
-	var snapshot struct {
-		SnapshotText string `json:"snapshotText"`
-	}
-	if errorValue := json.Unmarshal(response.Result, &snapshot); errorValue != nil {
-		t.Fatalf("browser_snapshot result is not a snapshot: %v", errorValue)
-	}
-	if !strings.Contains(snapshot.SnapshotText, text) {
-		t.Fatalf("expected the page to show %q, got %q", text, snapshot.SnapshotText)
+	response := invokeCompanyBrowserTool(t, service, browserReadToolName, `{"commands":[["snapshot"]]}`)
+	if !strings.Contains(response.Content, text) {
+		t.Fatalf("expected the page to show %q, got %q", text, response.Content)
 	}
 }
 
 func closeCompanyBrowserSession(service Service) {
-	runtime, errorValue := service.deviceBrowserRuntime(context.Background(), capabilities.ToolInvokeContext{RequesterEmail: companyBrowserRequesterEmail})
+	forgetBrowserSessionOf(service, capabilities.ToolInvokeContext{RequesterEmail: companyBrowserRequesterEmail})
+}
+
+func forgetBrowserSessionOf(service Service, requester capabilities.ToolInvokeContext) {
+	runtime, errorValue := service.deviceBrowserRuntime(context.Background(), requester)
 	if errorValue != nil {
 		return
 	}
 	_ = runtime.CloseSession(context.Background())
+	home, errorValue := os.UserHomeDir()
+	if errorValue != nil {
+		return
+	}
+	saved, _ := filepath.Glob(filepath.Join(home, ".agent-browser", "sessions", runtime.SessionName+"-*.json"))
+	for _, path := range saved {
+		_ = os.Remove(path)
+	}
 }

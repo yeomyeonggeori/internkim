@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 )
 
 type platformFileSpec struct {
@@ -123,4 +124,15 @@ func isPathUnderDirectory(directory string, path string) bool {
 	}
 	relativePath, errorValue := filepath.Rel(resolvedDirectory, resolvedPath)
 	return errorValue == nil && relativePath != "." && !strings.HasPrefix(relativePath, "..") && !filepath.IsAbs(relativePath)
+}
+
+func safeDeviceBrowserFilename(filename string) string {
+	name := filepath.Base(strings.TrimSpace(filename))
+	builder := strings.Builder{}
+	for _, value := range name {
+		if unicode.IsLetter(value) || unicode.IsDigit(value) || value == '.' || value == '-' || value == '_' {
+			builder.WriteRune(value)
+		}
+	}
+	return builder.String()
 }

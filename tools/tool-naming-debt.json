@@ -40,22 +40,6 @@
 	],
 	"abbreviations": [
 		{
-			"tool": "browser_click",
-			"parameter": "ref"
-		},
-		{
-			"tool": "browser_fill",
-			"parameter": "ref"
-		},
-		{
-			"tool": "browser_select",
-			"parameter": "ref"
-		},
-		{
-			"tool": "browser_wait",
-			"parameter": "ref"
-		},
-		{
 			"tool": "mail_message_mark",
 			"parameter": "uid"
 		},

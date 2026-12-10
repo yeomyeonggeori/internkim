@@ -39,7 +39,7 @@ func serviceWithAFullBrowser(t *testing.T, gateway http.HandlerFunc) Service {
 
 func browserOpenFor(email string) capabilities.ToolInvokeRequest {
 	return capabilities.ToolInvokeRequest{
-		ToolName: "browser_open",
+		ToolName: "browser_act",
 		Input:    []byte(`{"url":"https://example.com"}`),
 		Context:  capabilities.ToolInvokeContext{RequesterEmail: email},
 	}
@@ -71,7 +71,7 @@ func TestABrowserCallThisBoxHasNoRoomForIsAnsweredByTheBoxTheQueueGivesItTo(t *t
 		if request.URL.Path != "/company/company-1/work" || request.Header.Get("Authorization") != "Bearer host.session.token" {
 			t.Errorf("the queue was asked %s with %q", request.URL.Path, request.Header.Get("Authorization"))
 		}
-		writer.Write([]byte(`{"requestID":"x","status":200,"body":{"toolName":"browser_open","status":"ok","content":"opened on another box"}}`))
+		writer.Write([]byte(`{"requestID":"x","status":200,"body":{"toolName":"browser_act","status":"ok","content":"opened on another box"}}`))
 	})
 
 	for range 2 {
