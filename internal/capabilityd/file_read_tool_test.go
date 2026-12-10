@@ -7,10 +7,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
+	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	capabilityschema "github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol/jsonschema"
 )
 
@@ -451,4 +454,21 @@ func carryingTheFile(t *testing.T, workspacePath string, body string) string {
 		t.Fatal(errorValue)
 	}
 	return string(carried)
+}
+
+func TestOCROffersTheLadderAfterItsModelInTheSameRequest(t *testing.T) {
+	service := Service{Configuration: Configuration{
+		OpenRouterKeyPath: writeOpenRouterSecretForWebToolTest(t, "sk-file"),
+		OpenRouterBaseURL: "https://openrouter.test/api/v1/chat/completions",
+		OpenRouterModel:   modelladder.PrimaryModel,
+	}.WithDefaults()}
+
+	attempt, isAttempted := service.documentOCRAttempt("/workspace/scan.pdf", 1, "")
+
+	if !isAttempted {
+		t.Fatal("a configured key must let OCR run")
+	}
+	if !slices.Equal(attempt.Request.OpenRouterModels, llmbackend.OfferedModels(modelladder.PrimaryModel)) || len(attempt.Request.OpenRouterModels) < 2 {
+		t.Fatalf("OCR asks the primary model, which may have no provider, so it must offer the ladder after it too, got %v", attempt.Request.OpenRouterModels)
+	}
 }

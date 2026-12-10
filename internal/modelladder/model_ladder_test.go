@@ -1,6 +1,7 @@
 package modelladder
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -119,5 +120,35 @@ func TestTheEmbeddingRungNamesAModelAndWidthButNoEndpoint(t *testing.T) {
 	}
 	if document.Embedding.Endpoint != "" || document.Embedding.APIKeyPath != "" {
 		t.Fatalf("the agent reaches embeddings through capabilityd, so the rung names no endpoint or key: %+v", document.Embedding)
+	}
+}
+
+func TestEachRungOffersTheNextModelsSoNoneIsSkipped(t *testing.T) {
+	for _, tier := range Tiers {
+		rungs := LanguageModelDocument("", "").Tiers[tier]
+		for rungIndex, rung := range rungs {
+			if 1+len(rung.FallbackModels) > ModelsPerRequest {
+				t.Fatalf("%s rung %d offers %d models, and OpenRouter refuses more than %d", tier, rungIndex, 1+len(rung.FallbackModels), ModelsPerRequest)
+			}
+			if slices.Contains(rung.FallbackModels, rung.Model) {
+				t.Fatalf("%s rung %d offers its own model again: %+v", tier, rungIndex, rung)
+			}
+			if rungIndex == 0 {
+				continue
+			}
+			previous := rungs[rungIndex-1]
+			if len(previous.FallbackModels) == 0 || previous.FallbackModels[0] != rung.Model {
+				t.Fatalf("%s rung %d must offer %q right after its own model, got %v", tier, rungIndex-1, rung.Model, previous.FallbackModels)
+			}
+		}
+		if last := rungs[len(rungs)-1]; len(last.FallbackModels) != 0 {
+			t.Fatalf("%s's last rung has nothing after it, yet offers %v", tier, last.FallbackModels)
+		}
+	}
+}
+
+func TestAModelOffTheLadderHasNoFallbackModels(t *testing.T) {
+	if fallbackModels := FallbackModels("example/elsewhere"); fallbackModels != nil {
+		t.Fatalf("expected none, got %v", fallbackModels)
 	}
 }

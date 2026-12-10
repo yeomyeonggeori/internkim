@@ -172,7 +172,7 @@ func (backend OpenRouterBackend) completeNativeAction(ctx context.Context, apiKe
 	return Response{
 		Provider:         "openrouter",
 		UpstreamProvider: completion.UpstreamProvider,
-		Model:            modelName,
+		Model:            firstNonEmpty(completion.Model, modelName),
 		Content:          completion.Content,
 		SelectedBackend:  capabilities.LLMBackendRemote,
 		ConstraintMode:   ConstraintModeNativeToolCall,
@@ -197,7 +197,7 @@ func nativeActionCompletionFromStream(response openAIResponseWithUsage, toolSet 
 	for _, toolCall := range response.Choices[0].Message.ToolCalls {
 		if toolCall.Type == "" || toolCall.Type == "function" {
 			content, errorValue := nativeActionJSON(toolSet, toolCall.Function.Name, toolCall.Function.Arguments)
-			return nativeActionCompletion{Content: content, UpstreamProvider: response.Provider, Usage: normalizeUsage(response.Usage)}, errorValue
+			return nativeActionCompletion{Content: content, UpstreamProvider: response.Provider, Model: response.Model, Usage: normalizeUsage(response.Usage)}, errorValue
 		}
 	}
 	return nativeActionCompletion{}, errors.New("openrouter chat completion response did not include tool_calls")
@@ -284,7 +284,7 @@ func (backend OpenRouterBackend) completeStructuredDocument(ctx context.Context,
 	return Response{
 		Provider:         "openrouter",
 		UpstreamProvider: completion.UpstreamProvider,
-		Model:            request.ModelName,
+		Model:            firstNonEmpty(completion.Model, request.ModelName),
 		Content:          content,
 		SelectedBackend:  capabilities.LLMBackendRemote,
 		ConstraintMode:   constraintMode,
@@ -308,7 +308,7 @@ func (backend OpenRouterBackend) CompleteText(ctx context.Context, request TextR
 	return Response{
 		Provider:         "openrouter",
 		UpstreamProvider: completion.UpstreamProvider,
-		Model:            modelName,
+		Model:            firstNonEmpty(completion.Model, modelName),
 		Content:          completion.Content,
 		SelectedBackend:  capabilities.LLMBackendRemote,
 		Usage:            completion.Usage,
@@ -325,6 +325,7 @@ func (backend OpenRouterBackend) CompleteChat(ctx context.Context, request ChatR
 	}
 	modelName := backend.resolveModelName(request.Model)
 	chatRequest := openAIChatCompletionRequest(modelName, request)
+	chatRequest.Models = OfferedModels(modelName)
 	chatRequest.PromptCacheKey = promptCacheKeyOf(request.SessionID)
 	chatRequest.Reasoning = openAIReasoningFor(request.ReasoningEffort)
 	chatRequest.Stream = true
@@ -404,6 +405,7 @@ type openRouterCompletion struct {
 	Content          string
 	FinishReason     string
 	UpstreamProvider string
+	Model            string
 	Usage            Usage
 	ServingNote      string
 }
@@ -411,6 +413,7 @@ type openRouterCompletion struct {
 type nativeActionCompletion struct {
 	Content          string
 	UpstreamProvider string
+	Model            string
 	Usage            Usage
 }
 
@@ -468,6 +471,7 @@ func completionOf(response openAIResponseWithUsage) (openRouterCompletion, error
 		Content:          response.Choices[0].Message.Content,
 		FinishReason:     response.Choices[0].FinishReason,
 		UpstreamProvider: response.Provider,
+		Model:            response.Model,
 		Usage:            normalizeUsage(response.Usage),
 	}, nil
 }
@@ -555,7 +559,20 @@ func (backend OpenRouterBackend) providerRoutingIgnoring(requireParameters bool,
 	return routing
 }
 
-func (backend OpenRouterBackend) applyServingPreferences(document map[string]any, requireParameters bool, reasoningEffort string) {
+// OfferedModels is what a request for modelName lists as OpenRouter's models,
+// or nothing when the ladder has no model after it.
+func OfferedModels(modelName string) []string {
+	fallbackModels := modelladder.FallbackModels(modelName)
+	if len(fallbackModels) == 0 {
+		return nil
+	}
+	return append([]string{modelName}, fallbackModels...)
+}
+
+func (backend OpenRouterBackend) applyServingPreferences(document map[string]any, modelName string, requireParameters bool, reasoningEffort string) {
+	if offeredModels := OfferedModels(modelName); offeredModels != nil {
+		document["models"] = offeredModels
+	}
 	if routing := backend.providerRouting(requireParameters); routing != nil {
 		document["provider"] = routing
 	}
@@ -577,7 +594,7 @@ func (backend OpenRouterBackend) buildStructuredRequest(request StructuredReques
 			},
 		},
 	}
-	backend.applyServingPreferences(document, request.RequireParameters, request.ReasoningEffort)
+	backend.applyServingPreferences(document, modelName, request.RequireParameters, request.ReasoningEffort)
 	addPromptCacheKey(document, request.SessionID)
 	addResponseHealing(document, request.EnableResponseHealing)
 	addGenerationOptions(document, request.GenerationOptions)
@@ -594,7 +611,7 @@ func (backend OpenRouterBackend) buildPromptedStructuredRequest(request Structur
 		"model":    modelName,
 		"messages": messages,
 	}
-	backend.applyServingPreferences(document, request.RequireParameters, request.ReasoningEffort)
+	backend.applyServingPreferences(document, modelName, request.RequireParameters, request.ReasoningEffort)
 	addPromptCacheKey(document, request.SessionID)
 	addResponseHealing(document, request.EnableResponseHealing)
 	addGenerationOptions(document, request.GenerationOptions)
@@ -689,6 +706,7 @@ func fencedJSONContent(content string) (string, bool) {
 
 func (backend OpenRouterBackend) chatActionDocument(request StructuredRequest, modelName string, tools []nativeActionTool, lintResults ...NativeSchemaLintResult) openAIRequest {
 	document := openAIActionToolRequest(modelName, request.Messages, tools, generationOptionsValue(request.GenerationOptions), lintResults...)
+	document.Models = OfferedModels(modelName)
 	document.PromptCacheKey = promptCacheKeyOf(request.SessionID)
 	document.Provider = backend.providerRouting(request.RequireParameters)
 	document.Reasoning = openAIReasoningFor(request.ReasoningEffort)
@@ -708,7 +726,7 @@ func (backend OpenRouterBackend) buildTextRequest(request TextRequest, modelName
 		"model":    modelName,
 		"messages": openAIMessages(request.Messages),
 	}
-	backend.applyServingPreferences(document, request.RequireParameters, request.ReasoningEffort)
+	backend.applyServingPreferences(document, modelName, request.RequireParameters, request.ReasoningEffort)
 	addPromptCacheKey(document, request.SessionID)
 	addResponseHealing(document, request.EnableResponseHealing)
 	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsResponseHealed: request.EnableResponseHealing}
