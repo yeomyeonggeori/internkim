@@ -244,10 +244,15 @@ failure and then twice as long after each failure, up to half an hour, until
 it succeeds or another box takes the company.
 
 The record decides when a standby takes over, and which one. The service
-box holds a lease on the company, and the lease is its writes: while idle it
-rewrites one heartbeat object in the hosted service every two seconds, which
-the hosted service accepts only from the box that serves. A standby that holds
-the company key asks the record every two seconds whether it may take the
+box holds a lease on the company, and the lease is its log. Every two seconds
+it asks its WAL follower to keep all the WAL the database has sent it, and only
+once the hosted service has kept that does it rewrite one heartbeat object
+there, which the hosted service accepts only from the box that serves. An idle
+database has sent nothing new, so the follower answers at once. A box whose
+database runs while its WAL goes unkept writes no heartbeat, whatever else the
+hosted service still accepts from it. A box restoring the company has no
+database running yet, so it has nothing to keep and writes the heartbeat
+alone. A standby that holds the company key asks the record every two seconds whether it may take the
 company, and the record answers yes, in one transaction, once the service box's
 heartbeat has gone unwritten for ten seconds, to a ready standby, which takes it
 from the share of the log it holds. A standby still seeding is answered yes after a minute, and
@@ -263,8 +268,9 @@ stops its own services five seconds after the last write the hosted service
 accepted was sent, by its own clock, and the hosted service has accepted no
 heartbeat from it for ten seconds. So a box cut off from the internet stops
 before the box that takes its place starts, and starts again once a write is
-accepted while it still serves. Three rules keep that proof available whenever
-a box dies. The lease is bound from the moment the company has a standby box,
+accepted while it still serves. It keeps its database and WAL follower running
+while it is stopped, so a heartbeat can show again that its log is kept. Three
+rules keep that proof available whenever a box dies. The lease is bound from the moment the company has a standby box,
 ready or not: the service box learns of the bound at its next check-in, within
 a minute, and acknowledges it five seconds later, long before a standby could
 take over. A bound is never lifted until another box serves, even if every

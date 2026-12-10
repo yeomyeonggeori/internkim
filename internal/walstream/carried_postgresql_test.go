@@ -181,6 +181,32 @@ func (running runningDatabase) execute(t *testing.T, statements ...string) {
 	}
 }
 
+func TestTheBarrierOfAFollowedCarriedPostgreSQLAnswersWhileItFollowsAndRefusesOnceItStops(t *testing.T) {
+	database := theCarriedPostgreSQL(t)
+	destination, keyring := aCompanyStore(t)
+	running := database.start(t)
+	running.execute(t, "CREATE TABLE minutes (id serial PRIMARY KEY, body text NOT NULL)")
+	follower := database.follower(destination, keyring)
+	follower.Barrier = NewBarrier()
+
+	following, stopFollowing := context.WithCancel(context.Background())
+	followed := make(chan error, 1)
+	go func() { followed <- follower.Run(following) }()
+	waitForABaseBackup(t, destination)
+	running.execute(t, "INSERT INTO minutes (body) VALUES ('세 번째 회의, kept before the heartbeat')")
+	asked, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if errorValue := follower.Barrier.Wait(asked); errorValue != nil {
+		t.Fatalf("the barrier of a follower streaming the carried PostgreSQL answered %v", errorValue)
+	}
+	stopFollowing()
+	<-followed
+
+	if errorValue := follower.Barrier.Wait(context.Background()); !errors.Is(errorValue, errNotFollowing) {
+		t.Fatalf("the barrier of a follower that stopped answered %v, so a heartbeat could vouch for WAL nobody keeps", errorValue)
+	}
+}
+
 func (running runningDatabase) query(t *testing.T, statement string) string {
 	t.Helper()
 	results, errorValue := running.connect(t).Exec(context.Background(), statement).ReadAll()

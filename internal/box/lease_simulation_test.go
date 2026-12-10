@@ -33,6 +33,7 @@ const (
 	powerCut   faultKind = "power cut"
 	lineCut    faultKind = "line cut"
 	storeHangs faultKind = "store that does not answer"
+	logRefused faultKind = "store that keeps its heartbeat and refuses its log"
 )
 
 type fault struct {
@@ -66,6 +67,7 @@ func designedWorlds() []world {
 		{name: "the holder loses its line for longer than the lease", faults: []fault{{kind: lineCut, lasts: 25 * time.Second, onHolder: true}}},
 		{name: "the holder loses its line for less than the lease", faults: []fault{{kind: lineCut, lasts: 3 * time.Second, onHolder: true}}},
 		{name: "the store stops answering the holder", faults: []fault{{kind: storeHangs, lasts: 25 * time.Second, onHolder: true}}},
+		{name: "the store keeps the holder's heartbeat and refuses its log", faults: []fault{{kind: logRefused, lasts: 25 * time.Second, onHolder: true}}},
 		{name: "a box replaces every box of a company another box held, and its first heartbeats go unanswered", inheritsABoundLease: true, holderStoreHangsAtStart: 20 * time.Second},
 		{name: "the holder and then the ready standby lose their power, leaving a standby still seeding", seedingStandbys: 1, faults: []fault{
 			{kind: powerCut, onHolder: true},
@@ -75,7 +77,7 @@ func designedWorlds() []world {
 }
 
 func randomWorlds(count int) []world {
-	kinds := []faultKind{powerCut, lineCut, storeHangs}
+	kinds := []faultKind{powerCut, lineCut, storeHangs, logRefused}
 	worlds := make([]world, 0, count)
 	for seed := int64(1); seed <= int64(count); seed++ {
 		random := mathrand.New(mathrand.NewSource(seed))
@@ -137,6 +139,7 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 	assertNoTwoBoxesServedAtOnce(t, boxes, start)
 	assertOneLiveBoxServes(t, boxes, upAtTheEnd, servingAtTheEnd)
 	assertNoBoxStoppedByItsClockWithoutAFault(t, boxes, start)
+	assertNoBoxServedLongerThanTheLeaseWhileTheStoreRefusedItsLog(t, boxes, start)
 }
 
 // A holder that dies before it acknowledged a bound can never be taken from,
@@ -183,14 +186,16 @@ type simulatedBox struct {
 	woken     chan struct{}
 	gone      chan struct{}
 
-	mutex     sync.Mutex
-	isDead    bool
-	isServing bool
-	upSince   time.Time
-	served    []span
-	faults    []span
-	stoppedAt []time.Time
-	happened  []string
+	mutex        sync.Mutex
+	isDead       bool
+	isServing    bool
+	upSince      time.Time
+	hasUnkeptLog bool
+	served       []span
+	faults       []span
+	logRefusals  []span
+	stoppedAt    []time.Time
+	happened     []string
 }
 
 func newSimulatedBox(t *testing.T, record *simulatedRecord, company, name string, start time.Time) *simulatedBox {
@@ -205,7 +210,7 @@ func newSimulatedBox(t *testing.T, record *simulatedRecord, company, name string
 		woken:   make(chan struct{}, 1),
 		gone:    make(chan struct{}),
 	}
-	simulated.heartbeat = &Heartbeat{Write: simulated.writeHeartbeat}
+	simulated.heartbeat = &Heartbeat{KeepTheLog: simulated.keepTheLog, Write: simulated.writeHeartbeat}
 	return simulated
 }
 
@@ -301,6 +306,36 @@ func (simulated *simulatedBox) writeHeartbeat(ctx context.Context, session Sessi
 	return simulated.record.writeHeartbeat(ctx, simulated.company, simulated.key, *session.Lease)
 }
 
+func (simulated *simulatedBox) keepTheLog(ctx context.Context) error {
+	if !simulated.hasALogToKeep() {
+		return nil
+	}
+	errorValue := simulated.sendTheLog(ctx)
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	simulated.hasUnkeptLog = errorValue != nil
+	return errorValue
+}
+
+func (simulated *simulatedBox) hasALogToKeep() bool {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return simulated.hasUnkeptLog || !simulated.upSince.IsZero()
+}
+
+func (simulated *simulatedBox) sendTheLog(ctx context.Context) error {
+	if simulated.network.isCut() {
+		return errors.New("the line is cut")
+	}
+	if errorValue := simulated.network.waitWhileTheStoreHangs(ctx); errorValue != nil {
+		return errorValue
+	}
+	if simulated.network.refusesTheLog() {
+		return errors.New("the store refuses its log")
+	}
+	return nil
+}
+
 func (simulated *simulatedBox) suffer(planned fault) {
 	simulated.note("suffers a %s lasting %s", planned.kind, planned.lasts)
 	switch planned.kind {
@@ -315,6 +350,13 @@ func (simulated *simulatedBox) suffer(planned fault) {
 	case storeHangs:
 		simulated.network.hangUntil(time.Now().Add(planned.lasts))
 		simulated.noteAFault(span{from: time.Now(), to: time.Now().Add(planned.lasts)})
+	case logRefused:
+		refusal := span{from: time.Now(), to: time.Now().Add(planned.lasts)}
+		simulated.network.refuseTheLogUntil(refusal.to)
+		simulated.noteAFault(refusal)
+		simulated.mutex.Lock()
+		simulated.logRefusals = append(simulated.logRefusals, refusal)
+		simulated.mutex.Unlock()
 	}
 }
 
@@ -360,7 +402,7 @@ func (simulated *simulatedBox) becomeService() {
 
 func (simulated *simulatedBox) leaveService(why string) {
 	simulated.mutex.Lock()
-	simulated.isServing = false
+	simulated.isServing, simulated.hasUnkeptLog = false, false
 	simulated.mutex.Unlock()
 	simulated.servicesDown(why)
 }
@@ -412,6 +454,12 @@ func (simulated *simulatedBox) waitUntilGone() {
 	<-simulated.gone
 }
 
+func (simulated *simulatedBox) refusalsOfItsLog() []span {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return append([]span(nil), simulated.logRefusals...)
+}
+
 func (simulated *simulatedBox) spans() []span {
 	simulated.mutex.Lock()
 	defer simulated.mutex.Unlock()
@@ -421,10 +469,11 @@ func (simulated *simulatedBox) spans() []span {
 type simulatedNetwork struct {
 	powerGone chan struct{}
 
-	mutex      sync.Mutex
-	cutEnds    time.Time
-	hangEnds   time.Time
-	isPowerOff bool
+	mutex          sync.Mutex
+	cutEnds        time.Time
+	hangEnds       time.Time
+	logRefusalEnds time.Time
+	isPowerOff     bool
 }
 
 func (network *simulatedNetwork) isCut() bool {
@@ -443,6 +492,18 @@ func (network *simulatedNetwork) hangUntil(moment time.Time) {
 	network.mutex.Lock()
 	defer network.mutex.Unlock()
 	network.hangEnds = moment
+}
+
+func (network *simulatedNetwork) refuseTheLogUntil(moment time.Time) {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	network.logRefusalEnds = moment
+}
+
+func (network *simulatedNetwork) refusesTheLog() bool {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	return time.Now().Before(network.logRefusalEnds)
 }
 
 func (network *simulatedNetwork) cutThePower() {
@@ -508,6 +569,21 @@ func assertNoBoxStoppedByItsClockWithoutAFault(t *testing.T, boxes []*simulatedB
 			if !simulated.sufferedAFaultWithin(window) {
 				t.Errorf("box %s stopped its services by its own clock at %.1fs with no line cut or unanswered store in the %s before\n%s",
 					simulated.name, moment.Sub(start).Seconds(), StopAfterTheLastAcceptedSend+heartbeatTick, whatHappened(boxes))
+			}
+		}
+	}
+}
+
+func assertNoBoxServedLongerThanTheLeaseWhileTheStoreRefusedItsLog(t *testing.T, boxes []*simulatedBox, start time.Time) {
+	allowed := HeartbeatEvery + StopAfterTheLastAcceptedSend + heartbeatTick
+	for _, simulated := range boxes {
+		for _, refusal := range simulated.refusalsOfItsLog() {
+			for _, served := range simulated.spans() {
+				overlapFrom, overlapTo := latest(refusal.from, served.from), earliest(refusal.to, served.to)
+				if overlapTo.Sub(overlapFrom) > allowed {
+					t.Errorf("box %s ran the company's services from %.1fs to %.1fs while the store refused its log, longer than the %s a holder takes to stop once no heartbeat of it is kept\n%s",
+						simulated.name, overlapFrom.Sub(start).Seconds(), overlapTo.Sub(start).Seconds(), allowed, whatHappened(boxes))
+				}
 			}
 		}
 	}

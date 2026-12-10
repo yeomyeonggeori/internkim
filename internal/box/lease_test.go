@@ -20,8 +20,10 @@ func (recorded *standings) hooks() StandingHooks {
 	}
 }
 
+func logAlreadyKept(context.Context) error { return nil }
+
 func aHolder(lease Lease, clock *time.Time, write func(context.Context, Session) error) *Heartbeat {
-	heartbeat := &Heartbeat{Write: write, Now: func() time.Time { return *clock }}
+	heartbeat := &Heartbeat{KeepTheLog: logAlreadyKept, Write: write, Now: func() time.Time { return *clock }}
 	heartbeat.session = Session{Lease: &lease}
 	heartbeat.lease = lease
 	return heartbeat
@@ -61,6 +63,36 @@ func TestABoundedHolderStopsOnceItsLastAcceptedWriteWasSentLongerAgoThanTheLease
 	}
 }
 
+func TestAHolderWritesNoHeartbeatWhileTheStoreHasNotKeptItsLogAndStopsOnceTheLeaseRunsOut(t *testing.T) {
+	clock := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	written := 0
+	heartbeat := aHolder(Lease{Epoch: 3, Transition: 4, IsBounded: true}, &clock, func(context.Context, Session) error {
+		written++
+		return nil
+	})
+	isLogKept := true
+	heartbeat.KeepTheLog = func(context.Context) error {
+		if !isLogKept {
+			return errors.New("the store refuses the box's WAL")
+		}
+		return nil
+	}
+	recorded := &standings{}
+
+	heartbeat.writeOnce(context.Background())
+	isLogKept = false
+	clock = clock.Add(StopAfterTheLastAcceptedSend + time.Millisecond)
+	heartbeat.writeOnce(context.Background())
+	heartbeat.standByTheLease(recorded.hooks())
+
+	if written != 1 {
+		t.Fatalf("the holder wrote %d heartbeats, one of them while the store had not kept its log", written)
+	}
+	if recorded.downs != 1 {
+		t.Fatal("a holder whose log the store did not keep ran its services past the lease, so a standby could take the company beside it")
+	}
+}
+
 func TestTheLeaseRunsFromWhenTheAcceptedWriteWasSentNotFromWhenItWasAnswered(t *testing.T) {
 	clock := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	heartbeat := aHolder(Lease{Epoch: 2, Transition: 5, IsBounded: true}, &clock, func(context.Context, Session) error {
@@ -93,7 +125,7 @@ func TestABoundedHolderStopsOnItsOwnClockWhileAWriteToTheStoreHangs(t *testing.T
 		return ctx.Err()
 	}
 	stoodDown := make(chan struct{}, 1)
-	heartbeat := &Heartbeat{Write: hanging}
+	heartbeat := &Heartbeat{KeepTheLog: logAlreadyKept, Write: hanging}
 	holding, stop := context.WithCancel(context.Background())
 	defer heartbeat.Release()
 	defer stop()
@@ -272,7 +304,7 @@ func TestAHolderAcknowledgesTheTransitionItWasGivenAndChecksInSoonUntilItHas(t *
 	plane := &fakePlane{isClaimed: true, accessToken: "service.session.token", lease: &lease}
 	daemon, places := daemonFor(t, plane, &installs{})
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
-	daemon.Heartbeat = &Heartbeat{Write: func(context.Context, Session) error { return nil }}
+	daemon.Heartbeat = &Heartbeat{KeepTheLog: logAlreadyKept, Write: func(context.Context, Session) error { return nil }}
 	defer daemon.Heartbeat.Release()
 
 	waits := waitsOverSteps(t, daemon, 3)

@@ -32,7 +32,7 @@ func runFileFollow(arguments []string) error {
 	if errorValue != nil {
 		return errorValue
 	}
-	if errorValue := makeTheSocketDirectory(layout.FileJournalSocketPath()); errorValue != nil {
+	if errorValue := makeTheSocketDirectory(layout.FileJournalSocketPath(), fileJournalSocketDirectoryMode); errorValue != nil {
 		return errorValue
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
@@ -42,12 +42,12 @@ func runFileFollow(arguments []string) error {
 	})
 }
 
-func makeTheSocketDirectory(socketPath string) error {
+func makeTheSocketDirectory(socketPath string, mode os.FileMode) error {
 	directoryPath := filepath.Dir(socketPath)
-	if errorValue := os.MkdirAll(directoryPath, fileJournalSocketDirectoryMode); errorValue != nil {
-		return fmt.Errorf("making %s for the file journal's barrier: %w", directoryPath, errorValue)
+	if errorValue := os.MkdirAll(directoryPath, mode); errorValue != nil {
+		return fmt.Errorf("making %s for the barrier at %s: %w", directoryPath, socketPath, errorValue)
 	}
-	return os.Chmod(directoryPath, fileJournalSocketDirectoryMode)
+	return os.Chmod(directoryPath, mode)
 }
 
 func serveTheFileJournal(ctx context.Context, kept keptOffTheBox, layout blueclaw.CompanyHostLayout, socketPath string) error {

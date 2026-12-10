@@ -15,7 +15,11 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/walstream"
 )
 
-const releaseVerb = "release"
+const (
+	releaseVerb                   = "release"
+	walBarrierSocketMode          = 0o600
+	walBarrierSocketDirectoryMode = 0o700
+)
 
 func runWalFollow(arguments []string) error {
 	if errorValue := companyhost.RequireAdministrator(); errorValue != nil {
@@ -31,6 +35,9 @@ func runWalFollow(arguments []string) error {
 	if len(arguments) != 0 {
 		return fmt.Errorf("wal-follow takes no arguments, or %q to let the database commit without waiting for the hosted store", releaseVerb)
 	}
+	if errorValue := makeTheSocketDirectory(layout.WALBarrierSocketPath(), walBarrierSocketDirectoryMode); errorValue != nil {
+		return errorValue
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	return keepWhatThisBoxKeeps(ctx, func(outer, watched context.Context, kept keptOffTheBox) error {
@@ -42,8 +49,33 @@ func keepTheWAL(ctx, watched context.Context, kept keptOffTheBox, layout bluecla
 	if !kept.holdsTheCompanyKey {
 		return keepNoWAL(watched, layout)
 	}
+	errorValue := followTheWAL(watched, kept, layout)
+	if ctx.Err() == nil && watched.Err() != nil {
+		return walstream.ReleaseTheStandby(ctx, walstream.DatabaseConnection(layout))
+	}
+	return errorValue
+}
+
+func followTheWAL(ctx context.Context, kept keptOffTheBox, layout blueclaw.CompanyHostLayout) error {
+	following, stop := context.WithCancel(ctx)
+	defer stop()
+	barrier := walstream.NewBarrier()
+	ended := make(chan error, 2)
+	go func() {
+		ended <- barrier.Serve(following, layout.WALBarrierSocketPath(), walBarrierSocketMode)
+	}()
+	go func() {
+		ended <- walFollower(kept, layout, barrier).Run(following)
+	}()
+	first := <-ended
+	stop()
+	<-ended
+	return first
+}
+
+func walFollower(kept keptOffTheBox, layout blueclaw.CompanyHostLayout, barrier *walstream.Barrier) walstream.Follower {
 	pieces := walstream.NewPiecesSinceBaseBackup()
-	errorValue := walstream.Follower{
+	return walstream.Follower{
 		ReplicationConnection: walstream.ReplicationConnection(layout),
 		KeptFor: func(systemID string) walstream.Keeper {
 			return walstream.KeptPieces{Destination: kept.destination, SystemID: systemID, Counted: pieces}
@@ -55,11 +87,8 @@ func keepTheWAL(ctx, watched context.Context, kept keptOffTheBox, layout bluecla
 			go walstream.KeepBaseBackups(ctx, walstream.ReplicationConnection(layout), kept.destination, kept.keyring, companyhost.PackageVersion, pieces)
 			return nil
 		},
-	}.Run(watched)
-	if ctx.Err() == nil && watched.Err() != nil {
-		return walstream.ReleaseTheStandby(ctx, walstream.DatabaseConnection(layout))
+		Barrier: barrier,
 	}
-	return errorValue
 }
 
 func keepNoWAL(ctx context.Context, layout blueclaw.CompanyHostLayout) error {

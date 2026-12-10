@@ -2,6 +2,7 @@ package box
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -22,8 +23,9 @@ type Lease struct {
 }
 
 type Heartbeat struct {
-	Write func(ctx context.Context, session Session) error
-	Now   func() time.Time
+	KeepTheLog func(ctx context.Context) error
+	Write      func(ctx context.Context, session Session) error
+	Now        func() time.Time
 
 	mutex              sync.Mutex
 	session            Session
@@ -154,9 +156,9 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	sentAt := heartbeat.now()
 	writing, stopWriting := context.WithTimeout(ctx, HeartbeatEvery)
 	defer stopWriting()
-	if errorValue := heartbeat.Write(writing, session); errorValue != nil {
+	if errorValue := heartbeat.writeOnceTheLogIsKept(writing, session); errorValue != nil {
 		if ctx.Err() == nil {
-			log.Printf("the store did not accept this box's heartbeat: %v", errorValue)
+			log.Printf("this box wrote no heartbeat: %v", errorValue)
 		}
 		return
 	}
@@ -165,6 +167,16 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	if heartbeat.session.Lease != nil && session.Lease != nil && heartbeat.session.Lease.Epoch == session.Lease.Epoch {
 		heartbeat.lastAcceptedSentAt = sentAt
 	}
+}
+
+func (heartbeat *Heartbeat) writeOnceTheLogIsKept(ctx context.Context, session Session) error {
+	if errorValue := heartbeat.KeepTheLog(ctx); errorValue != nil {
+		return fmt.Errorf("the store has not kept everything the company's database wrote: %w", errorValue)
+	}
+	if errorValue := heartbeat.Write(ctx, session); errorValue != nil {
+		return fmt.Errorf("the store did not accept it: %w", errorValue)
+	}
+	return nil
 }
 
 func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {

@@ -3,6 +3,7 @@ package companyhost
 import (
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
@@ -82,16 +83,27 @@ func dataServiceNames() []string {
 	return []string{blueclaw.CompanyHostDatabaseServiceName, blueclaw.CompanyHostCacheServiceName}
 }
 
-func StopTheServices(machine Machine, progress io.Writer) error {
+func StopTheServicesKeepingTheWAL(machine Machine, progress io.Writer) error {
 	platform, errorValue := ThisMachine()
 	if errorValue != nil {
 		return errorValue
 	}
-	return stopTheCompanyServices(platform, machine, progress)
+	return stopTheCompanyServicesKeepingTheWAL(platform, machine, progress)
+}
+
+func stopTheCompanyServicesKeepingTheWAL(platform companyHostPlatform, machine Machine, progress io.Writer) error {
+	names := slices.DeleteFunc(platform.CompanyServiceNames(), func(name string) bool {
+		return name == blueclaw.CompanyHostWALFollowServiceName
+	})
+	return stopTheServicesNamed(platform, machine, names, progress)
 }
 
 func stopTheCompanyServices(platform companyHostPlatform, machine Machine, progress io.Writer) error {
-	if errorValue := disableAndStop(platform, machine, platform.CompanyServiceNames(), progress); errorValue != nil {
+	return stopTheServicesNamed(platform, machine, platform.CompanyServiceNames(), progress)
+}
+
+func stopTheServicesNamed(platform companyHostPlatform, machine Machine, names []string, progress io.Writer) error {
+	if errorValue := disableAndStop(platform, machine, names, progress); errorValue != nil {
 		return fmt.Errorf("the company's services could not be stopped on this box: %w", errorValue)
 	}
 	return nil
@@ -120,7 +132,11 @@ func StandUp(machine Machine, progress io.Writer) error {
 }
 
 func StandDown(machine Machine, progress io.Writer) error {
-	if errorValue := StopTheServices(machine, progress); errorValue != nil {
+	platform, errorValue := ThisMachine()
+	if errorValue != nil {
+		return errorValue
+	}
+	if errorValue := stopTheCompanyServices(platform, machine, progress); errorValue != nil {
 		return errorValue
 	}
 	return forgetTheCurrentCompany()

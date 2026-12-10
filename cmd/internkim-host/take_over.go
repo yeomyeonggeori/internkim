@@ -167,7 +167,7 @@ func stopTheServices() error {
 	if errorValue := stopTheTakeOver(); errorValue != nil {
 		return errorValue
 	}
-	return companyhost.StopTheServices(thisComputer{}, os.Stdout)
+	return companyhost.StopTheServicesKeepingTheWAL(thisComputer{}, os.Stdout)
 }
 
 func stopTheTakeOver() error {

@@ -29,3 +29,7 @@ func companyHostFollower(layout CompanyHostLayout, name string, description stri
 func (layout CompanyHostLayout) FileJournalSocketPath() string {
 	return path.Dir(layout.RunPath) + "/" + CompanyHostFileFollowServiceName + "/barrier.sock"
 }
+
+func (layout CompanyHostLayout) WALBarrierSocketPath() string {
+	return path.Dir(layout.RunPath) + "/" + CompanyHostWALFollowServiceName + "/barrier.sock"
+}
