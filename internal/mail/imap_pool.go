@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
@@ -122,29 +124,34 @@ func (backend *PooledBackend) Close() {
 
 func (backend *PooledBackend) withIMAPClient(account Account, operation func(*imapclient.Client) error) error {
 	key := imapPoolKey(account)
-	client, reused, errorValue := backend.acquireIMAPClient(key, account)
+	client, isReused, errorValue := backend.acquireIMAPClient(key, account)
 	if errorValue != nil {
 		return errorValue
 	}
-	errorValue = operation(client)
-	if errorValue == nil {
-		backend.releaseIMAPClient(key, client)
-		return nil
-	}
-	closeIMAPClient(client)
-	if !reused {
+	errorValue = backend.runOnIMAPClient(key, client, operation)
+	if !isReused || leavesSessionUsable(errorValue) {
 		return errorValue
 	}
 	freshClient, dialError := backend.standard.openIMAPClient(account)
 	if dialError != nil {
 		return errorValue
 	}
-	if retryError := operation(freshClient); retryError != nil {
-		closeIMAPClient(freshClient)
-		return retryError
+	return backend.runOnIMAPClient(key, freshClient, operation)
+}
+
+func (backend *PooledBackend) runOnIMAPClient(key string, client *imapclient.Client, operation func(*imapclient.Client) error) error {
+	errorValue := operation(client)
+	if leavesSessionUsable(errorValue) {
+		backend.releaseIMAPClient(key, client)
+		return errorValue
 	}
-	backend.releaseIMAPClient(key, freshClient)
-	return nil
+	closeIMAPClient(client)
+	return errorValue
+}
+
+func leavesSessionUsable(errorValue error) bool {
+	var serverAnswer *imap.Error
+	return errorValue == nil || errors.As(errorValue, &serverAnswer)
 }
 
 func (backend *PooledBackend) acquireIMAPClient(key string, account Account) (*imapclient.Client, bool, error) {
@@ -181,9 +188,7 @@ func (backend *PooledBackend) popIdleClient(key string, now time.Time) *pooledIM
 	}
 	backend.mutex.Unlock()
 
-	for _, stale := range expired {
-		go closeIMAPClient(stale.client)
-	}
+	closeIMAPClientsInBackground(expired)
 	return selected
 }
 
@@ -204,8 +209,21 @@ func (backend *PooledBackend) releaseIMAPClient(key string, client *imapclient.C
 	backend.idle[key] = entries
 	backend.mutex.Unlock()
 
-	for _, stale := range evicted {
-		go closeIMAPClient(stale.client)
+	closeIMAPClientsInBackground(evicted)
+	time.AfterFunc(backend.idleTTL, backend.closeExpiredIMAPClients)
+}
+
+func (backend *PooledBackend) closeExpiredIMAPClients() {
+	backend.mutex.Lock()
+	expired := backend.pruneExpiredLocked(time.Now())
+	backend.mutex.Unlock()
+
+	closeIMAPClientsInBackground(expired)
+}
+
+func closeIMAPClientsInBackground(entries []*pooledIMAPClient) {
+	for _, entry := range entries {
+		go closeIMAPClient(entry.client)
 	}
 }
 

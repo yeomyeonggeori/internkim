@@ -394,6 +394,8 @@ blueclaw는 프로세스 하나이고, 저마다 한 가지 일을 하는 별개
   키로 하나씩 HPKE(RFC 9180) 봉인하고, maild가 회사의 상자마다 `/var/lib/internkim/box`에
   두는 그 키로 엽니다.
   서버, 포트, 보안 방식, 로그인 계정을 바꾸면 비밀번호를 다시 입력해야 합니다.
+  maild는 로그인한 IMAP 세션을 호출이 끝난 뒤 1분 동안 열어 두고, 같은 서버와
+  로그인 계정, 비밀번호를 실어 온 호출만 그 세션을 다시 씁니다.
   상자 키가 없는 회사는 읽을 수 있는 형태로 남고, 그렇게 저장할 때마다
   `mail_account.kept_unsealed`가 기록됩니다.
 - 워크스페이스 화면(`person.memory.*`, `person.files.*`, `person.runs.*`,
