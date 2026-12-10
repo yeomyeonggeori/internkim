@@ -18,22 +18,20 @@ answer only from conversation context, memory, or successfully retrieved page
 content. If the available tools cannot verify the fact, say so instead of
 guessing.
 
-Browser automation is an interactive fallback. Use direct browser tools for page
+Browser automation is an interactive fallback. Use the browser tools for page
 state, forms, buttons, screenshots, or when fetch is unavailable or
 insufficient:
 
-- Basic flow: `browser_open`, `browser_snapshot`, interact, then
-  `browser_snapshot` again.
-- The device's Moli browser is only for simple public text navigation.
+- `browser_act` and `browser_read` take agent-browser command lines, several
+  in one call. Send a whole step at once: open the page, fill every field,
+  submit, and read what the page shows after it.
 - A login, MFA code or captcha on the open page is the requester's to do: hand
   them the browser with `browser_handoff`. Never type passwords or codes
   yourself and never ask for them in chat.
-- Do not use the device browser for sensitive inputs, irreversible actions,
-  uploads/downloads, screenshots, or visual judgments.
-- If `browser.*` returns `blocked_by_captcha`, try one alternate user-provided
-  or already available source if possible. If retrieval still fails, explicitly
-  say the source was blocked or unavailable. Do not imply the user can find the
-  answer through a link you did not retrieve.
+- If a page cannot be read, try one alternate user-provided or already
+  available source. If that fails too, say the source was blocked or
+  unavailable. Do not imply the user can find the answer through a link you did
+  not retrieve.
 
 ## Terminal And File Permissions
 

@@ -166,7 +166,7 @@
   },
   "INTERNKIM_AGENT_BROWSER_PATH": {
     "process": "internal/browser and internal/capabilityd tests",
-    "description": "path to an agent-browser binary for internal/browser's real-Chrome test, which is skipped when unset, and for internal/capabilityd/company_browser_test.go, which otherwise finds agent-browser on PATH"
+    "description": "path to an agent-browser binary for internal/capabilityd's company-browser and write-approval tests, which otherwise find agent-browser on PATH, and for its live browser evaluation, which requires it"
   },
   "INTERNKIM_RIG_ARCHITECTURE": {
     "process": "tools/native_install_rig.py",
@@ -231,10 +231,6 @@
     "process": "llmbackend live tests",
     "description": "the directory internal/llmbackend's live OpenRouter truncation test writes its request and response evidence into; the test skips when it is unset"
   },
-  "INTERNKIM_REAL_CHROME_BROWSER_TEST": {
-    "process": "internal/browser tests",
-    "description": "when \"1\", internal/browser/runtime_test.go launches a real Chrome instead of skipping"
-  },
   "INTERNKIM_SSH_HOSTNAME": {
     "process": "cli",
     "description": "the hostname the company host's Cloudflare Access ssh application answers on, from the @host vault profile; `internkim ssh` reaches the host by it",
@@ -246,11 +242,11 @@
   },
   "INTERNKIM_TEST_CDP_BROWSER": {
     "process": "go tests",
-    "description": "a Chromium-family executable internal/capabilityd/company_browser_test.go starts headless, with --password-store=basic and --use-mock-keychain, to stand in for Moli while browser_fill, browser_select, browser_press and browser_wait drive a real page, and browser_write_approval_test.go uses when INTERNKIM_TEST_MOLI is unset; unset skips those tests"
+    "description": "a Chromium-family executable internal/capabilityd/company_browser_test.go and browser_write_approval_test.go start headless, with --password-store=basic and --use-mock-keychain, to stand in for Moli when INTERNKIM_TEST_MOLI is unset; unset skips those tests"
   },
   "INTERNKIM_TEST_MOLI": {
     "process": "go tests",
-    "description": "the moli executable internal/browser/device_browsers_test.go and device_browser_network_test.go launch to prove a device browser serves the DevTools Protocol, stops, and keeps its pages off the host's own network, and internal/capabilityd/browser_write_approval_test.go drives to prove a page's writes wait for approval; unset skips those tests"
+    "description": "the moli executable internal/browser/device_browsers_test.go and device_browser_network_test.go launch to prove a device browser serves the DevTools Protocol, stops, and keeps its pages off the host's own network, that internal/capabilityd/company_browser_test.go and browser_write_approval_test.go drive to prove command lines work on a real page and a page's writes wait for approval, and that internal/capabilityd's live browser evaluation requires; unset skips the tests"
   },
   "INTERNKIM_TEST_SANDBOX": {
     "process": "cli tests",
@@ -394,7 +390,7 @@
   },
   "OPENROUTER_API_KEY": {
     "process": "cli, model-gateway edge function",
-    "description": "the OpenRouter API key for remote model inference from tooling run on this machine, and the key supabase/functions/model-gateway calls with for a company that brings none; also read by internal/llmbackend's live OpenRouter test",
+    "description": "the OpenRouter API key for remote model inference from tooling run on this machine, and the key supabase/functions/model-gateway calls with for a company that brings none; also read by internal/llmbackend's live OpenRouter test and internal/capabilityd's live browser evaluation",
     "isInVault": true
   },
   "PASSKEY_SESSION_APP_URL": {

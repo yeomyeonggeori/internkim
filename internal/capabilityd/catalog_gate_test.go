@@ -5,13 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"image"
-	"io"
 	"image/png"
+	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
@@ -258,7 +261,7 @@ func gateCases() map[string]catalogGateCase {
 		"desktop_read": {
 			kind:    provesBehaviour,
 			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"requestID":"desk-1","status":200,"body":{"output":"{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-apps\",\"data\":{\"apps\":[{\"name\":\"Finder\"}]}}"}}`)},
-			input:   `{"arguments":["list-apps"]}`,
+			input:   `{"commands":[["list-apps"]]}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, "Finder")
@@ -267,28 +270,30 @@ func gateCases() map[string]catalogGateCase {
 		"desktop_act": {
 			kind:    provesBehaviour,
 			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"requestID":"desk-2","status":200,"body":{"output":"{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\"}}"}}`)},
-			input:   `{"arguments":["click","@s8f3k2p9:e4"]}`,
+			input:   `{"commands":[["click","@s8f3k2p9:e4"]]}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, `\"action\":\"click\"`)
 			},
 		},
-		"browser_open": {
+		"browser_read": {
 			kind:    provesBehaviour,
 			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{"url":"https://example.test/"}`,
+			input:   `{"commands":[["snapshot"],["screenshot"]]}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, "example.test")
+				expectResultHolds(t, answered, "[ref=e1]")
+				expectResultHolds(t, answered, `"contentType":"image/png"`)
 			},
 		},
-		"browser_snapshot": {
+		"browser_act": {
 			kind:    provesBehaviour,
 			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{}`,
+			input:   `{"commands":[["open","https://example.test/"],["fill","@e2","분기 보고서"],["click","@e1"]]}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, "@e1")
+				expectResultHolds(t, answered, "[3 of 3]")
+				expectResultHolds(t, answered, "the screen after the last act")
 			},
 		},
 		"artifact_review": {
@@ -304,15 +309,6 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"passed": true`)
 			},
 		},
-		"browser_click": {
-			kind:    provesBehaviour,
-			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{"ref":"@e1"}`,
-			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
-				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `"target":"@e1"`)
-			},
-		},
 		"image_generate": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{
@@ -324,54 +320,6 @@ func gateCases() map[string]catalogGateCase {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, `"devicePath":"/workspace/shared/logo.png"`)
 				expectResultHolds(t, answered, `"contentBase64":"iVBORw0KGgo="`)
-			},
-		},
-		"browser_fill": {
-			kind:    provesBehaviour,
-			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{"ref":"@e1","text":"분기 보고서"}`,
-			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
-				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `"action":"fill"`)
-				expectResultHolds(t, answered, `"target":"@e1"`)
-			},
-		},
-		"browser_screenshot": {
-			kind:    provesBehaviour,
-			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{}`,
-			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
-				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `"action":"screenshot"`)
-				expectResultHolds(t, answered, `"contentType":"image/png"`)
-			},
-		},
-		"browser_select": {
-			kind:    provesBehaviour,
-			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{"selector":"#city","value":"서울"}`,
-			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
-				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `"action":"select"`)
-				expectResultHolds(t, answered, `"target":"#city"`)
-			},
-		},
-		"browser_press": {
-			kind:    provesBehaviour,
-			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{"key":"Enter"}`,
-			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
-				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `"action":"press"`)
-			},
-		},
-		"browser_wait": {
-			kind:    provesBehaviour,
-			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
-			input:   `{"milliseconds":500}`,
-			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
-				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `"action":"wait"`)
 			},
 		},
 		"web_search": {
@@ -1737,12 +1685,13 @@ func runningTheBrowser() *standingIn {
 		asked := request.URL.Path
 		switch {
 		case strings.Contains(asked, "snapshot"):
-			return 0, `{"url":"https://example.test/","title":"예시","elements":[{"ref":"@e1","role":"button","name":"보내기"}]}`
+			return 0, `{"success":true,"data":{"origin":"https://example.test/","snapshot":"- button \"보내기\" [ref=e1]\n- textbox \"제목\" [ref=e2]"},"error":null}`
 		case strings.Contains(asked, "screenshot"):
-			arguments := strings.Fields(asked)
-			return 0, savedAsPicture(arguments[len(arguments)-1])
+			picturePath := filepath.Join(os.TempDir(), "gate-screenshot-"+strconv.FormatInt(time.Now().UnixNano(), 10)+".png")
+			savedAsPicture(picturePath)
+			return 0, `{"success":true,"data":{"path":"` + picturePath + `"},"error":null}`
 		default:
-			return 0, "https://example.test/"
+			return 0, `{"success":true,"data":{},"error":null}`
 		}
 	})
 }

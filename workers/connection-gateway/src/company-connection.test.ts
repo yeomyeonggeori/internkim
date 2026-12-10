@@ -381,7 +381,7 @@ function postWork(object: ConnectionObject, requestID: string, affinityKey = 'pe
 	return object.fetch(
 		new Request(`https://connection-gateway/company/${companyID}/work`, {
 			method: 'POST',
-			body: JSON.stringify({ requestID, affinityKey, work: { toolName: 'browser_open', input: { url: 'https://example.com' } } })
+			body: JSON.stringify({ requestID, affinityKey, work: { toolName: 'browser_act', input: { commands: [['open', 'https://example.com']] } } })
 		})
 	);
 }
@@ -407,7 +407,7 @@ describe('work taken from the company queue', () => {
 
 		const answered = postWork(object, 'work-1');
 		const work = await untilWorkIsSent(annex);
-		expect(work).toEqual({ kind: 'work', requestID: 'work-1', work: { toolName: 'browser_open', input: { url: 'https://example.com' } } });
+		expect(work).toEqual({ kind: 'work', requestID: 'work-1', work: { toolName: 'browser_act', input: { commands: [['open', 'https://example.com']] } } });
 		annex.receive(JSON.stringify({ kind: 'result', requestID: 'work-1', status: 200, body: { outcome: 'succeeded' } }));
 
 		const response = await answered;

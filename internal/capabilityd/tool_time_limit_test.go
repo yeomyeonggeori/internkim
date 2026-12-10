@@ -16,7 +16,7 @@ import (
 
 const desktopReadOverASecond = `{
 	"toolName": "desktop_read",
-	"input": {"arguments": ["snapshot", "--app", "Finder", "-i"]},
+	"input": {"commands":[["snapshot", "--app", "Finder", "-i"]]},
 	"context": {"requesterEmail": "sample@example.com"},
 	"timeoutSecond": 1
 }`

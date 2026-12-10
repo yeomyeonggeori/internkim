@@ -14,7 +14,7 @@ import {
 } from './protocol';
 import { describePersonHint, describePersonHints } from './person-hint';
 
-import { browserControlToolDefinitions, browserWithheldRequestSchema } from './browser';
+import { browserToolDefinitions } from './browser';
 import { desktopToolDefinitions } from './desktop';
 import { companyToolDefinitions } from './company';
 import { dataRoomToolDefinitions } from './data-room';
@@ -145,13 +145,6 @@ export enum DocumentToolName {
 
 export enum ImageToolName {
   Read = 'image_read',
-}
-
-export enum BrowserToolName {
-  Open = 'browser_open',
-  Snapshot = 'browser_snapshot',
-  Screenshot = 'browser_screenshot',
-  Click = 'browser_click',
 }
 
 export enum ArtifactToolName {
@@ -942,66 +935,6 @@ export const imageReadResultSchema = z.strictObject({
   attachments: z.array(imageReadAttachmentSchema).min(1),
 });
 
-export const browserOpenInputSchema = z.strictObject({
-  url: resourceIDSchema.describe('Absolute HTTP or HTTPS URL to open.'),
-  withheldRequest: browserWithheldRequestSchema,
-});
-
-export const browserOpenInputIntentSchema = browserOpenInputSchema.partial();
-
-export const browserOpenResultSchema = z.strictObject({
-  url: resourceIDSchema,
-  requestedURL: resourceIDSchema,
-  title: z.string().optional(),
-  snapshotText: z.string().optional(),
-  interactiveRefs: z.array(resourceIDSchema).optional(),
-  capturedAt: resourceIDSchema,
-});
-
-export const browserSnapshotInputSchema = z.strictObject({
-  withheldRequest: browserWithheldRequestSchema,
-});
-
-export const browserSnapshotResultSchema = z.strictObject({
-  url: resourceIDSchema.optional(),
-  title: z.string().optional(),
-  snapshotText: z.string(),
-  interactiveRefs: z.array(resourceIDSchema),
-  hasMore: z.boolean(),
-  capturedAt: resourceIDSchema,
-});
-
-export const browserScreenshotInputSchema = z.strictObject({
-  withheldRequest: browserWithheldRequestSchema,
-});
-
-export const browserScreenshotResultSchema = z.strictObject({
-  ok: z.literal(true),
-  action: z.literal('screenshot'),
-  attachments: z.array(imageReadAttachmentSchema.omit({ devicePath: true })).min(1),
-  capturedAt: resourceIDSchema,
-});
-
-const browserClickObjectSchema = z.strictObject({
-  target: resourceIDSchema.optional(),
-  ref: resourceIDSchema.optional(),
-  selector: resourceIDSchema.optional(),
-  withheldRequest: browserWithheldRequestSchema,
-});
-
-export const browserClickInputSchema = browserClickObjectSchema
-  .refine(hasAnyField, 'A browser target, ref, or selector is required.')
-  .meta({ minProperties: 1 });
-
-export const browserClickInputIntentSchema = browserClickObjectSchema;
-
-export const browserClickResultSchema = z.strictObject({
-  ok: z.literal(true),
-  action: z.literal('click'),
-  target: resourceIDSchema,
-  capturedAt: resourceIDSchema,
-});
-
 const artifactReviewIssueSchema = z.strictObject({
   severity: z.enum(ArtifactIssueSeverity),
   category: z.enum(ArtifactIssueCategory),
@@ -1069,10 +1002,6 @@ function hasPairedMessageEdit(document: { oldText?: string | undefined; newText?
 
 function hasOneMessageEdit(document: { oldText?: string | undefined; text?: string | undefined }): boolean {
   return document.oldText === undefined || document.text === undefined;
-}
-
-function hasAnyField(document: object): boolean {
-  return Object.keys(document).length > 0;
 }
 
 const taskToolDefinitions: CapabilityToolDefinition[] = [
@@ -1863,63 +1792,6 @@ const fileToolDefinitions: CapabilityToolDefinition[] = [
   },
 ];
 
-const browserToolDefinitions: CapabilityToolDefinition[] = [
-  {
-    name: BrowserToolName.Open,
-    namespace: 'browser',
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: 'device_browser',
-    policyResource: 'tool:browser_open',
-    description: 'Open an exact HTTP or HTTPS URL in the browser and return the resulting page identity and initial structure.',
-    version: '2',
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserOpenInputSchema,
-    inputIntentSchema: browserOpenInputIntentSchema,
-    result: { schema: browserOpenResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.Connect,
-  },
-  {
-    name: BrowserToolName.Snapshot,
-    namespace: 'browser',
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: 'device_browser',
-    policyResource: 'tool:browser_snapshot',
-    description: 'Read the current browser page structure and return stable interactive references for inspection and control.',
-    version: '2',
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserSnapshotInputSchema,
-    result: { schema: browserSnapshotResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.Read,
-  },
-  {
-    name: BrowserToolName.Screenshot,
-    namespace: 'browser',
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: 'device_browser',
-    policyResource: 'tool:browser_screenshot',
-    description: 'Capture the visible browser page as a PNG attachment for visual inspection.',
-    version: '4',
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserScreenshotInputSchema,
-    result: { schema: browserScreenshotResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.Read,
-  },
-  {
-    name: BrowserToolName.Click,
-    namespace: 'browser',
-    answeredBy: CapabilityAnsweredBy.Local,
-    privacyClass: 'device_browser',
-    policyResource: 'tool:browser_click',
-    description: 'Click one exact target from the current browser snapshot and return the completed action.',
-    version: '2',
-    estimatedLatency: CapabilityEstimatedLatency.Interactive,
-    inputSchema: browserClickInputSchema,
-    inputIntentSchema: browserClickInputIntentSchema,
-    result: { schema: browserClickResultSchema, effects: [] },
-    sideEffect: CapabilitySideEffect.ExternalWrite,
-  },
-];
-
 const artifactToolDefinitions: CapabilityToolDefinition[] = [
   {
     name: ArtifactToolName.Review,
@@ -2270,7 +2142,6 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...webToolDefinitions,
   ...fileToolDefinitions,
   ...browserToolDefinitions,
-  ...browserControlToolDefinitions,
   ...desktopToolDefinitions,
   ...artifactToolDefinitions,
   ...companyToolDefinitions,
@@ -2331,14 +2202,6 @@ export type DocumentReadInput = z.infer<typeof documentReadInputSchema>;
 export type DocumentReadResult = z.infer<typeof documentReadResultSchema>;
 export type ImageReadInput = z.infer<typeof imageReadInputSchema>;
 export type ImageReadResult = z.infer<typeof imageReadResultSchema>;
-export type BrowserOpenInput = z.infer<typeof browserOpenInputSchema>;
-export type BrowserOpenResult = z.infer<typeof browserOpenResultSchema>;
-export type BrowserSnapshotInput = z.infer<typeof browserSnapshotInputSchema>;
-export type BrowserSnapshotResult = z.infer<typeof browserSnapshotResultSchema>;
-export type BrowserScreenshotInput = z.infer<typeof browserScreenshotInputSchema>;
-export type BrowserScreenshotResult = z.infer<typeof browserScreenshotResultSchema>;
-export type BrowserClickInput = z.infer<typeof browserClickInputSchema>;
-export type BrowserClickResult = z.infer<typeof browserClickResultSchema>;
 export type ArtifactReviewInput = z.infer<typeof artifactReviewInputSchema>;
 export type ArtifactReviewResult = z.infer<typeof artifactReviewResultSchema>;
 export type WebSearchInput = z.infer<typeof webSearchInputSchema>;

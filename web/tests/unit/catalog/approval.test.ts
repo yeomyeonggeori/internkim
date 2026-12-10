@@ -52,7 +52,7 @@ describe('the catalog asks before what cannot be taken back and nothing else', (
 		['company_settings_update', true],
 		['attendance_work_policy_set', true],
 		['crm_opportunity_move', false],
-		['browser_click', false]
+		['browser_act', false]
 	])('%s waits for approval: %p', (name, isWaiting) => {
 		expect(approvalOf.get(name)).toBe(isWaiting);
 	});

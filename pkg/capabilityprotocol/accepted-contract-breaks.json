@@ -1508,5 +1508,65 @@
 		"path": "leave_list.result.leave[].replacedLeave",
 		"reason": "A leave can ask to replace an approved one, and its answer names that leave so a screen can show the days it moves from. The fields are optional and nothing answers with them yet.",
 		"release": "this catalog reaches company hosts in a host release before the web/API deployment that starts answering with the two fields; until then the web omits them, which both the shipped contract and this one accept"
+	},
+	{
+		"path": "browser_open",
+		"reason": "browser_open is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_snapshot",
+		"reason": "browser_snapshot is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_screenshot",
+		"reason": "browser_screenshot is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_click",
+		"reason": "browser_click is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_fill",
+		"reason": "browser_fill is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_press",
+		"reason": "browser_press is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_select",
+		"reason": "browser_select is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_wait",
+		"reason": "browser_wait is one of the eight typed browser tools that browser_read and browser_act replace. Both take agent-browser command lines, several in one call, so a page is opened, filled, sent and read in one call instead of one call per step.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "desktop_read.input.arguments",
+		"reason": "One call runs several command lines now, so the single command line it took becomes the first of commands.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "desktop_read.input.commands",
+		"reason": "The command lines a call runs in order, one word per entry, which replaces the single arguments line.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "desktop_act.input.arguments",
+		"reason": "One call runs several command lines now, so the single command line it took becomes the first of commands.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "desktop_act.input.commands",
+		"reason": "The command lines a call runs in order, one word per entry, which replaces the single arguments line.",
+		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
 	}
 ]

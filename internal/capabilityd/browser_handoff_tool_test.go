@@ -163,12 +163,12 @@ func TestAHandOverWaitsOnTheRequesterAndKeepsTheModelOutOfTheirBrowser(t *testin
 	if !fixture.guard.handedOver() {
 		t.Fatal("the requester's own sign-in must not be withheld as if the agent sent it")
 	}
-	for toolName, input := range map[string]string{"browser_snapshot": `{}`, "browser_click": `{"target":"@e1"}`, "browser_handoff": `{"step":"sign in"}`} {
+	for toolName, input := range map[string]string{"browser_read": `{"commands":[["snapshot"]]}`, "browser_act": `{"commands":[["click","@e1"]]}`, "browser_handoff": `{"step":"sign in"}`} {
 		if response := fixture.invoke(t, toolName, input, askedIn("sample@example.com")); response.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(response.Content, "in their own hands") {
 			t.Fatalf("%s ran in a browser the requester holds: %+v", toolName, response)
 		}
 	}
-	if response := fixture.invoke(t, "browser_snapshot", `{}`, askedIn("other@example.com")); response.Outcome != capabilities.ToolOutcomeSucceeded {
+	if response := fixture.invoke(t, "browser_read", `{"commands":[["snapshot"]]}`, askedIn("other@example.com")); response.Outcome != capabilities.ToolOutcomeSucceeded {
 		t.Fatalf("another person's browser is not handed over, got %+v", response)
 	}
 }
@@ -196,7 +196,7 @@ func TestTheHandedBackBrowserReportsHowItEndedAndWhetherTheSignInChangedItsCooki
 	if fixture.guard.handedOver() {
 		t.Fatal("the guard holds the agent's requests again once the browser is back")
 	}
-	if response := fixture.invoke(t, "browser_snapshot", `{}`, askedIn("sample@example.com")); response.Outcome != capabilities.ToolOutcomeSucceeded {
+	if response := fixture.invoke(t, "browser_read", `{"commands":[["snapshot"]]}`, askedIn("sample@example.com")); response.Outcome != capabilities.ToolOutcomeSucceeded {
 		t.Fatalf("the agent drives the browser again once it is handed back, got %+v", response)
 	}
 }

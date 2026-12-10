@@ -108,7 +108,7 @@ async function postWork(publicKey: string, affinityKey: string): Promise<{ httpS
 	const response = await fetch(`http://127.0.0.1:${gatewayPort}/company/${companyID}/work`, {
 		method: 'POST',
 		headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-		body: JSON.stringify({ requestID: crypto.randomUUID(), affinityKey, work: { toolName: 'browser_open' } })
+		body: JSON.stringify({ requestID: crypto.randomUUID(), affinityKey, work: { toolName: 'browser_act' } })
 	});
 	if (!response.ok) return { httpStatus: response.status };
 	const answered: { status: number; body: unknown } = await response.json();

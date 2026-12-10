@@ -1,4 +1,4 @@
-package desktop
+package commandline
 
 import (
 	"slices"
@@ -8,7 +8,7 @@ import (
 
 func argumentsOf(t *testing.T, kind Kind, program string, arguments ...string) []string {
 	t.Helper()
-	call, errorValue := NewCall(kind, program, arguments, "")
+	call, errorValue := NewCall(kind, program, arguments, "", TheRequestersComputer)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -21,7 +21,7 @@ func TestASnapshotThatChoosesNoSizeIsAskedForInItsCompactInteractiveForm(t *test
 		"agent-browser": {"snapshot", "-i", "--json", "--headed"},
 	} {
 		arguments := []string{"snapshot"}
-		if program == DefaultProgram {
+		if program == "agent-desktop" {
 			arguments = []string{"snapshot", "--app", "Finder"}
 		}
 		if got := argumentsOf(t, KindRead, program, arguments...); !slices.Equal(got, want) {
@@ -38,7 +38,7 @@ func TestASnapshotThatChoosesItsSizeOrItsRegionIsAskedAsWritten(t *testing.T) {
 		{"snapshot", "--root", "@s8f3k2p9:e3"},
 		{"find", "--app", "Finder", "--role", "button"},
 	} {
-		if got := argumentsOf(t, KindRead, "", arguments...); !slices.Equal(got, arguments) {
+		if got := argumentsOf(t, KindRead, "agent-desktop", arguments...); !slices.Equal(got, arguments) {
 			t.Errorf("%v was asked as %v", arguments, got)
 		}
 	}
@@ -53,13 +53,13 @@ func TestAShallowerSnapshotKeepsWhatIsObservedAndReplacesHowMuchOfIt(t *testing.
 		{"snapshot", "--app", "Finder", "--max-depth=20", "--skeleton", "-i", "--compact"},
 		{"snapshot", "--app", "Finder"},
 	} {
-		call, _ := NewCall(KindRead, "", asked, "")
+		call, _ := NewCall(KindRead, "agent-desktop", asked, "", TheRequestersComputer)
 		want := []string{"snapshot", "--app", "Finder", "--skeleton", "-i", "--compact", "--max-depth", "2"}
 		if got := call.Shallower(2).Arguments; !slices.Equal(got, want) {
 			t.Errorf("%v became %v", asked, got)
 		}
 	}
-	page, _ := NewCall(KindRead, "agent-browser", []string{"snapshot", "-d", "9"}, "")
+	page, _ := NewCall(KindRead, "agent-browser", []string{"snapshot", "-d", "9"}, "", TheRequestersComputer)
 	if got := page.Shallower(3).Arguments; !slices.Equal(got, []string{"snapshot", "--json", "--headed", "-i", "-c", "-d", "3"}) {
 		t.Errorf("a page became %v", got)
 	}
@@ -75,7 +75,7 @@ const launchedEnvelope = `{"version":"2.6","ok":true,"command":"launch","data":{
 
 func observationsAfter(t *testing.T, program string, output string, scopeOfSnapshot func(string) Scope, arguments ...string) [][]string {
 	t.Helper()
-	act, errorValue := NewCall(KindAct, program, arguments, "")
+	act, errorValue := NewCall(KindAct, program, arguments, "", TheRequestersComputer)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -119,7 +119,7 @@ func TestTheScreenAfterAnActIsTheWindowThenTheAppItsEnvelopeOrItsOwnArgumentsNam
 			{"snapshot", "--app", "Calculator", "-i", "--compact"},
 		}},
 	} {
-		if got := observationsAfter(t, "", example.output, noSnapshotIsRemembered, example.arguments...); !sameCalls(got, example.want) {
+		if got := observationsAfter(t, "agent-desktop", example.output, noSnapshotIsRemembered, example.arguments...); !sameCalls(got, example.want) {
 			t.Errorf("%s: asked %v", name, got)
 		}
 	}
@@ -133,13 +133,13 @@ func TestTheScreenAfterARefActIsTheWindowItsSnapshotWasTakenOf(t *testing.T) {
 		return Scope{}
 	}
 	want := [][]string{{"snapshot", "--window-id", "w-99", "-i", "--compact"}, {"snapshot", "--app", "Ghostty", "-i", "--compact"}}
-	if got := observationsAfter(t, "", clickedEnvelope, remembered, "click", "@s8f3k2p9:e4"); !sameCalls(got, want) {
+	if got := observationsAfter(t, "agent-desktop", clickedEnvelope, remembered, "click", "@s8f3k2p9:e4"); !sameCalls(got, want) {
 		t.Fatalf("asked %v", got)
 	}
-	if got := observationsAfter(t, "", clickedEnvelope, remembered, "click", "@sunknown:e4"); len(got) != 0 {
+	if got := observationsAfter(t, "agent-desktop", clickedEnvelope, remembered, "click", "@sunknown:e4"); len(got) != 0 {
 		t.Fatalf("a ref from a snapshot nobody saw was observed with %v", got)
 	}
-	if got := observationsAfter(t, "", clickedEnvelope, remembered, "mouse-click", "--xy", "10,10"); len(got) != 0 {
+	if got := observationsAfter(t, "agent-desktop", clickedEnvelope, remembered, "mouse-click", "--xy", "10,10"); len(got) != 0 {
 		t.Fatalf("a point on the screen was observed with %v", got)
 	}
 }

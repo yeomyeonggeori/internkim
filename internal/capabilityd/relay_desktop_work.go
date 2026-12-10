@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yeomyeonggeori/internkim/internal/desktop"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
@@ -30,9 +30,9 @@ var (
 )
 
 type desktopWork struct {
-	RequestID    string       `json:"requestID"`
-	DesktopOwner string       `json:"desktopOwner"`
-	Work         desktop.Call `json:"work"`
+	RequestID    string           `json:"requestID"`
+	DesktopOwner string           `json:"desktopOwner"`
+	Work         commandline.Call `json:"work"`
 }
 
 type gatewayAnswer struct {

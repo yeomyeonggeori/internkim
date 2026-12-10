@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { WorkQueue, type QueuedWork } from './work-queue';
 
 function work(requestID: string, affinityKey = 'person-1', deadline = 1_000): QueuedWork {
-	return { requestID, affinityKey, work: { toolName: 'browser_open' }, deadline };
+	return { requestID, affinityKey, work: { toolName: 'browser_act' }, deadline };
 }
 
 describe('the company work queue', () => {

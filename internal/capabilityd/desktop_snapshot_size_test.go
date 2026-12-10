@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yeomyeonggeori/internkim/internal/desktop"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
-func desktopResultIn(t *testing.T, document []byte) desktopToolResult {
+func desktopResultIn(t *testing.T, document []byte) commandLinesResult {
 	t.Helper()
-	var result desktopToolResult
+	var result commandLinesResult
 	if errorValue := json.Unmarshal(document, &result); errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -35,10 +35,10 @@ func depthAsked(posted postedDesktopWork) string {
 func TestASnapshotLongerThanOneAnswerCarriesComesBackShallowerWithWhatNarrowsIt(t *testing.T) {
 	lengthAtDepth := map[string]int{"30": 40000, "3": 20000, "2": 900}
 	service, relay := serviceWithARelay(t, func(posted postedDesktopWork) (int, string) {
-		return answeredByTheDesktop(desktop.Answer{Output: snapshotOf(lengthAtDepth[depthAsked(posted)])})(posted)
+		return answeredByTheDesktop(commandline.Answer{Output: snapshotOf(lengthAtDepth[depthAsked(posted)])})(posted)
 	})
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["snapshot","--app","Slack","--max-depth","30"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["snapshot","--app","Slack","--max-depth","30"]]}`))
 
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
@@ -48,10 +48,10 @@ func TestASnapshotLongerThanOneAnswerCarriesComesBackShallowerWithWhatNarrowsIt(
 	}
 	result := desktopResultIn(t, response.Result)
 	note, isNoted := strings.CutPrefix(response.Content, snapshotOf(900)+"\n\n")
-	if !isNoted || result.Output != response.Content || desktop.IsTooLong(response.Content) {
+	if !isNoted || result.Output != response.Content || commandline.IsTooLong(response.Content) {
 		t.Fatalf("the model reads %d characters", len(response.Content))
 	}
-	for _, stated := range []string{"is 40", "one answer carries " + strconv.Itoa(desktop.LongestObservation), "stops 2 levels down", `["snapshot", "--root", ref_id]`, `["find", "--role", role`} {
+	for _, stated := range []string{"is 40", "one answer carries " + strconv.Itoa(commandline.LongestObservation), "stops 2 levels down", `["snapshot", "--root", ref_id]`, `["find", "--role", role`} {
 		if !strings.Contains(note, stated) {
 			t.Errorf("the note does not say %q: %s", stated, note)
 		}
@@ -63,14 +63,14 @@ func TestASnapshotLongerThanOneAnswerCarriesComesBackShallowerWithWhatNarrowsIt(
 }
 
 func TestASnapshotTooLongAtEveryDepthFailsWithItsSizeAndWhatNarrowsIt(t *testing.T) {
-	service, relay := serviceWithARelay(t, answeredByTheDesktop(desktop.Answer{Output: snapshotOf(40000)}))
+	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: snapshotOf(40000)}))
 
-	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"arguments":["snapshot","--app","Slack"]}`))
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["snapshot","--app","Slack"]]}`))
 
-	if errorValue != nil || !response.IsError || len(relay.posted) != 1+len(desktop.ShallowerDepths) {
+	if errorValue != nil || !response.IsError || len(relay.posted) != 1+len(commandline.ShallowerDepths) {
 		t.Fatalf("answered %+v, %v after %d calls", response, errorValue, len(relay.posted))
 	}
-	if desktop.IsTooLong(response.Content) || !strings.HasPrefix(response.Content, "snapshot_too_long: ") || !strings.Contains(response.Content, `["find", "--role", role`) {
+	if commandline.IsTooLong(response.Content) || !strings.HasPrefix(response.Content, "snapshot_too_long: ") || !strings.Contains(response.Content, `["find", "--role", role`) {
 		t.Fatalf("the model reads %q", response.Content)
 	}
 }

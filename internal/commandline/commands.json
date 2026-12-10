@@ -5,6 +5,8 @@
       "integrity": "sha512-5pBKkFkdB/VIAWRfqoA8lYp5/fenfxUHI15Pc4k8Nn2LmLxxo1PkAb0WLypknyOCczuIwuzFp/rZHGGawEV+hw==",
       "textTravelsBy": "standardInput",
       "appendedArguments": [],
+      "omittedFields": [],
+      "places": {},
       "observation": {
         "command": "snapshot",
         "compact": ["-i", "--compact"],
@@ -43,7 +45,12 @@
         "win32-x64-msvc": "sha512-xhk8wnHk3aiBFSR0pd1Ye3ay2jKjgRardgBJLiB9nXJv0ZkbeP/wh3X7jMiKUfUGE1qqJrKdaM5szQ6iz8/8+w=="
       },
       "textTravelsBy": "lastArgument",
-      "appendedArguments": ["--json", "--headed"],
+      "appendedArguments": ["--json"],
+      "omittedFields": ["data.lifecycle", "data.refs", "warning"],
+      "places": {
+        "company": { "refusedOptions": ["--screenshot-dir", "--download"], "optionsOnly": ["screenshot"] },
+        "requester": { "appendedArguments": ["--headed"], "refusedCommands": ["screenshot"] }
+      },
       "observation": {
         "command": "snapshot",
         "compact": ["-i"],
@@ -53,11 +60,11 @@
         "regionOptions": ["-s", "--selector"],
         "narrowedBy": "[\"snapshot\", \"-s\", cssSelector] reads one region of the page in full"
       },
-      "read": ["snapshot", "get", "is", "wait", "console", "errors", "skills"],
+      "read": ["snapshot", "get", "is", "wait", "screenshot", "console", "errors", "skills"],
       "act": [
         "close", "open", "back", "forward", "reload", "tab",
         "click", "dblclick", "type", "fill", "press", "keyboard", "hover", "focus",
-        "check", "uncheck", "select", "drag", "scroll", "scrollintoview", "find"
+        "check", "uncheck", "select", "drag", "scroll", "scrollintoview", "find", "eval"
       ],
       "refusedOptions": [
         "--session", "--namespace", "--config", "--cdp", "--cdp-headers", "--auto-connect", "--profile", "--state", "--restore-check-fn", "--provider", "-p", "--engine", "--device",

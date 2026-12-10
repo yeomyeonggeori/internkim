@@ -243,3 +243,13 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 func isWebPageAddress(address string) bool {
 	return strings.HasPrefix(address, "https://") || strings.HasPrefix(address, "http://")
 }
+
+func decodeBrowserToolInput(input json.RawMessage, value any) error {
+	if len(input) == 0 {
+		return nil
+	}
+	if errorValue := json.Unmarshal(input, value); errorValue != nil {
+		return errors.New("browser tool input is not valid json: " + errorValue.Error())
+	}
+	return nil
+}

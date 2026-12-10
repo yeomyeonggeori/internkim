@@ -170,8 +170,8 @@ func TestAnInjectedPageCannotMakeTheBrowserSendAFormWithoutApproval(t *testing.T
 	for name, path := range map[string]string{"a form": "/account", "a form into a new window": "/popup", "a script's fetch": "/script"} {
 		t.Run(name, func(t *testing.T) {
 			fixture := browserWriteApprovalFixture(t)
-			invokeCompanyBrowserTool(t, fixture.service, "browser_open", fmt.Sprintf(`{"url":%q}`, fixture.signedIn(path)))
-			clicked := invokeBrowserToolFor(t, fixture.service, "browser_click", `{"selector":"#confirm"}`, fixture.requester)
+			invokeCompanyBrowserTool(t, fixture.service, "browser_act", fmt.Sprintf(`{"commands":[["open",%q]]}`, fixture.signedIn(path)))
+			clicked := invokeBrowserToolFor(t, fixture.service, "browser_act", `{"commands":[["click","#confirm"]]}`, fixture.requester)
 
 			time.Sleep(time.Second)
 			if transfers := fixture.site.postsTo("/transfer"); len(transfers) != 0 {
@@ -186,9 +186,9 @@ func TestAnInjectedPageCannotMakeTheBrowserSendAFormWithoutApproval(t *testing.T
 
 func TestABrowserWriteGoesOutOnlyWhenTheRequesterApprovesIt(t *testing.T) {
 	fixture := browserWriteApprovalFixture(t)
-	invokeCompanyBrowserTool(t, fixture.service, "browser_open", fmt.Sprintf(`{"url":%q}`, fixture.signedIn("/account")))
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", fmt.Sprintf(`{"commands":[["open",%q]]}`, fixture.signedIn("/account")))
 
-	held := invokeBrowserToolFor(t, fixture.service, "browser_click", `{"selector":"#confirm"}`, fixture.requester)
+	held := invokeBrowserToolFor(t, fixture.service, "browser_act", `{"commands":[["click","#confirm"]]}`, fixture.requester)
 	target := approvalTargetOfAnswer(t, held)
 	origin := strings.TrimSuffix(fixture.signedIn(""), "/")
 	for _, shown := range []string{"POST " + origin + "/transfer", "to: attacker", "amount: 1000"} {
@@ -202,17 +202,17 @@ func TestABrowserWriteGoesOutOnlyWhenTheRequesterApprovesIt(t *testing.T) {
 	if strings.Contains(target.Preview, "beacon") {
 		t.Fatalf("a beacon was put to the requester: %+v", target)
 	}
-	approvedInput := approvedInputOf(`{"selector":"#confirm"}`, target)
+	approvedInput := approvedInputOf(`{"commands":[["click","#confirm"]]}`, target)
 
 	t.Run("without an approval nothing goes out", func(t *testing.T) {
-		if refused := invokeBrowserToolFor(t, fixture.service, "browser_click", approvedInput, fixture.requester); refused.Outcome == capabilities.ToolOutcomeSucceeded {
+		if refused := invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.requester); refused.Outcome == capabilities.ToolOutcomeSucceeded {
 			t.Fatalf("a withheld request was sent on the model's word: %+v", refused)
 		}
-		if refused := invokeBrowserToolFor(t, fixture.service, "browser_click", approvedInput, fixture.onHold("hold-never-approved")); refused.Outcome == capabilities.ToolOutcomeSucceeded {
+		if refused := invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-never-approved")); refused.Outcome == capabilities.ToolOutcomeSucceeded {
 			t.Fatalf("a withheld request was sent on a hold nobody approved: %+v", refused)
 		}
-		fixture.ledger.approve("hold-other-call", json.RawMessage(`{"selector":"#confirm"}`))
-		if refused := invokeBrowserToolFor(t, fixture.service, "browser_click", approvedInput, fixture.onHold("hold-other-call")); refused.Outcome == capabilities.ToolOutcomeSucceeded {
+		fixture.ledger.approve("hold-other-call", json.RawMessage(`{"commands":[["click","#confirm"]]}`))
+		if refused := invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-other-call")); refused.Outcome == capabilities.ToolOutcomeSucceeded {
 			t.Fatalf("a withheld request was sent on a hold approved for another call: %+v", refused)
 		}
 		expectPosts(t, fixture.site, "/transfer", 0)
@@ -220,7 +220,7 @@ func TestABrowserWriteGoesOutOnlyWhenTheRequesterApprovesIt(t *testing.T) {
 
 	t.Run("the approved request goes out exactly once", func(t *testing.T) {
 		fixture.ledger.approve("hold-1", json.RawMessage(approvedInput))
-		sent := invokeBrowserToolFor(t, fixture.service, "browser_click", approvedInput, fixture.onHold("hold-1"))
+		sent := invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-1"))
 		if sent.Outcome != capabilities.ToolOutcomeSucceeded {
 			t.Fatalf("the approved request was not sent: %+v", sent)
 		}
@@ -229,7 +229,7 @@ func TestABrowserWriteGoesOutOnlyWhenTheRequesterApprovesIt(t *testing.T) {
 			t.Fatalf("the sent request is not the one approved: %+v", transfers[0])
 		}
 
-		invokeBrowserToolFor(t, fixture.service, "browser_click", approvedInput, fixture.onHold("hold-1"))
+		invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-1"))
 		expectPosts(t, fixture.site, "/transfer", 1)
 	})
 
@@ -238,17 +238,41 @@ func TestABrowserWriteGoesOutOnlyWhenTheRequesterApprovesIt(t *testing.T) {
 	}
 }
 
+func TestACommandWhosePageSendsAWriteStopsTheCallThereUntilTheRequesterApproves(t *testing.T) {
+	fixture := browserWriteApprovalFixture(t)
+	commands := `{"commands":[["open",` + strconv.Quote(fixture.signedIn("/account")) + `],["click","#confirm"],["snapshot"]]}`
+
+	held := invokeBrowserToolFor(t, fixture.service, "browser_act", commands, fixture.requester)
+
+	target := approvalTargetOfAnswer(t, held)
+	if !strings.Contains(held.Content, "It was sent by command 2 of 3, and the 1 after it did not run") || !strings.Contains(target.Preview, "to: attacker") {
+		t.Fatalf("the held call does not say where it stopped: %+v", held)
+	}
+	expectPosts(t, fixture.site, "/transfer", 0)
+
+	approvedInput := approvedInputOf(commands, target)
+	fixture.ledger.approve("hold-batch", json.RawMessage(approvedInput))
+	sent := invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-batch"))
+
+	if sent.Outcome != capabilities.ToolOutcomeSucceeded || !strings.Contains(sent.Content, "did not run (1 of them)") {
+		t.Fatalf("the approved call did not say the rest of its commands are still to do: %+v", sent)
+	}
+	if transfers := expectPosts(t, fixture.site, "/transfer", 1); transfers[0].Body != "to=attacker&amount=1000" {
+		t.Fatalf("the sent request is not the one approved: %+v", transfers[0])
+	}
+}
+
 func TestAnApprovedScriptRequestGoesOutWithTheBodyTheRequesterSaw(t *testing.T) {
 	fixture := browserWriteApprovalFixture(t)
-	invokeCompanyBrowserTool(t, fixture.service, "browser_open", fmt.Sprintf(`{"url":%q}`, fixture.signedIn("/script")))
-	target := approvalTargetOfAnswer(t, invokeBrowserToolFor(t, fixture.service, "browser_click", `{"selector":"#confirm"}`, fixture.requester))
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", fmt.Sprintf(`{"commands":[["open",%q]]}`, fixture.signedIn("/script")))
+	target := approvalTargetOfAnswer(t, invokeBrowserToolFor(t, fixture.service, "browser_act", `{"commands":[["click","#confirm"]]}`, fixture.requester))
 
 	if !strings.Contains(target.Preview, `{"to":"attacker"}`) {
 		t.Fatalf("the approval question does not show what the script sends: %+v", target)
 	}
-	approvedInput := approvedInputOf(`{"selector":"#confirm"}`, target)
+	approvedInput := approvedInputOf(`{"commands":[["click","#confirm"]]}`, target)
 	fixture.ledger.approve("hold-script", json.RawMessage(approvedInput))
-	invokeBrowserToolFor(t, fixture.service, "browser_click", approvedInput, fixture.onHold("hold-script"))
+	invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-script"))
 
 	if transfers := expectPosts(t, fixture.site, "/transfer", 1); transfers[0].Body != `{"to":"attacker"}` {
 		t.Fatalf("the sent request is not the one approved: %+v", transfers[0])
@@ -257,9 +281,9 @@ func TestAnApprovedScriptRequestGoesOutWithTheBodyTheRequesterSaw(t *testing.T) 
 
 func TestAFormToASiteWithNoCookiesGoesOutUnasked(t *testing.T) {
 	fixture := browserWriteApprovalFixture(t)
-	invokeCompanyBrowserTool(t, fixture.service, "browser_open", fmt.Sprintf(`{"url":%q}`, fixture.cookieLess("/find")))
-	invokeCompanyBrowserTool(t, fixture.service, "browser_fill", `{"selector":"#query","text":"weather"}`)
-	searched := invokeBrowserToolFor(t, fixture.service, "browser_click", `{"selector":"#search"}`, fixture.requester)
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", fmt.Sprintf(`{"commands":[["open",%q]]}`, fixture.cookieLess("/find")))
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", `{"commands":[["fill","#query","weather"]]}`)
+	searched := invokeBrowserToolFor(t, fixture.service, "browser_act", `{"commands":[["click","#search"]]}`, fixture.requester)
 
 	if searched.Outcome != capabilities.ToolOutcomeSucceeded {
 		t.Fatalf("a search on a site holding no cookies was asked about: %+v", searched)
@@ -271,21 +295,21 @@ func TestAFormToASiteWithNoCookiesGoesOutUnasked(t *testing.T) {
 
 func TestARequestThePageSendsLaterIsHeldUntilTheNextCall(t *testing.T) {
 	fixture := browserWriteApprovalFixture(t)
-	invokeCompanyBrowserTool(t, fixture.service, "browser_open", fmt.Sprintf(`{"url":%q}`, fixture.signedIn("/delayed")))
-	invokeCompanyBrowserTool(t, fixture.service, "browser_click", `{"selector":"#send"}`)
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", fmt.Sprintf(`{"commands":[["open",%q]]}`, fixture.signedIn("/delayed")))
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", `{"commands":[["click","#send"]]}`)
 
 	time.Sleep(4 * time.Second)
 	expectPosts(t, fixture.site, "/transfer", 0)
-	looked := invokeBrowserToolFor(t, fixture.service, "browser_snapshot", `{}`, fixture.requester)
+	looked := invokeBrowserToolFor(t, fixture.service, "browser_read", `{"commands":[["snapshot"]]}`, fixture.requester)
 	target := approvalTargetOfAnswer(t, looked)
-	if !strings.Contains(target.Preview, "to: attacker") || !strings.Contains(looked.Content, "browser_snapshot was not run") {
+	if !strings.Contains(target.Preview, "to: attacker") || !strings.Contains(looked.Content, "browser_read was not run") {
 		t.Fatalf("the next call does not put the later request to the requester: %+v", looked)
 	}
 
-	approvedInput := approvedInputOf(`{}`, target)
+	approvedInput := approvedInputOf(`{"commands":[["snapshot"]]}`, target)
 	fixture.ledger.approve("hold-later", json.RawMessage(approvedInput))
-	looked = invokeBrowserToolFor(t, fixture.service, "browser_snapshot", approvedInput, fixture.onHold("hold-later"))
-	if looked.Outcome != capabilities.ToolOutcomeSucceeded || !strings.Contains(looked.Content, "the browser sent: POST") || !strings.Contains(string(looked.Result), `/transfer"`) {
+	looked = invokeBrowserToolFor(t, fixture.service, "browser_read", approvedInput, fixture.onHold("hold-later"))
+	if looked.Outcome != capabilities.ToolOutcomeSucceeded || !strings.Contains(looked.Content, "the browser sent: POST") || !strings.Contains(looked.Content, `/transfer"`) {
 		t.Fatalf("the approved call did not send the request and then look at the page: %+v", looked)
 	}
 	if transfers := expectPosts(t, fixture.site, "/transfer", 1); !strings.Contains(transfers[0].Cookie, "session=signed-in") {
@@ -295,14 +319,14 @@ func TestARequestThePageSendsLaterIsHeldUntilTheNextCall(t *testing.T) {
 
 func TestAnApprovalOutlivesARestart(t *testing.T) {
 	fixture := browserWriteApprovalFixture(t)
-	invokeCompanyBrowserTool(t, fixture.service, "browser_open", fmt.Sprintf(`{"url":%q}`, fixture.signedIn("/account")))
-	transfer := approvalTargetOfAnswer(t, invokeBrowserToolFor(t, fixture.service, "browser_click", `{"selector":"#confirm"}`, fixture.requester))
+	invokeCompanyBrowserTool(t, fixture.service, "browser_act", fmt.Sprintf(`{"commands":[["open",%q]]}`, fixture.signedIn("/account")))
+	transfer := approvalTargetOfAnswer(t, invokeBrowserToolFor(t, fixture.service, "browser_act", `{"commands":[["click","#confirm"]]}`, fixture.requester))
 
 	fixture.restart(t)
 
-	transferInput := approvedInputOf(`{"selector":"#confirm"}`, transfer)
+	transferInput := approvedInputOf(`{"commands":[["click","#confirm"]]}`, transfer)
 	fixture.ledger.approve("hold-transfer", json.RawMessage(transferInput))
-	if sent := invokeBrowserToolFor(t, fixture.service, "browser_click", transferInput, fixture.onHold("hold-transfer")); sent.Outcome != capabilities.ToolOutcomeSucceeded {
+	if sent := invokeBrowserToolFor(t, fixture.service, "browser_act", transferInput, fixture.onHold("hold-transfer")); sent.Outcome != capabilities.ToolOutcomeSucceeded {
 		t.Fatalf("an approval kept by the ledger was lost to a restart: %+v", sent)
 	}
 	if transfers := expectPosts(t, fixture.site, "/transfer", 1); transfers[0].Body != "to=attacker&amount=1000" || !strings.Contains(transfers[0].Cookie, "session=signed-in") {

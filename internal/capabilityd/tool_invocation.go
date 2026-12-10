@@ -25,14 +25,8 @@ type capabilityToolRoute struct {
 }
 
 var capabilityToolRoutes = []capabilityToolRoute{
-	{ToolName: "browser_screenshot", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_open", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_snapshot", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_click", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_fill", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_select", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_press", Handler: Service.invokeDeviceBrowserTool},
-	{ToolName: "browser_wait", Handler: Service.invokeDeviceBrowserTool},
+	{ToolName: browserReadToolName, Handler: Service.invokeDeviceBrowserTool},
+	{ToolName: browserActToolName, Handler: Service.invokeDeviceBrowserTool},
 	{ToolName: browserHandoffToolName, Handler: Service.invokeBrowserHandoffTool},
 	{ToolName: desktopReadToolName, Handler: Service.invokeDesktopTool},
 	{ToolName: desktopActToolName, Handler: Service.invokeDesktopTool},

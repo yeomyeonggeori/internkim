@@ -21,6 +21,8 @@ const deviceBrowserStopTimeout = 5 * time.Second
 const deviceBrowserPollInterval = 100 * time.Millisecond
 const deviceBrowserDiagnosticBytes = 4096
 
+var deviceBrowserHTTPClient = &http.Client{Timeout: 5 * time.Second}
+
 type deviceBrowserProcess struct {
 	command   *exec.Cmd
 	exited    chan struct{}

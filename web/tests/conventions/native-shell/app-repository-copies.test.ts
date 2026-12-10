@@ -5,7 +5,7 @@ const repositoryRoot = new URL('../../../../', import.meta.url);
 const appRepository = new URL('.dependency/internkim-app/', repositoryRoot);
 
 const copies = [
-	{ original: 'internal/desktop/commands.json', copy: 'internal/desktop/commands.json' },
+	{ original: 'internal/commandline/commands.json', copy: 'internal/desktop/commands.json' },
 	{ original: 'assets/internkim.square.png', copy: 'assets/internkim.square.png' },
 	{ original: 'web/tests/fixtures/attendance-today-cases.json', copy: 'tests/fixtures/attendance-today-cases.json' }
 ];

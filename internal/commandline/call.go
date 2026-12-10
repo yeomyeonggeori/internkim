@@ -1,4 +1,4 @@
-package desktop
+package commandline
 
 import (
 	"encoding/json"
@@ -15,10 +15,19 @@ const (
 	KindAct  Kind = "act"
 )
 
+type Place string
+
+const (
+	TheCompanyComputer    Place = "company"
+	TheRequestersComputer Place = "requester"
+)
+
 type Call struct {
 	Program   string   `json:"program"`
 	Arguments []string `json:"arguments"`
 	Text      string   `json:"text,omitempty"`
+	Place     Place    `json:"-"`
+	Line      []string `json:"-"`
 }
 
 type Answer struct {
@@ -33,25 +42,25 @@ func (call Call) UsageHeading() string {
 
 const textFromStandardInput = "--stdin"
 
-func NewCall(kind Kind, programName string, arguments []string, text string) (Call, error) {
-	if programName == "" {
-		programName = DefaultProgram
-	}
+var ErrChangesWhatItRunsOn = errors.New("changes what it runs on")
+
+func NewCall(kind Kind, programName string, arguments []string, text string, place Place) (Call, error) {
 	program, isKnown := Programs[programName]
 	if !isKnown {
 		return Call{}, fmt.Errorf("%q is not a program this tool runs; program is one of: %s", programName, strings.Join(ProgramNames(), ", "))
 	}
 	if len(arguments) == 0 {
-		return Call{}, errors.New("arguments is empty; the first argument is the command, for example [\"snapshot\", \"--app\", \"Finder\", \"-i\"]")
+		return Call{}, errors.New("a command line is empty; its first word is the command, for example [\"snapshot\"]")
 	}
 	command := arguments[0]
 	if !program.isOfKind(kind, command) {
-		return Call{}, errors.New(program.wrongCommandMessage(programName, kind, command))
+		return Call{}, program.wrongCommand(programName, kind, command)
 	}
-	if refused, isRefused := program.refusedIn(arguments); isRefused {
-		return Call{}, fmt.Errorf("%s is never run with %q here", programName, refused)
+	if errorValue := program.refusalOn(place, programName, arguments); errorValue != nil {
+		return Call{}, errorValue
 	}
-	call := Call{Program: programName, Arguments: slices.Concat(program.Observation.sized(arguments), program.AppendedArguments)}
+	sized := program.Observation.sized(arguments)
+	call := Call{Program: programName, Arguments: slices.Concat(sized, program.appendedArgumentsOn(place)), Place: place, Line: slices.Clone(sized)}
 	if text == "" {
 		return call, nil
 	}
@@ -68,11 +77,11 @@ func (program Program) isOfKind(kind Kind, command string) bool {
 	return slices.Contains(program.commandsOf(kind), command)
 }
 
-func (program Program) wrongCommandMessage(programName string, kind Kind, command string) string {
+func (program Program) wrongCommand(programName string, kind Kind, command string) error {
 	if kind == KindRead && program.Acts(command) {
-		return fmt.Sprintf("%s %q changes the desktop; call desktop_act with the same program and arguments", programName, command)
+		return fmt.Errorf("%s %q %w", programName, command, ErrChangesWhatItRunsOn)
 	}
-	return fmt.Sprintf("%q is not a %s command this tool runs; the first argument is one of: %s", command, programName, strings.Join(program.commandsOf(kind), ", "))
+	return fmt.Errorf("%q is not a %s command this tool runs; the first word is one of: %s", command, programName, strings.Join(program.commandsOf(kind), ", "))
 }
 
 func (program Program) commandsOf(kind Kind) []string {
@@ -91,6 +100,7 @@ type Envelope struct {
 type EnvelopeData struct {
 	SnapshotID  string `json:"snapshot_id"`
 	Application string `json:"app"`
+	Path        string `json:"path"`
 	Window      struct {
 		ID string `json:"id"`
 	} `json:"window"`

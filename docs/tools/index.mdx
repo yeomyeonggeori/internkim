@@ -156,20 +156,33 @@ A web page on that computer is the work of
 `program` names it. It opens a browser window of its own, signed in to nothing,
 beside whatever browser the person already has open.
 
-`desktop_read` runs only commands that change nothing, and `desktop_act` runs
-those and the ones that do. For each program the two lists, the options never passed, and the
-pinned release with its hash are kept in
-[`internal/desktop/commands.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/desktop/commands.json),
-which the company's computer and the desktop app both read.
+## Command lines [#command-lines]
+
+The browser and desktop tools take the same input: `commands`, up to twenty
+command lines of agent-browser or agent-desktop, run in order in one call. A
+call stops at the first command that fails, says which and why, and runs none
+after it. `browser_read` and `desktop_read` run only commands that change
+nothing; `browser_act` and `desktop_act` run those and the ones that do. For
+each program the two lists, the options never passed, what each place refuses,
+and the pinned release with its hash are kept in
+[`internal/commandline/commands.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/commandline/commands.json),
+which the company's computer and the desktop app both read. Every line is
+checked before the first one runs.
+
+On the company's computer agent-browser runs as the service, so a word that
+names a file it would write is refused there. A screenshot takes only its
+options and comes back as an attachment. On the requester's computer a page's
+screenshot is refused, because its picture would stay there; agent-desktop's
+screenshot of that screen comes back attached.
 
 A `snapshot` that chooses no size is asked for in its interactive, compact
 form. One too long for a single answer is asked for again a few levels deep and
 comes back with the commands that read one region of it in full.
 
-After an act the program reports as delivered, the company's computer asks for
-a snapshot of the window or page that act left and returns it with the act's
-own answer. When that snapshot cannot be read, the act's answer still comes
-back and says why the screen is missing.
+When the last command that ran acted and the program reports it delivered, the
+company's computer reads the window or page that act left and returns it with
+the call's own answers. When that screen cannot be read, the answers still come
+back and say why the screen is missing.
 
 ## How tools are named [#naming]
 
