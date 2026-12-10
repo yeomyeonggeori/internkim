@@ -87,7 +87,8 @@ def read_through_ocr(request, source_path, max_pages):
     page_limit = page_count if max_pages <= 0 else min(page_count, max_pages)
     client = build_openai_client(request)
     model = request.get("openRouterModel")
-    pages = [read_page_markdown(client, model, render_page_image(document, index)) for index in range(page_limit)]
+    offered_models = request.get("openRouterModels") or []
+    pages = [read_page_markdown(client, model, offered_models, render_page_image(document, index)) for index in range(page_limit)]
     warnings = []
     if page_limit < page_count:
         warnings.append("OCR covered the first {} of {} pages".format(page_limit, page_count))
@@ -107,9 +108,10 @@ def render_page_image(document, index):
     document[index].render(scale=2).to_pil().save(buffer, format="PNG")
     return buffer.getvalue()
 
-def read_page_markdown(client, model, page_image):
+def read_page_markdown(client, model, offered_models, page_image):
     completion = client.chat.completions.create(
         model=model,
+        extra_body={"models": offered_models} if offered_models else None,
         messages=[{
             "role": "user",
             "content": [

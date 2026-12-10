@@ -94,6 +94,33 @@ func TestWhatWeWriteCarriesTheFieldsBlueclawReads(t *testing.T) {
 	}
 }
 
+func TestEveryRungFieldWeWriteIsOneBlueclawReads(t *testing.T) {
+	written, errorValue := json.Marshal(LanguageModelDocument("http://127.0.0.1:11434/v1", "/run/example-key"))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	var ours struct {
+		Tiers map[string][]map[string]json.RawMessage `json:"tiers"`
+	}
+	if errorValue := json.Unmarshal(written, &ours); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	var theirRungs map[string][]map[string]json.RawMessage
+	if errorValue := json.Unmarshal(blueclawExampleLadder(t)["tiers"], &theirRungs); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	theirRung := theirRungs["low"][0]
+	for _, field := range slices.Sorted(maps.Keys(ours.Tiers["low"][0])) {
+		if keySourceFields[field] && writesAKeySource(theirRung) {
+			continue
+		}
+		if _, isRead := theirRung[field]; !isRead {
+			t.Fatalf("we write a rung's %q and blueclaw's example never spells it, so blueclaw may drop it unread", field)
+		}
+	}
+}
+
 var keySourceFields = map[string]bool{"apiKeyPath": true, "apiKeyEnvironment": true}
 
 func writesAKeySource(rung map[string]json.RawMessage) bool {

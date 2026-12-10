@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 )
 
 //go:embed file_read_helper.py
@@ -54,6 +55,7 @@ type fileReadHelperRequest struct {
 	OpenRouterAPIKey  string            `json:"openRouterAPIKey,omitempty"`
 	OpenRouterBaseURL string            `json:"openRouterBaseURL,omitempty"`
 	OpenRouterModel   string            `json:"openRouterModel,omitempty"`
+	OpenRouterModels  []string          `json:"openRouterModels,omitempty"`
 	OpenRouterHeaders map[string]string `json:"openRouterHeaders,omitempty"`
 }
 
@@ -396,6 +398,7 @@ func (service Service) documentOCRAttempt(hostPath string, maxPages int, request
 			OpenRouterAPIKey:  apiKey,
 			OpenRouterBaseURL: openRouterClientBaseURL(configuration.OpenRouterBaseURL),
 			OpenRouterModel:   configuration.OpenRouterModel,
+			OpenRouterModels:  llmbackend.OfferedModels(configuration.OpenRouterModel),
 			OpenRouterHeaders: service.requesterHeadersToTheGateway(requesterEmail),
 		},
 	}, true

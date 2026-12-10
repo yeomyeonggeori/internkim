@@ -17,6 +17,7 @@ const servingWatchInterval = 250 * time.Millisecond
 
 type openAIStreamChunk struct {
 	Provider string `json:"provider"`
+	Model    string `json:"model"`
 	Choices  []struct {
 		Delta struct {
 			Role      string `json:"role"`
@@ -196,6 +197,7 @@ func (completion *streamedCompletion) absorb(payload string, progress *streamPro
 	if chunk.Provider != "" {
 		completion.response.Provider = chunk.Provider
 	}
+	completion.response.Model = firstNonEmpty(chunk.Model, completion.response.Model)
 	if chunk.Usage != nil {
 		completion.response.Usage = *chunk.Usage
 	}

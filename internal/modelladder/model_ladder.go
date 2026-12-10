@@ -3,13 +3,14 @@ package modelladder
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 )
 
 const (
 	Endpoint = "https://openrouter.ai/api/v1"
 
-	PrimaryModel      = "meta/muse-ember"
+	PrimaryModel      = "meta/muse-ember-1.1"
 	EmbeddingModel    = "google/embeddinggemma-2"
 	ImageModel        = "google/gemini-3.1-flash-lite-image"
 	DecisionModel     = "~typesafe/jev-latest"
@@ -19,10 +20,17 @@ const (
 )
 
 var DegradedModels = []string{
-	"z-ai/glm-5.3-flash",
-	"google/gemini-3.1-flash-lite",
-	"z-ai/glm-5.2",
+	"meta/muse-ember-1.1:free",
+	"meta/muse-ember",
+	"~z-ai/glm-flash-latest",
+	"~google/gemini-hydrogen-latest",
 }
+
+// OpenRouter answers with the first model in a request's models list that it
+// can serve, and refuses a list longer than three: "'models' array must have 3
+// items or fewer."
+// https://openrouter.ai/docs/features/model-routing
+const ModelsPerRequest = 3
 
 var Tiers = []string{"xlow", "low", "medium", "high", "xhigh", "max"}
 
@@ -47,13 +55,14 @@ func ReasoningEffort(tier string) string {
 }
 
 type Rung struct {
-	Endpoint             string `json:"endpoint,omitempty"`
-	Model                string `json:"model"`
-	Dimensions           int    `json:"dimensions,omitempty"`
-	APIKeyPath           string `json:"apiKeyPath,omitempty"`
-	ProviderSort         string `json:"providerSort,omitempty"`
-	ReasoningEffort      string `json:"reasoningEffort,omitempty"`
-	RequesterEmailHeader string `json:"requesterEmailHeader,omitempty"`
+	Endpoint             string   `json:"endpoint,omitempty"`
+	Model                string   `json:"model"`
+	FallbackModels       []string `json:"fallbackModels,omitempty"`
+	Dimensions           int      `json:"dimensions,omitempty"`
+	APIKeyPath           string   `json:"apiKeyPath,omitempty"`
+	ProviderSort         string   `json:"providerSort,omitempty"`
+	ReasoningEffort      string   `json:"reasoningEffort,omitempty"`
+	RequesterEmailHeader string   `json:"requesterEmailHeader,omitempty"`
 }
 
 type Document struct {
@@ -94,12 +103,24 @@ func ModelNames() []string {
 	return append([]string{PrimaryModel}, DegradedModels...)
 }
 
+// FallbackModels are the models after modelName on the ladder that one
+// request for it can offer.
+func FallbackModels(modelName string) []string {
+	ladder := ModelNames()
+	position := slices.Index(ladder, modelName)
+	if position < 0 {
+		return nil
+	}
+	return slices.Clone(ladder[position+1 : min(position+ModelsPerRequest, len(ladder))])
+}
+
 func rungsForOneTier(tier string, endpointURL string, apiKeyPath string) []Rung {
 	rungs := []Rung{}
 	for _, modelName := range ModelNames() {
 		rungs = append(rungs, Rung{
 			Endpoint:        endpointURL,
 			Model:           modelName,
+			FallbackModels:  FallbackModels(modelName),
 			APIKeyPath:      apiKeyPath,
 			ProviderSort:    ProviderSort,
 			ReasoningEffort: ReasoningEffort(tier),

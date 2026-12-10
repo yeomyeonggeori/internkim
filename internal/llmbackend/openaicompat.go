@@ -20,6 +20,7 @@ type openAICompatClient struct {
 
 type openAIRequest struct {
 	Model                string                 `json:"model"`
+	Models               []string               `json:"models,omitempty"`
 	Messages             []openAIMessage        `json:"messages"`
 	Stream               bool                   `json:"stream"`
 	ResponseFormat       *openAIJSONSchema      `json:"response_format,omitempty"`
@@ -100,6 +101,7 @@ type openAIChoice struct {
 
 type openAIResponseWithUsage struct {
 	Provider string         `json:"provider"`
+	Model    string         `json:"model"`
 	Choices  []openAIChoice `json:"choices"`
 	Usage    openAIUsage    `json:"usage"`
 }
@@ -440,7 +442,7 @@ func chatResponseFromOpenAI(providerName string, modelName string, response open
 		FinishReason:     choice.FinishReason,
 		Provider:         providerName,
 		UpstreamProvider: response.Provider,
-		Model:            modelName,
+		Model:            firstNonEmpty(response.Model, modelName),
 		Message: ChatResponseMessage{
 			Role:      role,
 			Content:   choice.Message.Content,
