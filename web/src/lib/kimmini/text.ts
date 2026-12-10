@@ -4,11 +4,12 @@ export const kimMiniText = {
 		description: '김인턴이 설치된 채로 도착하는 작은 컴퓨터. 전원과 인터넷만 연결하면 회사의 AI 동료가 일을 시작합니다.',
 		hero: {
 			badge: '사전구매 진행 중',
+			name: '김미니',
 			headline: '김인턴이 설치된 채로 도착하는 작은 컴퓨터',
 			lead: '전원과 인터넷만 연결하면 회사의 AI 동료가 일을 시작합니다. 따로 빌릴 서버가 없습니다.',
 			preorder: '사전구매하기',
 			docs: '문서 읽기',
-			facts: ['김인턴 설치 완료', '서버 임대 없음', '암호화된 복구본'],
+			fromPrice: '$399부터',
 			pictureAlt: '김미니 세 대'
 		},
 		setup: {
@@ -31,41 +32,28 @@ export const kimMiniText = {
 			]
 		},
 		models: {
-			title: '모델을 고르세요',
-			priceTerms: 'USD · 한 번 결제',
+			title: '어떤 김미니가 맞을까요?',
 			fourGigabytes: {
 				name: 'Kim mini 4GB',
 				badge: '',
-				tagline: '김인턴을 처음 들이는 팀을 위한 기본 모델.',
+				tagline: '김인턴을 처음 들이는 팀을 위한 기본 모델',
 				price: '$399',
-				specs: [
-					{ label: '메모리', value: '4GB' },
-					{ label: '기반', value: 'Raspberry Pi' },
-					{ label: '소프트웨어', value: '김인턴 설치 완료' },
-					{ label: '연결', value: 'Wi-Fi, 8자리 코드로 등록' }
-				],
 				preorder: '4GB 사전구매'
 			},
 			sixteenGigabytes: {
 				name: 'Kim mini 16GB',
 				badge: '여유 있는 메모리',
-				tagline: '여러 사람이 동시에 일을 맡기는 회사를 위한 모델.',
+				tagline: '여러 사람이 동시에 일을 맡기는 회사를 위한 모델',
 				price: '$699',
-				specs: [
-					{ label: '메모리', value: '16GB' },
-					{ label: '기반', value: 'Raspberry Pi' },
-					{ label: '소프트웨어', value: '김인턴 설치 완료' },
-					{ label: '연결', value: 'Wi-Fi, 8자리 코드로 등록' }
-				],
 				preorder: '16GB 사전구매'
 			},
-			included: {
-				title: '모든 김미니에 포함',
-				items: [
-					{ title: '김인턴 설치 완료', body: '받아서 전원과 Wi-Fi만 연결하면 됩니다.' },
-					{ title: '암호화된 복구본', body: '회사 키로 봉인해 상자 밖에 보관합니다.' },
-					{ title: '여러 대로 확장', body: '더 사서 옆에 추가하면 대기 상자가 됩니다.' },
-					{ title: '회사 설정에서 업데이트', body: '상자에 접속하지 않아도 됩니다.' }
+			shared: {
+				title: '두 모델 공통',
+				specs: [
+					{ label: '기반', value: 'Raspberry Pi' },
+					{ label: '소프트웨어', value: '김인턴 설치 완료' },
+					{ label: '연결', value: 'Wi-Fi, 8자리 코드로 등록' },
+					{ label: '결제', value: 'USD, 한 번 결제' }
 				]
 			},
 			note: '버튼을 누르면 Stripe 결제 페이지가 새 탭으로 열립니다. 세금은 결제 단계에서 계산됩니다. 김인턴 좌석 구독은 별도입니다.'
@@ -76,11 +64,12 @@ export const kimMiniText = {
 		description: 'A small computer that arrives with Intern Kim installed. Connect power and the internet, and your company’s AI coworker gets to work.',
 		hero: {
 			badge: 'Pre-orders open',
+			name: 'Kim mini',
 			headline: 'A small computer that arrives with Intern Kim installed',
 			lead: 'Connect power and the internet, and your company’s AI coworker gets to work. There is no server to rent.',
 			preorder: 'Pre-order',
 			docs: 'Read the docs',
-			facts: ['Intern Kim installed', 'No server to rent', 'Encrypted backups'],
+			fromPrice: 'From $399',
 			pictureAlt: 'Three Kim minis'
 		},
 		setup: {
@@ -103,41 +92,28 @@ export const kimMiniText = {
 			]
 		},
 		models: {
-			title: 'Choose a model',
-			priceTerms: 'USD · one-time payment',
+			title: 'Which Kim mini is right for you?',
 			fourGigabytes: {
 				name: 'Kim mini 4GB',
 				badge: '',
-				tagline: 'The standard model for teams bringing in Intern Kim for the first time.',
+				tagline: 'The standard model for teams bringing in Intern Kim for the first time',
 				price: '$399',
-				specs: [
-					{ label: 'Memory', value: '4GB' },
-					{ label: 'Based on', value: 'Raspberry Pi' },
-					{ label: 'Software', value: 'Intern Kim installed' },
-					{ label: 'Connection', value: 'Wi-Fi, registered with an 8-character code' }
-				],
 				preorder: 'Pre-order 4GB'
 			},
 			sixteenGigabytes: {
 				name: 'Kim mini 16GB',
 				badge: 'Room to spare',
-				tagline: 'For companies where many people hand off work at once.',
+				tagline: 'For companies where many people hand off work at once',
 				price: '$699',
-				specs: [
-					{ label: 'Memory', value: '16GB' },
-					{ label: 'Based on', value: 'Raspberry Pi' },
-					{ label: 'Software', value: 'Intern Kim installed' },
-					{ label: 'Connection', value: 'Wi-Fi, registered with an 8-character code' }
-				],
 				preorder: 'Pre-order 16GB'
 			},
-			included: {
-				title: 'Included with every Kim mini',
-				items: [
-					{ title: 'Intern Kim installed', body: 'Unpack it and connect power and Wi-Fi.' },
-					{ title: 'Encrypted backups', body: 'Sealed with the company key and stored off the box.' },
-					{ title: 'Grows with more boxes', body: 'Buy another and add it beside the first, and it becomes a standby.' },
-					{ title: 'Updates from company settings', body: 'No need to connect to the box.' }
+			shared: {
+				title: 'Both models',
+				specs: [
+					{ label: 'Based on', value: 'Raspberry Pi' },
+					{ label: 'Software', value: 'Intern Kim installed' },
+					{ label: 'Connection', value: 'Wi-Fi, registered with an 8-character code' },
+					{ label: 'Payment', value: 'USD, one-time' }
 				]
 			},
 			note: 'The button opens the Stripe checkout page in a new tab. Tax is calculated at checkout. The Intern Kim seat subscription is billed separately.'

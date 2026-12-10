@@ -3,6 +3,7 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { kimMiniPath } from '$lib/company-path';
 	import { hostInstallCommands } from '$lib/company/host-setup';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -115,9 +116,9 @@
 					</Card.Content>
 				</Card.Root>
 				<Card.Root class="gap-0 overflow-hidden py-0 md:grid md:grid-cols-2">
-					<div class="max-md:border-b md:border-r">
+					<a href={kimMiniPath} tabindex="-1" class="max-md:border-b md:border-r">
 						<img src="/landing/kim-mini.webp" alt={text.plans.run.kimMini} width="1440" height="990" loading="lazy" class="aspect-[16/11] h-full w-full object-cover" />
-					</div>
+					</a>
 					<div class="grid content-start gap-6 py-6">
 						<Card.Header><Card.Title class="text-lg">{text.plans.run.title}</Card.Title></Card.Header>
 						<Card.Content class="grid gap-4">
@@ -125,7 +126,15 @@
 								{#each text.plans.run.items as item (item.title)}
 									<div class="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
 										<dt class="font-medium">{item.title}</dt>
-										<dd class="text-muted-foreground break-keep">{item.body}</dd>
+										<dd class="text-muted-foreground grid justify-items-start gap-3 break-keep">
+											{item.body}
+											{#if 'preorder' in item}
+												<Button variant="outline" size="sm" href={kimMiniPath} class="text-foreground">
+													{item.preorder}
+													<ArrowRightIcon />
+												</Button>
+											{/if}
+										</dd>
 									</div>
 								{/each}
 							</dl>

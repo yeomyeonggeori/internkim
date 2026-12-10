@@ -3,7 +3,7 @@ export const landingText = {
 		title: '김인턴 · AI 동료와 쓰는 작은 회사의 백오피스',
 		description: '근태, 업무, 일정, 고객, 문서를 한 앱에서 관리합니다. 메신저로 부탁하면 김인턴이 회사 기록을 보고 처리합니다.',
 		brand: '김인턴',
-		navigation: { docs: '문서', github: 'GitHub', signIn: '로그인', changeLanguage: '언어 바꾸기' },
+		navigation: { kimMini: '김미니', docs: '문서', github: 'GitHub', signIn: '로그인', changeLanguage: '언어 바꾸기' },
 		hero: {
 			headline: 'AI 동료와 쓰는 백오피스',
 			lead: '근태부터 문서까지 한 앱에서 관리합니다. 메신저로 부탁하면 김인턴이 처리하고, 쌓인 기록은 그대로 투자자에게 보낼 데이터룸이 됩니다.',
@@ -180,7 +180,7 @@ export const landingText = {
 			run: {
 				title: 'AI 동료가 일할 컴퓨터',
 				items: [
-					{ title: '김미니', body: '김인턴이 설치된 채로 도착하는 작은 컴퓨터입니다. 전원과 인터넷을 연결하고 회사에 등록하면 됩니다.' },
+					{ title: '김미니', body: '김인턴이 설치된 채로 도착하는 작은 컴퓨터입니다. 전원과 인터넷을 연결하고 회사에 등록하면 됩니다.', preorder: '김미니 사전구매' },
 					{ title: '김미니 여러 대', body: '회사 키로 암호화한 복구본이 15분마다 저장되어, 한 대가 멈추면 다른 김미니가 이어받을 수 있습니다.' },
 					{ title: '회사 컴퓨터', body: '늘 켜 둘 리눅스 서버나 Mac에 명령 두 줄로 설치합니다.' },
 					{ title: '직접 운영', body: '앱과 데이터베이스까지 회사가 직접 운영합니다.' }
@@ -196,7 +196,7 @@ export const landingText = {
 		title: 'Intern Kim · A back office and AI coworker for small companies',
 		description: 'Attendance, tasks, calendar, customers and documents in one app. Ask in the messenger, and Intern Kim reads your company records and does the work.',
 		brand: 'Intern Kim',
-		navigation: { docs: 'Docs', github: 'GitHub', signIn: 'Sign in', changeLanguage: 'Change language' },
+		navigation: { kimMini: 'Kim mini', docs: 'Docs', github: 'GitHub', signIn: 'Sign in', changeLanguage: 'Change language' },
 		hero: {
 			headline: 'A back office and AI coworker for small companies',
 			lead: 'Manage attendance, tasks, calendar, customers and documents in one app. Ask Intern Kim in the company messenger to do the work, and the records add up to a data room you can send investors.',
@@ -373,7 +373,7 @@ export const landingText = {
 			run: {
 				title: 'A computer for your AI coworker',
 				items: [
-					{ title: 'Kim mini', body: 'A small computer that arrives with Intern Kim installed. Connect power and internet, then link it to your company.' },
+					{ title: 'Kim mini', body: 'A small computer that arrives with Intern Kim installed. Connect power and internet, then link it to your company.', preorder: 'Pre-order Kim mini' },
 					{ title: 'Several Kim minis', body: 'Recovery snapshots encrypted to your company key are saved every 15 minutes, so another Kim mini can take over if one stops.' },
 					{ title: 'Your computer', body: 'Install with two commands on a Linux server or Mac that stays on.' },
 					{ title: 'Self-hosting', body: 'Run the app and database yourself.' }

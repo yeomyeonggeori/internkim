@@ -17,6 +17,7 @@ export const reservedFirstSegments = [
 	'manifest-apple.webmanifest',
 	'memory',
 	'messenger',
+	'mini',
 	'oauth',
 	'organization',
 	'room',
@@ -30,7 +31,8 @@ const reserved = new Set(reservedFirstSegments);
 export const slugShape = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export const privacyPolicyAlias = '/privacy';
 export const privacyPolicyPath = '/share/privacy-policy';
-export const kimMiniPath = '/kimmini';
+export const kimMiniPath = '/mini';
+export const formerKimMiniPath = '/kimmini';
 
 export function isUsableCompanyAddress(slug: string): boolean {
 	return slugShape.test(slug) && !reserved.has(slug) && `/${slug}` !== privacyPolicyAlias;
@@ -48,10 +50,10 @@ export function routePathOf(pathname: string): string {
 	return remainder === '' ? '/' : remainder;
 }
 
-const segmentsOutsideACompany = new Set(['api', 'auth', 'design', 'kimmini', 'manifest-apple.webmanifest', 'oauth', 'share', 'start']);
+const segmentsOutsideACompany = new Set(['api', 'auth', 'design', 'kimmini', 'manifest-apple.webmanifest', 'mini', 'oauth', 'share', 'start']);
 
 function isKimMiniPath(pathname: string): boolean {
-	return pathname === kimMiniPath || pathname.startsWith(`${kimMiniPath}/`);
+	return [kimMiniPath, formerKimMiniPath].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 export function isOpenToAnyone(pathname: string): boolean {

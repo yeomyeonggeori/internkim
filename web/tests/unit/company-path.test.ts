@@ -6,6 +6,7 @@ import {
 	isOpenToAnyone,
 	isUsableCompanyAddress,
 	companySlugOf,
+	formerKimMiniPath,
 	kimMiniPath,
 	reservedFirstSegments,
 	routePathOf,
@@ -46,14 +47,15 @@ describe('routing a company path to the route that serves it', () => {
 	});
 
 	test('serves the public Kim mini page without a company or login', () => {
-		for (const path of [kimMiniPath, `${kimMiniPath}/`]) {
+		for (const path of [kimMiniPath, `${kimMiniPath}/`, formerKimMiniPath]) {
 			expect(companySlugOf(path)).toBe('');
 			expect(routePathOf(path)).toBe(path);
 			expect(isOpenToAnyone(path)).toBe(true);
 			expect(wantsCompanyPrefix(path)).toBe(false);
 		}
+		expect(isUsableCompanyAddress('mini')).toBe(false);
 		expect(isUsableCompanyAddress('kimmini')).toBe(false);
-		expect(isOpenToAnyone('/kimminis')).toBe(false);
+		expect(isOpenToAnyone('/minis')).toBe(false);
 	});
 
 	test('takes the slug off the front', () => {
