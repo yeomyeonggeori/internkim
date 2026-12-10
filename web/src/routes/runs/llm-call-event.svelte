@@ -19,7 +19,7 @@
 
 <TimelineEvent
 	{value}
-	title={`llm.call · ${record.schemaName || record.kind}`}
+	title={['llm.call', record.purpose, record.schemaName || record.kind].filter(Boolean).join(' · ')}
 	duration={formatLatency(record.latencyMs)}
 	cost={record.costUSD > 0 ? formatCostUSD(record.costUSD) : ''}
 	{createdAt}
