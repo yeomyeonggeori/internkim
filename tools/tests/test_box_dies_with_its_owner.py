@@ -40,13 +40,13 @@ class BoxDiesWithItsOwnerTests(unittest.TestCase):
         owner.send_signal(signal.SIGKILL)
         owner.wait()
         self.assertEqual(lease.wait(timeout=10), 0)
-        self.assertEqual(self.recorded_calls(), ["delete --force box-1"])
+        self.assertEqual(self.recorded_calls(), ["rm --force box-1"])
 
     def test_a_box_whose_owner_is_already_gone_is_deleted_at_once(self):
         owner = subprocess.Popen(["true"])
         owner.wait()
         self.assertEqual(self.lease(owner.pid).wait(timeout=10), 0)
-        self.assertEqual(self.recorded_calls(), ["delete --force box-1"])
+        self.assertEqual(self.recorded_calls(), ["rm --force box-1"])
 
     def test_a_released_box_outlives_its_owner(self):
         owner = self.owner()
@@ -96,13 +96,13 @@ class RigMachineLeaseTests(unittest.TestCase):
         self.assertTrue(self.wait_for_call("start guest"))
         owner.send_signal(signal.SIGKILL)
         owner.wait()
-        self.assertTrue(self.wait_for_call("delete --force guest"), self.calls.read_text())
+        self.assertTrue(self.wait_for_call("rm --force guest"), self.calls.read_text())
 
     def test_a_kept_guest_outlives_the_rig_that_made_it(self):
         owner = self.run_an_owner("machine.keep()")
         self.assertEqual(owner.wait(timeout=30), 0)
         time.sleep(1)
-        self.assertNotIn("delete", self.calls.read_text())
+        self.assertNotIn("rm --force", self.calls.read_text())
 
 
 if __name__ == "__main__":

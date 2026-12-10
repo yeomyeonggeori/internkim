@@ -71,6 +71,8 @@ from native_install_rig import (  # noqa: E402
     DOCUMENT_MODULES_THE_CONVERSION_IMPORTS,
     CONFFILE_EDIT,
     CONFFILE_PATH,
+    CARRIED_FONT_PATH,
+    GUEST_RUNTIME,
     KERNEL_IMAGE_PATH,
     RUNTIME_KERNEL,
     READINESS_PROBES,
@@ -289,7 +291,6 @@ AGENT_STATE_COMMAND = (
 )
 
 RUNNING_STATE = "yes/active/success/0"
-CARRIED_FONT_PATH = "/usr/share/fonts/truetype/internkim/NanumGothic.ttf"
 NAMES_THE_PACKAGE_CARRIES = ("python3-venv", "fonts-nanum", "chromium")
 PLANTED_COMPANY_ID = "00000000-0000-4000-8000-0000000019a7"
 PLANTED_SECRET = "0123456789abcdef" * 4
@@ -648,6 +649,7 @@ class Step:
         self.name = name
         self.observations = []
         self.blocked_because = None
+        self.left_out_because = None
 
     def observe(self, name, observes, not_a_proxy):
         observation = Observation(name, observes, not_a_proxy)
@@ -658,8 +660,15 @@ class Step:
         self.blocked_because = reason
         return self
 
+    def leave_out(self, reason):
+        """The run was asked not to judge this step, so its verdict neither passes nor fails the rig."""
+        self.left_out_because = reason
+        return self
+
     @property
     def verdict(self):
+        if self.left_out_because:
+            return "NOT RUN"
         if self.blocked_because:
             return "BLOCKED"
         if not self.observations:
@@ -3268,8 +3277,10 @@ class Rig:
     def report(self):
         lines = []
         for step in sorted(self.steps, key=lambda step: step.number):
-            marker = {"PASS": "✓", "FAIL": "✗", "BLOCKED": "—"}[step.verdict]
+            marker = {"PASS": "✓", "FAIL": "✗", "BLOCKED": "—", "NOT RUN": "—"}[step.verdict]
             lines.append(f"{marker} step {step.number} · {step.name}")
+            if step.left_out_because:
+                lines.append(f"    not run: {step.left_out_because}")
             if step.blocked_because:
                 lines.append(f"    blocked: {step.blocked_because}")
             for observation in step.observations:
@@ -3283,7 +3294,7 @@ class Rig:
         return "\n".join(lines)
 
     def verdict(self):
-        return all(step.verdict == "PASS" for step in self.steps)
+        return all(step.verdict in ("PASS", "NOT RUN") for step in self.steps)
 
     def every_machine(self):
         held = [self.machine, self.restored_machine, *self.box_machines]
@@ -3354,11 +3365,10 @@ def run_every_step(rig, options, releases, baseline):
     step_five = rig.step(5, "a person signs in and exchanges a message")
     revision_before = {}
     if options.stand_in or options.without_company:
-        step_five.block(
-            "not run against a stand-in: the package under test carries none of the "
-            "services a company would be given to"
+        step_five.leave_out(
+            "--stand-in was passed, and the stand-in package carries none of the services a company would be given to"
             if options.stand_in
-            else "not run: --without-company was passed, so no plane issued this guest a company"
+            else "--without-company was passed, so no plane issued this guest a company"
         )
     else:
         rig.start_the_plane()
@@ -3416,11 +3426,11 @@ def leave_or_destroy_the_guests(rig, options):
     if options.keep:
         for machine in rig.every_machine():
             machine.keep()
-        print(f"the guest is still up: container exec {options.name} bash")
+        print(f"the guest is still up: {GUEST_RUNTIME.binary} exec {options.name} bash")
         if rig.restored_machine:
-            print(f"the restored guest is still up: container exec {rig.restored_machine.name} bash")
+            print(f"the restored guest is still up: {GUEST_RUNTIME.binary} exec {rig.restored_machine.name} bash")
         for machine in rig.box_machines[1:]:
-            print(f"a box is still up: container exec {machine.name} bash")
+            print(f"a box is still up: {GUEST_RUNTIME.binary} exec {machine.name} bash")
         print(f"its shared directory is {rig.working_directory}")
         return
     for machine in rig.every_machine():
@@ -3470,7 +3480,7 @@ def main():
     parser.add_argument(
         "--without-company",
         action="store_true",
-        help="do not give the guest a company, so no local plane is needed; step 5 is reported BLOCKED rather than passed",
+        help="do not give the guest a company, so no local plane is needed; step 5 is reported as not run, and the verdict judges the steps that ran",
     )
     parser.add_argument(
         "--restore-family",

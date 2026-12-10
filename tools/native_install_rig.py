@@ -16,6 +16,7 @@ import posixpath
 import queue
 import re
 import secrets
+import select
 import shlex
 import shutil
 import socket
@@ -28,7 +29,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
@@ -143,6 +146,7 @@ def expected_enablement(unit_name):
 # package does not ship, so editing that would say nothing about whether dpkg
 # preserved an operator's work.
 CONFFILE_PATH = "/etc/internkim/company-host.env"
+CARRIED_FONT_PATH = "/usr/share/fonts/truetype/internkim/NanumGothic.ttf"
 CONFFILE_EDIT = "# edited-by-the-rig"
 COMPANY_CONDITION_PATH = "/var/lib/internkim/current/host.env"
 
@@ -395,9 +399,9 @@ def build_stand_in_package(directory, version, revision):
     """A package shaped like the one §2 of the plan describes, and nothing like its contents.
 
     It exists so the rig's own assertions can be run today. It carries the
-    shapes the assertions read — a setuid helper, a conffile, two units with
-    readiness endpoints, a postinst that creates the state tree, a postrm that
-    keeps it — and none of the product.
+    shapes the assertions read — a setuid helper, a conffile, a file where the
+    Hangul face goes, two units with readiness endpoints, a postinst that
+    creates the state tree, a postrm that keeps it — and none of the product.
     """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -425,6 +429,7 @@ def build_stand_in_package(directory, version, revision):
         ("./usr/lib/internkim/blueclaw-posix-helper", 0o4755, b"#!/bin/sh\nexit 0\n"),
         ("./usr/lib/internkim/health-server", 0o755, health_server.encode()),
         (f".{CONFFILE_PATH}", 0o644, b"# the stand-in's one conffile\n"),
+        (f".{CARRIED_FONT_PATH}", 0o644, b"the stand-in carries no face, only its path\n"),
         (
             "./lib/systemd/system/internkim-admind.service",
             0o644,
@@ -590,7 +595,145 @@ exit 0
 """
 
 
-RIG_CACHE_ROOT = Path.home() / "Library" / "Caches" / "internkim-rig"
+RIG_NETWORK_NAME = "internkim-rig"
+
+
+def wait_with_kqueue(process_id):
+    watch = select.kevent(
+        process_id,
+        filter=select.KQ_FILTER_PROC,
+        flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+        fflags=select.KQ_NOTE_EXIT,
+    )
+    try:
+        select.kqueue().control([watch], 1)
+    except ProcessLookupError:
+        return
+
+
+def wait_with_pidfd(process_id):
+    try:
+        descriptor = os.pidfd_open(process_id)
+    except ProcessLookupError:
+        return
+    try:
+        select.select([descriptor], [], [])
+    finally:
+        os.close(descriptor)
+
+
+def state_of(listed_container):
+    """The state `container ls --format json` gives a container: a string in earlier releases, {"state": ...} in 1.7.1."""
+    status = listed_container.get("status", "unknown")
+    return status.get("state", "unknown") if isinstance(status, dict) else status
+
+
+def listed_state(binary, name, run_command):
+    """What `container ls` says of the guest, or None when it lists no such guest."""
+    completed = run_command([binary, "ls", "-a", "--format", "json"])
+    if completed.returncode != 0 or not completed.stdout.strip():
+        return None
+    try:
+        listed = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        return None
+    for existing in listed:
+        if existing.get("configuration", {}).get("id") == name:
+            return state_of(existing)
+    return None
+
+
+def inspected_state(binary, name, run_command):
+    """What `docker inspect` says of the guest, or None when Docker holds no such guest."""
+    completed = run_command([binary, "inspect", "--format", "{{.State.Status}}", name])
+    return completed.stdout.strip() if completed.returncode == 0 else None
+
+
+def container_create_flags(machine):
+    return [
+        "--cap-add", "CAP_SYS_TIME",
+        "--cap-add", "CAP_NET_ADMIN",
+        *([] if machine.uses_runtime_kernel else ["--kernel", str(machine.kernel_image_path)]),
+        "--platform", "linux/" + ARCHITECTURE,
+    ]
+
+
+def docker_create_flags(machine):
+    """systemd runs as PID 1 of a privileged container with a cgroup tree of its own, and halts on SIGRTMIN+3."""
+    return [
+        "--privileged",
+        "--cgroupns", "private",
+        "--network", RIG_NETWORK_NAME,
+        "--stop-signal", "SIGRTMIN+3",
+        "--platform", "linux/" + ARCHITECTURE,
+    ]
+
+
+def preflight_container(machine, run_command):
+    if not machine.uses_runtime_kernel and not machine.kernel_image_path.exists():
+        raise RigFailure(f"{machine.kernel_image_path} is missing; run `make prepare-container-kernel`")
+
+
+def preflight_docker(machine, run_command):
+    """The guests share a bridge network of the rig's own, made by whichever guest comes first."""
+    inspect = [machine.container_binary, "network", "inspect", RIG_NETWORK_NAME]
+    if run_command(inspect).returncode == 0:
+        return
+    created = run_command([machine.container_binary, "network", "create", RIG_NETWORK_NAME])
+    if created.returncode != 0 and run_command(inspect).returncode != 0:
+        raise RigFailure(f"docker could not create the rig's network {RIG_NETWORK_NAME}: {created.stderr.strip()}")
+
+
+def macos_cache_directory(environment, home):
+    return home / "Library" / "Caches"
+
+
+def xdg_cache_directory(environment, home):
+    return Path(environment.get("XDG_CACHE_HOME") or home / ".cache")
+
+
+@dataclass(frozen=True)
+class GuestRuntime:
+    """What differs between Apple's `container` on macOS and Docker on Linux; everything else a guest does is the same command."""
+
+    binary: str
+    create_flags: Callable
+    preflight: Callable
+    read_state: Callable
+    stopped_state: str
+    wait_until_gone: Callable
+    cache_directory: Callable
+
+
+CONTAINER_RUNTIME = GuestRuntime(
+    binary="container",
+    create_flags=container_create_flags,
+    preflight=preflight_container,
+    read_state=listed_state,
+    stopped_state="stopped",
+    wait_until_gone=wait_with_kqueue,
+    cache_directory=macos_cache_directory,
+)
+DOCKER_RUNTIME = GuestRuntime(
+    binary="docker",
+    create_flags=docker_create_flags,
+    preflight=preflight_docker,
+    read_state=inspected_state,
+    stopped_state="exited",
+    wait_until_gone=wait_with_pidfd,
+    cache_directory=xdg_cache_directory,
+)
+GUEST_RUNTIMES = {"darwin": CONTAINER_RUNTIME, "linux": DOCKER_RUNTIME}
+
+
+def guest_runtime_for(platform_name):
+    if platform_name not in GUEST_RUNTIMES:
+        raise SystemExit(f"the rig runs its guests under `container` on macOS or Docker on Linux, and this is {platform_name}")
+    return GUEST_RUNTIMES[platform_name]
+
+
+GUEST_RUNTIME = guest_runtime_for(sys.platform)
+RIG_CACHE_ROOT = GUEST_RUNTIME.cache_directory(os.environ, Path.home()) / "internkim-rig"
 PACKAGE_CACHE_ROOT = RIG_CACHE_ROOT / "packages"
 DOWNLOAD_CACHE_DIRECTORY = RIG_CACHE_ROOT / "downloads"
 DOWNLOAD_CACHE_USE_MARKER = ".last-used"
@@ -758,12 +901,6 @@ def box_lease(box_name, container_binary):
     )
 
 
-def state_of(listed_container):
-    """The state `container ls --format json` gives a container: a string in earlier releases, {"state": ...} in 1.7.1."""
-    status = listed_container.get("status", "unknown")
-    return status.get("state", "unknown") if isinstance(status, dict) else status
-
-
 class Machine:
     """One disposable guest of a Debian or Ubuntu release, created and destroyed by this rig alone."""
 
@@ -771,21 +908,23 @@ class Machine:
         self,
         name,
         share_directory,
-        container_binary="container",
+        container_binary=None,
         kernel_image_path=KERNEL_IMAGE_PATH,
         distribution=DEFAULT_DISTRIBUTION,
         image=None,
         bootstrap_script=BOOTSTRAP_SCRIPT,
         package_cache_directory=None,
         download_cache_directory=None,
+        runtime=GUEST_RUNTIME,
     ):
         self.name = name
+        self.runtime = runtime
         self.image = image or DISTRIBUTIONS[distribution]
         self.bootstrap_script = bootstrap_script
         self.package_cache_directory = Path(package_cache_directory or package_cache_for(self.image))
         self.download_cache_directory = Path(download_cache_directory or DOWNLOAD_CACHE_DIRECTORY)
         self.share_directory = Path(share_directory)
-        self.container_binary = container_binary
+        self.container_binary = container_binary or runtime.binary
         self.uses_runtime_kernel = str(kernel_image_path) == RUNTIME_KERNEL
         self.kernel_image_path = Path(kernel_image_path)
         self.created = False
@@ -793,21 +932,10 @@ class Machine:
 
     def preflight(self):
         if shutil.which(self.container_binary) is None:
-            raise RigFailure("the `container` CLI is not on PATH; this rig uses the same runtime the local fleet does")
-        if not self.uses_runtime_kernel and not self.kernel_image_path.exists():
-            raise RigFailure(f"{self.kernel_image_path} is missing; run `make prepare-container-kernel`")
-        for existing in self.list_containers():
-            if existing.get("configuration", {}).get("id") == self.name:
-                raise RigFailure(f"a container named {self.name} already exists; the rig refuses to adopt one it did not create")
-
-    def list_containers(self):
-        completed = run([self.container_binary, "ls", "-a", "--format", "json"])
-        if completed.returncode != 0 or not completed.stdout.strip():
-            return []
-        try:
-            return json.loads(completed.stdout)
-        except json.JSONDecodeError:
-            return []
+            raise RigFailure(f"the `{self.container_binary}` CLI is not on PATH; this rig runs its guests with it")
+        self.runtime.preflight(self, run)
+        if self.runtime.read_state(self.container_binary, self.name, run) is not None:
+            raise RigFailure(f"a container named {self.name} already exists; the rig refuses to adopt one it did not create")
 
     # The smallest appliance is the 4 GB CM5, so the guest gets what that box has:
     # step 5 has PostgreSQL, Redis, an S3 server, the messenger and the agent resident
@@ -823,10 +951,7 @@ class Machine:
                 "--memory", f"{memory_mebibytes}M",
                 "--tmpfs", "/run",
                 "--tmpfs", "/run/lock",
-                "--cap-add", "CAP_SYS_TIME",
-                "--cap-add", "CAP_NET_ADMIN",
-                *([] if self.uses_runtime_kernel else ["--kernel", str(self.kernel_image_path)]),
-                "--platform", "linux/" + ARCHITECTURE,
+                *self.runtime.create_flags(self),
                 "--volume", f"{self.share_directory}:{SHARE_PATH}",
                 "--volume", f"{self.package_cache_directory}:{GUEST_PACKAGE_CACHE_PATH}",
                 "--volume", f"{self.download_cache_directory}:{GUEST_DOWNLOAD_CACHE_MOUNT_PATH}",
@@ -858,10 +983,7 @@ class Machine:
         return f"its bootstrap was still running as PID 1 ({first_process or 'unreadable'}) and had not started systemd"
 
     def container_state(self):
-        for existing in self.list_containers():
-            if existing.get("configuration", {}).get("id") == self.name:
-                return state_of(existing)
-        return "not listed"
+        return self.runtime.read_state(self.container_binary, self.name, run) or "not listed"
 
     def console_tail(self, line_count=40):
         completed = run([self.container_binary, "logs", self.name])
@@ -915,8 +1037,7 @@ class Machine:
         checked([self.container_binary, "kill", "--signal", "KILL", self.name])
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
-            listed = run([self.container_binary, "ls", "--all"]).stdout.splitlines()
-            if any(line.split()[:1] == [self.name] and " stopped " in f" {line} " for line in listed):
+            if self.container_state() == self.runtime.stopped_state:
                 return
             time.sleep(2)
         raise RigFailure(f"{self.name} did not stop after its power was cut")

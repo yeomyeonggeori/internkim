@@ -69,11 +69,142 @@ class ContainerStateTests(unittest.TestCase):
         self.assertIn("86 KiB/s", str(raised.exception))
 
     def test_a_guest_reads_running_from_either_shape_the_container_cli_lists(self):
-        machine = rig.Machine("guest", Path(tempfile.gettempdir()))
         for status in ("running", {"state": "running", "networks": []}):
-            listed = [{"configuration": {"id": "guest"}, "id": "guest", "status": status}]
-            with unittest.mock.patch.object(machine, "list_containers", return_value=listed):
-                self.assertEqual(machine.container_state(), "running")
+            listed = json.dumps([{"configuration": {"id": "guest"}, "id": "guest", "status": status}])
+            answered = RecordedCommands(lambda arguments: (0, listed))
+            self.assertEqual(rig.listed_state("container", "guest", answered), "running")
+            self.assertEqual(answered.calls, [["container", "ls", "-a", "--format", "json"]])
+
+    def test_a_guest_the_container_cli_does_not_list_has_no_state(self):
+        listed = json.dumps([{"configuration": {"id": "another"}, "status": "running"}])
+        self.assertIsNone(rig.listed_state("container", "guest", RecordedCommands(lambda arguments: (0, listed))))
+
+
+class RigVerdictTests(unittest.TestCase):
+    def setUp(self):
+        self.driver = load_driver()
+
+    def rig_holding(self, *steps):
+        judged = self.driver.Rig(unittest.mock.Mock())
+        judged.steps = list(steps)
+        return judged
+
+    def passed_step(self):
+        step = self.driver.Step(1, "passes")
+        step.observe("it holds", "the guest", "").record(True, "")
+        return step
+
+    def test_a_step_the_run_was_asked_to_leave_out_neither_passes_nor_fails_the_rig(self):
+        left_out = self.driver.Step(5, "left out").leave_out("--without-company was passed")
+        judged = self.rig_holding(self.passed_step(), left_out)
+        self.assertTrue(judged.verdict())
+        self.assertIn("    not run: --without-company was passed", judged.report())
+
+    def test_a_blocked_step_still_fails_the_rig(self):
+        blocked = self.driver.Step(11, "blocked").block("no model key")
+        self.assertFalse(self.rig_holding(self.passed_step(), blocked).verdict())
+
+
+class RecordedCommands:
+    """A command runner that answers from `answer` and keeps every command it was asked to run."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.calls = []
+
+    def __call__(self, arguments):
+        self.calls.append(list(arguments))
+        exit_code, output = self.answer(arguments)
+        return subprocess.CompletedProcess(arguments, exit_code, output, "")
+
+
+class GuestRuntimeTests(unittest.TestCase):
+    def directory(self):
+        return Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def machine(self, runtime, kernel_image_path=rig.KERNEL_IMAGE_PATH):
+        return rig.Machine(
+            "guest", self.directory(), kernel_image_path=kernel_image_path, runtime=runtime,
+            package_cache_directory=self.directory(), download_cache_directory=self.directory(),
+        )
+
+    def created(self, machine):
+        with unittest.mock.patch.object(rig, "checked") as ran, unittest.mock.patch.object(rig, "box_lease"):
+            machine.create()
+        return ran.call_args_list[0].args[0]
+
+    def test_macos_runs_its_guests_under_container_and_linux_under_docker(self):
+        self.assertIs(rig.guest_runtime_for("darwin"), rig.CONTAINER_RUNTIME)
+        self.assertIs(rig.guest_runtime_for("linux"), rig.DOCKER_RUNTIME)
+        with self.assertRaises(SystemExit):
+            rig.guest_runtime_for("win32")
+
+    def test_this_host_picks_its_runtime_and_a_machine_takes_its_binary(self):
+        self.assertIs(rig.GUEST_RUNTIME, rig.guest_runtime_for(sys.platform))
+        self.assertEqual(self.machine(rig.DOCKER_RUNTIME).container_binary, "docker")
+        self.assertEqual(self.machine(rig.CONTAINER_RUNTIME).container_binary, "container")
+
+    def test_a_docker_guest_runs_systemd_privileged_in_a_cgroup_namespace_on_the_rigs_network(self):
+        created = self.created(self.machine(rig.DOCKER_RUNTIME))
+        pairs = list(zip(created, created[1:]))
+        self.assertEqual(created[:2], ["docker", "create"])
+        self.assertIn("--privileged", created)
+        self.assertIn(("--cgroupns", "private"), pairs)
+        self.assertIn(("--network", rig.RIG_NETWORK_NAME), pairs)
+        self.assertIn(("--stop-signal", "SIGRTMIN+3"), pairs)
+        self.assertNotIn("--kernel", created)
+
+    def test_a_container_guest_boots_the_kernel_it_is_given(self):
+        kernel = self.directory() / "Image"
+        created = self.created(self.machine(rig.CONTAINER_RUNTIME, kernel_image_path=kernel))
+        self.assertEqual(created[:2], ["container", "create"])
+        self.assertIn(("--kernel", str(kernel)), list(zip(created, created[1:])))
+        self.assertNotIn("--privileged", created)
+
+    def test_docker_reads_a_guests_state_from_inspect(self):
+        answered = RecordedCommands(lambda arguments: (0, "exited\n"))
+        self.assertEqual(rig.inspected_state("docker", "guest", answered), "exited")
+        self.assertEqual(answered.calls, [["docker", "inspect", "--format", "{{.State.Status}}", "guest"]])
+        self.assertIsNone(rig.inspected_state("docker", "guest", RecordedCommands(lambda arguments: (1, ""))))
+
+    def test_a_cut_power_waits_for_the_state_its_runtime_calls_stopped(self):
+        machine = self.machine(rig.DOCKER_RUNTIME)
+        states = iter(["running", "exited"])
+        with unittest.mock.patch.object(rig, "checked") as ran, \
+                unittest.mock.patch.object(machine, "container_state", side_effect=lambda: next(states)), \
+                unittest.mock.patch.object(rig.time, "sleep"):
+            machine.power_off()
+        self.assertEqual(ran.call_args.args[0], ["docker", "kill", "--signal", "KILL", "guest"])
+
+    def test_only_a_container_guest_needs_the_kernel_image(self):
+        missing = self.directory() / "no-such-kernel"
+        with self.assertRaises(rig.RigFailure):
+            rig.preflight_container(self.machine(rig.CONTAINER_RUNTIME, kernel_image_path=missing), RecordedCommands(lambda arguments: (0, "")))
+        rig.preflight_docker(self.machine(rig.DOCKER_RUNTIME, kernel_image_path=missing), RecordedCommands(lambda arguments: (0, "")))
+
+    def test_docker_makes_the_rigs_network_when_it_is_missing(self):
+        answered = RecordedCommands(lambda arguments: (1 if arguments[2] == "inspect" else 0, ""))
+        rig.preflight_docker(self.machine(rig.DOCKER_RUNTIME), answered)
+        self.assertIn(["docker", "network", "create", rig.RIG_NETWORK_NAME], answered.calls)
+
+    def test_docker_takes_the_network_another_guest_made_first(self):
+        inspections = iter([1, 0])
+        answered = RecordedCommands(lambda arguments: (next(inspections) if arguments[2] == "inspect" else 1, ""))
+        rig.preflight_docker(self.machine(rig.DOCKER_RUNTIME), answered)
+
+    def test_docker_refuses_when_it_cannot_make_the_network(self):
+        with self.assertRaises(rig.RigFailure):
+            rig.preflight_docker(self.machine(rig.DOCKER_RUNTIME), RecordedCommands(lambda arguments: (1, "")))
+
+    def test_each_runtime_keeps_its_cache_where_its_host_keeps_caches(self):
+        home = Path("/home/someone")
+        self.assertEqual(rig.CONTAINER_RUNTIME.cache_directory({}, home), home / "Library" / "Caches")
+        self.assertEqual(rig.DOCKER_RUNTIME.cache_directory({}, home), home / ".cache")
+        self.assertEqual(rig.DOCKER_RUNTIME.cache_directory({"XDG_CACHE_HOME": "/srv/cache"}, home), Path("/srv/cache"))
+
+    def test_each_runtime_waits_on_its_owner_the_way_its_kernel_can(self):
+        self.assertIs(rig.CONTAINER_RUNTIME.wait_until_gone, rig.wait_with_kqueue)
+        self.assertIs(rig.DOCKER_RUNTIME.wait_until_gone, rig.wait_with_pidfd)
 
 
 class GuestPackageCacheTests(unittest.TestCase):
@@ -332,6 +463,11 @@ class StandInPackageTests(unittest.TestCase):
             found, body = rig.read_archive_member(package, member)
             self.assertTrue(found.startswith(member), member)
             self.assertTrue(body)
+
+    def test_the_package_carries_a_file_where_step_two_looks_for_the_hangul_face(self):
+        _, body = rig.read_archive_member(self.build(), "data.tar")
+        with tarfile.open(fileobj=io.BytesIO(body), mode="r:*") as archive:
+            self.assertIn("." + rig.CARRIED_FONT_PATH, archive.getnames())
 
     def test_the_control_file_carries_the_fields_the_repository_index_needs(self):
         fields = rig.package_fields(self.build(version="9.9.9"))

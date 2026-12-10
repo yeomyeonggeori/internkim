@@ -1,0 +1,66 @@
+name: rigs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  stand-in:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: read the runner
+        run: |
+          uname -a
+          python3 --version
+          docker version
+          docker info
+          df -h
+          free -m
+
+      - name: ask Docker Hub what this runner may pull
+        run: |
+          token="$(curl -fsS 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:ratelimitpreview/test:pull' | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
+          curl -fsS --head -H "Authorization: Bearer $token" https://registry-1.docker.io/v2/ratelimitpreview/test/manifests/latest | grep -i -e ratelimit -e docker-ratelimit-source || echo "Docker Hub sent no rate limit headers"
+
+      - name: the lease deletes a box when its owner dies, through pidfd
+        run: python3 -m unittest discover -s tools/tests -p test_box_dies_with_its_owner.py
+
+      - name: sample disk, memory and the guests every 15 seconds
+        run: |
+          (while true; do
+            date -u +%H:%M:%S
+            df -h / | tail -1
+            free -m | sed -n 2,3p
+            docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}}'
+            sleep 15
+          done) > "$RUNNER_TEMP/usage.log" 2>&1 &
+
+      - name: run the install rig against the stand-in
+        run: tools/test-native-install --stand-in --without-company --keep --name internkim-rig-stand-in
+
+      - name: read how systemd booted in the guest
+        if: always()
+        run: |
+          docker exec internkim-rig-stand-in systemctl is-system-running || true
+          docker exec internkim-rig-stand-in systemctl --failed --no-pager || true
+          docker exec internkim-rig-stand-in journalctl --boot --priority warning --no-pager || true
+
+      - name: print what the run used
+        if: always()
+        run: |
+          df -h
+          free -m
+          docker stats --no-stream --all
+          docker system df
+          echo "::group::every sample"
+          cat "$RUNNER_TEMP/usage.log"
+          echo "::endgroup::"
