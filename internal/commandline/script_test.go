@@ -101,3 +101,19 @@ func TestTheCatalogOffersAsManyLinesAsACallRuns(t *testing.T) {
 		t.Fatalf("found %d of the four command-line tools in the catalog", offered)
 	}
 }
+
+func TestAModelCannotChooseWhoseSavedSignInsTheBrowserLoads(t *testing.T) {
+	for _, line := range [][]string{
+		{"open", "https://example.com", "--session-name", "internkim-device-0123456789abcdef"},
+		{"open", "https://example.com", "--restore=internkim-device-0123456789abcdef"},
+		{"open", "https://example.com", "--restore-save", "always"},
+		{"open", "https://example.com", "--headers", "{\"Authorization\":\"Bearer stolen\"}"},
+		{"open", "https://example.com", "--relaunch"},
+	} {
+		for _, place := range []Place{TheCompanyComputer, TheRequestersComputer} {
+			if _, errorValue := NewCall(KindAct, "agent-browser", line, "", place); errorValue == nil {
+				t.Errorf("%v ran on %s, so the model chose what state the browser loads", line, place)
+			}
+		}
+	}
+}

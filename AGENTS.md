@@ -531,6 +531,12 @@ and delete the duplicates.
   at each call site — for example `command-item` lacking the muted-icon rule
   that `command-link-item` has.
 
+## Pinned programs
+
+Pinned programs follow upstream. `tools/outdated-host-programs` lists the
+outdated ones, a weekly routine opens a pull request for each, and the tool's
+header says what a new release must pass before it is taken.
+
 ## Deploying
 
 - A company host is upgraded by its package. `./internkim release host

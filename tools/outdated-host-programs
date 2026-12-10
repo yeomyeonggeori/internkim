@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Say which pinned host programs have a newer upstream release.
+
+A pin that is never moved ages silently: Moli 1.1.12 hung on every named
+host under the request guard for weeks after 1.1.20 fixed it. This asks the
+package what it pins, exactly as tools/verify-vendored-downloads does, and
+compares each GitHub release download with that repository's latest release.
+The desktop programs the app runs are pinned in internal/commandline/
+commands.json and are compared with npm.
+
+It only reports. Take the latest release; when one of these checks fails on
+it, pin the newest release that passes and name the failing check in the pull
+request:
+
+  - Moli: the real-browser tests (INTERNKIM_TEST_MOLI,
+    INTERNKIM_AGENT_BROWSER_PATH) over internal/browser and
+    internal/capabilityd, which cover approval across a restart, and an open
+    of a named internet host under the request guard.
+  - agent-browser and agent-desktop: the new --help read against
+    commands.json. Every new command is classified as a read or an act, and
+    every option that writes a file, loads or saves state, or changes what
+    the program connects to is refused. Then the browser evaluation
+    (-tags llmeval, TestBrowserToolsCarryAModelThroughEverydayWebWork) runs
+    against the release it replaces.
+  - Anything the installed host runs: tools/test-native-install.
+
+Exit status is 0 unless upstream could not be asked at all.
+"""
+
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PIN_PACKAGE = "internal/runtime/blueclaw/_outdated_host_programs"
+COMMANDS_PATH = REPOSITORY_ROOT / "internal/commandline/commands.json"
+GITHUB_RELEASE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/releases/download/")
+VERSION_NUMBER = re.compile(r"\d+(?:\.\d+)*")
+REQUEST_TIMEOUT_SECONDS = 20
+
+PIN_PROGRAM = """package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
+)
+
+func main() {
+	downloads, errorValue := blueclaw.HostPayloadDownloadsForTarget(blueclaw.HostPayloadLinuxArm64)
+	if errorValue != nil {
+		panic(errorValue)
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(downloads)
+}
+"""
+
+
+def pinned_host_programs():
+    with tempfile.TemporaryDirectory() as scratch:
+        directory = pathlib.Path(scratch)
+        program = directory / "main.go"
+        program.write_text(PIN_PROGRAM, encoding="utf-8")
+        overlay = directory / "overlay.json"
+        overlay.write_text(json.dumps({"Replace": {str(REPOSITORY_ROOT / PIN_PACKAGE / "main.go"): str(program)}}), encoding="utf-8")
+        completed = subprocess.run(["go", "run", "-overlay", str(overlay), "./" + PIN_PACKAGE], cwd=REPOSITORY_ROOT, capture_output=True, text=True, check=True)
+    pins = {}
+    for download in json.loads(completed.stdout):
+        repository = GITHUB_RELEASE.match(download["URL"])
+        if repository:
+            pins[download["ProgramName"]] = (download["Version"], "github", repository.group(1))
+    return pins
+
+
+def pinned_desktop_programs():
+    programs = json.loads(COMMANDS_PATH.read_text(encoding="utf-8"))["programs"]
+    return {name: (program["version"], "npm", name) for name, program in programs.items() if "integrity" in program}
+
+
+def version_number(text):
+    return VERSION_NUMBER.search(text).group(0)
+
+
+def latest_release(source, name):
+    if source == "github":
+        tag = subprocess.run(["gh", "release", "view", "-R", name, "--json", "tagName", "-q", ".tagName"], capture_output=True, text=True, check=True).stdout.strip()
+        return version_number(tag)
+    with urllib.request.urlopen(f"https://registry.npmjs.org/{name}/latest", timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        return json.load(response)["version"]
+
+
+def main():
+    pins = {**pinned_host_programs(), **pinned_desktop_programs()}
+    unanswered = 0
+    for name, (pinned, source, upstream) in sorted(pins.items()):
+        try:
+            latest = latest_release(source, upstream)
+        except (subprocess.CalledProcessError, OSError) as error:
+            print(f"?        {name} {pinned}: {upstream} did not answer: {error}")
+            unanswered += 1
+            continue
+        mark = "current " if version_number(latest) == version_number(pinned) else "outdated"
+        print(f"{mark} {name} {pinned} (latest {latest}, {upstream})")
+    return 1 if unanswered == len(pins) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

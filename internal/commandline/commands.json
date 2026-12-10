@@ -1,8 +1,8 @@
 {
   "programs": {
     "agent-desktop": {
-      "version": "1.3.1",
-      "integrity": "sha512-5pBKkFkdB/VIAWRfqoA8lYp5/fenfxUHI15Pc4k8Nn2LmLxxo1PkAb0WLypknyOCczuIwuzFp/rZHGGawEV+hw==",
+      "version": "1.4.1",
+      "integrity": "sha512-LgqsrBxJlaSb7cFoBL1O5zKJLeCCUJ9h7geFGKCAAAlSKINBwvHy41aZGlTLJiKB2D9igg1T3PbbKt/TPa7Yaw==",
       "textTravelsBy": "standardInput",
       "appendedArguments": [],
       "omittedFields": [],
@@ -37,13 +37,13 @@
       "refusedOptions": ["--trace", "--trace-strict", "--screenshot", "--debug", "--session", "--agent-id", "--cdp"]
     },
     "agent-browser": {
-      "version": "0.43.0",
+      "version": "0.45.0",
       "integrity": {
-        "darwin-arm64": "sha512-HV6GP59IjNnowlrXR/5rVM8msPWwQDEONt/tWC8STzUfKZQHKZI/Iv9sf2h2ZhwK8xwoqLhxpf+KxcFgJ0sExQ==",
-        "darwin-x64": "sha512-3NKnKFOWLYDYTz4bJxo4jt+GwjM4VtcW5FDrQY35eUrytig65FEDdXmXKuRbZGq9jEEWxh6rmpS4R6xS53XCaw==",
-        "linux-arm64-gnu": "sha512-8DC234LGlXCn8A2YXGk6woy1uTjyexvtHd/TOQHLrV2sfUMZD647HTHEJyF+2z1J1oR34LaB5jqHJ9d0REC+Cw==",
-        "linux-x64-gnu": "sha512-WY8vy2Saa3oRt6XEmz4Sae1W5qS9TjYcbX6IE+dxb8s2APfL9XyQjMHC6jBZrhwqDBIvUeTMCT/P2cq3XLPSBw==",
-        "win32-x64-msvc": "sha512-xhk8wnHk3aiBFSR0pd1Ye3ay2jKjgRardgBJLiB9nXJv0ZkbeP/wh3X7jMiKUfUGE1qqJrKdaM5szQ6iz8/8+w=="
+        "darwin-arm64": "sha512-5oXJso0waXDJ4JhRlf0HMFWPfzCVGCDsAmQKrN05cDluqCCUj55ImWK0XEtiFkjwdJDpHJIJV3f6OOJD+K85Bg==",
+        "darwin-x64": "sha512-ILY9co+hxsupMFvKsh+qi3+5I2QiDM44eEgf/3S8scKpP4rVX/vXEk6gScJQ9fw4qQyg37A58JLqbVSZbKUsbw==",
+        "linux-arm64-gnu": "sha512-CpYFt3QaKtnKoytgXHt/pdQjN5ZSC179YrXXhLATEGxNhyJgfuSyHGPrAtfSJ1EKDEWwhcf7Lm1yn7UKBiT8XQ==",
+        "linux-x64-gnu": "sha512-3Ep+BDxFHLEqPElw/68w1OWJNs+/ucQ9RvJ47O2weqsXCLvjiDF2pmVhteXcMgbH0hUI3QK6+LG3/2ZIuC2jBQ==",
+        "win32-x64-msvc": "sha512-rxOyErhSwNpEh9o+fJke8NCGrVRJ0j3BtdsX7HV5qpHq2OE0UDPgkIZFPaz+bzjRLCmqTNXLh20NAFqWDYXoRQ=="
       },
       "textTravelsBy": "lastArgument",
       "appendedArguments": ["--json"],
@@ -76,7 +76,9 @@
         "--session", "--namespace", "--config", "--cdp", "--cdp-headers", "--auto-connect", "--profile", "--state", "--restore-check-fn", "--provider", "-p", "--engine", "--device",
         "--executable-path", "--extension", "--init-script", "--enable", "--args",
         "--proxy", "--proxy-bypass", "--ignore-https-errors", "--ca-cert", "--no-ca-cert", "--use-system-ca", "--allow-file-access",
-        "--download-path", "--screenshot-dir", "--capture", "--action-policy", "--allowed-domains", "--model", "--debug"
+        "--download-path", "--screenshot-dir", "--capture", "--action-policy", "--allowed-domains", "--model", "--debug",
+        "--session-name", "--restore", "--restore-save", "--restore-check-url", "--restore-check-text", "--headers", "--relaunch", "--idle-timeout",
+        "--user-agent", "--disable-features", "--no-auto-connect", "--webgpu", "--no-webmcp", "--input-mode", "--confirm-actions", "--confirm-interactive"
       ]
     }
   }
