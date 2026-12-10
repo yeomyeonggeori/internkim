@@ -22,7 +22,7 @@ import (
 
 // The company host's payload, which every package format carries. Everything it
 // declares is read from internal/runtime/blueclaw: the dependencies from
-// HostPackageDependsFor, the units from CompanyPackageUnits, the paths from the same constants those units name. Nothing
+// HostPackageDependsWithLibraries, the units from CompanyPackageUnits, the paths from the same constants those units name. Nothing
 // about the package is written twice, and nothing about it is written in YAML — the
 // declaration goes straight into nfpm.Info, so there is no configuration file to drift
 // away from the code that would have generated it.
@@ -86,7 +86,24 @@ func packageTargetsNamed(requested string) ([]packageTarget, error) {
 	return chosen, nil
 }
 
-func packageContents(repositoryRootPath string, target packageTarget, version string, stagingPath string, output io.Writer) (files.Contents, error) {
+type linuxPayload struct {
+	Contents  files.Contents
+	Libraries []blueclaw.DeclaredLibrary
+}
+
+func packageContents(repositoryRootPath string, target packageTarget, version string, stagingPath string, output io.Writer) (linuxPayload, error) {
+	packaged, errorValue := packagedFiles(repositoryRootPath, target, version, stagingPath, output)
+	if errorValue != nil {
+		return linuxPayload{}, errorValue
+	}
+	libraries, errorValue := librariesThePackageNeeds(packaged)
+	if errorValue != nil {
+		return linuxPayload{}, errorValue
+	}
+	return linuxPayload{Contents: contentsFor(packaged), Libraries: libraries}, nil
+}
+
+func packagedFiles(repositoryRootPath string, target packageTarget, version string, stagingPath string, output io.Writer) ([]packagedFile, error) {
 	packaged := []packagedFile{}
 	programs, errorValue := buildPackagedPrograms(repositoryRootPath, target, version, stagingPath, output)
 	if errorValue != nil {
@@ -108,8 +125,15 @@ func packageContents(repositoryRootPath string, target packageTarget, version st
 		return nil, errorValue
 	}
 	packaged = append(packaged, font...)
-	packaged = append(packaged, carriedInstallScript(repositoryRootPath))
-	return contentsFor(packaged), nil
+	return append(packaged, carriedInstallScript(repositoryRootPath)), nil
+}
+
+func librariesThePackageNeeds(packaged []packagedFile) ([]blueclaw.DeclaredLibrary, error) {
+	linked, errorValue := librariesLinkedAndNotCarried(packaged)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	return blueclaw.DeclareLinkedLibraries(linked)
 }
 
 const publishedInstallScriptPath = "web/static/install.sh"

@@ -4,7 +4,10 @@ import (
 	"debug/elf"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,12 +17,14 @@ import (
 type elfFacts struct {
 	Machine     string
 	NewestGlibc []int
+	Is64Bit     bool
+	Soname      string
+	Needed      []string
 }
 
 func inspectELF(path string) (elfFacts, bool, error) {
 	file, errorValue := elf.Open(path)
-	var formatError *elf.FormatError
-	if errors.As(errorValue, &formatError) {
+	if isNotAnELF(errorValue) {
 		return elfFacts{}, false, nil
 	}
 	if errorValue != nil {
@@ -34,7 +39,26 @@ func inspectELF(path string) (elfFacts, bool, error) {
 	if errorValue != nil && !errors.Is(errorValue, elf.ErrNoSymbols) {
 		return elfFacts{}, true, fmt.Errorf("read the symbols %s imports: %w", path, errorValue)
 	}
-	return elfFacts{Machine: machine, NewestGlibc: newestGlibcVersion(symbols)}, true, nil
+	soname, errorValue := file.DynString(elf.DT_SONAME)
+	if errorValue != nil {
+		return elfFacts{}, true, fmt.Errorf("read the soname of %s: %w", path, errorValue)
+	}
+	needed, errorValue := file.ImportedLibraries()
+	if errorValue != nil {
+		return elfFacts{}, true, fmt.Errorf("read the libraries %s links: %w", path, errorValue)
+	}
+	return elfFacts{
+		Machine:     machine,
+		NewestGlibc: newestGlibcVersion(symbols),
+		Is64Bit:     file.Class == elf.ELFCLASS64,
+		Soname:      strings.Join(soname, ""),
+		Needed:      needed,
+	}, true, nil
+}
+
+func isNotAnELF(openError error) bool {
+	var formatError *elf.FormatError
+	return errors.As(openError, &formatError) || errors.Is(openError, io.EOF) || errors.Is(openError, io.ErrUnexpectedEOF)
 }
 
 func architectureOfMachine(machine elf.Machine) (string, bool) {
@@ -143,4 +167,75 @@ func requirePackagedProgramsFit(packaged []packagedFile, target packageTarget) e
 		}
 	}
 	return nil
+}
+
+type packagedPath struct {
+	SourcePath    string
+	InstalledPath string
+	IsSymlink     bool
+}
+
+func packagedPathsOf(file packagedFile) ([]packagedPath, error) {
+	if !file.IsDirectoryTree {
+		return []packagedPath{{SourcePath: file.SourcePath, InstalledPath: file.Destination}}, nil
+	}
+	paths := []packagedPath{}
+	walkError := filepath.WalkDir(file.SourcePath, func(path string, entry fs.DirEntry, walkError error) error {
+		if walkError != nil || entry.IsDir() {
+			return walkError
+		}
+		relative, errorValue := filepath.Rel(file.SourcePath, path)
+		if errorValue != nil {
+			return errorValue
+		}
+		paths = append(paths, packagedPath{
+			SourcePath:    path,
+			InstalledPath: filepath.Join(file.Destination, relative),
+			IsSymlink:     entry.Type()&fs.ModeSymlink != 0,
+		})
+		return nil
+	})
+	return paths, walkError
+}
+
+func librariesLinkedAndNotCarried(packaged []packagedFile) ([]blueclaw.LinkedLibrary, error) {
+	carried := map[string]bool{}
+	linked := []blueclaw.LinkedLibrary{}
+	for _, file := range packaged {
+		paths, errorValue := packagedPathsOf(file)
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		for _, path := range paths {
+			carried[filepath.Base(path.InstalledPath)] = true
+			if path.IsSymlink {
+				continue
+			}
+			facts, isELF, errorValue := inspectELF(path.SourcePath)
+			if errorValue != nil {
+				return nil, errorValue
+			}
+			if !isELF {
+				continue
+			}
+			carried[facts.Soname] = true
+			for _, soname := range facts.Needed {
+				linked = append(linked, blueclaw.LinkedLibrary{Soname: soname, Is64Bit: facts.Is64Bit, LinkedBy: path.InstalledPath})
+			}
+		}
+	}
+	return librariesNotCarried(linked, carried), nil
+}
+
+func librariesNotCarried(linked []blueclaw.LinkedLibrary, carried map[string]bool) []blueclaw.LinkedLibrary {
+	external := []blueclaw.LinkedLibrary{}
+	for _, library := range linked {
+		isListed := slices.ContainsFunc(external, func(listed blueclaw.LinkedLibrary) bool { return listed.Soname == library.Soname })
+		if carried[library.Soname] || isListed {
+			continue
+		}
+		external = append(external, library)
+	}
+	slices.SortFunc(external, func(left, right blueclaw.LinkedLibrary) int { return strings.Compare(left.Soname, right.Soname) })
+	return external
 }

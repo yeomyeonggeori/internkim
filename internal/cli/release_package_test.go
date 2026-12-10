@@ -86,7 +86,7 @@ func TestTheDebianPreInstallRefusesNothingWhenAnUpgradeIsBeingRolledBack(t *test
 
 func TestTheArchPackageChecksTheClusterBeforeAnUpgradeToo(t *testing.T) {
 	scripts := nfpm.Scripts{PreInstall: "preinst", PostInstall: "postinst"}
-	information := linuxPackageInformation(archlinuxPackageFormat, packageTargets[0], "1.0.0", nil, scripts)
+	information := linuxPackageInformation(archlinuxPackageFormat, packageTargets[0], "1.0.0", linuxPayload{}, scripts)
 	if information.ArchLinux.Scripts.PreUpgrade != scripts.PreInstall {
 		t.Fatalf("pacman -U runs pre_upgrade on an upgrade, and the package gives it %q", information.ArchLinux.Scripts.PreUpgrade)
 	}
@@ -205,7 +205,7 @@ func TestOnlyARemovalStopsTheUnitsInEveryFormat(t *testing.T) {
 func TestEveryFormatDependsOnTheSameDeclarationInItsOwnDialect(t *testing.T) {
 	target := packageTargets[0]
 	for _, format := range linuxPackageFormats() {
-		information := linuxPackageInformation(format, target, "1.2.3", files.Contents{}, nfpm.Scripts{})
+		information := linuxPackageInformation(format, target, "1.2.3", linuxPayload{}, nfpm.Scripts{})
 		declared := blueclaw.HostPackageDependsFor(format.Manager)
 		if strings.Join(information.Depends, ",") != strings.Join(declared, ",") {
 			t.Errorf("the %s package depends on %v and the declaration gives %v", format.Name, information.Depends, declared)

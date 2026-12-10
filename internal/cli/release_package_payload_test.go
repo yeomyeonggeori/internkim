@@ -20,7 +20,7 @@ import (
 // build their environments from that, so no format asks its distribution for a Python.
 func TestThePackageAsksTheDistributionForNoPython(t *testing.T) {
 	for _, format := range linuxPackageFormats() {
-		depends := strings.Join(linuxPackageInformation(format, packageTargets[0], "1.2.3", files.Contents{}, nfpm.Scripts{}).Depends, ", ")
+		depends := strings.Join(linuxPackageInformation(format, packageTargets[0], "1.2.3", linuxPayload{}, nfpm.Scripts{}).Depends, ", ")
 		if strings.Contains(depends, "python") {
 			t.Fatalf("the %s package's Depends is %q and still asks the distribution for a Python", format.Name, depends)
 		}
@@ -28,7 +28,7 @@ func TestThePackageAsksTheDistributionForNoPython(t *testing.T) {
 }
 
 func TestThePackageAsksTheDistributionForNothingItCarries(t *testing.T) {
-	depends := strings.Join(linuxPackageInformation(debianPackageFormat, packageTargets[0], "1.2.3", files.Contents{}, nfpm.Scripts{}).Depends, ", ")
+	depends := strings.Join(linuxPackageInformation(debianPackageFormat, packageTargets[0], "1.2.3", linuxPayload{}, nfpm.Scripts{}).Depends, ", ")
 	for _, carried := range []string{"fonts-nanum", "chromium"} {
 		if strings.Contains(depends, carried) {
 			t.Fatalf("the package's Depends is %q and still asks the distribution for %s", depends, carried)

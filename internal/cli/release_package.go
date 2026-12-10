@@ -154,7 +154,7 @@ func (format linuxPackageFormat) assetName(architecture string) string {
 	return blueclaw.CompanyPackageName + "-" + architecture + format.Suffix
 }
 
-func linuxPackageInformation(format linuxPackageFormat, target packageTarget, version string, contents files.Contents, scripts nfpm.Scripts) *nfpm.Info {
+func linuxPackageInformation(format linuxPackageFormat, target packageTarget, version string, payload linuxPayload, scripts nfpm.Scripts) *nfpm.Info {
 	return &nfpm.Info{
 		Name:          blueclaw.CompanyPackageName,
 		Arch:          target.Architecture,
@@ -171,8 +171,8 @@ func linuxPackageInformation(format linuxPackageFormat, target packageTarget, ve
 		License:       packageLicense,
 		MTime:         time.Now().UTC().Truncate(time.Second),
 		Overridables: nfpm.Overridables{
-			Depends:   blueclaw.HostPackageDependsFor(format.Manager),
-			Contents:  contents,
+			Depends:   blueclaw.HostPackageDependsWithLibraries(format.Manager, payload.Libraries),
+			Contents:  payload.Contents,
 			Scripts:   scripts,
 			Deb:       nfpm.Deb{Compression: format.Compression},
 			RPM:       nfpm.RPM{Compression: format.Compression},
@@ -262,7 +262,7 @@ func buildLinuxPackages(repositoryRootPath string, target packageTarget, version
 		return nil, errorValue
 	}
 	defer os.RemoveAll(stagingPath)
-	contents, errorValue := packageContents(repositoryRootPath, target, version, stagingPath, output)
+	payload, errorValue := packageContents(repositoryRootPath, target, version, stagingPath, output)
 	if errorValue != nil {
 		return nil, errorValue
 	}
@@ -275,7 +275,7 @@ func buildLinuxPackages(repositoryRootPath string, target packageTarget, version
 		if errorValue != nil {
 			return nil, errorValue
 		}
-		information := linuxPackageInformation(format, target, version, contents, scripts)
+		information := linuxPackageInformation(format, target, version, payload, scripts)
 		packagePath := filepath.Join(outputDirectory, format.assetName(target.Architecture))
 		if errorValue := writeLinuxPackage(format, information, packagePath); errorValue != nil {
 			return nil, fmt.Errorf("write the %s package: %w", format.Name, errorValue)
