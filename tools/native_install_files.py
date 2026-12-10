@@ -59,16 +59,6 @@ ARRIVING_BY_DESIGN = {
 
 CONTENT_FIELDS = ("size", "digest")
 
-MANIFEST_COMMAND = r"""
-set -u
-for root in %(roots)s; do
-  role=${root%%%%:*}; path=${root#*:}
-  test -d "$path" || continue
-  find "$path" -mindepth 1 -printf "entry\t$role\t%%P\t%%y\t%%s\t%%m\t%%u\t%%g\t%%U\t%%G\t%%l\n"
-  find "$path" -mindepth 1 -type f -print0 | xargs -0 -r sha256sum | sed "s|^|digest\t$role\t$path\t|"
-done > %(output)s
-"""
-
 SPREAD_COMMAND = r"""
 set -eu
 people_root=/workspace/private/people
@@ -136,24 +126,6 @@ EXPECTED_ACCESS = {
     "write-under-protected": "refused",
     "protected-file-written": "no",
 }
-
-SPREAD_PATHS = (
-    "rig-private-note.txt",
-    "회의록 메모.md",
-    "a file with spaces.txt",
-    "rig-mode-0640.txt",
-    "rig-link-to-the-minutes",
-    "rig-empty-directory",
-    "rig-source-of-truth.json",
-    "rig-circle-memory.md",
-    "rig-shared-note.txt",
-)
-
-
-def manifest_command(output_path):
-    roots = " ".join(f"{role}:{path}" for role, path in BACKUP_ROOTS)
-    return MANIFEST_COMMAND % {"roots": roots, "output": output_path}
-
 
 def manifest_of(reading):
     """Each entry of a manifest reading, keyed by (root, relative path)."""
@@ -232,11 +204,6 @@ def compare(at_backup, before_dark, after):
     return Comparison(len(keys) - exempted, differences, changed_after_the_backup, exempted)
 
 
-def exemption_list():
-    named = [("not compared", DIFFERING_BY_DESIGN), ("content not compared", CONTENT_DIFFERS_BY_DESIGN), ("may newly appear", ARRIVING_BY_DESIGN)]
-    return [f"{kind} {role}/{path}: {reason}" for kind, listing in named for (role, path), reason in listing.items()]
-
-
 def describe_difference(key, expected, found):
     role, path = key
     if expected is None:
@@ -287,11 +254,3 @@ def walls_can_be_tried(spread):
 def walls_hold(reading):
     observed = spread_names(reading)
     return all(observed.get(name) == wanted for name, wanted in EXPECTED_ACCESS.items())
-
-
-def spread_found_in(manifest):
-    """The spread's own paths, each with whether the manifest holds one by that name."""
-    held_names = {path.rsplit("/", 1)[-1] for _, path in manifest} | {
-        "/".join(path.rsplit("/", 2)[-2:]) for _, path in manifest
-    }
-    return {path: path in held_names for path in SPREAD_PATHS}

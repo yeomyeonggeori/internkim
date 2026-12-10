@@ -1,5 +1,4 @@
 import hashlib
-from pathlib import Path
 
 RELEASE_REPOSITORY = "yeomyeonggeori/internkim"
 CHECKSUMS_NAME = "SHA256SUMS"

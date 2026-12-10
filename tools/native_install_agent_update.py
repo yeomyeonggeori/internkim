@@ -11,7 +11,6 @@ ADMIND_HOST_UPDATE_SOURCE = REPOSITORY_ROOT / "internal" / "admind" / "host_upda
 UPDATE_UNIT_NAME = "internkim-host-update.service"
 ADMIND_SOCKET_PATH = "/run/internkim/admind.sock"
 NOTE_PATH = "/var/lib/internkim/host-update.json"
-CHANNEL_RECORD_PATH = "/var/lib/internkim/release-channel"
 MESSENGER_PLATFORM = "buzz"
 ADMIND_DROP_IN_PATH = "/etc/systemd/system/internkim-admind.service.d/rig-release-source.conf"
 UPDATE_UNIT_DROP_IN_PATH = "/etc/systemd/system/internkim-host-update.service.d/rig-release-source.conf"
