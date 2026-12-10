@@ -59,7 +59,7 @@
 
 		<section class="px-4 py-16 sm:px-6 sm:py-24" aria-labelledby="kimmini-viewer">
 			<div class="mt-10 sm:mt-16">
-				<KimMiniTurntable title={text.viewer.title} titleID="kimmini-viewer" label={text.viewer.label} hint={text.viewer.hint} frameCount={120} />
+				<KimMiniTurntable title={text.viewer.title} titleID="kimmini-viewer" label={text.viewer.label} hint={text.viewer.hint} />
 			</div>
 			<p class="mt-6 text-center">
 				<a href={docsURL(currentLocale.value, 'kim-mini')} class="text-brand inline-flex items-center gap-0.5 font-medium underline-offset-4 hover:underline">
