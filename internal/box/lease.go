@@ -100,12 +100,13 @@ func (heartbeat *Heartbeat) waitsToAcknowledge() bool {
 }
 
 func (heartbeat *Heartbeat) beat(ctx context.Context, hooks StandingHooks) {
-	lastAttempt := time.Time{}
+	writing := make(chan struct{})
+	go func() {
+		defer close(writing)
+		heartbeat.keepWriting(ctx)
+	}()
+	defer func() { <-writing }()
 	for {
-		if heartbeat.now().Sub(lastAttempt) >= HeartbeatEvery {
-			lastAttempt = heartbeat.now()
-			heartbeat.writeOnce(ctx)
-		}
 		heartbeat.standByTheLease(hooks)
 		select {
 		case <-ctx.Done():
@@ -115,12 +116,27 @@ func (heartbeat *Heartbeat) beat(ctx context.Context, hooks StandingHooks) {
 	}
 }
 
+func (heartbeat *Heartbeat) keepWriting(ctx context.Context) {
+	ticker := time.NewTicker(HeartbeatEvery)
+	defer ticker.Stop()
+	for {
+		heartbeat.writeOnce(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
 func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	heartbeat.mutex.Lock()
 	session := heartbeat.session
 	heartbeat.mutex.Unlock()
 	sentAt := heartbeat.now()
-	if errorValue := heartbeat.Write(ctx, session); errorValue != nil {
+	writing, stopWriting := context.WithTimeout(ctx, HeartbeatEvery)
+	defer stopWriting()
+	if errorValue := heartbeat.Write(writing, session); errorValue != nil {
 		if ctx.Err() == nil {
 			log.Printf("the store did not accept this box's heartbeat: %v", errorValue)
 		}

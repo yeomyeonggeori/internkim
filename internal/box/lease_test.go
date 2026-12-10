@@ -76,6 +76,50 @@ func TestTheLeaseRunsFromWhenTheAcceptedWriteWasSentNotFromWhenItWasAnswered(t *
 	}
 }
 
+func TestABoundedHolderStopsOnItsOwnClockWhileAWriteToTheStoreHangs(t *testing.T) {
+	deadlines := make(chan time.Duration, 1)
+	hanging := func(ctx context.Context, _ Session) error {
+		deadline, hasDeadline := ctx.Deadline()
+		if hasDeadline {
+			select {
+			case deadlines <- time.Until(deadline):
+			default:
+			}
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	stoodDown := make(chan struct{}, 1)
+	heartbeat := &Heartbeat{Write: hanging}
+	holding, stop := context.WithCancel(context.Background())
+	defer heartbeat.Release()
+	defer stop()
+
+	heartbeat.Hold(holding, Session{Lease: &Lease{Epoch: 4, Transition: 2, IsBounded: true}}, StandingHooks{
+		StandDown: func() error {
+			select {
+			case stoodDown <- struct{}{}:
+			default:
+			}
+			return nil
+		},
+	})
+
+	select {
+	case <-stoodDown:
+	case <-time.After(StopAfterTheLastAcceptedSend + 2*heartbeatTick):
+		t.Fatal("a bounded holder kept its services running while its heartbeat hung, so a standby could take over beside it")
+	}
+	select {
+	case left := <-deadlines:
+		if left > HeartbeatEvery {
+			t.Fatalf("a heartbeat may wait %s for the store, longer than the %s between heartbeats", left, HeartbeatEvery)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a heartbeat write was given no deadline")
+	}
+}
+
 func TestAnUnboundedHolderNeverStopsItself(t *testing.T) {
 	clock := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	heartbeat := aHolder(Lease{Epoch: 1, Transition: 0}, &clock, func(context.Context, Session) error {
