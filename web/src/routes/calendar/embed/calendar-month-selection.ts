@@ -1,5 +1,6 @@
 import { calendarOwnsKeyboardEvent } from './calendar-keyboard-scope';
 import { ViewType } from '../calendar-view-type';
+import { localDateKey } from '$lib/local-day';
 
 export function refreshSelectedMonthDateCell(stageElement: HTMLElement | null, selectedDateKey: string | null): void {
 	if (!stageElement) return;
@@ -93,7 +94,7 @@ export function dateKeyFromWeekHeaderTarget(stageElement: HTMLElement, target: E
 		0,
 		0
 	);
-	return dateKeyFromDate(
+	return localDateKey(
 		new Date(
 			weekStartDate.getFullYear(),
 			weekStartDate.getMonth(),
@@ -157,11 +158,7 @@ function monthKeyboardDayDelta(key: string): number {
 function shiftedDateKey(dateKeyValue: string, dayDelta: number): string {
 	const date = dateFromDateKey(dateKeyValue);
 	const shiftedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() + dayDelta);
-	return dateKeyFromDate(shiftedDate);
-}
-
-export function dateKeyFromDate(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+	return localDateKey(shiftedDate);
 }
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {

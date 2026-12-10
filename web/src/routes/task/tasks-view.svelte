@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import TaskFilters from './task-filters.svelte';
 	import TaskFilterChips from './task-filter-chips.svelte';
 	import TaskSettingsMenu from './task-settings-menu.svelte';
@@ -15,7 +16,6 @@
 	import TaskRoadmap from './task-roadmap.svelte';
 	import TaskRoadmapSkeleton from './task-roadmap-skeleton.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import { localDateISO } from './task-roadmap-model';
 	import { taskRoadmapDayCount } from './task-roadmap-window';
 	import { isTaskViewTab, type TaskViewTab } from './task-view-memory';
 	import TaskBoard from './task-board.svelte';
@@ -69,7 +69,7 @@
 	const page = createTasksController();
 	let relationshipTasks = $derived(relationshipHistory ? relationshipTasksWithSnapshot(page.tasks(), relationshipHistory) : page.tasks());
 	let relationshipsReady = $derived(isRelationshipHistoryReady && !isLoading);
-	const todayISO = localDateISO(new Date());
+	const todayISO = localDateKey(new Date());
 	const isPhoneViewport = new IsMobile();
 	const roadmapNarrowContainerWidth = 820;
 	let taskContainerWidth = $state(0);
@@ -99,7 +99,6 @@
 			});
 		});
 	});
-
 
 	let openedFocusedTaskID = '';
 

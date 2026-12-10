@@ -1,3 +1,4 @@
+import { clamp } from '$lib/clamp';
 import { feelHaptic } from '$lib/native-shell/haptics';
 
 export const swipeReplyThresholdPixels = 56;
@@ -14,10 +15,6 @@ export type SwipeToReplyOptions = {
 	onReply: () => void;
 	disabled?: boolean;
 };
-
-function clamp(value: number, minimum: number, maximum: number): number {
-	return Math.min(Math.max(value, minimum), maximum);
-}
 
 export function swipeStateOf(deltaX: number, deltaY: number): SwipeState {
 	const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY);

@@ -27,10 +27,6 @@ export type TaskDateRange = {
 export const taskRoadmapMonthRadius = 6;
 const millisecondsPerDay = 86_400_000;
 
-export function localDateISO(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
 export function taskRoadmapMonthOf(dateISO: string): TaskRoadmapMonth {
 	const date = taskWeekDateFromISO(dateISO) ?? new Date();
 	return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };

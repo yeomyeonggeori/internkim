@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { calendarEventSearch } from '$lib/components/calendar-event-search.svelte';
@@ -24,7 +25,6 @@
 	import { koreanSearchScore } from '$lib/korean-search';
 	import { goto } from '$app/navigation';
 	import { calendarNavigation } from '../../routes/calendar/refresh-signal.svelte';
-	import { dateKeyFromDate } from '../../routes/calendar/embed/calendar-month-selection';
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import type { MailMessage } from '../../routes/mail/mail-types';
@@ -166,7 +166,7 @@
 
 	async function openCalendarEvent(startDate: Date) {
 		open = false;
-		calendarNavigation.dateKey = dateKeyFromDate(startDate);
+		calendarNavigation.dateKey = localDateKey(startDate);
 		if (!appNavigation.currentPath.startsWith('/calendar')) await goto('/calendar');
 	}
 

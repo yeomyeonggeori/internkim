@@ -1,5 +1,6 @@
 import type { CalendarEventsChangedMessage, CalendarOpenSettingsMessage, CalendarViewMessage, CalendarViewValue, CalendarVisibleDateMessage } from './calendar-navigation-message';
 import { calendarDateStorageKey, calendarViewStorageKey } from './calendar-storage-keys';
+import { localDateKey } from '$lib/local-day';
 
 export const calendarRefresh = $state({ ticks: 0 });
 export const calendarNavigation = $state({ dateKey: '' });
@@ -12,7 +13,7 @@ export function broadcastCalendarVisibleDate(date: Date) {
 	window.parent.postMessage(
 		{
 			type: 'calendar-visible-date',
-			dateKey: dateKey(date)
+			dateKey: localDateKey(date)
 		} satisfies CalendarVisibleDateMessage,
 		window.location.origin
 	);
@@ -50,6 +51,3 @@ export function requestCalendarSettingsOpen() {
 	);
 }
 
-function dateKey(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}

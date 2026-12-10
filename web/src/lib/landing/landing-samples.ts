@@ -3,7 +3,7 @@ import type { Task } from '../../routes/task/task-types';
 import type { CompanyMetric, DataRoomCompany } from '$lib/data-room/company';
 import type { Locale } from '$lib/i18n/locale';
 import { colorPickerPalette } from '$lib/color-picker-palette';
-import { startOfCalendarGridWeek } from '../../routes/calendar/grid/calendar-grid-dates';
+import { addLocalDays, localDateKey, startOfLocalWeek } from '$lib/local-day';
 import type { CalendarGridEvent } from '../../routes/calendar/grid/calendar-grid-layout';
 
 export type SamplePerson = { name: string };
@@ -80,7 +80,7 @@ export function sampleTasks(locale: Locale, today: Date): Task[] {
 	const person = peopleNames[locale];
 	const word = words[locale];
 	const content = taskContents[locale];
-	const day = (offset: number) => isoDate(addDays(today, offset));
+	const day = (offset: number) => localDateKey(addLocalDays(today, offset));
 	const task = (id: string, status: string, contentIndex: number, owner: string, business: string, type: string, size: string, start: number, end: number): Task => ({
 		id,
 		ownerID: owner,
@@ -147,7 +147,7 @@ export function sampleCompany(locale: Locale, today: Date): DataRoomCompany {
 		records: [
 			{
 				category: 'funding',
-				date: isoDate(addDays(today, 57)),
+				date: localDateKey(addLocalDays(today, 57)),
 				title: text.round,
 				status: 'in_progress',
 				amount: money(text.goal),
@@ -156,16 +156,6 @@ export function sampleCompany(locale: Locale, today: Date): DataRoomCompany {
 			}
 		]
 	};
-}
-
-function addDays(date: Date, days: number): Date {
-	const shifted = new Date(date);
-	shifted.setDate(shifted.getDate() + days);
-	return shifted;
-}
-
-function isoDate(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function monthOf(today: Date, offset: number): string {
@@ -181,9 +171,9 @@ const eventTitles = {
 export function sampleEvents(locale: Locale, today: Date): CalendarGridEvent[] {
 	const title = eventTitles[locale];
 	const person = peopleNames[locale];
-	const weekStart = startOfCalendarGridWeek(today);
+	const weekStart = startOfLocalWeek(today, 0);
 	const at = (dayOffset: number, hour: number) => {
-		const moment = addDays(weekStart, dayOffset);
+		const moment = addLocalDays(weekStart, dayOffset);
 		moment.setHours(hour, 0, 0, 0);
 		return moment;
 	};

@@ -6,6 +6,7 @@ import {
 	calendarParticipantsFromUnknown,
 	type CalendarParticipant
 } from './calendar-participants';
+import { localDateKey } from '$lib/local-day';
 
 export type { DraftPopoverAnchor } from './calendar-draft-popover-anchor-types';
 
@@ -53,8 +54,8 @@ export function draftPopoverStateFromEvent(
 		mode,
 		eventID: event.id,
 		title: event.title ?? '',
-		dateKey: dateKey(startDate),
-		endDateKey: dateKey(endDate),
+		dateKey: localDateKey(startDate),
+		endDateKey: localDateKey(endDate),
 		startTime: timeValue(startDate),
 		endTime: timeValue(endDate),
 		allDay: event.allDay ?? false,
@@ -128,10 +129,6 @@ export function draftPopoverStartDate(popover: DraftPopoverState): Date {
 export function draftPopoverEndDate(popover: DraftPopoverState): Date {
 	if (popover.allDay) return draftPopoverDateTime(popover.endDateKey, '00:00');
 	return draftPopoverDateTime(popover.endDateKey, popover.endTime);
-}
-
-export function dateKey(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function dateFromEventValue(value: Date): Date {

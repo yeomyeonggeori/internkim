@@ -1,3 +1,4 @@
+import { clamp } from '$lib/clamp';
 import { swipeDecisionPixels } from '$lib/components/channel/swipe-to-reply';
 
 export const swipeSettleMilliseconds = 250;
@@ -19,10 +20,6 @@ export type FollowFingerSwipeOptions = {
 };
 
 type Sample = { clientX: number; time: number };
-
-function clamp(value: number, minimum: number, maximum: number): number {
-	return Math.min(Math.max(value, minimum), maximum);
-}
 
 export function shouldCommitSwipe(progress: number, velocityPixelsPerMillisecond: number): boolean {
 	if (velocityPixelsPerMillisecond >= flickPixelsPerMillisecond) return true;

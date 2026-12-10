@@ -1,3 +1,4 @@
+import { localDateKey } from '$lib/local-day';
 export type CalendarDateTimeRangeFields = {
 	startDateKey: string;
 	endDateKey: string;
@@ -23,7 +24,7 @@ export function calendarDateTimeRangeChangesForStart(
 	return {
 		startDateKey,
 		startTime,
-		endDateKey: calendarDateTimeRangeDateKey(end),
+		endDateKey: localDateKey(end),
 		endTime: calendarDateTimeRangeTimeValue(end),
 		allDay: fields.allDay
 	};
@@ -39,10 +40,6 @@ function calendarDateTimeRangeDateTime(selectedDateKey: string, time: string): D
 	const [year = '1970', month = '1', day = '1'] = selectedDateKey.split('-');
 	const [hour = '0', minute = '0'] = time.split(':');
 	return new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), 0, 0);
-}
-
-function calendarDateTimeRangeDateKey(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function calendarDateTimeRangeTimeValue(date: Date): string {

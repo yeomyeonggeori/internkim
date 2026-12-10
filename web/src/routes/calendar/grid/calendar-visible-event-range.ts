@@ -1,11 +1,11 @@
-import { addCalendarGridDays, startOfCalendarGridDay } from './calendar-grid-dates';
+import { addLocalDays, startOfLocalDay } from '$lib/local-day';
 
 export type CalendarVisibleDateRange = { start: Date; end: Date };
 
 export function calendarDateRangeForColumns(days: Date[], firstIndex: number, columnCount: number): CalendarVisibleDateRange | null {
 	const first = days[firstIndex];
 	const last = days[Math.min(days.length - 1, firstIndex + columnCount - 1)];
-	return first && last ? { start: startOfCalendarGridDay(first), end: addCalendarGridDays(startOfCalendarGridDay(last), 1) } : null;
+	return first && last ? { start: startOfLocalDay(first), end: addLocalDays(startOfLocalDay(last), 1) } : null;
 }
 
 export function calendarRangeHasEvents(events: { start: Date; end: Date }[], range: CalendarVisibleDateRange | null): boolean {

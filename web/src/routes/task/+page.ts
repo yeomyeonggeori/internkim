@@ -9,10 +9,10 @@ import { lastSeenTask } from './task-last-seen';
 import { taskSnapshotGeneration } from './task-snapshot-storage';
 import { taskWeekForCode } from '$lib/task/task-week-code';
 import { taskWindowKey } from '$lib/task/task-window';
-import { localDateISO } from './task-roadmap-model';
 import { rememberedTaskView } from './task-view-memory';
 import { taskViewWindow } from './task-view-window';
 import type { PageLoad } from './$types';
+import { localDateKey } from '$lib/local-day';
 
 export const load: PageLoad = async ({ parent, depends, url }) => {
 	depends(taskStateDependency);
@@ -23,7 +23,7 @@ export const load: PageLoad = async ({ parent, depends, url }) => {
 	const taskScope = taskAccountScope(member, projectURL());
 	const taskReadGeneration = taskSnapshotGeneration();
 	const taskWeek = taskWeekForCode(url.searchParams.get('week') ?? '', new Date());
-	const remembered = rememberedTaskView(localDateISO(new Date()));
+	const remembered = rememberedTaskView(localDateKey(new Date()));
 	const taskWindow = taskViewWindow({ tab: remembered.tab, week: taskWeek, roadmapStartISO: remembered.roadmapStartISO });
 	const cached = lastSeenTask(taskScope, taskWindow);
 	const lastTask = cached.state ? { ...cached, summary: mergeTaskSummary(cached.state, taskWeeklySummaryOf(cached.state, taskWeek.code)) } : cached;

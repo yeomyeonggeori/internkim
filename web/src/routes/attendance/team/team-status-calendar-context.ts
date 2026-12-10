@@ -4,6 +4,7 @@ import type { CalendarEvent } from '../../calendar/embed/calendar-event-persiste
 import { calendarParticipantsFromUnknown, type CalendarParticipant } from '../../calendar/embed/calendar-participants';
 import { addDays, timeInTimeZone, todayDateInTimeZone } from '../shared/attendance-date';
 import type { TeamStatusCalendarEventDetail, TeamStatusDayContextPerson } from './team-status-day-context';
+import { localDateKey } from '$lib/local-day';
 
 export function calendarEventDetailsForPersonDay(
 	person: TeamStatusDayContextPerson,
@@ -103,16 +104,9 @@ function isWholeDayCalendarEventOnDate(event: CalendarEvent, date: string): bool
 	if (Number.isNaN(new Date(event.startISO).getTime())) return false;
 	if (Number.isNaN(new Date(event.endISO).getTime())) return false;
 	const dayTaskEvent = dayTaskEventFromCalendarEvent(event);
-	const startDate = localDayKey(eventStartDate(dayTaskEvent));
-	const endDate = localDayKey(eventEndDate(dayTaskEvent));
+	const startDate = localDateKey(eventStartDate(dayTaskEvent));
+	const endDate = localDateKey(eventEndDate(dayTaskEvent));
 	return date >= startDate && date <= endDate;
-}
-
-function localDayKey(date: Date): string {
-	const year = String(date.getFullYear()).padStart(4, '0');
-	const month = String(date.getMonth() + 1).padStart(2, '0');
-	const day = String(date.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
 }
 
 function isExclusiveEndDate(event: CalendarEvent): boolean {

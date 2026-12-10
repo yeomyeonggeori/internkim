@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import './task-board-layout.css';
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
@@ -10,7 +11,6 @@
 	import type { TaskBoardMoveRequest } from './task-board-drag';
 	import { taskBoardViewportHeight } from './task-board-viewport-height';
 	import { buildTaskBoard, isTaskBoardStatus, isTaskPastItsEnd, type TaskBoardWeekPosition } from './task-board-model';
-	import { localDateISO } from './task-roadmap-model';
 	import { taskStatusIcon } from './task-status-style';
 	import { statusIconClass } from './task-style';
 	import { buildTaskChildProgressByParent, type TaskChildProgress } from './task-relationships';
@@ -95,7 +95,7 @@
 		moveTask: (request) => moveTask(request)
 	});
 
-	const todayISO = localDateISO(new Date());
+	const todayISO = localDateKey(new Date());
 	let childProgressByParent = $derived(serverChildProgress ? new Map(Object.entries(serverChildProgress)) : buildTaskChildProgressByParent(allTasks));
 	let columns = $derived(buildTaskBoard(tasks, {
 		weekStartISO,
