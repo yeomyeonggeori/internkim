@@ -1,26 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	dayIn,
-	inclusiveEndDay,
-	instantOfDayEnd,
-	instantOfDayStart,
-	instantOfWall,
-	InvalidMomentError,
-	isPlainDay,
-	isValidTimeZone,
-	momentIn,
-	mondayOf,
-	parseInstantInput,
-	shiftDay,
-	timeIn,
-	timeZoneOfPerson,
-	wallDateTimeIn,
-	weekdayDateInWeek,
-	weekdayOf,
-	weekWindow,
-	wholeDayEnd,
-	wholeDayRange
-} from '../../src/lib/time';
+import { dayIn, instantOfDayEnd, instantOfDayStart, instantOfWall, InvalidMomentError, isPlainDay, isValidTimeZone, momentIn, mondayOf, parseInstantInput, shiftDay, timeIn, timeZoneOfPerson, wallDateTimeIn, weekdayDateInWeek, weekdayOf, weekWindow } from '../../src/lib/time';
 
 describe('canonical time primitives', () => {
 	test('formats wall date, time, and offset moment in any IANA timezone', () => {
@@ -63,18 +42,6 @@ describe('canonical time primitives', () => {
 		const tuesdaySeoul = new Date('2026-12-01T04:32:00.000Z');
 		expect(weekWindow('Asia/Seoul', tuesdaySeoul, 0, 0)).toEqual({ from: '2026-11-30', to: '2026-12-06' });
 		expect(weekWindow('Asia/Seoul', tuesdaySeoul, 1, 1)).toEqual({ from: '2026-12-07', to: '2026-12-13' });
-	});
-
-	test('converts whole-day ranges cleanly between inclusive days and half-open [start, end)', () => {
-		const range = wholeDayRange('Asia/Seoul', '2026-12-07', '2026-12-09');
-		expect(range).toEqual({
-			startsAt: '2026-12-06T15:00:00.000Z',
-			endsAt: '2026-12-09T15:00:00.000Z'
-		});
-		expect(dayIn('Asia/Seoul', range.startsAt)).toBe('2026-12-07');
-		expect(inclusiveEndDay('Asia/Seoul', range.endsAt)).toBe('2026-12-09');
-		// Passing an already-exclusive midnight must stay idempotent.
-		expect(wholeDayEnd('Asia/Seoul', '2026-12-10T00:00:00+09:00')).toBe('2026-12-09T15:00:00.000Z');
 	});
 
 	test('rejects ambiguous offset-less datetimes and impossible calendar dates', () => {

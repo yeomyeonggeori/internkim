@@ -78,23 +78,6 @@ function measureVisibleWeeksCore(
 	return { firstVisibleKey, lastVisibleKey, topWeekStartKey };
 }
 
-export function measureVisibleWeekRows(
-	rows: ArrayLike<WeekRowBox>,
-	scrollTop: number,
-	clientHeight: number
-): VisibleMonthWeeksMeasurement {
-	return measureVisibleWeeksCore(
-		{
-			length: rows.length,
-			offsetTopAt: (index) => rows[index].offsetTop,
-			offsetHeightAt: (index) => rows[index].offsetHeight,
-			weekStartKeyAt: (index) => rows[index].weekStartKey
-		},
-		scrollTop,
-		clientHeight
-	);
-}
-
 function measureVisibleWeekOverlapsCore(
 	boxes: IndexedWeekBoxes,
 	scrollTop: number,
@@ -128,23 +111,6 @@ function measureVisibleWeekOverlapsCore(
 		overlaps.push({ weekStartKey, visiblePixels });
 	}
 	return overlaps;
-}
-
-export function measureVisibleWeekOverlaps(
-	rows: ArrayLike<WeekRowBox>,
-	scrollTop: number,
-	clientHeight: number
-): VisibleWeekOverlap[] {
-	return measureVisibleWeekOverlapsCore(
-		{
-			length: rows.length,
-			offsetTopAt: (index) => rows[index].offsetTop,
-			offsetHeightAt: (index) => rows[index].offsetHeight,
-			weekStartKeyAt: (index) => rows[index].weekStartKey
-		},
-		scrollTop,
-		clientHeight
-	);
 }
 
 export function measureVisibleWeekElementOverlaps(container: HTMLElement): VisibleWeekOverlap[] {

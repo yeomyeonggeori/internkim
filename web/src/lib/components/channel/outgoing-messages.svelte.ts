@@ -18,8 +18,6 @@ export type OutgoingEntry = {
 	keptFailureID?: string;
 };
 
-export type OutgoingMessages = ReturnType<typeof createOutgoingMessages>;
-
 function previewsOf(messageID: string, draft: OutgoingMessage): ChannelMessageAttachment[] {
 	return draft.attachments.map((attachment, index) => ({
 		kind: attachmentKindOf(attachment.contentType),

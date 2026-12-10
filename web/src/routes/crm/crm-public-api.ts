@@ -145,10 +145,6 @@ export async function updateSupabaseCRMContact(id: string, payload: CRMContactPa
 	);
 }
 
-export async function archiveSupabaseCRMContact(id: string): Promise<void> {
-	await callTool('crm_contact_archive', { contactHint: id });
-}
-
 export async function createSupabaseCRMOpportunity(payload: CRMOpportunityPayload): Promise<CRMOpportunityResponse> {
 	const transition = requiredTransition(payload.transition);
 	return opportunityResponseOf(

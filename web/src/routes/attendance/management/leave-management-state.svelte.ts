@@ -26,10 +26,6 @@ type LeaveManagementSnapshot = {
 
 const leaveManagementSnapshots = createScopedCache<LeaveManagementSnapshot>({ maxEntries: 4 });
 
-export function clearLeaveManagementCache(): void {
-	leaveManagementSnapshots.clear();
-}
-
 export class LeaveManagementState {
 	payload = $state<LeaveManagementPayload | null>(null);
 	selectedEmployeeEmail = $state('');

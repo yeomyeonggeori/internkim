@@ -5,8 +5,6 @@ export type MorningBriefingSettings = {
 	time: string;
 };
 
-export type WeeklyReportDay = (typeof userSchema.properties.weeklyReport.properties.day.enum)[number];
-
 export type WeeklyReportSettings = {
 	enabled: boolean;
 	day: string;

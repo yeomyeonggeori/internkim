@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { calendarGridWeek, calendarGridWeeks, calendarGridDominantMonth, startOfCalendarGridWeek } from '../../../src/routes/calendar/grid/calendar-grid-dates';
+import { calendarGridWeek, calendarGridWeeks } from '../../../src/routes/calendar/grid/calendar-grid-dates';
 import {
 	calendarGridTimedBlocks,
 	calendarGridWeekLayout,
@@ -20,12 +20,6 @@ describe('calendar grid weeks', () => {
 		expect(weeks[1].startDateKey).toBe('2026-07-26');
 		expect(weeks[0].startDateKey).toBe('2026-07-19');
 		expect(weeks[2].startDateKey).toBe('2026-08-02');
-	});
-
-	test('names a week by the month covering most of its days', () => {
-		const week = calendarGridWeek(startOfCalendarGridWeek(new Date(2026, 6, 29)));
-
-		expect(calendarGridDominantMonth(week).getMonth()).toBe(6);
 	});
 });
 

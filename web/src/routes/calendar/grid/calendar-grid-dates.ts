@@ -53,20 +53,6 @@ export function calendarGridWeeks(anchorDate: Date, weeksBefore: number, weeksAf
 	);
 }
 
-export function calendarGridDominantMonth(week: CalendarGridWeek): Date {
-	const monthCounts = new Map<string, { count: number; date: Date }>();
-	for (const day of week.days) {
-		const monthKey = `${day.getFullYear()}-${day.getMonth()}`;
-		const entry = monthCounts.get(monthKey);
-		if (entry) {
-			entry.count += 1;
-			continue;
-		}
-		monthCounts.set(monthKey, { count: 1, date: new Date(day.getFullYear(), day.getMonth(), 1) });
-	}
-	return [...monthCounts.values()].sort((first, second) => second.count - first.count)[0].date;
-}
-
 export function calendarGridMinutesFromMidnight(date: Date): number {
 	return date.getHours() * 60 + date.getMinutes();
 }

@@ -18,10 +18,6 @@ import type {
 
 const employeeLeaveSnapshots = createScopedCache<EmployeeLeavePayload>({ maxEntries: 4 });
 
-export function clearEmployeeLeaveCache(): void {
-	employeeLeaveSnapshots.clear();
-}
-
 export class EmployeeLeaveState {
 	payload = $state<EmployeeLeavePayload | null>(null);
 	isLoading = $state(false);

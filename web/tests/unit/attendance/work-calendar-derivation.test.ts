@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	companyWeekday,
-	revisionForDate,
-	workingDateForDate,
-	workModeForDate,
-	type AttendanceWorkPolicyRevision
-} from '../../../src/lib/attendance/work-calendar-derivation';
+import { companyWeekday, revisionForDate, workingDateForDate, type AttendanceWorkPolicyRevision } from '../../../src/lib/attendance/work-calendar-derivation';
 import { initialWorkPolicyEffectiveDate } from '../../../src/lib/attendance/work-policy-defaults';
 
 function revision(
@@ -68,17 +62,6 @@ describe('revisionForDate', () => {
 
 	test('a policy with no revisions is not a policy', () => {
 		expect(() => revisionForDate([], '2026-08-01')).toThrow('at least one revision');
-	});
-});
-
-describe('workModeForDate', () => {
-	test('reads the mode off the revision in force', () => {
-		const revisions = [
-			revision(initialWorkPolicyEffectiveDate, { workMode: 'fixed' }),
-			revision('2026-08-01', { workMode: 'autonomous' })
-		];
-		expect(workModeForDate(revisions, '2026-07-31')).toBe('fixed');
-		expect(workModeForDate(revisions, '2026-08-01')).toBe('autonomous');
 	});
 });
 

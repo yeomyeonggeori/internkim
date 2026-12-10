@@ -3,8 +3,6 @@ import { unseenMessageCount } from './channel-unseen-messages';
 
 const awayFromLatestPixels = 200;
 
-export type LatestAnchor = ReturnType<typeof createLatestAnchor>;
-
 export function createLatestAnchor<Message extends ReadableMessage>(options: {
 	settledMessages: () => Message[];
 	isMine: (message: Message) => boolean;

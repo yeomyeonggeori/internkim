@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { attendanceAddInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema } from '../catalog/tools';
-import { attendanceChangeReasonText, type AttendanceChangeReason } from '$lib/attendance/change-reason';
+import { attendanceChangeReasonText } from '$lib/attendance/change-reason';
 import { dayIn, dayOfInstant, dayShifted, instantOfDay } from './days';
 import { personName } from '$lib/person-name';
 import { attendancePage } from './attendance-page';
@@ -17,7 +17,7 @@ import {
 } from './attendance';
 import { personTimeZoneOf, requesterTimeZoneOf, type RecordContext } from './company';
 import type { AttendanceAnnouncer } from './attendance-announcement';
-import { attendanceAddResultSchema, WorkspaceAttendanceKind } from '../catalog/tools';
+import { attendanceAddResultSchema } from '../catalog/tools';
 import { InputRefused, refusalOfPostgresError } from '../refusal';
 
 const defaultWindowDays = 30;
@@ -188,13 +188,6 @@ export async function attendanceAdd(
 function clocksTheRequesterNow(input: AttendanceAddInput): boolean {
 	return !input.personHint && !input.date && !input.time;
 }
-
-export type AttendanceCorrection = {
-	eventHint?: string;
-	date?: string;
-	time?: string;
-	location?: string;
-};
 
 export type AttendanceUpdateInput = z.infer<typeof attendanceUpdateInputSchema>;
 

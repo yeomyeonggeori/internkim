@@ -704,18 +704,12 @@ export const crmToolDefinitions: CapabilityToolDefinition[] = [
 ];
 
 export type CRMOrganizationListInput = z.infer<typeof crmOrganizationListInputSchema>;
-export type CRMOrganizationAddInput = z.infer<typeof crmOrganizationAddInputSchema>;
-export type CRMOrganizationUpdateInput = z.infer<typeof crmOrganizationUpdateInputSchema>;
 export type CRMOrganizationResult = z.infer<typeof crmOrganizationResultSchema>;
 export type CRMOrganizationListResult = z.infer<typeof crmOrganizationListResultSchema>;
 export type CRMContactListInput = z.infer<typeof crmContactListInputSchema>;
-export type CRMContactAddInput = z.infer<typeof crmContactAddInputSchema>;
-export type CRMContactUpdateInput = z.infer<typeof crmContactUpdateInputSchema>;
 export type CRMContactResult = z.infer<typeof crmContactResultSchema>;
 export type CRMContactListResult = z.infer<typeof crmContactListResultSchema>;
 export type CRMOpportunityListInput = z.infer<typeof crmOpportunityListInputSchema>;
-export type CRMOpportunityAddInput = z.infer<typeof crmOpportunityAddInputSchema>;
-export type CRMOpportunityUpdateInput = z.infer<typeof crmOpportunityUpdateInputSchema>;
 export type CRMOpportunityMoveInput = z.infer<typeof crmOpportunityMoveInputSchema>;
 export type CRMOpportunityResult = z.infer<typeof crmOpportunityResultSchema>;
 export type CRMOpportunityListResult = z.infer<typeof crmOpportunityListResultSchema>;

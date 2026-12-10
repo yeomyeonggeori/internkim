@@ -19,10 +19,6 @@ type HandWrittenSnapshot = {
 
 const handWrittenSnapshots = createScopedCache<HandWrittenSnapshot>({ maxEntries: 4 });
 
-export function clearHandWrittenCache(): void {
-	handWrittenSnapshots.clear();
-}
-
 export class HandWrittenState {
 	records = $state<HandWrittenRecord[]>([]);
 	dayRange = $state<HandWrittenDayRange>({ from: '', to: '' });

@@ -1,7 +1,5 @@
 import { rangeAfterClick, type MessageRange } from './message-range';
 
-export type MessageCapture = ReturnType<typeof createMessageCapture>;
-
 export function createMessageCapture(orderedMessageIDs: () => string[]) {
 	let isCapturing = $state(false);
 	let startID = $state('');

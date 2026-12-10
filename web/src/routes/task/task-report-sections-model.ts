@@ -14,19 +14,6 @@ type TaskReportSectionsInput = {
 	definitions: TaskDefinitions;
 };
 
-export const emptyTaskMetrics: TaskMetrics = {
-	totalTasks: 0,
-	completedTasks: 0,
-	requestedTasks: 0,
-	pausedTasks: 0,
-	stoppedTasks: 0,
-	totalDistance: 0,
-	statusCounts: {},
-	businessCounts: {},
-	typeCounts: {},
-	memberDistances: {}
-};
-
 export function createTaskReportSections(input: TaskReportSectionsInput) {
 	return buildTaskReportSections(input.metrics, {
 		emptyLabel: input.text.report.empty,

@@ -47,10 +47,6 @@ export function updateCRMContact(id: string, payload: CRMContactPayload) {
 	return central.updateSupabaseCRMContact(id, payload);
 }
 
-export function archiveCRMContact(id: string) {
-	return central.archiveSupabaseCRMContact(id);
-}
-
 export function createCRMOpportunity(payload: CRMOpportunityPayload) {
 	return central.createSupabaseCRMOpportunity(payload);
 }

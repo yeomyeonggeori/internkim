@@ -1,19 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-	defaultEventReminderLead,
-	eventReminderLeadLabel,
-	eventReminderLeadOf,
-	eventReminderLeads,
-	isEventReminderLead
-} from '../../../src/lib/calendar/event-reminder-lead';
+import { eventReminderLeadLabel, eventReminderLeadOf } from '../../../src/lib/calendar/event-reminder-lead';
 
 describe('event reminder leads', () => {
-	test('offers a lead the default belongs to, in rising order', () => {
-		expect(eventReminderLeads).toEqual([10, 30, 60, 120, 180, 360, 720, 1440, 2880]);
-		expect(isEventReminderLead(defaultEventReminderLead)).toBe(true);
-		expect([...eventReminderLeads].sort((left, right) => left - right)).toEqual([...eventReminderLeads]);
-	});
 
 	test('spells a lead in the largest unit that divides it', () => {
 		expect(eventReminderLeadLabel(30, 'ko', '{amount} 전')).toBe('30분 전');

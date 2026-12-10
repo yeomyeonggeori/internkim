@@ -1,5 +1,3 @@
-import type { PageText } from '$lib/i18n/page-text.svelte';
-
 export const crmImportText = {
 	ko: {
 		menuItem: '가져오기',
@@ -138,5 +136,3 @@ export const crmImportText = {
 		}
 	}
 } as const;
-
-export type CRMImportText = PageText<typeof crmImportText>;

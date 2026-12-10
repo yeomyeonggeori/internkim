@@ -3,8 +3,6 @@ import { takePendingDestination } from './pending-destination';
 
 export const openedNotificationMessage = 'notification-opened';
 
-export type OpenedNotification = { type: typeof openedNotificationMessage; openPath: string };
-
 export function pathOfOpenedNotification(sent: unknown): string {
 	if (typeof sent !== 'object' || sent === null) return '';
 	const held = sent as Record<string, unknown>;

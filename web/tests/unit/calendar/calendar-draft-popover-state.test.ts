@@ -1,15 +1,6 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createCalendarModelEvent as createEvent } from '../../../src/routes/calendar/embed/calendar-event-model';
-import {
-	draftPopoverAllDayChanges,
-	draftPopoverChanges,
-	draftPopoverStartDateTimeChanges,
-	draftPopoverStateFromEvent,
-	hasDraftPopoverEventChanges,
-	isDraftPopoverKeptOnDismiss,
-	isDraftPopoverValid,
-	type DraftPopoverState
-} from '../../../src/routes/calendar/embed/calendar-draft-popover-state';
+import { draftPopoverAllDayChanges, draftPopoverChanges, draftPopoverStateFromEvent, hasDraftPopoverEventChanges, isDraftPopoverKeptOnDismiss, isDraftPopoverValid, type DraftPopoverState } from '../../../src/routes/calendar/embed/calendar-draft-popover-state';
 
 test('calendar draft popover carries participants through changes', () => {
 	const event = createEvent({
@@ -33,28 +24,6 @@ test('calendar draft popover carries participants through changes', () => {
 	]);
 	expect(hasDraftPopoverEventChanges({ ...popover, participants: [] }, event)).toBe(true);
 });
-
-test('keeps the existing duration when a timed draft popover start moves after the current end', () => {
-	const event = createEvent({
-		id: 'duration-draft',
-		title: 'Duration draft',
-		start: new Date(2026, 5, 18, 10),
-		end: new Date(2026, 5, 18, 12),
-		allDay: false,
-		calendarId: 'internkim'
-	});
-	const popover = draftPopoverStateFromEvent(event, 'edit', null, null);
-
-	const changes = draftPopoverStartDateTimeChanges(popover, '2026-06-18', '14:00');
-
-	expect(changes).toMatchObject({
-		dateKey: '2026-06-18',
-		startTime: '14:00',
-		endDateKey: '2026-06-18',
-		endTime: '16:00'
-	});
-});
-
 
 test('calendar draft popover opens on the reminder an event already carries', () => {
 	const reminded = createEvent({

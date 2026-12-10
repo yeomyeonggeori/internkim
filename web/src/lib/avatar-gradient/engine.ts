@@ -644,16 +644,3 @@ export function gradientToDataURL(
 	renderGradient(canvas, seed, options);
 	return canvas.toDataURL(type, quality);
 }
-
-/** Render a seed's gradient and resolve a Blob (or null). Browser only. */
-export function gradientToBlob(
-	seed: number | string,
-	options: ExportOptions = {},
-): Promise<Blob | null> {
-	const { size = 512, type = "image/png", quality = 0.92 } = options;
-	const canvas = document.createElement("canvas");
-	canvas.width = size;
-	canvas.height = size;
-	renderGradient(canvas, seed, options);
-	return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
-}

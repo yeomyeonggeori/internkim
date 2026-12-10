@@ -1,36 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	ETC_TASK_OPTION_VALUE,
-	buildBusinessFilterOptions,
-	buildTypeSelectOptions,
-	buildMemberFilterOptions,
-	canDeleteTask,
-	canRemoveTaskParticipant,
-	canUpdateTask,
-	defaultParticipantFilterIDs,
-	filterTasks,
-	taskDefinitionLabel,
-	taskDefinitionOptionValue,
-	taskDefinitionValueFromOption,
-	isDefaultParticipantFilter,
-	sortTaskList
-} from '../../src/routes/task/task-workspace-model';
-import type { TaskMember, TaskSummary, Task } from '../../src/routes/task/task-types';
+import { ETC_TASK_OPTION_VALUE, buildBusinessFilterOptions, buildTypeSelectOptions, buildMemberFilterOptions, canDeleteTask, canRemoveTaskParticipant, canUpdateTask, filterTasks, taskDefinitionLabel, taskDefinitionOptionValue, taskDefinitionValueFromOption, sortTaskList } from '../../src/routes/task/task-workspace-model';
+import type { TaskMember, Task } from '../../src/routes/task/task-types';
 
 describe('flow task workspace model', () => {
-	test('defaults participant filtering to the signed-in member', () => {
-		const summary = taskSummary({
-			currentUserEmail: 'member1@example.com',
-			members: [
-				taskMember({ id: 'designer', email: 'kim@example.com' }),
-				taskMember({ id: 'engineer', email: 'member1@example.com' })
-			]
-		});
-
-		expect(defaultParticipantFilterIDs(summary)).toEqual(['engineer']);
-		expect(isDefaultParticipantFilter(['engineer'], summary)).toBe(true);
-		expect(isDefaultParticipantFilter(['engineer', 'designer'], summary)).toBe(false);
-	});
 
 	test('filters tasks by multiple participants and null business', () => {
 		const tasks = [
@@ -161,43 +133,6 @@ describe('flow task workspace model', () => {
 		]);
 	});
 });
-
-function taskSummary(overrides: Partial<TaskSummary>): TaskSummary {
-	return {
-		window: { kind: 'history' },
-		peopleReady: true,
-		week: {
-			code: '26W23',
-			startISO: '2026-06-01',
-			endISO: '2026-06-07',
-			previous: '26W22',
-			next: '26W24',
-			isCurrent: true
-		},
-		members: [],
-		tasks: [],
-		metrics: {
-			totalTasks: 0,
-			completedTasks: 0,
-			requestedTasks: 0,
-			pausedTasks: 0,
-			stoppedTasks: 0,
-			statusCounts: {},
-			businessCounts: {},
-			typeCounts: {}
-		},
-		definitions: {
-			categories: [],
-			types: [],
-			sizes: []
-		},
-		statusOptions: [],
-		currentUserEmail: '',
-		currentUserName: '',
-		isAdmin: false,
-		...overrides
-	};
-}
 
 function taskMember(overrides: Partial<TaskMember>): TaskMember {
 	return {

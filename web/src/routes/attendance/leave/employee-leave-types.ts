@@ -14,12 +14,6 @@ export const employeeLeaveErrorCodes = [
 ] as const;
 export type EmployeeLeaveErrorCode = (typeof employeeLeaveErrorCodes)[number];
 
-const employeeLeaveErrorCodeSet: ReadonlySet<string> = new Set(employeeLeaveErrorCodes);
-
-export function isEmployeeLeaveErrorCode(value: unknown): value is EmployeeLeaveErrorCode {
-	return typeof value === 'string' && employeeLeaveErrorCodeSet.has(value);
-}
-
 export type EmployeeLeaveType = {
 	id: string;
 	name: string;
@@ -100,5 +94,4 @@ export type EmployeeLeaveSubmission = EmployeeLeavePreviewRequest & {
 	reason: string;
 	originalRequestID?: string;
 };
-
 

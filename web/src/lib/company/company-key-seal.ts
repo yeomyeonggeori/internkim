@@ -28,8 +28,6 @@ export const companyKeyHandingSchema = z.object({
 	sealed: sealedSecretSchema
 }).strict();
 
-export type CompanyKeyHanding = z.infer<typeof companyKeyHandingSchema>;
-
 export type PasskeyRecipient = { keyPair: CryptoKeyPair; recipient: string };
 
 export async function passkeyRecipientOf(prfOutput: Uint8Array): Promise<PasskeyRecipient> {

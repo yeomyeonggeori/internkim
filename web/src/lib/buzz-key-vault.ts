@@ -138,35 +138,6 @@ export async function unwrapSecretWithRecoveryCode(wrapped: WrappedSecret, recov
 	return unwrapWithPassphrase(wrapped, normalizeRecoveryCode(recoveryCode), "recovery");
 }
 
-const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const RECOVERY_GROUPS = 6;
-const RECOVERY_GROUP_LENGTH = 4;
-
-// A high-entropy, human-transcribable recovery code (Crockford-ish alphabet, no
-// ambiguous characters). The user stores it; it seals a second copy of the key
-// so a lost passkey and password can still be recovered without the server.
-export function generateRecoveryCode(): string {
-	const characters = uniformRecoveryCharacters(RECOVERY_GROUPS * RECOVERY_GROUP_LENGTH);
-	const groups: string[] = [];
-	for (let start = 0; start < characters.length; start += RECOVERY_GROUP_LENGTH) {
-		groups.push(characters.slice(start, start + RECOVERY_GROUP_LENGTH));
-	}
-	return groups.join("-");
-}
-
-const UNBIASED_BYTE_CEILING = 256 - (256 % RECOVERY_ALPHABET.length);
-
-function uniformRecoveryCharacters(count: number): string {
-	let characters = "";
-	while (characters.length < count) {
-		for (const value of crypto.getRandomValues(new Uint8Array(count))) {
-			if (value >= UNBIASED_BYTE_CEILING || characters.length === count) continue;
-			characters += RECOVERY_ALPHABET[value % RECOVERY_ALPHABET.length];
-		}
-	}
-	return characters;
-}
-
 export function normalizeRecoveryCode(recoveryCode: string): string {
 	return recoveryCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }

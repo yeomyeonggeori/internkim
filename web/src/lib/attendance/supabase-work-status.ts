@@ -1,4 +1,4 @@
-import { everyAttendanceOf, leaveOf, type RecordAttendanceList, type RecordLeaveList } from './attendance-record';
+import { everyAttendanceOf, leaveOf } from './attendance-record';
 import { timeZoneOfPerson } from '$lib/person-time-zone';
 import { membersInReadingOrder } from '$lib/member-order';
 import {
@@ -215,12 +215,6 @@ export function rangeCovers(
 	if (coveredDays.length === 0) return false;
 	const wanted = coveredDaysOf(requests, timeZone, now);
 	return wanted[0] >= coveredDays[0] && wanted[wanted.length - 1] <= coveredDays[coveredDays.length - 1];
-}
-
-export async function supabaseWorkStatus(
-	request: AttendanceWorkStatusRequest
-): Promise<AttendanceWorkStatus> {
-	return attendanceWorkStatusFrom(await supabaseWorkStatusInputs([request]), request);
 }
 
 function requiredPolicy(

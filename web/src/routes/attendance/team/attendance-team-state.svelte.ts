@@ -24,10 +24,6 @@ type TeamSnapshot = {
 
 const teamSnapshots = createScopedCache<TeamSnapshot>({ maxEntries: 4 });
 
-export function clearAttendanceTeamCache(): void {
-	teamSnapshots.clear();
-}
-
 export class AttendanceTeamState {
 	teams = $state<Team[]>([]);
 	members = $state<Member[]>([]);
