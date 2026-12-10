@@ -99,11 +99,11 @@ class ScriptedCommands:
         directory = Path(arguments[arguments.index("--dir") + 1])
         directory.mkdir(parents=True, exist_ok=True)
         patterns = [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--pattern"]
-        packages = [pattern for pattern in patterns if pattern != ship_host.CHECKSUMS_NAME]
+        packages = [pattern for pattern in patterns if pattern != ship_host.released_packages.CHECKSUMS_NAME]
         digest = hashlib.sha256(b"package").hexdigest()
         for package in packages:
             (directory / package).write_bytes(b"package")
-        (directory / ship_host.CHECKSUMS_NAME).write_text("".join(f"{digest}  {package}\n" for package in packages))
+        (directory / ship_host.released_packages.CHECKSUMS_NAME).write_text("".join(f"{digest}  {package}\n" for package in packages))
         return ""
 
     def write_package(self, arguments):
@@ -657,16 +657,6 @@ class ReportParsingTest(unittest.TestCase):
 
     def test_an_empty_report_is_a_failure(self):
         self.assertEqual(ship_host.inactive_units(""), ["no unit was reported"])
-
-    def test_checksums_are_checked_per_asset(self):
-        with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory)
-            (directory / "a.deb").write_bytes(b"a")
-            (directory / "b.deb").write_bytes(b"b")
-            (directory / ship_host.CHECKSUMS_NAME).write_text(
-                f"{hashlib.sha256(b'a').hexdigest()}  a.deb\n{hashlib.sha256(b'x').hexdigest()}  b.deb\n"
-            )
-            self.assertEqual(ship_host.mismatched_assets(directory, ["a.deb", "b.deb"]), ["b.deb"])
 
 
 if __name__ == "__main__":

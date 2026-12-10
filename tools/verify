@@ -688,6 +688,7 @@ GROUPS = [
         [
             "tools/test-native-install",
             "tools/native_install_rig.py",
+            "tools/released_packages.py",
             "tools/native-install-member-session.ts",
             "tools/tests/test_native_install_rig.py",
             "internal/cli/release_package.go",
@@ -762,8 +763,11 @@ GROUPS = [
     ),
     Group(
         "ship-host",
-        ["tools/ship-host", "tools/tests/test_ship_host.py"],
-        [["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_ship_host.py"]],
+        ["tools/ship-host", "tools/released_packages.py", "tools/tests/test_ship_host.py", "tools/tests/test_released_packages.py"],
+        [
+            ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_ship_host.py"],
+            ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_released_packages.py"],
+        ],
     ),
     Group(
         "macos-install-rig",

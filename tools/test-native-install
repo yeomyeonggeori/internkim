@@ -19,6 +19,7 @@ import random
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -39,6 +40,7 @@ import native_install_unset_clock as unset_clock  # noqa: E402
 import native_install_line_cut as line_cut  # noqa: E402
 import native_install_task_in_flight as task_in_flight  # noqa: E402
 import native_install_model_stand_in as model_stand_in  # noqa: E402
+import released_packages  # noqa: E402
 from native_install_rig import (  # noqa: E402
     AGENT_HEALTH,
     RELAY_UNIT_NAME,
@@ -3649,6 +3651,14 @@ def main():
         help="a release built from an earlier commit; it is installed first and step 3 upgrades from it",
     )
     parser.add_argument(
+        "--release-tag",
+        help="download this GitHub release's packages and check them against its SHA256SUMS; replaces --package-directory",
+    )
+    parser.add_argument(
+        "--older-release-tag",
+        help="download this earlier release the same way; replaces --older-package-directory",
+    )
+    parser.add_argument(
         "--stand-in",
         action="store_true",
         help="build a stand-in package so the rig's own assertions can be exercised before the real one exists",
@@ -3734,9 +3744,30 @@ def main():
     with kept_or_temporary_directory(options.keep) as temporary:
         rig.working_directory = Path(temporary)
         try:
+            use_released_packages(options, rig.working_directory)
+        except released_packages.UnverifiedRelease as unverified:
+            print(f"✗ native install rig\n    {unverified}", file=sys.stderr)
+            return 1
+        try:
             return run_the_rig(rig, options)
         finally:
             leave_or_destroy_the_guests(rig, options)
+
+
+def run_gh(arguments):
+    return subprocess.run(arguments, check=True, capture_output=True, text=True).stdout
+
+
+def download_released_directory(run, tag, assets, parent):
+    return str(released_packages.download_release(run, tag, assets, parent / f"{PACKAGE_NAME}-{tag}"))
+
+
+def use_released_packages(options, parent, run=run_gh):
+    if options.release_tag:
+        assets = [asset_name(".deb"), asset_name(".rpm")]
+        options.package_directory = download_released_directory(run, options.release_tag, assets, parent)
+    if options.older_release_tag:
+        options.older_package_directory = download_released_directory(run, options.older_release_tag, [asset_name(".deb")], parent)
 
 
 def run_the_rig(rig, options):
