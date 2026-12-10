@@ -36,7 +36,7 @@ func readCachedMailMessageListCursor(ctx context.Context, database *sql.DB, acto
 	row := database.QueryRowContext(ctx, `
 	SELECT next_cursor
 	FROM mail_message_list_cache
-	WHERE actor_email = ? AND mailbox = ? AND query = ? AND before_uid = ? AND page_limit = ?`, actorEmail, strings.TrimSpace(input.Mailbox), strings.TrimSpace(input.Query), input.BeforeUID, input.Limit)
+	WHERE actor_email = ? AND mailbox = ? AND query = ? AND unread_only = ? AND before_uid = ? AND page_limit = ?`, actorEmail, strings.TrimSpace(input.Mailbox), strings.TrimSpace(input.Query), boolInteger(input.UnreadOnly), input.BeforeUID, input.Limit)
 	var nextCursor string
 	errorValue := row.Scan(&nextCursor)
 	if errors.Is(errorValue, sql.ErrNoRows) {
@@ -53,8 +53,8 @@ func queryCachedMailMessagePageSnapshot(ctx context.Context, database *sql.DB, a
 SELECT message.uid, message.mailbox, message.subject, message.from_address, message.date, message.preview, message.is_read
 	FROM mail_message_list_cache_item item
 	JOIN mail_message_cache message ON message.actor_email = item.actor_email AND message.mailbox = item.mailbox AND message.uid = item.uid
-	WHERE item.actor_email = ? AND item.mailbox = ? AND item.query = ? AND item.before_uid = ? AND item.page_limit = ?
-	ORDER BY item.position`, actorEmail, strings.TrimSpace(input.Mailbox), strings.TrimSpace(input.Query), input.BeforeUID, input.Limit)
+	WHERE item.actor_email = ? AND item.mailbox = ? AND item.query = ? AND item.unread_only = ? AND item.before_uid = ? AND item.page_limit = ?
+	ORDER BY item.position`, actorEmail, strings.TrimSpace(input.Mailbox), strings.TrimSpace(input.Query), boolInteger(input.UnreadOnly), input.BeforeUID, input.Limit)
 	if errorValue != nil {
 		return nil, errorValue
 	}

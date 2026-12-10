@@ -162,6 +162,7 @@ function messageListToolInput(query: URLSearchParams, searchText: string) {
 	const cursor = query.get('cursor');
 	if (cursor) input.cursor = cursor;
 	if (searchText) input.query = searchText;
+	if (query.get('unreadOnly') === 'true') input.unreadOnly = true;
 	return input;
 }
 

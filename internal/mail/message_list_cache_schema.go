@@ -6,11 +6,11 @@ import (
 )
 
 func EnsureMessageListCacheSchema(ctx context.Context, database *sql.DB) error {
-	hasListSchema, errorValue := cacheTableHasColumns(ctx, database, "mail_message_list_cache", "before_uid", "page_limit", "next_cursor")
+	hasListSchema, errorValue := cacheTableHasColumns(ctx, database, "mail_message_list_cache", "unread_only", "before_uid", "page_limit", "next_cursor")
 	if errorValue != nil {
 		return errorValue
 	}
-	hasItemSchema, errorValue := cacheTableHasColumns(ctx, database, "mail_message_list_cache_item", "page_limit", "uid", "position")
+	hasItemSchema, errorValue := cacheTableHasColumns(ctx, database, "mail_message_list_cache_item", "unread_only", "page_limit", "uid", "position")
 	if errorValue != nil {
 		return errorValue
 	}
@@ -27,22 +27,24 @@ CREATE TABLE IF NOT EXISTS mail_message_list_cache (
 	actor_email TEXT NOT NULL,
 	mailbox TEXT NOT NULL,
 		query TEXT NOT NULL,
+		unread_only INTEGER NOT NULL,
 		before_uid INTEGER NOT NULL,
 		page_limit INTEGER NOT NULL,
 		next_cursor TEXT NOT NULL,
 		updated_at TEXT NOT NULL,
-		PRIMARY KEY(actor_email, mailbox, query, before_uid, page_limit)
+		PRIMARY KEY(actor_email, mailbox, query, unread_only, before_uid, page_limit)
 	);
 	CREATE TABLE IF NOT EXISTS mail_message_list_cache_item (
 		actor_email TEXT NOT NULL,
 		mailbox TEXT NOT NULL,
 		query TEXT NOT NULL,
+		unread_only INTEGER NOT NULL,
 		before_uid INTEGER NOT NULL,
 		page_limit INTEGER NOT NULL,
 		uid INTEGER NOT NULL,
 		position INTEGER NOT NULL,
 		updated_at TEXT NOT NULL,
-		PRIMARY KEY(actor_email, mailbox, query, before_uid, page_limit, uid)
+		PRIMARY KEY(actor_email, mailbox, query, unread_only, before_uid, page_limit, uid)
 	)`)
 	return errorValue
 }

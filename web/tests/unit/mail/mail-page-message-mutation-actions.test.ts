@@ -162,7 +162,7 @@ describe('mail page message mutation actions', () => {
 		const messageA = { ...inboxMessage, uid: 1, subject: 'First', isRead: false };
 		const messageB = { ...inboxMessage, uid: 2, subject: 'Second', isRead: false };
 		const messageC = { ...inboxMessage, uid: 3, subject: 'Third', isRead: true };
-		const cacheKey = 'member@example.com\u0000INBOX\u0000\u00000';
+		const cacheKey = 'member@example.com\u0000INBOX\u0000\u0000all\u00000';
 		const mailboxes = [
 			{ name: 'INBOX', displayName: 'INBOX', unseen: 2, total: 3 },
 			{ name: 'Archive', displayName: 'Archive', unseen: 0, total: 0 }
@@ -179,6 +179,7 @@ describe('mail page message mutation actions', () => {
 						actorEmail: 'member@example.com',
 						mailbox: 'INBOX',
 						searchText: '',
+						isUnreadOnly: false,
 						pageIndex: 0,
 						cursor: '',
 						messages: [messageA, messageB, messageC],

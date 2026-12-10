@@ -8,6 +8,7 @@ export {
 	fetchMailboxesCallCount,
 	fetchMailMessageCallCount,
 	fetchMailMessagesCallCount,
+	fetchMailMessagesQueries,
 	mailboxListResponses,
 	mailMessageDetailResponses,
 	mailMessageListResponses,
@@ -34,7 +35,8 @@ export const {
 	resetInFlightMailListRequests,
 	resetPendingReadStates,
 	selectMailPageMessage,
-	selectMailPageMailbox
+	selectMailPageMailbox,
+	setMailPageUnreadOnly
 } = await import('../../../src/routes/mail/mail-page-message-actions');
 
 export function resetMailPageMessageActionTestState() {
@@ -82,6 +84,7 @@ export function createController(overrides: Partial<MailPageControllerState> = {
 		nextCursor: '',
 		hasMoreMessages: false,
 		isUnreadOnly: false,
+		isShowingUnreadOnly: false,
 		canSelectFirstMessage: true,
 		hasLoadedAccount: true,
 		isLoading: false,
@@ -111,6 +114,7 @@ export function createController(overrides: Partial<MailPageControllerState> = {
 			controller.messageDetailCache.clear();
 			controller.selectedMessage = null;
 			controller.activeSearchText = '';
+			controller.isShowingUnreadOnly = false;
 			controller.messagePageIndex = 0;
 			controller.nextCursor = '';
 			controller.hasMoreMessages = false;
@@ -137,8 +141,8 @@ export function createDeferred<Value>(): Deferred<Value> {
 	return { promise, resolve, reject };
 }
 
-export function messagePageCacheKey(actorEmail: string, mailbox: string, searchText: string, pageIndex: number) {
-	return `${actorEmail}\u0000${mailbox}\u0000${searchText}\u0000${pageIndex}`;
+export function messagePageCacheKey(actorEmail: string, mailbox: string, searchText: string, pageIndex: number, readFilter: 'all' | 'unread' = 'all') {
+	return `${actorEmail}\u0000${mailbox}\u0000${searchText}\u0000${readFilter}\u0000${pageIndex}`;
 }
 
 export function legacyMessagePageCacheKey(mailbox: string, searchText: string, pageIndex: number) {

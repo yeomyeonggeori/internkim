@@ -4,8 +4,11 @@ import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 import { fetchMailBootstrap } from './mail-api';
 import {
 	createMailMessagePageCacheEntry,
+	isWholeMailboxFilter,
+	mailMessageListQuery,
 	mailMessagePageCacheKey,
-	mailMessagePageSize
+	mailMessagePageSize,
+	wholeMailboxFilter
 } from './mail-message-page-cache';
 import { mailPageMessageKey, mergeMessageDetailEnvelope, selectedVisibleMessage } from './mail-message-detail-cache';
 import {
@@ -44,8 +47,7 @@ import {
 	mailApiErrorMessages,
 	mailMessageBody,
 	mailMessageBodyHTML,
-	selectedMailboxLabel,
-	visibleMailMessages
+	selectedMailboxLabel
 } from './mail-page-utils';
 import type { MailMoveTarget } from './mail-page-utils';
 import type { ComposeDraft, MailAccount, MailAccountDraft, Mailbox, MailMessage } from './mail-types';
@@ -64,6 +66,8 @@ type MailScopeCache = {
 	messages: MailMessage[];
 	selectedMessage: MailMessage | null;
 	activeSearchText: string;
+	isUnreadOnly: boolean;
+	isShowingUnreadOnly: boolean;
 	messagePageIndex: number;
 	nextCursor: string;
 	hasMoreMessages: boolean;
@@ -151,7 +155,7 @@ function collectPersistedMailboxPages(
 		});
 	}
 	const pageZeroEntries = [...messageListCache.values()]
-		.filter((entry) => entry.pageIndex === 0 && entry.searchText === '' && entry.messages.length > 0)
+		.filter((entry) => entry.pageIndex === 0 && isWholeMailboxFilter(entry) && entry.messages.length > 0)
 		.sort((first, second) => second.fetchedAt - first.fetchedAt);
 	for (const entry of pageZeroEntries) {
 		if (pagesByMailbox.size >= maxPersistedMailboxPages) break;
@@ -225,7 +229,7 @@ export function preloadMailScope(scope: string): Promise<void> {
 				const errors = { fallback: '', serviceUnavailable: '' };
 				const persisted = persistedMailSnapshots.get(scope);
 				const initialMailbox = persisted?.selectedMailbox || persisted?.account.defaultMailbox || 'INBOX';
-				const query = new URLSearchParams({ mailbox: initialMailbox, limit: String(mailMessagePageSize) });
+				const query = mailMessageListQuery(initialMailbox, wholeMailboxFilter);
 
 				let bootstrap;
 				let mailboxes: Mailbox[] = [];
@@ -238,7 +242,7 @@ export function preloadMailScope(scope: string): Promise<void> {
 					const [resolvedBootstrap, resolvedMailboxes, resolvedMessages] = await Promise.all([
 						fetchMailBootstrap(query, errors),
 						fetchMailboxesDeduped(actorEmail, errors).catch(() => persisted.mailboxes),
-						fetchMessagePageDeduped(actorEmail, initialMailbox, '', 0, '', errors).catch(() => null)
+						fetchMessagePageDeduped(actorEmail, initialMailbox, wholeMailboxFilter, 0, '', errors).catch(() => null)
 					]);
 					bootstrap = resolvedBootstrap;
 					mailboxes = resolvedMailboxes;
@@ -257,7 +261,7 @@ export function preloadMailScope(scope: string): Promise<void> {
 							bootstrap.hasCachedMailboxes ? Promise.resolve(bootstrap.mailboxes) : fetchMailboxesDeduped(actorEmail, errors).catch(() => []),
 							bootstrap.hasCachedMessages
 								? Promise.resolve({ messages: bootstrap.messages, nextCursor: bootstrap.nextCursor })
-								: fetchMessagePageDeduped(actorEmail, targetMailbox, '', 0, '', errors).catch(() => null)
+								: fetchMessagePageDeduped(actorEmail, targetMailbox, wholeMailboxFilter, 0, '', errors).catch(() => null)
 						]);
 						mailboxes = resolvedMailboxes;
 						if (resolvedMessages) {
@@ -280,12 +284,12 @@ export function preloadMailScope(scope: string): Promise<void> {
 					}
 					const actorEmail = resolveMailActorEmail(account.email, '');
 					for (const page of persisted.mailboxPages) {
-						const key = mailMessagePageCacheKey(actorEmail, page.mailbox, '', 0);
+						const key = mailMessagePageCacheKey(actorEmail, page.mailbox, wholeMailboxFilter, 0);
 						messageListCache.set(key, {
 							...createMailMessagePageCacheEntry({
 								actorEmail,
 								mailbox: page.mailbox,
-								searchText: '',
+								...wholeMailboxFilter,
 								pageIndex: 0,
 								cursor: '',
 								messages: page.messages,
@@ -301,14 +305,14 @@ export function preloadMailScope(scope: string): Promise<void> {
 					const pageEntry = createMailMessagePageCacheEntry({
 						actorEmail,
 						mailbox: selectedMailbox,
-						searchText: '',
+						...wholeMailboxFilter,
 						pageIndex: 0,
 						cursor: '',
 						messages,
 						nextCursor
 					});
 					if (!hasFreshMessages) pageEntry.fetchedAt = 0;
-					messageListCache.set(mailMessagePageCacheKey(actorEmail, selectedMailbox, '', 0), pageEntry);
+					messageListCache.set(mailMessagePageCacheKey(actorEmail, selectedMailbox, wholeMailboxFilter, 0), pageEntry);
 				}
 
 				const cached: MailScopeCache = {
@@ -319,6 +323,8 @@ export function preloadMailScope(scope: string): Promise<void> {
 					messages: account.isConfigured ? messages : [],
 					selectedMessage: null,
 					activeSearchText: '',
+					isUnreadOnly: false,
+					isShowingUnreadOnly: false,
 					messagePageIndex: 0,
 					nextCursor: account.isConfigured ? nextCursor : '',
 					hasMoreMessages: account.isConfigured && nextCursor !== '',
@@ -358,6 +364,7 @@ class MailPageController {
 	nextCursor = $state('');
 	hasMoreMessages = $state(false);
 	isUnreadOnly = $state(false);
+	isShowingUnreadOnly = $state(false);
 	canSelectFirstMessage = $state(true);
 	hasLoadedAccount = $state(false);
 	isLoading = $state(false);
@@ -401,6 +408,8 @@ class MailPageController {
 		this.messages = cached.messages;
 		this.selectedMessage = cached.selectedMessage;
 		this.activeSearchText = cached.activeSearchText;
+		this.isUnreadOnly = cached.isUnreadOnly;
+		this.isShowingUnreadOnly = cached.isShowingUnreadOnly;
 		this.messagePageIndex = cached.messagePageIndex;
 		this.nextCursor = cached.nextCursor;
 		this.hasMoreMessages = cached.hasMoreMessages;
@@ -416,12 +425,12 @@ class MailPageController {
 		this.selectedMailbox = persisted.selectedMailbox || persisted.account.defaultMailbox || 'INBOX';
 		const actorEmail = resolveMailActorEmail(persisted.account.email, '');
 		for (const page of persisted.mailboxPages) {
-			const key = mailMessagePageCacheKey(actorEmail, page.mailbox, '', 0);
+			const key = mailMessagePageCacheKey(actorEmail, page.mailbox, wholeMailboxFilter, 0);
 			this.messageListCache.set(key, {
 				...createMailMessagePageCacheEntry({
 					actorEmail,
 					mailbox: page.mailbox,
-					searchText: '',
+					...wholeMailboxFilter,
 					pageIndex: 0,
 					cursor: '',
 					messages: page.messages,
@@ -451,7 +460,7 @@ class MailPageController {
 
 	pageMailboxes = () => displayedMailboxes(this.account, this.mailboxes, defaultMailboxes(this.text));
 	moveTargets = () => availableMailMoveTargets(this.pageMailboxes());
-	visibleMessages = () => visibleMailMessages(this.messages, this.isUnreadOnly);
+	visibleMessages = () => this.messages;
 	canLoadMoreMessages = () => this.hasMoreMessages || hasCachedNextMessagePage(this);
 	selectedMessageBody = () => mailMessageBody(this.selectedMessage);
 	selectedMessageBodyHTML = () => mailMessageBodyHTML(this.selectedMessage);
@@ -468,6 +477,8 @@ class MailPageController {
 			messages: this.messages,
 			selectedMessage: this.selectedMessage,
 			activeSearchText: this.activeSearchText,
+			isUnreadOnly: this.isUnreadOnly,
+			isShowingUnreadOnly: this.isShowingUnreadOnly,
 			messagePageIndex: this.messagePageIndex,
 			nextCursor: this.nextCursor,
 			hasMoreMessages: this.hasMoreMessages,
@@ -475,7 +486,7 @@ class MailPageController {
 			messageDetailCache: this.messageDetailCache
 		};
 		mailCacheByScope.set(this.cacheScope, snapshot);
-		if (!this.activeSearchText) {
+		if (isWholeMailboxFilter({ searchText: this.activeSearchText, isUnreadOnly: this.isShowingUnreadOnly })) {
 			persistMailSnapshot(this.cacheScope, snapshot);
 		}
 	}
@@ -490,6 +501,7 @@ class MailPageController {
 				Boolean(this.cacheScope) &&
 				!this.requestedMessage &&
 				!this.searchText.trim() &&
+				!this.isUnreadOnly &&
 				(this.selectedMailbox === '' || this.selectedMailbox === 'INBOX');
 			const inFlight = canReuseInFlightPreload ? mailInFlightPreload.current(this.cacheScope) : undefined;
 			const preloaded = inFlight ? await inFlight : null;
@@ -505,7 +517,7 @@ class MailPageController {
 				}
 				this.isLoading = false;
 				const preloadedPage = this.messageListCache.get(
-					mailMessagePageCacheKey(this.mailActorEmail(), this.selectedMailbox, '', 0)
+					mailMessagePageCacheKey(this.mailActorEmail(), this.selectedMailbox, wholeMailboxFilter, 0)
 				);
 				if (preloadedPage && preloadedPage.fetchedAt > 0 && this.mailboxes.length > 0) {
 					this.selectedMessage = selectedVisibleMessage(this.visibleMessages(), this.selectedMessage, this.canSelectFirstMessage);
@@ -635,7 +647,10 @@ class MailPageController {
 		this.persistCache();
 	};
 
-	setUnreadOnly = (isUnreadOnly: boolean) => setMailPageUnreadOnly(this, this.text, isUnreadOnly);
+	setUnreadOnly = async (isUnreadOnly: boolean) => {
+		await setMailPageUnreadOnly(this, this.text, isUnreadOnly);
+		this.persistCache();
+	};
 
 	selectMailbox = async (mailboxName: string) => {
 		this.requestedMessage = null;
@@ -709,6 +724,7 @@ class MailPageController {
 		this.messageDetailCache.clear();
 		this.selectedMessage = null;
 		this.activeSearchText = '';
+		this.isShowingUnreadOnly = false;
 		this.messagePageIndex = 0;
 		this.nextCursor = '';
 		this.hasMoreMessages = false;

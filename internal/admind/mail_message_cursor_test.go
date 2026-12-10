@@ -46,7 +46,7 @@ func TestMailMessagesApplyCursorToRequest(t *testing.T) {
 	backend := &fakeMailBackend{}
 	service.mailBackend = backend
 	saveConfiguredMailTestAccount(t, service)
-	cursor := mail.EncodeMessageCursor("INBOX", "invoice", 20)
+	cursor := mail.EncodeMessageCursor(mail.MessageListRequest{Mailbox: "INBOX", Query: "invoice"}, 20)
 
 	response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX&query=invoice&limit=5&cursor="+cursor, "")
 	if response.Code != http.StatusOK {
@@ -72,10 +72,49 @@ func TestMailMessagesRejectMismatchedCursor(t *testing.T) {
 	service := newMailTestService(t)
 	service.mailBackend = &fakeMailBackend{}
 	saveConfiguredMailTestAccount(t, service)
-	cursor := mail.EncodeMessageCursor("Sent", "", 20)
+	cursor := mail.EncodeMessageCursor(mail.MessageListRequest{Mailbox: "Sent"}, 20)
 
 	response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX&cursor="+cursor, "")
 	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid cursor") {
+		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
+	}
+}
+
+func TestMailMessagesPassUnreadOnlyToTheBackend(t *testing.T) {
+	service := newMailTestService(t)
+	backend := &fakeMailBackend{}
+	service.mailBackend = backend
+	saveConfiguredMailTestAccount(t, service)
+	cursor := mail.EncodeMessageCursor(mail.MessageListRequest{Mailbox: "INBOX", UnreadOnly: true}, 20)
+
+	response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX&unreadOnly=true&limit=5&cursor="+cursor, "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
+	}
+	if !backend.listInput.UnreadOnly || backend.listInput.BeforeUID != 20 {
+		t.Fatalf("list input = %#v", backend.listInput)
+	}
+}
+
+func TestMailMessagesRejectCursorFromTheOtherReadFilter(t *testing.T) {
+	service := newMailTestService(t)
+	service.mailBackend = &fakeMailBackend{}
+	saveConfiguredMailTestAccount(t, service)
+	wholeMailboxCursor := mail.EncodeMessageCursor(mail.MessageListRequest{Mailbox: "INBOX"}, 20)
+
+	response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX&unreadOnly=true&cursor="+wholeMailboxCursor, "")
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid cursor") {
+		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
+	}
+}
+
+func TestMailMessagesRejectUnreadOnlyThatIsNotABoolean(t *testing.T) {
+	service := newMailTestService(t)
+	service.mailBackend = &fakeMailBackend{}
+	saveConfiguredMailTestAccount(t, service)
+
+	response := performMailRequest(t, service, http.MethodGet, "/mail/api/messages?mailbox=INBOX&unreadOnly=maybe", "")
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "unreadOnly must be true or false") {
 		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
 }

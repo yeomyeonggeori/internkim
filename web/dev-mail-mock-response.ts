@@ -70,8 +70,10 @@ export function shouldHandleDevMailMockRequest(method: string, pathname: string)
 function filteredDevMailMessages(state: DevMailMockState, request: DevMockRequest): MailMessage[] {
 	const mailbox = request.searchParams.get('mailbox') || state.account.defaultMailbox || 'INBOX';
 	const query = (request.searchParams.get('query') || '').trim().toLowerCase();
+	const isUnreadOnly = request.searchParams.get('unreadOnly') === 'true';
 	return state.messages.filter((message) => {
 		if (message.mailbox !== mailbox) return false;
+		if (isUnreadOnly && message.isRead) return false;
 		if (!query) return true;
 		return [message.subject, message.from, message.preview].some((value) => value.toLowerCase().includes(query));
 	});

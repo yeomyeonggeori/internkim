@@ -12,12 +12,12 @@ export {
 	loadPageMailboxes,
 	prefetchMailboxPage,
 	resetInFlightMailListRequests,
-	selectMailPageMailbox
+	selectMailPageMailbox,
+	setMailPageUnreadOnly
 } from './mail-page-message-list-actions';
 export {
 	markMailMessageRead,
 	moveSelectedMailMessage,
 	resetPendingReadStates,
-	setMailMessageRead,
-	setMailPageUnreadOnly
+	setMailMessageRead
 } from './mail-page-message-mutation-actions';

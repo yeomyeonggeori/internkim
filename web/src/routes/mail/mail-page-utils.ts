@@ -98,10 +98,6 @@ export function displayedMailboxes(account: MailAccount, mailboxes: Mailbox[], f
 		.sort((first, second) => MAILBOX_ROLE_ORDER[mailboxRoleOf(first)] - MAILBOX_ROLE_ORDER[mailboxRoleOf(second)]);
 }
 
-export function visibleMailMessages(messages: MailMessage[], isUnreadOnly: boolean) {
-	return messages.filter((message) => !isUnreadOnly || !message.isRead);
-}
-
 export function selectedMailboxLabel(mailboxes: Mailbox[], selectedMailbox: string, text?: MailPageText) {
 	const mailbox = mailboxes.find((candidateMailbox) => candidateMailbox.name === selectedMailbox);
 	if (mailbox && text) return mailboxDisplayLabel(mailbox, text);

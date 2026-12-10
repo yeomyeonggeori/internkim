@@ -57,7 +57,7 @@ func TestCachedMailMessagesRequireMatchingLimit(t *testing.T) {
 func TestCachedMailMessagesKeepSavedNextCursor(t *testing.T) {
 	service := newMailTestService(t)
 	saveConfiguredMailTestAccount(t, service)
-	nextCursor := mail.EncodeMessageCursor("INBOX", "", 12)
+	nextCursor := mail.EncodeMessageCursor(mail.MessageListRequest{Mailbox: "INBOX"}, 12)
 	if errorValue := service.saveCachedMailMessages(context.Background(), "admin@example.com", mail.MessageListRequest{
 		Mailbox: "INBOX",
 		Limit:   15,
@@ -248,5 +248,37 @@ func dropMailCacheTable(t *testing.T, service *Service, tableName string) {
 	defer database.Close()
 	if _, errorValue := database.ExecContext(context.Background(), "DROP TABLE IF EXISTS "+tableName); errorValue != nil {
 		t.Fatal(errorValue)
+	}
+}
+
+func TestCachedUnreadMailListIsKeptApartFromTheWholeMailbox(t *testing.T) {
+	service := newMailTestService(t)
+	saveConfiguredMailTestAccount(t, service)
+	wholeMailbox := mail.MessageListRequest{Mailbox: "INBOX", Limit: 15}
+	unreadOnly := mail.MessageListRequest{Mailbox: "INBOX", Limit: 15, UnreadOnly: true}
+	if errorValue := service.saveCachedMailMessages(context.Background(), "admin@example.com", wholeMailbox, mail.MessageListResponse{
+		Messages: []mail.MessageResponse{{UID: 43, Mailbox: "INBOX", Subject: "Read newest", IsRead: true}},
+	}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if errorValue := service.saveCachedMailMessages(context.Background(), "admin@example.com", unreadOnly, mail.MessageListResponse{
+		Messages: []mail.MessageResponse{{UID: 7, Mailbox: "INBOX", Subject: "Old unread"}},
+	}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	wholeResult, _, errorValue := service.readCachedMailMessages(context.Background(), "admin@example.com", wholeMailbox)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	unreadResult, _, errorValue := service.readCachedMailMessages(context.Background(), "admin@example.com", unreadOnly)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if len(wholeResult.Messages) != 1 || wholeResult.Messages[0].UID != 43 {
+		t.Fatalf("whole mailbox = %#v", wholeResult.Messages)
+	}
+	if len(unreadResult.Messages) != 1 || unreadResult.Messages[0].UID != 7 {
+		t.Fatalf("unread only = %#v", unreadResult.Messages)
 	}
 }

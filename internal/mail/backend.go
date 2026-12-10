@@ -135,7 +135,7 @@ func listMessagesWithClient(imapClient *imapclient.Client, input MessageListRequ
 	}
 	var messages []*imapclient.FetchMessageBuffer
 	var hasMoreMessages bool
-	if strings.TrimSpace(input.Query) == "" && input.BeforeUID == 0 {
+	if input.listsWholeMailbox() && input.BeforeUID == 0 {
 		seqSet, hasMore := newestMessageSeqSet(selectedMailbox.NumMessages, input.Limit)
 		hasMoreMessages = hasMore
 		messages, errorValue = imapClient.Fetch(seqSet, fetchOptions).Collect()

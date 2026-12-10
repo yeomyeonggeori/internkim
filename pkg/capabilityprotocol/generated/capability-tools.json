@@ -41965,6 +41965,10 @@
           "mailbox": {
             "description": "IMAP mailbox folder to list, e.g. 'INBOX', 'Sent', 'Archive'. Defaults to INBOX when omitted.",
             "type": "string"
+          },
+          "unreadOnly": {
+            "description": "Set to true to answer only messages not yet read, newest first. A cursor from a page answers only the same setting.",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -42564,6 +42568,10 @@
           "query": {
             "description": "Search terms matched against subject, sender, and body, e.g. 'invoice Q2 2026'. Required.",
             "type": "string"
+          },
+          "unreadOnly": {
+            "description": "Set to true to answer only messages not yet read, newest first. A cursor from a page answers only the same setting.",
+            "type": "boolean"
           }
         },
         "required": [

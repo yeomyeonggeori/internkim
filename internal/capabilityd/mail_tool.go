@@ -15,10 +15,11 @@ import (
 )
 
 type mailMessageListInput struct {
-	Mailbox string `json:"mailbox"`
-	Query   string `json:"query"`
-	Limit   int    `json:"limit"`
-	Cursor  string `json:"cursor"`
+	Mailbox    string `json:"mailbox"`
+	Query      string `json:"query"`
+	UnreadOnly bool   `json:"unreadOnly"`
+	Limit      int    `json:"limit"`
+	Cursor     string `json:"cursor"`
 }
 
 type mailMessageReadInput struct {
@@ -259,6 +260,9 @@ func mailMessageListPath(input mailMessageListInput) string {
 	query.Set("limit", fmt.Sprintf("%d", input.Limit))
 	if input.Query != "" {
 		query.Set("query", input.Query)
+	}
+	if input.UnreadOnly {
+		query.Set("unreadOnly", "true")
 	}
 	if input.Cursor != "" {
 		query.Set("cursor", input.Cursor)
