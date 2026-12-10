@@ -13,7 +13,7 @@ type buzzInviteEmailRequest struct {
 }
 
 func (service *Service) messengerPublicURL() string {
-	base := strings.TrimRight(strings.TrimSpace(service.taskLinkBaseURL()), "/")
+	base := strings.TrimRight(service.Configuration.CentralPlaneAppURL, "/")
 	if base == "" {
 		return ""
 	}

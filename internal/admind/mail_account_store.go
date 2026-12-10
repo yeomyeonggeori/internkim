@@ -9,7 +9,7 @@ import (
 )
 
 func (service *Service) openMailDatabase(ctx context.Context) (*sql.DB, error) {
-	return service.openStateDatabase(ctx, "mail", ensureMailSchema, sqliteDatabaseOptions{})
+	return service.openStateDatabase(ctx, "mail", ensureMailSchema)
 }
 
 func ensureMailSchema(ctx context.Context, database *sql.DB) error {

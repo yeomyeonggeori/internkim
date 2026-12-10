@@ -14,10 +14,7 @@ func (service *Service) readTaskDefinitions(ctx context.Context) (taskDefinition
 	if client == nil {
 		return taskDefinitions{}, errTaskVocabularyUnnamed
 	}
-	requesterEmail := taskActorOf(ctx)
-	if requesterEmail == "" {
-		requesterEmail = service.recordLinkActorEmail()
-	}
+	requesterEmail := service.taskActorOrAdminEmail(ctx)
 	if requesterEmail == "" {
 		return taskDefinitions{}, errTaskVocabularyUnnamed
 	}
