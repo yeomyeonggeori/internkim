@@ -557,14 +557,13 @@ and delete the duplicates.
   It tags nothing and publishes nothing. It builds the host's one package
   here, copies it to the host, keeps it beside the last two, installs it and
   watches `blueclaw` for two minutes, putting the host back on the version it
-  ran when that fails. It is the everyday deploy: a release builds eight
-  packages, uploads about 2 GB and runs three rigs, more than an hour.
+  ran when that fails. It is the everyday deploy; a release builds eight packages.
 - `tools/ship-host --release` takes `origin/main` to stable and onto our own
-  host in one command. It cuts the testing release, checks the packages against
-  `SHA256SUMS`, runs the Debian 13 rig, its `--people-upgrade` step (a host
-  with people and memory stays up through it) and the `--boxes`
-  scenario, installs the release on our host by its tag while still on testing,
-  watches `blueclaw` for two minutes, and only then promotes it. A failure on the host
+  host in one command. It cuts the testing release, then waits for that
+  tag's `rigs.yml` run on GitHub Actions, finding it or dispatching it; no rig
+  runs on this Mac. A red run stops the release with its URL and failed log;
+  a person reads it before anything reruns it. It then installs the
+  release on our host by its tag, watches `blueclaw` for two minutes, and only then promotes it. A failure on the host
   puts the host back on the release it ran and leaves the failed one on
   testing; stable never moved. If the failed release migrated the database,
   the release the host ran may not start, and ship-host says so. `--plan`

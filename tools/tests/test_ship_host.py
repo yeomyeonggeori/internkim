@@ -1,8 +1,8 @@
 import contextlib
-import hashlib
 import importlib.machinery
 import importlib.util
 import io
+import json
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +18,10 @@ HOST_ONLY_TAG = "v0.0.2+3"
 
 
 NEXT_VERSIONS = {"patch": "0.0.2", "minor": "0.1.0", "major": "1.0.0"}
+
+
+def rigs_run(tag, identifier, created="2026-12-10T10:00:00Z"):
+    return {"databaseId": identifier, "headBranch": tag, "createdAt": created, "url": f"https://example.com/runs/{identifier}"}
 
 
 def package_line(tag):
@@ -54,6 +58,7 @@ class ScriptedCommands:
         }
         self.failing = failing
         self.sent = []
+        self.rigs_runs = []
 
     def send(self, local_path, remote_path):
         self.calls.append(["send", str(local_path), remote_path])
@@ -80,8 +85,13 @@ class ScriptedCommands:
             return self.web_build
         if "--channel testing" in line:
             return f"released {NEW_TAG} on testing: https://example.com\n"
-        if arguments[:3] == ["gh", "release", "download"]:
-            return self.write_download(arguments)
+        if arguments[:3] == ["gh", "run", "list"]:
+            return json.dumps(self.rigs_runs)
+        if arguments[:3] == ["gh", "workflow", "run"]:
+            self.rigs_runs.append(rigs_run(NEW_TAG, 1))
+            return ""
+        if arguments[:3] == ["gh", "run", "view"]:
+            return "\n".join(f"log line {number}" for number in range(300)) + "\n"
         if arguments[1:3] == ["release", "packages"]:
             return self.write_package(arguments)
         if "ssh" in arguments:
@@ -94,17 +104,6 @@ class ScriptedCommands:
         if "--bump" in arguments:
             return NEXT_VERSIONS[arguments[arguments.index("--bump") + 1]] + "\n"
         return HOST_ONLY_TAG.lstrip("v") + "\n"
-
-    def write_download(self, arguments):
-        directory = Path(arguments[arguments.index("--dir") + 1])
-        directory.mkdir(parents=True, exist_ok=True)
-        patterns = [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--pattern"]
-        packages = [pattern for pattern in patterns if pattern != ship_host.released_packages.CHECKSUMS_NAME]
-        digest = hashlib.sha256(b"package").hexdigest()
-        for package in packages:
-            (directory / package).write_bytes(b"package")
-        (directory / ship_host.released_packages.CHECKSUMS_NAME).write_text("".join(f"{digest}  {package}\n" for package in packages))
-        return ""
 
     def write_package(self, arguments):
         directory = Path(arguments[arguments.index("--out") + 1])
@@ -226,7 +225,7 @@ class PlanTest(unittest.TestCase):
         output = ship_quietly(shipment_with(commands, options))
         self.assertIn(NEW_TAG, output)
         self.assertIn(PREVIOUS_TAG, output)
-        self.assertEqual(len([line for line in output.splitlines() if line[:1].isdigit()]), 9)
+        self.assertEqual(len([line for line in output.splitlines() if line[:1].isdigit()]), 6)
         self.assertEqual(
             [call[1:3] for call in commands.calls], [["release", "view"], ["fetch", "--quiet"], ["release", "version"]]
         )
@@ -246,14 +245,14 @@ class PlanTest(unittest.TestCase):
         output = ship_quietly(shipment_with(ScriptedCommands(), options))
         self.assertNotIn("our own host", output)
         self.assertNotIn("stable", output.split("\n", 2)[2])
-        self.assertEqual(len([line for line in output.splitlines() if line[:1].isdigit()]), 6)
+        self.assertEqual(len([line for line in output.splitlines() if line[:1].isdigit()]), 3)
 
     def test_the_plan_runs_the_release_on_our_host_before_promoting_it(self):
         options = ship_host.Options(skip_host=False, is_plan=True)
         output = ship_quietly(shipment_with(ScriptedCommands(), options))
         steps = [line for line in output.splitlines() if line[:1].isdigit()]
         self.assertIn(f"upgrade our own host to {NEW_TAG} while it is on testing", steps[-2])
-        self.assertEqual(steps[-1], f"9. promote {NEW_TAG} to stable")
+        self.assertEqual(steps[-1], f"6. promote {NEW_TAG} to stable")
 
 
 class OrderTest(unittest.TestCase):
@@ -271,41 +270,20 @@ class OrderTest(unittest.TestCase):
             commands.matching("make build")[0],
             commands.matching("release-tree")[0],
             commands.matching("--channel testing")[0],
-            commands.matching("gh release download")[0],
-            commands.matching("test-native-install")[0],
-            commands.matching("--people-upgrade")[0],
-            commands.matching("--boxes")[0],
+            commands.matching("gh workflow run")[0],
+            commands.matching("gh run watch")[0],
             commands.matching("install.sh")[0],
             commands.matching("NRestarts")[-1],
             commands.matching("--channel stable")[0],
         ]
         self.assertEqual(positions, sorted(positions))
 
-    def test_the_boxes_rig_runs_on_the_release_alone(self):
-        commands = ScriptedCommands()
-        with tempfile.TemporaryDirectory() as directory:
-            ship_quietly(shipment_with(commands, directory=directory))
-        boxes_rig = commands.calls[commands.matching("--boxes")[0]]
-        self.assertIn("--package-directory", boxes_rig)
-        self.assertIn(NEW_TAG, boxes_rig[boxes_rig.index("--package-directory") + 1])
-        self.assertNotIn("--older-package-directory", boxes_rig)
-        self.assertIn("--older-package-directory", commands.calls[commands.matching("--people-upgrade")[0]])
-
-    def test_no_rig_a_release_runs_leaves_its_guests_behind(self):
-        commands = ScriptedCommands()
-        with tempfile.TemporaryDirectory() as directory:
-            ship_quietly(shipment_with(commands, directory=directory))
-        rigs = commands.matching("test-native-install")
-        self.assertEqual(len(rigs), 3)
-        for index in rigs:
-            self.assertNotIn("--keep", commands.calls[index])
-
     def test_skip_host_leaves_the_release_on_testing(self):
         commands = ScriptedCommands()
         options = ship_host.Options(skip_host=True, is_plan=False)
         with tempfile.TemporaryDirectory() as directory:
             output = ship_quietly(shipment_with(commands, options, directory))
-        self.assertTrue(commands.matching("--people-upgrade"))
+        self.assertTrue(commands.matching("gh run watch"))
         self.assertFalse(commands.matching("--channel stable"))
         self.assertFalse(commands.matching("@host"))
         self.assertIn(f"released {NEW_TAG} on testing; stable stays {PREVIOUS_TAG}", output)
@@ -318,36 +296,61 @@ class OrderTest(unittest.TestCase):
             ship_quietly(shipment_with(commands))
         self.assertFalse(commands.matching("--channel testing"))
 
-    def test_a_failed_rig_promotes_nothing_and_touches_no_release(self):
-        commands = ScriptedCommands(failing=("--people-upgrade",))
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ship_host.CommandFailure):
-            ship_quietly(shipment_with(commands, directory=directory))
+    def ship_with_rigs(self, commands):
+        with tempfile.TemporaryDirectory() as directory:
+            return ship_quietly(shipment_with(commands, directory=directory))
+
+    def test_a_tag_with_no_run_dispatches_one_with_the_stable_tag_the_host_runs(self):
+        commands = ScriptedCommands()
+        self.ship_with_rigs(commands)
+        dispatch = commands.calls[commands.matching("gh workflow run")[0]]
+        self.assertEqual(dispatch, ["gh", "workflow", "run", "rigs.yml", "--ref", NEW_TAG, "-f", f"tag={NEW_TAG}", "-f", f"previous={PREVIOUS_TAG}"])
+        self.assertEqual(commands.calls[commands.matching("gh run watch")[0]], ["gh", "run", "watch", "1", "--exit-status"])
+
+    def test_a_green_run_for_the_tag_is_reused_and_nothing_is_dispatched(self):
+        commands = ScriptedCommands()
+        commands.rigs_runs = [rigs_run(NEW_TAG, 7)]
+        self.ship_with_rigs(commands)
+        self.assertFalse(commands.matching("gh workflow run"))
+        self.assertEqual(commands.calls[commands.matching("gh run watch")[0]][3], "7")
+        self.assertTrue(commands.matching("--channel stable"))
+
+    def test_an_existing_run_is_found_rather_than_dispatched_again_and_the_newest_is_watched(self):
+        commands = ScriptedCommands()
+        commands.rigs_runs = [rigs_run(NEW_TAG, 3, "2026-12-10T09:00:00Z"), rigs_run(NEW_TAG, 4, "2026-12-10T11:00:00Z"), rigs_run("v0.0.1", 5, "2026-12-10T12:00:00Z")]
+        self.ship_with_rigs(commands)
+        self.assertFalse(commands.matching("gh workflow run"))
+        self.assertEqual(commands.calls[commands.matching("gh run watch")[0]][3], "4")
+
+    def test_a_red_run_promotes_nothing_runs_nothing_again_and_shows_its_log(self):
+        commands = ScriptedCommands(failing=("gh run watch",))
+        commands.rigs_runs = [rigs_run(NEW_TAG, 7)]
+        with self.assertRaises(ship_host.ShipFailure) as raised:
+            self.ship_with_rigs(commands)
+        message = str(raised.exception)
+        self.assertIn("https://example.com/runs/7", message)
+        self.assertIn("log line 299", message)
+        self.assertNotIn("log line 0\n", message)
+        self.assertEqual(len(commands.matching("gh run watch")), 1)
+        self.assertFalse(commands.matching("gh workflow run"))
+        self.assertFalse(commands.matching("gh run rerun"))
         self.assertFalse(commands.matching("--channel stable"))
         self.assertFalse(commands.matching("release edit"))
         self.assertFalse(commands.matching("@host"))
 
-    def test_the_release_under_test_brings_the_package_the_restore_step_installs(self):
+    def test_a_dispatch_that_never_shows_a_run_stops_the_release(self):
         commands = ScriptedCommands()
-        with tempfile.TemporaryDirectory() as directory:
-            ship_quietly(shipment_with(commands, directory=directory))
-        downloads = [command for command in commands.calls if command[:3] == ["gh", "release", "download"]]
-        under_test = next(command for command in downloads if NEW_TAG in command)
-        self.assertIn(ship_host.package_asset_name(".rpm"), under_test)
-        self.assertIn(ship_host.package_asset_name(".deb"), under_test)
+        original = commands.answer
+        commands.answer = lambda arguments: "" if arguments[:3] == ["gh", "workflow", "run"] else original(arguments)
+        with self.assertRaises(ship_host.ShipFailure):
+            self.ship_with_rigs(commands)
+        self.assertFalse(commands.matching("--channel stable"))
 
-    def test_a_package_the_checksums_do_not_vouch_for_stops_the_run(self):
+    def test_no_rig_runs_on_this_machine(self):
         commands = ScriptedCommands()
-        original = commands.write_download
-
-        def corrupting(arguments):
-            original(arguments)
-            Path(arguments[arguments.index("--dir") + 1], ship_host.package_asset_name()).write_bytes(b"changed")
-            return ""
-
-        commands.write_download = corrupting
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ship_host.ShipFailure):
-            ship_quietly(shipment_with(commands, directory=directory))
-        self.assertFalse(commands.matching("test-native-install"))
+        self.ship_with_rigs(commands)
+        for forbidden in ("test-native-install", "with-local-plane", "monkeys", "gh release download"):
+            self.assertFalse(commands.matching(forbidden), forbidden)
 
 
 def wrong_version_then_back():
@@ -446,7 +449,7 @@ class WebOrderTest(unittest.TestCase):
         commands = ScriptedCommands(web_build='{"version":"999999"}')
         refusal = self.refused(commands, FULL_RELEASE)
         self.assertEqual(refusal.step, "check the web")
-        self.assertTrue(commands.matching("--people-upgrade"))
+        self.assertTrue(commands.matching("gh run watch"))
         self.assertFalse(commands.matching("apt-get install"))
         self.assertFalse(commands.matching("--channel stable"))
 
@@ -599,15 +602,6 @@ RIG_REPORT = """boot noise
 
 
 class RigFailureTest(unittest.TestCase):
-    def test_every_rig_runs_under_the_test_profile(self):
-        commands = ScriptedCommands()
-        with tempfile.TemporaryDirectory() as directory:
-            ship_quietly(shipment_with(commands, directory=directory))
-        rig_calls = [commands.calls[index] for index in commands.matching("test-native-install")]
-        self.assertEqual(len(rig_calls), 3)
-        for call in rig_calls:
-            self.assertEqual(call[:3], ["monkeys", "run", "@test"])
-
     def test_the_report_keeps_failed_and_blocked_steps_without_passed_observations(self):
         lines = ship_host.report_lines(RIG_REPORT)
         self.assertEqual(lines[0], "✗ step 4 · apt remove leaves what the plan says")

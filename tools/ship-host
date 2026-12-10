@@ -9,8 +9,10 @@ back on the version it ran.
 
 --release cuts a new X.Y.Z from the latest tag: PATCH raised, or MINOR or MAJOR
 with --minor or --major. Nobody types the number. Its GitHub release on testing
-creates the tag; it runs the rigs, installs the release on our host by its tag
-while it is still on testing, and promotes it to stable only after our host has
+creates the tag; it waits for the rigs workflow on GitHub Actions
+for that tag (an existing run is found, never started again, and a failed one is
+read by a person before anything reruns it), installs the release on our host by
+its tag while it is still on testing, and promotes it to stable only after our host has
 run it. A failure on our host puts the host back on the version it ran, and the
 release stays on testing. --skip-host stops after the rigs, before our host and
 before stable.
@@ -35,19 +37,15 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import released_packages  # noqa: E402
 from released_packages import RELEASE_REPOSITORY  # noqa: E402
 
 INTERNKIM = str(REPOSITORY_ROOT / "internkim")
-WITH_LOCAL_PLANE = str(REPOSITORY_ROOT / "tools" / "with-local-plane")
-INSTALL_RIG = str(REPOSITORY_ROOT / "tools" / "test-native-install")
 WEB_ORIGIN = "https://intern.kim"
 WEB_BUILD_ADDRESS = f"{WEB_ORIGIN}/_app/version.json"
 WHAT_THE_HOST_ASKS_THE_WEB = ["web/src/routes/api/agent", "supabase/migrations"]
 INSTALL_LINE = f"curl -fsSL {WEB_ORIGIN}/install.sh | sh -s -- host"
 PACKAGE_NAME = "internkim"
 PACKAGE_ARCHITECTURE = os.environ.get("INTERNKIM_RIG_ARCHITECTURE", "arm64")
-RIG_DISTRIBUTION = "debian-13"
 AGENT_UNIT = "blueclaw.service"
 SETTLE_SECONDS = 120
 HOST_PACKAGE_CACHE = "/var/cache/internkim/host-packages"
@@ -56,8 +54,6 @@ SSH_ATTEMPTS = 4
 SSH_RETRY_SECONDS = 15
 SSH_COULD_NOT_CONNECT = "exit status 255"
 FAILURE_OUTPUT_LINES = 40
-RIG_PROFILE = "@test"
-ARTIFACTS_DIRECTORY = REPOSITORY_ROOT / ".artifacts" / "ship-host"
 REPORT_MARKERS = ("✗", "—")
 PASSED_OBSERVATION_PREFIX = "    ✓"
 
@@ -96,7 +92,6 @@ class Shipment:
     directory: Path
     send: object = None
     package_path: Path = None
-    log_directory: Path = ARTIFACTS_DIRECTORY
     previous_tag: str = ""
     tag: str = ""
     host_tag: str = ""
@@ -134,10 +129,6 @@ def package_directory_name(tag):
 
 def package_asset_name(suffix=".deb"):
     return f"{PACKAGE_NAME}-{PACKAGE_ARCHITECTURE}{suffix}"
-
-
-def assets_under_test():
-    return [package_asset_name(".deb"), package_asset_name(".rpm")]
 
 
 def inactive_units(report):
@@ -281,50 +272,52 @@ def cut_testing_release(shipment):
 
 
 
-def download_release(shipment, tag, assets):
-    directory = shipment.directory / package_directory_name(tag)
+RIGS_WORKFLOW = "rigs.yml"
+RIGS_RUN_ATTEMPTS = 12
+RIGS_RUN_RETRY_SECONDS = 10
+FAILED_LOG_LINES = 120
+
+
+def rigs_runs_for_tag(shipment):
+    output = shipment.run(["gh", "run", "list", "--workflow", RIGS_WORKFLOW, "--event", "workflow_dispatch", "--branch", shipment.tag, "--limit", "20", "--json", "databaseId,headBranch,createdAt,url"])
+    runs = [run for run in json.loads(output or "[]") if run["headBranch"] == shipment.tag]
+    return sorted(runs, key=lambda run: run["createdAt"], reverse=True)
+
+
+def dispatch_rigs(shipment):
+    shipment.run(["gh", "workflow", "run", RIGS_WORKFLOW, "--ref", shipment.tag, "-f", f"tag={shipment.tag}", "-f", f"previous={shipment.previous_tag}"])
+    for attempt in range(RIGS_RUN_ATTEMPTS):
+        runs = rigs_runs_for_tag(shipment)
+        if runs:
+            return runs[0]
+        shipment.sleep(RIGS_RUN_RETRY_SECONDS)
+    raise ShipFailure("find the rigs run", f"{RIGS_WORKFLOW} was dispatched at {shipment.tag} and no run appeared in {RIGS_RUN_ATTEMPTS * RIGS_RUN_RETRY_SECONDS} seconds")
+
+
+def find_or_dispatch_rigs(shipment):
+    runs = rigs_runs_for_tag(shipment)
+    if runs:
+        print(f"  found {runs[0]['url']}", flush=True)
+        return runs[0]
+    run = dispatch_rigs(shipment)
+    print(f"  dispatched {run['url']}", flush=True)
+    return run
+
+
+def trimmed_failed_log(shipment, run_id):
     try:
-        return released_packages.download_release(shipment.run, tag, assets, directory)
-    except released_packages.UnverifiedRelease as unverified:
-        raise ShipFailure("verify checksums", str(unverified)) from unverified
+        output = shipment.run(["gh", "run", "view", str(run_id), "--log-failed"])
+    except CommandFailure as failure:
+        return str(failure)
+    return "\n".join(output.strip().splitlines()[-FAILED_LOG_LINES:])
 
 
-def download_and_verify(shipment):
-    download_release(shipment, shipment.tag, assets_under_test())
-    download_release(shipment, shipment.previous_tag, [package_asset_name()])
-
-
-def rig_command(shipment, extra_arguments):
-    return [
-        "monkeys", "run", RIG_PROFILE,
-        WITH_LOCAL_PLANE, INSTALL_RIG,
-        "--distribution", RIG_DISTRIBUTION,
-        "--package-directory", str(shipment.directory / package_directory_name(shipment.tag)),
-        *extra_arguments,
-    ]
-
-
-def older_package_arguments(shipment):
-    return ["--older-package-directory", str(shipment.directory / package_directory_name(shipment.previous_tag))]
-
-
-def rig_log_path(shipment, name):
-    return shipment.log_directory / shipment.tag / f"{name}.log"
-
-
-def run_install_rig(shipment):
-    shipment.run(rig_command(shipment, older_package_arguments(shipment)), log_path=rig_log_path(shipment, "install-rig"))
-
-
-def run_people_upgrade_rig(shipment):
-    shipment.run(
-        rig_command(shipment, [*older_package_arguments(shipment), "--people-upgrade"]),
-        log_path=rig_log_path(shipment, "people-upgrade-rig"),
-    )
-
-
-def run_boxes_rig(shipment):
-    shipment.run(rig_command(shipment, ["--boxes"]), log_path=rig_log_path(shipment, "boxes-rig"))
+def wait_for_the_rigs(shipment):
+    run = find_or_dispatch_rigs(shipment)
+    try:
+        shipment.run(["gh", "run", "watch", str(run["databaseId"]), "--exit-status"])
+    except CommandFailure:
+        raise ShipFailure("wait for the rigs", f"{run['url']} did not pass; nothing was promoted and nothing was run again, read it first\n{trimmed_failed_log(shipment, run['databaseId'])}")
 
 
 def promote_to_stable(shipment):
@@ -452,10 +445,7 @@ def planned_steps(options):
     steps = [
         (lambda shipment: "refuse unless the checkout is clean and HEAD is origin/main, then build internkim from it", refuse_unless_origin_main),
         (lambda shipment: f"cut the testing release {shipment.tag}, whose GitHub release tags the commit it was built from", cut_testing_release),
-        (lambda shipment: f"download {shipment.tag} and {shipment.previous_tag} and verify their checksums", download_and_verify),
-        (lambda shipment: f"run the {RIG_DISTRIBUTION} install and upgrade rig, {shipment.previous_tag} to {shipment.tag}", run_install_rig),
-        (lambda shipment: f"upgrade a host that already has people, {shipment.previous_tag} to {shipment.tag}", run_people_upgrade_rig),
-        (lambda shipment: f"keep a company on three boxes of {shipment.tag} through a power cut and a move, by the boxes ratchet", run_boxes_rig),
+        (lambda shipment: f"wait for the {RIGS_WORKFLOW} run on GitHub Actions for {shipment.tag}, finding it or dispatching it with {shipment.previous_tag} as the release to upgrade from; it runs the install, upgrade, people-upgrade and boxes rigs", wait_for_the_rigs),
     ]
     if options.skip_host:
         return steps
