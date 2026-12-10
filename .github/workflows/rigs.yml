@@ -2,6 +2,16 @@ name: rigs
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: the release under test, as its tag
+        required: true
+      previous:
+        description: the release the install and people-upgrade rigs upgrade from, as its tag
+        required: true
+      rig_ref:
+        description: run the rig and the local plane from this ref instead of the tag's, to try a rig change on a published release
+        required: false
 
 permissions:
   contents: read
@@ -11,48 +21,130 @@ defaults:
     shell: bash
 
 jobs:
-  stand-in:
+  rig:
+    name: ${{ matrix.rig }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.minutes }}
+    environment: ${{ matrix.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rig: install
+            upgrades: true
+            environment: rig-model
+            minutes: 120
+          - rig: people-upgrade
+            upgrades: true
+            scenario: --people-upgrade
+            minutes: 90
+          - rig: boxes
+            scenario: --boxes
+            minutes: 180
+    env:
+      TAG: ${{ inputs.tag }}
+      PREVIOUS: ${{ inputs.previous }}
+      UPGRADES: ${{ matrix.upgrades }}
+      SCENARIO: ${{ matrix.scenario }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.rig_ref || inputs.tag }}
+          submodules: recursive
 
-      - name: read the runner
-        run: |
-          uname -a
-          python3 --version
-          docker version
-          docker info
-          df -h
-          free -m
+      - name: give three guests' systemds enough inotify instances and watches
+        run: sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576
 
-      - name: ask Docker Hub what this runner may pull
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('web/bun.lock', 'host/relay/bun.lock', '.dependency/blueclaw/protocol/bun.lock', 'workers/connection-gateway/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: install what the app, the gateway and the member's session import
         run: |
-          token="$(curl -fsS 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:ratelimitpreview/test:pull' | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
-          curl -fsS --head -H "Authorization: Bearer $token" https://registry-1.docker.io/v2/ratelimitpreview/test/manifests/latest | grep -i -e ratelimit -e docker-ratelimit-source || echo "Docker Hub sent no rate limit headers"
+          bun install --frozen-lockfile --cwd web
+          bun install --frozen-lockfile --cwd .dependency/blueclaw/protocol
+          bun install --frozen-lockfile --cwd host/relay
+          bun install --frozen-lockfile --cwd workers/connection-gateway
+
+      - name: install the Chromium the administrator's passkey session drives
+        if: matrix.rig == 'boxes'
+        working-directory: web
+        run: bunx playwright install --with-deps chromium
+
+      - name: read the Supabase CLI version tools/with-local-plane requires
+        id: supabase
+        run: echo "version=$(sed -n 's/^minimumCommandLineVersion="\(.*\)"$/\1/p' tools/with-local-plane)" >> "$GITHUB_OUTPUT"
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ steps.supabase.outputs.version }}
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.supabase/cache
+          key: supabase-${{ runner.os }}-${{ runner.arch }}-${{ steps.supabase.outputs.version }}
 
       - name: the lease deletes a box when its owner dies, through pidfd
+        if: matrix.rig == 'boxes'
         run: python3 -m unittest discover -s tools/tests -p test_box_dies_with_its_owner.py
 
       - name: sample disk, memory and the guests every 15 seconds
         run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
           (while true; do
             date -u +%H:%M:%S
             df -h / | tail -1
             free -m | sed -n 2,3p
             docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}}'
             sleep 15
-          done) > "$RUNNER_TEMP/usage.log" 2>&1 &
+          done) > "$RUNNER_TEMP/evidence/usage.log" 2>&1 &
 
-      - name: run the install rig against the stand-in
-        run: tools/test-native-install --stand-in --without-company --keep --name internkim-rig-stand-in
+      - name: run the ${{ matrix.rig }} rig on ${{ inputs.tag }}
+        run: |
+          arguments=(--distribution debian-13 --release-tag "$TAG" --keep)
+          if [ "$UPGRADES" = true ]; then arguments+=(--older-release-tag "$PREVIOUS"); fi
+          if [ -n "$SCENARIO" ]; then arguments+=("$SCENARIO"); fi
+          tools/with-local-plane tools/test-native-install "${arguments[@]}" 2>&1 | tee "$RUNNER_TEMP/evidence/rig.log"
 
-      - name: read how systemd booted in the guest
+      - name: read how systemd ran in each guest
         if: always()
         run: |
-          docker exec internkim-rig-stand-in systemctl is-system-running || true
-          docker exec internkim-rig-stand-in systemctl --failed --no-pager || true
-          docker exec internkim-rig-stand-in journalctl --boot --priority warning --no-pager || true
+          mkdir -p "$RUNNER_TEMP/evidence/guests"
+          for guest in $(docker ps --all --format '{{.Names}}'); do
+            echo "::group::$guest"
+            docker exec "$guest" systemctl is-system-running || true
+            docker exec "$guest" systemctl --failed --no-pager || true
+            docker exec "$guest" journalctl --boot --priority warning --no-pager || true
+            echo "::endgroup::"
+            docker exec "$guest" journalctl --no-pager > "$RUNNER_TEMP/evidence/guests/$guest.journal" 2>&1 || true
+          done
+
+      - name: gather the logs the rig and the plane wrote
+        if: always()
+        run: |
+          cd "${TMPDIR:-/tmp}"
+          sudo find . -maxdepth 1 -name 'internkim-local-plane*.log' -exec cp -t "$RUNNER_TEMP/evidence" {} +
+          for kept in internkim-install-rig-*; do
+            if [ -d "$kept" ]; then
+              sudo find "$kept" -type f -name '*.log' -exec cp --parents -t "$RUNNER_TEMP/evidence" {} +
+            fi
+          done
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/evidence"
+
+      - name: leave out any file that carries the model key
+        if: always()
+        run: |
+          [ -n "$OPENROUTER_API_KEY" ] || exit 0
+          { grep -rlF -- "$OPENROUTER_API_KEY" "$RUNNER_TEMP/evidence" || true; } | while IFS= read -r carrier; do
+            echo "::warning::left out of the artifact, since it carries the model key: ${carrier#"$RUNNER_TEMP"/evidence/}"
+            rm -f "$carrier"
+          done
 
       - name: print what the run used
         if: always()
@@ -62,5 +154,13 @@ jobs:
           docker stats --no-stream --all
           docker system df
           echo "::group::every sample"
-          cat "$RUNNER_TEMP/usage.log"
+          cat "$RUNNER_TEMP/evidence/usage.log"
           echo "::endgroup::"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.rig }}-rig-${{ inputs.tag }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 14
