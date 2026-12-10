@@ -73,11 +73,11 @@ repository-wide rule, are guards. They live in
   Whoever makes the change reads the diff, names the areas whose screens it can
   break, and says in the pull request which ran and why. A web change run
   without `--ui` prints `ui not run`.
-- `tools/test-native-install --boxes` is left to `tools/ship-host --release`,
-  which runs it on the release's own packages. It takes about two hours and
-  holds the local plane throughout, so `tools/verify` never chooses it: a
-  change to anything the box daemon compiles, the schema, the box routes, the
-  gateway or the rig prints `boxes not run`, and `--only boxes` runs it. It
+- `tools/test-native-install --boxes` runs only in `tools/ship-host --release`,
+  on the release's own packages. It takes about two hours and holds the one
+  local plane throughout, so `tools/verify` never runs it, even when it is
+  named: a change to anything the box daemon compiles, the schema, the box
+  routes, the gateway or the rig prints `boxes not run`. It
   installs three guests with one install line, cuts the service box's power
   while writers run, moves the company to another box, cuts the power on a
   standby chosen at random and then on the service box, on the service box and
@@ -104,8 +104,8 @@ repository-wide rule, are guards. They live in
   repository's required check, and the run prints it as not run.
 
 `tools/verify --plan` prints what a change would run without running it,
-`tools/verify --all` runs everything, and `tools/verify --skip boxes` leaves a
-group out and prints it as not run.
+`tools/verify --all` runs every group that runs here, and `tools/verify --skip
+plane` leaves a group out and prints it as not run.
 
 A group that keeps every core busy, such as a Go test run or the UI tests,
 holds one of a few slots shared by every `tools/verify` on the machine: one for

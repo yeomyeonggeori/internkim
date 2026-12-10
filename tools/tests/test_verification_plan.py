@@ -145,16 +145,22 @@ class VerificationPlanTests(unittest.TestCase):
         _, printed = groups_selected_for(["internal/capabilityd/catalog_gate.go"])
         self.assertIn("boxes not run", printed)
 
-    def test_boxes_runs_only_when_named_and_says_so_when_a_change_reaches_it(self):
+    def test_boxes_runs_only_in_the_release_and_says_so_when_a_change_reaches_it_or_it_is_named(self):
         selected, printed = groups_selected_for(["host/runtime.template.json"])
         self.assertNotIn("boxes", selected)
-        self.assertIn("boxes not run: left to tools/ship-host --release", printed)
-        selected, _ = groups_selected_for(["host/runtime.template.json"], only="boxes")
-        self.assertIn("boxes", selected)
+        self.assertIn("boxes not run: it runs only in tools/ship-host --release", printed)
+        selected, printed = groups_selected_for(["host/runtime.template.json"], only="boxes")
+        self.assertNotIn("boxes", selected)
+        self.assertIn("boxes not run: it runs only in tools/ship-host --release", printed)
         selected, _ = groups_selected_for([], all=True)
-        self.assertIn("boxes", selected)
+        self.assertNotIn("boxes", selected)
         _, printed = groups_selected_for(["web/src/routes/crm/text.ts"])
         self.assertNotIn("boxes", printed)
+
+    def test_a_group_left_to_another_check_still_runs_when_named(self):
+        selected, printed = groups_selected_for([".dependency/blueclaw"], only="blueclaw")
+        self.assertIn("blueclaw", selected)
+        self.assertNotIn("blueclaw not run", printed)
 
     def test_a_pointer_move_leaves_the_submodule_suites_to_their_own_ci_and_runs_what_meets_this_repository(self):
         selected, printed = groups_selected_for([".dependency/blueclaw"])
@@ -305,15 +311,10 @@ class VerificationPlanTests(unittest.TestCase):
         self.assertLess(preparing, testing)
         self.assertTrue(group.matches("tools/buzz-relay-patches/archived-delete.patch"))
 
-    def test_the_boxes_group_builds_the_package_before_the_scenario_runs_and_has_a_lane_of_its_own(self):
+    def test_the_boxes_group_runs_nothing_here_and_still_notices_what_reaches_the_boxes(self):
         boxes = next(group for group in verification_module().GROUPS if group.name == "boxes")
-        built, packaged, scenario = boxes.commands
-        self.assertEqual(built[:2], ["go", "build"])
-        self.assertEqual(built[built.index("-o") + 1], packaged[0])
-        self.assertEqual(packaged[1:], ["release", "packages", "--format", "deb", "--architecture", "arm64", "--for-a-test"])
-        self.assertIn("tools/test-native-install --boxes", scenario[-1])
-        self.assertEqual(boxes.lane, "boxes")
-        self.assertTrue(boxes.fills_the_machine)
+        self.assertEqual(boxes.commands, [])
+        self.assertFalse(boxes.runs_here())
         for changed_path in ["supabase/migrations/20990101000000_example.sql", "web/src/routes/api/company/box/+server.ts", "workers/connection-gateway/src/index.ts", "internal/walstream/follower.go", "tools/native_install_boxes.py"]:
             self.assertTrue(boxes.is_touched_by([changed_path]), changed_path)
 
@@ -557,13 +558,8 @@ class VerificationPlanTests(unittest.TestCase):
         self.assertTrue(reported_while_the_lane_ran)
         self.assertIn("ok   slow", output.getvalue())
 
-    def test_installs_and_the_box_rig_waiting_on_its_guests_hold_no_machine_slot(self):
+    def test_installs_hold_no_machine_slot(self):
         module = verification_module()
-        boxes = next(group for group in module.GROUPS if group.name == "boxes")
-        built, packaged, scenario = boxes.commands
-        self.assertIn(module.HOLD_A_MACHINE_SLOT, boxes.command_to_run(built))
-        self.assertIn(module.HOLD_A_MACHINE_SLOT, boxes.command_to_run(packaged))
-        self.assertNotIn(module.HOLD_A_MACHINE_SLOT, boxes.command_to_run(scenario))
         heavy = module.Group("heavy", [], [], working_directory="web", fills_the_machine=True)
         self.assertEqual(heavy.command_to_run(module.BUN_INSTALL), module.BUN_INSTALL)
         self.assertEqual(heavy.command_to_run([*module.BUN_INSTALL, "--cwd", "../host/relay"]), [*module.BUN_INSTALL, "--cwd", "../host/relay"])
