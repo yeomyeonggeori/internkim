@@ -2,7 +2,6 @@ import { building } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { redirect, type Handle } from '@sveltejs/kit';
 import { homePath } from '$lib/home-path';
-import { privacyPolicyAlias, privacyPolicyPath } from '$lib/company-path';
 import { movesToTheOneAddress } from '$lib/server/company-host-redirect';
 import { apiReferenceHomeFor } from '$lib/server/api-reference-redirect';
 import { defaultZone } from '$lib/server/fleet-domain';
@@ -62,9 +61,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	if (!building && movesToTheOneAddress({ hostname: event.url.hostname, zone, pathname: event.url.pathname })) {
 		redirect(308, `https://${zone}${event.url.pathname}${event.url.search}`);
-	}
-	if (event.url.pathname === privacyPolicyAlias || event.url.pathname === `${privacyPolicyAlias}/`) {
-		redirect(308, privacyPolicyPath);
 	}
 
 	const preconnectTags = preconnectTagsFor([centralPlane.projectURL, centralPlane.gatewayURL]);

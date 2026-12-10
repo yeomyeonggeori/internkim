@@ -20,22 +20,24 @@ export const reservedFirstSegments = [
 	'mini',
 	'oauth',
 	'organization',
+	'privacy',
 	'room',
 	'runs',
 	'settings',
 	'share',
-	'start'
+	'start',
+	'terms'
 ];
 
 const reserved = new Set(reservedFirstSegments);
 export const slugShape = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
-export const privacyPolicyAlias = '/privacy';
-export const privacyPolicyPath = '/share/privacy-policy';
+export const privacyPolicyPath = '/privacy';
+export const termsOfServicePath = '/terms';
 export const kimMiniPath = '/mini';
 export const formerKimMiniPath = '/kimmini';
 
 export function isUsableCompanyAddress(slug: string): boolean {
-	return slugShape.test(slug) && !reserved.has(slug) && `/${slug}` !== privacyPolicyAlias;
+	return slugShape.test(slug) && !reserved.has(slug);
 }
 
 export function companySlugOf(pathname: string): string {
@@ -50,14 +52,16 @@ export function routePathOf(pathname: string): string {
 	return remainder === '' ? '/' : remainder;
 }
 
-const segmentsOutsideACompany = new Set(['api', 'auth', 'design', 'kimmini', 'manifest-apple.webmanifest', 'mini', 'oauth', 'share', 'start']);
+const segmentsOutsideACompany = new Set(['api', 'auth', 'design', 'kimmini', 'manifest-apple.webmanifest', 'mini', 'oauth', 'privacy', 'share', 'start', 'terms']);
 
-function isKimMiniPath(pathname: string): boolean {
-	return [kimMiniPath, formerKimMiniPath].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+const pagesOpenToAnyone = [kimMiniPath, formerKimMiniPath, privacyPolicyPath, termsOfServicePath];
+
+function isPageOrBelow(pathname: string, page: string): boolean {
+	return pathname === page || pathname.startsWith(`${page}/`);
 }
 
 export function isOpenToAnyone(pathname: string): boolean {
-	return pathname.startsWith('/share/') || isKimMiniPath(pathname) || routePathOf(pathname) === '/room';
+	return pathname.startsWith('/share/') || pagesOpenToAnyone.some((page) => isPageOrBelow(pathname, page)) || routePathOf(pathname) === '/room';
 }
 
 export function wantsCompanyPrefix(pathname: string): boolean {
