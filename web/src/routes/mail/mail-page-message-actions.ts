@@ -2,7 +2,8 @@ export {
 	loadMessageDetail,
 	prefetchMessageDetail,
 	resetInFlightMailDetailRequests,
-	selectMailPageMessage
+	selectMailPageMessage,
+	showVisibleMessage
 } from './mail-page-message-detail-actions';
 export {
 	fetchMailboxesDeduped,

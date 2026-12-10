@@ -1,8 +1,8 @@
 import { fetchMailAccount, fetchMailBootstrap, saveMailAccount, testMailAccount } from './mail-api';
 import { createMailAccountDraft, emptyMailAccount, isPasswordNeededAgain, mailAccountDraftPayload } from './mail-account-draft';
-import { selectedVisibleMessage } from './mail-message-detail-cache';
 import { mailMessageListQuery } from './mail-message-page-cache';
 import { requestedMessageListFilter } from './mail-page-message-list-actions';
+import { showVisibleMessage } from './mail-page-message-detail-actions';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 
 export async function loadMailBootstrap(controller: MailPageControllerState, text: MailPageText) {
@@ -20,7 +20,7 @@ export async function loadMailBootstrap(controller: MailPageControllerState, tex
 		controller.messages = bootstrap.messages;
 		controller.nextCursor = bootstrap.nextCursor;
 		controller.hasMoreMessages = bootstrap.nextCursor !== '';
-		controller.selectedMessage = selectedVisibleMessage(controller.visibleMessages(), controller.selectedMessage, controller.canSelectFirstMessage && !controller.requestedMessage);
+		showVisibleMessage(controller, text, controller.canSelectFirstMessage && !controller.requestedMessage);
 	}
 	if (!controller.account.isConfigured) {
 		controller.mailboxes = [];
