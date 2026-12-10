@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
@@ -49,8 +50,6 @@
 	import type { DraftPopoverAnchor } from './calendar-draft-popover-state';
 	import './calendar-page.css';
 	import { calendarSettings } from '../calendar-settings-context';
-	import { calendarDateKey } from '../calendar-layout-date';
-
 	let { embedded = false }: { embedded?: boolean } = $props();
 	const openSettings = calendarSettings();
 
@@ -113,7 +112,7 @@
 			state.pendingEventID = initialCalendarEventID();
 			const date = initialCalendarDate();
 			const monthChanged = date.getFullYear() !== state.toolbarDate.getFullYear() || date.getMonth() !== state.toolbarDate.getMonth();
-			pageNavigation.navigateToDateKey(calendarDateKey(date));
+			pageNavigation.navigateToDateKey(localDateKey(date));
 			if (!monthChanged) eventSelection.openPendingCalendarEvent(state.visibleEvents);
 		});
 	});
@@ -157,7 +156,6 @@
 				)
 			: stageEvents
 	);
-
 
 	installCalendarPageEffects({
 		isBrowser: () => browser,
@@ -241,7 +239,6 @@
 		if (embedded) requestCalendarSettingsOpen();
 		else openSettings?.();
 	}
-
 
 	async function loadParticipantCandidates(): Promise<void> {
 		try {

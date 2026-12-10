@@ -6,6 +6,7 @@ import {
 	shiftDay,
 	wallDateTimeIn
 } from '$lib/time';
+import { localDateKey } from '$lib/local-day';
 
 export type NormalizedEventSpan = {
 	isAllDay: boolean;
@@ -50,8 +51,8 @@ export function isLocalWholeDaySpan(start: Date, end: Date): { isAllDay: boolean
 	if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
 		return { isAllDay: false, exclusiveEnd: end };
 	}
-	const startDay = localDayKey(start);
-	const endDay = localDayKey(end);
+	const startDay = localDateKey(start);
+	const endDay = localDateKey(end);
 	const startsAtMidnight = start.getHours() === 0 && start.getMinutes() === 0 && start.getSeconds() === 0;
 	const endsAtMidnight = end.getHours() === 0 && end.getMinutes() === 0 && end.getSeconds() === 0;
 	const endsAtEndOfDay =
@@ -73,9 +74,3 @@ function effectiveTimeZone(timeZone: string): string {
 	return local && isValidTimeZone(local) ? local : '';
 }
 
-function localDayKey(date: Date): string {
-	const year = String(date.getFullYear()).padStart(4, '0');
-	const month = String(date.getMonth() + 1).padStart(2, '0');
-	const day = String(date.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
-}

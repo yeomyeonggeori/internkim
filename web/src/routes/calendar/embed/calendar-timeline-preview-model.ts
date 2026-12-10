@@ -6,6 +6,7 @@ import {
 	calendarTimelineDisplayStartDate
 } from './calendar-mobile-two-day-week';
 import type { TimelineRangeSelection } from './calendar-timeline-range-action';
+import { localDateKey, startOfLocalDay } from '$lib/local-day';
 
 export type TimelineRangePreviewSegment = {
 	id: string;
@@ -57,8 +58,8 @@ export function timelineRangePreviewSegments(context: TimelineRangePreviewContex
 	);
 	const displayDays = calendarTimelineDisplayDayCount(context.currentView, context.isMobileTwoDayWeekView);
 	const segments: TimelineRangePreviewSegment[] = [];
-	const cursorDate = startOfDay(startDate);
-	const endDay = startOfDay(endDate);
+	const cursorDate = startOfLocalDay(startDate);
+	const endDay = startOfLocalDay(endDate);
 	while (cursorDate.getTime() <= endDay.getTime()) {
 		const columnIndex = localDayDiff(displayStartDate, cursorDate);
 		if (columnIndex >= 0 && columnIndex < displayDays) {
@@ -123,7 +124,7 @@ function timelineRangePreviewSegment(
 	const bottom = Math.min(unclippedTop + unclippedHeight, layout.viewportBottom);
 	if (bottom <= top) return null;
 	return {
-		id: `timeline-preview-${dateKey(cursorDate)}`,
+		id: `timeline-preview-${localDateKey(cursorDate)}`,
 		left,
 		top,
 		width: laneWidth,
@@ -168,18 +169,14 @@ function timelineViewportElement(stageElement: HTMLElement, view: CalendarViewTy
 	return stageElement.querySelector<HTMLElement>(selector);
 }
 
-function startOfDay(date: Date): Date {
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
 function localDayDiff(startDate: Date, targetDate: Date): number {
-	const start = startOfDay(startDate).getTime();
-	const target = startOfDay(targetDate).getTime();
+	const start = startOfLocalDay(startDate).getTime();
+	const target = startOfLocalDay(targetDate).getTime();
 	return Math.round((target - start) / (24 * 60 * 60 * 1000));
 }
 
 function sameCalendarDay(firstDate: Date, secondDate: Date): boolean {
-	return dateKey(firstDate) === dateKey(secondDate);
+	return localDateKey(firstDate) === localDateKey(secondDate);
 }
 
 function minutesSinceMidnight(date: Date): number {
@@ -187,7 +184,7 @@ function minutesSinceMidnight(date: Date): number {
 }
 
 function dateWithMinute(date: Date, minute: number): Date {
-	const nextDate = startOfDay(date);
+	const nextDate = startOfLocalDay(date);
 	nextDate.setHours(Math.floor(minute / 60), minute % 60, 0, 0);
 	return nextDate;
 }
@@ -199,6 +196,3 @@ function timeLabelFromMinute(minute: number): string {
 	return `${String(displayHour).padStart(2, '0')}:${String(normalizedMinute % 60).padStart(2, '0')}`;
 }
 
-function dateKey(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}

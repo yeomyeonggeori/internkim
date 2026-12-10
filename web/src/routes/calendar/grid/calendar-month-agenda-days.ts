@@ -1,26 +1,20 @@
-import {
-	addCalendarGridDays,
-	calendarGridWeek,
-	startOfCalendarGridDay,
-	startOfCalendarGridMonth,
-	startOfCalendarGridWeek,
-	type CalendarGridWeek
-} from './calendar-grid-dates';
+import { calendarGridWeek, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
 import type { CalendarGridEvent } from './calendar-grid-layout';
+import { addLocalDays, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 
 export function calendarGridMonthWeeks(date: Date): CalendarGridWeek[] {
 	const monthStart = startOfCalendarGridMonth(date);
 	const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
 	const weeks: CalendarGridWeek[] = [];
-	for (let weekStart = startOfCalendarGridWeek(monthStart); weekStart < nextMonthStart; weekStart = addCalendarGridDays(weekStart, 7)) {
+	for (let weekStart = startOfLocalWeek(monthStart, 0); weekStart < nextMonthStart; weekStart = addLocalDays(weekStart, 7)) {
 		weeks.push(calendarGridWeek(weekStart));
 	}
 	return weeks;
 }
 
 export function calendarGridEventsOnDay(events: CalendarGridEvent[], day: Date): CalendarGridEvent[] {
-	const dayStart = startOfCalendarGridDay(day);
-	const dayEnd = addCalendarGridDays(dayStart, 1);
+	const dayStart = startOfLocalDay(day);
+	const dayEnd = addLocalDays(dayStart, 1);
 	return events
 		.filter((event) => event.start < dayEnd && (event.end > dayStart || event.start >= dayStart))
 		.sort(compareAgendaEvents);

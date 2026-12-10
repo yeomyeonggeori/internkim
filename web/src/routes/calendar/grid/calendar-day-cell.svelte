@@ -1,8 +1,7 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import { cn } from '$lib/utils';
 	import type { Snippet } from 'svelte';
-	import { calendarGridDateKey } from './calendar-grid-dates';
-
 	type CalendarDayCellProps = {
 		day: Date;
 		dayLabel: string;
@@ -33,7 +32,7 @@
 <div
 	role="gridcell"
 	tabindex={isSelected ? 0 : -1}
-	data-calendar-date={calendarGridDateKey(day)}
+	data-calendar-date={localDateKey(day)}
 	data-selected={isSelected ? '' : undefined}
 	class={cn(
 		'border-border/50 flex min-w-0 flex-col gap-1 overflow-hidden border-r border-b px-1.5 pt-1 pb-1 transition-colors duration-200 last:border-r-0 motion-reduce:transition-none',

@@ -1,19 +1,11 @@
 <script lang="ts">
+	import { addLocalDays, localDateKey } from '$lib/local-day';
 	import { cn } from '$lib/utils';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { CalendarVisibleDateRange } from './calendar-visible-event-range';
 	import CalendarDayCell from './calendar-day-cell.svelte';
 	import CalendarEventChip from './calendar-event-chip.svelte';
-	import {
-		addCalendarGridDays,
-		calendarGridDateFromKey,
-		calendarGridDateKey,
-		calendarGridMonthAnchorWeekStart,
-		calendarGridWeeks,
-		isSameCalendarGridDay,
-		startOfCalendarGridMonth,
-		type CalendarGridWeek
-	} from './calendar-grid-dates';
+	import { calendarGridDateFromKey, calendarGridMonthAnchorWeekStart, calendarGridWeeks, isSameCalendarGridDay, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
 	import { defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridWeekLayout, type CalendarGridEvent, type CalendarGridWeekLayout } from './calendar-grid-layout';
 	import {
@@ -98,7 +90,7 @@
 	let longPressTimer: number | null = null;
 	let reportedVisibleRange = '';
 
-	let windowAnchorDateKey = $state(untrack(() => calendarGridDateKey(startOfCalendarGridMonth(visibleDate))));
+	let windowAnchorDateKey = $state(untrack(() => localDateKey(startOfCalendarGridMonth(visibleDate))));
 	let weeksBeforeAnchor = $state(weeksBeforeVisibleDate);
 	let weeksAfterAnchor = $state(weeksAfterVisibleDate);
 
@@ -119,8 +111,8 @@
 			let cursor = new Date(event.start.getFullYear(), event.start.getMonth(), event.start.getDate());
 			const endMs = event.end.getTime();
 			while (cursor.getTime() < endMs) {
-				keys.add(calendarGridDateKey(cursor));
-				cursor = addCalendarGridDays(cursor, 1);
+				keys.add(localDateKey(cursor));
+				cursor = addLocalDays(cursor, 1);
 			}
 		}
 		return keys;
@@ -145,12 +137,12 @@
 
 	$effect(() => {
 		const requestedDate = visibleDate;
-		const requestedDateKey = calendarGridDateKey(requestedDate);
+		const requestedDateKey = localDateKey(requestedDate);
 		untrack(() => {
 			if (requestedDateKey === selfReportedMonthKey) return;
 			const requestedMonth = startOfCalendarGridMonth(requestedDate);
-			const requestedMonthKey = calendarGridDateKey(requestedMonth);
-			const visibleWeekStartKey = calendarGridDateKey(calendarGridMonthAnchorWeekStart(requestedDate));
+			const requestedMonthKey = localDateKey(requestedMonth);
+			const visibleWeekStartKey = localDateKey(calendarGridMonthAnchorWeekStart(requestedDate));
 			activeMonth = requestedMonth;
 			if (visibleWeekStartKey === anchorWeekStartKey) return;
 			anchorWeekStartKey = visibleWeekStartKey;
@@ -201,7 +193,7 @@
 		const { firstVisibleKey: first, lastVisibleKey: last } = measurement;
 		if (!first || !last || `${first}|${last}` === reportedVisibleRange) return;
 		reportedVisibleRange = `${first}|${last}`;
-		visibleRangeChanged({ start: calendarGridDateFromKey(first), end: addCalendarGridDays(calendarGridDateFromKey(last), 7) });
+		visibleRangeChanged({ start: calendarGridDateFromKey(first), end: addLocalDays(calendarGridDateFromKey(last), 7) });
 	}
 
 	function reportVisibleRange(): void {
@@ -339,10 +331,10 @@
 			weekDaysByStartKey,
 			activeMonth
 		);
-		if (!month || calendarGridDateKey(month) === calendarGridDateKey(activeMonth)) return;
+		if (!month || localDateKey(month) === localDateKey(activeMonth)) return;
 		activeMonth = month;
 		showScrollOverlay();
-		selfReportedMonthKey = calendarGridDateKey(month);
+		selfReportedMonthKey = localDateKey(month);
 		visibleMonthChanged(month);
 	}
 
@@ -364,7 +356,7 @@
 	}
 
 	function isHoliday(day: Date): boolean {
-		return holidayDateKeys.has(calendarGridDateKey(day));
+		return holidayDateKeys.has(localDateKey(day));
 	}
 
 	function monthStartDayInWeek(week: CalendarGridWeek): Date | undefined {
@@ -434,7 +426,7 @@
 	function draftRangeForWeek(week: CalendarGridWeek): { startColumn: number; columnCount: number } | null {
 		if (!isRangeDragging || !rangeStartDateKey || !rangeEndDateKey) return null;
 		const [startDateKey, endDateKey] = [rangeStartDateKey, rangeEndDateKey].sort();
-		const columnKeys = week.days.map((day) => calendarGridDateKey(day));
+		const columnKeys = week.days.map((day) => localDateKey(day));
 		const startColumn = columnKeys.findIndex((dateKey) => dateKey >= startDateKey && dateKey <= endDateKey);
 		if (startColumn < 0) return null;
 		const lastColumn = columnKeys.reduce(
@@ -489,7 +481,7 @@
 						dayLabel={String(day.getDate())}
 						isToday={isSameCalendarGridDay(day, today)}
 						isOutsideMonth={isOutsideVisibleMonth(day)}
-						isSelected={selectedDateKey === calendarGridDateKey(day)}
+						isSelected={selectedDateKey === localDateKey(day)}
 						isHoliday={isHoliday(day)}
 						addEventOnDay={(selectedDay) => addEventOnDay(selectedDay)}
 						selectDay={(selectedDay) => selectDay(selectedDay)}

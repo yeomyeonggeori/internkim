@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import FilterCombobox from '$lib/components/filter-combobox.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
@@ -13,8 +14,7 @@
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { tick } from 'svelte';
 	import { calendarText } from '../text';
-	import { dateKeyFromDate } from './calendar-month-selection';
-	import CalendarToolbarDatePicker from './calendar-toolbar-date-picker.svelte';
+		import CalendarToolbarDatePicker from './calendar-toolbar-date-picker.svelte';
 	import CalendarViewSwitcher from './calendar-view-switcher.svelte';
 
 	type CalendarToolbarProps = {
@@ -90,10 +90,9 @@
 
 	function selectPickerDate(date: Date): void {
 		isDatePickerOpen = false;
-		navigateToDateKey(dateKeyFromDate(date));
+		navigateToDateKey(localDateKey(date));
 	}
 </script>
-
 
 {#snippet participantFilter()}
 		<FilterCombobox

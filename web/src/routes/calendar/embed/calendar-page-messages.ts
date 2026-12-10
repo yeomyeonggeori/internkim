@@ -1,6 +1,6 @@
 import { calendarDateStorageKey } from '../calendar-storage-keys';
 import { isCalendarCreateEventMessage, isCalendarNavigationMessage } from '../calendar-navigation-message';
-import { dateKey } from './calendar-draft-popover-state';
+import { localDateKey } from '$lib/local-day';
 
 type CalendarPageMessageContext = {
 	getCurrentOrigin: () => string;
@@ -35,7 +35,7 @@ export function createCalendarPageMessageActions(context: CalendarPageMessageCon
 		if (event.key !== calendarDateStorageKey || !event.newValue) return;
 		const date = new Date(event.newValue);
 		if (Number.isNaN(date.getTime())) return;
-		context.navigateToDateKey(dateKey(date));
+		context.navigateToDateKey(localDateKey(date));
 	}
 
 	return {

@@ -1,7 +1,7 @@
 import type { ViewType } from '../calendar-view-type';
 import type { CalendarLocaleText } from '../text';
 import type { CalendarDraftPopoverActions } from './calendar-draft-popover-actions';
-import { dateKey, type DraftPopoverState } from './calendar-draft-popover-state';
+import { type DraftPopoverState } from './calendar-draft-popover-state';
 import type { CalendarEmbedLifecycleOptions } from './calendar-embed-lifecycle';
 import type { CalendarEventActions } from './calendar-event-actions';
 import type { CalendarEventLoader } from './calendar-event-loader';
@@ -9,6 +9,7 @@ import type { CalendarSelectedMonthDateActions } from './calendar-month-selectio
 import type { CalendarPageEventSelectionActions } from './calendar-page-event-selection';
 import type { CalendarPageMessageActions } from './calendar-page-messages';
 import type { CalendarPageNavigation } from './calendar-page-navigation';
+import { localDateKey } from '$lib/local-day';
 
 type CalendarPageLifecycleOptionsContext = {
 	applyCalendarView: (view: ViewType) => void;
@@ -64,7 +65,6 @@ export function createCalendarPageLifecycleOptions(
 		navigateToDateKey: context.pageNavigation.navigateToDateKey
 	};
 }
-
 
 function draftPopoverDismiss(context: CalendarPageLifecycleOptionsContext): CalendarEmbedLifecycleOptions['draftPopoverDismiss'] {
 	return {

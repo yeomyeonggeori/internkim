@@ -7,17 +7,14 @@ import {
 	updateCompanyHoliday
 } from './company-holidays-api';
 import type { AdminPageText, CompanyHoliday, CompanyHolidayInput } from './admin-types';
+import { localDateKey } from '$lib/local-day';
 
 export type CompanyHolidayDraft = CompanyHolidayInput & {
 	id?: string;
 };
 
 function todayDate(): string {
-	const now = new Date();
-	const year = now.getFullYear();
-	const month = String(now.getMonth() + 1).padStart(2, '0');
-	const day = String(now.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
+	return localDateKey(new Date());
 }
 
 function sortCompanyHolidays(holidays: CompanyHoliday[]): CompanyHoliday[] {

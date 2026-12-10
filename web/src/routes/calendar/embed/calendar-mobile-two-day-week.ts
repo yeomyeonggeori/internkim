@@ -1,7 +1,9 @@
+import { addLocalDays, localDateKey, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 import { ViewType, type ViewType as CalendarViewType } from '../calendar-view-type';
 
 export const mobileTwoDayWeekDayCount = 2;
 export const desktopWeekDayCount = 7;
+const sundayWeekStart = 0;
 
 export function calendarWeekNavigationDayCount(isMobileTwoDayWeekView: boolean): number {
 	return isMobileTwoDayWeekView ? mobileTwoDayWeekDayCount : desktopWeekDayCount;
@@ -24,31 +26,10 @@ export function calendarTimelineDisplayStartDate(
 	view: CalendarViewType,
 	isMobileTwoDayWeekView: boolean
 ): Date {
-	if (view === ViewType.WEEK && !isMobileTwoDayWeekView) return startOfWeek(currentDate);
-	return startOfDay(currentDate);
+	if (view === ViewType.WEEK && !isMobileTwoDayWeekView) return startOfLocalWeek(currentDate, sundayWeekStart);
+	return startOfLocalDay(currentDate);
 }
 
 export function calendarMobileTwoDayWeekDateKeyForColumn(currentDate: Date, columnIndex: number): string {
-	const date = addDays(startOfWeek(currentDate), columnIndex);
-	return dateKey(date);
-}
-
-function startOfWeek(date: Date): Date {
-	const weekStartDate = startOfDay(date);
-	weekStartDate.setDate(weekStartDate.getDate() - weekStartDate.getDay());
-	return weekStartDate;
-}
-
-function startOfDay(date: Date): Date {
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function addDays(date: Date, days: number): Date {
-	const nextDate = startOfDay(date);
-	nextDate.setDate(nextDate.getDate() + days);
-	return nextDate;
-}
-
-function dateKey(date: Date): string {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+	return localDateKey(addLocalDays(startOfLocalWeek(currentDate, sundayWeekStart), columnIndex));
 }

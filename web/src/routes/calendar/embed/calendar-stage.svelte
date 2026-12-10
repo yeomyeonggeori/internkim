@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localDateKey } from '$lib/local-day';
 	import { setContext } from 'svelte';
 	import * as ContextMenu from '$lib/components/ui/context-menu';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -14,8 +15,7 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import CalendarTimeView from '../grid/calendar-time-view.svelte';
 	import { calendarGridEventsFromDayTaskEvents } from '../grid/calendar-grid-events';
-	import { calendarGridDateKey } from '../grid/calendar-grid-dates';
-	import { calendarRangeHasEvents, type CalendarVisibleDateRange } from '../grid/calendar-visible-event-range';
+		import { calendarRangeHasEvents, type CalendarVisibleDateRange } from '../grid/calendar-visible-event-range';
 	import type { CalendarGridEvent } from '../grid/calendar-grid-layout';
 	import CalendarMonthRangePreview from './calendar-month-range-preview.svelte';
 	import type { DraftPopoverAnchor } from './calendar-draft-popover-state';
@@ -270,8 +270,8 @@
 								allDayText={text.allDay}
 								noEventsText={text.noDayEvents}
 								untitledText={text.newEvent}
-								selectDay={(day) => navigateToDateKey(calendarGridDateKey(day))}
-								addEventOnDay={(day) => addEventOnDay(calendarGridDateKey(day))}
+								selectDay={(day) => navigateToDateKey(localDateKey(day))}
+								addEventOnDay={(day) => addEventOnDay(localDateKey(day))}
 								openEvent={openGridEvent}
 								visibleRangeChanged={(range) => { monthViewport = range; }}
 							/>
@@ -286,9 +286,9 @@
 							{localeCode}
 							moreEventsText={monthMoreText.button}
 							draftPreviewTitle={text.newEvent}
-							selectDay={(day) => selectDate(calendarGridDateKey(day))}
-							openDay={(day) => openDayView(calendarGridDateKey(day))}
-							addEventOnDay={(day) => addEventOnDay(calendarGridDateKey(day))}
+							selectDay={(day) => selectDate(localDateKey(day))}
+							openDay={(day) => openDayView(localDateKey(day))}
+							addEventOnDay={(day) => addEventOnDay(localDateKey(day))}
 							addEventOnRange={(startDateKey, endDateKey) => addEventOnRange(startDateKey, endDateKey)}
 							openEvent={openGridEvent}
 							visibleMonthChanged={(month) => visibleMonthChanged(month)}
@@ -308,7 +308,7 @@
 								{localeCode}
 								draftPreviewTitle={text.newEvent}
 								noEventsText={text.noDayEvents}
-								selectDay={(day) => navigateToDateKey(calendarGridDateKey(day))}
+								selectDay={(day) => navigateToDateKey(localDateKey(day))}
 								openEvent={openGridEvent}
 								addEventOnTimeRange={(start, end) => addEventOnTimeRange(start, end)}
 								addEventOnDayRange={(startDateKey, endDateKey) => addEventOnRange(startDateKey, endDateKey)}

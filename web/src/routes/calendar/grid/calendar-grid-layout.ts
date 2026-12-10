@@ -1,11 +1,6 @@
 import type { CalendarParticipant } from '../embed/calendar-participants';
-import {
-	addCalendarGridDays,
-	calendarGridMinutesFromMidnight,
-	isSameCalendarGridDay,
-	startOfCalendarGridDay,
-	type CalendarGridWeek
-} from './calendar-grid-dates';
+import { calendarGridMinutesFromMidnight, isSameCalendarGridDay, type CalendarGridWeek } from './calendar-grid-dates';
+import { addLocalDays, startOfLocalDay } from '$lib/local-day';
 
 export type CalendarGridEvent = {
 	id: string;
@@ -51,8 +46,8 @@ const minimumTimedBlockMinutes = 15;
 
 export function calendarGridAllDaySpans(days: Date[], events: CalendarGridEvent[]): CalendarGridSpan[] {
 	if (days.length === 0) return [];
-	const rangeStart = startOfCalendarGridDay(days[0]);
-	const rangeEnd = addCalendarGridDays(rangeStart, days.length);
+	const rangeStart = startOfLocalDay(days[0]);
+	const rangeEnd = addLocalDays(rangeStart, days.length);
 	const laneEnds: number[] = [];
 	return events
 		.filter((event) => event.isAllDay && event.end > rangeStart && event.start < rangeEnd)
@@ -76,7 +71,7 @@ export function calendarGridAllDaySpans(days: Date[], events: CalendarGridEvent[
 
 export function calendarGridWeekLayout(week: CalendarGridWeek, events: CalendarGridEvent[]): CalendarGridWeekLayout {
 	const weekStart = week.days[0];
-	const weekEnd = addCalendarGridDays(weekStart, 7);
+	const weekEnd = addLocalDays(weekStart, 7);
 	const visibleEvents = events.filter((event) => event.end > weekStart && event.start < weekEnd);
 	const spanEvents = visibleEvents.filter(isSpanEvent).sort(compareSpanEvents);
 	const laneEnds: number[] = [];
@@ -109,8 +104,8 @@ export function calendarGridWeekLayout(week: CalendarGridWeek, events: CalendarG
 }
 
 export function calendarGridTimedBlocks(day: Date, events: CalendarGridEvent[]): CalendarGridTimedBlock[] {
-	const dayStart = startOfCalendarGridDay(day);
-	const dayEnd = addCalendarGridDays(dayStart, 1);
+	const dayStart = startOfLocalDay(day);
+	const dayEnd = addLocalDays(dayStart, 1);
 	const timedEvents = events
 		.filter((event) => !event.isAllDay && event.end > dayStart && event.start < dayEnd)
 		.sort((first, second) => first.start.getTime() - second.start.getTime() || second.end.getTime() - first.end.getTime());
@@ -159,7 +154,7 @@ function isSpanEvent(event: CalendarGridEvent): boolean {
 
 function lastCoveredDay(event: CalendarGridEvent): Date {
 	const inclusiveEnd = new Date(event.end.getTime() - 1);
-	return inclusiveEnd < event.start ? startOfCalendarGridDay(event.start) : startOfCalendarGridDay(inclusiveEnd);
+	return inclusiveEnd < event.start ? startOfLocalDay(event.start) : startOfLocalDay(inclusiveEnd);
 }
 
 function compareSpanEvents(first: CalendarGridEvent, second: CalendarGridEvent): number {
@@ -183,7 +178,7 @@ function firstFreeLane(laneEnds: number[], startColumn: number): number {
 }
 
 function dayDifference(from: Date, to: Date): number {
-	const fromStart = startOfCalendarGridDay(from).getTime();
-	const toStart = startOfCalendarGridDay(to).getTime();
+	const fromStart = startOfLocalDay(from).getTime();
+	const toStart = startOfLocalDay(to).getTime();
 	return Math.round((toStart - fromStart) / 86400000);
 }

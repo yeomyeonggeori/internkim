@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { addLocalDays } from '$lib/local-day';
 	import type { CalendarModelEvent as DayTaskEvent } from './calendar-event-model';
 	import { ViewType } from '../calendar-view-type';
 	import type { CalendarLocaleText } from '../text';
@@ -9,8 +10,7 @@
 		type DraftPopoverAnchor,
 		type DraftPopoverState
 	} from './calendar-draft-popover-state';
-	import { addCalendarGridDays } from '../grid/calendar-grid-dates';
-	import type { CalendarGridEvent } from '../grid/calendar-grid-layout';
+		import type { CalendarGridEvent } from '../grid/calendar-grid-layout';
 	import type { MonthRangePreviewSegment } from './calendar-month-range-action';
 	import CalendarPageDraftPopover from './calendar-page-draft-popover.svelte';
 	import type { CalendarSearchResult } from './calendar-search';
@@ -136,7 +136,7 @@
 					title: popover.title,
 					start: draftPopoverStartDate(popover),
 					end: popover.allDay
-						? addCalendarGridDays(draftPopoverEndDate(popover), 1)
+						? addLocalDays(draftPopoverEndDate(popover), 1)
 						: draftPopoverEndDate(popover),
 					isAllDay: popover.allDay
 				}

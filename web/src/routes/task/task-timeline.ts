@@ -1,6 +1,6 @@
-import { localDateISO } from './task-roadmap-model';
 import { isTaskStatusCompleted, isTaskStatusPlanned, isTaskStatusRequested } from './task-status';
 import type { Task } from './task-types';
+import { localDateKey } from '$lib/local-day';
 
 export type TaskTimelineEvent =
 	| { kind: 'created'; day: string; instant: string; requesterName?: string }
@@ -15,7 +15,7 @@ function createdEvents(task: Task): TaskTimelineEvent[] {
 	if (!task.createdAt) return [];
 	const created = new Date(task.createdAt);
 	if (Number.isNaN(created.getTime())) return [];
-	return [{ kind: 'created', day: localDateISO(created), instant: task.createdAt, requesterName: task.requesterID ? task.requesterName : undefined }];
+	return [{ kind: 'created', day: localDateKey(created), instant: task.createdAt, requesterName: task.requesterID ? task.requesterName : undefined }];
 }
 
 function progressEvents(task: Task, today: string, child?: Task): TaskTimelineEvent[] {

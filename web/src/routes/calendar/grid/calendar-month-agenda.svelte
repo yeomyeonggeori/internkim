@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { addLocalDays, localDateKey } from '$lib/local-day';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { cn } from '$lib/utils';
 	import { calendarParticipantKey } from '../embed/calendar-participants';
-	import { addCalendarGridDays, calendarGridDateKey, isSameCalendarGridDay } from './calendar-grid-dates';
+	import { isSameCalendarGridDay } from './calendar-grid-dates';
 	import type { CalendarGridEvent } from './calendar-grid-layout';
 	import { calendarGridEventsOnDay, calendarGridMonthWeeks, shiftedCalendarGridMonthDay } from './calendar-month-agenda-days';
 	import type { CalendarVisibleDateRange } from './calendar-visible-event-range';
@@ -59,7 +60,7 @@
 	$effect(() => {
 		const lastWeek = weeks.at(-1);
 		if (!lastWeek) return;
-		visibleRangeChanged({ start: weeks[0].days[0], end: addCalendarGridDays(lastWeek.days[0], 7) });
+		visibleRangeChanged({ start: weeks[0].days[0], end: addLocalDays(lastWeek.days[0], 7) });
 	});
 
 	function isOutsideVisibleMonth(day: Date): boolean {
@@ -162,7 +163,7 @@
 					{@const isToday = isSameCalendarGridDay(day, today)}
 					{@const isSelected = isSameCalendarGridDay(day, visibleDate)}
 					{@const isRed = isRedDate(day, dayEvents)}
-					<div role="gridcell" aria-selected={isSelected} data-calendar-date={calendarGridDateKey(day)}>
+					<div role="gridcell" aria-selected={isSelected} data-calendar-date={localDateKey(day)}>
 						<button
 							type="button"
 							aria-label={dayLabelFormatter.format(day)}

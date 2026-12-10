@@ -1,6 +1,7 @@
 import { startDownload } from '$lib/files/download';
 import type { CopyOutcome } from './message-copy';
 import { withUnscaledLayoutOnWebKit } from './message-capture-webkit-scale';
+import { localDateKey } from '$lib/local-day';
 
 const capturePixelRatio = 2;
 
@@ -75,8 +76,7 @@ export async function copyCaptureImage(picture: Promise<Blob>): Promise<CopyOutc
 
 function captureFilename(now: Date): string {
 	const pad = (value: number): string => String(value).padStart(2, '0');
-	const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-	return `conversation-${day}-${pad(now.getHours())}${pad(now.getMinutes())}.png`;
+	return `conversation-${localDateKey(now)}-${pad(now.getHours())}${pad(now.getMinutes())}.png`;
 }
 
 export async function saveCaptureImage(picture: Promise<Blob>): Promise<CopyOutcome> {

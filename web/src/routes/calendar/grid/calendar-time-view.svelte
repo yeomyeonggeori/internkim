@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { addLocalDays, localDateKey, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import { Calendar as MiniCalendar, Day as MiniCalendarDay } from '$lib/components/ui/calendar';
@@ -13,16 +14,7 @@
 	import { calendarText } from '../text';
 	import CalendarEventChip from './calendar-event-chip.svelte';
 	import CalendarEventListCard from '../embed/calendar-event-list-card.svelte';
-	import {
-		addCalendarGridDays,
-		calendarGridDateAtMinutes,
-		calendarGridDateFromKey,
-		calendarGridDateKey,
-		calendarGridMinutesFromMidnight,
-		isSameCalendarGridDay,
-		startOfCalendarGridDay,
-		startOfCalendarGridWeek
-	} from './calendar-grid-dates';
+	import { calendarGridDateAtMinutes, calendarGridDateFromKey, calendarGridMinutesFromMidnight, isSameCalendarGridDay } from './calendar-grid-dates';
 	import { defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridAllDaySpans, calendarGridTimedBlocks, type CalendarGridEvent } from './calendar-grid-layout';
 	import { createCalendarScrollSnap } from './calendar-grid-scroll-snap.svelte';
@@ -81,13 +73,13 @@
 	let isRecenteringColumns = false;
 
 	const weekWindowStart = $derived(
-		weekWindowStartKey ? calendarGridDateFromKey(weekWindowStartKey) : startOfCalendarGridWeek(visibleDate)
+		weekWindowStartKey ? calendarGridDateFromKey(weekWindowStartKey) : startOfLocalWeek(visibleDate, 0)
 	);
-	const stripDays = $derived(Array.from({ length: 21 }, (_, dayOffset) => addCalendarGridDays(weekWindowStart, dayOffset - 7)));
+	const stripDays = $derived(Array.from({ length: 21 }, (_, dayOffset) => addLocalDays(weekWindowStart, dayOffset - 7)));
 	const days = $derived(
 		dayCount === 1
-			? [startOfCalendarGridDay(visibleDate)]
-			: Array.from({ length: dayCount }, (_, dayOffset) => addCalendarGridDays(weekWindowStart, dayOffset))
+			? [startOfLocalDay(visibleDate)]
+			: Array.from({ length: dayCount }, (_, dayOffset) => addLocalDays(weekWindowStart, dayOffset))
 	);
 	const canSwipeWeeks = $derived(dayCount === 7);
 	const isPhone = new IsMobile();
@@ -133,7 +125,7 @@
 		const startDay = drag.days[firstIndex];
 		const endDay = drag.days[lastIndex];
 		if (!startDay || !endDay) return;
-		addEventOnDayRange(calendarGridDateKey(startDay), calendarGridDateKey(endDay));
+		addEventOnDayRange(localDateKey(startDay), localDateKey(endDay));
 	}
 	const stripAllDaySpans = $derived(calendarGridAllDaySpans(stripDays, events));
 	const daysAllDaySpans = $derived(calendarGridAllDaySpans(days, events));
@@ -177,17 +169,17 @@
 	const eventDateKeys = $derived(new Set(events.flatMap(calendarGridEventDateKeys)));
 
 	function calendarGridEventDateKeys(event: CalendarGridEvent): string[] {
-		const lastDay = startOfCalendarGridDay(new Date(Math.max(event.end.getTime() - 1, event.start.getTime())));
+		const lastDay = startOfLocalDay(new Date(Math.max(event.end.getTime() - 1, event.start.getTime())));
 		const dateKeys: string[] = [];
-		for (let day = startOfCalendarGridDay(event.start); day <= lastDay; day = addCalendarGridDays(day, 1)) {
-			dateKeys.push(calendarGridDateKey(day));
+		for (let day = startOfLocalDay(event.start); day <= lastDay; day = addLocalDays(day, 1)) {
+			dateKeys.push(localDateKey(day));
 		}
 		return dateKeys;
 	}
 
 	const selectedDayEvents = $derived(
 		events
-			.filter((event) => event.end > startOfCalendarGridDay(visibleDate) && event.start < addCalendarGridDays(startOfCalendarGridDay(visibleDate), 1))
+			.filter((event) => event.end > startOfLocalDay(visibleDate) && event.start < addLocalDays(startOfLocalDay(visibleDate), 1))
 			.sort((first, second) => Number(second.isAllDay) - Number(first.isAllDay) || first.start.getTime() - second.start.getTime())
 	);
 
@@ -201,25 +193,14 @@
 	}
 
 	function hasEventsOnDate(dateValue: DateValue): boolean {
-		return eventDateKeys.has(calendarGridDateKey(new Date(dateValue.year, dateValue.month - 1, dateValue.day)));
+		return eventDateKeys.has(localDateKey(new Date(dateValue.year, dateValue.month - 1, dateValue.day)));
 	}
-
-
-
-
-
-
-
-
-
-
-
 
 	$effect(() => {
 		if (!canSwipeWeeks) return;
-		const requestedDayKey = calendarGridDateKey(visibleDate);
+		const requestedDayKey = localDateKey(visibleDate);
 		if (requestedDayKey === selfReportedLeadingDayKey) return;
-		const weekStartKey = calendarGridDateKey(startOfCalendarGridWeek(visibleDate));
+		const weekStartKey = localDateKey(startOfLocalWeek(visibleDate, 0));
 		if (weekWindowStartKey === weekStartKey) return;
 		weekWindowStartKey = weekStartKey;
 		void recenterColumns();
@@ -272,10 +253,10 @@
 
 	function weekAlignedColumnIndex(startColumnIndex: number, direction: number): number {
 		const leadingDay = stripDays[Math.min(stripDays.length - 1, Math.max(0, startColumnIndex))] ?? weekWindowStart;
-		const leadingWeekStart = startOfCalendarGridWeek(leadingDay);
+		const leadingWeekStart = startOfLocalWeek(leadingDay, 0);
 		const isWeekAligned = isSameCalendarGridDay(leadingDay, leadingWeekStart);
 		const targetDay =
-			direction < 0 && !isWeekAligned ? leadingWeekStart : addCalendarGridDays(leadingWeekStart, direction * 7);
+			direction < 0 && !isWeekAligned ? leadingWeekStart : addLocalDays(leadingWeekStart, direction * 7);
 		const dayOffset = Math.round((targetDay.getTime() - weekWindowStart.getTime()) / 86400000);
 		return 7 + dayOffset;
 	}
@@ -303,8 +284,8 @@
 		if (columnIndex === 7) return;
 		const leadingDay = stripDays[columnIndex];
 		if (!leadingDay) return;
-		selfReportedLeadingDayKey = calendarGridDateKey(leadingDay);
-		weekWindowStartKey = calendarGridDateKey(leadingDay);
+		selfReportedLeadingDayKey = localDateKey(leadingDay);
+		weekWindowStartKey = localDateKey(leadingDay);
 		selectDay(leadingDay);
 		void recenterColumns();
 	}
@@ -349,7 +330,6 @@
 		weekWindowStartKey;
 		void recenterColumns();
 	});
-
 
 	$effect(() => {
 		return () => {
@@ -439,8 +419,8 @@
 		const startDate = calendarGridDateAtMinutes(draftStart.day, draftStart.minutes);
 		const endDate = calendarGridDateAtMinutes(draftEnd.day, draftEnd.minutes);
 		const [firstDate, lastDate] = [startDate, endDate].sort((first, second) => first.getTime() - second.getTime());
-		const dayStart = startOfCalendarGridDay(day);
-		const dayEnd = addCalendarGridDays(dayStart, 1);
+		const dayStart = startOfLocalDay(day);
+		const dayEnd = addLocalDays(dayStart, 1);
 		if (lastDate <= dayStart || firstDate >= dayEnd) return null;
 		const startMinutes = firstDate <= dayStart ? 0 : calendarGridMinutesFromMidnight(firstDate);
 		const endMinutes = lastDate >= dayEnd ? minutesPerDay : calendarGridMinutesFromMidnight(lastDate);
@@ -457,7 +437,7 @@
 	<div
 		role="gridcell"
 		tabindex="-1"
-		data-calendar-date={calendarGridDateKey(day)}
+		data-calendar-date={localDateKey(day)}
 		class="border-border/50 relative flex-1 border-l"
 		onpointerdown={(pointerEvent) => handleColumnPointerDown(pointerEvent, day)}
 		onpointermove={handleColumnPointerMove}

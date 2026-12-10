@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { addCalendarGridDays, calendarGridDateKey } from '../../../src/routes/calendar/grid/calendar-grid-dates';
 import { dominantVisibleMonth, type WeekRowBox } from '../../../src/routes/calendar/grid/calendar-month-visible-weeks';
+import { addLocalDays, localDateKey } from '$lib/local-day';
 
 describe('dominantVisibleMonth', () => {
 	function buildWeeks(startDate: Date, count: number, rowHeight = 120) {
 		const rows: WeekRowBox[] = [];
 		const weekDays = new Map<string, Date[]>();
 		for (let index = 0; index < count; index += 1) {
-			const weekStart = addCalendarGridDays(startDate, index * 7);
-			const key = calendarGridDateKey(weekStart);
+			const weekStart = addLocalDays(startDate, index * 7);
+			const key = localDateKey(weekStart);
 			rows.push({ weekStartKey: key, offsetTop: index * rowHeight, offsetHeight: rowHeight });
 			weekDays.set(
 				key,
-				Array.from({ length: 7 }, (_, dayOffset) => addCalendarGridDays(weekStart, dayOffset))
+				Array.from({ length: 7 }, (_, dayOffset) => addLocalDays(weekStart, dayOffset))
 			);
 		}
 		return { rows, weekDays };
