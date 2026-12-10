@@ -14,7 +14,7 @@
 	import { calendarText } from '../text';
 	import CalendarEventChip from './calendar-event-chip.svelte';
 	import CalendarEventListCard from '../embed/calendar-event-list-card.svelte';
-	import { calendarGridDateAtMinutes, calendarGridDateFromKey, calendarGridMinutesFromMidnight, isSameCalendarGridDay } from './calendar-grid-dates';
+	import { calendarFirstWeekday, calendarGridDateAtMinutes, calendarGridDateFromKey, calendarGridMinutesFromMidnight, isSameCalendarGridDay } from './calendar-grid-dates';
 	import { defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridAllDaySpans, calendarGridTimedBlocks, type CalendarGridEvent } from './calendar-grid-layout';
 	import { createCalendarScrollSnap } from './calendar-grid-scroll-snap.svelte';
@@ -73,7 +73,7 @@
 	let isRecenteringColumns = false;
 
 	const weekWindowStart = $derived(
-		weekWindowStartKey ? calendarGridDateFromKey(weekWindowStartKey) : startOfLocalWeek(visibleDate, 0)
+		weekWindowStartKey ? calendarGridDateFromKey(weekWindowStartKey) : startOfLocalWeek(visibleDate, calendarFirstWeekday)
 	);
 	const stripDays = $derived(Array.from({ length: 21 }, (_, dayOffset) => addLocalDays(weekWindowStart, dayOffset - 7)));
 	const days = $derived(
@@ -200,7 +200,7 @@
 		if (!canSwipeWeeks) return;
 		const requestedDayKey = localDateKey(visibleDate);
 		if (requestedDayKey === selfReportedLeadingDayKey) return;
-		const weekStartKey = localDateKey(startOfLocalWeek(visibleDate, 0));
+		const weekStartKey = localDateKey(startOfLocalWeek(visibleDate, calendarFirstWeekday));
 		if (weekWindowStartKey === weekStartKey) return;
 		weekWindowStartKey = weekStartKey;
 		void recenterColumns();
@@ -253,7 +253,7 @@
 
 	function weekAlignedColumnIndex(startColumnIndex: number, direction: number): number {
 		const leadingDay = stripDays[Math.min(stripDays.length - 1, Math.max(0, startColumnIndex))] ?? weekWindowStart;
-		const leadingWeekStart = startOfLocalWeek(leadingDay, 0);
+		const leadingWeekStart = startOfLocalWeek(leadingDay, calendarFirstWeekday);
 		const isWeekAligned = isSameCalendarGridDay(leadingDay, leadingWeekStart);
 		const targetDay =
 			direction < 0 && !isWeekAligned ? leadingWeekStart : addLocalDays(leadingWeekStart, direction * 7);

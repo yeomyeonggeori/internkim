@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { addLocalDays, localDateKey, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
+import { addLocalDays, localDateKey, localMonthKey, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 
 const sunday = 0;
 const monday = 1;
@@ -33,6 +33,23 @@ describe('localDateKey', () => {
 		expect(localDateKey(new Date(2026, 10, 1, 23, 30))).toBe('2026-11-01');
 	});
 });
+
+describe('localMonthKey', () => {
+	test('counts months from one with a padded month', () => {
+		expect(localMonthKey(new Date(2026, 0, 31, 23, 59))).toBe('2026-01');
+		expect(localMonthKey(new Date(2026, 11, 1))).toBe('2026-12');
+	});
+
+	test('pads the year to four digits', () => {
+		const earlyDate = new Date(2000, 5, 7);
+		earlyDate.setFullYear(987);
+		expect(localMonthKey(earlyDate)).toBe('0987-06');
+	});
+
+	test('names the local month across the December and January boundary', () => {
+		expect(localMonthKey(new Date(2026, 11, 31, 23, 59))).toBe('2026-12');
+		expect(localMonthKey(new Date(2027, 0, 1, 0, 0))).toBe('2027-01');
+	});});
 
 describe('startOfLocalDay', () => {
 	test('drops the time of day', () => {

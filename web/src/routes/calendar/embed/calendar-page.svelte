@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { localDateKey } from '$lib/local-day';
+	import { localDateKey, localMonthKey } from '$lib/local-day';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
@@ -126,7 +126,7 @@
 
 	$effect(() => {
 		const visibleDate = state.toolbarDate;
-		const windowKey = `${visibleDate.getFullYear()}-${visibleDate.getMonth()}-${currentLocale.value}`;
+		const windowKey = `${localMonthKey(visibleDate)}-${currentLocale.value}`;
 		if (windowKey === loadedEventWindowKey) return;
 		loadedEventWindowKey = windowKey;
 		const monthStart = new Date(visibleDate.getFullYear(), visibleDate.getMonth(), 1);
