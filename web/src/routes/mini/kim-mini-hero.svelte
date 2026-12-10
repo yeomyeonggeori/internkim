@@ -14,7 +14,21 @@
 	const fontSize = (1 - miniLeft) / miniInkWidth;
 	const lineTop = (edge: number) => Math.min(0, edge - lift - letterAscent * fontSize);
 	const paddingTop = 0.01 + letterAscent * fontSize - lineOverlap - lineTop(tilt.edges[0]);
-	const frames = tilt.edges.map((_, index) => `/mini/tilt/tilt-${String(index).padStart(2, '0')}.webp`);
+	const frameCount = tilt.edges.length;
+	const pictureSizes = 'min(calc(100vw - 2rem), 10.16cm)';
+
+	function frameURL(width: number, index: number): string {
+		return `/mini/tilt/${width}/tilt-${String(index).padStart(2, '0')}.avif`;
+	}
+
+	function frameSources(index: number): string {
+		return tilt.widths.map((width) => `${frameURL(width, index)} ${width}w`).join(', ');
+	}
+
+	function preloadFramesLike(shown: HTMLImageElement) {
+		const width = tilt.widths.find((candidate) => shown.currentSrc.includes(`/${candidate}/`)) ?? tilt.widths[0];
+		for (let index = 1; index < frameCount; index++) new Image().src = frameURL(width, index);
+	}
 
 	let frame = $state(0);
 	const edge = $derived(tilt.edges[frame]);
@@ -31,18 +45,20 @@
 
 	let track: HTMLDivElement;
 	let pinned: HTMLDivElement;
+	let picture: HTMLImageElement;
 	const stickyTop = 72;
 
 	onMount(() => {
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		for (const source of frames) new Image().src = source;
+		if (picture.complete) preloadFramesLike(picture);
+		else picture.addEventListener('load', () => preloadFramesLike(picture), { once: true });
 		let scheduled = 0;
 		const follow = () => {
 			scheduled = 0;
 			const travel = track.offsetHeight - pinned.offsetHeight;
 			const scrolled = stickyTop - track.getBoundingClientRect().top;
 			const progress = Math.min(Math.max(scrolled / travel, 0), 1);
-			frame = Math.round(progress * (frames.length - 1));
+			frame = Math.round(progress * (frameCount - 1));
 		};
 		const onScroll = () => {
 			if (!scheduled) scheduled = requestAnimationFrame(follow);
@@ -66,7 +82,17 @@
 			<h1 class="sr-only">{text.name}</h1>
 			<span class="word kim" aria-hidden="true"><span class="taegeuk">K</span>im</span>
 			<span class="word mini" aria-hidden="true">mini</span>
-			<img src={frames[frame]} alt={text.pictureAlt} width={tilt.width} height={tilt.height} class="w-full" />
+			<img
+				bind:this={picture}
+				src={frameURL(tilt.widths[0], frame)}
+				srcset={frameSources(frame)}
+				sizes={pictureSizes}
+				fetchpriority="high"
+				alt={text.pictureAlt}
+				width={tilt.width}
+				height={tilt.height}
+				class="w-full"
+			/>
 		</div>
 	</div>
 	</div>

@@ -1,18 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import spinFrames from './turntable-frames.json';
 
 	let {
 		title,
 		titleID,
 		label,
-		hint,
-		frameCount
-	}: { title: string; titleID: string; label: string; hint: string; frameCount: number } = $props();
+		hint
+	}: { title: string; titleID: string; label: string; hint: string } = $props();
 
-	const frameAspect = 1000 / 1600;
-	const topEdgeWidth = 0.4688;
-	const highestPoint = 0.148;
-	const titleGap = 0.08;
+	const { frameCount, widths, aspect: frameAspect, topEdgeWidth, highestPoint, logoCenterHeight, bodyWidth } = spinFrames;
+	const realBodyWidth = '10cm';
+	const titleGap = 0.095;
 	const titleWeight = 700;
 	const titleTracking = -0.025;
 	let heading: HTMLHeadingElement;
@@ -38,13 +37,12 @@
 	}
 
 	const degreesPerSecond = 30;
-	const logoCenterHeight = 0.47;
 	let canvas: HTMLCanvasElement;
 	let position = $state(0);
 	const frames: ImageBitmap[] = [];
 
 	function frameURL(width: number, index: number): string {
-		return `/mini/turntable/${width}/frame-${String(index).padStart(2, '0')}.webp`;
+		return `/mini/turntable/${width}/frame-${String(index).padStart(2, '0')}.avif`;
 	}
 
 	async function loadFrame(width: number, index: number): Promise<ImageBitmap> {
@@ -74,7 +72,8 @@
 	}
 
 	async function loadAll() {
-		const width = canvas.clientWidth * window.devicePixelRatio > 1000 ? 1600 : 960;
+		const needed = canvas.clientWidth * window.devicePixelRatio;
+		const width = widths.find((candidate) => candidate >= needed * 0.9) ?? widths[widths.length - 1];
 		frames[0] = await loadFrame(width, 0);
 		draw();
 		await Promise.all(
@@ -180,7 +179,7 @@
 	}
 </script>
 
-<div class="spin mx-auto w-full max-w-[18.5cm]">
+<div class="spin mx-auto w-full" style:max-width="calc({realBodyWidth} / {bodyWidth})">
 	<h2
 		bind:this={heading}
 		id={titleID}
@@ -197,7 +196,8 @@
 		style:margin-top="calc({-(highestPoint * frameAspect - titleGap) * 100}cqw - 0.1365em)"
 		style:font-size="{titleSize}px"
 		bind:this={canvas}
-		class="aspect-[16/10] w-full cursor-grab touch-pan-y outline-none select-none active:cursor-grabbing"
+		style:aspect-ratio="1 / {frameAspect}"
+		class="w-full cursor-grab touch-pan-y outline-none select-none active:cursor-grabbing"
 		role="slider"
 		tabindex="0"
 		aria-label={label}
