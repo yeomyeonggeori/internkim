@@ -100,7 +100,7 @@
    "src/routes/settings/setup/host-setup-client.ts": {
     "auth.getSession": 1
    },
-   "src/routes/share/tasks/[companyID]/+page.svelte": {
+   "src/routes/share/tasks/[companyID=guid]/+page.svelte": {
     "auth.signOut": 1
    }
   },
