@@ -12,7 +12,6 @@ export type TaskRunSummary = {
 	result?: string;
 	failureReason?: string;
 	llmCostUSD?: number;
-	learningCostUSD?: number;
 	llmCallCount?: number;
 	createdAt?: string;
 	updatedAt?: string;
@@ -317,6 +316,7 @@ export type TimelineSummary = {
 	llmTotalTokens: number;
 	llmCachedPromptTokens: number;
 	llmCostUSD: number;
+	learningCostUSD: number;
 	toolCallCount: number;
 };
 
@@ -327,6 +327,7 @@ export function summarizeTimeline(taskEvents: TaskEvent[]): TimelineSummary {
 		llmTotalTokens: 0,
 		llmCachedPromptTokens: 0,
 		llmCostUSD: 0,
+		learningCostUSD: 0,
 		toolCallCount: 0
 	};
 	for (const taskEvent of taskEvents) {
@@ -337,6 +338,7 @@ export function summarizeTimeline(taskEvents: TaskEvent[]): TimelineSummary {
 			if (body && typeof body.totalTokens === 'number') summary.llmTotalTokens += body.totalTokens;
 			if (body && typeof body.cachedPromptTokens === 'number') summary.llmCachedPromptTokens += body.cachedPromptTokens;
 			summary.llmCostUSD += effectiveCallCostUSD(body);
+			if (body && typeof body.purpose === 'string' && body.purpose) summary.learningCostUSD += effectiveCallCostUSD(body);
 		}
 		if (taskEvent.name.startsWith('tool.') && taskEvent.name.endsWith('.result')) {
 			summary.toolCallCount += 1;
@@ -463,7 +465,6 @@ function readTaskRunSummary(entry: unknown): TaskRunSummary | undefined {
 		result: typeof record.result === 'string' ? record.result : undefined,
 		failureReason: typeof record.failureReason === 'string' ? record.failureReason : undefined,
 		llmCostUSD: typeof record.llmCostUSD === 'number' && record.llmCostUSD >= 0 ? record.llmCostUSD : undefined,
-		learningCostUSD: typeof record.learningCostUSD === 'number' && record.learningCostUSD > 0 ? record.learningCostUSD : undefined,
 		llmCallCount: typeof record.llmCallCount === 'number' && record.llmCallCount >= 0 ? Math.floor(record.llmCallCount) : undefined,
 		createdAt: typeof record.createdAt === 'string' ? record.createdAt : undefined,
 		updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : undefined
