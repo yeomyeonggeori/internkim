@@ -19,6 +19,8 @@
 	import { revalidateOnReturn } from '$lib/revalidate-on-return';
 	import { invalidateCentralBuzzIdentity, watchCentralBuzzIdentity } from '$lib/central-buzz-identity';
 	import WebAuthGate from '$lib/components/web-auth-gate.svelte';
+	import FirstSignInConsent from '$lib/consent/first-sign-in-consent.svelte';
+	import { firstSignInConsent } from '$lib/consent/first-sign-in-consent-state.svelte';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { LightSwitch } from '$lib/components/ui/light-switch';
 	import { Button } from '$lib/components/ui/button';
@@ -305,7 +307,9 @@
 {/if}
 
 <Tooltip.Provider delayDuration={120}>
-{#if usesAppShell(page.url.pathname)}
+{#if data.session?.authenticated && usesWebAuthGate(page.url.pathname) && data.hasConsented === false && !firstSignInConsent.isAccepted}
+	<FirstSignInConsent />
+{:else if usesAppShell(page.url.pathname)}
 		{#if !isEmbeddedFrame()}
 			<div data-app-chrome data-app-status-bar-backdrop aria-hidden="true" class="internkim-status-bar-fade internkim-app-status-bar-backdrop sm:hidden"></div>
 		{/if}

@@ -1,4 +1,6 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
+import { usesWebAuthGate } from '$lib/app-shell';
+import { hasMemberConsented } from '$lib/consent/member-consent';
 import { redirect } from '@sveltejs/kit';
 import { belongsToACompanyFast } from '$lib/company/found-company';
 import { isEmbeddedFrame } from '$lib/embedded';
@@ -24,8 +26,8 @@ export function _companyRedirectTarget(pathname: string, search: string, memberC
 	return null;
 }
 
-export const load: LayoutLoad<{ session: WebAuthSession | null; companyLocale?: string; workspaceScope?: string }> = async ({ fetch, url }) => {
-	if (attendancePreviewEnabled()) return { session: { authenticated: true, email: 'sample001@example.com', image: '', canViewTasks: true, cloudflareLoginURL: '', isUnavailable: false }, companyLocale: 'ko' };
+export const load: LayoutLoad<{ session: WebAuthSession | null; companyLocale?: string; workspaceScope?: string; hasConsented?: boolean }> = async ({ fetch, url }) => {
+	if (attendancePreviewEnabled()) return { session: { authenticated: true, email: 'sample001@example.com', image: '', canViewTasks: true, cloudflareLoginURL: '', isUnavailable: false }, companyLocale: 'ko', hasConsented: true };
 	if (typeof window === 'undefined' || isEmbeddedFrame()) return { session: null };
 	if (isSupabaseConfigured()) {
 		const authSession = await supabaseAuthSession();
@@ -47,7 +49,8 @@ export const load: LayoutLoad<{ session: WebAuthSession | null; companyLocale?: 
 		const member = await supabaseMember(authSession);
 		const target = _companyRedirectTarget(pathname, url.search, member.companySlug);
 		if (target) redirect(307, target);
-		return { session, companyLocale: member.companyLocale, workspaceScope: workspaceIdentityKey(session, member, projectURL()) };
+		const hasConsented = usesWebAuthGate(pathname) ? await hasMemberConsented(authSession.user.id) : undefined;
+		return { session, companyLocale: member.companyLocale, workspaceScope: workspaceIdentityKey(session, member, projectURL()), hasConsented };
 	}
 	const returnPath = url.pathname + url.search;
 	try {
