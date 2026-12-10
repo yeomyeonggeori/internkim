@@ -15,7 +15,6 @@ import (
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
-	"github.com/yeomyeonggeori/internkim/internal/commandline"
 	"github.com/yeomyeonggeori/internkim/internal/workqueue"
 )
 
@@ -30,7 +29,7 @@ func (service Service) invokeDeviceBrowserTool(ctx context.Context, request capa
 func (service Service) answerBrowserCall(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, browserPlacement, error) {
 	requester := requesterKeyOf(request.Context)
 	recorded, isRecorded := service.browserLocations.placeOf(requester)
-	asRecorded := browserPlacement{place: cmp.Or(recorded, commandline.TheCompanyComputer)}
+	asRecorded := browserPlacement{place: cmp.Or(recorded, theCompanyComputer)}
 	if refusal, isRefused := service.refusalOfAnUnapprovedResend(ctx, request); isRefused {
 		return refusal, asRecorded, nil
 	}
@@ -44,18 +43,18 @@ func (service Service) answerBrowserCall(ctx context.Context, request capabiliti
 	if len(call.station.Resend) > 0 {
 		return service.resendWhereItWasHeld(ctx, request, call)
 	}
-	if !isRecorded || recorded == commandline.TheRequestersComputer {
+	if !isRecorded || recorded == theRequestersComputer {
 		if response, isTaken, errorValue := service.answerOnTheRequestersComputer(ctx, request, call); isTaken {
-			return response, browserPlacement{place: commandline.TheRequestersComputer}, errorValue
+			return response, browserPlacement{place: theRequestersComputer}, errorValue
 		}
 	}
 	response, errorValue := service.answerOnTheCompanyComputer(ctx, request, call)
-	return response, browserPlacement{place: commandline.TheCompanyComputer, movedFrom: recorded}, errorValue
+	return response, browserPlacement{place: theCompanyComputer, movedFrom: recorded}, errorValue
 }
 
 func (service Service) resendWhereItWasHeld(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, browserPlacement, error) {
 	placement := browserPlacement{place: call.place}
-	if call.place != commandline.TheRequestersComputer {
+	if call.place != theRequestersComputer {
 		response, errorValue := service.answerOnTheCompanyComputer(ctx, request, call)
 		return response, placement, errorValue
 	}
@@ -74,11 +73,11 @@ func (service Service) answerOnTheRequestersComputer(ctx context.Context, reques
 	if isDesktopWorkNotRun(errorValue) {
 		return capabilities.ToolInvokeResponse{}, false, nil
 	}
-	service.browserLocations.record(call.station.Requester, commandline.TheRequestersComputer)
+	service.browserLocations.record(call.station.Requester, theRequestersComputer)
 	if errorValue != nil {
 		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; read the page there before acting again"), true, nil
 	}
-	call.place = commandline.TheRequestersComputer
+	call.place = theRequestersComputer
 	response, errorValue := service.browserResponse(request, call, answer)
 	return response, true, errorValue
 }
@@ -86,7 +85,7 @@ func (service Service) answerOnTheRequestersComputer(ctx context.Context, reques
 func (service Service) answerOnTheCompanyComputer(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, error) {
 	response, errorValue := service.runOnACompanyComputer(ctx, request, call)
 	if errorValue == nil {
-		service.browserLocations.record(call.station.Requester, commandline.TheCompanyComputer)
+		service.browserLocations.record(call.station.Requester, theCompanyComputer)
 	}
 	return response, errorValue
 }
@@ -168,7 +167,7 @@ func (service Service) answerHere(ctx context.Context, request capabilities.Tool
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
-	call.place = commandline.TheCompanyComputer
+	call.place = theCompanyComputer
 	return service.browserResponse(request, call, answer)
 }
 

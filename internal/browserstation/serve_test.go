@@ -26,7 +26,7 @@ func (stations *answeringByTheBook) Answer(_ context.Context, request Request) (
 }
 
 func heldAnswer() Answer {
-	click, _ := commandline.NewCall(commandline.KindAct, Program, []string{"click", "@e2"}, commandline.TheCompanyComputer)
+	click, _ := commandline.NewCall(commandline.KindAct, Program, []string{"click", "@e2"})
 	return Answer{
 		Sent:     []browser.WithheldRequest{{Method: "POST", URL: "https://bank.example/first", ResourceType: "Document"}},
 		Withheld: []browser.HeldRequest{{Request: browser.WithheldRequest{Method: "POST", URL: "https://bank.example/transfer", Headers: map[string]string{"content-type": "application/x-www-form-urlencoded"}, ResourceType: "Document"}, Body: "to=%EB%B0%95%EC%98%88%EC%8B%9C"}},

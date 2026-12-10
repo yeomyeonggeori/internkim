@@ -23,7 +23,7 @@ const keptBodiesLimit = 64
 type withheldCall struct {
 	Requests []withheldRequestRecord `json:"requests"`
 	ResumeAt int                     `json:"resumeAt"`
-	Place    commandline.Place       `json:"place,omitempty"`
+	Place    browserPlace            `json:"place,omitempty"`
 }
 
 type withheldRequestRecord struct {

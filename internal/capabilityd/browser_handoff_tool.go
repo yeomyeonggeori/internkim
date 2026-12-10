@@ -12,11 +12,10 @@ import (
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
-	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const browserHandoffToolName = "browser_handoff"
-const handoffPlace = commandline.TheCompanyComputer
+const handoffPlace = theCompanyComputer
 const handoffInputField = "handoff"
 const browserHandoffLifetime = 15 * time.Minute
 const handoffWatchInterval = 2 * time.Second

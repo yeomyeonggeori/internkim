@@ -12,7 +12,6 @@ import (
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
-	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
@@ -24,7 +23,7 @@ const (
 type browserCall struct {
 	station  browserstation.Request
 	resumeAt int
-	place    commandline.Place
+	place    browserPlace
 }
 
 func (service Service) companyStations() browserstation.Pool {
@@ -63,7 +62,7 @@ func (service Service) browserCallOf(request capabilities.ToolInvokeRequest) (br
 		return browserCall{}, errorValue.Error()
 	}
 	call.station.Resend, call.station.ResumeAt, call.resumeAt = resend, withheld.ResumeAt, withheld.ResumeAt
-	call.place = cmp.Or(withheld.Place, commandline.TheCompanyComputer)
+	call.place = cmp.Or(withheld.Place, theCompanyComputer)
 	return call, ""
 }
 

@@ -35,7 +35,7 @@ func (service Service) invokeDesktopTool(ctx context.Context, request capabiliti
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, errorValue.Error()), nil
 	}
-	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], desktopProgram, input.Commands, commandline.TheRequestersComputer)
+	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], desktopProgram, input.Commands)
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, commandLinesRefusal(errorValue, desktopActToolName)), nil
 	}

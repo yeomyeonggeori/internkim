@@ -9,7 +9,6 @@ type stepDocument struct {
 	Program     string   `json:"program"`
 	Arguments   []string `json:"arguments"`
 	Text        string   `json:"text,omitempty"`
-	Place       Place    `json:"place,omitempty"`
 	Line        []string `json:"line"`
 	Answer      Answer   `json:"answer"`
 	Note        string   `json:"note,omitempty"`
@@ -31,7 +30,6 @@ func (step Step) MarshalJSON() ([]byte, error) {
 		Program:     step.Call.Program,
 		Arguments:   step.Call.Arguments,
 		Text:        step.Call.Text,
-		Place:       step.Call.Place,
 		Line:        step.Call.Line,
 		Answer:      step.Answer,
 		Note:        step.Note,
@@ -46,7 +44,7 @@ func (step *Step) UnmarshalJSON(document []byte) error {
 		return errorValue
 	}
 	*step = Step{
-		Call:        Call{Program: read.Program, Arguments: read.Arguments, Text: read.Text, Place: read.Place, Line: read.Line},
+		Call:        Call{Program: read.Program, Arguments: read.Arguments, Text: read.Text, Line: read.Line},
 		Answer:      read.Answer,
 		Note:        read.Note,
 		Picture:     read.Picture,

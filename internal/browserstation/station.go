@@ -47,7 +47,7 @@ func (station Station) run(ctx context.Context, request Request) Answer {
 	if earlier := station.takeWithheld(); len(earlier) > 0 {
 		return Answer{Withheld: earlier}
 	}
-	calls, errorValue := commandline.NewCalls(request.Kind, Program, request.Commands, commandline.TheCompanyComputer)
+	calls, errorValue := commandline.NewCalls(request.Kind, Program, request.Commands)
 	if errorValue != nil {
 		return Answer{Refusal: errorValue.Error(), ChangesWhatItRunsOn: errors.Is(errorValue, commandline.ErrChangesWhatItRunsOn)}
 	}

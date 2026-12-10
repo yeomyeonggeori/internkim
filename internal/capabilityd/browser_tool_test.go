@@ -173,7 +173,7 @@ func TestNothingRunsWhenOneLineIsRefused(t *testing.T) {
 		said     string
 	}{
 		{browserReadToolName, `{"commands":[["snapshot"],["click","@e1"]]}`, "call browser_act with the same commands"},
-		{browserReadToolName, `{"commands":[["screenshot","/etc/cron.d/job"]]}`, "takes only its options on the company computer"},
+		{browserReadToolName, `{"commands":[["screenshot","/etc/cron.d/job"]]}`, "takes only its options: a word such as"},
 		{browserReadToolName, `{"commands":[["wait","--download","/root/.profile"]]}`, "\"--download\""},
 		{browserReadToolName, `{"commands":[["wait","--fn","document.forms[0].submit() || true"]]}`, "call browser_act with the same commands"},
 		{browserActToolName, `{"commands":[["snapshot"],["batch","click @e1"]]}`, "command line 2 of 2"},

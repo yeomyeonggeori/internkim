@@ -8,8 +8,8 @@ import (
 )
 
 func TestARunReadsBackAsTheRunThatWasWritten(t *testing.T) {
-	open, _ := NewCall(KindAct, "agent-browser", []string{"open", "https://example.com"}, TheCompanyComputer)
-	snapshot, _ := NewCall(KindRead, "agent-browser", []string{"snapshot"}, TheCompanyComputer)
+	open, _ := NewCall(KindAct, "agent-browser", []string{"open", "https://example.com"})
+	snapshot, _ := NewCall(KindRead, "agent-browser", []string{"snapshot"})
 	written := Run{
 		Steps: []Step{
 			{Call: open, Answer: Answer{Output: `{"success":true,"data":{}}`}},

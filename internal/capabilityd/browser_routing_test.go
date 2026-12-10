@@ -98,7 +98,7 @@ func noStationOfTheRequester(browserstation.Request) (int, browserstation.Answer
 }
 
 func stationThatRan(request browserstation.Request) (int, browserstation.Answer) {
-	calls, _ := commandline.NewCalls(request.Kind, browserstation.Program, request.Commands, commandline.TheCompanyComputer)
+	calls, _ := commandline.NewCalls(request.Kind, browserstation.Program, request.Commands)
 	calls = calls[min(request.ResumeAt, len(calls)):]
 	steps := []commandline.Step{}
 	for _, call := range calls {
@@ -202,7 +202,7 @@ func TestABrowserCallThatMayHaveRunOnTheRequestersComputerRunsNowhereElse(t *tes
 		if errorValue != nil || response.Outcome != capabilities.ToolOutcomeFailed || !strings.HasPrefix(response.Content, onTheRequestersComputer+"it is not known whether the call ran on the requester's computer") || !strings.HasSuffix(response.Content, "read the page there before acting again") {
 			t.Errorf("after %s answered %+v (%v)", name, response, errorValue)
 		}
-		if len(recorder.ran) != 0 || !isKnown || place != commandline.TheRequestersComputer {
+		if len(recorder.ran) != 0 || !isKnown || place != theRequestersComputer {
 			t.Errorf("after %s the company browser ran %v and the browser is kept on %q", name, recorder.commands(), place)
 		}
 	}
@@ -251,7 +251,7 @@ func heldOnTheRequestersComputer(t *testing.T, isTakingAfterTheHold *bool) appro
 		if len(request.Resend) > 0 {
 			return stationThatRan(request)
 		}
-		click, _ := commandline.NewCall(commandline.KindAct, browserstation.Program, []string{"click", "@e2"}, commandline.TheCompanyComputer)
+		click, _ := commandline.NewCall(commandline.KindAct, browserstation.Program, []string{"click", "@e2"})
 		return http.StatusOK, browserstation.Answer{Withheld: []browserruntime.HeldRequest{heldTransfer}, Run: commandline.Run{Steps: []commandline.Step{{Call: click, Answer: commandline.Answer{Output: succeededEnvelope}}}, Planned: 2, IsHeld: true}}
 	})
 	ledger := &approvalLedger{approved: map[string]json.RawMessage{}, redeemed: map[string]bool{}}
@@ -264,14 +264,14 @@ func heldOnTheRequestersComputer(t *testing.T, isTakingAfterTheHold *bool) appro
 	target := approvalTargetOfAnswer(t, invokeBrowserToolFor(t, service, browserActToolName, commands, requester))
 
 	var carried withheldCall
-	if errorValue := json.Unmarshal([]byte(target.ID), &carried); errorValue != nil || carried.Place != commandline.TheRequestersComputer || carried.ResumeAt != 1 {
+	if errorValue := json.Unmarshal([]byte(target.ID), &carried); errorValue != nil || carried.Place != theRequestersComputer || carried.ResumeAt != 1 {
 		t.Fatalf("the approval does not say which computer holds the request: %s (%v)", target.ID, errorValue)
 	}
 	approvedInput := approvedInputOf(commands, target)
 	ledger.approve("hold-1", json.RawMessage(approvedInput))
 	onHold := requester
 	onHold.HoldID = "hold-1"
-	service.browserLocations.record("kim@example.test", commandline.TheCompanyComputer)
+	service.browserLocations.record("kim@example.test", theCompanyComputer)
 	return approvalOnTheRequestersComputer{service: service, relay: relay, recorder: recorder, approvedInput: approvedInput, onHold: onHold}
 }
 
@@ -316,10 +316,10 @@ func TestTheHandoffMovesTheBrowserToTheCompanyComputerAndSaysSo(t *testing.T) {
 func TestWhereABrowserIsIsForgottenWhenAnIdleCompanyBrowserWouldHaveClosed(t *testing.T) {
 	now := time.Now()
 	locations := &browserLocations{now: func() time.Time { return now }}
-	locations.record("kim@example.test", commandline.TheRequestersComputer)
+	locations.record("kim@example.test", theRequestersComputer)
 
 	now = now.Add(browserruntime.DeviceBrowserIdleTimeout - time.Second)
-	if place, isKnown := locations.placeOf("kim@example.test"); !isKnown || place != commandline.TheRequestersComputer {
+	if place, isKnown := locations.placeOf("kim@example.test"); !isKnown || place != theRequestersComputer {
 		t.Fatalf("a browser used %s ago was forgotten", browserruntime.DeviceBrowserIdleTimeout-time.Second)
 	}
 	now = now.Add(2 * time.Second)

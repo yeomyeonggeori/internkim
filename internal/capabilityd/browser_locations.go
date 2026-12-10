@@ -6,11 +6,22 @@ import (
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
-	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
+type browserPlace string
+
+const (
+	theCompanyComputer    browserPlace = "company"
+	theRequestersComputer browserPlace = "requester"
+)
+
+var browserPlaceNames = map[browserPlace]string{
+	theCompanyComputer:    "the company computer",
+	theRequestersComputer: "the requester's computer",
+}
+
 type browserLocation struct {
-	place     commandline.Place
+	place     browserPlace
 	idleUntil time.Time
 }
 
@@ -21,11 +32,11 @@ type browserLocations struct {
 }
 
 type browserPlacement struct {
-	place     commandline.Place
-	movedFrom commandline.Place
+	place     browserPlace
+	movedFrom browserPlace
 }
 
-func (locations *browserLocations) placeOf(requester string) (commandline.Place, bool) {
+func (locations *browserLocations) placeOf(requester string) (browserPlace, bool) {
 	if locations == nil {
 		return "", false
 	}
@@ -39,7 +50,7 @@ func (locations *browserLocations) placeOf(requester string) (commandline.Place,
 	return location.place, true
 }
 
-func (locations *browserLocations) record(requester string, place commandline.Place) {
+func (locations *browserLocations) record(requester string, place browserPlace) {
 	if locations == nil || requester == "" {
 		return
 	}
@@ -51,7 +62,7 @@ func (locations *browserLocations) record(requester string, place commandline.Pl
 	locations.byRequester[requester] = browserLocation{place: place, idleUntil: locations.clock().Add(browserruntime.DeviceBrowserIdleTimeout)}
 }
 
-func (locations *browserLocations) move(requester string, place commandline.Place) browserPlacement {
+func (locations *browserLocations) move(requester string, place browserPlace) browserPlacement {
 	earlier, isKnown := locations.placeOf(requester)
 	locations.record(requester, place)
 	if !isKnown {
@@ -77,7 +88,7 @@ func (placement browserPlacement) on(response capabilities.ToolInvokeResponse) c
 
 func (placement browserPlacement) line() string {
 	if placement.movedFrom == "" || placement.movedFrom == placement.place {
-		return "Browser on " + placement.place.Name() + "."
+		return "Browser on " + browserPlaceNames[placement.place] + "."
 	}
-	return "Browser on " + placement.place.Name() + ", moved from " + placement.movedFrom.Name() + ": the pages open there are not open here."
+	return "Browser on " + browserPlaceNames[placement.place] + ", moved from " + browserPlaceNames[placement.movedFrom] + ": the pages open there are not open here."
 }

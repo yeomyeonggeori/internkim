@@ -6,7 +6,6 @@
       "standardInputText": { "type": 2, "set-value": 2, "clipboard-set": 1 },
       "appendedArguments": [],
       "omittedFields": [],
-      "places": {},
       "observation": {
         "command": "snapshot",
         "compact": ["-i", "--compact"],
@@ -47,14 +46,8 @@
       },
       "appendedArguments": ["--json"],
       "omittedFields": ["data.lifecycle", "data.refs", "warning"],
-      "places": {
-        "company": {
-          "refusedOptions": ["--screenshot-dir", "--download"],
-          "pictureCommands": ["screenshot"],
-          "pictureOptionsWithAValue": ["--screenshot-format", "--screenshot-quality", "--threshold"]
-        },
-        "requester": { "refusedOptions": ["--headed"], "refusedCommands": ["screenshot"] }
-      },
+      "pictureCommands": ["screenshot"],
+      "pictureOptionsWithAValue": ["--screenshot-format", "--screenshot-quality", "--threshold"],
       "observation": {
         "command": "snapshot",
         "compact": ["-i"],
@@ -75,7 +68,7 @@
         "--session", "--namespace", "--config", "--cdp", "--cdp-headers", "--auto-connect", "--profile", "--state", "--restore-check-fn", "--provider", "-p", "--engine", "--device",
         "--executable-path", "--extension", "--init-script", "--enable", "--args",
         "--proxy", "--proxy-bypass", "--ignore-https-errors", "--ca-cert", "--no-ca-cert", "--use-system-ca", "--allow-file-access",
-        "--download-path", "--screenshot-dir", "--capture", "--action-policy", "--allowed-domains", "--model", "--debug",
+        "--download", "--download-path", "--screenshot-dir", "--capture", "--action-policy", "--allowed-domains", "--model", "--debug",
         "--session-name", "--restore", "--restore-save", "--restore-check-url", "--restore-check-text", "--headers", "--relaunch", "--idle-timeout",
         "--user-agent", "--disable-features", "--no-auto-connect", "--webgpu", "--no-webmcp", "--input-mode", "--confirm-actions", "--confirm-interactive"
       ]
