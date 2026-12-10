@@ -16,7 +16,7 @@ alter table public.company_lease enable row level security;
 grant select, insert, update, delete on public.company_lease to service_role;
 
 comment on table public.company_lease is
-  'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded from the first time its holder checks in while the company has a standby box until the holder changes';
+  'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded from the first time its holder checks in while the company has a standby box until the holder changes. The record hands the company on only once the holder has provably stopped: it acknowledged a bound of the current epoch, a bound holder stops five seconds after its last accepted write was sent, and the store has accepted no heartbeat from it for internal.company_lease_lapse()';
 
 insert into public.company_lease (company_id)
 select distinct company_id from public.box
@@ -146,10 +146,10 @@ $$;
 revoke all on function internal.seeding_standby_lapse() from public, anon, authenticated;
 
 comment on function internal.seeding_standby_lapse() is
-  'how long the holder''s heartbeat may go unwritten before a standby still seeding may take the company from the store. A ready standby, or the box a move was asked to, may take it after internal.company_lease_lapse(), so whichever of those is alive goes first, and no standby needs to know whether the others are';
+  'how long the holder''s heartbeat may go unwritten before a standby still seeding may take the company from the store. A ready standby, or the box a move was asked to, may take it after internal.company_lease_lapse(), and asks every two seconds while the holder writes, so one that is alive takes the company within about twelve seconds; a minute is several times that, so whichever of those is alive goes first, and no standby needs to know whether the others are';
 
 comment on function internal.company_has_a_standby(uuid) is
-  'whether another box could ever take the company, which is when the holder''s lease is bounded. Readiness is not asked: a bound is only safe to rely on once the holder acknowledged it, and a holder that dies before a standby is ready can be taken over once that standby is ready only if its bound was acknowledged while it still ran';
+  'whether another box could ever take the company, which is when the holder''s lease is bounded. Readiness is not asked: a holder that dies before a standby is ready can be taken from once that standby is ready only if it acknowledged its bound while it still ran';
 
 create or replace function internal.switch_the_service_box(switching_company uuid, box_key text)
 returns void

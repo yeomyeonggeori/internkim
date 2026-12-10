@@ -34,12 +34,12 @@ type Heartbeat struct {
 	stopped            chan struct{}
 }
 
-type standingHooks struct {
-	standDown func() error
-	standUp   func() error
+type StandingHooks struct {
+	StandDown func() error
+	StandUp   func() error
 }
 
-func (heartbeat *Heartbeat) hold(ctx context.Context, session Session, hooks standingHooks) {
+func (heartbeat *Heartbeat) Hold(ctx context.Context, session Session, hooks StandingHooks) {
 	if session.Lease == nil {
 		return
 	}
@@ -61,7 +61,7 @@ func (heartbeat *Heartbeat) hold(ctx context.Context, session Session, hooks sta
 	}()
 }
 
-func (heartbeat *Heartbeat) release() {
+func (heartbeat *Heartbeat) Release() {
 	heartbeat.mutex.Lock()
 	stop, stopped := heartbeat.stop, heartbeat.stopped
 	heartbeat.stop, heartbeat.stopped = nil, nil
@@ -75,7 +75,7 @@ func (heartbeat *Heartbeat) release() {
 	<-stopped
 }
 
-func (heartbeat *Heartbeat) acknowledgment() *int64 {
+func (heartbeat *Heartbeat) Acknowledgment() *int64 {
 	heartbeat.mutex.Lock()
 	defer heartbeat.mutex.Unlock()
 	if heartbeat.lease.Epoch == 0 {
@@ -86,13 +86,20 @@ func (heartbeat *Heartbeat) acknowledgment() *int64 {
 	return &applied
 }
 
+func (heartbeat *Heartbeat) CheckWithin(usual time.Duration) time.Duration {
+	if heartbeat.waitsToAcknowledge() {
+		return min(usual, acknowledgementCheckIn)
+	}
+	return usual
+}
+
 func (heartbeat *Heartbeat) waitsToAcknowledge() bool {
 	heartbeat.mutex.Lock()
 	defer heartbeat.mutex.Unlock()
 	return heartbeat.lease.Epoch != 0 && (heartbeat.sentAcknowledgment == nil || *heartbeat.sentAcknowledgment != heartbeat.lease.Transition)
 }
 
-func (heartbeat *Heartbeat) beat(ctx context.Context, hooks standingHooks) {
+func (heartbeat *Heartbeat) beat(ctx context.Context, hooks StandingHooks) {
 	lastAttempt := time.Time{}
 	for {
 		if heartbeat.now().Sub(lastAttempt) >= HeartbeatEvery {
@@ -126,15 +133,15 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	}
 }
 
-func (heartbeat *Heartbeat) standByTheLease(hooks standingHooks) {
+func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {
 	mustStop, mustStart := heartbeat.whatTheLeaseAsks()
 	if mustStop {
 		log.Printf("the store has accepted none of this box's writes for %s, and a standby could take the company, so this box stops its services", StopAfterTheLastAcceptedSend)
-		heartbeat.noteStanding(hooks.standDown(), true)
+		heartbeat.noteStanding(run(hooks.StandDown), true)
 	}
 	if mustStart {
 		log.Printf("the store accepts this box's writes again and it still holds the company, so it starts the services it stopped")
-		heartbeat.noteStanding(hooks.standUp(), false)
+		heartbeat.noteStanding(run(hooks.StandUp), false)
 	}
 }
 
@@ -160,4 +167,11 @@ func (heartbeat *Heartbeat) now() time.Time {
 		return time.Now()
 	}
 	return heartbeat.Now()
+}
+
+func run(hook func() error) error {
+	if hook == nil {
+		return nil
+	}
+	return hook()
 }

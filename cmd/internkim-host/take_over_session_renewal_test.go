@@ -81,7 +81,7 @@ func TestATakeOverThatOutlivesItsFirstSessionStartsTheCompanyWithOneAskedForAtTh
 		t.Fatal(errorValue)
 	}
 	sessions := &sessionsAsked{}
-	session := newTakeOverSession(sessionPath, sessions.ask, noHeartbeat, box.Session{})
+	session := takeOverSession{Path: sessionPath, Ask: sessions.ask, Heartbeat: &box.Heartbeat{Write: noHeartbeat}}
 
 	errorValue := startingWithTheTakeOverSession(box.Places{CredentialPaths: []string{hostKeyPath}}, session.fresh)(exampleCompanyID)
 
@@ -105,7 +105,7 @@ func TestATakeOverReplacesTheSessionItWasHandedWhileItRestores(t *testing.T) {
 	renewing, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	go newTakeOverSession(sessionPath, sessions.ask, noHeartbeat, box.Session{}).keepFresh(renewing)
+	go takeOverSession{Path: sessionPath, Ask: sessions.ask, Heartbeat: &box.Heartbeat{Write: noHeartbeat}}.keepFresh(renewing)
 
 	deadline := time.Now().Add(5 * time.Second)
 	for heldSession(t, sessionPath) != "session-1" {
@@ -122,11 +122,12 @@ func TestATakeOverKeepsTheLeaseItTookWhileItRestores(t *testing.T) {
 	sessions := &sessionsAsked{lease: lease}
 	written := &heartbeatsWritten{}
 	claim := box.Session{Role: box.RoleService, Lease: lease}
-	session := newTakeOverSession(sessionPath, sessions.ask, written.write, claim)
+	session := takeOverSession{Path: sessionPath, Ask: sessions.ask, Heartbeat: &box.Heartbeat{Write: written.write}}
 	renewing, stop := context.WithCancel(context.Background())
 	defer stop()
+	defer session.Heartbeat.Release()
 
-	go session.keepBeating(renewing)
+	session.Heartbeat.Hold(renewing, claim, box.StandingHooks{})
 	go session.keepFresh(renewing)
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -138,6 +139,18 @@ func TestATakeOverKeepsTheLeaseItTookWhileItRestores(t *testing.T) {
 	}
 	if acknowledged := sessions.acknowledgments()[0]; acknowledged != 9 {
 		t.Fatalf("the box acknowledged transition %d, not the one it was handed", acknowledged)
+	}
+}
+
+func TestATakeOverStartsNothingOnceAnotherBoxServes(t *testing.T) {
+	sessionPath := filepath.Join(t.TempDir(), takeOverSessionFileName)
+	standingBy := func(context.Context, *int64) (box.Session, error) {
+		return box.Session{Role: box.RoleStandby, Session: box.HostSession{AccessToken: "a-standby-session", ExpiresAt: time.Now().Add(time.Hour).Unix()}}, nil
+	}
+	session := takeOverSession{Path: sessionPath, Ask: standingBy, Heartbeat: &box.Heartbeat{Write: noHeartbeat}}
+
+	if _, errorValue := session.renew(context.Background()); errorValue == nil {
+		t.Fatal("a box another box took the company from was handed a session to start the company with")
 	}
 }
 

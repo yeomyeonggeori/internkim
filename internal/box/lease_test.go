@@ -10,10 +10,10 @@ import (
 
 type standings struct{ downs, ups int }
 
-func (recorded *standings) hooks() standingHooks {
-	return standingHooks{
-		standDown: func() error { recorded.downs++; return nil },
-		standUp:   func() error { recorded.ups++; return nil },
+func (recorded *standings) hooks() StandingHooks {
+	return StandingHooks{
+		StandDown: func() error { recorded.downs++; return nil },
+		StandUp:   func() error { recorded.ups++; return nil },
 	}
 }
 
@@ -112,7 +112,7 @@ func TestAHolderAcknowledgesTheTransitionItWasGivenAndChecksInSoonUntilItHas(t *
 	daemon, places := daemonFor(t, plane, &installs{})
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
 	daemon.Heartbeat = &Heartbeat{Write: func(context.Context, Session) error { return nil }}
-	defer daemon.Heartbeat.release()
+	defer daemon.Heartbeat.Release()
 
 	waits := waitsOverSteps(t, daemon, 3)
 

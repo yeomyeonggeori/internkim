@@ -6,19 +6,19 @@ func (daemon Daemon) leaseAcknowledgment() *int64 {
 	if daemon.Heartbeat == nil {
 		return nil
 	}
-	return daemon.Heartbeat.acknowledgment()
+	return daemon.Heartbeat.Acknowledgment()
 }
 
 func (daemon Daemon) holdTheLease(ctx context.Context, session Session) {
 	if daemon.Heartbeat == nil {
 		return
 	}
-	daemon.Heartbeat.hold(ctx, session, standingHooks{standDown: daemon.standDownForTheLease, standUp: daemon.standUpForTheLease})
+	daemon.Heartbeat.Hold(ctx, session, StandingHooks{StandDown: daemon.standDownForTheLease, StandUp: daemon.standUpForTheLease})
 }
 
 func (daemon Daemon) releaseTheLease() {
 	if daemon.Heartbeat != nil {
-		daemon.Heartbeat.release()
+		daemon.Heartbeat.Release()
 	}
 }
 

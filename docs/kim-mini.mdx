@@ -266,18 +266,21 @@ company keeps no backup to take over from, so two standby boxes never both serve
 and nobody starts the company empty. A company with no box serving it, as after
 an administrator removed one, is taken the same way by the first standby to ask.
 
-The lease binds the service box from the moment the company has a standby
-box, ready or not. The record then raises the lease's transition, the service
-box learns it at its next check-in, within a minute, and acknowledges it five
-seconds later. From that point the service box stops its own services five
-seconds after the last write the hosted service accepted was sent, by its own
-clock, and starts them again once a write is accepted while it still serves.
-So a box cut off from the internet stops before the box that takes its place
-starts. The bound is in place before the standby is ready because a service
-box that dies unbound can never be taken from: nothing proves it stopped. For
-the same reason a bound stays until another box serves, even if every standby
-is removed, so the service box's acknowledgement never goes stale. A
-company on one box has nowhere to move, so its service box never stops itself.
+The record hands the company on only once the service box has provably
+stopped: the service box acknowledged a bound on its lease, a bound service box
+stops its own services five seconds after the last write the hosted service
+accepted was sent, by its own clock, and the hosted service has accepted no
+heartbeat from it for ten seconds. So a box cut off from the internet stops
+before the box that takes its place starts, and starts again once a write is
+accepted while it still serves. Three rules keep that proof available whenever
+a box dies. The lease is bound from the moment the company has a standby box,
+ready or not: the service box learns of the bound at its next check-in, within
+a minute, and acknowledges it five seconds later, long before a standby could
+take over. A bound is never lifted until another box serves, even if every
+standby is removed, so an acknowledgement never goes stale. And a box holds the
+lease from the moment it takes the company, writing its heartbeat and
+acknowledging its bound while it is still restoring. A company on one box has
+nowhere to move, so its service box never stops itself.
 A break shorter than five seconds goes unnoticed. A longer one stops the
 service box, and the company moves to a ready standby with the take-over's
 outage, or comes back when the break ends if no standby is ready yet.

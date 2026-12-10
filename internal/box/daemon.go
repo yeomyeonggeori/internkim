@@ -453,8 +453,8 @@ func connectionOf(session Session) companyhost.Connection {
 func (daemon Daemon) untilNextCheck(session Session) time.Duration {
 	untilRenewal := time.Unix(session.Session.ExpiresAt, 0).Sub(daemon.now()) - SessionRenewalMargin
 	untilTheCheck := companyCheckInterval
-	if daemon.Heartbeat != nil && daemon.Heartbeat.waitsToAcknowledge() {
-		untilTheCheck = acknowledgementCheckIn
+	if daemon.Heartbeat != nil {
+		untilTheCheck = daemon.Heartbeat.CheckWithin(untilTheCheck)
 	}
 	return min(max(untilRenewal, shortestSessionWait), untilTheCheck)
 }
