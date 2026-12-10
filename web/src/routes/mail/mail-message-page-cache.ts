@@ -15,9 +15,13 @@ export function normalizeMailMessagePageCacheActorEmail(actorEmail: string) {
 	return actorEmail.trim().toLowerCase();
 }
 
-export function mailMessagePageCacheKey(actorEmail: string, mailbox: string, filter: MailMessageListFilter, pageIndex: number) {
+export function mailMessageListScope(actorEmail: string, mailbox: string, filter: MailMessageListFilter) {
 	const readFilter = filter.isUnreadOnly ? 'unread' : 'all';
-	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\u0000${mailbox}\u0000${filter.searchText}\u0000${readFilter}\u0000${pageIndex}`;
+	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\u0000${mailbox}\u0000${filter.searchText}\u0000${readFilter}`;
+}
+
+export function mailMessagePageCacheKey(actorEmail: string, mailbox: string, filter: MailMessageListFilter, pageIndex: number) {
+	return `${mailMessageListScope(actorEmail, mailbox, filter)}\u0000${pageIndex}`;
 }
 
 export function mailMessageListQuery(mailbox: string, filter: MailMessageListFilter, cursor = '') {

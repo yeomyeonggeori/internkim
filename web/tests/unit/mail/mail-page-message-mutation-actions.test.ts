@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 
 import { mailText } from '../../../src/routes/mail/text';
+import type { Mailbox } from '../../../src/routes/mail/mail-types';
 import {
 	archiveMessage,
 	createController,
@@ -9,6 +10,7 @@ import {
 	fetchMailMessagesCallCount,
 	inboxMessage,
 	loadMessagesPage,
+	loadPageMailboxes,
 	mailboxListResponses,
 	mailMessageListResponses,
 	moveMailMessageCallCount,
@@ -24,18 +26,18 @@ import {
 describe('mail page message mutation actions', () => {
 	beforeEach(resetMailPageMessageActionTestState);
 
-	test('marks an unread message read when it is opened', async () => {
+	test('marks an unread message read when it is opened, then recounts the mailboxes once', async () => {
 		const unreadMessage = { ...inboxMessage, isRead: false };
 		const controller = createController({ messages: [unreadMessage] });
 		mailboxListResponses.push(Promise.resolve([{ name: 'INBOX', displayName: 'INBOX', unseen: 0, total: 3 }]));
 
 		selectMailPageMessage(controller, mailText.ko, unreadMessage);
-		await Promise.resolve();
-		await Promise.resolve();
+		await settle();
 
 		expect(updateMailMessageFlagsCallCount).toBe(1);
-		expect(fetchMailboxesCallCount).toBe(0);
+		expect(fetchMailboxesCallCount).toBe(1);
 		expect(controller.messages).toEqual([{ ...unreadMessage, isRead: true }]);
+		expect(controller.mailboxes).toEqual([{ name: 'INBOX', displayName: 'INBOX', unseen: 0, total: 3 }]);
 	});
 
 	test('does not re-mark a message that is already read', async () => {
@@ -115,6 +117,7 @@ describe('mail page message mutation actions', () => {
 		});
 		const moveResponse = createDeferred<void>();
 		moveMessageResponses.push(moveResponse.promise);
+		mailboxListResponses.push(Promise.resolve(mailboxes));
 
 		const pending = moveSelectedMailMessage(controller, mailText.ko, 'archive');
 		expect(controller.messages).toEqual([archiveMessage]);
@@ -126,6 +129,7 @@ describe('mail page message mutation actions', () => {
 
 		moveResponse.reject(new Error('network down'));
 		await pending;
+		await settle();
 
 		expect(controller.messages).toEqual([inboxMessage, archiveMessage]);
 		expect(controller.selectedMessage).toEqual(inboxMessage);
@@ -143,6 +147,7 @@ describe('mail page message mutation actions', () => {
 		});
 		const flagResponse = createDeferred<void>();
 		updateMessageFlagResponses.push(flagResponse.promise);
+		mailboxListResponses.push(Promise.resolve(mailboxes));
 
 		const pending = markMailMessageRead(controller, mailText.ko, unreadMessage);
 		expect(controller.messages[0].isRead).toBe(true);
@@ -151,6 +156,7 @@ describe('mail page message mutation actions', () => {
 
 		flagResponse.reject(new Error('flag failed'));
 		await pending;
+		await settle();
 
 		expect(controller.messages[0].isRead).toBe(false);
 		expect(controller.selectedMessage?.isRead).toBe(false);
@@ -283,7 +289,7 @@ describe('mail page message mutation actions', () => {
 		expect(controller.messages[0].isRead).toBe(true);
 	});
 
-	test('refreshes shared Gmail mailbox counts after marking a message read', async () => {
+	test('recounts every mailbox the message may also live in once the change settles', async () => {
 		const unread = { ...inboxMessage, uid: 30, isRead: false };
 		const controller = createController({
 			messages: [unread],
@@ -301,10 +307,60 @@ describe('mail page message mutation actions', () => {
 		);
 
 		await markMailMessageRead(controller, mailText.ko, unread);
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await settle();
 
 		expect(fetchMailboxesCallCount).toBe(1);
 		expect(controller.mailboxes[0].unseen).toBe(40);
 		expect(controller.mailboxes[1].unseen).toBe(40);
 	});
+
+	test('recounts once after several reads in a row, without the count jumping back between them', async () => {
+		const first = { ...inboxMessage, uid: 30, isRead: false };
+		const second = { ...inboxMessage, uid: 31, isRead: false };
+		const controller = createController({ messages: [second, first], mailboxes: [{ name: 'INBOX', displayName: 'INBOX', unseen: 37, total: 379 }] });
+		const firstFlag = createDeferred<void>();
+		const secondFlag = createDeferred<void>();
+		updateMessageFlagResponses.push(firstFlag.promise, secondFlag.promise);
+		mailboxListResponses.push(Promise.resolve([{ name: 'INBOX', displayName: 'INBOX', unseen: 35, total: 379 }]));
+
+		const readingFirst = markMailMessageRead(controller, mailText.ko, first);
+		const readingSecond = markMailMessageRead(controller, mailText.ko, second);
+		expect(controller.mailboxes[0].unseen).toBe(35);
+		firstFlag.resolve();
+		await readingFirst;
+		await settle();
+		expect(fetchMailboxesCallCount).toBe(0);
+		expect(controller.mailboxes[0].unseen).toBe(35);
+
+		secondFlag.resolve();
+		await readingSecond;
+		await settle();
+		expect(fetchMailboxesCallCount).toBe(1);
+		expect(controller.mailboxes[0].unseen).toBe(35);
+	});
+
+	test('ignores mailbox counts the server read before a message was marked read', async () => {
+		const unread = { ...inboxMessage, isRead: false };
+		const controller = createController({ messages: [unread], mailboxes: [{ name: 'INBOX', displayName: 'INBOX', unseen: 37, total: 379 }] });
+		const countsReadEarlier = createDeferred<Mailbox[]>();
+		const flag = createDeferred<void>();
+		mailboxListResponses.push(countsReadEarlier.promise, Promise.resolve([{ name: 'INBOX', displayName: 'INBOX', unseen: 36, total: 379 }]));
+		updateMessageFlagResponses.push(flag.promise);
+
+		const loadingCounts = loadPageMailboxes(controller, mailText.ko);
+		const reading = markMailMessageRead(controller, mailText.ko, unread);
+		countsReadEarlier.resolve([{ name: 'INBOX', displayName: 'INBOX', unseen: 37, total: 379 }]);
+		await loadingCounts;
+		expect(controller.mailboxes[0].unseen).toBe(36);
+
+		flag.resolve();
+		await reading;
+		await settle();
+		expect(fetchMailboxesCallCount).toBe(2);
+		expect(controller.mailboxes[0].unseen).toBe(36);
+	});
 });
+
+function settle() {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}

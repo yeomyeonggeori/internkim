@@ -1,7 +1,5 @@
+import { mailRefreshMinimumGapMilliseconds, refreshWhileVisible } from './refresh-while-visible';
 import { mailUnreadTotal, type MailUnreadMailbox } from './unread-total';
-
-const MAIL_POLL_INTERVAL_MS = 2 * 60 * 1000;
-const MIN_FOCUS_REREAD_GAP_MS = 15 * 1000;
 
 type OpenMail = {
 	hasLoadedAccount: () => boolean;
@@ -34,26 +32,17 @@ class MailUnread {
 			if (this.openMailPages === 0) void this.reread();
 		}, 0);
 
-		const pollTimer = setInterval(() => {
-			if (this.openMailPages > 0 || this.isConfigured === false) return;
-			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-			void this.reread();
-		}, MAIL_POLL_INTERVAL_MS);
-
-		const onFocus = () => this.rereadIfStale();
-		const onVisibility = () => {
-			if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-				this.rereadIfStale();
-			}
-		};
-		if (typeof window !== 'undefined') window.addEventListener('focus', onFocus);
-		if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+		const stopRefreshing = refreshWhileVisible({
+			onInterval: () => {
+				if (this.openMailPages > 0 || this.isConfigured === false) return;
+				void this.reread();
+			},
+			onReturn: () => this.rereadIfStale()
+		});
 
 		this.stopFollowing = () => {
 			clearTimeout(initialTimer);
-			clearInterval(pollTimer);
-			if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus);
-			if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+			stopRefreshing();
 		};
 	};
 
@@ -95,7 +84,7 @@ class MailUnread {
 
 	private rereadIfStale(): void {
 		if (this.openMailPages > 0 || this.isConfigured === false) return;
-		if (Date.now() - this.lastReadAt < MIN_FOCUS_REREAD_GAP_MS) return;
+		if (Date.now() - this.lastReadAt < mailRefreshMinimumGapMilliseconds) return;
 		void this.reread();
 	}
 

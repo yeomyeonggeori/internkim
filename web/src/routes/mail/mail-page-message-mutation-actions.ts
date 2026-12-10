@@ -1,12 +1,13 @@
 import { moveMailMessage, updateMailMessageFlags } from './mail-api';
 import { mailPageMessageKey } from './mail-message-detail-cache';
 import { normalizeMailMessagePageCacheActorEmail, removeMessageFromPageCache, updateMessageInPageCache } from './mail-message-page-cache';
-import { hasOverlappingMailboxes, MAIL_MOVE_TARGET_HINTS, mailboxNameByHint } from './mail-page-utils';
+import { MAIL_MOVE_TARGET_HINTS, mailboxNameByHint } from './mail-page-utils';
 import type { MailMoveTarget } from './mail-page-utils';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { Mailbox, MailMessage } from './mail-types';
 import { loadMessageDetail } from './mail-page-message-detail-actions';
-import { loadPageMailboxes } from './mail-page-message-list-actions';
+import { changeMailboxCounts } from './mail-page-mailbox-count-actions';
+import { keepReadInView, releaseFromView, shownMessageListScope } from './mail-read-in-view';
 
 type PendingReadState = { isRead: boolean; token: number };
 const pendingReadStates = new Map<string, PendingReadState>();
@@ -62,6 +63,11 @@ function applyMessageReadState(controller: MailPageControllerState, messageKey: 
 
 export async function moveSelectedMailMessage(controller: MailPageControllerState, text: MailPageText, target: MailMoveTarget) {
 	if (!controller.selectedMessage) return;
+	await changeMailboxCounts(controller, text, () => moveMessageOptimistically(controller, text, target));
+}
+
+async function moveMessageOptimistically(controller: MailPageControllerState, text: MailPageText, target: MailMoveTarget) {
+	if (!controller.selectedMessage) return;
 	const movedMessage = controller.selectedMessage;
 	const movedMessageKey = mailPageMessageKey(movedMessage);
 	const targetMailbox = mailboxNameByHint(controller.pageMailboxes(), MAIL_MOVE_TARGET_HINTS[target]);
@@ -74,6 +80,7 @@ export async function moveSelectedMailMessage(controller: MailPageControllerStat
 	const previousIndex = controller.messages.findIndex((message) => mailPageMessageKey(message) === movedMessageKey);
 	const previousSelectedMessage = controller.selectedMessage;
 	const previousCachedDetail = controller.messageDetailCache.get(movedMessageKey);
+	const previousReadInView = controller.readInView;
 	const removedFromCachePages: Array<{ cacheKey: string; index: number }> = [];
 	for (const [cacheKey, entry] of controller.messageListCache.entries()) {
 		const index = entry.messages.findIndex((message) => mailPageMessageKey(message) === movedMessageKey);
@@ -84,6 +91,7 @@ export async function moveSelectedMailMessage(controller: MailPageControllerStat
 	controller.messages = controller.messages.filter((message) => mailPageMessageKey(message) !== movedMessageKey);
 	removeMessageFromPageCache(controller.messageListCache, movedMessageKey);
 	controller.messageDetailCache.delete(movedMessageKey);
+	controller.readInView = releaseFromView(controller.readInView, movedMessageKey);
 	const unseenDelta = movedMessage.isRead ? 0 : 1;
 	controller.mailboxes = adjustMailboxCounts(
 		adjustMailboxCounts(controller.mailboxes, movedMessage.mailbox, -1, -unseenDelta),
@@ -119,6 +127,7 @@ export async function moveSelectedMailMessage(controller: MailPageControllerStat
 			-unseenDelta
 		);
 		if (previousCachedDetail) controller.messageDetailCache.set(movedMessageKey, previousCachedDetail);
+		controller.readInView = previousReadInView;
 		if (
 			controller.selectedMessage === optimisticNextSelected ||
 			(optimisticNextSelected !== null &&
@@ -127,12 +136,6 @@ export async function moveSelectedMailMessage(controller: MailPageControllerStat
 			controller.selectedMessage = previousSelectedMessage;
 		}
 		controller.errorMessage = error instanceof Error ? error.message : text.errors.moveMessage;
-		return;
-	}
-	try {
-		await loadPageMailboxes(controller, text);
-	} catch (error) {
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMailboxes;
 	}
 }
 
@@ -146,26 +149,34 @@ export async function setMailMessageRead(controller: MailPageControllerState, te
 	const key = pendingReadKey(controller.mailActorEmail(), messageKey);
 	const token = ++pendingReadSequence;
 	const previousIsRead = message.isRead;
+	const previousReadInView = controller.readInView;
 	const unseenDelta = isRead ? -1 : 1;
 
 	pendingReadStates.set(key, { isRead, token });
 	applyMessageReadState(controller, messageKey, isRead);
+	controller.readInView = readInViewAfter(controller, { ...message, isRead });
 	controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, unseenDelta);
 	controller.onCacheUpdated?.();
 
-	try {
-		await updateMailMessageFlags(message, isRead, controller.mailErrors(text.errors.updateMessageFlags));
-		if (hasOverlappingMailboxes(controller.mailboxes)) {
-			void loadPageMailboxes(controller, text).catch(() => {});
+	await changeMailboxCounts(controller, text, async () => {
+		try {
+			await updateMailMessageFlags(message, isRead, controller.mailErrors(text.errors.updateMessageFlags));
+		} catch (error) {
+			applyMessageReadState(controller, messageKey, previousIsRead);
+			controller.readInView = previousReadInView;
+			controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, -unseenDelta);
+			controller.onCacheUpdated?.();
+			controller.errorMessage = error instanceof Error ? error.message : text.errors.updateMessageFlags;
+		} finally {
+			if (pendingReadStates.get(key)?.token === token) {
+				pendingReadStates.delete(key);
+			}
 		}
-	} catch (error) {
-		applyMessageReadState(controller, messageKey, previousIsRead);
-		controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, -unseenDelta);
-		controller.onCacheUpdated?.();
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.updateMessageFlags;
-	} finally {
-		if (pendingReadStates.get(key)?.token === token) {
-			pendingReadStates.delete(key);
-		}
-	}
+	});
+}
+
+function readInViewAfter(controller: MailPageControllerState, message: MailMessage) {
+	if (!message.isRead) return releaseFromView(controller.readInView, mailPageMessageKey(message));
+	if (!controller.isShowingUnreadOnly) return controller.readInView;
+	return keepReadInView(controller.readInView, shownMessageListScope(controller), message);
 }

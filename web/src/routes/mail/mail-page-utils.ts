@@ -68,13 +68,6 @@ export function mailboxDisplayLabel(mailbox: Pick<Mailbox, 'name' | 'displayName
 	return stripMailboxContainerPrefix(mailbox.displayName || mailbox.name) || mailbox.name;
 }
 
-export function hasOverlappingMailboxes(mailboxes: readonly Pick<Mailbox, 'name' | 'displayName'>[]): boolean {
-	return mailboxes.some((mailbox) => {
-		const role = mailboxRoleOf(mailbox);
-		return role === 'all' || role === 'important' || role === 'starred';
-	});
-}
-
 function isVirtualContainerMailbox(mailbox: Mailbox, allMailboxes: readonly Mailbox[]): boolean {
 	if (mailbox.total > 0 || mailbox.unseen > 0) return false;
 	const prefix = `${mailbox.name}/`;

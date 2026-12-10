@@ -1,16 +1,19 @@
-import { fetchMailboxes, fetchMailMessages } from './mail-api';
+import { fetchMailMessages } from './mail-api';
 import { mergeMessageDetailCache } from './mail-message-detail-cache';
 import {
 	createMailMessagePageCacheEntry,
 	isFreshMessagePage,
 	mailMessageListQuery,
+	mailMessageListScope,
 	mailMessagePageCacheKey,
 	mailMessagePageCursor,
 	messagesThroughPage,
 	normalizeMailMessagePageCacheActorEmail
 } from './mail-message-page-cache';
 import type { MailMessageListFilter, MailMessagePageCacheEntry, MailPageControllerState, MailPageText } from './mail-page-controller-types';
-import type { Mailbox, MailMessage } from './mail-types';
+import type { MailMessage } from './mail-types';
+import { resetInFlightMailboxLists } from './mail-page-mailbox-count-actions';
+import { messagesReadInView, nothingReadInView, withMessagesReadInView } from './mail-read-in-view';
 import { showVisibleMessage } from './mail-page-message-detail-actions';
 import { applyPendingReadStates } from './mail-page-message-mutation-actions';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
@@ -25,7 +28,6 @@ type MailMessageListFetchResult = {
 	nextCursor: string;
 };
 
-const inFlightMailboxLists = new Map<string, Promise<Mailbox[]>>();
 const inFlightMessagePages = new Map<string, Promise<MailMessageListFetchResult>>();
 
 function messagePageFlightKey(actorEmail: string, mailbox: string, filter: MailMessageListFilter, pageIndex: number, cursor: string) {
@@ -33,19 +35,8 @@ function messagePageFlightKey(actorEmail: string, mailbox: string, filter: MailM
 }
 
 export function resetInFlightMailListRequests(): void {
-	inFlightMailboxLists.clear();
+	resetInFlightMailboxLists();
 	inFlightMessagePages.clear();
-}
-
-export async function fetchMailboxesDeduped(actorEmail: string, errors: { fallback: string; serviceUnavailable: string }): Promise<Mailbox[]> {
-	const key = normalizeMailMessagePageCacheActorEmail(actorEmail);
-	const existing = inFlightMailboxLists.get(key);
-	if (existing) return existing;
-	const request = fetchMailboxes(errors).finally(() => {
-		if (inFlightMailboxLists.get(key) === request) inFlightMailboxLists.delete(key);
-	});
-	inFlightMailboxLists.set(key, request);
-	return request;
 }
 
 export async function fetchMessagePageDeduped(
@@ -76,19 +67,6 @@ function shownMessageListFilter(controller: MailPageControllerState): MailMessag
 
 function isSameMessageListFilter(first: MailMessageListFilter, second: MailMessageListFilter) {
 	return first.searchText === second.searchText && first.isUnreadOnly === second.isUnreadOnly;
-}
-
-export async function loadPageMailboxes(controller: MailPageControllerState, text: MailPageText) {
-	controller.isLoadingMailboxes = true;
-	try {
-		controller.mailboxes = await fetchMailboxesDeduped(
-			controller.mailActorEmail(),
-			controller.mailErrors(text.errors.loadMailboxes)
-		);
-		controller.onCacheUpdated?.();
-	} finally {
-		controller.isLoadingMailboxes = false;
-	}
 }
 
 export function prefetchMailboxPage(controller: MailPageControllerState, text: MailPageText, mailboxName: string): void {
@@ -124,6 +102,7 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 	const mailbox = controller.selectedMailbox;
 	const filter = requestedMessageListFilter(controller);
 	const pageIndex = resolvedMessagePageIndex(controller, filter, options.pageIndex);
+	forgetReadInViewOutside(controller, mailMessageListScope(actorEmail, mailbox, filter));
 	const cacheKey = mailMessagePageCacheKey(actorEmail, mailbox, filter, pageIndex);
 	const cachedPage = controller.messageListCache.get(cacheKey);
 	if (options.mode !== 'force' && cachedPage) {
@@ -170,6 +149,61 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 		controller.isLoadingMessages = false;
 		controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMessages;
 	}
+}
+
+export async function refreshShownMessages(controller: MailPageControllerState, text: MailPageText) {
+	if (!controller.account.isConfigured || controller.isLoadingMessages) return;
+	const actorEmail = controller.mailActorEmail();
+	const mailbox = controller.selectedMailbox;
+	const filter = shownMessageListFilter(controller);
+	if (!isSameMessageListFilter(filter, requestedMessageListFilter(controller))) return;
+	const requestID = controller.messageListRequestID;
+	const pageIndex = controller.messagePageIndex;
+	const result = await fetchMessagePageDeduped(actorEmail, mailbox, filter, 0, '', controller.mailErrors(text.errors.loadMessages));
+	if (!isCurrentMessageListRequest(controller, requestID, actorEmail, mailbox, filter, pageIndex)) return;
+	const cacheKey = mailMessagePageCacheKey(actorEmail, mailbox, filter, 0);
+	const refreshedPage = createMailMessagePageCacheEntry({
+		actorEmail,
+		mailbox,
+		...filter,
+		pageIndex: 0,
+		cursor: '',
+		messages: applyPendingReadStates(actorEmail, result.messages ?? []),
+		nextCursor: result.nextCursor ?? ''
+	});
+	const page = pageIndex > 0 ? keepingLaterPagesReachable(refreshedPage, controller.messageListCache.get(cacheKey)) : refreshedPage;
+	controller.messageListCache.set(cacheKey, page);
+	mergeMessageDetailCache(controller.messageDetailCache, page.messages);
+	controller.messages = shownPageMessages(controller, actorEmail, mailbox, filter, pageIndex);
+	if (pageIndex === 0) {
+		controller.nextCursor = page.nextCursor;
+		controller.hasMoreMessages = page.nextCursor !== '';
+	}
+	controller.onCacheUpdated?.();
+}
+
+function keepingLaterPagesReachable(refreshedPage: MailMessagePageCacheEntry, previousPage: MailMessagePageCacheEntry | undefined): MailMessagePageCacheEntry {
+	if (!previousPage) return refreshedPage;
+	const oldestRefreshedUID = Math.min(...refreshedPage.messages.map((message) => message.uid));
+	const pushedDown = previousPage.messages.filter((message) => message.uid < oldestRefreshedUID);
+	return { ...refreshedPage, messages: [...refreshedPage.messages, ...pushedDown], nextCursor: previousPage.nextCursor };
+}
+
+function shownPageMessages(
+	controller: MailPageControllerState,
+	actorEmail: string,
+	mailbox: string,
+	filter: MailMessageListFilter,
+	pageIndex: number
+): MailMessage[] {
+	const messages = messagesThroughPage(controller.messageListCache, actorEmail, mailbox, filter, pageIndex);
+	if (!filter.isUnreadOnly) return messages;
+	return withMessagesReadInView(messages, messagesReadInView(controller.readInView, mailMessageListScope(actorEmail, mailbox, filter)));
+}
+
+function forgetReadInViewOutside(controller: MailPageControllerState, scope: string) {
+	if (controller.readInView.scope === scope) return;
+	controller.readInView = nothingReadInView;
 }
 
 export function selectMailPageMailbox(controller: MailPageControllerState, text: MailPageText, mailboxName: string) {
@@ -257,7 +291,7 @@ function applyMessagePage(controller: MailPageControllerState, text: MailPageTex
 	controller.nextCursor = page.nextCursor;
 	controller.hasMoreMessages = page.nextCursor !== '';
 	mergeMessageDetailCache(controller.messageDetailCache, page.messages);
-	controller.messages = messagesThroughPage(controller.messageListCache, page.actorEmail, page.mailbox, page, page.pageIndex);
+	controller.messages = shownPageMessages(controller, page.actorEmail, page.mailbox, page, page.pageIndex);
 	if (controller.requestedMessage) {
 		controller.selectedMessage = null;
 		controller.errorMessage = '';
