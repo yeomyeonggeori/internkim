@@ -42,26 +42,17 @@ func (service Service) invokeDesktopTool(ctx context.Context, request capabiliti
 		return commandFailedResponse(request.ToolName, desktopProvider, commandLinesRefusal(errorValue, desktopActToolName)), nil
 	}
 	run := runCommandLines(ctx, requestersComputer{service: service, owner: owner}, calls)
-	interruption, isExplained := desktopInterruptionMessage(run.interruption)
-	if run.interruption != nil && !isExplained {
-		return capabilities.ToolInvokeResponse{}, run.interruption
-	}
-	if run.interruption != nil && len(run.steps) == 0 {
-		return commandFailedResponse(request.ToolName, desktopProvider, interruption), nil
-	}
-	return commandLinesResponse(request.ToolName, desktopProvider, run, interruption)
+	return commandLinesResponse(request.ToolName, desktopProvider, run, explainedDesktopInterruption)
 }
 
-func desktopInterruptionMessage(errorValue error) (string, bool) {
+func explainedDesktopInterruption(errorValue error) (string, bool) {
 	switch {
-	case errorValue == nil:
-		return "", true
 	case errors.Is(errorValue, errNoDesktopTookTheWork):
 		return desktopUnreachableMessage, true
 	case errors.Is(errorValue, errDesktopUnavailableOnThisHost), errors.Is(errorValue, errSnapshotTooLongAtEveryDepth):
 		return errorValue.Error(), true
 	default:
-		return "", false
+		return errorValue.Error(), false
 	}
 }
 
@@ -87,7 +78,7 @@ func stepWithItsPicture(call commandline.Call, answer commandline.Answer) comman
 		return commandStep{call: call, answer: answer}
 	}
 	answer.Output = screenshot.Remainder
-	return commandStep{call: call, answer: answer, picture: picture}
+	return commandStep{call: call, answer: answer, picture: picture, pictureType: "image/png"}
 }
 
 func (computer requestersComputer) scopeOf(snapshotID string) commandline.Scope {
@@ -98,6 +89,6 @@ func (computer requestersComputer) remember(snapshotID string, scope commandline
 	computer.service.observedWindows.remember(computer.owner, snapshotID, scope)
 }
 
-func (requestersComputer) holdsAfter(context.Context, commandStep) bool {
+func (requestersComputer) holdsAnything(context.Context) bool {
 	return false
 }

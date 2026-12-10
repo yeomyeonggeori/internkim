@@ -207,6 +207,7 @@ WEB_PATTERNS = [
     ".dependency/internkim-plugin",
     ".dependency/internkim-app",
     "assets/internkim.square.png",
+    "assets/blueclaw-workspace/.agents/skills/agent-browser/SKILL.md",
     "pkg/capabilityprotocol/generated/*",
     "pkg/capabilityprotocol/refusal-sentences.json",
     "docs/web/app/lib/openapi.ts",

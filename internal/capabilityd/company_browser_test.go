@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"net"
 	"net/http"
@@ -99,6 +100,16 @@ func TestCompanyBrowserScreenshotReturnsTheRenderedPage(t *testing.T) {
 	}
 	if !showsMoreThanOneColor(picture) {
 		t.Fatal("screenshot is blank: the green block on the white page did not render")
+	}
+
+	response = invokeCompanyBrowserTool(t, service, browserReadToolName, `{"commands":[["screenshot","--screenshot-format","jpeg","--screenshot-quality","80"]]}`)
+
+	if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil || len(result.Attachments) != 1 || result.Attachments[0].ContentType != "image/jpeg" || !strings.HasSuffix(result.Attachments[0].Filename, ".jpeg") {
+		t.Fatalf("expected one JPEG attachment, got %+v (%v)", result.Attachments, errorValue)
+	}
+	content, _ = base64.StdEncoding.DecodeString(result.Attachments[0].ContentBase64)
+	if _, errorValue := jpeg.Decode(bytes.NewReader(content)); errorValue != nil {
+		t.Fatalf("the JPEG screenshot is not a JPEG: %v", errorValue)
 	}
 }
 

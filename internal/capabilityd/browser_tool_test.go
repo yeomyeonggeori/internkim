@@ -175,6 +175,7 @@ func TestNothingRunsWhenOneLineIsRefused(t *testing.T) {
 		{browserReadToolName, `{"commands":[["snapshot"],["click","@e1"]]}`, "call browser_act with the same commands"},
 		{browserReadToolName, `{"commands":[["screenshot","/etc/cron.d/job"]]}`, "takes only its options on the company computer"},
 		{browserReadToolName, `{"commands":[["wait","--download","/root/.profile"]]}`, "\"--download\""},
+		{browserReadToolName, `{"commands":[["wait","--fn","document.forms[0].submit() || true"]]}`, "call browser_act with the same commands"},
 		{browserActToolName, `{"commands":[["snapshot"],["batch","click @e1"]]}`, "command line 2 of 2"},
 		{browserActToolName, `{"commands":[["open","https://example.com","--cdp","9222"]]}`, "\"--cdp\""},
 	} {
@@ -186,25 +187,56 @@ func TestNothingRunsWhenOneLineIsRefused(t *testing.T) {
 	}
 }
 
-func TestAScreenshotComesBackAttachedAndItsFileIsGone(t *testing.T) {
-	picturePath := filepath.Join(t.TempDir(), "screenshot.png")
+func TestAScreenshotComesBackAttachedAsTheKindOfPictureItIsAndItsFileIsGone(t *testing.T) {
+	for _, example := range []struct {
+		commands    string
+		picture     string
+		contentType string
+		extension   string
+	}{
+		{`{"commands":[["screenshot","--full"]]}`, "\x89PNG\r\n\x1a\npng-bytes", "image/png", ".png"},
+		{`{"commands":[["screenshot","--screenshot-format","jpeg","--screenshot-quality","80"]]}`, "\xff\xd8\xff\xe0jpeg-bytes", "image/jpeg", ".jpeg"},
+	} {
+		picturePath := filepath.Join(t.TempDir(), "screenshot")
+		recorder := &commandLineRecorder{answer: func(arguments []string) string {
+			_ = os.WriteFile(picturePath, []byte(example.picture), 0o600)
+			return `{"success":true,"data":{"path":"` + picturePath + `"},"error":null}`
+		}}
+
+		response := invokeBrowser(t, browserServiceRecordedBy(recorder), browserReadToolName, example.commands)
+
+		var result commandLinesResult
+		if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil || len(result.Attachments) != 1 {
+			t.Fatalf("%s: expected one attachment, got %s (%v)", example.commands, response.Result, errorValue)
+		}
+		attached := result.Attachments[0]
+		picture, _ := base64.StdEncoding.DecodeString(attached.ContentBase64)
+		if string(picture) != example.picture || attached.ContentType != example.contentType || !strings.HasSuffix(attached.Filename, example.extension) {
+			t.Fatalf("%s: attached %s as %s", example.commands, attached.Filename, attached.ContentType)
+		}
+		if _, errorValue := os.Stat(picturePath); !os.IsNotExist(errorValue) {
+			t.Fatalf("the saved picture was left on the company computer: %v", errorValue)
+		}
+	}
+}
+
+func TestAPathAnotherCommandAnswersIsNeitherAttachedNorRemoved(t *testing.T) {
+	pagePath := filepath.Join(t.TempDir(), "kept.png")
+	if errorValue := os.WriteFile(pagePath, []byte("\x89PNG\r\n\x1a\nkept"), 0o600); errorValue != nil {
+		t.Fatal(errorValue)
+	}
 	recorder := &commandLineRecorder{answer: func(arguments []string) string {
-		_ = os.WriteFile(picturePath, []byte("png-bytes"), 0o600)
-		return `{"success":true,"data":{"path":"` + picturePath + `"},"error":null}`
+		return `{"success":true,"data":{"path":"` + pagePath + `"},"error":null}`
 	}}
 
-	response := invokeBrowser(t, browserServiceRecordedBy(recorder), browserReadToolName, `{"commands":[["screenshot","--full"]]}`)
+	response := invokeBrowser(t, browserServiceRecordedBy(recorder), browserReadToolName, `{"commands":[["get","attribute","#logo","src"]]}`)
 
 	var result commandLinesResult
-	if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil || len(result.Attachments) != 1 {
-		t.Fatalf("expected one attachment, got %s (%v)", response.Result, errorValue)
+	if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil || len(result.Attachments) != 0 {
+		t.Fatalf("a get answering a path was attached: %s (%v)", response.Result, errorValue)
 	}
-	picture, _ := base64.StdEncoding.DecodeString(result.Attachments[0].ContentBase64)
-	if string(picture) != "png-bytes" || result.Attachments[0].ContentType != "image/png" {
-		t.Fatalf("attached %+v", result.Attachments[0])
-	}
-	if _, errorValue := os.Stat(picturePath); !os.IsNotExist(errorValue) {
-		t.Fatalf("the saved picture was left on the company computer: %v", errorValue)
+	if _, errorValue := os.Stat(pagePath); errorValue != nil {
+		t.Fatalf("a file a get answered was removed: %v", errorValue)
 	}
 }
 

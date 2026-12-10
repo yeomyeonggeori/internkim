@@ -52,9 +52,8 @@ func NewCall(kind Kind, programName string, arguments []string, text string, pla
 	if len(arguments) == 0 {
 		return Call{}, errors.New("a command line is empty; its first word is the command, for example [\"snapshot\"]")
 	}
-	command := arguments[0]
-	if !program.isOfKind(kind, command) {
-		return Call{}, program.wrongCommand(programName, kind, command)
+	if errorValue := program.kindRefusal(kind, programName, arguments); errorValue != nil {
+		return Call{}, errorValue
 	}
 	if errorValue := program.refusalOn(place, programName, arguments); errorValue != nil {
 		return Call{}, errorValue
@@ -71,6 +70,17 @@ func NewCall(kind Kind, programName string, arguments []string, text string, pla
 	call.Arguments = append(call.Arguments, textFromStandardInput)
 	call.Text = text
 	return call, nil
+}
+
+func (program Program) kindRefusal(kind Kind, programName string, arguments []string) error {
+	command := arguments[0]
+	if !program.isOfKind(kind, command) {
+		return program.wrongCommand(programName, kind, command)
+	}
+	if option := program.actingOptionIn(arguments); kind == KindRead && option != "" {
+		return fmt.Errorf("%s %q with %q %w", programName, command, option, ErrChangesWhatItRunsOn)
+	}
+	return nil
 }
 
 func (program Program) isOfKind(kind Kind, command string) bool {

@@ -33,7 +33,8 @@ func (call Call) Observes() bool {
 }
 
 func (call Call) Acts() bool {
-	return call.program().Acts(call.Arguments[0])
+	program := call.program()
+	return program.Acts(call.Arguments[0]) || program.actingOptionIn(call.Line) != ""
 }
 
 func IsTooLong(output string) bool {
