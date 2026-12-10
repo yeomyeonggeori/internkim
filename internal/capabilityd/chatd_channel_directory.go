@@ -1,7 +1,6 @@
 package capabilityd
 
 import (
-	"context"
 	"strings"
 )
 
@@ -31,16 +30,6 @@ func (channel chatdChannel) hintNearness(hint string) float64 {
 
 func canonicalChannelHint(value string) string {
 	return strings.ToLower(strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(value), "#")))
-}
-
-func (service Service) chatdChannels(ctx context.Context) ([]chatdChannel, error) {
-	var response struct {
-		Channels []chatdChannel `json:"channels"`
-	}
-	if errorValue := service.chatdRequest(ctx, "channels.list", struct{}{}, &response); errorValue != nil {
-		return nil, errorValue
-	}
-	return response.Channels, nil
 }
 
 func channelTitle(channel chatdChannel) string {

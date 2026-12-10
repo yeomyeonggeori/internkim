@@ -24,10 +24,6 @@ func newAdminDatabaseSchemas() *adminDatabaseSchemas {
 	return &adminDatabaseSchemas{ready: map[string]bool{}}
 }
 
-func (service *Service) openSQLiteDatabase(ctx context.Context, databasePath string, ensureSchema func(context.Context, *sql.DB) error) (*sql.DB, error) {
-	return service.openSQLiteDatabaseWithOptions(ctx, databasePath, ensureSchema, sqliteDatabaseOptions{})
-}
-
 func (service *Service) openSQLiteDatabaseWithOptions(ctx context.Context, databasePath string, ensureSchema func(context.Context, *sql.DB) error, options sqliteDatabaseOptions) (*sql.DB, error) {
 	return service.openSQLiteDatabaseWithSchemaName(ctx, databasePath, databasePath, ensureSchema, options)
 }

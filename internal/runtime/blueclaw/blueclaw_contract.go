@@ -1,11 +1,6 @@
 package blueclaw
 
-import (
-	"path/filepath"
-	"strings"
-
-	"github.com/yeomyeonggeori/internkim/internal/modelladder"
-)
+import "github.com/yeomyeonggeori/internkim/internal/modelladder"
 
 const (
 	BlueclawName                         = "blueclaw"
@@ -39,7 +34,6 @@ const (
 	BlueclawPolicyAdminID                = "00000000-0000-0000-0000-000000000001"
 	CapabilitySocketPath                 = "/run/internkim/capability.sock"
 	AdmindSocketPath                     = "/run/internkim/admind.sock"
-	BlueclawMattermostTokenPath          = "/root/.internkim/secrets/mattermost-bot-token"
 	BlueclawMattermostLocalURL           = "http://127.0.0.1:8065"
 	BlueclawDefaultModelName             = modelladder.PrimaryModel
 	BlueclawDefaultModelContextTokens    = 1048576
@@ -88,7 +82,6 @@ const (
 	ChatdName                      = "chatd"
 	ChatdServiceName               = "chatd"
 	ChatdServicePath               = "/etc/systemd/system/chatd.service"
-	ChatdDropInDirectory           = "/etc/systemd/system/chatd.service.d"
 	ChatdStateDirectoryPath        = "/root/.internkim/state/chatd"
 	ChatdBinaryPath                = "/usr/local/bin/chatd"
 	ChatdEnvironmentFilePath       = "/root/.internkim/secrets/chatd-env"
@@ -133,26 +126,8 @@ const (
 	BlueclawACPSocketMode = 0o660
 )
 
-var secretsTheBlueclawUserMustNotRead = []string{
-	"/root/.internkim/secrets/openrouter-api-key",
-	BlueclawMattermostTokenPath,
-	"/root/.internkim/secrets/device-secret",
-}
-
-func SecretIsolationShellTest() string {
-	readabilityTests := make([]string, 0, len(secretsTheBlueclawUserMustNotRead))
-	for _, path := range secretsTheBlueclawUserMustNotRead {
-		readabilityTests = append(readabilityTests, "test -r "+path)
-	}
-	return strings.Join(readabilityTests, " || ")
-}
-
 func BlueclawHealthCheckURL() string {
 	return BlueclawBaseURL + BlueclawHealthCheckPath
-}
-
-func BlueclawSubmoduleRoot(scriptDir string) string {
-	return filepath.Join(scriptDir, BlueclawSubmodulePath)
 }
 
 // BuzzRelayArtifactPathFor is where tools/prepare-buzz-relay leaves the messenger

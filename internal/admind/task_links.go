@@ -1,37 +1,8 @@
 package admind
 
 import (
-	"context"
-	"log"
 	"strings"
-	"time"
 )
-
-func (service *Service) linksGoToTheRecord() bool {
-	return strings.TrimSpace(service.Configuration.CentralPlaneAppURL) != ""
-}
-
-// An identifier belongs with the address it is sent to: the record keys a task
-// by its own, this device by the one it made, and a link carrying the other
-// one's opens nothing. A task the record has not taken yet has nothing to send,
-// and the link opens the week it is in.
-
-func (service *Service) recordTaskIDCarrying(deviceTaskID string) string {
-	client := service.centralPlane()
-	actorEmail := service.recordLinkActorEmail()
-	if client == nil || actorEmail == "" {
-		log.Printf("the record cannot be asked which task carries %s: the central plane client or an admin identity is missing", deviceTaskID)
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	recordID, errorValue := client.TaskCarrying(ctx, "email", actorEmail, deviceTaskID)
-	if errorValue != nil {
-		log.Printf("the record did not answer which task carries %s: %v", deviceTaskID, errorValue)
-		return ""
-	}
-	return strings.TrimSpace(recordID)
-}
 
 func (service *Service) recordLinkActorEmail() string {
 	if claimedEmail := service.claimedAdminEmail(); claimedEmail != "" {

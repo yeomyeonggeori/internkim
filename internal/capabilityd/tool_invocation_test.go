@@ -3,7 +3,6 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -397,13 +396,4 @@ func descriptorForCapabilityToolTest(t *testing.T, toolName string) capabilities
 		t.Fatalf("expected descriptor for %s", toolName)
 	}
 	return descriptor
-}
-
-func jsonResponse(response any) *http.Response {
-	document, _ := json.Marshal(response)
-	return &http.Response{
-		StatusCode: http.StatusOK,
-		Body:       io.NopCloser(strings.NewReader(string(document))),
-		Header:     make(http.Header),
-	}
 }

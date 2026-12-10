@@ -419,29 +419,6 @@ func isRequesterPersonIDCharacter(character rune) bool {
 	return character == '-' || character == '_' || character == '.'
 }
 
-func capabilityUnavailableResponse(toolName string, code string) capabilities.ToolInvokeResponse {
-	userReason := capabilities.CapabilityUnavailableUserReason(toolName, code)
-	var recovery *capabilities.RecoveryAction
-	result, _ := json.Marshal(capabilities.DenialResult{
-		Status:              "denied",
-		Code:                code,
-		ToolName:            toolName,
-		UserReason:          userReason,
-		SuggestedConstraint: userReason,
-		Recovery:            recovery,
-	})
-	return capabilities.ToolInvokeResponse{
-		Provider:        "device",
-		SelectedBackend: capabilities.LLMBackendDevice,
-		ToolName:        toolName,
-		Outcome:         capabilities.ToolOutcomeDenied,
-		Status:          "denied",
-		Content:         userReason,
-		IsError:         true,
-		Result:          result,
-	}
-}
-
 func requesterApprovedThisCall(request capabilities.ToolInvokeRequest) bool {
 	return isCarriedOutOnAHold(request) || isApprovedWithoutAHold(request)
 }

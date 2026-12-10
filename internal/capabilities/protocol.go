@@ -2,7 +2,6 @@ package capabilities
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
 )
@@ -147,32 +146,4 @@ func DefaultToolDescriptors() []Descriptor {
 
 func RoutingCandidates() []string {
 	return capabilityprotocol.RoutingCandidates()
-}
-
-func CapabilityUnavailableUserReason(toolName string, code string) string {
-	isBrowserTool := toolNamespaces[strings.TrimSpace(toolName)] == "browser"
-	switch code {
-	case CapabilityNotReady:
-		if isBrowserTool {
-			return "브라우저 런타임이 아직 준비되지 않았습니다."
-		}
-		return "이 기능이 아직 준비되지 않았습니다."
-	case CapabilityNotAllowed:
-		return "이 요청을 실행할 권한이 없습니다."
-	default:
-		if isBrowserTool {
-			return "이 컴퓨터에서 브라우저를 열 수 없습니다."
-		}
-		return "이 기능을 쓸 수 없습니다."
-	}
-}
-
-var toolNamespaces = buildToolNamespaces()
-
-func buildToolNamespaces() map[string]string {
-	namespaceByToolName := map[string]string{}
-	for _, descriptor := range DefaultToolDescriptors() {
-		namespaceByToolName[descriptor.Name] = descriptor.Namespace
-	}
-	return namespaceByToolName
 }

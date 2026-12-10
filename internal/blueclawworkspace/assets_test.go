@@ -98,21 +98,6 @@ func TestCapabilityToolAssetExistsAndIsExecutable(t *testing.T) {
 	}
 }
 
-func skillDirectoryPath(t *testing.T, repositoryRootPath string, skillName string) string {
-	t.Helper()
-	skillDirectories, errorValue := SkillDirectories(repositoryRootPath)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	for _, skillDirectory := range skillDirectories {
-		if skillDirectory.Name == skillName {
-			return skillDirectory.Path
-		}
-	}
-	t.Fatalf("no skill root provides %q", skillName)
-	return ""
-}
-
 func TestArtifactSkillsDoNotUseBlueclawInternalTemporaryPath(t *testing.T) {
 	repositoryRootPath := filepath.Join("..", "..")
 	requirePluginSkills(t, repositoryRootPath)

@@ -114,15 +114,6 @@ func (service Service) containerCreateSupportsCapabilityOption(ctx context.Conte
 	return strings.Contains(helpOutput, "--cap-add"), nil
 }
 
-func (service Service) VirtualMachineExists(ctx context.Context) (bool, error) {
-	containerEntry, errorValue := service.findContainerListEntry(ctx)
-	if errorValue != nil {
-		return false, errorValue
-	}
-
-	return containerEntry != nil, nil
-}
-
 func (service Service) VirtualMachineRunning(ctx context.Context) (bool, error) {
 	containerEntry, errorValue := service.findContainerListEntry(ctx)
 	if errorValue != nil {

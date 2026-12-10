@@ -19,10 +19,6 @@ type keptOffTheBox struct {
 
 type keepingOffTheBox func(outer, watched context.Context, kept keptOffTheBox) error
 
-func whatThisBoxKeeps() (keptOffTheBox, error) {
-	return whatIsKeptOffTheBox(thisBox())
-}
-
 func whatIsKeptOffTheBox(place offsite.ThisBox) (keptOffTheBox, error) {
 	destination, keyring, holdsTheCompanyKey, errorValue := place.Destination()
 	if errorValue != nil {
