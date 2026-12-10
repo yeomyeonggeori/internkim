@@ -10,6 +10,7 @@
 	import { firstSignInConsentText } from '$lib/i18n/first-sign-in-consent-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { firstSignInConsent } from './first-sign-in-consent-state.svelte';
+	import { recordMemberConsent } from './member-consent';
 
 	const text = createPageText(firstSignInConsentText);
 	const fieldId = $props.id();
@@ -18,12 +19,25 @@
 	let agreesToTerms = $state(false);
 	let hasTriedToStart = $state(false);
 	let isSigningOut = $state(false);
+	let isSaving = $state(false);
+	let hasSavingFailed = $state(false);
 	const agreesToEverything = $derived(agreesToTerms && agreesToPrivacy && agreesToAiProcessing);
 	const showsRequirement = $derived(hasTriedToStart && !agreesToEverything);
 
-	function start() {
+	async function start() {
 		hasTriedToStart = true;
-		if (!agreesToEverything) return;
+		if (!agreesToEverything || isSaving) return;
+		isSaving = true;
+		hasSavingFailed = false;
+		try {
+			await recordMemberConsent();
+		} catch (failure) {
+			console.warn('the consent was not recorded', failure);
+			hasSavingFailed = true;
+			return;
+		} finally {
+			isSaving = false;
+		}
 		firstSignInConsent.accept();
 	}
 
@@ -67,9 +81,14 @@
 					<Field.Field>
 						{#if showsRequirement}
 							<p class="text-sm text-destructive" role="alert">{text.allRequired}</p>
+						{:else if hasSavingFailed}
+							<p class="text-sm text-destructive" role="alert">{text.savingFailed}</p>
 						{/if}
-						<Button type="submit" class="w-full" disabled={isSigningOut}>{text.accept}</Button>
-						<Button type="button" variant="ghost" class="w-full" onclick={signOut} disabled={isSigningOut} aria-busy={isSigningOut}>
+						<Button type="submit" class="w-full" disabled={isSaving || isSigningOut} aria-busy={isSaving}>
+							{#if isSaving}<Spinner aria-hidden="true" />{/if}
+							{text.accept}
+						</Button>
+						<Button type="button" variant="ghost" class="w-full" onclick={signOut} disabled={isSaving || isSigningOut} aria-busy={isSigningOut}>
 							{#if isSigningOut}<Spinner aria-hidden="true" />{/if}
 							{text.signOut}
 						</Button>

@@ -74,6 +74,7 @@ import {
 	notificationSettingsSet
 } from './notification-tools';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
+import { personConsentAdd, personConsentGet } from './consent-tools';
 import { personTimeZoneUpdate } from './person-time-zone-tools';
 import {
 	leaveBalance,
@@ -128,6 +129,7 @@ import { dataRoomCategorySetInputSchema, dataRoomFieldNameSetInputSchema, dataRo
 import { dataRoomLinkInputSchema, dataRoomLinkRevokeSchema } from '$lib/data-room/links';
 import { conversationMuteInputSchema, notificationSettingsGetInputSchema, notificationSettingsSetInputIntentSchema } from '../catalog/notifications';
 import { channelOrderGetInputSchema, channelOrderSetInputSchema, channelPinInputSchema } from '../catalog/channel-order';
+import { personConsentAddInputSchema, personConsentGetInputSchema } from '../catalog/consent';
 import { crmActivityListInputSchema, crmActivitySaveInputSchema, crmContactAddInputSchema, crmContactArchiveInputSchema, crmContactListInputSchema, crmContactUpdateInputSchema, crmOpportunityAddInputSchema, crmOpportunityArchiveInputSchema, crmOpportunityListInputSchema, crmOpportunityMoveInputSchema, crmOpportunityUpdateInputSchema, crmOrganizationAddInputSchema, crmOrganizationArchiveInputSchema, crmOrganizationListInputSchema, crmOrganizationUpdateInputSchema, crmRecordImportInputSchema, crmVocabularyGetInputSchema, crmVocabularySetInputSchema } from '../catalog/crm';
 import type { z } from 'zod';
 import { inputOfTheCall, parsedToolInput } from '../tool-input';
@@ -320,6 +322,8 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	notification_settings_set: recordTool(notificationSettingsSetInputIntentSchema, requester, (context, input) => notificationSettingsSet(context, input)),
 	conversation_mute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationMute(context, input)),
 	conversation_unmute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationUnmute(context, input)),
+	person_consent_get: recordTool(personConsentGetInputSchema, nobody, (context) => personConsentGet(context)),
+	person_consent_add: recordTool(personConsentAddInputSchema, nobody, (context) => personConsentAdd(context)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),
 	channel_pin: recordTool(channelPinInputSchema, nobody, (context, input) => channelPin(context, input)),
