@@ -1,0 +1,24 @@
+export const firstSignInConsentText = {
+	ko: {
+		title: '시작하기 전에',
+		description: '김인턴을 쓰려면 아래 내용에 동의해 주세요.',
+		privacyAgreement: '개인정보처리방침에 동의합니다',
+		aiProcessingAgreement: 'AI 처리에 동의합니다',
+		aiProcessingDescription: '메시지와 파일이 외부 AI 서비스로 전송됩니다.',
+		view: '보기',
+		accept: '동의하고 시작하기',
+		signOut: '로그아웃',
+		allRequired: '모든 항목에 동의해야 시작할 수 있습니다.'
+	},
+	en: {
+		title: 'Before you start',
+		description: 'To use Intern Kim, please agree to the following.',
+		privacyAgreement: 'I agree to the privacy policy',
+		aiProcessingAgreement: 'I agree to AI processing',
+		aiProcessingDescription: 'Your messages and files are sent to external AI services.',
+		view: 'View',
+		accept: 'Agree and start',
+		signOut: 'Sign out',
+		allRequired: 'You need to agree to every item to start.'
+	}
+} as const;
