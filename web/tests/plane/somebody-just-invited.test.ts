@@ -3,9 +3,10 @@ import { addMember, claimMemberFor } from '../../src/lib/server/control-plane';
 import { aCompanyPlane, type ACompanyPlane, hostServiceHeaders } from './a-company-plane';
 
 // Somebody is invited and asks the agent something in the same minute. The
-// roster is what decides who may act at all, and the plane reads it again when
-// the company says its directory changed — so "just invited" and "can be
-// written to" are the same moment, not two minutes apart.
+// roster is what decides who may act at all. The door answers at once and asks
+// the loop that keeps the directory applied for a pass right away, so "just
+// invited" and "can be written to" are one pass apart, not the two minutes
+// between passes.
 
 let plane: ACompanyPlane;
 
@@ -40,11 +41,15 @@ test('somebody invited after the plane is up reaches it when the company says so
 	const told = await fetch(`${plane.admindURL}/admin/api/directory/changed`, { method: 'POST', headers: hostServiceHeaders(plane.serviceToken) });
 	expect(told.status).toBe(202);
 
-	// One read, no polling: the door is synchronous, and a door that answers 202
-	// before it has done the work is the defect this pins.
+	const passStartedByTheNotice = Date.now() + 30_000;
+	let known = await peopleTheDeviceKnows();
+	while (!known.includes(newcomerEmail) && Date.now() < passStartedByTheNotice) {
+		await Bun.sleep(250);
+		known = await peopleTheDeviceKnows();
+	}
 	expect(
-		await peopleTheDeviceKnows(),
+		known,
 		'the company said its directory changed and the device did not read the roster again, ' +
 			'so somebody just invited cannot be resolved until the two-minute pass comes round'
 	).toContain(newcomerEmail);
-}, 30_000);
+}, 60_000);

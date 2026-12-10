@@ -80,8 +80,16 @@ func (service *Service) applyDirectory(ctx context.Context) error {
 	}
 	return errors.Join(
 		named("roster", service.applyRoster(ctx, members)),
+		service.recordMessengerKeysWhereTheyAreDerived(ctx, client, members),
 		service.applyDirectoryToTheMessenger(ctx, client, members),
 	)
+}
+
+func (service *Service) recordMessengerKeysWhereTheyAreDerived(ctx context.Context, client *centralplane.Client, members []centralplane.Member) error {
+	if service.buzzKeySeed() == "" {
+		return nil
+	}
+	return named("messenger keys", service.recordMessengerKeys(ctx, client, members))
 }
 
 func (service *Service) applyDirectoryToTheMessenger(ctx context.Context, client *centralplane.Client, members []centralplane.Member) error {
@@ -89,7 +97,6 @@ func (service *Service) applyDirectoryToTheMessenger(ctx context.Context, client
 		return nil
 	}
 	return errors.Join(
-		named("messenger keys", service.recordMessengerKeys(ctx, client, members)),
 		named("messenger seats", service.ensureMemberChannelMembership(ctx)),
 		named("circle rooms", service.keepCircleChannelsToTheirCircles(ctx)),
 		named("messenger names", service.nameEveryoneTheDirectoryNames(ctx)),

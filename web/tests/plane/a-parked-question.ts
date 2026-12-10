@@ -79,7 +79,6 @@ async function scriptTheModel(plane: ACompanyPlane, request: string, messageToSe
 	await plane.model.decideTurn(aTurnAnsweringTheParkedQuestion(answer));
 	await plane.model.answerNext(turnRouterSchemaName, turnWordsOwingOnlyTheReply);
 	await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
-	await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
 	await plane.model.callNext('message_send', messageToSend);
 	await plane.model.callNext('reply', replyingAndFinishing(closingReply));
 }

@@ -86,3 +86,30 @@ func TestSomebodyWhoLeftIsGivenNoKey(t *testing.T) {
 		t.Fatalf("a former colleague was given a key: %v", recorded)
 	}
 }
+
+// A key is derived from the seed and kept in the record; the messenger's own
+// database plays no part. A host that holds the seed but cannot write to that
+// database still records every key, so the relay can hand a file over as the
+// person it answers.
+func TestAHostWithTheSeedButNoMessengerDatabaseStillRecordsTheKeys(t *testing.T) {
+	service := serviceWhoseDirectorySays(t, `{"members":[
+		{"memberID":"member-1","email":"active@example.com","name":"이샘플","role":"member","status":"active","isWorking":true,"canReadTheCompany":true}
+	]}`)
+	if service.canWriteToBuzzRelay() {
+		t.Fatal("this host was meant to hold no messenger database")
+	}
+	recorded := []string{}
+	answering := service.HTTPClient.Transport
+	service.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/api/agent/messenger-credential" && request.Method == http.MethodPost {
+			recorded = append(recorded, request.URL.Path)
+		}
+		return answering.RoundTrip(request)
+	})}
+
+	_ = service.applyDirectory(t.Context())
+
+	if len(recorded) != 1 {
+		t.Fatalf("the directory pass recorded %d messenger keys, want 1", len(recorded))
+	}
+}

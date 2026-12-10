@@ -53,12 +53,12 @@ test('company learning and persona routes enforce the requester boundary', async
 		expect(soul.status, `${path}: ${await soul.clone().text()}`).toBe(200);
 	}
 
-	const soulWrite = await requestAsMember('/agent-learning/api/soul', 0, {
+	const memberSoulWrite = await requestAsMember('/agent-learning/api/soul', 1, {
 		method: 'POST',
 		body: '{}',
 		headers: { 'Content-Type': 'application/json' }
 	});
-	expect(soulWrite.status).toBe(405);
+	expect(memberSoulWrite.status, 'only an administrator revises the working principles').toBe(403);
 
 	const memberSettingsWrite = await requestAsMember('/agent-learning/api/settings', 1, {
 		method: 'POST',

@@ -215,7 +215,7 @@ const messengerCopies = new MessengerCopies({
 
 async function mediaReaderOf(requesterKey: string, mediaURL: string): Promise<RangedSource | null> {
 	const memberID = requesterKey ? await memberIDOf(requesterKey) : null;
-	const actor = memberID ? await credentials.credentialOf(memberID) : null;
+	const actor = memberID ? await credentials.credentialForAction(memberID) : null;
 	if (!actor) return null;
 	return (rangeHeader) => readMediaRange(actor, mediaURL, rangeHeader);
 }
@@ -605,7 +605,7 @@ async function memberIDOfEmail(email: string): Promise<string | null> {
 async function keepForTheMessenger(requesterEmail: string, file: WorkspaceFile) {
 	const memberID = await memberIDOfEmail(requesterEmail);
 	if (!memberID) throw new Error(`nobody in this company signs in as ${requesterEmail}, so ${file.filename} has nobody to be handed over as`);
-	const actor = await credentials.credentialOf(memberID);
+	const actor = await credentials.credentialForAction(memberID);
 	if (!actor) throw new Error(`${requesterEmail} holds no messenger credential, so ${file.filename} cannot be handed to the messenger as them`);
 	return keepWorkspaceFileInTheMessenger(fileTransfer, memberID, actor, requesterEmail, file);
 }
