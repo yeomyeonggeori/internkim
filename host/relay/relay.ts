@@ -63,6 +63,7 @@ import type { WorkWatcher } from './tool-progress';
 import { saidEventKind, workingEventKind } from '../../web/src/lib/messenger/agent-work';
 import { ArrivalWatchers, activeMemberIDsOf, arrivalsPath, keepWatchingArrivals } from './arrival-watchers';
 import { readTyping, typingPath, typingTeller } from './typing';
+import { mailChangedDoor, mailChangedPath } from './mail-changed';
 import { readWithdrawal, withdrawalsPath, withdrawalTeller, WithdrawnMessages } from './withdrawn';
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
 import { fetchWhenChatdListens } from './chatd-reach';
@@ -508,6 +509,8 @@ const tellTypingTo = typingTeller({
 	now: () => Date.now()
 });
 
+const tellMailChanged = mailChangedDoor((event, memberID) => gateway?.deliver(event, [memberID]));
+
 async function tellTyping(offered: unknown): Promise<Response> {
 	const typing = readTyping(offered);
 	if (!typing) return new Response('that is not someone typing', { status: 400 });
@@ -681,6 +684,7 @@ Bun.serve({
 			return servedResponse(browserHandoffs.statusOf(decodeURIComponent(pathname.slice(handoffsPath.length + 1))));
 		}
 		if (request.method !== 'POST') return new Response('post an arrival', { status: 405 });
+		if (pathname === mailChangedPath) return tellMailChanged(request);
 		const catalogTicket = ticketOf(pathname);
 		if (catalogTicket) return recordCatalogs.serve(request, catalogTicket);
 		if (!(await carriesTheHostServiceToken(request))) {

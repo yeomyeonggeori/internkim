@@ -18,6 +18,7 @@ type Configuration struct {
 	MattermostBaseURL              string
 	ChatdEndpoint                  string
 	ChatdPlatform                  string
+	RelayBaseURL                   string
 	ServiceTokenPath               string
 	MattermostTeamName             string
 	BotUsername                    string
@@ -84,6 +85,7 @@ func DefaultConfiguration() Configuration {
 		MattermostTeamName:             "internkim",
 		BotUsername:                    "internkim",
 		BlueclawBaseURL:                "http://127.0.0.1:8080",
+		RelayBaseURL:                   blueclawruntime.CompanyHostRelayLocalURL,
 		BlueclawPolicyDeliveryPath:     filepath.Join(blueclaw.BlueclawDeliveryConfigPath, "policy.json"),
 		CapabilitySocketPath:           blueclawruntime.CapabilitySocketPath,
 		StateDirectory:                 "/root/.internkim/state/admin",
@@ -162,6 +164,9 @@ func (configuration Configuration) withEndpointDefaults(defaultConfiguration Con
 	}
 	if configuration.BlueclawPolicyDeliveryPath == "" {
 		configuration.BlueclawPolicyDeliveryPath = defaultConfiguration.BlueclawPolicyDeliveryPath
+	}
+	if configuration.RelayBaseURL == "" {
+		configuration.RelayBaseURL = defaultConfiguration.RelayBaseURL
 	}
 	if configuration.CapabilitySocketPath == "" {
 		configuration.CapabilitySocketPath = defaultConfiguration.CapabilitySocketPath

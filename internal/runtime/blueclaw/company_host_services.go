@@ -350,6 +350,7 @@ func companyHostAdminService(layout CompanyHostLayout) CompanyHostService {
 			"-capability-socket", layout.CapabilitySocketPath(),
 			"-chatd-endpoint", CompanyHostChatdEndpoint,
 			"-chatd-platform", "${MESSENGER_PLATFORM}",
+			"-relay-url", CompanyHostRelayLocalURL,
 			"-service-token", layout.RunServiceTokenPath(),
 			"-blueclaw-url", BlueclawBaseURL,
 			"-blueclaw-policy", layout.PolicyDocumentPath(),

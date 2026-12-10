@@ -59,6 +59,8 @@ type Service struct {
 	buzzDatabaseOwner       buzzDatabaseHandle
 	legacyDatabaseMigration sync.Once
 	mailNotifyMarkMutex     sync.Mutex
+	mailWatchAsked          chan struct{}
+	mailWatchTiming         mailWatchTiming
 	taskNotifyMarkMutex     sync.Mutex
 	startedAt               time.Time
 	rosterReadinessMutex    sync.Mutex
@@ -74,6 +76,8 @@ func NewService(configuration Configuration) *Service {
 		mailBackend:          mail.NewPooledBackend(),
 		mailPasswords:        mail.BoxPasswords(blueclawruntime.CompanyHostBoxStatePath),
 		mailAccountCache:     map[string]cachedMailAccount{},
+		mailWatchAsked:       make(chan struct{}, 1),
+		mailWatchTiming:      defaultMailWatchTiming,
 		companyShareAttempts: map[string]companyShareAttempt{},
 		requestMetrics:       newAdminRequestMetrics(),
 		databaseSchemas:      newAdminDatabaseSchemas(),
@@ -130,6 +134,7 @@ func (service *Service) startBackgroundWork(ctx context.Context) {
 	service.startDirectoryApplying(ctx)
 	service.startCompanyProfileSweep(ctx)
 	service.startMailAccountSweep(ctx)
+	go service.keepMailWatched(ctx)
 	service.startBuzzMemberLinker(ctx)
 	go service.sayIfTheRelayIsOpen(ctx)
 	go service.keepHostUpdateReported(ctx)
@@ -160,7 +165,7 @@ func (service *Service) httpClient() *http.Client {
 	if service.HTTPClient != nil {
 		base = service.HTTPClient
 	}
-	return servicetoken.Client(base, service.Configuration.ServiceTokenPath, service.Configuration.BlueclawBaseURL, service.Configuration.ChatdEndpoint)
+	return servicetoken.Client(base, service.Configuration.ServiceTokenPath, service.Configuration.BlueclawBaseURL, service.Configuration.ChatdEndpoint, service.Configuration.RelayBaseURL)
 }
 
 var admindHTTPClient = &http.Client{Transport: newAdmindHTTPTransport()}

@@ -85,6 +85,7 @@ func (service *Service) saveMailAccountRecord(ctx context.Context, account mail.
 		return errorValue
 	}
 	service.evictCachedMailAccount(account.ActorEmail)
+	service.askForTheWatchedMailAccounts()
 	return service.clearMailCache(ctx, account.ActorEmail)
 }
 
