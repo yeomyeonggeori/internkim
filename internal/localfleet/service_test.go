@@ -301,3 +301,20 @@ func TestEachFleetPlaneTargetsItsOwnAdmindPort(t *testing.T) {
 		t.Fatalf("the shared plane must target its configured admind port:\n%s", sharedPlan)
 	}
 }
+
+func TestAnEphemeralRunRefusesToStartWithoutTheLeaseThatDeletesItsBox(t *testing.T) {
+	service, errorValue := NewService(Options{
+		RepositoryRootPath: t.TempDir(),
+		ExecutablePath:     "/repo/internkim",
+		VirtualMachineName: "internkim-e2e-run-1",
+		IsEphemeral:        true,
+		AdminHostPort:      19080,
+	})
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	errorValue = service.Run(context.Background(), &recordingLogger{}, JobRequest{Action: ActionDown})
+	if errorValue == nil || !strings.Contains(errorValue.Error(), "deletes internkim-e2e-run-1 when this run ends") {
+		t.Fatalf("expected the run to refuse without its lease, got %v", errorValue)
+	}
+}

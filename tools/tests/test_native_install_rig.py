@@ -76,6 +76,9 @@ class ContainerStateTests(unittest.TestCase):
 
 
 class GuestPackageCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(unittest.mock.patch.object(rig, "box_lease"))
+
     def directory(self):
         return Path(self.enterContext(tempfile.TemporaryDirectory()))
 

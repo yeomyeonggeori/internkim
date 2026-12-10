@@ -3753,6 +3753,8 @@ def judge_the_rig(rig):
 
 def leave_or_destroy_the_guests(rig, options):
     if options.keep:
+        for machine in rig.every_machine():
+            machine.keep()
         print(f"the guest is still up: container exec {options.name} bash")
         if rig.restored_machine:
             print(f"the restored guest is still up: container exec {rig.restored_machine.name} bash")

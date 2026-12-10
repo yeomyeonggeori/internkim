@@ -20,6 +20,7 @@ import shlex
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 import threading
 import time
@@ -33,6 +34,7 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 INTERNKIM_PATH = REPOSITORY_ROOT / "internkim"
 KERNEL_IMAGE_PATH = REPOSITORY_ROOT / ".dependency" / "container-kernel" / "Image-6.1.68-kvm"
+BOX_LEASE_PATH = REPOSITORY_ROOT / "tools" / "box-dies-with-its-owner"
 DISTRIBUTIONS = {
     "debian-13": "debian:trixie-slim",
     "ubuntu-22.04": "ubuntu:22.04",
@@ -746,6 +748,16 @@ BOOTSTRAP_SCRIPT = "\n".join(
 PRESEEDED_PACKAGES = ("systemd", "systemd-sysv", "curl", "ca-certificates")
 
 
+def box_lease(box_name, container_binary):
+    return subprocess.Popen(
+        [sys.executable, str(BOX_LEASE_PATH), str(os.getpid()), box_name, container_binary],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
 def state_of(listed_container):
     """The state `container ls --format json` gives a container: a string in earlier releases, {"state": ...} in 1.7.1."""
     status = listed_container.get("status", "unknown")
@@ -777,6 +789,7 @@ class Machine:
         self.uses_runtime_kernel = str(kernel_image_path) == RUNTIME_KERNEL
         self.kernel_image_path = Path(kernel_image_path)
         self.created = False
+        self.lease = None
 
     def preflight(self):
         if shutil.which(self.container_binary) is None:
@@ -822,6 +835,7 @@ class Machine:
             ]
         )
         self.created = True
+        self.lease = box_lease(self.name, self.container_binary)
         checked([self.container_binary, "start", self.name])
 
     def wait_until_running(self, timeout_seconds=300):
@@ -917,6 +931,17 @@ class Machine:
         run([self.container_binary, "stop", self.name])
         run([self.container_binary, "rm", "--force", self.name])
         self.created = False
+        self.end_lease()
+
+    def keep(self):
+        self.end_lease()
+
+    def end_lease(self):
+        if self.lease is None:
+            return
+        self.lease.terminate()
+        self.lease.wait()
+        self.lease = None
 
 
 # ------------------------------------------------------- what a person does next

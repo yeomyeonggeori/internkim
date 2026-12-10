@@ -288,6 +288,7 @@ class Measurement:
             self.collect(reading, machine, share, best_effort=True)
         finally:
             if self.options.keep:
+                machine.keep()
                 reading.note(f"the guest is still up: container exec {machine.name} bash")
             else:
                 machine.destroy()
