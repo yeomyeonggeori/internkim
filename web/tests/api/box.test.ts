@@ -572,8 +572,12 @@ describe('connecting an empty box', () => {
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
 
 		await theHolderWroteNothingForAMinute(client, leased.companyID);
+		const silent = await boxSessionFor(credentials, first.publicKey, environment, appURL, null, bounded.lease.transition);
+		expect(silent?.lease?.quietMilliseconds).toBeGreaterThanOrEqual(60_000);
 		const heartbeat = `${leased.companyID}/lease/${bounded.lease.epoch}`;
 		await client.storage.from('box_backup').upload(heartbeat, new Blob(['alive']), { contentType: 'application/octet-stream', upsert: true });
+		const written = await boxSessionFor(credentials, first.publicKey, environment, appURL, null, bounded.lease.transition);
+		expect(written?.lease?.quietMilliseconds).toBeLessThan(5_000);
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
 
 		await theHolderWroteNothingForAMinute(client, leased.companyID);

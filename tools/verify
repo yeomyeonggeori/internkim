@@ -541,7 +541,7 @@ GROUPS = [
             Group(
                 "lease-simulation",
                 ["internal/box/lease*", "internal/box/holder_watch*", "supabase/migrations/*lease*"],
-                [["go", "test", "-run", "TestTheLease", "./internal/box"]],
+                [["go", "test", "-run", "TestTheLease", "-parallel", "32", "./internal/box"]],
             ),
             ImportingGroup(
                 "api-suite",

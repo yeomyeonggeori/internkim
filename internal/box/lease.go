@@ -15,9 +15,10 @@ const (
 )
 
 type Lease struct {
-	Epoch      int64 `json:"epoch"`
-	Transition int64 `json:"transition"`
-	IsBounded  bool  `json:"isBounded"`
+	Epoch             int64  `json:"epoch"`
+	Transition        int64  `json:"transition"`
+	IsBounded         bool   `json:"isBounded"`
+	QuietMilliseconds *int64 `json:"quietMilliseconds"`
 }
 
 type Heartbeat struct {
@@ -29,6 +30,7 @@ type Heartbeat struct {
 	lease              Lease
 	sentAcknowledgment *int64
 	lastAcceptedSentAt time.Time
+	lastWriteOnRecord  time.Time
 	hasStoodDown       bool
 	stop               context.CancelFunc
 	stopped            chan struct{}
@@ -45,10 +47,7 @@ func (heartbeat *Heartbeat) Hold(ctx context.Context, session Session, hooks Sta
 	}
 	heartbeat.mutex.Lock()
 	defer heartbeat.mutex.Unlock()
-	if heartbeat.lease.Epoch != session.Lease.Epoch {
-		heartbeat.lastAcceptedSentAt = time.Time{}
-	}
-	heartbeat.session, heartbeat.lease = session, *session.Lease
+	heartbeat.takeTheSession(session)
 	if heartbeat.stop != nil {
 		return
 	}
@@ -61,12 +60,31 @@ func (heartbeat *Heartbeat) Hold(ctx context.Context, session Session, hooks Sta
 	}()
 }
 
+func (heartbeat *Heartbeat) takeTheSession(session Session) {
+	if heartbeat.lease.Epoch != session.Lease.Epoch {
+		heartbeat.lastAcceptedSentAt, heartbeat.lastWriteOnRecord = time.Time{}, time.Time{}
+	}
+	heartbeat.session, heartbeat.lease = session, *session.Lease
+	heartbeat.lastWriteOnRecord = latest(heartbeat.lastWriteOnRecord, heartbeat.lastWriteShownBy(session))
+}
+
+func (heartbeat *Heartbeat) lastWriteShownBy(session Session) time.Time {
+	if session.Lease.QuietMilliseconds == nil {
+		return time.Time{}
+	}
+	askedAt := session.askedAt
+	if askedAt.IsZero() {
+		askedAt = heartbeat.now()
+	}
+	return askedAt.Add(-time.Duration(*session.Lease.QuietMilliseconds) * time.Millisecond)
+}
+
 func (heartbeat *Heartbeat) Release() {
 	heartbeat.mutex.Lock()
 	stop, stopped := heartbeat.stop, heartbeat.stopped
 	heartbeat.stop, heartbeat.stopped = nil, nil
 	heartbeat.lease, heartbeat.sentAcknowledgment, heartbeat.hasStoodDown = Lease{}, nil, false
-	heartbeat.lastAcceptedSentAt = time.Time{}
+	heartbeat.lastAcceptedSentAt, heartbeat.lastWriteOnRecord = time.Time{}, time.Time{}
 	heartbeat.mutex.Unlock()
 	if stop == nil {
 		return
@@ -164,7 +182,8 @@ func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {
 func (heartbeat *Heartbeat) whatTheLeaseAsks() (bool, bool) {
 	heartbeat.mutex.Lock()
 	defer heartbeat.mutex.Unlock()
-	hasLapsed := heartbeat.lease.IsBounded && (heartbeat.lastAcceptedSentAt.IsZero() || heartbeat.now().Sub(heartbeat.lastAcceptedSentAt) > StopAfterTheLastAcceptedSend)
+	lastWrite := latest(heartbeat.lastAcceptedSentAt, heartbeat.lastWriteOnRecord)
+	hasLapsed := heartbeat.lease.IsBounded && (lastWrite.IsZero() || heartbeat.now().Sub(lastWrite) > StopAfterTheLastAcceptedSend)
 	return hasLapsed && !heartbeat.hasStoodDown, !hasLapsed && heartbeat.hasStoodDown
 }
 
@@ -183,6 +202,13 @@ func (heartbeat *Heartbeat) now() time.Time {
 		return time.Now()
 	}
 	return heartbeat.Now()
+}
+
+func latest(one, other time.Time) time.Time {
+	if one.After(other) {
+		return one
+	}
+	return other
 }
 
 func run(hook func() error) error {

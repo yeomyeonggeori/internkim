@@ -1348,7 +1348,7 @@
     {
       "name": "note_lease_seen_by_holder",
       "arguments": "box_key text, acknowledged bigint",
-      "returns": "TABLE(epoch bigint, transition bigint, is_bounded boolean)",
+      "returns": "TABLE(epoch bigint, transition bigint, is_bounded boolean, quiet_milliseconds bigint)",
       "security": "definer",
       "callableBy": [
         "service_role"

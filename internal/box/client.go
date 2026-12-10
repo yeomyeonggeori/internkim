@@ -46,6 +46,8 @@ type Session struct {
 	KeepsBackups          bool            `json:"keepsBackups"`
 	Lease                 *Lease          `json:"lease"`
 	TargetVersion         string          `json:"targetVersion"`
+
+	askedAt time.Time
 }
 
 type BoxShortOfRelease struct {
@@ -141,6 +143,7 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 	if errorValue != nil {
 		return Session{}, false, errorValue
 	}
+	askedAt := client.now()
 	response, errorValue := client.post(ctx, identity, "/api/box/session", body)
 	if errorValue != nil {
 		return Session{}, false, errorValue
@@ -156,6 +159,7 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 	if errorValue := json.NewDecoder(response.Body).Decode(&session); errorValue != nil {
 		return Session{}, false, fmt.Errorf("asking for this box's session: %w", errorValue)
 	}
+	session.askedAt = askedAt
 	return session, true, nil
 }
 

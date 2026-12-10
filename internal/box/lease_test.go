@@ -3,7 +3,10 @@ package box
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 )
@@ -136,17 +139,131 @@ func TestAnUnboundedHolderNeverStopsItself(t *testing.T) {
 	}
 }
 
-func TestAHolderThatRestartedStopsWhileBoundedUntilAWriteIsAccepted(t *testing.T) {
+func sessionShowing(lease Lease, askedAt time.Time, quiet time.Duration) Session {
+	quietMilliseconds := quiet.Milliseconds()
+	lease.QuietMilliseconds = &quietMilliseconds
+	return Session{Lease: &lease, askedAt: askedAt}
+}
+
+func unreachable(context.Context, Session) error {
+	return errors.New("the store is out of reach")
+}
+
+func TestAHolderThatRestartedStopsAtOnceOnlyWhenTheRecordSaysItWasQuietForTheLease(t *testing.T) {
 	clock := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
-	heartbeat := aHolder(Lease{Epoch: 3, Transition: 7, IsBounded: true}, &clock, func(context.Context, Session) error {
-		return errors.New("the store is out of reach")
-	})
+	lease := Lease{Epoch: 3, Transition: 7, IsBounded: true}
+	quietTooLong, recentlyWritten := aHolder(Lease{}, &clock, unreachable), aHolder(Lease{}, &clock, unreachable)
+	stoppedTooLate, keptServing := &standings{}, &standings{}
+
+	quietTooLong.takeTheSession(sessionShowing(lease, clock, StopAfterTheLastAcceptedSend+time.Millisecond))
+	recentlyWritten.takeTheSession(sessionShowing(lease, clock, time.Second))
+	quietTooLong.standByTheLease(stoppedTooLate.hooks())
+	recentlyWritten.standByTheLease(keptServing.hooks())
+
+	if stoppedTooLate.downs != 1 {
+		t.Fatal("a restarted holder the record shows quiet for longer than the lease kept serving a bounded lease")
+	}
+	if keptServing.downs != 0 {
+		t.Fatal("a restarted holder whose heartbeat the record accepted a second ago stopped its services before its first write could land")
+	}
+	clock = clock.Add(StopAfterTheLastAcceptedSend - time.Second + time.Millisecond)
+	recentlyWritten.standByTheLease(keptServing.hooks())
+	if keptServing.downs != 1 {
+		t.Fatal("a restarted holder whose writes all failed kept serving past the lease the record counts")
+	}
+}
+
+func TestTheRecordNeverMovesAHoldersDeadlineLaterThanTheLastWriteItShowsPlusTheLease(t *testing.T) {
+	asked := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	for _, answered := range []struct{ takes, quiet time.Duration }{{0, 0}, {0, 3 * time.Second}, {2 * time.Second, time.Second}, {4 * time.Second, 4 * time.Second}} {
+		clock := asked.Add(answered.takes)
+		heartbeat := aHolder(Lease{}, &clock, unreachable)
+		recorded := &standings{}
+
+		heartbeat.takeTheSession(sessionShowing(Lease{Epoch: 3, Transition: 7, IsBounded: true}, asked, answered.quiet))
+		clock = asked.Add(-answered.quiet + StopAfterTheLastAcceptedSend + time.Millisecond)
+		heartbeat.standByTheLease(recorded.hooks())
+
+		if recorded.downs != 1 {
+			t.Fatalf("a holder asked at %s and answered after %s, quiet for %s, still served past the record's deadline", asked, answered.takes, answered.quiet)
+		}
+	}
+}
+
+func TestAHolderCountsTheRecordsQuietFromWhenItSentTheSessionRequest(t *testing.T) {
+	identity := freshTestIdentity(t)
+	sentAt := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	var mutex sync.Mutex
+	clock := sentAt
+	now := func() time.Time {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return clock
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		mutex.Lock()
+		clock = clock.Add(3 * time.Second)
+		mutex.Unlock()
+		writer.Write([]byte(`{"role":"service","lease":{"epoch":3,"transition":7,"isBounded":true,"quietMilliseconds":1000}}`))
+	}))
+	defer server.Close()
+
+	session, _, errorValue := Client{AppURL: server.URL, Now: now}.Session(context.Background(), identity, "", nil)
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !session.askedAt.Equal(sentAt) || session.Lease == nil || session.Lease.QuietMilliseconds == nil || *session.Lease.QuietMilliseconds != 1000 {
+		t.Fatalf("the session was asked at %s, want %s, with the lease %+v", session.askedAt, sentAt, session.Lease)
+	}
+}
+
+func TestAHolderKeepsTheLatestWriteTheRecordShowedWithinAnEpochAndForgetsItInANewOne(t *testing.T) {
+	clock := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	heartbeat := aHolder(Lease{}, &clock, unreachable)
+	recorded := &standings{}
+	lease := Lease{Epoch: 3, Transition: 7, IsBounded: true}
+
+	heartbeat.takeTheSession(sessionShowing(lease, clock, 0))
+	heartbeat.takeTheSession(sessionShowing(lease, clock, 4*time.Second))
+	clock = clock.Add(StopAfterTheLastAcceptedSend)
+	heartbeat.standByTheLease(recorded.hooks())
+	if recorded.downs != 0 {
+		t.Fatal("a later answer showing an older write moved the holder's deadline earlier")
+	}
+
+	lease.Epoch = 4
+	heartbeat.takeTheSession(sessionShowing(lease, clock, StopAfterTheLastAcceptedSend+time.Millisecond))
+	heartbeat.standByTheLease(recorded.hooks())
+	if recorded.downs != 1 {
+		t.Fatal("a holder carried the write the record showed under one epoch into the next")
+	}
+}
+
+func TestAHolderGivenASessionWithNoAskedTimeCountsTheRecordsQuietFromWhenItHolds(t *testing.T) {
+	clock := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	heartbeat := aHolder(Lease{}, &clock, unreachable)
 	recorded := &standings{}
 
+	heartbeat.takeTheSession(sessionShowing(Lease{Epoch: 3, Transition: 7, IsBounded: true}, time.Time{}, 4*time.Second))
+	clock = clock.Add(time.Second + time.Millisecond)
 	heartbeat.standByTheLease(recorded.hooks())
 
 	if recorded.downs != 1 {
-		t.Fatal("a holder with no accepted write since it started kept serving a bounded lease")
+		t.Fatal("a holder counted the record's quiet from later than when it held the session")
+	}
+}
+
+func TestAHolderTheRecordShowsNoQuietForStopsWhileBoundedUntilAWriteIsAccepted(t *testing.T) {
+	clock := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	heartbeat := aHolder(Lease{}, &clock, unreachable)
+	recorded := &standings{}
+
+	heartbeat.takeTheSession(Session{Lease: &Lease{Epoch: 3, Transition: 7, IsBounded: true}, askedAt: clock})
+	heartbeat.standByTheLease(recorded.hooks())
+
+	if recorded.downs != 1 {
+		t.Fatal("a holder whose record answered without the holder's quiet counted from a write nobody saw")
 	}
 }
 
