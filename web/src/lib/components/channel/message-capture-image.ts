@@ -1,5 +1,6 @@
 import { startDownload } from '$lib/files/download';
 import type { CopyOutcome } from './message-copy';
+import { withUnscaledLayoutOnWebKit } from './message-capture-webkit-scale';
 
 const capturePixelRatio = 2;
 
@@ -49,11 +50,13 @@ export async function messagesAsPNG(scroller: HTMLElement, messageIDs: string[])
 	const stage = stagedCopyOf(scroller, rows);
 	try {
 		const { snapdom } = await import('@zumer/snapdom');
-		return await snapdom.toBlob(stage, {
-			format: 'png',
-			dpr: capturePixelRatio,
-			backgroundColor: getComputedStyle(stage).backgroundColor
-		});
+		return await withUnscaledLayoutOnWebKit(() =>
+			snapdom.toBlob(stage, {
+				format: 'png',
+				dpr: capturePixelRatio,
+				backgroundColor: getComputedStyle(stage).backgroundColor
+			})
+		);
 	} finally {
 		stage.remove();
 	}
