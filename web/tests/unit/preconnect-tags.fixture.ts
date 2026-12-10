@@ -1,6 +1,8 @@
 import { mock } from 'bun:test';
 
 mock.module('$app/environment', () => ({ building: false }));
+mock.module('$app/server', () => ({ getRequestEvent: () => ({ locals: { locale: 'ko' } }) }));
+mock.module('$lib/i18n/locale.svelte', () => ({ readLocaleFromRequest: () => undefined }));
 mock.module('$env/dynamic/private', () => ({ env: {} }));
 mock.module('$lib/server/initial-mode-script', () => ({ withInitialModeScript: (html: string) => html }));
 

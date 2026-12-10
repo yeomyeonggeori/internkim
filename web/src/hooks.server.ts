@@ -9,6 +9,10 @@ import { defaultZone } from '$lib/server/fleet-domain';
 import { asksForConsent, unframeableHeaders } from '$lib/server/consent-framing';
 import { withInitialModeScript } from '$lib/server/initial-mode-script';
 import { withStartFailureRecoveryScript } from '$lib/server/start-failure-recovery-script';
+import { localeOfCurrentRequest, localeOfRequest, withDocumentLanguage } from '$lib/server/request-locale';
+import { readLocaleFromRequest } from '$lib/i18n/locale.svelte';
+
+readLocaleFromRequest(localeOfCurrentRequest);
 
 export function preconnectTagsFor(rawURLs: string[]): string {
 	const origins = new Set<string>();
@@ -32,6 +36,8 @@ export function preconnectTagsFor(rawURLs: string[]): string {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	event.locals.locale = localeOfRequest(event.request, event.cookies);
+
 	if (event.request.method === 'OPTIONS') {
 		return new Response(null, {
 			headers: {
@@ -65,13 +71,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
-			withStartFailureRecoveryScript(
-				withInitialModeScript(
-					html.replace(
-						'<script id="central-plane" type="application/json">{}</script>',
-						`${preconnectTags}<script id="central-plane" type="application/json">${JSON.stringify(centralPlane)}</script>`
+			withDocumentLanguage(
+				withStartFailureRecoveryScript(
+					withInitialModeScript(
+						html.replace(
+							'<script id="central-plane" type="application/json">{}</script>',
+							`${preconnectTags}<script id="central-plane" type="application/json">${JSON.stringify(centralPlane)}</script>`
+						)
 					)
-				)
+				),
+				event.locals.locale
 			)
 	});
 
