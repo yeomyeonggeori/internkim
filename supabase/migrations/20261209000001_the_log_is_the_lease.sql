@@ -336,8 +336,3 @@ $$;
 
 comment on function public.make_box_serve(uuid, text) is
   'asks for one of the company''s boxes to serve it. Answers serving when it serves now: it already did, no box served, or the service box''s heartbeat has gone unwritten for internal.company_lease_lapse(), in which case the box takes the company over from the store. Answers moving when the service box still writes: a public.box_move is kept, and the roles change once the new box has replayed what the old one reports it kept. Asking for the serving box ends a move. Answers not_its_box when the box is not the company''s, or no_backup when another box serves and the company keeps no backup the new one could take over from';
-
-drop function public.seconds_until_the_service_box_lapses(uuid);
-drop function internal.service_box_lapses_at(uuid, integer);
-drop function public.take_over_of(uuid);
-drop table public.box_take_over;

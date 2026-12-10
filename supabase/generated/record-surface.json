@@ -1466,6 +1466,15 @@
       ]
     },
     {
+      "name": "seconds_until_the_service_box_lapses",
+      "arguments": "lapsing_company uuid",
+      "returns": "integer",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "share_placement_of",
       "arguments": "placed_company uuid",
       "returns": "TABLE(public_key text, kept_through timestamp with time zone)",
@@ -1500,6 +1509,15 @@
       "security": "definer",
       "callableBy": [
         "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "take_over_of",
+      "arguments": "taken_company uuid",
+      "returns": "TABLE(is_automatic boolean, lapse_seconds integer)",
+      "security": "definer",
+      "callableBy": [
         "service_role"
       ]
     },
