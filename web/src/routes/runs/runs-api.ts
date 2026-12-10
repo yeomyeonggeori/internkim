@@ -12,6 +12,7 @@ export type TaskRunSummary = {
 	result?: string;
 	failureReason?: string;
 	llmCostUSD?: number;
+	learningCostUSD?: number;
 	llmCallCount?: number;
 	createdAt?: string;
 	updatedAt?: string;
@@ -462,6 +463,7 @@ function readTaskRunSummary(entry: unknown): TaskRunSummary | undefined {
 		result: typeof record.result === 'string' ? record.result : undefined,
 		failureReason: typeof record.failureReason === 'string' ? record.failureReason : undefined,
 		llmCostUSD: typeof record.llmCostUSD === 'number' && record.llmCostUSD >= 0 ? record.llmCostUSD : undefined,
+		learningCostUSD: typeof record.learningCostUSD === 'number' && record.learningCostUSD > 0 ? record.learningCostUSD : undefined,
 		llmCallCount: typeof record.llmCallCount === 'number' && record.llmCallCount >= 0 ? Math.floor(record.llmCallCount) : undefined,
 		createdAt: typeof record.createdAt === 'string' ? record.createdAt : undefined,
 		updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : undefined

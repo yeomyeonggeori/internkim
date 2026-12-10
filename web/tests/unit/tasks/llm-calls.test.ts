@@ -15,6 +15,14 @@ const decisionRecordBody = JSON.stringify({
 	decisionDraws: { 'm2.reaction': 0.81 }
 });
 
+describe('a call made for other work on a task', () => {
+	test('says which work it served', () => {
+		const record = readLLMCallRecord(JSON.stringify({ kind: 'structured', purpose: 'learning.rehearsal', latencyMs: 10 }));
+
+		expect(record?.purpose).toBe('learning.rehearsal');
+	});
+});
+
 describe('a decision call', () => {
 	test('lays out what it answered about one message, with the draw beside the chance', () => {
 		const record = readLLMCallRecord(decisionRecordBody);

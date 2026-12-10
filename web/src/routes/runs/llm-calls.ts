@@ -11,6 +11,7 @@ export type DecisionAnswer = {
 
 export type LLMCallRecord = {
 	kind: string;
+	purpose?: string;
 	schemaName?: string;
 	model?: string;
 	provider?: string;
@@ -83,6 +84,7 @@ function readLLMCallRecordValue(value: unknown): LLMCallRecord | undefined {
 	if (!record || typeof record.kind !== 'string') return undefined;
 	return {
 		kind: record.kind,
+		purpose: readString(record.purpose),
 		schemaName: readString(record.schemaName),
 		model: readString(record.model),
 		provider: readString(record.upstreamProvider) ?? readString(record.provider),
