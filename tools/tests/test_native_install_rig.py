@@ -9,6 +9,7 @@ import sys
 import tarfile
 import re
 import subprocess
+import types
 import tempfile
 import threading
 import time
@@ -1381,3 +1382,51 @@ class CompanyFilesTests(unittest.TestCase):
         for role, path in native_install_files.BACKUP_ROOTS:
             self.assertIn(f'= "{role}"', backup)
             self.assertTrue(f'"{path}"' in backup + layout or f'"{path.removeprefix("/var/lib/")}"' in layout, path)
+
+
+class ReleasedPackagesTests(unittest.TestCase):
+    def options(self):
+        return types.SimpleNamespace(
+            release_tag=None, older_release_tag=None, package_directory="given", older_package_directory=None
+        )
+
+    def scripted(self):
+        calls = []
+
+        def run(arguments):
+            calls.append(arguments)
+            directory = Path(arguments[arguments.index("--dir") + 1])
+            directory.mkdir(parents=True, exist_ok=True)
+            assets = [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--pattern"][:-1]
+            for asset in assets:
+                (directory / asset).write_bytes(b"package")
+            (directory / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(b'package').hexdigest()}  {asset}\n" for asset in assets))
+            return ""
+
+        run.calls = calls
+        return run
+
+    def test_a_package_directory_stays_when_no_release_tag_is_given(self):
+        options = self.options()
+        run = self.scripted()
+        load_driver().use_released_packages(options, Path(tempfile.gettempdir()), run)
+        self.assertEqual((options.package_directory, options.older_package_directory, run.calls), ("given", None, []))
+
+    def test_release_tags_replace_both_package_directories_with_verified_downloads(self):
+        options = self.options()
+        options.release_tag = "v0.0.2"
+        options.older_release_tag = "v0.0.1"
+        run = self.scripted()
+        with tempfile.TemporaryDirectory() as parent:
+            load_driver().use_released_packages(options, Path(parent), run)
+            self.assertEqual(options.package_directory, str(Path(parent) / "internkim-v0.0.2"))
+            self.assertEqual(options.older_package_directory, str(Path(parent) / "internkim-v0.0.1"))
+            self.assertTrue((Path(options.package_directory) / rig.asset_name(".rpm")).is_file())
+            self.assertFalse((Path(options.older_package_directory) / rig.asset_name(".rpm")).exists())
+
+    def test_the_older_release_tag_alone_leaves_the_package_directory(self):
+        options = self.options()
+        options.older_release_tag = "v0.0.1"
+        with tempfile.TemporaryDirectory() as parent:
+            load_driver().use_released_packages(options, Path(parent), self.scripted())
+        self.assertEqual(options.package_directory, "given")

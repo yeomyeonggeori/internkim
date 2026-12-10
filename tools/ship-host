@@ -22,7 +22,6 @@ Every step prints one line and a failing step stops the run.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -34,7 +33,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
-RELEASE_REPOSITORY = "yeomyeonggeori/internkim"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import released_packages  # noqa: E402
+from released_packages import RELEASE_REPOSITORY  # noqa: E402
+
 INTERNKIM = str(REPOSITORY_ROOT / "internkim")
 WITH_LOCAL_PLANE = str(REPOSITORY_ROOT / "tools" / "with-local-plane")
 INSTALL_RIG = str(REPOSITORY_ROOT / "tools" / "test-native-install")
@@ -44,7 +47,6 @@ WHAT_THE_HOST_ASKS_THE_WEB = ["web/src/routes/api/agent", "supabase/migrations"]
 INSTALL_LINE = f"curl -fsSL {WEB_ORIGIN}/install.sh | sh -s -- host"
 PACKAGE_NAME = "internkim"
 PACKAGE_ARCHITECTURE = os.environ.get("INTERNKIM_RIG_ARCHITECTURE", "arm64")
-CHECKSUMS_NAME = "SHA256SUMS"
 RIG_DISTRIBUTION = "debian-13"
 AGENT_UNIT = "blueclaw.service"
 SETTLE_SECONDS = 120
@@ -136,22 +138,6 @@ def package_asset_name(suffix=".deb"):
 
 def assets_under_test():
     return [package_asset_name(".deb"), package_asset_name(".rpm")]
-
-
-def checksum_lines(text):
-    pairs = (line.split(None, 1) for line in text.splitlines() if line.strip())
-    return {name.strip().lstrip("*"): digest for digest, name in pairs}
-
-
-def mismatched_assets(directory, assets):
-    expected = checksum_lines((directory / CHECKSUMS_NAME).read_text())
-    mismatched = []
-    for asset in assets:
-        recorded = expected.get(asset)
-        actual = hashlib.sha256((directory / asset).read_bytes()).hexdigest()
-        if recorded != actual:
-            mismatched.append(asset)
-    return mismatched
 
 
 def inactive_units(report):
@@ -297,12 +283,10 @@ def cut_testing_release(shipment):
 
 def download_release(shipment, tag, assets):
     directory = shipment.directory / package_directory_name(tag)
-    patterns = [argument for asset in [*assets, CHECKSUMS_NAME] for argument in ("--pattern", asset)]
-    shipment.run(["gh", "release", "download", tag, "--repo", RELEASE_REPOSITORY, *patterns, "--dir", str(directory)])
-    mismatched = mismatched_assets(directory, assets)
-    if mismatched:
-        raise ShipFailure("verify checksums", f"{tag} has {', '.join(mismatched)} that {CHECKSUMS_NAME} does not vouch for")
-    return directory
+    try:
+        return released_packages.download_release(shipment.run, tag, assets, directory)
+    except released_packages.UnverifiedRelease as unverified:
+        raise ShipFailure("verify checksums", str(unverified)) from unverified
 
 
 def download_and_verify(shipment):
