@@ -137,15 +137,6 @@ jobs:
           done
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/evidence"
 
-      - name: leave out any file that carries the model key
-        if: always()
-        run: |
-          [ -n "$OPENROUTER_API_KEY" ] || exit 0
-          { grep -rlF -- "$OPENROUTER_API_KEY" "$RUNNER_TEMP/evidence" || true; } | while IFS= read -r carrier; do
-            echo "::warning::left out of the artifact, since it carries the model key: ${carrier#"$RUNNER_TEMP"/evidence/}"
-            rm -f "$carrier"
-          done
-
       - name: print what the run used
         if: always()
         run: |
@@ -158,7 +149,7 @@ jobs:
           echo "::endgroup::"
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && !matrix.environment
         with:
           name: ${{ matrix.rig }}-rig-${{ inputs.tag }}
           path: ${{ runner.temp }}/evidence
