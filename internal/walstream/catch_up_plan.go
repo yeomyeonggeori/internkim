@@ -9,7 +9,7 @@ import (
 
 const liveCopyName = "the live copy of the company database"
 
-func planTheCatchUp(ctx context.Context, kept KeptPieces, keyring box.Keyring, from Position, through Position) (replayPlan, error) {
+func planTheCatchUp(ctx context.Context, kept KeptPieces, keyring box.Keyring, from Position) (replayPlan, error) {
 	names, errorValue := kept.Names(ctx)
 	if errorValue != nil {
 		return replayPlan{}, fmt.Errorf("listing the company's kept WAL: %w", errorValue)
@@ -30,11 +30,7 @@ func planTheCatchUp(ctx context.Context, kept KeptPieces, keyring box.Keyring, f
 		}
 		plan.Pieces = append(plan.Pieces, pieces...)
 	}
-	if through.IsZero() || through == from {
-		return plan, nil
-	}
-	plan.Pieces, errorValue = endingAt(plan.Pieces, through)
-	return plan, errorValue
+	return plan, nil
 }
 
 func piecesAfter(names []PieceName, stretch timelineStretch) ([]PieceName, error) {

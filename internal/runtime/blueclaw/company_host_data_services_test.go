@@ -301,7 +301,7 @@ func TestTheDataServiceRefusesAClusterAnotherMajorMade(t *testing.T) {
 	if errorValue == nil {
 		t.Fatalf("a cluster PostgreSQL 16 made was started by the PostgreSQL 17 the package carries: %s", output)
 	}
-	for _, wanted := range []string{"made by PostgreSQL 16", "carries PostgreSQL 17", "new box", "snapshot"} {
+	for _, wanted := range []string{"made by PostgreSQL 16", "carries PostgreSQL 17", "new box", "disconnect this one"} {
 		if !strings.Contains(string(output), wanted) {
 			t.Errorf("the refusal does not say %q: %s", wanted, output)
 		}

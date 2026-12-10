@@ -46,7 +46,6 @@ type Session struct {
 	KeepsBackups          bool            `json:"keepsBackups"`
 	Lease                 *Lease          `json:"lease"`
 	TargetVersion         string          `json:"targetVersion"`
-	Move                  *Move           `json:"move"`
 }
 
 type BoxShortOfRelease struct {

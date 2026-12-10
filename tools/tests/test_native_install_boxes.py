@@ -106,28 +106,6 @@ class WriterTests(unittest.TestCase):
             finally:
                 acknowledgements.stop_the_messages()
 
-    def test_the_wait_across_a_move_runs_from_the_last_message_before_it_to_the_first_once_the_box_serves(self):
-        landed = [72.0, 80.0, 95.0, 130.0, 141.0, 150.0]
-        self.assertEqual(boxes.move_interruption(landed, 100.0, 140.0, 30), 35.0)
-        self.assertEqual(boxes.move_interruption(landed, 100.0, 120.0, 30), 35.0)
-
-    def test_a_wait_across_a_move_cannot_be_told_when_no_message_landed_just_before_it_or_after_it(self):
-        self.assertIsNone(boxes.move_interruption([10.0, 130.0, 141.0], 100.0, 120.0, 30))
-        self.assertIsNone(boxes.move_interruption([80.0, 95.0], 100.0, 120.0, 30))
-        self.assertIsNone(boxes.move_interruption([80.0, 95.0, 130.0], 100.0, None, 30))
-
-    def test_a_round_trip_is_the_median_of_the_messages_that_landed_and_reasons_are_counted(self):
-        attempts = [
-            boxes.MessageAttempt("move", 1, 0.0, 1.0, "a", ""),
-            boxes.MessageAttempt("move", 2, 1.0, 4.0, "b", ""),
-            boxes.MessageAttempt("move", 3, 4.0, 19.0, "", "0 never answered"),
-            boxes.MessageAttempt("move", 3, 20.0, 35.0, "", "0 never answered"),
-            boxes.MessageAttempt("move", 3, 36.0, 37.0, "c", ""),
-        ]
-        self.assertEqual(boxes.message_round_trip(attempts), 1.0)
-        self.assertIsNone(boxes.message_round_trip(attempts[2:4]))
-        self.assertEqual(boxes.unanswered_reasons(attempts, 0.0, 40.0), ["2x 0 never answered"])
-
     def test_pausing_the_messages_waits_for_the_one_in_flight_and_sends_no_more(self):
         with tempfile.TemporaryDirectory() as directory:
             acknowledgements = boxes.Acknowledgements(Path(directory) / "log", "127.0.0.1")
@@ -315,14 +293,6 @@ class StateTests(unittest.TestCase):
 
 
 class ProbeTests(unittest.TestCase):
-    def test_a_commit_is_refused_only_when_the_database_answers_so_and_holds_no_probe_row(self):
-        self.assertTrue(boxes.fence_refused_the_commit("ERROR:  cannot execute INSERT in a read-only transaction\ninsert=1\nkept=0"))
-        self.assertTrue(boxes.fence_refused_the_commit("psql: error: connection refused\ninsert=2\nkept=psql: error"))
-        self.assertFalse(boxes.fence_refused_the_commit("insert=0\nkept=1"))
-        self.assertFalse(boxes.fence_refused_the_commit("insert=124\nkept=1"))
-        self.assertFalse(boxes.fence_refused_the_commit("insert=124\nkept=0"))
-        self.assertFalse(boxes.fence_refused_the_commit("probe=the rig remembered no database URL for this box"))
-
     def test_the_agent_is_at_rest_with_no_turn_running_its_newest_message_taken_and_nothing_queued(self):
         self.assertTrue(boxes.agent_is_at_rest("running=\ntaken=1\ndelivered=0\nqueued=0\nkeys=\n"))
         self.assertTrue(boxes.agent_is_at_rest("running=\ntaken=0\ndelivered=1\nqueued=0\n"))
@@ -333,12 +303,6 @@ class ProbeTests(unittest.TestCase):
     def test_a_schedule_ran_when_a_task_run_names_its_session(self):
         self.assertTrue(boxes.schedule_ran("runs=1 first=2026-11-22 01:00:00+00\nnext_run_at=none failures=0 error="))
         self.assertFalse(boxes.schedule_ran("runs=0 first=none\nnext_run_at=2026-11-22 failures=0 error="))
-
-    def test_the_assertion_is_signed_for_the_audience_and_lifetime_the_box_uses(self):
-        source = (repository_root / "internal" / "box" / "assertion.go").read_text()
-        self.assertEqual(re.search(r'assertionAudience = "([^"]+)"', source).group(1), boxes.BOX_ASSERTION_AUDIENCE)
-        self.assertEqual(re.search(r"assertionLifetime = time\.(\w+)", source).group(1), "Minute")
-        self.assertEqual(boxes.BOX_ASSERTION_LIFETIME_SECONDS, 60)
 
     def test_the_schedule_is_asked_for_where_and_as_whom_capabilityd_asks_for_it(self):
         tool = (repository_root / "internal" / "capabilityd" / "schedule_tool.go").read_text()

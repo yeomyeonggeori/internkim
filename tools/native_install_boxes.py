@@ -7,7 +7,6 @@ listed observation that holds, so the list only shrinks. An observation the run 
 not hold.
 """
 
-import base64
 import datetime
 import grp
 import hashlib
@@ -21,10 +20,8 @@ import re
 import socket
 import sqlite3
 import stat
-import statistics
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.request
@@ -61,13 +58,6 @@ WALLS_HOLD = "on the box that took over each person reads their own files and no
 SCHEDULE_RUNS = "the task scheduled for just after the state was read runs on the box that took over"
 MEMBER_ANSWERED = "a member's message to the box that took over is answered"
 POWERED_BOX_STANDS_BY = "the box that lost its power comes back standing by"
-
-MOVE_INTERRUPTS_BRIEFLY = "moving the company to another box keeps members waiting under a minute"
-COMMITS_MOVED = "every acknowledged database commit is on the box the company moved to"
-FILE_WRITES_MOVED = "every acknowledged file write is on the box the company moved to"
-MESSAGES_MOVED = "every acknowledged message is in the messenger of the box the company moved to"
-OLD_BOX_COMMITS_REFUSED = "the box the company moved from has its database commits refused"
-OLD_BOX_STORE_WRITES_REFUSED = "the box the company moved from has its writes to the store refused"
 
 LINE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box loses its line"
 STOOD_DOWN_BEFORE_ANOTHER_SERVED = "the service box that lost its line runs no company service once the record names another box"
@@ -174,12 +164,6 @@ OBSERVATIONS = (
     WALLS_HOLD,
     SCHEDULE_RUNS,
     MEMBER_ANSWERED,
-    MOVE_INTERRUPTS_BRIEFLY,
-    COMMITS_MOVED,
-    FILE_WRITES_MOVED,
-    MESSAGES_MOVED,
-    OLD_BOX_COMMITS_REFUSED,
-    OLD_BOX_STORE_WRITES_REFUSED,
     POWERED_BOX_STANDS_BY,
     A_STANDBY_DIES_WRITERS_ACKNOWLEDGED,
     LEFT_STANDBY_READY,
@@ -479,8 +463,6 @@ LONGEST_TAKE_OVER_SECONDS = 1800
 SCHEDULED_SECONDS_AFTER_THE_STATE = 120
 SCHEDULED_INSTRUCTION = "Tell me in one short message that the reminder the native install rig asked for has come due."
 LONGEST_WAIT_FOR_THE_SCHEDULE_SECONDS = 600
-WRITING_BEFORE_THE_MOVE_SECONDS = 30
-LONGEST_MOVE_INTERRUPTION_SECONDS = 60
 LONGEST_MESSAGE_SECONDS = 180
 LONGEST_WAIT_FOR_THE_REPLY_SECONDS = 600
 MESSAGE_INTERVAL_SECONDS = 2
@@ -489,22 +471,11 @@ LONGEST_HOLD_OF_THE_AGENT_SECONDS = 900
 LONGEST_WAIT_FOR_THE_COMPANY_KEY_SECONDS = 600
 COMPANY_KEY_SEAL_ATTEMPTS = 3
 AWAITING_UNSEAL_COMMAND = "journalctl -u %(box)s --no-pager -o cat | grep -c 'waiting for an admin to unseal' || true"
-FENCE_PROBE_SECONDS = 30
 STORE_LINK_RATE = "100mbit"
 SEEDING_LINK_RATE = "30mbit"
 FILL_MEBIBYTES = 1024
 FILL_FILE_MEBIBYTES = 64
 SETTLING_AFTER_THE_FILL_SECONDS = 120
-
-
-@dataclass(frozen=True)
-class MessageAttempt:
-    writer: str
-    index: int
-    started: float
-    finished: float
-    identifier: str
-    reason: str
 
 
 class Acknowledgements:
@@ -513,7 +484,6 @@ class Acknowledgements:
     def __init__(self, log_path, address):
         self.log_path = Path(log_path)
         self.received = []
-        self.attempts = []
         self.lock = threading.Lock()
         self.message_sender = None
         self.message_counts = {}
@@ -561,10 +531,6 @@ class Acknowledgements:
         with self.lock:
             return [at for at, held_kind, held_writer, _ in self.received if held_kind == kind and held_writer == writer and at >= since]
 
-    def attempts_of(self, writer, since):
-        with self.lock:
-            return [attempt for attempt in self.attempts if attempt.writer == writer and attempt.finished >= since]
-
     def keep_sending_messages(self, send, writer):
         """Send a counted message every few seconds for this writer until paused; send(index) answers (identifier, reason)."""
         with self.messages:
@@ -606,17 +572,11 @@ class Acknowledgements:
         identifier, reason = send(index)
         finished = time.time()
         with self.lock:
-            self.attempts.append(MessageAttempt(writer, index, started, finished, identifier, reason))
             with self.log_path.open("a") as log:
                 log.write(f"{finished:.3f}\tattempt\t{writer}\t{index}\t{finished - started:.3f}s\t{identifier or reason}\n")
         if identifier:
             self.message_counts[writer] = index
             self.record("messages", writer, identifier)
-
-    def wait_for_messages_after(self, writer, since, count, timeout_seconds):
-        deadline = time.monotonic() + timeout_seconds
-        while len(self.times_of("messages", writer, since)) < count and time.monotonic() < deadline:
-            time.sleep(2)
 
     def stop_the_messages(self):
         self.is_stopped.set()
@@ -625,37 +585,6 @@ class Acknowledgements:
         if self.message_thread:
             self.message_thread.join(timeout=LONGEST_MESSAGE_SECONDS)
         self.server.shutdown()
-
-
-def move_interruption(landed_at, pressed, served, writing_seconds):
-    """The longest a member waited between two messages landing across a move, or None when it cannot say.
-
-    It runs from the last message that landed before the administrator made another box serve to the first
-    that landed once that box held the gateway. When no message landed in the writing before the move, the
-    member's messages were not landing anyway, and a wait measured from then measures that, not the move.
-    """
-    landed = sorted(landed_at)
-    before = [at for at in landed if pressed - writing_seconds <= at < pressed]
-    after = [at for at in landed if served is not None and at >= served]
-    if not before or not after:
-        return None
-    around = [at for at in landed if before[-1] <= at <= after[0]]
-    return max(later - earlier for earlier, later in zip(around, around[1:]))
-
-
-def message_round_trip(attempts):
-    """The median seconds a member's message took to land, of the attempts that landed."""
-    landed = [attempt.finished - attempt.started for attempt in attempts if attempt.identifier]
-    return statistics.median(landed) if landed else None
-
-
-def unanswered_reasons(attempts, since, until):
-    """Each distinct reason a message did not land between two moments, with how often it was given."""
-    counted = {}
-    for attempt in attempts:
-        if not attempt.identifier and since <= attempt.finished <= until:
-            counted[attempt.reason] = counted.get(attempt.reason, 0) + 1
-    return [f"{count}x {reason}" for reason, count in sorted(counted.items(), key=lambda item: -item[1])]
 
 
 DATABASE_WRITER_SCRIPT = r"""
@@ -678,27 +607,6 @@ AGENT_DATABASE_COMMAND = """psql "$(sed -n 's/^DATABASE_URL=//p' %(environment)s
 WRITER_JOURNAL_COMMAND = "journalctl -u rig-database-writer-%(writer)s -u rig-file-writer-%(writer)s --no-pager -n 6 2>&1"
 
 WRITTEN_ROWS_QUERY = "select n from rig_written where writer = '%(writer)s' order by n;"
-
-FENCE_PROBE_COMMAND = r"""
-url=%(url)s
-[ -n "$url" ] || { echo "probe=the rig remembered no database URL for this box"; exit 0; }
-timeout %(seconds)s psql "$url" --quiet --set ON_ERROR_STOP=1 --command "insert into rig_written values ('%(writer)s', 1)" 2>&1
-printf 'insert=%%s\n' "$?"
-printf 'kept=%%s\n' "$(timeout %(seconds)s psql "$url" -tAc "select count(*) from rig_written where writer = '%(writer)s'" 2>&1 | tr -d ' \n')"
-"""
-
-
-def fence_refused_the_commit(reading):
-    """Whether the old box's database answered the probe's insert with a refusal and holds no probe row.
-
-    An insert that waits past the probe's time is not refused: the row may be committed on the box while its
-    commit waits, so it is judged by whether the row is there.
-    """
-    reported = dict(line.split("=", 1) for line in reading.splitlines() if line.startswith(("insert=", "kept=", "probe=")))
-    if "probe" in reported:
-        return False
-    return reported.get("insert") not in ("0", "124") and reported.get("kept") != "1"
-
 
 SCHEDULE_TOOL_PATH = "/memory/api/schedules/tool-create"
 REQUESTER_EMAIL_HEADER = "X-INTERNKIM-REQUESTER-EMAIL"
@@ -768,40 +676,6 @@ def schedule_a_task(environment_path, socket_path, requester_email, person_id, s
     status, answer = asked_of_admind(socket_path, SCHEDULE_TOOL_PATH, requester_email, body)
     created = json.loads(answer) if status == 200 and answer.startswith("{") else {}
     return {"status": status, "scheduleID": created.get("scheduleID", ""), "runAt": body["runAt"], "binding": origin, "answer": answer[:600]}
-
-
-BOX_ASSERTION_AUDIENCE = "internkim-box"
-BOX_ASSERTION_LIFETIME_SECONDS = 60
-ED25519_PRIVATE_KEY_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
-
-
-def unpadded(data):
-    return base64.urlsafe_b64encode(data).decode().rstrip("=")
-
-
-def box_assertion(identity_path):
-    """A box session assertion signed with the box identity key in identity_path, as internal/box/assertion.go signs one."""
-    with open(identity_path) as identity:
-        seed = json.load(identity)["signingSeed"]
-    with tempfile.TemporaryDirectory() as directory:
-        key_path = os.path.join(directory, "key.der")
-        with open(key_path, "wb") as key:
-            key.write(ED25519_PRIVATE_KEY_PREFIX + base64.urlsafe_b64decode(seed + "=" * (-len(seed) % 4)))
-        public_key = subprocess.run(
-            ["openssl", "pkey", "-inform", "DER", "-in", key_path, "-pubout", "-outform", "DER"], capture_output=True, check=True
-        ).stdout[-32:]
-        issued = int(time.time())
-        header = unpadded(json.dumps({"alg": "EdDSA", "typ": "JWT"}).encode())
-        claims = unpadded(json.dumps({"iss": unpadded(public_key), "aud": BOX_ASSERTION_AUDIENCE, "iat": issued, "exp": issued + BOX_ASSERTION_LIFETIME_SECONDS}).encode())
-        signing_input_path = os.path.join(directory, "signing-input")
-        with open(signing_input_path, "w") as signing_input:
-            signing_input.write(header + "." + claims)
-        signature = subprocess.run(
-            ["openssl", "pkeyutl", "-sign", "-inkey", key_path, "-keyform", "DER", "-rawin", "-in", signing_input_path],
-            capture_output=True,
-            check=True,
-        ).stdout
-    return header + "." + claims + "." + unpadded(signature)
 
 
 AGENT_AT_REST_COMMAND = r"""
@@ -1060,12 +934,10 @@ def main(arguments):
         print(json.dumps(read_the_state(json.loads(roots), environment_path, agent_unit, secrets_directory)))
     elif command == "schedule-a-task":
         print(json.dumps(schedule_a_task(*rest)))
-    elif command == "box-assertion":
-        print(box_assertion(*rest))
     else:
         raise SystemExit(
-            f"no such command {command!r}; the commands are write-files, ask-the-barrier, files-written, read-the-state, "
-            "schedule-a-task and box-assertion"
+            f"no such command {command!r}; the commands are write-files, ask-the-barrier, files-written, read-the-state "
+            "and schedule-a-task"
         )
 
 

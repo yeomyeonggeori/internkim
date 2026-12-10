@@ -13,12 +13,7 @@ import {
 	nearbyNetworkListSchema,
 	sealedSecretSchema,
 	wifiOutcomeSchema,
-	boxMoveOutcomeSchema,
-	walPositionSchema,
 	type BoxConfiguration,
-	type BoxMove,
-	type BoxMoveOutcome,
-	type LogPosition,
 	type BoxShareReport,
 	type BoxPlacement,
 	type BoxRole,
@@ -439,7 +434,6 @@ export async function companyBoxesOf(client: SupabaseClient, companyID: string):
 	const payer = await modelPayerOf(client, companyID, keyring);
 	return {
 		boxes: boxes.map((box) => connectedBoxOf(box, keyring, readiness.get(box.publicKey))),
-		move: await moveOfCompany(client, companyID, boxes),
 		sealingKey: keyring?.sealingKey ?? null,
 		hasModelKey: Boolean(keyring?.sealedModelKey),
 		newestBackupAt: keyring ? await newestKeptBackupAt(client, companyID, keyring.sealingKey) : null,
@@ -523,81 +517,6 @@ function documentOf(text: string): unknown {
 		if (refusal instanceof SyntaxError) return null;
 		throw refusal;
 	}
-}
-
-const servingOutcomeSchema = z.enum(['serving', 'moving', 'not_its_box', 'no_backup']);
-
-export type ServingOutcome = z.infer<typeof servingOutcomeSchema>;
-
-export async function makeBoxServe(client: SupabaseClient, companyID: string, publicKey: string): Promise<ServingOutcome> {
-	const { data, error } = await client.rpc('make_box_serve', { serving_company: companyID, box_key: publicKey });
-	if (error) throw new Error(`making box ${publicKey} serve ${companyID}: ${error.message}`);
-	return servingOutcomeSchema.parse(data);
-}
-
-const moveRecordSchema = z.object({
-	from_box: boxKeySchema,
-	to_box: boxKeySchema,
-	asked_at: z.string(),
-	stopped_at: z.string().nullable(),
-	wal_timeline: z.number().int().positive().nullable(),
-	wal_position: walPositionSchema.nullable(),
-	file_entry: z.number().int().nonnegative().nullable()
-});
-
-type MoveRecord = z.infer<typeof moveRecordSchema>;
-
-async function moveRecordOf(client: SupabaseClient, companyID: string): Promise<MoveRecord | null> {
-	const { data, error } = await client
-		.from('box_move')
-		.select('from_box, to_box, asked_at, stopped_at, wal_timeline, wal_position, file_entry')
-		.eq('company_id', companyID)
-		.maybeSingle();
-	if (error) throw new Error(`move of ${companyID}: ${error.message}`);
-	return data ? moveRecordSchema.parse(data) : null;
-}
-
-async function moveOfCompany(client: SupabaseClient, companyID: string, boxes: BoxRow[]): Promise<BoxMove | null> {
-	const move = await moveRecordOf(client, companyID);
-	if (!move) return null;
-	const target = boxes.find((box) => box.publicKey === move.to_box) ?? null;
-	return {
-		fromBox: move.from_box,
-		toBox: move.to_box,
-		askedAt: move.asked_at,
-		isToBoxListening: hasCheckedInSinceAsked(target, move),
-		stoppedAt: move.stopped_at
-	};
-}
-
-export type MoveForBox = { fromBox: string; toBox: string; askedAt: string; stop: LogPosition | null };
-
-async function moveOfBox(client: SupabaseClient, box: BoxRow): Promise<MoveForBox | null> {
-	const move = await moveRecordOf(client, box.companyID);
-	if (!move || (move.from_box !== box.publicKey && move.to_box !== box.publicKey)) return null;
-	if (move.from_box === box.publicKey && !move.stopped_at && !hasCheckedInSinceAsked(await boxOfPublicKey(client, move.to_box), move)) return null;
-	return { fromBox: move.from_box, toBox: move.to_box, askedAt: move.asked_at, stop: stopOf(move) };
-}
-
-function hasCheckedInSinceAsked(target: BoxRow | null, move: MoveRecord): boolean {
-	if (!target?.lastSeenAt) return false;
-	return Date.parse(target.lastSeenAt) >= Date.parse(move.asked_at);
-}
-
-function stopOf(move: MoveRecord): LogPosition | null {
-	if (move.wal_timeline === null || move.wal_position === null) return null;
-	return { walTimeline: move.wal_timeline, walPosition: move.wal_position, fileEntry: move.file_entry };
-}
-
-export async function noteBoxMove(client: SupabaseClient, publicKey: string, position: LogPosition): Promise<BoxMoveOutcome> {
-	const { data, error } = await client.rpc('note_box_move', {
-		box_key: publicKey,
-		stopped_timeline: position.walTimeline,
-		stopped_position: position.walPosition,
-		stopped_entry: position.fileEntry
-	});
-	if (error) throw new Error(`the move of box ${publicKey}: ${error.message}`);
-	return boxMoveOutcomeSchema.parse(data);
 }
 
 async function companyKeepsABackup(client: SupabaseClient, companyID: string): Promise<boolean> {
@@ -769,7 +688,6 @@ export type BoxSession = {
 	awaitsAnAdministrator: boolean;
 	keepsBackups: boolean;
 	lease: CompanyLease | null;
-	move: MoveForBox | null;
 	targetVersion: string | null;
 	restartsToFollowTheModelPayer: boolean;
 };
@@ -788,7 +706,6 @@ export async function boxSessionFor(
 	const keyring = await keyringOf(client, box.companyID);
 	if (!keyring) throw new Error(`company ${box.companyID} has a box and no keyring`);
 
-	const move = await moveOfBox(client, box);
 	const role = await noteBoxSeen(client, box, packageVersion);
 	const holdsKey = holdsCompanyKey(box, keyring);
 	const awaitingBoxes = holdsKey ? await boxesAwaitingCompanyKey(client, box.companyID, keyring) : [];
@@ -804,7 +721,6 @@ export async function boxSessionFor(
 		awaitsAnAdministrator: !holdsKey && (await awaitsAnAdministrator(client, box.companyID, keyring)),
 		keepsBackups: await companyKeepsABackup(client, box.companyID),
 		lease: role === 'service' ? await noteLeaseSeenByHolder(client, box, acknowledgedLeaseTransition) : null,
-		move,
 		targetVersion: role === 'standby' ? targetAStandbyTakes(await targetVersionOf(client, box.companyID), packageVersion) : null,
 		restartsToFollowTheModelPayer: role === 'service' && (await payerChangeWaitsOn(client, box))
 	};

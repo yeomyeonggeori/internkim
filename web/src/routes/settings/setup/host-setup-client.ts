@@ -14,7 +14,7 @@ import {
 import { hostConfigurationSchema, hostSetupStatusSchema, type HostConfiguration } from '$lib/company/host-setup';
 import { sealModelKey } from '$lib/company/seal-to-box';
 
-export async function askCompanyRoute(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): Promise<unknown> {
+export async function askCompanyRoute(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<unknown> {
 	const { data } = await supabase().auth.getSession();
 	if (!data.session) throw new Error('sign in first');
 	const response = await fetch(path, {
@@ -66,10 +66,6 @@ export async function connectBox(publicKey: string, ticket: string, intent: BoxC
 
 export async function disconnectBox(box: ConnectedBox): Promise<CompanyBoxes> {
 	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'DELETE', { publicKey: box.publicKey }));
-}
-
-export async function makeBoxServe(box: ConnectedBox): Promise<CompanyBoxes> {
-	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'PATCH', { publicKey: box.publicKey }));
 }
 
 export async function placeBox(box: ConnectedBox, placement: BoxPlacement): Promise<CompanyBoxes> {

@@ -5,8 +5,17 @@ import { join, resolve } from 'node:path';
 import { exportJWK, generateKeyPair } from 'jose';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
-import { announceBox, boxSessionFor, claimBox, makeBoxServe, noteBoxMove, verifyBoxCode } from '../../src/lib/server/box';
+import {
+	announceBox,
+	boxOfPublicKey,
+	boxSessionFor,
+	claimBox,
+	keepSealedCompanyKeys,
+	takeTheCompanyIfItsHolderStopped,
+	verifyBoxCode
+} from '../../src/lib/server/box';
 import { controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
+import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-standby';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
@@ -158,14 +167,23 @@ test('work no box has room for is answered that no box had room', async () => {
 	fullWorker.close();
 }, startupMilliseconds);
 
-test('when the administrator makes the other box serve, the queue follows the new service box', async () => {
-	const keptManifest = `${companyID}/snapshots/internkim-snapshot-20261020T000000Z.json`;
-	await client.storage.from('box_backup').upload(keptManifest, new Blob(['{}'], { type: 'application/json' }));
-	const headOfficeStop = { walTimeline: 2, walPosition: '0/3000148', fileEntry: 41 };
-	expect(await makeBoxServe(client, companyID, annex)).toBe('moving');
-	expect(await noteBoxMove(client, headOffice, headOfficeStop)).toBe('stopped');
-	expect(await noteBoxMove(client, annex, headOfficeStop)).toBe('serving');
-	await client.storage.from('box_backup').remove([keptManifest]);
+async function theAnnexTakesTheCompany(): Promise<void> {
+	const holder = await boxOfPublicKey(client, headOffice);
+	const standby = await boxOfPublicKey(client, annex);
+	if (!holder || !standby) throw new Error('both claimed boxes are found by their public keys');
+	await keepSealedCompanyKeys(client, holder, [{ version: 1, recipient: standby.encryptionKey, enc: standby.encryptionKey, ciphertext: 'a2V5' }]);
+	const bounded = await boxSessionFor(credentials, headOffice, environment, appURL);
+	if (!bounded?.lease?.isBounded) throw new Error('the head office is told a bounded lease once the annex holds the company key');
+	await boxSessionFor(credentials, headOffice, environment, appURL, null, bounded.lease.transition);
+	await boxSessionFor(credentials, annex, environment, appURL);
+	const kept = await holdTheWholeLogOn(client, companyID, annex);
+	await theHolderWroteNothingForAMinute(client, companyID);
+	expect(await takeTheCompanyIfItsHolderStopped(credentials, annex)).toMatchObject({ outcome: 'taken' });
+	await client.storage.from('box_backup').remove(kept);
+}
+
+test('when the other box takes the company, the queue follows the new service box', async () => {
+	await theAnnexTakesTheCompany();
 	expect((await sessionOf(annex)).role).toBe('service');
 	expect((await sessionOf(headOffice)).role).toBe('standby');
 	const headOfficeWorker = await worker(headOffice, 1, () => ({ content: 'opened at the head office' }));

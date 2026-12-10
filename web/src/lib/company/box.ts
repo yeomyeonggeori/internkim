@@ -45,8 +45,6 @@ export const boxClaimSchema = z.object({
 
 export const boxReleaseSchema = z.object({ publicKey: boxKeySchema }).strict();
 
-export const boxServeSchema = z.object({ publicKey: boxKeySchema }).strict();
-
 export const boxPlacementSchema = z.object({
 	site: z.string().trim()
 }).strict();
@@ -109,30 +107,6 @@ export const connectedBoxSchema = z.object({
 
 export type ConnectedBox = z.infer<typeof connectedBoxSchema>;
 
-export const walPositionSchema = z.string().regex(/^[0-9A-F]{1,8}\/[0-9A-F]{1,8}$/);
-
-export const logPositionSchema = z.object({
-	walTimeline: z.number().int().positive(),
-	walPosition: walPositionSchema,
-	fileEntry: z.number().int().nonnegative().nullable()
-}).strict();
-
-export type LogPosition = z.infer<typeof logPositionSchema>;
-
-export const boxMoveOutcomeSchema = z.enum(['stopped', 'waiting', 'behind', 'serving', 'no_move']);
-
-export type BoxMoveOutcome = z.infer<typeof boxMoveOutcomeSchema>;
-
-export const boxMoveSchema = z.object({
-	fromBox: boxKeySchema,
-	toBox: boxKeySchema,
-	askedAt: z.string(),
-	isToBoxListening: z.boolean(),
-	stoppedAt: z.string().nullable()
-}).strict();
-
-export type BoxMove = z.infer<typeof boxMoveSchema>;
-
 export const boxShareReportSchema = z.object({
 	rankedAgainst: z.string().regex(/^[0-9a-f]{64}$/),
 	keptThrough: z.iso.datetime({ offset: true }).nullable(),
@@ -150,7 +124,6 @@ export type SharePlacement = {
 
 export const companyBoxesSchema = z.object({
 	boxes: z.array(connectedBoxSchema),
-	move: boxMoveSchema.nullable(),
 	sealingKey: boxKeySchema.nullable(),
 	hasModelKey: z.boolean(),
 	newestBackupAt: z.string().nullable(),

@@ -36,17 +36,17 @@ type Rebuilt struct {
 	lastTimeline int32
 }
 
-func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, dataDirectoryPath string, through Position) (Rebuilt, error) {
+func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, dataDirectoryPath string) (Rebuilt, error) {
 	backup, errorValue := NewestBaseBackup(ctx, destination)
 	if errorValue != nil {
 		return Rebuilt{}, errorValue
 	}
-	return rebuildFrom(ctx, destination, keyring, cache, backup, dataDirectoryPath, through, recoverySignalName)
+	return rebuildFrom(ctx, destination, keyring, cache, backup, dataDirectoryPath, recoverySignalName)
 }
 
-func rebuildFrom(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, backup BaseBackup, dataDirectoryPath string, through Position, signalName string) (Rebuilt, error) {
+func rebuildFrom(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, backup BaseBackup, dataDirectoryPath string, signalName string) (Rebuilt, error) {
 	kept := KeptPieces{Destination: destination, SystemID: backup.SystemID}
-	plan, errorValue := planTheReplay(ctx, kept, backup, keyring, through)
+	plan, errorValue := planTheReplay(ctx, kept, backup, keyring)
 	if errorValue != nil {
 		return Rebuilt{}, errorValue
 	}

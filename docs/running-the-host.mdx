@@ -39,7 +39,7 @@ company, it makes that computer the box in place: its database, workspace,
 secrets, model key, backups and people's accounts stay, and the services restart
 once. A spent file claims nothing, so installing again takes a new one from
 company setup. A Mac does all of this as a Linux box does, and takes the company
-over from its kept WAL and file journal when it is made to serve.
+over from its kept WAL and file journal.
 
 The connection file is optional. After the first command alone on Linux, or
 `sudo internkim install` with no file on a Mac, the computer waits for a
@@ -171,7 +171,8 @@ service. Its logs are under `/var/log/internkim/`.
 
 Every host runs its database on the PostgreSQL 17 the package carries, one build
 for Linux and macOS. A database another PostgreSQL major made does not start on
-it; move the company to a new box, which restores it from its snapshot.
+it. Connect a new box to the company and disconnect this one: the new box takes
+the company over from the store.
 
 A Mac runs the host's own database and cache as `kim.intern.internkim-postgresql`
 and `kim.intern.internkim-cache`, under their own accounts, from that PostgreSQL
