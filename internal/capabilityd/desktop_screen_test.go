@@ -215,7 +215,7 @@ func TestABrowserActAnswersWithThePage(t *testing.T) {
 	if errorValue != nil || response.IsError || !strings.Contains(response.Content, `- link \"Learn more\" [ref=e1]`) || strings.Contains(response.Content, `"refs"`) {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	if len(relay.posted) != 2 || relay.posted[1].Work.Program != "agent-browser" || !slices.Equal(relay.posted[1].Work.Arguments, []string{"snapshot", "-i", "--json", "--headed"}) {
+	if len(relay.posted) != 2 || relay.posted[1].Work.Program != "agent-browser" || !slices.Equal(relay.posted[1].Work.Arguments, []string{"snapshot", "-i", "--json"}) {
 		t.Fatalf("the desktop was asked %+v", relay.posted)
 	}
 }
