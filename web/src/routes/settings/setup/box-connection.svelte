@@ -14,7 +14,6 @@
 	import BoxAdminPassword from './box-admin-password.svelte';
 	import BoxCompanyKey from './box-company-key.svelte';
 	import BoxPlacement from './box-placement.svelte';
-	import BoxTakeOver from './box-take-over.svelte';
 	import BoxWifiChange from './box-wifi-change.svelte';
 	import ModelPayer from './model-payer.svelte';
 	import SubscribeInstead from './subscribe-instead.svelte';
@@ -29,7 +28,6 @@
 		sealingKey: null,
 		hasModelKey: false,
 		newestBackupAt: null,
-		takeOver: { isAutomatic: false, lapseSeconds: 90 },
 		creditsCanPayForModels: false,
 		usesOwnModelKey: true,
 		paidBy: 'nothing',
@@ -257,14 +255,6 @@
 
 	{#if boxes.move}
 		<p role="status" class="text-sm">{moveStatusOf(boxes.move)}</p>
-		{#if !boxes.move.stoppedAt && boxes.move.fromBoxLapsesAt}
-			<p class="text-sm text-muted-foreground">
-				{text.movingFallsBack
-					.replace('{from}', nameOfBox(boxes.move.fromBox))
-					.replace('{box}', nameOfBox(boxes.move.toBox))
-					.replace('{when}', backupMoment(boxes.move.fromBoxLapsesAt))}
-			</p>
-		{/if}
 	{/if}
 
 	{#if hasBoxes}
@@ -274,9 +264,6 @@
 			<p class="text-sm text-muted-foreground">
 				{boxes.newestBackupAt ? text.newestBackup.replace('{when}', backupMoment(boxes.newestBackupAt)) : text.noBackupYet}
 			</p>
-			{#if step === 'connected'}
-				<BoxTakeOver takeOver={boxes.takeOver} onKept={(kept) => (boxes = { ...kept, empty: boxes.empty })} />
-			{/if}
 		{/if}
 	{/if}
 

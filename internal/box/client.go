@@ -35,19 +35,18 @@ const (
 )
 
 type Session struct {
-	Configuration          Configuration   `json:"configuration"`
-	Session                HostSession     `json:"session"`
-	Role                   Role            `json:"role"`
-	SealingKey             string          `json:"sealingKey"`
-	SealedCompanyKey       *SealedSecret   `json:"sealedCompanyKey"`
-	SealedModelKey         *SealedModelKey `json:"sealedModelKey"`
-	AwaitingCompanyKey     []string        `json:"awaitingCompanyKey"`
-	AwaitsAnAdministrator  bool            `json:"awaitsAnAdministrator"`
-	KeepsBackups           bool            `json:"keepsBackups"`
-	TakeOver               TakeOverPolicy  `json:"takeOver"`
-	ServiceLapsesInSeconds *int            `json:"serviceLapsesInSeconds"`
-	TargetVersion          string          `json:"targetVersion"`
-	Move                   *Move           `json:"move"`
+	Configuration         Configuration   `json:"configuration"`
+	Session               HostSession     `json:"session"`
+	Role                  Role            `json:"role"`
+	SealingKey            string          `json:"sealingKey"`
+	SealedCompanyKey      *SealedSecret   `json:"sealedCompanyKey"`
+	SealedModelKey        *SealedModelKey `json:"sealedModelKey"`
+	AwaitingCompanyKey    []string        `json:"awaitingCompanyKey"`
+	AwaitsAnAdministrator bool            `json:"awaitsAnAdministrator"`
+	KeepsBackups          bool            `json:"keepsBackups"`
+	Lease                 *Lease          `json:"lease"`
+	TargetVersion         string          `json:"targetVersion"`
+	Move                  *Move           `json:"move"`
 }
 
 type BoxShortOfRelease struct {
@@ -133,8 +132,13 @@ func (client Client) Claim(ctx context.Context, identity Identity, connectionKey
 	return nil
 }
 
-func (client Client) Session(ctx context.Context, identity Identity, packageVersion string) (Session, bool, error) {
-	body, errorValue := json.Marshal(map[string]string{"packageVersion": packageVersion})
+type sessionRequest struct {
+	PackageVersion              string `json:"packageVersion"`
+	AcknowledgedLeaseTransition *int64 `json:"acknowledgedLeaseTransition,omitempty"`
+}
+
+func (client Client) Session(ctx context.Context, identity Identity, packageVersion string, acknowledgedLeaseTransition *int64) (Session, bool, error) {
+	body, errorValue := json.Marshal(sessionRequest{PackageVersion: packageVersion, AcknowledgedLeaseTransition: acknowledgedLeaseTransition})
 	if errorValue != nil {
 		return Session{}, false, errorValue
 	}
@@ -154,6 +158,22 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 		return Session{}, false, fmt.Errorf("asking for this box's session: %w", errorValue)
 	}
 	return session, true, nil
+}
+
+func (client Client) TakeTheCompany(ctx context.Context, identity Identity) (LeaseClaim, error) {
+	response, errorValue := client.post(ctx, identity, "/api/box/lease", []byte("{}"))
+	if errorValue != nil {
+		return LeaseClaim{}, errorValue
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return LeaseClaim{}, refusalOf(response, "asking whether this box may take the company")
+	}
+	var claim LeaseClaim
+	if errorValue := json.NewDecoder(response.Body).Decode(&claim); errorValue != nil {
+		return LeaseClaim{}, fmt.Errorf("asking whether this box may take the company: %w", errorValue)
+	}
+	return claim, nil
 }
 
 func (client Client) AimStandbyBoxesAt(ctx context.Context, identity Identity, targetVersion string) ([]BoxShortOfRelease, error) {

@@ -23,14 +23,14 @@ import {
 	emptyBoxesAt,
 	forgetSealedModelKey,
 	keepSealedModelKey,
-	keepTakeOver,
 	makeBoxServe,
 	noteBoxMove,
 	placeBox,
 	newestKeptBackupAt,
 	releaseBox,
 	releaseBoxOfKey,
-	reportBoxShare
+	reportBoxShare,
+	takeTheCompanyIfItsHolderStopped
 } from '../../src/lib/server/box';
 import { keptModelKeyReport } from '../../../supabase/functions/_shared/model-key-report';
 import { pendingWifiChangeOf, recordNearbyNetworks, reportWifiOutcome, requestWifiChange, wifiChangeStatusFor } from '../../src/lib/server/box-wifi';
@@ -111,6 +111,27 @@ async function claimWithCode(
 
 async function connectedBox(holdingCompanyID: string, publicKey: string) {
 	return (await companyBoxesOf(client, holdingCompanyID)).boxes.find((box) => box.publicKey === publicKey) ?? null;
+}
+
+async function theHolderWroteNothingForAMinute(companyID: string) {
+	const aMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+	await client.from('company_lease').upsert({ company_id: companyID, held_since: aMinuteAgo });
+}
+
+async function aReadyStandby(companyID: string, publicKey: string): Promise<string[]> {
+	await boxSessionFor(credentials, publicKey, environment, appURL);
+	const baseBackup = `${companyID}/base/internkim-base-20261209T000000Z.json`;
+	await client.storage.from('box_backup').upload(baseBackup, new Blob(['sealed']), { contentType: 'application/json' });
+	const walFolder = `${companyID}/wal/7000`;
+	const piece = `${walFolder}/00000001-0000000001000000-0000000001000100`;
+	await client.storage.from('box_backup').upload(piece, new Blob(['sealed']), { contentType: 'application/octet-stream' });
+	const listed = await client.storage.from('box_backup').list(walFolder);
+	const keptAt = listed.data?.[0]?.created_at ?? null;
+	const standby = await boxOfPublicKey(client, publicKey);
+	if (!standby || !keptAt) throw new Error('the standby and the piece it holds are in the record');
+	const placement = await reportBoxShare(client, standby, null);
+	await reportBoxShare(client, standby, { rankedAgainst: placement.standbysDigest, keptThrough: keptAt, sharePieces: 1, heldPieces: 1, logPieces: 1 });
+	return [piece, baseBackup];
 }
 
 async function announcedCode(box: Box, address = officeAddress): Promise<string> {
@@ -564,6 +585,7 @@ describe('connecting an empty box', () => {
 
 		const keptManifest = `${switching.companyID}/base/internkim-base-20261020T000000Z.json`;
 		await client.storage.from('box_backup').upload(keptManifest, new Blob(['{}'], { type: 'application/json' }));
+		await theHolderWroteNothingForAMinute(switching.companyID);
 		expect(await makeBoxServe(client, switching.companyID, second.publicKey)).toBe('serving');
 
 		expect(await boxSessionFor(credentials, second.publicKey, environment, appURL)).toMatchObject({
@@ -673,68 +695,64 @@ describe('connecting an empty box', () => {
 		await client.storage.from('box_backup').remove([moving.keptManifest]);
 	}, networkHookTimeout);
 
-	test('a standby box that holds the company key takes over a service box the company has not seen, once the company lets it and keeps a backup', async () => {
-		const lapsing = await aCompany('lapsing');
+	test('a ready standby takes the company only once the holder acknowledged a bounded lease and its heartbeat went unwritten for the lapse', async () => {
+		const leased = await aCompany('leased');
 		const first = await aBox();
 		const second = await aBox();
-		await claimWithCode(lapsing.companyID, first.publicKey, await announcedCode(first));
-		await claimWithCode(lapsing.companyID, second.publicKey, await announcedCode(second), 'add');
+		await claimWithCode(leased.companyID, first.publicKey, await announcedCode(first));
+		const alone = await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		expect(alone?.lease).toMatchObject({ epoch: 1, isBounded: false });
+
+		await claimWithCode(leased.companyID, second.publicKey, await announcedCode(second), 'add');
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
 		await keepSealedCompanyKeys(client, holder, [sealed]);
-		expect(await placeBox(client, lapsing.companyID, first.publicKey, { site: 'Head office' })).toBe(true);
-		expect(await placeBox(client, lapsing.companyID, second.publicKey, { site: 'Annex' })).toBe(true);
-		await client.from('box').update({ last_seen_at: new Date(Date.now() - 3_600_000).toISOString() }).eq('public_key', first.publicKey);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'unbounded', epoch: 1 });
 
-		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL))?.role).toBe('standby');
-		await expect(keepTakeOver(client, lapsing.companyID, { isAutomatic: true, lapseSeconds: 10 })).rejects.toMatchObject({ status: 400 });
-		await keepTakeOver(client, lapsing.companyID, { isAutomatic: true, lapseSeconds: 300 });
-		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL))?.role).toBe('standby');
+		const bounded = await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		if (!bounded?.lease) throw new Error('the holder is told its lease');
+		expect(bounded.lease.isBounded).toBe(true);
+		const kept = await aReadyStandby(leased.companyID, second.publicKey);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'unbounded' });
 
-		const keptManifest = `${lapsing.companyID}/snapshots/internkim-snapshot-20261020T000000Z.json`;
-		await client.storage.from('box_backup').upload(keptManifest, new Blob(['{}'], { type: 'application/json' }));
+		await boxSessionFor(credentials, first.publicKey, environment, appURL, null, bounded.lease.transition);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
 
+		await theHolderWroteNothingForAMinute(leased.companyID);
+		const heartbeat = `${leased.companyID}/lease/${bounded.lease.epoch}`;
+		await client.storage.from('box_backup').upload(heartbeat, new Blob(['alive']), { contentType: 'application/octet-stream', upsert: true });
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
+
+		await theHolderWroteNothingForAMinute(leased.companyID);
+		await client.storage.from('box_backup').remove([heartbeat]);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'taken', epoch: bounded.lease.epoch + 1 });
+		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.role).toBe('standby');
 		expect(await boxSessionFor(credentials, second.publicKey, environment, appURL)).toMatchObject({
 			role: 'service',
-			takeOver: { isAutomatic: true, lapseSeconds: 300 }
+			lease: { epoch: bounded.lease.epoch + 1, isBounded: true }
 		});
-		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.role).toBe('standby');
-		expect((await companyBoxesOf(client, lapsing.companyID)).takeOver).toEqual({ isAutomatic: true, lapseSeconds: 300 });
-		await client.storage.from('box_backup').remove([keptManifest]);
+		await client.storage.from('box_backup').remove(kept);
 	});
 
-	test('a company with a standby takes over by itself ninety seconds after its service box was last seen, and its standby is told when that is', async () => {
-		const quiet = await aCompany('quiet');
+	test('a ready standby takes a company no box holds, whatever its lease says', async () => {
+		const orphaned = await aCompany('orphaned');
 		const first = await aBox();
 		const second = await aBox();
-		await claimWithCode(quiet.companyID, first.publicKey, await announcedCode(first));
-		expect((await companyBoxesOf(client, quiet.companyID)).takeOver).toEqual({ isAutomatic: false, lapseSeconds: 90 });
-		expect(await boxSessionFor(credentials, first.publicKey, environment, appURL)).toMatchObject({
-			role: 'service',
-			takeOver: { isAutomatic: false, lapseSeconds: 90 },
-			serviceLapsesInSeconds: null
-		});
-
-		await claimWithCode(quiet.companyID, second.publicKey, await announcedCode(second), 'add');
+		await claimWithCode(orphaned.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(orphaned.companyID, second.publicKey, await announcedCode(second), 'add');
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
 		await keepSealedCompanyKeys(client, holder, [sealed]);
-		const keptManifest = `${quiet.companyID}/snapshots/internkim-snapshot-20261122T000000Z.json`;
-		await client.storage.from('box_backup').upload(keptManifest, new Blob(['{}'], { type: 'application/json' }));
+		await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		const kept = await aReadyStandby(orphaned.companyID, second.publicKey);
 
-		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.takeOver).toEqual({ isAutomatic: true, lapseSeconds: 90 });
-		await client.from('box').update({ last_seen_at: new Date(Date.now() - 60_000).toISOString() }).eq('public_key', first.publicKey);
-		const waiting = await boxSessionFor(credentials, second.publicKey, environment, appURL);
-		expect(waiting?.role).toBe('standby');
-		expect(waiting?.serviceLapsesInSeconds).toBeGreaterThanOrEqual(29);
-		expect(waiting?.serviceLapsesInSeconds).toBeLessThanOrEqual(31);
+		expect(await releaseBox(client, orphaned.companyID, first.publicKey)).toBe(true);
 
-		await client.from('box').update({ last_seen_at: new Date(Date.now() - 91_000).toISOString() }).eq('public_key', first.publicKey);
-		expect(await boxSessionFor(credentials, second.publicKey, environment, appURL)).toMatchObject({ role: 'service', serviceLapsesInSeconds: null });
-		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.role).toBe('standby');
-		await client.storage.from('box_backup').remove([keptManifest]);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'taken' });
+		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL))?.role).toBe('service');
+		await client.storage.from('box_backup').remove(kept);
 	});
 
 	test('a standby box is aimed at the release the service box is about to take, and the service box waits for it', async () => {

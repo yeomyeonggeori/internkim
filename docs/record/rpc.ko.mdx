@@ -143,6 +143,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `note_box_move` | `box_key text, stopped_timeline integer, stopped_position pg_lsn, stopped_entry bigint` | `text` | definer | service_role |
 | `note_box_seen` | `box_key text, seen_version text` | `text` | definer | service_role |
 | `note_box_share` | `box_key text, reported_digest text, reported_kept_through timestamp with time zone, reported_share_pieces integer, reported_held_pieces integer, reported_log_pieces integer` | `boolean` | definer | service_role |
+| `note_lease_seen_by_holder` | `box_key text, acknowledged bigint` | `TABLE(epoch bigint, transition bigint, is_bounded boolean)` | definer | service_role |
 | `notification_settings_set` | `chosen jsonb` | `void` | definer | anon, authenticated, service_role |
 | `people_on_task` | `subject uuid` | `uuid[]` | invoker | anon, authenticated, service_role |
 | `person_set` | `target_member uuid, account_changes jsonb, organization_changes jsonb` | `void` | definer | authenticated, service_role |
@@ -154,12 +155,11 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `read_member_secret` | `target_member uuid, target_kind text` | `text` | definer | service_role |
 | `reopen_parent_for_an_unfinished_child` | `parent_id uuid` | `void` | definer | service_role |
 | `reserve_document_number` | `target_company uuid, requested_prefix text` | `text` | definer | authenticated, service_role |
-| `seconds_until_the_service_box_lapses` | `lapsing_company uuid` | `integer` | definer | service_role |
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |
 | `size_bytes` | `document company_document` | `bigint` | invoker | authenticated, service_role |
 | `standbys_digest_of` | `standing_company uuid` | `text` | definer | service_role |
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
-| `take_over_of` | `taken_company uuid` | `TABLE(is_automatic boolean, lapse_seconds integer)` | definer | service_role |
+| `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |
 | `task_deletable` | `task task` | `boolean` | invoker | authenticated |
 | `task_descendant_ids` | `ancestor_task_id uuid` | `SETOF uuid` | invoker | authenticated |

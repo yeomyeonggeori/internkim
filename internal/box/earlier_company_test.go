@@ -130,7 +130,7 @@ func TestAConnectionFileForAnotherCompanyEmptiesTheComputerFirst(t *testing.T) {
 	if errorValue := os.MkdirAll(places.StateDirectoryPath, 0o700); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if errorValue := os.WriteFile(filepath.Join(places.StateDirectoryPath, serviceLeaseFileName), []byte("held\n"), 0o600); errorValue != nil {
+	if errorValue := os.WriteFile(filepath.Join(places.StateDirectoryPath, TakeOverRetryFileName), []byte("held\n"), 0o600); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
@@ -141,8 +141,8 @@ func TestAConnectionFileForAnotherCompanyEmptiesTheComputerFirst(t *testing.T) {
 	if forgotten.times != 1 || forgotten.installsBefore != 0 || len(installed.requests) != 1 {
 		t.Fatalf("emptied %d times with %d installs before it, installs = %d", forgotten.times, forgotten.installsBefore, len(installed.requests))
 	}
-	if _, errorValue := os.Stat(filepath.Join(places.StateDirectoryPath, serviceLeaseFileName)); !errors.Is(errorValue, os.ErrNotExist) {
-		t.Fatalf("the earlier company's service lease is still held: %v", errorValue)
+	if _, errorValue := os.Stat(filepath.Join(places.StateDirectoryPath, TakeOverRetryFileName)); !errors.Is(errorValue, os.ErrNotExist) {
+		t.Fatalf("the earlier company's take-over retries are still kept: %v", errorValue)
 	}
 }
 

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(18);
 
 delete from public.company;
 
@@ -99,20 +99,11 @@ update public.box set last_seen_at = now() - interval '5 seconds';
 select is(public.make_box_serve('7f000000-0000-0000-0000-0000000000e1', 'standing-by'), 'moving', 'another move is asked');
 select is(public.make_box_serve('7f000000-0000-0000-0000-0000000000e1', 'moving-to'), 'serving', 'asking for the box that serves calls it off');
 
-insert into public.box_take_over (company_id, is_automatic, lapse_seconds)
-values ('7f000000-0000-0000-0000-0000000000e1', false, 90);
-select public.make_box_serve('7f000000-0000-0000-0000-0000000000e1', 'standing-by');
-update public.box set last_seen_at = now() - interval '91 seconds' where public_key = 'moving-to';
-select is(
-  public.note_box_seen('standing-by', null),
-  'service',
-  'a move whose service box went silent ends as a take-over by the box it was asked to, once the lapse passed, even with take-over turned off'
-);
-update public.box set last_seen_at = now() - interval '91 seconds' where public_key = 'standing-by';
+update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000000e1';
 select is(
   public.make_box_serve('7f000000-0000-0000-0000-0000000000e1', 'moving-from'),
   'serving',
-  'and a box asked to serve when the service box has lapsed takes over at once'
+  'a box asked to serve when the service box''s heartbeat has gone unwritten for the lapse takes over at once'
 );
 
 select * from finish();

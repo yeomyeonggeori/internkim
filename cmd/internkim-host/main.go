@@ -346,6 +346,9 @@ func boxDaemon(appURL string) box.Daemon {
 		RestartServices: func() error {
 			return companyhost.RestartTheServices(thisComputer{}, os.Stdout)
 		},
+		Heartbeat:             &box.Heartbeat{Write: writeTheHeartbeat},
+		HolderWatch:           &box.HolderWatch{},
+		Woken:                 make(chan struct{}, 1),
 		KeepTheShare:          keepThisBoxShare,
 		KeepTheDatabaseLive:   keepTheDatabaseLive,
 		StopKeepingItLive:     stopKeepingTheDatabaseLive,

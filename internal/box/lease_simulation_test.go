@@ -1,0 +1,680 @@
+package box
+
+import (
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	mathrand "math/rand"
+	"net/url"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	_ "github.com/lib/pq"
+)
+
+const (
+	worldSetsUpFor     = 75 * time.Second
+	faultsFallWithin   = 60 * time.Second
+	faultsLastAtMost   = 25 * time.Second
+	worldSettlesFor    = 100 * time.Second
+	faultsStandApartBy = 30 * time.Second
+)
+
+type faultKind string
+
+const (
+	powerCut   faultKind = "power cut"
+	lineCut    faultKind = "line cut"
+	storeHangs faultKind = "store that does not answer"
+)
+
+type fault struct {
+	after    time.Duration
+	kind     faultKind
+	lasts    time.Duration
+	onHolder bool
+}
+
+type world struct {
+	name                    string
+	inheritsABoundLease     bool
+	seedingStandbys         int
+	holderStoreHangsAtStart time.Duration
+	faults                  []fault
+}
+
+func TestTheLeaseNeverLetsTwoBoxesServeAndAlwaysLeavesOneServing(t *testing.T) {
+	record := simulatedRecordFor(t)
+	for _, described := range append(designedWorlds(), randomWorlds(8)...) {
+		t.Run(described.name, func(t *testing.T) {
+			t.Parallel()
+			runTheWorld(t, record, described)
+		})
+	}
+}
+
+func designedWorlds() []world {
+	return []world{
+		{name: "the holder loses its power", faults: []fault{{kind: powerCut, onHolder: true}}},
+		{name: "the holder loses its line for longer than the lease", faults: []fault{{kind: lineCut, lasts: 25 * time.Second, onHolder: true}}},
+		{name: "the holder loses its line for less than the lease", faults: []fault{{kind: lineCut, lasts: 3 * time.Second, onHolder: true}}},
+		{name: "the store stops answering the holder", faults: []fault{{kind: storeHangs, lasts: 25 * time.Second, onHolder: true}}},
+		{name: "a box replaces every box of a company another box held, and its first heartbeats go unanswered", inheritsABoundLease: true, holderStoreHangsAtStart: 20 * time.Second},
+		{name: "the holder and then the ready standby lose their power, leaving a standby still seeding", seedingStandbys: 1, faults: []fault{
+			{kind: powerCut, onHolder: true},
+			{after: faultsStandApartBy, kind: powerCut, onHolder: true},
+		}},
+	}
+}
+
+func randomWorlds(count int) []world {
+	kinds := []faultKind{powerCut, lineCut, storeHangs}
+	worlds := make([]world, 0, count)
+	for seed := int64(1); seed <= int64(count); seed++ {
+		random := mathrand.New(mathrand.NewSource(seed))
+		described := world{
+			name:                fmt.Sprintf("the world of seed %d", seed),
+			inheritsABoundLease: random.Intn(2) == 0,
+			seedingStandbys:     random.Intn(2),
+		}
+		for after := time.Duration(0); after <= faultsFallWithin; after += faultsStandApartBy {
+			described.faults = append(described.faults, fault{
+				after:    after + time.Duration(random.Int63n(int64(5*time.Second))),
+				kind:     kinds[random.Intn(len(kinds))],
+				lasts:    time.Second + time.Duration(random.Int63n(int64(faultsLastAtMost-time.Second))),
+				onHolder: random.Intn(3) > 0,
+			})
+		}
+		worlds = append(worlds, described)
+	}
+	return worlds
+}
+
+func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
+	company := record.newCompany(t, described.inheritsABoundLease)
+	start := time.Now()
+	running, endTheWorld := context.WithCancel(context.Background())
+	defer endTheWorld()
+
+	holder := newSimulatedBox(t, record, company, "a", start)
+	holder.network.hangUntil(start.Add(described.holderStoreHangsAtStart))
+	record.claim(t, company, holder.key, described.inheritsABoundLease)
+	boxes := []*simulatedBox{holder}
+	holder.startIn(running)
+
+	time.Sleep(2 * time.Second)
+	for index, name := range []string{"b", "c"} {
+		standby := newSimulatedBox(t, record, company, name, start)
+		standby.isSeeding = index < described.seedingStandbys
+		record.claim(t, company, standby.key, false)
+		record.holdTheCompanyKey(t, standby.key)
+		boxes = append(boxes, standby)
+		standby.startIn(running)
+	}
+
+	for _, planned := range described.faults {
+		sleepUntil(start.Add(worldSetsUpFor + planned.after))
+		if target := faultedBox(t, record, company, boxes, planned.onHolder); target != nil {
+			target.suffer(planned)
+		}
+	}
+	sleepUntil(start.Add(worldSetsUpFor + faultsFallWithin + faultsLastAtMost + worldSettlesFor))
+
+	servingAtTheEnd := record.serviceBox(t, company)
+	upAtTheEnd := boxesUp(boxes)
+	endTheWorld()
+	for _, simulated := range boxes {
+		simulated.waitUntilGone()
+	}
+	assertNoTwoBoxesServedAtOnce(t, boxes, start)
+	assertOneLiveBoxServes(t, boxes, upAtTheEnd, servingAtTheEnd)
+}
+
+// A holder that dies before it acknowledged a bound can never be taken from,
+// as docs/kim-mini.mdx says, so a fault falls on a holder only once it has.
+func faultedBox(t *testing.T, record *simulatedRecord, company string, boxes []*simulatedBox, onHolder bool) *simulatedBox {
+	serving := record.serviceBox(t, company)
+	if onHolder && !record.holderAcknowledgedItsBound(t, company) {
+		return nil
+	}
+	for _, simulated := range boxes {
+		if simulated.isAlive() && (simulated.key == serving) == onHolder {
+			return simulated
+		}
+	}
+	return nil
+}
+
+func sleepUntil(moment time.Time) {
+	time.Sleep(time.Until(moment))
+}
+
+func boxesUp(boxes []*simulatedBox) []*simulatedBox {
+	up := []*simulatedBox{}
+	for _, simulated := range boxes {
+		if simulated.isAlive() && simulated.isUp() {
+			up = append(up, simulated)
+		}
+	}
+	return up
+}
+
+type span struct{ from, to time.Time }
+
+type simulatedBox struct {
+	name      string
+	key       string
+	company   string
+	record    *simulatedRecord
+	start     time.Time
+	isSeeding bool
+	network   *simulatedNetwork
+	heartbeat *Heartbeat
+	watch     *HolderWatch
+	woken     chan struct{}
+	gone      chan struct{}
+
+	mutex     sync.Mutex
+	isDead    bool
+	isServing bool
+	upSince   time.Time
+	served    []span
+	happened  []string
+}
+
+func newSimulatedBox(t *testing.T, record *simulatedRecord, company, name string, start time.Time) *simulatedBox {
+	simulated := &simulatedBox{
+		name:    name,
+		key:     name + "-" + randomHex(t, 20),
+		company: company,
+		record:  record,
+		start:   start,
+		network: &simulatedNetwork{powerGone: make(chan struct{})},
+		watch:   &HolderWatch{},
+		woken:   make(chan struct{}, 1),
+		gone:    make(chan struct{}),
+	}
+	simulated.heartbeat = &Heartbeat{Write: simulated.writeHeartbeat}
+	return simulated
+}
+
+func (simulated *simulatedBox) startIn(world context.Context) {
+	living, die := context.WithCancel(world)
+	go func() {
+		select {
+		case <-simulated.network.powerGone:
+			die()
+		case <-living.Done():
+		}
+	}()
+	go func() {
+		defer close(simulated.gone)
+		defer die()
+		simulated.live(living)
+	}()
+}
+
+func (simulated *simulatedBox) live(ctx context.Context) {
+	defer simulated.heartbeat.Release()
+	defer simulated.watch.end()
+	defer simulated.servicesDown("its power is gone or the world ended")
+	for {
+		wait := simulated.step(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-simulated.woken:
+		case <-time.After(wait):
+		}
+	}
+}
+
+func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
+	if simulated.network.isCut() {
+		return announceInterval
+	}
+	role, lease, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isSeeding, simulated.heartbeat.Acknowledgment())
+	if errorValue != nil {
+		simulated.note("its check-in failed: %v", errorValue)
+		return announceInterval
+	}
+	if role != RoleService {
+		simulated.heartbeat.Release()
+		simulated.leaveService("the record names it " + roleOrGone(role))
+		if role == RoleStandby {
+			simulated.watch.start(ctx, simulated.askToTake, simulated.wake)
+		}
+		return companyCheckInterval
+	}
+	simulated.watch.end()
+	simulated.becomeService()
+	simulated.heartbeat.Hold(ctx, Session{Lease: lease}, StandingHooks{
+		StandDown: func() error { simulated.servicesDown("its own clock ran past its last accepted heartbeat"); return nil },
+		StandUp:   func() error { simulated.servicesUp("the store accepts its heartbeat again"); return nil },
+	})
+	return simulated.heartbeat.CheckWithin(companyCheckInterval)
+}
+
+func roleOrGone(role Role) string {
+	if role == "" {
+		return "no box of the company"
+	}
+	return string(role)
+}
+
+func (simulated *simulatedBox) askToTake(ctx context.Context) (LeaseClaim, error) {
+	if simulated.network.isCut() {
+		return LeaseClaim{}, errors.New("the line is cut")
+	}
+	claim, errorValue := simulated.record.take(ctx, simulated.key)
+	if errorValue == nil && claim.Outcome == LeaseTaken && claim.Epoch != nil {
+		simulated.note("takes the company at epoch %d", *claim.Epoch)
+	}
+	return claim, errorValue
+}
+
+func (simulated *simulatedBox) wake() {
+	select {
+	case simulated.woken <- struct{}{}:
+	default:
+	}
+}
+
+func (simulated *simulatedBox) writeHeartbeat(ctx context.Context, session Session) error {
+	if simulated.network.isCut() {
+		return errors.New("the line is cut")
+	}
+	if errorValue := simulated.network.waitWhileTheStoreHangs(ctx); errorValue != nil {
+		return errorValue
+	}
+	return simulated.record.writeHeartbeat(ctx, simulated.company, simulated.key, *session.Lease)
+}
+
+func (simulated *simulatedBox) suffer(planned fault) {
+	simulated.note("suffers a %s lasting %s", planned.kind, planned.lasts)
+	switch planned.kind {
+	case powerCut:
+		simulated.mutex.Lock()
+		simulated.isDead = true
+		simulated.mutex.Unlock()
+		simulated.network.cutThePower()
+	case lineCut:
+		simulated.network.cutUntil(time.Now().Add(planned.lasts))
+	case storeHangs:
+		simulated.network.hangUntil(time.Now().Add(planned.lasts))
+	}
+}
+
+func (simulated *simulatedBox) becomeService() {
+	simulated.mutex.Lock()
+	isNew := !simulated.isServing
+	simulated.isServing = true
+	simulated.mutex.Unlock()
+	if isNew {
+		simulated.servicesUp("the record names it the service box")
+	}
+}
+
+func (simulated *simulatedBox) leaveService(why string) {
+	simulated.mutex.Lock()
+	simulated.isServing = false
+	simulated.mutex.Unlock()
+	simulated.servicesDown(why)
+}
+
+func (simulated *simulatedBox) servicesUp(why string) {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	if !simulated.upSince.IsZero() {
+		return
+	}
+	simulated.upSince = time.Now()
+	simulated.happened = append(simulated.happened, simulated.stamp()+" starts the company's services: "+why)
+}
+
+func (simulated *simulatedBox) servicesDown(why string) {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	if simulated.upSince.IsZero() {
+		return
+	}
+	simulated.served = append(simulated.served, span{from: simulated.upSince, to: time.Now()})
+	simulated.upSince = time.Time{}
+	simulated.happened = append(simulated.happened, simulated.stamp()+" stops the company's services: "+why)
+}
+
+func (simulated *simulatedBox) note(format string, arguments ...any) {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	simulated.happened = append(simulated.happened, simulated.stamp()+" "+fmt.Sprintf(format, arguments...))
+}
+
+func (simulated *simulatedBox) stamp() string {
+	return fmt.Sprintf("%6.1fs box %s", time.Since(simulated.start).Seconds(), simulated.name)
+}
+
+func (simulated *simulatedBox) isAlive() bool {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return !simulated.isDead
+}
+
+func (simulated *simulatedBox) isUp() bool {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return !simulated.upSince.IsZero()
+}
+
+func (simulated *simulatedBox) waitUntilGone() {
+	<-simulated.gone
+}
+
+func (simulated *simulatedBox) spans() []span {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return append([]span(nil), simulated.served...)
+}
+
+type simulatedNetwork struct {
+	powerGone chan struct{}
+
+	mutex      sync.Mutex
+	cutEnds    time.Time
+	hangEnds   time.Time
+	isPowerOff bool
+}
+
+func (network *simulatedNetwork) isCut() bool {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	return time.Now().Before(network.cutEnds)
+}
+
+func (network *simulatedNetwork) cutUntil(moment time.Time) {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	network.cutEnds = moment
+}
+
+func (network *simulatedNetwork) hangUntil(moment time.Time) {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	network.hangEnds = moment
+}
+
+func (network *simulatedNetwork) cutThePower() {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	if !network.isPowerOff {
+		network.isPowerOff = true
+		close(network.powerGone)
+	}
+}
+
+func (network *simulatedNetwork) waitWhileTheStoreHangs(ctx context.Context) error {
+	network.mutex.Lock()
+	hangEnds := network.hangEnds
+	network.mutex.Unlock()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(time.Until(hangEnds)):
+		return nil
+	}
+}
+
+func assertNoTwoBoxesServedAtOnce(t *testing.T, boxes []*simulatedBox, start time.Time) {
+	for first := range boxes {
+		for second := first + 1; second < len(boxes); second++ {
+			for _, one := range boxes[first].spans() {
+				for _, other := range boxes[second].spans() {
+					overlapFrom, overlapTo := latest(one.from, other.from), earliest(one.to, other.to)
+					if overlapFrom.Before(overlapTo) {
+						t.Errorf("boxes %s and %s both ran the company's services from %.1fs to %.1fs\n%s",
+							boxes[first].name, boxes[second].name, overlapFrom.Sub(start).Seconds(), overlapTo.Sub(start).Seconds(), whatHappened(boxes))
+					}
+				}
+			}
+		}
+	}
+}
+
+func assertOneLiveBoxServes(t *testing.T, boxes []*simulatedBox, upAtTheEnd []*simulatedBox, servingAtTheEnd string) {
+	alive := 0
+	for _, simulated := range boxes {
+		if simulated.isAlive() {
+			alive++
+		}
+	}
+	if alive == 0 {
+		return
+	}
+	if len(upAtTheEnd) != 1 {
+		t.Errorf("%d of %d live boxes ran the company's services once every fault had passed, want one\n%s", len(upAtTheEnd), alive, whatHappened(boxes))
+		return
+	}
+	if upAtTheEnd[0].key != servingAtTheEnd {
+		t.Errorf("box %s ran the company's services at the end, but the record names another box\n%s", upAtTheEnd[0].name, whatHappened(boxes))
+	}
+}
+
+func whatHappened(boxes []*simulatedBox) string {
+	lines := []string{}
+	for _, simulated := range boxes {
+		simulated.mutex.Lock()
+		lines = append(lines, simulated.happened...)
+		simulated.mutex.Unlock()
+	}
+	sort.Strings(lines)
+	return strings.Join(lines, "\n")
+}
+
+func latest(one, other time.Time) time.Time {
+	if one.After(other) {
+		return one
+	}
+	return other
+}
+
+func earliest(one, other time.Time) time.Time {
+	if one.Before(other) {
+		return one
+	}
+	return other
+}
+
+type simulatedRecord struct {
+	database *sql.DB
+}
+
+func simulatedRecordFor(t *testing.T) *simulatedRecord {
+	t.Helper()
+	connectionString := os.Getenv("SUPABASE_DB_URL")
+	if connectionString == "" {
+		t.Skip("runs in tools/verify's plane group, which exports SUPABASE_DB_URL for the local plane's database")
+	}
+	parsed, errorValue := url.Parse(connectionString)
+	if errorValue != nil {
+		t.Fatalf("parse SUPABASE_DB_URL: %v", errorValue)
+	}
+	query := parsed.Query()
+	if query.Get("sslmode") == "" {
+		query.Set("sslmode", "disable")
+	}
+	parsed.RawQuery = query.Encode()
+	database, errorValue := sql.Open("postgres", parsed.String())
+	if errorValue != nil {
+		t.Fatalf("open the local plane's database: %v", errorValue)
+	}
+	t.Cleanup(func() { database.Close() })
+	return &simulatedRecord{database: database}
+}
+
+func (record *simulatedRecord) newCompany(t *testing.T, inheritsABoundLease bool) string {
+	company := randomUUID(t)
+	record.mustExec(t, "insert into public.company (id, name, slug, country, locale, timezone) values ($1, '샘플회사', $2, 'KR', 'ko', 'Asia/Seoul')",
+		company, "lease-simulation-"+company[:8])
+	record.mustExec(t, "insert into storage.objects (bucket_id, name, created_at, updated_at) values ('box_backup', $1, now() - interval '1 hour', now() - interval '1 hour')",
+		company+"/base/internkim-base-20261210T000000Z.json")
+	if inheritsABoundLease {
+		record.mustExec(t, "insert into public.company_lease (company_id, epoch, transition, is_bounded, acknowledged_transition, held_since, holder_key) "+
+			"values ($1, 5, 9, true, 9, now() - interval '1 hour', 'a-box-long-gone')", company)
+	}
+	t.Cleanup(func() { record.removeCompany(t, company) })
+	return company
+}
+
+func (record *simulatedRecord) removeCompany(t *testing.T, company string) {
+	transaction, errorValue := record.database.Begin()
+	if errorValue != nil {
+		t.Errorf("remove the simulated company: %v", errorValue)
+		return
+	}
+	defer transaction.Rollback()
+	statements := []struct {
+		text      string
+		arguments []any
+	}{
+		{"set local storage.allow_delete_query = 'true'", nil},
+		{"delete from storage.objects where bucket_id = 'box_backup' and name like $1", []any{company + "/%"}},
+		{"delete from public.company where id = $1", []any{company}},
+	}
+	for _, statement := range statements {
+		if _, errorValue := transaction.Exec(statement.text, statement.arguments...); errorValue != nil {
+			t.Errorf("remove the simulated company: %v", errorValue)
+			return
+		}
+	}
+	if errorValue := transaction.Commit(); errorValue != nil {
+		t.Errorf("remove the simulated company: %v", errorValue)
+	}
+}
+
+func (record *simulatedRecord) claim(t *testing.T, company, key string, isReplacing bool) {
+	record.mustExec(t, "select public.keep_claimed_box($1, $2, $3, null, $4)", company, key, randomHex(t, 43), isReplacing)
+	record.mustExec(t, "update public.box set last_seen_at = now() where public_key = $1", key)
+}
+
+func (record *simulatedRecord) holdTheCompanyKey(t *testing.T, key string) {
+	record.mustExec(t, "update public.box set sealed_company_key = '{\"version\":1}'::jsonb where public_key = $1", key)
+}
+
+const checkInAndReportTheShare = "update public.box set last_seen_at = now(), " +
+	"share_ranked_against = case when role = 'standby' then internal.standbys_digest(company_id) else share_ranked_against end, " +
+	"share_pieces = case when role = 'standby' then 1 else share_pieces end, " +
+	"held_pieces = case when role = 'standby' then (case when $2 then 0 else 1 end) else held_pieces end, " +
+	"share_kept_through = case when role = 'standby' then now() else share_kept_through end " +
+	"where public_key = $1 returning role"
+
+func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeeding bool, acknowledged *int64) (Role, *Lease, error) {
+	var role Role
+	errorValue := record.database.QueryRowContext(ctx, checkInAndReportTheShare, key, isSeeding).Scan(&role)
+	if errors.Is(errorValue, sql.ErrNoRows) {
+		return "", nil, nil
+	}
+	if errorValue != nil || role != RoleService {
+		return role, nil, errorValue
+	}
+	sent := int64(-1)
+	if acknowledged != nil {
+		sent = *acknowledged
+	}
+	lease := Lease{}
+	errorValue = record.database.QueryRowContext(ctx, "select epoch, transition, is_bounded from public.note_lease_seen_by_holder($1, $2)", key, sent).
+		Scan(&lease.Epoch, &lease.Transition, &lease.IsBounded)
+	if errors.Is(errorValue, sql.ErrNoRows) {
+		return RoleStandby, nil, nil
+	}
+	if errorValue != nil {
+		return "", nil, errorValue
+	}
+	return RoleService, &lease, nil
+}
+
+func (record *simulatedRecord) take(ctx context.Context, key string) (LeaseClaim, error) {
+	claim := LeaseClaim{}
+	var epoch sql.NullInt64
+	errorValue := record.database.QueryRowContext(ctx, "select outcome, epoch from public.take_the_company_if_its_holder_stopped($1)", key).Scan(&claim.Outcome, &epoch)
+	if epoch.Valid {
+		claim.Epoch = &epoch.Int64
+	}
+	return claim, errorValue
+}
+
+func (record *simulatedRecord) writeHeartbeat(ctx context.Context, company, key string, lease Lease) error {
+	claims, errorValue := json.Marshal(map[string]any{
+		"role":         "authenticated",
+		"app_metadata": map[string]string{"company_id": company, "fleet_id": key},
+	})
+	if errorValue != nil {
+		return errorValue
+	}
+	transaction, errorValue := record.database.BeginTx(ctx, nil)
+	if errorValue != nil {
+		return errorValue
+	}
+	defer transaction.Rollback()
+	statements := []struct {
+		text      string
+		arguments []any
+	}{
+		{"set local role authenticated", nil},
+		{"select set_config('request.jwt.claims', $1, true)", []any{string(claims)}},
+		{keepTheHeartbeatObject, []any{fmt.Sprintf("%s/lease/%d", company, lease.Epoch)}},
+	}
+	for _, statement := range statements {
+		if _, errorValue := transaction.ExecContext(ctx, statement.text, statement.arguments...); errorValue != nil {
+			return errorValue
+		}
+	}
+	return transaction.Commit()
+}
+
+const keepTheHeartbeatObject = "with kept as (" +
+	"update storage.objects set updated_at = now() where bucket_id = 'box_backup' and name = $1 and archived_at is null returning id" +
+	") insert into storage.objects (bucket_id, name) select 'box_backup', $1 where not exists (select 1 from kept)"
+
+func (record *simulatedRecord) serviceBox(t *testing.T, company string) string {
+	var key sql.NullString
+	if errorValue := record.database.QueryRow("select min(public_key) from public.box where company_id = $1 and role = 'service'", company).Scan(&key); errorValue != nil {
+		t.Fatalf("read the company's service box: %v", errorValue)
+	}
+	return key.String
+}
+
+func (record *simulatedRecord) holderAcknowledgedItsBound(t *testing.T, company string) bool {
+	var hasAcknowledged bool
+	errorValue := record.database.QueryRow(
+		"select coalesce(bool_and(is_bounded and acknowledged_transition = transition), false) from public.company_lease where company_id = $1", company).
+		Scan(&hasAcknowledged)
+	if errorValue != nil {
+		t.Fatalf("read the company's lease: %v", errorValue)
+	}
+	return hasAcknowledged
+}
+
+func (record *simulatedRecord) mustExec(t *testing.T, statement string, arguments ...any) {
+	t.Helper()
+	if _, errorValue := record.database.Exec(statement, arguments...); errorValue != nil {
+		t.Fatalf("%s: %v", statement, errorValue)
+	}
+}
+
+func randomUUID(t *testing.T) string {
+	raw := randomBytes(t, 16)
+	raw[6] = raw[6]&0x0f | 0x40
+	raw[8] = raw[8]&0x3f | 0x80
+	encoded := hex.EncodeToString(raw)
+	return encoded[0:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:32]
+}
+
+func randomHex(t *testing.T, length int) string {
+	return hex.EncodeToString(randomBytes(t, length))[:length]
+}

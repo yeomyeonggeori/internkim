@@ -5,7 +5,10 @@ import { boxKeyOfAssertion, boxSessionFor } from '$lib/server/box';
 import { planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 
-const reportedReleaseSchema = z.object({ packageVersion: z.string().max(80).optional() });
+const reportedReleaseSchema = z.object({
+	packageVersion: z.string().max(80).optional(),
+	acknowledgedLeaseTransition: z.number().int().nonnegative().optional()
+});
 
 export const POST: RequestHandler = async ({ request, platform, url }) => {
 	const environment = environmentOfPlatform(platform?.env);
@@ -16,7 +19,8 @@ export const POST: RequestHandler = async ({ request, platform, url }) => {
 	if (!publicKey) error(401, 'a session is asked for with an assertion signed by the box key');
 
 	const reported = reportedReleaseSchema.safeParse(await request.json().catch(() => ({})));
-	const session = await boxSessionFor(plane, publicKey, environment, url.origin, reported.success ? reported.data.packageVersion ?? null : null);
+	const report = reported.success ? reported.data : {};
+	const session = await boxSessionFor(plane, publicKey, environment, url.origin, report.packageVersion ?? null, report.acknowledgedLeaseTransition ?? null);
 	if (!session) error(404, 'this box belongs to no company yet');
 	return json(session, { headers: { 'Cache-Control': 'no-store' } });
 };

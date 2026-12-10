@@ -18,18 +18,23 @@ const (
 )
 
 type takeOverSession struct {
-	Path string
-	Ask  func(context.Context) (box.Session, error)
+	Path      string
+	Ask       func(context.Context, *int64) (box.Session, error)
+	Heartbeat *box.Heartbeat
 }
 
 func (session takeOverSession) renew(ctx context.Context) (box.Session, error) {
-	asked, errorValue := session.Ask(ctx)
+	asked, errorValue := session.Ask(ctx, session.Heartbeat.Acknowledgment())
 	if errorValue != nil {
 		return box.Session{}, fmt.Errorf("asking for the session this box finishes the take-over with: %w", errorValue)
+	}
+	if asked.Role != box.RoleService {
+		return box.Session{}, fmt.Errorf("another box serves the company now")
 	}
 	if errorValue := keepTheTakeOverSession(session.Path, asked.Session.AccessToken); errorValue != nil {
 		return box.Session{}, fmt.Errorf("keeping the session this box finishes the take-over with: %w", errorValue)
 	}
+	session.Heartbeat.Hold(ctx, asked, box.StandingHooks{})
 	return asked, nil
 }
 
@@ -47,13 +52,12 @@ func (session takeOverSession) keepFresh(ctx context.Context) {
 			wait = takeOverSessionRetryWait
 			continue
 		}
-		wait = untilTheNextRenewal(renewed)
+		wait = session.Heartbeat.CheckWithin(untilTheNextRenewal(renewed))
 	}
 }
 
 func untilTheNextRenewal(renewed box.Session) time.Duration {
-	untilTheSessionRunsOut := max(time.Until(time.Unix(renewed.Session.ExpiresAt, 0))-box.SessionRenewalMargin, takeOverSessionRetryWait)
-	return min(untilTheSessionRunsOut, box.UntilTheTakeOverNeedsACheck(renewed))
+	return max(time.Until(time.Unix(renewed.Session.ExpiresAt, 0))-box.SessionRenewalMargin, takeOverSessionRetryWait)
 }
 
 func (session takeOverSession) fresh() (string, error) {
@@ -72,17 +76,7 @@ func (session takeOverSession) fresh() (string, error) {
 	}
 }
 
-func confirmingTheLeaseOf(ask func(context.Context) (box.Session, error), boxStatePath string) func(context.Context) (box.Session, error) {
-	return func(ctx context.Context) (box.Session, error) {
-		claim, errorValue := ask(ctx)
-		if errorValue != nil || claim.Role != box.RoleService {
-			return claim, errorValue
-		}
-		return claim, box.ConfirmTheLease(boxStatePath, time.Now())
-	}
-}
-
-func askingForThisBoxClaim() (func(context.Context) (box.Session, error), error) {
+func askingForThisBoxClaim() (func(context.Context, *int64) (box.Session, error), error) {
 	identity, errorValue := box.LoadIdentity(blueclaw.CompanyHostBoxStatePath)
 	if errorValue != nil {
 		return nil, errorValue
@@ -92,8 +86,8 @@ func askingForThisBoxClaim() (func(context.Context) (box.Session, error), error)
 		return nil, errorValue
 	}
 	client := box.Client{AppURL: appURL}
-	return func(ctx context.Context) (box.Session, error) {
-		session, isClaimed, errorValue := client.Session(ctx, identity, thisBoxRelease())
+	return func(ctx context.Context, acknowledged *int64) (box.Session, error) {
+		session, isClaimed, errorValue := client.Session(ctx, identity, thisBoxRelease(), acknowledged)
 		if errorValue != nil {
 			return box.Session{}, errorValue
 		}

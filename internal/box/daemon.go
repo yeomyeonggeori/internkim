@@ -72,6 +72,9 @@ type Daemon struct {
 	WatcherSleep           func(ctx context.Context, wait time.Duration) error
 	Sleep                  func(context.Context, time.Duration) error
 	Now                    func() time.Time
+	Heartbeat              *Heartbeat
+	HolderWatch            *HolderWatch
+	Woken                  chan struct{}
 }
 
 func (daemon Daemon) Run(ctx context.Context) error {
@@ -115,11 +118,11 @@ func (daemon Daemon) Run(ctx context.Context) error {
 			page = daemon.pairingPageFor(isClaimed, page, identity)
 		}
 		if errorValue != nil {
-			wait = daemon.retryWait()
+			wait = announceInterval
 			log.Printf("%v; trying again in %s", errorValue, wait)
 			daemon.getOnlineWhenOffline(ctx, identity)
 		}
-		if errorValue := daemon.sleep(ctx, daemon.waitWithinTheLease(wait)); errorValue != nil {
+		if errorValue := daemon.sleep(ctx, wait); errorValue != nil {
 			return nil
 		}
 	}
@@ -137,14 +140,13 @@ func (daemon Daemon) pairingPageFor(isClaimed bool, page *pairingPage, identity 
 }
 
 func (daemon Daemon) step(ctx context.Context, identity Identity, page *pairingPage) (time.Duration, bool, error) {
-	daemon.standDownWhenTheLeaseRunsOut()
-	session, isClaimed, errorValue := daemon.sessionWithinTheLease(ctx, identity)
+	session, isClaimed, errorValue := daemon.Client.Session(ctx, identity, daemon.PackageVersion, daemon.leaseAcknowledgment())
 	if errorValue != nil {
-		daemon.standDownWhenTheLeaseRunsOut()
 		return 0, false, errorValue
 	}
 	if !isClaimed {
 		daemon.nameHost(ctx, "")
+		daemon.endTheHolderWatch()
 		if errorValue := daemon.stopServing("no company holds this box any longer"); errorValue != nil {
 			return 0, false, errorValue
 		}
@@ -179,6 +181,8 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	}
 	daemon.keepTheShare(ctx, session, identity)
 	if session.Role == RoleStandby {
+		daemon.releaseTheLease()
+		daemon.watchTheHolder(ctx, identity)
 		daemon.keepTheDatabaseLive(ctx, session, keyring)
 		if session.MoveTo(identity.PublicKey()) != nil {
 			return daemon.catchUp(ctx, session, keyring)
@@ -188,7 +192,9 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	if session.isMovingFrom(identity.PublicKey()) && daemon.installedCompany() == session.Configuration.Company.ID {
 		return moveCheckInterval, daemon.handOver(ctx, session, identity)
 	}
+	daemon.endTheHolderWatch()
 	daemon.stopKeepingItLive()
+	daemon.holdTheLease(ctx, session)
 	daemon.keepTheQueueAddress(session)
 	if daemon.installedCompany() == session.Configuration.Company.ID {
 		return daemon.untilNextCheck(session), errors.Join(daemon.forgetTheLiveDatabase(), daemon.keepServing(session, keyring))
@@ -208,17 +214,25 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 			return 0, errorValue
 		}
 	}
-	return daemon.untilNextCheck(session), daemon.keepServiceLease(session.TakeOver)
+	return daemon.untilNextCheck(session), nil
 }
 
 func (daemon Daemon) keepServing(session Session, keyring Keyring) error {
-	if errorValue := daemon.standUpIfItStoodDown(); errorValue != nil {
+	if errorValue := daemon.standUpAfterAnUnfinishedMove(); errorValue != nil {
 		return fmt.Errorf("starting %s's services again: %w", session.Configuration.Company.Name, errorValue)
 	}
-	if errorValue := daemon.keepServiceLease(session.TakeOver); errorValue != nil {
+	return daemon.renew(session, keyring)
+}
+
+func (daemon Daemon) standUpAfterAnUnfinishedMove() error {
+	if !daemon.hasStoodDown() {
+		return nil
+	}
+	log.Printf("this box still serves its company after a move it stopped for, so it starts its services again")
+	if errorValue := daemon.standUpForTheLease(); errorValue != nil {
 		return errorValue
 	}
-	return daemon.renew(session, keyring)
+	return removeIfPresent(daemon.statePath(stoodDownFileName))
 }
 
 func (daemon Daemon) takeOver(ctx context.Context, session Session, keyring Keyring) (bool, error) {
@@ -234,7 +248,7 @@ func (daemon Daemon) takeOver(ctx context.Context, session Session, keyring Keyr
 		return false, nil
 	case errors.Is(errorValue, ErrTakeOverUnderway):
 		log.Printf("this box is taking %s over from its newest backup", session.Configuration.Company.Name)
-		return true, daemon.keepTheLeaseThroughTheTakeOver(session.TakeOver)
+		return true, nil
 	case errorValue != nil:
 		return true, fmt.Errorf("taking %s over: %w", session.Configuration.Company.Name, errorValue)
 	}
@@ -279,8 +293,9 @@ func (daemon Daemon) standBy(ctx context.Context, session Session) (time.Duratio
 }
 
 func (daemon Daemon) stopServing(reason string) error {
+	daemon.releaseTheLease()
 	if daemon.installedCompany() == "" && !daemon.takeOverIsUnderway() {
-		return daemon.forgetServiceLease()
+		return nil
 	}
 	log.Printf("%s, so this box stops the company's services", reason)
 	daemon.forgetTheQueueAddress()
@@ -289,10 +304,7 @@ func (daemon Daemon) stopServing(reason string) error {
 			return fmt.Errorf("stopping the company's services: %w", errorValue)
 		}
 	}
-	if errorValue := ForgetInstalledCompany(daemon.Places.StateDirectoryPath); errorValue != nil {
-		return errorValue
-	}
-	return daemon.forgetServiceLease()
+	return errors.Join(ForgetInstalledCompany(daemon.Places.StateDirectoryPath), removeIfPresent(daemon.statePath(stoodDownFileName)))
 }
 
 func (daemon Daemon) keepTheQueueAddress(session Session) {
@@ -378,7 +390,7 @@ func (daemon Daemon) InstallWithConnectionFile(ctx context.Context, connectionKe
 	if errorValue := daemon.Client.Claim(ctx, identity, connectionKey); errorValue != nil {
 		return "", errorValue
 	}
-	session, isClaimed, errorValue := daemon.Client.Session(ctx, identity, daemon.PackageVersion)
+	session, isClaimed, errorValue := daemon.Client.Session(ctx, identity, daemon.PackageVersion, nil)
 	if errorValue != nil {
 		return "", errorValue
 	}
@@ -440,13 +452,11 @@ func connectionOf(session Session) companyhost.Connection {
 
 func (daemon Daemon) untilNextCheck(session Session) time.Duration {
 	untilRenewal := time.Unix(session.Session.ExpiresAt, 0).Sub(daemon.now()) - SessionRenewalMargin
-	return min(max(untilRenewal, shortestSessionWait), UntilTheTakeOverNeedsACheck(session))
-}
-
-func (daemon Daemon) sessionWithinTheLease(ctx context.Context, identity Identity) (Session, bool, error) {
-	bounded, cancel := daemon.withinTheLease(ctx)
-	defer cancel()
-	return daemon.Client.Session(bounded, identity, daemon.PackageVersion)
+	untilTheCheck := companyCheckInterval
+	if daemon.Heartbeat != nil {
+		untilTheCheck = daemon.Heartbeat.CheckWithin(untilTheCheck)
+	}
+	return min(max(untilRenewal, shortestSessionWait), untilTheCheck)
 }
 
 func (daemon Daemon) nameHost(ctx context.Context, companySlug string) {
@@ -495,6 +505,8 @@ func (daemon Daemon) sleep(ctx context.Context, wait time.Duration) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-timer.C:
+		return nil
+	case <-daemon.Woken:
 		return nil
 	}
 }
