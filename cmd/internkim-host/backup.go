@@ -152,14 +152,6 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 	defer session.Heartbeat.Release()
 	session.Heartbeat.Hold(renewing, claim, box.StandingHooks{})
 	go session.keepFresh(renewing)
-	stop, errorValue := whereTheMoveStopped(claim)
-	if errorValue != nil {
-		return errorValue
-	}
-	walStop, errorValue := walThrough(stop)
-	if errorValue != nil {
-		return errorValue
-	}
 	if request.ArchivePath == "" {
 		if request.ArchivePath, errorValue = archiveToTakeOverFrom(takeOverArchivePath()); errorValue != nil {
 			return errorValue
@@ -175,10 +167,10 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 		return errorValue
 	}
 	request.Replace, request.KeepsThisBox = holdsACompany, true
-	request.BeforeStarting = finishingTheMoveFirst(stop, startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh))
+	request.BeforeStarting = startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh)
 	request.OnceServing = markThisBoxInstalled
 	request.EarlierFinding, request.FindingKept = attempts.finding(), takeOverRetries().keepTheFinding
-	request.RebuildFromWAL, request.ReplayFiles = rebuildTheDatabaseFromKeptWAL(kept, walStop), replayTheFileJournal(kept, fileEntryThrough(stop))
+	request.RebuildFromWAL, request.ReplayFiles = rebuildTheDatabaseFromKeptWAL(kept), replayTheFileJournal(kept)
 	result, errorValue := companyhost.Restore(request, thisComputer{}, os.Stdout)
 	if errorValue != nil {
 		return errorValue

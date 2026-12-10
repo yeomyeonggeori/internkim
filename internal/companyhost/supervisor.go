@@ -3,7 +3,6 @@ package companyhost
 import (
 	"fmt"
 	"io"
-	"slices"
 
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
@@ -103,64 +102,6 @@ func disableAndStop(platform companyHostPlatform, machine Machine, names []strin
 		return errorValue
 	}
 	return platform.StopServices(machine, names, progress)
-}
-
-func StopForTheMove(machine Machine, progress io.Writer, keepWhatWasWritten func() error) error {
-	platform, errorValue := ThisMachine()
-	if errorValue != nil {
-		return errorValue
-	}
-	return stopForTheMove(platform, machine, progress, keepWhatWasWritten)
-}
-
-func stopForTheMove(platform companyHostPlatform, machine Machine, progress io.Writer, keepWhatWasWritten func() error) error {
-	writers, followers := writersAndFollowers(platform.CompanyServiceNames())
-	behind, messenger := apartFromTheMessenger(writers)
-	if errorValue := disableAndStop(platform, machine, behind, progress); errorValue != nil {
-		return fmt.Errorf("the company's services could not be stopped for the move: %w", errorValue)
-	}
-	if errorValue := disableAndStop(platform, machine, messenger, progress); errorValue != nil {
-		return fmt.Errorf("the company's messenger could not be stopped for the move: %w", errorValue)
-	}
-	if errorValue := keepWhatWasWritten(); errorValue != nil {
-		return errorValue
-	}
-	if errorValue := disableAndStop(platform, machine, dataServiceNames(), progress); errorValue != nil {
-		return fmt.Errorf("the company's database could not be stopped for the move, so it could still take commits the box moved to never sees: %w", errorValue)
-	}
-	if errorValue := disableAndStop(platform, machine, followers, progress); errorValue != nil {
-		return fmt.Errorf("the followers that keep the company's logs in the store could not be stopped for the move: %w", errorValue)
-	}
-	return nil
-}
-
-var followerServiceNames = []string{blueclaw.CompanyHostWALFollowServiceName, blueclaw.CompanyHostFileFollowServiceName}
-
-var messengerServiceNames = []string{
-	blueclaw.RelayServiceName,
-	blueclaw.BuzzRelayServiceName,
-	blueclaw.BuzzMediaServiceName,
-	blueclaw.BuzzMediaGateServiceName,
-}
-
-func writersAndFollowers(names []string) ([]string, []string) {
-	return partitionBy(names, followerServiceNames)
-}
-
-func apartFromTheMessenger(names []string) ([]string, []string) {
-	return partitionBy(names, messengerServiceNames)
-}
-
-func partitionBy(names []string, set []string) ([]string, []string) {
-	outside, inside := []string{}, []string{}
-	for _, name := range names {
-		if slices.Contains(set, name) {
-			inside = append(inside, name)
-		} else {
-			outside = append(outside, name)
-		}
-	}
-	return outside, inside
 }
 
 func StandUp(machine Machine, progress io.Writer) error {

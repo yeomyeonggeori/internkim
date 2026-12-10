@@ -272,8 +272,6 @@ func TestAServiceBoxItsCompanyLetsGoStopsItsServicesBeforeAnnouncing(t *testing.
 	}
 }
 
-type serviceSwitches struct{ downs, ups, forgotten int }
-
 func TestABoxMadeAStandbyWhileItTakesOverStopsTheTakeOver(t *testing.T) {
 	plane, daemon, _, takeOver := boxTakingOver(t)
 	standDowns := 0
@@ -317,15 +315,6 @@ func runStepsOnTheClock(t *testing.T, daemon Daemon, clock *time.Time, steps int
 	}
 	if errorValue := daemon.Run(context.Background()); errorValue != nil {
 		t.Fatal(errorValue)
-	}
-}
-
-func keepInstalledCredentials(t *testing.T, places Places) {
-	t.Helper()
-	for _, path := range places.CredentialPaths {
-		if errorValue := os.WriteFile(path, []byte("installed.session.token\n"), 0o600); errorValue != nil {
-			t.Fatal(errorValue)
-		}
 	}
 }
 

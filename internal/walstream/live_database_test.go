@@ -44,7 +44,7 @@ func TestALiveCopyFollowsTheKeptWALAndIsTakenOverWithoutARebuild(t *testing.T) {
 	running.stop(t)
 	copyRunning.stop(t)
 
-	if _, errorValue := live.Adopt(context.Background(), destination, keyring, standby.dataPath, Position{}); errorValue != nil {
+	if _, errorValue := live.Adopt(context.Background(), destination, keyring, standby.dataPath); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	standby.runTheDataService(t, "postgres-recover")

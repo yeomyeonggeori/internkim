@@ -9,7 +9,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
 	import { boxesTheCompanySwitchesTo } from '$lib/company/box-switch';
-	import type { BoxClaimIntent, BoxMove, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
+	import type { BoxClaimIntent, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import BoxAdminPassword from './box-admin-password.svelte';
 	import BoxCompanyKey from './box-company-key.svelte';
@@ -17,14 +17,13 @@
 	import BoxWifiChange from './box-wifi-change.svelte';
 	import ModelPayer from './model-payer.svelte';
 	import SubscribeInstead from './subscribe-instead.svelte';
-	import { connectBox, disconnectBox, fetchBoxes, giveModelKey, makeBoxServe, verifyBoxCode, type Boxes } from './host-setup-client';
+	import { connectBox, disconnectBox, fetchBoxes, giveModelKey, verifyBoxCode, type Boxes } from './host-setup-client';
 	import { hostSetupText } from './text';
 
 	const text = createPageText(hostSetupText);
 	const refreshMilliseconds = 5000;
 	let boxes = $state<Boxes>({
 		boxes: [],
-		move: null,
 		sealingKey: null,
 		hasModelKey: false,
 		newestBackupAt: null,
@@ -40,7 +39,6 @@
 	let connectingKey = $state('');
 	let pairingCodes = $state<Record<string, string>>({});
 	let verified = $state<VerifiedBoxAnswer | null>(null);
-	let takingOver = $state<ConnectedBox | null>(null);
 	let isSendingModelKey = $state(false);
 	let errorMessage = $state('');
 	let refreshTimer: ReturnType<typeof setInterval> | undefined;
@@ -53,7 +51,7 @@
 	onMount(() => {
 		void refresh();
 		refreshTimer = setInterval(() => {
-			if (step !== 'connected' || boxes.move || hasSeveralBoxes || boxes.boxes.some((box) => !box.holdsCompanyKey || !box.isReady)) void refresh();
+			if (step !== 'connected' || hasSeveralBoxes || boxes.boxes.some((box) => !box.holdsCompanyKey || !box.isReady)) void refresh();
 		}, refreshMilliseconds);
 	});
 
@@ -129,29 +127,8 @@
 		});
 	}
 
-	function canServe(box: ConnectedBox): boolean {
-		return box.role === 'standby' && box.holdsCompanyKey && step === 'connected';
-	}
-
 	function backupMoment(isoTime: string): string {
 		return new Date(isoTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-	}
-
-	function nameOfBox(publicKey: string): string {
-		return boxes.boxes.find((box) => box.publicKey === publicKey)?.hostName ?? shortBoxName(publicKey);
-	}
-
-	function moveStatusOf(move: BoxMove): string {
-		const named = (line: string) => line.replace('{box}', nameOfBox(move.toBox)).replace('{from}', nameOfBox(move.fromBox));
-		if (move.stoppedAt) return named(text.movingCatchingUp);
-		return named(move.isToBoxListening ? text.moving : text.movingWaitsForTheBox);
-	}
-
-	async function serveFrom(box: ConnectedBox) {
-		await whileConnecting(box.publicKey, async () => {
-			boxes = { ...(await makeBoxServe(box)), empty: boxes.empty };
-		});
-		takingOver = null;
 	}
 
 	async function sendModelKey(event: SubmitEvent) {
@@ -221,41 +198,16 @@
 			<Item.Actions>
 				{#if switchingTo.has(box.publicKey)}
 					<span role="status" class="flex items-center gap-2 text-sm"><Spinner />{text.switching}</span>
-				{:else if switchingTo.size === 0 && canServe(box)}
-					<Button variant="outline" onclick={() => (takingOver = box)} disabled={connectingKey !== ''}>{text.makeServe}</Button>
 				{/if}
 				<Button variant="ghost" onclick={() => askToDisconnect(box)}>{text.disconnect}</Button>
 			</Item.Actions>
 		</Item.Root>
-		{#if takingOver?.publicKey === box.publicKey}
-			<Item.Root variant="outline">
-				<Item.Content>
-					<Item.Title>{text.makeServeTitle.replace('{box}', box.hostName ?? shortBoxName(box.publicKey))}</Item.Title>
-					{#if boxes.newestBackupAt}
-						<Item.Description>{text.makeServeCatchesUp}</Item.Description>
-						<Item.Description>{text.makeServeOld}</Item.Description>
-					{:else}
-						<Item.Description>{text.makeServeNeedsBackup}</Item.Description>
-					{/if}
-				</Item.Content>
-				<Item.Actions>
-					<Button variant="outline" onclick={() => (takingOver = null)} disabled={connectingKey !== ''}>{text.cancel}</Button>
-					<Button onclick={() => serveFrom(box)} disabled={connectingKey !== '' || !boxes.newestBackupAt}>
-						{connectingKey === box.publicKey ? text.makingServe : text.makeServe}
-					</Button>
-				</Item.Actions>
-			</Item.Root>
-		{/if}
 		{#if step === 'connected'}
 			{#if hasSeveralBoxes}<BoxPlacement {box} onPlaced={(placed) => (boxes = { ...placed, empty: boxes.empty })} />{/if}
 			<BoxAdminPassword {box} />
 			<BoxWifiChange {box} />
 		{/if}
 	{/each}
-
-	{#if boxes.move}
-		<p role="status" class="text-sm">{moveStatusOf(boxes.move)}</p>
-	{/if}
 
 	{#if hasBoxes}
 		<BoxCompanyKey {boxes} onChanged={(changed) => (boxes = { ...changed, empty: boxes.empty })} />

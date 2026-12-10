@@ -48,7 +48,7 @@ func TestWhatTheFollowerKeptOfTheCarriedPostgreSQLIsRebuiltOnThisMachine(t *test
 
 	rebuilt := database.elsewhere(t)
 	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "base-chunks")}
-	if _, errorValue := RebuildDataDirectory(context.Background(), destination, keyring, cache, rebuilt.dataPath, Position{}); errorValue != nil {
+	if _, errorValue := RebuildDataDirectory(context.Background(), destination, keyring, cache, rebuilt.dataPath); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	rebuilt.runTheDataService(t, "postgres-recover")

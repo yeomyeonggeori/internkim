@@ -71,7 +71,7 @@ const (
 func CompanyHostRefusalOfAnotherMajorsCluster() string {
 	versionPath := CompanyHostDatabaseDataPath + "/PG_VERSION"
 	refusal := "the company database in " + CompanyHostDatabaseDataPath + " was made by PostgreSQL $cluster_major, and this package carries PostgreSQL " +
-		CarriedDatabaseMajor + ", which cannot open it. Move the company to a new box: a move restores the company from its snapshot"
+		CarriedDatabaseMajor + ", which cannot open it. Connect a new box to the company and disconnect this one: the new box takes the company over from the store"
 	return strings.Join([]string{
 		"if [ -r " + versionPath + " ]; then",
 		"  cluster_major=\"$(cat " + versionPath + ")\"",

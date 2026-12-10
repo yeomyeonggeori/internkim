@@ -16,7 +16,7 @@ func (state *following) catchUp(ctx context.Context) error {
 	if state.entriesKept > fullEntryAfter {
 		return state.startFullEntry(ctx)
 	}
-	entries, errorValue := state.Journal.sinceNewestFull(ctx, state.Keyring, nil)
+	entries, errorValue := state.Journal.sinceNewestFull(ctx, state.Keyring)
 	if errors.Is(errorValue, ErrNoFullEntry) {
 		return state.startFullEntry(ctx)
 	}

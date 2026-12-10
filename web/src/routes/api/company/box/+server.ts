@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
-import { boxClaimSchema, boxPlacementChangeSchema, boxReleaseSchema, boxServeSchema } from '$lib/company/box';
+import { boxClaimSchema, boxPlacementChangeSchema, boxReleaseSchema } from '$lib/company/box';
 import { environmentOfPlatform } from '$lib/server/agent-request';
-import { BoxRefused, claimBox, companyBoxesOf, emptyBoxesAt, makeBoxServe, placeBox, releaseBox } from '$lib/server/box';
+import { BoxRefused, claimBox, companyBoxesOf, emptyBoxesAt, placeBox, releaseBox } from '$lib/server/box';
 import { callingHostAdministrator } from '$lib/server/company-host-setup';
 import type { RequestHandler } from './$types';
 
@@ -40,18 +40,6 @@ export const DELETE: RequestHandler = async ({ request, platform }) => {
 	if (!release.success) error(400, 'name the box to disconnect by its public key');
 	if (!(await releaseBox(member.record, member.companyID, release.data.publicKey))) {
 		error(404, 'this company has no such box connected');
-	}
-	return json(await companyBoxesOf(member.record, member.companyID), { headers: privateHeaders });
-};
-
-export const PATCH: RequestHandler = async ({ request, platform }) => {
-	const member = await callingHostAdministrator(request, environmentOfPlatform(platform?.env));
-	const serve = boxServeSchema.safeParse(await request.json().catch(() => null));
-	if (!serve.success) error(400, 'name the box that serves the company by its public key');
-	const outcome = await makeBoxServe(member.record, member.companyID, serve.data.publicKey);
-	if (outcome === 'not_its_box') error(404, 'this company has no such box connected');
-	if (outcome === 'no_backup') {
-		error(409, 'the company keeps no backup yet for this box to take over from; the box that serves keeps one as soon as it serves');
 	}
 	return json(await companyBoxesOf(member.record, member.companyID), { headers: privateHeaders });
 };

@@ -53,7 +53,6 @@ type Daemon struct {
 	StandDown              func() error
 	StopServices           func() error
 	StandUp                func() error
-	HandOver               func(ctx context.Context, session Session) (LogPosition, error)
 	RestartServices        func() error
 	KeepTheShare           func(ctx context.Context, keeping ShareKeeping)
 	KeepTheDatabaseLive    func(ctx context.Context, session Session, keyring Keyring)
@@ -184,20 +183,14 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 		daemon.releaseTheLease()
 		daemon.watchTheHolder(ctx, identity)
 		daemon.keepTheDatabaseLive(ctx, session, keyring)
-		if session.MoveTo(identity.PublicKey()) != nil {
-			return daemon.catchUp(ctx, session, keyring)
-		}
 		return daemon.standBy(ctx, session)
-	}
-	if session.isMovingFrom(identity.PublicKey()) && daemon.installedCompany() == session.Configuration.Company.ID {
-		return moveCheckInterval, daemon.handOver(ctx, session, identity)
 	}
 	daemon.endTheHolderWatch()
 	daemon.stopKeepingItLive()
 	daemon.holdTheLease(ctx, session)
 	daemon.keepTheQueueAddress(session)
 	if daemon.installedCompany() == session.Configuration.Company.ID {
-		return daemon.untilNextCheck(session), errors.Join(daemon.forgetTheLiveDatabase(), daemon.keepServing(session, keyring))
+		return daemon.untilNextCheck(session), errors.Join(daemon.forgetTheLiveDatabase(), daemon.renew(session, keyring))
 	}
 	if isTakingOver, errorValue := daemon.takeOver(ctx, session, keyring); errorValue != nil || isTakingOver {
 		return min(announceInterval, daemon.untilNextCheck(session)), errorValue
@@ -215,24 +208,6 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 		}
 	}
 	return daemon.untilNextCheck(session), nil
-}
-
-func (daemon Daemon) keepServing(session Session, keyring Keyring) error {
-	if errorValue := daemon.standUpAfterAnUnfinishedMove(); errorValue != nil {
-		return fmt.Errorf("starting %s's services again: %w", session.Configuration.Company.Name, errorValue)
-	}
-	return daemon.renew(session, keyring)
-}
-
-func (daemon Daemon) standUpAfterAnUnfinishedMove() error {
-	if !daemon.hasStoodDown() {
-		return nil
-	}
-	log.Printf("this box still serves its company after a move it stopped for, so it starts its services again")
-	if errorValue := daemon.standUpForTheLease(); errorValue != nil {
-		return errorValue
-	}
-	return removeIfPresent(daemon.statePath(stoodDownFileName))
 }
 
 func (daemon Daemon) takeOver(ctx context.Context, session Session, keyring Keyring) (bool, error) {
@@ -304,7 +279,7 @@ func (daemon Daemon) stopServing(reason string) error {
 			return fmt.Errorf("stopping the company's services: %w", errorValue)
 		}
 	}
-	return errors.Join(ForgetInstalledCompany(daemon.Places.StateDirectoryPath), removeIfPresent(daemon.statePath(stoodDownFileName)))
+	return ForgetInstalledCompany(daemon.Places.StateDirectoryPath)
 }
 
 func (daemon Daemon) keepTheQueueAddress(session Session) {

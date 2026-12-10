@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { BoxMove, ConnectedBox } from '../../../src/lib/company/box';
+import type { ConnectedBox } from '../../../src/lib/company/box';
 import { boxesTheCompanySwitchesTo } from '../../../src/lib/company/box-switch';
 
 const serviceKey = 's'.repeat(43);
@@ -25,25 +25,13 @@ const unreadyStandby: ConnectedBox = { ...readyStandby, publicKey: unreadyStandb
 const keylessStandby: ConnectedBox = { ...readyStandby, publicKey: keylessStandbyKey, holdsCompanyKey: false };
 const lapsedService: ConnectedBox = { ...service, isReady: false };
 
-const move: BoxMove = {
-	fromBox: serviceKey,
-	toBox: readyStandbyKey,
-	askedAt: '2026-12-01T00:00:00.000Z',
-	isToBoxListening: false,
-	stoppedAt: null
-};
-
 describe('the boxes a company is switching to', () => {
-	test('is the box a move goes to', () => {
-		expect(boxesTheCompanySwitchesTo({ boxes: [service, readyStandby, unreadyStandby], move })).toEqual([readyStandbyKey]);
-	});
-
 	test('is every ready standby holding the company key once the service box lapses', () => {
 		const boxes = [lapsedService, readyStandby, unreadyStandby, keylessStandby];
-		expect(boxesTheCompanySwitchesTo({ boxes, move: null })).toEqual([readyStandbyKey]);
+		expect(boxesTheCompanySwitchesTo({ boxes })).toEqual([readyStandbyKey]);
 	});
 
-	test('is none while every box is ready and nothing moves', () => {
-		expect(boxesTheCompanySwitchesTo({ boxes: [service, readyStandby], move: null })).toEqual([]);
+	test('is none while every box is ready', () => {
+		expect(boxesTheCompanySwitchesTo({ boxes: [service, readyStandby] })).toEqual([]);
 	});
 });

@@ -1,7 +1,6 @@
 import type { CompanyBoxes, ConnectedBox } from './box';
 
-export function boxesTheCompanySwitchesTo(boxes: Pick<CompanyBoxes, 'boxes' | 'move'>): string[] {
-	if (boxes.move) return [boxes.move.toBox];
+export function boxesTheCompanySwitchesTo(boxes: Pick<CompanyBoxes, 'boxes'>): string[] {
 	if (!boxes.boxes.some(isLapsedService)) return [];
 	return boxes.boxes.filter(isReadyStandby).map((box) => box.publicKey);
 }

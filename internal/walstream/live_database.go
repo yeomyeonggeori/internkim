@@ -65,7 +65,7 @@ func (live LiveDatabase) Build(ctx context.Context, destination offsite.Destinat
 	if errorValue := live.Forget(); errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
-	rebuilt, errorValue := rebuildFrom(ctx, destination, keyring, cache, backup, live.DataPath, Position{}, standbySignalName)
+	rebuilt, errorValue := rebuildFrom(ctx, destination, keyring, cache, backup, live.DataPath, standbySignalName)
 	if errorValue != nil {
 		return LiveProgress{}, errors.Join(errorValue, live.Forget())
 	}
@@ -78,11 +78,11 @@ func (live LiveDatabase) Build(ctx context.Context, destination offsite.Destinat
 }
 
 func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (LiveProgress, error) {
-	return live.catchUp(ctx, destination, keyring, Position{})
+	return live.catchUp(ctx, destination, keyring)
 }
 
-func (live LiveDatabase) Adopt(ctx context.Context, destination offsite.Destination, keyring box.Keyring, dataDirectoryPath string, through Position) (LiveProgress, error) {
-	progress, errorValue := live.catchUp(ctx, destination, keyring, through)
+func (live LiveDatabase) Adopt(ctx context.Context, destination offsite.Destination, keyring box.Keyring, dataDirectoryPath string) (LiveProgress, error) {
+	progress, errorValue := live.catchUp(ctx, destination, keyring)
 	if errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
@@ -102,7 +102,7 @@ func (live LiveDatabase) Forget() error {
 	return errors.Join(os.RemoveAll(live.DataPath), removeIfPresent(live.statePath()))
 }
 
-func (live LiveDatabase) catchUp(ctx context.Context, destination offsite.Destination, keyring box.Keyring, through Position) (LiveProgress, error) {
+func (live LiveDatabase) catchUp(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (LiveProgress, error) {
 	state, errorValue := live.state()
 	if errorValue != nil {
 		return LiveProgress{}, errorValue
@@ -115,7 +115,7 @@ func (live LiveDatabase) catchUp(ctx context.Context, destination offsite.Destin
 		return LiveProgress{}, errorValue
 	}
 	kept := KeptPieces{Destination: destination, SystemID: state.SystemID}
-	plan, errorValue := planTheCatchUp(ctx, kept, keyring, from, through)
+	plan, errorValue := planTheCatchUp(ctx, kept, keyring, from)
 	if errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
