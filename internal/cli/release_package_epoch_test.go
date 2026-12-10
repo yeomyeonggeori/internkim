@@ -13,13 +13,12 @@ import (
 	"testing"
 
 	"github.com/goreleaser/nfpm/v2"
-	"github.com/goreleaser/nfpm/v2/files"
 	"github.com/klauspost/compress/zstd"
 )
 
 func writtenPackage(t *testing.T, format linuxPackageFormat, version string) []byte {
 	t.Helper()
-	information := linuxPackageInformation(format, packageTargets[0], version, files.Contents{}, nfpm.Scripts{})
+	information := linuxPackageInformation(format, packageTargets[0], version, linuxPayload{}, nfpm.Scripts{})
 	information.Deb.Compression = "gzip"
 	format.CompressPayload = nil
 	packagePath := filepath.Join(t.TempDir(), format.assetName(packageTargets[0].Architecture))
@@ -125,7 +124,7 @@ func TestEveryFormatCarriesTheSemanticEpochInItsOwnMetadata(t *testing.T) {
 
 func TestEveryFormatNamesTheEpochOnTheInformationItIsGiven(t *testing.T) {
 	for _, format := range linuxPackageFormats() {
-		if epoch := linuxPackageInformation(format, packageTargets[0], "0.0.1", files.Contents{}, nfpm.Scripts{}).Epoch; epoch != "1" {
+		if epoch := linuxPackageInformation(format, packageTargets[0], "0.0.1", linuxPayload{}, nfpm.Scripts{}).Epoch; epoch != "1" {
 			t.Errorf("the %s package is given epoch %q", format.Name, epoch)
 		}
 	}
