@@ -3190,7 +3190,7 @@ class Rig:
             f"{backed_up.stdout.strip()[-900:]}\n{listed.stdout.strip()[-1500:]}",
         )
         if archive and backed_up.returncode == 0:
-            self.machine.checked_shell(f"cp {archive} {SHARE_PATH}/")
+            self.machine.checked_shell(f"install -m 0644 {archive} {SHARE_PATH}/")
             self.archive_path = self.machine.share_directory / Path(archive).name
 
     def restore_elsewhere(self, step, plane):
