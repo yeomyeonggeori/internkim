@@ -8,6 +8,7 @@ import { attendanceTeamPageSchema } from '../../src/lib/attendance/team-page';
 
 const client = controlPlane({ projectURL, serviceRoleKey });
 const slug = `team-page-${Date.now()}`;
+const companyTimeZone = isNearMidnight('America/New_York') ? 'America/Los_Angeles' : 'America/New_York';
 const accounts: string[] = [];
 const requestPaths: string[] = [];
 const requestURLs: URL[] = [];
@@ -17,6 +18,11 @@ let memberID = '';
 let peerID = '';
 let caller: Awaited<ReturnType<typeof boundCaller>>;
 let peer: Awaited<ReturnType<typeof boundCaller>>;
+
+function isNearMidnight(timeZone: string): boolean {
+	const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+	return hour === 23 || hour === 0;
+}
 
 async function boundCaller(id: string, email: string, trace = false) {
 	const { data, error } = await client.auth.admin.createUser({ email, email_confirm: true });
@@ -40,7 +46,7 @@ async function boundCaller(id: string, email: string, trace = false) {
 
 beforeAll(async () => {
 	const company = await provisionCompany(client, {
-		name: 'Team Page Sample', slug, country: 'US', locale: 'en', timezone: 'America/New_York'
+		name: 'Team Page Sample', slug, country: 'US', locale: 'en', timezone: companyTimeZone
 	}, `${slug}-administrator@example.com`);
 	companyID = company.companyID;
 	const { data: team, error: teamError } = await client.from('team').insert({

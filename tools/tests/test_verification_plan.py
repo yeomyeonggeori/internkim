@@ -106,7 +106,7 @@ def submodule_paths(repository_root):
 
 def groups_selected_for(changed, **choices):
     module = verification_module()
-    arguments = argparse.Namespace(**({"base": "origin/main", "only": None, "all": False, "ui": None} | choices))
+    arguments = argparse.Namespace(**({"base": "origin/main", "only": None, "all": False, "ui": None, "needing_the_plane": False} | choices))
     output = io.StringIO()
     with patch.object(module, "user_interface_areas", return_value=["crm", "shell", "task"]), patch.object(module, "changed_paths_against", return_value=changed), redirect_stdout(output):
         groups = module.groups_to_run(arguments)
@@ -163,6 +163,18 @@ class VerificationPlanTests(unittest.TestCase):
     def test_all_runs_every_ui_area(self):
         selected, _ = groups_selected_for([], all=True)
         self.assertEqual(selected["ui"], [["scripts/ui.sh"]])
+
+    def test_needing_the_plane_keeps_only_the_groups_that_hold_it(self):
+        selected, printed = groups_selected_for(["web/src/routes/api/v1/tools/+server.ts"], needing_the_plane=True)
+        self.assertIn("ui not run", printed)
+        self.assertIn("bun test tests/api", selected["plane"][0][-1])
+        self.assertNotIn("web-tests", selected)
+        self.assertNotIn("web-build", selected)
+
+    def test_a_change_to_the_plane_workflow_runs_the_suites_it_runs(self):
+        selected, _ = groups_selected_for([".github/workflows/plane.yml"], needing_the_plane=True)
+        self.assertIn("supabase test db", selected["plane"][0][-1])
+        self.assertIn("bun test tests/api", selected["plane"][0][-1])
 
     def test_a_screen_change_runs_the_unit_tests_and_starts_no_plane(self):
         selected, _ = groups_selected_for(["web/src/lib/components/channel/channel.svelte"])

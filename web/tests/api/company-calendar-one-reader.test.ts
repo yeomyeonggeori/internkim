@@ -17,7 +17,10 @@ mock.module('$env/dynamic/private', () => ({
 
 let sessionToken = '';
 
+const supabaseModule = { ...(await import('../../src/lib/supabase')) };
+
 mock.module('$lib/supabase', () => ({
+	...supabaseModule,
 	supabase: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: sessionToken } } }) } })
 }));
 

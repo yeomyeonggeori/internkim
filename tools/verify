@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Run the checks a change needs, before it is pushed.
 
-This is the whole check, and this machine is where it runs; AGENTS.md says why
-no GitHub Actions workflow runs it for you.
+This is the whole check, and this machine is where it runs. GitHub Actions runs
+the groups that need the local plane again on every pull request, through
+--needing-the-plane in .github/workflows/plane.yml, so a run that left them out
+is still checked.
 
 Groups run at once, and each prints its verdict the moment it ends, while the
 rest of its lane is still running. Groups that name the same lane share
@@ -93,6 +95,9 @@ class Group:
 
     def needs_the_local_plane(self, command):
         return command[0] == WITH_LOCAL_PLANE
+
+    def holds_the_local_plane(self):
+        return any(self.needs_the_local_plane(command) for command in self.commands)
 
     def for_changes(self, changed_paths):
         return self
@@ -230,6 +235,7 @@ API_SUITE_INPUTS = [
     "web/svelte.config.js",
 ]
 LOCAL_PLANE_INPUTS = [
+    ".github/workflows/plane.yml",
     "supabase/*",
     "tools/with-local-plane",
     "web/scripts/test-against-local-plane.sh",
@@ -1101,6 +1107,13 @@ def lanes_of(groups):
 
 
 def groups_to_run(arguments):
+    chosen = groups_chosen(arguments)
+    if not arguments.needing_the_plane:
+        return chosen
+    return [group for group in chosen if group.holds_the_local_plane()]
+
+
+def groups_chosen(arguments):
     if arguments.only:
         wanted = set(arguments.only.split(","))
         named = [group for group in GROUPS if group.name in wanted]
@@ -1163,6 +1176,7 @@ def main():
     parser.add_argument("--plan", action="store_true", help="show selected groups and commands without running them")
     parser.add_argument("--skip", help="comma-separated group names to leave out; they are reported as not run")
     parser.add_argument("--wait-for-plane", action="store_true", help="wait while another checkout holds the local plane, instead of naming the groups that need it as not run")
+    parser.add_argument("--needing-the-plane", action="store_true", help="run only the chosen groups that need the local plane")
     arguments = parser.parse_args()
     waiting_for_the_plane = arguments.wait_for_plane
     groups, skipped = without_skipped(groups_to_run(arguments), arguments.skip)
