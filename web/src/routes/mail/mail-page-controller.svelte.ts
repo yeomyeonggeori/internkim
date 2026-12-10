@@ -54,7 +54,7 @@ import type { ComposeDraft, MailAccount, MailAccountDraft, Mailbox, MailMessage 
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 import { createMailboxCountChanges } from './mail-page-mailbox-count-actions';
 import { nothingReadInView, visibleMailMessages, type MailReadInView } from './mail-read-in-view';
-import { mailRefreshMinimumGapMilliseconds } from '$lib/mail/refresh-while-visible';
+import { mailRefreshMinimumGapMilliseconds } from '$lib/mail/mail-refresh-timing';
 import type { MailComposeFocusField, MailMessagePageCacheEntry, MailPageText, RequestedMailMessage } from './mail-page-controller-types';
 
 const maxPersistedMailboxPages = 6;
@@ -389,6 +389,8 @@ class MailPageController {
 	readInView = $state<MailReadInView>(nothingReadInView);
 	mailboxCountChanges = createMailboxCountChanges();
 	private lastRefreshedAt = 0;
+	private backgroundRefresh: Promise<void> | null = null;
+	private isBackgroundRefreshWanted = false;
 
 	constructor(
 		private readonly text: MailPageText,
@@ -578,8 +580,26 @@ class MailPageController {
 		}
 	};
 
-	refreshInBackground = async () => {
-		if (!this.hasLoadedAccount || !this.account.isConfigured || this.isSyncing) return;
+	refreshInBackground = (): Promise<void> => {
+		if (!this.hasLoadedAccount || !this.account.isConfigured || this.isSyncing) return Promise.resolve();
+		if (this.backgroundRefresh) {
+			this.isBackgroundRefreshWanted = true;
+			return this.backgroundRefresh;
+		}
+		this.backgroundRefresh = this.refreshUntilSettled().finally(() => {
+			this.backgroundRefresh = null;
+		});
+		return this.backgroundRefresh;
+	};
+
+	private async refreshUntilSettled(): Promise<void> {
+		do {
+			this.isBackgroundRefreshWanted = false;
+			await this.refreshOnce();
+		} while (this.isBackgroundRefreshWanted);
+	}
+
+	private async refreshOnce(): Promise<void> {
 		this.lastRefreshedAt = Date.now();
 		try {
 			await Promise.all([loadPageMailboxes(this, this.text), refreshShownMessages(this, this.text)]);
@@ -587,7 +607,7 @@ class MailPageController {
 		} catch (failure) {
 			console.warn('mail did not refresh in the background', failure);
 		}
-	};
+	}
 
 	refreshInBackgroundIfStale = () => {
 		if (Date.now() - this.lastRefreshedAt < mailRefreshMinimumGapMilliseconds) return;
