@@ -18,7 +18,7 @@ func argumentsOf(t *testing.T, kind Kind, program string, arguments ...string) [
 func TestASnapshotThatChoosesNoSizeIsAskedForInItsCompactInteractiveForm(t *testing.T) {
 	for program, want := range map[string][]string{
 		"agent-desktop": {"snapshot", "--app", "Finder", "-i", "--compact"},
-		"agent-browser": {"snapshot", "-i", "--json", "--headed"},
+		"agent-browser": {"snapshot", "-i", "--json"},
 	} {
 		arguments := []string{"snapshot"}
 		if program == "agent-desktop" {
@@ -42,7 +42,7 @@ func TestASnapshotThatChoosesItsSizeOrItsRegionIsAskedAsWritten(t *testing.T) {
 			t.Errorf("%v was asked as %v", arguments, got)
 		}
 	}
-	if got := argumentsOf(t, KindRead, "agent-browser", "snapshot", "-s", "#main"); !slices.Equal(got, []string{"snapshot", "-s", "#main", "--json", "--headed"}) {
+	if got := argumentsOf(t, KindRead, "agent-browser", "snapshot", "-s", "#main"); !slices.Equal(got, []string{"snapshot", "-s", "#main", "--json"}) {
 		t.Errorf("a region of a page was asked as %v", got)
 	}
 }
@@ -60,7 +60,7 @@ func TestAShallowerSnapshotKeepsWhatIsObservedAndReplacesHowMuchOfIt(t *testing.
 		}
 	}
 	page, _ := NewCall(KindRead, "agent-browser", []string{"snapshot", "-d", "9"}, "", TheRequestersComputer)
-	if got := page.Shallower(3).Arguments; !slices.Equal(got, []string{"snapshot", "--json", "--headed", "-i", "-c", "-d", "3"}) {
+	if got := page.Shallower(3).Arguments; !slices.Equal(got, []string{"snapshot", "--json", "-i", "-c", "-d", "3"}) {
 		t.Errorf("a page became %v", got)
 	}
 }
@@ -146,7 +146,7 @@ func TestTheScreenAfterARefActIsTheWindowItsSnapshotWasTakenOf(t *testing.T) {
 
 func TestTheScreenAfterABrowserActIsThePageWithNoWindowToName(t *testing.T) {
 	got := observationsAfter(t, "agent-browser", `{"success":true,"data":{"url":"https://example.com"},"error":null}`, noSnapshotIsRemembered, "open", "https://example.com")
-	if !sameCalls(got, [][]string{{"snapshot", "-i", "--json", "--headed"}}) {
+	if !sameCalls(got, [][]string{{"snapshot", "-i", "--json"}}) {
 		t.Fatalf("asked %v", got)
 	}
 }

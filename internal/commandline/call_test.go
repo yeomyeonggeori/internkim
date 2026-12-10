@@ -127,7 +127,7 @@ func TestABrowserCallAsksForJSONInAVisibleWindowAndCarriesItsTextLast(t *testing
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if call.Program != "agent-browser" || !slices.Equal(call.Arguments, []string{"fill", "@e3", "--json", "--headed", "분기 보고서"}) || call.Text != "" {
+	if call.Program != "agent-browser" || !slices.Equal(call.Arguments, []string{"fill", "@e3", "--json", "분기 보고서"}) || call.Text != "" {
 		t.Fatalf("built %+v", call)
 	}
 }
@@ -186,5 +186,16 @@ func TestAnOptionTheDesktopAppRefusesIsRefusedBeforeItIsSent(t *testing.T) {
 	}
 	if _, errorValue := NewCall(KindAct, "agent-browser", []string{"fill", "@e1"}, "--profile", TheRequestersComputer); errorValue != nil {
 		t.Errorf("text that reads like an option was refused: %v", errorValue)
+	}
+}
+
+func TestTheRequestersBrowserStaysHiddenUnlessTheModelShowsIt(t *testing.T) {
+	hidden, errorValue := NewCall(KindAct, "agent-browser", []string{"open", "https://example.com"}, "", TheRequestersComputer)
+	if errorValue != nil || slices.Contains(hidden.Arguments, "--headed") {
+		t.Fatalf("an open the model did not ask to show ran as %v (%v)", hidden.Arguments, errorValue)
+	}
+	shown, errorValue := NewCall(KindAct, "agent-browser", []string{"open", "https://example.com", "--headed"}, "", TheRequestersComputer)
+	if errorValue != nil || !slices.Contains(shown.Arguments, "--headed") {
+		t.Fatalf("an open the model asked to show ran as %v (%v)", shown.Arguments, errorValue)
 	}
 }

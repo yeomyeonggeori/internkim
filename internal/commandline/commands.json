@@ -54,7 +54,7 @@
           "pictureCommands": ["screenshot"],
           "pictureOptionsWithAValue": ["--screenshot-format", "--screenshot-quality", "--threshold"]
         },
-        "requester": { "appendedArguments": ["--headed"], "refusedCommands": ["screenshot"] }
+        "requester": { "refusedCommands": ["screenshot"] }
       },
       "observation": {
         "command": "snapshot",
