@@ -1,5 +1,5 @@
 import { fetchMailboxes, fetchMailMessages } from './mail-api';
-import { mergeMessageDetailCache, selectedVisibleMessage } from './mail-message-detail-cache';
+import { mergeMessageDetailCache } from './mail-message-detail-cache';
 import {
 	createMailMessagePageCacheEntry,
 	isFreshMessagePage,
@@ -11,8 +11,8 @@ import {
 } from './mail-message-page-cache';
 import type { MailMessageListFilter, MailMessagePageCacheEntry, MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { Mailbox, MailMessage } from './mail-types';
-import { loadMessageDetail } from './mail-page-message-detail-actions';
-import { applyPendingReadStates, markMailMessageRead } from './mail-page-message-mutation-actions';
+import { showVisibleMessage } from './mail-page-message-detail-actions';
+import { applyPendingReadStates } from './mail-page-message-mutation-actions';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 
 type MailMessagePageLoadOptions = {
@@ -264,12 +264,7 @@ function applyMessagePage(controller: MailPageControllerState, text: MailPageTex
 		controller.isLoadingMessages = false;
 		return;
 	}
-	controller.selectedMessage = selectedVisibleMessage(controller.visibleMessages(), controller.selectedMessage, controller.canSelectFirstMessage);
 	controller.errorMessage = '';
 	controller.isLoadingMessages = false;
-	if (!controller.selectedMessage) return;
-	void loadMessageDetail(controller, text, controller.selectedMessage);
-	if (!controller.isUnreadOnly && !controller.selectedMessage.isRead) {
-		void markMailMessageRead(controller, text, controller.selectedMessage);
-	}
+	showVisibleMessage(controller, text);
 }

@@ -10,7 +10,7 @@ import {
 	mailMessagePageSize,
 	wholeMailboxFilter
 } from './mail-message-page-cache';
-import { mailPageMessageKey, mergeMessageDetailEnvelope, selectedVisibleMessage } from './mail-message-detail-cache';
+import { mailPageMessageKey, mergeMessageDetailEnvelope } from './mail-message-detail-cache';
 import {
 	loadMailAccount,
 	loadMailBootstrap,
@@ -23,10 +23,8 @@ import {
 	fetchMailboxesDeduped,
 	fetchMessagePageDeduped,
 	hasCachedNextMessagePage,
-	loadMessageDetail,
 	loadMessagesPage,
 	loadPageMailboxes,
-	markMailMessageRead,
 	moveSelectedMailMessage,
 	prefetchMailboxPage,
 	prefetchMessageDetail,
@@ -36,7 +34,8 @@ import {
 	selectMailPageMailbox,
 	selectMailPageMessage,
 	setMailMessageRead,
-	setMailPageUnreadOnly
+	setMailPageUnreadOnly,
+	showVisibleMessage
 } from './mail-page-message-actions';
 import { createMailAccountDraft, emptyComposeDraft, emptyMailAccount } from './mail-account-draft';
 import { resolveMailActorEmail } from './mail-request-actor';
@@ -520,13 +519,7 @@ class MailPageController {
 					mailMessagePageCacheKey(this.mailActorEmail(), this.selectedMailbox, wholeMailboxFilter, 0)
 				);
 				if (preloadedPage && preloadedPage.fetchedAt > 0 && this.mailboxes.length > 0) {
-					this.selectedMessage = selectedVisibleMessage(this.visibleMessages(), this.selectedMessage, this.canSelectFirstMessage);
-					if (this.selectedMessage) {
-						void loadMessageDetail(this, this.text, this.selectedMessage);
-						if (!this.isUnreadOnly && !this.selectedMessage.isRead) {
-							void markMailMessageRead(this, this.text, this.selectedMessage);
-						}
-					}
+					showVisibleMessage(this, this.text);
 					this.persistCache();
 					this.prefetchInitialMessages();
 					return;

@@ -1,5 +1,5 @@
 import { fetchMailMessage } from './mail-api';
-import { mailPageMessageKey, mergeMessageDetailEnvelope } from './mail-message-detail-cache';
+import { mailPageMessageKey, mergeMessageDetailEnvelope, selectedVisibleMessage } from './mail-message-detail-cache';
 import { normalizeMailMessagePageCacheActorEmail } from './mail-message-page-cache';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
@@ -40,8 +40,14 @@ export function prefetchMessageDetail(controller: MailPageControllerState, text:
 
 export function selectMailPageMessage(controller: MailPageControllerState, text: MailPageText, message: MailMessage) {
 	controller.selectedMessage = message;
-	loadMessageDetail(controller, text, message);
-	markMailMessageRead(controller, text, message);
+	void loadMessageDetail(controller, text, message);
+	void markMailMessageRead(controller, text, message);
+}
+
+export function showVisibleMessage(controller: MailPageControllerState, text: MailPageText, canSelectFirstMessage = controller.canSelectFirstMessage) {
+	const message = selectedVisibleMessage(controller.visibleMessages(), controller.selectedMessage, canSelectFirstMessage);
+	controller.selectedMessage = message;
+	if (message) selectMailPageMessage(controller, text, message);
 }
 
 export async function loadMessageDetail(controller: MailPageControllerState, text: MailPageText, message: MailMessage) {

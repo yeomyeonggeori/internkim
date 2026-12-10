@@ -34,7 +34,7 @@ describe('the unread view of a mailbox', () => {
 
 		expect(lastListQuery()?.get('unreadOnly')).toBe('true');
 		expect(lastListQuery()?.get('cursor')).toBeNull();
-		expect(controller.messages).toEqual([unreadFromSeptember]);
+		expect(controller.messages.map((message) => message.uid)).toEqual([unreadFromSeptember.uid]);
 		expect(controller.isShowingUnreadOnly).toBe(true);
 	});
 
@@ -50,18 +50,19 @@ describe('the unread view of a mailbox', () => {
 
 		expect(lastListQuery()?.get('unreadOnly')).toBe('true');
 		expect(lastListQuery()?.get('cursor')).toBe('unread-cursor');
-		expect(controller.messages).toEqual([unreadFromSeptember, unreadFromFebruary]);
+		expect(controller.messages.map((message) => message.uid)).toEqual([unreadFromSeptember.uid, unreadFromFebruary.uid]);
 		expect(controller.hasMoreMessages).toBe(false);
 	});
 
-	test('does not mark the message it selects on its own as read', async () => {
+	test('marks the message it shows on its own as read and keeps it listed', async () => {
 		const controller = createController();
-		mailMessageListResponses.push(Promise.resolve({ messages: [unreadFromSeptember], nextCursor: '' }));
+		mailMessageListResponses.push(Promise.resolve({ messages: [unreadFromSeptember, unreadFromFebruary], nextCursor: '' }));
 
 		await setMailPageUnreadOnly(controller, mailText.ko, true);
 
 		expect(controller.selectedMessage?.uid).toBe(unreadFromSeptember.uid);
-		expect(controller.messages[0].isRead).toBe(false);
+		expect(controller.selectedMessage?.isRead).toBe(true);
+		expect(controller.messages).toEqual([{ ...unreadFromSeptember, isRead: true }, unreadFromFebruary]);
 	});
 
 	test('keeps a message the person opens, now read, until they leave the view', async () => {
@@ -72,7 +73,10 @@ describe('the unread view of a mailbox', () => {
 		selectMailPageMessage(controller, mailText.ko, unreadFromFebruary);
 		await Promise.resolve();
 
-		expect(controller.messages).toEqual([unreadFromSeptember, { ...unreadFromFebruary, isRead: true }]);
+		expect(controller.messages).toEqual([
+			{ ...unreadFromSeptember, isRead: true },
+			{ ...unreadFromFebruary, isRead: true }
+		]);
 	});
 
 	test('shows the remembered mailbox at once on leaving, and checks it with the server again', async () => {
