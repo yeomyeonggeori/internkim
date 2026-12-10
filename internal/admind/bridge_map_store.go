@@ -72,15 +72,3 @@ FROM bridge_channel_map WHERE platform = ?`, platform)
 	}
 	return mappings, rows.Err()
 }
-
-func scanBridgeChannel(row *sql.Row) (bridgeChannelMapping, bool, error) {
-	var mapping bridgeChannelMapping
-	errorValue := row.Scan(&mapping.BuzzChannelID, &mapping.Platform, &mapping.ExternalChannelID)
-	if errors.Is(errorValue, sql.ErrNoRows) {
-		return bridgeChannelMapping{}, false, nil
-	}
-	if errorValue != nil {
-		return bridgeChannelMapping{}, false, errorValue
-	}
-	return mapping, true, nil
-}

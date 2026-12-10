@@ -318,11 +318,6 @@ func BuzzMediaReleaseFor(machine string) (MediaServerRelease, bool) {
 	}, true
 }
 
-// BuzzMediaBucketPath is the directory the posix backend serves as the bucket.
-func BuzzMediaBucketPath() string {
-	return BuzzMediaRootPath + "/" + BuzzMediaBucket
-}
-
 // BuzzMediaPublishedMachines lists the architectures this release pins, for error
 // messages that have to say what was expected.
 func BuzzMediaPublishedMachines() []string {

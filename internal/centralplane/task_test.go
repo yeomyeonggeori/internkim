@@ -10,13 +10,12 @@ import (
 )
 
 type centralPlaneStub struct {
-	server          *httptest.Server
-	membersByEmail  map[string]string
-	tasksByDeviceID map[string]string
-	savedArguments  map[string]any
-	savedAs         string
-	deleted         []string
-	removedRows     []map[string]any
+	server         *httptest.Server
+	membersByEmail map[string]string
+	savedArguments map[string]any
+	savedAs        string
+	deleted        []string
+	removedRows    []map[string]any
 }
 
 // A delete answers with the rows it removed, so a stub that removes nothing has
@@ -24,14 +23,10 @@ type centralPlaneStub struct {
 func newCentralPlaneStub(t *testing.T) *centralPlaneStub {
 	t.Helper()
 	stub := &centralPlaneStub{
-		membersByEmail:  map[string]string{},
-		tasksByDeviceID: map[string]string{},
-		removedRows:     []map[string]any{{"id": "removed"}},
+		membersByEmail: map[string]string{},
+		removedRows:    []map[string]any{{"id": "removed"}},
 	}
 	stub.server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if mirrorStubRoutes(stub, writer, request) {
-			return
-		}
 		switch {
 		case request.URL.Path == "/api/agent/session":
 			var asked struct{ ExternalID string }

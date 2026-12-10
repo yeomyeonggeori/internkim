@@ -8,10 +8,6 @@ func BuzzRelayReadinessURL() string {
 	return "http://" + BuzzRelayBindAddress + BuzzRelayReadinessPath
 }
 
-func ChatdLegacyTLSDropInPaths() []string {
-	return []string{ChatdDropInDirectory + "/tls.conf", ChatdDropInDirectory + "/tls-debug.conf"}
-}
-
 // BuzzMediaServiceUnit starts the S3 gateway the relay stores attachments
 // through. The posix backend serves the bucket directory as-is, so no client
 // creates it and nothing about the bucket lives inside a storage format.

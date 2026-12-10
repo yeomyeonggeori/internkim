@@ -215,14 +215,6 @@ func invokeCompanyBrowserTool(t *testing.T, service Service, toolName string, in
 	return response
 }
 
-func expectCompanyBrowserPageShows(t *testing.T, service Service, text string) {
-	t.Helper()
-	response := invokeCompanyBrowserTool(t, service, browserReadToolName, `{"commands":[["snapshot"]]}`)
-	if !strings.Contains(response.Content, text) {
-		t.Fatalf("expected the page to show %q, got %q", text, response.Content)
-	}
-}
-
 func closeCompanyBrowserSession(service Service) {
 	forgetBrowserSessionOf(service, capabilities.ToolInvokeContext{RequesterEmail: companyBrowserRequesterEmail})
 }

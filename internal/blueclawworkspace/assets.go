@@ -97,10 +97,6 @@ func AgentSkillsPath(scriptDir string) string {
 	return filepath.Join(AssetsPath(scriptDir), ".agents", "skills")
 }
 
-func AgentBrowserSkillPath(scriptDir string) string {
-	return filepath.Join(AgentSkillsPath(scriptDir), "agent-browser", "SKILL.md")
-}
-
 func AgentsPath(scriptDir string) string {
 	return filepath.Join(AssetsPath(scriptDir), "AGENTS.md")
 }
