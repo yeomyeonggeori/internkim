@@ -29,7 +29,7 @@ type HostSetupCommand struct {
 // resolves, downloads or builds anything, and nothing a requester runs fetches
 // an interpreter.
 //
-// --default is what writes the unversioned python3 and python; uv 0.11 calls it
+// --default is what writes the unversioned python3 and python; uv 0.13 calls it
 // a preview, so the preview is asked for by name rather than warned about.
 func (layout CompanyHostLayout) PythonSetupCommands() []HostSetupCommand {
 	resolver := layout.BinaryPath(PackageResolverName)

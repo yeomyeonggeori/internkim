@@ -66,7 +66,7 @@ const (
 	BuzzMediaServicePath           = "/etc/systemd/system/buzz-media.service"
 	BuzzMediaProgramName           = "versitygw"
 	BuzzMediaBinaryPath            = "/usr/local/bin/versitygw"
-	BuzzMediaVersion               = "1.8.0"
+	BuzzMediaVersion               = "1.12.0"
 	BuzzMediaRootPath              = "/var/lib/buzz-media"
 	BuzzMediaAddress               = "127.0.0.1:9000"
 	BuzzMediaServerAddress         = "127.0.0.1:9002"
