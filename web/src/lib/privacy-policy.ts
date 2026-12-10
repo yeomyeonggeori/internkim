@@ -7,10 +7,16 @@ export const privacyContact = {
 	phoneHref: 'tel:+821084307345'
 } as const;
 
+export const serviceOperator = {
+	ko: { service: '김인턴', operator: '여명거리' },
+	en: { service: 'Intern Kim', operator: 'Yeomyeonggeori' }
+} as const;
+
 export const privacyPolicy = {
 	ko: {
 		title: privacyLabel.ko,
-		service: '김인턴',
+		service: serviceOperator.ko.service,
+		effectiveDate: '2026-12-05',
 		introduction: '이 방침은 여명거리가 운영하는 김인턴(intern.kim) 웹 서비스와 김인턴 업무 도구(MCP) 연결에 적용됩니다. 김인턴은 회사 업무용 서비스이며 만 14세 미만은 이용할 수 없습니다.',
 		sections: [
 			{
@@ -58,7 +64,8 @@ export const privacyPolicy = {
 	},
 	en: {
 		title: privacyLabel.en,
-		service: 'Intern Kim',
+		service: serviceOperator.en.service,
+		effectiveDate: '2026-12-05',
 		introduction: 'This policy covers the Intern Kim web service (intern.kim) and workspace tool connector (MCP) operated by Yeomyeonggeori. Intern Kim is a workplace service. Children under 14 may not use it.',
 		sections: [
 			{
