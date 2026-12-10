@@ -191,7 +191,7 @@ func TestAnActStandsWhenItsCallIsCancelledBeforeTheScreenIsRead(t *testing.T) {
 }
 
 func TestAnActStandsWhenTooLittleOfItsCallIsLeftToReadTheScreen(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), screenReadingStopsBeforeTheCallEnds/2)
+	ctx, cancel := context.WithTimeout(context.Background(), commandline.ScreenReadingStopsBeforeTheCallEnds/2)
 	defer cancel()
 	service, relay := serviceWithARelay(t, answeredByTheDesktop(commandline.Answer{Output: launchedEnvelope}))
 

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -75,7 +76,7 @@ type Service struct {
 	handedElsewhere  *handedElsewhere
 	observedWindows  *observedWindows
 
-	browserRequestGuards *browserRequestGuards
+	browserRequestGuards *browserstation.RequestGuards
 	keptRequestBodies    *keptRequestBodies
 	browserHandoffs      *browserHandoffs
 }
@@ -132,7 +133,7 @@ func (service Service) Run(ctx context.Context) error {
 		service.observedWindows = &observedWindows{}
 	}
 	if service.browserRequestGuards == nil {
-		service.browserRequestGuards = &browserRequestGuards{}
+		service.browserRequestGuards = &browserstation.RequestGuards{}
 	}
 	if service.keptRequestBodies == nil {
 		service.keptRequestBodies = &keptRequestBodies{}

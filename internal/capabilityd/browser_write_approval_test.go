@@ -17,6 +17,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -362,7 +363,7 @@ func (fixture *browserWriteApproval) restart(t *testing.T) {
 	closeCompanyBrowserSession(fixture.service)
 	fixture.service.DeviceBrowsers.StopAll()
 	fixture.service.DeviceBrowsers = browserruntime.NewDeviceBrowsers(fixture.settings)
-	fixture.service.browserRequestGuards = &browserRequestGuards{}
+	fixture.service.browserRequestGuards = &browserstation.RequestGuards{}
 	fixture.service.keptRequestBodies = &keptRequestBodies{}
 	t.Cleanup(fixture.service.DeviceBrowsers.StopAll)
 }
@@ -389,7 +390,7 @@ func browserWriteApprovalFixture(t *testing.T) *browserWriteApproval {
 		service: Service{
 			Configuration:        Configuration{AgentBrowserPath: firstNonEmpty(os.Getenv("INTERNKIM_AGENT_BROWSER_PATH"), "agent-browser"), BlueclawBaseURL: ledgerServer.URL},
 			DeviceBrowsers:       browsers,
-			browserRequestGuards: &browserRequestGuards{},
+			browserRequestGuards: &browserstation.RequestGuards{},
 			keptRequestBodies:    &keptRequestBodies{},
 		},
 		site:      site,

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -86,7 +87,7 @@ func TestAnApprovedWriteGoesOutAndTheCommandsAfterItRunInTheSameCall(t *testing.
 	ledgerServer := httptest.NewServer(ledger)
 	t.Cleanup(ledgerServer.Close)
 	service := browserServiceRecordedBy(recorder)
-	service.browserRequestGuards = &browserRequestGuards{attach: func(context.Context, string) (pageRequestGuard, error) { return guard, nil }}
+	service.browserRequestGuards = &browserstation.RequestGuards{Attach: func(context.Context, string) (browserstation.Guard, error) { return guard, nil }}
 	service.keptRequestBodies = &keptRequestBodies{}
 	service.Configuration.BlueclawBaseURL = ledgerServer.URL
 	requester := capabilities.ToolInvokeContext{RequesterEmail: "kim@example.test", RequesterPersonID: "person-1", TaskRunID: "run-1"}
@@ -181,7 +182,7 @@ func TestTheModelCannotSendAWithheldRequestByNamingIt(t *testing.T) {
 	service := Service{
 		Configuration:        Configuration{AgentBrowserPath: "agent-browser-test"},
 		DeviceBrowsers:       fakeDeviceBrowsersWithEmptyDevtools(t),
-		browserRequestGuards: &browserRequestGuards{},
+		browserRequestGuards: &browserstation.RequestGuards{},
 		RunCommand: func(context.Context, string, []string, []byte) ([]byte, error) {
 			commandsRun++
 			return nil, nil
@@ -201,7 +202,7 @@ func TestABrowserThatCannotHoldRequestsDoesNotAct(t *testing.T) {
 	service := Service{
 		Configuration:        Configuration{AgentBrowserPath: "agent-browser-test"},
 		DeviceBrowsers:       deviceBrowsersWithNoDevtools(t),
-		browserRequestGuards: &browserRequestGuards{},
+		browserRequestGuards: &browserstation.RequestGuards{},
 		RunCommand: func(context.Context, string, []string, []byte) ([]byte, error) {
 			commandsRun++
 			return nil, nil

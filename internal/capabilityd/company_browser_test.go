@@ -20,6 +20,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -154,7 +155,7 @@ func companyBrowserService(t *testing.T) Service {
 	service := Service{
 		Configuration:        Configuration{AgentBrowserPath: agentBrowserPath},
 		DeviceBrowsers:       browsers,
-		browserRequestGuards: &browserRequestGuards{},
+		browserRequestGuards: &browserstation.RequestGuards{},
 		keptRequestBodies:    &keptRequestBodies{},
 		browserHandoffs:      &browserHandoffs{},
 	}

@@ -38,8 +38,8 @@ type WithheldRequest struct {
 }
 
 type HeldRequest struct {
-	Request WithheldRequest
-	Body    string
+	Request WithheldRequest `json:"request"`
+	Body    string          `json:"body"`
 }
 
 type GuardedRequests struct {

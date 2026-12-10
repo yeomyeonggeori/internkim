@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/workqueue"
 )
@@ -87,27 +88,15 @@ func (service Service) InvokeLocalDeviceBrowserTool(ctx context.Context, request
 }
 
 func (service Service) runBrowserToolHere(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	browserRuntime, errorValue := service.deviceBrowserRuntime(ctx, request.Context)
+	call, refusal := service.browserCallOf(request)
+	if refusal != "" {
+		return deviceBrowserFailedResponse(request.ToolName, refusal), nil
+	}
+	answer, errorValue := service.companyStations().Answer(ctx, call.station)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
-	return service.runGuardedBrowserCall(ctx, browserRuntime, request)
-}
-
-func (service Service) deviceBrowserRuntime(ctx context.Context, requestContext capabilities.ToolInvokeContext) (browserruntime.AgentBrowserRuntime, error) {
-	if service.DeviceBrowsers == nil {
-		return browserruntime.AgentBrowserRuntime{}, errors.New("capabilityd runs no device browsers")
-	}
-	browser, errorValue := service.DeviceBrowsers.BrowserFor(ctx, requestContext.RequesterEmail)
-	if errorValue != nil {
-		return browserruntime.AgentBrowserRuntime{}, errorValue
-	}
-	return browserruntime.AgentBrowserRuntime{
-		CommandPath: service.Configuration.WithDefaults().AgentBrowserPath,
-		CDPURL:      browser.DevtoolsURL,
-		SessionName: browser.SessionName,
-		Runner:      service.browserCommandRunner(),
-	}, nil
+	return service.browserResponse(request, call, answer)
 }
 
 func (configuration Configuration) newDeviceBrowsers() *browserruntime.DeviceBrowsers {
@@ -147,7 +136,7 @@ func (runner serviceBrowserCommandRunner) Run(ctx context.Context, commandPath s
 
 func NewBrowserWorker(ctx context.Context, configuration Configuration) Service {
 	configuration = configuration.WithDefaults()
-	service := Service{Configuration: configuration, DeviceBrowsers: configuration.newDeviceBrowsers(), browserRequestGuards: &browserRequestGuards{}, keptRequestBodies: &keptRequestBodies{}, browserHandoffs: &browserHandoffs{}}
+	service := Service{Configuration: configuration, DeviceBrowsers: configuration.newDeviceBrowsers(), browserRequestGuards: &browserstation.RequestGuards{}, keptRequestBodies: &keptRequestBodies{}, browserHandoffs: &browserHandoffs{}}
 	go service.DeviceBrowsers.KeepTidy(ctx)
 	return service
 }

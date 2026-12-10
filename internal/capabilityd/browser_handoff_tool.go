@@ -10,6 +10,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -56,7 +57,7 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
-	guard, errorValue := service.browserRequestGuards.guardFor(ctx, browserRuntime.CDPURL)
+	guard, errorValue := service.browserRequestGuards.GuardFor(ctx, browserRuntime.CDPURL)
 	if errorValue != nil {
 		return deviceBrowserFailedResponse(request.ToolName, "the device browser could not be prepared for the hand-over: "+errorValue.Error()), nil
 	}
@@ -71,7 +72,7 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	return handoffRequiredResponse(request.ToolName, handoff), nil
 }
 
-func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, guard pageRequestGuard, requester string) (openHandoff, string) {
+func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, guard browserstation.Guard, requester string) (openHandoff, string) {
 	shownURL, errorValue := browserRuntime.CurrentURL(ctx)
 	if errorValue != nil {
 		return openHandoff{}, "the device browser could not say which page it shows: " + errorValue.Error()
@@ -93,7 +94,7 @@ func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime
 	}, ""
 }
 
-func (service Service) beginHandoff(handoff openHandoff, guard pageRequestGuard) {
+func (service Service) beginHandoff(handoff openHandoff, guard browserstation.Guard) {
 	dropped := guard.TakeWithheld()
 	if len(dropped.Held) > 0 {
 		log.Printf("tool.browser.handoff_dropped_withheld: requests=%s; the requester drives the page now", withheldRequestTitles(dropped.Held))
@@ -192,7 +193,7 @@ func (service Service) handedBackResult(ctx context.Context, browserRuntime brow
 	if !isKnown || handoff.cookieDigest == "" {
 		return result, nil
 	}
-	guard, errorValue := service.browserRequestGuards.guardFor(ctx, browserRuntime.CDPURL)
+	guard, errorValue := service.browserRequestGuards.GuardFor(ctx, browserRuntime.CDPURL)
 	if errorValue != nil {
 		return result, nil
 	}

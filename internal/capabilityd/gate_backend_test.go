@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 )
 
 // capabilityd reaches everything it does not do itself through one field of its
@@ -131,7 +132,7 @@ func serviceReaching(t *testing.T, reaches map[gateBackend]*standingIn) Service 
 			t.Fatalf("no stand-in knows how to be %s", backend)
 		}
 	}
-	service := Service{Configuration: configuration, DeviceBrowsers: deviceBrowsers, browserRequestGuards: &browserRequestGuards{}}
+	service := Service{Configuration: configuration, DeviceBrowsers: deviceBrowsers, browserRequestGuards: &browserstation.RequestGuards{}}
 	if runsACommand != nil {
 		service.RunCommand = func(_ context.Context, executablePath string, arguments []string, _ []byte) ([]byte, error) {
 			runsACommand.mutex.Lock()
