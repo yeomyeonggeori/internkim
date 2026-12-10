@@ -34,7 +34,7 @@
 			<p class="text-muted-foreground leading-7">{document.introduction}</p>
 		</header>
 		{#each document.sections as section (section.title)}
-			<section id={section.id} class="mt-8 space-y-3">
+			<section id={section.id} class="mt-8 scroll-mt-20 space-y-3">
 				<h2 class="text-xl font-semibold">{section.title}</h2>
 				{#each section.paragraphs as paragraph (paragraph)}
 					<p class="leading-7">{paragraph}</p>
