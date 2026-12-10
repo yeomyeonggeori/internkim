@@ -139,20 +139,16 @@ func TestDirectoryChangedSeatsMemberBeforeBuzzLogin(t *testing.T) {
 		t.Fatalf("the door answered %d: %s", response.Code, response.Body.String())
 	}
 
-	var granted []byte
-	errorValue := os.ErrNotExist
-	deadline := time.Now().Add(2 * time.Second)
-	for errorValue != nil && time.Now().Before(deadline) {
-		granted, errorValue = os.ReadFile(grantsPath)
-		time.Sleep(10 * time.Millisecond)
-	}
-	if errorValue != nil {
-		t.Fatalf("directory change did not grant relay membership: %v", errorValue)
-	}
 	secretHex := service.buzzSecretForEmail(context.Background(), "newcomer@example.com")
 	pubkey, errorValue := buzzPublicKey(secretHex)
 	if errorValue != nil {
 		t.Fatalf("newcomer pubkey: %v", errorValue)
+	}
+	var granted []byte
+	deadline := time.Now().Add(2 * time.Second)
+	for !containsLine(string(granted), pubkey) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		granted, _ = os.ReadFile(grantsPath)
 	}
 	if !containsLine(string(granted), pubkey) {
 		t.Fatalf("directory change must seat a newcomer before first Buzz login, got %s", strings.TrimSpace(string(granted)))
