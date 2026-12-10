@@ -25,15 +25,17 @@ type Program struct {
 	Places            map[Place]PlaceRules `json:"places"`
 	Read              []string             `json:"read"`
 	Act               []string             `json:"act"`
+	ActingOptions     []string             `json:"actingOptions"`
 	RefusedOptions    []string             `json:"refusedOptions"`
 	Observation       Observation          `json:"observation"`
 }
 
 type PlaceRules struct {
-	AppendedArguments []string `json:"appendedArguments"`
-	RefusedOptions    []string `json:"refusedOptions"`
-	RefusedCommands   []string `json:"refusedCommands"`
-	OptionsOnly       []string `json:"optionsOnly"`
+	AppendedArguments        []string `json:"appendedArguments"`
+	RefusedOptions           []string `json:"refusedOptions"`
+	RefusedCommands          []string `json:"refusedCommands"`
+	PictureCommands          []string `json:"pictureCommands"`
+	PictureOptionsWithAValue []string `json:"pictureOptionsWithAValue"`
 }
 
 var placeNames = map[Place]string{
@@ -66,6 +68,14 @@ func (program Program) Acts(command string) bool {
 	return slices.Contains(program.Act, command)
 }
 
+func (program Program) actingOptionIn(arguments []string) string {
+	index := slices.IndexFunc(arguments, func(argument string) bool { return names(program.ActingOptions, argument) })
+	if index < 0 {
+		return ""
+	}
+	return arguments[index]
+}
+
 func (program Program) refusalOn(place Place, programName string, arguments []string) error {
 	rules := program.Places[place]
 	command := arguments[0]
@@ -76,13 +86,30 @@ func (program Program) refusalOn(place Place, programName string, arguments []st
 	if index := slices.IndexFunc(arguments, func(argument string) bool { return names(refused, argument) }); index >= 0 {
 		return fmt.Errorf("%s is never run with %q here", programName, arguments[index])
 	}
-	if !slices.Contains(rules.OptionsOnly, command) {
+	if !slices.Contains(rules.PictureCommands, command) {
 		return nil
 	}
-	if index := slices.IndexFunc(arguments[1:], func(argument string) bool { return !strings.HasPrefix(argument, "-") }); index >= 0 {
-		return fmt.Errorf("%s %s takes only its options on %s, where a word such as %q would name a file it writes; the picture comes back attached", programName, command, placeNames[place], arguments[1+index])
+	if word, isNamed := rules.wordNamingAFile(arguments); isNamed {
+		return fmt.Errorf("%s %s takes only its options on %s, where a word such as %q would name a file it writes; the picture comes back attached", programName, command, placeNames[place], word)
 	}
 	return nil
+}
+
+func (rules PlaceRules) wordNamingAFile(arguments []string) (string, bool) {
+	for index := 1; index < len(arguments); index++ {
+		if slices.Contains(rules.PictureOptionsWithAValue, arguments[index]) {
+			index++
+			continue
+		}
+		if !strings.HasPrefix(arguments[index], "-") {
+			return arguments[index], true
+		}
+	}
+	return "", false
+}
+
+func (call Call) WritesAPicture() bool {
+	return slices.Contains(call.program().Places[call.Place].PictureCommands, call.Arguments[0])
 }
 
 func (program Program) appendedArgumentsOn(place Place) []string {

@@ -267,6 +267,29 @@ func TestAnyOtherAnswerIsAnErrorNamingItsStatus(t *testing.T) {
 	}
 }
 
+func TestAnUnexplainedInterruptionAfterACommandRanStillReportsThatCommand(t *testing.T) {
+	service, relay := serviceWithARelay(t, func(posted postedDesktopWork) (int, string) {
+		if posted.Work.Arguments[0] == "click" {
+			return http.StatusConflict, `{"error":"this computer stands by for the company and does not serve it"}`
+		}
+		return answeredByTheDesktop(commandline.Answer{Output: snapshotEnvelope})(posted)
+	})
+
+	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["snapshot","-i"],["click","@s8f3k2p9:e1"],["press","cmd+s"]]}`))
+
+	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
+		t.Fatalf("answered %+v, %v", response, errorValue)
+	}
+	for _, said := range []string{"[1 of 3]", snapshotEnvelope, "stopped at command 2 of 3, so the 1 after it did not run", "Then the call could not go on:", "answered 409"} {
+		if !strings.Contains(response.Content, said) {
+			t.Fatalf("the answer does not say %q: %s", said, response.Content)
+		}
+	}
+	if len(relay.posted) != 2 {
+		t.Fatalf("the relay was asked %d times", len(relay.posted))
+	}
+}
+
 func TestAScreenshotComesBackAsAnAttachmentAndTheEnvelopeWithoutThePicture(t *testing.T) {
 	picture := base64.StdEncoding.EncodeToString([]byte("a png the desktop took"))
 	screenshot := `{"version":"2.6","ok":true,"command":"screenshot","data":{"data":"` + picture + `","format":"png","height":2,"width":3}}`

@@ -17,5 +17,5 @@ Both tools take `commands`: agent-browser command lines, one word per entry, run
 4. A call stops at the first command that fails and says so. Read the page again and go on from there.
 5. `browser_read` `[["screenshot"]]` when the user asks to see the page; the picture comes back attached.
 
-Wait with `["wait", "1500"]`, `["wait", "--load", "networkidle"]` or `["wait", "--fn", "document.querySelector('#done')"]`.
+Wait with `["wait", "1500"]` or `["wait", "--load", "networkidle"]` in either tool. A wait on a JavaScript condition, `["wait", "--fn", "document.querySelector('#done')"]`, runs page JavaScript, so it goes through `browser_act`.
 Never invent refs, selectors, URLs, or file paths, and report only what a page showed. If an operation returns an attachment, let the final reply include the attachment instead of exposing a device path.

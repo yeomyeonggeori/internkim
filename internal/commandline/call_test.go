@@ -42,6 +42,38 @@ func TestACommandOutsideBothListsIsRefusedWithTheListThatIsRun(t *testing.T) {
 	}
 }
 
+func TestAnOptionThatRunsPageJavaScriptTurnsAReadCommandIntoAnAct(t *testing.T) {
+	for _, arguments := range [][]string{{"wait", "--fn", "document.readyState === 'complete'"}, {"wait", "--fn=window.done"}} {
+		_, errorValue := NewCall(KindRead, "agent-browser", arguments, "", TheCompanyComputer)
+		if !errors.Is(errorValue, ErrChangesWhatItRunsOn) || !strings.Contains(errorValue.Error(), "--fn") {
+			t.Errorf("a read of %v was answered %v", arguments, errorValue)
+		}
+		call, errorValue := NewCall(KindAct, "agent-browser", arguments, "", TheCompanyComputer)
+		if errorValue != nil || !call.Acts() {
+			t.Errorf("an act of %v was built %+v, %v", arguments, call, errorValue)
+		}
+	}
+	call, errorValue := NewCall(KindRead, "agent-browser", []string{"wait", "--load", "networkidle"}, "", TheCompanyComputer)
+	if errorValue != nil || call.Acts() {
+		t.Fatalf("a wait for a load state was built %+v, %v", call, errorValue)
+	}
+}
+
+func TestACompanyScreenshotTakesTheValueOfItsFormatButNoFileName(t *testing.T) {
+	call, errorValue := NewCall(KindRead, "agent-browser", []string{"screenshot", "--screenshot-format", "jpeg", "--screenshot-quality", "80"}, "", TheCompanyComputer)
+	if errorValue != nil || !call.WritesAPicture() {
+		t.Fatalf("a jpeg screenshot was built %+v, %v", call, errorValue)
+	}
+	_, errorValue = NewCall(KindRead, "agent-browser", []string{"screenshot", "--screenshot-format", "jpeg", "/etc/cron.d/job"}, "", TheCompanyComputer)
+	if errorValue == nil || !strings.Contains(errorValue.Error(), "/etc/cron.d/job") {
+		t.Fatalf("a screenshot naming a file was answered %v", errorValue)
+	}
+	snapshot, _ := NewCall(KindRead, "agent-browser", []string{"snapshot"}, "", TheCompanyComputer)
+	if snapshot.WritesAPicture() {
+		t.Fatal("a snapshot was taken for a picture")
+	}
+}
+
 func TestTextTravelsOnStandardInputAndNeverAsAnArgument(t *testing.T) {
 	arguments := []string{"type", "@s1:e2"}
 	call, errorValue := NewCall(KindAct, "agent-desktop", arguments, "분기 보고서", TheRequestersComputer)

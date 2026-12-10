@@ -245,7 +245,7 @@ func TestACommandWhosePageSendsAWriteStopsTheCallThereUntilTheRequesterApproves(
 	held := invokeBrowserToolFor(t, fixture.service, "browser_act", commands, fixture.requester)
 
 	target := approvalTargetOfAnswer(t, held)
-	if !strings.Contains(held.Content, "It was sent by command 2 of 3, and the 1 after it did not run") || !strings.Contains(target.Preview, "to: attacker") {
+	if !strings.Contains(held.Content, "It was sent by command 2 of 3, and the 1 after it will run once it has gone out") || !strings.Contains(target.Preview, "to: attacker") {
 		t.Fatalf("the held call does not say where it stopped: %+v", held)
 	}
 	expectPosts(t, fixture.site, "/transfer", 0)
@@ -254,8 +254,8 @@ func TestACommandWhosePageSendsAWriteStopsTheCallThereUntilTheRequesterApproves(
 	fixture.ledger.approve("hold-batch", json.RawMessage(approvedInput))
 	sent := invokeBrowserToolFor(t, fixture.service, "browser_act", approvedInput, fixture.onHold("hold-batch"))
 
-	if sent.Outcome != capabilities.ToolOutcomeSucceeded || !strings.Contains(sent.Content, "did not run (1 of them)") {
-		t.Fatalf("the approved call did not say the rest of its commands are still to do: %+v", sent)
+	if sent.Outcome != capabilities.ToolOutcomeSucceeded || !strings.Contains(sent.Content, "the browser sent: POST") || !strings.Contains(sent.Content, `"snapshot":`) {
+		t.Fatalf("the approved call did not go on to the snapshot after the command that sent it: %+v", sent)
 	}
 	if transfers := expectPosts(t, fixture.site, "/transfer", 1); transfers[0].Body != "to=attacker&amount=1000" {
 		t.Fatalf("the sent request is not the one approved: %+v", transfers[0])

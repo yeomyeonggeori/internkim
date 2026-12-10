@@ -2,7 +2,9 @@ package capabilityd
 
 import (
 	"context"
+	"net/http"
 	"os"
+	"strings"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
@@ -33,7 +35,7 @@ func (browser *companyBrowser) run(ctx context.Context, call commandline.Call) (
 
 func stepWithTheSavedPicture(step commandStep) commandStep {
 	savedPath := step.envelope().Data.Path
-	if savedPath == "" || step.call.Acts() || !step.envelope().Succeeded() {
+	if !step.call.WritesAPicture() || savedPath == "" || !step.envelope().Succeeded() {
 		return step
 	}
 	picture, errorValue := os.ReadFile(savedPath)
@@ -41,7 +43,11 @@ func stepWithTheSavedPicture(step commandStep) commandStep {
 		return step
 	}
 	_ = os.Remove(savedPath)
-	step.picture = picture
+	pictureType := http.DetectContentType(picture)
+	if !strings.HasPrefix(pictureType, "image/") {
+		return step
+	}
+	step.picture, step.pictureType = picture, pictureType
 	return step
 }
 
@@ -50,10 +56,6 @@ func (*companyBrowser) scopeOf(string) commandline.Scope {
 }
 
 func (*companyBrowser) remember(string, commandline.Scope) {}
-
-func (browser *companyBrowser) holdsAfter(ctx context.Context, _ commandStep) bool {
-	return browser.holdsAnything(ctx)
-}
 
 func (browser *companyBrowser) holdsAnything(ctx context.Context) bool {
 	browser.guard.Settle(ctx)

@@ -31,14 +31,15 @@ type commandPlace interface {
 	run(ctx context.Context, call commandline.Call) (commandStep, error)
 	scopeOf(snapshotID string) commandline.Scope
 	remember(snapshotID string, scope commandline.Scope)
-	holdsAfter(ctx context.Context, step commandStep) bool
+	holdsAnything(ctx context.Context) bool
 }
 
 type commandStep struct {
-	call    commandline.Call
-	answer  commandline.Answer
-	note    string
-	picture []byte
+	call        commandline.Call
+	answer      commandline.Answer
+	note        string
+	picture     []byte
+	pictureType string
 }
 
 type commandRun struct {
@@ -74,7 +75,7 @@ func runCommandLines(ctx context.Context, place commandPlace, calls []commandlin
 			break
 		}
 		rememberWhatItShowed(place, step)
-		if call.Acts() && place.holdsAfter(ctx, step) {
+		if call.Acts() && place.holdsAnything(ctx) {
 			run.isHeld = true
 			return run
 		}
@@ -227,12 +228,29 @@ func (run commandRun) headingOf(index int, step commandStep) string {
 	return fmt.Sprintf("[%d of %d] %s\n", index+1, run.planned, line)
 }
 
+func (run commandRun) report(interruption string) string {
+	if interruption == "" {
+		return run.output()
+	}
+	if len(run.steps) == 0 {
+		return interruption
+	}
+	return run.output() + "\n\nThen the call could not go on: " + interruption
+}
+
 func (run commandRun) stoppedNote() string {
-	unrun := run.planned - len(run.steps)
-	if unrun == 0 || run.isHeld {
+	if run.unrunCount() == 0 || run.isHeld {
 		return ""
 	}
-	return fmt.Sprintf("The call stopped at command %d of %d, so the %d after it did not run.", len(run.steps), run.planned, unrun)
+	stoppedAt := len(run.steps)
+	if run.interruption != nil {
+		stoppedAt++
+	}
+	return fmt.Sprintf("The call stopped at command %d of %d, so the %d after it did not run.", stoppedAt, run.planned, run.planned-stoppedAt)
+}
+
+func (run commandRun) unrunCount() int {
+	return run.planned - len(run.steps)
 }
 
 func (run commandRun) attachments(provider string, capturedAt time.Time) []workspaceImageAttachment {
@@ -242,8 +260,8 @@ func (run commandRun) attachments(provider string, capturedAt time.Time) []works
 			continue
 		}
 		attachments = append(attachments, workspaceImageAttachment{
-			Filename:      fmt.Sprintf("%s-%s-%d.png", provider, capturedAt.UTC().Format("20060102T150405Z"), len(attachments)+1),
-			ContentType:   "image/png",
+			Filename:      fmt.Sprintf("%s-%s-%d.%s", provider, capturedAt.UTC().Format("20060102T150405Z"), len(attachments)+1, strings.TrimPrefix(step.pictureType, "image/")),
+			ContentType:   step.pictureType,
 			SizeBytes:     int64(len(step.picture)),
 			ContentBase64: base64.StdEncoding.EncodeToString(step.picture),
 		})
@@ -251,11 +269,17 @@ func (run commandRun) attachments(provider string, capturedAt time.Time) []works
 	return attachments
 }
 
-func commandLinesResponse(toolName string, provider string, run commandRun, interruptionMessage string) (capabilities.ToolInvokeResponse, error) {
-	output := run.output()
-	if interruptionMessage != "" {
-		return commandFailedResponse(toolName, provider, strings.TrimSpace(output+"\n\nThen the call could not go on: "+interruptionMessage)), nil
+type interruptionExplainer func(error) (message string, isExplained bool)
+
+func interruptionAsItSays(errorValue error) (string, bool) {
+	return errorValue.Error(), true
+}
+
+func commandLinesResponse(toolName string, provider string, run commandRun, explain interruptionExplainer) (capabilities.ToolInvokeResponse, error) {
+	if run.interruption != nil {
+		return interruptedResponse(toolName, provider, run, explain)
 	}
+	output := run.output()
 	if run.failure != "" {
 		return commandFailedResponse(toolName, provider, output), nil
 	}
@@ -268,6 +292,14 @@ func commandLinesResponse(toolName string, provider string, run commandRun, inte
 		SelectedBackend: capabilities.LLMBackendDevice,
 		Content:         output,
 	})
+}
+
+func interruptedResponse(toolName string, provider string, run commandRun, explain interruptionExplainer) (capabilities.ToolInvokeResponse, error) {
+	message, isExplained := explain(run.interruption)
+	if !isExplained && len(run.steps) == 0 {
+		return capabilities.ToolInvokeResponse{}, run.interruption
+	}
+	return commandFailedResponse(toolName, provider, run.report(message)), nil
 }
 
 func commandFailedResponse(toolName string, provider string, message string) capabilities.ToolInvokeResponse {
