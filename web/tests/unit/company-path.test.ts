@@ -8,8 +8,10 @@ import {
 	companySlugOf,
 	formerKimMiniPath,
 	kimMiniPath,
+	privacyPolicyPath,
 	reservedFirstSegments,
 	routePathOf,
+	termsOfServicePath,
 	wantsCompanyPrefix
 } from '../../src/lib/company-path';
 
@@ -34,16 +36,19 @@ describe('the company slug in the path', () => {
 });
 
 describe('routing a company path to the route that serves it', () => {
-	test('serves the public privacy policy without a company or login', () => {
-		for (const path of ['/share/privacy-policy', '/share/privacy-policy/']) {
-			expect(companySlugOf(path)).toBe('');
-			expect(routePathOf(path)).toBe(path);
-			expect(isOpenToAnyone(path)).toBe(true);
-			expect(wantsCompanyPrefix(path)).toBe(false);
+	test('serves the privacy policy and the terms of service without a company or login', () => {
+		expect(privacyPolicyPath).toBe('/privacy');
+		expect(termsOfServicePath).toBe('/terms');
+		for (const page of [privacyPolicyPath, termsOfServicePath]) {
+			for (const path of [page, `${page}/`]) {
+				expect(companySlugOf(path)).toBe('');
+				expect(routePathOf(path)).toBe(path);
+				expect(isOpenToAnyone(path)).toBe(true);
+				expect(wantsCompanyPrefix(path)).toBe(false);
+			}
 		}
-		expect(isUsableCompanyAddress('privacy')).toBe(false);
-		expect(companySlugOf('/privacy')).toBe('');
 		expect(isOpenToAnyone('/privacy-export')).toBe(false);
+		expect(isOpenToAnyone('/termsheet')).toBe(false);
 	});
 
 	test('serves the public Kim mini page without a company or login', () => {
@@ -110,6 +115,11 @@ describe('an address a company may take', () => {
 		expect(isUsableCompanyAddress('samplecompany')).toBe(true);
 		expect(isUsableCompanyAddress('settings')).toBe(false);
 		expect(isUsableCompanyAddress('start')).toBe(false);
+	});
+
+	test('is never the privacy policy or the terms of service', () => {
+		expect(isUsableCompanyAddress('privacy')).toBe(false);
+		expect(isUsableCompanyAddress('terms')).toBe(false);
 	});
 
 	test('keeps to the shape the record allows', () => {
