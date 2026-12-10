@@ -243,7 +243,7 @@ func prepareSkill(place blueclaw.BundledSkillsPlace, skill bundledSkill, environ
 	fmt.Fprintf(progress, "Preparing the %s skill…\n", skill.Name)
 	arguments := append(append(append([]string{}, environment...), setup.Program), setup.Arguments...)
 	answer := bytes.Buffer{}
-	runError := runner.Stream("env", arguments, Streams{Output: &answer, Errors: progress})
+	runError := runner.Stream(blueclaw.EnvProgramName, arguments, Streams{Output: &answer, Errors: progress})
 	envelope, parseError := parseSkillEnvelope(answer.Bytes())
 	if runError == nil {
 		fmt.Fprintln(progress, summaryOf(envelope, parseError, answer.String()))

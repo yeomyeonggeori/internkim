@@ -51,6 +51,8 @@ type companyHostPlatform interface {
 	// WhereItKeepsTheProgram is the path of one of a dependency's programs on
 	// this machine. Empty means look for it on PATH.
 	WhereItKeepsTheProgram(dependency blueclaw.HostDependency, programName string) string
+	// ProgramsItRuns are the dependency's programs this machine starts by name.
+	ProgramsItRuns(dependency blueclaw.HostDependency) []string
 	// HowToInstallTheseByHand is the closing lines of the preflight refusal: the
 	// one command this machine installs software with, or nothing when this
 	// repository does not know it.

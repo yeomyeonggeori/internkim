@@ -70,7 +70,7 @@ func whatIsMissingOf(platform companyHostPlatform, machine Machine, dependency b
 	if len(dependency.OneOfThesePrograms) > 0 && !carriesAnyOf(platform, machine, dependency) {
 		missing = append(missing, describe(strings.Join(whereEachProgramIs(platform, dependency, dependency.OneOfThesePrograms), " or ")))
 	}
-	for _, program := range dependency.ProgramsTheHostRuns {
+	for _, program := range platform.ProgramsItRuns(dependency) {
 		if dependency.ArrivesAsPayload && !carriesWhatThePackageShips(platform, machine, program) {
 			missing = append(missing, describe(program))
 		}

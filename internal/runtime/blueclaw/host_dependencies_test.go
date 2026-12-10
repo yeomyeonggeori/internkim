@@ -48,10 +48,7 @@ func TestNoManagerIsAskedForPgvector(t *testing.T) {
 func TestEveryHostDependencyIsDeclaredOnceAndNeededBySomething(t *testing.T) {
 	seen := map[string]bool{}
 	for _, dependency := range blueclaw.HostDependencies() {
-		name := dependency.DebianPackage
-		if name == "" {
-			name = strings.Join(dependency.ProgramsTheHostRuns, " ")
-		}
+		name := dependency.DebianPackage + " " + strings.Join(append(append([]string{}, dependency.ProgramsTheHostRuns...), dependency.ProgramsOnlyALinuxHostRuns...), " ")
 		if seen[name] {
 			t.Errorf("%s is declared twice, which is the thing this declaration exists to stop", name)
 		}
