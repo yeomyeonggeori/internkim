@@ -113,6 +113,38 @@ def groups_selected_for(changed, **choices):
     return {group.name: group.commands for group in groups}, output.getvalue()
 
 
+HELD_ELSEWHERE = "the local plane is held by 4242 in elsewhere for 0h27m, running the box rig"
+
+
+def a_local_plane_held_elsewhere(directory):
+    plane = directory / "with-local-plane"
+    plane.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--if-free" ]; then\n'
+        f'  echo "{HELD_ELSEWHERE}" >&"$LOCAL_PLANE_WAIT_NOTICES"\n'
+        "  exit 75\n"
+        "fi\n"
+        'exec "$@"\n'
+    )
+    plane.chmod(0o755)
+    return plane
+
+
+def run_main_against_a_plane_held_elsewhere(module, options):
+    with tempfile.TemporaryDirectory() as directory, patch.object(module, "waiting_for_the_plane", False):
+        root = Path(directory)
+        plane = a_local_plane_held_elsewhere(root)
+        output = io.StringIO()
+        with patch.object(module, "WITH_LOCAL_PLANE", str(plane)), patch.object(module, "VERIFICATION_ARTIFACTS", root / "logs"):
+            groups = [
+                module.Group("light", [], [[sys.executable, "-c", "pass"]]),
+                module.Group("plane", [], [module.holding_the_local_plane([sys.executable, "-c", "pass"])]),
+            ]
+            with patch.object(module, "GROUPS", groups), patch.object(sys, "argv", ["verify", "--only", "light,plane", *options]), redirect_stdout(output):
+                exit_status = module.main()
+    return output.getvalue(), exit_status
+
+
 class VerificationPlanTests(unittest.TestCase):
     def test_a_web_change_runs_no_ui_until_its_areas_are_named(self):
         selected, printed = groups_selected_for(["web/src/routes/crm/text.ts"])
@@ -458,7 +490,7 @@ class VerificationPlanTests(unittest.TestCase):
                 "exec \"$@\"\n"
             )
             plane.chmod(0o755)
-            with patch.object(module, "WITH_LOCAL_PLANE", str(plane)):
+            with patch.object(module, "WITH_LOCAL_PLANE", str(plane)), patch.object(module, "waiting_for_the_plane", True):
                 group = module.Group("heavy", [], [module.holding_the_local_plane([sys.executable, "-c", "pass"])], fills_the_machine=True)
                 with redirect_stdout(io.StringIO()):
                     self.assertTrue(module.run_group(group)[1])
@@ -526,13 +558,42 @@ class VerificationPlanTests(unittest.TestCase):
             plane.write_text('#!/bin/sh\necho "waiting for the local plane held by 4242 in elsewhere" >&"$LOCAL_PLANE_WAIT_NOTICES"\nexec "$@"\n')
             plane.chmod(0o755)
             output = io.StringIO()
-            with patch.object(module, "WITH_LOCAL_PLANE", str(plane)), redirect_stdout(output):
+            with patch.object(module, "WITH_LOCAL_PLANE", str(plane)), patch.object(module, "waiting_for_the_plane", True), redirect_stdout(output):
                 group = module.Group("plane", [], [module.holding_the_local_plane([sys.executable, "-c", "pass"])])
                 self.assertTrue(module.run_group(group)[1])
                 deadline = time.monotonic() + 10
                 while "wait plane:" not in output.getvalue() and time.monotonic() < deadline:
                     time.sleep(0.02)
         self.assertIn("wait plane: waiting for the local plane held by 4242 in elsewhere", output.getvalue())
+
+    def test_a_group_on_a_plane_another_checkout_holds_is_not_run_rather_than_waited_for(self):
+        module = verification_module()
+        with tempfile.TemporaryDirectory() as directory, patch.object(module, "waiting_for_the_plane", False):
+            root = Path(directory)
+            module.verification_run_directory = root / "logs"
+            ran = root / "ran"
+            plane = a_local_plane_held_elsewhere(root)
+            output = io.StringIO()
+            with patch.object(module, "WITH_LOCAL_PLANE", str(plane)), redirect_stdout(output):
+                group = module.Group("plane", [], [module.holding_the_local_plane(["touch", str(ran)])])
+                result = module.run_lane([group])[0]
+        self.assertIsNone(result[1])
+        self.assertFalse(ran.exists())
+        self.assertIn(f"plane not run: {HELD_ELSEWHERE}", output.getvalue())
+
+    def test_a_run_that_found_the_plane_held_passes_and_names_what_it_did_not_run(self):
+        module = verification_module()
+        output, exit_status = run_main_against_a_plane_held_elsewhere(module, [])
+        self.assertEqual(exit_status, 0)
+        self.assertIn("plane not run: ", output)
+        self.assertEqual(output.strip().splitlines()[-1], "1 of 2 groups passed; not run, so nothing here checked them: plane; --wait-for-plane waits for the local plane to run them")
+
+    def test_wait_for_plane_waits_for_the_plane_instead_of_leaving_its_groups_out(self):
+        module = verification_module()
+        output, exit_status = run_main_against_a_plane_held_elsewhere(module, ["--wait-for-plane"])
+        self.assertEqual(exit_status, 0)
+        self.assertNotIn("not run", output)
+        self.assertEqual(output.strip().splitlines()[-1], "2 of 2 groups passed")
 
     def test_a_group_reports_its_verdict_when_it_finishes_rather_than_when_its_lane_does(self):
         module = verification_module()

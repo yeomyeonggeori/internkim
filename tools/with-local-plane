@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+heldElsewhereStatus=75
+
 if [ "$#" -eq 0 ]; then
-  echo "usage: $0 <command> [arguments...]" >&2
+  echo "usage: $0 [--if-free] <command> [arguments...]" >&2
   echo "Runs the command while holding this machine's one local Supabase stack." >&2
+  echo "With --if-free it does not wait: while another process holds the stack it names the holder and exits $heldElsewhereStatus." >&2
   exit 2
 fi
 
@@ -146,6 +149,16 @@ if [ "$1" = "--within" ]; then
   exec python3 -c "$runWithinProgram" "$2" 2 0 "${@:3}"
 fi
 
+takesThePlaneOnlyIfFree=0
+if [ "$1" = "--if-free" ]; then
+  takesThePlaneOnlyIfFree=1
+  shift
+  if [ "$#" -eq 0 ]; then
+    echo "usage: $0 --if-free <command> [arguments...]" >&2
+    exit 2
+  fi
+fi
+
 if [ -n "${LOCAL_PLANE_LOCK_HOLDER:-}" ]; then
   stopTellingTheWaitingConsole
   exec "$@"
@@ -258,14 +271,28 @@ describeDuration() {
   printf '%dh%02dm' "$(($1 / 3600))" "$(($1 % 3600 / 60))"
 }
 
-announceWait() {
-  local heldSeconds="" notice
+describeTheHolder() {
+  local heldSeconds=""
   readLockMetadata "$lockPath" 2>/dev/null || true
   heldSeconds="$(secondsHeldFrom "$lockHolderClaimedAt")"
-  notice="waiting for the local plane held by ${lockHolderPID:-another process} in ${lockHolderWorktree:-another worktree}"
+  printf 'held by %s in %s' "${lockHolderPID:-another process}" "${lockHolderWorktree:-another worktree}"
   if [ -n "$heldSeconds" ]; then
-    notice="$notice for $(describeDuration "$heldSeconds"), running $lockHolderCommand"
+    printf ' for %s, running %s' "$(describeDuration "$heldSeconds")" "$lockHolderCommand"
   fi
+}
+
+refuseBecauseHeldElsewhere() {
+  local notice
+  notice="the local plane is $(describeTheHolder)"
+  printf '%s\n' "$notice" >&2
+  tellTheWaitingConsole "$notice"
+  exit "$heldElsewhereStatus"
+}
+
+announceWait() {
+  local notice
+  notice="waiting for the local plane $(describeTheHolder)"
+  readLockMetadata "$lockPath" 2>/dev/null || true
   printf '%s\n' "$notice" >&2
   if [ "$lockHolderPID" != "$lastAnnouncedHolderPID" ]; then
     tellTheWaitingConsole "$notice"
@@ -343,6 +370,9 @@ acquireLock() {
   lastAnnouncedHolderPID="none announced"
   takeTicket
   while ! claimWhenFirstInLine; do
+    if [ "$takesThePlaneOnlyIfFree" -eq 1 ]; then
+      refuseBecauseHeldElsewhere
+    fi
     refuseToWaitOnAnOpenEndedHold
     if [ "$((waitedChecks % 60))" -eq 0 ]; then
       announceWait

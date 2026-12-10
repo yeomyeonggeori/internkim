@@ -4,19 +4,29 @@
 This is the whole check, and this machine is where it runs; AGENTS.md says why
 no GitHub Actions workflow runs it for you.
 
-Groups run at once and report each completed group immediately. Groups that
-name the same lane share something a second process would corrupt, so they run
-one after another, in the order they are declared here; a lane runs every group
-in it even after one fails, because the ones after it have their own verdict to
-give.
+Groups run at once, and each prints its verdict the moment it ends, while the
+rest of its lane is still running. Groups that name the same lane share
+something a second process would corrupt, so they run one after another, in the
+order they are declared here, the ones on the local plane last; a lane runs
+every group in it even after one fails, because the ones after it have their own
+verdict to give.
 
-A group that fills the machine (a Go test run, the web suite, end-to-end
-browsers) runs each command in one of a few slots every verify run on this
-machine shares, so five worktrees verifying at once queue instead of starving
-each other's tests. A command that needs the local plane takes the plane first
-and a slot second, so a run waiting for the plane never keeps a slot from a run
-that could use it; the price is that the plane sits idle while its holder waits
-for a slot, and anyone running with-local-plane by hand queues behind that.
+A group that needs the local plane runs only if the plane is free when its turn
+comes. While another checkout holds it, the group is not run: the run names the
+holder, counts the group as neither passed nor failed, names it again on its
+last line, and exits 0 when everything that ran passed. --wait-for-plane waits
+for the plane instead, printing each holder it waits behind and when it takes
+the plane.
+
+A group that fills the machine (a Go test run, end-to-end browsers) runs each
+command that computes in one of a few slots every verify run on this machine
+shares, so five worktrees verifying at once queue instead of starving each
+other's tests. An install holds no slot, and neither does a group that keeps
+about one core busy, as the type check, the web suites and the build do. A
+command that needs the local plane takes the plane first and a slot second, so
+a run holding the plane waits for a slot rather than the other way round; the
+price is that the plane sits idle while its holder waits for a slot. A group
+waiting for a slot prints who holds every slot.
 
 A group that passed is not run again while everything it is selected by reads
 the same: the same files under its patterns, the same submodule commits, the
@@ -175,6 +185,9 @@ MACHINE_SLOT_DIRECTORY = Path("/tmp")
 MACHINE_SLOTS = max(1, (os.cpu_count() or 1) // 6)
 HOLD_A_MACHINE_SLOT = "--hold-a-machine-slot"
 LOCAL_PLANE_WAIT_NOTICES = "LOCAL_PLANE_WAIT_NOTICES"
+TAKE_THE_PLANE_ONLY_IF_FREE = "--if-free"
+LOCAL_PLANE_HELD_ELSEWHERE = 75
+waiting_for_the_plane = False
 NEEDS_THE_LOCAL_PLANE = "--needs-the-local-plane"
 PASSED_GROUP_DIRECTORY = Path.home() / ".cache" / "internkim-verify" / "passed"
 reusing_passes = False
@@ -948,49 +961,86 @@ def bun_install_lock_for(directory):
         return bun_install_locks.setdefault(directory, threading.Lock())
 
 
-def forward_local_plane_waits(group_name, reading):
-    with os.fdopen(reading) as notices:
-        for notice in notices:
-            print(f"wait {group_name}: {notice.rstrip()}", flush=True)
+class NotRun:
+    def __init__(self, reason):
+        self.reason = reason
+
+
+class LocalPlaneNotices:
+    def __init__(self, group_name):
+        self.group_name = group_name
+        self.received = []
+        reading, self.descriptor = os.pipe()
+        self.reader = threading.Thread(target=self.forward, args=(reading,), daemon=True)
+        self.reader.start()
+
+    def forward(self, reading):
+        with os.fdopen(reading) as notices:
+            for notice in notices:
+                self.received.append(notice.rstrip())
+                if waiting_for_the_plane:
+                    print(f"wait {self.group_name}: {notice.rstrip()}", flush=True)
+
+    def descriptors(self):
+        return (self.descriptor,)
+
+    def environment(self):
+        return os.environ | {LOCAL_PLANE_WAIT_NOTICES: str(self.descriptor)}
+
+    def close(self):
+        os.close(self.descriptor)
+        self.reader.join(timeout=5)
+
+
+class NoLocalPlaneNotices:
+    received = []
+
+    def descriptors(self):
+        return ()
+
+    def environment(self):
+        return None
+
+    def close(self):
+        pass
 
 
 @contextlib.contextmanager
-def local_plane_waits_on_the_console(group_name, command_line):
-    if command_line[0] != WITH_LOCAL_PLANE:
-        yield ()
-        return
-    reading, writing = os.pipe()
-    threading.Thread(target=forward_local_plane_waits, args=(group_name, reading), daemon=True).start()
+def local_plane_notices(group_name, command_line):
+    notices = LocalPlaneNotices(group_name) if command_line[0] == WITH_LOCAL_PLANE else NoLocalPlaneNotices()
     try:
-        yield (writing,)
+        yield notices
     finally:
-        os.close(writing)
+        notices.close()
 
 
-def environment_with_wait_notices(notices):
-    if not notices:
-        return None
-    return os.environ | {LOCAL_PLANE_WAIT_NOTICES: str(notices[0])}
+def taking_the_plane_only_if_free(command_line):
+    if waiting_for_the_plane or command_line[0] != WITH_LOCAL_PLANE:
+        return command_line
+    return [WITH_LOCAL_PLANE, TAKE_THE_PLANE_ONLY_IF_FREE, *command_line[1:]]
 
 
 def run_one_command(group, command, attempted, log_path):
-    command_line = group.command_to_run(command)
+    command_line = taking_the_plane_only_if_free(group.command_to_run(command))
     console = (console_descriptor(),) if group.fills_the_machine_with(command) else ()
-    with log_path.open("w") as log, local_plane_waits_on_the_console(group.name, command_line) as notices:
+    with log_path.open("w") as log, local_plane_notices(group.name, command_line) as notices:
         log.write(f"$ {attempted}\n")
         log.flush()
-        return subprocess.run(command_line, cwd=REPOSITORY_ROOT / group.working_directory, stdout=log, stderr=subprocess.STDOUT, pass_fds=(*console, *notices), env=environment_with_wait_notices(notices))
+        finished = subprocess.run(command_line, cwd=REPOSITORY_ROOT / group.working_directory, stdout=log, stderr=subprocess.STDOUT, pass_fds=(*console, *notices.descriptors()), env=notices.environment())
+    return finished, notices.received
 
 
 def failure_of_command(group, command_index, command, log_path):
     attempted = shlex.join(command)
     print(f"run  {group.name} {command_index}/{len(group.commands)} · {log_path}", flush=True)
     try:
-        finished = run_one_command(group, command, attempted, log_path)
+        finished, notices = run_one_command(group, command, attempted, log_path)
     except OSError as error:
         log_path.write_text(f"$ {attempted}\n{error}\n")
         print(f"FAIL {group.name} command {command_index}", flush=True)
         return f"$ {attempted}\n{error}"
+    if finished.returncode == LOCAL_PLANE_HELD_ELSEWHERE and notices:
+        return NotRun(notices[-1])
     if finished.returncode != 0:
         print(f"FAIL {group.name} command {command_index}", flush=True)
         return f"$ {attempted}\nexit {finished.returncode}; full output: {log_path}"
@@ -1019,16 +1069,21 @@ def run_group_commands(group):
         log_path = group_log_directory / f"{command_index}.log"
         install_directory = frozen_bun_install_directory(group, command)
         if install_directory is None:
-            failure = failure_of_command(group, command_index, command, log_path)
+            outcome = failure_of_command(group, command_index, command, log_path)
         else:
-            failure = failure_of_bun_install(group, command_index, command, log_path, install_directory)
-        if failure:
-            return group.name, False, time.monotonic() - started, failure
+            outcome = failure_of_bun_install(group, command_index, command, log_path, install_directory)
+        if isinstance(outcome, NotRun):
+            return group.name, None, time.monotonic() - started, outcome.reason
+        if outcome:
+            return group.name, False, time.monotonic() - started, outcome
     return group.name, True, time.monotonic() - started, ""
 
 
 def reported(result):
-    name, passed, seconds, _ = result
+    name, passed, seconds, output = result
+    if passed is None:
+        print(f"{name} not run: {output}", flush=True)
+        return result
     took = "unchanged since it passed" if seconds is None else f"{seconds:.0f}s"
     print(f"{'ok  ' if passed else 'FAIL'} {name} ({took})", flush=True)
     return result
@@ -1094,7 +1149,7 @@ def print_plan(groups):
 
 
 def main():
-    global verification_run_directory, reusing_passes
+    global verification_run_directory, reusing_passes, waiting_for_the_plane
     if sys.argv[1:2] == [HOLD_A_MACHINE_SLOT]:
         slot_directory, slot_count, console, group_name, separator, *command = sys.argv[2:]
         if separator != "--":
@@ -1107,7 +1162,9 @@ def main():
     parser.add_argument("--ui", help="comma-separated UI areas to run, chosen by reading the diff")
     parser.add_argument("--plan", action="store_true", help="show selected groups and commands without running them")
     parser.add_argument("--skip", help="comma-separated group names to leave out; they are reported as not run")
+    parser.add_argument("--wait-for-plane", action="store_true", help="wait while another checkout holds the local plane, instead of naming the groups that need it as not run")
     arguments = parser.parse_args()
+    waiting_for_the_plane = arguments.wait_for_plane
     groups, skipped = without_skipped(groups_to_run(arguments), arguments.skip)
     for name in skipped:
         print(f"skip {name}: left out with --skip, so nothing checked it", flush=True)
@@ -1127,12 +1184,24 @@ def main():
     lanes = lanes_of(groups)
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(lanes)) as pool:
         results = [result for lane_results in pool.map(run_lane, lanes) for result in lane_results]
-    failed = [(name, output) for name, passed, _, output in results if not passed]
+    failed = [(name, output) for name, passed, _, output in results if passed is False]
 
     for name, output in failed:
         print(f"\n=== {name} ===\n{output}")
-    print(f"\n{len(results) - len(failed)} of {len(results)} groups passed" + (f"; failed: {', '.join(name for name, _ in failed)}" if failed else ""))
+    print(f"\n{summary_of(results)}")
     return 1 if failed else 0
+
+
+def summary_of(results):
+    passed = [name for name, verdict, _, _ in results if verdict]
+    failed = [name for name, verdict, _, _ in results if verdict is False]
+    not_run = [name for name, verdict, _, _ in results if verdict is None]
+    parts = [f"{len(passed)} of {len(results)} groups passed"]
+    if failed:
+        parts.append(f"failed: {', '.join(failed)}")
+    if not_run:
+        parts.append(f"not run, so nothing here checked them: {', '.join(not_run)}; --wait-for-plane waits for the local plane to run them")
+    return "; ".join(parts)
 
 
 if __name__ == "__main__":

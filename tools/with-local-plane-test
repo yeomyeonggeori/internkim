@@ -180,6 +180,39 @@ if [ ! -e "$runDirectory/ran-without-the-waiting-console" ]; then
   fail "a command that took the plane inherited the console its waits were told to"
 fi
 
+resetFakes stack
+rm -f "$runDirectory/first-holding"
+"$withLocalPlane" sh -c "touch '$runDirectory/first-holding' && sleep 5" &
+heldHolder=$!
+if ! waitUntilTheFirstCommandHoldsTheLock; then
+  fail "the holder an if-free command meets never took the lock"
+fi
+exec 7> "$runDirectory/held-notices"
+LOCAL_PLANE_WAIT_NOTICES=7 "$withLocalPlane" --if-free sh -c "touch '$runDirectory/ran-on-a-held-plane'" 2> "$runDirectory/held-diagnostics" && heldStatus=0 || heldStatus=$?
+exec 7>&-
+if ! kill -0 "$heldHolder" 2>/dev/null; then
+  fail "an if-free command waited for the holder to finish instead of returning at once"
+fi
+if [ "$heldStatus" -ne 75 ]; then
+  fail "an if-free command on a held plane exited $heldStatus instead of 75"
+fi
+if [ -e "$runDirectory/ran-on-a-held-plane" ]; then
+  fail "an if-free command ran on a plane another process held"
+fi
+for heldNotice in "$runDirectory/held-notices" "$runDirectory/held-diagnostics"; do
+  if ! grep -q "^the local plane is held by $heldHolder in $checkoutRoot for 0h00m, running sh -c" "$heldNotice"; then
+    fail "an if-free command on a held plane did not name its holder in $(basename "$heldNotice")"
+    cat "$heldNotice" >&2
+  fi
+done
+wait "$heldHolder" || fail "the holder an if-free command met failed while it held the lock"
+if [ -n "$(ls -A "$queuePath" 2>/dev/null)" ]; then
+  fail "an if-free command that did not run left its place in the queue"
+fi
+if ! "$withLocalPlane" --if-free sh -c "touch '$runDirectory/ran-on-a-free-plane'" || [ ! -e "$runDirectory/ran-on-a-free-plane" ]; then
+  fail "an if-free command did not run on a free plane"
+fi
+
 finishesWithin() {
   local processID="$1"
   local deadline=$(($(date +%s) + $2))

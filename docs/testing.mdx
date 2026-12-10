@@ -68,7 +68,11 @@ repository-wide rule, are guards. They live in
   for a change to a route file or the build's configuration.
 - What needs the local plane shares one start and one reset. The database
   tests run for a change under `supabase/`, and the API suite for a change to
-  the schema, an API route, server code, or any file the suite imports.
+  the schema, an API route, server code, or any file the suite imports. When
+  another checkout holds the plane, `tools/verify` does not wait: it prints
+  those groups as not run with who holds the plane, names them again on its
+  last line, and exits 0 if everything that ran passed.
+  `tools/verify --wait-for-plane` waits for the plane and runs them.
 - UI tests run only for the areas named with `tools/verify --ui <area,...>`.
   Whoever makes the change reads the diff, names the areas whose screens it can
   break, and says in the pull request which ran and why. A web change run
@@ -111,9 +115,7 @@ A group that keeps every core busy, such as a Go test run or the UI tests,
 holds one of a few slots shared by every `tools/verify` on the machine: one for
 each six cores. When several checkouts verify at once, those groups queue for a
 slot, so one run's load never becomes another's timeout. A group waiting for a
-slot or for the local plane prints `wait` with who holds it. Each group prints
-its verdict as it ends, so the checks that need no plane report while a group
-on the plane is still waiting.
+slot prints `wait` with who holds it. Each group prints its verdict as it ends.
 
 A group that passed is not run again while the files its patterns select, the
 submodule commits, the tools and the commands are all the same. The record is
