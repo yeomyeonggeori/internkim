@@ -15,9 +15,7 @@ import (
 )
 
 type commandLinesInput struct {
-	Program  string     `json:"program"`
 	Commands [][]string `json:"commands"`
-	Text     string     `json:"text"`
 }
 
 var commandKindByToolName = map[string]commandline.Kind{

@@ -1568,5 +1568,20 @@
 		"path": "desktop_act.input.commands",
 		"reason": "The command lines a call runs in order, one word per entry, which replaces the single arguments line.",
 		"release": "the command-lines release carries the catalog, the capabilityd that answers it and the workspace's agent-browser skill to company hosts together; browser and desktop tools are answered only beside the agent, never by the plane, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "desktop_read.input.program",
+		"reason": "A web page has one way in, browser_read and browser_act. The desktop tools run agent-desktop alone, so there is no program to choose.",
+		"release": "the release that carries desktop tools version 3 reaches company hosts with the capabilityd that reads it, before the web/API catalog deploys; the desktop app's protocol is unchanged"
+	},
+	{
+		"path": "desktop_act.input.program",
+		"reason": "The same as desktop_read: agent-browser left the desktop tools for the browser tools, and agent-desktop is the only program they run.",
+		"release": "the release that carries desktop tools version 3 reaches company hosts with the capabilityd that reads it, before the web/API catalog deploys; the desktop app's protocol is unchanged"
+	},
+	{
+		"path": "desktop_act.input.text",
+		"reason": "The separate text reached only the last command line, so an earlier line that writes text ran without it and could report success. Each line now carries its own text, as the browser tools' lines do, and the runtime moves it to standard input for the commands commands.json names.",
+		"release": "the release that carries desktop tools version 3 reaches company hosts with the capabilityd that reads it, before the web/API catalog deploys; the desktop app's protocol is unchanged"
 	}
 ]

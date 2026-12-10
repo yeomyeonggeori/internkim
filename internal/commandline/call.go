@@ -40,18 +40,19 @@ func (call Call) UsageHeading() string {
 	return call.Program + " " + call.Arguments[0] + " --help"
 }
 
-const textFromStandardInput = "--stdin"
+const readsStandardInput = "--stdin"
 
 var ErrChangesWhatItRunsOn = errors.New("changes what it runs on")
 
-func NewCall(kind Kind, programName string, arguments []string, text string, place Place) (Call, error) {
+func NewCall(kind Kind, programName string, line []string, place Place) (Call, error) {
 	program, isKnown := Programs[programName]
 	if !isKnown {
 		return Call{}, fmt.Errorf("%q is not a program this tool runs; program is one of: %s", programName, strings.Join(ProgramNames(), ", "))
 	}
-	if len(arguments) == 0 {
+	if len(line) == 0 {
 		return Call{}, errors.New("a command line is empty; its first word is the command, for example [\"snapshot\"]")
 	}
+	arguments, text, carriesText := program.textOutOf(line)
 	if errorValue := program.kindRefusal(kind, programName, arguments); errorValue != nil {
 		return Call{}, errorValue
 	}
@@ -59,17 +60,26 @@ func NewCall(kind Kind, programName string, arguments []string, text string, pla
 		return Call{}, errorValue
 	}
 	sized := program.Observation.sized(arguments)
-	call := Call{Program: programName, Arguments: slices.Concat(sized, program.appendedArgumentsOn(place)), Place: place, Line: slices.Clone(sized)}
-	if text == "" {
+	call := Call{Program: programName, Arguments: withOptions(sized, program.appendedArgumentsOn(place)...), Place: place, Line: slices.Clone(sized)}
+	if !carriesText {
 		return call, nil
 	}
-	if program.TextTravelsBy == textByLastArgument {
-		call.Arguments = append(call.Arguments, text)
-		return call, nil
-	}
-	call.Arguments = append(call.Arguments, textFromStandardInput)
+	call.Arguments = withOptions(call.Arguments, readsStandardInput)
 	call.Text = text
 	return call, nil
+}
+
+func withOptions(arguments []string, options ...string) []string {
+	end := len(optionsOf(arguments))
+	return slices.Concat(arguments[:end], options, arguments[end:])
+}
+
+func (program Program) textOutOf(line []string) ([]string, string, bool) {
+	index, isWrittenText := program.StandardInputText[line[0]]
+	if !isWrittenText || index >= len(line) || strings.HasPrefix(line[index], "-") {
+		return line, "", false
+	}
+	return slices.Delete(slices.Clone(line), index, index+1), line[index], true
 }
 
 func (program Program) kindRefusal(kind Kind, programName string, arguments []string) error {

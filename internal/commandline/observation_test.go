@@ -8,7 +8,7 @@ import (
 
 func argumentsOf(t *testing.T, kind Kind, program string, arguments ...string) []string {
 	t.Helper()
-	call, errorValue := NewCall(kind, program, arguments, "", TheRequestersComputer)
+	call, errorValue := NewCall(kind, program, arguments, TheRequestersComputer)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -53,13 +53,13 @@ func TestAShallowerSnapshotKeepsWhatIsObservedAndReplacesHowMuchOfIt(t *testing.
 		{"snapshot", "--app", "Finder", "--max-depth=20", "--skeleton", "-i", "--compact"},
 		{"snapshot", "--app", "Finder"},
 	} {
-		call, _ := NewCall(KindRead, "agent-desktop", asked, "", TheRequestersComputer)
+		call, _ := NewCall(KindRead, "agent-desktop", asked, TheRequestersComputer)
 		want := []string{"snapshot", "--app", "Finder", "--skeleton", "-i", "--compact", "--max-depth", "2"}
 		if got := call.Shallower(2).Arguments; !slices.Equal(got, want) {
 			t.Errorf("%v became %v", asked, got)
 		}
 	}
-	page, _ := NewCall(KindRead, "agent-browser", []string{"snapshot", "-d", "9"}, "", TheRequestersComputer)
+	page, _ := NewCall(KindRead, "agent-browser", []string{"snapshot", "-d", "9"}, TheRequestersComputer)
 	if got := page.Shallower(3).Arguments; !slices.Equal(got, []string{"snapshot", "--json", "-i", "-c", "-d", "3"}) {
 		t.Errorf("a page became %v", got)
 	}
@@ -75,7 +75,7 @@ const launchedEnvelope = `{"version":"2.6","ok":true,"command":"launch","data":{
 
 func observationsAfter(t *testing.T, program string, output string, scopeOfSnapshot func(string) Scope, arguments ...string) [][]string {
 	t.Helper()
-	act, errorValue := NewCall(KindAct, program, arguments, "", TheRequestersComputer)
+	act, errorValue := NewCall(KindAct, program, arguments, TheRequestersComputer)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}

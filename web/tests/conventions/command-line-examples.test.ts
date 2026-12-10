@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import commandSet from '../../../internal/commandline/commands.json';
 import { browserToolDefinitions } from '../../src/lib/server/public-api/catalog/browser';
-import { desktopPrograms, desktopToolDefinitions } from '../../src/lib/server/public-api/catalog/desktop';
+import { desktopToolDefinitions } from '../../src/lib/server/public-api/catalog/desktop';
 
 import type { CapabilityToolDefinition } from '../../src/lib/server/public-api/catalog/definition';
 
@@ -42,7 +42,7 @@ function commandsOf(programNames: readonly string[]): Set<string> {
 const sources = [
 	{ name: 'the browser tools', texts: textsOf(browserToolDefinitions), programNames: ['agent-browser'] },
 	{ name: 'the agent-browser skill', texts: [browserSkill], programNames: ['agent-browser'] },
-	{ name: 'the desktop tools', texts: textsOf(desktopToolDefinitions), programNames: desktopPrograms }
+	{ name: 'the desktop tools', texts: textsOf(desktopToolDefinitions), programNames: ['agent-desktop'] }
 ];
 
 describe('a command line a description shows', () => {

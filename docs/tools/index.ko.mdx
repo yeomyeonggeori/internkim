@@ -145,9 +145,8 @@ MCP로 부릅니다.
 주어져야 합니다. 예약 실행에는 이 도구가 주어지지 않습니다. 지켜볼 사람이
 없기 때문입니다.
 
-그 컴퓨터의 웹 페이지는 [agent-browser](https://agent-browser.dev)가 맡고,
-`program`에 그 이름을 주면 같은 두 도구가 실행합니다. 이미 열려 있는 브라우저
-옆에 어디에도 로그인하지 않은 자기 창을 따로 엽니다.
+웹 페이지는 `browser_read`와 `browser_act`가 맡으므로, 데스크톱 도구는
+프로그램을 고르지 않고 agent-desktop만 실행합니다.
 
 ## 명령 줄 [#command-lines]
 
@@ -160,12 +159,15 @@ agent-desktop의 명령 줄을 스무 개까지 넣으면 한 번의 호출에�
 릴리스와 그 해시는
 [`internal/commandline/commands.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/commandline/commands.json)에
 있고, 회사 컴퓨터와 데스크톱 앱이 둘 다 이 파일을 읽습니다. 첫 명령을 실행하기
-전에 모든 줄을 검사합니다.
+전에 모든 줄을 검사합니다. 글자를 쓰는 줄은 그 글자를 줄 안에 담고,
+agent-desktop의 `type`, `set-value`, `clipboard-set`이 쓰는 글자는 표준
+입력으로 프로그램에 전해집니다.
 
 회사 컴퓨터에서는 agent-browser가 서비스 계정으로 돌기 때문에, 그것이 쓸 파일을
 가리키는 단어는 거부합니다. 스크린샷은 옵션만 받고 첨부로 돌아옵니다. 요청한
-사람의 컴퓨터에서는 그림이 그곳에 남기 때문에 페이지 스크린샷을 거부하고, 그
-화면은 agent-desktop의 스크린샷이 첨부로 돌려줍니다.
+사람의 컴퓨터에서는 그림이 그곳에 남기 때문에 페이지 스크린샷을 거부하고
+`--headed`도 거부하며, 그 화면은 agent-desktop의 스크린샷이 첨부로
+돌려줍니다.
 
 크기를 정하지 않은 `snapshot`은 상호작용 요소만 담은 압축 형태로 요청합니다.
 한 번의 응답에 담기에 길면 몇 단계 깊이까지만 다시 요청하고, 한 영역을 온전히 읽는
