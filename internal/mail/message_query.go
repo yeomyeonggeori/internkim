@@ -30,7 +30,7 @@ func messageListUIDs(client *imapclient.Client, selectedMailbox *imap.SelectData
 	if input.BeforeUID == 1 {
 		return nil, nil
 	}
-	if strings.TrimSpace(input.Query) == "" && input.BeforeUID > 0 {
+	if input.listsWholeMailbox() && input.BeforeUID > 0 {
 		return backwardWindowUIDs(client, selectedMailbox, input)
 	}
 	criteria := messageSearchCriteria(selectedMailbox, input)
@@ -93,6 +93,9 @@ func messageSearchCriteria(selectedMailbox *imap.SelectData, input MessageListRe
 	if strings.TrimSpace(input.Query) != "" {
 		criteria.Text = []string{strings.TrimSpace(input.Query)}
 	}
+	if input.UnreadOnly {
+		criteria.NotFlag = []imap.Flag{imap.FlagSeen}
+	}
 	maximumUID := maximumSearchUID(selectedMailbox, input)
 	if maximumUID > 0 {
 		uidSet := imap.UIDSet{}
@@ -130,7 +133,7 @@ func NextMessageCursor(input MessageListRequest, uids []imap.UID, hasMoreMessage
 	if oldestUID <= 1 {
 		return ""
 	}
-	return EncodeMessageCursor(input.Mailbox, input.Query, uint32(oldestUID))
+	return EncodeMessageCursor(input, uint32(oldestUID))
 }
 
 func containsFlag(flags []imap.Flag, flag imap.Flag) bool {

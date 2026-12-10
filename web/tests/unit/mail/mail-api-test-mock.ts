@@ -29,6 +29,7 @@ export let updateMessageFlagResponses: Array<Promise<void>>;
 export let moveMessageResponses: Array<Promise<void>>;
 export let fetchMailboxesCallCount: number;
 export let fetchMailMessagesCallCount: number;
+export let fetchMailMessagesQueries: URLSearchParams[];
 export let fetchMailMessageCallCount: number;
 export let saveMailAccountCallCount: number;
 export let moveMailMessageCallCount: number;
@@ -50,8 +51,9 @@ const fetchMailboxesMock = mock(() => {
 	fetchMailboxesCallCount += 1;
 	return mailboxListResponses.shift() ?? Promise.resolve([]);
 });
-const fetchMailMessagesMock = mock(() => {
+const fetchMailMessagesMock = mock((query: URLSearchParams) => {
 	fetchMailMessagesCallCount += 1;
+	fetchMailMessagesQueries.push(query);
 	return mailMessageListResponses.shift() ?? Promise.resolve({ messages: [], nextCursor: '' });
 });
 const fetchMailMessageMock = mock(() => {
@@ -101,6 +103,7 @@ export function resetMailApiTestMockState() {
 	moveMessageResponses = [];
 	fetchMailboxesCallCount = 0;
 	fetchMailMessagesCallCount = 0;
+	fetchMailMessagesQueries = [];
 	fetchMailMessageCallCount = 0;
 	saveMailAccountCallCount = 0;
 	moveMailMessageCallCount = 0;

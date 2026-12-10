@@ -23,6 +23,7 @@ func (service *Service) saveCachedMailMessages(ctx context.Context, actorEmail s
 	normalizedActorEmail := strings.ToLower(strings.TrimSpace(actorEmail))
 	mailbox := strings.TrimSpace(input.Mailbox)
 	query := strings.TrimSpace(input.Query)
+	unreadOnly := boolInteger(input.UnreadOnly)
 	updatedAt := time.Now().UTC().Format(time.RFC3339Nano)
 	if result.UIDValidity != 0 {
 		if errorValue := syncMailboxUIDValidity(ctx, transaction, normalizedActorEmail, mailbox, result.UIDValidity, updatedAt); errorValue != nil {
@@ -30,14 +31,15 @@ func (service *Service) saveCachedMailMessages(ctx context.Context, actorEmail s
 		}
 	}
 	_, errorValue = transaction.ExecContext(ctx, `
-	INSERT INTO mail_message_list_cache(actor_email, mailbox, query, before_uid, page_limit, next_cursor, updated_at)
-	VALUES(?, ?, ?, ?, ?, ?, ?)
-	ON CONFLICT(actor_email, mailbox, query, before_uid, page_limit) DO UPDATE SET
+	INSERT INTO mail_message_list_cache(actor_email, mailbox, query, unread_only, before_uid, page_limit, next_cursor, updated_at)
+	VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+	ON CONFLICT(actor_email, mailbox, query, unread_only, before_uid, page_limit) DO UPDATE SET
 		next_cursor = excluded.next_cursor,
 		updated_at = excluded.updated_at`,
 		normalizedActorEmail,
 		mailbox,
 		query,
+		unreadOnly,
 		input.BeforeUID,
 		input.Limit,
 		result.NextCursor,
@@ -48,7 +50,7 @@ func (service *Service) saveCachedMailMessages(ctx context.Context, actorEmail s
 	}
 	if _, errorValue = transaction.ExecContext(ctx, `
 	DELETE FROM mail_message_list_cache_item
-	WHERE actor_email = ? AND mailbox = ? AND query = ? AND before_uid = ? AND page_limit = ?`, normalizedActorEmail, mailbox, query, input.BeforeUID, input.Limit); errorValue != nil {
+	WHERE actor_email = ? AND mailbox = ? AND query = ? AND unread_only = ? AND before_uid = ? AND page_limit = ?`, normalizedActorEmail, mailbox, query, unreadOnly, input.BeforeUID, input.Limit); errorValue != nil {
 		return rollbackMailCacheTransaction(transaction, errorValue)
 	}
 	position := 0
@@ -80,11 +82,12 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 			return rollbackMailCacheTransaction(transaction, errorValue)
 		}
 		_, errorValue = transaction.ExecContext(ctx, `
-		INSERT INTO mail_message_list_cache_item(actor_email, mailbox, query, before_uid, page_limit, uid, position, updated_at)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO mail_message_list_cache_item(actor_email, mailbox, query, unread_only, before_uid, page_limit, uid, position, updated_at)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			normalizedActorEmail,
 			mailbox,
 			query,
+			unreadOnly,
 			input.BeforeUID,
 			input.Limit,
 			message.UID,

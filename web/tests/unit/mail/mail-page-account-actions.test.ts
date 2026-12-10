@@ -72,11 +72,12 @@ function createController() {
 		messages: [cachedMessage],
 		messageListCache: new Map([
 			[
-				'old@example.com\u0000INBOX\u0000\u00000',
+				'old@example.com\u0000INBOX\u0000\u0000all\u00000',
 				{
 					actorEmail: 'old@example.com',
 					mailbox: 'INBOX',
 					searchText: '',
+					isUnreadOnly: false,
 					pageIndex: 0,
 					cursor: '',
 					messages: [cachedMessage],
@@ -94,6 +95,7 @@ function createController() {
 		nextCursor: '',
 		hasMoreMessages: false,
 		isUnreadOnly: false,
+		isShowingUnreadOnly: false,
 		canSelectFirstMessage: true,
 		hasLoadedAccount: true,
 		isLoading: false,

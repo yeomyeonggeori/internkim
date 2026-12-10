@@ -1,30 +1,50 @@
-import type { MailMessagePageCacheEntry } from './mail-page-controller-types';
+import type { MailMessageListFilter, MailMessagePageCacheEntry } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
 import { mailMessageKey } from './mail-message-utils';
 
 export const mailMessagePageSize = 25;
 export const mailMessagePageCacheFreshMilliseconds = 30_000;
 
+export const wholeMailboxFilter: MailMessageListFilter = { searchText: '', isUnreadOnly: false };
+
+export function isWholeMailboxFilter(filter: MailMessageListFilter) {
+	return filter.searchText === '' && !filter.isUnreadOnly;
+}
+
 export function normalizeMailMessagePageCacheActorEmail(actorEmail: string) {
 	return actorEmail.trim().toLowerCase();
 }
 
-export function mailMessagePageCacheKey(actorEmail: string, mailbox: string, searchText: string, pageIndex: number) {
-	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\u0000${mailbox}\u0000${searchText}\u0000${pageIndex}`;
+export function mailMessagePageCacheKey(actorEmail: string, mailbox: string, filter: MailMessageListFilter, pageIndex: number) {
+	const readFilter = filter.isUnreadOnly ? 'unread' : 'all';
+	return `${normalizeMailMessagePageCacheActorEmail(actorEmail)}\u0000${mailbox}\u0000${filter.searchText}\u0000${readFilter}\u0000${pageIndex}`;
 }
 
-export function createMailMessagePageCacheEntry(input: {
+export function mailMessageListQuery(mailbox: string, filter: MailMessageListFilter, cursor = '') {
+	const query = new URLSearchParams({ mailbox, limit: String(mailMessagePageSize) });
+	if (filter.searchText) query.set('query', filter.searchText);
+	if (filter.isUnreadOnly) query.set('unreadOnly', 'true');
+	if (cursor) query.set('cursor', cursor);
+	return query;
+}
+
+export function createMailMessagePageCacheEntry(input: MailMessageListFilter & {
 	actorEmail: string;
 	mailbox: string;
-	searchText: string;
 	pageIndex: number;
 	cursor: string;
 	messages: MailMessage[];
 	nextCursor: string;
-}) {
+}): MailMessagePageCacheEntry {
 	return {
-		...input,
 		actorEmail: normalizeMailMessagePageCacheActorEmail(input.actorEmail),
+		mailbox: input.mailbox,
+		searchText: input.searchText,
+		isUnreadOnly: input.isUnreadOnly,
+		pageIndex: input.pageIndex,
+		cursor: input.cursor,
+		messages: input.messages,
+		nextCursor: input.nextCursor,
 		fetchedAt: Date.now()
 	};
 }
@@ -37,21 +57,27 @@ export function mailMessagePageCursor(
 	pages: Map<string, MailMessagePageCacheEntry>,
 	actorEmail: string,
 	mailbox: string,
-	searchText: string,
+	filter: MailMessageListFilter,
 	pageIndex: number,
 	cachedPage: MailMessagePageCacheEntry | undefined
 ) {
 	if (pageIndex === 0) return '';
 	if (cachedPage) return cachedPage.cursor;
-	const previousPage = pages.get(mailMessagePageCacheKey(actorEmail, mailbox, searchText, pageIndex - 1));
+	const previousPage = pages.get(mailMessagePageCacheKey(actorEmail, mailbox, filter, pageIndex - 1));
 	return previousPage?.nextCursor ?? '';
 }
 
-export function messagesThroughPage(pages: Map<string, MailMessagePageCacheEntry>, actorEmail: string, mailbox: string, searchText: string, pageIndex: number) {
+export function messagesThroughPage(
+	pages: Map<string, MailMessagePageCacheEntry>,
+	actorEmail: string,
+	mailbox: string,
+	filter: MailMessageListFilter,
+	pageIndex: number
+) {
 	const messages: MailMessage[] = [];
 	const seenKeys = new Set<string>();
 	for (let index = 0; index <= pageIndex; index += 1) {
-		const page = pages.get(mailMessagePageCacheKey(actorEmail, mailbox, searchText, index));
+		const page = pages.get(mailMessagePageCacheKey(actorEmail, mailbox, filter, index));
 		if (!page) continue;
 		for (const message of page.messages) {
 			const key = mailMessageKey(message);

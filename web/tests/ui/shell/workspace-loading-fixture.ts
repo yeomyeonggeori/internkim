@@ -49,7 +49,7 @@ export class WorkspaceLoadingFixture {
 		if (name === 'crm_activity_list') return { activities: [], registeredLabels: { businesses: [], types: [] } };
 		if (name === 'crm_vocabulary_get') return { organizationTypes: [], pipelines: [{ id: 'sales', name: '영업', color: 'blue' }] };
 		if (name === 'mail_mailbox_list') return { mailboxes: this.mail.mailboxes };
-		if (name === 'mail_message_list' || name === 'mail_message_search') return { messages: this.mail.messages.filter(message => message.mailbox === (input.mailbox || 'INBOX')).map(({ body, ...message }) => ({ ...message, preview: this.omitMailPreview ? '' : message.preview, isRead: true })), nextCursor: '' };
+		if (name === 'mail_message_list' || name === 'mail_message_search') return { messages: this.mail.messages.filter(message => message.mailbox === (input.mailbox || 'INBOX')).map(({ body, ...message }) => ({ ...message, preview: this.omitMailPreview ? '' : message.preview, isRead: true })).filter(message => input.unreadOnly !== true || !message.isRead), nextCursor: '' };
 		if (name === 'mail_message_read') return this.mail.messages.find(message => message.uid === Number(input.uid));
 		if (name === 'notification_settings_get') return { categories: [], mutedConversationIDs: [] };
 		return {};

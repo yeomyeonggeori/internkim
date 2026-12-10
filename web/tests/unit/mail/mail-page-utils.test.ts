@@ -14,8 +14,7 @@ import {
 	mailboxUnreadCountText,
 	mailMessageBody,
 	mailMessageBodyHTML,
-	selectedMailboxLabel,
-	visibleMailMessages
+	selectedMailboxLabel
 } from '../../../src/routes/mail/mail-page-utils';
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
 import { mailText } from '../../../src/routes/mail/text';
@@ -80,12 +79,6 @@ describe('mail page utils', () => {
 		]);
 		expect(selectedMailboxLabel(shown, '[Gmail]/휴지통', mailText.ko)).toBe('휴지통');
 		expect(selectedMailboxLabel(shown, 'INBOX', mailText.ko)).toBe('받은편지함');
-	});
-
-	test('filters unread messages', () => {
-		const messages = [baseMessage, { ...baseMessage, uid: 2, isRead: true }];
-
-		expect(visibleMailMessages(messages, true)).toEqual([baseMessage]);
 	});
 
 	test('formats mailbox counts from server mailbox status', () => {

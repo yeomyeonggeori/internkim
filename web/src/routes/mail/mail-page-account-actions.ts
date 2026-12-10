@@ -1,20 +1,21 @@
 import { fetchMailAccount, fetchMailBootstrap, saveMailAccount, testMailAccount } from './mail-api';
 import { createMailAccountDraft, emptyMailAccount, isPasswordNeededAgain, mailAccountDraftPayload } from './mail-account-draft';
 import { selectedVisibleMessage } from './mail-message-detail-cache';
-import { mailMessagePageSize } from './mail-message-page-cache';
+import { mailMessageListQuery } from './mail-message-page-cache';
+import { requestedMessageListFilter } from './mail-page-message-list-actions';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 
 export async function loadMailBootstrap(controller: MailPageControllerState, text: MailPageText) {
-	const searchText = controller.searchText.trim();
-	const query = new URLSearchParams({ mailbox: controller.selectedMailbox || 'INBOX', limit: String(mailMessagePageSize) });
-	if (searchText) query.set('query', searchText);
+	const filter = requestedMessageListFilter(controller);
+	const query = mailMessageListQuery(controller.selectedMailbox || 'INBOX', filter);
 	const bootstrap = await fetchMailBootstrap(query, controller.mailErrors(text.errors.connectAccount));
 	controller.account = { ...emptyMailAccount, ...bootstrap.account };
 	controller.selectedMailbox = controller.selectedMailbox || controller.account.defaultMailbox || 'INBOX';
 	controller.accountDraft = createMailAccountDraft(controller.account);
 	if (bootstrap.hasCachedMailboxes) controller.mailboxes = bootstrap.mailboxes;
 	if (bootstrap.hasCachedMessages) {
-		controller.activeSearchText = searchText;
+		controller.activeSearchText = filter.searchText;
+		controller.isShowingUnreadOnly = filter.isUnreadOnly;
 		controller.messagePageIndex = 0;
 		controller.messages = bootstrap.messages;
 		controller.nextCursor = bootstrap.nextCursor;

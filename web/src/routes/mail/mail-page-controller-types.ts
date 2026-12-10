@@ -9,10 +9,14 @@ export type MailComposeFocusField = 'to' | 'body';
 
 export type RequestedMailMessage = { mailbox: string; uid: number };
 
-export type MailMessagePageCacheEntry = {
+export type MailMessageListFilter = {
+	searchText: string;
+	isUnreadOnly: boolean;
+};
+
+export type MailMessagePageCacheEntry = MailMessageListFilter & {
 	actorEmail: string;
 	mailbox: string;
-	searchText: string;
 	pageIndex: number;
 	cursor: string;
 	messages: MailMessage[];
@@ -37,6 +41,7 @@ export type MailPageControllerState = {
 	nextCursor: string;
 	hasMoreMessages: boolean;
 	isUnreadOnly: boolean;
+	isShowingUnreadOnly: boolean;
 	canSelectFirstMessage: boolean;
 	hasLoadedAccount: boolean;
 	isLoading: boolean;

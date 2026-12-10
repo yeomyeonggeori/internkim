@@ -90,6 +90,28 @@ func TestMailMessageListForwardsCursorAndRequester(t *testing.T) {
 	}
 }
 
+func TestMailMessageListForwardsUnreadOnly(t *testing.T) {
+	var requestPath string
+	service := Service{
+		Configuration: Configuration{AdmindBaseURL: "http://admind.local"},
+		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			requestPath = request.URL.String()
+			return mailToolJSONResponse(`{"messages":[],"nextCursor":""}`), nil
+		})},
+	}
+
+	_, errorValue := service.invokeMailMessageList(context.Background(), capabilities.ToolInvokeRequest{
+		ToolName: "mail_message_list",
+		Input:    []byte(`{"mailbox":"INBOX","unreadOnly":true}`),
+	})
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if requestPath != "http://admind.local/mail/api/messages?limit=20&mailbox=INBOX&unreadOnly=true" {
+		t.Fatalf("requestPath = %q", requestPath)
+	}
+}
+
 func TestMailMessageSearchRequiresQuery(t *testing.T) {
 	service := Service{Configuration: Configuration{AdmindBaseURL: "http://admind.local"}}
 	_, errorValue := service.invokeMailMessageSearch(context.Background(), capabilities.ToolInvokeRequest{

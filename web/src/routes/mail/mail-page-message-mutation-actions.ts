@@ -1,5 +1,5 @@
 import { moveMailMessage, updateMailMessageFlags } from './mail-api';
-import { mailPageMessageKey, selectedVisibleMessage } from './mail-message-detail-cache';
+import { mailPageMessageKey } from './mail-message-detail-cache';
 import { normalizeMailMessagePageCacheActorEmail, removeMessageFromPageCache, updateMessageInPageCache } from './mail-message-page-cache';
 import { hasOverlappingMailboxes, MAIL_MOVE_TARGET_HINTS, mailboxNameByHint } from './mail-page-utils';
 import type { MailMoveTarget } from './mail-page-utils';
@@ -168,12 +168,4 @@ export async function setMailMessageRead(controller: MailPageControllerState, te
 			pendingReadStates.delete(key);
 		}
 	}
-}
-
-export function setMailPageUnreadOnly(controller: MailPageControllerState, text: MailPageText, isUnreadOnly: boolean) {
-	if (controller.isUnreadOnly === isUnreadOnly) return Promise.resolve();
-	controller.isUnreadOnly = isUnreadOnly;
-	controller.selectedMessage = selectedVisibleMessage(controller.visibleMessages(), controller.selectedMessage, controller.canSelectFirstMessage);
-	if (!controller.selectedMessage) return Promise.resolve();
-	return loadMessageDetail(controller, text, controller.selectedMessage);
 }

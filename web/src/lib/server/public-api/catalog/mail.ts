@@ -21,6 +21,7 @@ const mailMessageListInputSchema = z.strictObject({
   cursor: z.string().describe("Pagination cursor from a previous list response. Omit on the first call.").optional(),
   limit: z.int().min(1).max(50).describe("Maximum number of messages to return, at most 50. Defaults to 20.").optional(),
   mailbox: z.string().describe("IMAP mailbox folder to list, e.g. 'INBOX', 'Sent', 'Archive'. Defaults to INBOX when omitted.").optional(),
+  unreadOnly: z.boolean().describe("Set to true to answer only messages not yet read, newest first. A cursor from a page answers only the same setting.").optional(),
 });
 
 const mailMessageMarkInputSchema = z.strictObject({
@@ -50,6 +51,7 @@ const mailMessageSearchInputSchema = z.strictObject({
   limit: z.int().min(1).max(50).describe("Maximum number of matching messages to return, at most 50. Defaults to 20.").optional(),
   mailbox: z.string().describe("IMAP mailbox folder to search, e.g. 'INBOX'. Defaults to all folders when omitted.").optional(),
   query: z.string().describe("Search terms matched against subject, sender, and body, e.g. 'invoice Q2 2026'. Required."),
+  unreadOnly: z.boolean().describe("Set to true to answer only messages not yet read, newest first. A cursor from a page answers only the same setting.").optional(),
 });
 
 const mailMessageSendInputSchema = z.strictObject({

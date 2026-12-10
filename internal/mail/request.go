@@ -14,16 +14,22 @@ import (
 )
 
 type MessageListRequest struct {
-	Mailbox   string `json:"mailbox"`
-	Query     string `json:"query"`
-	Limit     int    `json:"limit"`
-	BeforeUID uint32 `json:"beforeUID"`
+	Mailbox    string `json:"mailbox"`
+	Query      string `json:"query"`
+	UnreadOnly bool   `json:"unreadOnly"`
+	Limit      int    `json:"limit"`
+	BeforeUID  uint32 `json:"beforeUID"`
+}
+
+func (input MessageListRequest) listsWholeMailbox() bool {
+	return strings.TrimSpace(input.Query) == "" && !input.UnreadOnly
 }
 
 type messageCursor struct {
-	Mailbox   string `json:"mailbox"`
-	Query     string `json:"query"`
-	BeforeUID uint32 `json:"beforeUID"`
+	Mailbox    string `json:"mailbox"`
+	Query      string `json:"query"`
+	UnreadOnly bool   `json:"unreadOnly,omitempty"`
+	BeforeUID  uint32 `json:"beforeUID"`
 }
 
 type MessageSendRequest struct {
@@ -55,10 +61,15 @@ func MessageListRequestFromURL(request *http.Request) (MessageListRequest, error
 	if limit < 1 || limit > 100 {
 		return MessageListRequest{}, errors.New("limit must be between 1 and 100")
 	}
+	unreadOnly, errorValue := optionalBooleanParameter(request.URL.Query().Get("unreadOnly"))
+	if errorValue != nil {
+		return MessageListRequest{}, errors.New("unreadOnly must be true or false")
+	}
 	input := MessageListRequest{
-		Mailbox: strings.TrimSpace(firstNonEmpty(request.URL.Query().Get("mailbox"), "INBOX")),
-		Query:   strings.TrimSpace(request.URL.Query().Get("query")),
-		Limit:   limit,
+		Mailbox:    strings.TrimSpace(firstNonEmpty(request.URL.Query().Get("mailbox"), "INBOX")),
+		Query:      strings.TrimSpace(request.URL.Query().Get("query")),
+		UnreadOnly: unreadOnly,
+		Limit:      limit,
 	}
 	cursor := strings.TrimSpace(request.URL.Query().Get("cursor"))
 	if cursor == "" {
@@ -68,21 +79,31 @@ func MessageListRequestFromURL(request *http.Request) (MessageListRequest, error
 	if errorValue != nil ||
 		decodedCursor.BeforeUID == 0 ||
 		decodedCursor.Mailbox != input.Mailbox ||
-		decodedCursor.Query != input.Query {
+		decodedCursor.Query != input.Query ||
+		decodedCursor.UnreadOnly != input.UnreadOnly {
 		return MessageListRequest{}, errors.New("invalid cursor")
 	}
 	input.BeforeUID = decodedCursor.BeforeUID
 	return input, nil
 }
 
-func EncodeMessageCursor(mailbox string, query string, beforeUID uint32) string {
+func optionalBooleanParameter(value string) (bool, error) {
+	trimmedValue := strings.TrimSpace(value)
+	if trimmedValue == "" {
+		return false, nil
+	}
+	return strconv.ParseBool(trimmedValue)
+}
+
+func EncodeMessageCursor(input MessageListRequest, beforeUID uint32) string {
 	if beforeUID == 0 {
 		return ""
 	}
 	document, errorValue := json.Marshal(messageCursor{
-		Mailbox:   strings.TrimSpace(mailbox),
-		Query:     strings.TrimSpace(query),
-		BeforeUID: beforeUID,
+		Mailbox:    strings.TrimSpace(input.Mailbox),
+		Query:      strings.TrimSpace(input.Query),
+		UnreadOnly: input.UnreadOnly,
+		BeforeUID:  beforeUID,
 	})
 	if errorValue != nil {
 		return ""
