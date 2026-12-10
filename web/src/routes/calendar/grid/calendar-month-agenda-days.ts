@@ -1,4 +1,4 @@
-import { calendarGridWeek, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
+import { calendarFirstWeekday, calendarGridWeek, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
 import type { CalendarGridEvent } from './calendar-grid-layout';
 import { addLocalDays, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 
@@ -6,7 +6,7 @@ export function calendarGridMonthWeeks(date: Date): CalendarGridWeek[] {
 	const monthStart = startOfCalendarGridMonth(date);
 	const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
 	const weeks: CalendarGridWeek[] = [];
-	for (let weekStart = startOfLocalWeek(monthStart, 0); weekStart < nextMonthStart; weekStart = addLocalDays(weekStart, 7)) {
+	for (let weekStart = startOfLocalWeek(monthStart, calendarFirstWeekday); weekStart < nextMonthStart; weekStart = addLocalDays(weekStart, 7)) {
 		weeks.push(calendarGridWeek(weekStart));
 	}
 	return weeks;

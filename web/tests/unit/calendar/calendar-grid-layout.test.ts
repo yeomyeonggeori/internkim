@@ -7,6 +7,8 @@ import {
 	type CalendarGridEvent
 } from '../../../src/routes/calendar/grid/calendar-grid-layout';
 
+const sunday = 0;
+
 function event(overrides: Partial<CalendarGridEvent> & Pick<CalendarGridEvent, 'id' | 'start' | 'end'>): CalendarGridEvent {
 	return { title: overrides.id, isAllDay: false, color: '#000000',
 	participants: [], ...overrides };
@@ -14,7 +16,7 @@ function event(overrides: Partial<CalendarGridEvent> & Pick<CalendarGridEvent, '
 
 describe('calendar grid weeks', () => {
 	test('starts weeks on sunday around the anchor date', () => {
-		const weeks = calendarGridWeeks(new Date(2026, 6, 29), 1, 1);
+		const weeks = calendarGridWeeks(new Date(2026, 6, 29), 1, 1, sunday);
 
 		expect(weeks.length).toBe(3);
 		expect(weeks[1].startDateKey).toBe('2026-07-26');

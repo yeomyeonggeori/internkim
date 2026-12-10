@@ -1,5 +1,7 @@
 import { addLocalDays, localDateKey, startOfLocalWeek } from '$lib/local-day';
 
+export const calendarFirstWeekday = 0;
+
 export type CalendarGridWeek = {
 	startDateKey: string;
 	days: Date[];
@@ -14,7 +16,7 @@ export function startOfCalendarGridMonth(date: Date): Date {
 	return new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
 }
 
-export function calendarGridMonthAnchorWeekStart(date: Date, firstWeekday = 0): Date {
+export function calendarGridMonthAnchorWeekStart(date: Date, firstWeekday: number): Date {
 	return startOfLocalWeek(startOfCalendarGridMonth(date), firstWeekday);
 }
 
@@ -29,7 +31,7 @@ export function calendarGridWeek(weekStart: Date): CalendarGridWeek {
 	};
 }
 
-export function calendarGridWeeks(anchorDate: Date, weeksBefore: number, weeksAfter: number, firstWeekday = 0): CalendarGridWeek[] {
+export function calendarGridWeeks(anchorDate: Date, weeksBefore: number, weeksAfter: number, firstWeekday: number): CalendarGridWeek[] {
 	const anchorWeekStart = startOfLocalWeek(anchorDate, firstWeekday);
 	const weekCount = weeksBefore + weeksAfter + 1;
 	return Array.from({ length: weekCount }, (_, weekIndex) =>

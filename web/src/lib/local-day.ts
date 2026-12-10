@@ -1,8 +1,12 @@
-export function localDateKey(date: Date): string {
+export function localMonthKey(date: Date): string {
 	const year = String(date.getFullYear()).padStart(4, '0');
 	const month = String(date.getMonth() + 1).padStart(2, '0');
+	return `${year}-${month}`;
+}
+
+export function localDateKey(date: Date): string {
 	const day = String(date.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
+	return `${localMonthKey(date)}-${day}`;
 }
 
 export function startOfLocalDay(date: Date): Date {

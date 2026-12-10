@@ -3,14 +3,16 @@ import { describe, expect, test } from 'bun:test';
 import { calendarGridMonthAnchorWeekStart, startOfCalendarGridMonth } from '../../../src/routes/calendar/grid/calendar-grid-dates';
 import { localDateKey } from '$lib/local-day';
 
+const sunday = 0;
+
 describe('calendar grid month anchor', () => {
 	test('anchors a mid-month date on the week that holds the first of its month', () => {
-		expect(localDateKey(calendarGridMonthAnchorWeekStart(new Date(2026, 5, 16)))).toBe('2026-05-31');
+		expect(localDateKey(calendarGridMonthAnchorWeekStart(new Date(2026, 5, 16), sunday))).toBe('2026-05-31');
 	});
 
 	test('anchors every date in a month on the same week', () => {
 		const anchors = [1, 9, 16, 30].map((day) =>
-			localDateKey(calendarGridMonthAnchorWeekStart(new Date(2026, 5, day)))
+			localDateKey(calendarGridMonthAnchorWeekStart(new Date(2026, 5, day), sunday))
 		);
 
 		expect(new Set(anchors).size).toBe(1);

@@ -3,7 +3,8 @@ import type { Task } from '../../routes/task/task-types';
 import type { CompanyMetric, DataRoomCompany } from '$lib/data-room/company';
 import type { Locale } from '$lib/i18n/locale';
 import { colorPickerPalette } from '$lib/color-picker-palette';
-import { addLocalDays, localDateKey, startOfLocalWeek } from '$lib/local-day';
+import { addLocalDays, localDateKey, localMonthKey, startOfLocalWeek } from '$lib/local-day';
+import { calendarFirstWeekday } from '../../routes/calendar/grid/calendar-grid-dates';
 import type { CalendarGridEvent } from '../../routes/calendar/grid/calendar-grid-layout';
 
 export type SamplePerson = { name: string };
@@ -159,8 +160,7 @@ export function sampleCompany(locale: Locale, today: Date): DataRoomCompany {
 }
 
 function monthOf(today: Date, offset: number): string {
-	const month = new Date(today.getFullYear(), today.getMonth() + offset, 1);
-	return `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
+	return localMonthKey(new Date(today.getFullYear(), today.getMonth() + offset, 1));
 }
 
 const eventTitles = {
@@ -171,7 +171,7 @@ const eventTitles = {
 export function sampleEvents(locale: Locale, today: Date): CalendarGridEvent[] {
 	const title = eventTitles[locale];
 	const person = peopleNames[locale];
-	const weekStart = startOfLocalWeek(today, 0);
+	const weekStart = startOfLocalWeek(today, calendarFirstWeekday);
 	const at = (dayOffset: number, hour: number) => {
 		const moment = addLocalDays(weekStart, dayOffset);
 		moment.setHours(hour, 0, 0, 0);

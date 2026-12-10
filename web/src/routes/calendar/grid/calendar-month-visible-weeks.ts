@@ -1,3 +1,5 @@
+import { localMonthKey } from '$lib/local-day';
+
 export type VisibleMonthWeeksMeasurement = {
 	firstVisibleKey: string;
 	lastVisibleKey: string;
@@ -138,7 +140,7 @@ export function dominantVisibleMonth(
 		const days = weekDaysByStartKey.get(overlap.weekStartKey);
 		if (!days) continue;
 		for (const day of days) {
-			const key = `${day.getFullYear()}-${day.getMonth()}`;
+			const key = localMonthKey(day);
 			const existing = scores.get(key);
 			if (existing) {
 				existing.score += overlap.visiblePixels;
@@ -157,7 +159,7 @@ export function dominantVisibleMonth(
 	}
 	if (!winner) return null;
 	if (currentMonth) {
-		const currentKey = `${currentMonth.getFullYear()}-${currentMonth.getMonth()}`;
+		const currentKey = localMonthKey(currentMonth);
 		const currentEntry = scores.get(currentKey);
 		if (currentEntry && currentEntry.score >= winner.score * (1 - activeMonthHysteresisRatio)) {
 			return currentEntry.month;

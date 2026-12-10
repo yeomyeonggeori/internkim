@@ -5,7 +5,7 @@
 	import type { CalendarVisibleDateRange } from './calendar-visible-event-range';
 	import CalendarDayCell from './calendar-day-cell.svelte';
 	import CalendarEventChip from './calendar-event-chip.svelte';
-	import { calendarGridDateFromKey, calendarGridMonthAnchorWeekStart, calendarGridWeeks, isSameCalendarGridDay, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
+	import { calendarFirstWeekday, calendarGridDateFromKey, calendarGridMonthAnchorWeekStart, calendarGridWeeks, isSameCalendarGridDay, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
 	import { defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridWeekLayout, type CalendarGridEvent, type CalendarGridWeekLayout } from './calendar-grid-layout';
 	import {
@@ -97,7 +97,7 @@
 	const visibleWeekCount = $derived(calendarMonthVisibleWeekCountForHeight(scrollViewportHeight));
 	const weekHeightPixels = $derived(scrollViewportHeight / visibleWeekCount);
 	const maxDayRowCount = $derived(calendarMonthDayRowCountForHeight(weekHeightPixels));
-	const weeks = $derived(calendarGridWeeks(calendarGridDateFromKey(windowAnchorDateKey), weeksBeforeAnchor, weeksAfterAnchor));
+	const weeks = $derived(calendarGridWeeks(calendarGridDateFromKey(windowAnchorDateKey), weeksBeforeAnchor, weeksAfterAnchor, calendarFirstWeekday));
 	const weekLayouts = $derived(
 		new Map<string, CalendarGridWeekLayout>(weeks.map((week) => [week.startDateKey, calendarGridWeekLayout(week, events)]))
 	);
@@ -142,7 +142,7 @@
 			if (requestedDateKey === selfReportedMonthKey) return;
 			const requestedMonth = startOfCalendarGridMonth(requestedDate);
 			const requestedMonthKey = localDateKey(requestedMonth);
-			const visibleWeekStartKey = localDateKey(calendarGridMonthAnchorWeekStart(requestedDate));
+			const visibleWeekStartKey = localDateKey(calendarGridMonthAnchorWeekStart(requestedDate, calendarFirstWeekday));
 			activeMonth = requestedMonth;
 			if (visibleWeekStartKey === anchorWeekStartKey) return;
 			anchorWeekStartKey = visibleWeekStartKey;
