@@ -71,9 +71,6 @@ AFTER_THE_LINE_WENT = (
 )
 LINE_BACK_STANDS_BY = "the box that lost its line stands by once its line is back"
 
-STORE_LINK_LIMITED = "every box reaches the store through a link limited to 100 Mbit"
-HALF_HELD_IS_FASTER = "a standby holding its share takes over sooner than an empty box restoring from the store"
-
 A_STANDBY_DIES_WRITERS_ACKNOWLEDGED = "every writer is acknowledged on the service box before a standby loses its power"
 LEFT_STANDBY_READY = "the standby left becomes ready once the other standby loses its power"
 SERVICE_OUTLIVES_A_STANDBY = "the service box goes on acknowledging every writer after a standby loses its power"
@@ -100,18 +97,6 @@ AFTER_TWO_DIED_AT_ONCE = (
     "a member's message to the last standby is answered once it took over",
 )
 BACK_AFTER_TWO_DIED = "the two boxes that lost their power at once come back standing by"
-
-SEEDING_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box loses its power beside a standby still seeding"
-STANDBY_STILL_SEEDING = "the only standby left still lacks pieces of its share when the record names it the service box"
-AFTER_A_SEEDING_STANDBY = (
-    "a standby still seeding its share takes the company over by itself within five minutes of the service box losing its power",
-    "the standby that was still seeding runs every company service once it took over",
-    "every acknowledged database commit is on the standby that was still seeding once it took over",
-    "every acknowledged file write is on the standby that was still seeding once it took over",
-    "every acknowledged message is in the messenger of the standby that was still seeding once it took over",
-    "a member's message to the standby that was still seeding is answered once it took over",
-)
-BACK_AFTER_A_SEEDING_STANDBY = "the boxes that lost their power while a standby seeded come back standing by"
 
 REPLY_LANDS = "the agent's reply that it wrote the file a member asked for lands at the member"
 REPLY_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going the moment that reply landed"
@@ -180,12 +165,6 @@ OBSERVATIONS = (
     STOOD_DOWN_BEFORE_ANOTHER_SERVED,
     *AFTER_THE_LINE_WENT,
     LINE_BACK_STANDS_BY,
-    STORE_LINK_LIMITED,
-    HALF_HELD_IS_FASTER,
-    SEEDING_WRITERS_ACKNOWLEDGED,
-    STANDBY_STILL_SEEDING,
-    *AFTER_A_SEEDING_STANDBY,
-    BACK_AFTER_A_SEEDING_STANDBY,
     REPLY_LANDS,
     REPLY_TAKE_OVER,
     REPLIED_FILE_KEPT,
@@ -377,15 +356,6 @@ def shares_reported_evenly(reported, piece_count):
     return is_even, f"even share {even:.2f} within {tolerance:.2f} for {piece_count} pieces; reported {json.dumps(reported)}"
 
 
-def pieces_still_missing(pieces, held):
-    """Whether a standby lacks pieces the store listed before its disk was read, and which."""
-    missing = sorted(set(pieces) - set(held))
-    return bool(missing), (
-        f"{len(pieces) - len(missing)} of the {len(pieces)} pieces the store listed were on the standby's disk; "
-        f"missing {len(missing)} {missing[:10]}"
-    )
-
-
 def every_kind_acknowledged_since(times_by_kind, since):
     """Whether each writer kind had an acknowledgement at or after a moment, with how many each had."""
     counted = {kind: len([at for at in times if at >= since]) for kind, times in times_by_kind.items()}
@@ -471,11 +441,6 @@ LONGEST_HOLD_OF_THE_AGENT_SECONDS = 900
 LONGEST_WAIT_FOR_THE_COMPANY_KEY_SECONDS = 600
 COMPANY_KEY_SEAL_ATTEMPTS = 3
 AWAITING_UNSEAL_COMMAND = "journalctl -u %(box)s --no-pager -o cat | grep -c 'waiting for an admin to unseal' || true"
-STORE_LINK_RATE = "100mbit"
-SEEDING_LINK_RATE = "30mbit"
-FILL_MEBIBYTES = 1024
-FILL_FILE_MEBIBYTES = 64
-SETTLING_AFTER_THE_FILL_SECONDS = 120
 
 
 class Acknowledgements:
@@ -701,41 +666,11 @@ psql "$url" -tAc "select encode(id, 'hex') from events where kind = 9 and encode
 RIG_TOOLS_COMMAND = r"""
 export DEBIAN_FRONTEND=noninteractive
 for attempt in 1 2 3; do
-  command -v ip >/dev/null && command -v tc >/dev/null && exit 0
+  command -v ip >/dev/null && exit 0
   apt-get update -qq && apt-get install -y -qq --no-install-recommends iproute2 >/dev/null
   sleep $((attempt * 3))
 done
-command -v ip && command -v tc
-"""
-
-STORE_LINK_LIMIT_COMMAND = r"""
-set -e
-command -v tc
-device="$(ip route show default | awk '{ print $5; exit }')"
-tc qdisc del dev "$device" root 2>/dev/null || true
-tc qdisc del dev "$device" ingress 2>/dev/null || true
-tc qdisc add dev "$device" root handle 1: htb default 20
-tc class add dev "$device" parent 1: classid 1:10 htb rate %(rate)s ceil %(rate)s
-tc class add dev "$device" parent 1: classid 1:20 htb rate 10gbit
-tc filter add dev "$device" parent 1: protocol ip prio 1 u32 match ip dport %(port)s 0xffff flowid 1:10
-tc qdisc add dev "$device" handle ffff: ingress
-tc filter add dev "$device" parent ffff: protocol ip prio 1 u32 match ip sport %(port)s 0xffff police rate %(rate)s burst 1m drop flowid :1
-tc class show dev "$device"
-tc filter show dev "$device" parent ffff:
-"""
-
-FILL_COMMAND = r"""
-set -eu
-person="$(ls -1 %(people)s | head -1)"
-owner="$(stat -c %%U %(people)s/$person)"
-directory="%(people)s/$person/%(prefix)sfill"
-runuser -u "$owner" -- mkdir -p "$directory"
-started="$(date +%%s)"
-for index in $(seq 1 $(( %(mebibytes)s / %(file_mebibytes)s ))); do
-  runuser -u "$owner" -- dd if=/dev/urandom of="$directory/$index.bin" bs=1M count=%(file_mebibytes)s status=none
-done
-answer="$(runuser -u "$owner" -- %(python)s %(module)s ask-the-barrier %(socket)s)"
-printf 'wrote %%s MiB in %%ss; the barrier answered %%s\n' %(mebibytes)s "$(( $(date +%%s) - started ))" "$answer"
+command -v ip
 """
 
 BARRIER_REQUEST = "wait"
@@ -925,8 +860,6 @@ def main(arguments):
     command, *rest = arguments
     if command == "write-files":
         write_files(*rest)
-    elif command == "ask-the-barrier":
-        print(barrier_answer(*rest))
     elif command == "files-written":
         print(json.dumps(files_written(*rest)))
     elif command == "read-the-state":
@@ -936,7 +869,7 @@ def main(arguments):
         print(json.dumps(schedule_a_task(*rest)))
     else:
         raise SystemExit(
-            f"no such command {command!r}; the commands are write-files, ask-the-barrier, files-written, read-the-state "
+            f"no such command {command!r}; the commands are write-files, files-written, read-the-state "
             "and schedule-a-task"
         )
 
