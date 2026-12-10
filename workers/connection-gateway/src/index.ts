@@ -177,7 +177,7 @@ async function joinAsDesktop(
 	if (member instanceof Response) return member;
 	if (!member.email) return jsonResponse({ error: 'this account has no address a desktop could answer for' }, 403);
 	return connectionFor(environment, companyID).fetch(
-		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/desktop-session`, {
+		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/desktop-session${new URL(request.url).search}`, {
 			method: request.method,
 			headers: { ...headersOf(request), [desktopOwnerHeader]: member.email }
 		})

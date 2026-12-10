@@ -27,6 +27,7 @@ import {
 	streamTagOf,
 	workerTag,
 	workerTagOf,
+	type DesktopAttachment,
 	type HostAttachment,
 	type StreamAttachment
 } from './socket-attachment';
@@ -59,6 +60,8 @@ export const streamAddressHeader = 'x-internkim-stream-address';
 export const streamPathHeader = 'x-internkim-stream-path';
 export const workerBoxHeader = 'x-internkim-worker-box';
 export const desktopOwnerHeader = 'x-internkim-desktop-owner';
+export const desktopRunsParameter = 'runs';
+export const desktopProgramCapability = 'agent-desktop';
 export const hostLacksHeader = 'x-internkim-host-lacks';
 export const workerCallsPerCompany = 64;
 export const workerCallBoundMilliseconds = 120_000;
@@ -216,7 +219,7 @@ export class CompanyConnectionObject {
 		this.retireCurrentHost('another server connected');
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [hostTag]);
-		const supports = supportedCapabilitiesOf(request.headers);
+		const supports = capabilitiesListedIn(request.headers.get(hostSupportsHeader));
 		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false, supports } satisfies HostAttachment);
 		this.deliver(JSON.stringify(await this.presence()));
 		return new Response(null, { status: 101, webSocket: client });
@@ -264,7 +267,8 @@ export class CompanyConnectionObject {
 		const ownerEmail = request.headers.get(desktopOwnerHeader);
 		if (!ownerEmail) return jsonResponse({ error: 'a desktop names the person it belongs to' }, 400);
 		const server = this.replaceWorker(this.desktops, ownerEmail, 'the same person opened another desktop');
-		server.accepted.serializeAttachment({ role: 'desktop', ownerEmail });
+		const runs = capabilitiesListedIn(new URL(request.url).searchParams.get(desktopRunsParameter));
+		server.accepted.serializeAttachment({ role: 'desktop', ownerEmail, runs } satisfies DesktopAttachment);
 		const spoken = request.headers.get('Sec-WebSocket-Protocol')?.split(',')[0]?.trim();
 		return new Response(null, {
 			status: 101,
@@ -305,8 +309,12 @@ export class CompanyConnectionObject {
 		const call = parseDesktopWork(await readJSONBody(request));
 		if (!call) return jsonResponse({ error: 'desktop work names a request identifier, the person whose desktop it is for and what to do' }, 400);
 		if (this.workerCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
-		if (this.state.getWebSockets(desktopTagOf(call.onlyBoxKey)).length === 0) {
+		const desktops = this.state.getWebSockets(desktopTagOf(call.onlyBoxKey));
+		if (desktops.length === 0) {
 			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop connected'));
+		}
+		if (!desktops.some((desktop) => canRun(desktop, call.needs ?? desktopProgramCapability))) {
+			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop that can run this'));
 		}
 		const waited = this.workerCalls.waitFor(call.requestID);
 		if (!this.dispatch(this.desktops, call) && !this.desktops.queue.hasKnownBox(call.onlyBoxKey)) {
@@ -322,7 +330,7 @@ export class CompanyConnectionObject {
 		const dispatched = pool.queue.post({ ...call, deadline: Date.now() + workHoldMilliseconds });
 		if (dispatched) {
 			this.rememberWorkerFree(pool, dispatched.boxKey, pool.queue.freeOf(dispatched.boxKey));
-			this.sendWork(pool, dispatched.boxKey, call.requestID, call.work);
+			this.sendWork(pool, dispatched.boxKey, call);
 		}
 		return dispatched !== null;
 	}
@@ -344,13 +352,9 @@ export class CompanyConnectionObject {
 
 	private rememberWorkerFree(pool: WorkerPool, key: string, free: number): void {
 		const worker = this.state.getWebSockets(pool.tagOf(key))[0];
-		if (!worker) return;
-		const normalized = Math.max(0, Math.floor(free));
-		if (pool.role === 'worker') {
-			worker.serializeAttachment({ role: 'worker', boxKey: key, free: normalized });
-		} else {
-			worker.serializeAttachment({ role: 'desktop', ownerEmail: key, free: normalized });
-		}
+		const attachment = worker ? socketAttachmentOf(worker) : null;
+		if (!worker || !attachment || attachment.role !== pool.role) return;
+		worker.serializeAttachment({ ...attachment, free: Math.max(0, Math.floor(free)) });
 	}
 
 	private letGoIfNoBoxTakesIt(pool: WorkerPool, requestID: string): void {
@@ -360,8 +364,8 @@ export class CompanyConnectionObject {
 		}, workHoldMilliseconds);
 	}
 
-	private sendWork(pool: WorkerPool, boxKey: string, requestID: string, work: unknown): void {
-		if (this.isSentTo(pool, boxKey, JSON.stringify({ kind: 'work', requestID, work }))) return;
+	private sendWork(pool: WorkerPool, boxKey: string, { requestID, needs, work }: Work): void {
+		if (this.isSentTo(pool, boxKey, JSON.stringify({ kind: 'work', requestID, ...(needs ? { needs } : {}), work }))) return;
 		this.workerCalls.settle(noBoxTookTheWork(requestID, 'the box went away before it took the work'));
 	}
 
@@ -384,7 +388,7 @@ export class CompanyConnectionObject {
 			this.rememberWorkerFree(pool, boxKey, pool.queue.freeOf(boxKey));
 			for (const item of dispatched) {
 				if (item.boxKey !== boxKey) this.rememberWorkerFree(pool, item.boxKey, pool.queue.freeOf(item.boxKey));
-				this.sendWork(pool, item.boxKey, item.item.requestID, item.item.work);
+				this.sendWork(pool, item.boxKey, item.item);
 			}
 			return;
 		}
@@ -656,7 +660,7 @@ async function readJSONBody(request: Request): Promise<unknown> {
 	}
 }
 
-type Work = { requestID: string; affinityKey: string; onlyBoxKey?: string; work: unknown };
+type Work = { requestID: string; affinityKey: string; onlyBoxKey?: string; needs?: string; work: unknown };
 
 type DesktopWork = Work & { onlyBoxKey: string };
 
@@ -678,17 +682,24 @@ function parseWork(payload: unknown): Work | null {
 function parseDesktopWork(payload: unknown): DesktopWork | null {
 	if (typeof payload !== 'object' || payload === null) return null;
 	const record: Record<string, unknown> = { ...payload };
-	const { requestID, desktopOwner, work } = record;
+	const { requestID, desktopOwner, needs, work } = record;
 	if (typeof requestID !== 'string' || requestID === '') return null;
 	if (typeof work !== 'object' || work === null) return null;
+	if (needs !== undefined && (typeof needs !== 'string' || needs === '')) return null;
 	const owner = typeof desktopOwner === 'string' ? desktopOwner.trim().toLowerCase() : '';
 	if (owner === '') return null;
-	return { requestID, affinityKey: owner, onlyBoxKey: owner, work };
+	return { requestID, affinityKey: owner, onlyBoxKey: owner, ...(needs ? { needs } : {}), work };
 }
 
-function supportedCapabilitiesOf(headers: Headers): string[] {
-	const announced = headers.get(hostSupportsHeader) ?? '';
-	return announced.split(',').map((capability) => capability.trim()).filter((capability) => capability !== '');
+function canRun(desktop: WebSocket, needs: string): boolean {
+	const attachment = socketAttachmentOf(desktop);
+	if (attachment?.role !== 'desktop') return false;
+	if (attachment.runs.length === 0) return needs === desktopProgramCapability;
+	return attachment.runs.includes(needs);
+}
+
+function capabilitiesListedIn(announced: string | null): string[] {
+	return (announced ?? '').split(',').map((capability) => capability.trim()).filter((capability) => capability !== '');
 }
 
 function parseMediaRequest(payload: unknown): MediaRequest | null {

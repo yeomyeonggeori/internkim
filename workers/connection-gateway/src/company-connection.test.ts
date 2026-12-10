@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { desktopOwnerHeader, streamAddressHeader, streamHostHeader, streamPathHeader, workerBoxHeader } from './company-connection';
+import {
+	desktopOwnerHeader,
+	desktopRunsParameter,
+	streamAddressHeader,
+	streamHostHeader,
+	streamPathHeader,
+	workHoldMilliseconds,
+	workerBoxHeader
+} from './company-connection';
 import { hostSilenceLapseMilliseconds } from './host-liveness';
 import { largestStreamFrameBytes, pingFrame, pongFrame } from './host-protocol';
 import { ConnectionObject, TestSocket, TestState, socketHeldByTheObject } from './test-durable-object';
@@ -451,9 +459,10 @@ describe('work taken from the company queue', () => {
 	});
 });
 
-async function connectDesktop(object: ConnectionObject, ownerEmail: string): Promise<TestSocket> {
+async function connectDesktop(object: ConnectionObject, ownerEmail: string, runs?: string): Promise<TestSocket> {
+	const announced = runs === undefined ? '' : `?${desktopRunsParameter}=${encodeURIComponent(runs)}`;
 	const accepted = await object.fetch(
-		new Request(`https://connection-gateway/company/${companyID}/desktop-session`, {
+		new Request(`https://connection-gateway/company/${companyID}/desktop-session${announced}`, {
 			headers: { Upgrade: 'websocket', [desktopOwnerHeader]: ownerEmail }
 		})
 	);
@@ -471,7 +480,73 @@ function postDesktopWork(object: ConnectionObject, requestID: string, desktopOwn
 	return postToTheObject(object, 'desktop-work', { requestID, desktopOwner, work: { arguments: ['snapshot'] } });
 }
 
+function postBrowserWork(object: ConnectionObject, requestID: string, desktopOwner: string): Promise<Response> {
+	return postToTheObject(object, 'desktop-work', { requestID, desktopOwner, needs: 'browser-station', work: { requester: desktopOwner } });
+}
+
 describe('work for a person\'s own desktop', () => {
+	test('that needs what the person\'s desktop did not announce is refused at once and never sent', async () => {
+		for (const runs of [undefined, 'agent-desktop']) {
+			const object = new ConnectionObject(new TestState());
+			const desktop = await connectDesktop(object, 'sample@example.com', runs);
+			sayFree(desktop, 1);
+			const askedAt = Date.now();
+
+			const response = await postBrowserWork(object, 'browser-1', 'sample@example.com');
+
+			expect(await response.json()).toMatchObject({ requestID: 'browser-1', status: 503, body: { error: 'this person has no desktop that can run this' } });
+			expect(Date.now() - askedAt).toBeLessThan(workHoldMilliseconds);
+			expect(desktop.documents()).toEqual([]);
+		}
+	});
+
+	test('goes to the desktop that announced what it needs, naming what that is', async () => {
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktop(object, 'sample@example.com', 'agent-desktop,browser-station');
+		sayFree(desktop, 1);
+
+		const answered = postBrowserWork(object, 'browser-2', 'sample@example.com');
+		expect(await untilWorkIsSent(desktop)).toEqual({ kind: 'work', requestID: 'browser-2', needs: 'browser-station', work: { requester: 'sample@example.com' } });
+		desktop.receive(JSON.stringify({ kind: 'result', requestID: 'browser-2', status: 200, body: { run: { planned: 1 } } }));
+
+		expect(await (await answered).json()).toMatchObject({ requestID: 'browser-2', status: 200, body: { run: { planned: 1 } } });
+	});
+
+	test('with no need named needs agent-desktop from a desktop that announced what it runs', async () => {
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktop(object, 'sample@example.com', 'browser-station');
+		sayFree(desktop, 1);
+
+		const response = await postDesktopWork(object, 'desk-8', 'sample@example.com');
+
+		expect(await response.json()).toMatchObject({ requestID: 'desk-8', status: 503, body: { error: 'this person has no desktop that can run this' } });
+		expect(desktop.documents()).toEqual([]);
+	});
+
+	test('names what it needs as a word, or is refused', async () => {
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktop(object, 'sample@example.com', 'agent-desktop,browser-station');
+		sayFree(desktop, 1);
+		for (const needs of ['', 7, null]) {
+			const response = await postToTheObject(object, 'desktop-work', { requestID: 'desk-9', desktopOwner: 'sample@example.com', needs, work: {} });
+			expect(response.status).toBe(400);
+		}
+		expect(desktop.documents()).toEqual([]);
+	});
+
+	test('keeps what a desktop announced through hibernation', async () => {
+		const state = new TestState();
+		const desktop = await connectDesktop(new ConnectionObject(state), 'sample@example.com', 'browser-station');
+		sayFree(desktop, 1);
+		const woken = new ConnectionObject(state.wake());
+
+		const answered = postBrowserWork(woken, 'browser-after-sleep', 'sample@example.com');
+		expect((await untilWorkIsSent(desktop)).requestID).toBe('browser-after-sleep');
+		desktop.receive(JSON.stringify({ kind: 'result', requestID: 'browser-after-sleep', status: 200, body: {} }));
+
+		expect(await (await answered).json()).toMatchObject({ requestID: 'browser-after-sleep', status: 200 });
+	});
+
 	test('goes to the desktop that person signed into and comes back as its answer', async () => {
 		const object = new ConnectionObject(new TestState());
 		const desktop = await connectDesktop(object, 'sample@example.com');
