@@ -90,6 +90,7 @@ type AdmindPlaneArguments = {
 	capabilitySocketPath: string;
 	chatdEndpoint: string;
 	chatdPlatform: string;
+	relayURL: string;
 	serviceTokenPath: string;
 	blueclawURL: string;
 	blueclawPolicyPath: string;
@@ -168,6 +169,7 @@ export function admindArgumentsForPlane(argumentsForPlane: AdmindPlaneArguments)
 			'-capability-socket': argumentsForPlane.capabilitySocketPath,
 			'-chatd-endpoint': argumentsForPlane.chatdEndpoint,
 			'-chatd-platform': argumentsForPlane.chatdPlatform,
+			'-relay-url': argumentsForPlane.relayURL,
 			'-service-token': argumentsForPlane.serviceTokenPath,
 			'-blueclaw-url': argumentsForPlane.blueclawURL,
 			'-blueclaw-workspace': argumentsForPlane.blueclawWorkspacePath,
@@ -597,6 +599,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 						chatdEndpoint: connector.url,
 						serviceTokenPath,
 						chatdPlatform: admindPlatform,
+						relayURL: `http://127.0.0.1:${arrivalsPort}`,
 						blueclawURL,
 						blueclawPolicyPath: policyPath,
 						buzzKeySeedPath: join(runDirectory, 'secrets', 'buzz-key-seed'),

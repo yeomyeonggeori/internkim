@@ -15,13 +15,18 @@ import (
 )
 
 func (backend StandardBackend) openIMAPClient(account Account) (*imapclient.Client, error) {
+	return dialIMAPClient(account, nil)
+}
+
+func dialIMAPClient(account Account, unilateralData *imapclient.UnilateralDataHandler) (*imapclient.Client, error) {
 	address := net.JoinHostPort(account.IMAPHost, strconv.Itoa(account.IMAPPort))
 	options := &imapclient.Options{
 		TLSConfig: &tls.Config{ServerName: account.IMAPHost},
 		WordDecoder: &mime.WordDecoder{
 			CharsetReader: charset.Reader,
 		},
-		Dialer: &net.Dialer{Timeout: 30 * time.Second},
+		Dialer:                &net.Dialer{Timeout: 30 * time.Second},
+		UnilateralDataHandler: unilateralData,
 	}
 	var client *imapclient.Client
 	var errorValue error
