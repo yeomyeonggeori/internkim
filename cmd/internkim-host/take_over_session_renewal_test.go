@@ -15,19 +15,51 @@ import (
 )
 
 type sessionsAsked struct {
-	mutex sync.Mutex
-	asked int
+	mutex        sync.Mutex
+	asked        int
+	acknowledged []int64
+	lease        *box.Lease
 }
 
-func (sessions *sessionsAsked) ask(context.Context) (box.Session, error) {
+func (sessions *sessionsAsked) ask(_ context.Context, acknowledged *int64) (box.Session, error) {
 	sessions.mutex.Lock()
 	defer sessions.mutex.Unlock()
 	sessions.asked++
+	if acknowledged != nil {
+		sessions.acknowledged = append(sessions.acknowledged, *acknowledged)
+	}
 	return box.Session{
 		Role:    box.RoleService,
 		Session: box.HostSession{AccessToken: fmt.Sprintf("session-%d", sessions.asked), ExpiresAt: time.Now().Add(time.Hour).Unix()},
+		Lease:   sessions.lease,
 	}, nil
 }
+
+func (sessions *sessionsAsked) acknowledgments() []int64 {
+	sessions.mutex.Lock()
+	defer sessions.mutex.Unlock()
+	return append([]int64(nil), sessions.acknowledged...)
+}
+
+type heartbeatsWritten struct {
+	mutex  sync.Mutex
+	epochs []int64
+}
+
+func (written *heartbeatsWritten) write(_ context.Context, session box.Session) error {
+	written.mutex.Lock()
+	defer written.mutex.Unlock()
+	written.epochs = append(written.epochs, session.Lease.Epoch)
+	return nil
+}
+
+func (written *heartbeatsWritten) count() int {
+	written.mutex.Lock()
+	defer written.mutex.Unlock()
+	return len(written.epochs)
+}
+
+func noHeartbeat(context.Context, box.Session) error { return nil }
 
 func heldSession(t *testing.T, path string) string {
 	t.Helper()
@@ -49,7 +81,7 @@ func TestATakeOverThatOutlivesItsFirstSessionStartsTheCompanyWithOneAskedForAtTh
 		t.Fatal(errorValue)
 	}
 	sessions := &sessionsAsked{}
-	session := takeOverSession{Path: sessionPath, Ask: sessions.ask}
+	session := newTakeOverSession(sessionPath, sessions.ask, noHeartbeat, box.Session{})
 
 	errorValue := startingWithTheTakeOverSession(box.Places{CredentialPaths: []string{hostKeyPath}}, session.fresh)(exampleCompanyID)
 
@@ -73,7 +105,7 @@ func TestATakeOverReplacesTheSessionItWasHandedWhileItRestores(t *testing.T) {
 	renewing, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	go takeOverSession{Path: sessionPath, Ask: sessions.ask}.keepFresh(renewing)
+	go newTakeOverSession(sessionPath, sessions.ask, noHeartbeat, box.Session{}).keepFresh(renewing)
 
 	deadline := time.Now().Add(5 * time.Second)
 	for heldSession(t, sessionPath) != "session-1" {
@@ -81,6 +113,31 @@ func TestATakeOverReplacesTheSessionItWasHandedWhileItRestores(t *testing.T) {
 			t.Fatalf("the take-over kept reading the store with %q", heldSession(t, sessionPath))
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestATakeOverKeepsTheLeaseItTookWhileItRestores(t *testing.T) {
+	sessionPath := filepath.Join(t.TempDir(), takeOverSessionFileName)
+	lease := &box.Lease{Epoch: 4, Transition: 9, IsBounded: true}
+	sessions := &sessionsAsked{lease: lease}
+	written := &heartbeatsWritten{}
+	claim := box.Session{Role: box.RoleService, Lease: lease}
+	session := newTakeOverSession(sessionPath, sessions.ask, written.write, claim)
+	renewing, stop := context.WithCancel(context.Background())
+	defer stop()
+
+	go session.keepBeating(renewing)
+	go session.keepFresh(renewing)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for len(sessions.acknowledgments()) == 0 || written.count() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("while restoring the box acknowledged %v and wrote %d heartbeats, so a standby could never take the company if it died now", sessions.acknowledgments(), written.count())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if acknowledged := sessions.acknowledgments()[0]; acknowledged != 9 {
+		t.Fatalf("the box acknowledged transition %d, not the one it was handed", acknowledged)
 	}
 }
 

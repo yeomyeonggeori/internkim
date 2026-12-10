@@ -147,6 +147,10 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 	if errorValue != nil {
 		return errorValue
 	}
+	renewing, stopRenewing := context.WithCancel(context.Background())
+	defer stopRenewing()
+	go session.keepBeating(renewing)
+	go session.keepFresh(renewing)
 	stop, errorValue := whereTheMoveStopped(claim)
 	if errorValue != nil {
 		return errorValue
@@ -165,9 +169,6 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 			return errorValue
 		}
 	}
-	renewing, stopRenewing := context.WithCancel(context.Background())
-	defer stopRenewing()
-	go session.keepFresh(renewing)
 	attempts, errorValue := takeOverRetries().read()
 	if errorValue != nil {
 		return errorValue
@@ -193,7 +194,7 @@ func claimTheCompanyToTakeOver() (takeOverSession, box.Session, keptOffTheBox, e
 	if errorValue != nil {
 		return takeOverSession{}, box.Session{}, keptOffTheBox{}, errorValue
 	}
-	claim, errorValue := ask(context.Background())
+	claim, errorValue := ask(context.Background(), nil)
 	if errorValue != nil {
 		return takeOverSession{}, box.Session{}, keptOffTheBox{}, fmt.Errorf("asking which company this box takes over: %w", errorValue)
 	}
@@ -201,7 +202,7 @@ func claimTheCompanyToTakeOver() (takeOverSession, box.Session, keptOffTheBox, e
 		return takeOverSession{}, box.Session{}, keptOffTheBox{}, fmt.Errorf("keeping the session this box takes the company over with: %w", errorValue)
 	}
 	kept, errorValue := keptForTheTakeOver(claim, blueclaw.CompanyHostBoxStatePath, takeOverSessionPath())
-	return takeOverSession{Path: takeOverSessionPath(), Ask: ask}, claim, kept, errorValue
+	return newTakeOverSession(takeOverSessionPath(), ask, writeTheHeartbeat, claim), claim, kept, errorValue
 }
 
 func printRestore(output io.Writer, result companyhost.RestoreResult) {

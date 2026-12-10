@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
@@ -15,22 +16,81 @@ const (
 	takeOverSessionRetryWait    = time.Minute
 	takeOverSessionAttempts     = 3
 	takeOverSessionFirstBackoff = 2 * time.Second
+	takeOverAcknowledgementWait = 5 * time.Second
 )
 
 type takeOverSession struct {
-	Path string
-	Ask  func(context.Context) (box.Session, error)
+	Path  string
+	Ask   func(context.Context, *int64) (box.Session, error)
+	Write func(context.Context, box.Session) error
+	lease *takeOverLease
+}
+
+type takeOverLease struct {
+	mutex        sync.Mutex
+	session      box.Session
+	acknowledged *int64
+}
+
+func newTakeOverSession(path string, ask func(context.Context, *int64) (box.Session, error), write func(context.Context, box.Session) error, claim box.Session) takeOverSession {
+	return takeOverSession{Path: path, Ask: ask, Write: write, lease: &takeOverLease{session: claim}}
+}
+
+func (lease *takeOverLease) acknowledgment() *int64 {
+	lease.mutex.Lock()
+	defer lease.mutex.Unlock()
+	if lease.session.Lease == nil {
+		return nil
+	}
+	applied := lease.session.Lease.Transition
+	lease.acknowledged = &applied
+	return &applied
+}
+
+func (lease *takeOverLease) keep(session box.Session) {
+	lease.mutex.Lock()
+	defer lease.mutex.Unlock()
+	lease.session = session
+}
+
+func (lease *takeOverLease) current() box.Session {
+	lease.mutex.Lock()
+	defer lease.mutex.Unlock()
+	return lease.session
+}
+
+func (lease *takeOverLease) waitsToAcknowledge() bool {
+	lease.mutex.Lock()
+	defer lease.mutex.Unlock()
+	return lease.session.Lease != nil && (lease.acknowledged == nil || *lease.acknowledged != lease.session.Lease.Transition)
 }
 
 func (session takeOverSession) renew(ctx context.Context) (box.Session, error) {
-	asked, errorValue := session.Ask(ctx)
+	asked, errorValue := session.Ask(ctx, session.lease.acknowledgment())
 	if errorValue != nil {
 		return box.Session{}, fmt.Errorf("asking for the session this box finishes the take-over with: %w", errorValue)
 	}
 	if errorValue := keepTheTakeOverSession(session.Path, asked.Session.AccessToken); errorValue != nil {
 		return box.Session{}, fmt.Errorf("keeping the session this box finishes the take-over with: %w", errorValue)
 	}
+	session.lease.keep(asked)
 	return asked, nil
+}
+
+func (session takeOverSession) keepBeating(ctx context.Context) {
+	for {
+		held := session.lease.current()
+		if held.Lease != nil {
+			if errorValue := session.Write(ctx, held); errorValue != nil && ctx.Err() == nil {
+				log.Printf("the store did not accept this box's heartbeat while it takes the company over: %v", errorValue)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(box.HeartbeatEvery):
+		}
+	}
 }
 
 func (session takeOverSession) keepFresh(ctx context.Context) {
@@ -48,6 +108,9 @@ func (session takeOverSession) keepFresh(ctx context.Context) {
 			continue
 		}
 		wait = untilTheNextRenewal(renewed)
+		if session.lease.waitsToAcknowledge() {
+			wait = takeOverAcknowledgementWait
+		}
 	}
 }
 
@@ -71,7 +134,7 @@ func (session takeOverSession) fresh() (string, error) {
 	}
 }
 
-func askingForThisBoxClaim() (func(context.Context) (box.Session, error), error) {
+func askingForThisBoxClaim() (func(context.Context, *int64) (box.Session, error), error) {
 	identity, errorValue := box.LoadIdentity(blueclaw.CompanyHostBoxStatePath)
 	if errorValue != nil {
 		return nil, errorValue
@@ -81,8 +144,8 @@ func askingForThisBoxClaim() (func(context.Context) (box.Session, error), error)
 		return nil, errorValue
 	}
 	client := box.Client{AppURL: appURL}
-	return func(ctx context.Context) (box.Session, error) {
-		session, isClaimed, errorValue := client.Session(ctx, identity, thisBoxRelease(), nil)
+	return func(ctx context.Context, acknowledged *int64) (box.Session, error) {
+		session, isClaimed, errorValue := client.Session(ctx, identity, thisBoxRelease(), acknowledged)
 		if errorValue != nil {
 			return box.Session{}, errorValue
 		}
