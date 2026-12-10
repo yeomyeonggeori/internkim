@@ -274,7 +274,9 @@ seconds after the last write the hosted service accepted was sent, by its own
 clock, and starts them again once a write is accepted while it still serves.
 So a box cut off from the internet stops before the box that takes its place
 starts. The bound is in place before the standby is ready because a service
-box that dies unbound can never be taken from: nothing proves it stopped. A
+box that dies unbound can never be taken from: nothing proves it stopped. For
+the same reason a bound stays until another box serves, even if every standby
+is removed, so the service box's acknowledgement never goes stale. A
 company on one box has nowhere to move, so its service box never stops itself.
 A break shorter than five seconds goes unnoticed. A longer one stops the
 service box, and the company moves to a ready standby with the take-over's

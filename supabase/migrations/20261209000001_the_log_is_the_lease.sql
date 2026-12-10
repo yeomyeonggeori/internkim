@@ -16,7 +16,7 @@ alter table public.company_lease enable row level security;
 grant select, insert, update, delete on public.company_lease to service_role;
 
 comment on table public.company_lease is
-  'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded exactly while the company has a standby box';
+  'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded from the first time its holder checks in while the company has a standby box until the holder changes';
 
 insert into public.company_lease (company_id)
 select distinct company_id from public.box
@@ -193,7 +193,7 @@ begin
       where company_id = holder.company_id
       returning * into leased;
   end if;
-  should_be_bounded := internal.company_has_a_standby(holder.company_id);
+  should_be_bounded := leased.is_bounded or internal.company_has_a_standby(holder.company_id);
   if should_be_bounded <> leased.is_bounded then
     update public.company_lease
       set is_bounded = should_be_bounded, transition = company_lease.transition + 1
@@ -208,7 +208,7 @@ revoke all on function public.note_lease_seen_by_holder(text, bigint) from publi
 grant execute on function public.note_lease_seen_by_holder(text, bigint) to service_role;
 
 comment on function public.note_lease_seen_by_holder(text, bigint) is
-  'records the transition the holder says it applies, bounds the lease while the company has a standby box and unbounds it when it has none, and answers the lease. Bounding raises the transition, and the bound holds only once the holder acknowledges it; unbounding needs no acknowledgement, since it only lets the holder keep running. Answers nothing for a box that does not hold the company';
+  'records the transition the holder says it applies, bounds the lease once the company has a standby box and keeps it bounded for the rest of the epoch, and answers the lease. Bounding raises the transition, and the bound holds only once the holder acknowledges it. A bound is never lifted within an epoch, so an acknowledgement stays true until the holder changes. Answers nothing for a box that does not hold the company';
 
 create function public.take_the_company_if_its_holder_stopped(box_key text)
 returns table (outcome text, epoch bigint)

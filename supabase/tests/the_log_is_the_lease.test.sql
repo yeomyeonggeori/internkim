@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 delete from public.company;
 
@@ -153,6 +153,14 @@ select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('late-one')$$,
   $$values ('taken'::text)$$,
   'and a standby still seeding takes it from the store once no ready standby took it within the minute'
+);
+
+select public.note_lease_seen_by_holder('late-one', -1);
+delete from public.box where public_key in ('holder', 'seeder');
+select results_eq(
+  $$select transition, is_bounded from public.note_lease_seen_by_holder('late-one', -1)$$,
+  $$select transition, true from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
+  'a bound stays for the rest of the epoch once the standbys that brought it are gone, so an acknowledgement never goes stale'
 );
 
 select * from finish();
