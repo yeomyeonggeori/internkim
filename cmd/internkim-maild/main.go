@@ -1,30 +1,58 @@
 // internkim-maild answers mail operations for whoever's account the call carries.
-// It listens on loopback only, holds nothing between calls, and keeps no credential:
-// a password the call carries sealed is opened with the box key this computer holds.
+// It listens on loopback only and keeps no credential: a password the call carries
+// sealed is opened with the box key this computer holds.
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/mail"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
+const shutdownWait = 10 * time.Second
+
 func main() {
 	listenAddress := flag.String("listen", "127.0.0.1:18092", "loopback address to answer on")
 	boxStatePath := flag.String("box-state", blueclaw.CompanyHostBoxStatePath, "the box's key and company, which open a sealed mail password")
 	flag.Parse()
 
-	server := &http.Server{
-		Addr:              *listenAddress,
-		Handler:           mail.Handler(mail.StandardBackend{}, mail.BoxPasswords(*boxStatePath)),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	backend := mail.NewPooledBackend()
+	server := newMailServer(*listenAddress, backend, *boxStatePath)
 	log.Printf("mail answers on %s", *listenAddress)
-	if errorValue := server.ListenAndServe(); errorValue != nil {
+	errorValue := serveUntilStopped(server)
+	backend.Close()
+	if errorValue != nil {
 		log.Fatalf("mail stopped: %v", errorValue)
 	}
+}
+
+func newMailServer(listenAddress string, backend *mail.PooledBackend, boxStatePath string) *http.Server {
+	return &http.Server{
+		Addr:              listenAddress,
+		Handler:           mail.Handler(backend, mail.BoxPasswords(boxStatePath)),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+}
+
+func serveUntilStopped(server *http.Server) error {
+	stopped, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	served := make(chan error, 1)
+	go func() { served <- server.ListenAndServe() }()
+	select {
+	case errorValue := <-served:
+		return errorValue
+	case <-stopped.Done():
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), shutdownWait)
+	defer cancel()
+	return server.Shutdown(shutdown)
 }

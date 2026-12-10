@@ -417,7 +417,9 @@ What "serves it" means depends on the capability, and each branch is in
   it is saved, bound to the company, the member, the field and the server it
   signs in to, and maild opens it with the copy of that key every box of the
   company keeps in `/var/lib/internkim/box`.
-  Changing that server, port, security or login asks for the password again. A company with no box key keeps the readable form,
+  Changing that server, port, security or login asks for the password again.
+  maild keeps an IMAP session it signed in open for a minute after the call,
+  and only a call carrying the same server, login and password uses it again. A company with no box key keeps the readable form,
   and every such save is logged as `mail_account.kept_unsealed`.
 - Workspace views (`person.memory.*`, `person.files.*`, `person.runs.*`,
   `person.skills.*`, `person.persona.*` and their siblings) and the public
