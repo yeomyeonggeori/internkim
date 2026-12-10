@@ -7,11 +7,6 @@ import LoaderIcon from '@lucide/svelte/icons/loader';
 import MinusIcon from '@lucide/svelte/icons/minus';
 import XIcon from '@lucide/svelte/icons/x';
 import type { TasksText } from './text';
-import type { EventLane } from './runs-api';
-
-export function shortTaskRunID(taskRunID: string): string {
-	return taskRunID.length > 6 ? taskRunID.slice(0, 6) : taskRunID;
-}
 
 export function taskStatusToneClass(status: string): string {
 	switch (status) {

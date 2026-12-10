@@ -8,7 +8,6 @@ import type { MemoryChange } from './memory-change';
 import { MemoryReadError } from './memory-read-error';
 
 export const memoryScopeTypes = ['person', 'circle', 'workspace'] as const;
-export type MemoryScopeType = (typeof memoryScopeTypes)[number];
 
 const timestamp = z.iso.datetime({ offset: true });
 
@@ -63,7 +62,6 @@ export const memoryRecallResponseSchema = z.object({
 export type MemoryFact = z.infer<typeof memoryFactSchema>;
 export type MemoryLayer = z.infer<typeof memoryLayerSchema>;
 export type MemoryFactsResponse = z.infer<typeof memoryFactsResponseSchema>;
-export type MemoryRecalled = z.infer<typeof memoryRecalledSchema>;
 export type MemoryRecallResponse = z.infer<typeof memoryRecallResponseSchema>;
 
 const defaultLimit = 200;
@@ -71,11 +69,6 @@ const defaultLimit = 200;
 export async function fetchMemoryFacts(): Promise<MemoryFactsResponse> {
 	const document = isSupabaseConfigured() ? await askTheCompanyApp() : await askTheDevice();
 	return memoryFactsResponseSchema.parse(document);
-}
-
-export async function fetchMemoryRecall(query: string): Promise<MemoryRecallResponse> {
-	const document = isSupabaseConfigured() ? await askTheCompanyAppToRecall(query) : await askTheDeviceToRecall(query);
-	return memoryRecallResponseSchema.parse(document);
 }
 
 export async function fetchCircles(): Promise<ListedCircle[]> {
@@ -107,18 +100,6 @@ async function askTheDevice(): Promise<unknown> {
 async function askTheCompanyApp(): Promise<unknown> {
 	const answer = await callCompanyApp({ capability: 'person.memory.facts', body: { limit: defaultLimit } });
 	if (answer.status >= 400) throw new MemoryReadError(`Memory facts request returned ${answer.status}`, answer.status);
-	return answer.body;
-}
-
-async function askTheDeviceToRecall(query: string): Promise<unknown> {
-	const response = await adminApiFetch(`/memory/api/recall?${new URLSearchParams({ query })}`);
-	if (!response.ok) throw new Error(`Memory recall request returned ${response.status}`);
-	return response.json();
-}
-
-async function askTheCompanyAppToRecall(query: string): Promise<unknown> {
-	const answer = await callCompanyApp({ capability: 'person.memory.recall', body: { query } });
-	if (answer.status >= 400) throw new Error(`Memory recall request returned ${answer.status}`);
 	return answer.body;
 }
 

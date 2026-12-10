@@ -1,26 +1,5 @@
-import {
-	dayIn,
-	dayOfInstant,
-	inclusiveEndDay,
-	instantOfDayEnd,
-	instantOfDayStart,
-	InvalidMomentError,
-	isPlainDay,
-	isTheSameMoment,
-	momentIn,
-	parseInstantInput,
-	shiftDay,
-	weekdayDateInWeek,
-	weekdayOf,
-	weekWindow,
-	wholeDayEnd,
-	wholeDayStart,
-	type DaySpan,
-	type Weekday
-} from '$lib/time';
+import { dayIn, dayOfInstant, inclusiveEndDay, instantOfDayEnd, instantOfDayStart, InvalidMomentError, isPlainDay, isTheSameMoment, momentIn, parseInstantInput, shiftDay, weekdayDateInWeek, weekdayOf, weekWindow, wholeDayEnd, wholeDayStart, type Weekday } from '$lib/time';
 import { InputRefused } from '../refusal';
-
-export type DayWindow = DaySpan;
 
 export { dayIn, dayOfInstant, inclusiveEndDay, isTheSameMoment, momentIn, weekdayOf, weekWindow };
 

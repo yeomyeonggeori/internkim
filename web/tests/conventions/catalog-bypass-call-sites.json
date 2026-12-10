@@ -92,9 +92,7 @@
   "src/routes/memory/memory-facts-api.ts": {
    "person.memory.facts.forget": 1,
    "person.memory.facts": 1,
-   "person.memory.recall": 1,
    "adminApiFetch(`/memory/api/facts?limit=${defaultLimit}`)": 1,
-   "adminApiFetch(`/memory/api/recall?${new URLSearchParams({ query })}`)": 1,
    "adminApiFetch(change.path)": 1
   },
   "src/routes/memory/memory-schedule-api.ts": {

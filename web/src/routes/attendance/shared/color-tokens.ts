@@ -2,13 +2,6 @@ import { dayOffColor } from '$lib/calendar/day-off-color';
 
 export type AbsenceDisplayTone = 'leave' | 'other';
 
-export const HEAT_LEVEL_CLASSES = {
-	0: 'bg-muted/50',
-	1: 'bg-success/15',
-	2: 'bg-success/40',
-	3: 'bg-success/80 text-success-foreground',
-} as const;
-
 export const STATUS_TONE = {
 	working: 'text-success',
 	finished: 'text-muted-foreground',

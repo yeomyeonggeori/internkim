@@ -13,7 +13,3 @@ export function memberRoleOf(isAdmin: boolean): MemberRole {
 export function isMemberRole(value: unknown): value is MemberRole {
 	return memberRoles.some((role) => role === value);
 }
-
-export function isMemberStatus(value: unknown): value is MemberStatus {
-	return memberStatuses.some((status) => status === value);
-}

@@ -419,7 +419,6 @@ export type CompanyHolidayUpdateInput = z.infer<typeof companyHolidayUpdateInput
 export type CompanyHolidayDeleteInput = z.infer<typeof companyHolidayDeleteInputSchema>;
 export type CompanyHolidayResult = z.infer<typeof companyHolidayResultSchema>;
 export type CompanyHolidayListResult = z.infer<typeof companyHolidayListResultSchema>;
-export type AttendanceWorkPolicySetInput = z.infer<typeof attendanceWorkPolicySetInputSchema>;
 export type AttendanceWorkPolicyResult = z.infer<typeof attendanceWorkPolicyResultSchema>;
 export type AttendanceWorkPolicySetResult = z.infer<typeof attendanceWorkPolicySetResultSchema>;
 export type AttendanceLeavePolicySetInput = z.infer<typeof attendanceLeavePolicySetInputSchema>;

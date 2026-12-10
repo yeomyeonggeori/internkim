@@ -9,27 +9,6 @@ type CalendarEventAnchorCapture = {
 
 let lastEventAnchorCapture: CalendarEventAnchorCapture | null = null;
 
-export function installCalendarEventAnchorCapture(stageElement: HTMLElement): () => void {
-	const handlePointerDown = (event: PointerEvent): void => {
-		if (!(event.target instanceof Element)) return;
-		const eventElement = event.target.closest<HTMLElement>('[data-event-id].df-event, .calendar-multi-day-all-day-proxy[data-event-id]');
-		if (!eventElement) return;
-		const eventID = normalizedEventID(eventElement.dataset.eventId);
-		if (!eventID) return;
-		lastEventAnchorCapture = {
-			eventID,
-			anchor: anchorFromElement(eventElement),
-			capturedAt: Date.now()
-		};
-	};
-
-	stageElement.addEventListener('pointerdown', handlePointerDown, true);
-
-	return () => {
-		stageElement.removeEventListener('pointerdown', handlePointerDown, true);
-	};
-}
-
 export function recentCalendarEventAnchorForID(eventID: string): DraftPopoverAnchor | null {
 	if (!lastEventAnchorCapture) return null;
 	if (lastEventAnchorCapture.eventID !== eventID) return null;
@@ -66,15 +45,6 @@ function calendarEventFocusOrigin(element: HTMLElement): HTMLElement {
 export function canonicalCalendarEventAnchorForID(stageElement: HTMLElement | null, eventID: string): DraftPopoverAnchor | null {
 	const eventElement = canonicalCalendarEventElementForID(stageElement, eventID);
 	return eventElement ? calendarEventAnchorFromElement(eventElement) : null;
-}
-
-function normalizedEventID(eventID: string | undefined): string | null {
-	if (!eventID) return null;
-	return eventID.split('::')[0] ?? null;
-}
-
-function anchorFromElement(element: HTMLElement): DraftPopoverAnchor {
-	return calendarEventAnchorFromElement(element);
 }
 
 function anchorRectangleFromElement(element: HTMLElement): DOMRect | null {

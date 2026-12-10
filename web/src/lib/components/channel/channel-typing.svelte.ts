@@ -13,8 +13,6 @@ import {
 
 const pruneIntervalMilliseconds = 1_000;
 
-export type ChannelTyping = ReturnType<typeof createChannelTyping>;
-
 export function createChannelTyping(channelID: () => string | undefined, messages: () => SentMessage[]) {
 	let typers = $state<Typer[]>([]);
 	let typersChannelID = $state<string | undefined>(undefined);

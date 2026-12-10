@@ -96,10 +96,6 @@ function normalizedTimelineDate(date: Date): Date {
 	return normalizedDate;
 }
 
-export function isDraftEventID(eventID: string): boolean {
-	return draftEventIDPrefixes.some((prefix) => eventID.startsWith(`${prefix}-`));
-}
-
 function draftEventID(prefix: DraftEventIDPrefix): string {
 	return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }

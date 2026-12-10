@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createClient } from '@supabase/supabase-js';
-import { organizationsOfCompany, contactsOfCompany, opportunitiesOfCompany, activityCountByOpportunity } from '$lib/server/public-api/record/crm';
+import { organizationsOfCompany, contactsOfCompany, opportunitiesOfCompany } from '$lib/server/public-api/record/crm';
 
 function record() {
 	const queries: URL[] = [];
@@ -39,12 +39,5 @@ describe('CRM record pagination', () => {
 		const { caller, queries } = record();
 		await organizationsOfCompany(caller, true);
 		expect(queries.every(url => !url.searchParams.has('archived_at'))).toBe(true);
-	});
-
-	test('activity counts do not stop at the server row cap', async () => {
-		const { caller, queries } = record();
-		expect((await activityCountByOpportunity(caller)).get('deal')).toBe(1501);
-		expect(queries).toHaveLength(4);
-		expect(queries.every(url => url.searchParams.get('opportunity_id') === 'not.is.null')).toBe(true);
 	});
 });

@@ -166,8 +166,6 @@ export const wifiOutcomeSchema = z.object({
 	reportedAt: z.iso.datetime({ offset: true })
 }).strict();
 
-export type WifiOutcome = z.infer<typeof wifiOutcomeSchema>;
-
 export const maximumNearbyNetworks = 50;
 
 export const maximumSSIDBytes = 32;

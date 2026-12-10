@@ -201,19 +201,6 @@ export async function activityCountForOpportunity(
 	return count ?? 0;
 }
 
-export async function activityCountByOpportunity(caller: SupabaseClient): Promise<Map<string, number>> {
-	const counted = new Map<string, number>();
-	for (let from = 0; ; from += rowsPerPage) {
-		const { data, error } = await caller.from('task').select('id, opportunity_id')
-			.not('opportunity_id', 'is', null).order('id').range(from, from + rowsPerPage - 1)
-			.returns<{ id: string; opportunity_id: string }[]>();
-		if (error) throw refusalOfPostgresError(error);
-		const rows = data ?? [];
-		for (const row of rows) counted.set(row.opportunity_id, (counted.get(row.opportunity_id) ?? 0) + 1);
-		if (rows.length < rowsPerPage) return counted;
-	}
-}
-
 const rowsPerPage = 500;
 
 async function crmRows<Row>(

@@ -2,18 +2,6 @@ import type { MailMessage } from './mail-types';
 
 export const MAIL_MESSAGE_IFRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
 
-export function mergeMailMessages(existingMessages: MailMessage[], incomingMessages: MailMessage[]) {
-	const seenMessages = new Set(existingMessages.map((message) => mailMessageKey(message)));
-	const mergedMessages = [...existingMessages];
-	for (const message of incomingMessages) {
-		const key = mailMessageKey(message);
-		if (seenMessages.has(key)) continue;
-		seenMessages.add(key);
-		mergedMessages.push(message);
-	}
-	return mergedMessages;
-}
-
 export function mailSenderName(from: string) {
 	const [, displayName] = from.match(/^\s*(.*?)\s*<[^<>]+>\s*$/) ?? [];
 	if (displayName === undefined) return from.trim();

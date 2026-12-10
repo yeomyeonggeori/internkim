@@ -1,12 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	addDays,
-	currentMonthInTimeZone,
-	eachDayOfWeek,
-	fallbackFutureAttendanceLocalTime,
-	isFutureAttendanceLocalTime,
-	todayDateInTimeZone
-} from '../../../src/routes/attendance/shared/attendance-date';
+import { addDays, currentMonthInTimeZone, fallbackFutureAttendanceLocalTime, isFutureAttendanceLocalTime, todayDateInTimeZone } from '../../../src/routes/attendance/shared/attendance-date';
 
 describe('attendance date helpers', () => {
 	test('uses workspace timezone date at UTC day boundary', () => {
@@ -28,18 +21,6 @@ describe('attendance date helpers', () => {
 		expect(addDays('2026-06-30', 1)).toBe('2026-07-01');
 		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
 		expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
-	});
-
-	test('builds Monday to Sunday week dates', () => {
-		expect(eachDayOfWeek('2026-06-17')).toEqual([
-			'2026-06-15',
-			'2026-06-16',
-			'2026-06-17',
-			'2026-06-18',
-			'2026-06-19',
-			'2026-06-20',
-			'2026-06-21',
-		]);
 	});
 
 	test('allows past dates and the current workspace minute', () => {

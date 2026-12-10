@@ -7,10 +7,6 @@ import type { LeaveApprovalDecision, LeaveApprovalInbox } from './leave-approval
 
 const leaveApprovalSnapshots = createScopedCache<LeaveApprovalInbox>({ maxEntries: 4 });
 
-export function clearLeaveApprovalCache(): void {
-	leaveApprovalSnapshots.clear();
-}
-
 export class LeaveApprovalState {
 	inbox = $state<LeaveApprovalInbox | null>(null);
 	isLoading = $state(false);

@@ -20,11 +20,6 @@ export type MobileEventEditorActivationContext = {
 	clearActiveEvent: (eventID: string) => void;
 };
 
-export type MobileEventEditorCalendar = {
-	id: string;
-	name: string;
-};
-
 export const mobileEventEditorPersistenceContextKey = Symbol.for('internkim.calendar.mobileEventEditorPersistence');
 export const mobileEventEditorLocaleContextKey = Symbol.for('internkim.calendar.mobileEventEditorLocale');
 export const mobileEventEditorParticipantsContextKey = Symbol.for('internkim.calendar.mobileEventEditorParticipants');

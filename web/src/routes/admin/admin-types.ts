@@ -36,16 +36,6 @@ export type AgentUser = {
 	weeklyReport?: { enabled?: boolean; day?: string; time?: string };
 };
 
-export type CredentialProviderStatus = {
-	provider: string;
-	configured: boolean;
-	fingerprint?: string;
-};
-
-export type CredentialProvidersResponse = {
-	providers?: CredentialProviderStatus[];
-};
-
 export type WorkspaceSettings = {
 	timeZone: string;
 	language: WorkspaceLanguage;

@@ -16,8 +16,6 @@ import {
 } from './mention-draft';
 import type { MentionLabel } from './mention-text';
 
-export type MentionPicker = ReturnType<typeof createMentionPicker>;
-
 export function createMentionPicker(people: () => MentionPerson[], isGroup: () => boolean) {
 	let rows = $state<MentionCandidate[]>([]);
 	let active = $state(0);

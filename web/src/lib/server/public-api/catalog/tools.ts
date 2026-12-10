@@ -63,8 +63,6 @@ export {
   WorkspaceTaskSize,
   WorkspaceTaskStatus,
 };
-
-const dateDescription = 'Date in YYYY-MM-DD format.';
 // Whose records to read is one question with three answers, and the commonest
 // one costs nothing to ask for. A company-wide read is a constant rather than a
 // roll call of every member.
@@ -397,16 +395,6 @@ const scheduleToolDefinitions: CapabilityToolDefinition[] = [
     completionEvidence: { mode: 'success', action: 'write_schedule', targetKind: 'schedule' },
   },
 ];
-
-export enum CalendarReminderLeadHours {
-  One = 1,
-  Two = 2,
-  Three = 3,
-  Six = 6,
-  Twelve = 12,
-  TwentyFour = 24,
-  FortyEight = 48,
-}
 
 const workspaceTaskSizeSchema = z.enum(WorkspaceTaskSize);
 
@@ -2164,48 +2152,17 @@ export type TaskListInput = z.infer<typeof taskListInputSchema>;
 export type TaskBoardInput = z.infer<typeof taskBoardInputSchema>;
 export type TaskPeriodInput = z.infer<typeof taskPeriodListInputSchema>;
 export type TaskUpdateInput = z.infer<typeof taskUpdateInputSchema>;
-export type TaskDeleteInput = z.infer<typeof taskDeleteInputSchema>;
-export type TaskResult = z.infer<typeof taskResultSchema>;
 export type TaskVocabularySetInput = z.infer<typeof taskVocabularySetInputSchema>;
 export type TaskLabelVocabulary = z.infer<typeof taskLabelVocabularySchema>;
 export type LeaveListInput = z.infer<typeof leaveListInputSchema>;
 export type LeaveBalanceInput = z.infer<typeof leaveBalanceInputSchema>;
 export type LeaveRequestInput = z.infer<typeof leaveRequestInputSchema>;
 export type LeaveDecideInput = z.infer<typeof leaveDecideInputSchema>;
-export type LeaveResult = z.infer<typeof leaveResultSchema>;
-export type LeaveListResult = z.infer<typeof leaveListResultSchema>;
-export type LeaveBalanceResult = z.infer<typeof leaveBalanceResultSchema>;
 export type AttendanceListInput = z.infer<typeof attendanceListInputSchema>;
 export type AttendanceAddInput = z.infer<typeof attendanceAddInputSchema>;
 export type AttendanceUpdateInput = z.infer<typeof attendanceUpdateInputSchema>;
 export type AttendanceDeleteInput = z.infer<typeof attendanceDeleteInputSchema>;
-export type AttendanceResult = z.infer<typeof attendanceResultSchema>;
-export type AttendanceListResult = z.infer<typeof attendanceListResultSchema>;
 export type AttendanceWriteResult = z.infer<typeof attendanceWriteResultSchema>;
-export type CalendarAddInput = z.infer<typeof calendarAddInputSchema>;
-export type CalendarListInput = z.infer<typeof calendarListInputSchema>;
-export type CalendarUpdateInput = z.infer<typeof calendarUpdateInputSchema>;
-export type CalendarDeleteInput = z.infer<typeof calendarDeleteInputSchema>;
-export type CalendarEventResult = z.infer<typeof calendarEventResultSchema>;
-export type CalendarEntryResult = z.infer<typeof calendarEntryResultSchema>;
-export type MessageContextInput = z.infer<typeof messageContextInputSchema>;
-export type MessageSearchInput = z.infer<typeof messageSearchInputSchema>;
-export type MessageSendInput = z.infer<typeof messageSendInputSchema>;
-export type MessageUpdateInput = z.infer<typeof messageUpdateInputSchema>;
-export type MessageDeleteInput = z.infer<typeof messageDeleteInputSchema>;
-export type MessageContextResult = z.infer<typeof messageContextResultSchema>;
-export type MessageSearchResult = z.infer<typeof messageSearchResultSchema>;
-export type MessageSendResult = z.infer<typeof messageSendResultSchema>;
-export type MessageUpdateResult = z.infer<typeof messageUpdateResultSchema>;
-export type MessageDeleteResult = z.infer<typeof messageDeleteResultSchema>;
-export type DocumentReadInput = z.infer<typeof documentReadInputSchema>;
-export type DocumentReadResult = z.infer<typeof documentReadResultSchema>;
-export type ImageReadInput = z.infer<typeof imageReadInputSchema>;
-export type ImageReadResult = z.infer<typeof imageReadResultSchema>;
-export type ArtifactReviewInput = z.infer<typeof artifactReviewInputSchema>;
-export type ArtifactReviewResult = z.infer<typeof artifactReviewResultSchema>;
-export type WebSearchInput = z.infer<typeof webSearchInputSchema>;
-export type WebSearchResult = z.infer<typeof webSearchResultSchema>;
 
 export function buildCapabilityToolCatalog(protocolVersion: string): CapabilityToolCatalog {
   return buildCapabilityCatalog(protocolVersion, capabilityToolDefinitions);

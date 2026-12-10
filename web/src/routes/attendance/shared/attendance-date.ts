@@ -1,12 +1,4 @@
-import {
-	dayIn,
-	deviceTimeZone,
-	instantOfWall,
-	isValidTimeZone,
-	mondayOf,
-	shiftDay,
-	timeIn
-} from '../../../lib/time';
+import { dayIn, deviceTimeZone, instantOfWall, isValidTimeZone, shiftDay, timeIn } from '../../../lib/time';
 
 export function todayDateInTimeZone(timeZone?: string, date: Date = new Date()): string {
 	return dayIn(normalizeTimeZone(timeZone), date);
@@ -57,15 +49,6 @@ export function attendanceInstantOfLocalTime(
 	return instant ? new Date(instant) : new Date(Number.NaN);
 }
 
-export function timeZoneDisplayLabel(timeZone?: string, date: Date = new Date()): string {
-	const zone = normalizeTimeZone(timeZone);
-	const offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
-		.formatToParts(date)
-		.find((part) => part.type === 'timeZoneName')?.value;
-	const city = zone.split('/').pop()?.replaceAll('_', ' ') ?? zone;
-	return offset ? `${city} (${offset})` : city;
-}
-
 export function utcDateKey(date: Date): string {
 	return [
 		String(date.getUTCFullYear()).padStart(4, '0'),
@@ -90,11 +73,6 @@ export function addDays(date: string, count: number): string {
 	return shiftDay(date, count);
 }
 
-export function eachDayOfWeek(date: string): string[] {
-	const startDate = isoWeekStart(date);
-	return Array.from({ length: 7 }, (_, index) => addDays(startDate, index));
-}
-
 export function isWeekday(date: string): boolean {
 	const day = new Date(`${date}T00:00:00Z`).getUTCDay();
 	return day !== 0 && day !== 6;
@@ -102,10 +80,6 @@ export function isWeekday(date: string): boolean {
 
 export function isWeekend(date: string): boolean {
 	return !isWeekday(date);
-}
-
-export function isoWeekStart(date: string): string {
-	return mondayOf(date);
 }
 
 const normalizedTimeZoneByInput = new Map<string, string>();

@@ -1,5 +1,4 @@
 import type { CurrentAttendanceWorkPolicy } from './current-work-policy';
-import type { AttendanceWorkMode } from '$lib/attendance/work-mode';
 
 export type AttendanceWorkPolicyRevision = CurrentAttendanceWorkPolicy & {
 	effectiveDate: string;
@@ -21,13 +20,6 @@ export function revisionForDate(
 		inForce = revision;
 	}
 	return inForce;
-}
-
-export function workModeForDate(
-	revisions: AttendanceWorkPolicyRevision[],
-	day: string
-): AttendanceWorkMode {
-	return revisionForDate(revisions, day).workMode;
 }
 
 export function workingDateForDate(

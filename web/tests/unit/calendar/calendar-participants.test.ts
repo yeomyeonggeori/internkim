@@ -1,12 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import {
-	calendarParticipantInputs,
-	calendarParticipantKey,
-	calendarParticipantMatchesSearch,
-	calendarParticipantOptionLabel,
-	calendarParticipantsFromUnknown
-} from '../../../src/routes/calendar/embed/calendar-participants';
+import { calendarParticipantInputs, calendarParticipantKey, calendarParticipantOptionLabel, calendarParticipantsFromUnknown } from '../../../src/routes/calendar/embed/calendar-participants';
 
 test('keeps duplicate participant names when identities differ', () => {
 	const participants = calendarParticipantsFromUnknown([
@@ -36,13 +30,4 @@ test('builds participant payloads without response-only images', () => {
 	]);
 
 	expect(calendarParticipantInputs(participants)).toEqual([{ personID: 'person-left', name: '김예시', email: 'left@example.com' }]);
-});
-
-test('filters participant candidates by name email and id', () => {
-	const participant = { personID: 'person-sample', name: '이샘플', email: 'sample@example.com' };
-
-	expect(calendarParticipantMatchesSearch(participant, '샘플')).toBe(true);
-	expect(calendarParticipantMatchesSearch(participant, 'sample')).toBe(true);
-	expect(calendarParticipantMatchesSearch(participant, 'person-sample')).toBe(true);
-	expect(calendarParticipantMatchesSearch(participant, '김예시')).toBe(false);
 });

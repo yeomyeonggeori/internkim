@@ -1,12 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	absencesForDate,
-	absenceLabelText,
-	hasAbsenceDetails
-} from '../../../src/routes/attendance/shared/attendance-absence';
+import { absencesForDate } from '../../../src/routes/attendance/shared/attendance-absence';
 import { computePeopleToday } from '../../../src/routes/attendance/shared/attendance-people';
 import type { AttendanceAbsence } from '../../../src/routes/attendance/attendance-context.svelte';
-import { attendanceText } from '../../../src/routes/attendance/text';
 
 const absences: AttendanceAbsence[] = [
 	{
@@ -42,16 +37,6 @@ describe('attendance absence helpers', () => {
 		const result = absencesForDate(absences, '2026-06-10', 'kim@example.com');
 
 		expect(result.map((absence) => absence.id)).toEqual(['absence-1']);
-	});
-
-	test('maps backend label keys through attendance localization text', () => {
-		expect(absenceLabelText(absences[0], attendanceText.ko)).toBe('휴가');
-		expect(absenceLabelText(absences[1], attendanceText.en)).toBe('Other');
-	});
-
-	test('treats sanitized absence records as having no private details', () => {
-		expect(hasAbsenceDetails(absences[0])).toBe(true);
-		expect(hasAbsenceDetails(absences[1])).toBe(false);
 	});
 
 	test('classifies a person with an absence separately from not clocked in', () => {

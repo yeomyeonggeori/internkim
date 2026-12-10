@@ -2,15 +2,12 @@ import type { CRMImportance, CRMOrganizationStatus } from '$lib/crm/crm-record-v
 import type { CRMStage } from '$lib/crm/crm-stage';
 import type { CentralTaskStatus } from '$lib/task/central-task';
 import type { Money } from '$lib/money';
-
-export const crmOrganizationTypes = ['customer', 'partner', 'sponsor', 'vendor', 'investor', 'portfolio', 'other'] as const;
 export type CRMOrganizationType = string;
 export type { CRMImportance, CRMOrganizationStatus };
 export type CRMOpportunityStage = CRMStage;
 export type CRMActivityKind = string;
 
 export type CRMActionUrgency = 'overdue' | 'today' | 'due_soon' | 'scheduled' | 'done';
-export type CRMIntakeDraftSource = 'file' | 'mail' | 'calendar';
 export type CRMProgressKind = string;
 export type CRMRecordKind = 'relationship' | 'contact' | 'progress' | 'activity';
 export type CRMCalendarRegistrationState = 'registered' | 'failed';
@@ -60,16 +57,6 @@ export type CRMOrganization = {
 	nextActionDate: string;
 	openOpportunityCount: number;
 	expectedValues: CRMMoneyTotals;
-};
-
-export type CRMIntakeDraft = {
-	id: string;
-	source: CRMIntakeDraftSource;
-	title: string;
-	organizationName: string;
-	summary: string;
-	confidence: number;
-	suggestedAction: string;
 };
 
 export type CRMOpportunity = {
@@ -224,14 +211,4 @@ export type CRMPipelineStage = {
 	label: string;
 	position: number;
 	outcome: 'open' | 'won' | 'lost' | 'on_hold';
-};
-
-export type CRMReportSummary = {
-	stageCounts: Record<string, number>;
-	ownerSummaries: Array<{
-		ownerName: string;
-		organizationCount: number;
-		openOpportunityCount: number;
-		missingActionCount: number;
-	}>;
 };

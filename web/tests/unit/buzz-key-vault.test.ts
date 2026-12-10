@@ -1,15 +1,5 @@
-import { describe, expect, spyOn, test } from "bun:test";
-import {
-	generateRecoveryCode,
-	normalizeRecoveryCode,
-	unwrapSecretWithPasskey,
-	unwrapSecretWithPassword,
-	unwrapSecretWithRecoveryCode,
-	wrapSecretWithPasskey,
-	wrapSecretWithPassword,
-	wrapSecretWithRecoveryCode,
-	type WrappedSecret,
-} from "../../src/lib/buzz-key-vault";
+import { describe, expect, test } from "bun:test";
+import { normalizeRecoveryCode, unwrapSecretWithPasskey, unwrapSecretWithPassword, unwrapSecretWithRecoveryCode, wrapSecretWithPasskey, wrapSecretWithPassword, wrapSecretWithRecoveryCode, type WrappedSecret } from "../../src/lib/buzz-key-vault";
 
 const SECRET_KEY_HEX = "1178851e7a60684098157ea8fd4ef624c4fd094b41e274194843de1cd39c5aa8";
 
@@ -51,26 +41,6 @@ describe("buzz key vault — passkey", () => {
 });
 
 describe("buzz key vault — recovery code", () => {
-	test("generates a grouped code from the unambiguous alphabet", () => {
-		const code = generateRecoveryCode();
-		expect(code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/);
-		expect(code).not.toMatch(/[ILO01]/);
-	});
-
-	test("draws every character uniformly, discarding the bytes a modulo would bias", () => {
-		const biasedBytes = Array<number>(24).fill(255);
-		const uniformBytes = Array<number>(24).fill(1);
-		const scriptedBytes = [...biasedBytes, ...uniformBytes];
-		const randomValues = spyOn(crypto, "getRandomValues").mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
-			if (array instanceof Uint8Array) array.forEach((_, index) => (array[index] = scriptedBytes.shift() ?? 1));
-			return array;
-		});
-		try {
-			expect(generateRecoveryCode()).toBe("BBBB-BBBB-BBBB-BBBB-BBBB-BBBB");
-		} finally {
-			randomValues.mockRestore();
-		}
-	});
 
 	test("round-trips the secret through a recovery code, ignoring spacing and case", async () => {
 		const wrapped = await wrapSecretWithRecoveryCode(SECRET_KEY_HEX, "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ");

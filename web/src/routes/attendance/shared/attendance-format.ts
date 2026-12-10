@@ -20,9 +20,3 @@ export function formatHoursMinutes(minutes: number, units: DurationUnitText = de
 export function padDurationNumber(value: number): string {
 	return String(value).padStart(2, '0');
 }
-
-export function formatTimeOfDay(minutesSinceMidnight: number): string {
-	const hh = Math.floor(minutesSinceMidnight / 60) % 24;
-	const mm = Math.round(minutesSinceMidnight % 60);
-	return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
-}

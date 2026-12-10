@@ -90,10 +90,6 @@ export function scheduleUpdateRequest(taskScheduleID: string, fields: ScheduleUp
 	};
 }
 
-export async function cancelSchedule(taskScheduleID: string): Promise<void> {
-	await changeSchedule(scheduleCancelRequest(taskScheduleID));
-}
-
 export async function deleteSchedule(taskScheduleID: string): Promise<void> {
 	await changeSchedule(scheduleDeleteRequest(taskScheduleID));
 }

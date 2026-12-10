@@ -76,14 +76,6 @@ export function calendarParticipantOptionLabel(
 	return displayName;
 }
 
-export function calendarParticipantMatchesSearch(participant: CalendarParticipant, searchText: string): boolean {
-	const normalizedSearchText = searchText.trim().toLowerCase();
-	if (normalizedSearchText === '') return true;
-	return [participant.name, participant.email ?? '', participant.personID].some((value) =>
-		value.toLowerCase().includes(normalizedSearchText)
-	);
-}
-
 export function calendarParticipantsEqual(left: CalendarParticipant[], right: CalendarParticipant[]): boolean {
 	const leftParticipants = normalizeCalendarParticipants(left);
 	const rightParticipants = normalizeCalendarParticipants(right);

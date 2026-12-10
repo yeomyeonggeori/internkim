@@ -173,5 +173,3 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
     `Hand a channel over: the person named becomes its owner and the requester stays as a plain member, which only another owner can undo. ${ownersOnly} ${asTheRequester}`,
     channelMemberInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.Destructive),
 ];
-
-export type ChannelToolResult = z.infer<typeof channelResultSchema>;

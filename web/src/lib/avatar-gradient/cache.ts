@@ -61,26 +61,6 @@ export function cachedGradientCanvas(
 	return surface;
 }
 
-export function cachedGradientDataURL(
-	seed: number | string,
-	pattern: Pattern,
-	requestedSize: number,
-	renderer: typeof renderGradient = renderGradient
-): string {
-	const numericSeed = toSeed(seed);
-	const bucketedSize = bucketGradientSize(requestedSize);
-	const key = gradientCacheKey(numericSeed, bucketedSize, pattern);
-	const existing = dataURLCache.get(key);
-	if (existing) return existing;
-
-	const surface = cachedGradientCanvas(numericSeed, pattern, bucketedSize, renderer);
-	if (!surface || !('toDataURL' in surface) || typeof surface.toDataURL !== 'function') return '';
-	const dataURL = surface.toDataURL('image/png');
-	if (!dataURL.startsWith('data:image/')) return '';
-	dataURLCache.set(key, dataURL);
-	return dataURL;
-}
-
 export function clearGradientAvatarCache(): void {
 	surfaceCache.clear();
 	dataURLCache.clear();

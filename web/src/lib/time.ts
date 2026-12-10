@@ -12,11 +12,6 @@ export type DaySpan = {
 	to: string;
 };
 
-export type TimeRange = {
-	startsAt: string;
-	endsAt: string;
-};
-
 export const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export type Weekday = (typeof weekdays)[number];
 
@@ -300,13 +295,6 @@ export function wholeDayEnd(timeZone: string, written: string): string {
 		return instantOfDayStart(timeZone, shiftDay(dayIn(timeZone, instant), 1));
 	}
 	return instantOfDayStart(timeZone, shiftDay(asked, 1));
-}
-
-export function wholeDayRange(timeZone: string, startWritten: string, endWritten: string): TimeRange {
-	return {
-		startsAt: wholeDayStart(timeZone, startWritten),
-		endsAt: wholeDayEnd(timeZone, endWritten)
-	};
 }
 
 export function inclusiveEndDay(timeZone: string, exclusiveEndInstant: string): string {

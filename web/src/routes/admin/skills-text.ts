@@ -1,5 +1,3 @@
-import type { PageText } from '$lib/i18n/page-text.svelte';
-
 export const skillsText = {
 	ko: {
 		title: '스킬',
@@ -32,5 +30,3 @@ export const skillsText = {
 		rootLabel: 'Read from'
 	}
 };
-
-export type SkillsText = PageText<typeof skillsText>;

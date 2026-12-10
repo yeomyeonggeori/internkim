@@ -12,18 +12,10 @@ import type {
 } from './crm-types';
 import type { CRMImportance } from './crm-types';
 import type { CRMContact } from './crm-types';
-import { crmOrganizationTypes } from './crm-types';
 import type { UserRecord } from '$lib/organization/types';
 import { shiftCRMDate } from './crm-date';
 import { crmStageOutcomes } from '$lib/crm/crm-stage';
 import { taskStatus } from '$lib/task/central-task';
-import {
-	isTaskStatusCompleted,
-	isTaskStatusInProgress,
-	isTaskStatusPaused,
-	isTaskStatusRejected,
-	isTaskStatusStopped
-} from '../task/task-status';
 import type { CRMText } from './text';
 import type { Locale } from '$lib/i18n/locale.svelte';
 export { formatOptionalMoney, formatMoneyTotals } from './crm-money';
@@ -37,7 +29,6 @@ export type CRMLastContactWindow = 'all' | 'within_7' | 'within_30' | 'within_90
 export type CRMBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
 
 export const crmOrganizationStatusOptions: CRMOrganizationStatusFilter[] = ['all', 'prospect', 'active', 'paused'];
-export const crmOrganizationTypeOptions: CRMOrganizationTypeFilter[] = ['all', ...crmOrganizationTypes];
 export const crmPrototypeToday = '2026-07-22';
 export const crmImportanceOptions: CRMImportance[] = ['high', 'medium', 'low'];
 export const crmLastContactWindowOptions: Exclude<CRMLastContactWindow, 'all'>[] = ['within_7', 'within_30', 'within_90', 'over_90'];
@@ -174,14 +165,6 @@ export function opportunityStageLabel(stages: readonly CRMPipelineStage[], stage
 	return labels[stage] ?? stage.replaceAll('_', ' ');
 }
 
-export function getActionVariant(action: CRMNextAction): CRMBadgeVariant {
-	const urgency = getActionUrgency(action);
-	if (urgency === 'overdue') return 'destructive';
-	if (urgency === 'today') return 'default';
-	if (urgency === 'done' || urgency === 'scheduled') return 'outline';
-	return 'secondary';
-}
-
 export function getActionUrgency(action: CRMNextAction, today = crmPrototypeToday): CRMActionUrgency {
 	if (action.status === taskStatus.completed) return 'done';
 	const dueTime = Date.parse(`${action.dueDate}T00:00:00Z`);
@@ -200,10 +183,6 @@ export function getActivitiesByOrganization(organizationID: string, activities: 
 
 export function getOpportunitiesByOrganization(organizationID: string, opportunities: CRMOpportunity[]): CRMOpportunity[] {
 	return opportunities.filter((opportunity) => opportunity.organizationID === organizationID);
-}
-
-export function getNextActionsByOrganization(organizationID: string, nextActions: CRMNextAction[]): CRMNextAction[] {
-	return nextActions.filter((action) => action.organizationID === organizationID);
 }
 
 export function getProgressKind(opportunity: CRMOpportunity, organization: CRMOrganization | undefined): CRMProgressKind {

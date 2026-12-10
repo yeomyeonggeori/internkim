@@ -1,14 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-	MAIL_MESSAGE_IFRAME_SANDBOX,
-	mailHTMLDocument,
-	mailMessageKey,
-	mailMessageTimeLabel,
-	mailSenderAddress,
-	mailSenderName,
-	mergeMailMessages
-} from '../../../src/routes/mail/mail-message-utils';
+import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageKey, mailMessageTimeLabel, mailSenderAddress, mailSenderName } from '../../../src/routes/mail/mail-message-utils';
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
 
 const baseMessage: MailMessage = {
@@ -35,19 +27,6 @@ describe('mail message utils', () => {
 
 	test('keys messages by mailbox and uid', () => {
 		expect(mailMessageKey({ ...baseMessage, mailbox: 'Archive', uid: 42 })).toBe('Archive:42');
-	});
-
-	test('merges incoming messages without duplicating existing keys', () => {
-		const existingMessages = [{ ...baseMessage, uid: 1 }];
-		const incomingMessages = [
-			{ ...baseMessage, uid: 1, subject: 'Duplicate' },
-			{ ...baseMessage, uid: 2, subject: 'New' }
-		];
-
-		expect(mergeMailMessages(existingMessages, incomingMessages)).toEqual([
-			{ ...baseMessage, uid: 1 },
-			{ ...baseMessage, uid: 2, subject: 'New' }
-		]);
 	});
 
 	test('wraps message html in a sandbox-friendly document', () => {

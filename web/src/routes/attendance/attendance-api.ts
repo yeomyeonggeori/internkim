@@ -1,19 +1,6 @@
-import {
-	addSupabaseAttendanceEvent,
-	correctSupabaseAttendanceEvents,
-	recordSupabaseAttendance,
-	removeSupabaseAttendanceEvent,
-	setSupabaseTeamViewVisibility,
-	supabaseAttendanceSummary
-} from '$lib/attendance/supabase-attendance';
+import { addSupabaseAttendanceEvent, correctSupabaseAttendanceEvents, recordSupabaseAttendance, removeSupabaseAttendanceEvent, supabaseAttendanceSummary } from '$lib/attendance/supabase-attendance';
 import type { AttendanceWriteResult } from '$lib/attendance/attendance-write';
-import {
-	attendanceWorkStatusFrom,
-	rangeCovers,
-	supabaseWorkStatus,
-	supabaseWorkStatusInputs,
-	type SupabaseWorkStatusInputs
-} from '$lib/attendance/supabase-work-status';
+import { attendanceWorkStatusFrom, rangeCovers, supabaseWorkStatusInputs, type SupabaseWorkStatusInputs } from '$lib/attendance/supabase-work-status';
 import type { AttendanceWorkMode } from '$lib/attendance/work-mode';
 import type { AttendanceKind, AttendanceSummary } from './attendance-context.svelte';
 import type { AttendanceSummaryRecords } from '$lib/attendance/attendance-summary-records';
@@ -165,12 +152,6 @@ export async function fetchAttendanceWorkStatusPair(
 	};
 }
 
-export function fetchAttendanceWorkStatus(
-	request: AttendanceWorkStatusRequest
-): Promise<AttendanceWorkStatus> {
-	return supabaseWorkStatus(request);
-}
-
 export async function updateAttendanceEvent(
 	eventID: string,
 	request: UpdateAttendanceEventRequest
@@ -205,10 +186,6 @@ export function removeAttendanceEvent(
 	request: RemoveAttendanceEventRequest
 ): Promise<AttendanceWriteResult> {
 	return removeSupabaseAttendanceEvent(request.eventID, request.reason);
-}
-
-export function updateAttendanceTeamViewVisibility(visible: boolean): Promise<void> {
-	return setSupabaseTeamViewVisibility(visible);
 }
 
 export function toggleAttendanceOnServer(

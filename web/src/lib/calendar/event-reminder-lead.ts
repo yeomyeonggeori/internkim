@@ -7,10 +7,6 @@ export const eventReminderLeads: readonly number[] = leads.minutesBeforeStart;
 
 export const defaultEventReminderLead = 30;
 
-export function isEventReminderLead(minutesBeforeStart: number): boolean {
-	return eventReminderLeads.includes(minutesBeforeStart);
-}
-
 export function eventReminderLeadOf(value: unknown): number | null {
 	if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) return null;
 	return value;

@@ -24,11 +24,6 @@ export function defaultParticipantFilterIDs(summary: TaskSummary | null): string
 	return member ? [member.id] : [];
 }
 
-export function isDefaultParticipantFilter(participantFilterIDs: string[], summary: TaskSummary | null): boolean {
-	const defaultFilterIDs = defaultParticipantFilterIDs(summary);
-	return sameStringSet(participantFilterIDs, defaultFilterIDs);
-}
-
 export function currentTaskMember(
 	summary: { members: TaskMember[]; currentUserEmail: string } | null
 ): TaskMember | undefined {
@@ -157,10 +152,4 @@ function compareDescendingDate(left: string, right: string): number {
 	if (!left) return 1;
 	if (!right) return -1;
 	return right.localeCompare(left);
-}
-
-function sameStringSet(left: string[], right: string[]): boolean {
-	if (left.length !== right.length) return false;
-	const rightValues = new Set(right);
-	return left.every((value) => rightValues.has(value));
 }

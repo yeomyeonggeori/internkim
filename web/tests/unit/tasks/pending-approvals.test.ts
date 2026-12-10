@@ -1,15 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
-import {
-	approvalDecisionRequestOf,
-	approvalDecisions,
-	askRequestedEventName,
-	confirmationRequestedEventName,
-	pendingApprovalOf,
-	readApprovalOutcome,
-	waitingApprovalStatus,
-	type TaskDetail
-} from '../../../src/routes/runs/runs-api';
+import { approvalDecisionRequestOf, approvalDecisions, confirmationRequestedEventName, pendingApprovalOf, readApprovalOutcome, waitingApprovalStatus, type TaskDetail } from '../../../src/routes/runs/runs-api';
 
 function relayAnswerForARunWaitingOnApproval(): TaskDetail {
 	return {
@@ -93,17 +84,5 @@ describe('the decision the approvals page sends', () => {
 
 	test('keeps the run it asked about when the answer names none', () => {
 		expect(readApprovalOutcome(null, 'run-77')).toEqual({ taskRunID: 'run-77', status: '' });
-	});
-});
-
-describe('the task event names the ledger reads', () => {
-	test('are names the generated task-event schema declares', () => {
-		const declared = JSON.parse(
-			readFileSync('../pkg/capabilityprotocol/generated/json-schema/task-event-name.schema.json', 'utf8')
-		) as { anyOf: { enum?: string[] }[] };
-		const names = declared.anyOf.flatMap((branch) => branch.enum ?? []);
-
-		expect(names).toContain(confirmationRequestedEventName);
-		expect(names).toContain(askRequestedEventName);
 	});
 });

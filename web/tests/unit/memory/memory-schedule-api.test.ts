@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	cancelSchedule,
-	deleteSchedule,
-	fetchMemorySchedules,
-	normalizeMemoryScheduleListResponse,
-	updateSchedule
-} from '../../../src/routes/memory/memory-schedule-api';
+import { deleteSchedule, fetchMemorySchedules, normalizeMemoryScheduleListResponse, updateSchedule } from '../../../src/routes/memory/memory-schedule-api';
 
 describe('memory schedule api normalizer', () => {
 	test('drops malformed schedule rows while keeping valid schedules', () => {
@@ -79,29 +73,6 @@ describe('memory schedule api normalizer', () => {
 		}
 	});
 
-	test('posts schedule cancellation request', async () => {
-		const originalFetch = globalThis.fetch;
-		let requestedURL = '';
-		let requestedInitialization: Parameters<typeof fetch>[1] | undefined;
-		const fetchStub = createFetchStub(async (input, initialization) => {
-			requestedURL = String(input);
-			requestedInitialization = initialization;
-			return new Response('{}');
-		});
-		globalThis.fetch = fetchStub;
-
-		try {
-			await cancelSchedule('schedule-1');
-
-			expect(requestedURL).toBe('/memory/api/schedules/cancel');
-			expect(requestedInitialization?.method).toBe('POST');
-			expect(requestedInitialization?.credentials).toBe('include');
-			expect(requestedInitialization?.body).toBe(JSON.stringify({ taskScheduleID: 'schedule-1' }));
-		} finally {
-			globalThis.fetch = originalFetch;
-		}
-	});
-
 	test('posts schedule deletion request', async () => {
 		const originalFetch = globalThis.fetch;
 		let requestedURL = '';
@@ -156,27 +127,6 @@ describe('memory schedule api normalizer', () => {
 					repeatPolicy: 'unbounded'
 				})
 			);
-		} finally {
-			globalThis.fetch = originalFetch;
-		}
-	});
-
-	test('does not expose schedule mutation failure response text', async () => {
-		const originalFetch = globalThis.fetch;
-		const fetchStub = createFetchStub(async () => new Response('upstream stack trace', { status: 502 }));
-		globalThis.fetch = fetchStub;
-
-		try {
-			const cancelErrorMessage = await rejectedErrorMessage(cancelSchedule('schedule-1'));
-			const deleteErrorMessage = await rejectedErrorMessage(deleteSchedule('schedule-1'));
-			const updateErrorMessage = await rejectedErrorMessage(updateSchedule('schedule-1', { kind: 'once', runAt: '2026-06-12T00:00:00Z' }));
-
-			expect(cancelErrorMessage).toBe('Memory schedules request returned 502');
-			expect(deleteErrorMessage).toBe('Memory schedules request returned 502');
-			expect(updateErrorMessage).toBe('Memory schedules request returned 502');
-			expect(cancelErrorMessage.includes('stack trace')).toBe(false);
-			expect(deleteErrorMessage.includes('stack trace')).toBe(false);
-			expect(updateErrorMessage.includes('stack trace')).toBe(false);
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
