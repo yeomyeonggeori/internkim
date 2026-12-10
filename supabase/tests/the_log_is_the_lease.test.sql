@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(23);
 
 delete from public.company;
 
@@ -161,6 +161,34 @@ select results_eq(
   $$select transition, is_bounded from public.note_lease_seen_by_holder('late-one', -1)$$,
   $$select transition, true from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
   'a bound stays for the rest of the epoch once the standbys that brought it are gone, so an acknowledgement never goes stale'
+);
+
+select public.note_lease_seen_by_holder('late-one', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'));
+select ok(
+  (select is_bounded and acknowledged_transition = transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'),
+  'the box about to be replaced holds a bounded lease it acknowledged'
+);
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'replacing', repeat('p', 43), null, true);
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'after-replace', repeat('a', 43), null, false);
+update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key in ('replacing', 'after-replace');
+update public.box
+  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
+  where public_key = 'after-replace';
+update public.company_lease set held_since = now() - interval '2 minutes' where company_id = '7f000000-0000-0000-0000-0000000000f1';
+select results_eq(
+  $$select outcome from public.take_the_company_if_its_holder_stopped('after-replace')$$,
+  $$values ('unbounded'::text)$$,
+  'a box that replaced every other has acknowledged nothing yet, so no standby takes the company from it on the lease it found'
+);
+create temporary table lease_before_the_replace as
+  select epoch, transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1';
+select public.note_lease_seen_by_holder('replacing', (select transition from lease_before_the_replace));
+select results_eq(
+  $$select l.epoch > before.epoch, l.transition > before.transition, l.acknowledged_transition = l.transition
+    from public.company_lease as l, lease_before_the_replace as before
+    where l.company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
+  $$values (true, true, false)$$,
+  'and its first check-in starts an epoch of its own, which an acknowledgement of the old one cannot satisfy'
 );
 
 select * from finish();

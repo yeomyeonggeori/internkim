@@ -279,7 +279,11 @@ a minute, and acknowledges it five seconds later, long before a standby could
 take over. A bound is never lifted until another box serves, even if every
 standby is removed, so an acknowledgement never goes stale. And a box holds the
 lease from the moment it takes the company, writing its heartbeat and
-acknowledging its bound while it is still restoring. A company on one box has
+acknowledging its bound while it is still restoring; a box made the service
+box any other way, as a claim that replaces every box, starts an epoch of its
+own, so it never inherits another box's acknowledgement. The service box
+checks its own clock every second whatever its writes are doing, so a write
+the store never answers stops it as surely as one the store refuses. A company on one box has
 nowhere to move, so its service box never stops itself.
 A break shorter than five seconds goes unnoticed. A longer one stops the
 service box, and the company moves to a ready standby with the take-over's

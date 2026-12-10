@@ -9,7 +9,8 @@ create table public.company_lease (
   transition bigint not null default 0 check (transition >= 0),
   is_bounded boolean not null default false,
   acknowledged_transition bigint not null default 0 check (acknowledged_transition >= 0),
-  held_since timestamptz not null default now()
+  held_since timestamptz not null default now(),
+  holder_key text
 );
 
 alter table public.company_lease enable row level security;
@@ -18,9 +19,13 @@ grant select, insert, update, delete on public.company_lease to service_role;
 comment on table public.company_lease is
   'the lease on the company piece: the holder is the box whose role is service, epoch rises each time the holder changes, and the heartbeat the holder keeps under <company>/lease/<epoch> in box_backup is what shows it still writes. is_bounded says the holder stops by itself once its writes fail, which it does only after it acknowledged the transition that bounded it. The lease is bounded from the first time its holder checks in while the company has a standby box until the holder changes. The record hands the company on only once the holder has provably stopped: it acknowledged a bound of the current epoch, a bound holder stops five seconds after its last accepted write was sent, and the store has accepted no heartbeat from it for internal.company_lease_lapse()';
 
-insert into public.company_lease (company_id)
-select distinct company_id from public.box
+insert into public.company_lease (company_id, holder_key)
+select company_id, min(public_key) filter (where role = 'service') from public.box
+group by company_id
 on conflict (company_id) do nothing;
+
+comment on column public.company_lease.holder_key is
+  'the box the current epoch belongs to. A box made the service box any other way than internal.switch_the_service_box, as a claim that replaces every box does, starts a new epoch at its first check-in, so it never inherits a bound or an acknowledgement another box gave';
 
 create function internal.company_lease_lapse()
 returns interval
@@ -42,7 +47,11 @@ language sql
 security definer
 set search_path = ''
 as $$
-  insert into public.company_lease (company_id) values (leased_company)
+  insert into public.company_lease (company_id, holder_key)
+  values (
+    leased_company,
+    (select public_key from public.box where company_id = leased_company and role = 'service' order by public_key limit 1)
+  )
   on conflict (company_id) do update set company_id = excluded.company_id
   returning *;
 $$;
@@ -164,7 +173,7 @@ as $$
   delete from public.box_move where company_id = switching_company;
   select internal.lease_of(switching_company);
   update public.company_lease
-    set epoch = epoch + 1, transition = transition + 1, is_bounded = false, held_since = now()
+    set epoch = epoch + 1, transition = transition + 1, is_bounded = false, held_since = now(), holder_key = box_key
     where company_id = switching_company;
 $$;
 
@@ -188,6 +197,13 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('box-of-company:' || holder.company_id::text, 0));
   leased := internal.lease_of(holder.company_id);
+  if leased.holder_key is distinct from box_key then
+    update public.company_lease
+      set epoch = company_lease.epoch + 1, transition = company_lease.transition + 1, is_bounded = false,
+          held_since = now(), holder_key = box_key
+      where company_id = holder.company_id
+      returning * into leased;
+  end if;
   if acknowledged = leased.transition and leased.acknowledged_transition <> acknowledged then
     update public.company_lease set acknowledged_transition = acknowledged
       where company_id = holder.company_id
@@ -228,7 +244,12 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('box-of-company:' || claimant.company_id::text, 0));
   leased := internal.lease_of(claimant.company_id);
   if exists (select 1 from public.box where company_id = claimant.company_id and role = 'service') then
-    if not leased.is_bounded or leased.acknowledged_transition <> leased.transition then
+    if not leased.is_bounded
+      or leased.acknowledged_transition <> leased.transition
+      or not exists (
+        select 1 from public.box
+        where company_id = claimant.company_id and role = 'service' and public_key = leased.holder_key
+      ) then
       return query select 'unbounded'::text, leased.epoch;
       return;
     end if;
