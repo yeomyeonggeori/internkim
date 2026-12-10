@@ -50,7 +50,7 @@ jobs:
       - name: choose what this change can break
         id: plan
         run: |
-          tools/verify --base "$BASE" --needing-the-plane --skip messenger-gateway --plan | tee "$RUNNER_TEMP/plan"
+          tools/verify --base "$BASE" --needing-the-plane --skip messenger-gateway,dev-plane --plan | tee "$RUNNER_TEMP/plan"
           grep -q '\[lane=' "$RUNNER_TEMP/plan" && echo "runs=true" >> "$GITHUB_OUTPUT"
           true
 
@@ -72,7 +72,7 @@ jobs:
 
       - name: run what needs the local plane
         if: steps.plan.outputs.runs
-        run: tools/verify --base "$BASE" --needing-the-plane --wait-for-plane --skip messenger-gateway
+        run: tools/verify --base "$BASE" --needing-the-plane --wait-for-plane --skip messenger-gateway,dev-plane
 
       - name: print the logs of the run
         if: failure()

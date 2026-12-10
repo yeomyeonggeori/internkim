@@ -284,7 +284,7 @@ class VerificationPlanTests(unittest.TestCase):
     def test_every_web_test_directory_is_run_by_a_group_or_named_as_run_elsewhere(self):
         module = verification_module()
         run_elsewhere = {
-            "plane": "./internkim dev plane runs it in a disposable Linux VM",
+            "plane": "the dev-plane group runs it through ./internkim dev plane, in a disposable Linux VM",
             "pilot": "a model pilot harness run by `bun run pilot`, not a test suite",
             "e2e": "tasks tools/test-e2e sends to an installed host, not a test suite",
             "support": "helpers the suites import",
@@ -341,11 +341,18 @@ class VerificationPlanTests(unittest.TestCase):
     def test_non_plane_web_groups_run_before_local_plane_groups_and_lock_tests_have_their_own_lane(self):
         groups = verification_module().GROUPS
         web_lane = [group.name for group in groups if group.lane == "web"]
-        first_plane_index = min(web_lane.index(name) for name in ("plane", "file-transfer", "messenger-gateway", "ui"))
+        first_plane_index = min(web_lane.index(name) for name in ("plane", "file-transfer", "messenger-gateway", "ui", "dev-plane"))
         for non_plane in ("generated-protocol", "web", "web-tests", "web-build", "captive-page", "host"):
             self.assertLess(web_lane.index(non_plane), first_plane_index, f"{non_plane} would sit behind local-plane waits")
         lock_group = next(group for group in groups if group.name == "local-plane-lock")
         self.assertEqual(lock_group.lane, "local-plane-lock")
+
+    def test_a_change_the_company_plane_runs_selects_the_plane_suite_and_a_test_beside_it_does_not(self):
+        dev_plane = next(group for group in verification_module().GROUPS if group.name == "dev-plane")
+        for changed_path in ["web/tests/plane/somebody-just-invited.test.ts", "host/relay/relay.ts", "internal/admind/directory_changed.go", ".dependency/blueclaw"]:
+            self.assertTrue(dev_plane.is_touched_by([changed_path]), changed_path)
+        for changed_path in ["internal/admind/directory_changed_test.go", "host/relay/relay.test.ts"]:
+            self.assertFalse(dev_plane.is_touched_by([changed_path]), changed_path)
 
     def test_the_messenger_gateway_group_runs_against_a_relay_built_from_the_current_patches(self):
         group = next(group for group in verification_module().GROUPS if group.name == "messenger-gateway")
