@@ -92,7 +92,7 @@ async function ask(
 	const background: Promise<unknown>[] = [];
 	const request = new Request('https://space.example.test/api/v1/model-call', {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json', ...options.headers },
+		headers: { ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), 'Content-Type': 'application/json', ...options.headers },
 		body: JSON.stringify(body)
 	});
 	const platform = { env: options.environment ?? sellingDeployment, context: { waitUntil: (work: Promise<unknown>) => background.push(work) } };
@@ -155,13 +155,24 @@ describe("a member's token", () => {
 		expect((await usageLines()).at(-1)).toEqual({ member_id: memberID, credits: -2 });
 	}, networkHookTimeout);
 
-	test('that may only read reaches no model', async () => {
+	test('reaches Claude when Claude Code presents it as an Anthropic API key', async () => {
 		const heard: HeardByOpenRouter[] = [];
 		const answered = await withOpenRouterAnswering(answerCosting(1), heard, () =>
-			ask(askChatCompletions, readersToken, { model: 'example/model', messages: [] })
+			ask(askMessages, '', { model: 'claude-opus-5-5', max_tokens: 16, messages: [] }, { headers: { 'x-api-key': writersToken } })
+		);
+
+		expect(answered.status).toBe(200);
+		expect(heard[0].authorization).toBe('Bearer sk-or-illustrative');
+	}, networkHookTimeout);
+
+	test('that may only read reaches no model, and Claude Code hears why in Anthropic words', async () => {
+		const heard: HeardByOpenRouter[] = [];
+		const answered = await withOpenRouterAnswering(answerCosting(1), heard, () =>
+			ask(askMessages, readersToken, { model: 'claude-opus-5-5', max_tokens: 16, messages: [] })
 		);
 
 		expect(answered.status).toBe(403);
+		expect(JSON.parse(answered.text)).toMatchObject({ type: 'error', error: { type: 'permission_error' } });
 		expect(heard).toEqual([]);
 	}, networkHookTimeout);
 
@@ -172,11 +183,24 @@ describe("a member's token", () => {
 		);
 
 		expect(answered.status).toBe(402);
+		expect(JSON.parse(answered.text)).toMatchObject({ error: { type: 'insufficient_quota' } });
 		expect(heard).toEqual([]);
 	}, networkHookTimeout);
 });
 
 describe("the company's computer", () => {
+	test('is charged to the company when the member it names has left the record', async () => {
+		const departedEmail = `${slug}-departed@example.test`;
+		const departedID = await addMember(client, companyID, departedEmail);
+		await client.from('member').update({ status: 'withdrawn' }).eq('id', departedID);
+		const linesBefore = (await usageLines()).length;
+		await withOpenRouterAnswering(answerCosting(1), [], () =>
+			ask(askChatCompletions, hostSession, { model: 'example/model', messages: [] }, { headers: { 'X-INTERNKIM-REQUESTER-EMAIL': departedEmail } })
+		);
+
+		expect((await usageLines()).slice(linesBefore)).toEqual([{ member_id: null, credits: -1 }]);
+	}, networkHookTimeout);
+
 	test('is charged to the member it names, and to the company when it names nobody', async () => {
 		const linesBefore = (await usageLines()).length;
 		const heard: HeardByOpenRouter[] = [];
@@ -201,7 +225,8 @@ describe('a member past the limit each member may spend', () => {
 			ask(askChatCompletions, writersToken, { model: 'example/model', messages: [] })
 		);
 
-		expect(answered).toEqual({ status: 402, text: 'usage_limit' });
+		expect(answered.status).toBe(402);
+		expect(JSON.parse(answered.text)).toMatchObject({ error: { message: 'usage_limit', type: 'insufficient_quota' } });
 		expect(heard).toEqual([]);
 	}, networkHookTimeout);
 });
