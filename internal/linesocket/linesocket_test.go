@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/linesocket/linesockettest"
 )
 
 func TestAnAnswerIsGivenToTheLineAsked(t *testing.T) {
@@ -81,12 +83,8 @@ func servedSocket(t *testing.T, answer Answer) string {
 		<-stopped
 		os.RemoveAll(directoryPath)
 	})
-	for range 200 {
-		if _, errorValue := os.Stat(socketPath); errorValue == nil {
-			return socketPath
-		}
-		time.Sleep(10 * time.Millisecond)
+	if errorValue := linesockettest.Listening(socketPath); errorValue != nil {
+		t.Fatal(errorValue)
 	}
-	t.Fatalf("nothing served %s", socketPath)
-	return ""
+	return socketPath
 }
