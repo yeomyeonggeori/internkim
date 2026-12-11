@@ -877,6 +877,7 @@
 						participants={mentionPeopleOf(activeConversation)}
 						isGroup={activeConversation?.kind === 'group'}
 						isOfflineNoticeShown={isCompanyComputerOffline}
+						hearsEveryChange={isSupabaseConfigured()}
 						showSenderNames={activeConversation?.kind === 'group'}
 						canModerate={activeConversation?.myRole === 'owner' || activeConversation?.myRole === 'admin'}
 						isWithTheAgent={activeConversation?.isWithTheAgent === true}

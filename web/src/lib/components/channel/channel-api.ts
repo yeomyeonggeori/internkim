@@ -4,6 +4,7 @@ import {
 	bridgeAgentConversation,
 	bridgeArrivedMessage,
 	bridgeConversation,
+	bridgeConversationChanges,
 	bridgeConversations,
 	bridgeDeleteMessage,
 	bridgeEditMessage,
@@ -100,6 +101,14 @@ export type ChannelConversation = {
 	hasMoreBefore: boolean;
 	historyCursor: string;
 	agent?: ChannelParticipant;
+	readAt?: string;
+};
+
+export type ChannelConversationChanges = {
+	currentUserID: string;
+	messages: ChannelMessage[];
+	withdrawnIDs: string[];
+	readAt: string;
 };
 
 export function applyCustomEmoji(
@@ -219,6 +228,11 @@ export async function fetchChannelConversation(
 		hasMoreBefore: document.hasMoreBefore ?? false,
 		historyCursor: document.historyCursor ?? ''
 	};
+}
+
+export async function fetchChannelChanges(channelID: string, since: string): Promise<ChannelConversationChanges | undefined> {
+	if (!isSupabaseConfigured()) return undefined;
+	return bridgeConversationChanges(channelID, since);
 }
 
 export type ChannelOutgoingAttachment = OutgoingAttachment;

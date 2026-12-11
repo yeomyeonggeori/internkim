@@ -3,6 +3,7 @@ import {
 	channelMessageCacheGeneration,
 	clearChannelMessageCache,
 	getCachedMessages,
+	getCachedReadAt,
 	getCachedReaderID,
 	setCachedMessages,
 	setCachedReaderID
@@ -20,6 +21,15 @@ describe('the cache a reopened channel draws from', () => {
 		];
 		setCachedMessages('c1', messages);
 		expect(getCachedMessages('c1')).toEqual(messages);
+	});
+
+	test('keeps the moment the messages were read, and a later write without one leaves it', () => {
+		const first = { id: 'p1', sender: { id: 'member:m1', name: '이샘플' }, text: '안녕', sentAt: '2026-08-05T10:00:00Z' };
+		const arrived = { ...first, id: 'p2', text: '또 왔어요', sentAt: '2026-08-05T10:01:00Z' };
+		setCachedMessages('c2', [first], '2026-08-05T10:00:30Z');
+		setCachedMessages('c2', [first, arrived]);
+		expect(getCachedReadAt('c2')).toBe('2026-08-05T10:00:30Z');
+		expect(getCachedMessages('c2')).toEqual([first, arrived]);
 	});
 
 	test('forgets both messages and reader when the account signs out', () => {

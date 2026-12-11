@@ -2,13 +2,19 @@ import type { ChannelMessage } from './channel-api';
 import { forgetStoredMessages, messageStorageKey, messengerCacheKey, onMessengerCacheReset, readerStorageKey } from '$lib/messenger/cache-scope';
 
 const storedMessageLimit = 50;
-const messagesByChannel = new Map<string, ChannelMessage[]>();
 
-function readStoredMessages(storageKey: string): ChannelMessage[] | undefined {
+type KeptMessages = { messages: ChannelMessage[]; readAt?: string };
+
+const keptByChannel = new Map<string, KeptMessages>();
+
+function readStoredMessages(storageKey: string): KeptMessages | undefined {
 	try {
 		if (typeof localStorage === 'undefined') return undefined;
 		const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-		return Array.isArray(stored) ? (stored as ChannelMessage[]) : undefined;
+		if (Array.isArray(stored)) return { messages: stored as ChannelMessage[] };
+		if (typeof stored !== 'object' || stored === null || !('messages' in stored) || !Array.isArray(stored.messages)) return undefined;
+		const readAt = 'readAt' in stored && typeof stored.readAt === 'string' ? stored.readAt : undefined;
+		return { messages: stored.messages as ChannelMessage[], readAt };
 	} catch {
 		return undefined;
 	}
@@ -19,32 +25,42 @@ function withoutSignedSources(message: ChannelMessage): ChannelMessage {
 	return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, source: undefined })) };
 }
 
-function storeMessages(storageKey: string, messages: ChannelMessage[]): void {
+function storeMessages(storageKey: string, { messages, readAt }: KeptMessages): void {
 	try {
 		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(storageKey, JSON.stringify(messages.slice(-storedMessageLimit).map(withoutSignedSources)));
+			const stored = { messages: messages.slice(-storedMessageLimit).map(withoutSignedSources), readAt };
+			localStorage.setItem(storageKey, JSON.stringify(stored));
 		}
 	} catch (refusal) {
 		console.warn('the channel could not keep its messages on this device', refusal);
 	}
 }
 
-export function getCachedMessages(channelID: string | undefined): ChannelMessage[] | undefined {
+function keptMessagesOf(channelID: string | undefined): KeptMessages | undefined {
 	const scope = messengerCacheKey();
 	if (!channelID || !scope) return undefined;
 	const key = JSON.stringify([scope, channelID]);
-	const held = messagesByChannel.get(key);
+	const held = keptByChannel.get(key);
 	if (held) return held;
 	const stored = readStoredMessages(messageStorageKey(scope, channelID));
-	if (stored) messagesByChannel.set(key, stored);
+	if (stored) keptByChannel.set(key, stored);
 	return stored;
 }
 
-export function setCachedMessages(channelID: string | undefined, messages: ChannelMessage[]): void {
+export function getCachedMessages(channelID: string | undefined): ChannelMessage[] | undefined {
+	return keptMessagesOf(channelID)?.messages;
+}
+
+export function getCachedReadAt(channelID: string | undefined): string | undefined {
+	return keptMessagesOf(channelID)?.readAt;
+}
+
+export function setCachedMessages(channelID: string | undefined, messages: ChannelMessage[], readAt = getCachedReadAt(channelID)): void {
 	const scope = messengerCacheKey();
 	if (!channelID || !scope) return;
-	messagesByChannel.set(JSON.stringify([scope, channelID]), messages);
-	storeMessages(messageStorageKey(scope, channelID), messages);
+	const kept = { messages, readAt };
+	keptByChannel.set(JSON.stringify([scope, channelID]), kept);
+	storeMessages(messageStorageKey(scope, channelID), kept);
 }
 
 let readerID = '';
@@ -78,7 +94,7 @@ export function setCachedReaderID(id: string): void {
 
 export function clearChannelMessageCache(): void {
 	generation += 1;
-	messagesByChannel.clear();
+	keptByChannel.clear();
 	readerID = '';
 	forgetStoredMessages();
 }

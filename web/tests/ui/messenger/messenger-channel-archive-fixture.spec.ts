@@ -12,7 +12,11 @@ type Conversation = { id: string; name: string; kind: 'group'; isPrivate: boolea
 const notice: Conversation = { id: 'channel-notice', name: '공지', kind: 'group', isPrivate: false, participantExternalIDs: [readerExternalID] };
 const project: Conversation = { id: 'channel-project', name: '프로젝트', kind: 'group', isPrivate: true, participantExternalIDs: [readerExternalID] };
 
-async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], listsAsked: unknown[] = []): Promise<void> {
+type MessagesAnswer = (body: Record<string, unknown>) => object;
+
+const noMessages: MessagesAnswer = () => ({ messages: [], hasMoreBefore: false });
+
+async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], listsAsked: unknown[] = [], answerMessages = noMessages): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
 		const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -41,7 +45,7 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 		sockets.push(socket);
 		socket.send(JSON.stringify({ kind: 'presence', isServerConnected: true }));
 		socket.onMessage((raw) => {
-			const message: { kind: string; capability: string; requestID: string; body?: unknown } = JSON.parse(String(raw));
+			const message: { kind: string; capability: string; requestID: string; body?: Record<string, unknown> } = JSON.parse(String(raw));
 			if (message.kind !== 'call') return;
 			const answer = (body: object) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
 			if (message.capability === 'person.conversations.list') {
@@ -49,7 +53,8 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 				return answer({ conversations });
 			}
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
-			if (message.capability === 'person.messages.list') return answer({ messages: [], hasMoreBefore: false });
+			if (message.capability === 'person.people.list') return answer({ people: [], agentExternalID: '' });
+			if (message.capability === 'person.messages.list') return answer(answerMessages(message.body ?? {}));
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
 			answer({});
 		});
@@ -103,4 +108,26 @@ test('a channel change asks the company computer again for that channel alone', 
 	expect(listsAsked.at(-1)).toEqual({ conversationIDs: [project.id] });
 	const wholeLists = listsAsked.filter((body) => typeof body !== 'object' || body === null || !('conversationIDs' in body));
 	expect(wholeLists).toHaveLength(1);
+});
+
+test('a reaction someone adds is read as a change since the conversation was read, not as the whole page again', async ({ page }) => {
+	const sockets: WebSocketRoute[] = [];
+	const messagesAsked: Record<string, unknown>[] = [];
+	const greeting = { id: 'message-1', conversationID: notice.id, authorExternalID: readerExternalID, body: '안녕하세요', postedAt: '2026-10-06T02:00:00.000Z', reactions: [] as object[], attachments: [] };
+	const answerMessages: MessagesAnswer = (body) => {
+		messagesAsked.push(body);
+		if (!body.since) return { messages: [greeting], hasMoreBefore: false, readAt: '2026-10-06T02:01:00.000Z' };
+		return { messages: [{ ...greeting, reactions: [{ emoji: 'thumbsup', byExternalIDs: ['c'.repeat(64)] }] }], withdrawnIDs: [], hasMoreSince: false, readAt: '2026-10-06T02:02:00.000Z' };
+	};
+	await signInToTheCompanyApp(page, [notice], sockets, [], answerMessages);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/messenger?channel=channel-notice');
+	await waitForHydration(page);
+	await expect(page.getByText('안녕하세요')).toBeVisible();
+	const pagesRead = messagesAsked.length;
+
+	for (const socket of sockets) socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.changed', conversationID: notice.id } }));
+
+	await expect.poll(() => messagesAsked.slice(pagesRead)).toEqual([{ conversationID: notice.id, since: '2026-10-06T02:01:00.000Z' }]);
+	await expect(page.getByRole('button', { name: /👍/ })).toBeVisible();
 });

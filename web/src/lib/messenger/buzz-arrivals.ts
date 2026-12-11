@@ -6,6 +6,8 @@ import { centralBuzzRelayURL } from '$lib/buzz-relay-central-address';
 import { announceCompanyEvent } from '$lib/host-bridge';
 import { buzzArrivalFilters } from './buzz-arrival-filters';
 import { channelChangeOf } from './channel-change';
+import { messageChangeOf } from './message-change';
+import { relayResumed } from './relay-resumed';
 
 const authRequiredPrefix = 'auth-required';
 const resubscribeMilliseconds = 1_000;
@@ -93,13 +95,13 @@ function reconnectLater(target: Following): void {
 	clearTimeout(target.reconnectTimer);
 	target.reconnectTimer = setTimeout(() => {
 		target.relay = openRelay(target.secretHex);
-		void subscribe(target);
+		void subscribe(target).then(() => announceCompanyEvent(relayResumed));
 	}, target.reconnectMilliseconds);
 	target.reconnectMilliseconds = Math.min(target.reconnectMilliseconds * 2, longestReconnectMilliseconds);
 }
 
 function announce(event: Event): void {
-	const change = channelChangeOf(event);
+	const change = channelChangeOf(event) ?? messageChangeOf(event);
 	if (change) {
 		announceCompanyEvent(change);
 		return;
