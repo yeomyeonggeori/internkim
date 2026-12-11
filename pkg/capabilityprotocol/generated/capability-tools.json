@@ -44979,8 +44979,55 @@
                 "retiredAt": {
                   "type": "string"
                 },
+                "state": {
+                  "description": "offered: the agent uses it. unverified: learned before rehearsal checks existed, so it is not used. retired: taken out of use.",
+                  "enum": [
+                    "offered",
+                    "unverified",
+                    "retired"
+                  ],
+                  "type": "string"
+                },
                 "status": {
                   "type": "string"
+                },
+                "trials": {
+                  "description": "The past requests re-run with and without the skill before it was adopted, each with the verdict and the reason.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "role": {
+                        "enum": [
+                          "evidence",
+                          "regression"
+                        ],
+                        "type": "string"
+                      },
+                      "taskID": {
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "enum": [
+                          "helped",
+                          "same",
+                          "hurt",
+                          "unrehearsed"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "taskID",
+                      "role",
+                      "verdict",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
                 },
                 "updatedAt": {
                   "type": "string"
@@ -45089,8 +45136,55 @@
                   "retiredAt": {
                     "type": "string"
                   },
+                  "state": {
+                    "description": "offered: the agent uses it. unverified: learned before rehearsal checks existed, so it is not used. retired: taken out of use.",
+                    "enum": [
+                      "offered",
+                      "unverified",
+                      "retired"
+                    ],
+                    "type": "string"
+                  },
                   "status": {
                     "type": "string"
+                  },
+                  "trials": {
+                    "description": "The past requests re-run with and without the skill before it was adopted, each with the verdict and the reason.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "enum": [
+                            "evidence",
+                            "regression"
+                          ],
+                          "type": "string"
+                        },
+                        "taskID": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "enum": [
+                            "helped",
+                            "same",
+                            "hurt",
+                            "unrehearsed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "taskID",
+                        "role",
+                        "verdict",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "updatedAt": {
                     "type": "string"
@@ -45155,7 +45249,7 @@
             "type": "integer"
           },
           "enabled": {
-            "description": "Whether the agent learns skills from its work. Turning it off keeps the skills already learned.",
+            "description": "Whether the agent learns skills from people's corrections of its work. Turning it off keeps the skills already learned.",
             "type": "boolean"
           }
         },
@@ -45172,7 +45266,7 @@
             "type": "integer"
           },
           "enabled": {
-            "description": "Whether the agent learns skills from its work. Turning it off keeps the skills already learned.",
+            "description": "Whether the agent learns skills from people's corrections of its work. Turning it off keeps the skills already learned.",
             "type": "boolean"
           }
         },

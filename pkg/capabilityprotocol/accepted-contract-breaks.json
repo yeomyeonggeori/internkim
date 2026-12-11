@@ -1583,5 +1583,15 @@
 		"path": "desktop_act.input.text",
 		"reason": "The separate text reached only the last command line, so an earlier line that writes text ran without it and could report success. Each line now carries its own text, as the browser tools' lines do, and the runtime moves it to standard input for the commands commands.json names.",
 		"release": "the release that carries desktop tools version 3 reaches company hosts with the capabilityd that reads it, before the web/API catalog deploys; the desktop app's protocol is unchanged"
+	},
+	{
+		"path": "persona_learning_get.result.skills[].state",
+		"reason": "A learned skill now says whether the agent uses it: offered, retired, or unverified when it was learned before rehearsal existed. The screen showed every active skill as in use while the agent was offered only rehearsed ones.",
+		"release": "the release that carries blueclaw#818 reaches company hosts with this catalog, before the web/API deployment; the hosts on origin/main do not answer these fields yet"
+	},
+	{
+		"path": "persona_learning_get.result.skills[].trials",
+		"reason": "An adopted skill now carries the re-runs that adopted it, each with its task, role, verdict and the judge's reason, so a person can see why it was kept and open the task it was judged on.",
+		"release": "the release that carries blueclaw#818 reaches company hosts with this catalog, before the web/API deployment; the hosts on origin/main do not answer these fields yet"
 	}
 ]

@@ -2,6 +2,7 @@ import { adminApiFetch } from '$lib/admin-api';
 import { callCompanyApp } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
 import { SkillReadError } from './skill-read-error';
+import { learnedSkillStates, learnedSkillTrialRoles, learnedSkillTrialVerdicts, type LearnedSkillState, type LearnedSkillTrial } from '$lib/persona/learned-skill';
 
 export type LearnedSkill = {
 	id: string;
@@ -17,6 +18,8 @@ export type LearnedSkill = {
 	createdAt: string;
 	updatedAt: string;
 	retiredAt?: string;
+	state: LearnedSkillState;
+	trials: LearnedSkillTrial[];
 };
 
 export type LearnedSkillInventory = {
@@ -104,6 +107,9 @@ function readLearnedSkill(value: unknown): LearnedSkill | undefined {
 	if (!Array.isArray(record?.evidenceIDs) || !record.evidenceIDs.every((entry) => typeof entry === 'string' && entry.trim() !== '')) return undefined;
 	if (!isString(record?.verification) || !isString(record?.status) || typeof record?.protected !== 'boolean') return undefined;
 	if (!isString(record?.createdAt) || !isString(record?.updatedAt)) return undefined;
+	const state = learnedSkillStates.find((candidate) => candidate === record?.state);
+	const trials = readTrials(record?.trials);
+	if (!state || !trials) return undefined;
 	return {
 		id,
 		version: record.version,
@@ -117,8 +123,28 @@ function readLearnedSkill(value: unknown): LearnedSkill | undefined {
 		protected: record.protected,
 		createdAt: record.createdAt,
 		updatedAt: record.updatedAt,
-		retiredAt: readString(record?.retiredAt)
+		retiredAt: readString(record?.retiredAt),
+		state,
+		trials
 	};
+}
+
+function readTrials(value: unknown): LearnedSkillTrial[] | undefined {
+	if (value === undefined || value === null) return [];
+	if (!Array.isArray(value)) return undefined;
+	const trials = value.flatMap((entry) => {
+		const trial = readTrial(entry);
+		return trial ? [trial] : [];
+	});
+	return trials.length === value.length ? trials : undefined;
+}
+
+function readTrial(value: unknown): LearnedSkillTrial | undefined {
+	const record = readRecord(value);
+	const role = learnedSkillTrialRoles.find((candidate) => candidate === record?.role);
+	const verdict = learnedSkillTrialVerdicts.find((candidate) => candidate === record?.verdict);
+	if (!isNonEmptyString(record?.taskID) || !role || !verdict) return undefined;
+	return { taskID: record.taskID, role, verdict, reason: readString(record?.reason) ?? '' };
 }
 
 function readSettings(value: unknown): { enabled: boolean; activeLimit: number } {
