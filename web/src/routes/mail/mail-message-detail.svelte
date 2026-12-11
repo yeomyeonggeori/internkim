@@ -17,7 +17,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { fitFrameToContent } from './mail-message-frame';
 	import { mailPageMessageKey } from './mail-message-detail-cache';
-	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailRecipientSummary, mailSenderAddress, mailSenderName } from './mail-message-utils';
+	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailPersonName, mailRecipientSummary, mailSenderAddress } from './mail-message-utils';
+	import { mailMemberNames } from './mail-member-names.svelte';
 	import type { MailMoveTarget } from './mail-page-utils';
 	import type { MailMessage } from './mail-types';
 	import type { mailText } from './text';
@@ -56,7 +57,7 @@
 		goBack
 	}: Props = $props();
 
-	const senderName = $derived(mailSenderName(selectedMessage?.from ?? ''));
+	const senderName = $derived(mailPersonName(selectedMessage?.from ?? '', mailMemberNames.byEmail));
 	const senderAddress = $derived(mailSenderAddress(selectedMessage?.from ?? ''));
 	const senderInitial = $derived(Array.from(senderName.trim())[0]?.toUpperCase() ?? '?');
 	let isShowingDetails = $state(false);
@@ -155,7 +156,7 @@
 						{#each recipientLines as line (line.label)}
 							<p class={isShowingDetails ? 'text-xs break-words' : 'truncate text-xs'}>
 								<span class="font-medium text-foreground/70">{line.label}:</span>
-								<span class="text-muted-foreground">{isShowingDetails ? line.recipients : mailRecipientSummary(line.recipients, text.moreRecipients)}</span>
+								<span class="text-muted-foreground">{isShowingDetails ? line.recipients : mailRecipientSummary(line.recipients, text.moreRecipients, mailMemberNames.byEmail)}</span>
 							</p>
 						{/each}
 					</div>

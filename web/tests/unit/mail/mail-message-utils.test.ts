@@ -5,7 +5,9 @@ import {
 	groupMailMessagesByDate,
 	mailHTMLDocument,
 	mailMessageFullDateLabel,
+	mailMemberNamesByEmail,
 	mailMessageKey,
+	mailPersonName,
 	mailRecipientSummary,
 	mailMessageTimeLabel,
 	mailSenderAddress,
@@ -89,9 +91,25 @@ describe('mail message utils', () => {
 	});
 
 	test('names the first two recipients and counts the rest', () => {
-		expect(mailRecipientSummary('a@example.com', '외 {count}명')).toBe('a@example.com');
-		expect(mailRecipientSummary('"Park, Yesi" <yesi@example.com>, b@example.com, c@example.com', '외 {count}명')).toBe('Park, Yesi, b@example.com 외 1명');
-		expect(mailRecipientSummary('', '외 {count}명')).toBe('');
+		expect(mailRecipientSummary('a@example.com', '외 {count}명', new Map())).toBe('a@example.com');
+		expect(mailRecipientSummary('"Park, Yesi" <yesi@example.com>, b@example.com, c@example.com', '외 {count}명', new Map())).toBe('Park, Yesi, b@example.com 외 1명');
+		expect(mailRecipientSummary('', '외 {count}명', new Map())).toBe('');
+	});
+
+	test('names a member of the company by their name, whatever the mail calls them', () => {
+		const memberNames = mailMemberNamesByEmail({
+			nameOfMember: new Map([['member-1', '이샘플']]),
+			nameOfExternal: new Map(),
+			memberOfExternal: new Map(),
+			externalsOfMember: new Map(),
+			memberOfEmail: new Map([['sample@example.com', 'member-1'], ['gone@example.com', 'member-2']])
+		});
+
+		expect(mailPersonName('Sample Lee <Sample@Example.com>', memberNames)).toBe('이샘플');
+		expect(mailPersonName('sample@example.com', memberNames)).toBe('이샘플');
+		expect(mailPersonName('Outside <outside@example.com>', memberNames)).toBe('Outside');
+		expect(mailPersonName('gone@example.com', memberNames)).toBe('gone@example.com');
+		expect(mailRecipientSummary('sample@example.com, b@example.com, c@example.com', '외 {count}명', memberNames)).toBe('이샘플, b@example.com 외 1명');
 	});
 
 	test('keys messages by mailbox and uid', () => {
