@@ -63,7 +63,7 @@ export const termsOfService = {
 				title: '이용 정지와 해지',
 				paragraphs: [
 					'이 약관을 위반하거나 서비스나 다른 이용자에게 피해를 주는 경우 운영자는 이용을 제한하거나 정지할 수 있습니다. 긴급한 경우가 아니면 미리 사유를 알립니다.',
-					'회사는 언제든 이용을 끝낼 수 있습니다. 회사 관리자가 구성원 계정을 삭제하거나 퇴사 처리하면 그 계정의 접근이 차단됩니다. 계정 삭제를 요청하려면 아래 연락처로 문의해 주세요.'
+					'회사는 언제든 이용을 끝낼 수 있습니다. 회사 관리자가 구성원 계정을 삭제하거나 퇴사 처리하면 그 계정의 접근이 차단됩니다. 구성원은 설정의 내 프로필에서 직접 계정을 삭제할 수 있습니다. 삭제하면 다시 로그인할 수 없고 전화번호 같은 개인 정보가 지워지며, 이름과 업무 기록처럼 회사가 쓰던 기록은 회사에 남습니다.'
 				]
 			},
 			{
@@ -141,7 +141,7 @@ export const termsOfService = {
 				title: 'Suspension and termination',
 				paragraphs: [
 					'If you breach these terms or harm the service or other users, the operator may restrict or suspend your use. Except in urgent cases, the reason is given in advance.',
-					'A company may stop using the service at any time. When a company administrator deletes or offboards a member’s account, that account loses access. To ask for your account to be deleted, use the contact details below.'
+					'A company may stop using the service at any time. When a company administrator deletes or offboards a member’s account, that account loses access. A member can delete their own account in Settings › My profile. Once deleted, they cannot sign in again and personal details such as their phone number are erased, while the records the company used, such as their name and work history, stay with the company.'
 				]
 			},
 			{

@@ -597,6 +597,27 @@ describe('a tool whose rows live in the record', () => {
 		expect(resultOf(administrators)).toEqual({ hasConsented: false, consentedAt: '' });
 	});
 
+	test('deletes only the requester\'s own account, keeps them on the record as departed, and refuses the last administrator', async () => {
+		const leaver = await memberWhoMayLeave('leaver');
+		const leaverID = leaver.memberID;
+		const leaverEmail = leaver.email;
+		const leaverAccountID = leaver.accountID;
+		const leaversToken = leaver.token;
+
+		const deleted = await invoke('person_account_delete', leaversToken, {});
+		expect(deleted.status).toBe(200);
+		expect(resultOf(deleted)).toEqual({ personID: leaverID });
+
+		const { data: departed } = await client.from('member').select('status, email, phone_number, user_id').eq('id', leaverID).single();
+		expect(departed).toEqual({ status: 'departed', email: leaverEmail, phone_number: null, user_id: null });
+		const account = await client.auth.admin.getUserById(leaverAccountID);
+		expect(account.data.user).toBeNull();
+
+		const administrators = await invoke('person_account_delete', administratorsToken, {});
+		expect(administrators.status).toBe(400);
+		expect((administrators.body as { errorCode: string }).errorCode).toBe('person_is_last_administrator');
+	});
+
 	test('is refused by rung before it runs', async () => {
 		const answered = await reach('/tools/task_delete/invoke', readersToken, {
 			method: 'POST',
@@ -1100,6 +1121,18 @@ function documentedOperations(): Operation[] {
 
 // A documented path carries {name} where a real call carries a tool. The routes
 // only have to recognise the shape, so any name they can resolve will do.
+type MemberWhoMayLeave = { memberID: string; email: string; accountID: string; token: string };
+
+async function memberWhoMayLeave(name: string): Promise<MemberWhoMayLeave> {
+	const email = `${slug}-${name}@example.test`;
+	const memberID = await addMember(client, companyID, email);
+	const { data: account } = await client.auth.admin.createUser({ email, email_confirm: true });
+	const accountID = account.user!.id;
+	await client.from('member').update({ user_id: accountID, status: 'active', phone_number: '000-0000-0000' }).eq('id', memberID);
+	const token = await issuePersonalAccessToken(client, memberID, name, 'delete');
+	return { memberID, email, accountID, token };
+}
+
 function reachDocumented(operation: Operation, revocableName: string): Promise<RouteAnswer> {
 	const method = operation.method.toUpperCase();
 	const carriesBody = method === 'POST' || method === 'PUT' || method === 'PATCH';
@@ -1130,6 +1163,11 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 	if (operation.path === '/tasks/shared/{companyID}') return sharedTasksAs(sessionToken);
 	if (path === '/token' && method === 'POST') return mint(holdersToken, {});
 	if (path === '/token' && method === 'DELETE') return revoke(holdersToken, revocableName);
+	if (path === '/tools/person_account_delete/invoke') {
+		return memberWhoMayLeave(revocableName).then((leaver) => reach(path, leaver.token, {
+			method, headers: { 'Content-Type': 'application/json' }, body: '{}'
+		}));
+	}
 	return reach(path, holdersToken, {
 		method,
 		headers: { 'Content-Type': 'application/json' },

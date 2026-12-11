@@ -9,6 +9,7 @@ export type RecordPerson = {
 	isAdmin?: boolean;
 	hireDate?: string;
 	timeZone?: string;
+	employmentStatus?: string;
 };
 
 export type RecordDirectory<Person = RecordPerson> = {
@@ -40,6 +41,10 @@ const directoryMemo = createTTLFetchMemo<RecordDirectory<unknown>>({
 	maxScopes: 4,
 	clone: (directory) => cloneDirectory<unknown>(directory)
 });
+
+export function isStillWithTheCompany(person: { employmentStatus?: string }): boolean {
+	return person.employmentStatus !== 'departed';
+}
 
 export function invalidateCompanyDirectoryCache(): void {
 	directoryMemo.invalidate();

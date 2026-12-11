@@ -18752,6 +18752,80 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_account_delete",
+      "description": "Delete the account of the requester, the person signed in, and only theirs: they can never sign in again, and their phone number, consent, preferences, notification devices and private credentials are erased. The company keeps what they did. The person stays on the record as a departed colleague, so their name and picture remain on their messages, tasks, attendance and leave, and their address remains so that inviting it again brings the same person back. The last member of a company is refused, because the company is deleted instead, and so is its last administrator while colleagues remain, until another member administers it. It cannot be undone.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_account_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_account_delete",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "personID": {
+            "description": "The person whose account was deleted, who stays on the record as a departed colleague.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personID"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_account_delete",
+      "privacyClass": "workspace_task",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "archived",
+            "effectIdentity": "id",
+            "objectType": "person",
+            "resultField": "personID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "personID": {
+              "description": "The person whose account was deleted, who stays on the record as a departed colleague.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "personID"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "company",
       "availability": {
         "state": "ok"

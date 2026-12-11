@@ -925,6 +925,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"hasConsented":true`)
 			},
 		},
+		"person_account_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_account_delete","result":{"personID":"person-1"}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"personID":"person-1"`)
+			},
+		},
 		"channel_order_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"channel_order_get","result":{"pinnedChannels":["channel-1"],"channelOrder":["channel-2","channel-1"]}}`)},

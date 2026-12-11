@@ -11,6 +11,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { changeOwnPicture, ownPictureFormats, PictureFormatRefused } from '$lib/profile/change-own-picture';
+	import { deleteOwnAccount } from '$lib/profile/delete-own-account';
 	import { loadOwnProfile, saveOwnProfile, type OwnProfile } from '$lib/profile/own-profile';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -91,6 +92,34 @@
 		});
 	}
 
+	function requestAccountDeletion(email: string) {
+		confirmDelete({
+			title: text.accountDeleteTitle,
+			description: text.accountDeleteDescription,
+			input: { confirmationText: email, placeholder: email },
+			confirm: { text: text.accountDelete },
+			cancel: { text: shellText.cancel },
+			onConfirm: deleteAccount
+		});
+	}
+
+	async function deleteAccount(): Promise<void> {
+		try {
+			const deletion = await deleteOwnAccount();
+			if (deletion === 'lastMember') {
+				toast.error(text.accountDeleteLastMember, { description: text.accountDeleteLastMemberDescription });
+				return;
+			}
+			if (deletion === 'lastAdministrator') {
+				toast.error(text.accountDeleteLastAdministrator, { description: text.accountDeleteLastAdministratorDescription });
+				return;
+			}
+			await appNavigation.logOut();
+		} catch (failure) {
+			toast.error(text.accountDeleteFailed, { description: reasonOf(failure) });
+		}
+	}
+
 	function reasonOf(failure: unknown): string {
 		return failure instanceof Error ? failure.message : String(failure);
 	}
@@ -168,6 +197,12 @@
 	</Card.Content>
 </Card.Root>
 
-<div class="flex justify-end">
+<div class="flex flex-col items-end gap-2">
 	<Button type="button" variant="destructive" onclick={requestLogOut}>{text.logOut}</Button>
+	{#if profile}
+		{@const email = profile.email}
+		<Button type="button" variant="ghost" class="text-destructive" onclick={() => requestAccountDeletion(email)}>
+			{text.accountDelete}
+		</Button>
+	{/if}
 </div>

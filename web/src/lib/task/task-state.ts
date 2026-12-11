@@ -3,7 +3,7 @@ import { taskAccountScope } from './task-account-scope';
 import { taskSnapshotGeneration } from '../../routes/task/task-snapshot-storage';
 import { supabaseMember } from '$lib/supabase-session';
 import { isRefusalCode } from '$lib/public-api-call';
-import { companyDirectory, type RecordPerson } from '$lib/record/person-directory';
+import { companyDirectory, isStillWithTheCompany, type RecordPerson } from '$lib/record/person-directory';
 import { centralStatusFromWord, centralStatusWord, centralTaskStatusOptions } from '$lib/task/central-task';
 import {
 	addTask,
@@ -255,6 +255,7 @@ function memberOf(person: RecordPerson, tally: MemberTaskTally | undefined): Tas
 		email: person.email,
 		hireDate: person.hireDate || undefined,
 		role: person.isAdmin ? 'admin' : 'member',
+		hasLeft: !isStillWithTheCompany(person),
 		distance: tally?.distance ?? 0,
 		activeTaskCount: tally?.activeTaskCount ?? 0,
 		completeTaskCount: tally?.completeTaskCount ?? 0

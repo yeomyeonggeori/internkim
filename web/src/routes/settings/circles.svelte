@@ -10,6 +10,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { invokeTool } from '$lib/public-api-call';
 	import { supabaseOrganizationDirectory } from '$lib/organization/supabase-directory';
+	import { isStillWithTheCompany } from '$lib/record/person-directory';
 	import { circleListResultSchema, dataRoomGetResultSchema } from '$lib/data-room/schemas';
 	import { circleName } from '$lib/data-room/model';
 	import { dataRoomText } from '$lib/data-room/text';
@@ -52,7 +53,7 @@
 			]);
 			room = dataRoomGetResultSchema.parse(answer);
 			employees = (directory.records ?? []).flatMap((record) =>
-				record.memberID
+				record.memberID && isStillWithTheCompany({ employmentStatus: record.status })
 					? [{ id: record.memberID, name: record.name || record.email, email: record.email }]
 					: []
 			);
