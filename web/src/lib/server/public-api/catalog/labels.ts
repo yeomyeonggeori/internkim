@@ -20,6 +20,7 @@ export const taskTypeDescription = 'Choose the matching company type from regist
 const writtenLabelSchema = z.strictObject({
   name: z.string().min(1).max(128).describe('The label as people read it on a task.'),
   color: z.string().max(64).describe('CSS colour the board paints this label in. Omit to let one be derived from the name.').optional(),
+  renamedFrom: z.string().min(1).max(128).describe("The label's current name, when this write renames it. Every task, deal and invitation filed under that name moves to this one; naming a label that stays on the list merges the two. Omit it for a label that keeps its name.").optional(),
 });
 
 export const taskVocabularySetInputSchema = z.strictObject({

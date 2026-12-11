@@ -26,7 +26,13 @@ import {
 	totalScoreOf,
 	type MemberTaskTally
 } from '$lib/task/task-scores';
-import { taskDefinitionsOf, taskVocabularyOfDefinitions } from '$lib/task/task-vocabulary';
+import {
+	labelsRenamed,
+	noLabelRenames,
+	taskDefinitionsOf,
+	taskVocabularyOfDefinitions,
+	type LabelRenames
+} from '$lib/task/task-vocabulary';
 import { taskWeekForCode, taskWeekOfDate } from '$lib/task/task-week-code';
 import { taskWindowKey, windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-window';
 import type {
@@ -228,13 +234,14 @@ export async function updateTaskParents(taskIDs: string[], parentTaskID: string)
 
 export async function saveTaskVocabulary(
 	definitions: Omit<TaskDefinitions, 'sizes'>,
-	messages: { failure: string; inUse: string }
+	messages: { failure: string; inUse: string },
+	renames: LabelRenames = noLabelRenames
 ): Promise<void> {
 	const vocabulary = taskVocabularyOfDefinitions(definitions);
 	try {
 		await setTaskLabels({
-			businesses: vocabulary.businesses ?? [],
-			types: vocabulary.types ?? [],
+			businesses: labelsRenamed(vocabulary.businesses ?? [], renames.businesses),
+			types: labelsRenamed(vocabulary.types ?? [], renames.types),
 			...(vocabulary.etcBusinessColor ? { etcBusinessColor: vocabulary.etcBusinessColor } : {}),
 			...(vocabulary.etcTypeColor ? { etcTypeColor: vocabulary.etcTypeColor } : {})
 		});

@@ -13,6 +13,7 @@ import {
 	updateTaskParents as setTaskParentsOnRecord
 } from '$lib/task/task-state';
 import { windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-window';
+import type { LabelRenames } from '$lib/task/task-vocabulary';
 
 export const taskStateDependency = 'app:task-state';
 
@@ -77,7 +78,8 @@ export async function updateTaskParents(taskIDs: string[], parentTaskID: string)
 export function saveTaskDefinitions(
 	definitions: Omit<TaskDefinitions, 'sizes'>,
 	fallbackMessage: string,
-	inUseMessage: string
+	inUseMessage: string,
+	renames?: LabelRenames
 ): Promise<void> {
-	return saveTaskVocabulary(definitions, { failure: fallbackMessage, inUse: inUseMessage });
+	return saveTaskVocabulary(definitions, { failure: fallbackMessage, inUse: inUseMessage }, renames);
 }

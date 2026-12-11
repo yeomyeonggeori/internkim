@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { colourOf, taskDefinitionsOf, taskVocabularyOfDefinitions, vocabularyOf } from '../../../src/lib/task/task-vocabulary';
+import {
+	colourOf,
+	labelRenamedTo,
+	labelsRenamed,
+	taskDefinitionsOf,
+	taskVocabularyOfDefinitions,
+	vocabularyOf
+} from '../../../src/lib/task/task-vocabulary';
 
 describe('colourOf', () => {
 	test('keeps the colour someone chose', () => {
@@ -70,5 +77,22 @@ describe('taskVocabularyOfDefinitions', () => {
 			types: [{ name: '개발' }, { name: '운영', color: '#222222' }]
 		};
 		expect(taskVocabularyOfDefinitions(taskDefinitionsOf(stored))).toEqual(stored);
+	});
+});
+
+describe('renaming a label', () => {
+	test('says which label a renamed one was', () => {
+		const written = labelsRenamed([{ name: 'AINTER', color: '#db3333' }, { name: '오샘플' }], { AINTER: '견본 디자인' });
+		expect(written).toEqual([{ name: 'AINTER', color: '#db3333', renamedFrom: '견본 디자인' }, { name: '오샘플' }]);
+	});
+
+	test('keeps the first name through a second rename before the save', () => {
+		const once = labelRenamedTo({}, '견본 디자인', 'AINTER');
+		expect(labelRenamedTo(once, 'AINTER', 'AINTER 스튜디오')).toEqual({ 'AINTER 스튜디오': '견본 디자인' });
+	});
+
+	test('forgets a rename taken back to the original name', () => {
+		const once = labelRenamedTo({}, '견본 디자인', 'AINTER');
+		expect(labelRenamedTo(once, 'AINTER', '견본 디자인')).toEqual({});
 	});
 });

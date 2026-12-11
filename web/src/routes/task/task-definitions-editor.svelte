@@ -7,6 +7,7 @@
 	import { unknownDefinitionColor } from './task-definition-colors';
 	import { paletteColorAt } from '$lib/color-picker-palette';
 	import { taskText } from './text';
+	import { labelRenamedTo, noLabelRenames, type LabelRenames } from '$lib/task/task-vocabulary';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
 
 	type TaskDefinitionsText = PageText<typeof taskText>['definitions'];
@@ -26,6 +27,7 @@
 	let typeDrafts = $state<string[]>([]);
 	let categoryColorDrafts = $state<Record<string, string>>({});
 	let typeColorDrafts = $state<Record<string, string>>({});
+	let renamesToSave = $state<LabelRenames>(noLabelRenames);
 	let etcBusinessColorDraft = $state('');
 	let etcTypeColorDraft = $state('');
 	let newCategoryColor = $state('');
@@ -108,11 +110,25 @@
 	}
 
 	function updateCategory(index: number, value: string): void {
+		const previous = categoryDrafts[index];
+		if (previous === undefined) return;
 		categoryDrafts = categoryDrafts.map((item, itemIndex) => (itemIndex === index ? value : item));
+		categoryColorDrafts = entryRenamed(categoryColorDrafts, previous, value);
+		renamesToSave = { ...renamesToSave, businesses: labelRenamedTo(renamesToSave.businesses, previous, value) };
 	}
 
 	function updateType(index: number, value: string): void {
+		const previous = typeDrafts[index];
+		if (previous === undefined) return;
 		typeDrafts = typeDrafts.map((item, itemIndex) => (itemIndex === index ? value : item));
+		typeColorDrafts = entryRenamed(typeColorDrafts, previous, value);
+		renamesToSave = { ...renamesToSave, types: labelRenamedTo(renamesToSave.types, previous, value) };
+	}
+
+	function entryRenamed(entries: Record<string, string>, previous: string, next: string): Record<string, string> {
+		if (!(previous in entries)) return entries;
+		const { [previous]: kept, ...others } = entries;
+		return { ...others, [next]: kept };
 	}
 
 	async function removeCategory(index: number): Promise<void> {
@@ -140,8 +156,10 @@
 					...(etcTypeColorDraft ? { etcTypeColor: etcTypeColorDraft } : {})
 				},
 				text.saveError,
-				text.definitionInUse
+				text.definitionInUse,
+				renamesToSave
 			);
+			renamesToSave = noLabelRenames;
 			await loadTask(currentWeek());
 			definitionSaveState = 'saved';
 			toast.success(text.saved);

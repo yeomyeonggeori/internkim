@@ -6,6 +6,8 @@ import { taskWindowToolCall, type TaskWindow } from './task-window';
 
 export type RecordLabel = { name: string; color?: string };
 
+export type WrittenRecordLabel = RecordLabel & { renamedFrom?: string };
+
 export type RecordTaskLabels = {
 	businesses: RecordLabel[];
 	types: RecordLabel[];
@@ -112,8 +114,8 @@ export function linkTaskChildren(parentTaskID: string, childTaskIDs: string[]): 
 }
 
 export function setTaskLabels(written: {
-	businesses: RecordLabel[];
-	types: RecordLabel[];
+	businesses: WrittenRecordLabel[];
+	types: WrittenRecordLabel[];
 	etcBusinessColor?: string;
 	etcTypeColor?: string;
 }): Promise<RecordTaskLabels> {
