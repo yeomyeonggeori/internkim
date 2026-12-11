@@ -75,6 +75,7 @@ import {
 } from './notification-tools';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
 import { personConsentAdd, personConsentGet } from './consent-tools';
+import { personAccountDelete } from './person-account-tools';
 import { personTimeZoneUpdate } from './person-time-zone-tools';
 import {
 	leaveBalance,
@@ -130,6 +131,7 @@ import { dataRoomLinkInputSchema, dataRoomLinkRevokeSchema } from '$lib/data-roo
 import { conversationMuteInputSchema, notificationSettingsGetInputSchema, notificationSettingsSetInputIntentSchema } from '../catalog/notifications';
 import { channelOrderGetInputSchema, channelOrderSetInputSchema, channelPinInputSchema } from '../catalog/channel-order';
 import { personConsentAddInputSchema, personConsentGetInputSchema } from '../catalog/consent';
+import { personAccountDeleteInputSchema } from '../catalog/person-account';
 import { crmActivityListInputSchema, crmActivitySaveInputSchema, crmContactAddInputSchema, crmContactArchiveInputSchema, crmContactListInputSchema, crmContactUpdateInputSchema, crmOpportunityAddInputSchema, crmOpportunityArchiveInputSchema, crmOpportunityListInputSchema, crmOpportunityMoveInputSchema, crmOpportunityUpdateInputSchema, crmOrganizationAddInputSchema, crmOrganizationArchiveInputSchema, crmOrganizationListInputSchema, crmOrganizationUpdateInputSchema, crmRecordImportInputSchema, crmVocabularyGetInputSchema, crmVocabularySetInputSchema } from '../catalog/crm';
 import type { z } from 'zod';
 import { inputOfTheCall, parsedToolInput } from '../tool-input';
@@ -324,6 +326,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	conversation_unmute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationUnmute(context, input)),
 	person_consent_get: recordTool(personConsentGetInputSchema, nobody, (context) => personConsentGet(context)),
 	person_consent_add: recordTool(personConsentAddInputSchema, nobody, (context) => personConsentAdd(context)),
+	person_account_delete: recordTool(personAccountDeleteInputSchema, nobody, (context) => personAccountDelete(context)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),
 	channel_pin: recordTool(channelPinInputSchema, nobody, (context, input) => channelPin(context, input)),

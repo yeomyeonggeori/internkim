@@ -17,6 +17,7 @@ export type TaskMember = {
 	email: string;
 	hireDate?: string;
 	role: string;
+	hasLeft?: boolean;
 	distance?: number;
 	score?: number;
 	activeTaskCount: number;
