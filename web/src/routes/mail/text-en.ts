@@ -25,6 +25,9 @@ export const mailTextEn = {
 		undated: 'No date'
 	},
 	folders: 'Folders',
+	moreRecipients: 'and {count} more',
+	showDetails: 'Details',
+	hideDetails: 'Hide',
 	mailFilter: 'Mail filter',
 	needsAttention: 'Mail needs attention',
 	unknownSender: 'Unknown sender',

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
-	import * as Avatar from '$lib/components/ui/avatar';
+	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Separator } from '$lib/components/ui/separator';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -16,7 +16,8 @@
 
 	import { Button } from '$lib/components/ui/button';
 	import { fitFrameToContent } from './mail-message-frame';
-	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailSenderAddress, mailSenderName } from './mail-message-utils';
+	import { mailPageMessageKey } from './mail-message-detail-cache';
+	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailRecipientSummary, mailSenderAddress, mailSenderName } from './mail-message-utils';
 	import type { MailMoveTarget } from './mail-page-utils';
 	import type { MailMessage } from './mail-types';
 	import type { mailText } from './text';
@@ -57,13 +58,17 @@
 
 	const senderName = $derived(mailSenderName(selectedMessage?.from ?? ''));
 	const senderAddress = $derived(mailSenderAddress(selectedMessage?.from ?? ''));
-	const senderInitials = $derived(
-		senderName
-			.split(/[\s@.]+/)
-			.filter(Boolean)
-			.slice(0, 2)
-			.map((chunk) => chunk[0].toUpperCase())
-			.join('') || '?'
+	const senderInitial = $derived(Array.from(senderName.trim())[0]?.toUpperCase() ?? '?');
+	let isShowingDetails = $state(false);
+	$effect(() => {
+		mailPageMessageKey(selectedMessage);
+		isShowingDetails = false;
+	});
+	const recipientLines = $derived(
+		[
+			{ label: text.to, recipients: selectedMessage?.to ?? '' },
+			{ label: text.fields.cc, recipients: selectedMessage?.cc ?? '' }
+		].filter((line) => line.recipients.trim())
 	);
 	const dateLabel = $derived(mailMessageFullDateLabel(selectedMessage?.date ?? '', new Date(), text.dateLocale));
 </script>
@@ -123,17 +128,25 @@
 		<div class="min-h-0 flex-1 overflow-auto bg-muted/40">
 			<article class="mx-auto flex w-full max-w-4xl flex-col gap-4 px-3 pt-5 pb-10 sm:px-7">
 				<header class="flex items-start gap-3 px-1">
-					<Avatar.Root class="mt-0.5 size-8">
-						<Avatar.Fallback class="text-xs">{senderInitials}</Avatar.Fallback>
-					</Avatar.Root>
+					<PersonAvatar name={senderName} email={senderAddress} initial={senderInitial} class="size-11 shrink-0 rounded-xl text-lg" />
 					<div class="grid min-w-0 flex-1 gap-0.5">
-						<h2 class="text-lg leading-snug font-semibold break-words">{selectedMessage.subject || text.noSubject}</h2>
-						<p class="text-xs leading-5 text-muted-foreground">
-							<span class="font-medium text-foreground">{senderName || text.unknownSender}</span>
-							{#if senderAddress && senderAddress !== senderName}<span> · {senderAddress}</span>{/if}
-							{#if selectedMessage.to}<span> · {text.to} {selectedMessage.to}</span>{/if}
-							{#if dateLabel}<span class="tabular-nums"> · {dateLabel}</span>{/if}
-						</p>
+						<div class="flex min-w-0 items-baseline gap-2">
+							<span class="truncate font-semibold">{senderName || text.unknownSender}</span>
+							{#if isShowingDetails && senderAddress && senderAddress !== senderName}<span class="truncate text-xs text-muted-foreground">{senderAddress}</span>{/if}
+							{#if dateLabel}<span class="ml-auto shrink-0 pl-3 text-xs text-muted-foreground tabular-nums">{dateLabel}</span>{/if}
+						</div>
+						<div class="flex min-w-0 items-baseline gap-3">
+							<h2 class={isShowingDetails ? 'min-w-0 flex-1 text-[15px] break-words' : 'min-w-0 flex-1 truncate text-[15px]'}>{selectedMessage.subject || text.noSubject}</h2>
+							<button type="button" class="shrink-0 text-xs text-brand hover:underline" aria-expanded={isShowingDetails} onclick={() => (isShowingDetails = !isShowingDetails)}>
+								{isShowingDetails ? text.hideDetails : text.showDetails}
+							</button>
+						</div>
+						{#each recipientLines as line (line.label)}
+							<p class={isShowingDetails ? 'text-xs break-words' : 'truncate text-xs'}>
+								<span class="font-medium text-foreground/70">{line.label}:</span>
+								<span class="text-muted-foreground">{isShowingDetails ? line.recipients : mailRecipientSummary(line.recipients, text.moreRecipients)}</span>
+							</p>
+						{/each}
 					</div>
 				</header>
 				{#if isLoadingMessage && !messageBodyHTML && !messageBody}

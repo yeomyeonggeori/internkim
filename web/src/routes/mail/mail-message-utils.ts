@@ -13,6 +13,17 @@ export function mailSenderAddress(from: string) {
 	return address?.trim() ?? '';
 }
 
+export function mailRecipientSummary(recipients: string, moreLabel: string, shownCount = 2) {
+	const names = splitMailAddressList(recipients).map((recipient) => mailSenderName(recipient));
+	if (names.length <= shownCount) return names.join(', ');
+	const more = moreLabel.replace('{count}', String(names.length - shownCount));
+	return `${names.slice(0, shownCount).join(', ')} ${more}`;
+}
+
+function splitMailAddressList(recipients: string) {
+	return recipients.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g)?.map((recipient) => recipient.trim()).filter(Boolean) ?? [];
+}
+
 export function mailMessageKey(message: MailMessage) {
 	return `${message.mailbox}:${message.uid}`;
 }
