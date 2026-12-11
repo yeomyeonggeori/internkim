@@ -25,19 +25,15 @@ export function mailMemberNamesByEmail(directory: MessengerDirectory): MailMembe
 	);
 }
 
+export function mailAddressOf(person: string) {
+	return (mailSenderAddress(person) || person).trim();
+}
+
 export function mailPersonName(person: string, memberNames: MailMemberNames) {
-	const address = (mailSenderAddress(person) || person).trim().toLowerCase();
-	return memberNames.get(address) || mailSenderName(person);
+	return memberNames.get(mailAddressOf(person).toLowerCase()) || mailSenderName(person);
 }
 
-export function mailRecipientSummary(recipients: string, moreLabel: string, memberNames: MailMemberNames, shownCount = 2) {
-	const names = splitMailAddressList(recipients).map((recipient) => mailPersonName(recipient, memberNames));
-	if (names.length <= shownCount) return names.join(', ');
-	const more = moreLabel.replace('{count}', String(names.length - shownCount));
-	return `${names.slice(0, shownCount).join(', ')} ${more}`;
-}
-
-function splitMailAddressList(recipients: string) {
+export function mailAddressList(recipients: string) {
 	return recipients.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g)?.map((recipient) => recipient.trim()).filter(Boolean) ?? [];
 }
 

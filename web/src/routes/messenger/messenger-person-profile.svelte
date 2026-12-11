@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { mailComposePathOf } from '$lib/app-shell';
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
 	import PhoneIcon from '@lucide/svelte/icons/phone';
@@ -165,7 +167,7 @@
 						</Button>
 					{/if}
 					{#if email}
-						<Button variant="secondary" class="h-auto flex-col gap-1 py-3 text-xs font-medium" href={`mailto:${email}`} title={email}>
+						<Button variant="secondary" class="h-auto flex-col gap-1 py-3 text-xs font-medium" href={mailComposePathOf(page.url.pathname, email)} title={email}>
 							<MailIcon class="size-5" />
 							{text.sendEmail}
 						</Button>

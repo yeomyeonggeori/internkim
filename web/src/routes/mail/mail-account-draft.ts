@@ -1,3 +1,4 @@
+import { mailAddressList } from './mail-message-utils';
 import type { ComposeDraft, ComposePayload, MailAccount, MailAccountDraft, MailAccountWritePayload } from './mail-types';
 
 export const emptyMailAccount: MailAccount = {
@@ -86,17 +87,10 @@ export function mailAccountDraftPayload(accountDraft: MailAccountDraft): MailAcc
 
 export function composeDraftPayload(composeDraft: ComposeDraft): ComposePayload {
 	return {
-		to: splitMailAddressList(composeDraft.to),
-		cc: splitMailAddressList(composeDraft.cc),
-		bcc: splitMailAddressList(composeDraft.bcc),
+		to: mailAddressList(composeDraft.to),
+		cc: mailAddressList(composeDraft.cc),
+		bcc: mailAddressList(composeDraft.bcc),
 		subject: composeDraft.subject,
 		body: composeDraft.body
 	};
-}
-
-export function splitMailAddressList(value: string) {
-	return value
-		.split(',')
-		.map((address) => address.trim())
-		.filter(Boolean);
 }

@@ -83,6 +83,8 @@
 		}
 		void page.loadMail();
 		void mailMemberNames.load();
+		const composeTo = navigationPage.url.searchParams.get('to');
+		if (composeTo) page.openComposeTo(composeTo);
 		const stopRefreshing = followMailChanges({
 			onChange: page.refreshInBackground,
 			onReturn: page.refreshInBackgroundIfStale
@@ -181,6 +183,7 @@
 		markSelectedMessageUnread={page.markSelectedMessageUnread}
 		openReply={page.openReply}
 		openForward={page.openForward}
+		writeTo={page.openComposeTo}
 		{goBack}
 	/>
 {/snippet}

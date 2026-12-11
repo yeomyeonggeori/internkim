@@ -16,8 +16,7 @@
 
 	import { Button } from '$lib/components/ui/button';
 	import { fitFrameToContent } from './mail-message-frame';
-	import { mailPageMessageKey } from './mail-message-detail-cache';
-	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailPersonName, mailRecipientSummary, mailSenderAddress } from './mail-message-utils';
+	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailAddressList, mailAddressOf, mailPersonName, mailSenderAddress } from './mail-message-utils';
 	import { mailMemberNames } from './mail-member-names.svelte';
 	import type { MailMoveTarget } from './mail-page-utils';
 	import type { MailMessage } from './mail-types';
@@ -39,6 +38,7 @@
 		markSelectedMessageUnread: () => void | Promise<void>;
 		openReply: () => void;
 		openForward: () => void;
+		writeTo: (address: string) => void;
 		goBack?: () => void;
 	};
 
@@ -54,26 +54,31 @@
 		markSelectedMessageUnread,
 		openReply,
 		openForward,
+		writeTo,
 		goBack
 	}: Props = $props();
 
 	const senderName = $derived(mailPersonName(selectedMessage?.from ?? '', mailMemberNames.byEmail));
 	const senderAddress = $derived(mailSenderAddress(selectedMessage?.from ?? ''));
 	const senderInitial = $derived(Array.from(senderName.trim())[0]?.toUpperCase() ?? '?');
-	let isShowingDetails = $state(false);
 	let failedLogoURL = $state('');
-	$effect(() => {
-		mailPageMessageKey(selectedMessage);
-		isShowingDetails = false;
-	});
 	const recipientLines = $derived(
 		[
-			{ label: text.to, recipients: selectedMessage?.to ?? '' },
-			{ label: text.fields.cc, recipients: selectedMessage?.cc ?? '' }
-		].filter((line) => line.recipients.trim())
+			{ label: text.to, recipients: mailAddressList(selectedMessage?.to ?? '') },
+			{ label: text.fields.cc, recipients: mailAddressList(selectedMessage?.cc ?? '') }
+		].filter((line) => line.recipients.length > 0)
 	);
 	const dateLabel = $derived(mailMessageFullDateLabel(selectedMessage?.date ?? '', new Date(), text.dateLocale));
 </script>
+
+{#snippet writableAddress(address: string, label: string, className: string)}
+	<button
+		type="button"
+		class="{className} text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+		title={text.writeTo.replace('{address}', address)}
+		onclick={() => writeTo(address)}
+	>{label}</button>
+{/snippet}
 
 <section class="flex min-h-0 flex-1 flex-col bg-background">
 	<header class="flex h-[52px] shrink-0 items-center gap-1 border-b px-2 sm:px-3">
@@ -144,19 +149,16 @@
 					<div class="grid min-w-0 flex-1 gap-0.5">
 						<div class="flex min-w-0 items-baseline gap-2">
 							<span class="truncate font-semibold">{senderName || text.unknownSender}</span>
-							{#if isShowingDetails && senderAddress && senderAddress !== senderName}<span class="truncate text-xs text-muted-foreground">{senderAddress}</span>{/if}
+							{#if senderAddress && senderAddress !== senderName}{@render writableAddress(senderAddress, senderAddress, 'truncate text-xs')}{/if}
 							{#if dateLabel}<span class="ml-auto shrink-0 pl-3 text-xs text-muted-foreground tabular-nums">{dateLabel}</span>{/if}
 						</div>
-						<div class="flex min-w-0 items-baseline gap-3">
-							<h2 class={isShowingDetails ? 'min-w-0 flex-1 text-[15px] break-words' : 'min-w-0 flex-1 truncate text-[15px]'}>{selectedMessage.subject || text.noSubject}</h2>
-							<button type="button" class="shrink-0 text-xs text-brand hover:underline" aria-expanded={isShowingDetails} onclick={() => (isShowingDetails = !isShowingDetails)}>
-								{isShowingDetails ? text.hideDetails : text.showDetails}
-							</button>
-						</div>
+						<h2 class="text-[15px] break-words">{selectedMessage.subject || text.noSubject}</h2>
 						{#each recipientLines as line (line.label)}
-							<p class={isShowingDetails ? 'text-xs break-words' : 'truncate text-xs'}>
+							<p class="text-xs break-words">
 								<span class="font-medium text-foreground/70">{line.label}:</span>
-								<span class="text-muted-foreground">{isShowingDetails ? line.recipients : mailRecipientSummary(line.recipients, text.moreRecipients, mailMemberNames.byEmail)}</span>
+								{#each line.recipients as recipient, index (index)}
+									{@render writableAddress(mailAddressOf(recipient), mailPersonName(recipient, mailMemberNames.byEmail), '')}{#if index < line.recipients.length - 1}<span class="text-muted-foreground">, </span>{/if}
+								{/each}
 							</p>
 						{/each}
 					</div>

@@ -7,7 +7,7 @@ import type { PageText } from '$lib/i18n/page-text.svelte';
 
 export type MailPageText = PageText<typeof mailText>;
 
-export type MailComposeFocusField = 'to' | 'body';
+export type MailComposeFocusField = 'to' | 'subject' | 'body';
 
 export type RequestedMailMessage = { mailbox: string; uid: number };
 
