@@ -97,7 +97,7 @@ test('failed initial conversation list stops skeletons and retries initial selec
 	let fail = true;
 	await page.route('**/agent/api/channels', route => route.fulfill(fail ? { status: 503, body: 'Conversations unavailable' } : { json: { conversations } }));
 	await page.goto('/messenger?channel=loading-channel');
-	await expect(page.getByRole('alert').filter({ hasText: '대화 목록을 불러오지 못했습니다.' })).toBeVisible();
+	await expect(page.getByRole('alert').filter({ hasText: '대화 목록을 불러오지 못했습니다' })).toBeVisible();
 	await expect(page.locator('[data-messenger-list-skeleton], [data-message-skeleton]')).toHaveCount(0);
 	fail = false;
 	await page.getByRole('button', { name: '다시 시도', exact: true }).last().click();
