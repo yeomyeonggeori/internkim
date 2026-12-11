@@ -119,20 +119,19 @@ test('an agent key is no company computer', async () => {
 	);
 });
 
-test('a second box acts for the company, and the first stops once the company lets it go', async () => {
-	const spare = await claimABoxWithItsSession(credentials, ourCompanyID);
+test('a second box acts for nobody while the first holds the company, and the first stops once the company lets it go', async () => {
+	const follower = await claimABoxWithItsSession(credentials, ourCompanyID);
 
-	const bySpare = await sessionForPlatformIdentity(credentials, spare.session.accessToken, 'buzz', `speaker-${stamp}`);
-	const byFirst = await sessionForPlatformIdentity(credentials, ourBox.session.accessToken, 'buzz', `speaker-${stamp}`);
-	expect(bySpare.memberID).toBe(speakerID);
-	expect(byFirst.memberID).toBe(speakerID);
+	await expect(
+		sessionForPlatformIdentity(credentials, follower.session.accessToken, 'buzz', `speaker-${stamp}`),
+	).rejects.toMatchObject({ status: 409 });
+	const byHolder = await sessionForPlatformIdentity(credentials, ourBox.session.accessToken, 'buzz', `speaker-${stamp}`);
+	expect(byHolder.memberID).toBe(speakerID);
 
 	await releaseTheClaimedBox(client, ourCompanyID, ourBox);
 	await expect(
 		sessionForPlatformIdentity(credentials, ourBox.session.accessToken, 'buzz', `speaker-${stamp}`),
 	).rejects.toThrow('belongs to no company computer');
-	const stillWorks = await sessionForPlatformIdentity(credentials, spare.session.accessToken, 'buzz', `speaker-${stamp}`);
-	expect(stillWorks.memberID).toBe(speakerID);
 });
 
 test('a connection file key can be rotated more than once', async () => {

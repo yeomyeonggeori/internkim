@@ -1,6 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { error, json } from '@sveltejs/kit';
-import { planeCredentialsOf, sessionForPlatformIdentity } from '$lib/server/control-plane';
+import { HostRefused, planeCredentialsOf, sessionForPlatformIdentity } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 
 type SessionRequest = { kind?: unknown; externalID?: unknown };
@@ -21,7 +21,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	try {
 		const session = await sessionForPlatformIdentity(plane, apiKey, kind, externalID);
 		return json(session);
-	} catch (errorValue) {
+	} catch (refusal) {
+		if (refusal instanceof HostRefused) error(refusal.status, refusal.message);
 		error(403, 'refused');
 	}
 };

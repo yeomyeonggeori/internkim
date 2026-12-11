@@ -27,8 +27,7 @@ insert into public.member (id, company_id, email, user_id, status, team_id, is_a
     true
   );
 
-insert into public.box (public_key, company_id, encryption_key) values
-  ('asset-test-box', '43000000-0000-0000-0000-0000000000a0', repeat('e', 43));
+select public.keep_claimed_box('43000000-0000-0000-0000-0000000000a0', 'asset-test-box', repeat('e', 43), null, false);
 
 insert into public.member (id, company_id, email, user_id, status, team_id) values
   (

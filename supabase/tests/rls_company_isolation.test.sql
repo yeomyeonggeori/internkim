@@ -1013,8 +1013,7 @@ declare
   hosted_contacts integer;
   planted boolean := true;
 begin
-  insert into public.box (public_key, company_id, encryption_key) values
-    ('box-e-before', '00000000-0000-0000-0000-0000ffffff0e', repeat('e', 43));
+  perform public.keep_claimed_box('00000000-0000-0000-0000-0000ffffff0e', 'box-e-before', repeat('e', 43), null, false);
 
   set local role authenticated;
   perform set_config('request.jwt.claims',
@@ -1024,8 +1023,7 @@ begin
   assert hosted_contacts = 1, 'the connected computer keeps its company''s contacts, saw ' || hosted_contacts;
 
   reset role;
-  update public.box set public_key = 'box-e-now'
-    where company_id = '00000000-0000-0000-0000-0000ffffff0e';
+  perform public.keep_claimed_box('00000000-0000-0000-0000-0000ffffff0e', 'box-e-now', repeat('f', 43), null, true);
   set local role authenticated;
 
   select public.my_app_company() into claimed_company;
