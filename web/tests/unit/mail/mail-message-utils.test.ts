@@ -112,8 +112,10 @@ describe('mail message utils', () => {
 		expect(document.includes('<body><a target="_blank" rel="opener noopener noreferrer" href="https://example.com">Open</a></body>')).toBe(true);
 	});
 
-	test('allows only link popups from the message iframe sandbox', () => {
-		expect(MAIL_MESSAGE_IFRAME_SANDBOX).toBe('allow-popups allow-popups-to-escape-sandbox');
+	test('lets the reader measure the message but never run its scripts', () => {
+		expect(MAIL_MESSAGE_IFRAME_SANDBOX).toBe('allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+		expect(MAIL_MESSAGE_IFRAME_SANDBOX.includes('allow-scripts')).toBe(false);
+		expect(mailHTMLDocument('<p>Hello</p>').includes("script-src 'none'")).toBe(true);
 	});
 
 	test('reads the display name and the address out of a From header', () => {
