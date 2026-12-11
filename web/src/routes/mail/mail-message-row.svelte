@@ -32,7 +32,7 @@
 		<Skeleton class="ml-auto h-3 w-10" />
 	</div>
 	<div class="flex h-5 w-full items-center"><Skeleton class="h-3 w-3/5" /></div>
-	<div class="flex h-5 w-full items-center"><Skeleton class="h-3 w-4/5" /></div>
+	<div class="grid h-8 w-full grid-rows-2 items-center"><Skeleton class="h-2.5 w-full" /><Skeleton class="h-2.5 w-2/3" /></div>
 {/snippet}
 
 {#snippet rowContent()}
@@ -48,10 +48,8 @@
 				<span class={cn('shrink-0 text-xs tabular-nums', isUnread ? 'text-foreground/80' : 'text-muted-foreground')}>{timeLabel}</span>
 			{/if}
 		</span>
-		<span class={cn('w-full truncate text-[13px]', isUnread ? 'font-semibold text-foreground' : 'text-foreground/80')}>{message.subject || text.noSubject}</span>
-		{#if message.preview}
-			<span class="w-full truncate text-xs text-muted-foreground">{message.preview}</span>
-		{/if}
+		<span class={cn('w-full truncate text-[13px] leading-5', isUnread ? 'font-semibold text-foreground' : 'text-foreground/80')}>{message.subject || text.noSubject}</span>
+		<span class="line-clamp-2 min-h-8 w-full text-xs leading-4 break-words text-muted-foreground">{message.preview}</span>
 	{/if}
 {/snippet}
 
