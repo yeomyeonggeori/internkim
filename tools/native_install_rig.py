@@ -1718,7 +1718,7 @@ class CompanyPlane:
         issued["centralPlane"]["projectURL"] = self.project_url
         return issued
 
-    def member_session(self, company_id, message_text, typing_wait_seconds=0, attachments=(), member_id="", time_zone="", email="", parent_id="", awaited_reply="", reply_wait_seconds=0, conversation_id=""):
+    def member_session(self, company_id, message_text, typing_wait_seconds=0, attachments=(), member_id="", time_zone="", email="", parent_id="", awaited_reply="", reply_wait_seconds=0, conversation_id="", send_once_path_exists=""):
         """What a member does in a browser: sign in, open the wire, say something.
 
         Run in its own process because the browser's half of this wire is a
@@ -1745,6 +1745,7 @@ class CompanyPlane:
                 "MEMBER_SESSION_AWAITED_REPLY": awaited_reply,
                 "MEMBER_SESSION_REPLY_WAIT_MS": str(reply_wait_seconds * 1000),
                 "MEMBER_SESSION_CONVERSATION_ID": conversation_id,
+                "MEMBER_SESSION_SEND_ONCE_PATH_EXISTS": send_once_path_exists,
             },
             timeout=600 + reply_wait_seconds,
         )

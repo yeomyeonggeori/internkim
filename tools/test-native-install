@@ -2443,109 +2443,117 @@ class Rig:
         self.acknowledgements.pause_the_messages()
         self.point_the_boxes_at_the_model(holder)
         token = uuid.uuid4().hex
-        seam = take_over.Seam(message_token=uuid.uuid4().hex, file_token=uuid.uuid4().hex)
+        seam_token = uuid.uuid4().hex
         self.model.play(model_stand_in.a_file_and_its_token(token))
-        for seam_token in (seam.message_token, seam.file_token):
-            self.model.play(task_in_flight.the_gap_message_played(seam_token))
+        self.model.play(task_in_flight.the_gap_message_played(seam_token))
         self.keep_the_journals(f"before the reply lands on {holder.name}")
         with self.driving(holder, self.files_command):
-            reply = self.observe_the_reply_lands(step, token)
+            reply, conversation_id = self.observe_the_reply_lands(step, token)
         keys, since, powered_off = self.cut_the_power([holder], followers, keeps_the_journals=False)
         if reply:
             print(f"the power went {time.time() - reply['landedAt'] / 1000:.2f}s after the reply landed at the member", flush=True)
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            sending = pool.submit(self.send_at_the_seam, keys, since, seam)
+            sending = pool.submit(
+                self.send_at_the_seam,
+                keys,
+                task_in_flight.request_for_the_gap_token(seam_token),
+                conversation_id=conversation_id,
+                awaited_reply=seam_token,
+                reply_wait_seconds=boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS,
+            )
             successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.REPLY_TAKE_OVER)
             sent = sending.result()
         with self.driving(successor, self.files_command):
             self.wait_for_the_take_over_unit()
             self.observe_the_replied_file_kept(step, token, reply)
-            self.observe_the_seam_message(step, since[self.box_key_of(successor)], seam, sent)
-            self.observe_the_seam_file(step, seam, sent)
+            self.observe_the_seam_message(step, since[self.box_key_of(successor)], seam_token, sent)
         if not all(observation.passed for observation in step.observations if observation.name in (boxes.REPLY_TAKE_OVER, boxes.REPLIED_FILE_KEPT)):
             self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
         return successor
 
-    def send_at_the_seam(self, keys, since, seam):
-        """The member's message and file, sent the moment a box taking the company over starts its messenger.
+    def send_at_the_seam(self, keys, message, **session):
+        """A member's session that signs in and opens its socket now, and sends the moment chatd on a box taking over answers ready.
 
-        The relay dials the gateway once chatd takes messages, a few seconds after the messenger listens, so the
-        two sends reach the gateway while it holds calls for that box or in the first seconds after it connects.
+        The relay dials the gateway once its own poll, every half second, finds the same endpoint ready, so a send
+        that leaves then reaches the gateway while it holds calls for that box or in the box's first second.
         """
+        go = self.working_directory / f"seam-{uuid.uuid4().hex}.go"
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            sending = pool.submit(self.plane.member_session, self.company_id, message, send_once_path_exists=str(go), **session)
+            machine = self.wait_for_chatd_to_take_messages(keys)
+            go.touch()
+            told = f"sent the moment chatd on {machine.name} answered ready" if machine else (
+                f"sent once no box's chatd answered ready within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s of the power going"
+            )
+            return take_over.SeamSent(machine.name if machine else "", sending.result(), told)
+
+    def wait_for_chatd_to_take_messages(self, keys):
+        """The first of these boxes whose chatd answers ready, each polled in the guest every tenth of a second."""
+        stop = threading.Event()
         deadline = time.monotonic() + boxes.AUTOMATIC_TAKE_OVER_SECONDS
-        while time.monotonic() < deadline:
-            for key, machine in keys.items():
-                if take_over.moments(machine.shell(take_over.messenger_listens_command(since[key])).stdout):
-                    return self.sent_at_the_seam(machine, seam)
-            time.sleep(take_over.SEAM_POLL_SECONDS)
-        return take_over.SeamSent("", {}, {}, f"no box's messenger listened within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s of the power going, so nothing was sent")
 
-    def sent_at_the_seam(self, machine, seam):
-        picture = self.working_directory / f"seam-{seam.file_token}.png"
-        picture.write_bytes(take_over.a_picture_of_its_own(seam.file_token))
-        attachment = {"path": str(picture), "filename": picture.name, "contentType": "image/png"}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            message = pool.submit(
-                self.plane.member_session,
-                self.company_id,
-                task_in_flight.request_for_the_gap_token(seam.message_token),
-                awaited_reply=seam.message_token,
-                reply_wait_seconds=boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS,
-            )
-            file = pool.submit(
-                self.plane.member_session,
-                self.company_id,
-                task_in_flight.request_for_the_gap_token(seam.file_token),
-                attachments=[attachment],
-                awaited_reply=seam.file_token,
-                reply_wait_seconds=boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS,
-            )
-            return take_over.SeamSent(machine.name, message.result(), file.result(), f"sent the moment {machine.name}'s messenger listened")
+        def watch(machine):
+            while not stop.is_set() and time.monotonic() < deadline:
+                if take_over.is_chatd_ready(machine.shell(take_over.CHATD_READY_WITHIN_TEN_SECONDS_COMMAND).stdout):
+                    return machine
+            return None
 
-    def observe_the_seam_message(self, step, since, seam, sent):
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(keys))
+        try:
+            for watched in concurrent.futures.as_completed([pool.submit(watch, machine) for machine in keys.values()]):
+                if watched.result():
+                    return watched.result()
+            return None
+        finally:
+            stop.set()
+            pool.shutdown(wait=False)
+
+    def observe_the_seam_message(self, step, since, token, sent):
         def judge():
-            kind, told = task_in_flight.classified_send(sent.message) if sent.message else (task_in_flight.UNSENT, sent.told)
+            kind, told = task_in_flight.classified_send(sent.session) if sent.session else (task_in_flight.UNSENT, sent.told)
             if kind != task_in_flight.ACKNOWLEDGED:
-                return False, f"{kind}: {told}"
+                return False, f"{kind}: {told}\n{sent.told}"
             connected = take_over.moments(self.machine.shell(take_over.gateway_connected_command(self.company_id, since)).stdout)
-            is_at_the_seam, timing = take_over.sent_at_the_seam(sent.message.get("sentAtMilliseconds"), connected[0] if connected else None, take_over.gateway_hold_seconds())
+            is_at_the_seam, timing = take_over.sent_at_the_seam(sent.session.get("sentAtMilliseconds"), connected[0] if connected else None, take_over.gateway_hold_seconds())
             ended = self.machine.wait_until(
-                AGENT_TASK_STATUS_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": seam.message_token},
+                AGENT_TASK_STATUS_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": token},
                 lambda said: task_in_flight.reported(said).get("status") in TERMINAL_TASK_STATUSES,
                 timeout_seconds=task_in_flight.LONGEST_WAIT_FOR_THE_GAP_ANSWER_SECONDS,
             )
-            is_run_once, runs = take_over.runs_once(self.machine.shell(AGENT_RUN_COUNT_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": seam.message_token}).stdout)
+            is_run_once, runs = take_over.runs_once(self.machine.shell(AGENT_RUN_COUNT_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": token}).stdout)
             ledger = self.machine.shell(
                 AGENT_LEDGER_COMMAND
-                % {"agent_path": COMPANY_CONDITION_PATH, "messenger_path": MESSENGER_DATABASE_PATH, "marker": seam.message_token, "message": sent.message["sent"]["messageID"]}
+                % {"agent_path": COMPANY_CONDITION_PATH, "messenger_path": MESSENGER_DATABASE_PATH, "marker": token, "message": sent.session["sent"]["messageID"]}
             ).stdout
-            is_answered_once, answers = task_in_flight.answered_once(ledger, seam.message_token)
+            is_answered_once, answers = task_in_flight.answered_once(ledger, token)
             return is_at_the_seam and is_run_once and is_answered_once, f"{told}\n{sent.told}; {timing}\n{runs}; {answers}\n{ended.stdout.strip()}"
 
         self.judged_observation(
             step,
             boxes.SEAM_MESSAGE_ANSWERED_ONCE,
-            "a member's message sent the moment the box taking over started its messenger: when it left beside when that box's relay "
-            "journal says it reached the gateway, the runs whose prompt carries its token, and every answer after it that carries the token",
+            "a member's message into the conversation the reply landed in, from a session signed in before the power went that sent "
+            "the moment chatd on the box taking over answered ready: when it left beside when that box's relay journal says it reached "
+            "the gateway, the runs whose prompt carries its token, and every answer after it that carries the token",
             "a message the gateway held for the new box, or one that landed in its first seconds, is the one #3457 lost; a run "
             "started twice answers twice",
             judge,
         )
 
-    def observe_the_seam_file(self, step, seam, sent):
+    def observe_the_seam_file(self, step, token, sent):
         def judge():
-            kind, told = task_in_flight.classified_send(sent.file) if sent.file else (task_in_flight.UNSENT, sent.told)
+            kind, told = task_in_flight.classified_send(sent.session) if sent.session else (task_in_flight.UNSENT, sent.told)
             if kind != task_in_flight.ACKNOWLEDGED:
-                return False, f"{kind}: {told}"
-            carrying = self.machine.shell(MESSAGES_CARRYING_FILE_COMMAND % {"path": MESSENGER_DATABASE_PATH, "digest": take_over.picture_digest(seam.file_token)}).stdout
+                return False, f"{kind}: {told}\n{sent.told}"
+            carrying = self.machine.shell(MESSAGES_CARRYING_FILE_COMMAND % {"path": MESSENGER_DATABASE_PATH, "digest": take_over.picture_digest(token)}).stdout
             is_kept_once, kept = take_over.kept_once(carrying)
             return is_kept_once, f"{told}\n{sent.told}; {kept}"
 
         self.judged_observation(
             step,
             boxes.SEAM_FILE_KEPT_ONCE,
-            "a picture of its own a member sent beside that message: every message in the messenger store on the box that took over "
-            "whose imeta tag names the picture's SHA-256",
+            "a picture of its own a member's session, signed in before the power went, uploaded and sent the moment chatd on the box "
+            "taking over answered ready: every message in the messenger store on the box that took over whose imeta tag names the "
+            "picture's SHA-256",
             "an upload the gateway held and released can be taken twice, and a file the take-over dropped is one the member was told was sent",
             judge,
         )
@@ -2602,7 +2610,7 @@ class Rig:
             f"delivers something there, until one not written by the member carries the token, for up to {boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS}s",
             "a reply the member never saw promised nothing, so the file it names is owed to nobody",
         ).record(bool(reply), f"asked in {message_id}: {told}" + (f"\n{session['refused']}" if session.get("refused") else ""))
-        return reply
+        return reply, session.get("conversationID", "")
 
     def what_the_agent_did_with(self, marker, message_id):
         ledger = self.machine.shell(
@@ -2735,8 +2743,23 @@ class Rig:
         self.observe_the_writers_acknowledged(step, writer, holder, boxes.TWO_AT_ONCE_WRITERS_ACKNOWLEDGED)
         dying = self.chosen_at_random("the follower that loses its power with the holder", followers)
         left = next(machine for machine in followers if machine is not dying)
+        token = uuid.uuid4().hex
+        picture = self.working_directory / f"seam-{token}.png"
+        picture.write_bytes(take_over.a_picture_of_its_own(token))
         cut = self.cut_the_power([holder, dying], [left])
-        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_TWO_DIED_AT_ONCE)
+        keys, _, _ = cut
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            sending = pool.submit(
+                self.send_at_the_seam,
+                keys,
+                f"A picture for you: {picture.name}",
+                attachments=[{"path": str(picture), "filename": picture.name, "contentType": "image/png"}],
+            )
+            successor = self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_TWO_DIED_AT_ONCE)
+            sent = sending.result()
+        with self.driving(successor, self.files_command):
+            self.observe_the_seam_file(step, token, sent)
+        return successor
 
     def the_holder_loses_its_line(self, step, holder):
         company_units = " ".join((AGENT_UNIT_NAME, RELAY_UNIT_NAME, ADMIND_UNIT_NAME))

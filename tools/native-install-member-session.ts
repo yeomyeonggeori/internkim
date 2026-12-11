@@ -40,7 +40,8 @@ const settings = {
 	attachmentFiles: JSON.parse(process.env.MEMBER_SESSION_ATTACHMENTS ?? '[]') as AttachmentFile[],
 	awaitedReply: process.env.MEMBER_SESSION_AWAITED_REPLY?.trim() ?? '',
 	replyWaitMilliseconds: Number(process.env.MEMBER_SESSION_REPLY_WAIT_MS ?? 0),
-	conversationID: process.env.MEMBER_SESSION_CONVERSATION_ID?.trim() ?? ''
+	conversationID: process.env.MEMBER_SESSION_CONVERSATION_ID?.trim() ?? '',
+	sendOncePathExists: process.env.MEMBER_SESSION_SEND_ONCE_PATH_EXISTS?.trim() ?? ''
 };
 
 function required(name: string): string {
@@ -301,11 +302,17 @@ async function keepTalking(): Promise<void> {
 	talk?.connection.close();
 }
 
+async function untilTheRigSaysSend(): Promise<void> {
+	if (!settings.sendOncePathExists) return;
+	while (!(await Bun.file(settings.sendOncePathExists).exists())) await Bun.sleep(20);
+}
+
 async function sayOnce(): Promise<void> {
 	if (!settings.messageText) throw new Error('set MEMBER_SESSION_MESSAGE');
 	const session = await signIn();
 	const connection = await MemberConnection.open(session.accessToken);
 	const presence = await connection.whetherTheHostIsConnected();
+	await untilTheRigSaysSend();
 	const attachments: KeptAttachment[] = [];
 	for (const file of settings.attachmentFiles) {
 		attachments.push(await keptAttachment(connection, session.accessToken, file));

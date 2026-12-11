@@ -356,6 +356,10 @@
     "process": "tools/native-install-member-session.ts",
     "description": "the conversation the native-install rig's member session sends into, in the form person.dm.ensure answers with; unset asks person.dm.ensure for the member's own direct conversation"
   },
+  "MEMBER_SESSION_SEND_ONCE_PATH_EXISTS": {
+    "process": "tools/native-install-member-session.ts",
+    "description": "a path the native-install rig's member session waits to exist after it signs in and opens its socket, and before it uploads or sends; unset sends at once"
+  },
   "MEMBER_SESSION_TIME_ZONE": {
     "process": "tools/native-install-member-session.ts",
     "description": "the IANA time zone the native-install rig's member session names on its message, the way the web app names the device's; defaults to this computer's"

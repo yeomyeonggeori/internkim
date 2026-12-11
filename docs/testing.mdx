@@ -92,10 +92,11 @@ repository-wide rule, are guards. They live in
   run are running, and the member writes again before another box holds the company. The
   box that takes it has to answer the task once, answer the late message or
   refuse it only when no box's relay reached the gateway within the 15 s the
-  gateway holds a call, and leave the scheduled run's effect once. Another
-  cut sends a member's message and a picture the moment the box taking over
-  starts its messenger: the message gets one run and one reply, and the
-  picture is kept once. Before every cut the rig keeps each box's journal
+  gateway holds a call, and leave the scheduled run's effect once. In two
+  other cuts a member's session, signed in before the power goes, sends the
+  moment chatd on the box taking over answers ready: once a message into the
+  conversation it was just answered in, which must get one run and one reply,
+  and once a picture, which must be kept once. Before every cut the rig keeps each box's journal
   under `journals/` in its working directory, and after every take-over it
   prints when the lease lapsed and when each phase began, up to the relay
   reaching the gateway. Box A's messenger is restarted once with buzz-relay's

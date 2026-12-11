@@ -12,7 +12,7 @@ import zlib
 from dataclasses import dataclass
 
 import native_install_boxes as boxes
-from native_install_rig import BOX_UNIT_NAME, RELAY_UNIT_NAME, REPOSITORY_ROOT, TAKE_OVER_UNIT_NAME
+from native_install_rig import BOX_UNIT_NAME, MESSENGER_BRIDGE, RELAY_UNIT_NAME, REPOSITORY_ROOT, TAKE_OVER_UNIT_NAME
 
 GATEWAY_HOLD_SOURCE = REPOSITORY_ROOT / "workers" / "connection-gateway" / "src" / "host-arrivals.ts"
 GATEWAY_HOLD_DECLARATION = re.compile(r"export const hostHoldMilliseconds = ([0-9_]+);")
@@ -21,11 +21,15 @@ LEASE_LAPSE_DEFINITION = re.compile(r"function internal\.company_lease_lapse\(\)
 FIRST_SECONDS_AFTER_THE_RELAY_CONNECTS = 10
 MESSENGER_LISTENS = "buzz-relay TCP listening"
 GATEWAY_CONNECTED = "gateway connected for company"
-SEAM_POLL_SECONDS = 0.5
+CHATD_READY_WITHIN_TEN_SECONDS_COMMAND = (
+    "for attempt in $(seq 1 100); do "
+    f"curl -sf -o /dev/null --max-time 1 http://127.0.0.1:{MESSENGER_BRIDGE[0]}{MESSENGER_BRIDGE[1]} && {{ echo ready; exit 0; }}; "
+    "sleep 0.1; done; echo waiting"
+)
 
 PHASES = (
     ("take", BOX_UNIT_NAME, "this box took the company"),
-    ("restore", TAKE_OVER_UNIT_NAME, "taking the company over from"),
+    ("restore", BOX_UNIT_NAME, "taking the company over from"),
     ("promote", TAKE_OVER_UNIT_NAME, "was promoted in"),
     ("file replay", TAKE_OVER_UNIT_NAME, "entries of the company's file journal"),
     ("services", boxes.MESSENGER_UNIT, "Started"),
@@ -75,10 +79,6 @@ def phases_command(since):
 
 def gateway_connected_command(company_id, since):
     return every_line_command(RELAY_UNIT_NAME, f"{GATEWAY_CONNECTED} {company_id}", since)
-
-
-def messenger_listens_command(since):
-    return first_line_command(boxes.MESSENGER_UNIT, MESSENGER_LISTENS, since)
 
 
 def moments(reading):
@@ -175,21 +175,16 @@ def picture_digest(token):
     return hashlib.sha256(a_picture_of_its_own(token)).hexdigest()
 
 
-@dataclass(frozen=True)
-class Seam:
-    """The tokens of the member's message and of the file sent beside it as a box taking over connects."""
-
-    message_token: str
-    file_token: str
+def is_chatd_ready(reading):
+    return reading.strip().endswith("ready")
 
 
 @dataclass(frozen=True)
 class SeamSent:
-    """What the member's two sessions said, and which box's messenger the rig waited for before sending them."""
+    """What a member's session said when it sent at the seam, and on which box chatd answered ready first."""
 
     box_name: str
-    message: dict
-    file: dict
+    session: dict
     told: str
 
 

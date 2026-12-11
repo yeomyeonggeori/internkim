@@ -231,9 +231,10 @@ def the_power_goes_with_a_task_in_flight(rig, step, holder, names, commands):
             awaited_reply=token,
             reply_wait_seconds=LONGEST_WAIT_FOR_THE_ANSWER_SECONDS,
         )
+        rig.keep_the_journals(f"before the work starts on {holder.name}")
         with rig.driving(holder, rig.files_command):
             schedule_id, in_flight = start_the_work(rig, commands, token, schedule_token, asked)
-        keys, since, powered_off = rig.cut_the_power([holder], followers)
+        keys, since, powered_off = rig.cut_the_power([holder], followers, keeps_the_journals=False)
         cut_since = min(since.values(), default=0)
         gap = pool.submit(sent_into_the_gap, rig, (gap_message, in_flight.conversation_id), powered_off)
         successor = rig.wait_for_a_take_over(step, keys, powered_off, taken_over_name, OCCASION)

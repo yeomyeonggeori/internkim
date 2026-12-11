@@ -55,6 +55,16 @@ class PhaseTests(unittest.TestCase):
         self.assertNotIn("from the lapse", told)
 
 
+class ChatdTests(unittest.TestCase):
+    def test_chatd_is_ready_only_when_the_guest_loop_said_so(self):
+        self.assertTrue(take_over.is_chatd_ready("ready\n"))
+        self.assertFalse(take_over.is_chatd_ready("waiting\n"))
+        self.assertFalse(take_over.is_chatd_ready(""))
+
+    def test_the_restore_starts_where_the_box_daemon_logs_it(self):
+        self.assertIn(("restore", take_over.BOX_UNIT_NAME, "taking the company over from"), take_over.PHASES)
+
+
 class RefusalTests(unittest.TestCase):
     def test_a_refusal_holds_when_no_box_connected_within_the_hold(self):
         is_owed, told = take_over.refusal_is_owed(SENT_AT_MILLISECONDS, [1_000_000 + 21.0], 15)
