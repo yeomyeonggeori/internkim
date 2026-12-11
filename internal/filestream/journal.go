@@ -47,7 +47,7 @@ func (entry Entry) name() string {
 	return fmt.Sprintf(entryNameLayout, entry.Sequence)
 }
 
-var LogFolders = []string{journalFolder + "/", fileChunkFolder + "/"}
+const EntriesFolder = journalFolder + "/"
 
 type Journal struct {
 	Destination offsite.Destination

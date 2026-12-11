@@ -1,9 +1,8 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { boxShareReportSchema } from '$lib/company/box';
 import { bearerTokenOf, environmentOfPlatform } from '$lib/server/agent-request';
-import { boxKeyOfAssertion, boxOfPublicKey, BoxRefused, reportBoxShare } from '$lib/server/box';
-import { placementWithWhatEarlierHostsRead } from '$lib/server/box-wire-for-earlier-hosts';
+import { boxKeyOfAssertion, boxOfPublicKey, BoxRefused } from '$lib/server/box';
+import { boxShareReportSchema, placementWithWhatEarlierHostsRead, reportBoxShare } from '$lib/server/box-wire-for-earlier-hosts';
 import { controlPlane, planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 

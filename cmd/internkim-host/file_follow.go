@@ -124,39 +124,6 @@ func thisBoxFileJournalFollowing() (*fileJournalFollowing, error) {
 	}, nil
 }
 
-func followTheFileJournalUntilStopped(ctx context.Context, latest latestSession) {
-	var following *fileJournalFollowing
-	for {
-		session, keyring := latest()
-		kept := keptOffTheBox{destination: companyDestinationOf(session), keyring: keyring, holdsTheCompanyKey: true}
-		errorValue := error(nil)
-		if following == nil {
-			following, errorValue = thisBoxFileJournalFollowing()
-		}
-		if following != nil {
-			errorValue = following.catchUp(ctx, kept)
-		}
-		if isWorthSaying(ctx, errorValue) {
-			log.Printf("following the company's file journal: %v", errorValue)
-		}
-		if !waitToFollowAgain(ctx, followedEvery) {
-			return
-		}
-	}
-}
-
-func isWorthSaying(ctx context.Context, errorValue error) bool {
-	if errorValue == nil || ctx.Err() != nil {
-		return false
-	}
-	for _, quiet := range []error{errFollowedAgainLater, errStoppedAtAGap, filestream.ErrNoFullEntry} {
-		if errors.Is(errorValue, quiet) {
-			return false
-		}
-	}
-	return true
-}
-
 func (following *fileJournalFollowing) catchUp(ctx context.Context, kept keptOffTheBox) error {
 	if time.Now().Before(following.followAgainAt) {
 		return errFollowedAgainLater
@@ -281,4 +248,18 @@ func (following *fileJournalFollowing) apply(ctx context.Context, journal filest
 		return errorValue
 	}
 	return onThisBox(os.RemoveAll(following.cache.DirectoryPath))
+}
+
+func followTheFileJournalOfThisBox() func(context.Context, keptOffTheBox) error {
+	var following *fileJournalFollowing
+	return func(ctx context.Context, kept keptOffTheBox) error {
+		if following == nil {
+			made, errorValue := thisBoxFileJournalFollowing()
+			if errorValue != nil {
+				return errorValue
+			}
+			following = made
+		}
+		return following.catchUp(ctx, kept)
+	}
 }

@@ -54,8 +54,7 @@ type Daemon struct {
 	StopServices           func() error
 	StandUp                func() error
 	RestartServices        func() error
-	KeepTheShare           func(ctx context.Context, keeping ShareKeeping)
-	FollowTheHolder        func(ctx context.Context, session Session, keyring Keyring)
+	FollowTheHolder        func(ctx context.Context, following Following)
 	StopFollowingTheHolder func()
 	ForgetWhatItFollowed   func() error
 	LetGoOfWhatItFollowed  func() error
@@ -179,7 +178,6 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 		daemon.sayWhoHandsTheCompanyKey(session)
 		return announceInterval, nil
 	}
-	daemon.keepTheShare(ctx, session, identity)
 	if !session.HoldsTheCompany {
 		daemon.releaseTheLease()
 		daemon.watchTheHolder(ctx, identity)
@@ -187,7 +185,7 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 		if errorValue != nil {
 			return wait, errorValue
 		}
-		daemon.followTheHolder(ctx, session, keyring)
+		daemon.followTheHolder(ctx, session, keyring, identity)
 		return wait, nil
 	}
 	daemon.endTheHolderWatch()

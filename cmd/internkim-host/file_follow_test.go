@@ -239,3 +239,15 @@ func TestAFollowerThatCannotReachTheStoreTriesAgainNextRoundAndWaitsOnlyForWhatF
 		t.Fatalf("a round that succeeded left a wait of %s for the next failure to double", following.waitAfterAFailure)
 	}
 }
+
+func TestAFollowerOfACompanyWithNoFullEntryYetHoldsNothingAndSaysNothing(t *testing.T) {
+	company := carriedpostgresql.ACompanyStore(t)
+	following := aFollowerOf(t, &projections{})
+	kept := keptOffTheBox{destination: company.Destination, keyring: company.Keyring, holdsTheCompanyKey: true}
+
+	errorValue := following.catchUp(context.Background(), kept)
+
+	if !errors.Is(errorValue, filestream.ErrNoFullEntry) || isWorthSaying(context.Background(), errorValue) {
+		t.Fatalf("a round over a journal with no full entry gave %v, want the quiet error that keeps it from reporting it followed", errorValue)
+	}
+}

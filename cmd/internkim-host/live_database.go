@@ -40,25 +40,26 @@ func forgetTheLiveDatabase() error {
 	return thisBoxLiveDatabase().Forget()
 }
 
-func keepTheDatabaseLiveUntilStopped(ctx context.Context, latest latestSession) {
-	waitAfterABuild := firstWaitAfterAFailedBuild
-	for {
-		session, keyring := latest()
-		wait := followedEvery
-		isABuild, errorValue := keepTheDatabaseLiveOnce(ctx, thisBoxLiveDatabase(), thisBoxLiveDatabaseService(), companyDestinationOf(session), keyring)
-		switch {
-		case errorValue != nil && isABuild:
-			wait, waitAfterABuild = waitAfterABuild, min(waitAfterABuild*2, longestWaitAfterFailures)
-		case errorValue == nil && isABuild:
-			waitAfterABuild = firstWaitAfterAFailedBuild
-		}
-		if errorValue != nil && ctx.Err() == nil {
-			log.Printf("keeping a live copy of the company database: %v; trying again in %s", errorValue, wait)
-		}
-		if !waitToFollowAgain(ctx, wait) {
-			return
-		}
+var errBuiltAgainLater = errors.New("the live copy of the company database is built again once its wait after a failed build ends")
+
+type liveDatabaseFollowing struct {
+	waitAfterABuild time.Duration
+	buildAgainAt    time.Time
+}
+
+func (following *liveDatabaseFollowing) keepLive(ctx context.Context, kept keptOffTheBox) error {
+	if time.Now().Before(following.buildAgainAt) {
+		return errBuiltAgainLater
 	}
+	_, isABuild, errorValue := catchTheLiveDatabaseUp(ctx, thisBoxLiveDatabase(), thisBoxLiveDatabaseService(), kept.destination, kept.keyring)
+	switch {
+	case isABuild && isWorthSaying(context.Background(), errorValue):
+		following.buildAgainAt = time.Now().Add(following.waitAfterABuild)
+		following.waitAfterABuild = min(following.waitAfterABuild*2, longestWaitAfterFailures)
+	case isABuild:
+		following.waitAfterABuild = firstWaitAfterAFailedBuild
+	}
+	return errorValue
 }
 
 type liveDatabaseService struct {
@@ -75,14 +76,6 @@ func thisBoxLiveDatabaseService() liveDatabaseService {
 			return companyhost.PromoteTheLiveCopy(thisComputer{}, os.Stdout)
 		},
 	}
-}
-
-func keepTheDatabaseLiveOnce(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, destination offsite.Destination, keyring box.Keyring) (bool, error) {
-	_, isABuild, errorValue := catchTheLiveDatabaseUp(ctx, live, service, destination, keyring)
-	if errors.Is(errorValue, walstream.ErrNoBaseBackup) {
-		return isABuild, nil
-	}
-	return isABuild, errorValue
 }
 
 func catchTheLiveDatabaseUp(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, bool, error) {

@@ -82,7 +82,6 @@ const (
 	CompanyHostSnapshotsKeptSetting   = "SNAPSHOTS_KEPT"
 	CompanyHostSnapshotsKeptByDefault = "8"
 	CompanyHostSnapshotEvery          = "*:0/15"
-	CompanyHostStandbyChunksPath      = CompanyHostBackupsPath + "/standby-chunks"
 	companyHostSnapshotRandomDelay    = "2min"
 	companyHostSnapshotDocumentation  = "https://docs.intern.kim/kim-mini/#more-than-one-box"
 

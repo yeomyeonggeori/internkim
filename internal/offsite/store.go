@@ -20,7 +20,7 @@ type Store struct {
 	PublishableKey string
 	AccessToken    func() (string, error)
 	HTTPClient     *http.Client
-	Held           Share
+	Listings       *Listings
 }
 
 type StoredObject struct {
@@ -49,9 +49,6 @@ func (store Store) Put(ctx context.Context, path string, body []byte) error {
 }
 
 func (store Store) Get(ctx context.Context, path string) ([]byte, error) {
-	if held, isHeld := store.Held.read(path); isHeld {
-		return held, nil
-	}
 	response, errorValue := store.send(ctx, http.MethodGet, store.authenticatedObjectURL(path), nil, nil)
 	if errorValue != nil {
 		return nil, errorValue
@@ -151,6 +148,7 @@ func (store Store) listPage(ctx context.Context, prefix string, offset int, orde
 	if errorValue := json.NewDecoder(response.Body).Decode(&page); errorValue != nil {
 		return nil, fmt.Errorf("listing %s: %w", prefix, errorValue)
 	}
+	store.Listings.saw(prefix, page)
 	return page, nil
 }
 

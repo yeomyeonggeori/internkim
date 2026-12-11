@@ -348,7 +348,6 @@ func boxDaemon(appURL string) box.Daemon {
 		Heartbeat:              thisBoxHeartbeat(),
 		HolderWatch:            &box.HolderWatch{},
 		Woken:                  make(chan struct{}, 1),
-		KeepTheShare:           keepThisBoxShare,
 		FollowTheHolder:        followTheHolder,
 		StopFollowingTheHolder: stopFollowingTheHolder,
 		ForgetWhatItFollowed:   forgetWhatThisBoxFollowed,

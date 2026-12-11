@@ -13,7 +13,6 @@ import hashlib
 import http.client
 import http.server
 import json
-import math
 import os
 import pwd
 import re
@@ -38,8 +37,7 @@ A_HOLDS = "box A runs every company service and holds the gateway socket"
 FOLLOWERS_IDLE = "boxes B and C follow with only the box daemon awake"
 FOLLOWERS_TAKE_WORK = "boxes B and C each hold a socket of their own to the gateway, the one the company queue hands work over"
 SETUP_SAYS_READY = "the setup page says every box is ready"
-SHARES_REPORTED = "each follower reports half the company's pieces as its share"
-SHARES_ON_DISK = "the followers hold every piece the store holds on disk, each piece on one follower"
+FOLLOWERS_HOLD_THE_ROSTER = "boxes B and C hold the roster box A holds"
 
 AGENT_SETTLED = "the agent settles before the state is read"
 WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the power goes"
@@ -74,8 +72,6 @@ LINE_BACK_FOLLOWS = "the box that lost its line follows once its line is back"
 A_FOLLOWER_DIES_WRITERS_ACKNOWLEDGED = "every writer is acknowledged on the holder before a follower loses its power"
 LEFT_FOLLOWER_READY = "the follower left becomes ready once the other follower loses its power"
 HOLDER_OUTLIVES_A_FOLLOWER = "the holder goes on acknowledging every writer after a follower loses its power"
-LEFT_FOLLOWER_REPORTS_THE_WHOLE_LOG = "the follower left reports every piece of the company's log as its share"
-LEFT_FOLLOWER_HOLDS_THE_WHOLE_LOG = "the follower left holds on disk every piece the store holds"
 AFTER_A_FOLLOWER_DIED = (
     "the follower left takes the company over by itself within five minutes of the holder losing its power",
     "the follower left runs every company service once it took over",
@@ -131,8 +127,7 @@ OBSERVATIONS = (
     FOLLOWERS_IDLE,
     FOLLOWERS_TAKE_WORK,
     SETUP_SAYS_READY,
-    SHARES_REPORTED,
-    SHARES_ON_DISK,
+    FOLLOWERS_HOLD_THE_ROSTER,
     AGENT_SETTLED,
     WRITERS_ACKNOWLEDGED,
     AUTOMATIC_TAKE_OVER,
@@ -153,8 +148,6 @@ OBSERVATIONS = (
     A_FOLLOWER_DIES_WRITERS_ACKNOWLEDGED,
     LEFT_FOLLOWER_READY,
     HOLDER_OUTLIVES_A_FOLLOWER,
-    LEFT_FOLLOWER_REPORTS_THE_WHOLE_LOG,
-    LEFT_FOLLOWER_HOLDS_THE_WHOLE_LOG,
     *AFTER_A_FOLLOWER_DIED,
     BACK_AFTER_A_FOLLOWER_DIED,
     READY_BEFORE_TWO_DIE,
@@ -283,77 +276,6 @@ def messages_kept(stored_identifiers, acknowledged_identifiers):
     missing = sorted(set(acknowledged_identifiers) - set(stored_identifiers))
     return not missing, f"{len(acknowledged_identifiers)} acknowledged, {len(missing)} missing: {missing[:20]}"
 
-
-
-LOG_FOLDERS = ("base/", "base-chunks/", "wal/", "wal-history/", "file-journal/", "file-chunks/")
-SHARE_TOLERANCE = 0.1
-SHARE_DEVIATIONS = 4
-
-
-def pieces_of_the_log(stored_times, company_id):
-    """When the store kept each piece of the company's two logs, by the piece's path under the company's folder."""
-    prefix = company_id + "/"
-    relative = {path.removeprefix(prefix): kept_at for path, kept_at in stored_times.items() if path.startswith(prefix)}
-    return {path: kept_at for path, kept_at in sorted(relative.items()) if path.startswith(LOG_FOLDERS)}
-
-
-def moment_to_the_millisecond(text):
-    moment = datetime.datetime.fromisoformat(text)
-    return moment.replace(microsecond=moment.microsecond // 1000 * 1000)
-
-
-def oldest_kept_through(kept_through_by_follower):
-    """The oldest moment a follower reports holding its share through, or None when a follower reports none."""
-    reported = list(kept_through_by_follower.values())
-    if not reported or None in reported:
-        return None
-    return min(moment_to_the_millisecond(kept_through) for kept_through in reported)
-
-
-def shares_split_through(piece_times, kept_through_by_follower, held_by_follower):
-    """Whether the followers hold between them, each on one, every piece the store kept by the time each reports holding its share through."""
-    through = oldest_kept_through(kept_through_by_follower)
-    due = [piece for piece, kept_at in piece_times.items() if through is not None and moment_to_the_millisecond(kept_at) <= through]
-    is_split, told = shares_split(due, held_by_follower)
-    reported = json.dumps(kept_through_by_follower, sort_keys=True)
-    held = set().union(*held_by_follower.values()) if held_by_follower else set()
-    uncovered_at = {piece: piece_times[piece] for piece in sorted(set(due) - held)[:10]}
-    return is_split, (
-        f"{told}; kept at, of those on no follower: {json.dumps(uncovered_at)}; kept through, as each follower reports: {reported}; "
-        f"{len(piece_times) - len(due)} of the store's {len(piece_times)} pieces were kept after the oldest of those"
-    )
-
-
-def shares_split(pieces, held_by_follower):
-    """Whether the followers hold every piece between them, each piece on exactly one."""
-    union = set().union(*held_by_follower.values()) if held_by_follower else set()
-    overlapping = sorted(
-        piece for piece in union if sum(piece in held for held in held_by_follower.values()) > 1
-    )
-    uncovered = sorted(set(pieces) - union)
-    is_split = bool(pieces) and not uncovered and not overlapping
-    counts = ", ".join(f"{name} {len(held)}" for name, held in sorted(held_by_follower.items()))
-    return is_split, (
-        f"{len(pieces)} pieces in the store; held: {counts or 'nothing'}; on no follower {len(uncovered)} "
-        f"{uncovered[:10]}; on more than one {len(overlapping)} {overlapping[:10]}"
-    )
-
-
-def share_tolerance(even, piece_count):
-    """How far a fair placement's share strays from even: four binomial standard deviations, never under ten points."""
-    return max(SHARE_TOLERANCE, SHARE_DEVIATIONS * math.sqrt(even * (1 - even) / max(piece_count, 1)))
-
-
-def shares_reported_evenly(reported, piece_count):
-    """Whether each follower reports a share of the pieces as close to an even split as a fair placement lands."""
-    if not reported:
-        return False, "no follower reported a share"
-    even = 1 / len(reported)
-    tolerance = share_tolerance(even, piece_count)
-    is_even = all(
-        isinstance(share, (int, float)) and abs(share - even) <= tolerance for share in reported.values()
-    )
-    return is_even, f"even share {even:.2f} within {tolerance:.2f} for {piece_count} pieces; reported {json.dumps(reported)}"
 
 
 def every_kind_acknowledged_since(times_by_kind, since):

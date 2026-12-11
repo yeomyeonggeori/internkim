@@ -15,7 +15,7 @@ import {
 	verifyBoxCode
 } from '../../src/lib/server/box';
 import { controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
-import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
+import { followTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
@@ -176,7 +176,7 @@ async function theAnnexTakesTheCompany(): Promise<void> {
 	if (!bounded?.lease?.isBounded) throw new Error('the head office is told a bounded lease once the annex holds the company key');
 	await boxSessionFor(credentials, headOffice, environment, appURL, null, bounded.lease.transition);
 	await boxSessionFor(credentials, annex, environment, appURL);
-	const kept = await holdTheWholeLogOn(client, companyID, annex);
+	const kept = await followTheWholeLogOn(client, companyID, annex);
 	await theHolderWroteNothingForAMinute(client, companyID);
 	expect(await takeTheCompanyIfItsHolderStopped(credentials, annex)).toMatchObject({ outcome: 'taken' });
 	await client.storage.from('box_backup').remove(kept);

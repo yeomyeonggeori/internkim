@@ -1,36 +1,30 @@
 ---
-title: Seeding across boxes
-description: How a company's boxes share the pieces of its log, so that losing one box loses nothing and a take-over starts from what the others hold.
+title: Keeping the company across boxes
+description: How a company's data is kept on the box that holds it, in the hosted store and on every box that follows it, so that losing one place loses nothing and a take-over starts from what the follower already holds.
 icon: Share2
 ---
 
-A company's boxes keep its log the way a swarm keeps a torrent: each piece on
-some of the boxes, spread to save space. [Kim
-mini](/docs/kim-mini#more-than-one-box) says how one box holds the company and
-the others follow it.
+This page is the design for keeping a company's data in three places.
+[Kim mini](/docs/kim-mini#more-than-one-box) says what a box is and which one
+holds the company.
 
 ## The rule
 
-The box that holds the company holds it live, the hosted store holds its whole
-log, and the followers hold the log once more between them, each piece on one
-follower.
+The holder holds the company live, the hosted store holds its whole log, and
+every follower holds the company as the log leaves it: a live copy of the
+database, and the files and accounts the log carries.
 
 The rule has no setting and treats no number of boxes differently. A company on
-one box is in two places. A second box makes three, and any two can go with
-nothing saved lost.
+one box is in two places. A follower makes three, and any two can go with
+little lost.
 
 | Lost | What remains |
 |---|---|
-| The holder and the store | The followers hold the log whole |
+| The holder and the store | A follower holds the company as far as it last followed the log |
 | The store and a follower | The holder holds the company live |
 | The holder and a follower | The store holds the log whole |
 
-Boxes fetch pieces only from the store, so with the store gone each follower's
-share stays on its own disk until the store returns.
-
-The holder counts as a place and holds no share of the log. It is the one box
-missing at every take-over, so a piece placed there would be absent exactly when
-it is read, and it sends each piece to the store without keeping it
+The holder sends each piece to the store without keeping it
 (`internal/walstream/kept_pieces.go`).
 
 ## One log for each kind of state
@@ -67,46 +61,34 @@ keeps no log, and the file barrier answers it that nothing is journaled.
 `company_keeps_a_backup` and the setup page count a base backup as a backup, so
 another box can take the company as soon as the log has one.
 
-## Placement
+## Following
 
-A piece belongs to the follower whose public key, hashed with the piece's path,
-scores highest among the followers that hold the company key and checked in
-within three minutes. The answer to a box's share report carries that list, and
-every box computes its share from it and the listing of the store. No table
-assigns pieces, and a box that joins or leaves moves only the pieces it wins.
-One follower holds the whole log. Four hold a quarter each.
+Every ten seconds a follower writes the WAL kept since its last round into its
+live copy of the database, writes the file journal's new entries onto its own
+roots, and gives the people in the roster it received their accounts
+(`cmd/internkim-host/follow_the_holder.go`). Doing that lists the WAL and the
+journal, and the follower then reports to `/api/box/followed` the store's time
+for the newest piece or entry the round before listed. A piece the store dates
+earlier than one already listed can still become visible after that listing,
+and reporting the earlier round's time gives it a round to arrive. A round that
+holds nothing yet reports nothing: one with no base backup it can open, no full
+entry, or an entry the store does not hold.
 
-A box that comes to hold the company stops ranking, and its share goes to the
-followers that remain. A box keeps a piece that left its share until the
-follower it went to reports holding it. A piece the store no longer lists is
-dropped, so the holder's pruning reaches every copy.
+The rest of the log is kept before what needs it: a base backup's chunks before
+its manifest, an entry's chunks before the entry, a timeline's history before
+its first piece. A live copy that follows the WAL needs no newer base backup. So
+`internal.box_is_ready` holds a follower to the WAL and the journal alone
+(`internal.log_folders_a_follower_lists`): it is ready once the log holds a
+base backup and it followed both through everything kept 30 seconds ago or
+earlier. The holder is ready while it holds the company key and checked in
+within three minutes. The setup page and `GET /api/company/box` show that. A
+box on an earlier release reports the share of the log it holds instead, and
+`internal.an_earlier_release_holds_its_whole_share` reads that until no box
+reports one.
 
-## Fetching
-
-A box fetches the pieces of its share from the store, sixteen at a time
-(`offsite.FetchAhead`). Boxes accept no connection from each other
-([Architecture](/docs/architecture#why-the-host-has-no-inbound-port)), so the
-store is where every box reaches every piece. A take-over reads its own share
-from disk and fetches the rest the same way.
-
-## What a box reports
-
-Every ten seconds a box lists the log, fetches what its share lacks, drops what
-it no longer keeps, and reports to `/api/box/share`: a digest of the follower
-list it ranked against, the store's time for the newest piece its share is whole
-through, and how many pieces its share, its disk and the log hold. Those values
-on its `box` row stand where a row per piece would be 50,000 rows for each 100
-GB. One time orders every folder of the log, chunks named by their content
-included, which a WAL position and a file entry cannot.
-
-`internal.box_is_ready` reads it. A follower is ready once the log holds a base
-backup, it ranked against the list as it stands, holds its share through the
-newest piece the store keeps, and holds no piece of another follower's share.
-The holder is ready while it holds the company key and checked in within three
-minutes. The setup page and `GET /api/company/box` show that and each follower's
-share. A box deciding whether to drop a piece that left its share reads the same
-report. Fetching does without it, so a stale report costs one request to the
-store.
+A take-over fetches from the store what the follower has not applied, sixteen
+pieces at a time (`offsite.FetchAhead`), promotes the live copy and writes the
+file journal entries kept since the follower's last round.
 
 ## Snapshots
 

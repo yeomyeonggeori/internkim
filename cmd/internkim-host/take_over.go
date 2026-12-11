@@ -30,7 +30,6 @@ func companyDestinationOf(session box.Session) offsite.Destination {
 			ProjectURL:     session.Configuration.CentralPlane.ProjectURL,
 			PublishableKey: session.Configuration.CentralPlane.PublishableKey,
 			AccessToken:    func() (string, error) { return session.Session.AccessToken, nil },
-			Held:           thisBoxShare(),
 		},
 		CompanyID:  session.Configuration.Company.ID,
 		SealingKey: session.SealingKey,

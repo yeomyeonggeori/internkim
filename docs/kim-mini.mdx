@@ -230,19 +230,17 @@ leaves its write on the box alone: admind stops after two minutes, and the agent
 sends its reply after 30 seconds. `internkim wal-follow release` lets the
 database commit without waiting for the hosted service.
 
-The followers hold that log once more between them, each piece on one of them,
-so two followers hold half each ([Seeding across boxes](/docs/seeding)). The
-setup page says whether each box is ready: the holder while it holds the company
-key and checked in within the last three minutes, a follower once the log holds
-a base backup and the follower holds its whole share up to the newest piece the
-hosted service keeps.
+Every follower holds the company once more, as the log leaves it
+([Keeping the company across boxes](/docs/seeding)). The setup page says whether
+each box is ready: the holder while it holds the company key and checked in
+within the last three minutes, a follower once the log holds a base backup and
+it has followed the log through the newest piece the hosted service kept.
 
 A box that takes the company over writes the WAL kept since its live copy last
 caught up into that copy, promotes it with `pg_ctl promote` and moves it into
 place. A box without a usable live copy first builds one from the newest base
-backup and every piece of WAL kept after it,
-reading the pieces of its own share from its disk and fetching the rest from the
-hosted service sixteen at a time. It then writes the file journal entries kept
+backup and every piece of WAL kept after it, fetching them from the hosted
+service sixteen at a time. It then writes the file journal entries kept
 since it last caught up and starts the company while keeping its own identity. A company that keeps no base backup yet is taken over
 from its newest snapshot instead. While the company keeps neither, the take-over is
 refused, since the new box would have nothing to start from, and a box that
@@ -268,7 +266,7 @@ derives from its own connection and secrets, commit without waiting.
 A follower that holds the company key asks the record every two seconds whether
 it may take the company, and the record answers yes, in one transaction, once
 the holder's heartbeat has gone unwritten for ten seconds, to a ready follower,
-which takes it from the share of the log it holds. A follower still seeding is
+which takes it from the copy it followed. A follower still seeding is
 answered yes after a minute, and takes the company from the store, so a company
 never waits on seeding and a ready follower that is alive always goes first. The
 record answers no while the company keeps no backup to take over from, so two

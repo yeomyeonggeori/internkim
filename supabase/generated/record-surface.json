@@ -873,6 +873,16 @@
       ]
     },
     {
+      "name": "email_idempotency_claim",
+      "arguments": "claimed_key text, claimed_digest text",
+      "returns": "TABLE(held_digest text, held_response jsonb, is_claimed boolean)",
+      "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "expired_transfer_copies",
       "arguments": "kept_days integer",
       "returns": "SETOF text",
@@ -1628,6 +1638,26 @@
       "security": "invoker",
       "callableBy": [
         "authenticated"
+      ]
+    },
+    {
+      "name": "task_label_decision_record",
+      "arguments": "target_task uuid, decided_business text, decided_type text",
+      "returns": "void",
+      "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "task_label_examples",
+      "arguments": "per_label integer",
+      "returns": "jsonb",
+      "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
       ]
     },
     {
