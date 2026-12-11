@@ -1,3 +1,4 @@
+import { healthPath } from '../../.dependency/blueclaw/chatd/src/server.ts';
 import { reasonOf } from './failure';
 import { asAHostService } from './host-service-token';
 export const chatdRestartWaitMilliseconds = 30_000;
@@ -5,6 +6,17 @@ export const chatdRestartWaitMilliseconds = 30_000;
 const firstPauseMilliseconds = 250;
 const longestPauseMilliseconds = 4_000;
 const refusedConnectionCodes = new Set(['ConnectionRefused', 'ECONNREFUSED']);
+const takingMessagesPauseMilliseconds = 500;
+const takingMessagesAnswerMilliseconds = 2_000;
+
+export async function untilChatdTakesMessages(chatdBaseURL: string, pauseMilliseconds = takingMessagesPauseMilliseconds): Promise<void> {
+	while (!(await isTakingMessages(`${chatdBaseURL}${healthPath}`))) await Bun.sleep(pauseMilliseconds);
+}
+
+async function isTakingMessages(healthURL: string): Promise<boolean> {
+	const answer = await fetch(healthURL, { signal: AbortSignal.timeout(takingMessagesAnswerMilliseconds) }).catch(() => null);
+	return answer?.ok === true;
+}
 
 export async function fetchWhenChatdListens(
 	url: string,

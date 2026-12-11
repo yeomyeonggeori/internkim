@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { asAHostService } from './host-service-token';
 import { forwardToChatd } from './forward';
+import { untilChatdTakesMessages } from './chatd-reach';
 
 type Stoppable = { stop: (closeActiveConnections?: boolean) => void };
 
@@ -116,5 +117,29 @@ describe('a call to chatd as the relay', () => {
 		);
 
 		expect(String(failure)).toContain('could not be read');
+	});
+});
+
+describe('waiting until chatd takes messages', () => {
+	test('waits through chatd starting and being away, and ends once its health answers ready', async () => {
+		const port = unusedPort();
+		let asked = 0;
+		setTimeout(() => {
+			started.push(
+				Bun.serve({
+					hostname: '127.0.0.1',
+					port,
+					fetch(request) {
+						if (new URL(request.url).pathname !== '/healthz') return new Response('not found', { status: 404 });
+						asked += 1;
+						return asked < 3 ? new Response('starting', { status: 503 }) : new Response('ready');
+					}
+				})
+			);
+		}, 100);
+
+		await untilChatdTakesMessages(`http://127.0.0.1:${port}`, 20);
+
+		expect(asked).toBe(3);
 	});
 });

@@ -66,7 +66,7 @@ import { readTyping, typingPath, typingTeller } from './typing';
 import { mailChangedDoor, mailChangedPath } from './mail-changed';
 import { readWithdrawal, withdrawalsPath, withdrawalTeller, WithdrawnMessages } from './withdrawn';
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
-import { fetchWhenChatdListens } from './chatd-reach';
+import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
 import { asAHostService, carriesTheHostServiceToken } from './host-service-token';
 import { BrowserHandoffs, handoffsPath } from './browser-handoff';
@@ -357,7 +357,6 @@ const dispatch = {
 };
 
 await letGoUnlessThisComputerStillHolds();
-gateway = openGatewayConnection();
 
 let credentialKindAsked: Promise<string> | undefined;
 
@@ -708,16 +707,9 @@ void keepWatchingArrivals(arrivalWatchers, (milliseconds, renew) => setTimeout((
 // Whatever the last relay took and had not delivered is still on disk.
 inboundTurns.startDraining();
 
-void sayWhereChatdWasLookedFor();
-
-async function sayWhereChatdWasLookedFor(): Promise<void> {
-	const answered = await fetch(chatdBaseURL)
-		.then(() => true)
-		.catch(() => false);
-	console.log(
-		answered ? `chatd answered at ${chatdBaseURL}` : `chatd did not answer at ${chatdBaseURL}`
-	);
-}
+await untilChatdTakesMessages(chatdBaseURL);
+console.log(`chatd takes messages at ${chatdBaseURL}, so this computer answers for its company`);
+gateway = openGatewayConnection();
 
 function servedResponse(served: { status: number; body: unknown }): Response {
 	return Response.json(served.body, { status: served.status });
