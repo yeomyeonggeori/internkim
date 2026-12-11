@@ -33,6 +33,7 @@
 	import { LightboxPan, pansWhenZoomed } from './lightbox-pan.svelte';
 	import LightboxPictureMenu from './lightbox-picture-menu.svelte';
 	import { pinchesToZoom } from './lightbox-pinch-zoom';
+	import { LightboxTrackpadActivity, tracksTrackpadActivity } from './lightbox-trackpad-activity.svelte';
 	import { forgetOpenedPicture, isPictureOpenInHistory, rememberOpenedPicture } from './picture-history';
 
 	let { view = $bindable() }: { view: LightboxView | null } = $props();
@@ -55,6 +56,7 @@
 		isEnabled: () => zoomPercent !== smallestZoomPercent,
 		scale: () => zoomPercent / 100
 	});
+	const trackpad = new LightboxTrackpadActivity();
 	const zoomStepNearest = $derived(Math.round(zoomPercent / zoomStepPercent) * zoomStepPercent);
 
 	$effect(() => {
@@ -156,6 +158,7 @@
 		ontouchend={handleTouchEnd}
 		use:dragsToDismiss={drag}
 		use:pansWhenZoomed={pan}
+		use:tracksTrackpadActivity={trackpad}
 		use:pinchesToZoom={{ isEnabled: () => currentItem.kind === 'image', zoomPercent: () => zoomPercent, zoomTo }}
 	>
 		<button
@@ -191,7 +194,7 @@
 					<div
 						class={[
 							'z-10',
-							!drag.isDragging && !pan.isPanning && 'transition-transform',
+							!drag.isDragging && !pan.isPanning && !trackpad.isActive && 'transition-transform',
 							zoomPercent !== smallestZoomPercent && (pan.isPanning ? 'cursor-grabbing' : 'cursor-grab')
 						]}
 						style:transform={`translate(${pan.offset.x}px, ${drag.offset + pan.offset.y}px) scale(${zoomPercent / 100})`}

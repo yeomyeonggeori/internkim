@@ -81,6 +81,18 @@ test.describe('on a desktop', () => {
 		expect(moved.y).toBeCloseTo(before.y - 120, 0);
 	});
 
+	test('a trackpad scroll moves an enlarged picture in the next frame instead of easing behind it', async ({ page }) => {
+		const frame = await openLightboxPicture(page);
+		await pinchOnTrackpad(page, frame, -100);
+		const before = await settledBoxOf(page, frame);
+
+		await page.mouse.wheel(0, 120);
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+		const moved = await boxOf(frame);
+		expect(moved.y).toBeCloseTo(before.y - 120, 0);
+	});
+
 	test('a picture put back to its own size returns to the middle and stays there when enlarged again', async ({ page }) => {
 		const frame = await openLightboxPicture(page);
 		const atRest = await settledBoxOf(page, frame);
