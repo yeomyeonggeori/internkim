@@ -22,8 +22,7 @@ const (
 	releaseVerb                    = "release"
 	walProgressSocketMode          = 0o600
 	walProgressSocketDirectoryMode = 0o700
-	followAgainAfter               = time.Second
-	longestWaitToFollowAgain       = 30 * time.Second
+	followAgainAfter               = 2 * time.Second
 )
 
 func runWalFollow(arguments []string) error {
@@ -88,23 +87,17 @@ func followTheWAL(ctx context.Context, kept keptOffTheBox, layout blueclaw.Compa
 }
 
 func followAgainUntilStopped(ctx context.Context, follow func(attempt context.Context) error) error {
-	wait := followAgainAfter
 	for {
-		began := time.Now()
 		errorValue := followOnce(ctx, follow)
 		if ctx.Err() != nil {
 			return errorValue
 		}
-		if time.Since(began) > longestWaitToFollowAgain {
-			wait = followAgainAfter
-		}
-		log.Printf("following the company database's WAL stopped: %v; following it again in %s", errorValue, wait)
+		log.Printf("following the company database's WAL stopped: %v; following it again in %s", errorValue, followAgainAfter)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(wait):
+		case <-time.After(followAgainAfter):
 		}
-		wait = min(2*wait, longestWaitToFollowAgain)
 	}
 }
 

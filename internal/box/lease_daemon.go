@@ -1,6 +1,9 @@
 package box
 
-import "context"
+import (
+	"context"
+	"log"
+)
 
 func (daemon Daemon) leaseAcknowledgment() *int64 {
 	if daemon.Heartbeat == nil {
@@ -31,9 +34,14 @@ func (daemon Daemon) standDownForTheLease() error {
 }
 
 func (daemon Daemon) standUpForTheLease() error {
-	if daemon.StandUp == nil || daemon.installedCompany() == "" {
+	if daemon.installedCompany() == "" {
+		log.Printf("this box stopped before it finished taking the company over, so it takes it over again instead of starting its services")
 		return nil
 	}
+	if daemon.StandUp == nil {
+		return nil
+	}
+	log.Printf("this box starts the services it stopped")
 	return daemon.StandUp()
 }
 

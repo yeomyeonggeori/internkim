@@ -254,17 +254,17 @@ nothing it acknowledged is missing from the store, and a box whose follower
 stops or falls behind writes no heartbeat, whatever else the hosted service
 still accepts from it. A box restoring the company writes the heartbeat alone:
 until its database runs it has nothing to keep, and the database it rebuilds
-waits for the follower from its first start. A standby that holds the company
-key asks the record every two seconds whether it may take the company, and the
-record answers yes, in one transaction, once the service box's heartbeat has
-gone unwritten for ten seconds, to a ready standby, which takes it from the
-share of the log it holds. A standby still seeding is answered yes after a
-minute, and takes the company from the store, so a company never waits on
-seeding and a ready standby that is alive always goes first. The record
-answers no while the company keeps no backup to take over from, so two standby
-boxes never both serve and nobody starts the company empty. A company with no
-box serving it, as after an administrator removed one, is taken the same way
-by the first standby to ask.
+waits for the follower from its first start, which follows it from then on. A
+standby that holds the company key asks the record every two seconds whether
+it may take the company, and the record answers yes, in one transaction, once
+the service box's heartbeat has gone unwritten for ten seconds, to a ready
+standby, which takes it from the share of the log it holds. A standby still
+seeding is answered yes after a minute, and takes the company from the store,
+so a company never waits on seeding and a ready standby that is alive always
+goes first. The record answers no while the company keeps no backup to take
+over from, so two standby boxes never both serve and nobody starts the company
+empty. A company with no box serving it, as after an administrator removed
+one, is taken the same way by the first standby to ask.
 
 The record hands the company on only once the service box has provably
 stopped: the service box acknowledged a bound on its lease, a bound service

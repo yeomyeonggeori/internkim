@@ -7,12 +7,26 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
 func TestTheWALFollowerFollowsAgainSoonerThanAHolderStopsForTheLease(t *testing.T) {
-	if followAgainAfter >= box.StopAfterTheLastAcceptedSend {
-		t.Fatalf("the WAL follower follows again %s after it stops and a bounded holder stops %s after its last kept heartbeat, so every restart of the follower stops the company's services", followAgainAfter, box.StopAfterTheLastAcceptedSend)
+	if followAgainAfter >= box.StopAfterTheLastAcceptedSend-box.HeartbeatEvery {
+		t.Fatalf("the WAL follower follows again %s after a stream ends and a bounded holder stops %s after its last kept heartbeat, which leaves less than one heartbeat to start streaming again", followAgainAfter, box.StopAfterTheLastAcceptedSend)
 	}
+}
+
+func TestTheSupervisorStartsAFollowerThatExitedSoonerThanAHolderStopsForTheLease(t *testing.T) {
+	for _, service := range blueclaw.CompanyHostServices(blueclaw.LinuxCompanyHostLayout()) {
+		if service.Name != blueclaw.CompanyHostWALFollowServiceName {
+			continue
+		}
+		if restartsAfter := time.Duration(service.RestartAfterSeconds) * time.Second; restartsAfter >= box.StopAfterTheLastAcceptedSend-box.HeartbeatEvery {
+			t.Fatalf("the supervisor starts the WAL follower %s after it exits and a bounded holder stops %s after its last kept heartbeat", restartsAfter, box.StopAfterTheLastAcceptedSend)
+		}
+		return
+	}
+	t.Fatalf("the company's services have no %s", blueclaw.CompanyHostWALFollowServiceName)
 }
 
 func TestTheWALFollowerFollowsAgainInsideItsProcessAfterAStreamFails(t *testing.T) {
@@ -28,10 +42,13 @@ func TestTheWALFollowerFollowsAgainInsideItsProcessAfterAStreamFails(t *testing.
 
 	first := <-attempts
 	second := <-attempts
+	third := <-attempts
 	stop()
 
-	if waited := second.Sub(first); waited > followAgainAfter+time.Second {
-		t.Fatalf("the follower waited %s to follow again after a failed stream", waited)
+	for _, waited := range []time.Duration{second.Sub(first), third.Sub(second)} {
+		if waited > followAgainAfter+time.Second {
+			t.Fatalf("the follower waited %s to follow again after a failed stream", waited)
+		}
 	}
 	if errorValue := <-stopped; !errors.Is(errorValue, context.Canceled) {
 		t.Fatalf("the follower stopped with %v once it was asked to", errorValue)

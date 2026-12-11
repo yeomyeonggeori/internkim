@@ -11,7 +11,7 @@ func TestTheLogKeepsUpOnlyWhileItIsFollowed(t *testing.T) {
 	if errorValue := progress.KeepsUp(); !errors.Is(errorValue, ErrLogNotFollowed) {
 		t.Fatalf("a log nothing follows keeps up by %v", errorValue)
 	}
-	progress.Follows()
+	progress.Follows(0x1000)
 	if errorValue := progress.KeepsUp(); errorValue != nil {
 		t.Fatalf("an idle followed log does not keep up: %v, so an idle holder could never write its heartbeat", errorValue)
 	}
@@ -24,7 +24,7 @@ func TestTheLogKeepsUpOnlyWhileItIsFollowed(t *testing.T) {
 func TestAPieceInFlightCountsUntilItIsSlowerThanTheLeaseAllows(t *testing.T) {
 	clock := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	progress := &LogProgress{Now: func() time.Time { return clock }}
-	progress.Follows()
+	progress.Follows(0x1000)
 	progress.StartsKeeping()
 
 	clock = clock.Add(SlowestKeepThatCounts)
@@ -43,11 +43,11 @@ func TestAPieceInFlightCountsUntilItIsSlowerThanTheLeaseAllows(t *testing.T) {
 
 func TestARefusedPieceKeepsTheLogBehindUntilOneIsKeptEvenAcrossAFollowerRestart(t *testing.T) {
 	progress := &LogProgress{}
-	progress.Follows()
+	progress.Follows(0x1000)
 	progress.StartsKeeping()
-	progress.FailedToKeep(errors.New("the store refused the WAL piece"))
+	progress.FailedToKeep(0x1800, errors.New("the store refused the WAL piece"))
 	progress.StopsFollowing(errors.New("keeping the WAL piece failed"))
-	progress.Follows()
+	progress.Follows(0x1000)
 
 	if progress.KeepsUp() == nil {
 		t.Fatal("a follower that came back after a refused piece keeps up before it kept anything, so a store refusing the log never lets the holder lapse")
@@ -56,5 +56,19 @@ func TestARefusedPieceKeepsTheLogBehindUntilOneIsKeptEvenAcrossAFollowerRestart(
 	progress.HasKept()
 	if errorValue := progress.KeepsUp(); errorValue != nil {
 		t.Fatalf("the log does not keep up after a piece was kept: %v", errorValue)
+	}
+}
+
+func TestAFollowerThatComesBackPastTheRefusedPieceIsNoLongerBehind(t *testing.T) {
+	progress := &LogProgress{}
+	progress.Follows(0x1000)
+	progress.StartsKeeping()
+	progress.FailedToKeep(0x1800, errors.New("the store's answer to the WAL piece was lost"))
+	progress.StopsFollowing(errors.New("keeping the WAL piece failed"))
+
+	progress.Follows(0x1800)
+
+	if errorValue := progress.KeepsUp(); errorValue != nil {
+		t.Fatalf("a follower that found the store already holding the piece it thought refused is still behind: %v, so an idle holder could never write its heartbeat again", errorValue)
 	}
 }

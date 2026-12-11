@@ -20,15 +20,27 @@ func TestAHeartbeatAsksTheFollowerOverItsSocketWhetherTheLogKeepsUp(t *testing.T
 	layout := aLayoutWithNoDatabase(t)
 	progress := &box.LogProgress{}
 	serveTheProgress(t, progress, layout)
-	progress.Follows()
+	progress.Follows(0x1000000)
 
 	if errorValue := askWithin(layout); errorValue != nil {
 		t.Fatalf("an idle follower answered %v", errorValue)
 	}
 	progress.StartsKeeping()
-	progress.FailedToKeep(errors.New("the store refused the WAL piece"))
+	progress.FailedToKeep(0x1000400, errors.New("the store refused the WAL piece"))
 	if errorValue := askWithin(layout); errorValue == nil || !strings.Contains(errorValue.Error(), "refused the WAL piece") {
 		t.Fatalf("a follower whose last piece was refused answered %v", errorValue)
+	}
+}
+
+func TestNothingNeedsKeepingWhileTheFollowerWaitsForADatabaseThatIsDown(t *testing.T) {
+	layout := aLayoutWithNoDatabase(t)
+	progress := &box.LogProgress{}
+	serveTheProgress(t, progress, layout)
+	progress.Follows(0x1000000)
+	progress.StopsFollowing(errors.New("the company database ended the WAL stream"))
+
+	if errorValue := askWithin(layout); errorValue != nil {
+		t.Fatalf("a box whose database is down and whose follower waits for it was answered %v, so a database restart stops a healthy holder", errorValue)
 	}
 }
 
@@ -42,11 +54,25 @@ func TestNothingNeedsKeepingWhileNeitherTheFollowerNorTheDatabaseRuns(t *testing
 
 func TestADatabaseThatAnswersWithNoFollowerHasWrittenWhatTheStoreLacks(t *testing.T) {
 	layout := aLayoutWithNoDatabase(t)
+	answeringDatabase(t, layout)
+
+	if errorValue := askWithin(layout); errorValue == nil {
+		t.Fatal("a box whose database answers and whose WAL follower does not was told nothing needs keeping, so it would write its heartbeat while shipping nothing")
+	}
+	progress := &box.LogProgress{}
+	serveTheProgress(t, progress, layout)
+	if errorValue := askWithin(layout); !errors.Is(errorValue, box.ErrLogNotFollowed) {
+		t.Fatalf("a box whose database answers and whose WAL follower follows nothing was answered %v", errorValue)
+	}
+}
+
+func answeringDatabase(t *testing.T, layout blueclaw.CompanyHostLayout) {
+	t.Helper()
 	listener, errorValue := net.Listen("unix", filepath.Join(layout.DatabaseSocketDirectory, ".s.PGSQL."+layout.DatabasePort()))
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	defer listener.Close()
+	t.Cleanup(func() { listener.Close() })
 	go func() {
 		for {
 			connection, errorValue := listener.Accept()
@@ -56,10 +82,6 @@ func TestADatabaseThatAnswersWithNoFollowerHasWrittenWhatTheStoreLacks(t *testin
 			connection.Close()
 		}
 	}()
-
-	if errorValue := askWithin(layout); errorValue == nil {
-		t.Fatal("a box whose database answers and whose WAL follower does not was told nothing needs keeping, so it would write its heartbeat while shipping nothing")
-	}
 }
 
 func aLayoutWithNoDatabase(t *testing.T) blueclaw.CompanyHostLayout {

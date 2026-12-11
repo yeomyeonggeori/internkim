@@ -5,7 +5,7 @@ import "path"
 const (
 	CompanyHostWALFollowServiceName  = "internkim-wal-follow"
 	CompanyHostFileFollowServiceName = "internkim-file-follow"
-	companyHostFollowRestartSeconds  = 5
+	companyHostFollowRestartSeconds  = 1
 )
 
 func companyHostFollowerServices(layout CompanyHostLayout) []CompanyHostService {

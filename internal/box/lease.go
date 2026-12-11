@@ -193,7 +193,7 @@ func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {
 		heartbeat.noteStanding(run(hooks.StandDown), true)
 	}
 	if mustStart {
-		log.Printf("the store accepts this box's writes again and it still holds the company, so it starts the services it stopped")
+		log.Printf("the store accepts this box's heartbeat again and it still holds the company")
 		heartbeat.noteStanding(run(hooks.StandUp), false)
 	}
 }

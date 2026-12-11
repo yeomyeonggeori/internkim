@@ -64,7 +64,7 @@ func (follower Follower) Run(ctx context.Context) error {
 		}
 	}
 	stream := walStream{connection: connection, kept: kept, pending: Piece{Timeline: system.Timeline, Start: start}, progress: follower.Progress}
-	follower.Progress.Follows()
+	follower.Progress.Follows(uint64(start))
 	errorValue = stream.follow(ctx)
 	follower.Progress.StopsFollowing(errorValue)
 	return errorValue
@@ -220,7 +220,7 @@ func (stream *walStream) takeCopyData(ctx context.Context, data []byte) error {
 func (stream *walStream) keep(ctx context.Context) error {
 	stream.progress.StartsKeeping()
 	if errorValue := stream.kept.Keep(ctx, stream.pending); errorValue != nil {
-		stream.progress.FailedToKeep(errorValue)
+		stream.progress.FailedToKeep(uint64(stream.pending.End()), errorValue)
 		return errorValue
 	}
 	stream.progress.HasKept()

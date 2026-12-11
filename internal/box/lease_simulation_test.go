@@ -207,6 +207,7 @@ type simulatedBox struct {
 	log            *LogProgress
 	upSince        time.Time
 	hasUnkeptLog   bool
+	keptThrough    uint64
 	served         []span
 	faults         []span
 	logRefusals    []span
@@ -236,7 +237,7 @@ func (simulated *simulatedBox) installTheCompany() {
 	simulated.mutex.Lock()
 	defer simulated.mutex.Unlock()
 	simulated.isInstalled, simulated.databaseRuns = true, true
-	simulated.log.Follows()
+	simulated.log.Follows(simulated.keptThrough)
 }
 
 func (simulated *simulatedBox) startIn(world context.Context) {
@@ -381,10 +382,11 @@ func (simulated *simulatedBox) keepAPiece(ctx context.Context, progress *LogProg
 	}
 	simulated.hasUnkeptLog = errorValue != nil
 	if errorValue != nil {
-		progress.FailedToKeep(errorValue)
+		progress.FailedToKeep(simulated.keptThrough+1, errorValue)
 		return
 	}
 	progress.HasKept()
+	simulated.keptThrough++
 }
 
 func (simulated *simulatedBox) sendTheLog(ctx context.Context) error {
@@ -502,7 +504,7 @@ func (simulated *simulatedBox) takeOver(ctx context.Context) {
 		simulated.mutex.Unlock()
 		return
 	}
-	simulated.log.Follows()
+	simulated.log.Follows(simulated.keptThrough)
 	simulated.isInstalled = true
 	simulated.endTheTakeOver()
 	simulated.endTheTakeOver = nil

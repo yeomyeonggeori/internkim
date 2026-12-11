@@ -12,20 +12,24 @@ var ErrLogNotFollowed = errors.New("nothing follows the company database's WAL")
 type LogProgress struct {
 	Now func() time.Time
 
-	mutex        sync.Mutex
-	isFollowing  bool
-	stopped      error
-	keepingSince time.Time
-	lastFailure  error
+	mutex             sync.Mutex
+	isFollowing       bool
+	stopped           error
+	keepingSince      time.Time
+	lastFailure       error
+	failedPieceEndsAt uint64
 }
 
-func (progress *LogProgress) Follows() {
+func (progress *LogProgress) Follows(from uint64) {
 	if progress == nil {
 		return
 	}
 	progress.mutex.Lock()
 	defer progress.mutex.Unlock()
 	progress.isFollowing, progress.stopped = true, nil
+	if from >= progress.failedPieceEndsAt {
+		progress.lastFailure = nil
+	}
 }
 
 func (progress *LogProgress) StopsFollowing(reason error) {
@@ -47,20 +51,20 @@ func (progress *LogProgress) StartsKeeping() {
 }
 
 func (progress *LogProgress) HasKept() {
-	progress.finishesKeeping(nil)
+	progress.finishesKeeping(0, nil)
 }
 
-func (progress *LogProgress) FailedToKeep(reason error) {
-	progress.finishesKeeping(reason)
+func (progress *LogProgress) FailedToKeep(pieceEndsAt uint64, reason error) {
+	progress.finishesKeeping(pieceEndsAt, reason)
 }
 
-func (progress *LogProgress) finishesKeeping(failure error) {
+func (progress *LogProgress) finishesKeeping(failedPieceEndsAt uint64, failure error) {
 	if progress == nil {
 		return
 	}
 	progress.mutex.Lock()
 	defer progress.mutex.Unlock()
-	progress.keepingSince, progress.lastFailure = time.Time{}, failure
+	progress.keepingSince, progress.lastFailure, progress.failedPieceEndsAt = time.Time{}, failure, failedPieceEndsAt
 }
 
 func (progress *LogProgress) KeepsUp() error {
