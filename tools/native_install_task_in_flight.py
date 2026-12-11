@@ -1,8 +1,8 @@
-"""The service box loses its power while the agent works, as `tools/test-native-install --boxes` judges it.
+"""The box that holds the company loses its power while the agent works, as `tools/test-native-install --boxes` judges it.
 
 Every other power cut of step 15 waits for the agent to come to rest. Here a member has asked for work that
 takes minutes and a scheduled run is under way when the power goes, and the member writes again before
-another box serves. The box that takes over owes the member one answer to the work, an answer or a refusal
+another box holds the company. The box that takes it owes the member one answer to the work, an answer or a refusal
 to the message sent into the gap, and the scheduled run's effect once.
 """
 
@@ -171,14 +171,14 @@ def classified_send(session):
 
 
 def sent_before_the_take_over(session, taken_over_at_milliseconds):
-    """Whether the member's send left before a standby was first read serving, the only send that exercises the gap."""
+    """Whether the member's send left before a follower was first read holding the company, the only send that exercises the gap."""
     sent_at = session.get("sentAtMilliseconds")
     if not isinstance(sent_at, (int, float)):
         return False, "the member's session reported no time for its send, so the gap was not exercised"
     seconds = abs(taken_over_at_milliseconds - sent_at) / 1000
     if sent_at < taken_over_at_milliseconds:
-        return True, f"sent {seconds:.0f}s before a standby was first read serving"
-    return False, f"sent {seconds:.0f}s after a standby was first read serving, so the gap was not exercised"
+        return True, f"sent {seconds:.0f}s before a follower was first read holding the company"
+    return False, f"sent {seconds:.0f}s after a follower was first read holding the company, so the gap was not exercised"
 
 
 def answered_by_its_own_answer(ledger_reading, status_reading, token):
@@ -208,14 +208,14 @@ def not_in_flight(in_flight, which):
     return f"the {which} was never read running before the power went, so nothing was in flight to finish:\n{in_flight.told}"
 
 
-def the_power_goes_with_a_task_in_flight(rig, step, serving, names, commands):
-    """The service box loses its power while a member's slow task and a scheduled run are running; the box that takes over."""
+def the_power_goes_with_a_task_in_flight(rig, step, holder, names, commands):
+    """The holder loses its power while a member's slow task and a scheduled run are running; the box that takes the company."""
     taken_over_name, finished_name, answered_once_name, gap_name, ran_once_name = names
-    if not serving:
-        raise RigFailure("no box serves the company to ask for slow work")
-    standbys = [machine for machine in rig.box_machines if machine is not serving and machine.created and machine.container_state() == "running"]
-    if not standbys:
-        raise RigFailure(f"no standby runs beside {serving.name} to take the company over while work is in flight")
+    if not holder:
+        raise RigFailure("no box holds the company to ask for slow work")
+    followers = [machine for machine in rig.box_machines if machine is not holder and machine.created and machine.container_state() == "running"]
+    if not followers:
+        raise RigFailure(f"no follower runs beside {holder.name} to take the company while work is in flight")
     token = uuid.uuid4().hex
     schedule_token = uuid.uuid4().hex
     gap_token = uuid.uuid4().hex
@@ -230,9 +230,9 @@ def the_power_goes_with_a_task_in_flight(rig, step, serving, names, commands):
             awaited_reply=token,
             reply_wait_seconds=LONGEST_WAIT_FOR_THE_ANSWER_SECONDS,
         )
-        with rig.driving(serving, rig.files_command):
+        with rig.driving(holder, rig.files_command):
             schedule_id, in_flight = start_the_work(rig, commands, token, schedule_token, asked)
-        keys, since, powered_off = rig.cut_the_power([serving], standbys)
+        keys, since, powered_off = rig.cut_the_power([holder], followers)
         gap = pool.submit(sent_into_the_gap, rig, (gap_message, in_flight.conversation_id), powered_off)
         successor = rig.wait_for_a_take_over(step, keys, powered_off, taken_over_name, OCCASION)
         taken_over_at_milliseconds = time.time() * 1000
@@ -242,7 +242,7 @@ def the_power_goes_with_a_task_in_flight(rig, step, serving, names, commands):
     with rig.driving(successor, rig.files_command):
         rig.wait_for_the_take_over_unit()
         observe_the_request(rig, step, commands, token, session, in_flight, (finished_name, answered_once_name))
-        gap_told += f"; a standby was read serving {taken_over - powered_off:.0f}s after the power went"
+        gap_told += f"; a follower was read holding the company {taken_over - powered_off:.0f}s after the power went"
         observe_the_gap_message(rig, step, commands, (gap_message, gap_token), (gap_session, gap_told, taken_over_at_milliseconds, in_flight.conversation_id), gap_name)
         observe_the_scheduled_run(rig, step, commands, (schedule_id, schedule_token), (in_flight, taken_over), ran_once_name)
     if not all(observation.passed for observation in step.observations if observation.name in names):
@@ -317,7 +317,7 @@ def observe_the_request(rig, step, commands, token, session, in_flight, names):
         finished_name,
         f"the messages the member's own session lists in their direct conversation until one not written by the member carries the token, "
         f"for up to {LONGEST_WAIT_FOR_THE_ANSWER_SECONDS}s from asking, and the status of the request's task in the agent's ledger on the box that took over",
-        "a task a member was running when the power went is owed to them; a box that serves and drops it answers nobody",
+        "a task a member was running when the power went is owed to them; a box that holds the company and drops it answers nobody",
         is_finished,
     )
     rig.judged_observation(
@@ -362,8 +362,8 @@ def observe_the_gap_message(rig, step, commands, gap, sending, name):
         step,
         name,
         "what the member's session was told when it sent a message asking for a token of its own just after the power went, into the request's "
-        "conversation as the agent's ledger on the serving box recorded it at launch, the time it sent "
-        "beside the time a standby was first read serving, and when it was acknowledged before that, the row the messenger store on the box "
+        "conversation as the agent's ledger on the holder recorded it at launch, the time it sent "
+        "beside the time a follower was first read holding the company, and when it was acknowledged before that, the row the messenger store on the box "
         "that took over holds for it, the status of its task in the agent's ledger there once it ends, within "
         f"{LONGEST_WAIT_FOR_THE_GAP_ANSWER_SECONDS}s, and every message after it from anyone but the member that carries its token",
         "a message acknowledged to the member and then neither kept nor answered is one the company lost without telling anyone",

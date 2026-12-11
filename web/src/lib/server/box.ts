@@ -520,16 +520,16 @@ async function companyKeepsABackup(client: SupabaseClient, companyID: string): P
 }
 
 const boxReadinessSchema = z.array(
-	z.object({ public_key: z.string(), holds_the_company: z.boolean(), is_ready: z.boolean(), share: z.number().nullable() })
+	z.object({ public_key: z.string(), is_ready: z.boolean(), share: z.number().nullable() })
 );
 
-type BoxReadiness = { holdsTheCompany: boolean; isReady: boolean; share: number | null };
+type BoxReadiness = { isReady: boolean; share: number | null };
 
 async function boxReadinessOf(client: SupabaseClient, companyID: string): Promise<Map<string, BoxReadiness>> {
 	const { data, error } = await client.rpc('box_readiness_of', { ready_company: companyID });
 	if (error) throw new Error(`readiness of the boxes of ${companyID}: ${error.message}`);
 	return new Map(
-		boxReadinessSchema.parse(data).map((row) => [row.public_key, { holdsTheCompany: row.holds_the_company, isReady: row.is_ready, share: row.share }])
+		boxReadinessSchema.parse(data).map((row) => [row.public_key, { isReady: row.is_ready, share: row.share }])
 	);
 }
 
@@ -538,7 +538,6 @@ function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxRead
 		companyID: box.companyID,
 		publicKey: box.publicKey,
 		encryptionKey: box.encryptionKey,
-		holdsTheCompany: readiness?.holdsTheCompany ?? false,
 		hostName: box.hostName,
 		site: box.site,
 		lastSeenAt: box.lastSeenAt,

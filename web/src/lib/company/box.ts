@@ -91,7 +91,6 @@ export const connectedBoxSchema = z.object({
 	companyID: z.string(),
 	publicKey: boxKeySchema,
 	encryptionKey: boxKeySchema,
-	holdsTheCompany: z.boolean(),
 	hostName: z.string().nullable(),
 	site: z.string(),
 	lastSeenAt: z.string().nullable(),

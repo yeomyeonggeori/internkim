@@ -6,7 +6,6 @@ const connected = {
 	companyID: 'company-a',
 	publicKey,
 	encryptionKey: publicKey,
-	holdsTheCompany: true,
 	hostName: null,
 	site: '',
 	lastSeenAt: null,
@@ -32,7 +31,7 @@ describe('the company computer step', () => {
 	});
 
 	test('is done once the company has its model key, however many boxes it runs on', () => {
-		const follower = { ...connected, publicKey: 'p'.repeat(43), holdsTheCompany: false, holdsCompanyKey: false };
+		const follower = { ...connected, publicKey: 'p'.repeat(43), holdsCompanyKey: false };
 		expect(boxStepOf({ boxes: [connected, follower], sealingKey: publicKey, hasModelKey: true, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, empty: [] })).toBe('connected');
 	});
 

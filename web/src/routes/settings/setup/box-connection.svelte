@@ -8,7 +8,6 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
-	import { boxesTheCompanySwitchesTo } from '$lib/company/box-switch';
 	import type { BoxClaimIntent, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import BoxAdminPassword from './box-admin-password.svelte';
@@ -46,7 +45,6 @@
 	const hasBoxes = $derived(boxes.boxes.length > 0);
 	const hasSeveralBoxes = $derived(boxes.boxes.length > 1);
 	const isServed = $derived(isCompanyServed(boxes));
-	const switchingTo = $derived(new Set(boxesTheCompanySwitchesTo(boxes)));
 
 	onMount(() => {
 		void refresh();
@@ -70,9 +68,9 @@
 		return address ? text.pairingCodeAt.replace('{address}', address) : text.pairingCodeOnTheBox;
 	}
 
-	function roleOf(box: ConnectedBox): string {
+	function statusOf(box: ConnectedBox): string {
 		if (!box.holdsCompanyKey) return boxes.boxes.some((other) => other.holdsCompanyKey) ? text.boxAwaitingCompanyKey : text.boxAwaitingUnseal;
-		return box.holdsTheCompany ? text.boxRoleService : text.boxRoleStandby;
+		return readinessOf(box);
 	}
 
 	function readinessOf(box: ConnectedBox): string {
@@ -187,18 +185,12 @@
 		<Item.Root variant="outline">
 			<Item.Content>
 				<Item.Title>{box.hostName ?? text.foundBox}</Item.Title>
-				<Item.Description><span class="font-mono">{shortBoxName(box.publicKey)}</span> · {roleOf(box)}{box.site ? ` · ${box.site}` : ''}</Item.Description>
-				{#if hasSeveralBoxes && box.holdsCompanyKey}
-					<Item.Description>{readinessOf(box)}</Item.Description>
-				{/if}
+				<Item.Description><span class="font-mono">{shortBoxName(box.publicKey)}</span> · {statusOf(box)}{box.site ? ` · ${box.site}` : ''}</Item.Description>
 				{#if hasSeveralBoxes && box.lastSeenAt}
 					<Item.Description>{text.lastSeen.replace('{when}', backupMoment(box.lastSeenAt))}</Item.Description>
 				{/if}
 			</Item.Content>
 			<Item.Actions>
-				{#if switchingTo.has(box.publicKey)}
-					<span role="status" class="flex items-center gap-2 text-sm"><Spinner />{text.switching}</span>
-				{/if}
 				<Button variant="ghost" onclick={() => askToDisconnect(box)}>{text.disconnect}</Button>
 			</Item.Actions>
 		</Item.Root>
