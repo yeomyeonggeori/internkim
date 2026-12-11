@@ -7,7 +7,6 @@
 	import { revalidateOnReturn } from '$lib/revalidate-on-return';
 	import { onMount, untrack } from 'svelte';
 	import { AttendanceState, setAttendanceState } from './attendance-context.svelte';
-	import AttendanceSidebar from './attendance-sidebar.svelte';
 	import {
 		AttendanceViewState,
 		type AttendanceWorkspaceView,
@@ -232,8 +231,6 @@ let contentPane = $state<HTMLDivElement>();
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1">
-	<AttendanceSidebar />
-
 	<div bind:this={contentPane} class="min-w-0 flex-1 overflow-y-auto p-3 max-sm:-mt-[var(--app-safe-top)] max-sm:pt-[calc(var(--app-safe-top)+0.75rem)] md:p-6">
 		{@render children()}
 	</div>

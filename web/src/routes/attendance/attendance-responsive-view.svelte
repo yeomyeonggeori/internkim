@@ -1,22 +1,19 @@
 <script lang="ts">
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
-	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import ViewTabs, { type ViewTab, type ViewTabsMenu } from '$lib/components/view-tabs.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import HistoryIcon from '@lucide/svelte/icons/history';
 	import PalmTreeIcon from '@lucide/svelte/icons/palmtree';
 	import EraserIcon from '@lucide/svelte/icons/eraser';
 	import UsersRoundIcon from '@lucide/svelte/icons/users-round';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
-	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
 	import AttendanceLoadingSkeleton from './attendance-loading-skeleton.svelte';
-	import { getAttendanceViewState } from './attendance-view-state.svelte';
+	import { getAttendanceViewState, isAttendanceWorkspaceView } from './attendance-view-state.svelte';
 	import { getLeaveApprovalState } from './approval/leave-approval-state.svelte';
 	import LeaveHistoryView from './leave/leave-history-view.svelte';
 	import PersonalToolsPanel from './personal/personal-tools-panel.svelte';
@@ -32,6 +29,50 @@
 	const leaveApproval = getLeaveApprovalState();
 	const pendingApprovalLabel = $derived(unreadBadgeLabel({ status: 'exact', value: leaveApproval.inbox?.pendingCount ?? 0 }));
 	const isMobile = new IsMobile();
+	const isAdmin = $derived(myAttendanceToday.summary?.isAdmin ?? false);
+	const ownTabs: ViewTab[] = $derived([
+		{ value: 'status', label: text.navigation.status, icon: HistoryIcon },
+		{ value: 'leaveHistory', label: text.navigation.mine, icon: PalmTreeIcon, testID: 'leave-history-navigation' }
+	]);
+	const administratorTabs: ViewTab[] = $derived([
+		{
+			value: 'approvals',
+			label: text.approval.pendingNavigation,
+			icon: InboxIcon,
+			badge: pendingApprovalLabel,
+			testID: 'leave-approval-navigation',
+			prefetch: () => { leaveApprovalView.preload(); attendanceView.prefetch('approvals'); }
+		},
+		{
+			value: 'leaveManagement',
+			label: text.management.navigation,
+			icon: UsersRoundIcon,
+			testID: 'leave-management-navigation',
+			prefetch: () => { leaveManagementView.preload(); attendanceView.prefetch('leaveManagement'); }
+		},
+		{
+			value: 'handWritten',
+			label: text.handWritten.navigation,
+			icon: EraserIcon,
+			testID: 'hand-written-navigation',
+			prefetch: () => { handWrittenView.preload(); attendanceView.prefetch('handWritten'); }
+		}
+	]);
+	const isAdministratorMenuCollapsed = $derived(isAdmin && isMobile.current);
+	const visibleTabs = $derived(attendanceTabs());
+	const administratorMenu: ViewTabsMenu | undefined = $derived(
+		isAdministratorMenuCollapsed ? { label: text.navigation.management, icon: InboxIcon, tabs: administratorTabs } : undefined
+	);
+
+	function attendanceTabs(): ViewTab[] {
+		if (!isAdmin || isAdministratorMenuCollapsed) return ownTabs;
+		const [firstAdministratorTab, ...restAdministratorTabs] = administratorTabs;
+		return [...ownTabs, { ...firstAdministratorTab, startsGroup: true }, ...restAdministratorTabs];
+	}
+
+	function selectView(view: string): void {
+		if (isAttendanceWorkspaceView(view)) attendanceView.select(view);
+	}
 
 	$effect(() => {
 		const selected = attendanceView.selected;
@@ -43,23 +84,19 @@
 </script>
 
 	<Tabs.Root
-		bind:value={attendanceView.selected}
-		class="min-h-0 min-w-0 flex-1 gap-3 max-sm:pb-[calc(var(--app-safe-bottom)+var(--app-mobile-nav-height)+0.75rem)]"
+		value={attendanceView.selected}
+		onValueChange={selectView}
+		class="mx-auto min-h-0 w-full max-w-7xl min-w-0 flex-1 gap-4 max-sm:gap-3 max-sm:pb-[calc(var(--app-safe-bottom)+var(--app-mobile-nav-height)+0.75rem)]"
 	>
-    <nav class="flex items-center gap-2 md:hidden" aria-label={text.title}>
-        <Button size="sm" disabled={!myAttendanceToday.summary} variant={attendanceView.selected === 'status' ? 'secondary' : 'ghost'} onclick={() => attendanceView.select('status')}><HistoryIcon class="size-4" />{text.navigation.status}</Button>
-        <Button size="sm" disabled={!myAttendanceToday.summary} variant={attendanceView.selected === 'leaveHistory' ? 'secondary' : 'ghost'} onclick={() => attendanceView.select('leaveHistory')}><PalmTreeIcon class="size-4" />{text.navigation.mine}</Button>
-        {#if myAttendanceToday.summary?.isAdmin}
-            <DropdownMenu.Root>
-                <DropdownMenu.Trigger class="ml-auto inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm">{text.navigation.management}<ChevronDownIcon class="size-3.5" /></DropdownMenu.Trigger>
-                <DropdownMenu.Content align="end">
-                    <DropdownMenu.Item onpointerenter={() => leaveApprovalView.preload()} onclick={() => attendanceView.select('approvals')}><InboxIcon class="size-4" />{text.approval.pendingNavigation}{#if pendingApprovalLabel}<UnreadBadge label={pendingApprovalLabel} class="ml-auto" />{/if}</DropdownMenu.Item>
-                    <DropdownMenu.Item onpointerenter={() => leaveManagementView.preload()} onclick={() => attendanceView.select('leaveManagement')}><UsersRoundIcon class="size-4" />{text.management.navigation}</DropdownMenu.Item>
-                    <DropdownMenu.Item onpointerenter={() => handWrittenView.preload()} onclick={() => attendanceView.select('handWritten')}><EraserIcon class="size-4" />{text.handWritten.navigation}</DropdownMenu.Item>
-                </DropdownMenu.Content>
-            </DropdownMenu.Root>
-        {:else if !myAttendanceToday.summary && !myAttendanceToday.loadFailure}<Skeleton class="ml-auto h-9 w-16" aria-hidden="true" />{/if}
-    </nav>
+	<ViewTabs
+		tabs={visibleTabs}
+		value={attendanceView.selected}
+		menu={administratorMenu}
+		isFilled={isMobile.current}
+		label={text.title}
+		select={selectView}
+		class="shrink-0"
+	/>
 {#if myAttendanceToday.loadFailure && (!myAttendanceToday.summary || myAttendanceToday.isShowingStored)}
 	<p role="alert" class="mt-3 text-sm text-destructive">{myAttendanceToday.loadFailure}</p>
 	<Button variant="outline" size="sm" onclick={() => myAttendanceToday.refresh()}>{text.refresh}</Button>
@@ -69,9 +106,6 @@
 		<AttendanceLoadingSkeleton />
 	{/if}
 {:else}
-    {#if ['approvals','leaveManagement','handWritten'].includes(attendanceView.selected)}
-        <p class="text-sm font-medium md:hidden">{attendanceView.selected === 'approvals' ? text.approval.pendingNavigation : attendanceView.selected === 'leaveManagement' ? text.management.navigation : text.handWritten.navigation}</p>
-    {/if}
 
 	<Tabs.Content value="status" class="min-h-0 min-w-0">
 		<TeamView />

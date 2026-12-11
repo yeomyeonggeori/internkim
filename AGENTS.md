@@ -525,8 +525,8 @@ and delete the duplicates.
 - Do not restyle a registry component from the call site. Overriding its base
   classes (pill shapes, `after:` underlines, colors, `:global()` blocks in a
   route) is how the app ends up with five tab bars that share no styling. Use
-  the component's own variant props, or a different component: section switchers
-  use `underline-tabs`, view switchers use `tabs`.
+  the component's own variant props, or a different component: a page's top
+  switcher is `ViewTabs`, `underline-tabs` switches inside its content.
 - Fix an inconsistency between two registry components in the vendored file, not
   at each call site — for example `command-item` lacking the muted-icon rule
   that `command-link-item` has.
