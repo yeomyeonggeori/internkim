@@ -86,6 +86,9 @@ func (live LiveDatabase) MoveTo(dataDirectoryPath string) error {
 	if errorValue := os.Rename(live.DataPath, dataDirectoryPath); errorValue != nil {
 		return fmt.Errorf("moving the promoted live copy of the company database to %s: %w", dataDirectoryPath, errorValue)
 	}
+	if errorValue := addToTheAutomaticSettings(dataDirectoryPath, followerRequired); errorValue != nil {
+		return errors.Join(fmt.Errorf("making the promoted copy at %s wait for its WAL follower: %w", dataDirectoryPath, errorValue), os.RemoveAll(dataDirectoryPath))
+	}
 	return removeIfPresent(live.statePath())
 }
 

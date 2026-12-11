@@ -186,6 +186,9 @@ func promoteTheLiveCopy(ctx context.Context, live walstream.LiveDatabase, servic
 
 func promoteTheLiveCopyWhereItStands(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, kept keptOffTheBox, dataDirectoryPath string) error {
 	started := time.Now()
+	if errorValue := service.stop(); errorValue != nil {
+		return errorValue
+	}
 	progress, _, errorValue := catchTheLiveDatabaseUp(ctx, live, service, kept.destination, kept.keyring)
 	if errors.Is(errorValue, walstream.ErrNoBaseBackup) {
 		return companyhost.ErrNoKeptWAL

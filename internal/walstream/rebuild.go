@@ -25,7 +25,8 @@ const (
 	dataDirectoryMode      = 0o700
 	dataFileMode           = 0o600
 	automaticSettingsName  = "postgresql.auto.conf"
-	standbySettings        = "recovery_target_timeline = 'latest'\nsynchronous_standby_names = '" + StandbyName + "'\n"
+	followerRequired       = "synchronous_standby_names = '" + StandbyName + "'\n"
+	standbySettings        = "recovery_target_timeline = 'latest'\n" + followerRequired
 )
 
 type standbyBuilt struct {

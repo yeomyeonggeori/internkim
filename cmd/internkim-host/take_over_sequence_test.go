@@ -304,3 +304,57 @@ func (watched *watchedTakeOver) releases() []string {
 	defer watched.mutex.Unlock()
 	return append([]string(nil), watched.releasedTo...)
 }
+
+func TestATakeOverPromotesARunningCopyOntoTheTimelineTheLastHolderLeft(t *testing.T) {
+	database := carriedpostgresql.Find(t)
+	company := carriedpostgresql.ACompanyStore(t)
+	kept := keptOffTheBox{destination: company.Destination, keyring: company.Keyring, holdsTheCompanyKey: true}
+	first := database.Start(t)
+	first.Execute(t, "CREATE TABLE minutes (id serial PRIMARY KEY, body text NOT NULL)", "INSERT INTO minutes (body) VALUES ('kept by the first holder')")
+	stopTheFirstFollower := followTheCarriedPostgreSQL(t, database, company)
+	carriedpostgresql.WaitForABaseBackup(t, company.Destination)
+
+	following := database.Elsewhere(t)
+	followingCopy := walstream.LiveDatabase{DataPath: following.DataPath + "-live", CarriedMajor: 17}
+	followingService := theLiveCopyServiceOf(t, following, followingCopy)
+	buildTheLiveCopy(t, followingCopy, company)
+	if errorValue := followingService.start(); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	stopTheFirstFollower()
+	first.Stop(t)
+
+	second := database.Elsewhere(t)
+	secondCopy := walstream.LiveDatabase{DataPath: second.DataPath + "-live", CarriedMajor: 17}
+	buildTheLiveCopy(t, secondCopy, company)
+	if errorValue := promoteTheLiveCopy(context.Background(), secondCopy, theLiveCopyServiceOf(t, second, secondCopy), kept, second.DataPath); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	secondHolds := second.Start(t)
+	stopTheSecondFollower := followTheCarriedPostgreSQL(t, second, company)
+	secondHolds.Execute(t, "INSERT INTO minutes (body) VALUES ('acknowledged by the second holder on its own timeline')")
+	stopTheSecondFollower()
+	secondHolds.Stop(t)
+
+	if errorValue := promoteTheLiveCopy(context.Background(), followingCopy, followingService, kept, following.DataPath); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	promoted := following.Start(t)
+	answered := promoted.Query(t, "SELECT body FROM minutes ORDER BY id")
+	if answered != "kept by the first holder\nacknowledged by the second holder on its own timeline" {
+		t.Fatalf("the copy that followed since the first holder was promoted holding %q, so it dropped what the second holder acknowledged", answered)
+	}
+}
+
+func followTheCarriedPostgreSQL(t *testing.T, database carriedpostgresql.Database, company carriedpostgresql.Company) func() {
+	t.Helper()
+	following, stop := context.WithCancel(context.Background())
+	followed := make(chan error, 1)
+	go func() { followed <- database.Follower(company).Run(following) }()
+	stopped := sync.OnceFunc(func() {
+		stop()
+		<-followed
+	})
+	t.Cleanup(stopped)
+	return stopped
+}

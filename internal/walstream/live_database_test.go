@@ -3,6 +3,7 @@ package walstream_test
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -92,6 +93,40 @@ func TestOnlyAPromotedLiveCopyIsMovedIntoTheCompanysPlace(t *testing.T) {
 	}
 	if _, errorValue := live.KeepUp(context.Background(), company.Destination, company.Keyring); errorValue != nil {
 		t.Fatalf("refusing to move the live copy left it unable to keep up: %v", errorValue)
+	}
+}
+
+func TestACopyBuiltByAnEarlierReleaseStillWaitsForItsFollowerOncePromoted(t *testing.T) {
+	database := carriedpostgresql.Find(t)
+	company := carriedpostgresql.ACompanyStore(t)
+	running := database.Start(t)
+	running.Execute(t, "CREATE TABLE minutes (id serial PRIMARY KEY, body text NOT NULL)")
+	following, stopFollowing := context.WithCancel(context.Background())
+	followed := make(chan error, 1)
+	go func() { followed <- database.Follower(company).Run(following) }()
+	carriedpostgresql.WaitForABaseBackup(t, company.Destination)
+	taking := database.Elsewhere(t)
+	live := walstream.LiveDatabase{DataPath: taking.DataPath + "-live", CarriedMajor: 17}
+	buildOnceWhatItNeedsIsKept(t, live, company, offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "base-chunks")})
+	stopFollowing()
+	<-followed
+	running.Stop(t)
+	settings, errorValue := os.OpenFile(filepath.Join(live.DataPath, "postgresql.auto.conf"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	settings.WriteString("synchronous_standby_names = ''\n")
+	settings.Close()
+
+	copyRunning := taking.StartTheLiveCopy(t, live.DataPath)
+	taking.RunTheDataService(t, "postgres-promote")
+	copyRunning.Stop(t)
+	if errorValue := live.MoveTo(taking.DataPath); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	if required := taking.Start(t).Query(t, "SHOW synchronous_standby_names"); required != walstream.StandbyName {
+		t.Fatalf("a copy an earlier release built commits without waiting for %q once promoted (it waits for %q)", walstream.StandbyName, required)
 	}
 }
 
