@@ -130,6 +130,7 @@ const mailMessageReadResultSchema = z.strictObject({
   body: z.string().describe("Plain-text body."),
   bodyHTML: z.string().describe("HTML body, present only when the message has one.").optional(),
   isRead: z.boolean(),
+  senderLogoURL: z.string().describe("The https URL of the sender's BIMI logo, an SVG, present only when the message passed DMARC for its From domain and that domain publishes one.").optional(),
 });
 
 const mailMessageMarkResultSchema = z.strictObject({

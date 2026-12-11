@@ -111,6 +111,8 @@ function normalizeMailMessageResponse(value: unknown): MailMessage | undefined {
 	if (body !== undefined) message.body = body;
 	const bodyHTML = stringField(objectValue, 'bodyHTML');
 	if (bodyHTML !== undefined) message.bodyHTML = bodyHTML;
+	const senderLogoURL = stringField(objectValue, 'senderLogoURL');
+	if (senderLogoURL?.startsWith('https://')) message.senderLogoURL = senderLogoURL;
 	return message;
 }
 

@@ -65,7 +65,7 @@ func (service *Service) writeMailMessage(responseWriter http.ResponseWriter, req
 	if cachedMessage, found, cacheError := service.readCachedMailMessageDetail(request.Context(), account.ActorEmail, mailbox, uid); cacheError != nil {
 		logMailCacheFailure("read message detail", account.ActorEmail, cacheError)
 	} else if found {
-		service.writeJSON(responseWriter, cachedMessage)
+		service.writeJSON(responseWriter, service.senderLogos.Attach(request.Context(), cachedMessage))
 		return
 	}
 	message, errorValue := service.mailBackend.ReadMessage(request.Context(), account, mailbox, uid)

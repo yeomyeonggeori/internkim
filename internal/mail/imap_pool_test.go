@@ -52,7 +52,7 @@ func mailboxNames(mailboxes []MailboxResponse) map[string]bool {
 
 func TestPooledBackendSignsInOnceForConsecutiveCalls(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 	account := accountOn(server, firstMailUser)
 
@@ -72,7 +72,7 @@ func TestPooledBackendSignsInOnceForConsecutiveCalls(t *testing.T) {
 
 func TestPooledSessionNeverServesAnotherAccount(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser, secondMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 
 	if _, errorValue := backend.ListMailboxes(t.Context(), accountOn(server, firstMailUser)); errorValue != nil {
@@ -94,7 +94,7 @@ func TestPooledSessionNeverServesAnotherAccount(t *testing.T) {
 
 func TestPooledSessionIsNotReusedOnceThePasswordChanges(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 	account := accountOn(server, firstMailUser)
 	if _, errorValue := backend.ListMailboxes(t.Context(), account); errorValue != nil {
@@ -116,7 +116,7 @@ func TestPooledSessionLeftInAnotherMailboxListsTheOneAsked(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser)
 	server.Deliver(t, firstMailUser.Username, "INBOX", 2)
 	server.Deliver(t, firstMailUser.Username, "Archive", 1)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 	account := accountOn(server, firstMailUser)
 	seen := true
@@ -139,7 +139,7 @@ func TestPooledSessionLeftInAnotherMailboxListsTheOneAsked(t *testing.T) {
 
 func TestServerRefusalKeepsTheSessionSignedIn(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 	account := accountOn(server, firstMailUser)
 
@@ -157,7 +157,7 @@ func TestServerRefusalKeepsTheSessionSignedIn(t *testing.T) {
 
 func TestDroppedSessionIsReplacedWithinTheSameCall(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 	account := accountOn(server, firstMailUser)
 	if _, errorValue := backend.ListMailboxes(t.Context(), account); errorValue != nil {
@@ -177,7 +177,7 @@ func TestDroppedSessionIsReplacedWithinTheSameCall(t *testing.T) {
 
 func TestIdleSessionSignsOutWithoutWaitingForAnotherCall(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	defer backend.Close()
 	backend.idleTTL = 50 * time.Millisecond
 
@@ -190,7 +190,7 @@ func TestIdleSessionSignsOutWithoutWaitingForAnotherCall(t *testing.T) {
 
 func TestClosingThePoolSignsOutEverySession(t *testing.T) {
 	server := mailtest.Start(t, firstMailUser, secondMailUser)
-	backend := NewPooledBackend()
+	backend := NewPooledBackend(nil)
 	for _, user := range []mailtest.User{firstMailUser, secondMailUser} {
 		if _, errorValue := backend.ListMailboxes(t.Context(), accountOn(server, user)); errorValue != nil {
 			t.Fatal(errorValue)

@@ -44,24 +44,45 @@ CREATE TABLE IF NOT EXISTS mail_message_cache (
 	body_html TEXT NOT NULL,
 	is_read INTEGER NOT NULL,
 	detail_cached INTEGER NOT NULL DEFAULT 0,
+	dmarc_passed_domain TEXT NOT NULL DEFAULT '',
 	updated_at TEXT NOT NULL,
 	PRIMARY KEY(actor_email, mailbox, uid)
 )`)
 	if errorValue != nil {
 		return errorValue
 	}
-	if errorValue := ensureMailMessageDetailColumn(ctx, database); errorValue != nil {
+	if errorValue := ensureMailMessageCacheColumns(ctx, database); errorValue != nil {
 		return errorValue
 	}
 	return mail.EnsureMessageListCacheSchema(ctx, database)
 }
 
-func ensureMailMessageDetailColumn(ctx context.Context, database *sql.DB) error {
-	rows, errorValue := database.QueryContext(ctx, `PRAGMA table_info(mail_message_cache)`)
+func ensureMailMessageCacheColumns(ctx context.Context, database *sql.DB) error {
+	columnNames, errorValue := mailMessageCacheColumnNames(ctx, database)
 	if errorValue != nil {
 		return errorValue
 	}
+	if !columnNames["detail_cached"] {
+		if _, errorValue := database.ExecContext(ctx, `ALTER TABLE mail_message_cache ADD COLUMN detail_cached INTEGER NOT NULL DEFAULT 0`); errorValue != nil {
+			return errorValue
+		}
+	}
+	if columnNames["dmarc_passed_domain"] {
+		return nil
+	}
+	_, errorValue = database.ExecContext(ctx, `
+ALTER TABLE mail_message_cache ADD COLUMN dmarc_passed_domain TEXT NOT NULL DEFAULT '';
+UPDATE mail_message_cache SET detail_cached = 0`)
+	return errorValue
+}
+
+func mailMessageCacheColumnNames(ctx context.Context, database *sql.DB) (map[string]bool, error) {
+	rows, errorValue := database.QueryContext(ctx, `PRAGMA table_info(mail_message_cache)`)
+	if errorValue != nil {
+		return nil, errorValue
+	}
 	defer rows.Close()
+	columnNames := map[string]bool{}
 	for rows.Next() {
 		var cid int
 		var name string
@@ -70,15 +91,9 @@ func ensureMailMessageDetailColumn(ctx context.Context, database *sql.DB) error 
 		var defaultValue sql.NullString
 		var primaryKey int
 		if errorValue := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); errorValue != nil {
-			return errorValue
+			return nil, errorValue
 		}
-		if strings.EqualFold(name, "detail_cached") {
-			return nil
-		}
+		columnNames[strings.ToLower(name)] = true
 	}
-	if errorValue := rows.Err(); errorValue != nil {
-		return errorValue
-	}
-	_, errorValue = database.ExecContext(ctx, `ALTER TABLE mail_message_cache ADD COLUMN detail_cached INTEGER NOT NULL DEFAULT 0`)
-	return errorValue
+	return columnNames, rows.Err()
 }

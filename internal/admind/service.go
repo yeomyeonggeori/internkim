@@ -45,6 +45,7 @@ type Service struct {
 	buzzKeySeedMutex        sync.Mutex
 	buzzKeySeedValue        string
 	mailBackend             mail.Backend
+	senderLogos             *mail.SenderLogos
 	mailPasswords           mail.PasswordOpener
 	mailAccountCacheMutex   sync.Mutex
 	mailAccountCache        map[string]cachedMailAccount
@@ -72,9 +73,11 @@ type Service struct {
 
 func NewService(configuration Configuration) *Service {
 	configuration = configuration.withDefaults()
+	senderLogos := mail.NewInternetSenderLogos()
 	service := &Service{
 		Configuration:        configuration,
-		mailBackend:          mail.NewPooledBackend(),
+		mailBackend:          mail.NewPooledBackend(senderLogos),
+		senderLogos:          senderLogos,
 		mailPasswords:        mail.BoxPasswords(blueclawruntime.CompanyHostBoxStatePath),
 		mailAccountCache:     map[string]cachedMailAccount{},
 		mailWatchAsked:       make(chan struct{}, 1),

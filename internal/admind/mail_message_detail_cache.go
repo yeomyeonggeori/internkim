@@ -22,7 +22,7 @@ func (service *Service) readCachedMailMessageDetail(ctx context.Context, actorEm
 	var detail mail.MessageDetailResponse
 	var isRead int
 	row := database.QueryRowContext(ctx, `
-SELECT uid, mailbox, subject, from_address, to_addresses, cc_addresses, date, body, body_html, is_read
+SELECT uid, mailbox, subject, from_address, to_addresses, cc_addresses, date, body, body_html, is_read, dmarc_passed_domain
 FROM mail_message_cache
 WHERE actor_email = ? AND mailbox = ? AND uid = ? AND detail_cached = 1`,
 		strings.ToLower(strings.TrimSpace(actorEmail)),
@@ -40,6 +40,7 @@ WHERE actor_email = ? AND mailbox = ? AND uid = ? AND detail_cached = 1`,
 		&detail.Body,
 		&detail.BodyHTML,
 		&isRead,
+		&detail.DMARCPassedDomain,
 	)
 	if errors.Is(errorValue, sql.ErrNoRows) {
 		return mail.MessageDetailResponse{}, false, nil
@@ -61,8 +62,8 @@ func (service *Service) saveCachedMailMessageDetail(ctx context.Context, actorEm
 	}
 	defer database.Close()
 	_, errorValue = database.ExecContext(ctx, `
-INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, detail_cached, updated_at)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, 1, ?)
+INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, dmarc_passed_domain, detail_cached, updated_at)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, 1, ?)
 ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	subject = excluded.subject,
 	from_address = excluded.from_address,
@@ -72,6 +73,7 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	body = excluded.body,
 	body_html = excluded.body_html,
 	is_read = excluded.is_read,
+	dmarc_passed_domain = excluded.dmarc_passed_domain,
 	detail_cached = 1,
 	updated_at = excluded.updated_at`,
 		strings.ToLower(strings.TrimSpace(actorEmail)),
@@ -85,6 +87,7 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 		message.Body,
 		message.BodyHTML,
 		boolInteger(message.IsRead),
+		message.DMARCPassedDomain,
 		time.Now().UTC().Format(time.RFC3339Nano),
 	)
 	return errorValue

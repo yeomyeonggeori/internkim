@@ -1593,5 +1593,10 @@
 		"path": "persona_learning_get.result.skills[].trials",
 		"reason": "An adopted skill now carries the re-runs that adopted it, each with its task, role, verdict and the judge's reason, so a person can see why it was kept and open the task it was judged on.",
 		"release": "the release that carries blueclaw#818 reaches company hosts with this catalog, before the web/API deployment; the hosts on origin/main do not answer these fields yet"
+	},
+	{
+		"path": "mail_message_read.result.senderLogoURL",
+		"reason": "A message that passed DMARC for its From domain may carry senderLogoURL, an optional string: the https URL of that domain's BIMI logo. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends senderLogoURL; the web/API catalog accepts the optional field before any host sends it"
 	}
 ]
