@@ -540,8 +540,9 @@ header says what a new release must pass before it is taken.
 ## Deploying
 
 - A company host is upgraded by its package. `./internkim release host
-  --channel testing`, run on an Apple-silicon Mac, builds the Linux packages
-  and the Homebrew bottle and publishes them as a GitHub Release;
+  --channel testing`, run on an Apple-silicon Mac, builds the Linux packages,
+  the Homebrew bottle and the browser station the desktop app bundles, and
+  publishes them as a GitHub Release;
   `--channel stable --version <tag>` promotes one and gives the Homebrew tap
   its formula. It refuses a dirty tree, a commit `main` lacks, or a submodule
   checkout off the recorded pointer. A host takes it by running the install
