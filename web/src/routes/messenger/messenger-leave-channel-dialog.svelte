@@ -9,33 +9,35 @@
 	let {
 		open = $bindable(false),
 		channel,
-		onLeft
+		onLeaving,
+		onFailed
 	}: {
 		open?: boolean;
 		channel: ChannelSummary | null;
-		onLeft: (channelID: string) => void;
+		onLeaving: (channelID: string) => void;
+		onFailed: (channelID: string) => void;
 	} = $props();
 
 	const text = createPageText(channelText);
 
-	let isLeaving = $state(false);
+	function failureMessage(failure: unknown): string {
+		if (failure instanceof MessengerRefusal && failure.reason === 'last-owner') return text.lastOwnerCannotLeave;
+		return text.leaveChannelFailed;
+	}
 
 	async function leave() {
 		if (!channel) return;
-		isLeaving = true;
+		const { id } = channel;
+		open = false;
+		onLeaving(id);
+		const toastID = toast.loading(text.leavingChannel);
 		try {
-			await leaveChannel(channel.id);
-			open = false;
-			onLeft(channel.id);
+			await leaveChannel(id);
+			toast.success(text.leftChannel, { id: toastID });
 		} catch (failure) {
-			open = false;
-			if (failure instanceof MessengerRefusal && failure.reason === 'last-owner') {
-				toast.error(text.lastOwnerCannotLeave);
-			} else {
-				toast.error(failure instanceof Error ? failure.message : text.leaveChannelFailed);
-			}
-		} finally {
-			isLeaving = false;
+			console.warn('the channel was not left', failure);
+			toast.error(failureMessage(failure), { id: toastID });
+			onFailed(id);
 		}
 	}
 </script>
@@ -47,8 +49,8 @@
 			<AlertDialog.Description>{text.leaveChannelDescription}</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel disabled={isLeaving}>{text.cancel}</AlertDialog.Cancel>
-			<AlertDialog.Action disabled={isLeaving} onclick={leave}>{text.leaveChannel}</AlertDialog.Action>
+			<AlertDialog.Cancel>{text.cancel}</AlertDialog.Cancel>
+			<AlertDialog.Action onclick={leave}>{text.leaveChannel}</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
