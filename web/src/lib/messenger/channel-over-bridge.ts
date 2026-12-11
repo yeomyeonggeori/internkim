@@ -19,14 +19,14 @@ import {
 	fetchInbox,
 	fetchPostChanges,
 	fetchPosts,
-	keepAttachmentForSending,
 	openDirectChannel,
 	removeReaction,
 	searchPosts,
 	writePost,
 	type MessengerAnswer,
 	type MessengerAsk,
-	type OutgoingAttachment,
+	type KeptAttachment,
+	type MessengerSend,
 	type MessengerChannel,
 	type MessengerInboxReason,
 	type MessengerPerson,
@@ -427,14 +427,13 @@ export async function bridgeSendMessage(
 	text: string,
 	channelID?: string,
 	replyToRootID?: string,
-	attachments: OutgoingAttachment[] = [],
+	attachments: KeptAttachment[] = [],
 	mentions?: Mentions,
-	answer?: MessengerAnswer
+	answer?: MessengerAnswer,
+	send?: MessengerSend
 ): Promise<void> {
 	if (!channelID) throw new Error('choose a conversation first');
-	const kept = [];
-	for (const attachment of attachments) kept.push(await keepAttachmentForSending(attachment));
-	await writePost(channelID, text, replyToRootID, kept, mentions, answer);
+	await writePost(channelID, text, replyToRootID, attachments, mentions, answer, send);
 }
 
 export async function bridgeEditMessage(

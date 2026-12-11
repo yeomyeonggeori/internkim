@@ -5,8 +5,7 @@ import {
 	decideCall,
 	parseClientCall,
 	parseOneShotCall,
-	parseServerMessage,
-	serverOfflineStatus
+	parseServerMessage
 } from './routing';
 
 const call = { kind: 'call', requestID: 'r1', capability: 'person.messenger.channels', body: { limit: 20 } };
@@ -64,10 +63,8 @@ describe('decideCall', () => {
 		});
 	});
 
-	test('answers server_offline rather than queueing', () => {
-		const decision = decideCall(call as never, 'm1', new CallLedger(), false);
-		expect(decision.action).toBe('answer');
-		expect(decision.action === 'answer' && decision.answer.status).toBe(serverOfflineStatus);
+	test('holds a call while no server is connected', () => {
+		expect(decideCall(call as never, 'm1', new CallLedger(), false)).toEqual({ action: 'hold' });
 	});
 
 	test('a reconnect replays the answer instead of the call', () => {

@@ -19,7 +19,17 @@ import { reactionsWithValues } from './channel-reactions';
 import { publishBuzzMessage } from '$lib/buzz-relay-client';
 import { imetaTag, uploadBlob } from '$lib/buzz-blossom';
 import { shortcodePattern } from '$lib/messenger/custom-emoji-names';
-import type { MessengerAnswer, MessengerAsk, MessengerReadCount, OutgoingAttachment } from '$lib/messenger/messenger-api';
+import {
+	keepStagedAttachment,
+	stageAttachmentForSending,
+	type KeptAttachment,
+	type MessengerAnswer,
+	type MessengerAsk,
+	type MessengerReadCount,
+	type MessengerSend,
+	type OutgoingAttachment,
+	type StagedAttachment
+} from '$lib/messenger/messenger-api';
 import type { AttachmentKind } from '$lib/messenger/attachment-kind';
 import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 
@@ -237,6 +247,12 @@ export async function fetchChannelChanges(channelID: string, since: string): Pro
 
 export type ChannelOutgoingAttachment = OutgoingAttachment;
 
+export type ChannelStagedAttachment = StagedAttachment;
+
+export type ChannelKeptAttachment = KeptAttachment;
+
+export type ChannelSend = MessengerSend;
+
 let cachedRelayURL: string | null | undefined;
 
 async function buzzRelayURL(): Promise<string | null> {
@@ -251,7 +267,7 @@ async function buzzRelayURL(): Promise<string | null> {
 	return cachedRelayURL;
 }
 
-async function sendServerSignedMessage(
+export async function sendServerSignedMessage(
 	message: string,
 	attachments: ChannelOutgoingAttachment[],
 	channelID?: string,
@@ -306,23 +322,28 @@ async function clientSignChannelMessage(
 	});
 }
 
-// Text and attachments are both authored in the browser with the person's own
-// key: attachments upload to the relay's Blossom store (client-signed) and the
-// message publishes straight to Buzz with their imeta tags, so nothing is signed
-// server-side on their behalf. The server path is only a fallback before the
-// identity is unlocked or when the relay is unknown.
+export async function stageChannelAttachments(
+	attachments: ChannelOutgoingAttachment[]
+): Promise<ChannelStagedAttachment[] | undefined> {
+	if (!isSupabaseConfigured()) return undefined;
+	const staged: ChannelStagedAttachment[] = [];
+	for (const attachment of attachments) staged.push(await stageAttachmentForSending(attachment));
+	return staged;
+}
+
+export function keepChannelAttachment(attachment: ChannelStagedAttachment): Promise<ChannelKeptAttachment> {
+	return keepStagedAttachment(attachment);
+}
+
 export async function sendChannelMessage(
 	message: string,
-	attachments: ChannelOutgoingAttachment[] = [],
-	channelID?: string,
-	replyToRootID?: string,
-	mentions?: ChannelMentions
+	attachments: ChannelKeptAttachment[],
+	channelID: string | undefined,
+	replyToRootID: string | undefined,
+	mentions: ChannelMentions | undefined,
+	send: ChannelSend
 ): Promise<void> {
-	if (isSupabaseConfigured()) {
-		await bridgeSendMessage(message, channelID, replyToRootID, attachments, mentions);
-		return;
-	}
-	await sendServerSignedMessage(message, attachments, channelID, replyToRootID);
+	await bridgeSendMessage(message, channelID, replyToRootID, attachments, mentions, undefined, send);
 }
 
 export async function sendChannelAnswer(

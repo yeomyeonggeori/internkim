@@ -1,6 +1,6 @@
 import { waitForCompanyApp } from '$lib/host-bridge';
 import { messengerCacheKey, onMessengerCacheReset } from '$lib/messenger/cache-scope';
-import { sendChannelMessage } from './channel-api';
+import { keepChannelAttachment, sendChannelMessage } from './channel-api';
 import { heldMessageStorage } from './held-message-storage';
 import { createHeldMessages, type HeldMessageClaim } from './held-messages.svelte';
 
@@ -13,7 +13,12 @@ function webLockClaim(): HeldMessageClaim | undefined {
 }
 
 export const heldMessages = createHeldMessages({
-	deliver: (message) => sendChannelMessage(message.text, [], message.channelID, message.threadRootID, message.mentions),
+	keep: keepChannelAttachment,
+	deliver: (message, attachments) =>
+		sendChannelMessage(message.text, attachments, message.channelID, message.threadRootID, message.mentions, {
+			sendID: message.sendID,
+			sentAt: message.sentAt
+		}),
 	waitForCompanyApp,
 	storage: heldMessageStorage,
 	claim: webLockClaim(),

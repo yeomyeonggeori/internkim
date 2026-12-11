@@ -16,6 +16,8 @@ const conversations = [
 	{ id: channelID, name: '공지', kind: 'group', isPrivate: false, participantExternalIDs: [readerExternalID, parkExternalID] }
 ];
 
+const offline = { status: 503, body: { error: 'server_offline' } };
+
 type Call = { kind: string; capability: string; requestID: string; body?: Record<string, unknown> };
 
 class CompanyComputerFixture {
@@ -37,7 +39,13 @@ class CompanyComputerFixture {
 				return;
 			}
 			socket.send(JSON.stringify({ kind: 'result', requestID: call.requestID, ...this.answer(call.capability, call.body ?? {}) }));
+			if (call.capability === 'person.media.upload' && this.isServing) this.finishTaking(socket, call.body ?? {});
 		});
+	}
+
+	private finishTaking(socket: WebSocketRoute, body: Record<string, unknown>): void {
+		const attachment = { address: 'https://media.example.com/notes.txt', digest: 'd1', sizeBytes: 5, filename: body.filename, contentType: body.contentType };
+		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'transfer.done', transferID: body.transferID, result: { attachment } } }));
 	}
 
 	comeBack(): void {
@@ -63,6 +71,7 @@ class CompanyComputerFixture {
 
 	private answer(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		if (capability === 'person.message.send') return this.send(body);
+		if (capability === 'person.media.upload') return this.isServing ? { status: 202, body: { transfer: { state: 'pending' } } } : offline;
 		if (capability === 'person.conversations.list') return { status: 200, body: { conversations } };
 		if (capability === 'person.identity') return { status: 200, body: { externalID: readerExternalID, name: '이샘플' } };
 		if (capability === 'person.messages.list') return { status: 200, body: { messages: this.sentMessages(), hasMoreBefore: false } };
@@ -72,7 +81,7 @@ class CompanyComputerFixture {
 	}
 
 	private send(body: Record<string, unknown>): { status: number; body: unknown } {
-		if (!this.isServing) return { status: 503, body: { error: 'server_offline' } };
+		if (!this.isServing) return offline;
 		this.sent.push(body);
 		return { status: 200, body: this.sentMessages().at(-1) };
 	}
@@ -98,6 +107,19 @@ async function signInToTheCompanyApp(page: Page, companyComputer: CompanyCompute
 	await page.route('**/admin/api/locale', (route) => route.fulfill({ json: { locale: 'ko' } }));
 	await page.route('**/agent/api/**', (route) => route.fulfill({ json: {} }));
 	await page.routeWebSocket('**/company/*/client', (socket) => companyComputer.connect(socket));
+}
+
+const storeHeaders = {
+	'access-control-allow-origin': '*',
+	'access-control-allow-headers': '*',
+	'access-control-allow-methods': 'POST, PATCH, HEAD, OPTIONS',
+	'access-control-expose-headers': 'location, upload-offset'
+};
+
+function theStoreTaking(method: string): { status: number; headers: Record<string, string> } {
+	if (method === 'OPTIONS') return { status: 204, headers: storeHeaders };
+	if (method === 'POST') return { status: 201, headers: { ...storeHeaders, location: 'http://127.0.0.1:56801/storage/v1/upload/resumable/upload-1' } };
+	return { status: 204, headers: { ...storeHeaders, 'upload-offset': '5' } };
 }
 
 const heldNotice = (page: Page) => page.getByRole('group', { name: '회사 컴퓨터가 돌아오면 보내겠습니다' });
@@ -136,6 +158,37 @@ test('a message sent while no company computer serves is held through a reload a
 	await expect(failureActions(page)).toHaveCount(0);
 	await expect(page.getByText(written)).toHaveCount(1);
 	expect(companyComputer.sent).toEqual([expect.objectContaining({ conversationID: channelID, body: written })]);
+});
+
+test('a file sent while no company computer serves is held with the message and sent with it once it is back', async ({ page }) => {
+	const companyComputer = new CompanyComputerFixture();
+	await signInToTheCompanyApp(page, companyComputer);
+	await page.route('http://127.0.0.1:56801/storage/v1/upload/resumable**', (route) => route.fulfill(theStoreTaking(route.request().method())));
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto(`/messenger?channel=${channelID}`);
+	await waitForHydration(page);
+
+	companyComputer.isServing = false;
+	await page.locator('input[type="file"]').first().setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
+	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('button', { name: '보내기' }).click();
+
+	await expect(heldNotice(page)).toBeVisible();
+	await expect(page.getByText('notes.txt')).toBeVisible();
+	await expect(failureActions(page)).toHaveCount(0);
+
+	companyComputer.comeBack();
+
+	await expect(page.locator('[data-message-id="sent-1"]').filter({ hasText: written })).toBeVisible();
+	await expect(heldNotice(page)).toHaveCount(0);
+	expect(companyComputer.sent).toEqual([
+		expect.objectContaining({
+			body: written,
+			attachments: [expect.objectContaining({ filename: 'notes.txt', address: 'https://media.example.com/notes.txt' })],
+			sendID: expect.any(String),
+			sentAt: expect.any(String)
+		})
+	]);
 });
 
 test('a message the company computer never answers says so, is not held, and is sent on retry', async ({ page }) => {

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { asAHostService } from './host-service-token';
 import { forwardToChatd } from './forward';
+import { untilChatdTakesMessages } from './chatd-reach';
 
 type Stoppable = { stop: (closeActiveConnections?: boolean) => void };
 
@@ -116,5 +117,49 @@ describe('a call to chatd as the relay', () => {
 		);
 
 		expect(String(failure)).toContain('could not be read');
+	});
+});
+
+describe('waiting until chatd takes messages', () => {
+	test('waits through chatd starting and being away, and ends once its health answers ready', async () => {
+		const port = unusedPort();
+		let asked = 0;
+		setTimeout(() => {
+			started.push(
+				Bun.serve({
+					hostname: '127.0.0.1',
+					port,
+					fetch(request) {
+						if (new URL(request.url).pathname !== '/healthz') return new Response('not found', { status: 404 });
+						asked += 1;
+						return asked < 3 ? new Response('starting', { status: 503 }) : new Response('ready');
+					}
+				})
+			);
+		}, 100);
+
+		const reported: string[] = [];
+		const isTakingMessages = await untilChatdTakesMessages(`http://127.0.0.1:${port}`, (line) => reported.push(line), {
+			pauseMilliseconds: 20,
+			reportEveryMilliseconds: 0,
+			giveUpAfterMilliseconds: 10_000
+		});
+
+		expect(isTakingMessages).toBe(true);
+		expect(asked).toBe(3);
+		expect(reported.length).toBeGreaterThan(0);
+	});
+
+	test('gives up after its bound when chatd never answers ready, saying so as it waits', async () => {
+		const port = unusedPort();
+		const reported: string[] = [];
+		const isTakingMessages = await untilChatdTakesMessages(`http://127.0.0.1:${port}`, (line) => reported.push(line), {
+			pauseMilliseconds: 20,
+			reportEveryMilliseconds: 100,
+			giveUpAfterMilliseconds: 400
+		});
+
+		expect(isTakingMessages).toBe(false);
+		expect(reported[0]).toContain('does not take messages yet');
 	});
 });

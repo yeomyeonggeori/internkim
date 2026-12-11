@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { HostUnreachableError, ServerOfflineError } from '../../../src/lib/host-presence';
 import type { OutgoingEntry } from '../../../src/lib/components/channel/outgoing-messages.svelte';
 import type { HeldDraft, HeldMessage } from '../../../src/lib/components/channel/held-messages.svelte';
+import type { ChannelKeptAttachment, ChannelOutgoingAttachment, ChannelStagedAttachment } from '../../../src/lib/components/channel/channel-api';
 
 const originalState: unknown = Reflect.get(globalThis, '$state');
 
@@ -20,21 +21,61 @@ afterAll(() => {
 	else Reflect.set(globalThis, '$state', originalState);
 });
 
+function stagedInTheStore(attachments: ChannelOutgoingAttachment[]): ChannelStagedAttachment[] {
+	return attachments.map(({ filename, contentType, content }) => ({ object: `upload/${filename}`, filename, contentType, sizeBytes: content.size }));
+}
+
+type Staging = (attachments: ChannelOutgoingAttachment[]) => Promise<ChannelStagedAttachment[] | undefined>;
+
+function keptByTheBox({ filename, contentType, sizeBytes }: ChannelStagedAttachment): ChannelKeptAttachment {
+	return { address: `https://media.example.com/${filename}`, digest: `digest-${filename}`, filename, contentType, sizeBytes };
+}
+
 async function outboxAnswering(
 	answers: (() => Promise<void>)[],
-	isHoldAccepted = true
-): Promise<{ outbox: Outbox; delivered: OutgoingEntry[]; held: HeldDraft[]; kept: HeldMessage[]; forgotten: string[] }> {
+	isHoldAccepted = true,
+	stage: Staging = async (attachments) => stagedInTheStore(attachments),
+	refusedTakes: string[] = []
+): Promise<{
+	outbox: Outbox;
+	delivered: OutgoingEntry[];
+	deliveredAttachments: (ChannelKeptAttachment[] | undefined)[];
+	held: HeldDraft[];
+	kept: HeldMessage[];
+	forgotten: string[];
+	replaced: HeldDraft[];
+	staging: number[];
+	taken: string[];
+}> {
 	const { createOutgoingMessages } = await outboxModule();
 	const delivered: OutgoingEntry[] = [];
 	const held: HeldDraft[] = [];
 	const kept: HeldMessage[] = [];
 	const forgotten: string[] = [];
+	const staging: number[] = [];
+	const taken: string[] = [];
+	const replaced: HeldDraft[] = [];
+	const deliveredAttachments: (ChannelKeptAttachment[] | undefined)[] = [];
 	const outbox = createOutgoingMessages({
 		sender: () => ({ id: 'member-1', name: '이샘플' }),
-		deliver: async (entry) => {
+		stage: async (attachments) => {
+			staging.push(attachments.length);
+			return stage(attachments);
+		},
+		keep: async (file) => {
+			taken.push(file.object);
+			const refusal = refusedTakes.indexOf(file.filename);
+			if (refusal >= 0) {
+				refusedTakes.splice(refusal, 1);
+				throw new Error('the messenger would not take this file');
+			}
+			return keptByTheBox(file);
+		},
+		deliver: async (entry, attachments) => {
 			const answer = answers.shift();
 			if (answer) await answer();
 			delivered.push(entry);
+			deliveredAttachments.push(attachments);
 		},
 		hold: (draft) => {
 			held.push(draft);
@@ -46,11 +87,14 @@ async function outboxAnswering(
 			kept.push(message);
 			return message;
 		},
+		replaceFailed: (_messageID, draft) => {
+			replaced.push(draft);
+		},
 		forgetFailed: (messageID) => {
 			forgotten.push(messageID);
 		}
 	});
-	return { outbox, delivered, held, kept, forgotten };
+	return { outbox, delivered, deliveredAttachments, held, kept, forgotten, replaced, staging, taken };
 }
 
 const refusedWhileOffline = async (): Promise<void> => {
@@ -77,11 +121,43 @@ describe('a message refused while no company computer serves', () => {
 		expect(delivered).toHaveLength(0);
 	});
 
-	test('with an attachment is not held and fails as before', async () => {
+	test('with an attachment is held with the attachment as it was staged in the company store', async () => {
 		const { outbox, held } = await outboxAnswering([refusedWhileOffline]);
 		const attachment = { filename: 'notes.txt', contentType: 'text/plain', content: new Blob(['notes']) };
 
 		await outbox.send({ ...draft, attachments: [attachment] }, 'channel-1');
+
+		const [staged] = stagedInTheStore([attachment]);
+		expect(held).toEqual([expect.objectContaining({ text: 'hello', attachments: [{ ...staged, kept: keptByTheBox(staged) }] })]);
+		expect(outbox.messagesIn('channel-1')).toHaveLength(0);
+	});
+
+	test('carries the send it was first tried as, so its resend is the same message', async () => {
+		const { outbox, held } = await outboxAnswering([refusedWhileOffline]);
+
+		await outbox.send(draft, 'channel-1');
+
+		expect(held[0]?.sendID).toEqual(expect.any(String));
+		expect(held[0]?.sentAt).toEqual(expect.any(String));
+	});
+
+	test('fails and is not held when its attachment could not be staged', async () => {
+		const { outbox, held } = await outboxAnswering([], true, async () => {
+			throw new Error('the store would not take this file');
+		});
+		const attachment = { filename: 'notes.txt', contentType: 'text/plain', content: new Blob(['notes']) };
+
+		await outbox.send({ ...draft, attachments: [attachment] }, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+
+		expect(held).toHaveLength(0);
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+	});
+
+	test('is not held by a messenger that stages nothing', async () => {
+		const { outbox, held } = await outboxAnswering([refusedWhileOffline], true, async () => undefined);
+
+		await outbox.send(draft, 'channel-1');
 		const [failed] = outbox.messagesIn('channel-1');
 
 		expect(held).toHaveLength(0);
@@ -118,6 +194,22 @@ describe('a message whose answer never came', () => {
 
 		expect(outbox.hasFailed(failed.id)).toBe(true);
 		expect(outbox.isUnanswered(failed.id)).toBe(true);
+	});
+
+	test('is sent again as the same send, with the file the box already took, which it does not take again', async () => {
+		const { outbox, delivered, deliveredAttachments, staging, taken } = await outboxAnswering([timedOut]);
+		const attachment = { filename: 'notes.txt', contentType: 'text/plain', content: new Blob(['notes']) };
+
+		await outbox.send({ ...draft, attachments: [attachment] }, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		await outbox.retry(failed.id);
+
+		const [staged] = stagedInTheStore([attachment]);
+		expect(staging).toEqual([1]);
+		expect(taken).toEqual(['upload/notes.txt']);
+		expect(deliveredAttachments).toEqual([[keptByTheBox(staged)]]);
+		expect(delivered[0]?.sendID).toEqual(expect.any(String));
+		expect(outbox.hasFailed(failed.id)).toBe(false);
 	});
 
 	test('stops saying so while it is sent again', async () => {
@@ -159,6 +251,8 @@ const keptFailure: HeldMessage = {
 	scopeKey: 'scope-a',
 	channelID: 'channel-1',
 	text: 'hello',
+	attachments: [],
+	sendID: 'send-1',
 	mentions,
 	sender: { id: 'member-1', name: '이샘플' },
 	sentAt: '2026-12-03T00:00:00.000Z'
@@ -176,7 +270,9 @@ describe('a held message whose resend failed', () => {
 
 		expect(outbox.hasFailed('pending-held-1')).toBe(true);
 		await outbox.retry('pending-held-1');
-		expect(delivered).toEqual([expect.objectContaining({ channelID: 'channel-1', draft: { text: 'hello', attachments: [], mentions } })]);
+		expect(delivered).toEqual([
+			expect.objectContaining({ channelID: 'channel-1', sendID: 'send-1', draft: { text: 'hello', attachments: [], mentions } })
+		]);
 		expect(forgotten).toEqual(['pending-held-1']);
 	});
 
@@ -234,7 +330,7 @@ describe('a text message whose send failed', () => {
 		expect(forgotten).toEqual([kept[0].id]);
 	});
 
-	test('with an attachment is not kept on the device', async () => {
+	test('with an attachment is kept on the device with the attachment it staged', async () => {
 		const { outbox, kept } = await outboxAnswering([refusedOtherwise]);
 		const attachment = { filename: 'notes.txt', contentType: 'text/plain', content: new Blob(['notes']) };
 
@@ -242,6 +338,37 @@ describe('a text message whose send failed', () => {
 		const [failed] = outbox.messagesIn('channel-1');
 
 		expect(outbox.hasFailed(failed.id)).toBe(true);
-		expect(kept).toHaveLength(0);
+		const [staged] = stagedInTheStore([attachment]);
+		expect(kept).toEqual([expect.objectContaining({ attachments: [{ ...staged, kept: keptByTheBox(staged) }] })]);
+	});
+});
+
+describe('a file the box failed to take', () => {
+	const first = { filename: 'first.txt', contentType: 'text/plain', content: new Blob(['first']) };
+	const second = { filename: 'second.txt', contentType: 'text/plain', content: new Blob(['second']) };
+
+	test('is staged again from the device on retry, and only it, since the box let its upload go', async () => {
+		const { outbox, staging, taken, deliveredAttachments } = await outboxAnswering([], true, undefined, ['second.txt']);
+
+		await outbox.send({ ...draft, attachments: [first, second] }, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+		await outbox.retry(failed.id);
+
+		const [firstStaged, secondStaged] = stagedInTheStore([first, second]);
+		expect(staging).toEqual([2, 1]);
+		expect(taken).toEqual(['upload/first.txt', 'upload/second.txt', 'upload/second.txt']);
+		expect(deliveredAttachments).toEqual([[keptByTheBox(firstStaged), keptByTheBox(secondStaged)]]);
+	});
+
+	test('is recorded on the copy kept on the device when a retry takes it and then fails', async () => {
+		const { outbox, kept, replaced } = await outboxAnswering([refusedOtherwise], true, undefined, ['second.txt']);
+
+		await outbox.send({ ...draft, attachments: [first, second] }, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+		await outbox.retry(failed.id);
+
+		expect(kept).toHaveLength(1);
+		expect(replaced.at(-1)?.attachments.map((file) => file.kept?.filename)).toEqual(['first.txt', 'second.txt']);
 	});
 });

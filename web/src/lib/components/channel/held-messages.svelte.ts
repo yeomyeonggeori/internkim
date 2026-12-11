@@ -1,14 +1,23 @@
 import { ServerOfflineError } from '$lib/host-presence';
 import type { DraftMentions } from '$lib/messenger/mention-draft';
-import type { ChannelMessage, ChannelParticipant } from './channel-api';
+import type {
+	ChannelKeptAttachment,
+	ChannelMessage,
+	ChannelMessageAttachment,
+	ChannelParticipant,
+	ChannelStagedAttachment
+} from './channel-api';
+import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 
 export type HeldDraft = {
 	channelID: string;
 	threadRootID?: string;
 	text: string;
+	attachments: ChannelStagedAttachment[];
 	mentions: DraftMentions;
 	sender: ChannelParticipant;
 	sentAt: string;
+	sendID: string;
 };
 
 export type HeldMessage = HeldDraft & { id: string; scopeKey: string };
@@ -18,6 +27,7 @@ export type StoredHeldMessage = HeldMessage & { hasFailed: boolean };
 export type HeldMessageStorage = {
 	read: (scopeKey: string) => StoredHeldMessage[];
 	add: (message: HeldMessage) => void;
+	replace: (message: HeldMessage) => void;
 	remove: (scopeKey: string, messageID: string) => void;
 	markFailed: (scopeKey: string, messageID: string) => void;
 	forgetScope: (scopeKey: string) => void;
@@ -31,6 +41,34 @@ type HeldEntry = { message: HeldMessage; isSending: boolean; deliveredSerial?: n
 
 export type HeldMessages = ReturnType<typeof createHeldMessages>;
 
+export function stagedPreviewsOf(messageID: string, staged: ChannelStagedAttachment[]): ChannelMessageAttachment[] {
+	return staged.map((attachment, index) => ({
+		kind: attachmentKindOf(attachment.contentType),
+		url: `${messageID}-attachment-${index}`,
+		filename: attachment.filename,
+		mimeType: attachment.contentType,
+		sizeBytes: attachment.sizeBytes,
+		isUploading: true
+	}));
+}
+
+export async function keptAttachmentsOf(
+	files: ChannelStagedAttachment[],
+	keep: (file: ChannelStagedAttachment) => Promise<ChannelKeptAttachment>,
+	remember: (files: ChannelStagedAttachment[]) => void
+): Promise<ChannelKeptAttachment[]> {
+	let current = files;
+	const kept: ChannelKeptAttachment[] = [];
+	for (const [index, file] of files.entries()) {
+		const keptFile = file.kept ?? (await keep(file));
+		kept.push(keptFile);
+		if (file.kept) continue;
+		current = current.map((candidate, at) => (at === index ? { ...candidate, kept: keptFile } : candidate));
+		remember(current);
+	}
+	return kept;
+}
+
 function shownMessageOf(entry: HeldEntry): ChannelMessage {
 	const { message } = entry;
 	return {
@@ -39,7 +77,7 @@ function shownMessageOf(entry: HeldEntry): ChannelMessage {
 		sender: message.sender,
 		text: message.text,
 		sentAt: message.sentAt,
-		attachments: []
+		attachments: stagedPreviewsOf(message.id, message.attachments)
 	};
 }
 
@@ -49,7 +87,8 @@ function withoutStatus(stored: StoredHeldMessage): HeldMessage {
 }
 
 export function createHeldMessages(options: {
-	deliver: (message: HeldMessage) => Promise<void>;
+	keep: (file: ChannelStagedAttachment) => Promise<ChannelKeptAttachment>;
+	deliver: (message: HeldMessage, attachments: ChannelKeptAttachment[]) => Promise<void>;
 	waitForCompanyApp: () => Promise<void>;
 	storage: HeldMessageStorage;
 	claim: HeldMessageClaim | undefined;
@@ -94,6 +133,11 @@ export function createHeldMessages(options: {
 		announce({ message, isDeliveredHere: true });
 	}
 
+	function remember(message: HeldMessage): void {
+		options.storage.replace(message);
+		entries = entries.map((entry) => (entry.message.id === message.id ? { ...entry, message } : entry));
+	}
+
 	function markFailed(message: HeldMessage): void {
 		options.storage.markFailed(message.scopeKey, message.id);
 		entries = entries.filter((entry) => entry.message.id !== message.id);
@@ -112,17 +156,23 @@ export function createHeldMessages(options: {
 			return false;
 		}
 		setSending(message.id, true);
+		const stored = options.storage.read(message.scopeKey).find((candidate) => candidate.id === message.id);
+		let current = stored ? withoutStatus(stored) : message;
 		try {
-			await options.deliver(message);
+			const kept = await keptAttachmentsOf(current.attachments, options.keep, (attachments) => {
+				current = { ...current, attachments };
+				remember(current);
+			});
+			await options.deliver(current, kept);
 		} catch (failure) {
 			if (failure instanceof ServerOfflineError) {
 				setSending(message.id, false);
 				return true;
 			}
-			markFailed(message);
+			markFailed(current);
 			return false;
 		}
-		markDelivered(message);
+		markDelivered(current);
 		return false;
 	}
 
@@ -204,6 +254,13 @@ export function createHeldMessages(options: {
 			options.storage.markFailed(scopeKey, message.id);
 			failures = [...failures, message];
 			return message;
+		},
+		replaceFailed(messageID: string, draft: HeldDraft): void {
+			const earlier = failures.find((failure) => failure.id === messageID);
+			if (!earlier) return;
+			const message: HeldMessage = { ...draft, id: messageID, scopeKey: earlier.scopeKey };
+			options.storage.replace(message);
+			failures = failures.map((failure) => (failure.id === messageID ? message : failure));
 		},
 		forgetFailed(messageID: string): void {
 			const forgotten = failures.find((message) => message.id === messageID);

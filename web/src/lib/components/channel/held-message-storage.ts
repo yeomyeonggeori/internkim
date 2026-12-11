@@ -1,6 +1,6 @@
 import { heldMessageStorageKey } from '$lib/messenger/cache-scope';
 import type { DraftMentions } from '$lib/messenger/mention-draft';
-import type { ChannelParticipant } from './channel-api';
+import type { ChannelKeptAttachment, ChannelParticipant, ChannelStagedAttachment } from './channel-api';
 import type { HeldMessage, HeldMessageStorage, StoredHeldMessage } from './held-messages.svelte';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,11 +16,36 @@ function isSender(value: unknown): value is ChannelParticipant {
 	return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string';
 }
 
+function isKeptAttachment(value: unknown): value is ChannelKeptAttachment {
+	return (
+		isRecord(value) &&
+		typeof value.address === 'string' &&
+		typeof value.digest === 'string' &&
+		typeof value.filename === 'string' &&
+		typeof value.contentType === 'string' &&
+		typeof value.sizeBytes === 'number'
+	);
+}
+
+function isStagedAttachment(value: unknown): value is ChannelStagedAttachment {
+	return (
+		isRecord(value) &&
+		(value.kept === undefined || isKeptAttachment(value.kept)) &&
+		typeof value.object === 'string' &&
+		typeof value.filename === 'string' &&
+		typeof value.contentType === 'string' &&
+		typeof value.sizeBytes === 'number'
+	);
+}
+
 function isStoredHeldMessage(value: unknown): value is StoredHeldMessage {
 	if (!isRecord(value)) return false;
 	if (value.threadRootID !== undefined && typeof value.threadRootID !== 'string') return false;
 	return (
 		typeof value.id === 'string' &&
+		typeof value.sendID === 'string' &&
+		Array.isArray(value.attachments) &&
+		value.attachments.every(isStagedAttachment) &&
 		typeof value.scopeKey === 'string' &&
 		typeof value.channelID === 'string' &&
 		typeof value.text === 'string' &&
@@ -31,11 +56,16 @@ function isStoredHeldMessage(value: unknown): value is StoredHeldMessage {
 	);
 }
 
+function withWhatEarlierReleasesLeftOut(value: unknown): unknown {
+	if (!isRecord(value)) return value;
+	return { attachments: [], sendID: value.id, ...value };
+}
+
 function readHeldMessages(scopeKey: string): StoredHeldMessage[] {
 	try {
 		if (typeof localStorage === 'undefined') return [];
 		const stored: unknown = JSON.parse(localStorage.getItem(heldMessageStorageKey(scopeKey)) ?? '[]');
-		return Array.isArray(stored) ? stored.filter(isStoredHeldMessage) : [];
+		return Array.isArray(stored) ? stored.map(withWhatEarlierReleasesLeftOut).filter(isStoredHeldMessage) : [];
 	} catch (refusal) {
 		console.warn('the messenger could not read the messages it holds on this device', refusal);
 		return [];
@@ -64,6 +94,10 @@ export const heldMessageStorage: HeldMessageStorage = {
 			...messages.filter((stored) => stored.id !== message.id),
 			{ ...message, hasFailed: false }
 		]),
+	replace: (message: HeldMessage) =>
+		changeHeldMessages(message.scopeKey, (messages) =>
+			messages.map((stored) => (stored.id === message.id ? { ...message, hasFailed: stored.hasFailed } : stored))
+		),
 	remove: (scopeKey, messageID) =>
 		changeHeldMessages(scopeKey, (messages) => messages.filter((stored) => stored.id !== messageID)),
 	markFailed: (scopeKey, messageID) =>

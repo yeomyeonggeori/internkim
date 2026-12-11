@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, describe, expect, jest, setSystemTime, test } from 'bun:test';
 import {
 	desktopOwnerHeader,
 	desktopRunsParameter,
 	streamAddressHeader,
 	streamHostHeader,
 	streamPathHeader,
+	messengerCallsPerCompany,
 	workHoldMilliseconds,
 	workerBoxHeader
 } from './company-connection';
+import { hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
 import { hostSilenceLapseMilliseconds } from './host-liveness';
 import { largestStreamFrameBytes, pingFrame, pongFrame } from './host-protocol';
 import { ConnectionObject, TestSocket, TestState, socketHeldByTheObject } from './test-durable-object';
@@ -58,16 +60,59 @@ function streamIDOpenedOn(host: TestSocket): string {
 	return last.streamID;
 }
 
+function openStream(object: ConnectionObject): Promise<Response> {
+	return object.fetch(
+		new Request(`https://connection-gateway/company/${companyID}/stream-session`, {
+			headers: { Upgrade: 'websocket', [streamHostHeader]: publicHost }
+		})
+	);
+}
+
+async function aComputerThatJustLeft(object: ConnectionObject): Promise<void> {
+	await (await connectHost(object)).drop();
+}
+
+async function flushMicrotasks(): Promise<void> {
+	for (let round = 0; round < 20; round += 1) await Promise.resolve();
+}
+
+afterEach(() => {
+	jest.useRealTimers();
+});
+
 function isRecordOfKind(kind: string): (document: unknown) => document is Record<string, unknown> {
 	return (document): document is Record<string, unknown> =>
 		typeof document === 'object' && document !== null && 'kind' in document && document.kind === kind;
 }
 
 describe('an app stream', () => {
-	test('is refused while the company computer is away', async () => {
-		const object = new ConnectionObject(new TestState());
-		const { response } = await openApp(object);
+	test('is refused at once while no company computer has been seen lately', async () => {
+		const response = await openStream(new ConnectionObject(new TestState()));
 		expect(response.status).toBe(503);
+	});
+
+	test('is refused once no company computer came back within the hold', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		await aComputerThatJustLeft(object);
+		const opening = openStream(object);
+		await flushMicrotasks();
+		jest.advanceTimersByTime(hostHoldMilliseconds);
+		expect((await opening).status).toBe(503);
+	});
+
+	test('waits for a company computer that connects within the hold and opens on it', async () => {
+		jest.useFakeTimers();
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		await aComputerThatJustLeft(object);
+		const opening = openStream(object);
+		await flushMicrotasks();
+		jest.advanceTimersByTime(hostHoldMilliseconds - 1);
+		await object.fetch(new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket' } }));
+		expect((await opening).status).toBe(101);
+		const [host] = state.getWebSockets('host');
+		expect(host?.documents().filter(isRecordOfKind('stream.open'))).toHaveLength(1);
 	});
 
 	test('opens on the host socket naming the address the app dialled', async () => {
@@ -251,7 +296,8 @@ describe('when the company computer stops answering without its socket closing',
 		member.receive(JSON.stringify({ kind: 'call', requestID, capability: 'person.runs.list', body: {} }));
 	}
 
-	test('a member\'s call is answered as offline instead of going into the dead socket', async () => {
+	test('a member\'s call is held instead of going into the dead socket, and answered as offline when no computer comes', async () => {
+		jest.useFakeTimers();
 		setSystemTime(new Date(connectedAt));
 		const object = new ConnectionObject(new TestState());
 		const host = await connectHost(object);
@@ -259,7 +305,10 @@ describe('when the company computer stops answering without its socket closing',
 
 		setSystemTime(new Date(pastTheLapse));
 		askRuns(member, 'r1');
-		await Bun.sleep(0);
+		await flushMicrotasks();
+		expect(member.documents().filter(isRecordOfKind('result'))).toEqual([]);
+		jest.advanceTimersByTime(hostHoldMilliseconds);
+		await flushMicrotasks();
 
 		expect(host.documents().filter(isRecordOfKind('call'))).toEqual([]);
 		expect(host.closedWith?.code).toBe(1012);
@@ -273,15 +322,18 @@ describe('when the company computer stops answering without its socket closing',
 		});
 	});
 
-	test('a one-shot call is answered as offline at once', async () => {
+	test('a one-shot call is answered as offline once the hold passes with no computer', async () => {
+		jest.useFakeTimers();
 		setSystemTime(new Date(connectedAt));
 		const object = new ConnectionObject(new TestState());
 		const host = await connectHost(object);
 
 		setSystemTime(new Date(pastTheLapse));
-		const response = await postToTheObject(object, 'call', { requestID: 'r2', capability: 'person.runs.list', body: {} });
+		const answered = postToTheObject(object, 'call', { requestID: 'r2', capability: 'person.runs.list', body: {} });
+		await flushMicrotasks();
+		jest.advanceTimersByTime(hostHoldMilliseconds);
 
-		expect(await response.json()).toMatchObject({ requestID: 'r2', status: 503 });
+		expect(await (await answered).json()).toMatchObject({ requestID: 'r2', status: 503 });
 		expect(host.documents().filter(isRecordOfKind('call'))).toEqual([]);
 	});
 
@@ -295,12 +347,13 @@ describe('when the company computer stops answering without its socket closing',
 		setSystemTime(new Date(pastTheLapse));
 		state.pongedAt.set(host, new Date(pastTheLapse - 1_000));
 		askRuns(member, 'r3');
+		await flushMicrotasks();
 
 		expect(host.documents().filter(isRecordOfKind('call'))).toHaveLength(1);
 		expect(host.closedWith).toBeNull();
 	});
 
-	test('a computer connecting after the silent one was let go is served as usual', async () => {
+	test('a computer connecting after the silent one was let go takes the call held meanwhile, then the next', async () => {
 		setSystemTime(new Date(connectedAt));
 		const object = new ConnectionObject(new TestState());
 		await connectHost(object);
@@ -308,14 +361,98 @@ describe('when the company computer stops answering without its socket closing',
 
 		setSystemTime(new Date(pastTheLapse));
 		askRuns(member, 'r4');
-		await Bun.sleep(0);
+		await flushMicrotasks();
 		const returned = await connectHost(object);
+		await flushMicrotasks();
 		askRuns(member, 'r5');
+		await flushMicrotasks();
 
 		expect(returned.documents().filter(isRecordOfKind('call'))).toEqual([
+			expect.objectContaining({ kind: 'call', requestID: 'r4', capability: 'person.runs.list' }),
 			expect.objectContaining({ kind: 'call', requestID: 'r5', capability: 'person.runs.list' })
 		]);
 		expect(member.documents().filter(isRecordOfKind('presence')).at(-1)).toMatchObject({ isServerConnected: true });
+	});
+});
+
+describe('while the company computer that just left is away', () => {
+	test('a one-shot call is held and carried to the computer that connects within the hold', async () => {
+		jest.useFakeTimers();
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		await aComputerThatJustLeft(object);
+		const answered = postToTheObject(object, 'messenger-call', { requestID: 'm1', capability: 'messenger.event', body: {} });
+		await flushMicrotasks();
+		jest.advanceTimersByTime(hostHoldMilliseconds - 1);
+
+		await object.fetch(new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket' } }));
+		await flushMicrotasks();
+		const [host] = state.getWebSockets('host');
+		expect(host?.documents().filter(isRecordOfKind('call'))).toEqual([
+			{ kind: 'call', requestID: 'm1', capability: 'messenger.event', body: {} }
+		]);
+
+		host?.receive(JSON.stringify({ kind: 'result', requestID: 'm1', status: 200, body: { accepted: true } }));
+		expect(await (await answered).json()).toEqual({ requestID: 'm1', status: 200, body: { accepted: true } });
+	});
+
+	test('a member who asks the same call again while it is held has it carried once', async () => {
+		jest.useFakeTimers();
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		await aComputerThatJustLeft(object);
+		const member = await connectMember(object, 'm1');
+		const ask = JSON.stringify({ kind: 'call', requestID: 'r1', capability: 'person.runs.list', body: {} });
+		member.receive(ask);
+		await flushMicrotasks();
+		member.receive(ask);
+		await flushMicrotasks();
+
+		await object.fetch(new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket' } }));
+		await flushMicrotasks();
+		const [host] = state.getWebSockets('host');
+		expect(host?.documents().filter(isRecordOfKind('call'))).toHaveLength(1);
+	});
+
+	test('a call is answered offline at once when the hold already keeps as many as it may', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		await aComputerThatJustLeft(object);
+		const member = await connectMember(object, 'm1');
+		for (let index = 0; index < messengerCallsPerCompany; index += 1) {
+			member.receive(JSON.stringify({ kind: 'call', requestID: `held-${index}`, capability: 'person.runs.list', body: {} }));
+		}
+		await flushMicrotasks();
+
+		member.receive(JSON.stringify({ kind: 'call', requestID: 'one-too-many', capability: 'person.runs.list', body: {} }));
+		await flushMicrotasks();
+
+		expect(member.documents().filter(isRecordOfKind('result'))).toEqual([
+			{ kind: 'result', requestID: 'one-too-many', status: 503, body: { error: 'server_offline' } }
+		]);
+	});
+
+	test('a media head is held once and answered offline when no computer comes back', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		await aComputerThatJustLeft(object);
+		const answered = postToTheObject(object, 'messenger-media-head', { requestID: 'h1', capability: 'messenger.media.head', body: {} });
+		await flushMicrotasks();
+		jest.advanceTimersByTime(hostHoldMilliseconds);
+
+		const response = await answered;
+		expect(response.headers.has('x-internkim-host-lacks')).toBe(false);
+		expect(await response.json()).toEqual({ requestID: 'h1', status: 503, body: { error: 'server_offline' } });
+	});
+
+	test('a call long after the computer left is answered offline at once', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		await aComputerThatJustLeft(object);
+		jest.advanceTimersByTime(hostSeenRecentlyMilliseconds);
+
+		const response = await postToTheObject(object, 'call', { requestID: 'late', capability: 'person.runs.list', body: {} });
+		expect(await response.json()).toMatchObject({ requestID: 'late', status: 503 });
 	});
 });
 
@@ -332,11 +469,13 @@ describe('hibernation', () => {
 		const host = await connectHost(object);
 		const member = await connectMember(object, 'm1');
 		member.receive(JSON.stringify({ kind: 'call', requestID: 'r1', capability: 'person.runs.list', body: {} }));
+		await flushMicrotasks();
 		expect(host.documents().filter(isRecordOfKind('call'))).toHaveLength(1);
 
 		const woken = state.wake();
 		new ConnectionObject(woken);
 		member.receive(JSON.stringify({ kind: 'call', requestID: 'r1', capability: 'person.runs.list', body: {} }));
+		await flushMicrotasks();
 		expect(host.documents().filter(isRecordOfKind('call'))).toHaveLength(1);
 
 		host.receive(JSON.stringify({ kind: 'result', requestID: 'r1', status: 200, body: { runs: [] } }));

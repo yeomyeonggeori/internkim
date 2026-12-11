@@ -62,6 +62,9 @@
 		applyCustomEmoji,
 		sendChannelAnswer,
 		sendChannelMessage,
+		sendServerSignedMessage,
+		stageChannelAttachments,
+		keepChannelAttachment,
 		type ChannelInteraction,
 		type ChannelConversation,
 		type ChannelConversationChanges,
@@ -289,16 +292,18 @@
 
 	const outgoing = createOutgoingMessages({
 		sender: () => currentUser,
-		deliver: (entry) =>
-			sendChannelMessage(
-				entry.draft.text,
-				entry.draft.attachments,
-				entry.channelID,
-				entry.threadRootID,
-				entry.draft.mentions
-			),
+		stage: stageChannelAttachments,
+		keep: keepChannelAttachment,
+		deliver: (entry, attachments) =>
+			attachments
+				? sendChannelMessage(entry.draft.text, attachments, entry.channelID, entry.threadRootID, entry.draft.mentions, {
+						sendID: entry.sendID,
+						sentAt: entry.message.sentAt
+					})
+				: sendServerSignedMessage(entry.draft.text, entry.draft.attachments, entry.channelID, entry.threadRootID),
 		hold: heldMessages.hold,
 		keepFailed: heldMessages.keepFailed,
+		replaceFailed: heldMessages.replaceFailed,
 		forgetFailed: heldMessages.forgetFailed,
 		afterDelivered: async (entry) => {
 			if (entry.channelID !== channelId) {

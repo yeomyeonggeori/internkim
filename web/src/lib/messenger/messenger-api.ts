@@ -1,7 +1,8 @@
 import {
 	copiedForReading,
+	stagedInTheStore,
+	takenThroughTheHost,
 	TransferFailed,
-	uploadedThroughTheHost,
 	type ReadableCopy,
 	type TransferProgress
 } from '$lib/transfer/company-transfer';
@@ -463,21 +464,36 @@ export function keptAttachmentOf(result: unknown): KeptAttachment {
 	};
 }
 
+export type StagedAttachment = {
+	object: string;
+	filename: string;
+	contentType: string;
+	sizeBytes: number;
+	kept?: KeptAttachment;
+};
+
+export async function stageAttachmentForSending(
+	attachment: OutgoingAttachment,
+	onProgress?: TransferProgress
+): Promise<StagedAttachment> {
+	const object = await stagedInTheStore(attachment.content, attachment.contentType, onProgress);
+	return { object, filename: attachment.filename, contentType: attachment.contentType, sizeBytes: attachment.content.size };
+}
+
+export async function keepStagedAttachment({ object, filename, contentType }: StagedAttachment): Promise<KeptAttachment> {
+	return keptAttachmentOf(await takenThroughTheHost('person.media.upload', { object, filename, contentType }));
+}
+
 export async function keepAttachmentForSending(
 	attachment: OutgoingAttachment,
 	onProgress?: TransferProgress
 ): Promise<KeptAttachment> {
-	const result = await uploadedThroughTheHost(
-		'person.media.upload',
-		attachment.content,
-		attachment.contentType,
-		{ filename: attachment.filename },
-		onProgress
-	);
-	return keptAttachmentOf(result);
+	return keepStagedAttachment(await stageAttachmentForSending(attachment, onProgress));
 }
 
 export type MessengerAnswer = { interactionID: string; key: string };
+
+export type MessengerSend = { sendID: string; sentAt: string };
 
 export async function writePost(
 	channelID: string,
@@ -485,7 +501,8 @@ export async function writePost(
 	parentID?: string,
 	attachments: KeptAttachment[] = [],
 	mentions?: MessengerMentions,
-	answer?: MessengerAnswer
+	answer?: MessengerAnswer,
+	send?: MessengerSend
 ): Promise<MessengerPost> {
 	const message = await ask<PersonalMessage>('person.message.send', {
 		conversationID: channelID,
@@ -494,6 +511,7 @@ export async function writePost(
 		attachments,
 		mentions,
 		answer,
+		...send,
 		timeZone: deviceTimeZone() || undefined
 	});
 	return asPost(message);
