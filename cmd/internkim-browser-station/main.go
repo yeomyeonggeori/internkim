@@ -30,20 +30,15 @@ func run(arguments []string) error {
 	if errorValue != nil {
 		return errorValue
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	signalled, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopListening()
 	browsers := browser.NewDeviceBrowsers(settings.browsers)
-	defer browsers.StopAll()
-	go browsers.KeepTidy(ctx)
+	tidying, stopTidying := context.WithCancel(context.Background())
+	defer stopTidying()
+	go browsers.KeepTidy(tidying)
 	stations := browserstation.Pool{Browsers: browsers, Guards: &browserstation.RequestGuards{}, AgentBrowserPath: settings.agentBrowserPath}
-	served := make(chan error, 1)
-	go func() { served <- browserstation.Serve(ctx, os.Stdin, os.Stdout, stations) }()
-	select {
-	case errorValue := <-served:
-		return errorValue
-	case <-ctx.Done():
-		return nil
-	}
+	defer stations.Stop()
+	return browserstation.Serve(signalled, os.Stdin, os.Stdout, stations)
 }
 
 func settingsFrom(arguments []string) (stationSettings, error) {

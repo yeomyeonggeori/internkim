@@ -7,8 +7,9 @@ import { isInsideTauriDesktopShell, shellPlatform } from './shell';
 
 export type DesktopWork = { program?: string; arguments: string[]; text?: string };
 export type DesktopAnswer = { output: string; usage?: string } | { refusal: string };
-export type DesktopControlState = { isAllowed: boolean; accessibility: string | null };
+export type DesktopControlState = { isAllowed: boolean; accessibility: string | null; runs: string[] };
 export type RunDesktopWork = (work: DesktopWork) => Promise<DesktopAnswer>;
+export type AnswerNeededWork = (needs: string, work: unknown) => Promise<unknown>;
 
 export type DesktopControlPlugin = {
 	state(): Promise<DesktopControlState>;
@@ -16,6 +17,7 @@ export type DesktopControlPlugin = {
 	askOnce(language: Locale): Promise<DesktopControlState>;
 	disallow(): Promise<DesktopControlState>;
 	run: RunDesktopWork;
+	answer: AnswerNeededWork;
 	openPermissionGuide(): Promise<DesktopAnswer>;
 	onChanged(listener: (isAllowed: boolean) => void): Promise<() => void>;
 };
@@ -30,17 +32,23 @@ export type WorkSocket = {
 
 export type DesktopOwner = { companyID: string; accessToken: string };
 
+export type DesktopWorkers = Pick<DesktopControlPlugin, 'run' | 'answer'>;
+
 export type DesktopSocketWiring = {
-	plugin: Pick<DesktopControlPlugin, 'state' | 'run' | 'onChanged'>;
+	plugin: DesktopWorkers & Pick<DesktopControlPlugin, 'state' | 'onChanged'>;
 	owner(): Promise<DesktopOwner | null>;
 	gatewayURL(): string;
 	openSocket(url: string, protocols: string[]): WorkSocket;
 	later(callback: () => void, milliseconds: number): void;
 };
 
-type HandedWork = { requestID: string; work: DesktopWork | null };
+type HandedWork = { requestID: string; needs?: string; work: unknown };
+type WorkResult = { status: number; body: unknown };
 
+export const desktopRunsParameter = 'runs';
 const tokenProtocol = 'internkim.bearer.';
+const answeredStatus = 200;
+const mayHaveRunStatus = 502;
 const firstRedialMilliseconds = 1_000;
 const longestRedialMilliseconds = 30_000;
 
@@ -114,6 +122,7 @@ class DesktopSocketHolder {
 	private isStopped = false;
 	private redialsInARow = 0;
 	private stopListening = () => {};
+	private runs: Promise<string[]> = Promise.resolve([]);
 
 	constructor(private readonly wiring: DesktopSocketWiring) {}
 
@@ -125,8 +134,13 @@ class DesktopSocketHolder {
 			},
 			(failure: unknown) => console.warn('the desktop-control switch is not being followed', failure)
 		);
-		this.wiring.plugin.state().then(
-			(state) => this.follow(state.isAllowed),
+		const state = this.wiring.plugin.state();
+		this.runs = state.then(
+			(read) => read.runs,
+			() => []
+		);
+		state.then(
+			(read) => this.follow(read.isAllowed),
 			(failure: unknown) => console.warn('the desktop-control switch could not be read', failure)
 		);
 	}
@@ -157,11 +171,12 @@ class DesktopSocketHolder {
 	private async dial(): Promise<void> {
 		if (!this.isWanted()) return;
 		const owner = await this.wiring.owner();
+		const runs = await this.runs;
 		const address = this.wiring.gatewayURL();
 		if (!owner || !address || !this.isWanted()) return;
-		const socket = this.wiring.openSocket(desktopURL(address, owner.companyID), [tokenProtocol + owner.accessToken]);
+		const socket = this.wiring.openSocket(desktopURL(address, owner.companyID, runs), [tokenProtocol + owner.accessToken]);
 		this.socket = socket;
-		serveDesktopWork(socket, this.wiring.plugin.run);
+		serveDesktopWork(socket, this.wiring.plugin);
 		socket.onOpen(() => {
 			this.redialsInARow = 0;
 		});
@@ -188,32 +203,53 @@ class DesktopSocketHolder {
 	}
 }
 
-function desktopURL(address: string, companyID: string): string {
-	return `${address.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/desktop`;
+function desktopURL(address: string, companyID: string, runs: string[]): string {
+	const url = `${address.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/desktop`;
+	if (runs.length === 0) return url;
+	return `${url}?${desktopRunsParameter}=${runs.map(encodeURIComponent).join(',')}`;
 }
 
-export function serveDesktopWork(socket: WorkSocket, run: RunDesktopWork): void {
+export function serveDesktopWork(socket: WorkSocket, workers: DesktopWorkers): void {
 	socket.onOpen(() => announceRoom(socket, 1));
 	socket.onFrame((data) => {
 		const handed = handedWorkOf(frameOf(data));
-		if (handed) void answerHandedWork(socket, run, handed);
+		if (handed) void answerHandedWork(socket, workers, handed);
 	});
 }
 
-async function answerHandedWork(socket: WorkSocket, run: RunDesktopWork, handed: HandedWork): Promise<void> {
+async function answerHandedWork(socket: WorkSocket, workers: DesktopWorkers, handed: HandedWork): Promise<void> {
 	announceRoom(socket, 0);
-	const body = handed.work ? await answerOf(run, handed.work) : { refusal: 'the work named no arguments' };
-	socket.send(JSON.stringify({ kind: 'result', requestID: handed.requestID, status: 200, body }));
+	const { status, body } = handed.needs
+		? await answerNeededWork(workers.answer, handed.needs, handed.work)
+		: await answerDesktopWork(workers.run, handed.work);
+	socket.send(JSON.stringify({ kind: 'result', requestID: handed.requestID, status, body }));
 	announceRoom(socket, 1);
+}
+
+async function answerNeededWork(answer: AnswerNeededWork, needs: string, work: unknown): Promise<WorkResult> {
+	try {
+		return { status: answeredStatus, body: await answer(needs, work) };
+	} catch (failure) {
+		return { status: mayHaveRunStatus, body: { error: reasonOf(failure) } };
+	}
+}
+
+async function answerDesktopWork(run: RunDesktopWork, handedWork: unknown): Promise<WorkResult> {
+	const work = desktopWorkOf(handedWork);
+	const body = work ? await answerOf(run, work) : { refusal: 'the work named no arguments' };
+	return { status: answeredStatus, body };
 }
 
 async function answerOf(run: RunDesktopWork, work: DesktopWork): Promise<DesktopAnswer> {
 	try {
 		return await run(work);
 	} catch (failure) {
-		const reason = failure instanceof Error ? failure.message : String(failure);
-		return { refusal: `this computer could not run the work: ${reason}` };
+		return { refusal: `this computer could not run the work: ${reasonOf(failure)}` };
 	}
+}
+
+function reasonOf(failure: unknown): string {
+	return failure instanceof Error ? failure.message : String(failure);
 }
 
 function announceRoom(socket: WorkSocket, free: number): void {
@@ -222,7 +258,8 @@ function announceRoom(socket: WorkSocket, free: number): void {
 
 function handedWorkOf(frame: Frame | null): HandedWork | null {
 	if (frame?.kind !== 'work' || typeof frame.requestID !== 'string' || frame.requestID === '') return null;
-	return { requestID: frame.requestID, work: desktopWorkOf(frame.work) };
+	const { requestID, needs, work } = frame;
+	return typeof needs === 'string' && needs !== '' ? { requestID, needs, work } : { requestID, work };
 }
 
 function desktopWorkOf(value: unknown): DesktopWork | null {

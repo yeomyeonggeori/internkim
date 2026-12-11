@@ -21,7 +21,7 @@
 	const fieldID = $props.id();
 
 	let shell = $state<DesktopControlPlugin | null>(null);
-	let control = $state<DesktopControlState>({ isAllowed: false, accessibility: null });
+	let control = $state<DesktopControlState>({ isAllowed: false, accessibility: null, runs: [] });
 	let isSwitching = $state(false);
 	let platform = $state('web');
 

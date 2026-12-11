@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -53,6 +54,7 @@ func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.
 	if !devtoolsAnswers(port) {
 		t.Fatalf("no browser answers on port %d while the station runs", port)
 	}
+	sessionProcess := agentBrowserSessionProcess(t, home)
 	station.input.Close()
 	select {
 	case errorValue := <-station.exited:
@@ -66,6 +68,28 @@ func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.
 	if devtoolsAnswers(port) {
 		t.Fatalf("the browser on port %d outlived the station", port)
 	}
+	if sessionProcess.Signal(syscall.Signal(0)) == nil {
+		t.Fatalf("agent-browser's session %d outlived the station", sessionProcess.Pid)
+	}
+}
+
+func agentBrowserSessionProcess(t *testing.T, home string) *os.Process {
+	t.Helper()
+	written, errorValue := os.ReadFile(filepath.Join(home, ".agent-browser", stationSession()+".pid"))
+	if errorValue != nil {
+		t.Fatalf("agent-browser keeps no session for the requester: %v", errorValue)
+	}
+	pid, errorValue := strconv.Atoi(strings.TrimSpace(string(written)))
+	if errorValue != nil {
+		t.Fatalf("agent-browser's session pid reads %q", written)
+	}
+	process, _ := os.FindProcess(pid)
+	return process
+}
+
+func stationSession() string {
+	digest := sha256.Sum256([]byte(stationRequester))
+	return "internkim-device-" + hex.EncodeToString(digest[:8])
 }
 
 func startStation(t *testing.T, home string, arguments ...string) *runningStation {
@@ -145,8 +169,7 @@ func freeLocalPort(t *testing.T) int {
 }
 
 func closeAgentBrowserSession(home string, agentBrowserPath string) {
-	digest := sha256.Sum256([]byte(stationRequester))
-	command := exec.Command(agentBrowserPath, "--session", "internkim-device-"+hex.EncodeToString(digest[:8]), "close")
+	command := exec.Command(agentBrowserPath, "--session", stationSession(), "close")
 	command.Env = append(os.Environ(), "HOME="+home)
 	_ = command.Run()
 }

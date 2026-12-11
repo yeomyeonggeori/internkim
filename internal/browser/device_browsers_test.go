@@ -12,9 +12,10 @@ import (
 )
 
 type fakeDeviceBrowser struct {
-	launch   DeviceBrowserLaunch
-	exited   chan struct{}
-	stopOnce sync.Once
+	launch    DeviceBrowserLaunch
+	exited    chan struct{}
+	stopOnce  sync.Once
+	stopTakes time.Duration
 }
 
 func (browser *fakeDeviceBrowser) Exited() <-chan struct{} {
@@ -22,7 +23,10 @@ func (browser *fakeDeviceBrowser) Exited() <-chan struct{} {
 }
 
 func (browser *fakeDeviceBrowser) Stop() {
-	browser.stopOnce.Do(func() { close(browser.exited) })
+	browser.stopOnce.Do(func() {
+		time.Sleep(browser.stopTakes)
+		close(browser.exited)
+	})
 }
 
 func (browser *fakeDeviceBrowser) isStopped() bool {
@@ -35,15 +39,16 @@ func (browser *fakeDeviceBrowser) isStopped() bool {
 }
 
 type fakeDeviceBrowserHost struct {
-	mutex    sync.Mutex
-	now      time.Time
-	launched []*fakeDeviceBrowser
+	mutex     sync.Mutex
+	now       time.Time
+	launched  []*fakeDeviceBrowser
+	stopTakes time.Duration
 }
 
 func (host *fakeDeviceBrowserHost) launch(_ context.Context, launch DeviceBrowserLaunch) (RunningDeviceBrowser, error) {
 	host.mutex.Lock()
 	defer host.mutex.Unlock()
-	browser := &fakeDeviceBrowser{launch: launch, exited: make(chan struct{})}
+	browser := &fakeDeviceBrowser{launch: launch, exited: make(chan struct{}), stopTakes: host.stopTakes}
 	host.launched = append(host.launched, browser)
 	return browser, nil
 }
@@ -307,5 +312,25 @@ func waitUntil(t *testing.T, condition func() bool) {
 			t.Fatal("condition never held")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestStoppingEveryBrowserStopsThemTogether(t *testing.T) {
+	browsers, host := newFakeDeviceBrowsers(3)
+	host.stopTakes = 400 * time.Millisecond
+	for _, requester := range []string{"sample@example.com", "example@example.com", "another@example.com"} {
+		browserFor(t, browsers, requester)
+	}
+
+	started := time.Now()
+	browsers.StopAll()
+
+	if took := time.Since(started); took >= 2*host.stopTakes {
+		t.Fatalf("stopping three browsers took %v, as long as stopping them one after another", took)
+	}
+	for _, launched := range host.launched {
+		if !launched.isStopped() {
+			t.Fatal("a browser was left running")
+		}
 	}
 }

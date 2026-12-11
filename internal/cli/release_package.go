@@ -72,16 +72,18 @@ func linuxPackageFormats() []linuxPackageFormat {
 }
 
 // releaseFormats is what one build writes into the release directory: the
-// Linux packages asked for and, unless left out, the Homebrew bottle.
+// Linux packages asked for and, unless left out, the Homebrew bottle and the
+// browser station the desktop app bundles.
 type releaseFormats struct {
-	Linux    []linuxPackageFormat
-	Homebrew bool
+	Linux          []linuxPackageFormat
+	Homebrew       bool
+	BrowserStation bool
 }
 
 const homebrewFormatName = "homebrew"
 
 func everyReleaseFormat() releaseFormats {
-	return releaseFormats{Linux: linuxPackageFormats(), Homebrew: true}
+	return releaseFormats{Linux: linuxPackageFormats(), Homebrew: true, BrowserStation: true}
 }
 
 func releaseFormatsNamed(requested string) (releaseFormats, error) {
@@ -95,9 +97,13 @@ func releaseFormatsNamed(requested string) (releaseFormats, error) {
 			chosen.Homebrew = true
 			continue
 		}
+		if name == browserStationFormatName {
+			chosen.BrowserStation = true
+			continue
+		}
 		format, isKnown := linuxPackageFormatNamed(name)
 		if !isKnown {
-			return releaseFormats{}, fmt.Errorf("no package is built as %q; the formats are deb, rpm, archlinux and %s", name, homebrewFormatName)
+			return releaseFormats{}, fmt.Errorf("no package is built as %q; the formats are deb, rpm, archlinux, %s and %s", name, homebrewFormatName, browserStationFormatName)
 		}
 		chosen.Linux = append(chosen.Linux, format)
 	}
@@ -329,6 +335,11 @@ func buildHostReleaseFiles(repositoryRootPath string, targets []packageTarget, v
 	if errorValue := buildLinuxReleasePackages(repositoryRootPath, targets, version, outputDirectory, formats.Linux, output); errorValue != nil {
 		return errorValue
 	}
+	if formats.BrowserStation {
+		if errorValue := buildBrowserStations(repositoryRootPath, outputDirectory, output); errorValue != nil {
+			return errorValue
+		}
+	}
 	return writeReleaseChecksums(outputDirectory, version)
 }
 
@@ -401,7 +412,8 @@ func homebrewBottlesIn(directory string, version string) ([]string, error) {
 }
 
 func releaseAssetNamesWithoutBottle() []string {
-	return append(linuxPackageAssetNames(), blueclaw.HomebrewSourceTarballName(), blueclaw.HomebrewFormulaAssetName())
+	names := append(linuxPackageAssetNames(), blueclaw.HomebrewSourceTarballName(), blueclaw.HomebrewFormulaAssetName())
+	return append(names, browserStationAssetNames()...)
 }
 
 func linuxPackageAssetNames() []string {
