@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/linesocket/linesockettest"
 	"github.com/yeomyeonggeori/internkim/internal/offsite"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
@@ -271,14 +272,10 @@ func theFileJournalServedFor(t *testing.T, place offsite.ThisBox) string {
 		<-stopped
 		os.RemoveAll(socketDirectory)
 	})
-	for range 200 {
-		if _, errorValue := os.Stat(socketPath); errorValue == nil {
-			return socketPath
-		}
-		time.Sleep(10 * time.Millisecond)
+	if errorValue := linesockettest.Listening(socketPath); errorValue != nil {
+		t.Fatalf("the file journal never listened on its socket: %v", errorValue)
 	}
-	t.Fatalf("the file journal never opened its socket at %s", socketPath)
-	return ""
+	return socketPath
 }
 
 func askedOverTheSocket(t *testing.T, socketPath string) string {

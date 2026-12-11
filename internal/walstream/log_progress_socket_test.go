@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/linesocket/linesockettest"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
@@ -109,13 +110,9 @@ func serveTheProgress(t *testing.T, progress *box.LogProgress, layout blueclaw.C
 		stop()
 		<-stopped
 	})
-	for range 200 {
-		if _, errorValue := os.Stat(layout.WALProgressSocketPath()); errorValue == nil {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
+	if errorValue := linesockettest.Listening(layout.WALProgressSocketPath()); errorValue != nil {
+		t.Fatalf("the follower never listened on its socket: %v", errorValue)
 	}
-	t.Fatalf("the follower never opened its socket at %s", layout.WALProgressSocketPath())
 }
 
 func askWithin(layout blueclaw.CompanyHostLayout) error {
