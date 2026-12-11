@@ -24,6 +24,7 @@
 	import TaskContentSkeleton from './task-content-skeleton.svelte';
 	import { taskBoardWeekPosition } from './task-board-week-position';
 	import * as Tabs from '$lib/components/ui/tabs';
+	import ViewTabs, { type ViewTab } from '$lib/components/view-tabs.svelte';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { createTasksController } from './tasks-controller.svelte';
@@ -73,6 +74,14 @@
 	const isPhoneViewport = new IsMobile();
 	const roadmapNarrowContainerWidth = 820;
 	let taskContainerWidth = $state(0);
+	const taskHeaderNarrowContainerWidth = 720;
+	const isTaskHeaderNarrow = $derived(taskContainerWidth > 0 ? taskContainerWidth < taskHeaderNarrowContainerWidth : isPhoneViewport.current);
+	const taskViewTabs: ViewTab[] = $derived([
+		{ value: 'board', label: text.task.viewTabs.board, icon: BoardIcon },
+		{ value: 'list', label: text.task.viewTabs.list, icon: TableIcon, disabled: !summary },
+		{ value: 'roadmap', label: text.task.viewTabs.roadmap, icon: RoadmapIcon, disabled: !summary },
+		{ value: 'report', label: text.task.viewTabs.report, icon: ReportIcon, disabled: !summary }
+	]);
 	let roadmapDayCount = $derived(
 		taskRoadmapDayCount(taskContainerWidth > 0 ? taskContainerWidth < roadmapNarrowContainerWidth : isPhoneViewport.current)
 	);
@@ -117,12 +126,13 @@
 	<Tabs.Root value={taskViewTab} onValueChange={(tab) => { if (isTaskViewTab(tab)) selectTab(tab); }} class="flex flex-col gap-4" data-task-results>
 		<div class="flex flex-col gap-3 @max-[719px]/task:gap-2.5">
 			<div class="flex flex-wrap items-center gap-2 @max-[719px]/task:gap-y-2.5">
-				<Tabs.List class="@max-[719px]/task:order-2 @max-[719px]/task:grid @max-[719px]/task:w-full @max-[719px]/task:grid-cols-4 @max-[379px]/task:[&_svg]:hidden">
-					<Tabs.Trigger value="board"><BoardIcon />{text.task.viewTabs.board}</Tabs.Trigger>
-					<Tabs.Trigger value="list" disabled={!summary}><TableIcon />{text.task.viewTabs.list}</Tabs.Trigger>
-					<Tabs.Trigger value="roadmap" disabled={!summary}><RoadmapIcon />{text.task.viewTabs.roadmap}</Tabs.Trigger>
-					<Tabs.Trigger value="report" disabled={!summary}><ReportIcon />{text.task.viewTabs.report}</Tabs.Trigger>
-				</Tabs.List>
+				<ViewTabs
+					tabs={taskViewTabs}
+					value={taskViewTab}
+					isFilled={isTaskHeaderNarrow}
+					select={(tab) => { if (isTaskViewTab(tab)) selectTab(tab); }}
+					class="@max-[719px]/task:order-2"
+				/>
 				<div class="ml-auto flex items-center gap-2 @max-[719px]/task:order-1 @max-[719px]/task:ml-0 @max-[719px]/task:w-full @max-[719px]/task:gap-1.5">
 					{#if taskViewTab === 'roadmap'}
 						<TaskRoadmapWeekSelector

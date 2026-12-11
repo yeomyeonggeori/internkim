@@ -19,9 +19,9 @@ for (const width of everyLayoutBand) {
 }
 test('mobile navigation keeps own leave reachable and groups administrator views',async({page})=>{
  await page.setViewportSize({width:390,height:844});await signInToAttendance(page);
- await page.getByRole('button',{name:'내 휴가',exact:true}).click();await expect(page.getByTestId('leave-history-view')).toBeVisible();
- await page.getByRole('button',{name:'관리',exact:true}).click();await page.getByRole('menuitem',{name:/휴가 승인/}).click();await expect(page.getByTestId('leave-approval-view')).toBeVisible();
- await page.getByRole('button',{name:'관리',exact:true}).click();await page.getByRole('menuitem',{name:/휴가 관리/}).click();await expect(page.getByTestId('leave-management-view')).toBeVisible();
+ await page.getByRole('tab',{name:'내 휴가',exact:true}).click();await expect(page.getByTestId('leave-history-view')).toBeVisible();
+ await page.getByRole('button',{name:/^관리/}).click();await page.getByRole('menuitem',{name:/휴가 승인/}).click();await expect(page.getByTestId('leave-approval-view')).toBeVisible();
+ await page.getByRole('button',{name:/^휴가 승인/}).click();await page.getByRole('menuitem',{name:/휴가 관리/}).click();await expect(page.getByTestId('leave-management-view')).toBeVisible();
 });
 test('a person month remains scoped and reachable on mobile',async({page})=>{
  await page.setViewportSize({width:390,height:844});await signInToAttendance(page);await openMonthlyAttendance(page);
@@ -32,7 +32,7 @@ test('a person month remains scoped and reachable on mobile',async({page})=>{
 });
 test('desktop places the own action in content and keeps it once after resizing',async({page})=>{
  await page.setViewportSize({width:1280,height:900});await signInToAttendance(page);
- await expect(page.getByTestId('attendance-sidebar-scroll').getByTestId('attendance-own-strip')).toHaveCount(0);
+ await expect(page.getByRole('tab',{name:'근무 현황',exact:true})).toBeVisible();await expect(page.getByTestId('attendance-own-strip')).toHaveCount(1);
  await page.setViewportSize({width:390,height:844});await expect(page.getByTestId('attendance-own-strip')).toHaveCount(1);await expect(page.getByTestId('attendance-team-dashboard')).toBeVisible();
  await page.setViewportSize({width:1280,height:900});await expect(page.getByTestId('attendance-own-strip')).toHaveCount(1);
 });

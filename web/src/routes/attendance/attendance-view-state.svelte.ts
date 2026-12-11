@@ -8,6 +8,12 @@ export type AttendanceWorkspaceView =
 	| 'leaveManagement'
 	| 'handWritten';
 
+const attendanceWorkspaceViews: readonly AttendanceWorkspaceView[] = ['tools', 'status', 'leaveHistory', 'approvals', 'leaveManagement', 'handWritten'];
+
+export function isAttendanceWorkspaceView(value: string): value is AttendanceWorkspaceView {
+	return attendanceWorkspaceViews.some((view) => view === value);
+}
+
 export class AttendanceViewState {
 	selected = $state<AttendanceWorkspaceView>('status');
 

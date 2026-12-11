@@ -12,7 +12,7 @@
 	const approval = getLeaveApprovalState();
 </script>
 
-<section class="mx-auto min-h-0 w-full max-w-6xl space-y-5" data-testid="leave-approval-view">
+<section class="min-h-0 w-full max-w-6xl space-y-5" data-testid="leave-approval-view">
 	<header class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">{text.approval.title}</h1>
