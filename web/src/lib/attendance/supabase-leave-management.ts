@@ -14,7 +14,8 @@ import { EmployeeLeaveAPIError } from '../../routes/attendance/leave/employee-le
 import {
 	companyDateOfTimestamp,
 	companyDateTimeISO,
-	leaveDisplayRange
+	leaveDisplayRange,
+	partDayConsumed
 } from './supabase-leave-range';
 import { annualLeaveTypeID } from './leave-policy-defaults';
 import { leaveDaysInYear, leaveYearOf } from './leave-year-share';
@@ -24,7 +25,6 @@ import {
 	employeeLeaveRequestOfRow,
 	leaveInFull,
 	leaveSpanAsked,
-	supabaseLeavePreview,
 	type LeaveRow
 } from './supabase-leave';
 import {
@@ -108,7 +108,6 @@ export async function createSupabaseManagedPastLeave(input: LeaveManagementPastL
 		partialPeriod: input.partialPeriod || undefined,
 		startTime: input.startTime || undefined
 	};
-	const preview = await supabaseLeavePreview(request);
 	const span = leaveSpanAsked(request, member.timezone || company.timezone);
 
 	const filed = await askTheRecord<RecordLeave>('leave_request', {
@@ -116,7 +115,7 @@ export async function createSupabaseManagedPastLeave(input: LeaveManagementPastL
 		kind: input.leaveTypeID,
 		startsAt: span.startsAt,
 		endsAt: span.endsAt,
-		days: preview.totalDeductionMilliDays / 1000,
+		...partDayConsumed(request),
 		note: input.reason
 	});
 	await askTheRecord('leave_decide', { leaveHint: filed.leaveID, decision: 'approved' });
@@ -130,17 +129,10 @@ export async function correctSupabaseManagedLeaveDays(
 	requestID: string,
 	input: LeaveManagementDaysCorrection
 ): Promise<void> {
-	const preview = await supabaseLeavePreview({
-		leaveTypeID: '',
-		unit: 'fullDay',
-		startDate: input.startDate,
-		endDate: input.endDate
-	});
 	await askTheRecord('leave_update', {
 		leaveHint: requestID,
 		startsAt: input.startDate,
 		endsAt: input.endDate,
-		days: preview.totalDeductionMilliDays / 1000,
 		reason: input.reason.trim()
 	});
 }

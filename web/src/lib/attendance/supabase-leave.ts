@@ -1,5 +1,4 @@
 import { invokeTool, ToolRefused } from '$lib/public-api-call';
-import { shiftDay } from '$lib/time';
 import {
 	companyDirectory,
 	companySettings,
@@ -28,12 +27,14 @@ import type {
 import {
 	leaveDisplayRange,
 	leavePreviewPeriod,
-	leaveTimestampRange
+	leaveTimestampRange,
+	partDayConsumed
 } from './supabase-leave-range';
 import { EmployeeLeaveAPIError } from '../../routes/attendance/leave/employee-leave-api-error';
 import { leaveReplacedByPending } from './leave-replaced-by-pending';
 import { ownLeaveRequests } from './own-leave-changes';
 import { summarizeSupabaseLeave } from './supabase-leave-summary';
+import { workingDaysOfLeaveAsked } from './leave-preview-working-days';
 import {
 	supabaseLeaveTypeDirectory,
 	withAnnualBalance,
@@ -135,14 +136,14 @@ export async function supabaseLeavePreview(request: EmployeeLeavePreviewRequest)
 	const startDate = request.startDate;
 	const endDate = request.endDate || startDate;
 	const period = leavePreviewPeriod(request);
-	const occurrences = [];
-	for (let date = startDate; date <= endDate; date = shiftDay(date, 1)) {
-		occurrences.push({ date, ...period });
-	}
+	const { workingDates, excludedDates } =
+		request.unit === 'fullDay'
+			? await workingDaysOfLeaveAsked(startDate, endDate)
+			: { workingDates: [startDate], excludedDates: [] };
 	return {
-		occurrences,
-		excludedDates: [],
-		totalDeductionMilliDays: occurrences.length * period.deductionMilliDays
+		occurrences: workingDates.map((date) => ({ date, ...period })),
+		excludedDates,
+		totalDeductionMilliDays: workingDates.length * period.deductionMilliDays
 	};
 }
 
@@ -160,13 +161,12 @@ export function leaveSpanAsked(
 }
 
 export async function createSupabaseLeaveRequest(request: EmployeeLeaveSubmission): Promise<void> {
-	const preview = await supabaseLeavePreview(request);
 	const span = leaveSpanAsked(request, await companyTimeZone());
 	await askTheRecord('leave_request', {
 		kind: request.leaveTypeID,
 		startsAt: span.startsAt,
 		endsAt: span.endsAt,
-		days: preview.totalDeductionMilliDays / 1000,
+		...partDayConsumed(request),
 		note: request.reason,
 		...(request.originalRequestID ? { originalLeaveHint: request.originalRequestID } : {})
 	});

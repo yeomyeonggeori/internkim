@@ -45,7 +45,6 @@ describe('a leave the browser files', () => {
 					kind: 'annual',
 					startsAt: '2026-08-03',
 					endsAt: '2026-08-05',
-					days: 3,
 					note: '개인 일정'
 				}
 			}

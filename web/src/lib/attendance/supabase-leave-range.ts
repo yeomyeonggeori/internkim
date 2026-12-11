@@ -63,6 +63,11 @@ export function leavePreviewPeriod(request: EmployeeLeavePreviewRequest): LeaveP
 	};
 }
 
+export function partDayConsumed(request: EmployeeLeavePreviewRequest): { days?: number } {
+	if (request.unit === 'fullDay') return {};
+	return { days: leavePreviewPeriod(request).deductionMilliDays / 1000 };
+}
+
 export function leaveTimestampRange(
 	request: EmployeeLeavePreviewRequest,
 	timeZone: string

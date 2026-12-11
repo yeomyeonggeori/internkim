@@ -3,6 +3,7 @@ import { addMember, asMember, controlPlane, provisionCompany, sessionForMember }
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 import { heldToTheContract } from './tool-answers';
 import { leavesTaskLabelsUndecided } from '../../src/lib/server/public-api/record/task-labels';
+import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '../../src/lib/attendance/work-policy-defaults';
 
 mock.module('$env/dynamic/private', () => ({
 	env: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_JWT_SIGNING_KEY: signingKey }
@@ -476,7 +477,7 @@ describe('a leave asked under autonomous work', () => {
 		const rules = company!.rules;
 		await client
 			.from('company')
-			.update({ rules: { ...rules, attendanceWorkPolicy: { revisions: [{ workMode: 'autonomous' }] } } })
+			.update({ rules: { ...rules, attendanceWorkPolicy: { revisions: [{ ...defaultWorkPolicy(), workMode: 'autonomous', dailyTargetMinutes: 0, weeklyTargetMinutes: 0, coreTimeEnabled: false, coreStartTime: '', coreEndTime: '', effectiveDate: initialWorkPolicyEffectiveDate }] } } })
 			.eq('id', companyID);
 
 		try {
@@ -580,7 +581,7 @@ describe('an approved leave that has not started', () => {
 
 describe('leave_list read a page at a time', () => {
 	test('walks every row newest first, once, and says when no page is left', async () => {
-		const days = ['2027-02-02', '2027-02-09', '2027-02-16'];
+		const days = ['2027-02-02', '2027-02-16', '2027-02-23'];
 		for (const day of days) {
 			resultOf(await asSample('leave_request', { kind: '연차', startsAt: day, endsAt: day, days: 1 }));
 		}
@@ -599,5 +600,50 @@ describe('leave_list read a page at a time', () => {
 	test('refuses a cursor no result gave', async () => {
 		const refused = await asSample('leave_list', { cursor: 'not-a-cursor' });
 		expect(refused.status).toBe(400);
+	});
+});
+
+describe('a whole-day leave', () => {
+	test('consumes the working days it covers, not the span: Friday to Monday is two', async () => {
+		const filed = resultOf(
+			await asSample('leave_request', { kind: '연차', startsAt: '2026-11-13', endsAt: '2026-11-16' })
+		);
+		expect(filed.days).toBe(2);
+		expect(filed.startDate).toBe('2026-11-13');
+		expect(filed.endDate).toBe('2026-11-16');
+	});
+
+	test('is counted by the record whatever number a caller still sends', async () => {
+		const filed = resultOf(
+			await asSample('leave_request', { kind: '연차', startsAt: '2026-11-20', endsAt: '2026-11-23', days: 4 })
+		);
+		expect(filed.days).toBe(2);
+	});
+
+	test('leaves out a company holiday', async () => {
+		resultOf(await asAdmin('company_holiday_add', { date: '2026-12-01', name: '창립기념일' }));
+		try {
+			const filed = resultOf(
+				await asSample('leave_request', { kind: '연차', startsAt: '2026-11-30', endsAt: '2026-12-02' })
+			);
+			expect(filed.days).toBe(2);
+		} finally {
+			resultOf(await asAdmin('company_holiday_delete', { holidayHint: '2026-12-01' }));
+		}
+	});
+
+	test('covering only a weekend is refused', async () => {
+		const refused = await asSample('leave_request', { kind: '연차', startsAt: '2026-12-05', endsAt: '2026-12-06' });
+		expect(refused.status).toBe(400);
+	});
+
+	test('moved to other days is counted again', async () => {
+		const filed = resultOf(
+			await asSample('leave_request', { kind: '연차', startsAt: '2026-12-07', endsAt: '2026-12-07' })
+		);
+		const moved = resultOf(
+			await asSample('leave_update', { leaveHint: filed.leaveID, startsAt: '2026-12-10', endsAt: '2026-12-14' })
+		);
+		expect(moved.days).toBe(3);
 	});
 });

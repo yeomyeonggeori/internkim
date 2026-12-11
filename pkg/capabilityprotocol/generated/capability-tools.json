@@ -9239,7 +9239,7 @@
         "additionalProperties": false,
         "properties": {
           "days": {
-            "description": "How many days of entitlement this consumes, which is not the same as the span it covers: a Friday-to-Monday leave spans four days and consumes two, and a half day is one day costing 0.5.",
+            "description": "Only for part of one day: 0.5 for a half day, 0.25 for a quarter, with startsAt and endsAt as the clock times it covers. Omit for whole days: the record counts the working days between them, leaving out the company's days off and holidays.",
             "type": "number"
           },
           "endWeekday": {
@@ -9300,7 +9300,7 @@
         "additionalProperties": false,
         "properties": {
           "days": {
-            "description": "How many days of entitlement this consumes, which is not the same as the span it covers: a Friday-to-Monday leave spans four days and consumes two, and a half day is one day costing 0.5.",
+            "description": "Only for part of one day: 0.5 for a half day, 0.25 for a quarter, with startsAt and endsAt as the clock times it covers. Omit for whole days: the record counts the working days between them, leaving out the company's days off and holidays.",
             "type": "number"
           },
           "endWeekday": {
@@ -9357,8 +9357,7 @@
         "required": [
           "kind",
           "startsAt",
-          "endsAt",
-          "days"
+          "endsAt"
         ],
         "type": "object"
       },
@@ -9601,7 +9600,7 @@
       },
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
-      "version": "3",
+      "version": "4",
       "worksOffline": false
     },
     {
@@ -9627,7 +9626,7 @@
         "additionalProperties": false,
         "properties": {
           "days": {
-            "description": "How many days of entitlement this consumes. Omit to keep the number it consumes.",
+            "description": "Only for part of one day: 0.5 for a half day, 0.25 for a quarter. Omit for whole days: when the days change, the record counts the working days they cover.",
             "type": "number"
           },
           "endWeekday": {
@@ -9690,7 +9689,7 @@
         "additionalProperties": false,
         "properties": {
           "days": {
-            "description": "How many days of entitlement this consumes. Omit to keep the number it consumes.",
+            "description": "Only for part of one day: 0.5 for a half day, 0.25 for a quarter. Omit for whole days: when the days change, the record counts the working days they cover.",
             "type": "number"
           },
           "endWeekday": {
@@ -9990,7 +9989,7 @@
       },
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
-      "version": "3",
+      "version": "4",
       "worksOffline": false
     },
     {

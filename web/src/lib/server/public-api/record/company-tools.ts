@@ -78,7 +78,7 @@ async function freshCompanyRow(caller: SupabaseClient): Promise<RecordCompany> {
 	return data;
 }
 
-async function companyRowOf(context: RecordContext): Promise<RecordCompany> {
+export async function companyRowOf(context: RecordContext): Promise<RecordCompany> {
 	return context.company ?? freshCompanyRow(context.caller);
 }
 
@@ -246,7 +246,7 @@ function representativeOf(context: RecordContext, representativeID: string | nul
 	return context.people.find((person) => person.personID === representativeID);
 }
 
-function holidaysHeld(rules: Record<string, unknown> | null): StoredHoliday[] {
+export function holidaysHeld(rules: Record<string, unknown> | null): StoredHoliday[] {
 	const held = rules?.companyHolidays;
 	if (!Array.isArray(held)) return [];
 	return held.filter((holiday): holiday is StoredHoliday => isStoredHoliday(holiday));
@@ -411,7 +411,7 @@ type WorkPolicyRow = {
 	work_policy: unknown;
 };
 
-async function workPolicyRows(context: RecordContext): Promise<WorkPolicyRow[]> {
+export async function workPolicyRows(context: RecordContext): Promise<WorkPolicyRow[]> {
 	const { data, error } = await context.caller.rpc('attendance_work_policies');
 	if (error) throw refusalOfPostgresError(error);
 	if (!Array.isArray(data)) throw new Error('attendance work policies must be an array');
