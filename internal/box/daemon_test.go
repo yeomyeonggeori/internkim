@@ -802,3 +802,47 @@ func TestASessionSaysWhetherTheBoxHoldsTheCompanyByEitherWebsKey(t *testing.T) {
 		}
 	}
 }
+
+type heldInstalls struct {
+	entered chan companyhost.Request
+	release chan struct{}
+}
+
+func (held heldInstalls) install(request companyhost.Request) error {
+	held.entered <- request
+	<-held.release
+	return nil
+}
+
+func TestTheBoxServiceInstallsNothingWhileAConnectionFileInstalls(t *testing.T) {
+	plane := &fakePlane{isClaimed: true, accessToken: "file.session.token"}
+	held := heldInstalls{entered: make(chan companyhost.Request, 2), release: make(chan struct{})}
+	commandLine, _ := daemonFor(t, plane, &installs{})
+	commandLine.Install = held.install
+	service := commandLine
+	service.Sleep = func(context.Context, time.Duration) error { return context.Canceled }
+
+	commandLineEnded := make(chan error, 1)
+	go func() {
+		_, errorValue := commandLine.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
+		commandLineEnded <- errorValue
+	}()
+	<-held.entered
+	serviceEnded := make(chan error, 1)
+	go func() { serviceEnded <- service.Run(context.Background()) }()
+
+	select {
+	case <-held.entered:
+		t.Fatal("the box service began a second install of the company while the connection file's was still running")
+	case <-time.After(500 * time.Millisecond):
+	}
+	close(held.release)
+	for _, ended := range []chan error{commandLineEnded, serviceEnded} {
+		if errorValue := <-ended; errorValue != nil {
+			t.Fatal(errorValue)
+		}
+	}
+	if len(held.entered) != 0 {
+		t.Fatal("the box service installed the company again once the connection file had installed it")
+	}
+}
