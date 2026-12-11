@@ -1,16 +1,16 @@
 import { taskSizes } from '$lib/task/task-sizes';
 import type { TaskDefinitions } from '../../routes/task/task-types';
 
-export type NamedColour = { name: string; color?: string };
+export type RegisteredLabel = { name: string; color?: string; description?: string };
 
 export type TaskVocabulary = {
-	businesses?: NamedColour[];
-	types?: NamedColour[];
+	businesses?: RegisteredLabel[];
+	types?: RegisteredLabel[];
 	etcBusinessColor?: string;
 	etcTypeColor?: string;
 };
 
-export function colourOf(entry: NamedColour): string {
+export function colourOf(entry: RegisteredLabel): string {
 	if (entry.color) return entry.color;
 	let hash = 0;
 	for (const character of entry.name) hash = (hash * 31 + character.codePointAt(0)!) % 360;
@@ -23,30 +23,43 @@ export function taskDefinitionsOf(vocabulary: TaskVocabulary): TaskDefinitions {
 	return {
 		categories: businesses.map((business) => business.name),
 		categoryColors: coloursOf(businesses),
+		categoryDescriptions: descriptionsOf(businesses),
 		types: types.map((type) => type.name),
 		typeColors: coloursOf(types),
+		typeDescriptions: descriptionsOf(types),
 		etcBusinessColor: vocabulary.etcBusinessColor,
 		etcTypeColor: vocabulary.etcTypeColor,
 		sizes: taskSizes()
 	};
 }
 
-function coloursOf(entries: NamedColour[]): Record<string, string> {
+function coloursOf(entries: RegisteredLabel[]): Record<string, string> {
 	return Object.fromEntries(entries.flatMap((entry) => (entry.color ? [[entry.name, entry.color]] : [])));
+}
+
+function descriptionsOf(entries: RegisteredLabel[]): Record<string, string> {
+	return Object.fromEntries(entries.flatMap((entry) => (entry.description ? [[entry.name, entry.description]] : [])));
 }
 
 export function taskVocabularyOfDefinitions(definitions: Omit<TaskDefinitions, 'sizes'>): TaskVocabulary {
 	return {
-		businesses: definitions.categories.map((name) => namedColourFor(name, definitions.categoryColors)),
-		types: definitions.types.map((name) => namedColourFor(name, definitions.typeColors)),
+		businesses: definitions.categories.map((name) =>
+			registeredLabelFor(name, definitions.categoryColors, definitions.categoryDescriptions)
+		),
+		types: definitions.types.map((name) => registeredLabelFor(name, definitions.typeColors, definitions.typeDescriptions)),
 		...(definitions.etcBusinessColor ? { etcBusinessColor: definitions.etcBusinessColor } : {}),
 		...(definitions.etcTypeColor ? { etcTypeColor: definitions.etcTypeColor } : {})
 	};
 }
 
-function namedColourFor(name: string, colors: Record<string, string> | undefined): NamedColour {
+function registeredLabelFor(
+	name: string,
+	colors: Record<string, string> | undefined,
+	descriptions: Record<string, string> | undefined
+): RegisteredLabel {
 	const color = colors?.[name];
-	return color ? { name, color } : { name };
+	const description = descriptions?.[name]?.trim();
+	return { name, ...(color ? { color } : {}), ...(description ? { description } : {}) };
 }
 
 export type LabelRenames = { businesses: Record<string, string>; types: Record<string, string> };
@@ -73,8 +86,8 @@ export function vocabularyOf(value: unknown): TaskVocabulary {
 	if (typeof value !== 'object' || value === null) return {};
 	const record = value as Record<string, unknown>;
 	return {
-		businesses: namedColoursOf(record.businesses),
-		types: namedColoursOf(record.types),
+		businesses: registeredLabelsOf(record.businesses),
+		types: registeredLabelsOf(record.types),
 		etcBusinessColor: colourValueOf(record.etcBusinessColor),
 		etcTypeColor: colourValueOf(record.etcTypeColor)
 	};
@@ -84,9 +97,9 @@ function colourValueOf(value: unknown): string | undefined {
 	return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-function namedColoursOf(value: unknown): NamedColour[] {
+function registeredLabelsOf(value: unknown): RegisteredLabel[] {
 	if (!Array.isArray(value)) return [];
-	return value.filter((entry): entry is NamedColour => {
-		return typeof entry === 'object' && entry !== null && typeof (entry as NamedColour).name === 'string';
+	return value.filter((entry): entry is RegisteredLabel => {
+		return typeof entry === 'object' && entry !== null && typeof (entry as RegisteredLabel).name === 'string';
 	});
 }

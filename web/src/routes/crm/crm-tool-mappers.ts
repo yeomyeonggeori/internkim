@@ -8,7 +8,7 @@ import type {
 	CRMOpportunityResponse,
 	CRMOrganizationResponse
 } from './crm-api-types';
-import type { NamedColour } from '$lib/task/task-vocabulary';
+import type { RegisteredLabel } from '$lib/task/task-vocabulary';
 import type { Money } from '$lib/money';
 import type {
 	CRMActivityKind,
@@ -181,7 +181,7 @@ export type CRMOpportunityListToolResult = { count: number; opportunities: CRMOp
 export type CRMActivityListToolResult = {
 	count: number;
 	activities: CRMActivityToolResult[];
-	registeredLabels: { businesses: NamedColour[]; types: NamedColour[]; sizes: string[]; statuses: string[] };
+	registeredLabels: { businesses: RegisteredLabel[]; types: RegisteredLabel[]; sizes: string[]; statuses: string[] };
 };
 export type CRMVocabularyToolResult = {
 	organizationTypes: { id: string; name: string; color?: string }[];

@@ -83,8 +83,10 @@ export type TaskSizeDefinition = {
 export type TaskDefinitions = {
 	categories: string[];
 	categoryColors?: Record<string, string>;
+	categoryDescriptions?: Record<string, string>;
 	types: string[];
 	typeColors?: Record<string, string>;
+	typeDescriptions?: Record<string, string>;
 	etcBusinessColor?: string;
 	etcTypeColor?: string;
 	sizes: TaskSizeDefinition[];

@@ -20,10 +20,19 @@ import { dayOfInstant, dayShifted, endWritten, instantOfDay, isTheSameMoment, st
 import { labelOf } from './labels';
 import { displayNameOf, mentionOf, personOfHint, type RecordPerson } from './people';
 import type { RecordContext } from './company';
-import { missesATaskLabel, withDecidedTaskLabels } from './task-labels';
+import {
+	labelExamplesSchema,
+	labelsTheRecordDecided,
+	missesATaskLabel,
+	noLabelExamples,
+	taskLabelDraftOf,
+	withDecidedTaskLabels,
+	type LabelExamples,
+	type LabelsTheRecordDecided
+} from './task-labels';
 import { deleteTask, participantsOfHints, recentTasksWithTitle, saveTask, saveTaskCompletingChildren, saveTaskWithChildren, savedTaskByID, taskFromHint, tasksFromHints, taskWriteArguments, type TaskRow } from './tasks';
 import { ownerNamedBy, whoseRecords } from './whose';
-import { labelsOfVocabulary, type CompanyLabels } from './labels';
+import { labelsKeepingDescriptions, labelsOfVocabulary, type CompanyLabels } from './labels';
 import { taskPage, type TaskSearch } from './task-page';
 import { taskChangeOf, type TaskChangeAnnouncer } from './task-change';
 import { lastDayBetween, relatedTaskCards, taskBoardDatePredicate, taskPeriodDatePredicate, taskBoardWindow, taskChildProgressForBoard, type TaskCardRow } from './task-board';
@@ -198,9 +207,8 @@ export async function taskAdd(
 	announceTaskChange?: TaskChangeAnnouncer
 ): Promise<AnsweredTask> {
 	if (!asked.title?.trim()) throw new InputRefused('a task needs a title');
-	const input = missesATaskLabel(asked)
-		? withDecidedTaskLabels(asked, await context.decideTaskLabels({ title: asked.title, note: asked.note ?? '' }))
-		: asked;
+	const decided = missesATaskLabel(asked) ? await context.decideTaskLabels(await labelDraftOf(context, asked.title, asked.note)) : null;
+	const input = withDecidedTaskLabels(asked, decided);
 	const written = writtenFields(context, input, null);
 	const participantIDs = written.participantIDs ?? [context.requesterID];
 	const status = statusOfAssignedWork(written.status, participantIDs, context.requesterID);
@@ -226,8 +234,37 @@ export async function taskAdd(
 	if (duplicate) await writeCRMColumns(context, saved, links);
 	if (duplicate && childTaskIDs.length > 0) await linkTaskChildIDs(context, duplicate.id, childTaskIDs);
 	const added = await taskByID(context, saved);
+	await recordLabelsTheRecordDecided(context, added.id, labelsTheRecordDecided(asked, decided));
 	await announceTaskChange?.(taskChangeOf(duplicate ?? null, added, context.requesterID));
 	return answeredTask(context, added);
+}
+
+const examplesPerLabel = 8;
+
+async function labelDraftOf(context: RecordContext, title: string, note: string | undefined) {
+	return taskLabelDraftOf({ title, note: note ?? '' }, context.labels, await labelExamplesOf(context));
+}
+
+async function labelExamplesOf(context: RecordContext): Promise<LabelExamples> {
+	const { data, error } = await context.caller.rpc('task_label_examples', { per_label: examplesPerLabel });
+	const parsed = labelExamplesSchema.safeParse(data);
+	if (!error && parsed.success) return parsed.data;
+	console.warn('task.label_examples_unread', { error: error?.message, issues: parsed.error?.issues });
+	return noLabelExamples;
+}
+
+async function recordLabelsTheRecordDecided(
+	context: RecordContext,
+	taskID: string,
+	decided: LabelsTheRecordDecided | null
+): Promise<void> {
+	if (!decided) return;
+	const { error } = await context.caller.rpc('task_label_decision_record', {
+		target_task: taskID,
+		decided_business: decided.business,
+		decided_type: decided.type
+	});
+	if (error) console.warn('task.label_decision_unrecorded', { taskID, error: error.message });
 }
 
 function saveNewTask(context: RecordContext, argumentsOfSave: Record<string, unknown>, childTaskIDs: string[]): Promise<string> {
@@ -530,8 +567,8 @@ function vocabularyWritten(current: CompanyLabels, input: TaskVocabularySetInput
 	const etcBusinessColor = input.etcBusinessColor ?? current.etcBusinessColor;
 	const etcTypeColor = input.etcTypeColor ?? current.etcTypeColor;
 	return {
-		businesses: input.businesses ?? current.businesses,
-		types: input.types ?? current.types,
+		businesses: input.businesses ? labelsKeepingDescriptions(input.businesses, current.businesses) : current.businesses,
+		types: input.types ? labelsKeepingDescriptions(input.types, current.types) : current.types,
 		...(etcBusinessColor ? { etcBusinessColor } : {}),
 		...(etcTypeColor ? { etcTypeColor } : {})
 	};

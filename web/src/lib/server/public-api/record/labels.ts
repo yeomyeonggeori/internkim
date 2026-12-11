@@ -1,4 +1,4 @@
-import { vocabularyOf, type NamedColour } from '$lib/task/task-vocabulary';
+import { vocabularyOf, type RegisteredLabel } from '$lib/task/task-vocabulary';
 import { Refusal } from '../refusal';
 
 export class LabelUnresolved extends Refusal {
@@ -27,8 +27,8 @@ export class LabelUnresolved extends Refusal {
 }
 
 export type CompanyLabels = {
-	businesses: NamedColour[];
-	types: NamedColour[];
+	businesses: RegisteredLabel[];
+	types: RegisteredLabel[];
 	etcBusinessColor: string | undefined;
 	etcTypeColor: string | undefined;
 };
@@ -43,14 +43,29 @@ export function labelsOfVocabulary(vocabulary: unknown): CompanyLabels {
 	};
 }
 
-export function namesOf(labels: NamedColour[]): string[] {
+export function namesOf(labels: RegisteredLabel[]): string[] {
 	return labels.map((label) => label.name);
+}
+
+export type WrittenLabel = RegisteredLabel & { renamedFrom?: string };
+
+export function labelsKeepingDescriptions(written: WrittenLabel[], current: RegisteredLabel[]): WrittenLabel[] {
+	const descriptionOf = new Map(current.map((label) => [label.name, label.description]));
+	return written.map((label) =>
+		labelDescribedAs(label, label.description ?? descriptionOf.get(label.renamedFrom ?? label.name))
+	);
+}
+
+function labelDescribedAs(label: WrittenLabel, description: string | undefined): WrittenLabel {
+	const { name, color, renamedFrom } = label;
+	const kept = description?.trim();
+	return { name, ...(color ? { color } : {}), ...(kept ? { description: kept } : {}), ...(renamedFrom ? { renamedFrom } : {}) };
 }
 
 // A label a company never registered would answer a board filter nobody set up,
 // so an unregistered one is refused with the list rather than written.
 export function labelOf(
-	registered: NamedColour[],
+	registered: RegisteredLabel[],
 	asked: string | undefined,
 	fallback: string | null
 ): string | null {
