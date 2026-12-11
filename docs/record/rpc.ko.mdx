@@ -96,7 +96,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `data_room_visible_category` | `target_company uuid, target_category text` | `boolean` | definer | anon, authenticated, service_role |
 | `digest_app_url_keep` | `new_app_url text` | `boolean` | definer | service_role |
 | `digest_target_keep` | `new_project_url text` | `void` | definer | service_role |
-| `email_idempotency_claim` | `claimed_key text, claimed_digest text` | `TABLE(held_digest text, held_response jsonb, is_claimed boolean)` | invoker | authenticated, service_role |
 | `expired_transfer_copies` | `kept_days integer` | `SETOF text` | definer | authenticated, service_role |
 | `fcm_key_keep` | `new_project_id text, new_client_email text, new_private_key text` | `void` | definer | service_role |
 | `followers_digest_of` | `followed_company uuid` | `text` | definer | service_role |
@@ -143,6 +142,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `my_notification_settings` | — | `jsonb` | definer | authenticated, service_role |
 | `my_team` | — | `uuid` | definer | anon, authenticated, service_role |
 | `note_box_checked_in` | `box_key text, seen_version text` | `boolean` | definer | service_role |
+| `note_box_followed` | `box_key text, reported_followed_through timestamp with time zone` | `boolean` | definer | service_role |
 | `note_box_share` | `box_key text, reported_digest text, reported_kept_through timestamp with time zone, reported_share_pieces integer, reported_held_pieces integer, reported_log_pieces integer` | `boolean` | definer | service_role |
 | `note_lease_seen_by_holder` | `box_key text, acknowledged bigint` | `TABLE(epoch bigint, transition bigint, is_bounded boolean, quiet_milliseconds bigint)` | definer | service_role |
 | `notification_settings_set` | `chosen jsonb` | `void` | definer | anon, authenticated, service_role |
