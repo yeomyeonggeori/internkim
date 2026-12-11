@@ -42,6 +42,7 @@
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import MessageCircleWarningIcon from '@lucide/svelte/icons/message-circle-warning';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
+	import UsersRoundIcon from '@lucide/svelte/icons/users-round';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { mentionPeopleOf, type MentionPerson } from '$lib/messenger/mention-candidates';
 	import { personProfileContext, type PersonProfileActions } from '$lib/messenger/person-profile';
@@ -1055,7 +1056,19 @@
 		<div class="-mx-2 max-h-80 overflow-y-auto">
 				<Button variant="ghost" class="w-full justify-start" onclick={startAgentConversation}>{text.openLabel}</Button>
 				{#if hasPeopleFailure}
-					<div class="flex items-center justify-between gap-2 px-2 py-1 text-sm text-muted-foreground"><p role="alert">{text.loadPeopleFailed}</p><Button variant="ghost" size="sm" onclick={openNewDirectMessage}>{text.retry}</Button></div>
+					<Empty.Root class="gap-4 p-6">
+						<Empty.Header>
+							<Empty.Media variant="icon"><UsersRoundIcon /></Empty.Media>
+							<Empty.Title role="alert">{text.loadPeopleFailed}</Empty.Title>
+							<Empty.Description>{text.unavailableDescription}</Empty.Description>
+						</Empty.Header>
+						<Empty.Content>
+							<Button variant="outline" size="sm" onclick={openNewDirectMessage}>
+								<RefreshCwIcon data-icon="inline-start" />
+								{text.retry}
+							</Button>
+						</Empty.Content>
+					</Empty.Root>
 				{/if}
 				{#if isLoadingPeople && !people.length}
 					<MessengerListSkeleton label={text.loadingPeople} />
