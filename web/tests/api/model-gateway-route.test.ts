@@ -8,8 +8,15 @@ mock.module('$env/dynamic/private', () => ({
 	env: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_JWT_SIGNING_KEY: signingKey }
 }));
 
-const { POST: askChatCompletions } = await import('../../src/routes/api/v1/chat/completions/+server');
-const { POST: askMessages } = await import('../../src/routes/api/v1/messages/+server');
+const { POST: chatCompletionsRoute } = await import('../../src/routes/api/v1/chat/completions/+server');
+const { POST: messagesRoute } = await import('../../src/routes/api/v1/messages/+server');
+
+type ModelCallEvent = { request: Request; platform: unknown };
+type ModelRoute = (event: ModelCallEvent) => Promise<Response>;
+
+const askChatCompletions: ModelRoute = (event) =>
+	Promise.resolve(chatCompletionsRoute(event as unknown as Parameters<typeof chatCompletionsRoute>[0]));
+const askMessages: ModelRoute = (event) => Promise.resolve(messagesRoute(event as unknown as Parameters<typeof messagesRoute>[0]));
 
 const networkHookTimeout = 60_000;
 const client = controlPlane({ projectURL, serviceRoleKey });
@@ -25,7 +32,6 @@ let hostSession = '';
 
 type HeardByOpenRouter = { url: string; authorization: string; body: Record<string, unknown> };
 type Answered = { status: number; text: string };
-type ModelRoute = typeof askChatCompletions;
 
 beforeAll(async () => {
 	const provisioned = await provisionCompany(
@@ -91,7 +97,7 @@ async function ask(
 	});
 	const platform = { env: options.environment ?? sellingDeployment, context: { waitUntil: (work: Promise<unknown>) => background.push(work) } };
 	try {
-		const response = await route({ request, platform } as unknown as Parameters<ModelRoute>[0]);
+		const response = await route({ request, platform });
 		const text = await response.text();
 		await Promise.all(background);
 		return { status: response.status, text };

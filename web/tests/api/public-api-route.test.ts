@@ -42,10 +42,10 @@ const { POST: askResponses } = await import('../../src/routes/api/v1/responses/+
 const { GET: listModels } = await import('../../src/routes/api/v1/models/+server');
 
 const modelGatewayRoutes: Record<string, (event: { request: Request; platform: undefined }) => Promise<Response>> = {
-	'/chat/completions': (event) => askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0]),
-	'/messages': (event) => askMessages(event as unknown as Parameters<typeof askMessages>[0]),
-	'/responses': (event) => askResponses(event as unknown as Parameters<typeof askResponses>[0]),
-	'/models': (event) => listModels(event as unknown as Parameters<typeof listModels>[0])
+	'/chat/completions': (event) => Promise.resolve(askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0])),
+	'/messages': (event) => Promise.resolve(askMessages(event as unknown as Parameters<typeof askMessages>[0])),
+	'/responses': (event) => Promise.resolve(askResponses(event as unknown as Parameters<typeof askResponses>[0])),
+	'/models': (event) => Promise.resolve(listModels(event as unknown as Parameters<typeof listModels>[0]))
 };
 
 const networkHookTimeout = 60_000;
