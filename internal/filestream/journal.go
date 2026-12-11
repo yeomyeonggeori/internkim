@@ -127,13 +127,17 @@ func (journal Journal) Read(ctx context.Context, sequence int64, keyring box.Key
 	return entry, nil
 }
 
-func (journal Journal) sinceNewestFull(ctx context.Context, keyring box.Keyring) ([]Entry, error) {
+func (journal Journal) EntriesAfter(ctx context.Context, keyring box.Keyring, applied int64) ([]Entry, error) {
 	sequences, errorValue := journal.Sequences(ctx)
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	slices.Sort(sequences)
-	slices.Reverse(sequences)
+	if len(sequences) == 0 || slices.Max(sequences) < applied {
+		applied = 0
+	}
+	newer := slices.DeleteFunc(sequences, func(sequence int64) bool { return sequence <= applied })
+	slices.Sort(newer)
+	slices.Reverse(newer)
 	entries := []Entry{}
 	read := func(reading context.Context, sequence int64) (Entry, error) {
 		return journal.Read(reading, sequence, keyring)
@@ -145,35 +149,52 @@ func (journal Journal) sinceNewestFull(ctx context.Context, keyring box.Keyring)
 		}
 		return nil
 	}
-	errorValue = offsite.FetchAhead(ctx, sequences, read, untilTheFullOne)
-	if errorValue == nil || errors.Is(errorValue, errSealedToARetiredKey) {
+	errorValue = offsite.FetchAhead(ctx, newer, read, untilTheFullOne)
+	switch {
+	case errors.Is(errorValue, errSealedToARetiredKey):
 		return nil, ErrNoFullEntry
-	}
-	if !errors.Is(errorValue, errReachedTheFullEntry) {
+	case errorValue == nil && applied == 0:
+		return nil, ErrNoFullEntry
+	case errorValue != nil && !errors.Is(errorValue, errReachedTheFullEntry):
 		return nil, errorValue
 	}
 	slices.Reverse(entries)
 	return entries, nil
 }
 
+func UpToTheFirstGap(entries []Entry, applied int64) []Entry {
+	reached := applied
+	for index, entry := range entries {
+		if !entry.IsFull && entry.Sequence != reached+1 {
+			return entries[:index]
+		}
+		reached = entry.Sequence
+	}
+	return entries
+}
+
 func (journal Journal) Replay(ctx context.Context, keyring box.Keyring, cache offsite.ChunkCache, apply func(Entry, io.Reader) error) (int, error) {
-	entries, errorValue := journal.sinceNewestFull(ctx, keyring)
+	entries, errorValue := journal.EntriesAfter(ctx, keyring, 0)
 	if errorValue != nil {
 		return 0, errorValue
 	}
+	return len(entries), journal.Apply(ctx, keyring, cache, entries, apply)
+}
+
+func (journal Journal) Apply(ctx context.Context, keyring box.Keyring, cache offsite.ChunkCache, entries []Entry, apply func(Entry, io.Reader) error) error {
 	chunkIDs := []string{}
 	for _, entry := range entries {
 		chunkIDs = append(chunkIDs, entry.Chunks...)
 	}
 	if errorValue := cache.FetchMissing(ctx, journal.chunkDestination(), chunkIDs); errorValue != nil {
-		return 0, fmt.Errorf("fetching what the file journal's entries hold: %w", errorValue)
+		return fmt.Errorf("fetching what the file journal's entries hold: %w", errorValue)
 	}
 	for _, entry := range entries {
 		if errorValue := journal.replayOne(ctx, keyring, cache, entry, apply); errorValue != nil {
-			return 0, errorValue
+			return errorValue
 		}
 	}
-	return len(entries), nil
+	return nil
 }
 
 func (journal Journal) replayOne(ctx context.Context, keyring box.Keyring, cache offsite.ChunkCache, entry Entry, apply func(Entry, io.Reader) error) error {

@@ -171,13 +171,20 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 	request.BeforeStarting = startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh)
 	request.OnceServing = markThisBoxInstalled
 	request.EarlierFinding, request.FindingKept = attempts.finding(), takeOverRetries().keepTheFinding
-	request.PromoteTheLiveCopyInto, request.ReplayFiles = promoteTheLiveCopyInto(kept), replayTheFileJournal(kept)
+	following, errorValue := thisBoxFileJournalFollowing()
+	if errorValue != nil {
+		return errorValue
+	}
+	request.PromoteTheLiveCopyInto, request.FileJournal = promoteTheLiveCopyInto(kept), following.forTheTakeOver(kept)
 	result, errorValue := companyhost.Restore(request, thisComputer{}, os.Stdout)
 	if errorValue != nil {
 		return errorValue
 	}
 	printRestore(os.Stdout, result)
 	if errorValue := nameTheArchiveToTakeOverFrom(takeOverArchivePath(), ""); errorValue != nil {
+		return errorValue
+	}
+	if errorValue := following.followed.Forget(); errorValue != nil {
 		return errorValue
 	}
 	return takeOverRetries().finishTheTakeOver()

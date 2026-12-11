@@ -302,7 +302,7 @@ func TestABackupDoesNotCarryTheRelaysInFlightMessages(t *testing.T) {
 		t.Fatal(errorValue)
 	}
 	restored := filepath.Join(t.TempDir(), "relay")
-	if _, errorValue := hostbackup.ExtractFiles(&archived, map[string]string{relayRole: restored}); errorValue != nil {
+	if _, errorValue := hostbackup.ExtractFiles(&archived, []hostbackup.FileRoot{{Role: relayRole, Path: restored}}); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	for name, wanted := range map[string]bool{"sessions.json": true, "inbound/z.settled": true, "inbound/x.json": false, "inbound/y.json.1.writing": false} {

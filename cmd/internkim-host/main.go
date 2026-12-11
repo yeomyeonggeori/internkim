@@ -345,16 +345,16 @@ func boxDaemon(appURL string) box.Daemon {
 		RestartServices: func() error {
 			return companyhost.RestartTheServices(thisComputer{}, os.Stdout)
 		},
-		Heartbeat:             thisBoxHeartbeat(),
-		HolderWatch:           &box.HolderWatch{},
-		Woken:                 make(chan struct{}, 1),
-		KeepTheShare:          keepThisBoxShare,
-		KeepTheDatabaseLive:   keepTheDatabaseLive,
-		StopKeepingItLive:     stopKeepingTheDatabaseLive,
-		ForgetTheLiveDatabase: forgetTheLiveDatabase,
-		FollowRelease:         followTheServiceBoxRelease,
-		StartWorking:          startWorkingForTheServiceBox,
-		PackageVersion:        thisBoxRelease(),
+		Heartbeat:              thisBoxHeartbeat(),
+		HolderWatch:            &box.HolderWatch{},
+		Woken:                  make(chan struct{}, 1),
+		KeepTheShare:           keepThisBoxShare,
+		FollowTheHolder:        followTheHolder,
+		StopFollowingTheHolder: stopFollowingTheHolder,
+		ForgetWhatItFollowed:   forgetWhatThisBoxFollowed,
+		FollowRelease:          followTheServiceBoxRelease,
+		StartWorking:           startWorkingForTheServiceBox,
+		PackageVersion:         thisBoxRelease(),
 	}
 }
 

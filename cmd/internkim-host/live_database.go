@@ -10,7 +10,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
@@ -21,7 +20,6 @@ import (
 )
 
 const (
-	liveDatabaseKeptEvery      = 10 * time.Second
 	firstWaitAfterAFailedBuild = time.Minute
 	longestWaitAfterFailures   = 30 * time.Minute
 )
@@ -31,67 +29,22 @@ func thisBoxLiveDatabase() walstream.LiveDatabase {
 	return walstream.LiveDatabase{DataPath: blueclaw.CompanyHostLiveDatabasePath, CarriedMajor: major}
 }
 
-type liveDatabaseKeeper struct {
-	mutex   sync.Mutex
-	session box.Session
-	keyring box.Keyring
-	stop    context.CancelFunc
-	stopped chan struct{}
-}
-
-var liveKeeper liveDatabaseKeeper
-
-func keepTheDatabaseLive(ctx context.Context, session box.Session, keyring box.Keyring) {
-	liveKeeper.mutex.Lock()
-	defer liveKeeper.mutex.Unlock()
-	liveKeeper.session, liveKeeper.keyring = session, keyring
-	if liveKeeper.stop != nil {
-		return
-	}
-	keeping, stop := context.WithCancel(ctx)
-	stopped := make(chan struct{})
-	liveKeeper.stop, liveKeeper.stopped = stop, stopped
-	go func() {
-		defer close(stopped)
-		liveKeeper.keep(keeping)
-	}()
-}
-
-func stopKeepingTheDatabaseLive() {
-	liveKeeper.mutex.Lock()
-	stop, stopped := liveKeeper.stop, liveKeeper.stopped
-	liveKeeper.stop, liveKeeper.stopped = nil, nil
-	liveKeeper.mutex.Unlock()
-	if stop == nil {
-		return
-	}
-	stop()
-	<-stopped
-}
-
 func forgetTheLiveDatabase() error {
-	stopKeepingTheDatabaseLive()
 	if _, errorValue := os.Stat(blueclaw.CompanyHostLiveDatabasePath); errors.Is(errorValue, fs.ErrNotExist) {
 		return nil
 	}
 	if errorValue := stopTheLiveDatabase(); errorValue != nil {
 		return errorValue
 	}
-	log.Printf("this box no longer stands by, so it removes its live copy of the company database")
+	log.Printf("this box no longer follows the company, so it removes its live copy of the company database")
 	return thisBoxLiveDatabase().Forget()
 }
 
-func (keeper *liveDatabaseKeeper) latest() (box.Session, box.Keyring) {
-	keeper.mutex.Lock()
-	defer keeper.mutex.Unlock()
-	return keeper.session, keeper.keyring
-}
-
-func (keeper *liveDatabaseKeeper) keep(ctx context.Context) {
+func keepTheDatabaseLiveUntilStopped(ctx context.Context, latest latestSession) {
 	waitAfterABuild := firstWaitAfterAFailedBuild
 	for {
-		session, keyring := keeper.latest()
-		wait := liveDatabaseKeptEvery
+		session, keyring := latest()
+		wait := followedEvery
 		isABuild, errorValue := keepTheDatabaseLiveOnce(ctx, thisBoxLiveDatabase(), thisBoxLiveDatabaseService(), companyDestinationOf(session), keyring)
 		switch {
 		case errorValue != nil && isABuild:
@@ -102,10 +55,8 @@ func (keeper *liveDatabaseKeeper) keep(ctx context.Context) {
 		if errorValue != nil && ctx.Err() == nil {
 			log.Printf("keeping a live copy of the company database: %v; trying again in %s", errorValue, wait)
 		}
-		select {
-		case <-ctx.Done():
+		if !waitToFollowAgain(ctx, wait) {
 			return
-		case <-time.After(wait):
 		}
 	}
 }

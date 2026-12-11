@@ -183,8 +183,12 @@ the gateway refuses it, so two boxes never answer for one company at once. What
 a follower runs is a live copy of the company database: it writes each piece of
 WAL the hosted service keeps into a PostgreSQL in standby mode, at most ten
 seconds after the piece is kept, and builds the copy again from the newest base
-backup when it falls behind what the hosted service keeps. A company on one box
-holds the same lease with nobody following.
+backup when it falls behind what the hosted service keeps. It keeps the
+company's files the same way, writing each entry of the file journal onto its
+disk within ten seconds of the entry being kept, and gives everyone in the
+roster it receives an account on the box. Its own identity and the link that
+says which company it runs are never written over. A company on one box holds
+the same lease with nobody following.
 
 The company key is what the model key, mail passwords and backups are sealed to.
 The first box's own encryption key becomes it. A box added later announces its
@@ -238,8 +242,8 @@ caught up into that copy, promotes it with `pg_ctl promote` and moves it into
 place. A box without a usable live copy first builds one from the newest base
 backup and every piece of WAL kept after it,
 reading the pieces of its own share from its disk and fetching the rest from the
-hosted service sixteen at a time. Either way it replays the file journal from
-its newest full entry and starts the company while keeping its own identity. A company that keeps no base backup yet is taken over
+hosted service sixteen at a time. It then writes the file journal entries kept
+since it last caught up and starts the company while keeping its own identity. A company that keeps no base backup yet is taken over
 from its newest snapshot instead. While the company keeps neither, the take-over is
 refused, since the new box would have nothing to start from, and a box that
 cannot open what the company keeps stops with an error instead of starting the

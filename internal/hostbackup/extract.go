@@ -28,18 +28,18 @@ type ExtractionReport struct {
 }
 
 type extraction struct {
-	destinations map[string]string
-	verified     map[string]bool
-	accounts     *Accounts
-	report       ExtractionReport
+	roots    map[string]FileRoot
+	verified map[string]bool
+	accounts *Accounts
+	report   ExtractionReport
 }
 
-func ExtractFiles(input io.Reader, destinations map[string]string) (ExtractionReport, error) {
-	resolved, errorValue := resolveDestinations(destinations)
+func ExtractFiles(input io.Reader, roots []FileRoot) (ExtractionReport, error) {
+	resolved, errorValue := resolveRoots(roots)
 	if errorValue != nil {
 		return ExtractionReport{}, errorValue
 	}
-	extracting := &extraction{destinations: resolved, verified: map[string]bool{}, accounts: NewAccounts()}
+	extracting := &extraction{roots: resolved, verified: map[string]bool{}, accounts: NewAccounts()}
 	reader := tar.NewReader(input)
 	for {
 		header, errorValue := reader.Next()
@@ -55,38 +55,42 @@ func ExtractFiles(input io.Reader, destinations map[string]string) (ExtractionRe
 	}
 }
 
-func resolveDestinations(destinations map[string]string) (map[string]string, error) {
-	resolved := map[string]string{}
-	for role, root := range destinations {
-		if errorValue := os.MkdirAll(root, 0o700); errorValue != nil {
+func resolveRoots(roots []FileRoot) (map[string]FileRoot, error) {
+	resolved := map[string]FileRoot{}
+	for _, root := range roots {
+		if errorValue := os.MkdirAll(root.Path, 0o700); errorValue != nil {
 			return nil, errorValue
 		}
-		path, errorValue := filepath.EvalSymlinks(root)
+		path, errorValue := filepath.EvalSymlinks(root.Path)
 		if errorValue != nil {
 			return nil, errorValue
 		}
-		resolved[role] = path
+		root.Path = path
+		resolved[root.Role] = root
 	}
 	return resolved, nil
 }
 
-func (extracting *extraction) destinationOf(archivedName string) (string, error) {
+func (extracting *extraction) destinationOf(archivedName string) (string, bool, error) {
 	role, relative, errorValue := splitArchivedName(archivedName)
 	if errorValue != nil {
-		return "", errorValue
+		return "", false, errorValue
 	}
-	root, isKnown := extracting.destinations[role]
+	root, isKnown := extracting.roots[role]
 	if !isKnown {
-		return "", fmt.Errorf("it belongs to %q, which is not a root this backup lists", role)
+		return "", false, fmt.Errorf("it belongs to %q, which is not a root this backup lists", role)
 	}
 	if relative == "." {
-		return root, nil
+		return root.Path, true, nil
 	}
-	destination := filepath.Join(root, filepath.FromSlash(relative))
-	if errorValue := extracting.refuseLinkedAncestors(root, filepath.Dir(destination)); errorValue != nil {
-		return "", errorValue
+	if root.Excludes(relative) {
+		return "", false, nil
 	}
-	return destination, nil
+	destination := filepath.Join(root.Path, filepath.FromSlash(relative))
+	if errorValue := extracting.refuseLinkedAncestors(root.Path, filepath.Dir(destination)); errorValue != nil {
+		return "", false, errorValue
+	}
+	return destination, true, nil
 }
 
 func (extracting *extraction) refuseLinkedAncestors(root string, directory string) error {
@@ -111,8 +115,8 @@ func (extracting *extraction) refuseLinkedAncestors(root string, directory strin
 }
 
 func (extracting *extraction) extract(header *tar.Header, reader io.Reader) error {
-	destination, errorValue := extracting.destinationOf(header.Name)
-	if errorValue != nil {
+	destination, isRestored, errorValue := extracting.destinationOf(header.Name)
+	if errorValue != nil || !isRestored {
 		return errorValue
 	}
 	switch header.Typeflag {
@@ -154,9 +158,12 @@ func (extracting *extraction) extractSymlink(destination string, header *tar.Hea
 }
 
 func (extracting *extraction) extractHardLink(destination string, header *tar.Header) error {
-	target, errorValue := extracting.destinationOf(header.Linkname)
+	target, isRestored, errorValue := extracting.destinationOf(header.Linkname)
 	if errorValue != nil {
 		return errorValue
+	}
+	if !isRestored {
+		return fmt.Errorf("it is a hard link to %s, which its root excludes", header.Linkname)
 	}
 	if errorValue := removeExisting(destination); errorValue != nil {
 		return errorValue
