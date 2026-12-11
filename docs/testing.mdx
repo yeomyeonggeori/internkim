@@ -90,8 +90,17 @@ repository-wide rule, are guards. They live in
   box is timed by hand on real hardware, not in this rig.
   One cut lands while the agent works: a member's slow task and a scheduled
   run are running, and the member writes again before another box holds the company. The
-  box that takes it has to answer the task once, refuse or answer the late
-  message, and leave the scheduled run's effect once. The agent's model there
+  box that takes it has to answer the task once, answer the late message or
+  refuse it only when no box's relay reached the gateway within the 15 s the
+  gateway holds a call, and leave the scheduled run's effect once. In two
+  other cuts a member's session, signed in before the power goes, sends the
+  moment chatd on the box taking over answers ready: once a message into the
+  conversation it was just answered in, which must get one run and one reply,
+  and once a picture, which must be kept once. Before every cut the rig keeps each box's journal
+  under `journals/` in its working directory, and after every take-over it
+  prints when the lease lapsed and when each phase began, up to the relay
+  reaching the gateway. Box A's messenger is restarted once with buzz-relay's
+  git conformance probe on, which hosts leave off. The agent's model there
   is blueclaw's model stand-in, which plays each run the rig scripts by the
   step its transcript has reached. The rig judges what the boxes keep and
   send; what a real model says is bluecollar's evaluations to judge.

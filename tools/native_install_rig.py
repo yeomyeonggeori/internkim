@@ -1718,7 +1718,7 @@ class CompanyPlane:
         issued["centralPlane"]["projectURL"] = self.project_url
         return issued
 
-    def member_session(self, company_id, message_text, typing_wait_seconds=0, attachments=(), member_id="", time_zone="", email="", parent_id="", awaited_reply="", reply_wait_seconds=0, conversation_id=""):
+    def member_session(self, company_id, message_text, typing_wait_seconds=0, attachments=(), member_id="", time_zone="", email="", parent_id="", awaited_reply="", reply_wait_seconds=0, conversation_id="", send_once_path_exists=""):
         """What a member does in a browser: sign in, open the wire, say something.
 
         Run in its own process because the browser's half of this wire is a
@@ -1745,6 +1745,7 @@ class CompanyPlane:
                 "MEMBER_SESSION_AWAITED_REPLY": awaited_reply,
                 "MEMBER_SESSION_REPLY_WAIT_MS": str(reply_wait_seconds * 1000),
                 "MEMBER_SESSION_CONVERSATION_ID": conversation_id,
+                "MEMBER_SESSION_SEND_ONCE_PATH_EXISTS": send_once_path_exists,
             },
             timeout=600 + reply_wait_seconds,
         )
@@ -1901,6 +1902,18 @@ class CompanyPlane:
 
     def stored_backup_paths(self, prefix):
         return list(self.stored_backup_times(prefix))
+
+    def lease_heartbeat_written_at(self, company_id, epoch):
+        """When the store last accepted the holder's heartbeat under an epoch, as the store's ISO time, or "" when it keeps none."""
+        status, document = answered(
+            f"{self.settings['API_URL']}/storage/v1/object/list/{BACKUP_BUCKET}",
+            {**self.record_headers(), "Content-Type": "application/json"},
+            json.dumps({"prefix": f"{company_id}/lease/", "limit": BACKUP_LISTING_PAGE, "search": str(epoch)}).encode(),
+            "POST",
+        )
+        if status != 200:
+            raise RigFailure(f"the lease heartbeats of {company_id} could not be listed ({status}): {document[:300]!r}")
+        return next((stored.get("updated_at") or "" for stored in json.loads(document) if stored.get("name") == str(epoch)), "")
 
     def stored_backup_times(self, prefix):
         headers = {**self.record_headers(), "Content-Type": "application/json"}
