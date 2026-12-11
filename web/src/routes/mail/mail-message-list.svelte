@@ -3,6 +3,10 @@
 	import * as Sidebar from '$lib/components/ui/sidebar';
 	import { Input } from '$lib/components/ui/input';
 	import * as Tabs from '$lib/components/ui/tabs';
+	import ViewTabs, { type ViewTab } from '$lib/components/view-tabs.svelte';
+	import InboxIcon from '@lucide/svelte/icons/inbox';
+	import MailIcon from '@lucide/svelte/icons/mail';
+	import { groupMailMessagesByDate } from './mail-message-utils';
 	import * as Empty from '$lib/components/ui/empty';
 	import MailMessageRow from './mail-message-row.svelte';
 	import MailOpenIcon from '@lucide/svelte/icons/mail-open';
@@ -15,6 +19,7 @@
 	type Props = {
 		account: MailAccount;
 		selectedMailboxLabel: string;
+		unreadCount: number;
 		isLoading: boolean;
 		isSyncing: boolean;
 		hasLoadedAccount: boolean;
@@ -39,6 +44,7 @@
 	let {
 		account,
 		selectedMailboxLabel,
+		unreadCount,
 		isLoading,
 		isSyncing,
 		hasLoadedAccount,
@@ -86,6 +92,12 @@
 		return { destroy: () => observer.disconnect() };
 	}
 
+	const filterTabs: ViewTab[] = $derived([
+		{ value: 'all', label: text.allMail, icon: InboxIcon },
+		{ value: 'unread', label: text.unread, icon: MailIcon, count: unreadCount > 0 ? String(unreadCount) : undefined }
+	]);
+	const messageGroups = $derived(groupMailMessagesByDate(messages, text.dateGroups, new Date(), text.dateLocale));
+
 	function messageKey(message: MailMessage | null) {
 		if (!message) return '';
 		return `${message.mailbox}:${message.uid}`;
@@ -94,52 +106,40 @@
 
 {#snippet readFilter()}
 	<Tabs.Root value={isUnreadOnly ? 'unread' : 'all'} onValueChange={(value) => setUnreadOnly(value === 'unread')} class="shrink-0">
-		<Tabs.List>
-			<Tabs.Trigger value="all">{text.allMail}</Tabs.Trigger>
-			<Tabs.Trigger value="unread">{text.unread}</Tabs.Trigger>
-		</Tabs.List>
+		<ViewTabs tabs={filterTabs} value={isUnreadOnly ? 'unread' : 'all'} label={text.mailFilter} select={(value) => setUnreadOnly(value === 'unread')} />
 	</Tabs.Root>
 {/snippet}
 
 {#snippet searchForm(className: string)}
 	<form class={className} onsubmit={submitSearch}>
 		<div class="relative">
-			<SearchIcon class="absolute left-2 top-[50%] size-4 translate-y-[-50%] text-muted-foreground" />
+			<SearchIcon class="absolute left-2.5 top-[50%] size-4 translate-y-[-50%] text-muted-foreground" />
 			<Input aria-label={text.searchMail} placeholder={text.searchMail} class="pl-8" bind:value={searchText} />
 		</div>
 	</form>
 {/snippet}
 
 <section class="flex min-h-0 flex-col border-r bg-background max-md:border-r-0">
-	{#if isNarrow}
-		<div class="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-			<Sidebar.Trigger class="-ml-1 shrink-0" />
-			<h1 class="sr-only">{selectedMailboxLabel}</h1>
-			{@render searchForm('min-w-0 flex-1')}
+	<div class="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2 sm:px-4">
+		<div class="flex min-h-9 items-center gap-2">
+			{#if isNarrow}<Sidebar.Trigger class="-ml-1 shrink-0" />{/if}
+			<h1 class="min-w-0 flex-1 truncate text-base font-semibold">{selectedMailboxLabel}</h1>
 			{@render readFilter()}
 		</div>
-	{:else}
-		<div class="flex min-h-[52px] shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 sm:flex-nowrap sm:px-4">
-			<h1 class="min-w-0 flex-1 truncate text-xl font-bold">{selectedMailboxLabel}</h1>
-			{@render readFilter()}
-		</div>
+		{@render searchForm('')}
+	</div>
 
-		<div class="shrink-0 bg-background/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:p-4">
-			{@render searchForm('')}
-		</div>
-	{/if}
-
-	<div bind:this={listScrollContainer} class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-4">
+	<div bind:this={listScrollContainer} class="flex min-h-0 flex-1 flex-col overflow-auto">
 		{#if errorMessage}
-			<div role="alert" class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+			<div role="alert" class="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:mx-4">
 				<p class="font-medium">{text.needsAttention}</p>
 				<p class="mt-1 line-clamp-3 text-xs leading-5">{errorMessage}</p>
 			</div>
 		{/if}
 
 			{#if !messages.length && (isLoading || !hasLoadedAccount || (isLoadingMessages && account.isConfigured))}
-				<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col gap-2">
-					{#each [0, 1, 2, 3, 4, 5] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
+				<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col pt-2">
+					{#each [0, 1, 2, 3, 4, 5, 6, 7] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
 				</div>
 			{:else if !messages.length && !errorMessage}
 			<Empty.Root>
@@ -155,15 +155,20 @@
 				{/if}
 			</Empty.Root>
 		{:else if messages.length}
-			<div class="flex flex-col gap-2">
-				{#each messages as message (messageKey(message))}
-					<MailMessageRow {message} isActive={messageKey(selectedMessage) === messageKey(message)} {text} {selectMessage} {prefetchMessage} />
+			<div class="flex flex-col">
+				{#each messageGroups as group (group.key)}
+					<section aria-label={group.label}>
+						<h2 class="sticky top-0 z-10 bg-background/95 py-1.5 pr-4 pl-7 text-xs font-medium text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80">{group.label}</h2>
+						{#each group.messages as message (messageKey(message))}
+							<MailMessageRow {message} isActive={messageKey(selectedMessage) === messageKey(message)} {text} {selectMessage} {prefetchMessage} />
+						{/each}
+					</section>
 				{/each}
 
 				{#if canLoadMoreMessages}
-					<div use:autoLoadMoreOnReach class="flex flex-col gap-2 py-2">
+					<div use:autoLoadMoreOnReach class="flex flex-col gap-2 p-3 sm:p-4">
 						{#if isLoadingMessages}
-							<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col gap-2">
+							<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="-mx-3 flex flex-col sm:-mx-4">
 								{#each [0, 1] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
 							</div>
 						{:else}

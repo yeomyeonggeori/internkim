@@ -17,6 +17,8 @@
 	import MailSettingsSheet from './mail-settings-sheet.svelte';
 	import MailSidebar from './mail-sidebar.svelte';
 	import { mailText } from './text';
+	import { mailboxUnreadCount } from './mail-page-utils';
+	import type { Mailbox } from './mail-types';
 
 	const text = createPageText(mailText);
 	const page = createMailPageController(text, navigationPage.data.workspaceScope ?? '');
@@ -43,6 +45,12 @@
 	const paneColumns = $derived(isDetailInline ? 'grid-cols-[minmax(300px,380px)_minmax(0,1fr)]' : 'grid-cols-1');
 
 	let isMailboxSidebarOpen = $state(true);
+	const selectedMailboxUnreadCount = $derived(selectedMailboxUnread(page.pageMailboxes(), page.selectedMailbox));
+
+	function selectedMailboxUnread(mailboxes: Mailbox[], selectedMailbox: string) {
+		const mailbox = mailboxes.find((candidate) => candidate.name === selectedMailbox);
+		return mailbox ? mailboxUnreadCount(mailbox) : 0;
+	}
 
 	$effect(() => {
 		isMailboxSidebarOpen = fitsWideSidebar.current;
@@ -100,6 +108,7 @@
 			<MailMessageList
 				account={page.account}
 				selectedMailboxLabel={page.selectedMailboxLabel()}
+				unreadCount={selectedMailboxUnreadCount}
 				bind:searchText={page.searchText}
 				activeSearchText={page.activeSearchText}
 				isLoading={page.isLoading}
@@ -130,13 +139,15 @@
 	</main>
 </Sidebar.Provider>
 
-<AppFloatingActionButton
-	label={text.compose}
-	disabled={!page.hasLoadedAccount || !page.account.isConfigured}
-	onclick={page.openCompose}
->
-	<PencilIcon />
-</AppFloatingActionButton>
+{#if !fitsSidebarRail.current && !isStackedDetail}
+	<AppFloatingActionButton
+		label={text.compose}
+		disabled={!page.hasLoadedAccount || !page.account.isConfigured}
+		onclick={page.openCompose}
+	>
+		<PencilIcon />
+	</AppFloatingActionButton>
+{/if}
 
 {#snippet mailboxSidebar()}
 	<MailSidebar
@@ -146,6 +157,7 @@
 		hasLoadedAccount={page.hasLoadedAccount}
 		{text}
 		openSettings={page.openSettings}
+		openCompose={page.openCompose}
 		prefetchMailbox={page.prefetchMailbox}
 		selectMailbox={(mailboxName) => {
 			if (!isDetailInline) page.clearSelectedMessage();

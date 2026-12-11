@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageKey, mailMessageTimeLabel, mailSenderAddress, mailSenderName } from '../../../src/routes/mail/mail-message-utils';
+import {
+	MAIL_MESSAGE_IFRAME_SANDBOX,
+	groupMailMessagesByDate,
+	mailHTMLDocument,
+	mailMessageFullDateLabel,
+	mailMessageKey,
+	mailMessageTimeLabel,
+	mailSenderAddress,
+	mailSenderName
+} from '../../../src/routes/mail/mail-message-utils';
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
 
 const baseMessage: MailMessage = {
@@ -19,10 +28,63 @@ describe('mail message utils', () => {
 
 		expect(mailMessageTimeLabel(new Date(2026, 6, 28, 9, 5).toISOString(), '어제', now, 'en-US')).toBe('9:05 AM');
 		expect(mailMessageTimeLabel(new Date(2026, 6, 27, 23, 59).toISOString(), '어제', now, 'en-US')).toBe('어제');
-		expect(mailMessageTimeLabel(new Date(2026, 6, 26, 12, 0).toISOString(), '어제', now, 'en-US')).toBe('7/26');
-		expect(mailMessageTimeLabel(new Date(2025, 11, 24, 12, 0).toISOString(), '어제', now, 'en-US')).toBe('12/24/2025');
+		expect(mailMessageTimeLabel(new Date(2026, 6, 26, 12, 0).toISOString(), '어제', now, 'en-US')).toBe('Jul 26');
+		expect(mailMessageTimeLabel(new Date(2025, 11, 24, 12, 0).toISOString(), '어제', now, 'en-US')).toBe('Dec 24, 2025');
 		expect(mailMessageTimeLabel('', '어제', now, 'en-US')).toBe('');
 		expect(mailMessageTimeLabel('not-a-date', '어제', now, 'en-US')).toBe('');
+	});
+
+	test('writes older dates the way the reader language writes them', () => {
+		const now = new Date(2026, 11, 11, 15, 0, 0);
+
+		expect(mailMessageTimeLabel(new Date(2026, 11, 9, 12, 0).toISOString(), '어제', now, 'ko-KR')).toBe('12월 9일');
+	});
+
+	test('spells out the full received date with the weekday, and the year only when it differs', () => {
+		const now = new Date(2026, 11, 11, 15, 0, 0);
+
+		expect(mailMessageFullDateLabel(new Date(2026, 11, 11, 10, 42).toISOString(), now, 'ko-KR')).toBe('12월 11일 (금) 오전 10:42');
+		expect(mailMessageFullDateLabel(new Date(2025, 0, 2, 9, 5).toISOString(), now, 'ko-KR')).toBe('2025년 1월 2일 목 오전 9:05');
+		expect(mailMessageFullDateLabel('not-a-date', now, 'ko-KR')).toBe('');
+	});
+
+	test('groups messages under today, yesterday, the last seven days, then each month', () => {
+		const now = new Date(2026, 11, 11, 15, 0, 0);
+		const groupText = { today: '오늘', yesterday: '어제', lastSevenDays: '지난 7일', undated: '날짜 없음' };
+		const messageOn = (uid: number, date: string) => ({ ...baseMessage, uid, date });
+		const messages = [
+			messageOn(1, new Date(2026, 11, 11, 9, 0).toISOString()),
+			messageOn(2, new Date(2026, 11, 10, 22, 0).toISOString()),
+			messageOn(3, new Date(2026, 11, 5, 8, 0).toISOString()),
+			messageOn(4, new Date(2026, 10, 20, 8, 0).toISOString()),
+			messageOn(5, new Date(2025, 10, 20, 8, 0).toISOString()),
+			messageOn(6, '')
+		];
+
+		const groups = groupMailMessagesByDate(messages, groupText, now, 'ko-KR');
+
+		expect(groups.map((group) => [group.label, group.messages.map((message) => message.uid)])).toEqual([
+			['오늘', [1]],
+			['어제', [2]],
+			['지난 7일', [3]],
+			['11월', [4]],
+			['2025년 11월', [5]],
+			['날짜 없음', [6]]
+		]);
+	});
+
+	test('keeps one group per period even when search results arrive out of order', () => {
+		const now = new Date(2026, 11, 11, 15, 0, 0);
+		const groupText = { today: 'Today', yesterday: 'Yesterday', lastSevenDays: 'Last 7 days', undated: 'No date' };
+		const messages = [
+			{ ...baseMessage, uid: 1, date: new Date(2026, 11, 11, 9, 0).toISOString() },
+			{ ...baseMessage, uid: 2, date: new Date(2026, 11, 10, 9, 0).toISOString() },
+			{ ...baseMessage, uid: 3, date: new Date(2026, 11, 11, 8, 0).toISOString() }
+		];
+
+		const groups = groupMailMessagesByDate(messages, groupText, now, 'en-US');
+
+		expect(groups.map((group) => group.messages.map((message) => message.uid))).toEqual([[1, 3], [2]]);
 	});
 
 	test('keys messages by mailbox and uid', () => {

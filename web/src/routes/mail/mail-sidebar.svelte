@@ -1,7 +1,9 @@
 <script lang="ts">
 	import * as Sidebar from '$lib/components/ui/sidebar';
+	import { Button } from '$lib/components/ui/button';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
-	import AtSignIcon from '@lucide/svelte/icons/at-sign';
 	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import FolderIcon from '@lucide/svelte/icons/folder';
@@ -26,6 +28,7 @@
 		hasLoadedAccount: boolean;
 		text: PageText<typeof mailText>;
 		openSettings: () => void;
+		openCompose: () => void;
 		selectMailbox: (mailboxName: string) => void;
 		prefetchMailbox?: (mailboxName: string) => void;
 	};
@@ -37,6 +40,7 @@
 		hasLoadedAccount,
 		text,
 		openSettings,
+		openCompose,
 		selectMailbox,
 		prefetchMailbox
 	}: Props = $props();
@@ -65,55 +69,86 @@
 		other: FolderIcon
 	};
 
+	const roleMailboxes = $derived(mailboxes.filter((mailbox) => mailboxRoleOf(mailbox) !== 'other'));
+	const folderMailboxes = $derived(mailboxes.filter((mailbox) => mailboxRoleOf(mailbox) === 'other'));
+	const canUseMail = $derived(hasLoadedAccount && account.isConfigured);
+
 	function mailboxIcon(mailbox: Mailbox) {
 		return MAILBOX_ROLE_ICONS[mailboxRoleOf(mailbox)];
 	}
 </script>
 
+{#snippet mailboxItem(mailbox: Mailbox)}
+	{@const Icon = mailboxIcon(mailbox)}
+	{@const label = mailboxDisplayLabel(mailbox, text)}
+	{@const unreadLabel = unreadBadgeLabel({ status: 'exact', value: mailboxUnreadCount(mailbox) })}
+	<Sidebar.MenuItem>
+		<Sidebar.MenuButton
+			isActive={mailbox.name === selectedMailbox}
+			tooltipContent={label}
+			aria-disabled={!canUseMail}
+			onpointerenter={() => mailboxPrefetcher.schedule(mailbox.name)}
+			onpointerleave={() => mailboxPrefetcher.cancel()}
+			onfocusin={() => mailboxPrefetcher.immediate(mailbox.name)}
+			ontouchstart={() => mailboxPrefetcher.immediate(mailbox.name)}
+			onclick={() => selectMailbox(mailbox.name)}
+		>
+			<Icon />
+			<span>{label}</span>
+		</Sidebar.MenuButton>
+		{#if unreadLabel}
+			<Sidebar.MenuBadge class="px-0">
+				<UnreadBadge label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} />
+			</Sidebar.MenuBadge>
+		{/if}
+	</Sidebar.MenuItem>
+{/snippet}
+
 <Sidebar.Root collapsible="icon" class="absolute h-full">
-	<Sidebar.Header class="h-[52px] justify-center border-b p-2">
-		<Sidebar.Menu>
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton variant="outline" tooltipContent={accountText()} onclick={() => openSettings()}>
-					<AtSignIcon />
-					<span>{accountText()}</span>
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-		</Sidebar.Menu>
+	<Sidebar.Header class="p-2 pt-3">
+		<Button
+			class="w-full group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0"
+			disabled={!canUseMail}
+			aria-label={text.compose}
+			onclick={openCompose}
+		>
+			<PencilIcon />
+			<span class="group-data-[collapsible=icon]:hidden">{text.compose}</span>
+		</Button>
 	</Sidebar.Header>
 
 	<Sidebar.Content>
 		<Sidebar.Group>
-			<Sidebar.GroupLabel>{text.mailboxes}</Sidebar.GroupLabel>
 			<Sidebar.GroupContent>
-				<Sidebar.Menu>
-					{#each mailboxes as mailbox (mailbox.name)}
-						{@const Icon = mailboxIcon(mailbox)}
-						{@const label = mailboxDisplayLabel(mailbox, text)}
-						{@const unreadLabel = unreadBadgeLabel({ status: 'exact', value: mailboxUnreadCount(mailbox) })}
-						<Sidebar.MenuItem>
-							<Sidebar.MenuButton
-								isActive={mailbox.name === selectedMailbox}
-								tooltipContent={label}
-								aria-disabled={!hasLoadedAccount || !account.isConfigured}
-								onpointerenter={() => mailboxPrefetcher.schedule(mailbox.name)}
-								onpointerleave={() => mailboxPrefetcher.cancel()}
-								onfocusin={() => mailboxPrefetcher.immediate(mailbox.name)}
-								ontouchstart={() => mailboxPrefetcher.immediate(mailbox.name)}
-								onclick={() => selectMailbox(mailbox.name)}
-							>
-								<Icon />
-								<span>{label}</span>
-							</Sidebar.MenuButton>
-							{#if unreadLabel}
-								<Sidebar.MenuBadge class="px-0">
-									<UnreadBadge label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} />
-								</Sidebar.MenuBadge>
-							{/if}
-						</Sidebar.MenuItem>
+				<Sidebar.Menu aria-label={text.mailboxes}>
+					{#each roleMailboxes as mailbox (mailbox.name)}
+						{@render mailboxItem(mailbox)}
 					{/each}
 				</Sidebar.Menu>
 			</Sidebar.GroupContent>
 		</Sidebar.Group>
+		{#if folderMailboxes.length}
+			<Sidebar.Group>
+				<Sidebar.GroupLabel>{text.folders}</Sidebar.GroupLabel>
+				<Sidebar.GroupContent>
+					<Sidebar.Menu>
+						{#each folderMailboxes as mailbox (mailbox.name)}
+							{@render mailboxItem(mailbox)}
+						{/each}
+					</Sidebar.Menu>
+				</Sidebar.GroupContent>
+			</Sidebar.Group>
+		{/if}
 	</Sidebar.Content>
+
+	<Sidebar.Footer>
+		<Sidebar.Menu>
+			<Sidebar.MenuItem>
+				<Sidebar.MenuButton size="sm" tooltipContent={text.settings} onclick={() => openSettings()}>
+					<SettingsIcon />
+					<span>{accountText()}</span>
+				</Sidebar.MenuButton>
+			</Sidebar.MenuItem>
+		</Sidebar.Menu>
+	</Sidebar.Footer>
 </Sidebar.Root>

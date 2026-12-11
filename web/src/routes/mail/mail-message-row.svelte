@@ -2,6 +2,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
 	import { intentPrefetch } from '$lib/ux';
+	import { cn } from '$lib/utils';
 	import { mailMessageTimeLabel, mailSenderName } from './mail-message-utils';
 	import type { MailMessage } from './mail-types';
 	import type { mailText } from './text';
@@ -19,42 +20,36 @@
 
 	let { message, isPlaceholder = false, isActive = false, isInteractive = true, text, selectMessage, prefetchMessage }: Props = $props();
 
-	const rowClass =
-		'flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-colors data-[active=true]:bg-muted';
-	const timeLabel = $derived(message ? mailMessageTimeLabel(message.date, text.yesterday) : '');
+	const rowClass = 'relative flex w-full flex-col items-start gap-0.5 border-b border-border/60 py-2.5 pr-4 pl-7 text-left text-sm transition-colors data-[active=true]:bg-muted';
+	const timeLabel = $derived(message ? mailMessageTimeLabel(message.date, text.yesterday, new Date(), text.dateLocale) : '');
+	const isUnread = $derived(Boolean(message && !message.isRead));
 </script>
 
 {#snippet placeholderContent()}
-	<div class="flex w-full flex-col gap-1">
-		<div class="flex h-5 items-center gap-2">
-			<Skeleton class="h-4 w-40" />
-			<Skeleton class="ml-auto h-3 w-10" />
-		</div>
-		<div class="flex h-4 items-center"><Skeleton class="h-3 w-3/5" /></div>
+	<div class="flex h-5 w-full items-center gap-2">
+		<Skeleton class="h-3.5 w-28" />
+		<Skeleton class="ml-auto h-3 w-10" />
 	</div>
-	<div class="flex h-4 w-full items-center"><Skeleton class="h-3 w-4/5" /></div>
+	<div class="flex h-5 w-full items-center"><Skeleton class="h-3 w-3/5" /></div>
+	<div class="flex h-5 w-full items-center"><Skeleton class="h-3 w-4/5" /></div>
 {/snippet}
 
 {#snippet rowContent()}
 	{#if !message}
 		{@render placeholderContent()}
 	{:else}
-		<div class="flex w-full flex-col gap-1">
-			<div class="flex items-center">
-				<div class="flex min-w-0 items-center gap-2">
-					<span class="truncate font-semibold">{mailSenderName(message.from) || text.unknownSender}</span>
-					{#if !message.isRead}
-						<UnreadDot label={text.unread} />
-					{/if}
-				</div>
-				{#if timeLabel}
-					<span class="ml-auto shrink-0 pl-2 text-xs tabular-nums {isActive ? 'text-foreground' : 'text-muted-foreground'}">{timeLabel}</span>
-				{/if}
-			</div>
-			<div class="truncate text-xs font-medium">{message.subject || text.noSubject}</div>
-		</div>
+		{#if isUnread}
+			<span class="absolute top-[0.95rem] left-2.5"><UnreadDot label={text.unread} /></span>
+		{/if}
+		<span class="flex w-full items-baseline gap-2">
+			<span class={cn('min-w-0 flex-1 truncate', isUnread ? 'font-semibold' : 'font-normal')}>{mailSenderName(message.from) || text.unknownSender}</span>
+			{#if timeLabel}
+				<span class={cn('shrink-0 text-xs tabular-nums', isUnread ? 'text-foreground/80' : 'text-muted-foreground')}>{timeLabel}</span>
+			{/if}
+		</span>
+		<span class={cn('w-full truncate text-[13px]', isUnread ? 'font-semibold text-foreground' : 'text-foreground/80')}>{message.subject || text.noSubject}</span>
 		{#if message.preview}
-			<div class="line-clamp-2 text-xs text-muted-foreground">{message.preview}</div>
+			<span class="w-full truncate text-xs text-muted-foreground">{message.preview}</span>
 		{/if}
 	{/if}
 {/snippet}

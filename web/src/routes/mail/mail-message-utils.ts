@@ -25,7 +25,66 @@ export function mailMessageTimeLabel(date: string, yesterdayLabel: string, now =
 	const startOfYesterday = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate() - 1);
 	if (receivedAt >= startOfYesterday) return yesterdayLabel;
 	const isSameYear = receivedAt.getFullYear() === now.getFullYear();
-	return new Intl.DateTimeFormat(locale, isSameYear ? { month: 'numeric', day: 'numeric' } : { year: 'numeric', month: 'numeric', day: 'numeric' }).format(receivedAt);
+	return new Intl.DateTimeFormat(locale, isSameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' }).format(receivedAt);
+}
+
+export function mailMessageFullDateLabel(date: string, now = new Date(), locale?: string) {
+	const receivedAt = new Date(date);
+	if (!date || Number.isNaN(receivedAt.getTime())) return '';
+	const isSameYear = receivedAt.getFullYear() === now.getFullYear();
+	return new Intl.DateTimeFormat(locale, {
+		...(isSameYear ? {} : { year: 'numeric' }),
+		month: 'long',
+		day: 'numeric',
+		weekday: 'short',
+		hour: 'numeric',
+		minute: '2-digit'
+	}).format(receivedAt);
+}
+
+export type MailDateGroupText = {
+	today: string;
+	yesterday: string;
+	lastSevenDays: string;
+	undated: string;
+};
+
+export type MailMessageDateGroup = {
+	key: string;
+	label: string;
+	messages: MailMessage[];
+};
+
+export function groupMailMessagesByDate(messages: MailMessage[], groupText: MailDateGroupText, now = new Date(), locale?: string): MailMessageDateGroup[] {
+	const groups = new Map<string, MailMessageDateGroup>();
+	for (const message of messages) {
+		const key = mailDateGroupKey(message.date, now);
+		const group = groups.get(key) ?? { key, label: mailDateGroupLabel(key, groupText, now, locale), messages: [] };
+		group.messages.push(message);
+		groups.set(key, group);
+	}
+	return [...groups.values()];
+}
+
+function mailDateGroupKey(date: string, now: Date) {
+	const receivedAt = new Date(date);
+	if (!date || Number.isNaN(receivedAt.getTime())) return 'undated';
+	const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	if (receivedAt >= startOfToday) return 'today';
+	if (receivedAt >= daysBefore(startOfToday, 1)) return 'yesterday';
+	if (receivedAt >= daysBefore(startOfToday, 7)) return 'lastSevenDays';
+	return `month:${receivedAt.getFullYear()}-${receivedAt.getMonth() + 1}`;
+}
+
+function daysBefore(day: Date, count: number) {
+	return new Date(day.getFullYear(), day.getMonth(), day.getDate() - count);
+}
+
+function mailDateGroupLabel(key: string, groupText: MailDateGroupText, now: Date, locale?: string) {
+	if (key === 'today' || key === 'yesterday' || key === 'lastSevenDays' || key === 'undated') return groupText[key];
+	const [year, month] = key.slice('month:'.length).split('-').map(Number);
+	const isSameYear = year === now.getFullYear();
+	return new Intl.DateTimeFormat(locale, isSameYear ? { month: 'long' } : { year: 'numeric', month: 'long' }).format(new Date(year, month - 1, 1));
 }
 
 export function mailHTMLDocument(bodyHTML: string) {
