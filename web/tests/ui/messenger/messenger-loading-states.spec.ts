@@ -84,7 +84,7 @@ test('people failure is an error and retry returns actual people', async ({ page
 	await page.route('**/agent/api/people', route => route.fulfill(fail ? { status: 503, body: 'Directory unavailable' } : { json: { people: [{ id: 'sample-person', name: '박예시' }] } }));
 	await page.getByRole('button', { name: '새 개인 메시지', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByRole('alert')).toHaveText('Directory unavailable');
+	await expect(dialog.getByRole('alert')).toHaveText('구성원 목록을 불러오지 못했습니다.');
 	await expect(dialog.getByText('대화할 사람이 없습니다')).toHaveCount(0);
 	await expect(dialog.locator('[data-messenger-list-skeleton]')).toHaveCount(0);
 	fail = false;
@@ -97,7 +97,7 @@ test('failed initial conversation list stops skeletons and retries initial selec
 	let fail = true;
 	await page.route('**/agent/api/channels', route => route.fulfill(fail ? { status: 503, body: 'Conversations unavailable' } : { json: { conversations } }));
 	await page.goto('/messenger?channel=loading-channel');
-	await expect(page.getByRole('alert').filter({ hasText: 'Conversations unavailable' }).first()).toBeVisible();
+	await expect(page.getByRole('alert').filter({ hasText: '대화 목록을 불러오지 못했습니다.' })).toBeVisible();
 	await expect(page.locator('[data-messenger-list-skeleton], [data-message-skeleton]')).toHaveCount(0);
 	fail = false;
 	await page.getByRole('button', { name: '다시 시도', exact: true }).last().click();
@@ -121,7 +121,7 @@ for (const status of [401, 403]) {
 		denied = true;
 		await page.getByRole('button', { name: '새 개인 메시지', exact: true }).click();
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.getByRole('alert')).toHaveText('Directory access denied');
+		await expect(dialog.getByRole('alert')).toHaveText('구성원 목록을 불러오지 못했습니다.');
 		await expect(dialog.getByText('박예시')).toHaveCount(0);
 		await expect(dialog.getByText('대화할 사람이 없습니다')).toHaveCount(0);
 		await expect(dialog.locator('[data-messenger-list-skeleton]')).toHaveCount(0);
