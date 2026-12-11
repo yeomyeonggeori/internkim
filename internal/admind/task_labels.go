@@ -14,11 +14,24 @@ import (
 // Jev's Choice question accepts at most 32 criteria.
 const largestTaskLabelChoice = 32
 
-const noRegisteredTaskType = "none"
+const noLabelFits = "none"
 
-const leastConfidenceToChooseABusiness = 0.6
+const leastProbabilityToChooseALabel = 0.6
+
+type taskLabelDefinition struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Examples    []string `json:"examples"`
+}
 
 type taskLabelDraft struct {
+	Title      string                `json:"title"`
+	Note       string                `json:"note"`
+	Businesses []taskLabelDefinition `json:"businesses"`
+	Types      []taskLabelDefinition `json:"types"`
+}
+
+type taskWork struct {
 	Title string `json:"title"`
 	Note  string `json:"note"`
 }
@@ -29,6 +42,11 @@ type taskLabels struct {
 	Size     string `json:"size"`
 }
 
+type taskLabelQuestionSet struct {
+	questions     map[string]llmbackend.DecisionQuestion
+	labelOfOption map[string]map[string]string
+}
+
 type taskLabelDecision struct {
 	Answers map[string]llmbackend.DecisionAnswer `json:"answers"`
 }
@@ -36,15 +54,10 @@ type taskLabelDecision struct {
 func (service *Service) answerTaskLabels(responseWriter http.ResponseWriter, request *http.Request) {
 	var draft taskLabelDraft
 	if errorValue := json.NewDecoder(http.MaxBytesReader(responseWriter, request.Body, recordToolInputCeiling)).Decode(&draft); errorValue != nil {
-		http.Error(responseWriter, "a task's labels are decided from its title and note", http.StatusBadRequest)
+		http.Error(responseWriter, "a task's labels are decided from its title, its note and the company's labels", http.StatusBadRequest)
 		return
 	}
-	definitions, errorValue := service.readTaskDefinitions(request.Context())
-	if errorValue != nil {
-		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
-		return
-	}
-	labels, errorValue := service.decideTaskLabels(request.Context(), draft, definitions)
+	labels, errorValue := service.decideTaskLabels(request.Context(), draft)
 	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
@@ -52,13 +65,13 @@ func (service *Service) answerTaskLabels(responseWriter http.ResponseWriter, req
 	service.writeJSON(responseWriter, labels)
 }
 
-func (service *Service) decideTaskLabels(ctx context.Context, draft taskLabelDraft, definitions taskDefinitions) (taskLabels, error) {
-	questions := taskLabelQuestions(definitions)
-	state, errorValue := json.Marshal(map[string]taskLabelDraft{"task": draft})
+func (service *Service) decideTaskLabels(ctx context.Context, draft taskLabelDraft) (taskLabels, error) {
+	set := taskLabelQuestions(draft, defaultTaskSizeDefinitionsForLocale(service.adminLocale()))
+	state, errorValue := json.Marshal(map[string]taskWork{"task": {Title: draft.Title, Note: draft.Note}})
 	if errorValue != nil {
 		return taskLabels{}, errorValue
 	}
-	requestDocument, errorValue := json.Marshal(map[string]any{"state": json.RawMessage(state), "questions": questions})
+	requestDocument, errorValue := json.Marshal(map[string]any{"state": json.RawMessage(state), "questions": set.questions})
 	if errorValue != nil {
 		return taskLabels{}, errorValue
 	}
@@ -70,24 +83,40 @@ func (service *Service) decideTaskLabels(ctx context.Context, draft taskLabelDra
 	if errorValue := json.Unmarshal(responseDocument, &decision); errorValue != nil {
 		return taskLabels{}, fmt.Errorf("the decision model answered something that is not a decision: %w", errorValue)
 	}
-	return taskLabelsOfAnswers(decision.Answers, questions), nil
+	return taskLabelsOfAnswers(decision.Answers, set), nil
 }
 
-func taskLabelQuestions(definitions taskDefinitions) map[string]llmbackend.DecisionQuestion {
-	questions := map[string]llmbackend.DecisionQuestion{
-		"size": llmbackend.ChoiceQuestion(
-			"How much effort this work takes, judged against the company's size rubric. A deadline span is not effort.",
-			taskSizeCriteria(definitions.Sizes),
-		),
+func taskLabelQuestions(draft taskLabelDraft, sizes []taskSizeDefinition) taskLabelQuestionSet {
+	set := taskLabelQuestionSet{
+		questions: map[string]llmbackend.DecisionQuestion{
+			"size": llmbackend.ChoiceQuestion(
+				"How much effort this work takes, judged against the company's size rubric. A deadline span is not effort.",
+				taskSizeCriteria(sizes),
+			),
+		},
+		labelOfOption: map[string]map[string]string{},
 	}
-	if businesses := labelCriteria(definitions.Categories); len(businesses) > 0 && len(businesses) <= largestTaskLabelChoice {
-		questions["business"] = llmbackend.ChoiceQuestion("Which of the company's businesses this work is for.", businesses)
+	set.ask("business", "Which of the company's businesses this work is for.", "None of these businesses clearly owns this work, or more than one of them could.", draft.Businesses)
+	set.ask("type", "Which of the company's registered types this work is.", "None of the company's registered types clearly fits this work.", draft.Types)
+	return set
+}
+
+func (set taskLabelQuestionSet) ask(name string, instructions string, noLabelFitsCriterion string, labels []taskLabelDefinition) {
+	if len(labels) == 0 || len(labels) >= largestTaskLabelChoice {
+		return
 	}
-	if types := labelCriteria(definitions.Types); len(types) > 0 && len(types) < largestTaskLabelChoice {
-		types[noRegisteredTaskType] = "None of the company's registered types fits this work."
-		questions["type"] = llmbackend.ChoiceQuestion("Which of the company's registered types this work is.", types)
+	criteria := map[string]llmbackend.OptionCriterion{noLabelFits: {What: noLabelFitsCriterion}}
+	labelOfOption := map[string]string{}
+	for index, label := range labels {
+		if strings.TrimSpace(label.Description) == "" {
+			return
+		}
+		option := fmt.Sprintf("option%d", index+1)
+		criteria[option] = llmbackend.OptionCriterion{Name: label.Name, What: strings.TrimSpace(label.Description), Examples: label.Examples}
+		labelOfOption[option] = label.Name
 	}
-	return questions
+	set.questions[name] = llmbackend.DescribedChoiceQuestion(instructions, criteria)
+	set.labelOfOption[name] = labelOfOption
 }
 
 func taskSizeCriteria(sizes []taskSizeDefinition) map[string]string {
@@ -98,25 +127,11 @@ func taskSizeCriteria(sizes []taskSizeDefinition) map[string]string {
 	return criteria
 }
 
-func labelCriteria(labels []string) map[string]string {
-	criteria := map[string]string{}
-	for _, label := range labels {
-		if trimmed := strings.TrimSpace(label); trimmed != "" {
-			criteria[trimmed] = trimmed
-		}
-	}
-	return criteria
-}
-
-func taskLabelsOfAnswers(answers map[string]llmbackend.DecisionAnswer, questions map[string]llmbackend.DecisionQuestion) taskLabels {
-	taskType := chosenOption(answers, questions, "type")
-	if taskType == noRegisteredTaskType {
-		taskType = ""
-	}
+func taskLabelsOfAnswers(answers map[string]llmbackend.DecisionAnswer, set taskLabelQuestionSet) taskLabels {
 	return taskLabels{
-		Business: confidentlyChosenOption(answers, questions, "business"),
-		Type:     taskType,
-		Size:     chosenOption(answers, questions, "size"),
+		Business: set.probablyChosenLabel(answers, "business"),
+		Type:     set.probablyChosenLabel(answers, "type"),
+		Size:     chosenOption(answers, set.questions, "size"),
 	}
 }
 
@@ -125,7 +140,7 @@ func chosenOption(answers map[string]llmbackend.DecisionAnswer, questions map[st
 	if !asked {
 		return ""
 	}
-	var options map[string]string
+	var options map[string]json.RawMessage
 	if json.Unmarshal(question.Criteria, &options) != nil {
 		return ""
 	}
@@ -137,10 +152,14 @@ func chosenOption(answers map[string]llmbackend.DecisionAnswer, questions map[st
 	return choice
 }
 
-func confidentlyChosenOption(answers map[string]llmbackend.DecisionAnswer, questions map[string]llmbackend.DecisionQuestion, name string) string {
+func (set taskLabelQuestionSet) probablyChosenLabel(answers map[string]llmbackend.DecisionAnswer, name string) string {
 	choice, isChosen := answers[name].AsChoice()
-	if !isChosen || choice.Confidence < leastConfidenceToChooseABusiness {
+	if !isChosen || choice.Choice == noLabelFits || choice.Probabilities[choice.Choice] < leastProbabilityToChooseALabel {
 		return ""
 	}
-	return chosenOption(answers, questions, name)
+	label, isOffered := set.labelOfOption[name][choice.Choice]
+	if !isOffered {
+		log.Printf("task.labels_choice_unoffered: question=%s choice=%q", name, choice.Choice)
+	}
+	return label
 }

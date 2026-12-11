@@ -27,6 +27,8 @@
 	let typeDrafts = $state<string[]>([]);
 	let categoryColorDrafts = $state<Record<string, string>>({});
 	let typeColorDrafts = $state<Record<string, string>>({});
+	let categoryDescriptionDrafts = $state<Record<string, string>>({});
+	let typeDescriptionDrafts = $state<Record<string, string>>({});
 	let renamesToSave = $state<LabelRenames>(noLabelRenames);
 	let etcBusinessColorDraft = $state('');
 	let etcTypeColorDraft = $state('');
@@ -53,6 +55,8 @@
 		typeDrafts = [...currentDefinitions.types];
 		categoryColorDrafts = { ...(currentDefinitions.categoryColors ?? {}) };
 		typeColorDrafts = { ...(currentDefinitions.typeColors ?? {}) };
+		categoryDescriptionDrafts = { ...(currentDefinitions.categoryDescriptions ?? {}) };
+		typeDescriptionDrafts = { ...(currentDefinitions.typeDescriptions ?? {}) };
 		etcBusinessColorDraft = currentDefinitions.etcBusinessColor ?? '';
 		etcTypeColorDraft = currentDefinitions.etcTypeColor ?? '';
 	});
@@ -99,6 +103,20 @@
 		void saveDefinitions();
 	}
 
+	function setCategoryDescription(index: number, description: string): void {
+		const value = categoryDrafts[index];
+		if (!value) return;
+		categoryDescriptionDrafts = { ...categoryDescriptionDrafts, [value]: description };
+		void saveDefinitions();
+	}
+
+	function setTypeDescription(index: number, description: string): void {
+		const value = typeDrafts[index];
+		if (!value) return;
+		typeDescriptionDrafts = { ...typeDescriptionDrafts, [value]: description };
+		void saveDefinitions();
+	}
+
 	function setEtcBusinessColor(color: string): void {
 		etcBusinessColorDraft = color;
 		void saveDefinitions();
@@ -114,6 +132,7 @@
 		if (previous === undefined) return;
 		categoryDrafts = categoryDrafts.map((item, itemIndex) => (itemIndex === index ? value : item));
 		categoryColorDrafts = entryRenamed(categoryColorDrafts, previous, value);
+		categoryDescriptionDrafts = entryRenamed(categoryDescriptionDrafts, previous, value);
 		renamesToSave = { ...renamesToSave, businesses: labelRenamedTo(renamesToSave.businesses, previous, value) };
 	}
 
@@ -122,6 +141,7 @@
 		if (previous === undefined) return;
 		typeDrafts = typeDrafts.map((item, itemIndex) => (itemIndex === index ? value : item));
 		typeColorDrafts = entryRenamed(typeColorDrafts, previous, value);
+		typeDescriptionDrafts = entryRenamed(typeDescriptionDrafts, previous, value);
 		renamesToSave = { ...renamesToSave, types: labelRenamedTo(renamesToSave.types, previous, value) };
 	}
 
@@ -149,9 +169,11 @@
 			await saveTaskDefinitions(
 				{
 					categories: categoryDrafts,
-					categoryColors: colorsForValues(categoryDrafts, categoryColorDrafts),
+					categoryColors: entriesForValues(categoryDrafts, categoryColorDrafts),
+					categoryDescriptions: entriesForValues(categoryDrafts, categoryDescriptionDrafts),
 					types: typeDrafts,
-					typeColors: colorsForValues(typeDrafts, typeColorDrafts),
+					typeColors: entriesForValues(typeDrafts, typeColorDrafts),
+					typeDescriptions: entriesForValues(typeDrafts, typeDescriptionDrafts),
 					...(etcBusinessColorDraft ? { etcBusinessColor: etcBusinessColorDraft } : {}),
 					...(etcTypeColorDraft ? { etcTypeColor: etcTypeColorDraft } : {})
 				},
@@ -170,7 +192,7 @@
 		}
 	}
 
-	function colorsForValues(values: string[], colors: Record<string, string>): Record<string, string> {
+	function entriesForValues(values: string[], colors: Record<string, string>): Record<string, string> {
 		return Object.fromEntries(values.filter((value) => colors[value]).map((value) => [value, colors[value]]));
 	}
 
@@ -179,11 +201,15 @@
 <TaskDefinitionsView
 	definitions={definitions()}
 	{categoryDrafts}
+	{categoryDescriptionDrafts}
+	{setCategoryDescription}
 	{setCategoryColor}
 	setNewCategoryColor={(color) => (newCategoryColor = color)}
 	setNewTypeColor={(color) => (newTypeColor = color)}
 	{setTypeColor}
 	{typeDrafts}
+	{typeDescriptionDrafts}
+	{setTypeDescription}
 	etcBusinessColor={etcBusinessColorDraft || unknownDefinitionColor}
 	etcTypeColor={etcTypeColorDraft || unknownDefinitionColor}
 	{setEtcBusinessColor}

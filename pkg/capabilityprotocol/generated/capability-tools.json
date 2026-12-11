@@ -1568,6 +1568,10 @@
                     "color": {
                       "type": "string"
                     },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                      "type": "string"
+                    },
                     "name": {
                       "type": "string"
                     }
@@ -1602,6 +1606,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "color": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                       "type": "string"
                     },
                     "name": {
@@ -1800,6 +1808,10 @@
                       "color": {
                         "type": "string"
                       },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                        "type": "string"
+                      },
                       "name": {
                         "type": "string"
                       }
@@ -1834,6 +1846,10 @@
                     "additionalProperties": false,
                     "properties": {
                       "color": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                         "type": "string"
                       },
                       "name": {
@@ -2907,6 +2923,10 @@
                     "color": {
                       "type": "string"
                     },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                      "type": "string"
+                    },
                     "name": {
                       "type": "string"
                     }
@@ -2941,6 +2961,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "color": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                       "type": "string"
                     },
                     "name": {
@@ -3173,6 +3197,10 @@
                       "color": {
                         "type": "string"
                       },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                        "type": "string"
+                      },
                       "name": {
                         "type": "string"
                       }
@@ -3207,6 +3235,10 @@
                     "additionalProperties": false,
                     "properties": {
                       "color": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                         "type": "string"
                       },
                       "name": {
@@ -3530,6 +3562,10 @@
                     "color": {
                       "type": "string"
                     },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                      "type": "string"
+                    },
                     "name": {
                       "type": "string"
                     }
@@ -3564,6 +3600,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "color": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                       "type": "string"
                     },
                     "name": {
@@ -3800,6 +3840,10 @@
                       "color": {
                         "type": "string"
                       },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                        "type": "string"
+                      },
                       "name": {
                         "type": "string"
                       }
@@ -3834,6 +3878,10 @@
                     "additionalProperties": false,
                     "properties": {
                       "color": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                         "type": "string"
                       },
                       "name": {
@@ -4561,7 +4609,7 @@
         "mode": "success",
         "targetKind": "task_vocabulary"
       },
-      "description": "Set the task vocabulary: the business and task type labels this company files work under. Each list sent is written at once, so read registeredLabels from a task_list result first and send it back with what changes; a list left out is kept. A label renamed with renamedFrom takes its work with it. A label a task still carries cannot be dropped. This is an administrator’s.",
+      "description": "Set the task vocabulary: the business and task type labels this company files work under, and what work each holds. Each list sent is written at once, so read registeredLabels from a task_list result first and send it back with what changes; a list left out is kept, and a label sent without a description keeps the one it has. A label renamed with renamedFrom takes its work and its description with it. A label a task still carries cannot be dropped. This is an administrator’s.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -4580,6 +4628,11 @@
                 "color": {
                   "description": "CSS colour the board paints this label in. Omit to let one be derived from the name.",
                   "maxLength": 64,
+                  "type": "string"
+                },
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one. Omit it to keep the description the label already has; an empty string removes it.",
+                  "maxLength": 500,
                   "type": "string"
                 },
                 "name": {
@@ -4620,6 +4673,11 @@
                 "color": {
                   "description": "CSS colour the board paints this label in. Omit to let one be derived from the name.",
                   "maxLength": 64,
+                  "type": "string"
+                },
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one. Omit it to keep the description the label already has; an empty string removes it.",
+                  "maxLength": 500,
                   "type": "string"
                 },
                 "name": {
@@ -4659,6 +4717,11 @@
                   "maxLength": 64,
                   "type": "string"
                 },
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one. Omit it to keep the description the label already has; an empty string removes it.",
+                  "maxLength": 500,
+                  "type": "string"
+                },
                 "name": {
                   "description": "The label as people read it on a task.",
                   "maxLength": 128,
@@ -4697,6 +4760,11 @@
                 "color": {
                   "description": "CSS colour the board paints this label in. Omit to let one be derived from the name.",
                   "maxLength": 64,
+                  "type": "string"
+                },
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one. Omit it to keep the description the label already has; an empty string removes it.",
+                  "maxLength": 500,
                   "type": "string"
                 },
                 "name": {
@@ -4740,6 +4808,10 @@
                 "color": {
                   "type": "string"
                 },
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                  "type": "string"
+                },
                 "name": {
                   "type": "string"
                 }
@@ -4774,6 +4846,10 @@
               "additionalProperties": false,
               "properties": {
                 "color": {
+                  "type": "string"
+                },
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                   "type": "string"
                 },
                 "name": {
@@ -4819,6 +4895,10 @@
                   "color": {
                     "type": "string"
                   },
+                  "description": {
+                    "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                    "type": "string"
+                  },
                   "name": {
                     "type": "string"
                   }
@@ -4855,6 +4935,10 @@
                   "color": {
                     "type": "string"
                   },
+                  "description": {
+                    "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                    "type": "string"
+                  },
                   "name": {
                     "type": "string"
                   }
@@ -4887,7 +4971,7 @@
         "state": "ok"
       },
       "canonicalName": "task_label_get",
-      "description": "Get the business, type and size labels a new task should carry, decided by the company's model from the task's title and note against the company's registered definitions. A label nothing fits comes back as an empty string.",
+      "description": "Get the business, type and size labels a new task should carry, decided by the company's model from the task's title and note against each label's description and the work people filed under it. A business or type is decided only when every label of that kind has a description; a label nothing clearly fits comes back as an empty string.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -4898,6 +4982,40 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "businesses": {
+            "description": "The business labels the company files work under. Omit it to leave the business undecided.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. Omit it when the company wrote none.",
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "examples": {
+                  "description": "Titles of recent work people filed under this label, newest first.",
+                  "items": {
+                    "maxLength": 256,
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "name": {
+                  "description": "The label as people read it on a task.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "note": {
             "description": "The note the task is added with. Omit it when there is none.",
             "type": "string"
@@ -4906,6 +5024,40 @@
             "description": "The title of the task being added.",
             "minLength": 1,
             "type": "string"
+          },
+          "types": {
+            "description": "The type labels the company files work under. Omit it to leave the type undecided.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "description": "What work belongs under this label, in the company's own words. Omit it when the company wrote none.",
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "examples": {
+                  "description": "Titles of recent work people filed under this label, newest first.",
+                  "items": {
+                    "maxLength": 256,
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "name": {
+                  "description": "The label as people read it on a task.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -33911,6 +34063,10 @@
                     "color": {
                       "type": "string"
                     },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                      "type": "string"
+                    },
                     "name": {
                       "type": "string"
                     }
@@ -33945,6 +34101,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "color": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                       "type": "string"
                     },
                     "name": {
@@ -34115,6 +34275,10 @@
                       "color": {
                         "type": "string"
                       },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                        "type": "string"
+                      },
                       "name": {
                         "type": "string"
                       }
@@ -34149,6 +34313,10 @@
                     "additionalProperties": false,
                     "properties": {
                       "color": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
                         "type": "string"
                       },
                       "name": {

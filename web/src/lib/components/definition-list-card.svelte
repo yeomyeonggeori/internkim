@@ -14,6 +14,7 @@
 		id: string;
 		name: string;
 		color?: string;
+		description?: string;
 	};
 
 	type Props = {
@@ -36,6 +37,8 @@
 		onRemove: (id: string) => void;
 		onAdd: (name: string, color: string) => void;
 		onFallbackColorChange?: (color: string) => void;
+		descriptionPlaceholder?: string;
+		onDescriptionChange?: (id: string, description: string) => void;
 	};
 
 	let {
@@ -57,7 +60,9 @@
 		onColorChange,
 		onRemove,
 		onAdd,
-		onFallbackColorChange
+		onFallbackColorChange,
+		descriptionPlaceholder = '',
+		onDescriptionChange
 	}: Props = $props();
 
 	const rowClass = 'flex h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/40';
@@ -80,6 +85,22 @@
 			return;
 		}
 		onRename(item.id, name);
+	}
+
+	function commitDescription(input: HTMLInputElement, item: DefinitionListItem): void {
+		const description = input.value.trim();
+		if (description === (item.description ?? '')) return;
+		onDescriptionChange?.(item.id, description);
+	}
+
+	function handleDescriptionKeydown(
+		event: KeyboardEvent & { currentTarget: HTMLInputElement },
+		item: DefinitionListItem
+	): void {
+		if (event.key === 'Enter') event.currentTarget.blur();
+		if (event.key !== 'Escape') return;
+		event.currentTarget.value = item.description ?? '';
+		event.currentTarget.blur();
 	}
 
 	function handleNameKeydown(
@@ -138,44 +159,60 @@
 	<Card.Content>
 		<div class="space-y-1">
 			{#each items as item, index (item.id)}
-				<div class={rowClass}>
-					{#if isEditable}
-						<ColorPicker
-							value={colorOf(item, index)}
-							label={colorLabel} {doneLabel}
-							onChange={(color) => onColorChange(item.id, color)}
-						/>
-					{:else}
-						<span class="ring-border size-4 shrink-0 rounded-sm ring-1" style={`background: ${colorOf(item, index)}`}
-						></span>
-					{/if}
-					{#if isEditable}
-						<Input
-							value={item.name}
-							aria-label={item.name}
-							class={nameInputClass}
-							onkeydown={(event) => handleNameKeydown(event, item)}
-							onblur={(event) => commitName(event.currentTarget, item)}
-						/>
-						<Tooltip.Root>
-							<Tooltip.Trigger>
-								{#snippet child({ props })}
-									<Button
-										{...props}
-										variant="ghost"
-										size="icon-sm"
-										class="text-muted-foreground hover:text-destructive"
-										aria-label={removeLabel}
-										onclick={() => requestRemove(item)}
-									>
-										<Trash2Icon class="size-4" />
-									</Button>
-								{/snippet}
-							</Tooltip.Trigger>
-							<Tooltip.Content>{removeLabel}</Tooltip.Content>
-						</Tooltip.Root>
-					{:else}
-						<span class="px-2 text-sm">{item.name}</span>
+				<div>
+					<div class={rowClass}>
+						{#if isEditable}
+							<ColorPicker
+								value={colorOf(item, index)}
+								label={colorLabel} {doneLabel}
+								onChange={(color) => onColorChange(item.id, color)}
+							/>
+						{:else}
+							<span class="ring-border size-4 shrink-0 rounded-sm ring-1" style={`background: ${colorOf(item, index)}`}
+							></span>
+						{/if}
+						{#if isEditable}
+							<Input
+								value={item.name}
+								aria-label={item.name}
+								class={nameInputClass}
+								onkeydown={(event) => handleNameKeydown(event, item)}
+								onblur={(event) => commitName(event.currentTarget, item)}
+							/>
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<Button
+											{...props}
+											variant="ghost"
+											size="icon-sm"
+											class="text-muted-foreground hover:text-destructive"
+											aria-label={removeLabel}
+											onclick={() => requestRemove(item)}
+										>
+											<Trash2Icon class="size-4" />
+										</Button>
+									{/snippet}
+								</Tooltip.Trigger>
+								<Tooltip.Content>{removeLabel}</Tooltip.Content>
+							</Tooltip.Root>
+						{:else}
+							<span class="px-2 text-sm">{item.name}</span>
+						{/if}
+					</div>
+					{#if onDescriptionChange && isEditable}
+						<div class="pr-2 pl-9">
+							<Input
+								value={item.description ?? ''}
+								placeholder={descriptionPlaceholder}
+								aria-label={`${item.name} ${descriptionPlaceholder}`}
+								class={`${nameInputClass} text-muted-foreground text-xs md:text-xs`}
+								onkeydown={(event) => handleDescriptionKeydown(event, item)}
+								onblur={(event) => commitDescription(event.currentTarget, item)}
+							/>
+						</div>
+					{:else if onDescriptionChange && item.description}
+						<p class="text-muted-foreground pr-2 pb-1 pl-11 text-xs">{item.description}</p>
 					{/if}
 				</div>
 			{/each}

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(14);
 
 select has_function(
   'public',
@@ -161,6 +161,36 @@ begin
   perform public.task_vocabulary_save('{"businesses":[],"types":[],"etcBusinessColor":42}'::jsonb);
   reset role;
 end $$;$block$, '22023', null, 'vocabulary: a non-string etc color is rejected');
+
+select lives_ok($block$do $$
+begin
+  set local role authenticated;
+  perform set_config(
+    'request.jwt.claims',
+    '{"sub":"59500000-0000-0000-0000-000000000001","role":"authenticated"}',
+    true
+  );
+  perform public.task_vocabulary_save('{"businesses":[{"name":"Business One","color":"#2563eb","description":"Work for the first product."},{"name":"Business Two"},{"name":"Business New"}],"types":[{"name":"Type One","description":"Writing or fixing code."}]}'::jsonb);
+  reset role;
+end $$;$block$, 'vocabulary: a label carries a description of the work it holds');
+
+select is(
+  (select task_vocabulary -> 'businesses' -> 0 ->> 'description' from public.company where id = '59500000-0000-0000-0000-0000000000a0'),
+  'Work for the first product.',
+  'vocabulary: the description persists with its label'
+);
+
+select throws_ok($block$do $$
+begin
+  set local role authenticated;
+  perform set_config(
+    'request.jwt.claims',
+    '{"sub":"59500000-0000-0000-0000-000000000001","role":"authenticated"}',
+    true
+  );
+  perform public.task_vocabulary_save('{"businesses":[{"name":"Business One","description":7},{"name":"Business Two"},{"name":"Business New"}],"types":[{"name":"Type One"}]}'::jsonb);
+  reset role;
+end $$;$block$, '22023', null, 'vocabulary: a non-string description is rejected');
 
 select * from finish();
 rollback;

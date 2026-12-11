@@ -308,10 +308,32 @@ describe('a task written through the record', () => {
 		const made = resultOf(
 			await runDecidingLabels('task_add', { title: '거래처 제안서 작성' }, decided, drafts)
 		);
-		expect(drafts).toEqual([{ title: '거래처 제안서 작성', note: '' }]);
+		expect(drafts.map((draft) => [draft.title, draft.note])).toEqual([['거래처 제안서 작성', '']]);
+		expect(drafts[0]?.businesses?.map((business) => business.name)).toEqual(['영업', '개발']);
+		expect(drafts[0]?.types?.map((type) => type.name)).toEqual(['문서']);
 		expect(made.business).toBe('영업');
 		expect(made.type).toBe('문서');
 		expect(made.size).toBe('L');
+	});
+
+	test('shows the decision only work a person filed, and the labels a person corrected', async () => {
+		const examplesOf = (draft: TaskLabelDraft | undefined, business: string) =>
+			draft?.businesses?.find((label) => label.name === business)?.examples ?? [];
+		const decided: DecidedTaskLabels = { business: '영업', type: '', size: 'M' };
+
+		await runDecidingLabels('task_add', { title: '결정기가 영업으로 고른 일' }, decided, []);
+		await run('task_add', { title: '사람이 영업으로 고른 일', business: '영업' });
+		const firstLook: TaskLabelDraft[] = [];
+		await runDecidingLabels('task_add', { title: '예시를 보는 첫 일' }, decided, firstLook);
+
+		expect(examplesOf(firstLook[0], '영업')).toContain('사람이 영업으로 고른 일');
+		expect(examplesOf(firstLook[0], '영업')).not.toContain('결정기가 영업으로 고른 일');
+
+		await run('task_update', { taskHint: '결정기가 영업으로 고른 일', business: '개발' });
+		const secondLook: TaskLabelDraft[] = [];
+		await runDecidingLabels('task_add', { title: '예시를 보는 둘째 일' }, decided, secondLook);
+
+		expect(examplesOf(secondLook[0], '개발')).toContain('결정기가 영업으로 고른 일');
 	});
 
 	test('keeps a label the requester named over the decided one', async () => {
@@ -1337,6 +1359,23 @@ describe('task_vocabulary_set', () => {
 		expect((written.businesses as { name: string }[]).map((label) => label.name)).toEqual(['영업', '개발', '남겨 둘 사업']);
 		expect((written.types as { name: string }[]).map((label) => label.name)).toEqual(['문서', '회의']);
 		expect(written.etcBusinessColor).toBe('#94a3b8');
+	});
+
+	test('keeps what a label holds when a call sends the label without saying', async () => {
+		await run('task_vocabulary_set', {
+			businesses: [{ name: '영업', description: '고객사에 제안하고 계약하는 일' }, { name: '개발' }, { name: '남겨 둘 사업' }]
+		});
+
+		const recoloured = resultOf(await run('task_vocabulary_set', {
+			businesses: [{ name: '영업', color: '#16a34a' }, { name: '개발' }, { name: '남겨 둘 사업' }]
+		}));
+		const kept = (recoloured.businesses as { name: string; description?: string }[]).find((label) => label.name === '영업');
+		expect(kept?.description).toBe('고객사에 제안하고 계약하는 일');
+
+		const cleared = resultOf(await run('task_vocabulary_set', {
+			businesses: [{ name: '영업', description: '' }, { name: '개발' }, { name: '남겨 둘 사업' }]
+		}));
+		expect((cleared.businesses as { name: string; description?: string }[]).find((label) => label.name === '영업')?.description).toBeUndefined();
 	});
 
 	test('moves the work filed under a label it renames', async () => {

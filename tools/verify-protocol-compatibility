@@ -9,6 +9,10 @@ that reads as a lockstep edit here is a fleet-wide outage there. #1486 added two
 fields to the task_list result, both sides agreed, and every task tool on the
 fleet refused its own answer until the next release.
 
+A host does not hold a record tool's answer to its own copy of the contract
+(#1580): it reads such an answer by name, so a field the record adds reaches the
+fleet unrefused, while a field it drops or retypes still breaks the reader.
+
 Nothing else notices: generate:protocol only checks that the artifact matches
 the source, the record suite validates today's answer against today's contract,
 and the two hashes that are compared are capabilityd's and blueclaw's, never the
@@ -69,7 +73,7 @@ def required_of(node):
     return set(node.get("required") or [])
 
 
-def breaks_in_result(shipped, current, path):
+def breaks_in_result(shipped, current, path, refuses_unknown_fields):
     breaks = []
     if shipped.get("type") != current.get("type"):
         return [f"{path}: the shipped contract reads a {shipped.get('type')}, this one answers with a {current.get('type')}"]
@@ -86,15 +90,15 @@ def breaks_in_result(shipped, current, path):
         if current_field is None:
             breaks.append(f"{path}.{name}: the shipped contract reads it, this one no longer answers with it")
             continue
-        breaks.extend(breaks_in_result(shipped_field, current_field, f"{path}.{name}"))
+        breaks.extend(breaks_in_result(shipped_field, current_field, f"{path}.{name}", refuses_unknown_fields))
 
-    if shipped.get("additionalProperties") is False:
+    if refuses_unknown_fields and shipped.get("additionalProperties") is False:
         for name in properties_of(current).keys() - properties_of(shipped).keys():
             breaks.append(f"{path}.{name}: the shipped contract is closed and refuses a field it does not know")
 
     shipped_items, current_items = shipped.get("items"), current.get("items")
     if isinstance(shipped_items, dict) and isinstance(current_items, dict):
-        breaks.extend(breaks_in_result(shipped_items, current_items, f"{path}[]"))
+        breaks.extend(breaks_in_result(shipped_items, current_items, f"{path}[]", refuses_unknown_fields))
     return breaks
 
 
@@ -135,7 +139,8 @@ def breaks_between(shipped_catalog, current_catalog, superseded):
         shipped_result = (shipped_tool.get("resultContract") or {}).get("schema")
         current_result = (current_tool.get("resultContract") or {}).get("schema")
         if shipped_result and current_result:
-            breaks.extend(breaks_in_result(shipped_result, current_result, f"{name}.result"))
+            refuses_unknown_fields = shipped_tool.get("answeredBy") != "record"
+            breaks.extend(breaks_in_result(shipped_result, current_result, f"{name}.result", refuses_unknown_fields))
     return breaks
 
 

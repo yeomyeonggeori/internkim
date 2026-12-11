@@ -409,7 +409,11 @@ GROUPS = [
             "supabase/tests/the_record_names_*",
             "tools/verify-protocol-compatibility",
         ],
-        [["make", "verify-generated-protocol"], ["tools/verify-protocol-compatibility"]],
+        [
+            ["make", "verify-generated-protocol"],
+            ["tools/verify-protocol-compatibility"],
+            ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_verify_protocol_compatibility.py"],
+        ],
         lane="web",
     ),
     Group(

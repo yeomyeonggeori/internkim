@@ -71,6 +71,25 @@ describe('taskVocabularyOfDefinitions', () => {
 		expect(vocabulary.types).toEqual([{ name: '개발' }]);
 	});
 
+	test('carries what each label holds through the editor and back', () => {
+		const stored = {
+			businesses: [{ name: '오샘플', color: '#111111', description: '자사 폰트 브랜드의 일' }, { name: '태스크포스' }],
+			types: [{ name: '개발', description: '코드를 작성하거나 고치는 일' }]
+		};
+		const definitions = taskDefinitionsOf(stored);
+		expect(definitions.categoryDescriptions).toEqual({ 오샘플: '자사 폰트 브랜드의 일' });
+		expect(taskVocabularyOfDefinitions(definitions)).toEqual(stored);
+	});
+
+	test('stores no description for a label whose description was cleared', () => {
+		const vocabulary = taskVocabularyOfDefinitions({
+			categories: ['오샘플'],
+			categoryDescriptions: { 오샘플: '  ' },
+			types: []
+		});
+		expect(vocabulary.businesses).toEqual([{ name: '오샘플' }]);
+	});
+
 	test('round-trips through the definitions the board reads', () => {
 		const stored = {
 			businesses: [{ name: '오샘플', color: '#111111' }, { name: '태스크포스' }],

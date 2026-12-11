@@ -27,6 +27,17 @@ func ChoiceQuestion(instructions string, criteriaByOption map[string]string) Dec
 	return DecisionQuestion{Type: ChoiceQuestionType, Instructions: instructions, Criteria: criteriaDocument(criteriaByOption)}
 }
 
+type OptionCriterion struct {
+	Name     string   `json:"name,omitempty"`
+	What     string   `json:"what,omitempty"`
+	Examples []string `json:"examples,omitempty"`
+}
+
+func DescribedChoiceQuestion(instructions string, criteriaByOption map[string]OptionCriterion) DecisionQuestion {
+	document, _ := json.Marshal(criteriaByOption)
+	return DecisionQuestion{Type: ChoiceQuestionType, Instructions: instructions, Criteria: document}
+}
+
 func NoulQuestion(instructions string, criteriaByOutcome map[string]string) DecisionQuestion {
 	return DecisionQuestion{Type: NoulQuestionType, Instructions: instructions, Criteria: criteriaDocument(criteriaByOutcome)}
 }

@@ -32,17 +32,23 @@
 		saved: string;
 		saveError: string;
 		emptyList: string;
+		descriptionPlaceholder: string;
+		descriptionHint: string;
 	};
 	type DefinitionSaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 	type Props = {
 		definitions: TaskDefinitions;
 		categoryDrafts: string[];
+		categoryDescriptionDrafts: Record<string, string>;
+		setCategoryDescription: (index: number, description: string) => void;
 		setCategoryColor: (index: number, color: string) => void;
 		setNewCategoryColor: (color: string) => void;
 		setNewTypeColor: (color: string) => void;
 		setTypeColor: (index: number, color: string) => void;
 		typeDrafts: string[];
+		typeDescriptionDrafts: Record<string, string>;
+		setTypeDescription: (index: number, description: string) => void;
 		etcBusinessColor: string;
 		etcTypeColor: string;
 		setEtcBusinessColor: (color: string) => void;
@@ -67,11 +73,15 @@
 	let {
 		definitions,
 		categoryDrafts,
+		categoryDescriptionDrafts,
+		setCategoryDescription,
 		setCategoryColor,
 		setNewCategoryColor,
 		setNewTypeColor,
 		setTypeColor,
 		typeDrafts,
+		typeDescriptionDrafts,
+		setTypeDescription,
 		etcBusinessColor,
 		etcTypeColor,
 		setEtcBusinessColor,
@@ -93,12 +103,15 @@
 		saveDefinitions
 	}: Props = $props();
 
-	const businessItems = $derived(definitionItemsOf(categoryDrafts));
-	const typeItems = $derived(definitionItemsOf(typeDrafts));
+	const businessItems = $derived(definitionItemsOf(categoryDrafts, categoryDescriptionDrafts));
+	const typeItems = $derived(definitionItemsOf(typeDrafts, typeDescriptionDrafts));
 	const saveState = $derived(saveStateLabel());
 
-	function definitionItemsOf(names: string[]): Array<{ id: string; name: string }> {
-		return names.map((name, index) => ({ id: String(index), name }));
+	function definitionItemsOf(
+		names: string[],
+		descriptions: Record<string, string>
+	): Array<{ id: string; name: string; description?: string }> {
+		return names.map((name, index) => ({ id: String(index), name, description: descriptions[name] }));
 	}
 
 	function saveStateLabel(): string {
@@ -134,6 +147,8 @@
 				emptyLabel={text.emptyList}
 				fallbackItem={{ name: text.etcLabel, color: etcBusinessColor }}
 				onFallbackColorChange={setEtcBusinessColor}
+				descriptionPlaceholder={text.descriptionPlaceholder}
+				onDescriptionChange={(id, description) => setCategoryDescription(Number(id), description)}
 				onRename={(id, name) => renameDefinition(updateCategory, id, name)}
 				onColorChange={(id, color) => setCategoryColor(Number(id), color)}
 				onRemove={(id) => removeCategory(Number(id))}
@@ -159,6 +174,8 @@
 				emptyLabel={text.emptyList}
 				fallbackItem={{ name: text.etcLabel, color: etcTypeColor }}
 				onFallbackColorChange={setEtcTypeColor}
+				descriptionPlaceholder={text.descriptionPlaceholder}
+				onDescriptionChange={(id, description) => setTypeDescription(Number(id), description)}
 				onRename={(id, name) => renameDefinition(updateType, id, name)}
 				onColorChange={(id, color) => setTypeColor(Number(id), color)}
 				onRemove={(id) => removeType(Number(id))}
@@ -169,6 +186,7 @@
 				}}
 			/>
 		</div>
+		<p class="text-muted-foreground text-sm">{text.descriptionHint}</p>
 		{#if isAdmin}
 			<p class="text-muted-foreground text-sm">{text.autoSave}</p>
 		{:else}
