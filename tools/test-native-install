@@ -162,7 +162,6 @@ TYPING_WAIT_SECONDS = 30
 CODE_WRITTEN_AFTER_ITS_ISSUE_SECONDS = 5
 
 BOX_STATE_DIRECTORY = "/var/lib/internkim/box"
-SHARE_PIECES_DIRECTORY = f"{BACKUPS_DIRECTORY}/standby-chunks"
 CHATD_DELIVERED_LEDGER_PATH = f"{STATE_DIRECTORY}/chatd/delivered-messages.jsonl"
 
 # The record knows a box by its signing key, and the box keeps only that key's
@@ -196,6 +195,10 @@ printf 'box=%%s\n' "$(systemctl is-active %(box)s 2>/dev/null)"
 
 # The follower takes browser work over a socket of its own to the gateway; a
 # connection the box daemon holds open to the gateway's port is that socket.
+ROSTER_DIGEST_COMMAND = r"""
+policy="$(systemctl show %(unit)s -p ExecStart --value | tr ';' ' ' | awk '{ for (i = 1; i < NF; i++) if ($i == "-policy") print $(i + 1) }')"
+[ -n "$policy" ] && sha256sum "$policy" 2>/dev/null | cut -d ' ' -f 1
+"""
 WORKER_SOCKET_COMMAND = r"""
 pid="$(systemctl show %(box)s -p MainPID --value 2>/dev/null)"
 port_hex="$(printf '%%04X' %(port)s)"
@@ -1855,7 +1858,7 @@ class Rig:
             lambda scratch: [self.observe_the_follower_takes_work(scratch, machine) for machine in (second, third)],
         )
         self.observe_boxes_ready(step, boxes.SETUP_SAYS_READY, [first, second, third])
-        self.observe_the_shares(step, {"B": second, "C": third}, (boxes.SHARES_REPORTED, boxes.SHARES_ON_DISK))
+        self.observe_the_followers_hold_the_roster(step, first, [second, third])
         return first, [second, third]
 
     def claim_by_code(self, step, machine, intent, name):
@@ -1908,7 +1911,7 @@ class Rig:
 
     def what_a_follower_needs_to_be_ready(self):
         status, document = self.plane.read_record(
-            "/rest/v1/box?select=host_name,last_seen_at,share_ranked_against,share_pieces,held_pieces,share_kept_through"
+            "/rest/v1/box?select=host_name,last_seen_at,followed_through"
             f"&company_id=eq.{self.company_id}"
         )
         kept_at = self.plane.stored_backup_times(self.company_id + "/")
@@ -1919,45 +1922,26 @@ class Rig:
             f"base backups {base_backups[-2:]}; newest piece kept at {newest_piece_at}"
         )
 
-    def observe_the_shares(self, step, followers, names):
-        reported_name, on_disk_name = names
-        keys = {self.box_key_of(machine) for machine in followers.values()}
+    def observe_the_followers_hold_the_roster(self, step, holder, followers):
+        command = ROSTER_DIGEST_COMMAND % {"unit": AGENT_UNIT_NAME}
+        held = holder.shell(command).stdout.strip()
 
-        def reported():
-            listed = self.boxes_in_the_record().get("boxes", [])
-            shares = {box["publicKey"]: box.get("share") for box in listed if box["publicKey"] in keys}
-            return boxes.shares_reported_evenly(shares, len(self.pieces_in_the_store()))
+        def observe(scratch):
+            for machine in followers:
+                reading = self.wait_in_machine(machine, command, lambda said: said.strip() == held, boxes.LONGEST_WAIT_FOR_READY_SECONDS)
+                scratch.observe(
+                    f"{machine.name} holds the roster {holder.name} holds",
+                    f"the SHA-256 of the policy file {AGENT_UNIT_NAME} names, on {holder.name} and on {machine.name}",
+                    "a follower takes the company from the files it already wrote down",
+                ).record(bool(held) and reading.stdout.strip() == held, f"{holder.name} {held or 'none'}; {machine.name} {reading.stdout.strip() or 'none'}")
 
-        def on_disk():
-            kept_through = self.shares_kept_through(followers)
-            pieces = self.pieces_in_the_store()
-            held = {letter: self.pieces_on_disk(machine) for letter, machine in followers.items()}
-            return boxes.shares_split_through(pieces, kept_through, held)
-
-        self.judged_observation(
+        self.folded_observation(
             step,
-            reported_name,
-            "the share of each follower GET /api/company/box lists, as a fraction of the company's pieces",
-            "the setup page and a box deciding what to drop read the report, so a share the box keeps and does not "
-            "report is one nobody can count on",
-            reported,
+            boxes.FOLLOWERS_HOLD_THE_ROSTER,
+            f"the SHA-256 of the policy file {AGENT_UNIT_NAME} names, on {holder.name} and on {', '.join(machine.name for machine in followers)}, read for up to {boxes.LONGEST_WAIT_FOR_READY_SECONDS}s",
+            "a follower writes down the files the holder keeps as they are kept; one holding another roster makes the wrong people's accounts when it takes over",
+            observe,
         )
-        self.judged_observation(
-            step,
-            on_disk_name,
-            f"the pieces under {', '.join(boxes.LOG_FOLDERS)} in the company's box_backup folder kept no later than the "
-            f"share_kept_through each follower last reported, read before the store, against the files each follower holds under "
-            f"{SHARE_PIECES_DIRECTORY}",
-            "the report is the box's account of itself; a take-over reads what is on the disk",
-            on_disk,
-        )
-
-    def shares_kept_through(self, followers):
-        status, document = self.plane.read_record(f"/rest/v1/box?select=public_key,share_kept_through&company_id=eq.{self.company_id}")
-        if status != 200:
-            raise RigFailure(f"the boxes of company {self.company_id} could not be read ({status}): {document[:300]!r}")
-        reported = {row["public_key"]: row["share_kept_through"] for row in json.loads(document)}
-        return {letter: reported.get(self.box_key_of(machine)) for letter, machine in followers.items()}
 
     def the_power_goes(self, step, holder, followers):
         spread = self.with_the_spread(holder)
@@ -2538,12 +2522,8 @@ class Rig:
         dying = self.chosen_at_random("the follower that loses its power while the holder holds the company", followers)
         left = next(machine for machine in followers if machine is not dying)
         dying.power_off()
-        died = time.monotonic()
-        is_placed = self.wait_until_placed_on([left], boxes.LONGEST_WAIT_FOR_READY_SECONDS)
-        print(f"the company's log {'was' if is_placed else 'was not'} placed on {left.name} alone {round(time.monotonic() - died)}s after {dying.name} lost its power", flush=True)
         self.observe_boxes_ready(step, boxes.LEFT_FOLLOWER_READY, [left])
         self.observe_the_holder_outlives(step, writer, holder, time.time())
-        self.observe_the_shares(step, {left.name: left}, (boxes.LEFT_FOLLOWER_REPORTS_THE_WHOLE_LOG, boxes.LEFT_FOLLOWER_HOLDS_THE_WHOLE_LOG))
         cut = self.cut_the_power([holder], [left])
         return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_FOLLOWER_DIED)
 
@@ -2628,24 +2608,6 @@ class Rig:
             "a commit waits on the store, not on a follower; a holder that stalls when a follower dies stops the company with it",
             judge,
         )
-
-    def wait_until_placed_on(self, machines, timeout_seconds):
-        """Whether the plane came to place the company's log on these followers and no other."""
-        keys = {self.box_key_of(machine) for machine in machines}
-        deadline = time.monotonic() + timeout_seconds
-        while time.monotonic() < deadline:
-            status, document = self.plane.read_record(f"/rest/v1/rpc/share_placement_of?placed_company={self.company_id}")
-            if status == 200 and {row["public_key"] for row in json.loads(document)} == keys:
-                return True
-            time.sleep(5)
-        return False
-
-    def pieces_in_the_store(self):
-        return boxes.pieces_of_the_log(self.plane.stored_backup_times(self.company_id + "/"), self.company_id)
-
-    def pieces_on_disk(self, machine):
-        listing = machine.shell(f"cd {SHARE_PIECES_DIRECTORY} 2>/dev/null && find . -type f | sed 's#^./##'")
-        return set(listing.stdout.split())
 
     def observe_the_powered_boxes_follow(self, step, machines, name):
         def observe(scratch):

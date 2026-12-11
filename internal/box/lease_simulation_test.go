@@ -833,8 +833,7 @@ func (record *simulatedRecord) holdTheCompanyKey(t *testing.T, key string) {
 	record.mustExec(t, "update public.box set sealed_company_key = '{\"version\":1}'::jsonb where public_key = $1", key)
 }
 
-const reportAFollowersShare = "update public.box set share_ranked_against = internal.followers_digest(company_id), " +
-	"share_pieces = 1, held_pieces = case when $2 then 0 else 1 end, share_kept_through = now() where public_key = $1"
+const reportHowFarAFollowerFollowed = "select public.note_box_followed($1, case when $2 then null else now() end)"
 
 type checkInAnswer struct {
 	isOfTheCompany  bool
@@ -852,7 +851,7 @@ func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeedin
 		return checkInAnswer{}, nil
 	}
 	if !holdsTheCompany.Bool {
-		_, errorValue := record.database.ExecContext(ctx, reportAFollowersShare, key, isSeeding)
+		_, errorValue := record.database.ExecContext(ctx, reportHowFarAFollowerFollowed, key, isSeeding)
 		return checkInAnswer{isOfTheCompany: true}, errorValue
 	}
 	sent := int64(-1)

@@ -11,7 +11,7 @@ type followingCalls struct {
 }
 
 func (recorded *followingCalls) wire(daemon *Daemon) {
-	daemon.FollowTheHolder = func(context.Context, Session, Keyring) { recorded.calls = append(recorded.calls, "follow") }
+	daemon.FollowTheHolder = func(context.Context, Following) { recorded.calls = append(recorded.calls, "follow") }
 	daemon.StopFollowingTheHolder = func() { recorded.calls = append(recorded.calls, "stop") }
 	daemon.LetGoOfWhatItFollowed = func() error {
 		recorded.calls = append(recorded.calls, "let go")

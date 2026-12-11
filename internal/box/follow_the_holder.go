@@ -1,11 +1,21 @@
 package box
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
-func (daemon Daemon) followTheHolder(ctx context.Context, session Session, keyring Keyring) {
-	if daemon.FollowTheHolder != nil {
-		daemon.FollowTheHolder(ctx, session, keyring)
+func (daemon Daemon) followTheHolder(ctx context.Context, session Session, keyring Keyring, identity Identity) {
+	if daemon.FollowTheHolder == nil {
+		return
 	}
+	daemon.FollowTheHolder(ctx, Following{
+		Session: session,
+		Keyring: keyring,
+		ReportFollowed: func(reporting context.Context, followedThrough time.Time) error {
+			return daemon.Client.ReportFollowed(reporting, identity, followedThrough)
+		},
+	})
 }
 
 func (daemon Daemon) stopFollowingTheHolder() {

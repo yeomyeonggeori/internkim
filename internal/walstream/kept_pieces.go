@@ -26,7 +26,7 @@ type KeptPieces struct {
 	Counted     *PiecesSinceBaseBackup
 }
 
-var LogFolders = []string{baseBackupFolder + "/", baseBackupChunkFolder + "/", pieceFolder + "/", historyFolder + "/"}
+const PiecesFolder = pieceFolder + "/"
 
 func (kept KeptPieces) folder() string {
 	return kept.Destination.CompanyID + "/" + pieceFolder + "/" + kept.SystemID + "/"

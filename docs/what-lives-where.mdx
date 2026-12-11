@@ -93,7 +93,7 @@ belong to no company.
 Backing the host up is the company's job, and `internkim backup` does it every
 day ([Running the host](/running-the-host) says how). The box that holds a company also keeps its
 database's WAL and every changed file off the box, sealed to its key, before a write counts, and another of the company's boxes takes the company from that log
-([Kim Mini](/kim-mini)). The other boxes hold the log once more between them, each piece on one box's disk. Losing the host loses the agent's memory,
+([Kim Mini](/kim-mini)). Every other box of the company follows that log onto its own disk. Losing the host loses the agent's memory,
 its history, the files and any message still queued, and loses none of the
 company's records. That asymmetry is deliberate: keeping the agent's memory
 central would mean holding a company's internal knowledge on our side, the

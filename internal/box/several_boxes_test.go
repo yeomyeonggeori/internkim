@@ -11,26 +11,26 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/workqueue"
 )
 
-func TestAStandbyBoxHoldsTheCompanyKeyInstallsNothingAndKeepsItsShareOfTheLog(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", isFollower: true}
+func TestAFollowerHoldsTheCompanyKeyInstallsNothingAndFollowsTheHolder(t *testing.T) {
+	plane := &fakePlane{isClaimed: true, accessToken: "follower.session.token", isFollower: true}
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
-	keptUp := 0
-	daemon.KeepTheShare = func(_ context.Context, keeping ShareKeeping) {
-		if keeping.Session.Session.AccessToken != "standby.session.token" || keeping.PublicKey != identityOf(t, places).PublicKey() {
-			t.Fatalf("kept the share with %+v as %s", keeping.Session.Session, keeping.PublicKey)
+	followed := 0
+	daemon.FollowTheHolder = func(_ context.Context, following Following) {
+		if following.Session.Session.AccessToken != "follower.session.token" || following.ReportFollowed == nil {
+			t.Fatalf("followed the holder with %+v and no way to report it", following.Session.Session)
 		}
-		keptUp++
+		followed++
 	}
 
 	runSteps(t, daemon, 2)
 
 	if len(recorded.requests) != 0 {
-		t.Fatalf("a standby box installed the company's services: %+v", recorded.requests)
+		t.Fatalf("a follower installed the company's services: %+v", recorded.requests)
 	}
-	if keptUp != 2 {
-		t.Fatalf("a standby box kept its share %d times in two checks", keptUp)
+	if followed != 2 {
+		t.Fatalf("a follower followed the holder %d times in two checks", followed)
 	}
 }
 

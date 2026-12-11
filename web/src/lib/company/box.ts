@@ -102,20 +102,9 @@ export const connectedBoxSchema = z.object({
 
 export type ConnectedBox = z.infer<typeof connectedBoxSchema>;
 
-export const boxShareReportSchema = z.object({
-	rankedAgainst: z.string().regex(/^[0-9a-f]{64}$/),
-	keptThrough: z.iso.datetime({ offset: true }).nullable(),
-	sharePieces: z.number().int(),
-	heldPieces: z.number().int(),
-	logPieces: z.number().int()
+export const boxFollowedReportSchema = z.object({
+	followedThrough: z.iso.datetime({ offset: true })
 }).strict();
-
-export type BoxShareReport = z.infer<typeof boxShareReportSchema>;
-
-export type SharePlacement = {
-	followersDigest: string;
-	followers: { publicKey: string; keptThrough: string | null }[];
-};
 
 export const companyBoxesSchema = z.object({
 	boxes: z.array(connectedBoxSchema),

@@ -28,14 +28,13 @@ import {
 	newestKeptBackupAt,
 	releaseBox,
 	releaseBoxOfKey,
-	reportBoxShare,
 	takeTheCompanyIfItsHolderStopped
 } from '../../src/lib/server/box';
 import { keptModelKeyReport } from '../../../supabase/functions/_shared/model-key-report';
 import { pendingWifiChangeOf, recordNearbyNetworks, reportWifiOutcome, requestWifiChange, wifiChangeStatusFor } from '../../src/lib/server/box-wifi';
 import { askForCompanyKeySeal, companyKeySealsOf } from '../../src/lib/server/box-company-key-seal';
 import { handedOnKeysSchema } from '../../src/lib/server/box-company-key-earlier-releases';
-import { sessionWithWhatEarlierHostsRead } from '../../src/lib/server/box-wire-for-earlier-hosts';
+import { reportBoxShare, sessionWithWhatEarlierHostsRead } from '../../src/lib/server/box-wire-for-earlier-hosts';
 import { adminPasswordStatusFor, noteAdminAccount, pendingAdminPasswordOf, reportAdminPasswordOutcome, requestAdminPassword } from '../../src/lib/server/box-admin-password';
 import {
 	asMember,
@@ -47,7 +46,7 @@ import {
 	sessionForMember
 } from '../../src/lib/server/control-plane';
 import { recordTokenFor } from '../../src/lib/server/record-token';
-import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
+import { followTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const networkHookTimeout = 60_000;
@@ -585,7 +584,7 @@ describe('connecting an empty box', () => {
 		if (!bounded?.lease) throw new Error('the holder is told its lease');
 		expect(bounded.lease.isBounded).toBe(true);
 		await boxSessionFor(credentials, second.publicKey, environment, appURL);
-		const kept = await holdTheWholeLogOn(client, leased.companyID, second.publicKey);
+		const kept = await followTheWholeLogOn(client, leased.companyID, second.publicKey);
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'unbounded' });
 
 		await boxSessionFor(credentials, first.publicKey, environment, appURL, null, bounded.lease.transition);
@@ -623,7 +622,7 @@ describe('connecting an empty box', () => {
 		await keepSealedCompanyKeys(client, holder, [sealed]);
 		await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		await boxSessionFor(credentials, second.publicKey, environment, appURL);
-		const kept = await holdTheWholeLogOn(client, orphaned.companyID, second.publicKey);
+		const kept = await followTheWholeLogOn(client, orphaned.companyID, second.publicKey);
 
 		expect(await releaseBox(client, orphaned.companyID, first.publicKey)).toBe(true);
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
@@ -950,7 +949,46 @@ describe('a connection file claims the computer it is installed on', () => {
 	});
 });
 
-describe('a follower keeps its share of the log', () => {
+describe('a follower is ready once it followed the log', () => {
+	test('through the followed route, once it reports the newest piece the store keeps', async () => {
+		const following = await aCompany('following');
+		const first = await aBox();
+		const second = await aBox();
+		await claimWithCode(following.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(following.companyID, second.publicKey, await announcedCode(second), 'add');
+		const holder = await boxOfPublicKey(client, first.publicKey);
+		if (!holder) throw new Error('a claimed box is found by its public key');
+		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
+		await keepSealedCompanyKeys(client, holder, [sealed]);
+		await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		await boxSessionFor(credentials, second.publicKey, environment, appURL);
+		const baseBackup = `${following.companyID}/base/internkim-base-20261214T000000Z.json`;
+		await client.storage.from('box_backup').upload(baseBackup, new Blob(['sealed']), { contentType: 'application/json' });
+		const walFolder = `${following.companyID}/wal/7000`;
+		const piece = `${walFolder}/00000001-0000000001000000-0000000001000100`;
+		await client.storage.from('box_backup').upload(piece, new Blob(['sealed']), { contentType: 'application/octet-stream' });
+		const keptAt = (await client.storage.from('box_backup').list(walFolder)).data?.[0]?.created_at ?? '';
+		const { POST: followedRoute } = await import('../../src/routes/api/box/followed/+server');
+		const reportOf = async (box: Box, body: unknown) =>
+			followedRoute({
+				request: new Request('https://intern.example.test/api/box/followed', {
+					method: 'POST',
+					headers: { authorization: `Bearer ${await box.sign()}`, 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				}),
+				platform: { env: environment }
+			} as never);
+
+		expect(await connectedBox(following.companyID, second.publicKey)).toMatchObject({ isReady: false, share: null });
+		await expect(reportOf(second, { followedThrough: 'yesterday' })).rejects.toMatchObject({ status: 400 });
+		expect((await reportOf(second, { followedThrough: keptAt })).status).toBe(204);
+		expect(await connectedBox(following.companyID, second.publicKey)).toMatchObject({ isReady: true, share: null });
+
+		await client.storage.from('box_backup').remove([piece, baseBackup]);
+	});
+});
+
+describe('a follower on an earlier release keeps its share of the log', () => {
 	test('a follower is ready once it reports holding its whole share through the newest piece the store keeps', async () => {
 		const sharing = await aCompany('sharing');
 		const first = await aBox();

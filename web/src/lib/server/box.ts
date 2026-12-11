@@ -13,14 +13,12 @@ import {
 	sealedSecretSchema,
 	wifiOutcomeSchema,
 	type BoxConfiguration,
-	type BoxShareReport,
 	type BoxPlacement,
 	type CompanyBoxes,
 	type ConnectedBox,
 	type EmptyBox,
 	type KeptBackupDocument,
-	type SealedSecret,
-	type SharePlacement
+	type SealedSecret
 } from '$lib/company/box';
 import type { Environment } from './agent-request';
 import { type BoxAwaitingByBothKeys, boxesAwaitingByBothKeys } from './box-company-key-earlier-releases';
@@ -548,33 +546,9 @@ function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxRead
 	};
 }
 
-const sharePlacementSchema = z.array(z.object({ public_key: z.string(), kept_through: z.string().nullable() }));
-
-export async function reportBoxShare(client: SupabaseClient, box: BoxRow, report: BoxShareReport | null): Promise<SharePlacement> {
-	if (report) await noteBoxShare(client, box, report);
-	const [digest, placed] = await Promise.all([
-		client.rpc('followers_digest_of', { followed_company: box.companyID }),
-		client.rpc('share_placement_of', { placed_company: box.companyID })
-	]);
-	if (digest.error) throw new Error(`followers of ${box.companyID}: ${digest.error.message}`);
-	if (placed.error) throw new Error(`where the log of ${box.companyID} is placed: ${placed.error.message}`);
-	return {
-		followersDigest: z.string().parse(digest.data),
-		followers: sharePlacementSchema.parse(placed.data).map((follower) => ({ publicKey: follower.public_key, keptThrough: follower.kept_through }))
-	};
-}
-
-async function noteBoxShare(client: SupabaseClient, box: BoxRow, report: BoxShareReport): Promise<void> {
-	const { error } = await client.rpc('note_box_share', {
-		box_key: box.publicKey,
-		reported_digest: report.rankedAgainst,
-		reported_kept_through: report.keptThrough,
-		reported_share_pieces: report.sharePieces,
-		reported_held_pieces: report.heldPieces,
-		reported_log_pieces: report.logPieces
-	});
-	if (error?.code === checkViolation) throw new BoxRefused(`the record refused this share: ${error.message}`, 400);
-	if (error) throw new Error(`share of box ${box.publicKey}: ${error.message}`);
+export async function noteBoxFollowed(client: SupabaseClient, box: BoxRow, followedThrough: string): Promise<void> {
+	const { error } = await client.rpc('note_box_followed', { box_key: box.publicKey, reported_followed_through: followedThrough });
+	if (error) throw new Error(`how far box ${box.publicKey} followed the log: ${error.message}`);
 }
 
 export async function keepSealedModelKey(
@@ -802,7 +776,7 @@ export async function takeTheCompanyIfItsHolderStopped(credentials: SigningCrede
 	return leaseClaimRecordSchema.parse(data);
 }
 
-const checkViolation = '23514';
+export const checkViolation = '23514';
 
 const insufficientPrivilege = '42501';
 
