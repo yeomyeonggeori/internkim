@@ -1,6 +1,6 @@
 // Package modelpayer sends each model call to whoever pays for it at the moment
-// the call starts: OpenRouter with the company's own key, or the central plane's
-// model gateway with this computer's credential. It keeps asking the plane, so a
+// the call starts: OpenRouter with the company's own key, or the model gateway
+// the company's web app answers, with this computer's credential. It keeps asking the plane, so a
 // changed payer is followed while the services run.
 package modelpayer
 
@@ -28,6 +28,8 @@ const (
 	askEveryByDefault        = time.Minute
 	firstRetryBeforeAnAnswer = time.Second
 )
+
+var errNoWebApp = errors.New("the company pays for its models in credits through the model gateway its web app answers, and this computer names no web app (--central-plane-app-url)")
 
 type Configuration struct {
 	CentralPlaneURL  string
@@ -210,9 +212,16 @@ func (router *Router) currentUpstream() (upstream, error) {
 		return upstream{}, errors.New("this computer is still asking the central plane who pays for its models")
 	}
 	if router.paysThroughGateway {
-		return router.upstreamAt(modelladder.GatewayOrigin(router.configuration.CentralPlaneURL), router.configuration.CredentialPath, true)
+		return router.gatewayUpstream()
 	}
 	return router.upstreamAt(router.configuration.OpenRouterOrigin, router.configuration.CompanyKeyPath, false)
+}
+
+func (router *Router) gatewayUpstream() (upstream, error) {
+	if strings.TrimSpace(router.configuration.AppURL) == "" {
+		return upstream{}, errNoWebApp
+	}
+	return router.upstreamAt(modelladder.GatewayOrigin(router.configuration.AppURL), router.configuration.CredentialPath, true)
 }
 
 func (router *Router) upstreamAt(origin string, keyPath string, namesRequester bool) (upstream, error) {

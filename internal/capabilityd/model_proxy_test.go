@@ -47,6 +47,7 @@ type modelRouteRig struct {
 	holdCheck         chan struct{}
 	heardChecks       chan heardCheck
 	companyAnswer     string
+	namesNoWebApp     bool
 
 	mutex           sync.Mutex
 	heardOpenRouter []heardCall
@@ -81,9 +82,13 @@ func aModelRouteRigRetrying(t *testing.T, holdsCompanyKey bool, askEvery time.Du
 	app := httptest.NewServer(http.HandlerFunc(rig.answerAsTheApp))
 	t.Cleanup(app.Close)
 
+	appURL := app.URL
+	if rig.namesNoWebApp {
+		appURL = ""
+	}
 	router := modelpayer.NewRouter(modelpayer.Configuration{
 		CentralPlaneURL:  plane.URL,
-		AppURL:           app.URL,
+		AppURL:           appURL,
 		CompanyKeyPath:   companyKeyPath,
 		CredentialPath:   credentialPath,
 		OpenRouterOrigin: openRouter.URL,
@@ -132,10 +137,14 @@ func (rig *modelRouteRig) answerAsThePlane(writer http.ResponseWriter, request *
 		json.NewEncoder(writer).Encode(map[string]bool{"usesOwnModelKey": rig.usesOwnModelKey.Load()})
 		return
 	}
+	http.NotFound(writer, request)
+}
+
+func (rig *modelRouteRig) answerAsTheGateway(writer http.ResponseWriter, request *http.Request) {
 	rig.mutex.Lock()
 	rig.heardGateway = append(rig.heardGateway, heardCallOf(request))
 	rig.mutex.Unlock()
-	if request.URL.Path == "/functions/v1/model-gateway/api/v1/chat/completions" && rig.refusesForCredits.Load() {
+	if request.URL.Path == "/api/v1/chat/completions" && rig.refusesForCredits.Load() {
 		http.Error(writer, `{"message":"the company has no credits left"}`, http.StatusPaymentRequired)
 		return
 	}
@@ -143,6 +152,10 @@ func (rig *modelRouteRig) answerAsThePlane(writer http.ResponseWriter, request *
 }
 
 func (rig *modelRouteRig) answerAsTheApp(writer http.ResponseWriter, request *http.Request) {
+	if strings.HasPrefix(request.URL.Path, "/api/v1/") || strings.HasPrefix(request.URL.Path, "/api/alpha/") {
+		rig.answerAsTheGateway(writer, request)
+		return
+	}
 	if request.URL.Path == "/api/agent/company" {
 		writer.Write([]byte(cmp.Or(rig.companyAnswer, `{"company":{"name":"예시 회사","modelRules":[]}}`)))
 		return
@@ -282,6 +295,18 @@ func TestTheModelRouteSaysWhyWhenThePlaneHasNeverSaidWhoPays(t *testing.T) {
 		status, body := rig.answerTo(t, http.MethodGet, "/api/v1/models")
 		return status == http.StatusServiceUnavailable && strings.Contains(body, "the plane is having a bad day")
 	})
+}
+
+func TestTheModelRouteSaysWhyWhenItPaysInCreditsAndNamesNoWebApp(t *testing.T) {
+	rig := aModelRouteRigRetrying(t, false, time.Hour, 0, func(rig *modelRouteRig) { rig.namesNoWebApp = true })
+
+	eventuallyForModelRoute(t, "a 503 naming the missing web app", func() bool {
+		status, body := rig.answerTo(t, http.MethodPost, "/api/v1/chat/completions")
+		return status == http.StatusServiceUnavailable && strings.Contains(body, "--central-plane-app-url")
+	})
+	if _, heardByGateway := rig.heard(); len(heardByGateway) != 0 {
+		t.Fatalf("a computer naming no web app reached a gateway %d times", len(heardByGateway))
+	}
 }
 
 func TestTheModelRouteRefusesACallerWithoutTheServiceToken(t *testing.T) {
