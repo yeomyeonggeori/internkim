@@ -2,13 +2,15 @@ import { feelHaptic } from '$lib/native-shell/haptics';
 import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 import { isRefusedAsTooLarge } from '$lib/transfer/store-upload';
 import { HostUnreachableError, ServerOfflineError } from '$lib/host-presence';
-import type { ChannelMessage, ChannelMessageAttachment, ChannelParticipant } from './channel-api';
+import type { ChannelMessage, ChannelMessageAttachment, ChannelParticipant, ChannelStagedAttachment } from './channel-api';
 import type { OutgoingMessage } from './channel-composer.svelte';
-import type { HeldDraft, HeldMessage } from './held-messages.svelte';
+import { stagedPreviewsOf, type HeldDraft, type HeldMessage } from './held-messages.svelte';
 
 export type OutgoingEntry = {
 	message: ChannelMessage;
 	draft: OutgoingMessage;
+	sendID: string;
+	staged?: ChannelStagedAttachment[];
 	channelID: string | undefined;
 	threadRootID: string | undefined;
 	hasFailed: boolean;
@@ -34,14 +36,16 @@ function releasePreviews(entry: OutgoingEntry): void {
 }
 
 function heldDraftOf(entry: OutgoingEntry): HeldDraft | undefined {
-	if (!entry.channelID || entry.draft.attachments.length > 0) return undefined;
+	if (!entry.channelID || !entry.staged) return undefined;
 	return {
 		channelID: entry.channelID,
 		threadRootID: entry.threadRootID,
 		text: entry.draft.text,
+		attachments: entry.staged,
 		mentions: entry.draft.mentions,
 		sender: entry.message.sender,
-		sentAt: entry.message.sentAt
+		sentAt: entry.message.sentAt,
+		sendID: entry.sendID
 	};
 }
 
@@ -53,9 +57,11 @@ function failedEntryOf(message: HeldMessage): OutgoingEntry {
 			sender: message.sender,
 			text: message.text,
 			sentAt: message.sentAt,
-			attachments: []
+			attachments: stagedPreviewsOf(message.id, message.attachments)
 		},
 		draft: { text: message.text, attachments: [], mentions: message.mentions },
+		sendID: message.sendID,
+		staged: message.attachments,
 		channelID: message.channelID,
 		threadRootID: message.threadRootID,
 		hasFailed: true,
@@ -75,6 +81,7 @@ function shownMessageOf(entry: OutgoingEntry): ChannelMessage {
 
 export function createOutgoingMessages(options: {
 	sender: () => ChannelParticipant;
+	stage: (attachments: OutgoingMessage['attachments']) => Promise<ChannelStagedAttachment[] | undefined>;
 	deliver: (entry: OutgoingEntry) => Promise<void>;
 	hold: (draft: HeldDraft) => boolean;
 	afterDelivered: (entry: OutgoingEntry) => Promise<void>;
@@ -113,28 +120,45 @@ export function createOutgoingMessages(options: {
 		options.forgetFailed(entry.keptFailureID);
 	}
 
-	async function attempt(entry: OutgoingEntry): Promise<void> {
-		try {
-			await options.deliver(entry);
-		} catch (failure) {
-			if (isHandedOver(entry, failure)) {
-				forgetKeptFailureOf(entry);
-				keepOnly((candidate) => candidate.message.id !== entry.message.id);
-				return;
-			}
-			replace(entry.message.id, {
-				hasFailed: true,
-				isTooLarge: isRefusedAsTooLarge(failure),
-				isUnanswered: failure instanceof HostUnreachableError,
-				keptFailureID: keptFailureIDOf(entry)
-			});
-			feelHaptic('failure');
+	async function stagedEntryOf(entry: OutgoingEntry): Promise<OutgoingEntry> {
+		if (entry.staged) return entry;
+		const staged = await options.stage(entry.draft.attachments);
+		replace(entry.message.id, { staged });
+		return { ...entry, staged };
+	}
+
+	function settleFailure(entry: OutgoingEntry, failure: unknown): void {
+		if (isHandedOver(entry, failure)) {
+			forgetKeptFailureOf(entry);
+			keepOnly((candidate) => candidate.message.id !== entry.message.id);
 			return;
 		}
+		replace(entry.message.id, {
+			hasFailed: true,
+			isTooLarge: isRefusedAsTooLarge(failure),
+			isUnanswered: failure instanceof HostUnreachableError,
+			keptFailureID: keptFailureIDOf(entry)
+		});
+		feelHaptic('failure');
+	}
+
+	function settleDelivered(entry: OutgoingEntry): void {
 		forgetKeptFailureOf(entry);
 		deliveredSerial++;
 		replace(entry.message.id, { deliveredSerial });
 		void options.afterDelivered(entry);
+	}
+
+	async function attempt(entry: OutgoingEntry): Promise<void> {
+		let stagedEntry = entry;
+		try {
+			stagedEntry = await stagedEntryOf(entry);
+			await options.deliver(stagedEntry);
+		} catch (failure) {
+			settleFailure(stagedEntry, failure);
+			return;
+		}
+		settleDelivered(stagedEntry);
 	}
 
 	return {
@@ -176,6 +200,7 @@ export function createOutgoingMessages(options: {
 					attachments: previewsOf(messageID, draft)
 				},
 				draft,
+				sendID: crypto.randomUUID(),
 				channelID,
 				threadRootID,
 				hasFailed: false,

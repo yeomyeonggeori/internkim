@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, jest, test } from 'bun:test';
-import { HostUnreachableError, frameOf, isPresence, isServerOfflineAnswer, readyWithPresence, type Frame } from '../../src/lib/host-presence';
+import {
+	HostUnreachableError,
+	frameOf,
+	gatewayHoldMilliseconds,
+	isPresence,
+	isServerOfflineAnswer,
+	readyWithPresence,
+	type Frame
+} from '../../src/lib/host-presence';
 import { serverOfflineAnswer } from '../../../workers/connection-gateway/src/routing';
+import { hostHoldMilliseconds } from '../../../workers/connection-gateway/src/host-arrivals';
 
 class FakeWebSocket {
 	readonly listeners = new Map<string, ((event: { data?: unknown }) => void)[]>();
@@ -123,5 +132,11 @@ describe('isServerOfflineAnswer', () => {
 		expect(isServerOfflineAnswer({ status: 500, body: { error: 'server_offline' } })).toBe(false);
 		expect(isServerOfflineAnswer({ status: 503, body: 'server_offline' })).toBe(false);
 		expect(isServerOfflineAnswer({ status: 503, body: null })).toBe(false);
+	});
+});
+
+describe('the gateway hold', () => {
+	test('is the one the gateway keeps a call for while no company computer is connected', () => {
+		expect(gatewayHoldMilliseconds).toBe(hostHoldMilliseconds);
 	});
 });

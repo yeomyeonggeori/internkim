@@ -42,17 +42,23 @@ export async function copiedForReading(
 	return readableCopyOf(await transferThroughTheHost(hostConnection, { capability, body }, onProgress));
 }
 
+export async function stagedInTheStore(file: Blob, contentType: string, onProgress: TransferProgress = () => undefined): Promise<string> {
+	return uploadToStore(await storeSession(), file, contentType, (sentBytes, totalBytes) => onProgress(sentBytes, totalBytes));
+}
+
+export function takenThroughTheHost(capability: string, body: Record<string, unknown>): Promise<unknown> {
+	return transferThroughTheHost(hostConnection, { capability, body });
+}
+
 export async function uploadedThroughTheHost(
 	capability: string,
 	file: Blob,
 	contentType: string,
 	body: Record<string, unknown>,
-	onProgress: TransferProgress = () => undefined
+	onProgress?: TransferProgress
 ): Promise<unknown> {
-	const object = await uploadToStore(await storeSession(), file, contentType, (sentBytes, totalBytes) =>
-		onProgress(sentBytes, totalBytes)
-	);
-	return transferThroughTheHost(hostConnection, { capability, body: { ...body, object, contentType } });
+	const object = await stagedInTheStore(file, contentType, onProgress);
+	return takenThroughTheHost(capability, { ...body, object, contentType });
 }
 
 export async function signedForReading(address: string, downloadAs?: string): Promise<string> {

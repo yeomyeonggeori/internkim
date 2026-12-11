@@ -1,14 +1,17 @@
 import { ServerOfflineError } from '$lib/host-presence';
 import type { DraftMentions } from '$lib/messenger/mention-draft';
-import type { ChannelMessage, ChannelParticipant } from './channel-api';
+import type { ChannelMessage, ChannelMessageAttachment, ChannelParticipant, ChannelStagedAttachment } from './channel-api';
+import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 
 export type HeldDraft = {
 	channelID: string;
 	threadRootID?: string;
 	text: string;
+	attachments: ChannelStagedAttachment[];
 	mentions: DraftMentions;
 	sender: ChannelParticipant;
 	sentAt: string;
+	sendID: string;
 };
 
 export type HeldMessage = HeldDraft & { id: string; scopeKey: string };
@@ -31,6 +34,17 @@ type HeldEntry = { message: HeldMessage; isSending: boolean; deliveredSerial?: n
 
 export type HeldMessages = ReturnType<typeof createHeldMessages>;
 
+export function stagedPreviewsOf(messageID: string, staged: ChannelStagedAttachment[]): ChannelMessageAttachment[] {
+	return staged.map((attachment, index) => ({
+		kind: attachmentKindOf(attachment.contentType),
+		url: `${messageID}-attachment-${index}`,
+		filename: attachment.filename,
+		mimeType: attachment.contentType,
+		sizeBytes: attachment.sizeBytes,
+		isUploading: true
+	}));
+}
+
 function shownMessageOf(entry: HeldEntry): ChannelMessage {
 	const { message } = entry;
 	return {
@@ -39,7 +53,7 @@ function shownMessageOf(entry: HeldEntry): ChannelMessage {
 		sender: message.sender,
 		text: message.text,
 		sentAt: message.sentAt,
-		attachments: []
+		attachments: stagedPreviewsOf(message.id, message.attachments)
 	};
 }
 

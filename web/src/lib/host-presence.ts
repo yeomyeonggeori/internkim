@@ -14,6 +14,8 @@ export class ServerOfflineError extends HostUnreachableError {
 
 export const presenceTimeoutMilliseconds = 5_000;
 
+export const gatewayHoldMilliseconds = 15_000;
+
 export function isServerOfflineAnswer(answer: { status: number; body: unknown }): boolean {
 	if (answer.status !== 503) return false;
 	const { body } = answer;

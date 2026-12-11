@@ -106,8 +106,10 @@ function draftSaying(text: string): HeldDraft {
 		threadRootID: 'root-1',
 		text,
 		mentions: { externalIDs: ['person-2'], isEveryone: false },
+		attachments: [],
 		sender: { id: 'member-1', name: '이샘플' },
-		sentAt: '2026-12-03T00:00:00.000Z'
+		sentAt: '2026-12-03T00:00:00.000Z',
+		sendID: `send-${text}`
 	};
 }
 
@@ -312,6 +314,32 @@ describe('a held message', () => {
 		expect(device.storage.kept('scope-a')).toHaveLength(0);
 		expect(held.messagesIn('channel-1')).toHaveLength(0);
 		expect(delivered).toHaveLength(0);
+	});
+});
+
+describe('a held message with an attachment', () => {
+	const staged = { object: 'upload/notes.txt', filename: 'notes.txt', contentType: 'text/plain', sizeBytes: 5 };
+
+	test('shows the file it waits to send', async () => {
+		const { held } = await heldMessagesOver(sharedDevice());
+
+		held.hold({ ...draftSaying('hello'), attachments: [staged] });
+
+		expect(held.messagesIn('channel-1')[0]?.attachments).toEqual([
+			expect.objectContaining({ filename: 'notes.txt', mimeType: 'text/plain', sizeBytes: 5 })
+		]);
+	});
+
+	test('is sent with its attachment, as the send it was first tried as', async () => {
+		const device = sharedDevice();
+		const { held, delivered } = await heldMessagesOver(device);
+
+		held.hold({ ...draftSaying('hello'), attachments: [staged] });
+		await settled();
+		device.comeBack();
+		await settled();
+
+		expect(delivered).toEqual([expect.objectContaining({ attachments: [staged], sendID: 'send-hello', sentAt: '2026-12-03T00:00:00.000Z' })]);
 	});
 });
 

@@ -2,7 +2,14 @@ import { gatewayURL, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
 import { companyEventOf, type CompanyEvent } from '$lib/company-event';
 import { handoffEventOf, type HandoffEvent } from '$lib/browser-handoff/handoff-event';
-import { HostUnreachableError, ServerOfflineError, isServerOfflineAnswer, readyWithPresence, type Frame } from '$lib/host-presence';
+import {
+	HostUnreachableError,
+	ServerOfflineError,
+	gatewayHoldMilliseconds,
+	isServerOfflineAnswer,
+	readyWithPresence,
+	type Frame
+} from '$lib/host-presence';
 import { createRepeatedArrivalFilter } from '$lib/repeated-arrivals';
 
 export { HostUnreachableError, ServerOfflineError };
@@ -17,7 +24,8 @@ export type HostAnswer = {
 	body: unknown;
 };
 
-const answerTimeoutMilliseconds = 20_000;
+const answerAllowanceMilliseconds = 20_000;
+const answerTimeoutMilliseconds = gatewayHoldMilliseconds + answerAllowanceMilliseconds;
 const tokenProtocol = 'internkim.bearer.';
 const firstRedialMilliseconds = 1_000;
 const longestRedialMilliseconds = 30_000;
