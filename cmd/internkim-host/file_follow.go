@@ -162,13 +162,30 @@ func (following *fileJournalFollowing) catchUp(ctx context.Context, kept keptOff
 		return errFollowedAgainLater
 	}
 	errorValue := following.catchUpOnce(ctx, kept)
-	if !isWorthSaying(context.Background(), errorValue) {
+	var here failedOnThisBox
+	switch {
+	case !isWorthSaying(context.Background(), errorValue):
 		following.waitAfterAFailure = 0
-		return errorValue
+	case errors.As(errorValue, &here):
+		following.waitAfterAFailure = min(max(2*following.waitAfterAFailure, firstWaitAfterAFailedRound), longestWaitAfterFailures)
+		following.followAgainAt = time.Now().Add(following.waitAfterAFailure)
 	}
-	following.waitAfterAFailure = min(max(2*following.waitAfterAFailure, firstWaitAfterAFailedRound), longestWaitAfterFailures)
-	following.followAgainAt = time.Now().Add(following.waitAfterAFailure)
 	return errorValue
+}
+
+type failedOnThisBox struct {
+	error
+}
+
+func (failure failedOnThisBox) Unwrap() error {
+	return failure.error
+}
+
+func onThisBox(errorValue error) error {
+	if errorValue == nil {
+		return nil
+	}
+	return failedOnThisBox{errorValue}
 }
 
 func (following *fileJournalFollowing) catchUpOnce(ctx context.Context, kept keptOffTheBox) error {
@@ -190,7 +207,7 @@ func (following *fileJournalFollowing) catchUpOnce(ctx context.Context, kept kep
 		}
 		position = filestream.FollowedPosition{Sequence: followed[len(followed)-1].Sequence, IsProjectionOwed: true, Unowned: extracted.Unresolved}
 		if errorValue := following.followed.Keep(companyID, position); errorValue != nil {
-			return errorValue
+			return onThisBox(errorValue)
 		}
 	}
 	if errorValue := following.projectWhatIsOwed(companyID, position); errorValue != nil {
@@ -225,12 +242,12 @@ func (following *fileJournalFollowing) projectWhatIsOwed(companyID string, posit
 	}
 	unresolved, errorValue := following.projectThePeople(position.Unowned)
 	if errorValue != nil {
-		return errorValue
+		return onThisBox(errorValue)
 	}
 	if len(unresolved) > 0 {
 		log.Printf("%d files the company's file journal holds belong to accounts its roster does not name, so root owns them", len(unresolved))
 	}
-	return following.followed.Keep(companyID, filestream.FollowedPosition{Sequence: position.Sequence})
+	return onThisBox(following.followed.Keep(companyID, filestream.FollowedPosition{Sequence: position.Sequence}))
 }
 
 func (following *fileJournalFollowing) forTheTakeOver(kept keptOffTheBox) companyhost.FileJournal {
@@ -258,10 +275,10 @@ func (following *fileJournalFollowing) forTheTakeOver(kept keptOffTheBox) compan
 
 func (following *fileJournalFollowing) apply(ctx context.Context, journal filestream.Journal, keyring box.Keyring, entries []filestream.Entry, apply companyhost.FileJournalApplier) error {
 	errorValue := journal.Apply(ctx, keyring, following.cache, entries, func(entry filestream.Entry, contents io.Reader) error {
-		return apply(entry.IsFull, entry.Removed, contents)
+		return onThisBox(apply(entry.IsFull, entry.Removed, contents))
 	})
 	if errorValue != nil {
 		return errorValue
 	}
-	return os.RemoveAll(following.cache.DirectoryPath)
+	return onThisBox(os.RemoveAll(following.cache.DirectoryPath))
 }

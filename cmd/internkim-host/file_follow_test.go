@@ -201,3 +201,41 @@ func TestATakeOverForgetsWhereItFollowedBeforeAnyServiceStarts(t *testing.T) {
 		t.Fatalf("the services started while this box still said it held the journal through 7 (%v)", errorValue)
 	}
 }
+
+func TestAFollowerThatCannotReachTheStoreTriesAgainNextRoundAndWaitsOnlyForWhatFailsOnItsDisk(t *testing.T) {
+	company := carriedpostgresql.ACompanyStore(t)
+	aHolderJournaling(t, company)
+	projected := &projections{}
+	following := aFollowerOf(t, projected)
+	kept := keptOffTheBox{destination: company.Destination, keyring: company.Keyring, holdsTheCompanyKey: true}
+	unreachable := kept
+	unreachable.destination.Store.ProjectURL = "http://127.0.0.1:1"
+
+	for range 3 {
+		if errorValue := following.catchUp(context.Background(), unreachable); !isWorthSaying(context.Background(), errorValue) {
+			t.Fatalf("a round that could not reach the store gave %v, want the store's error", errorValue)
+		}
+	}
+	if following.waitAfterAFailure != 0 || !following.followAgainAt.IsZero() {
+		t.Fatalf("a store out of reach set a wait of %s, want the next round to try again", following.waitAfterAFailure)
+	}
+
+	projected.failures = 1
+	var errorValue error
+	for range 100 {
+		if errorValue = following.catchUp(context.Background(), kept); isWorthSaying(context.Background(), errorValue) {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if following.waitAfterAFailure != firstWaitAfterAFailedRound {
+		t.Fatalf("a projection that failed (%v) set a wait of %s, want %s", errorValue, following.waitAfterAFailure, firstWaitAfterAFailedRound)
+	}
+	following.followAgainAt = time.Time{}
+	if errorValue := following.catchUp(context.Background(), kept); errorValue != nil && isWorthSaying(context.Background(), errorValue) {
+		t.Fatal(errorValue)
+	}
+	if following.waitAfterAFailure != 0 {
+		t.Fatalf("a round that succeeded left a wait of %s for the next failure to double", following.waitAfterAFailure)
+	}
+}
