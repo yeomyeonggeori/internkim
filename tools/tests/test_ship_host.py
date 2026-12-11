@@ -463,7 +463,7 @@ class WebOrderTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             ship_quietly(shipment_with(commands, HOST_ONLY, directory))
         asked = commands.calls[commands.matching("git log")[0]]
-        self.assertEqual(asked[-2:], ["web/src/routes/api/agent", "supabase/migrations"])
+        self.assertEqual(asked[-4:], ["web/src/routes/api/agent", "web/src/routes/api/box", "web/src/lib/server/box*.ts", "supabase/migrations"])
         self.assertIn("--first-parent", asked)
 
 

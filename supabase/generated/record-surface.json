@@ -303,7 +303,7 @@
     {
       "name": "box_readiness_of",
       "arguments": "ready_company uuid",
-      "returns": "TABLE(public_key text, is_ready boolean, share double precision)",
+      "returns": "TABLE(public_key text, holds_the_company boolean, is_ready boolean, share double precision)",
       "security": "definer",
       "callableBy": [
         "service_role"

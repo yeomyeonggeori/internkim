@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { z } from 'zod';
 import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
@@ -1087,6 +1088,43 @@ describe('the routes a company computer calls accept its session', () => {
 		const memberSession = await sessionForMember(credentials, adminMemberID);
 
 		await expect(sessionForHost(credentials, memberSession.accessToken)).rejects.toThrow('no company computer');
+	});
+});
+
+describe('the routes a box calls', () => {
+	type BoxRoute = (event: never) => Response | Promise<Response>;
+
+	async function askedOf(route: BoxRoute, box: Box, path: string, body: unknown): Promise<Record<string, unknown>> {
+		const request = new Request(`https://intern.example.test/api/box/${path}`, {
+			method: 'POST',
+			headers: { authorization: `Bearer ${await box.sign()}`, 'content-type': 'application/json' },
+			body: JSON.stringify(body)
+		});
+		const response = await route({ request, platform: { env: environment }, url: new URL(request.url) } as never);
+		expect(response.status).toBe(200);
+		return z.record(z.string(), z.unknown()).parse(await response.json());
+	}
+
+	test('answer what hosts released before holdsTheCompany read, beside what later hosts read', async () => {
+		const wired = await aCompany('wired');
+		const first = await aBox();
+		const second = await aBox();
+		await claimWithCode(wired.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(wired.companyID, second.publicKey, await announcedCode(second), 'add');
+		const [{ POST: sessionRoute }, { POST: shareRoute }, { POST: releaseRoute }] = await Promise.all([
+			import('../../src/routes/api/box/session/+server'),
+			import('../../src/routes/api/box/share/+server'),
+			import('../../src/routes/api/box/release/+server')
+		]);
+
+		expect(await askedOf(sessionRoute, second, 'session', {})).toMatchObject({ holdsTheCompany: false, role: 'standby' });
+		expect(await askedOf(sessionRoute, first, 'session', {})).toMatchObject({ holdsTheCompany: true, role: 'service' });
+		const placement = await askedOf(shareRoute, second, 'share', { report: null });
+		expect(placement.standbysDigest).toBe(placement.followersDigest);
+		expect(placement.standbys).toEqual(placement.followers);
+		const shortOfIt = await askedOf(releaseRoute, first, 'release', { targetVersion: 'v0.0.2' });
+		expect(shortOfIt.otherBoxesShortOfIt).toEqual([{ publicKey: second.publicKey, hostName: null, packageVersion: null }]);
+		expect(shortOfIt.standbyBoxesShortOfIt).toEqual(shortOfIt.otherBoxesShortOfIt);
 	});
 });
 

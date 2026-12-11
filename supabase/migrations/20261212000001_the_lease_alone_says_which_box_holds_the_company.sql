@@ -185,8 +185,10 @@ $$;
 comment on function internal.box_is_ready(public.box) is
   'whether a box would carry the company: the holder when it holds the company key and checked in within three minutes; a follower when the company''s log holds a base backup, it is one of internal.live_followers, placed its share against the followers as they stand, holds its whole share through every piece kept 30 seconds ago or earlier, and holds no piece of another follower''s share';
 
-create or replace function public.box_readiness_of(ready_company uuid)
-returns table (public_key text, is_ready boolean, share double precision)
+drop function public.box_readiness_of(uuid);
+
+create function public.box_readiness_of(ready_company uuid)
+returns table (public_key text, holds_the_company boolean, is_ready boolean, share double precision)
 language sql
 stable
 security definer
@@ -194,11 +196,18 @@ set search_path = ''
 as $$
   select
     held.public_key,
+    internal.box_holds_the_company(held),
     internal.box_is_ready(held),
     case when not internal.box_holds_the_company(held) then held.share_pieces::double precision / nullif(held.log_pieces, 0) end
   from public.box as held
   where held.company_id = ready_company;
 $$;
+
+revoke all on function public.box_readiness_of(uuid) from public, anon, authenticated;
+grant execute on function public.box_readiness_of(uuid) to service_role;
+
+comment on function public.box_readiness_of(uuid) is
+  'each box of the company: whether it holds the company, whether it would carry the company by internal.box_is_ready, and the share of the log a follower holds';
 
 create or replace function public.share_placement_of(placed_company uuid)
 returns table (public_key text, kept_through timestamptz)
@@ -410,6 +419,7 @@ as $$
 declare
   claimant public.box%rowtype;
   leased public.company_lease%rowtype;
+  lapse interval;
 begin
   select * into claimant from public.box where public_key = box_key;
   if not found then
@@ -427,7 +437,11 @@ begin
     return query select 'unbounded'::text, leased.epoch;
     return;
   end if;
-  if internal.holder_last_wrote_at(leased) > now() - internal.company_lease_lapse() then
+  lapse := case
+    when leased.is_bounded and leased.acknowledged_transition = leased.transition then internal.company_lease_lapse()
+    else internal.seeding_follower_lapse()
+  end;
+  if internal.holder_last_wrote_at(leased) > now() - lapse then
     return query select 'holder_writes'::text, leased.epoch;
     return;
   end if;
@@ -450,7 +464,7 @@ end
 $$;
 
 comment on function public.take_the_company_if_its_holder_stopped(text) is
-  'a follower takes the company, in one transaction under the company''s lock, once the store has accepted no heartbeat under the current epoch for internal.company_lease_lapse(), and only when the lease is bounded and acknowledged or no box holds the company, as after an administrator removed the holder. A removed holder''s writes are refused from the moment it is removed, so waiting out the lapse covers a removed holder that still runs until its own clock stops it. The follower must be live and hold the company key. A ready follower takes it after internal.company_lease_lapse(); one still seeding takes it from the store after internal.seeding_follower_lapse(). The company must keep a backup. Answers taken with the new epoch, or why not';
+  'a follower takes the company, in one transaction under the company''s lock, when the lease is bounded and acknowledged and the store has accepted no heartbeat under the current epoch for internal.company_lease_lapse(), or when no box holds the company, as after an administrator removed the holder. The lease row keeps the removed holder''s epoch, bound and acknowledgement, and its writes are refused from the moment it is removed: one that acknowledged its bound stops by its own clock five seconds after its last accepted write, so internal.company_lease_lapse() covers it; one that never did stops only when it next checks in, within a minute, so the follower waits internal.seeding_follower_lapse(). The follower must be live and hold the company key. A ready follower takes it after internal.company_lease_lapse(); one still seeding takes it from the store after internal.seeding_follower_lapse(). The company must keep a backup. Answers taken with the new epoch, or why not';
 
 create or replace function public.keep_claimed_box(
   claiming_company uuid,

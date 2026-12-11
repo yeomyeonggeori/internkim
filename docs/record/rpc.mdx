@@ -38,7 +38,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `attendance_work_policies` | — | `TABLE(member_id uuid, work_hours jsonb, minimum_daily_minutes integer, work_mode text, work_policy jsonb)` | definer | anon, authenticated, service_role |
 | `attendance_work_policy_save` | `target_policy jsonb` | `jsonb` | definer | authenticated |
 | `box_pairing_attempts_remain` | `claiming_company uuid` | `boolean` | definer | nobody |
-| `box_readiness_of` | `ready_company uuid` | `TABLE(public_key text, is_ready boolean, share double precision)` | definer | service_role |
+| `box_readiness_of` | `ready_company uuid` | `TABLE(public_key text, holds_the_company boolean, is_ready boolean, share double precision)` | definer | service_role |
 | `calendar_subscription_company` | `target_token_hash text` | `uuid` | definer | service_role |
 | `calendar_subscription_save` | `target_token_hash text` | `void` | definer | authenticated |
 | `can_manage_task_relationship` | `target_task_id uuid` | `boolean` | definer | nobody |

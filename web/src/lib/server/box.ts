@@ -420,15 +420,14 @@ export function holdsCompanyKey(box: BoxRow, keyring: Keyring | null): boolean {
 }
 
 export async function companyBoxesOf(client: SupabaseClient, companyID: string): Promise<CompanyBoxes> {
-	const [boxes, keyring, readiness, holderKey] = await Promise.all([
+	const [boxes, keyring, readiness] = await Promise.all([
 		boxesOfCompany(client, companyID),
 		keyringOf(client, companyID),
-		boxReadinessOf(client, companyID),
-		holderKeyOf(client, companyID)
+		boxReadinessOf(client, companyID)
 	]);
 	const payer = await modelPayerOf(client, companyID, keyring);
 	return {
-		boxes: boxes.map((box) => connectedBoxOf(box, keyring, readiness.get(box.publicKey), box.publicKey === holderKey)),
+		boxes: boxes.map((box) => connectedBoxOf(box, keyring, readiness.get(box.publicKey))),
 		sealingKey: keyring?.sealingKey ?? null,
 		hasModelKey: Boolean(keyring?.sealedModelKey),
 		newestBackupAt: keyring ? await newestKeptBackupAt(client, companyID, keyring.sealingKey) : null,
@@ -520,28 +519,26 @@ async function companyKeepsABackup(client: SupabaseClient, companyID: string): P
 	return data === true;
 }
 
-const boxReadinessSchema = z.array(z.object({ public_key: z.string(), is_ready: z.boolean(), share: z.number().nullable() }));
+const boxReadinessSchema = z.array(
+	z.object({ public_key: z.string(), holds_the_company: z.boolean(), is_ready: z.boolean(), share: z.number().nullable() })
+);
 
-type BoxReadiness = { isReady: boolean; share: number | null };
+type BoxReadiness = { holdsTheCompany: boolean; isReady: boolean; share: number | null };
 
 async function boxReadinessOf(client: SupabaseClient, companyID: string): Promise<Map<string, BoxReadiness>> {
 	const { data, error } = await client.rpc('box_readiness_of', { ready_company: companyID });
 	if (error) throw new Error(`readiness of the boxes of ${companyID}: ${error.message}`);
-	return new Map(boxReadinessSchema.parse(data).map((row) => [row.public_key, { isReady: row.is_ready, share: row.share }]));
+	return new Map(
+		boxReadinessSchema.parse(data).map((row) => [row.public_key, { holdsTheCompany: row.holds_the_company, isReady: row.is_ready, share: row.share }])
+	);
 }
 
-async function holderKeyOf(client: SupabaseClient, companyID: string): Promise<string | null> {
-	const { data, error } = await client.from('company_lease').select('holder_key').eq('company_id', companyID).maybeSingle();
-	if (error) throw new Error(`which box holds ${companyID}: ${error.message}`);
-	return data ? z.object({ holder_key: z.string().nullable() }).parse(data).holder_key : null;
-}
-
-function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxReadiness | undefined, holdsTheCompany: boolean): ConnectedBox {
+function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxReadiness | undefined): ConnectedBox {
 	return {
 		companyID: box.companyID,
 		publicKey: box.publicKey,
 		encryptionKey: box.encryptionKey,
-		holdsTheCompany,
+		holdsTheCompany: readiness?.holdsTheCompany ?? false,
 		hostName: box.hostName,
 		site: box.site,
 		lastSeenAt: box.lastSeenAt,
@@ -794,7 +791,7 @@ async function noteLeaseSeenByHolder(client: SupabaseClient, box: BoxRow, acknow
 	return { epoch: lease.epoch, transition: lease.transition, isBounded: lease.is_bounded, quietMilliseconds: lease.quiet_milliseconds };
 }
 
-export const leaseClaimOutcomes = ['taken', 'not_a_follower', 'not_a_standby', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
+export const leaseClaimOutcomes = ['taken', 'not_a_standby', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
 
 export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null };
 

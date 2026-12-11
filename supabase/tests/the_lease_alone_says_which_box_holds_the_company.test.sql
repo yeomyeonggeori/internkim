@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 delete from public.company;
 
@@ -45,10 +45,11 @@ select is(
 update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key = 'next';
 insert into storage.objects (bucket_id, name)
 values ('box_backup', '7f000000-0000-0000-0000-0000000001a1/base/internkim-base-20261212T000000Z.json');
+update public.company_lease set held_since = now() - interval '30 seconds' where company_id = '7f000000-0000-0000-0000-0000000001a1';
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('next')$$,
   $$values ('holder_writes'::text)$$,
-  'a follower waits out the lapse the removed holder may still run in'
+  'a follower waits a minute for a removed holder that never acknowledged a bound, which stops only once it checks in'
 );
 update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000001a1';
 select results_eq(
@@ -117,6 +118,23 @@ select results_eq(
   $$select company_id, holder_key from public.company_lease order by company_id$$,
   $$values ('7f000000-0000-0000-0000-0000000001a1'::uuid, null::text), ('7f000000-0000-0000-0000-0000000001a2'::uuid, 'third'::text)$$,
   'a holder another company claims leaves its first company held by no box, and holds the new one'
+);
+
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000001a2', 'fourth', repeat('6', 43), null, false);
+update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key = 'fourth';
+update public.box
+  set share_ranked_against = internal.followers_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
+  where public_key = 'fourth';
+insert into storage.objects (bucket_id, name)
+values ('box_backup', '7f000000-0000-0000-0000-0000000001a2/base/internkim-base-20261212T000000Z.json');
+select public.note_lease_seen_by_holder('third', -1);
+select public.note_lease_seen_by_holder('third', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000001a2'));
+delete from public.box where public_key = 'third';
+update public.company_lease set held_since = now() - interval '30 seconds' where company_id = '7f000000-0000-0000-0000-0000000001a2';
+select results_eq(
+  $$select outcome from public.take_the_company_if_its_holder_stopped('fourth')$$,
+  $$values ('taken'::text)$$,
+  'a removed holder that acknowledged its bound has stopped by its own clock, so a follower takes once the lapse has passed'
 );
 
 select is_empty(

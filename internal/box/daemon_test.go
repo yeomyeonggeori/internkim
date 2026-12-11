@@ -775,18 +775,30 @@ func TestAnEmptyBoxThatLosesItsNetworkTriesToGetOnlineAgain(t *testing.T) {
 	}
 }
 
-func TestASessionThatNamesOnlyARoleLeavesTheBoxFollowing(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Write([]byte(`{"role":"service","session":{"companyID":"company-a","accessToken":"a.session","expiresAt":1797000000}}`))
-	}))
-	defer server.Close()
-
-	session, isClaimed, errorValue := Client{AppURL: server.URL}.Session(context.Background(), freshTestIdentity(t), "", nil)
-
-	if errorValue != nil || !isClaimed {
-		t.Fatalf("claimed = %v, error = %v", isClaimed, errorValue)
+func TestASessionSaysWhetherTheBoxHoldsTheCompanyByEitherWebsKey(t *testing.T) {
+	answers := []struct {
+		body            string
+		holdsTheCompany bool
+	}{
+		{`{"holdsTheCompany":true,"role":"service"}`, true},
+		{`{"holdsTheCompany":false,"role":"service"}`, false},
+		{`{"role":"service"}`, true},
+		{`{"role":"standby"}`, false},
+		{`{}`, false},
 	}
-	if session.HoldsTheCompany {
-		t.Fatal("a session that does not say the box holds the company must leave it following")
+	for _, answer := range answers {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.Write([]byte(answer.body))
+		}))
+
+		session, isClaimed, errorValue := Client{AppURL: server.URL}.Session(context.Background(), freshTestIdentity(t), "", nil)
+		server.Close()
+
+		if errorValue != nil || !isClaimed {
+			t.Fatalf("%s: claimed = %v, error = %v", answer.body, isClaimed, errorValue)
+		}
+		if session.HoldsTheCompany != answer.holdsTheCompany {
+			t.Errorf("%s: holds the company = %v, want %v", answer.body, session.HoldsTheCompany, answer.holdsTheCompany)
+		}
 	}
 }

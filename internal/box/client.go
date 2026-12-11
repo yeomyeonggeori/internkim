@@ -148,12 +148,25 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 	if response.StatusCode != http.StatusOK {
 		return Session{}, false, refusalOf(response, "asking for this box's session")
 	}
-	var session Session
-	if errorValue := json.NewDecoder(response.Body).Decode(&session); errorValue != nil {
+	session, errorValue := sessionAnswered(response.Body)
+	if errorValue != nil {
 		return Session{}, false, fmt.Errorf("asking for this box's session: %w", errorValue)
 	}
 	session.askedAt = askedAt
 	return session, true, nil
+}
+
+func sessionAnswered(body io.Reader) (Session, error) {
+	answer, errorValue := io.ReadAll(body)
+	if errorValue != nil {
+		return Session{}, errorValue
+	}
+	var session Session
+	if errorValue := json.Unmarshal(answer, &session); errorValue != nil {
+		return Session{}, errorValue
+	}
+	session.HoldsTheCompany, errorValue = whetherTheSessionHoldsTheCompany(answer)
+	return session, errorValue
 }
 
 func (client Client) TakeTheCompany(ctx context.Context, identity Identity) (LeaseClaim, error) {

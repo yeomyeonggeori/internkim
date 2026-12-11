@@ -5,7 +5,7 @@ import {
 	sessionWithWhatEarlierHostsRead,
 	shortOfReleaseWithWhatEarlierHostsRead
 } from '$lib/server/box-wire-for-earlier-hosts';
-import whatAFollowerOfV0093Reads from '../fixtures/box-session-a-v0.0.93-follower-reads.json';
+import whatAFollowerReadsBeforeHoldsTheCompany from '../fixtures/box-session-a-follower-reads-before-holds-the-company.json';
 
 const followerSession: BoxSession = {
 	configuration: {
@@ -37,10 +37,10 @@ function keysAHostReads(answer: Record<string, unknown>, reads: Record<string, u
 	return Object.fromEntries(Object.keys(reads).map((key) => [key, answer[key]]));
 }
 
-describe('a session answered to a host of v0.0.93', () => {
+describe('a session answered to a host released before hosts read holdsTheCompany', () => {
 	test('carries every key that host reads, with the role a follower read', () => {
 		const answer = onTheWire(sessionWithWhatEarlierHostsRead(followerSession));
-		expect(keysAHostReads(answer, whatAFollowerOfV0093Reads)).toEqual(whatAFollowerOfV0093Reads);
+		expect(keysAHostReads(answer, whatAFollowerReadsBeforeHoldsTheCompany)).toEqual(whatAFollowerReadsBeforeHoldsTheCompany);
 	});
 
 	test('names the box that holds the company service', () => {
