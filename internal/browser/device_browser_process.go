@@ -18,6 +18,8 @@ import (
 const deviceBrowserStartTimeout = 20 * time.Second
 const deviceBrowserPortReleaseTimeout = 5 * time.Second
 const deviceBrowserStopTimeout = 5 * time.Second
+
+const LongestDeviceBrowserStop = 2 * deviceBrowserStopTimeout
 const deviceBrowserPollInterval = 100 * time.Millisecond
 const deviceBrowserDiagnosticBytes = 4096
 

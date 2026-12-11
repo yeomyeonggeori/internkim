@@ -102,10 +102,19 @@ func (browsers *DeviceBrowsers) BrowserFor(ctx context.Context, requesterEmail s
 	if member.launchError != nil {
 		return DeviceBrowser{}, member.launchError
 	}
-	return DeviceBrowser{
-		DevtoolsURL: member.devtoolsURL(),
-		SessionName: "internkim-device-" + member.key,
-	}, nil
+	return member.deviceBrowser(), nil
+}
+
+func (browsers *DeviceBrowsers) Running() []DeviceBrowser {
+	browsers.mutex.Lock()
+	defer browsers.mutex.Unlock()
+	running := []DeviceBrowser{}
+	for _, member := range browsers.members {
+		if member.running != nil {
+			running = append(running, member.deviceBrowser())
+		}
+	}
+	return running
 }
 
 func (browsers *DeviceBrowsers) HoldUntil(requesterEmail string, until time.Time) {
@@ -254,14 +263,20 @@ func (browsers *DeviceBrowsers) freePort() int {
 }
 
 func stopEach(members []*memberBrowser) {
+	var stopping sync.WaitGroup
 	for _, member := range members {
-		member.stop()
+		stopping.Go(member.stop)
 	}
+	stopping.Wait()
 }
 
 func (member *memberBrowser) stop() {
 	closeThroughDevtools(member.devtoolsURL(), member.running.Exited())
 	member.running.Stop()
+}
+
+func (member *memberBrowser) deviceBrowser() DeviceBrowser {
+	return DeviceBrowser{DevtoolsURL: member.devtoolsURL(), SessionName: "internkim-device-" + member.key}
 }
 
 func (member *memberBrowser) devtoolsURL() string {
