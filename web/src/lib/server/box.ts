@@ -768,12 +768,21 @@ export const leaseClaimOutcomes = ['taken', 'not_a_follower', 'unbounded', 'hold
 
 export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null };
 
-const leaseClaimRecordSchema = z.object({ outcome: z.enum(leaseClaimOutcomes), epoch: z.number().int().positive().nullable() });
+const notAFollowerInARecordWithBoxRoles = z.literal('not_a_standby').transform((): LeaseClaim['outcome'] => 'not_a_follower');
+
+const leaseClaimRecordSchema = z.object({
+	outcome: z.union([z.enum(leaseClaimOutcomes), notAFollowerInARecordWithBoxRoles]),
+	epoch: z.number().int().positive().nullable()
+});
+
+export function leaseClaimOfRecord(record: unknown): LeaseClaim {
+	return leaseClaimRecordSchema.parse(record);
+}
 
 export async function takeTheCompanyIfItsHolderStopped(credentials: SigningCredentials, publicKey: string): Promise<LeaseClaim> {
 	const { data, error } = await controlPlane(credentials).rpc('take_the_company_if_its_holder_stopped', { box_key: publicKey }).single();
 	if (error) throw new Error(`box ${publicKey} asking for the company: ${error.message}`);
-	return leaseClaimRecordSchema.parse(data);
+	return leaseClaimOfRecord(data);
 }
 
 export const checkViolation = '23514';
