@@ -173,8 +173,8 @@
     "description": "the architecture of the guests the install rigs boot, arm64 or amd64 (under Rosetta); defaults to arm64"
   },
   "INTERNKIM_APP_URL": {
-    "process": "relay, host",
-    "description": "where everyone signs in (https://<zone> unless the company serves the app itself); required by the relay, and handed to the host's admind from its environment file"
+    "process": "relay, host, model-gateway edge function",
+    "description": "where everyone signs in (https://<zone> unless the company serves the app itself); required by the relay, handed to the host's admind and capabilityd from its environment file, and set on supabase/functions/model-gateway, which carries earlier hosts' model calls here"
   },
   "INTERNKIM_CF_ACCESS_CLIENT_ID": {
     "process": "tools/cloudflared-access-ssh",
@@ -384,6 +384,10 @@
     "process": "tools/render-company-runtime",
     "description": "the path to the file holding the key the rendered model ladder names on every endpoint when no central plane is named or MODEL_ENDPOINT is set, so the key never lands in the runtime document; defaults to the file capabilityd is given"
   },
+  "MODEL_CREDIT_DOLLARS": {
+    "process": "web",
+    "description": "the dollars of OpenRouter cost one credit stands for, a Pages secret the web app's model gateway charges by and the only place that number is kept; without it a model call answers 402"
+  },
   "MODEL_ENDPOINT": {
     "process": "tools/render-company-runtime",
     "description": "the OpenAI-compatible endpoint the rendered model ladder reaches, for a company running its models through a gateway of its own; defaults to the ladder's own endpoint"
@@ -393,8 +397,8 @@
     "description": "the URL of capabilityd's model route, which the rendered ladder reaches on a central plane so each model call goes to whoever pays at that moment; defaults to the address the company host's capabilityd answers on"
   },
   "OPENROUTER_API_KEY": {
-    "process": "cli, model-gateway edge function",
-    "description": "the OpenRouter API key for remote model inference from tooling run on this machine, and the key supabase/functions/model-gateway calls with for a company that brings none; also read by internal/llmbackend's live OpenRouter test and internal/capabilityd's live browser evaluation",
+    "process": "cli, web",
+    "description": "the OpenRouter API key for remote model inference from tooling run on this machine, and the key the web app's model gateway calls with for a member's token and for a company that brings none, a Pages secret without which a model call answers 402; also read by internal/llmbackend's live OpenRouter test and internal/capabilityd's live browser evaluation",
     "isInVault": true
   },
   "PASSKEY_SESSION_APP_URL": {

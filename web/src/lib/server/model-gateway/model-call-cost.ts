@@ -1,5 +1,7 @@
 const creditDigitsKept = 9;
 
+type JSONObject = Record<string, unknown>;
+
 export function dollarsPerCreditOf(setting: string | undefined): number | null {
 	const dollarsPerCredit = Number(setting ?? '');
 	return Number.isFinite(dollarsPerCredit) && dollarsPerCredit > 0 ? dollarsPerCredit : null;
@@ -11,11 +13,22 @@ export function creditsOfCost(costInDollars: number, dollarsPerCredit: number): 
 }
 
 export function costOfAnswer(answer: unknown): number | null {
-	if (typeof answer !== 'object' || answer === null) return null;
-	const usage = (answer as { usage?: unknown }).usage;
-	if (typeof usage !== 'object' || usage === null) return null;
-	const cost = (usage as { cost?: unknown }).cost;
-	return typeof cost === 'number' ? cost : null;
+	if (!isJSONObject(answer)) return null;
+	return costOfUsage(answer.usage) ?? costOfUsage(innerAnswerOf(answer)?.usage);
+}
+
+function innerAnswerOf(event: JSONObject): JSONObject | null {
+	const inner = event.response ?? event.message;
+	return isJSONObject(inner) ? inner : null;
+}
+
+function costOfUsage(usage: unknown): number | null {
+	if (!isJSONObject(usage)) return null;
+	return typeof usage.cost === 'number' ? usage.cost : null;
+}
+
+function isJSONObject(value: unknown): value is JSONObject {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export type StreamCostReader = {

@@ -1,0 +1,114 @@
+import { error, type RequestEvent } from '@sveltejs/kit';
+import { z } from 'zod';
+import { bearerTokenOf, callingAgent, environmentOf, type CallingAgent, type Environment } from '../agent-request';
+import { isPersonalAccessToken } from '../control-plane';
+import { memberOfCompanyByEmail } from '../member-credential';
+import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '../member-request';
+import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
+import { dollarsPerCreditOf } from './model-call-cost';
+import { openRouterModelOf } from './model-name';
+
+export const requesterEmailHeader = 'x-internkim-requester-email';
+
+const openRouterOrigin = 'https://openrouter.ai';
+const modelListPath = '/api/v1/models';
+const headersCarriedToOpenRouter = ['anthropic-version', 'anthropic-beta'];
+
+export type ModelRoute = { upstreamPath: string; asksForUsage: boolean };
+
+export const modelRoutes = {
+	chatCompletions: { upstreamPath: '/api/v1/chat/completions', asksForUsage: true },
+	decisions: { upstreamPath: '/api/alpha/decisions', asksForUsage: true },
+	messages: { upstreamPath: '/api/v1/messages', asksForUsage: false },
+	responses: { upstreamPath: '/api/v1/responses', asksForUsage: false }
+} satisfies Record<string, ModelRoute>;
+
+type ModelCallEvent = Pick<RequestEvent, 'request' | 'platform'>;
+
+const askedModelCallSchema = z.record(z.string(), z.unknown());
+
+type AskedModelCall = z.infer<typeof askedModelCallSchema>;
+
+export async function modelCallAnswered(event: ModelCallEvent, route: ModelRoute): Promise<Response> {
+	const environment = environmentOf(event.platform);
+	const payer = await payerOfModelCall(event.request, environment);
+	const openRouterKey = openRouterKeyOf(environment);
+	const dollarsPerCredit = dollarsPerCreditIn(environment);
+	await refuseUnlessCreditsPay(payer);
+
+	const upstream = await fetch(openRouterOrigin + route.upstreamPath, {
+		method: 'POST',
+		headers: openRouterHeadersOf(event.request, openRouterKey),
+		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(event.request), route))
+	});
+	return chargedAnswer(upstream, { payer, dollarsPerCredit }, backgroundWorkOf(event.platform));
+}
+
+export async function modelListAnswered(event: ModelCallEvent): Promise<Response> {
+	const environment = environmentOf(event.platform);
+	await payerOfModelCall(event.request, environment);
+	const listed = await fetch(openRouterOrigin + modelListPath, {
+		headers: { Authorization: `Bearer ${openRouterKeyOf(environment)}` }
+	});
+	return new Response(listed.body, { status: listed.status, headers: { 'Content-Type': 'application/json' } });
+}
+
+async function payerOfModelCall(request: Request, environment: Environment): Promise<ModelCallPayer> {
+	if (isPersonalAccessToken(bearerTokenOf(request))) return memberPaying(await callingMember(request, environment));
+	return agentPaying(request, await callingAgent(request, environment));
+}
+
+function memberPaying(member: CallingMember): ModelCallPayer {
+	refuseUnlessTheCallerWrites(member);
+	return { record: member.record, companyID: member.companyID, memberID: member.memberID };
+}
+
+async function agentPaying(request: Request, agent: CallingAgent): Promise<ModelCallPayer> {
+	return { record: agent.client, companyID: agent.companyID, memberID: await requestingMember(request, agent) };
+}
+
+async function requestingMember(request: Request, agent: CallingAgent): Promise<string | null> {
+	const email = (request.headers.get(requesterEmailHeader) ?? '').trim();
+	if (email === '') return null;
+	const memberID = await memberOfCompanyByEmail(agent.client, agent.companyID, email);
+	if (memberID === null) {
+		console.warn(JSON.stringify({ event: 'model_gateway.requester_not_a_member', companyID: agent.companyID }));
+	}
+	return memberID;
+}
+
+function openRouterKeyOf(environment: Environment): string {
+	const openRouterKey = environment.OPENROUTER_API_KEY ?? '';
+	if (!openRouterKey) error(402, 'this deployment holds no OpenRouter key, so it sells no model calls');
+	return openRouterKey;
+}
+
+function dollarsPerCreditIn(environment: Environment): number {
+	const dollarsPerCredit = dollarsPerCreditOf(environment.MODEL_CREDIT_DOLLARS);
+	if (dollarsPerCredit === null) error(402, 'this deployment prices no credit in MODEL_CREDIT_DOLLARS, so it sells no model calls');
+	return dollarsPerCredit;
+}
+
+async function askedModelCallOf(request: Request): Promise<AskedModelCall> {
+	const asked = askedModelCallSchema.safeParse(await request.json().catch(() => null));
+	if (!asked.success) error(400, 'a model call carries a json object');
+	return asked.data;
+}
+
+function bodyForOpenRouter(asked: AskedModelCall, route: ModelRoute): AskedModelCall {
+	const model = typeof asked.model === 'string' ? openRouterModelOf(asked.model) : asked.model;
+	return route.asksForUsage ? { ...asked, model, usage: { include: true } } : { ...asked, model };
+}
+
+function openRouterHeadersOf(request: Request, openRouterKey: string): Record<string, string> {
+	const carried = headersCarriedToOpenRouter.flatMap((name) => {
+		const value = request.headers.get(name);
+		return value ? [[name, value]] : [];
+	});
+	return { ...Object.fromEntries(carried), Authorization: `Bearer ${openRouterKey}`, 'Content-Type': 'application/json' };
+}
+
+function backgroundWorkOf(platform: App.Platform | undefined): BackgroundWork | undefined {
+	const context = platform?.context;
+	return context ? (work) => context.waitUntil(work) : undefined;
+}

@@ -357,6 +357,44 @@ function jsonBody(schemaName: string) {
 	};
 }
 
+const modelCallResponses = {
+	'200': { description: 'The answer as OpenRouter gave it, as server-sent events when the call asks for a stream' },
+	'400': { description: 'The call carries no json object' },
+	'401': { description: 'No token, or one nobody holds' },
+	'402': { description: 'The company has no credits left, its member has spent what each member may, or this deployment sells no model calls' },
+	'403': { description: 'The token may only read' }
+};
+
+function modelCallPath(operationId: string, summary: string, format: string) {
+	return {
+		post: {
+			operationId,
+			summary,
+			description: `${format} The call goes to OpenRouter as sent, except that a Claude model named the way Claude Code names it, such as claude-opus-5-5, goes by its OpenRouter name. A call starts only while the company's credits and the member's limit pay for it, and the cost OpenRouter reports is charged to the token's member when the answer ends.`,
+			security: [{ memberToken: [] }],
+			requestBody: { required: true, content: { 'application/json': { schema: { type: 'object' } } } },
+			responses: modelCallResponses
+		}
+	};
+}
+
+function modelListPath() {
+	return {
+		get: {
+			operationId: 'listModels',
+			summary: 'List the models a model call may name',
+			description: 'OpenRouter\'s model list, as OpenRouter gives it.',
+			security: [{ memberToken: [] }],
+			responses: {
+				'200': { description: 'The models, in OpenRouter\'s format' },
+				'401': modelCallResponses['401'],
+				'402': { description: 'This deployment holds no OpenRouter key' },
+				'403': modelCallResponses['403']
+			}
+		}
+	};
+}
+
 function listTokensPath(copy: ApiCopy) {
 	return {
 		get: {
@@ -926,6 +964,22 @@ function createPaths(copy: ApiCopy) {
 					'401': errorResponse(copy.errors.unauthorized), '403': { description: 'No accepted invitation of this company reaches the caller' } }
 			}
 		},
+		'/chat/completions': modelCallPath(
+			'createChatCompletion',
+			'Ask a model in the OpenAI Chat Completions format',
+			'Takes and answers the Chat Completions format an OpenAI SDK speaks with its base URL at this API.'
+		),
+		'/messages': modelCallPath(
+			'createMessage',
+			'Ask a model in the Anthropic Messages format',
+			'Takes and answers the Messages format Claude Code speaks with ANTHROPIC_BASE_URL at this API\'s host and the token as ANTHROPIC_AUTH_TOKEN.'
+		),
+		'/responses': modelCallPath(
+			'createResponse',
+			'Ask a model in the OpenAI Responses format',
+			'Takes and answers the Responses format Codex speaks with its base URL at this API.'
+		),
+		'/models': modelListPath(),
 		'/company/profile-image': companyPicturePath(copy),
 		'/member/profile-image': memberPicturePath(copy),
 		'/agent/messages': agentMessagePath(copy),
