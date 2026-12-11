@@ -28,6 +28,7 @@ import { personTimeZoneOf, requesterTimeZoneOf, type RecordContext } from './com
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import type { WorkspaceDecision } from '../catalog/tools';
 import { InputRefused, refusalOfPostgresError } from '../refusal';
+import { wholeDaysConsumed } from './leave-working-days';
 
 export type AnsweredLeave = {
 	leaveID: string;
@@ -276,12 +277,13 @@ export async function leaveRequest(
 	announceAttendance?: AttendanceAnnouncer
 ): Promise<AnsweredLeave> {
 	if (!input.startsAt || !input.endsAt) throw new InputRefused('a leave request names the days it covers');
-	const days = input.days ?? 0;
-	if (days <= 0) throw new InputRefused('a leave request says how many days it consumes; a half day is 0.5');
+	if (input.days !== undefined && input.days <= 0) {
+		throw new InputRefused('a part of a day consumes more than nothing; a half day is 0.5');
+	}
 
 	const memberID = targetMember(context, input.personHint);
 	const zone = personTimeZoneOf(context, memberID);
-	const isWholeDay = days > halfADay;
+	const isWholeDay = input.days === undefined || input.days > halfADay;
 	const startsAt = startWritten(zone, input.startsAt, isWholeDay);
 	const endsAt = endWritten(zone, input.endsAt, isWholeDay);
 	if (Date.parse(endsAt) <= Date.parse(startsAt)) {
@@ -295,6 +297,9 @@ export async function leaveRequest(
 	);
 
 	const kind = leaveKindOf(context.leaveKinds, input.kind ?? '');
+	const days = isWholeDay
+		? await wholeDaysConsumed(context, dayOfInstant(zone, startsAt), inclusiveEndDay(zone, endsAt))
+		: input.days ?? 0;
 	const original = input.originalLeaveHint?.trim()
 		? answeredLeave(context, leaveOfHint(context, await leaveOfCompany(context.caller), input.originalLeaveHint))
 		: null;
@@ -337,8 +342,7 @@ export async function leaveUpdate(
 	const row = leaveOfHint(context, await leaveOfCompany(context.caller), input.leaveHint ?? '');
 	const held = answeredLeave(context, row);
 	const zone = personTimeZoneOf(context, row.member_id);
-	const days = input.days ?? held.days;
-	const isWholeDay = days > halfADay;
+	const isWholeDay = (input.days ?? held.days) > halfADay;
 	const startsAt = startWritten(zone, input.startsAt ?? held.startDate, isWholeDay);
 	const endsAt = endWritten(zone, input.endsAt ?? held.endDate, isWholeDay);
 	if (Date.parse(endsAt) <= Date.parse(startsAt)) {
@@ -350,6 +354,10 @@ export async function leaveUpdate(
 		isWholeDay ? inclusiveEndDay(zone, endsAt) : dayOfInstant(zone, endsAt),
 		input.endWeekday
 	);
+	const isSpanAsked = input.startsAt !== undefined || input.endsAt !== undefined || input.days !== undefined;
+	const days = isWholeDay && isSpanAsked
+		? await wholeDaysConsumed(context, dayOfInstant(zone, startsAt), inclusiveEndDay(zone, endsAt))
+		: input.days ?? held.days;
 	const corrected: Record<string, unknown> = {
 		days: -days,
 		starts_at: startsAt,
