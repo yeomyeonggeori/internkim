@@ -40,6 +40,8 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import MessageCircleWarningIcon from '@lucide/svelte/icons/message-circle-warning';
+	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { mentionPeopleOf, type MentionPerson } from '$lib/messenger/mention-candidates';
 	import { personProfileContext, type PersonProfileActions } from '$lib/messenger/person-profile';
@@ -966,7 +968,19 @@
 				{:else if !hasLoadedConversations && isCompanyComputerOffline}
 					<div class="flex-1"></div>
 				{:else if !hasLoadedConversations && hasConversationFailure}
-					<div class="grid flex-1 place-content-center gap-3 p-6"><p role="alert" class="text-sm text-destructive">{text.loadConversationsFailed}</p><Button variant="outline" onclick={() => refreshConversations('the channel list did not refresh')}>{text.retry}</Button></div>
+					<Empty.Root class="flex-1">
+						<Empty.Header>
+							<Empty.Media variant="icon"><MessageCircleWarningIcon /></Empty.Media>
+							<Empty.Title role="alert">{text.loadConversationsFailed}</Empty.Title>
+							<Empty.Description>{text.unavailableDescription}</Empty.Description>
+						</Empty.Header>
+						<Empty.Content>
+							<Button variant="outline" size="sm" onclick={() => refreshConversations('the channel list did not refresh')}>
+								<RefreshCwIcon data-icon="inline-start" />
+								{text.retry}
+							</Button>
+						</Empty.Content>
+					</Empty.Root>
 				{:else}
 				{#key `${cacheGeneration}:${reconnectGeneration}`}
 					<Channel
@@ -1041,7 +1055,7 @@
 		<div class="-mx-2 max-h-80 overflow-y-auto">
 				<Button variant="ghost" class="w-full justify-start" onclick={startAgentConversation}>{text.openLabel}</Button>
 				{#if hasPeopleFailure}
-					<div class="space-y-2 px-2 py-3"><p role="alert" class="text-destructive text-sm">{text.loadPeopleFailed}</p><Button variant="outline" size="sm" onclick={openNewDirectMessage}>{text.retry}</Button></div>
+					<div class="flex items-center justify-between gap-2 px-2 py-1 text-sm text-muted-foreground"><p role="alert">{text.loadPeopleFailed}</p><Button variant="ghost" size="sm" onclick={openNewDirectMessage}>{text.retry}</Button></div>
 				{/if}
 				{#if isLoadingPeople && !people.length}
 					<MessengerListSkeleton label={text.loadingPeople} />
