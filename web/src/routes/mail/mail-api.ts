@@ -6,6 +6,7 @@ import { keepRecordMailAccount, recordMailAccount, testRecordMailAccount } from 
 import {
 	normalizeMailBootstrapResponse,
 	normalizeMailAccountResponse,
+	normalizeMailAttachmentContentResponse,
 	normalizeMailboxesResponse,
 	normalizeMailMessageDetailResponse,
 	normalizeMailMessagesResponse
@@ -76,6 +77,24 @@ export async function fetchMailMessage(message: MailMessage, errors: MailErrorMe
 	}, errors);
 	await assertMailResponse(response, errors);
 	return normalizeMailMessageDetailResponse(await response.json());
+}
+
+export async function fetchMailAttachment(message: MailMessage, partID: string, errors: MailErrorMessages) {
+	const content = normalizeMailAttachmentContentResponse(await requestMailAttachment(message, partID, errors));
+	if (!content) throw new Error(errors.fallback);
+	return content;
+}
+
+async function requestMailAttachment(message: MailMessage, partID: string, errors: MailErrorMessages) {
+	if (isSupabaseConfigured()) {
+		return askTheCompany('mail_attachment_read', { mailbox: message.mailbox, messageUID: String(message.uid), partID }, errors);
+	}
+	const query = new URLSearchParams({ part: partID });
+	const response = await fetchMailResponse(`/mail/api/messages/${encodeURIComponent(message.mailbox)}/${message.uid}/attachment?${query}`, {
+		credentials: 'include'
+	}, errors);
+	await assertMailResponse(response, errors);
+	return response.json();
 }
 
 export async function saveMailAccount(payload: MailAccountWritePayload, errors: MailErrorMessages) {

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
 	normalizeMailAccountResponse,
+	normalizeMailAttachmentContentResponse,
 	normalizeMailBootstrapResponse,
 	normalizeMailboxesResponse,
 	normalizeMailMessageDetailResponse,
@@ -83,6 +84,43 @@ describe('mail api response normalizers', () => {
 		const logoURL = 'https://example.com/logo.svg';
 		expect(normalizeMailMessageDetailResponse({ uid: 1, mailbox: 'INBOX', senderLogoURL: logoURL })?.senderLogoURL).toBe(logoURL);
 		expect(normalizeMailMessageDetailResponse({ uid: 1, mailbox: 'INBOX', senderLogoURL: 'javascript:alert(1)' })?.senderLogoURL).toBeUndefined();
+	});
+
+	test('keeps attachment metadata whose part number an IMAP server could answer', () => {
+		const detail = normalizeMailMessageDetailResponse({
+			uid: 1,
+			mailbox: 'INBOX',
+			attachments: [
+				{ partID: '2', filename: 'report.pdf', contentType: 'application/pdf', size: 1200, contentID: '', isInline: false },
+				{ partID: '1.2', contentType: 'image/png', size: '300', contentID: 'logo@example.com', isInline: true },
+				{ partID: '../2', filename: 'escape.pdf' },
+				{ filename: 'no-part.pdf' },
+				'report.pdf'
+			]
+		});
+		expect(detail.attachments).toEqual([
+			{ partID: '2', filename: 'report.pdf', contentType: 'application/pdf', size: 1200, contentID: '', isInline: false },
+			{ partID: '1.2', filename: '', contentType: 'image/png', size: 0, contentID: 'logo@example.com', isInline: true }
+		]);
+	});
+
+	test('keeps hasAttachments only when it is a boolean', () => {
+		const { messages } = normalizeMailMessagesResponse({
+			messages: [
+				{ uid: 1, mailbox: 'INBOX', hasAttachments: true },
+				{ uid: 2, mailbox: 'INBOX', hasAttachments: 'yes' }
+			]
+		});
+		expect(messages.map((message) => message.hasAttachments)).toEqual([true, undefined]);
+	});
+
+	test('reads an attachment answer only when it carries the bytes', () => {
+		expect(normalizeMailAttachmentContentResponse({ filename: 'report.pdf', contentType: 'application/pdf', size: 9, contentBase64: 'JVBERi0xLjQK' })).toEqual({
+			filename: 'report.pdf',
+			contentType: 'application/pdf',
+			contentBase64: 'JVBERi0xLjQK'
+		});
+		expect(normalizeMailAttachmentContentResponse({ filename: 'report.pdf', contentType: 'application/pdf' })).toBeUndefined();
 	});
 
 	test('normalizes bootstrap cached state', () => {

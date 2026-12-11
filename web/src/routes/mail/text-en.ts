@@ -54,6 +54,10 @@ export const mailTextEn = {
 	markUnread: 'Mark as unread',
 	loadingMessage: 'Loading message...',
 	messageBody: 'Message body',
+	attachments: 'Attachments',
+	untitledAttachment: 'Attachment',
+	downloadAttachment: 'Download {filename}',
+	hasAttachments: 'Has attachments',
 	chooseMessage: 'Choose a message from the list.',
 	fields: {
 		emailAddress: 'Email address',
@@ -149,6 +153,7 @@ export const mailTextEn = {
 		loadMailboxes: 'Could not load mailboxes.',
 		loadMessages: 'Could not load messages.',
 		loadMessage: 'Could not load message.',
+		loadAttachment: 'Could not download the attachment.',
 		messageNotFound: 'This message is no longer in the requested mailbox. Refresh to try again.',
 		saveAccount: 'Could not save account.',
 		sendMessage: 'Could not send message.',
