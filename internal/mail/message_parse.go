@@ -31,12 +31,13 @@ func messageSummaryFromBuffer(mailbox string, message *imapclient.FetchMessageBu
 		}
 	}
 	return MessageResponse{
-		UID:     uint32(message.UID),
-		Mailbox: mailbox,
-		Subject: subject,
-		From:    from,
-		Date:    formatDate(date),
-		IsRead:  containsFlag(message.Flags, imap.FlagSeen),
+		UID:            uint32(message.UID),
+		Mailbox:        mailbox,
+		Subject:        subject,
+		From:           from,
+		Date:           formatDate(date),
+		IsRead:         containsFlag(message.Flags, imap.FlagSeen),
+		HasAttachments: HasFileAttachments(attachmentsOf(message.BodyStructure)),
 	}
 }
 
@@ -59,8 +60,16 @@ func messageDetailFromBuffer(mailbox string, message *imapclient.FetchMessageBuf
 		Body:              parsedDocument.PlainText,
 		BodyHTML:          parsedDocument.HTML,
 		IsRead:            response.IsRead,
+		Attachments:       attachmentsOfBuffer(message),
 		DMARCPassedDomain: dmarcPassedDomain(message),
 	}
+}
+
+func attachmentsOfBuffer(message *imapclient.FetchMessageBuffer) []MessageAttachment {
+	if message == nil {
+		return attachmentsOf(nil)
+	}
+	return attachmentsOf(message.BodyStructure)
 }
 
 func bodySectionBytes(message *imapclient.FetchMessageBuffer, bodySection *imap.FetchItemBodySection) []byte {

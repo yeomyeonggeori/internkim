@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS mail_message_cache (
 	is_read INTEGER NOT NULL,
 	detail_cached INTEGER NOT NULL DEFAULT 0,
 	dmarc_passed_domain TEXT NOT NULL DEFAULT '',
+	attachments TEXT NOT NULL DEFAULT '[]',
+	has_attachments INTEGER NOT NULL DEFAULT 0,
 	updated_at TEXT NOT NULL,
 	PRIMARY KEY(actor_email, mailbox, uid)
 )`)
@@ -57,23 +59,34 @@ CREATE TABLE IF NOT EXISTS mail_message_cache (
 	return mail.EnsureMessageListCacheSchema(ctx, database)
 }
 
+var mailMessageCacheColumnAdditions = []struct {
+	column    string
+	statement string
+}{
+	{"detail_cached", `ALTER TABLE mail_message_cache ADD COLUMN detail_cached INTEGER NOT NULL DEFAULT 0`},
+	{"dmarc_passed_domain", `
+ALTER TABLE mail_message_cache ADD COLUMN dmarc_passed_domain TEXT NOT NULL DEFAULT '';
+UPDATE mail_message_cache SET detail_cached = 0`},
+	{"attachments", `
+ALTER TABLE mail_message_cache ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE mail_message_cache ADD COLUMN has_attachments INTEGER NOT NULL DEFAULT 0;
+UPDATE mail_message_cache SET detail_cached = 0`},
+}
+
 func ensureMailMessageCacheColumns(ctx context.Context, database *sql.DB) error {
 	columnNames, errorValue := mailMessageCacheColumnNames(ctx, database)
 	if errorValue != nil {
 		return errorValue
 	}
-	if !columnNames["detail_cached"] {
-		if _, errorValue := database.ExecContext(ctx, `ALTER TABLE mail_message_cache ADD COLUMN detail_cached INTEGER NOT NULL DEFAULT 0`); errorValue != nil {
+	for _, addition := range mailMessageCacheColumnAdditions {
+		if columnNames[addition.column] {
+			continue
+		}
+		if _, errorValue := database.ExecContext(ctx, addition.statement); errorValue != nil {
 			return errorValue
 		}
 	}
-	if columnNames["dmarc_passed_domain"] {
-		return nil
-	}
-	_, errorValue = database.ExecContext(ctx, `
-ALTER TABLE mail_message_cache ADD COLUMN dmarc_passed_domain TEXT NOT NULL DEFAULT '';
-UPDATE mail_message_cache SET detail_cached = 0`)
-	return errorValue
+	return nil
 }
 
 func mailMessageCacheColumnNames(ctx context.Context, database *sql.DB) (map[string]bool, error) {

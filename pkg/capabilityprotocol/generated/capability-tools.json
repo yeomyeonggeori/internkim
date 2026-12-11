@@ -40933,6 +40933,120 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "mail_attachment_read",
+      "description": "Read one mail attachment's file bytes, base64-encoded, by the partID mail_message_read lists. Call it only when the user wants the attachment's content. Refuses parts over 25 MiB.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "mailbox": {
+            "description": "IMAP mailbox folder of the message, e.g. 'INBOX'.",
+            "type": "string"
+          },
+          "messageUID": {
+            "description": "The message's uid from a prior mail_message_list, mail_message_search or mail_message_read result.",
+            "type": "string"
+          },
+          "partID": {
+            "description": "partID of one entry in the attachments of the mail_message_read result, e.g. '2' or '1.2'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mailbox",
+          "messageUID",
+          "partID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "mail_attachment_read",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "mail_attachment_read",
+      "namespace": "mail",
+      "namespaceSummary": "The requester's email: connect an account, then read, search, file, and send.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "contentBase64": {
+            "description": "The file's bytes, base64-encoded.",
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "description": "Bytes of the decoded file.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "size",
+          "contentBase64"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:mail_attachment_read",
+      "privacyClass": "workspace_mail",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "contentBase64": {
+              "description": "The file's bytes, base64-encoded.",
+              "type": "string"
+            },
+            "contentType": {
+              "type": "string"
+            },
+            "filename": {
+              "type": "string"
+            },
+            "size": {
+              "description": "Bytes of the decoded file.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "filename",
+            "contentType",
+            "size",
+            "contentBase64"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "mail_connection_start",
       "description": "Start the mail account connection flow and return setup instructions for the requester. Requires the user to be present (RequiresUserPresence=true). Only call this when mail_connection_status reports mail is not connected.",
       "estimatedLatency": "interactive",
@@ -41396,6 +41510,10 @@
                 "from": {
                   "type": "string"
                 },
+                "hasAttachments": {
+                  "description": "True when the message carries a file other than an image its HTML body shows by Content-ID.",
+                  "type": "boolean"
+                },
                 "isRead": {
                   "type": "boolean"
                 },
@@ -41468,6 +41586,10 @@
                   },
                   "from": {
                     "type": "string"
+                  },
+                  "hasAttachments": {
+                    "description": "True when the message carries a file other than an image its HTML body shows by Content-ID.",
+                    "type": "boolean"
                   },
                   "isRead": {
                     "type": "boolean"
@@ -41822,6 +41944,48 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "description": "The message's files and inline parts, metadata only. Absent when there are none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentID": {
+                  "description": "Content-ID without angle brackets, which the HTML body cites as cid:<contentID>. Empty when the part has none.",
+                  "type": "string"
+                },
+                "contentType": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "isInline": {
+                  "description": "True when the part is meant to show inside the body rather than as a file.",
+                  "type": "boolean"
+                },
+                "partID": {
+                  "description": "IMAP part number to pass to mail_attachment_read, e.g. '2' or '1.2'.",
+                  "type": "string"
+                },
+                "size": {
+                  "description": "Bytes as the mail server reports the part, in its transfer encoding.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "partID",
+                "filename",
+                "contentType",
+                "size",
+                "contentID",
+                "isInline"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "body": {
             "description": "Plain-text body.",
             "type": "string"
@@ -41885,6 +42049,48 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
+            "attachments": {
+              "description": "The message's files and inline parts, metadata only. Absent when there are none.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "contentID": {
+                    "description": "Content-ID without angle brackets, which the HTML body cites as cid:<contentID>. Empty when the part has none.",
+                    "type": "string"
+                  },
+                  "contentType": {
+                    "type": "string"
+                  },
+                  "filename": {
+                    "type": "string"
+                  },
+                  "isInline": {
+                    "description": "True when the part is meant to show inside the body rather than as a file.",
+                    "type": "boolean"
+                  },
+                  "partID": {
+                    "description": "IMAP part number to pass to mail_attachment_read, e.g. '2' or '1.2'.",
+                    "type": "string"
+                  },
+                  "size": {
+                    "description": "Bytes as the mail server reports the part, in its transfer encoding.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "partID",
+                  "filename",
+                  "contentType",
+                  "size",
+                  "contentID",
+                  "isInline"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
             "body": {
               "description": "Plain-text body.",
               "type": "string"
@@ -42010,6 +42216,10 @@
                 "from": {
                   "type": "string"
                 },
+                "hasAttachments": {
+                  "description": "True when the message carries a file other than an image its HTML body shows by Content-ID.",
+                  "type": "boolean"
+                },
                 "isRead": {
                   "type": "boolean"
                 },
@@ -42082,6 +42292,10 @@
                   },
                   "from": {
                     "type": "string"
+                  },
+                  "hasAttachments": {
+                    "description": "True when the message carries a file other than an image its HTML body shows by Content-ID.",
+                    "type": "boolean"
                   },
                   "isRead": {
                     "type": "boolean"

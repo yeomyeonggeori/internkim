@@ -127,6 +127,7 @@ func MailDescriptors() []Descriptor {
 		"mail_message_list",
 		"mail_message_search",
 		"mail_message_read",
+		"mail_attachment_read",
 		"mail_message_send",
 		"mail_message_move",
 		"mail_message_mark",

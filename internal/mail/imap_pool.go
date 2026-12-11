@@ -114,6 +114,16 @@ func (backend *PooledBackend) MarkMessage(ctx context.Context, account Account, 
 	})
 }
 
+func (backend *PooledBackend) ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
+	var content AttachmentContent
+	errorValue := backend.withIMAPClient(account, func(client *imapclient.Client) error {
+		var readError error
+		content, readError = readAttachmentWithClient(client, mailbox, uid, partID)
+		return readError
+	})
+	return content, errorValue
+}
+
 func (backend *PooledBackend) Close() {
 	backend.mutex.Lock()
 	idleByAccount := backend.idle
@@ -156,7 +166,8 @@ func (backend *PooledBackend) runOnIMAPClient(key string, client *imapclient.Cli
 
 func leavesSessionUsable(errorValue error) bool {
 	var serverAnswer *imap.Error
-	return errorValue == nil || errors.As(errorValue, &serverAnswer)
+	var refusal AttachmentRefusal
+	return errorValue == nil || errors.As(errorValue, &serverAnswer) || errors.As(errorValue, &refusal)
 }
 
 func (backend *PooledBackend) acquireIMAPClient(key string, account Account) (*imapclient.Client, bool, error) {

@@ -27,6 +27,12 @@ type mailMessageReadInput struct {
 	UID     string `json:"uid"`
 }
 
+type mailAttachmentReadInput struct {
+	Mailbox    string `json:"mailbox"`
+	MessageUID string `json:"messageUID"`
+	PartID     string `json:"partID"`
+}
+
 type mailMessageSendInput struct {
 	To      []string `json:"to"`
 	Subject string   `json:"subject"`
@@ -66,6 +72,8 @@ func (service Service) invokeMail(ctx context.Context, request capabilities.Tool
 		return service.invokeMailMessageSearch(ctx, request)
 	case "mail_message_read":
 		return service.invokeMailMessageRead(ctx, request)
+	case "mail_attachment_read":
+		return service.invokeMailAttachmentRead(ctx, request)
 	case "mail_message_send":
 		return service.invokeMailMessageSend(ctx, request)
 	case "mail_message_move":
@@ -107,6 +115,15 @@ func (service Service) invokeMailMessageRead(ctx context.Context, request capabi
 		return nil, errorValue
 	}
 	path := "/mail/api/messages/" + url.PathEscape(input.Mailbox) + "/" + url.PathEscape(input.UID)
+	return service.sendMailToolRequest(ctx, http.MethodGet, path, nil, request.Context.RequesterEmail)
+}
+
+func (service Service) invokeMailAttachmentRead(ctx context.Context, request capabilities.ToolInvokeRequest) (json.RawMessage, error) {
+	input, errorValue := decodeMailAttachmentReadInput(request.Input)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	path := "/mail/api/messages/" + url.PathEscape(input.Mailbox) + "/" + url.PathEscape(input.MessageUID) + "/attachment?part=" + url.QueryEscape(input.PartID)
 	return service.sendMailToolRequest(ctx, http.MethodGet, path, nil, request.Context.RequesterEmail)
 }
 
@@ -190,6 +207,20 @@ func decodeMailMessageReadInput(document json.RawMessage) (mailMessageReadInput,
 	input.UID = strings.TrimSpace(input.UID)
 	if input.Mailbox == "" || input.UID == "" {
 		return mailMessageReadInput{}, fmt.Errorf("mailbox and uid are required")
+	}
+	return input, nil
+}
+
+func decodeMailAttachmentReadInput(document json.RawMessage) (mailAttachmentReadInput, error) {
+	var input mailAttachmentReadInput
+	if errorValue := json.Unmarshal(document, &input); errorValue != nil {
+		return mailAttachmentReadInput{}, errorValue
+	}
+	input.Mailbox = strings.TrimSpace(input.Mailbox)
+	input.MessageUID = strings.TrimSpace(input.MessageUID)
+	input.PartID = strings.TrimSpace(input.PartID)
+	if input.Mailbox == "" || input.MessageUID == "" || input.PartID == "" {
+		return mailAttachmentReadInput{}, fmt.Errorf("mailbox, messageUID, and partID are required")
 	}
 	return input, nil
 }

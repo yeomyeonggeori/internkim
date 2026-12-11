@@ -47,6 +47,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["mail_mailbox_list", ["List email folders", "Lists the requester's mailbox folders with their names, unread counts, and total message counts."]],
 	["mail_message_list", ["List mailbox messages", "Returns one page of messages in a mailbox folder."]],
 	["mail_message_read", ["Read an email", "Returns the full contents of one message identified by its mailbox name and IMAP UID."]],
+	["mail_attachment_read", ["Read an email attachment", "Returns the base64-encoded bytes of one attachment, identified by its mailbox name, message UID, and the part number the read message lists. Parts over 25 MiB are refused."]],
 	["mail_message_search", ["Search email", "Searches email by keyword, sender, or subject and returns matching messages with their mailbox UIDs."]],
 	["host_diagnostics_get", ["Read host diagnostics", "Returns existing work-history records, model exchanges, recorded turn inputs, connector events, service logs, or request metrics. Detail views require a recorded ID. Available to company administrators."]],
 	["host_version_get", ["Read host version", "Returns the installed host version, release channel, update method, latest stable release, and previous stable release. Available to company members."]],
@@ -84,6 +85,9 @@ const fieldDescriptions: [fields: string[], description: string][] = [
 	[["company_document_download.documentHint"], "Existing document ID, document number, or exact current title."],
 	[["mail_message_read.mailbox"], "IMAP mailbox folder containing the message, such as INBOX."],
 	[["mail_message_read.uid"], "Existing IMAP message UID in the specified mailbox."],
+	[["mail_attachment_read.mailbox"], "IMAP mailbox folder containing the message, such as INBOX."],
+	[["mail_attachment_read.messageUID"], "Existing IMAP message UID in the specified mailbox."],
+	[["mail_attachment_read.partID"], "Part number of one attachment the read message lists, such as 2 or 1.2."],
 ];
 
 const publicFieldDescriptions = new Map<string, string>();

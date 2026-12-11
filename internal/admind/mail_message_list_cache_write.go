@@ -59,14 +59,15 @@ func (service *Service) saveCachedMailMessages(ctx context.Context, actorEmail s
 			continue
 		}
 		_, errorValue = transaction.ExecContext(ctx, `
-INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, updated_at)
-VALUES(?, ?, ?, ?, ?, '', '', ?, ?, '', '', ?, ?)
+INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, has_attachments, updated_at)
+VALUES(?, ?, ?, ?, ?, '', '', ?, ?, '', '', ?, ?, ?)
 ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	subject = excluded.subject,
 	from_address = excluded.from_address,
 	date = excluded.date,
 	preview = excluded.preview,
 	is_read = excluded.is_read,
+	has_attachments = excluded.has_attachments,
 	updated_at = excluded.updated_at`,
 			normalizedActorEmail,
 			strings.TrimSpace(message.Mailbox),
@@ -76,6 +77,7 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 			message.Date,
 			message.Preview,
 			boolInteger(message.IsRead),
+			boolInteger(message.HasAttachments),
 			updatedAt,
 		)
 		if errorValue != nil {

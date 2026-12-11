@@ -215,7 +215,13 @@ func TestMailAnswersHoldTheirResultContracts(t *testing.T) {
 			UIDValidity: 7,
 		}},
 		{toolName: "mail_message_search", input: `{"query":"invoice"}`, answer: mail.MessageListResponse{Messages: []mail.MessageResponse{{UID: 42, Mailbox: "INBOX"}}}},
+		{toolName: "mail_message_search", input: `{"query":"invoice"}`, answer: mail.MessageListResponse{Messages: []mail.MessageResponse{{UID: 42, Mailbox: "INBOX", HasAttachments: true}}}},
 		{toolName: "mail_message_read", input: `{"mailbox":"INBOX","uid":"42"}`, answer: mail.MessageDetailResponse{UID: 42, Mailbox: "INBOX", Body: "Hello", BodyHTML: "<p>Hello</p>"}},
+		{toolName: "mail_message_read", input: `{"mailbox":"INBOX","uid":"42"}`, answer: mail.MessageDetailResponse{UID: 42, Mailbox: "INBOX", Body: "Hello", Attachments: []mail.MessageAttachment{
+			{PartID: "2", Filename: "report.pdf", ContentType: "application/pdf", Size: 1200},
+			{PartID: "1.2", ContentType: "image/png", Size: 300, ContentID: "logo@example.com", IsInline: true},
+		}}},
+		{toolName: "mail_attachment_read", input: `{"mailbox":"INBOX","messageUID":"42","partID":"2"}`, answer: mail.AttachmentContent{Filename: "report.pdf", ContentType: "application/pdf", Size: 9, ContentBase64: "JVBERi0xLjQK"}},
 		{toolName: "mail_message_send", input: `{"to":["recipient@example.com"],"subject":"Demo","body":"Hello"}`, answer: mail.SendResult{Sent: true, MessageID: "sent-1@example.com", AppendedTo: "Sent"}},
 		{toolName: "mail_message_mark", input: `{"mailbox":"INBOX","uid":"42","seen":true}`, answer: map[string]any{"marked": true, "uid": "42"}},
 		{toolName: "mail_message_move", input: `{"mailbox":"INBOX","uid":"42","targetMailbox":"Archive"}`, answer: map[string]any{"moved": true, "uid": "42"}},

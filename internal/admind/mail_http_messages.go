@@ -80,6 +80,30 @@ func (service *Service) writeMailMessage(responseWriter http.ResponseWriter, req
 	service.writeJSON(responseWriter, message)
 }
 
+func (service *Service) writeMailAttachment(responseWriter http.ResponseWriter, request *http.Request) {
+	account, _, errorValue := service.readConfiguredMailAccount(request)
+	if errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
+		return
+	}
+	mailbox, uid, errorValue := mail.MessagePathParts(request, "/attachment")
+	if errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
+		return
+	}
+	content, errorValue := service.mailBackend.ReadAttachment(request.Context(), account, mailbox, uid, request.URL.Query().Get("part"))
+	if status, isRefusal := mail.AttachmentRefusalStatus(errorValue); isRefusal {
+		http.Error(responseWriter, errorValue.Error(), status)
+		return
+	}
+	if errorValue != nil {
+		service.evictCachedMailAccount(account.ActorEmail)
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
+		return
+	}
+	service.writeJSON(responseWriter, content)
+}
+
 func (service *Service) sendMailMessage(responseWriter http.ResponseWriter, request *http.Request) {
 	account, _, errorValue := service.readConfiguredMailAccount(request)
 	if errorValue != nil {

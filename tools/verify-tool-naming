@@ -28,6 +28,7 @@ VERBS_BY_EXCEPTION = {
     "mail_message_move": "moves a message between mailboxes",
     "mail_message_mark": "marks read or unread without changing the message",
     "mail_message_read": "fetches one message body, which get would suggest is a record lookup",
+    "mail_attachment_read": "fetches one attachment's bytes, which get would suggest is a record lookup",
     "mail_message_send": "send is the act, and the domain's own word",
     "mail_connection_start": "starts an authorization flow rather than creating a record",
     "mail_connection_status": "reports a live connection, not a stored record",

@@ -46,6 +46,12 @@ const mailMessageReadInputSchema = z.strictObject({
   uid: z.string().describe("IMAP UID of the message to read. Must come from a prior mail_message_list or mail_message_search result — never invent a UID."),
 });
 
+const mailAttachmentReadInputSchema = z.strictObject({
+  mailbox: z.string().describe("IMAP mailbox folder of the message, e.g. 'INBOX'."),
+  messageUID: z.string().describe("The message's uid from a prior mail_message_list, mail_message_search or mail_message_read result."),
+  partID: z.string().describe("partID of one entry in the attachments of the mail_message_read result, e.g. '2' or '1.2'."),
+});
+
 const mailMessageSearchInputSchema = z.strictObject({
   cursor: z.string().describe("Pagination cursor from a previous search response. Omit on the first call.").optional(),
   limit: z.int().min(1).max(50).describe("Maximum number of matching messages to return, at most 50. Defaults to 20.").optional(),
@@ -110,6 +116,7 @@ const mailMessageSummarySchema = z.strictObject({
   date: z.string(),
   preview: z.string(),
   isRead: z.boolean(),
+  hasAttachments: z.boolean().describe("True when the message carries a file other than an image its HTML body shows by Content-ID.").optional(),
 });
 
 const mailMessageListResultSchema = z.strictObject({
@@ -117,6 +124,15 @@ const mailMessageListResultSchema = z.strictObject({
   nextCursor: z.string().describe("Cursor for the next page. Empty when there are no more messages."),
   uidNext: z.int().optional(),
   uidValidity: z.int().optional(),
+});
+
+const mailAttachmentSchema = z.strictObject({
+  partID: z.string().describe("IMAP part number to pass to mail_attachment_read, e.g. '2' or '1.2'."),
+  filename: z.string(),
+  contentType: z.string(),
+  size: z.int().describe("Bytes as the mail server reports the part, in its transfer encoding."),
+  contentID: z.string().describe("Content-ID without angle brackets, which the HTML body cites as cid:<contentID>. Empty when the part has none."),
+  isInline: z.boolean().describe("True when the part is meant to show inside the body rather than as a file."),
 });
 
 const mailMessageReadResultSchema = z.strictObject({
@@ -131,6 +147,14 @@ const mailMessageReadResultSchema = z.strictObject({
   bodyHTML: z.string().describe("HTML body, present only when the message has one.").optional(),
   isRead: z.boolean(),
   senderLogoURL: z.string().describe("The https URL of the sender's BIMI logo, an SVG, present only when the message passed DMARC for its From domain and that domain publishes one.").optional(),
+  attachments: z.array(mailAttachmentSchema).describe("The message's files and inline parts, metadata only. Absent when there are none.").optional(),
+});
+
+const mailAttachmentReadResultSchema = z.strictObject({
+  filename: z.string(),
+  contentType: z.string(),
+  size: z.int().describe("Bytes of the decoded file."),
+  contentBase64: z.string().describe("The file's bytes, base64-encoded."),
 });
 
 const mailMessageMarkResultSchema = z.strictObject({
@@ -151,6 +175,19 @@ const mailMessageSendResultSchema = z.strictObject({
 });
 
 export const mailToolDefinitions: CapabilityToolDefinition[] = [
+  {
+    name: "mail_attachment_read",
+    namespace: "mail",
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: "workspace_mail",
+    policyResource: "tool:mail_attachment_read",
+    description: "Read one mail attachment's file bytes, base64-encoded, by the partID mail_message_read lists. Call it only when the user wants the attachment's content. Refuses parts over 25 MiB.",
+    version: "1",
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    inputSchema: mailAttachmentReadInputSchema,
+    result: { schema: mailAttachmentReadResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
   {
     name: "mail_connection_start",
     namespace: "mail",

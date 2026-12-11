@@ -21,6 +21,7 @@ type recordingBackend struct {
 	mailbox  string
 	uid      uint32
 	target   string
+	partID   string
 	refuse   error
 }
 
@@ -67,6 +68,12 @@ func (backend *recordingBackend) MarkMessage(_ context.Context, account Account,
 	backend.note("mark", account)
 	backend.mailbox, backend.uid, backend.mark = mailbox, uid, input
 	return backend.refuse
+}
+
+func (backend *recordingBackend) ReadAttachment(_ context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
+	backend.note("attachment", account)
+	backend.mailbox, backend.uid, backend.partID = mailbox, uid, partID
+	return AttachmentContent{}, backend.refuse
 }
 
 func aConfiguredAccount() Account {
@@ -157,6 +164,33 @@ func TestHandlerReportsAMessengerRefusalWithoutPretendingItWorked(t *testing.T) 
 	}
 	if !strings.Contains(recorder.Body.String(), "imap said no") {
 		t.Fatalf("body = %s", recorder.Body.String())
+	}
+}
+
+func TestHandlerReadsTheAttachmentPartItIsAskedFor(t *testing.T) {
+	backend := &recordingBackend{}
+
+	recorder := ask(t, backend, "attachment", map[string]any{
+		"account": aConfiguredAccount(), "mailbox": "INBOX", "uid": 7, "partID": "1.2",
+	})
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	if backend.mailbox != "INBOX" || backend.uid != 7 || backend.partID != "1.2" {
+		t.Fatalf("attachment asked as %q %d %q", backend.mailbox, backend.uid, backend.partID)
+	}
+}
+
+func TestHandlerAnswersAnAttachmentRefusalWithItsOwnStatus(t *testing.T) {
+	backend := &recordingBackend{refuse: AttachmentRefusal{Status: http.StatusRequestEntityTooLarge, Reason: "part 2 is too large"}}
+
+	recorder := ask(t, backend, "attachment", map[string]any{
+		"account": aConfiguredAccount(), "mailbox": "INBOX", "uid": 7, "partID": "2",
+	})
+
+	if recorder.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d; a refused read is not the mail server failing", recorder.Code)
 	}
 }
 
