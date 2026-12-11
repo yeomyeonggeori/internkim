@@ -76,7 +76,7 @@ func TestABrowserCallThisBoxHasNoRoomForIsAnsweredByTheBoxTheQueueGivesItTo(t *t
 
 	for range 2 {
 		response, errorValue := service.invokeDeviceBrowserTool(context.Background(), browserOpenFor("Sample@Example.com"))
-		if errorValue != nil || response.Content != "opened on another box" {
+		if errorValue != nil || response.Content != "Browser on the company computer.\n\nopened on another box" {
 			t.Fatalf("answered %+v, %v", response, errorValue)
 		}
 	}

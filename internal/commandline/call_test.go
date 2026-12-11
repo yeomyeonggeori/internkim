@@ -8,15 +8,15 @@ import (
 )
 
 func TestAReadRefusesACommandThatChangesTheDesktopAndAnActRunsEither(t *testing.T) {
-	if _, errorValue := NewCall(KindRead, "agent-desktop", []string{"snapshot", "--app", "Finder", "-i"}, TheRequestersComputer); errorValue != nil {
+	if _, errorValue := NewCall(KindRead, "agent-desktop", []string{"snapshot", "--app", "Finder", "-i"}); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	_, errorValue := NewCall(KindRead, "agent-desktop", []string{"click", "@s1:e2"}, TheRequestersComputer)
+	_, errorValue := NewCall(KindRead, "agent-desktop", []string{"click", "@s1:e2"})
 	if !errors.Is(errorValue, ErrChangesWhatItRunsOn) {
 		t.Fatalf("a read that clicks was answered %v", errorValue)
 	}
 	for _, arguments := range [][]string{{"snapshot", "-i"}, {"list-windows"}, {"click", "@s1:e2"}} {
-		call, errorValue := NewCall(KindAct, "agent-desktop", arguments, TheRequestersComputer)
+		call, errorValue := NewCall(KindAct, "agent-desktop", arguments)
 		if errorValue != nil || !slices.Equal(call.Arguments, arguments) {
 			t.Errorf("an act of %v was built %+v, %v", arguments, call, errorValue)
 		}
@@ -24,7 +24,7 @@ func TestAReadRefusesACommandThatChangesTheDesktopAndAnActRunsEither(t *testing.
 }
 
 func TestAReadNamesOnlyTheCommandsThatChangeNothing(t *testing.T) {
-	_, errorValue := NewCall(KindRead, "agent-desktop", []string{"session"}, TheRequestersComputer)
+	_, errorValue := NewCall(KindRead, "agent-desktop", []string{"session"})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "snapshot") || strings.Contains(errorValue.Error(), "click") {
 		t.Fatalf("an unknown read was answered %v", errorValue)
 	}
@@ -32,43 +32,43 @@ func TestAReadNamesOnlyTheCommandsThatChangeNothing(t *testing.T) {
 
 func TestACommandOutsideBothListsIsRefusedWithTheListThatIsRun(t *testing.T) {
 	for _, command := range []string{"mcp", "batch", "session", "--headed", ""} {
-		_, errorValue := NewCall(KindAct, "agent-desktop", []string{command, "x"}, TheRequestersComputer)
+		_, errorValue := NewCall(KindAct, "agent-desktop", []string{command, "x"})
 		if errorValue == nil || !strings.Contains(errorValue.Error(), "click") {
 			t.Errorf("%q was answered %v", command, errorValue)
 		}
 	}
-	if _, errorValue := NewCall(KindRead, "agent-desktop", nil, TheRequestersComputer); errorValue == nil {
+	if _, errorValue := NewCall(KindRead, "agent-desktop", nil); errorValue == nil {
 		t.Error("a call with no arguments was built")
 	}
 }
 
 func TestAnOptionThatRunsPageJavaScriptTurnsAReadCommandIntoAnAct(t *testing.T) {
 	for _, arguments := range [][]string{{"wait", "--fn", "document.readyState === 'complete'"}, {"wait", "--fn=window.done"}} {
-		_, errorValue := NewCall(KindRead, "agent-browser", arguments, TheCompanyComputer)
+		_, errorValue := NewCall(KindRead, "agent-browser", arguments)
 		if !errors.Is(errorValue, ErrChangesWhatItRunsOn) || !strings.Contains(errorValue.Error(), "--fn") {
 			t.Errorf("a read of %v was answered %v", arguments, errorValue)
 		}
-		call, errorValue := NewCall(KindAct, "agent-browser", arguments, TheCompanyComputer)
+		call, errorValue := NewCall(KindAct, "agent-browser", arguments)
 		if errorValue != nil || !call.Acts() {
 			t.Errorf("an act of %v was built %+v, %v", arguments, call, errorValue)
 		}
 	}
-	call, errorValue := NewCall(KindRead, "agent-browser", []string{"wait", "--load", "networkidle"}, TheCompanyComputer)
+	call, errorValue := NewCall(KindRead, "agent-browser", []string{"wait", "--load", "networkidle"})
 	if errorValue != nil || call.Acts() {
 		t.Fatalf("a wait for a load state was built %+v, %v", call, errorValue)
 	}
 }
 
 func TestACompanyScreenshotTakesTheValueOfItsFormatButNoFileName(t *testing.T) {
-	call, errorValue := NewCall(KindRead, "agent-browser", []string{"screenshot", "--screenshot-format", "jpeg", "--screenshot-quality", "80"}, TheCompanyComputer)
+	call, errorValue := NewCall(KindRead, "agent-browser", []string{"screenshot", "--screenshot-format", "jpeg", "--screenshot-quality", "80"})
 	if errorValue != nil || !call.WritesAPicture() {
 		t.Fatalf("a jpeg screenshot was built %+v, %v", call, errorValue)
 	}
-	_, errorValue = NewCall(KindRead, "agent-browser", []string{"screenshot", "--screenshot-format", "jpeg", "/etc/cron.d/job"}, TheCompanyComputer)
+	_, errorValue = NewCall(KindRead, "agent-browser", []string{"screenshot", "--screenshot-format", "jpeg", "/etc/cron.d/job"})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "/etc/cron.d/job") {
 		t.Fatalf("a screenshot naming a file was answered %v", errorValue)
 	}
-	snapshot, _ := NewCall(KindRead, "agent-browser", []string{"snapshot"}, TheCompanyComputer)
+	snapshot, _ := NewCall(KindRead, "agent-browser", []string{"snapshot"})
 	if snapshot.WritesAPicture() {
 		t.Fatal("a snapshot was taken for a picture")
 	}
@@ -84,7 +84,7 @@ func TestTheDesktopsTextTravelsOnStandardInputAndNeverAsAnArgument(t *testing.T)
 		{[]string{"clipboard-set", "분기 보고서"}, []string{"clipboard-set", "--stdin"}},
 	} {
 		line := slices.Clone(example.line)
-		call, errorValue := NewCall(KindAct, "agent-desktop", line, TheRequestersComputer)
+		call, errorValue := NewCall(KindAct, "agent-desktop", line)
 		if errorValue != nil || !slices.Equal(call.Arguments, example.arguments) || call.Text != "분기 보고서" {
 			t.Errorf("%v built %+v (%v)", example.line, call, errorValue)
 		}
@@ -96,7 +96,7 @@ func TestTheDesktopsTextTravelsOnStandardInputAndNeverAsAnArgument(t *testing.T)
 
 func TestADesktopLineWithoutItsTextIsSentAsWritten(t *testing.T) {
 	for _, line := range [][]string{{"clipboard-set", "--image", "/tmp/chart.png"}, {"type", "@s1:e2", "--", "-5"}, {"type", "@s1:e2"}} {
-		call, errorValue := NewCall(KindAct, "agent-desktop", line, TheRequestersComputer)
+		call, errorValue := NewCall(KindAct, "agent-desktop", line)
 		if errorValue != nil || !slices.Equal(call.Arguments, line) || call.Text != "" {
 			t.Errorf("%v built %+v (%v)", line, call, errorValue)
 		}
@@ -138,16 +138,14 @@ func TestTheEnvelopeIsTheLastLineSoANoticeBeforeItIsNotReadAsOne(t *testing.T) {
 }
 
 func TestABrowserCallAsksForJSONAndKeepsItsTextInItsLine(t *testing.T) {
-	for _, place := range []Place{TheRequestersComputer, TheCompanyComputer} {
-		call, errorValue := NewCall(KindAct, "agent-browser", []string{"fill", "@e3", "분기 보고서"}, place)
-		if errorValue != nil || !slices.Equal(call.Arguments, []string{"fill", "@e3", "분기 보고서", "--json"}) || call.Text != "" || call.Place != place {
-			t.Errorf("on %s built %+v (%v)", place, call, errorValue)
-		}
+	call, errorValue := NewCall(KindAct, "agent-browser", []string{"fill", "@e3", "분기 보고서"})
+	if errorValue != nil || !slices.Equal(call.Arguments, []string{"fill", "@e3", "분기 보고서", "--json"}) || call.Text != "" {
+		t.Errorf("built %+v (%v)", call, errorValue)
 	}
 }
 
 func TestAProgramOutsideTheSetIsRefusedByName(t *testing.T) {
-	_, errorValue := NewCall(KindAct, "osascript", []string{"click"}, TheRequestersComputer)
+	_, errorValue := NewCall(KindAct, "osascript", []string{"click"})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "agent-browser, agent-desktop") {
 		t.Fatalf("answered %v", errorValue)
 	}
@@ -180,30 +178,26 @@ func TestAnOptionTheDesktopAppRefusesIsRefusedBeforeItIsSent(t *testing.T) {
 		{"agent-browser", "--profile", []string{"open", "https://example.com", "--profile", "Default"}},
 		{"agent-browser", "--cdp", []string{"snapshot", "--cdp", "9222"}},
 	} {
-		_, errorValue := NewCall(KindAct, example.program, example.arguments, TheRequestersComputer)
+		_, errorValue := NewCall(KindAct, example.program, example.arguments)
 		if errorValue == nil || !strings.Contains(errorValue.Error(), `"`+example.refused+`"`) {
 			t.Errorf("%s %v was answered %v", example.program, example.arguments, errorValue)
 		}
 	}
-	if _, errorValue := NewCall(KindAct, "agent-browser", []string{"connect", "9222"}, TheRequestersComputer); errorValue == nil {
+	if _, errorValue := NewCall(KindAct, "agent-browser", []string{"connect", "9222"}); errorValue == nil {
 		t.Error("agent-browser was asked to join a browser that is already running")
 	}
-	filled, errorValue := NewCall(KindAct, "agent-browser", []string{"fill", "@e1", "--", "--profile"}, TheRequestersComputer)
+	filled, errorValue := NewCall(KindAct, "agent-browser", []string{"fill", "@e1", "--", "--profile"})
 	if errorValue != nil || !slices.Equal(filled.Arguments, []string{"fill", "@e1", "--json", "--", "--profile"}) {
 		t.Errorf("text that reads like an option after the end of the options ran as %v (%v)", filled.Arguments, errorValue)
 	}
 }
 
-func TestTheRequestersBrowserNeverShowsAWindowWhileTheirAppsMay(t *testing.T) {
-	hidden, errorValue := NewCall(KindAct, "agent-browser", []string{"open", "https://example.com"}, TheRequestersComputer)
+func TestNoWindowIsAskedForUnlessTheLineAsksForOne(t *testing.T) {
+	hidden, errorValue := NewCall(KindAct, "agent-browser", []string{"open", "https://example.com"})
 	if errorValue != nil || slices.Contains(hidden.Arguments, "--headed") {
 		t.Fatalf("an open ran as %v (%v)", hidden.Arguments, errorValue)
 	}
-	_, errorValue = NewCall(KindAct, "agent-browser", []string{"open", "https://example.com", "--headed"}, TheRequestersComputer)
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "\"--headed\" on the requester's computer") {
-		t.Fatalf("a headed browser on the requester's computer was answered %v", errorValue)
-	}
-	if _, errorValue := NewCall(KindAct, "agent-desktop", []string{"click", "@s1:e2", "--headed"}, TheRequestersComputer); errorValue != nil {
+	if _, errorValue := NewCall(KindAct, "agent-desktop", []string{"click", "@s1:e2", "--headed"}); errorValue != nil {
 		t.Fatalf("agent-desktop was refused --headed: %v", errorValue)
 	}
 }

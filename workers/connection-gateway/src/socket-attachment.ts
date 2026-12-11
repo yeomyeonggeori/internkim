@@ -2,7 +2,7 @@ export type HostAttachment = { role: 'host'; seenAt: number; isRetired: boolean;
 export type ClientAttachment = { role: 'client'; memberID: string };
 export type StreamAttachment = { role: 'stream'; streamID: string; isClosing: boolean };
 export type WorkerAttachment = { role: 'worker'; boxKey: string; free?: number };
-export type DesktopAttachment = { role: 'desktop'; ownerEmail: string; free?: number };
+export type DesktopAttachment = { role: 'desktop'; ownerEmail: string; runs: string[]; free?: number };
 export type SocketAttachment = HostAttachment | ClientAttachment | StreamAttachment | WorkerAttachment | DesktopAttachment;
 
 export const hostTag = 'host';
@@ -43,9 +43,10 @@ export function socketAttachmentOf(socket: WebSocket): SocketAttachment | null {
 			: { role: 'worker', boxKey: record.boxKey };
 	}
 	if (record.role === 'desktop' && typeof record.ownerEmail === 'string') {
+		const runs = stringsOf(record.runs);
 		return typeof record.free === 'number' && Number.isFinite(record.free)
-			? { role: 'desktop', ownerEmail: record.ownerEmail, free: record.free }
-			: { role: 'desktop', ownerEmail: record.ownerEmail };
+			? { role: 'desktop', ownerEmail: record.ownerEmail, runs, free: record.free }
+			: { role: 'desktop', ownerEmail: record.ownerEmail, runs };
 	}
 	if (record.role === 'stream' && typeof record.streamID === 'string') {
 		return { role: 'stream', streamID: record.streamID, isClosing: record.isClosing === true };

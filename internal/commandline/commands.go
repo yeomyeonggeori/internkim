@@ -13,36 +13,20 @@ import (
 var commandsDocument []byte
 
 type Program struct {
-	Version           string               `json:"version"`
-	StandardInputText map[string]int       `json:"standardInputText"`
-	AppendedArguments []string             `json:"appendedArguments"`
-	OmittedFields     []string             `json:"omittedFields"`
-	Places            map[Place]PlaceRules `json:"places"`
-	Read              []string             `json:"read"`
-	Act               []string             `json:"act"`
-	ActingOptions     []string             `json:"actingOptions"`
-	RefusedOptions    []string             `json:"refusedOptions"`
-	Observation       Observation          `json:"observation"`
-}
-
-type PlaceRules struct {
-	AppendedArguments        []string `json:"appendedArguments"`
-	RefusedOptions           []string `json:"refusedOptions"`
-	RefusedCommands          []string `json:"refusedCommands"`
-	PictureCommands          []string `json:"pictureCommands"`
-	PictureOptionsWithAValue []string `json:"pictureOptionsWithAValue"`
+	Version                  string         `json:"version"`
+	StandardInputText        map[string]int `json:"standardInputText"`
+	AppendedArguments        []string       `json:"appendedArguments"`
+	OmittedFields            []string       `json:"omittedFields"`
+	Read                     []string       `json:"read"`
+	Act                      []string       `json:"act"`
+	ActingOptions            []string       `json:"actingOptions"`
+	RefusedOptions           []string       `json:"refusedOptions"`
+	PictureCommands          []string       `json:"pictureCommands"`
+	PictureOptionsWithAValue []string       `json:"pictureOptionsWithAValue"`
+	Observation              Observation    `json:"observation"`
 }
 
 const endOfOptions = "--"
-
-var placeNames = map[Place]string{
-	TheCompanyComputer:    "the company computer",
-	TheRequestersComputer: "the requester's computer",
-}
-
-func (place Place) Name() string {
-	return placeNames[place]
-}
 
 var Programs = mustReadPrograms()
 
@@ -77,22 +61,16 @@ func (program Program) actingOptionIn(arguments []string) string {
 	return arguments[index]
 }
 
-func (program Program) refusalOn(place Place, programName string, arguments []string) error {
-	rules := program.Places[place]
-	command := arguments[0]
-	if slices.Contains(rules.RefusedCommands, command) {
-		return fmt.Errorf("%s %s does not run on %s, where what it makes would stay out of reach", programName, command, placeNames[place])
-	}
-	refused := slices.Concat(program.RefusedOptions, rules.RefusedOptions)
+func (program Program) refusalOf(programName string, arguments []string) error {
 	options := optionsOf(arguments)
-	if index := slices.IndexFunc(options, func(argument string) bool { return names(refused, argument) }); index >= 0 {
-		return fmt.Errorf("%s is never run with %q on %s", programName, options[index], placeNames[place])
+	if index := slices.IndexFunc(options, func(argument string) bool { return names(program.RefusedOptions, argument) }); index >= 0 {
+		return fmt.Errorf("%s is never run with %q", programName, options[index])
 	}
-	if !slices.Contains(rules.PictureCommands, command) {
+	if !slices.Contains(program.PictureCommands, arguments[0]) {
 		return nil
 	}
-	if word, isNamed := rules.wordNamingAFile(arguments); isNamed {
-		return fmt.Errorf("%s %s takes only its options on %s, where a word such as %q would name a file it writes; the picture comes back attached", programName, command, placeNames[place], word)
+	if word, isNamed := program.wordNamingAFile(arguments); isNamed {
+		return fmt.Errorf("%s %s takes only its options: a word such as %q would name a file it writes, and the picture comes back attached", programName, arguments[0], word)
 	}
 	return nil
 }
@@ -104,9 +82,9 @@ func optionsOf(arguments []string) []string {
 	return arguments
 }
 
-func (rules PlaceRules) wordNamingAFile(arguments []string) (string, bool) {
+func (program Program) wordNamingAFile(arguments []string) (string, bool) {
 	for index := 1; index < len(arguments); index++ {
-		if slices.Contains(rules.PictureOptionsWithAValue, arguments[index]) {
+		if slices.Contains(program.PictureOptionsWithAValue, arguments[index]) {
 			index++
 			continue
 		}
@@ -118,9 +96,5 @@ func (rules PlaceRules) wordNamingAFile(arguments []string) (string, bool) {
 }
 
 func (call Call) WritesAPicture() bool {
-	return slices.Contains(call.program().Places[call.Place].PictureCommands, call.Arguments[0])
-}
-
-func (program Program) appendedArgumentsOn(place Place) []string {
-	return slices.Concat(program.AppendedArguments, program.Places[place].AppendedArguments)
+	return slices.Contains(call.program().PictureCommands, call.Arguments[0])
 }

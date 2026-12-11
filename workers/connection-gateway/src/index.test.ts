@@ -10,6 +10,7 @@ const serverKey = 'company-server-key';
 const companyID = 'c1';
 const callBody = { method: 'POST', path: '/tools/message_send/invoke', requester: 'someone@example.com' };
 const hostCompanyID = 'host-company';
+const desktopAccount = 'desktop-account';
 let recordURL = '';
 let issuer = '';
 let roleTheRecordGrants: 'service' | 'standby' | null = 'service';
@@ -143,6 +144,9 @@ beforeAll(async () => {
 			const path = new URL(request.url).pathname;
 			if (path === '/jwks') return new Response(publicKeyDocument);
 			if (path === '/rest/v1/rpc/my_app_box_role') return Response.json(roleTheRecordGrants);
+			if (path === '/rest/v1/member' && new URL(request.url).searchParams.get('user_id') === `eq.${desktopAccount}`) {
+				return Response.json([{ id: 'member-1', company_id: hostCompanyID, email: 'Sample@Example.com' }]);
+			}
 			if (path === '/rest/v1/rpc/company_of_messenger_address') {
 				const slug = new URL(request.url).searchParams.get('address_slug');
 				return Response.json(slug === 'acme' || slug === 'acme-media' || slug === 'acme-upload' ? companyID : null);
@@ -299,6 +303,32 @@ describe('the public fetch handler', () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toMatchObject({ requestID: 'desk-1', status: 200, body: { output: '{}' } });
 		expect(colleague.documents()).toEqual([]);
+	});
+
+	test('keeps what a desktop that joins says it runs, so work that needs it reaches that desktop', async () => {
+		const object = new ConnectionObject(newState());
+		const token = await signedHostToken({ sub: desktopAccount, iss: issuer, aud: 'authenticated', exp: 4102444800, app_metadata: { company_id: hostCompanyID } });
+		const joined = await worker.fetch(
+			new Request(`https://gateway/company/${hostCompanyID}/desktop?runs=agent-desktop,browser-station`, {
+				headers: { Upgrade: 'websocket', Authorization: `Bearer ${token}` }
+			}),
+			hostEnvironment(object)
+		);
+		expect(joined.status).toBe(101);
+		if (!socketHeldByTheObject) throw new Error('the object accepted no desktop socket');
+		const desktop = socketHeldByTheObject;
+		desktop.receive(JSON.stringify({ kind: 'ready', free: 1 }));
+
+		const answered = object.fetch(
+			new Request(`https://gateway/company/${hostCompanyID}/desktop-work`, {
+				method: 'POST',
+				body: JSON.stringify({ requestID: 'browser-1', desktopOwner: 'sample@example.com', needs: 'browser-station', work: { requester: 'sample@example.com' } })
+			})
+		);
+		expect(await workSentTo(desktop)).toMatchObject({ kind: 'work', requestID: 'browser-1', needs: 'browser-station' });
+		desktop.receive(answerFor('browser-1', 200, {}));
+
+		expect(await (await answered).json()).toMatchObject({ requestID: 'browser-1', status: 200 });
 	});
 
 	test('refuses the serving host that is no box when it puts in work any box may take', async () => {

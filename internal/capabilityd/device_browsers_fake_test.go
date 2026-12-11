@@ -13,6 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 )
 
 type fakeRunningBrowser struct {
@@ -133,8 +134,8 @@ func (guardHoldingNothing) CookieJarDigest(context.Context, string) (string, err
 
 func (guardHoldingNothing) Close() {}
 
-func guardsHoldingNothing() *browserRequestGuards {
-	return &browserRequestGuards{attach: func(context.Context, string) (pageRequestGuard, error) {
+func guardsHoldingNothing() *browserstation.RequestGuards {
+	return &browserstation.RequestGuards{Attach: func(context.Context, string) (browserstation.Guard, error) {
 		return guardHoldingNothing{}, nil
 	}}
 }

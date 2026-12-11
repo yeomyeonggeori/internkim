@@ -11,8 +11,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
@@ -30,9 +28,27 @@ var (
 )
 
 type desktopWork struct {
-	RequestID    string           `json:"requestID"`
-	DesktopOwner string           `json:"desktopOwner"`
-	Work         commandline.Call `json:"work"`
+	RequestID    string          `json:"requestID"`
+	DesktopOwner string          `json:"desktopOwner"`
+	Needs        string          `json:"needs,omitempty"`
+	Work         json.RawMessage `json:"work"`
+}
+
+type desktopWorkNotRun struct {
+	reason error
+}
+
+func (notRun desktopWorkNotRun) Error() string {
+	return notRun.reason.Error()
+}
+
+func (notRun desktopWorkNotRun) Unwrap() error {
+	return notRun.reason
+}
+
+func isDesktopWorkNotRun(errorValue error) bool {
+	var notRun desktopWorkNotRun
+	return errors.As(errorValue, &notRun)
 }
 
 type gatewayAnswer struct {
@@ -46,7 +62,7 @@ func (service Service) handDesktopWorkToTheRelay(ctx context.Context, work deskt
 		return nil, errorValue
 	}
 	if answered.Status == noDesktopTookTheWorkStatus {
-		return nil, errNoDesktopTookTheWork
+		return nil, desktopWorkNotRun{errNoDesktopTookTheWork}
 	}
 	if answered.Status != http.StatusOK {
 		return nil, fmt.Errorf("the gateway answered %d to desktop work: %s", answered.Status, answered.Body)
@@ -67,14 +83,14 @@ func (service Service) postToTheRelay(ctx context.Context, work desktopWork) (ga
 	request.Header.Set("Content-Type", "application/json")
 	response, errorValue := service.desktopWorkClient().Do(request)
 	if isUnanswered(errorValue) {
-		return gatewayAnswer{}, fmt.Errorf("%w: the relay at %s did not answer (%v), %s", errDesktopUnavailableOnThisHost, address, errorValue, desktopWorkNotSentConsequence)
+		return gatewayAnswer{}, desktopWorkNotRun{fmt.Errorf("%w: the relay at %s did not answer (%v), %s", errDesktopUnavailableOnThisHost, address, errorValue, desktopWorkNotSentConsequence)}
 	}
 	if errorValue != nil {
 		return gatewayAnswer{}, fmt.Errorf("handing desktop work to the relay at %s: %w", address, errorValue)
 	}
 	defer response.Body.Close()
 	if response.StatusCode == relayHasNoGatewayStatus {
-		return gatewayAnswer{}, fmt.Errorf("%w: the relay at %s has no gateway to hand desktop work to, %s", errDesktopUnavailableOnThisHost, address, desktopWorkNotSentConsequence)
+		return gatewayAnswer{}, desktopWorkNotRun{fmt.Errorf("%w: the relay at %s has no gateway to hand desktop work to, %s", errDesktopUnavailableOnThisHost, address, desktopWorkNotSentConsequence)}
 	}
 	if response.StatusCode == relayDidNotReachGatewayStatus {
 		detail, _ := io.ReadAll(io.LimitReader(response.Body, 4096))

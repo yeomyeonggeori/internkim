@@ -21,6 +21,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 )
@@ -94,7 +95,7 @@ func evaluationBrowserService(t *testing.T, moliPath string, agentBrowserPath st
 		Configuration:        Configuration{AgentBrowserPath: agentBrowserPath},
 		DeviceBrowsers:       browsers,
 		handedElsewhere:      &handedElsewhere{},
-		browserRequestGuards: &browserRequestGuards{},
+		browserRequestGuards: &browserstation.RequestGuards{},
 		keptRequestBodies:    &keptRequestBodies{},
 		browserHandoffs:      &browserHandoffs{},
 	}

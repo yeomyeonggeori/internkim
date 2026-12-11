@@ -35,11 +35,11 @@ func (service Service) invokeDesktopTool(ctx context.Context, request capabiliti
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, errorValue.Error()), nil
 	}
-	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], desktopProgram, input.Commands, commandline.TheRequestersComputer)
+	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], desktopProgram, input.Commands)
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, commandLinesRefusal(errorValue, desktopActToolName)), nil
 	}
-	run := runCommandLines(ctx, requestersComputer{service: service, owner: owner}, calls)
+	run := commandline.Execute(ctx, requestersComputer{service: service, owner: owner}, calls)
 	return commandLinesResponse(request.ToolName, desktopProvider, run, explainedDesktopInterruption)
 }
 
@@ -47,46 +47,50 @@ func explainedDesktopInterruption(errorValue error) (string, bool) {
 	switch {
 	case errors.Is(errorValue, errNoDesktopTookTheWork):
 		return desktopUnreachableMessage, true
-	case errors.Is(errorValue, errDesktopUnavailableOnThisHost), errors.Is(errorValue, errSnapshotTooLongAtEveryDepth):
+	case errors.Is(errorValue, errDesktopUnavailableOnThisHost), errors.Is(errorValue, commandline.ErrSnapshotTooLongAtEveryDepth):
 		return errorValue.Error(), true
 	default:
 		return errorValue.Error(), false
 	}
 }
 
-func (computer requestersComputer) run(ctx context.Context, call commandline.Call) (commandStep, error) {
-	document, errorValue := computer.service.handDesktopWorkToTheRelay(ctx, desktopWork{RequestID: newWorkID(), DesktopOwner: computer.owner, Work: call})
+func (computer requestersComputer) Run(ctx context.Context, call commandline.Call) (commandline.Step, error) {
+	work, errorValue := json.Marshal(call)
 	if errorValue != nil {
-		return commandStep{}, errorValue
+		return commandline.Step{}, errorValue
+	}
+	document, errorValue := computer.service.handDesktopWorkToTheRelay(ctx, desktopWork{RequestID: newWorkID(), DesktopOwner: computer.owner, Work: work})
+	if errorValue != nil {
+		return commandline.Step{}, errorValue
 	}
 	var answer commandline.Answer
 	if errorValue := json.Unmarshal(document, &answer); errorValue != nil {
-		return commandStep{}, errors.New("the desktop answered something other than an output or a refusal: " + errorValue.Error())
+		return commandline.Step{}, errors.New("the desktop answered something other than an output or a refusal: " + errorValue.Error())
 	}
 	return stepWithItsPicture(call, answer), nil
 }
 
-func stepWithItsPicture(call commandline.Call, answer commandline.Answer) commandStep {
+func stepWithItsPicture(call commandline.Call, answer commandline.Answer) commandline.Step {
 	screenshot, isScreenshot := commandline.ScreenshotOf(answer.Output)
 	if !isScreenshot {
-		return commandStep{call: call, answer: answer}
+		return commandline.Step{Call: call, Answer: answer}
 	}
 	picture, errorValue := base64.StdEncoding.DecodeString(screenshot.PNGBase64)
 	if errorValue != nil {
-		return commandStep{call: call, answer: answer}
+		return commandline.Step{Call: call, Answer: answer}
 	}
 	answer.Output = screenshot.Remainder
-	return commandStep{call: call, answer: answer, picture: picture, pictureType: "image/png"}
+	return commandline.Step{Call: call, Answer: answer, Picture: picture, PictureType: "image/png"}
 }
 
-func (computer requestersComputer) scopeOf(snapshotID string) commandline.Scope {
+func (computer requestersComputer) ScopeOf(snapshotID string) commandline.Scope {
 	return computer.service.observedWindows.scopeOf(computer.owner, snapshotID)
 }
 
-func (computer requestersComputer) remember(snapshotID string, scope commandline.Scope) {
+func (computer requestersComputer) Remember(snapshotID string, scope commandline.Scope) {
 	computer.service.observedWindows.remember(computer.owner, snapshotID, scope)
 }
 
-func (requestersComputer) holdsAnything(context.Context) bool {
+func (requestersComputer) HoldsAnything(context.Context) bool {
 	return false
 }

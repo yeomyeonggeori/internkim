@@ -161,19 +161,19 @@ command lines of agent-browser or agent-desktop, run in order in one call. A
 call stops at the first command that fails, says which and why, and runs none
 after it. `browser_read` and `desktop_read` run only commands that change
 nothing; `browser_act` and `desktop_act` run those and the ones that do. For
-each program the two lists, the options never passed, what each place refuses,
-and the pinned release with its hash are kept in
+each program the two lists, the options never passed, and the pinned release
+with its hash are kept in
 [`internal/commandline/commands.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/commandline/commands.json),
 which the company's computer and the desktop app both read. Every line is
 checked before the first one runs. A line that writes text carries it inline,
 and the text of agent-desktop's `type`, `set-value` and `clipboard-set`
 reaches the program on standard input.
 
-On the company's computer agent-browser runs as the service, so a word that
-names a file it would write is refused there. A screenshot takes only its
-options and comes back as an attachment. On the requester's computer a page's
-screenshot is refused, because its picture would stay there, and so is
-`--headed`; agent-desktop's screenshot of that screen comes back attached.
+agent-browser runs only inside a browser station, on the company computer or on
+the requester's when their desktop app runs one, under the same rules in both. A
+word that names a file it would write is refused, and a screenshot takes only its
+options and comes back as an attachment. agent-desktop's screenshot of the
+requester's screen comes back attached too.
 
 A `snapshot` that chooses no size is asked for in its interactive, compact
 form. One too long for a single answer is asked for again a few levels deep and

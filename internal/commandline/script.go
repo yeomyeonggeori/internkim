@@ -4,7 +4,7 @@ import "fmt"
 
 const LongestScript = 20
 
-func NewCalls(kind Kind, programName string, commandLines [][]string, place Place) ([]Call, error) {
+func NewCalls(kind Kind, programName string, commandLines [][]string) ([]Call, error) {
 	if len(commandLines) == 0 {
 		return nil, fmt.Errorf("commands is empty; give at least one command line, for example [[\"snapshot\"]]")
 	}
@@ -13,7 +13,7 @@ func NewCalls(kind Kind, programName string, commandLines [][]string, place Plac
 	}
 	calls := make([]Call, 0, len(commandLines))
 	for index, arguments := range commandLines {
-		call, errorValue := NewCall(kind, programName, arguments, place)
+		call, errorValue := NewCall(kind, programName, arguments)
 		if errorValue != nil {
 			return nil, fmt.Errorf("command line %d of %d, nothing was run: %w", index+1, len(commandLines), errorValue)
 		}

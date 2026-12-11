@@ -15,18 +15,10 @@ const (
 	KindAct  Kind = "act"
 )
 
-type Place string
-
-const (
-	TheCompanyComputer    Place = "company"
-	TheRequestersComputer Place = "requester"
-)
-
 type Call struct {
 	Program   string   `json:"program"`
 	Arguments []string `json:"arguments"`
 	Text      string   `json:"text,omitempty"`
-	Place     Place    `json:"-"`
 	Line      []string `json:"-"`
 }
 
@@ -44,7 +36,7 @@ const readsStandardInput = "--stdin"
 
 var ErrChangesWhatItRunsOn = errors.New("changes what it runs on")
 
-func NewCall(kind Kind, programName string, line []string, place Place) (Call, error) {
+func NewCall(kind Kind, programName string, line []string) (Call, error) {
 	program, isKnown := Programs[programName]
 	if !isKnown {
 		return Call{}, fmt.Errorf("%q is not a program this tool runs; program is one of: %s", programName, strings.Join(ProgramNames(), ", "))
@@ -56,11 +48,11 @@ func NewCall(kind Kind, programName string, line []string, place Place) (Call, e
 	if errorValue := program.kindRefusal(kind, programName, arguments); errorValue != nil {
 		return Call{}, errorValue
 	}
-	if errorValue := program.refusalOn(place, programName, arguments); errorValue != nil {
+	if errorValue := program.refusalOf(programName, arguments); errorValue != nil {
 		return Call{}, errorValue
 	}
 	sized := program.Observation.sized(arguments)
-	call := Call{Program: programName, Arguments: withOptions(sized, program.appendedArgumentsOn(place)...), Place: place, Line: slices.Clone(sized)}
+	call := Call{Program: programName, Arguments: withOptions(sized, program.AppendedArguments...), Line: slices.Clone(sized)}
 	if !carriesText {
 		return call, nil
 	}

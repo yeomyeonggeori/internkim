@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -24,6 +23,7 @@ const keptBodiesLimit = 64
 type withheldCall struct {
 	Requests []withheldRequestRecord `json:"requests"`
 	ResumeAt int                     `json:"resumeAt"`
+	Place    browserPlace            `json:"place,omitempty"`
 }
 
 type withheldRequestRecord struct {
@@ -70,109 +70,11 @@ func (kept *keptRequestBodies) take(requester string, identifier string) (string
 	return found.body, true
 }
 
-type pageRequestGuard interface {
-	IsGuarding(context.Context, string) bool
-	Settle(context.Context)
-	TakeWithheld() browserruntime.GuardedRequests
-	Resend(context.Context, browserruntime.WithheldRequest, string, func() error) error
-	HandOver()
-	TakeBack()
-	CookieJarDigest(context.Context, string) (string, error)
-	Close()
-}
-
-type browserRequestGuards struct {
-	attach func(context.Context, string) (pageRequestGuard, error)
-	mutex  sync.Mutex
-	guards map[string]pageRequestGuard
-}
-
-func attachRequestGuard(ctx context.Context, devtoolsURL string) (pageRequestGuard, error) {
-	guard, errorValue := browserruntime.GuardRequests(ctx, devtoolsURL)
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	return guard, nil
-}
-
-func (guards *browserRequestGuards) guardFor(ctx context.Context, devtoolsURL string) (pageRequestGuard, error) {
-	guards.mutex.Lock()
-	defer guards.mutex.Unlock()
-	if guard, isKnown := guards.guards[devtoolsURL]; isKnown {
-		if guard.IsGuarding(ctx, devtoolsURL) {
-			return guard, nil
-		}
-		delete(guards.guards, devtoolsURL)
-		go guard.Close()
-	}
-	attach := guards.attach
-	if attach == nil {
-		attach = attachRequestGuard
-	}
-	guard, errorValue := attach(ctx, devtoolsURL)
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	if guards.guards == nil {
-		guards.guards = map[string]pageRequestGuard{}
-	}
-	guards.guards[devtoolsURL] = guard
-	return guard, nil
-}
-
-func (service Service) runGuardedBrowserCall(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	guard, errorValue := service.browserRequestGuards.guardFor(ctx, browserRuntime.CDPURL)
-	if errorValue != nil {
-		log.Printf("tool.browser.request_guard_unavailable: tool=%s: %v", request.ToolName, errorValue)
-		return deviceBrowserFailedResponse(request.ToolName, "the device browser could not hold its pages' requests for the requester's approval, so this call was not done: "+errorValue.Error()), nil
-	}
-	browser := &companyBrowser{runtime: browserRuntime, guard: guard, toolName: request.ToolName}
-	if withheldRequestOf(request.Input) != "" {
-		return service.resendWithheldRequests(ctx, browser, request)
-	}
-	return service.runBrowserCommandsFrom(ctx, browser, request, 0)
-}
-
-func (service Service) runBrowserCommandsFrom(ctx context.Context, browser *companyBrowser, request capabilities.ToolInvokeRequest, resumeAt int) (capabilities.ToolInvokeResponse, error) {
-	if earlier := takeWithheld(browser.guard, request.ToolName); len(earlier.Held) > 0 {
-		return service.heldResponse(request, earlier, commandRun{}, resumeAt), nil
-	}
-	calls, errorValue := browserCallsOf(request)
-	if errorValue != nil {
-		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()), nil
-	}
-	run := runCommandLines(ctx, browser, calls[min(resumeAt, len(calls)):])
-	if run.isHeld || browser.holdsAnything(ctx) {
-		return service.heldResponse(request, browser.held, run, resumeAt), nil
-	}
-	return commandLinesResponse(request.ToolName, browserProvider, run, interruptionAsItSays)
-}
-
-func browserCallsOf(request capabilities.ToolInvokeRequest) ([]commandline.Call, error) {
-	input, errorValue := decodeCommandLinesInput(request.Input)
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	calls, errorValue := commandline.NewCalls(commandKindByToolName[request.ToolName], browserProgram, input.Commands, commandline.TheCompanyComputer)
-	if errorValue != nil {
-		return nil, errors.New(commandLinesRefusal(errorValue, browserActToolName))
-	}
-	return calls, nil
-}
-
 func errorMessageOf(errorValue error) string {
 	if errorValue == nil {
 		return ""
 	}
 	return errorValue.Error()
-}
-
-func takeWithheld(guard pageRequestGuard, toolName string) browserruntime.GuardedRequests {
-	guarded := guard.TakeWithheld()
-	if guarded.WithheldBeacons > 0 {
-		log.Printf("tool.browser.beacons_withheld: tool=%s count=%d", toolName, guarded.WithheldBeacons)
-	}
-	return guarded
 }
 
 func withheldRequestOf(input json.RawMessage) string {
@@ -185,31 +87,32 @@ func withheldRequestOf(input json.RawMessage) string {
 	return strings.TrimSpace(document.WithheldRequest)
 }
 
-func (service Service) heldResponse(request capabilities.ToolInvokeRequest, guarded browserruntime.GuardedRequests, run commandRun, resumeAt int) capabilities.ToolInvokeResponse {
-	message := heldMessage(run, withheldRequestTitles(guarded.Held), request.ToolName)
-	return service.withheldRequestsResponse(request, guarded, message, withheldCall{ResumeAt: resumeAt + run.resumeIndex()})
+func (service Service) heldResponse(request capabilities.ToolInvokeRequest, held []browserruntime.HeldRequest, run commandline.Run, call withheldCall) capabilities.ToolInvokeResponse {
+	message := heldMessage(run, withheldRequestTitles(held), request.ToolName)
+	call.ResumeAt += resumeIndexOf(run)
+	return service.withheldRequestsResponse(request, held, message, call)
 }
 
-func heldMessage(run commandRun, titles string, toolName string) string {
-	if run.planned == 0 {
+func heldMessage(run commandline.Run, titles string, toolName string) string {
+	if run.Planned == 0 {
 		return fmt.Sprintf("Since the last browser call, the page tried to send %s on its own, which would carry this browser's cookies for that site. Nothing was sent, and %s was not run: the request goes out only if the requester approves exactly this, and %s runs after it.", titles, toolName, toolName)
 	}
-	return strings.TrimSpace(run.report(errorMessageOf(run.interruption)) + "\n\n" + heldStepMessage(run, titles))
+	return strings.TrimSpace(run.Report(errorMessageOf(run.Interruption)) + "\n\n" + heldStepMessage(run, titles))
 }
 
-func (run commandRun) resumeIndex() int {
-	if run.isHeld {
-		return len(run.steps)
+func resumeIndexOf(run commandline.Run) int {
+	if run.IsHeld {
+		return len(run.Steps)
 	}
-	return run.planned
+	return run.Planned
 }
 
-func (service Service) withheldRequestsResponse(request capabilities.ToolInvokeRequest, guarded browserruntime.GuardedRequests, message string, call withheldCall) capabilities.ToolInvokeResponse {
+func (service Service) withheldRequestsResponse(request capabilities.ToolInvokeRequest, held []browserruntime.HeldRequest, message string, call withheldCall) capabilities.ToolInvokeResponse {
 	toolName := request.ToolName
-	titles := withheldRequestTitles(guarded.Held)
+	titles := withheldRequestTitles(held)
 	log.Printf("tool.browser.requests_withheld: tool=%s requests=%s", toolName, titles)
 	keepBody := func(body string) string { return service.keptRequestBodies.keep(requesterKeyOf(request.Context), body) }
-	target := approvalTargetOf(guarded.Held, call, keepBody)
+	target := approvalTargetOf(held, call, keepBody)
 	result, _ := json.Marshal(struct {
 		ErrorCode      string                      `json:"errorCode"`
 		FailureStage   string                      `json:"failureStage"`
@@ -231,12 +134,12 @@ func (service Service) withheldRequestsResponse(request capabilities.ToolInvokeR
 	}
 }
 
-func heldStepMessage(run commandRun, titles string) string {
+func heldStepMessage(run commandline.Run, titles string) string {
 	held := fmt.Sprintf("This call made the page send %s, which would carry this browser's cookies for that site. Nothing was sent: it goes out only if the requester approves exactly this.", titles)
-	if !run.isHeld || run.unrunCount() == 0 {
+	if !run.IsHeld || run.UnrunCount() == 0 {
 		return held
 	}
-	return held + fmt.Sprintf(" It was sent by command %d of %d, and the %d after it will run once it has gone out.", len(run.steps), run.planned, run.unrunCount())
+	return held + fmt.Sprintf(" It was sent by command %d of %d, and the %d after it will run once it has gone out.", len(run.Steps), run.Planned, run.UnrunCount())
 }
 
 func approvalTargetOf(held []browserruntime.HeldRequest, call withheldCall, keepBody func(string) string) capabilities.ApprovalTarget {
@@ -331,35 +234,6 @@ func (service Service) refusalOfAnUnapprovedResend(ctx context.Context, request 
 	return service.refusalUnlessTheLedgerRedeems(ctx, request)
 }
 
-func (service Service) resendWithheldRequests(ctx context.Context, browser *companyBrowser, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	var call withheldCall
-	if errorValue := json.Unmarshal([]byte(withheldRequestOf(request.Input)), &call); errorValue != nil || len(call.Requests) == 0 || call.ResumeAt < 0 {
-		return deviceBrowserFailedResponse(request.ToolName, "the approved withheld request is not one this browser recorded; nothing was sent"), nil
-	}
-	bodies, errorValue := service.approvedBodies(requesterKeyOf(request.Context), call.Requests)
-	if errorValue != nil {
-		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()), nil
-	}
-	sent := []string{}
-	for index, withheld := range call.Requests {
-		navigate := func() error {
-			return browser.runtime.Open(ctx, withheld.URL)
-		}
-		if errorValue := browser.guard.Resend(ctx, withheld.WithheldRequest, bodies[index], navigate); errorValue != nil {
-			log.Printf("tool.browser.resend_failed: request=%s %s: %v", withheld.Method, withheld.URL, errorValue)
-			return deviceBrowserFailedResponse(request.ToolName, fmt.Sprintf("the approved %s %s was not sent: %v; sent before it: %s", withheld.Method, withheld.URL, errorValue, strings.Join(sent, ", "))), nil
-		}
-		sent = append(sent, withheld.Method+" "+withheld.URL)
-	}
-	log.Printf("tool.browser.requests_resent: tool=%s requests=%s", request.ToolName, strings.Join(sent, ", "))
-	sentNote := "The requester approved, and the browser sent: " + strings.Join(sent, ", ") + "."
-	response, errorValue := service.runBrowserCommandsFrom(ctx, browser, request, call.ResumeAt)
-	if errorValue != nil {
-		return response, errorValue
-	}
-	return withTheSentNote(response, sentNote), nil
-}
-
 func withTheSentNote(response capabilities.ToolInvokeResponse, sentNote string) capabilities.ToolInvokeResponse {
 	if response.Content == "" {
 		response.Content = sentNote + " Read the page to see what the site answered."
@@ -367,27 +241,4 @@ func withTheSentNote(response capabilities.ToolInvokeResponse, sentNote string) 
 	}
 	response.Content = sentNote + "\n\n" + response.Content
 	return response
-}
-
-func (service Service) approvedBodies(requester string, requests []withheldRequestRecord) ([]string, error) {
-	bodies := make([]string, 0, len(requests))
-	for _, withheld := range requests {
-		if withheld.IsBodyMissing {
-			return nil, fmt.Errorf("the approved %s %s was not sent: the browser never reported what it carries", withheld.Method, withheld.URL)
-		}
-		if withheld.KeptBodyID == "" {
-			decoded, errorValue := base64.StdEncoding.DecodeString(withheld.BodyBase64)
-			if errorValue != nil {
-				return nil, fmt.Errorf("the approved %s %s carries a body this browser cannot read; nothing was sent", withheld.Method, withheld.URL)
-			}
-			bodies = append(bodies, string(decoded))
-			continue
-		}
-		body, isKept := service.keptRequestBodies.take(requester, withheld.KeptBodyID)
-		if !isKept {
-			return nil, fmt.Errorf("the approved %s %s carried a body too large for the ledger, which only this browser service's memory kept, and the service has restarted since or sent it already; nothing was sent, so repeat the action to ask the requester again", withheld.Method, withheld.URL)
-		}
-		bodies = append(bodies, body)
-	}
-	return bodies, nil
 }

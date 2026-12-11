@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -110,7 +111,7 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		Configuration:   Configuration{AgentBrowserPath: "agent-browser-test", RelayBaseURL: relayServer.URL, BlueclawBaseURL: ledgerServer.URL},
 		DeviceBrowsers:  fakeDeviceBrowsers(4, time.Now()),
 		browserHandoffs: &browserHandoffs{},
-		browserRequestGuards: &browserRequestGuards{attach: func(context.Context, string) (pageRequestGuard, error) {
+		browserRequestGuards: &browserstation.RequestGuards{Attach: func(context.Context, string) (browserstation.Guard, error) {
 			return fixture.guard, nil
 		}},
 		RunCommand: func(_ context.Context, _ string, commandArguments []string, _ []byte) ([]byte, error) {

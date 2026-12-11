@@ -2,6 +2,7 @@ export type QueuedWork = {
 	requestID: string;
 	affinityKey: string;
 	onlyBoxKey?: string;
+	needs?: string;
 	work: unknown;
 	deadline: number;
 };

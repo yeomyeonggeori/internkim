@@ -18,6 +18,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -75,9 +76,11 @@ type Service struct {
 	handedElsewhere  *handedElsewhere
 	observedWindows  *observedWindows
 
-	browserRequestGuards *browserRequestGuards
-	keptRequestBodies    *keptRequestBodies
-	browserHandoffs      *browserHandoffs
+	browserRequestGuards     *browserstation.RequestGuards
+	keptRequestBodies        *keptRequestBodies
+	browserHandoffs          *browserHandoffs
+	browserLocations         *browserLocations
+	requesterBrowserStations browserStations
 }
 
 type platformHealthState struct {
@@ -132,13 +135,19 @@ func (service Service) Run(ctx context.Context) error {
 		service.observedWindows = &observedWindows{}
 	}
 	if service.browserRequestGuards == nil {
-		service.browserRequestGuards = &browserRequestGuards{}
+		service.browserRequestGuards = &browserstation.RequestGuards{}
 	}
 	if service.keptRequestBodies == nil {
 		service.keptRequestBodies = &keptRequestBodies{}
 	}
 	if service.browserHandoffs == nil {
 		service.browserHandoffs = &browserHandoffs{}
+	}
+	if service.browserLocations == nil {
+		service.browserLocations = &browserLocations{}
+	}
+	if service.requesterBrowserStations == nil {
+		service.requesterBrowserStations = relayedBrowserStations{service: service}
 	}
 	go service.DeviceBrowsers.KeepTidy(ctx)
 	listener, errorValue := service.listen()
