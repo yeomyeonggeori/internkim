@@ -16,17 +16,18 @@ import (
 )
 
 type RestoreRequest struct {
-	ArchivePath    string
-	Log            KeptLog
-	Replace        bool
-	KeepsThisBox   bool
-	EarlierFinding SafetyFinding
-	FindingKept    func(SafetyFinding) error
-	RebuildFromWAL func(dataDirectoryPath string) error
-	ReplayFiles    FileJournalReplay
-	BeforeStarting func(companyID string) error
-	OnceServing    func(companyID string) error
-	Now            time.Time
+	ArchivePath        string
+	Log                KeptLog
+	Replace            bool
+	KeepsThisBox       bool
+	EarlierFinding     SafetyFinding
+	FindingKept        func(SafetyFinding) error
+	RebuildFromWAL     func(dataDirectoryPath string) error
+	ReplayFiles        FileJournalReplay
+	ReleaseTheFollower func() error
+	BeforeStarting     func(companyID string) error
+	OnceServing        func(companyID string) error
+	Now                time.Time
 }
 
 type KeptLog struct {
@@ -435,9 +436,18 @@ func restoreTheDatabases(platform companyHostPlatform, source restoreSource, mac
 	if source.archive == nil {
 		return ErrNoKeptWAL
 	}
+	return restoreTheDumps(platform, *source.archive, machine, settings, connection, request, progress)
+}
+
+func restoreTheDumps(platform companyHostPlatform, archive hostbackup.Archive, machine Machine, settings companyHostSettings, connection Connection, request RestoreRequest, progress io.Writer) error {
 	fmt.Fprintln(progress, "  the databases come from the backup's dumps")
 	if errorValue := platform.StartTheDatabaseAndTheCache(machine); errorValue != nil {
 		return errorValue
+	}
+	if request.ReleaseTheFollower != nil {
+		if errorValue := request.ReleaseTheFollower(); errorValue != nil {
+			return fmt.Errorf("the database could not stop waiting for its WAL follower, which does not run while the dumps are restored: %w", errorValue)
+		}
 	}
 	if errorValue := platform.RunDatabaseStatements(machine, databaseRemovalStatements(), progress); errorValue != nil {
 		return fmt.Errorf("the host's databases could not be emptied for the restore: %w", errorValue)
@@ -446,7 +456,7 @@ func restoreTheDatabases(platform companyHostPlatform, source restoreSource, mac
 		return errorValue
 	}
 	for _, database := range hostDatabases {
-		if errorValue := restoreOneDatabase(platform, *source.archive, machine, database, progress); errorValue != nil {
+		if errorValue := restoreOneDatabase(platform, archive, machine, database, progress); errorValue != nil {
 			return errorValue
 		}
 	}

@@ -42,6 +42,9 @@ func TestATakeOverFromTheLogCommitsHoldsItsLeaseAndNeverReleasesItsFollower(t *t
 	if errorValue := runTheRestoresStatements(taking, companyhost.DatabasePreparationStatements("restored-password")+companyhost.MessengerCommunityRehoming("company.example.com")); errorValue != nil {
 		t.Fatalf("the statements the restore runs on the rebuilt database did not return: %v", errorValue)
 	}
+	if host, errorValue := psqlWithin(taking, "\\connect "+blueclaw.BuzzRelayDatabaseName+"\nSELECT host FROM communities;\n"); errorValue != nil || host != "company.example.com" {
+		t.Fatalf("the restore left the messenger's community at %q (%v), so its rehoming wrote nothing this test could have waited on", host, errorValue)
+	}
 	startTheFollowerAsTheBundleDoes(t, place, layout)
 	watched.commit(t, "INSERT INTO minutes (body) VALUES ('the agent writes while the take-over waits for it')")
 	if errorValue := box.MarkInstalledCompany(place.BoxStatePath, carriedpostgresql.CompanyID); errorValue != nil {
@@ -65,6 +68,11 @@ func keepTheCompanysLogFrom(t *testing.T, database carriedpostgresql.Database, c
 	t.Helper()
 	earlier := database.Start(t)
 	earlier.Execute(t, "CREATE TABLE minutes (id serial PRIMARY KEY, body text NOT NULL)")
+	theMessengerCommunity := "CREATE DATABASE " + blueclaw.BuzzRelayDatabaseName + ";\n\\connect " + blueclaw.BuzzRelayDatabaseName + "\n" +
+		"CREATE TABLE communities (host text NOT NULL);\nINSERT INTO communities (host) VALUES ('127.0.0.1:3000');\n"
+	if _, errorValue := psqlWithin(database, theMessengerCommunity); errorValue != nil {
+		t.Fatal(errorValue)
+	}
 	following, stopFollowing := context.WithCancel(context.Background())
 	followed := make(chan error, 1)
 	go func() { followed <- database.Follower(company).Run(following) }()
@@ -109,25 +117,30 @@ func theDatabaseRebuiltFromTheLog(t *testing.T, taking carriedpostgresql.Databas
 }
 
 func runTheRestoresStatements(database carriedpostgresql.Database, statements string) error {
-	psql := database.DataService("psql", "--username", blueclaw.CompanyHostDatabaseUser, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", "postgres")
+	_, errorValue := psqlWithin(database, statements, companyhost.HostStatementsCommitLocally)
+	return errorValue
+}
+
+func psqlWithin(database carriedpostgresql.Database, statements string, environment ...string) (string, error) {
+	psql := database.DataService("psql", "--username", blueclaw.CompanyHostDatabaseUser, "--set", "ON_ERROR_STOP=1", "--quiet", "--tuples-only", "--no-align", "--dbname", "postgres")
 	psql.Stdin = strings.NewReader(statements)
-	psql.Env = append(os.Environ(), companyhost.HostStatementsCommitLocally)
+	psql.Env = append(os.Environ(), environment...)
 	output := &strings.Builder{}
 	psql.Stdout, psql.Stderr = output, output
 	if errorValue := psql.Start(); errorValue != nil {
-		return errorValue
+		return "", errorValue
 	}
 	ended := make(chan error, 1)
 	go func() { ended <- psql.Wait() }()
 	select {
 	case errorValue := <-ended:
 		if errorValue != nil {
-			return fmt.Errorf("%w: %s", errorValue, output)
+			return "", fmt.Errorf("%w: %s", errorValue, output)
 		}
-		return nil
+		return strings.TrimSpace(output.String()), nil
 	case <-time.After(aCommitReturnsWithin):
 		psql.Process.Kill()
-		return fmt.Errorf("still waiting after %s: %s", aCommitReturnsWithin, output)
+		return "", fmt.Errorf("still waiting after %s: %s", aCommitReturnsWithin, output)
 	}
 }
 

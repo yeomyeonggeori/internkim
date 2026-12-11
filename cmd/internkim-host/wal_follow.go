@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -76,8 +77,8 @@ func followTheWAL(ctx context.Context, kept keptOffTheBox, layout blueclaw.Compa
 	}()
 	followedAgain := make(chan error, 1)
 	go func() {
-		followedAgain <- followAgainUntilStopped(following, func(attempt context.Context) error {
-			return walFollower(kept, layout, progress, pieces, keepBaseBackups).Run(attempt)
+		followedAgain <- followAgainUntilStopped(following, func(attempt context.Context, reachedTheStream func()) error {
+			return walFollower(kept, layout, progress, pieces, func() { keepBaseBackups(); reachedTheStream() }).Run(attempt)
 		})
 	}()
 	select {
@@ -92,14 +93,16 @@ func followTheWAL(ctx context.Context, kept keptOffTheBox, layout blueclaw.Compa
 	}
 }
 
-func followAgainUntilStopped(ctx context.Context, follow func(attempt context.Context) error) error {
-	wait := followAgainAfter
+type followAttempt func(attempt context.Context, reachedTheStream func()) error
+
+func followAgainUntilStopped(ctx context.Context, follow followAttempt) error {
+	again := followingAgain{}
 	for {
-		errorValue := followOnce(ctx, follow)
+		hasStreamed, errorValue := followOnce(ctx, follow)
 		if ctx.Err() != nil {
 			return errorValue
 		}
-		wait = untilTheNextAttempt(wait, errorValue)
+		wait := again.after(errorValue, hasStreamed)
 		log.Printf("following the company database's WAL stopped: %v; following it again in %s", errorValue, wait)
 		select {
 		case <-ctx.Done():
@@ -109,17 +112,25 @@ func followAgainUntilStopped(ctx context.Context, follow func(attempt context.Co
 	}
 }
 
-func untilTheNextAttempt(previous time.Duration, failure error) time.Duration {
-	if !walstream.IsLastingFailure(failure) {
-		return followAgainAfter
-	}
-	return min(2*previous, longestWaitToFollowAgain)
+type followingAgain struct {
+	lastingWait time.Duration
 }
 
-func followOnce(ctx context.Context, follow func(attempt context.Context) error) error {
+func (again *followingAgain) after(failure error, hasStreamed bool) time.Duration {
+	if hasStreamed || !errors.Is(failure, walstream.ErrDatabaseOlderThanTheLog) {
+		again.lastingWait = 0
+		return followAgainAfter
+	}
+	again.lastingWait = max(followAgainAfter, min(2*again.lastingWait, longestWaitToFollowAgain))
+	return again.lastingWait
+}
+
+func followOnce(ctx context.Context, follow followAttempt) (bool, error) {
 	attempt, endTheAttempt := context.WithCancel(ctx)
 	defer endTheAttempt()
-	return follow(attempt)
+	var hasStreamed atomic.Bool
+	errorValue := follow(attempt, func() { hasStreamed.Store(true) })
+	return hasStreamed.Load(), errorValue
 }
 
 func walFollower(kept keptOffTheBox, layout blueclaw.CompanyHostLayout, progress *box.LogProgress, pieces *walstream.PiecesSinceBaseBackup, keepBaseBackups func()) walstream.Follower {
@@ -137,6 +148,14 @@ func walFollower(kept keptOffTheBox, layout blueclaw.CompanyHostLayout, progress
 		},
 		Progress: progress,
 	}
+}
+
+func releaseTheWALFollower() error {
+	layout, errorValue := companyhost.LayoutOfThisMachine()
+	if errorValue != nil {
+		return errorValue
+	}
+	return walstream.ReleaseTheStandby(context.Background(), walstream.DatabaseConnection(layout))
 }
 
 func keepNoWAL(ctx context.Context, layout blueclaw.CompanyHostLayout) error {

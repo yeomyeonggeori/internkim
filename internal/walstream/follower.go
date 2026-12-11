@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgproto3"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
-	"github.com/yeomyeonggeori/internkim/internal/offsite"
 )
 
 const (
@@ -24,11 +23,6 @@ const (
 )
 
 var ErrDatabaseOlderThanTheLog = errors.New("this database is older than what the company keeps, so it must take over from the kept WAL instead of serving")
-
-func IsLastingFailure(failure error) bool {
-	var refusal *offsite.Refusal
-	return errors.Is(failure, ErrDatabaseOlderThanTheLog) || (errors.As(failure, &refusal) && refusal.IsLasting())
-}
 
 type Keeper interface {
 	Keep(ctx context.Context, piece Piece) error

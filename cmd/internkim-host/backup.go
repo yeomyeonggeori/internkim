@@ -120,8 +120,9 @@ func runRestore(arguments []string) error {
 		return errorValue
 	}
 	request := companyhost.RestoreRequest{
-		Replace: *isReplacing,
-		Now:     time.Now(),
+		Replace:            *isReplacing,
+		ReleaseTheFollower: releaseTheWALFollower,
+		Now:                time.Now(),
 	}
 	if len(archivePaths) == 1 {
 		request.ArchivePath = archivePaths[0]

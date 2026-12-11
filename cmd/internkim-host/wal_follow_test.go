@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
-	"github.com/yeomyeonggeori/internkim/internal/offsite"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 	"github.com/yeomyeonggeori/internkim/internal/walstream"
 )
@@ -44,23 +42,36 @@ func TestTheSupervisorStartsAFollowerThatExitedSoonerThanAHolderStopsForTheLease
 
 func TestTheWALFollowerWaitsLongerOnlyAfterFailuresThatDoNotClearByThemselves(t *testing.T) {
 	lasting := []error{
-		fmt.Errorf("keeping the WAL piece: %w", &offsite.Refusal{StatusCode: http.StatusForbidden}),
 		fmt.Errorf("the kept WAL runs past this database: %w", walstream.ErrDatabaseOlderThanTheLog),
 	}
 	for _, failure := range lasting {
-		wait := followAgainAfter
+		again := followingAgain{}
+		if wait := again.after(failure, false); wait != followAgainAfter {
+			t.Errorf("after one failure of %v the follower waits %s, want %s", failure, wait, followAgainAfter)
+		}
+		if wait := again.after(failure, false); wait != 2*followAgainAfter {
+			t.Errorf("after a second failure of %v in a row the follower waits %s, want %s", failure, wait, 2*followAgainAfter)
+		}
+		wait := time.Duration(0)
 		for range 10 {
-			wait = untilTheNextAttempt(wait, failure)
+			wait = again.after(failure, false)
 		}
 		if wait != longestWaitToFollowAgain {
-			t.Errorf("after ten failures of %v the follower waits %s, want %s", failure, wait, longestWaitToFollowAgain)
+			t.Errorf("after twelve failures of %v the follower waits %s, want %s", failure, wait, longestWaitToFollowAgain)
+		}
+		if wait := again.after(failure, true); wait != followAgainAfter {
+			t.Errorf("a stream that followed and then failed with %v waits %s, so a follower that worked is kept waiting", failure, wait)
+		}
+		if wait := again.after(failure, false); wait != followAgainAfter {
+			t.Errorf("the first failure of %v after a stream that followed waits %s, want %s", failure, wait, followAgainAfter)
 		}
 	}
 	for _, failure := range []error{
 		errors.New("the company database ended the WAL stream"),
-		fmt.Errorf("keeping the WAL piece: %w", &offsite.Refusal{StatusCode: http.StatusBadGateway}),
+		errors.New("keeping the WAL piece: the central plane answered 400: \"exp\" claim timestamp check failed"),
 	} {
-		if wait := untilTheNextAttempt(longestWaitToFollowAgain, failure); wait != followAgainAfter {
+		again := followingAgain{lastingWait: longestWaitToFollowAgain}
+		if wait := again.after(failure, false); wait != followAgainAfter {
 			t.Errorf("after %v the follower waits %s, so a store that is back is kept waiting past the lease", failure, wait)
 		}
 	}
@@ -71,7 +82,7 @@ func TestTheWALFollowerFollowsAgainInsideItsProcessAfterAStreamFails(t *testing.
 	attempts := make(chan time.Time, 3)
 	stopped := make(chan error, 1)
 	go func() {
-		stopped <- followAgainUntilStopped(following, func(context.Context) error {
+		stopped <- followAgainUntilStopped(following, func(context.Context, func()) error {
 			attempts <- time.Now()
 			return errors.New("the company database ended the WAL stream")
 		})
