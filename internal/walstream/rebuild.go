@@ -24,51 +24,39 @@ const (
 	segmentsPerLogicalFile = 0x100000000 / walSegmentBytes
 	dataDirectoryMode      = 0o700
 	dataFileMode           = 0o600
-	recoverySignalName     = "recovery.signal"
 	automaticSettingsName  = "postgresql.auto.conf"
-	followerRequired       = "synchronous_standby_names = '" + StandbyName + "'\n"
-	recoverySettings       = "restore_command = 'false'\nrecovery_target_timeline = 'latest'\n" + followerRequired
+	standbySettings        = "recovery_target_timeline = 'latest'\nsynchronous_standby_names = '" + StandbyName + "'\n"
 )
 
-type Rebuilt struct {
-	BaseBackup   BaseBackup
-	ReplaysTo    pglogrepl.LSN
-	Pieces       int
-	lastTimeline int32
+type standbyBuilt struct {
+	reached Position
+	pieces  int
 }
 
-func RebuildDataDirectory(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, dataDirectoryPath string) (Rebuilt, error) {
-	backup, errorValue := NewestBaseBackup(ctx, destination)
-	if errorValue != nil {
-		return Rebuilt{}, errorValue
-	}
-	return rebuildFrom(ctx, destination, keyring, cache, backup, dataDirectoryPath, recoverySignalName)
-}
-
-func rebuildFrom(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, backup BaseBackup, dataDirectoryPath string, signalName string) (Rebuilt, error) {
+func buildAStandby(ctx context.Context, destination offsite.Destination, keyring box.Keyring, cache offsite.ChunkCache, backup BaseBackup, dataDirectoryPath string) (standbyBuilt, error) {
 	kept := KeptPieces{Destination: destination, SystemID: backup.SystemID}
 	plan, errorValue := planTheReplay(ctx, kept, backup, keyring)
 	if errorValue != nil {
-		return Rebuilt{}, errorValue
+		return standbyBuilt{}, errorValue
 	}
 	if errorValue := requireAnEmptyDirectory(dataDirectoryPath); errorValue != nil {
-		return Rebuilt{}, errorValue
+		return standbyBuilt{}, errorValue
 	}
 	if errorValue := extractTheDataDirectory(ctx, BaseBackupDestination(destination), keyring, cache, backup, dataDirectoryPath); errorValue != nil {
-		return Rebuilt{}, errorValue
+		return standbyBuilt{}, errorValue
 	}
 	walDirectoryPath := filepath.Join(dataDirectoryPath, walDirectoryName)
 	if errorValue := os.MkdirAll(walDirectoryPath, dataDirectoryMode); errorValue != nil {
-		return Rebuilt{}, errorValue
+		return standbyBuilt{}, errorValue
 	}
 	if errorValue := writeThePlan(ctx, kept, keyring, plan, walDirectoryPath); errorValue != nil {
-		return Rebuilt{}, errorValue
+		return standbyBuilt{}, errorValue
 	}
-	if errorValue := askForRecovery(dataDirectoryPath, signalName); errorValue != nil {
-		return Rebuilt{}, errorValue
+	if errorValue := askToStandBy(dataDirectoryPath); errorValue != nil {
+		return standbyBuilt{}, errorValue
 	}
 	last := plan.Pieces[len(plan.Pieces)-1]
-	return Rebuilt{BaseBackup: backup, ReplaysTo: last.End, Pieces: len(plan.Pieces), lastTimeline: last.Timeline}, nil
+	return standbyBuilt{reached: Position{Timeline: last.Timeline, LSN: last.End}, pieces: len(plan.Pieces)}, nil
 }
 
 func writeThePlan(ctx context.Context, kept KeptPieces, keyring box.Keyring, plan replayPlan, walDirectoryPath string) error {
@@ -89,11 +77,11 @@ func writeThePlan(ctx context.Context, kept KeptPieces, keyring box.Keyring, pla
 	return nil
 }
 
-func askForRecovery(dataDirectoryPath string, signalName string) error {
-	if errorValue := writeOwnedLikeItsDirectory(filepath.Join(dataDirectoryPath, signalName), nil); errorValue != nil {
+func askToStandBy(dataDirectoryPath string) error {
+	if errorValue := writeOwnedLikeItsDirectory(filepath.Join(dataDirectoryPath, standbySignalName), nil); errorValue != nil {
 		return errorValue
 	}
-	return addToTheAutomaticSettings(dataDirectoryPath, recoverySettings)
+	return addToTheAutomaticSettings(dataDirectoryPath, standbySettings)
 }
 
 func addToTheAutomaticSettings(dataDirectoryPath string, added string) error {

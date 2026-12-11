@@ -19,9 +19,9 @@ func aKeptLog(major int, release string) RestoreRequest {
 			PackageVersion:  release,
 			PostgreSQLMajor: major,
 		},
-		RebuildFromWAL: func(string) error { return nil },
-		ReplayFiles:    func(FileJournalApplier) (int, error) { return 0, nil },
-		Now:            time.Now(),
+		PromoteTheLiveCopyInto: func(string) error { return nil },
+		ReplayFiles:            func(FileJournalApplier) (int, error) { return 0, nil },
+		Now:                    time.Now(),
 	}
 }
 

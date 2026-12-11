@@ -12,7 +12,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/walstream/carriedpostgresql"
 )
 
-func TestALiveCopyFollowsTheKeptWALAndIsTakenOverWithoutARebuild(t *testing.T) {
+func TestALiveCopyFollowsTheKeptWALAndIsPromotedWithEveryCommitTheHolderKept(t *testing.T) {
 	database := carriedpostgresql.Find(t)
 	company := carriedpostgresql.ACompanyStore(t)
 	running := database.Start(t)
@@ -21,47 +21,81 @@ func TestALiveCopyFollowsTheKeptWALAndIsTakenOverWithoutARebuild(t *testing.T) {
 	followed := make(chan error, 1)
 	go func() { followed <- database.Follower(company).Run(following) }()
 	carriedpostgresql.WaitForABaseBackup(t, company.Destination)
+	running.Execute(t, "INSERT INTO minutes (body) VALUES ('두 번째 회의, only in the kept WAL when the copy is built')")
 
-	standby := database.Elsewhere(t)
-	live := walstream.LiveDatabase{DataPath: standby.DataPath + "-live", CarriedMajor: 17}
+	taking := database.Elsewhere(t)
+	live := walstream.LiveDatabase{DataPath: taking.DataPath + "-live", CarriedMajor: 17}
 	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "base-chunks")}
-	buildOnceTheBackupsEndIsKept(t, live, company, cache)
-	copyRunning := standby.StartTheLiveCopy(t, live.DataPath)
-	running.Execute(t, "INSERT INTO minutes (body) VALUES ('두 번째 회의, while the copy follows')")
-	waitUntilItAnswers(t, copyRunning, "SELECT count(*) FROM minutes", "2", func() {
+	buildOnceWhatItNeedsIsKept(t, live, company, cache)
+	copyRunning := taking.StartTheLiveCopy(t, live.DataPath)
+	running.Execute(t, "INSERT INTO minutes (body) VALUES ('세 번째 회의, while the copy follows')")
+	waitUntilItAnswers(t, copyRunning, "SELECT count(*) FROM minutes", "3", func() {
 		if _, errorValue := live.KeepUp(context.Background(), company.Destination, company.Keyring); errorValue != nil {
 			t.Fatal(errorValue)
 		}
 	})
 
-	running.Execute(t, "INSERT INTO minutes (body) VALUES ('세 번째 회의, after the copy last caught up')")
+	running.Execute(t, "INSERT INTO minutes (body) VALUES ('네 번째 회의, after the copy last caught up')")
 	stopFollowing()
 	if errorValue := <-followed; !errors.Is(errorValue, context.Canceled) {
 		t.Fatalf("the follower stopped with %v", errorValue)
 	}
 	running.Stop(t)
-	copyRunning.Stop(t)
 
-	if _, errorValue := live.Adopt(context.Background(), company.Destination, company.Keyring, standby.DataPath); errorValue != nil {
+	promotionStarted := time.Now()
+	if _, errorValue := live.KeepUp(context.Background(), company.Destination, company.Keyring); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	standby.RunTheDataService(t, "postgres-recover")
-	promoted := standby.Start(t)
-	if required := promoted.Query(t, "SHOW synchronous_standby_names"); required != walstream.StandbyName {
-		t.Errorf("the adopted copy commits without waiting for %q (it waits for %q), so it could acknowledge a commit before its WAL follower keeps it", walstream.StandbyName, required)
+	taking.RunTheDataService(t, "postgres-promote")
+	t.Logf("the live copy caught up with the last kept WAL and was promoted in %s", time.Since(promotionStarted))
+	copyRunning.Stop(t)
+	if errorValue := live.MoveTo(taking.DataPath); errorValue != nil {
+		t.Fatal(errorValue)
 	}
-	promoted.Execute(t, "SET synchronous_commit TO local", "INSERT INTO minutes (body) VALUES ('네 번째 회의, on the box that took over')")
+
+	promoted := taking.Start(t)
+	if required := promoted.Query(t, "SHOW synchronous_standby_names"); required != walstream.StandbyName {
+		t.Errorf("the promoted copy commits without waiting for %q (it waits for %q), so it could acknowledge a commit before its WAL follower keeps it", walstream.StandbyName, required)
+	}
+	if timeline := promoted.Query(t, "SELECT timeline_id FROM pg_control_checkpoint()"); timeline != "2" {
+		t.Errorf("the promoted copy writes on timeline %s, want 2, the one after the holder's", timeline)
+	}
+	promoted.Execute(t, "SET synchronous_commit TO local", "INSERT INTO minutes (body) VALUES ('다섯 번째 회의, on the box that took over')")
 	answered := promoted.Query(t, "SELECT body FROM minutes ORDER BY id")
-	wanted := "첫 회의, in the base backup\n두 번째 회의, while the copy follows\n세 번째 회의, after the copy last caught up\n네 번째 회의, on the box that took over"
+	wanted := "첫 회의, in the base backup\n두 번째 회의, only in the kept WAL when the copy is built\n세 번째 회의, while the copy follows\n네 번째 회의, after the copy last caught up\n다섯 번째 회의, on the box that took over"
 	if answered != wanted {
-		t.Fatalf("the adopted copy holds %q, want %q", answered, wanted)
+		t.Fatalf("the promoted copy holds %q, want %q", answered, wanted)
 	}
 	if _, errorValue := live.KeepUp(context.Background(), company.Destination, company.Keyring); !errors.Is(errorValue, walstream.ErrNoLiveDatabase) {
 		t.Fatalf("after the take-over the box still keeps a live copy: %v", errorValue)
 	}
 }
 
-func buildOnceTheBackupsEndIsKept(t *testing.T, live walstream.LiveDatabase, company carriedpostgresql.Company, cache offsite.ChunkCache) {
+func TestOnlyAPromotedLiveCopyIsMovedIntoTheCompanysPlace(t *testing.T) {
+	database := carriedpostgresql.Find(t)
+	company := carriedpostgresql.ACompanyStore(t)
+	running := database.Start(t)
+	running.Execute(t, "CREATE TABLE minutes (id serial PRIMARY KEY, body text NOT NULL)")
+	following, stopFollowing := context.WithCancel(context.Background())
+	followed := make(chan error, 1)
+	go func() { followed <- database.Follower(company).Run(following) }()
+	carriedpostgresql.WaitForABaseBackup(t, company.Destination)
+	taking := database.Elsewhere(t)
+	live := walstream.LiveDatabase{DataPath: taking.DataPath + "-live", CarriedMajor: 17}
+	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "base-chunks")}
+	buildOnceWhatItNeedsIsKept(t, live, company, cache)
+	stopFollowing()
+	<-followed
+
+	if errorValue := live.MoveTo(taking.DataPath); errorValue == nil {
+		t.Fatal("a live copy that still stands by was moved into the company's place, where it would start without taking writes")
+	}
+	if _, errorValue := live.KeepUp(context.Background(), company.Destination, company.Keyring); errorValue != nil {
+		t.Fatalf("refusing to move the live copy left it unable to keep up: %v", errorValue)
+	}
+}
+
+func buildOnceWhatItNeedsIsKept(t *testing.T, live walstream.LiveDatabase, company carriedpostgresql.Company, cache offsite.ChunkCache) {
 	t.Helper()
 	var errorValue error
 	for range 100 {

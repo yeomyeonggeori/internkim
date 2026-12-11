@@ -171,7 +171,7 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 	request.BeforeStarting = startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh)
 	request.OnceServing = markThisBoxInstalled
 	request.EarlierFinding, request.FindingKept = attempts.finding(), takeOverRetries().keepTheFinding
-	request.RebuildFromWAL, request.ReplayFiles = rebuildTheDatabaseFromKeptWAL(kept), replayTheFileJournal(kept)
+	request.PromoteTheLiveCopyInto, request.ReplayFiles = promoteTheLiveCopyInto(kept), replayTheFileJournal(kept)
 	result, errorValue := companyhost.Restore(request, thisComputer{}, os.Stdout)
 	if errorValue != nil {
 		return errorValue

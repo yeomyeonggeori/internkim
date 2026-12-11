@@ -27,17 +27,22 @@ const (
 	watchedEvery            = 200 * time.Millisecond
 )
 
-func TestATakeOverFromTheLogCommitsHoldsItsLeaseAndNeverReleasesItsFollower(t *testing.T) {
+func TestATakeOverPromotesTheLiveCopyCommitsHoldsItsLeaseAndNeverReleasesItsFollower(t *testing.T) {
 	database := carriedpostgresql.Find(t)
 	company := carriedpostgresql.ACompanyStore(t)
-	keepTheCompanysLogFrom(t, database, company)
-
 	taking := database.Elsewhere(t)
+	live := walstream.LiveDatabase{DataPath: taking.DataPath + "-live", CarriedMajor: 17}
+	service := theLiveCopyServiceOf(t, taking, live)
+	keepTheCompanysLogFrom(t, database, company, func() { buildTheLiveCopy(t, live, company) })
+
 	layout := taking.Layout
 	layout.RunPath = filepath.Join(filepath.Dir(taking.DataPath), "run", "internkim")
 	place := aBoxTakingOverWith(t, company)
-	rebuilt := theDatabaseRebuiltFromTheLog(t, taking, company)
-	watched := watchTheTakeOver(t, rebuilt, layout)
+	promoted := theLiveCopyPromotedInto(t, taking, live, service, company)
+	if answered := promoted.Query(t, "SELECT body FROM minutes"); answered != "kept by the box that held the company before" {
+		t.Fatalf("the promoted live copy holds %q, and the holder kept a row after the copy last caught up", answered)
+	}
+	watched := watchTheTakeOver(t, promoted, layout)
 
 	if errorValue := runTheRestoresStatements(taking, companyhost.DatabasePreparationStatements("restored-password")+companyhost.MessengerCommunityRehoming("company.example.com")); errorValue != nil {
 		t.Fatalf("the statements the restore runs on the rebuilt database did not return: %v", errorValue)
@@ -64,7 +69,7 @@ func TestATakeOverFromTheLogCommitsHoldsItsLeaseAndNeverReleasesItsFollower(t *t
 	}
 }
 
-func keepTheCompanysLogFrom(t *testing.T, database carriedpostgresql.Database, company carriedpostgresql.Company) {
+func keepTheCompanysLogFrom(t *testing.T, database carriedpostgresql.Database, company carriedpostgresql.Company, onceABaseBackupIsKept func()) {
 	t.Helper()
 	earlier := database.Start(t)
 	earlier.Execute(t, "CREATE TABLE minutes (id serial PRIMARY KEY, body text NOT NULL)")
@@ -77,6 +82,7 @@ func keepTheCompanysLogFrom(t *testing.T, database carriedpostgresql.Database, c
 	followed := make(chan error, 1)
 	go func() { followed <- database.Follower(company).Run(following) }()
 	carriedpostgresql.WaitForABaseBackup(t, company.Destination)
+	onceABaseBackupIsKept()
 	earlier.Execute(t, "INSERT INTO minutes (body) VALUES ('kept by the box that held the company before')")
 	stopFollowing()
 	<-followed
@@ -106,13 +112,55 @@ func aBoxTakingOverWith(t *testing.T, company carriedpostgresql.Company) offsite
 	return offsite.ThisBox{BoxStatePath: company.StateDirectoryPath, ConnectionPath: connectionPath, AccessTokenPath: accessTokenPath}
 }
 
-func theDatabaseRebuiltFromTheLog(t *testing.T, taking carriedpostgresql.Database, company carriedpostgresql.Company) carriedpostgresql.Running {
+func theLiveCopyServiceOf(t *testing.T, taking carriedpostgresql.Database, live walstream.LiveDatabase) liveDatabaseService {
 	t.Helper()
-	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "base-chunks")}
-	if _, errorValue := walstream.RebuildDataDirectory(context.Background(), company.Destination, company.Keyring, cache, taking.DataPath); errorValue != nil {
+	var running *carriedpostgresql.Running
+	return liveDatabaseService{
+		start: func() error {
+			if running == nil {
+				started := taking.StartTheLiveCopy(t, live.DataPath)
+				running = &started
+			}
+			return nil
+		},
+		stop: func() error {
+			if running != nil {
+				running.Stop(t)
+				running = nil
+			}
+			return nil
+		},
+		promote: func() error {
+			output, errorValue := taking.DataService("postgres-promote").CombinedOutput()
+			if errorValue != nil {
+				return fmt.Errorf("%w: %s", errorValue, output)
+			}
+			return nil
+		},
+	}
+}
+
+func buildTheLiveCopy(t *testing.T, live walstream.LiveDatabase, company carriedpostgresql.Company) {
+	t.Helper()
+	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "live-base-chunks")}
+	var errorValue error
+	for range 100 {
+		if _, errorValue = live.Build(context.Background(), company.Destination, company.Keyring, cache); errorValue == nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal(errorValue)
+}
+
+func theLiveCopyPromotedInto(t *testing.T, taking carriedpostgresql.Database, live walstream.LiveDatabase, service liveDatabaseService, company carriedpostgresql.Company) carriedpostgresql.Running {
+	t.Helper()
+	kept := keptOffTheBox{destination: company.Destination, keyring: company.Keyring, holdsTheCompanyKey: true}
+	promotionStarted := time.Now()
+	if errorValue := promoteTheLiveCopy(context.Background(), live, service, kept, taking.DataPath); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	taking.RunTheDataService(t, "postgres-recover")
+	t.Logf("the take-over caught the live copy up, promoted it and moved it into place in %s", time.Since(promotionStarted))
 	return taking.Start(t)
 }
 

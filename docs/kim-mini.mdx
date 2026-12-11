@@ -233,9 +233,10 @@ key and checked in within the last three minutes, a follower once the log holds
 a base backup and the follower holds its whole share up to the newest piece the
 hosted service keeps.
 
-A box that takes the company over moves the live copy into place and replays
-only the WAL kept since it last caught up. A box without a usable live copy rebuilds the
-database from the newest base backup and every piece of WAL kept after it,
+A box that takes the company over writes the WAL kept since its live copy last
+caught up into that copy, promotes it with `pg_ctl promote` and moves it into
+place. A box without a usable live copy first builds one from the newest base
+backup and every piece of WAL kept after it,
 reading the pieces of its own share from its disk and fetching the rest from the
 hosted service sixteen at a time. Either way it replays the file journal from
 its newest full entry and starts the company while keeping its own identity. A company that keeps no base backup yet is taken over

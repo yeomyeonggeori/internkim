@@ -34,47 +34,34 @@ func requireTheOwnDatabaseAlone(t *testing.T, dataPath string) {
 		t.Fatal(errorValue)
 	}
 	if len(setAside) != 0 {
-		t.Fatalf("a failed rebuild left copies set aside: %v", setAside)
+		t.Fatalf("a failed take-over left copies set aside: %v", setAside)
 	}
 	if _, errorValue := os.Stat(dataPath + rebuildingMarkerSuffix); !errors.Is(errorValue, os.ErrNotExist) {
-		t.Fatalf("a failed rebuild left its marker behind: %v", errorValue)
+		t.Fatalf("a failed take-over left its marker behind: %v", errorValue)
 	}
 }
 
-func aRebuildThatSucceeds(dataPath string) error {
+func aPromotionThatSucceeds(dataPath string) error {
 	if errorValue := os.MkdirAll(dataPath, 0o700); errorValue != nil {
 		return errorValue
 	}
-	return os.WriteFile(filepath.Join(dataPath, "PG_VERSION"), []byte("a rebuilt database"), 0o600)
+	return os.WriteFile(filepath.Join(dataPath, "PG_VERSION"), []byte("a promoted live copy"), 0o600)
 }
 
-func aRebuildThatFailsHalfway(dataPath string) error {
-	if errorValue := aRebuildThatSucceeds(dataPath); errorValue != nil {
+func aPromotionThatFailsHalfway(dataPath string) error {
+	if errorValue := aPromotionThatSucceeds(dataPath); errorValue != nil {
 		return errorValue
 	}
-	return errors.New("the base backup could not be read")
+	return errors.New("the live copy could not be promoted")
 }
 
-func aRecoveryThatSucceeds() error { return nil }
-
-func TestAFailedRebuildLeavesTheBoxsOwnDatabaseWhereItWas(t *testing.T) {
+func TestAFailedPromotionLeavesTheBoxsOwnDatabaseWhereItWas(t *testing.T) {
 	dataPath := aBoxWithItsOwnDatabase(t)
 
-	_, errorValue := rebuildKeepingThisBoxDatabase(dataPath, time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC), aRebuildThatFailsHalfway, aRecoveryThatSucceeds, io.Discard)
+	_, errorValue := replaceKeepingThisBoxDatabase(dataPath, time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC), aPromotionThatFailsHalfway, io.Discard)
 
 	if errorValue == nil {
-		t.Fatal("a rebuild that failed was reported as done")
-	}
-	requireTheOwnDatabaseAlone(t, dataPath)
-}
-
-func TestAFailedReplayLeavesTheBoxsOwnDatabaseWhereItWas(t *testing.T) {
-	dataPath := aBoxWithItsOwnDatabase(t)
-
-	_, errorValue := rebuildKeepingThisBoxDatabase(dataPath, time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC), aRebuildThatSucceeds, func() error { return errors.New("the kept WAL could not be replayed") }, io.Discard)
-
-	if errorValue == nil {
-		t.Fatal("a replay that failed was reported as done")
+		t.Fatal("a promotion that failed was reported as done")
 	}
 	requireTheOwnDatabaseAlone(t, dataPath)
 }
@@ -82,20 +69,20 @@ func TestAFailedReplayLeavesTheBoxsOwnDatabaseWhereItWas(t *testing.T) {
 func TestASecondAttemptAfterAFailedOneStillFindsTheBoxsOwnDatabase(t *testing.T) {
 	dataPath := aBoxWithItsOwnDatabase(t)
 	first := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
-	rebuildKeepingThisBoxDatabase(dataPath, first, aRebuildThatFailsHalfway, aRecoveryThatSucceeds, io.Discard)
+	replaceKeepingThisBoxDatabase(dataPath, first, aPromotionThatFailsHalfway, io.Discard)
 
-	rebuildKeepingThisBoxDatabase(dataPath, first.Add(time.Minute), aRebuildThatFailsHalfway, aRecoveryThatSucceeds, io.Discard)
+	replaceKeepingThisBoxDatabase(dataPath, first.Add(time.Minute), aPromotionThatFailsHalfway, io.Discard)
 
 	requireTheOwnDatabaseAlone(t, dataPath)
 }
 
-func TestARebuildCutOffMidwayIsDiscardedAndTheDatabaseSetAsideBeforeItIsKept(t *testing.T) {
+func TestATakeOverCutOffMidwayIsDiscardedAndTheDatabaseSetAsideBeforeItIsKept(t *testing.T) {
 	dataPath := aBoxWithItsOwnDatabase(t)
 	setAsidePath := dataPath + replacedDataMarker + "20261118T090000Z"
 	if errorValue := os.Rename(dataPath, setAsidePath); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if errorValue := aRebuildThatSucceeds(dataPath); errorValue != nil {
+	if errorValue := aPromotionThatSucceeds(dataPath); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	if errorValue := os.WriteFile(dataPath+rebuildingMarkerSuffix, nil, 0o600); errorValue != nil {
@@ -115,6 +102,6 @@ func TestARebuildCutOffMidwayIsDiscardedAndTheDatabaseSetAsideBeforeItIsKept(t *
 		t.Fatalf("the copy set aside is no longer the box's own database: %q %v", held, errorValue)
 	}
 	if _, errorValue := os.Stat(dataPath); !errors.Is(errorValue, os.ErrNotExist) {
-		t.Fatalf("the half-made rebuild is still at %s", dataPath)
+		t.Fatalf("the half-placed live copy is still at %s", dataPath)
 	}
 }

@@ -16,18 +16,18 @@ import (
 )
 
 type RestoreRequest struct {
-	ArchivePath        string
-	Log                KeptLog
-	Replace            bool
-	KeepsThisBox       bool
-	EarlierFinding     SafetyFinding
-	FindingKept        func(SafetyFinding) error
-	RebuildFromWAL     func(dataDirectoryPath string) error
-	ReplayFiles        FileJournalReplay
-	ReleaseTheFollower func() error
-	BeforeStarting     func(companyID string) error
-	OnceServing        func(companyID string) error
-	Now                time.Time
+	ArchivePath            string
+	Log                    KeptLog
+	Replace                bool
+	KeepsThisBox           bool
+	EarlierFinding         SafetyFinding
+	FindingKept            func(SafetyFinding) error
+	PromoteTheLiveCopyInto func(dataDirectoryPath string) error
+	ReplayFiles            FileJournalReplay
+	ReleaseTheFollower     func() error
+	BeforeStarting         func(companyID string) error
+	OnceServing            func(companyID string) error
+	Now                    time.Time
 }
 
 type KeptLog struct {
@@ -118,8 +118,8 @@ func checkTheSource(platform companyHostPlatform, request RestoreRequest, machin
 
 func checkTheLog(platform companyHostPlatform, request RestoreRequest, machine Machine) (restoreSource, error) {
 	kept := request.Log
-	if kept.CompanyID == "" || request.RebuildFromWAL == nil || request.ReplayFiles == nil {
-		return restoreSource{}, errors.New("a restore names the archive it restores, or restores a company from its log by rebuilding the database from its WAL and replaying its file journal")
+	if kept.CompanyID == "" || request.PromoteTheLiveCopyInto == nil || request.ReplayFiles == nil {
+		return restoreSource{}, errors.New("a restore names the archive it restores, or restores a company from its log by promoting the live copy of its database and replaying its file journal")
 	}
 	if errorValue := refuseANewerPackage(kept.PackageVersion, PackageVersion); errorValue != nil {
 		return restoreSource{}, errorValue
@@ -421,12 +421,12 @@ func restoreTheDatabases(platform companyHostPlatform, source restoreSource, mac
 		return errorValue
 	}
 	settings := companyHostSettings{DirectoryPath: directoryPath, Connection: connection, DatabasePassword: password}
-	if request.RebuildFromWAL != nil {
-		isRebuilt, errorValue := rebuildTheDatabaseFromKeptWAL(platform, machine, request.RebuildFromWAL, request.Now, progress)
+	if request.PromoteTheLiveCopyInto != nil {
+		isPromoted, errorValue := putThePromotedLiveCopyInPlace(platform, machine, request.PromoteTheLiveCopyInto, request.Now, progress)
 		if errorValue != nil {
 			return errorValue
 		}
-		if isRebuilt {
+		if isPromoted {
 			if errorValue := prepareDatabases(platform, machine, settings, progress); errorValue != nil {
 				return errorValue
 			}
