@@ -95,6 +95,11 @@ wildcards.
 - `GATEWAY_URL` and `GATEWAY_ADMIN_TOKEN` let an API call reach the company's
   computer through the connection gateway. Without them an invocation answers `503`,
   while the catalog and the tokens still work.
+- `OPENROUTER_API_KEY` and `MODEL_CREDIT_DOLLARS` let the company's computer and a
+  member's token call models at `/v1/chat/completions`, `/v1/messages` and
+  `/v1/responses`, charged in credits. Without them a model call answers `402`.
+  The `model-gateway` edge function holds neither; its one secret is
+  `INTERNKIM_APP_URL`, where it carries the calls of earlier hosts.
 - A company whose people use the Buzz desktop or phone app gives the gateway its
   messenger address, `<slug>.<zone>`, as a Workers route. That hostname belongs to
   the messenger and is not attached to Pages, because the relay answers paths under
