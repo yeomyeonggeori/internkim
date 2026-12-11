@@ -710,7 +710,7 @@ inboundTurns.startDraining();
 if (await untilChatdTakesMessages(chatdBaseURL, (line) => console.log(line))) {
 	console.log(`chatd takes messages at ${chatdBaseURL}, so this computer answers for its company`);
 } else {
-	console.error(`chatd at ${chatdBaseURL} still takes no messages, so this computer answers for its company without the messenger; a message to the agent may wait for chatd's catch-up`);
+	console.error(`chatd at ${chatdBaseURL} still takes no messages, so this computer answers for its company without the messenger; a message to the agent waits until chatd takes messages, and on a box with no record of what chatd handed over, one sent more than two minutes before then is never handed to the agent`);
 }
 gateway = openGatewayConnection();
 

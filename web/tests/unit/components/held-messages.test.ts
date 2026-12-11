@@ -379,6 +379,25 @@ describe('a held message with an attachment', () => {
 		expect(deliveredAttachments).toEqual([[keptCopy]]);
 	});
 
+	test('sent by a second tab, uses what the first tab recorded the box took', async () => {
+		const device = sharedDevice();
+		const firstTabApp = companyAppComings();
+		const firstTab = await heldMessagesOver({ ...device, wait: firstTabApp.wait }, [refused]);
+		firstTab.held.hold({ ...draftSaying('hello'), attachments: [staged] });
+		const secondTab = await heldMessagesOver(device);
+		secondTab.held.restore('scope-a');
+		await settled();
+
+		firstTabApp.comeBack();
+		await settled();
+		device.comeBack();
+		await settled();
+
+		expect(firstTab.taken).toEqual(['upload/notes.txt']);
+		expect(secondTab.taken).toEqual([]);
+		expect(secondTab.deliveredAttachments).toEqual([[keptCopy]]);
+	});
+
 	test('already taken by the box is sent as it was taken', async () => {
 		const device = sharedDevice();
 		const { held, taken, deliveredAttachments } = await heldMessagesOver(device);

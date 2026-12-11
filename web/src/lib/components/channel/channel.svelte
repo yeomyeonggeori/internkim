@@ -303,6 +303,7 @@
 				: sendServerSignedMessage(entry.draft.text, entry.draft.attachments, entry.channelID, entry.threadRootID),
 		hold: heldMessages.hold,
 		keepFailed: heldMessages.keepFailed,
+		replaceFailed: heldMessages.replaceFailed,
 		forgetFailed: heldMessages.forgetFailed,
 		afterDelivered: async (entry) => {
 			if (entry.channelID !== channelId) {

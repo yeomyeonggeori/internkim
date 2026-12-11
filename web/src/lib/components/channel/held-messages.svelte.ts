@@ -156,7 +156,8 @@ export function createHeldMessages(options: {
 			return false;
 		}
 		setSending(message.id, true);
-		let current = entryOf(message.id)?.message ?? message;
+		const stored = options.storage.read(message.scopeKey).find((candidate) => candidate.id === message.id);
+		let current = stored ? withoutStatus(stored) : message;
 		try {
 			const kept = await keptAttachmentsOf(current.attachments, options.keep, (attachments) => {
 				current = { ...current, attachments };
@@ -253,6 +254,13 @@ export function createHeldMessages(options: {
 			options.storage.markFailed(scopeKey, message.id);
 			failures = [...failures, message];
 			return message;
+		},
+		replaceFailed(messageID: string, draft: HeldDraft): void {
+			const earlier = failures.find((failure) => failure.id === messageID);
+			if (!earlier) return;
+			const message: HeldMessage = { ...draft, id: messageID, scopeKey: earlier.scopeKey };
+			options.storage.replace(message);
+			failures = failures.map((failure) => (failure.id === messageID ? message : failure));
 		},
 		forgetFailed(messageID: string): void {
 			const forgotten = failures.find((message) => message.id === messageID);
