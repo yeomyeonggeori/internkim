@@ -243,51 +243,58 @@ company empty. A take-over that fails is tried again by the box itself, one minu
 failure and then twice as long after each failure, up to half an hour, until
 it succeeds or another box takes the company.
 
-The record decides when a standby takes over, and which one. The service
-box holds a lease on the company, and the lease is its log. Every two seconds
-it asks its WAL follower to keep all the WAL the database has sent it, and only
-once the hosted service has kept that does it rewrite one heartbeat object
-there, which the hosted service accepts only from the box that serves. An idle
-database has sent nothing new, so the follower answers at once. A box whose
-database runs while its WAL goes unkept writes no heartbeat, whatever else the
-hosted service still accepts from it. A box restoring the company has no
-database running yet, so it has nothing to keep and writes the heartbeat
-alone. A standby that holds the company key asks the record every two seconds whether it may take the
-company, and the record answers yes, in one transaction, once the service box's
-heartbeat has gone unwritten for ten seconds, to a ready standby, which takes it
-from the share of the log it holds. A standby still seeding is answered yes after a minute, and
-takes the company from the store, so a company never waits on seeding and a
-ready standby that is alive always goes first. The record answers no while the
-company keeps no backup to take over from, so two standby boxes never both serve
-and nobody starts the company empty. A company with no box serving it, as after
-an administrator removed one, is taken the same way by the first standby to ask.
+The record decides when a standby takes over, and which one. The service box
+holds a lease on the company, and the lease is its log. Every two seconds it
+asks its WAL follower whether the hosted service keeps up with the database,
+and only then rewrites one heartbeat object there, which the hosted service
+accepts only from the box that serves. The follower says yes while it streams,
+the last piece it sent was kept, and the piece on its way left less than eight
+seconds ago. The database waits for the follower before a commit counts, so
+nothing it acknowledged is missing from the store, and a box whose follower
+stops or falls behind writes no heartbeat, whatever else the hosted service
+still accepts from it. A box restoring the company writes the heartbeat alone:
+until its database runs it has nothing to keep, and the database it rebuilds
+waits for the follower from its first start. A standby that holds the company
+key asks the record every two seconds whether it may take the company, and the
+record answers yes, in one transaction, once the service box's heartbeat has
+gone unwritten for ten seconds, to a ready standby, which takes it from the
+share of the log it holds. A standby still seeding is answered yes after a
+minute, and takes the company from the store, so a company never waits on
+seeding and a ready standby that is alive always goes first. The record
+answers no while the company keeps no backup to take over from, so two standby
+boxes never both serve and nobody starts the company empty. A company with no
+box serving it, as after an administrator removed one, is taken the same way
+by the first standby to ask.
 
 The record hands the company on only once the service box has provably
-stopped: the service box acknowledged a bound on its lease, a bound service box
-stops its own services five seconds after the last write the hosted service
-accepted was sent, by its own clock, and the hosted service has accepted no
-heartbeat from it for ten seconds. So a box cut off from the internet stops
-before the box that takes its place starts, and starts again once a write is
-accepted while it still serves. It keeps its database and WAL follower running
-while it is stopped, so a heartbeat can show again that its log is kept. Three
-rules keep that proof available whenever a box dies. The lease is bound from the moment the company has a standby box,
-ready or not: the service box learns of the bound at its next check-in, within
-a minute, and acknowledges it five seconds later, long before a standby could
-take over. A bound is never lifted until another box serves, even if every
-standby is removed, so an acknowledgement never goes stale. And a box holds the
-lease from the moment it takes the company, writing its heartbeat and
-acknowledging its bound while it is still restoring; a box made the service
-box any other way, as a claim that replaces every box, starts an epoch of its
-own, so it never inherits another box's acknowledgement. The service box
-checks its own clock every second whatever its writes are doing, so a write
-the store never answers stops it as surely as one the store refuses. A box
-that has just started or taken the company counts from the last heartbeat the
-record shows, reckoned back from when it asked, so it does not stop before its
-first write lands, and its deadline is never later than the record's. A company on one box has
-nowhere to move, so its service box never stops itself.
-A break shorter than five seconds goes unnoticed. A longer one stops the
-service box, and the company moves to a ready standby with the take-over's
-outage, or comes back when the break ends if no standby is ready yet.
+stopped: the service box acknowledged a bound on its lease, a bound service
+box stops its own services five seconds after the last write the hosted
+service accepted was sent, by its own clock, and the hosted service has
+accepted no heartbeat from it for ten seconds. So a box cut off from the
+internet stops before the box that takes its place starts, and starts again
+once a write is accepted while it still serves. It keeps its database and WAL
+follower running while it is stopped, so a heartbeat can show again that its
+log is kept, and one that stopped before its take-over finished restores the
+company again instead of starting it. Three rules keep that proof available
+whenever a box dies. The lease is bound from the moment the company has a
+standby box, ready or not: the service box learns of the bound at its next
+check-in, within a minute, and acknowledges it five seconds later, long before
+a standby could take over. A bound is never lifted until another box serves,
+even if every standby is removed, so an acknowledgement never goes stale. And
+a box holds the lease from the moment it takes the company, writing its
+heartbeat and acknowledging its bound while it is still restoring; a box made
+the service box any other way, as a claim that replaces every box, starts an
+epoch of its own, so it never inherits another box's acknowledgement. The
+service box checks its own clock every second whatever its writes are doing,
+so a write the store never answers stops it as surely as one the store
+refuses. A box that has just started or taken the company counts from the last
+heartbeat the record shows, reckoned back from when it asked, so it does not
+stop before its first write lands, and its deadline is never later than the
+record's. A company on one box has nowhere to move, so its service box never
+stops itself. A break shorter than five seconds goes unnoticed. A longer one
+stops the service box, and the company moves to a ready standby with the
+take-over's outage, or comes back when the break ends if no standby is ready
+yet.
 
 Standby boxes also share the work. The service box runs a browser call itself
 while one of its four browsers is free. When all four are busy it puts the call

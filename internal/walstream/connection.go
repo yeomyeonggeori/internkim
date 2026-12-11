@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/yeomyeonggeori/internkim/internal/linesocket"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
@@ -28,5 +29,5 @@ func databaseCouldCommit(ctx context.Context, layout blueclaw.CompanyHostLayout)
 	}
 	var databaseError *pgconn.PgError
 	isStartingUp := errors.As(errorValue, &databaseError) && databaseError.Code == cannotConnectNowCode
-	return !nobodyListens(errorValue) && !isStartingUp
+	return !linesocket.NobodyListens(errorValue) && !isStartingUp
 }

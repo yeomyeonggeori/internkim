@@ -2,7 +2,6 @@ package box
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -11,6 +10,7 @@ import (
 const (
 	HeartbeatEvery               = 2 * time.Second
 	StopAfterTheLastAcceptedSend = 5 * time.Second
+	SlowestKeepThatCounts        = 8 * time.Second
 	acknowledgementCheckIn       = 5 * time.Second
 	heartbeatTick                = time.Second
 )
@@ -23,9 +23,10 @@ type Lease struct {
 }
 
 type Heartbeat struct {
-	KeepTheLog func(ctx context.Context) error
-	Write      func(ctx context.Context, session Session) error
-	Now        func() time.Time
+	LogKeepsUp  func(ctx context.Context) error
+	IsRestoring func() bool
+	Write       func(ctx context.Context, session Session) error
+	Now         func() time.Time
 
 	mutex              sync.Mutex
 	session            Session
@@ -153,12 +154,18 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	heartbeat.mutex.Lock()
 	session := heartbeat.session
 	heartbeat.mutex.Unlock()
+	if errorValue := heartbeat.checkTheLog(ctx); errorValue != nil {
+		if ctx.Err() == nil {
+			log.Printf("this box wrote no heartbeat: the company's log does not keep up: %v", errorValue)
+		}
+		return
+	}
 	sentAt := heartbeat.now()
 	writing, stopWriting := context.WithTimeout(ctx, HeartbeatEvery)
 	defer stopWriting()
-	if errorValue := heartbeat.writeOnceTheLogIsKept(writing, session); errorValue != nil {
+	if errorValue := heartbeat.Write(writing, session); errorValue != nil {
 		if ctx.Err() == nil {
-			log.Printf("this box wrote no heartbeat: %v", errorValue)
+			log.Printf("this box wrote no heartbeat: the store did not accept it: %v", errorValue)
 		}
 		return
 	}
@@ -169,14 +176,14 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	}
 }
 
-func (heartbeat *Heartbeat) writeOnceTheLogIsKept(ctx context.Context, session Session) error {
-	if errorValue := heartbeat.KeepTheLog(ctx); errorValue != nil {
-		return fmt.Errorf("the store has not kept everything the company's database wrote: %w", errorValue)
+func (heartbeat *Heartbeat) checkTheLog(ctx context.Context) error {
+	checking, stopChecking := context.WithTimeout(ctx, HeartbeatEvery)
+	defer stopChecking()
+	errorValue := heartbeat.LogKeepsUp(checking)
+	if errorValue == nil || heartbeat.IsRestoring() {
+		return nil
 	}
-	if errorValue := heartbeat.Write(ctx, session); errorValue != nil {
-		return fmt.Errorf("the store did not accept it: %w", errorValue)
-	}
-	return nil
+	return errorValue
 }
 
 func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {

@@ -49,7 +49,10 @@ func TestALiveCopyFollowsTheKeptWALAndIsTakenOverWithoutARebuild(t *testing.T) {
 	}
 	standby.runTheDataService(t, "postgres-recover")
 	promoted := standby.start(t)
-	promoted.execute(t, "INSERT INTO minutes (body) VALUES ('네 번째 회의, on the box that took over')")
+	if required := promoted.query(t, "SHOW synchronous_standby_names"); required != StandbyName {
+		t.Errorf("the adopted copy commits without waiting for %q (it waits for %q), so it could acknowledge a commit before its WAL follower keeps it", StandbyName, required)
+	}
+	promoted.execute(t, "SET synchronous_commit TO local", "INSERT INTO minutes (body) VALUES ('네 번째 회의, on the box that took over')")
 	answered := promoted.query(t, "SELECT body FROM minutes ORDER BY id")
 	wanted := "첫 회의, in the base backup\n두 번째 회의, while the copy follows\n세 번째 회의, after the copy last caught up\n네 번째 회의, on the box that took over"
 	if answered != wanted {

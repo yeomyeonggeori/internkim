@@ -31,7 +31,7 @@ func (daemon Daemon) standDownForTheLease() error {
 }
 
 func (daemon Daemon) standUpForTheLease() error {
-	if daemon.StandUp == nil {
+	if daemon.StandUp == nil || daemon.installedCompany() == "" {
 		return nil
 	}
 	return daemon.StandUp()

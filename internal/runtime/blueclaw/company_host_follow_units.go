@@ -30,6 +30,6 @@ func (layout CompanyHostLayout) FileJournalSocketPath() string {
 	return path.Dir(layout.RunPath) + "/" + CompanyHostFileFollowServiceName + "/barrier.sock"
 }
 
-func (layout CompanyHostLayout) WALBarrierSocketPath() string {
-	return path.Dir(layout.RunPath) + "/" + CompanyHostWALFollowServiceName + "/barrier.sock"
+func (layout CompanyHostLayout) WALProgressSocketPath() string {
+	return path.Dir(layout.RunPath) + "/" + CompanyHostWALFollowServiceName + "/progress.sock"
 }

@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
+	"github.com/yeomyeonggeori/internkim/internal/box"
 	"github.com/yeomyeonggeori/internkim/internal/companyhost"
 	"github.com/yeomyeonggeori/internkim/internal/offsite"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -16,9 +19,11 @@ import (
 )
 
 const (
-	releaseVerb                   = "release"
-	walBarrierSocketMode          = 0o600
-	walBarrierSocketDirectoryMode = 0o700
+	releaseVerb                    = "release"
+	walProgressSocketMode          = 0o600
+	walProgressSocketDirectoryMode = 0o700
+	followAgainAfter               = time.Second
+	longestWaitToFollowAgain       = 30 * time.Second
 )
 
 func runWalFollow(arguments []string) error {
@@ -35,7 +40,7 @@ func runWalFollow(arguments []string) error {
 	if len(arguments) != 0 {
 		return fmt.Errorf("wal-follow takes no arguments, or %q to let the database commit without waiting for the hosted store", releaseVerb)
 	}
-	if errorValue := makeTheSocketDirectory(layout.WALBarrierSocketPath(), walBarrierSocketDirectoryMode); errorValue != nil {
+	if errorValue := makeTheSocketDirectory(layout.WALProgressSocketPath(), walProgressSocketDirectoryMode); errorValue != nil {
 		return errorValue
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
@@ -59,21 +64,57 @@ func keepTheWAL(ctx, watched context.Context, kept keptOffTheBox, layout bluecla
 func followTheWAL(ctx context.Context, kept keptOffTheBox, layout blueclaw.CompanyHostLayout) error {
 	following, stop := context.WithCancel(ctx)
 	defer stop()
-	barrier := walstream.NewBarrier()
-	ended := make(chan error, 2)
+	progress := &box.LogProgress{}
+	serving := make(chan error, 1)
 	go func() {
-		ended <- barrier.Serve(following, layout.WALBarrierSocketPath(), walBarrierSocketMode)
+		serving <- walstream.ServeTheLogProgress(following, layout.WALProgressSocketPath(), walProgressSocketMode, progress)
 	}()
+	followedAgain := make(chan error, 1)
 	go func() {
-		ended <- walFollower(kept, layout, barrier).Run(following)
+		followedAgain <- followAgainUntilStopped(following, func(attempt context.Context) error {
+			return walFollower(kept, layout, progress).Run(attempt)
+		})
 	}()
-	first := <-ended
-	stop()
-	<-ended
-	return first
+	select {
+	case errorValue := <-serving:
+		stop()
+		<-followedAgain
+		return errorValue
+	case errorValue := <-followedAgain:
+		stop()
+		<-serving
+		return errorValue
+	}
 }
 
-func walFollower(kept keptOffTheBox, layout blueclaw.CompanyHostLayout, barrier *walstream.Barrier) walstream.Follower {
+func followAgainUntilStopped(ctx context.Context, follow func(attempt context.Context) error) error {
+	wait := followAgainAfter
+	for {
+		began := time.Now()
+		errorValue := followOnce(ctx, follow)
+		if ctx.Err() != nil {
+			return errorValue
+		}
+		if time.Since(began) > longestWaitToFollowAgain {
+			wait = followAgainAfter
+		}
+		log.Printf("following the company database's WAL stopped: %v; following it again in %s", errorValue, wait)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+		wait = min(2*wait, longestWaitToFollowAgain)
+	}
+}
+
+func followOnce(ctx context.Context, follow func(attempt context.Context) error) error {
+	attempt, endTheAttempt := context.WithCancel(ctx)
+	defer endTheAttempt()
+	return follow(attempt)
+}
+
+func walFollower(kept keptOffTheBox, layout blueclaw.CompanyHostLayout, progress *box.LogProgress) walstream.Follower {
 	pieces := walstream.NewPiecesSinceBaseBackup()
 	return walstream.Follower{
 		ReplicationConnection: walstream.ReplicationConnection(layout),
@@ -87,7 +128,7 @@ func walFollower(kept keptOffTheBox, layout blueclaw.CompanyHostLayout, barrier 
 			go walstream.KeepBaseBackups(ctx, walstream.ReplicationConnection(layout), kept.destination, kept.keyring, companyhost.PackageVersion, pieces)
 			return nil
 		},
-		Barrier: barrier,
+		Progress: progress,
 	}
 }
 

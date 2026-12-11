@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pglogrepl"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
+
+	"github.com/yeomyeonggeori/internkim/internal/box"
 )
 
 const (
@@ -31,7 +33,7 @@ type Follower struct {
 	ReplicationConnection string
 	KeptFor               func(systemID string) Keeper
 	OnStreaming           func(ctx context.Context) error
-	Barrier               *Barrier
+	Progress              *box.LogProgress
 }
 
 func (follower Follower) Run(ctx context.Context) error {
@@ -61,10 +63,10 @@ func (follower Follower) Run(ctx context.Context) error {
 			return errorValue
 		}
 	}
-	stream := walStream{connection: connection, kept: kept, pending: Piece{Timeline: system.Timeline, Start: start}, barrier: follower.Barrier}
-	follower.Barrier.follow(start)
+	stream := walStream{connection: connection, kept: kept, pending: Piece{Timeline: system.Timeline, Start: start}, progress: follower.Progress}
+	follower.Progress.Follows()
 	errorValue = stream.follow(ctx)
-	follower.Barrier.end(errorValue)
+	follower.Progress.StopsFollowing(errorValue)
 	return errorValue
 }
 
@@ -131,7 +133,7 @@ type walStream struct {
 	connection *pgconn.PgConn
 	kept       Keeper
 	pending    Piece
-	barrier    *Barrier
+	progress   *box.LogProgress
 	lastReport time.Time
 }
 
@@ -211,17 +213,18 @@ func (stream *walStream) takeCopyData(ctx context.Context, data []byte) error {
 			return fmt.Errorf("the company database sent WAL from %s while this box had it to %s; a gap would make the kept WAL unusable", record.WALStart, stream.pending.End())
 		}
 		stream.pending.Bytes = append(stream.pending.Bytes, record.WALData...)
-		stream.barrier.receive(stream.pending.End())
 	}
 	return nil
 }
 
 func (stream *walStream) keep(ctx context.Context) error {
+	stream.progress.StartsKeeping()
 	if errorValue := stream.kept.Keep(ctx, stream.pending); errorValue != nil {
+		stream.progress.FailedToKeep(errorValue)
 		return errorValue
 	}
+	stream.progress.HasKept()
 	stream.pending = Piece{Timeline: stream.pending.Timeline, Start: stream.pending.End()}
-	stream.barrier.keep(stream.pending.Start)
 	return stream.report(ctx)
 }
 
