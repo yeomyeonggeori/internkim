@@ -33,6 +33,7 @@ export const {
 	markMailMessageRead,
 	moveSelectedMailMessage,
 	prefetchMailboxPage,
+	prefetchMessageDetail,
 	refreshShownMessages,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,

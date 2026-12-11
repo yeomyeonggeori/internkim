@@ -37,7 +37,7 @@ func TestADirectoryThatDoesNotSayWhetherAMemberWorksHereIsRefused(t *testing.T) 
 				t.Fatalf("members = %+v, error = %v; an answer nobody gave is not a no, and the refusal names the member", members, errorValue)
 			}
 
-			one, _ := memberDoorForTest(t, `{"member":`+member+`}`)
+			one, _ := memberDoorForTest(t, `{"members":[`+member+`]}`)
 			if found, isKnown, errorValue := one.MemberByEmail(context.Background(), "one@example.com"); errorValue == nil {
 				t.Fatalf("member = %+v, known = %v; one address is read by the same rule", found, isKnown)
 			}
@@ -46,7 +46,7 @@ func TestADirectoryThatDoesNotSayWhetherAMemberWorksHereIsRefused(t *testing.T) 
 }
 
 func TestAnAddressTheDirectoryDoesNotHoldIsStillNobody(t *testing.T) {
-	client, _ := memberDoorForTest(t, `{"member":null}`)
+	client, _ := memberDoorForTest(t, `{"members":[{"memberID":"m1","email":"one@example.com","status":"active","isWorking":true,"canReadTheCompany":true}]}`)
 
 	_, isKnown, errorValue := client.MemberByEmail(context.Background(), "nobody@example.com")
 	if errorValue != nil || isKnown {

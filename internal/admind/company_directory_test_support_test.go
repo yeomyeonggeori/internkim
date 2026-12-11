@@ -56,7 +56,7 @@ func (directory *companyDirectoryForTest) respond(t *testing.T, request *http.Re
 	t.Helper()
 	switch request.Method {
 	case http.MethodGet:
-		return directory.answerWhoWorksHere(t, request)
+		return directory.answerWhoWorksHere(t)
 	case http.MethodPost:
 		return directory.keepWrite(t, request)
 	case http.MethodDelete:
@@ -66,17 +66,9 @@ func (directory *companyDirectoryForTest) respond(t *testing.T, request *http.Re
 	}
 }
 
-func (directory *companyDirectoryForTest) answerWhoWorksHere(t *testing.T, request *http.Request) (*http.Response, error) {
+func (directory *companyDirectoryForTest) answerWhoWorksHere(t *testing.T) (*http.Response, error) {
 	t.Helper()
-	email := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("email")))
-	if email == "" {
-		return jsonResponse(http.StatusOK, directoryJSONForTest(t, map[string]any{"members": directory.members}), nil), nil
-	}
-	index := directory.indexOf(email)
-	if index < 0 {
-		return jsonResponse(http.StatusOK, `{"member":null}`, nil), nil
-	}
-	return jsonResponse(http.StatusOK, directoryJSONForTest(t, map[string]any{"member": directory.members[index]}), nil), nil
+	return jsonResponse(http.StatusOK, directoryJSONForTest(t, map[string]any{"members": directory.members}), nil), nil
 }
 
 func (directory *companyDirectoryForTest) keepWrite(t *testing.T, request *http.Request) (*http.Response, error) {

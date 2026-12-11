@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/centralplane"
 )
 
 func serviceWhoseDirectoryDroppedSomebody(t *testing.T) *Service {
@@ -153,5 +155,38 @@ func TestAMessengerStepThatCannotFinishMakesTheDirectoryUnapplied(t *testing.T) 
 	}
 	if emails := deliveredRosterEmails(t, service); !slices.Equal(emails, []string{"member@example.com"}) {
 		t.Fatalf("a messenger that cannot be reached must not hold the roster back, got %v", emails)
+	}
+}
+
+func TestTheCompanySayingItsDirectoryChangedDropsTheDirectoryThisDeviceHeld(t *testing.T) {
+	service := NewService(Configuration{StateDirectory: t.TempDir()})
+	seatPeopleInACompanyDirectoryForTest(t, service)
+	directory := companyDirectoryHolding(memberForTest("member@example.com", "이샘플", "member"))
+	directoryReads := 0
+	service.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if isCompanyDirectoryRequest(request) && request.Method == http.MethodGet {
+			directoryReads++
+			return directory.respond(t, request)
+		}
+		return jsonResponse(http.StatusNotFound, `{}`, nil), nil
+	})}
+	for range 2 {
+		if _, errorValue := service.companyMembers(t.Context()); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+	}
+	if directoryReads != 1 {
+		t.Fatalf("two questions read the directory %d times", directoryReads)
+	}
+
+	directory.members = append(directory.members, memberForTest("invited@example.com", "박예시", "member"))
+	service.handleDirectoryChanged(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/admin/api/directory/changed", nil))
+
+	members, errorValue := service.companyMembers(t.Context())
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if directoryReads != 2 || !slices.ContainsFunc(members, func(member centralplane.Member) bool { return member.Email == "invited@example.com" }) {
+		t.Fatalf("after the change: %d reads, members %+v; the person just invited is known at once", directoryReads, members)
 	}
 }

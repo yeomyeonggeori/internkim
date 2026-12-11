@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Member is one entry of the company's account directory, which is the only place a
@@ -60,6 +62,31 @@ func (client *Client) Members(ctx context.Context) ([]Member, error) {
 	if client == nil || !client.settings.Configured() {
 		return nil, fmt.Errorf("central plane is not configured")
 	}
+	if members, isHeld := client.directory.current(time.Now()); isHeld {
+		return members, nil
+	}
+	client.directory.fetching.Lock()
+	defer client.directory.fetching.Unlock()
+	if members, isHeld := client.directory.current(time.Now()); isHeld {
+		return members, nil
+	}
+	generation := client.directory.currentGeneration()
+	members, errorValue := client.fetchMembers(ctx)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	client.directory.keep(members, generation, time.Now().Add(memberDirectoryLifetime))
+	return slices.Clone(members), nil
+}
+
+func (client *Client) ForgetMembers() {
+	if client == nil {
+		return
+	}
+	client.directory.forget()
+}
+
+func (client *Client) fetchMembers(ctx context.Context) ([]Member, error) {
 	requestURL := strings.TrimSuffix(client.settings.AppURL, "/") + "/api/agent/member"
 	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if errorValue != nil {
@@ -93,35 +120,16 @@ func (client *Client) MemberByEmail(ctx context.Context, email string) (Member, 
 	if normalizedEmail == "" {
 		return Member{}, false, nil
 	}
-	if client == nil || !client.settings.Configured() {
-		return Member{}, false, fmt.Errorf("central plane is not configured")
-	}
-	requestURL := strings.TrimSuffix(client.settings.AppURL, "/") + "/api/agent/member?email=" + url.QueryEscape(normalizedEmail)
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+	members, errorValue := client.Members(ctx)
 	if errorValue != nil {
 		return Member{}, false, errorValue
 	}
-	request.Header.Set("Authorization", "Bearer "+client.settings.HostCredential())
-
-	response, errorValue := client.httpClient.Do(request)
-	if errorValue != nil {
-		return Member{}, false, errorValue
+	for _, member := range members {
+		if strings.EqualFold(strings.TrimSpace(member.Email), normalizedEmail) {
+			return member, true, nil
+		}
 	}
-	defer response.Body.Close()
-	if response.StatusCode >= 300 {
-		return Member{}, false, fmt.Errorf("central plane refused the member lookup: %s", response.Status)
-	}
-
-	var answer struct {
-		Member *Member `json:"member"`
-	}
-	if errorValue := json.NewDecoder(response.Body).Decode(&answer); errorValue != nil {
-		return Member{}, false, errorValue
-	}
-	if answer.Member == nil {
-		return Member{}, false, nil
-	}
-	return *answer.Member, true, nil
+	return Member{}, false, nil
 }
 
 // A directory write belongs to an administrator, and a sync no person asked
@@ -167,6 +175,7 @@ func (client *Client) KeepMessengerCredential(ctx context.Context, memberID stri
 	if response.StatusCode >= 300 {
 		return fmt.Errorf("the central plane refused the %s credential for %s: %s", kind, memberID, response.Status)
 	}
+	client.ForgetMembers()
 	return nil
 }
 
@@ -212,6 +221,7 @@ func (client *Client) SaveMember(ctx context.Context, write MemberWrite) error {
 	if response.StatusCode >= 300 {
 		return fmt.Errorf("the central plane refused to save %s: %s", write.Email, response.Status)
 	}
+	client.ForgetMembers()
 
 	var answer struct {
 		Member *struct {
@@ -252,5 +262,6 @@ func (client *Client) WithdrawMember(ctx context.Context, email string) error {
 	if response.StatusCode >= 300 {
 		return fmt.Errorf("the central plane refused to withdraw %s: %s", normalizedEmail, response.Status)
 	}
+	client.ForgetMembers()
 	return nil
 }

@@ -18,6 +18,14 @@ type centralPlaneStub struct {
 	removedRows    []map[string]any
 }
 
+func (stub *centralPlaneStub) directory() []map[string]any {
+	members := []map[string]any{}
+	for email, memberID := range stub.membersByEmail {
+		members = append(members, map[string]any{"memberID": memberID, "email": email, "isWorking": true, "canReadTheCompany": true})
+	}
+	return members
+}
+
 // A delete answers with the rows it removed, so a stub that removes nothing has
 // to say so rather than answering empty by accident.
 func newCentralPlaneStub(t *testing.T) *centralPlaneStub {
@@ -37,12 +45,7 @@ func newCentralPlaneStub(t *testing.T) *centralPlaneStub {
 				"expiresAt":   4102444800,
 			})
 		case request.URL.Path == "/api/agent/member":
-			memberID, known := stub.membersByEmail[request.URL.Query().Get("email")]
-			if !known {
-				writeJSON(writer, map[string]any{"member": nil})
-				return
-			}
-			writeJSON(writer, map[string]any{"member": map[string]string{"memberID": memberID}})
+			writeJSON(writer, map[string]any{"members": stub.directory()})
 		case request.URL.Path == "/rest/v1/rpc/task_save":
 			_ = json.NewDecoder(request.Body).Decode(&stub.savedArguments)
 			stub.savedAs = request.Header.Get("Authorization")

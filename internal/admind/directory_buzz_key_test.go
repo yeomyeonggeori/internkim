@@ -30,11 +30,7 @@ func buzzKeyTestService(t *testing.T, memberEmail string) *Service {
 		if !isCompanyDirectoryRequest(request) {
 			return jsonResponse(http.StatusNotFound, `{}`, nil), nil
 		}
-		email := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("email")))
-		if email != memberEmail {
-			return jsonResponse(http.StatusOK, `{"members":[]}`, nil), nil
-		}
-		return jsonResponse(http.StatusOK, `{"member":`+memberJSONForTest(email)+`}`, nil), nil
+		return jsonResponse(http.StatusOK, `{"members":[`+memberJSONForTest(memberEmail)+`]}`, nil), nil
 	})}
 	seatPeopleInACompanyDirectoryForTest(t, service)
 	return service

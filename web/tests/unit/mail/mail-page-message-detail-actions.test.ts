@@ -9,6 +9,7 @@ import {
 	inboxMessage,
 	loadMessageDetail,
 	mailMessageDetailResponses,
+	prefetchMessageDetail,
 	resetMailPageMessageActionTestState,
 	selectMailPageMessage
 } from './mail-page-message-actions-test-helpers';
@@ -54,6 +55,38 @@ describe('mail page message detail actions', () => {
 
 		expect(controller.selectedMessage).toEqual({ ...archiveMessage, body: 'Archive detail' });
 		expect(controller.isLoadingMessage).toBe(false);
+	});
+
+	test('reads a selected message once when the list prefetches it while its body is still loading', async () => {
+		const controller = createController({ messages: [inboxMessage] });
+		const detailResponse = createDeferred<Partial<MailMessage>>();
+		mailMessageDetailResponses.push(detailResponse.promise);
+
+		const loading = loadMessageDetail(controller, mailText.ko, inboxMessage);
+		controller.selectedMessage = inboxMessage;
+		prefetchMessageDetail(controller, mailText.ko, inboxMessage);
+		detailResponse.resolve({ body: 'Inbox detail' });
+		await loading;
+
+		expect(fetchMailMessageCallCount).toBe(1);
+		expect(controller.selectedMessage?.body).toBe('Inbox detail');
+		expect(controller.isLoadingMessage).toBe(false);
+	});
+
+	test('reads a message once when it is selected while its prefetch is in flight', async () => {
+		const controller = createController({ messages: [inboxMessage] });
+		const detailResponse = createDeferred<Partial<MailMessage>>();
+		mailMessageDetailResponses.push(detailResponse.promise);
+
+		prefetchMessageDetail(controller, mailText.ko, inboxMessage);
+		selectMailPageMessage(controller, mailText.ko, inboxMessage);
+		detailResponse.resolve({ body: 'Inbox detail' });
+		await detailResponse.promise;
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(fetchMailMessageCallCount).toBe(1);
+		expect(controller.selectedMessage?.body).toBe('Inbox detail');
 	});
 
 	test('reuses loaded message detail when selecting the same message again', async () => {

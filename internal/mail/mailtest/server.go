@@ -113,6 +113,13 @@ func (server *Server) Deliver(t testing.TB, username string, mailbox string, cou
 	}
 }
 
+func (server *Server) DeliverLetter(t testing.TB, username string, mailbox string, letter string) {
+	t.Helper()
+	if _, errorValue := server.users[username].Append(mailbox, bytes.NewReader([]byte(letter)), &imap.AppendOptions{}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+}
+
 func (server *Server) Connections() int {
 	server.mutex.Lock()
 	defer server.mutex.Unlock()

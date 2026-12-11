@@ -10,7 +10,13 @@ import {
 	messagesThroughPage,
 	normalizeMailMessagePageCacheActorEmail
 } from './mail-message-page-cache';
-import type { MailMessageListFilter, MailMessagePageCacheEntry, MailPageControllerState, MailPageText } from './mail-page-controller-types';
+import type {
+	MailMessageListFetchResult,
+	MailMessageListFilter,
+	MailMessagePageCacheEntry,
+	MailPageControllerState,
+	MailPageText
+} from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
 import { resetInFlightMailboxLists } from './mail-page-mailbox-count-actions';
 import { messagesReadInView, nothingReadInView, withMessagesReadInView } from './mail-read-in-view';
@@ -21,11 +27,6 @@ import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 type MailMessagePageLoadOptions = {
 	mode: 'cache-first' | 'revalidate' | 'force';
 	pageIndex?: number;
-};
-
-type MailMessageListFetchResult = {
-	messages: MailMessage[];
-	nextCursor: string;
 };
 
 const inFlightMessagePages = new Map<string, Promise<MailMessageListFetchResult>>();
