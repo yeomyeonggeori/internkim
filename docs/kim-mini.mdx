@@ -263,10 +263,12 @@ has nothing to keep, and the database it rebuilds waits for the stream from its
 first start. Only the statements the box runs to prepare that database, which it
 derives from its own connection and secrets, commit without waiting.
 
-A follower that holds the company key asks the record every two seconds whether
-it may take the company, and the record answers yes, in one transaction, once
-the holder's heartbeat has gone unwritten for ten seconds, to a ready follower,
-which takes it from the copy it followed. A follower still seeding is
+A follower that holds the company key asks the record whether it may take the
+company. While the holder writes, the record also says when its heartbeat will
+have gone unwritten for ten seconds, and the follower asks again at that
+moment; after any other no it asks again within two seconds. The record
+answers yes, in one transaction, once the holder's heartbeat has gone unwritten
+for ten seconds, to a ready follower, which takes it from the copy it followed. A follower still seeding is
 answered yes after a minute, and takes the company from the store, so a company
 never waits on seeding and a ready follower that is alive always goes first. The
 record answers no while the company keeps no backup to take over from, so two

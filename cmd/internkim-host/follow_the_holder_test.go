@@ -114,3 +114,23 @@ func TestAFollowerReportsOnlyWhatAListingBeforeAWholeRoundSaw(t *testing.T) {
 		t.Fatalf("reported %v: the second report should reach the journal entry the second listing saw", reported.times)
 	}
 }
+
+func TestEachRoundStartsOnThePeriodHoweverLongTheRoundBeforeTook(t *testing.T) {
+	const period, eachRoundTakes = 200 * time.Millisecond, 150 * time.Millisecond
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	started := []time.Time{}
+	startEvery(ctx, period, func() {
+		started = append(started, time.Now())
+		if len(started) == 5 {
+			stop()
+		}
+		time.Sleep(eachRoundTakes)
+	})
+
+	for index := 1; index < len(started); index++ {
+		if gap := started[index].Sub(started[index-1]); gap >= period+eachRoundTakes/2 {
+			t.Fatalf("round %d started %s after the one before, want about %s: a report is a round behind, and the record counts a follower behind once it is 30 seconds old, so two periods and one round must fit in that", index+1, gap, period)
+		}
+	}
+}

@@ -99,12 +99,18 @@ type followingRounds struct {
 func followUntilStopped(ctx context.Context, latest func() box.Following) {
 	database := &liveDatabaseFollowing{waitAfterABuild: firstWaitAfterAFailedBuild}
 	rounds := followingRounds{keepTheDatabaseLive: database.keepLive, followTheFileJournal: followTheFileJournalOfThisBox()}
+	startEvery(ctx, followedEvery, func() { rounds.followOnce(ctx, latest()) })
+}
+
+func startEvery(ctx context.Context, period time.Duration, round func()) {
+	ticker := time.NewTicker(period)
+	defer ticker.Stop()
 	for {
-		rounds.followOnce(ctx, latest())
+		round()
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(followedEvery):
+		case <-ticker.C:
 		}
 	}
 }

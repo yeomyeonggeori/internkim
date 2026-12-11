@@ -159,7 +159,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |
 | `size_bytes` | `document company_document` | `bigint` | invoker | authenticated, service_role |
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
-| `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint)` | definer | service_role |
+| `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint, lapses_in_milliseconds bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |
 | `task_deletable` | `task task` | `boolean` | invoker | authenticated |
 | `task_descendant_ids` | `ancestor_task_id uuid` | `SETOF uuid` | invoker | authenticated |

@@ -78,6 +78,7 @@ from native_install_rig import (  # noqa: E402
     READINESS_PROBES,
     REVISION_PROBE,
     RELAY_REACHED_THE_GATEWAY_COMMAND,
+    wait_until_the_relay_reaches_the_gateway,
     CONFIGURATION_DIRECTORY,
     PACKAGE_NAME,
     PRESEEDED_PACKAGES,
@@ -1832,6 +1833,7 @@ class Rig:
             "a claimed box that runs no company is a box the setup page lists and nobody can reach",
             lambda scratch: (self.observe_running_services(scratch), self.observe_the_host_holds_the_gateway_socket(scratch)),
         )
+        self.observe_the_store_conforms(step, first)
         self.message_text = message_asking_for_an_answer("before the boxes' state is read")
         self.folded_observation(
             step,
@@ -1860,6 +1862,26 @@ class Rig:
         self.observe_boxes_ready(step, boxes.SETUP_SAYS_READY, [first, second, third])
         self.observe_the_followers_hold_the_roster(step, first, [second, third])
         return first, [second, third]
+
+    def observe_the_store_conforms(self, step, machine):
+        def judge():
+            since = machine.checked_shell(boxes.RUN_THE_CONFORMANCE_PROBE_COMMAND).stdout.strip().splitlines()[-1]
+            said = machine.wait_until(
+                boxes.CONFORMANCE_PROBE_VERDICT_COMMAND % {"since": since},
+                lambda verdict: verdict.strip() != "",
+                timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
+            ).stdout.strip()
+            wait_until_the_relay_reaches_the_gateway(machine, self.company_id, since)
+            return boxes.CONFORMANCE_PROBE_PASSED in said and "failed" not in said, said or "the relay logged no verdict of the probe"
+
+        self.judged_observation(
+            step,
+            boxes.STORE_CONFORMS,
+            f"what {boxes.MESSENGER_UNIT} on box A logged once the rig restarted it with BUZZ_GIT_CONFORMANCE_PROBE=true for that one start",
+            "a host skips the probe to start the messenger 11 seconds sooner, so a store backend that breaks the relay's "
+            "conditional writes is caught here, once a release, or nowhere",
+            judge,
+        )
 
     def claim_by_code(self, step, machine, intent, name):
         observation = step.observe(

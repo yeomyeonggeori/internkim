@@ -38,6 +38,7 @@ FOLLOWERS_IDLE = "boxes B and C follow with only the box daemon awake"
 FOLLOWERS_TAKE_WORK = "boxes B and C each hold a socket of their own to the gateway, the one the company queue hands work over"
 SETUP_SAYS_READY = "the setup page says every box is ready"
 FOLLOWERS_HOLD_THE_ROSTER = "boxes B and C hold the roster box A holds"
+STORE_CONFORMS = "the messenger's object store on box A passes the relay's git conformance probe, which a host leaves off"
 
 AGENT_SETTLED = "the agent settles before the state is read"
 WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the power goes"
@@ -127,6 +128,7 @@ OBSERVATIONS = (
     FOLLOWERS_IDLE,
     FOLLOWERS_TAKE_WORK,
     SETUP_SAYS_READY,
+    STORE_CONFORMS,
     FOLLOWERS_HOLD_THE_ROSTER,
     AGENT_SETTLED,
     WRITERS_ACKNOWLEDGED,
@@ -300,6 +302,24 @@ EXEMPT = {
         "internal/companyhost/file_journal_roots.go leaves them out of the journal"
     ),
 }
+MESSENGER_UNIT = "buzz-relay.service"
+CONFORMANCE_PROBE_DROP_IN = f"/etc/systemd/system/{MESSENGER_UNIT}.d/rig-runs-the-conformance-probe.conf"
+RUN_THE_CONFORMANCE_PROBE_COMMAND = f"""set -e
+mkdir -p "$(dirname {CONFORMANCE_PROBE_DROP_IN})"
+printf '[Service]\\nEnvironment=BUZZ_GIT_CONFORMANCE_PROBE=true\\n' > {CONFORMANCE_PROBE_DROP_IN}
+systemctl daemon-reload
+since=$(date +%s)
+systemctl restart {MESSENGER_UNIT}
+rm -f {CONFORMANCE_PROBE_DROP_IN}
+systemctl daemon-reload
+echo "$since"
+"""
+CONFORMANCE_PROBE_VERDICT_COMMAND = (
+    f"journalctl -u {MESSENGER_UNIT} --since @%(since)s --no-pager -o short-precise 2>/dev/null"
+    " | grep -E 'conformance probe (passed|failed)' | tail -n 5 || true"
+)
+CONFORMANCE_PROBE_PASSED = "A3 conformance probe passed"
+LONGEST_CONFORMANCE_PROBE_SECONDS = 180
 RELAY_PROBE_WRITER = "relay-probe"
 RELAY_PROBE_NONCE = rb"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 RELAY_PROBE_BODY = re.compile(
@@ -310,7 +330,7 @@ RELAY_PROBE_BODY = re.compile(
 )
 RELAY_PROBE_LARGEST_BYTES = 128
 ADDED_WHEN_A_BOX_STARTS = (
-    "an object the relay's store probe writes each time the relay starts, known by the body run_conformance_probe "
+    "an object the relay's store probe writes when it runs, known by the body run_conformance_probe "
     "writes (buzz-relay/src/crates/buzz-relay/src/api/git/store.rs), is not counted when the box that took over "
     "added it; one that was there before the power went is still compared"
 )

@@ -572,14 +572,14 @@ describe('connecting an empty box', () => {
 		await claimWithCode(leased.companyID, first.publicKey, await announcedCode(first));
 		const alone = await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		expect(alone?.lease).toMatchObject({ epoch: 1, isBounded: false });
-		expect(await takeTheCompanyIfItsHolderStopped(credentials, first.publicKey)).toEqual({ outcome: 'not_a_follower', epoch: null });
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, first.publicKey)).toEqual({ outcome: 'not_a_follower', epoch: null, lapsesInMilliseconds: null });
 
 		await claimWithCode(leased.companyID, second.publicKey, await announcedCode(second), 'add');
 		const holder = await boxOfPublicKey(client, first.publicKey);
 		if (!holder) throw new Error('a claimed box is found by its public key');
 		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
 		await keepSealedCompanyKeys(client, holder, [sealed]);
-		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'unbounded', epoch: 1 });
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'unbounded', epoch: 1, lapsesInMilliseconds: null });
 
 		const bounded = await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		if (!bounded?.lease) throw new Error('the holder is told its lease');
@@ -598,11 +598,14 @@ describe('connecting an empty box', () => {
 		await client.storage.from('box_backup').upload(heartbeat, new Blob(['alive']), { contentType: 'application/octet-stream', upsert: true });
 		const written = await boxSessionFor(credentials, first.publicKey, environment, appURL, null, bounded.lease.transition);
 		expect(written?.lease?.quietMilliseconds).toBeLessThan(5_000);
-		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
+		const writing = await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey);
+		expect(writing.outcome).toBe('holder_writes');
+		expect(writing.lapsesInMilliseconds).toBeGreaterThan(5_000);
+		expect(writing.lapsesInMilliseconds).toBeLessThanOrEqual(10_000);
 
 		await theHolderWroteNothingForAMinute(client, leased.companyID);
 		await client.storage.from('box_backup').remove([heartbeat]);
-		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'taken', epoch: bounded.lease.epoch + 1 });
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'taken', epoch: bounded.lease.epoch + 1, lapsesInMilliseconds: null });
 		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.holdsTheCompany).toBe(false);
 		expect(await boxSessionFor(credentials, second.publicKey, environment, appURL)).toMatchObject({
 			holdsTheCompany: true,
