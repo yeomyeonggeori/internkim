@@ -2,7 +2,7 @@
 
 A manifest is every entry under the roots a backup carries, read as root in the guest: its
 type, size, mode, owner and group by name and by number, link target, and the SHA-256 of a
-regular file. The rig takes one on the serving box right after the snapshot it takes over
+regular file. The rig takes one on the box that holds the company right after the snapshot it takes over
 from, one just before that box goes dark, and one on the box that took over, then compares
 them here.
 """
@@ -39,9 +39,9 @@ DIFFERING_BY_DESIGN = {
 }
 
 CONTENT_DIFFERS_BY_DESIGN = {
-    ("configuration", "agent-key"): "the session key of the box that serves, which the take-over writes for this box",
+    ("configuration", "agent-key"): "the session key of the box that holds the company, which the take-over writes for this box",
     ("state", f"companies/{SEEDED_COMPANY}/secrets/agent-key"): "the same session key, kept with the company",
-    ("state", f"companies/{SEEDED_COMPANY}/connection.json"): "the connection file, which carries the serving box's session",
+    ("state", f"companies/{SEEDED_COMPANY}/connection.json"): "the connection file, which carries the holder's session",
     ("administration", "state/internkim.sqlite"): SQLITE_COPY,
     ("workspace", ".blueclaw/state/record-index.db"): SQLITE_COPY,
     ("workspace", f"private/protected/{SEEDED_FIRST_MEMBER}/memory.db"): SQLITE_COPY,
@@ -177,9 +177,9 @@ class Comparison:
 
 
 def compare(at_backup, before_dark, after):
-    """What differs on the box that took over from the serving box at the backup.
+    """What differs on the box that took over from the holder at the backup.
 
-    A path that changed on the serving box between the backup and going dark may be found as
+    A path that changed on the holder between the backup and going dark may be found as
     it was at either moment; anything else must match the backup exactly, apart from the
     paths the lists above name with their reasons.
     """

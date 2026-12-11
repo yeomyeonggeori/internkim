@@ -31,24 +31,24 @@ from pathlib import Path
 INSTALLED_ON_A = "the published one-liner leaves the package installed"
 INSTALLED_ON_B = "the install line installs the package on box B"
 INSTALLED_ON_C = "the install line installs the package on box C"
-A_CLAIMED = "box A is claimed by the code it shows and serves the company"
+A_CLAIMED = "box A is claimed by the code it shows and holds the company"
 B_ADDED = "box B is added by the code it shows"
 C_ADDED = "box C is added by the code it shows"
-A_SERVES = "box A runs every company service and holds the gateway socket"
-STANDBYS_IDLE = "boxes B and C stand by with only the box daemon awake"
-STANDBYS_TAKE_WORK = "boxes B and C each hold a socket of their own to the gateway, the one the company queue hands work over"
+A_HOLDS = "box A runs every company service and holds the gateway socket"
+FOLLOWERS_IDLE = "boxes B and C follow with only the box daemon awake"
+FOLLOWERS_TAKE_WORK = "boxes B and C each hold a socket of their own to the gateway, the one the company queue hands work over"
 SETUP_SAYS_READY = "the setup page says every box is ready"
-SHARES_REPORTED = "each standby reports half the company's pieces as its share"
-SHARES_ON_DISK = "the standbys hold every piece the store holds on disk, each piece on one standby"
+SHARES_REPORTED = "each follower reports half the company's pieces as its share"
+SHARES_ON_DISK = "the followers hold every piece the store holds on disk, each piece on one follower"
 
 AGENT_SETTLED = "the agent settles before the state is read"
 WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the power goes"
-AUTOMATIC_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going"
+AUTOMATIC_TAKE_OVER = "a follower takes the company over by itself within five minutes of the power going"
 TAKEN_OVER_RUNS = "the box that took over runs every company service"
 COMMITS_KEPT = "every acknowledged database commit is on the box that took over"
 FILE_WRITES_KEPT = "every acknowledged file write is on the box that took over"
 MESSAGES_KEPT = "every acknowledged message is in the messenger of the box that took over"
-FILES_EQUAL = "the files off the write paths are what the service box held before the power went"
+FILES_EQUAL = "the files off the write paths are what the holder held before the power went"
 ACCOUNTS_EQUAL = "the accounts, groups and memberships are what they were"
 SCHEDULES_EQUAL = "the scheduled tasks are what they were"
 ROSTER_EQUAL = "the roster is what it was"
@@ -57,55 +57,55 @@ SESSION_OF_ITS_OWN = "the box that took over carries the session it holds in its
 WALLS_HOLD = "on the box that took over each person reads their own files and nobody else's"
 SCHEDULE_RUNS = "the task scheduled for just after the state was read runs on the box that took over"
 MEMBER_ANSWERED = "a member's message to the box that took over is answered"
-POWERED_BOX_STANDS_BY = "the box that lost its power comes back standing by"
+POWERED_BOX_FOLLOWS = "the box that lost its power comes back following"
 
-LINE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box loses its line"
-STOOD_DOWN_BEFORE_ANOTHER_SERVED = "the service box that lost its line runs no company service once the record names another box"
+LINE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the holder loses its line"
+STOOD_DOWN_BEFORE_ANOTHER_HELD = "the holder that lost its line runs no company service once the record names another box"
 AFTER_THE_LINE_WENT = (
-    "a standby takes the company over by itself within five minutes of the service box losing its line",
+    "a follower takes the company over by itself within five minutes of the holder losing its line",
     "the box that took over from the one that lost its line runs every company service",
     "every acknowledged database commit is on the box that took over from the one that lost its line",
     "every acknowledged file write is on the box that took over from the one that lost its line",
     "every acknowledged message is in the messenger of the box that took over from the one that lost its line",
     "a member's message to the box that took over from the one that lost its line is answered",
 )
-LINE_BACK_STANDS_BY = "the box that lost its line stands by once its line is back"
+LINE_BACK_FOLLOWS = "the box that lost its line follows once its line is back"
 
-A_STANDBY_DIES_WRITERS_ACKNOWLEDGED = "every writer is acknowledged on the service box before a standby loses its power"
-LEFT_STANDBY_READY = "the standby left becomes ready once the other standby loses its power"
-SERVICE_OUTLIVES_A_STANDBY = "the service box goes on acknowledging every writer after a standby loses its power"
-LEFT_STANDBY_REPORTS_THE_WHOLE_LOG = "the standby left reports every piece of the company's log as its share"
-LEFT_STANDBY_HOLDS_THE_WHOLE_LOG = "the standby left holds on disk every piece the store holds"
-AFTER_A_STANDBY_DIED = (
-    "the standby left takes the company over by itself within five minutes of the service box losing its power",
-    "the standby left runs every company service once it took over",
-    "every acknowledged database commit is on the standby left once it took over",
-    "every acknowledged file write is on the standby left once it took over",
-    "every acknowledged message is in the messenger of the standby left once it took over",
-    "a member's message to the standby left is answered once it took over",
+A_FOLLOWER_DIES_WRITERS_ACKNOWLEDGED = "every writer is acknowledged on the holder before a follower loses its power"
+LEFT_FOLLOWER_READY = "the follower left becomes ready once the other follower loses its power"
+HOLDER_OUTLIVES_A_FOLLOWER = "the holder goes on acknowledging every writer after a follower loses its power"
+LEFT_FOLLOWER_REPORTS_THE_WHOLE_LOG = "the follower left reports every piece of the company's log as its share"
+LEFT_FOLLOWER_HOLDS_THE_WHOLE_LOG = "the follower left holds on disk every piece the store holds"
+AFTER_A_FOLLOWER_DIED = (
+    "the follower left takes the company over by itself within five minutes of the holder losing its power",
+    "the follower left runs every company service once it took over",
+    "every acknowledged database commit is on the follower left once it took over",
+    "every acknowledged file write is on the follower left once it took over",
+    "every acknowledged message is in the messenger of the follower left once it took over",
+    "a member's message to the follower left is answered once it took over",
 )
-BACK_AFTER_A_STANDBY_DIED = "the service box and the standby that lost their power come back standing by"
+BACK_AFTER_A_FOLLOWER_DIED = "the holder and the follower that lost their power come back following"
 
 READY_BEFORE_TWO_DIE = "the setup page says every box is ready before two of them lose their power at once"
-TWO_AT_ONCE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the service box and a standby lose their power at once"
+TWO_AT_ONCE_WRITERS_ACKNOWLEDGED = "every writer is acknowledged before the holder and a follower lose their power at once"
 AFTER_TWO_DIED_AT_ONCE = (
-    "the last standby takes the company over by itself within five minutes of it and a standby losing their power at once",
-    "the last standby runs every company service once it took over",
-    "every acknowledged database commit is on the last standby once it took over",
-    "every acknowledged file write is on the last standby once it took over",
-    "every acknowledged message is in the messenger of the last standby once it took over",
-    "a member's message to the last standby is answered once it took over",
+    "the last follower takes the company over by itself within five minutes of it and a follower losing their power at once",
+    "the last follower runs every company service once it took over",
+    "every acknowledged database commit is on the last follower once it took over",
+    "every acknowledged file write is on the last follower once it took over",
+    "every acknowledged message is in the messenger of the last follower once it took over",
+    "a member's message to the last follower is answered once it took over",
 )
-BACK_AFTER_TWO_DIED = "the two boxes that lost their power at once come back standing by"
+BACK_AFTER_TWO_DIED = "the two boxes that lost their power at once come back following"
 
 REPLY_LANDS = "the agent's reply that it wrote the file a member asked for lands at the member"
-REPLY_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going the moment that reply landed"
+REPLY_TAKE_OVER = "a follower takes the company over by itself within five minutes of the power going the moment that reply landed"
 REPLIED_FILE_KEPT = "the file the agent replied it wrote is on the box that took over"
 
-TASK_IN_FLIGHT_TAKE_OVER = "a standby takes the company over by itself within five minutes of the power going while a task and a scheduled run were running"
+TASK_IN_FLIGHT_TAKE_OVER = "a follower takes the company over by itself within five minutes of the power going while a task and a scheduled run were running"
 TASK_IN_FLIGHT_FINISHED = "the task running when the power went is finished by the box that took over, and its answer lands at the member"
 TASK_IN_FLIGHT_ANSWERED_ONCE = "the member gets one answer to the task running when the power went"
-GAP_MESSAGE_NOT_LOST = "a message a member sends after the power went and before another box serves is refused at send or answered by the box that took over"
+GAP_MESSAGE_NOT_LOST = "a message a member sends after the power went and before another box holds the company is refused at send or answered by the box that took over"
 SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE = "the scheduled run in flight when the power went leaves its effect once on the box that took over"
 
 COMPANY_KEY_SEALED = "an administrator's passkey keeps the company key, sealed to it by a box that holds it"
@@ -127,9 +127,9 @@ OBSERVATIONS = (
     A_CLAIMED,
     B_ADDED,
     C_ADDED,
-    A_SERVES,
-    STANDBYS_IDLE,
-    STANDBYS_TAKE_WORK,
+    A_HOLDS,
+    FOLLOWERS_IDLE,
+    FOLLOWERS_TAKE_WORK,
     SETUP_SAYS_READY,
     SHARES_REPORTED,
     SHARES_ON_DISK,
@@ -149,22 +149,22 @@ OBSERVATIONS = (
     WALLS_HOLD,
     SCHEDULE_RUNS,
     MEMBER_ANSWERED,
-    POWERED_BOX_STANDS_BY,
-    A_STANDBY_DIES_WRITERS_ACKNOWLEDGED,
-    LEFT_STANDBY_READY,
-    SERVICE_OUTLIVES_A_STANDBY,
-    LEFT_STANDBY_REPORTS_THE_WHOLE_LOG,
-    LEFT_STANDBY_HOLDS_THE_WHOLE_LOG,
-    *AFTER_A_STANDBY_DIED,
-    BACK_AFTER_A_STANDBY_DIED,
+    POWERED_BOX_FOLLOWS,
+    A_FOLLOWER_DIES_WRITERS_ACKNOWLEDGED,
+    LEFT_FOLLOWER_READY,
+    HOLDER_OUTLIVES_A_FOLLOWER,
+    LEFT_FOLLOWER_REPORTS_THE_WHOLE_LOG,
+    LEFT_FOLLOWER_HOLDS_THE_WHOLE_LOG,
+    *AFTER_A_FOLLOWER_DIED,
+    BACK_AFTER_A_FOLLOWER_DIED,
     READY_BEFORE_TWO_DIE,
     TWO_AT_ONCE_WRITERS_ACKNOWLEDGED,
     *AFTER_TWO_DIED_AT_ONCE,
     BACK_AFTER_TWO_DIED,
     LINE_WRITERS_ACKNOWLEDGED,
-    STOOD_DOWN_BEFORE_ANOTHER_SERVED,
+    STOOD_DOWN_BEFORE_ANOTHER_HELD,
     *AFTER_THE_LINE_WENT,
-    LINE_BACK_STANDS_BY,
+    LINE_BACK_FOLLOWS,
     REPLY_LANDS,
     REPLY_TAKE_OVER,
     REPLIED_FILE_KEPT,
@@ -302,39 +302,39 @@ def moment_to_the_millisecond(text):
     return moment.replace(microsecond=moment.microsecond // 1000 * 1000)
 
 
-def oldest_kept_through(kept_through_by_standby):
-    """The oldest moment a standby reports holding its share through, or None when a standby reports none."""
-    reported = list(kept_through_by_standby.values())
+def oldest_kept_through(kept_through_by_follower):
+    """The oldest moment a follower reports holding its share through, or None when a follower reports none."""
+    reported = list(kept_through_by_follower.values())
     if not reported or None in reported:
         return None
     return min(moment_to_the_millisecond(kept_through) for kept_through in reported)
 
 
-def shares_split_through(piece_times, kept_through_by_standby, held_by_standby):
-    """Whether the standbys hold between them, each on one, every piece the store kept by the time each reports holding its share through."""
-    through = oldest_kept_through(kept_through_by_standby)
+def shares_split_through(piece_times, kept_through_by_follower, held_by_follower):
+    """Whether the followers hold between them, each on one, every piece the store kept by the time each reports holding its share through."""
+    through = oldest_kept_through(kept_through_by_follower)
     due = [piece for piece, kept_at in piece_times.items() if through is not None and moment_to_the_millisecond(kept_at) <= through]
-    is_split, told = shares_split(due, held_by_standby)
-    reported = json.dumps(kept_through_by_standby, sort_keys=True)
-    held = set().union(*held_by_standby.values()) if held_by_standby else set()
+    is_split, told = shares_split(due, held_by_follower)
+    reported = json.dumps(kept_through_by_follower, sort_keys=True)
+    held = set().union(*held_by_follower.values()) if held_by_follower else set()
     uncovered_at = {piece: piece_times[piece] for piece in sorted(set(due) - held)[:10]}
     return is_split, (
-        f"{told}; kept at, of those on no standby: {json.dumps(uncovered_at)}; kept through, as each standby reports: {reported}; "
+        f"{told}; kept at, of those on no follower: {json.dumps(uncovered_at)}; kept through, as each follower reports: {reported}; "
         f"{len(piece_times) - len(due)} of the store's {len(piece_times)} pieces were kept after the oldest of those"
     )
 
 
-def shares_split(pieces, held_by_standby):
-    """Whether the standbys hold every piece between them, each piece on exactly one."""
-    union = set().union(*held_by_standby.values()) if held_by_standby else set()
+def shares_split(pieces, held_by_follower):
+    """Whether the followers hold every piece between them, each piece on exactly one."""
+    union = set().union(*held_by_follower.values()) if held_by_follower else set()
     overlapping = sorted(
-        piece for piece in union if sum(piece in held for held in held_by_standby.values()) > 1
+        piece for piece in union if sum(piece in held for held in held_by_follower.values()) > 1
     )
     uncovered = sorted(set(pieces) - union)
     is_split = bool(pieces) and not uncovered and not overlapping
-    counts = ", ".join(f"{name} {len(held)}" for name, held in sorted(held_by_standby.items()))
+    counts = ", ".join(f"{name} {len(held)}" for name, held in sorted(held_by_follower.items()))
     return is_split, (
-        f"{len(pieces)} pieces in the store; held: {counts or 'nothing'}; on no standby {len(uncovered)} "
+        f"{len(pieces)} pieces in the store; held: {counts or 'nothing'}; on no follower {len(uncovered)} "
         f"{uncovered[:10]}; on more than one {len(overlapping)} {overlapping[:10]}"
     )
 
@@ -345,9 +345,9 @@ def share_tolerance(even, piece_count):
 
 
 def shares_reported_evenly(reported, piece_count):
-    """Whether each standby reports a share of the pieces as close to an even split as a fair placement lands."""
+    """Whether each follower reports a share of the pieces as close to an even split as a fair placement lands."""
     if not reported:
-        return False, "no standby reported a share"
+        return False, "no follower reported a share"
     even = 1 / len(reported)
     tolerance = share_tolerance(even, piece_count)
     is_even = all(
@@ -393,8 +393,8 @@ ADDED_WHEN_A_BOX_STARTS = (
     "added it; one that was there before the power went is still compared"
 )
 EXEMPT_SESSION_KEYS = (
-    "the serving box's session key, in agent-key and as connection.json's agentKey, which the take-over "
-    "writes for the box that serves"
+    "the holder's session key, in agent-key and as connection.json's agentKey, which the take-over "
+    "writes for the box that holds the company"
 )
 
 
@@ -846,7 +846,7 @@ def secret_digests(secrets_directory):
 
 
 def read_the_state(roots, environment_path, agent_unit, secrets_directory):
-    """Everything off the write paths a take-over has to carry, read as root on the box that serves."""
+    """Everything off the write paths a take-over has to carry, read as root on the box that holds the company."""
     return {
         "files": files_off_the_write_paths(roots),
         "accounts": projected_accounts(),

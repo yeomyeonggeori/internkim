@@ -9,13 +9,13 @@ sys.path.insert(0, str(repository_root / "tools"))
 import native_install_line_cut as line_cut  # noqa: E402
 
 
-def reading(seconds, another_box_serves, cut_box_runs_the_company):
-    return line_cut.Reading(seconds, another_box_serves, cut_box_runs_the_company, f"read at {seconds}s")
+def reading(seconds, another_box_holds, cut_box_runs_the_company):
+    return line_cut.Reading(seconds, another_box_holds, cut_box_runs_the_company, f"read at {seconds}s")
 
 
 class StoodDownTests(unittest.TestCase):
     def test_a_box_that_stopped_before_the_record_named_another_held(self):
-        held, told = line_cut.stood_down_before_another_served(
+        held, told = line_cut.stood_down_before_another_held(
             [reading(10, False, True), reading(160, False, False), reading(310, True, False)]
         )
         self.assertTrue(held)
@@ -23,23 +23,23 @@ class StoodDownTests(unittest.TestCase):
         self.assertIn("310s", told)
 
     def test_a_box_still_running_the_company_beside_another_did_not_hold(self):
-        held, told = line_cut.stood_down_before_another_served(
+        held, told = line_cut.stood_down_before_another_held(
             [reading(10, False, True), reading(310, True, True), reading(320, True, False)]
         )
         self.assertFalse(held)
         self.assertIn("still ran the company 310s", told)
 
     def test_a_box_that_started_the_company_again_beside_another_did_not_hold(self):
-        held, _ = line_cut.stood_down_before_another_served(
+        held, _ = line_cut.stood_down_before_another_held(
             [reading(160, False, False), reading(310, True, False), reading(320, True, True)]
         )
         self.assertFalse(held)
 
     def test_a_run_in_which_no_other_box_was_named_did_not_hold(self):
-        held, told = line_cut.stood_down_before_another_served([reading(10, False, True), reading(160, False, False)])
+        held, told = line_cut.stood_down_before_another_held([reading(10, False, True), reading(160, False, False)])
         self.assertFalse(held)
         self.assertIn("named no other box", told)
-        self.assertFalse(line_cut.stood_down_before_another_served([])[0])
+        self.assertFalse(line_cut.stood_down_before_another_held([])[0])
 
 
 class ReadUntilTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class ReadUntilTests(unittest.TestCase):
         readings = line_cut.read_until(giving_up, 0, read_the_holder, read_units, "cut", lambda said: "blueclaw.service=active" in said)
 
         self.assertEqual(asked, ["record", "box", "record", "box"])
-        self.assertEqual([made.another_box_serves for made in readings], [False, True])
+        self.assertEqual([made.another_box_holds for made in readings], [False, True])
         self.assertTrue(all(made.cut_box_runs_the_company for made in readings))
 
 

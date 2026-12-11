@@ -162,7 +162,7 @@ TYPING_WAIT_SECONDS = 30
 CODE_WRITTEN_AFTER_ITS_ISSUE_SECONDS = 5
 
 BOX_STATE_DIRECTORY = "/var/lib/internkim/box"
-STANDBY_PIECES_DIRECTORY = f"{BACKUPS_DIRECTORY}/standby-chunks"
+SHARE_PIECES_DIRECTORY = f"{BACKUPS_DIRECTORY}/standby-chunks"
 CHATD_DELIVERED_LEDGER_PATH = f"{STATE_DIRECTORY}/chatd/delivered-messages.jsonl"
 
 # The record knows a box by its signing key, and the box keeps only that key's
@@ -187,14 +187,14 @@ print('fleet=' + str(payload.get('app_metadata', {}).get('fleet_id')))
 print('kept=' + ('same' if carried == kept else 'different'))"
 """
 
-# A standby box holds no company of its own, so none of the units that need
+# A follower box holds no company of its own, so none of the units that need
 # one may be running; the box daemon is the only part of the package awake.
-STANDBY_UNITS_COMMAND = r"""
+FOLLOWER_UNITS_COMMAND = r"""
 for unit in %(units)s; do printf '%%s=%%s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null)"; done
 printf 'box=%%s\n' "$(systemctl is-active %(box)s 2>/dev/null)"
 """
 
-# The standby takes browser work over a socket of its own to the gateway; a
+# The follower takes browser work over a socket of its own to the gateway; a
 # connection the box daemon holds open to the gateway's port is that socket.
 WORKER_SOCKET_COMMAND = r"""
 pid="$(systemctl show %(box)s -p MainPID --value 2>/dev/null)"
@@ -555,7 +555,7 @@ RESTORED_TASKS_QUERY = (
 )
 
 
-def is_standing_by(reading):
+def is_following(reading):
     states = dict(line.split("=", 1) for line in reading.split() if "=" in line)
     company_states = [state for unit, state in states.items() if unit != "box"]
     return states.get("box") == "active" and bool(company_states) and "active" not in company_states
@@ -1044,7 +1044,7 @@ class Rig:
     def plant_a_company_key(self):
         """A key of known bytes in the company's own secrets, written just before the package is removed.
 
-        It goes into the company the box serves, because a box empties any other company's
+        It goes into the company the box holds, because a box empties any other company's
         directory it finds, and into a stand-in company only when the rig gave the box none.
         """
         secrets = f"{STATE_DIRECTORY}/companies/{self.company_id or PLANTED_COMPANY_ID}/secrets"
@@ -1733,17 +1733,17 @@ class Rig:
         self.chance = random.Random(self.options.boxes_seed)
         print(f"the boxes' random choices come from seed {self.options.boxes_seed}; --boxes-seed {self.options.boxes_seed} makes them again", flush=True)
         try:
-            serving, standbys = self.three_boxes_join(step)
-            serving = self.the_power_goes(step, serving, standbys)
-            self.power_the_dead_back_on(step, boxes.POWERED_BOX_STANDS_BY)
-            serving = self.a_standby_dies(step, serving)
-            self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_STANDBY_DIED)
-            serving = self.two_die_at_once(step, serving)
+            holder, followers = self.three_boxes_join(step)
+            holder = self.the_power_goes(step, holder, followers)
+            self.power_the_dead_back_on(step, boxes.POWERED_BOX_FOLLOWS)
+            holder = self.a_follower_dies(step, holder)
+            self.power_the_dead_back_on(step, boxes.BACK_AFTER_A_FOLLOWER_DIED)
+            holder = self.two_die_at_once(step, holder)
             self.power_the_dead_back_on(step, boxes.BACK_AFTER_TWO_DIED)
-            self.the_service_box_loses_its_line(step, serving)
-            self.the_power_goes_as_a_reply_lands(step, self.serving_box())
-            self.the_power_goes_with_a_task_in_flight(step, self.serving_box())
-            self.every_box_dies(step, self.serving_box())
+            self.the_holder_loses_its_line(step, holder)
+            self.the_power_goes_as_a_reply_lands(step, self.holding_box())
+            self.the_power_goes_with_a_task_in_flight(step, self.holding_box())
+            self.every_box_dies(step, self.holding_box())
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
         finally:
@@ -1824,7 +1824,7 @@ class Rig:
         self.wait_in_machine(first, f"cat {INSTALLED_COMPANY_MARKER_PATH} 2>/dev/null || echo waiting", lambda said: self.company_id in said, 900)
         self.folded_observation(
             step,
-            boxes.A_SERVES,
+            boxes.A_HOLDS,
             "every unit dpkg lists and its readiness endpoint, and whether box A's relay holds the gateway socket on a token it obtained",
             "a claimed box that runs no company is a box the setup page lists and nobody can reach",
             lambda scratch: (self.observe_running_services(scratch), self.observe_the_host_holds_the_gateway_socket(scratch)),
@@ -1842,17 +1842,17 @@ class Rig:
             self.claim_by_code(step, machine, "add", name)
         self.folded_observation(
             step,
-            boxes.STANDBYS_IDLE,
+            boxes.FOLLOWERS_IDLE,
             f"`systemctl is-active` of the company's units and {BOX_UNIT_NAME} on boxes B and C",
             "two boxes running the company's agent and messenger at once is the split the lease exists to prevent",
-            lambda scratch: [self.observe_a_standby(scratch, machine, timeout_seconds=600) for machine in (second, third)],
+            lambda scratch: [self.observe_a_follower(scratch, machine, timeout_seconds=600) for machine in (second, third)],
         )
         self.folded_observation(
             step,
-            boxes.STANDBYS_TAKE_WORK,
+            boxes.FOLLOWERS_TAKE_WORK,
             f"established TCP connections from the {BOX_UNIT_NAME} process on boxes B and C to the gateway's port, and what it logged about browser work",
             "the gateway gives work only to a box that holds this socket and has said how much room it has",
-            lambda scratch: [self.observe_the_standby_takes_work(scratch, machine) for machine in (second, third)],
+            lambda scratch: [self.observe_the_follower_takes_work(scratch, machine) for machine in (second, third)],
         )
         self.observe_boxes_ready(step, boxes.SETUP_SAYS_READY, [first, second, third])
         self.observe_the_shares(step, {"B": second, "C": third}, (boxes.SHARES_REPORTED, boxes.SHARES_ON_DISK))
@@ -1894,7 +1894,7 @@ class Rig:
                 if is_every_box_ready or not is_reported:
                     return is_every_box_ready, json.dumps(held)[:1500]
                 if time.monotonic() > deadline:
-                    return False, json.dumps(held)[:1500] + "\n" + self.what_a_standby_needs_to_be_ready()
+                    return False, json.dumps(held)[:1500] + "\n" + self.what_a_follower_needs_to_be_ready()
                 time.sleep(15)
 
         self.judged_observation(
@@ -1906,7 +1906,7 @@ class Rig:
             judge,
         )
 
-    def what_a_standby_needs_to_be_ready(self):
+    def what_a_follower_needs_to_be_ready(self):
         status, document = self.plane.read_record(
             "/rest/v1/box?select=host_name,last_seen_at,share_ranked_against,share_pieces,held_pieces,share_kept_through"
             f"&company_id=eq.{self.company_id}"
@@ -1919,25 +1919,25 @@ class Rig:
             f"base backups {base_backups[-2:]}; newest piece kept at {newest_piece_at}"
         )
 
-    def observe_the_shares(self, step, standbys, names):
+    def observe_the_shares(self, step, followers, names):
         reported_name, on_disk_name = names
-        keys = {self.box_key_of(machine) for machine in standbys.values()}
+        keys = {self.box_key_of(machine) for machine in followers.values()}
 
         def reported():
             listed = self.boxes_in_the_record().get("boxes", [])
-            shares = {box["publicKey"]: box.get("share") for box in listed if not box.get("holdsTheCompany") and box["publicKey"] in keys}
+            shares = {box["publicKey"]: box.get("share") for box in listed if box["publicKey"] in keys}
             return boxes.shares_reported_evenly(shares, len(self.pieces_in_the_store()))
 
         def on_disk():
-            kept_through = self.shares_kept_through(standbys)
+            kept_through = self.shares_kept_through(followers)
             pieces = self.pieces_in_the_store()
-            held = {letter: self.pieces_on_disk(machine) for letter, machine in standbys.items()}
+            held = {letter: self.pieces_on_disk(machine) for letter, machine in followers.items()}
             return boxes.shares_split_through(pieces, kept_through, held)
 
         self.judged_observation(
             step,
             reported_name,
-            "the share of each standby GET /api/company/box lists, as a fraction of the company's pieces",
+            "the share of each follower GET /api/company/box lists, as a fraction of the company's pieces",
             "the setup page and a box deciding what to drop read the report, so a share the box keeps and does not "
             "report is one nobody can count on",
             reported,
@@ -1946,33 +1946,33 @@ class Rig:
             step,
             on_disk_name,
             f"the pieces under {', '.join(boxes.LOG_FOLDERS)} in the company's box_backup folder kept no later than the "
-            f"share_kept_through each standby last reported, read before the store, against the files each standby holds under "
-            f"{STANDBY_PIECES_DIRECTORY}",
+            f"share_kept_through each follower last reported, read before the store, against the files each follower holds under "
+            f"{SHARE_PIECES_DIRECTORY}",
             "the report is the box's account of itself; a take-over reads what is on the disk",
             on_disk,
         )
 
-    def shares_kept_through(self, standbys):
+    def shares_kept_through(self, followers):
         status, document = self.plane.read_record(f"/rest/v1/box?select=public_key,share_kept_through&company_id=eq.{self.company_id}")
         if status != 200:
             raise RigFailure(f"the boxes of company {self.company_id} could not be read ({status}): {document[:300]!r}")
         reported = {row["public_key"]: row["share_kept_through"] for row in json.loads(document)}
-        return {letter: reported.get(self.box_key_of(machine)) for letter, machine in standbys.items()}
+        return {letter: reported.get(self.box_key_of(machine)) for letter, machine in followers.items()}
 
-    def the_power_goes(self, step, serving, standbys):
-        spread = self.with_the_spread(serving)
+    def the_power_goes(self, step, holder, followers):
+        spread = self.with_the_spread(holder)
         writer = "power-cut"
-        self.start_the_writers(serving, writer)
-        self.observe_the_writers_acknowledged(step, writer, serving, boxes.WRITERS_ACKNOWLEDGED)
+        self.start_the_writers(holder, writer)
+        self.observe_the_writers_acknowledged(step, writer, holder, boxes.WRITERS_ACKNOWLEDGED)
         self.acknowledgements.pause_the_messages()
-        at_rest = self.wait_for_the_agent_at_rest(serving, writer)
-        schedule_id = self.schedule_just_after_the_state_is_read(serving)
-        for machine in standbys:
+        at_rest = self.wait_for_the_agent_at_rest(holder, writer)
+        schedule_id = self.schedule_just_after_the_state_is_read(holder)
+        for machine in followers:
             machine.checked_shell(HOLD_THE_AGENT_COMMAND)
-        before = self.read_the_state(serving)
-        serving.power_off()
+        before = self.read_the_state(holder)
+        holder.power_off()
         powered_off = time.monotonic()
-        successor, held_after = self.take_over_reading_while_the_agent_is_held(step, standbys, powered_off)
+        successor, held_after = self.take_over_reading_while_the_agent_is_held(step, followers, powered_off)
         with self.driving(successor, self.files_command):
             self.observe_the_take_over_runs(step, boxes.TAKEN_OVER_RUNS)
             self.observe_the_writes_kept(step, writer, (boxes.COMMITS_KEPT, boxes.FILE_WRITES_KEPT, boxes.MESSAGES_KEPT))
@@ -1988,11 +1988,11 @@ class Rig:
                 step,
                 boxes.SESSION_OF_ITS_OWN,
                 f"the fleet of the agent key in {STATE_DIRECTORY}/current/connection.json on the box that took over, and whether it is the session that box keeps in secrets/agent-key",
-                "a connection file left on the served box's key hands that box's session to whatever reads it next",
+                "a connection file left on the holder's key hands that box's session to whatever reads it next",
                 lambda scratch: self.observe_the_connection_carries_the_session(scratch, self.box_key_of(successor)),
             )
             self.observe_the_schedule_runs(step, schedule_id, powered_off)
-            self.observe_a_member_answered(step, boxes.MEMBER_ANSWERED, "after a standby took the company over")
+            self.observe_a_member_answered(step, boxes.MEMBER_ANSWERED, "after a follower took the company over")
         return successor
 
     def observe_the_take_over_runs(self, step, name):
@@ -2014,17 +2014,17 @@ class Rig:
             lambda scratch: self.observe_the_member_round_trip(scratch, self.plane),
         )
 
-    def take_over_reading_while_the_agent_is_held(self, step, standbys, powered_off):
+    def take_over_reading_while_the_agent_is_held(self, step, followers, powered_off):
         """The box that took over, and the state it was given, read before its agent started.
 
-        Each standby holds its agent at the start of its unit until the rig has read the state there, so a
+        Each follower holds its agent at the start of its unit until the rig has read the state there, so a
         schedule falling due, or anything else the agent does on the new box, is not read as what the take-over
         carried. The relay, the messenger and the database start as they would.
         """
         giving_up = threading.Event()
-        keys = {self.box_key_of(machine): machine for machine in standbys}
+        keys = {self.box_key_of(machine): machine for machine in followers}
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            reading = pool.submit(self.state_while_the_agent_is_held, standbys, giving_up)
+            reading = pool.submit(self.state_while_the_agent_is_held, followers, giving_up)
             try:
                 successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.AUTOMATIC_TAKE_OVER)
                 held, state = reading.result(timeout=boxes.AUTOMATIC_TAKE_OVER_SECONDS)
@@ -2032,13 +2032,13 @@ class Rig:
                 held, state = None, None
             finally:
                 giving_up.set()
-                for machine in standbys:
+                for machine in followers:
                     self.release_the_agent(machine)
         return successor, state if held is successor else None
 
-    def state_while_the_agent_is_held(self, standbys, giving_up):
+    def state_while_the_agent_is_held(self, followers, giving_up):
         while not giving_up.is_set():
-            for machine in standbys:
+            for machine in followers:
                 if self.is_the_agent_held(machine):
                     return machine, self.state_then_the_agent_released(machine)
             giving_up.wait(2)
@@ -2144,7 +2144,7 @@ class Rig:
             f"person=$(ls -1 {PEOPLE_DIRECTORY} | head -1); printf '%s %s' \"$person\" \"$(stat -c %U {PEOPLE_DIRECTORY}/$person)\""
         ).stdout.split()
         if len(named) != 2:
-            raise RigFailure(f"the serving box holds no person to write files as: {named}")
+            raise RigFailure(f"the holder holds no person to write files as: {named}")
         person, owner = named
         directory = f"{PEOPLE_DIRECTORY}/{person}/{boxes.WRITE_PATH_PREFIX}{writer}"
         machine.checked_shell(
@@ -2181,33 +2181,33 @@ class Rig:
         self.judged_observation(
             step,
             name,
-            "the acknowledgements this Mac received from the database writer and the file writer in the serving guest and "
+            "the acknowledgements this Mac received from the database writer and the file writer in the holder's guest and "
             "from the member session that keeps sending messages",
             "a writer that never got an acknowledgement leaves nothing a take-over could be asked to keep",
             judge,
         )
 
     def wait_for_a_take_over(self, step, keys, powered_off, name, occasion="the power went"):
-        successor = self.wait_for_a_serving_standby(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
+        successor = self.wait_for_a_follower_to_hold(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
         seconds = round(time.monotonic() - powered_off)
         step.observe(
             name,
-            f"GET /api/company/box every few seconds after {occasion}, with no administrator call, until a standby "
-            f"serves and its relay reports the gateway connected, for up to {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s",
+            f"GET /api/company/box every few seconds after {occasion}, with no administrator call, until a follower "
+            f"holds the company and its relay reports the gateway connected, for up to {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s",
             "a company whose take-over waits for an administrator stays down until someone notices",
-        ).record(successor is not None, f"{'a standby served' if successor else 'no standby served'} {seconds}s after {occasion}\n" + json.dumps(self.boxes_in_the_record())[:900])
+        ).record(successor is not None, f"{'a follower held the company' if successor else 'no follower held the company'} {seconds}s after {occasion}\n" + json.dumps(self.boxes_in_the_record())[:900])
         if not successor:
-            raise RigFailure(f"no standby took the company over by itself within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s after {occasion}")
+            raise RigFailure(f"no follower took the company over by itself within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s after {occasion}")
         return successor
 
-    def wait_for_a_serving_standby(self, keys, since, timeout_seconds):
-        """The first of these boxes the record names as serving whose relay reached the gateway after the wait began."""
+    def wait_for_a_follower_to_hold(self, keys, since, timeout_seconds):
+        """The first of these boxes the record names as holding the company whose relay reached the gateway after the wait began."""
         deadline = since + timeout_seconds
         began = {key: machine.shell("date +%s").stdout.strip() for key, machine in keys.items()}
         while time.monotonic() < deadline:
-            holders = {box["publicKey"] for box in self.boxes_in_the_record().get("boxes", []) if box.get("holdsTheCompany")}
+            holder_key = self.holder_in_the_record()
             for key, machine in keys.items():
-                if key in holders and self.relay_reached_the_gateway(machine, began[key]):
+                if key == holder_key and self.relay_reached_the_gateway(machine, began[key]):
                     return machine
             time.sleep(5)
         return None
@@ -2249,7 +2249,7 @@ class Rig:
             step,
             commits,
             f"the rows rig_written holds for writer {writer} on this box, against each commit the writer acknowledged to this Mac only once psql's COMMIT returned",
-            "an acknowledged commit is one a person was told was saved; only the rows on the box that serves now say it was",
+            "an acknowledged commit is one a person was told was saved; only the rows on the box that holds the company now say it was",
             rows,
         )
         self.judged_observation(
@@ -2272,7 +2272,7 @@ class Rig:
         after = held_after or self.read_the_state(self.machine)
         unreadable = []
         if not is_at_rest:
-            unreadable.append(f"the agent had not come to rest on the service box when the state was read there:\n{rest_reading}")
+            unreadable.append(f"the agent had not come to rest on the holder when the state was read there:\n{rest_reading}")
         if held_after is None:
             unreadable.append(
                 "the rig never read the box that took over while its agent was held at its start, so the reading there "
@@ -2304,7 +2304,7 @@ class Rig:
             self.judged_observation(
                 step,
                 name,
-                f"{observes}, read as root on the serving box at the last moment before the power went, with the agent at rest "
+                f"{observes}, read as root on the holder at the last moment before the power went, with the agent at rest "
                 "and the member's messages paused, and on the box that took over before its agent started",
                 "a take-over is the company only if what was there before is there after, with nothing allowed to have been either way",
                 judge,
@@ -2338,26 +2338,26 @@ class Rig:
         for machine in dead:
             machine.power_on()
             self.plane.reach_the_record_from(machine)
-        self.observe_the_powered_boxes_stand_by(step, dead, name)
+        self.observe_the_powered_boxes_follow(step, dead, name)
 
-    def the_power_goes_as_a_reply_lands(self, step, serving):
+    def the_power_goes_as_a_reply_lands(self, step, holder):
         """A member asks the agent for a file and to be told once it is written; the power goes the moment that reply lands.
 
         From here the boxes reach the rig's model stand-in, which answers only the runs the rig scripts. Before it
         they reach no model, so the counted messages the writers send are answered with the agent's own refusal.
         """
-        if not serving:
-            raise RigFailure("no box serves the company to ask for a file")
-        standbys = [machine for machine in self.box_machines if machine is not serving and machine.created and machine.container_state() == "running"]
-        if not standbys:
-            raise RigFailure(f"no standby runs beside {serving.name} to take the company over once the reply lands")
+        if not holder:
+            raise RigFailure("no box holds the company to ask for a file")
+        followers = [machine for machine in self.box_machines if machine is not holder and machine.created and machine.container_state() == "running"]
+        if not followers:
+            raise RigFailure(f"no follower runs beside {holder.name} to take the company over once the reply lands")
         self.acknowledgements.pause_the_messages()
-        self.point_the_boxes_at_the_model(serving)
+        self.point_the_boxes_at_the_model(holder)
         token = uuid.uuid4().hex
         self.model.play(model_stand_in.a_file_and_its_token(token))
-        with self.driving(serving, self.files_command):
+        with self.driving(holder, self.files_command):
             reply = self.observe_the_reply_lands(step, token)
-        keys, since, powered_off = self.cut_the_power([serving], standbys)
+        keys, since, powered_off = self.cut_the_power([holder], followers)
         if reply:
             print(f"the power went {time.time() - reply['landedAt'] / 1000:.2f}s after the reply landed at the member", flush=True)
         successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.REPLY_TAKE_OVER)
@@ -2368,7 +2368,7 @@ class Rig:
             self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
         return successor
 
-    def the_power_goes_with_a_task_in_flight(self, step, serving):
+    def the_power_goes_with_a_task_in_flight(self, step, holder):
         """A member's slow task and a scheduled run are running when the power goes, and the member writes into the gap.
 
         It runs after the reply scenario, which pointed every box at the rig's model stand-in.
@@ -2382,26 +2382,26 @@ class Rig:
             terminal_statuses=TERMINAL_TASK_STATUSES,
         )
         names = (boxes.TASK_IN_FLIGHT_TAKE_OVER, boxes.TASK_IN_FLIGHT_FINISHED, boxes.TASK_IN_FLIGHT_ANSWERED_ONCE, boxes.GAP_MESSAGE_NOT_LOST, boxes.SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE)
-        return task_in_flight.the_power_goes_with_a_task_in_flight(self, step, serving, names, commands)
+        return task_in_flight.the_power_goes_with_a_task_in_flight(self, step, holder, names, commands)
 
-    def point_the_boxes_at_the_model(self, serving):
-        """Every box's operator settings name the rig's model stand-in; the serving box's services read them now, a standby's when it takes over.
+    def point_the_boxes_at_the_model(self, holder):
+        """Every box's operator settings name the rig's model stand-in; the holder's services read them now, a follower's when it takes over.
 
         The ladder a company's own endpoint renders names the company's model key file, and a call whose key file
-        is missing never leaves the box, so the serving box gets the key an administrator's --model-key-file gives;
+        is missing never leaves the box, so the holder gets the key an administrator's --model-key-file gives;
         the take-over carries it in the company's secrets. The stand-in reads no key, so it is the rig's placeholder.
         """
         for machine in self.box_machines:
             if machine.created and machine.container_state() == "running":
                 machine.checked_shell(model_stand_in.settings_pointing_at(self.model.endpoint))
-        key_path = serving.share_directory / MODEL_KEY_FILE_NAME
+        key_path = holder.share_directory / MODEL_KEY_FILE_NAME
         key_path.write_text(RIG_MODEL_KEY + "\n")
         try:
-            serving.checked_shell(f"install -m 0600 {SHARE_PATH}/{MODEL_KEY_FILE_NAME} {COMPANY_MODEL_KEY_PATH}\n")
+            holder.checked_shell(f"install -m 0600 {SHARE_PATH}/{MODEL_KEY_FILE_NAME} {COMPANY_MODEL_KEY_PATH}\n")
         finally:
             key_path.unlink()
-        serving.checked_shell(f"systemctl restart {PREPARE_UNIT_NAME}\nsystemctl restart {CAPABILITYD_UNIT} {AGENT_UNIT_NAME}\n")
-        serving.wait_until(AGENT_HEALTH_COMMAND, lambda said: said.strip().endswith("200"), timeout_seconds=300)
+        holder.checked_shell(f"systemctl restart {PREPARE_UNIT_NAME}\nsystemctl restart {CAPABILITYD_UNIT} {AGENT_UNIT_NAME}\n")
+        holder.wait_until(AGENT_HEALTH_COMMAND, lambda said: said.strip().endswith("200"), timeout_seconds=300)
 
     def observe_the_reply_lands(self, step, token):
         session = self.plane.member_session(
@@ -2444,17 +2444,17 @@ class Rig:
             judge,
         )
 
-    def every_box_dies(self, step, serving):
+    def every_box_dies(self, step, holder):
         """Every box loses its power at once, and an administrator brings the company back on a fresh box with the passkey that keeps its key."""
-        if not serving:
-            raise RigFailure("no box serves the company for an administrator to keep its key from")
+        if not holder:
+            raise RigFailure("no box holds the company for an administrator to keep its key from")
         acknowledged, replaced, waits, unsealed, restores, commits, file_writes, messages = boxes.AFTER_EVERY_BOX_DIED
         writer = "every-box-dies"
         passkey = self.plane.passkey_session(self.working_directory / "passkey-session.log")
         try:
             self.observe_the_company_key_sealed(step, passkey)
-            self.start_the_writers(serving, writer)
-            self.observe_the_writers_acknowledged(step, writer, serving, acknowledged)
+            self.start_the_writers(holder, writer)
+            self.observe_the_writers_acknowledged(step, writer, holder, acknowledged)
             running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
             self.cut_the_power(running, [])
             self.acknowledgements.pause_the_messages()
@@ -2467,10 +2467,10 @@ class Rig:
                 raise RigFailure("the fresh box was not claimed, so nothing could hand it the company key")
             self.observe_the_fresh_box_waits(step, fresh, key, waits)
             self.observe_the_unseal(step, passkey, key, unsealed)
-            successor = self.wait_for_a_serving_standby({key: fresh}, time.monotonic(), boxes.LONGEST_TAKE_OVER_SECONDS)
+            successor = self.wait_for_a_follower_to_hold({key: fresh}, time.monotonic(), boxes.LONGEST_TAKE_OVER_SECONDS)
             step.observe(
                 restores,
-                f"GET /api/company/box every few seconds after the unseal, until the fresh box serves and its relay reports the gateway connected, for up to {boxes.LONGEST_TAKE_OVER_SECONDS}s",
+                f"GET /api/company/box every few seconds after the unseal, until the fresh box holds the company and its relay reports the gateway connected, for up to {boxes.LONGEST_TAKE_OVER_SECONDS}s",
                 "the key alone is not the company: the box has to open the store with it and become what the lost boxes were",
             ).record(successor is not None, json.dumps(self.boxes_in_the_record())[:900])
             if not successor:
@@ -2512,7 +2512,7 @@ class Rig:
             step,
             name,
             f"what {BOX_UNIT_NAME} on the fresh box logged, and whether the record says it holds the company key",
-            "a fresh box that made itself a new company key would serve an empty company, and the store's backups would be lost to it",
+            "a fresh box that made itself a new company key would hold an empty company, and the store's backups would be lost to it",
             judge,
         )
 
@@ -2529,52 +2529,52 @@ class Rig:
             judge,
         )
 
-    def a_standby_dies(self, step, serving):
-        """A standby chosen at random loses its power; the one left takes on its share, and then the service box dies."""
-        writer = "standby-dies"
-        standbys = self.running_standbys(serving)
-        self.start_the_writers(serving, writer)
-        self.observe_the_writers_acknowledged(step, writer, serving, boxes.A_STANDBY_DIES_WRITERS_ACKNOWLEDGED)
-        dying = self.chosen_at_random("the standby that loses its power while the service box serves", standbys)
-        left = next(machine for machine in standbys if machine is not dying)
+    def a_follower_dies(self, step, holder):
+        """A follower chosen at random loses its power; the one left takes on its share, and then the holder dies."""
+        writer = "follower-dies"
+        followers = self.running_followers(holder)
+        self.start_the_writers(holder, writer)
+        self.observe_the_writers_acknowledged(step, writer, holder, boxes.A_FOLLOWER_DIES_WRITERS_ACKNOWLEDGED)
+        dying = self.chosen_at_random("the follower that loses its power while the holder holds the company", followers)
+        left = next(machine for machine in followers if machine is not dying)
         dying.power_off()
         died = time.monotonic()
         is_placed = self.wait_until_placed_on([left], boxes.LONGEST_WAIT_FOR_READY_SECONDS)
         print(f"the company's log {'was' if is_placed else 'was not'} placed on {left.name} alone {round(time.monotonic() - died)}s after {dying.name} lost its power", flush=True)
-        self.observe_boxes_ready(step, boxes.LEFT_STANDBY_READY, [left])
-        self.observe_the_service_outlives(step, writer, serving, time.time())
-        self.observe_the_shares(step, {left.name: left}, (boxes.LEFT_STANDBY_REPORTS_THE_WHOLE_LOG, boxes.LEFT_STANDBY_HOLDS_THE_WHOLE_LOG))
-        cut = self.cut_the_power([serving], [left])
-        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_STANDBY_DIED)
+        self.observe_boxes_ready(step, boxes.LEFT_FOLLOWER_READY, [left])
+        self.observe_the_holder_outlives(step, writer, holder, time.time())
+        self.observe_the_shares(step, {left.name: left}, (boxes.LEFT_FOLLOWER_REPORTS_THE_WHOLE_LOG, boxes.LEFT_FOLLOWER_HOLDS_THE_WHOLE_LOG))
+        cut = self.cut_the_power([holder], [left])
+        return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_A_FOLLOWER_DIED)
 
-    def two_die_at_once(self, step, serving):
-        """The service box and a standby chosen at random lose their power at the same moment; the last standby takes over."""
+    def two_die_at_once(self, step, holder):
+        """The holder and a follower chosen at random lose their power at the same moment; the last follower takes over."""
         writer = "two-at-once"
-        standbys = self.running_standbys(serving)
-        self.observe_boxes_ready(step, boxes.READY_BEFORE_TWO_DIE, [serving, *standbys])
-        self.start_the_writers(serving, writer)
-        self.observe_the_writers_acknowledged(step, writer, serving, boxes.TWO_AT_ONCE_WRITERS_ACKNOWLEDGED)
-        dying = self.chosen_at_random("the standby that loses its power with the service box", standbys)
-        left = next(machine for machine in standbys if machine is not dying)
-        cut = self.cut_the_power([serving, dying], [left])
+        followers = self.running_followers(holder)
+        self.observe_boxes_ready(step, boxes.READY_BEFORE_TWO_DIE, [holder, *followers])
+        self.start_the_writers(holder, writer)
+        self.observe_the_writers_acknowledged(step, writer, holder, boxes.TWO_AT_ONCE_WRITERS_ACKNOWLEDGED)
+        dying = self.chosen_at_random("the follower that loses its power with the holder", followers)
+        left = next(machine for machine in followers if machine is not dying)
+        cut = self.cut_the_power([holder, dying], [left])
         return self.observe_what_the_take_over_keeps(step, writer, cut, boxes.AFTER_TWO_DIED_AT_ONCE)
 
-    def the_service_box_loses_its_line(self, step, serving):
+    def the_holder_loses_its_line(self, step, holder):
         company_units = " ".join((AGENT_UNIT_NAME, RELAY_UNIT_NAME, ADMIND_UNIT_NAME))
-        units_command = STANDBY_UNITS_COMMAND % {"units": company_units, "box": BOX_UNIT_NAME}
-        names = (boxes.LINE_WRITERS_ACKNOWLEDGED, boxes.STOOD_DOWN_BEFORE_ANOTHER_SERVED, boxes.AFTER_THE_LINE_WENT, boxes.LINE_BACK_STANDS_BY)
-        return line_cut.the_service_box_loses_its_line(self, step, serving, names, units_command, is_standing_by)
+        units_command = FOLLOWER_UNITS_COMMAND % {"units": company_units, "box": BOX_UNIT_NAME}
+        names = (boxes.LINE_WRITERS_ACKNOWLEDGED, boxes.STOOD_DOWN_BEFORE_ANOTHER_HELD, boxes.AFTER_THE_LINE_WENT, boxes.LINE_BACK_FOLLOWS)
+        return line_cut.the_holder_loses_its_line(self, step, holder, names, units_command, is_following)
 
-    def running_standbys(self, serving):
-        standbys = [machine for machine in self.box_machines if machine is not serving and machine.created and machine.container_state() == "running"]
-        if len(standbys) != 2:
-            raise RigFailure(f"two standbys should run beside {serving.name}, and {len(standbys)} do: {[machine.name for machine in standbys]}")
-        return standbys
+    def running_followers(self, holder):
+        followers = [machine for machine in self.box_machines if machine is not holder and machine.created and machine.container_state() == "running"]
+        if len(followers) != 2:
+            raise RigFailure(f"two followers should run beside {holder.name}, and {len(followers)} do: {[machine.name for machine in followers]}")
+        return followers
 
-    def serving_box(self):
-        holders = {box["publicKey"] for box in self.boxes_in_the_record().get("boxes", []) if box.get("holdsTheCompany")}
+    def holding_box(self):
+        holder_key = self.holder_in_the_record()
         running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
-        return next((machine for machine in running if self.box_key_of(machine) in holders), None)
+        return next((machine for machine in running if self.box_key_of(machine) == holder_key), None)
 
     def chosen_at_random(self, what, machines):
         ordered = sorted(machines, key=lambda machine: machine.name)
@@ -2605,8 +2605,8 @@ class Rig:
             self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
         return successor
 
-    def observe_the_service_outlives(self, step, writer, serving, since):
-        serving_key = self.box_key_of(serving)
+    def observe_the_holder_outlives(self, step, writer, holder, since):
+        holder_key = self.box_key_of(holder)
 
         def judge():
             deadline = time.monotonic() + boxes.LONGEST_WAIT_FOR_WRITERS_SECONDS
@@ -2616,21 +2616,21 @@ class Rig:
                 if is_acknowledged or time.monotonic() > deadline:
                     break
                 time.sleep(5)
-            holds = next((box.get("holdsTheCompany") for box in self.boxes_in_the_record().get("boxes", []) if box["publicKey"] == serving_key), None)
-            said = serving.shell(boxes.WRITER_JOURNAL_COMMAND % {"writer": writer}).stdout.strip()[-1500:]
-            return is_acknowledged and holds is True, f"the record says {serving.name} holds the company: {holds}; {told}\n{said}"
+            holds = self.holder_in_the_record() == holder_key
+            said = holder.shell(boxes.WRITER_JOURNAL_COMMAND % {"writer": writer}).stdout.strip()[-1500:]
+            return is_acknowledged and holds is True, f"the record says {holder.name} holds the company: {holds}; {told}\n{said}"
 
         self.judged_observation(
             step,
-            boxes.SERVICE_OUTLIVES_A_STANDBY,
+            boxes.HOLDER_OUTLIVES_A_FOLLOWER,
             "the acknowledgements this Mac received from the database writer, the file writer and the member's session "
-            "once the standby left was ready, and the role the record gives the service box",
-            "a commit waits on the store, not on a standby; a service box that stalls when a standby dies stops the company with it",
+            "once the follower left was ready, and what the record says of the holder",
+            "a commit waits on the store, not on a follower; a holder that stalls when a follower dies stops the company with it",
             judge,
         )
 
     def wait_until_placed_on(self, machines, timeout_seconds):
-        """Whether the plane came to place the company's log on these standbys and no other."""
+        """Whether the plane came to place the company's log on these followers and no other."""
         keys = {self.box_key_of(machine) for machine in machines}
         deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
@@ -2644,20 +2644,20 @@ class Rig:
         return boxes.pieces_of_the_log(self.plane.stored_backup_times(self.company_id + "/"), self.company_id)
 
     def pieces_on_disk(self, machine):
-        listing = machine.shell(f"cd {STANDBY_PIECES_DIRECTORY} 2>/dev/null && find . -type f | sed 's#^./##'")
+        listing = machine.shell(f"cd {SHARE_PIECES_DIRECTORY} 2>/dev/null && find . -type f | sed 's#^./##'")
         return set(listing.stdout.split())
 
-    def observe_the_powered_boxes_stand_by(self, step, machines, name):
+    def observe_the_powered_boxes_follow(self, step, machines, name):
         def observe(scratch):
             for machine in machines:
                 self.observe_whether_it_holds(scratch, machine, False, "after it came back")
-                self.observe_a_standby(scratch, machine, timeout_seconds=600)
+                self.observe_a_follower(scratch, machine, timeout_seconds=600)
 
         self.folded_observation(
             step,
             name,
-            f"whether GET /api/company/box lists the box whose power went as holding the company, and `systemctl is-active` of the company's units and {BOX_UNIT_NAME} on it",
-            "a box that comes back serving runs the company a second time beside the box that took it over",
+            f"whether the lease in the record names the box whose power went, and `systemctl is-active` of the company's units and {BOX_UNIT_NAME} on it",
+            "a box that comes back holding the company runs the company a second time beside the box that took it over",
             observe,
         )
 
@@ -2665,16 +2665,16 @@ class Rig:
         key = self.box_key_of(machine)
         deadline = time.monotonic() + timeout_seconds
         while True:
-            held = self.boxes_in_the_record()
-            holds = next((box.get("holdsTheCompany") for box in held.get("boxes", []) if box["publicKey"] == key), None)
+            holder_key = self.holder_in_the_record()
+            holds = holder_key == key
             if holds is expected or time.monotonic() > deadline:
                 break
             time.sleep(10)
         step.observe(
             f"the record says {machine.name} {'holds' if expected else 'does not hold'} the company {occasion}",
-            "holdsTheCompany of that box as the setup page lists it",
+            "company_lease.holder_key in the record against the key of that box",
             "the lease in the record is what every box reads to decide which of them holds the company",
-        ).record(holds is expected, json.dumps(held)[:1200])
+        ).record(holds is expected, f"the lease names {holder_key}; {machine.name} is {key}")
 
     def print_the_take_over_evidence(self, which, machines, since):
         for key, machine in machines.items():
@@ -2734,7 +2734,7 @@ class Rig:
         step.observe(
             "the box gives the first company up when its administrator disconnects it",
             f"the answer to DELETE /api/company/box and whether {STATE_DIRECTORY}/current is still there",
-            "a box that kept serving the company that disconnected it would be taken from a company still using it",
+            "a box that kept holding the company that disconnected it would be taken from a company still using it",
         ).record(status == 200 and "released" in stood_down.stdout, f"{status} {json.dumps(answer)[:300]}\n{stood_down.stdout.strip()}")
 
     def observe_nothing_of_the_earlier_company(self, step, earlier_company_id, earlier):
@@ -2820,27 +2820,32 @@ class Rig:
             time.sleep(3)
         raise RigFailure(f"the plane issued box {public_key} no code within {timeout_seconds}s")
 
+    def holder_in_the_record(self):
+        status, document = self.plane.read_record(f"/rest/v1/company_lease?select=holder_key&company_id=eq.{self.company_id}")
+        rows = json.loads(document) if status == 200 and document else []
+        return rows[0]["holder_key"] if rows else None
+
     def boxes_in_the_record(self):
         status, answer = self.plane.ask_as_administrator("GET", "/api/company/box")
         return answer if status == 200 else {"boxes": [], "refused": f"{status} {answer!r}"[:300]}
 
-    def observe_a_standby(self, step, machine, timeout_seconds=300):
+    def observe_a_follower(self, step, machine, timeout_seconds=300):
         company_units = " ".join((AGENT_UNIT_NAME, RELAY_UNIT_NAME, ADMIND_UNIT_NAME))
         reading = self.wait_in_machine(
             machine,
-            STANDBY_UNITS_COMMAND % {"units": company_units, "box": BOX_UNIT_NAME},
-            is_standing_by,
+            FOLLOWER_UNITS_COMMAND % {"units": company_units, "box": BOX_UNIT_NAME},
+            is_following,
             timeout_seconds,
         )
         said = reading.stdout
         step.observe(
-            f"{machine.name} stands by: its box is awake and none of the company's services run",
+            f"{machine.name} follows: its box is awake and none of the company's services run",
             f"`systemctl is-active` of {company_units} and {BOX_UNIT_NAME} on that guest",
             "two boxes running the company's agent and messenger at once is the split the lease exists to prevent; "
-            "the record saying standby is the record's claim, the units are what the machine does",
-        ).record(is_standing_by(said), said.strip())
+            "the record saying follower is the record's claim, the units are what the machine does",
+        ).record(is_following(said), said.strip())
 
-    def observe_the_standby_takes_work(self, step, machine):
+    def observe_the_follower_takes_work(self, step, machine):
         port = self.plane.gateway_port
         reading = self.wait_in_machine(
             machine,
@@ -2848,7 +2853,7 @@ class Rig:
             lambda said: not said.startswith("sockets=0"),
         )
         step.observe(
-            "the standby box holds a socket of its own to the gateway, the one the company queue hands work over",
+            "the follower box holds a socket of its own to the gateway, the one the company queue hands work over",
             f"established TCP connections from the {BOX_UNIT_NAME} process to the gateway's port {port}, and what "
             "it logged about browser work",
             "the gateway gives work only to a box that holds this socket and has said how much room it has",
@@ -3511,10 +3516,10 @@ def main():
     parser.add_argument(
         "--boxes",
         action="store_true",
-        help="judge three boxes made by one install line: they join, a power cut on the service box loses no "
-        "acknowledged write, nothing is lost when a standby dies first, when "
-        "the service box and a standby die at once, a service box that keeps "
-        "its power and loses its line stops serving before a standby takes over, "
+        help="judge three boxes made by one install line: they join, a power cut on the holder loses no "
+        "acknowledged write, nothing is lost when a follower dies first, when "
+        "the holder and a follower die at once, a holder that keeps "
+        "its power and loses its line stops running the company before a follower takes over, "
         "and when every box dies an administrator's passkey brings the "
         "company back on a fresh one (step 15 in place of every other step after the install), by the ratchet in "
         "tools/native_install_boxes.py",
@@ -3523,7 +3528,7 @@ def main():
         "--boxes-seed",
         type=int,
         default=random.randrange(1_000_000),
-        help="the seed of the boxes' random choices, such as which standby loses its power; a run prints the one it used (default: a new one)",
+        help="the seed of the boxes' random choices, such as which follower loses its power; a run prints the one it used (default: a new one)",
     )
     parser.add_argument(
         "--unset-clock",
