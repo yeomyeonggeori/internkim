@@ -4561,7 +4561,7 @@
         "mode": "success",
         "targetKind": "task_vocabulary"
       },
-      "description": "Set the task vocabulary: the business and task type labels this company files work under. Each list sent is written at once, so read registeredLabels from a task_list result first and send it back with what changes; a list left out is kept. A label a task still carries cannot be dropped. This is an administrator’s.",
+      "description": "Set the task vocabulary: the business and task type labels this company files work under. Each list sent is written at once, so read registeredLabels from a task_list result first and send it back with what changes; a list left out is kept. A label renamed with renamedFrom takes its work with it. A label a task still carries cannot be dropped. This is an administrator’s.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -4584,6 +4584,12 @@
                 },
                 "name": {
                   "description": "The label as people read it on a task.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "renamedFrom": {
+                  "description": "The label's current name, when this write renames it. Every task, deal and invitation filed under that name moves to this one; naming a label that stays on the list merges the two. Omit it for a label that keeps its name.",
                   "maxLength": 128,
                   "minLength": 1,
                   "type": "string"
@@ -4618,6 +4624,12 @@
                 },
                 "name": {
                   "description": "The label as people read it on a task.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "renamedFrom": {
+                  "description": "The label's current name, when this write renames it. Every task, deal and invitation filed under that name moves to this one; naming a label that stays on the list merges the two. Omit it for a label that keeps its name.",
                   "maxLength": 128,
                   "minLength": 1,
                   "type": "string"
@@ -4652,6 +4664,12 @@
                   "maxLength": 128,
                   "minLength": 1,
                   "type": "string"
+                },
+                "renamedFrom": {
+                  "description": "The label's current name, when this write renames it. Every task, deal and invitation filed under that name moves to this one; naming a label that stays on the list merges the two. Omit it for a label that keeps its name.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
                 }
               },
               "required": [
@@ -4683,6 +4701,12 @@
                 },
                 "name": {
                   "description": "The label as people read it on a task.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "renamedFrom": {
+                  "description": "The label's current name, when this write renames it. Every task, deal and invitation filed under that name moves to this one; naming a label that stays on the list merges the two. Omit it for a label that keeps its name.",
                   "maxLength": 128,
                   "minLength": 1,
                   "type": "string"

@@ -49,6 +49,26 @@ function namedColourFor(name: string, colors: Record<string, string> | undefined
 	return color ? { name, color } : { name };
 }
 
+export type LabelRenames = { businesses: Record<string, string>; types: Record<string, string> };
+
+export const noLabelRenames: LabelRenames = { businesses: {}, types: {} };
+
+export function labelsRenamed<Label extends { name: string }>(
+	labels: Label[],
+	renamedFrom: Record<string, string>
+): Array<Label & { renamedFrom?: string }> {
+	return labels.map((label) => {
+		const previous = renamedFrom[label.name];
+		return previous && previous !== label.name ? { ...label, renamedFrom: previous } : label;
+	});
+}
+
+export function labelRenamedTo(renames: Record<string, string>, previous: string, next: string): Record<string, string> {
+	if (previous === next) return renames;
+	const { [previous]: original = previous, ...others } = renames;
+	return original === next ? others : { ...others, [next]: original };
+}
+
 export function vocabularyOf(value: unknown): TaskVocabulary {
 	if (typeof value !== 'object' || value === null) return {};
 	const record = value as Record<string, unknown>;

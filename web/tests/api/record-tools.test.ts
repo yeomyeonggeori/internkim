@@ -1339,6 +1339,19 @@ describe('task_vocabulary_set', () => {
 		expect(written.etcBusinessColor).toBe('#94a3b8');
 	});
 
+	test('moves the work filed under a label it renames', async () => {
+		await run('task_vocabulary_set', { businesses: [{ name: '영업' }, { name: '개발' }, { name: '옮겨 갈 사업' }] });
+		await run('task_add', { title: '이름이 바뀔 사업의 일', business: '옮겨 갈 사업' });
+
+		const written = resultOf(await run('task_vocabulary_set', {
+			businesses: [{ name: '영업' }, { name: '개발' }, { name: '새 이름의 사업', renamedFrom: '옮겨 갈 사업' }]
+		}));
+		expect((written.businesses as { name: string }[]).map((label) => label.name)).toEqual(['영업', '개발', '새 이름의 사업']);
+
+		const listed = resultOf(await run('task_list', { scope: 'all', everyWeek: true, query: '이름이 바뀔 사업의 일' }));
+		expect((listed.tasks as { business: string }[]).map((task) => task.business)).toEqual(['새 이름의 사업']);
+	});
+
 	test('refuses to drop a label a task is still filed under', async () => {
 		await run('task_add', { title: '개발로 남아 있을 일', business: '개발' });
 
