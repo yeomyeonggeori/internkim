@@ -32,6 +32,7 @@ type watchedDirectory struct {
 type Watcher struct {
 	descriptor  int
 	directories map[int32]watchedDirectory
+	awaited     awaitedRoots
 	pending     []Change
 }
 
@@ -40,7 +41,7 @@ func NewWatcher(roots []hostbackup.FileRoot) (*Watcher, error) {
 	if errorValue != nil {
 		return nil, fmt.Errorf("starting to watch the company's files: %w", errorValue)
 	}
-	watcher := &Watcher{descriptor: descriptor, directories: map[int32]watchedDirectory{}}
+	watcher := &Watcher{descriptor: descriptor, directories: map[int32]watchedDirectory{}, awaited: rootsNotYetMade(roots)}
 	for _, root := range roots {
 		if _, errorValue := watcher.watchTree(root, ""); errorValue != nil {
 			watcher.Close()
@@ -116,13 +117,15 @@ func (watcher *Watcher) Next(ctx context.Context) ([]Change, error) {
 		}
 		polled := []unix.PollFd{{Fd: int32(watcher.descriptor), Events: unix.POLLIN}}
 		count, errorValue := unix.Poll(polled, pollMilliseconds)
-		if errors.Is(errorValue, unix.EINTR) || count == 0 {
-			continue
-		}
-		if errorValue != nil {
+		if errorValue != nil && !errors.Is(errorValue, unix.EINTR) {
 			return nil, fmt.Errorf("waiting for changes to the company's files: %w", errorValue)
 		}
-		if errorValue := watcher.read(); errorValue != nil {
+		if count > 0 {
+			if errorValue := watcher.read(); errorValue != nil {
+				return nil, errorValue
+			}
+		}
+		if errorValue := watcher.watchTheRootsMadeSince(); errorValue != nil {
 			return nil, errorValue
 		}
 	}
