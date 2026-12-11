@@ -1,6 +1,6 @@
 import type { MailMessage } from './mail-types';
 
-export const MAIL_MESSAGE_IFRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
+export const MAIL_MESSAGE_IFRAME_SANDBOX = 'allow-same-origin allow-popups allow-popups-to-escape-sandbox';
 
 export function mailSenderName(from: string) {
 	const [, displayName] = from.match(/^\s*(.*?)\s*<[^<>]+>\s*$/) ?? [];
@@ -96,6 +96,8 @@ export function mailHTMLDocument(bodyHTML: string) {
 	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: cid:; font-src https: http: data:; style-src 'unsafe-inline' https: http: data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 	<style>
 		html, body { margin: 0; padding: 0; background: #ffffff; color: #111827; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+		html { overflow-y: hidden; overflow-x: auto; }
+		body { padding: 20px 24px; }
 		body { overflow-wrap: anywhere; }
 		img, table { max-width: 100%; }
 		a { color: #0f4c81; }

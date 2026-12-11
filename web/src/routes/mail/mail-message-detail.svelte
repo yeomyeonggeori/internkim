@@ -15,6 +15,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 
 	import { Button } from '$lib/components/ui/button';
+	import { fitFrameToContent } from './mail-message-frame';
 	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailSenderAddress, mailSenderName } from './mail-message-utils';
 	import type { MailMoveTarget } from './mail-page-utils';
 	import type { MailMessage } from './mail-types';
@@ -65,7 +66,6 @@
 			.join('') || '?'
 	);
 	const dateLabel = $derived(mailMessageFullDateLabel(selectedMessage?.date ?? '', new Date(), text.dateLocale));
-	const replyPrompt = $derived(text.replyTo.replace('{name}', senderName || senderAddress || text.unknownSender));
 </script>
 
 <section class="flex min-h-0 flex-1 flex-col bg-background">
@@ -120,48 +120,38 @@
 	</header>
 
 	{#if selectedMessage}
-		<div class="min-h-0 flex-1 overflow-auto">
-			<article class="mx-auto flex w-full max-w-3xl flex-col px-4 pt-5 pb-8 sm:px-8 sm:pt-7">
-				<h2 class="text-lg leading-snug font-semibold break-words sm:text-xl">{selectedMessage.subject || text.noSubject}</h2>
-				<div class="mt-4 flex items-start gap-3 border-b pb-4 text-sm">
-					<Avatar.Root class="size-9">
-						<Avatar.Fallback>{senderInitials}</Avatar.Fallback>
+		<div class="min-h-0 flex-1 overflow-auto bg-muted/40">
+			<article class="mx-auto flex w-full max-w-4xl flex-col gap-4 px-3 pt-5 pb-10 sm:px-7">
+				<header class="flex items-start gap-3 px-1">
+					<Avatar.Root class="mt-0.5 size-8">
+						<Avatar.Fallback class="text-xs">{senderInitials}</Avatar.Fallback>
 					</Avatar.Root>
 					<div class="grid min-w-0 flex-1 gap-0.5">
-						<div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-							<span class="truncate font-semibold">{senderName || text.unknownSender}</span>
-							{#if senderAddress && senderAddress !== senderName}<span class="truncate text-xs text-muted-foreground">{senderAddress}</span>{/if}
-						</div>
-						{#if selectedMessage.to}
-							<div class="line-clamp-1 text-xs text-muted-foreground">{text.to} {selectedMessage.to}</div>
-						{/if}
-						{#if dateLabel}<div class="text-xs text-muted-foreground sm:hidden">{dateLabel}</div>{/if}
+						<h2 class="text-lg leading-snug font-semibold break-words">{selectedMessage.subject || text.noSubject}</h2>
+						<p class="text-xs leading-5 text-muted-foreground">
+							<span class="font-medium text-foreground">{senderName || text.unknownSender}</span>
+							{#if senderAddress && senderAddress !== senderName}<span> · {senderAddress}</span>{/if}
+							{#if selectedMessage.to}<span> · {text.to} {selectedMessage.to}</span>{/if}
+							{#if dateLabel}<span class="tabular-nums"> · {dateLabel}</span>{/if}
+						</p>
 					</div>
-					{#if dateLabel}
-						<div class="hidden shrink-0 pl-2 text-xs text-muted-foreground tabular-nums sm:block">{dateLabel}</div>
-					{/if}
-				</div>
-				<div class="pt-5 text-[15px]">
-					{#if isLoadingMessage && !messageBodyHTML && !messageBody}
-						<div role="status" aria-label={text.loadingMessage} aria-busy="true" class="grid content-start gap-3 py-2" data-testid="mail-body-loading-skeleton">
-							<div aria-hidden="true" class="grid gap-3"><Skeleton class="h-4 w-4/5" /><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-11/12" /><Skeleton class="h-4 w-2/3" /><Skeleton class="mt-5 h-4 w-full" /><Skeleton class="h-4 w-3/4" /></div>
-						</div>
-					{:else if messageBodyHTML}
-						<iframe
-							title={text.messageBody}
-							class="h-full min-h-[62vh] w-full rounded-md border bg-white"
-							sandbox={MAIL_MESSAGE_IFRAME_SANDBOX}
-							referrerpolicy="no-referrer"
-							srcdoc={mailHTMLDocument(messageBodyHTML)}
-						></iframe>
-					{:else}
-						<p class="leading-7 break-words whitespace-pre-wrap">{messageBody}</p>
-					{/if}
-				</div>
-				<Button variant="outline" class="mt-8 h-11 justify-start" onclick={openReply}>
-					<ReplyIcon />
-					{replyPrompt}
-				</Button>
+				</header>
+				{#if isLoadingMessage && !messageBodyHTML && !messageBody}
+					<div role="status" aria-label={text.loadingMessage} aria-busy="true" class="rounded-xl bg-background px-6 py-6" data-testid="mail-body-loading-skeleton">
+						<div aria-hidden="true" class="grid gap-3"><Skeleton class="h-4 w-4/5" /><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-11/12" /><Skeleton class="h-4 w-2/3" /><Skeleton class="mt-5 h-4 w-full" /><Skeleton class="h-4 w-3/4" /></div>
+					</div>
+				{:else if messageBodyHTML}
+					<iframe
+						title={text.messageBody}
+						class="block h-[60vh] w-full rounded-xl bg-white"
+						sandbox={MAIL_MESSAGE_IFRAME_SANDBOX}
+						referrerpolicy="no-referrer"
+						srcdoc={mailHTMLDocument(messageBodyHTML)}
+						{@attach fitFrameToContent}
+					></iframe>
+				{:else}
+					<p class="rounded-xl bg-background px-6 py-5 text-[15px] leading-7 break-words whitespace-pre-wrap">{messageBody}</p>
+				{/if}
 			</article>
 		</div>
 	{:else if hasVisibleMessages}

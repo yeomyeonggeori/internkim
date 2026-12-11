@@ -25,7 +25,6 @@ export const mailTextEn = {
 		undated: 'No date'
 	},
 	folders: 'Folders',
-	replyTo: 'Reply to {name}',
 	mailFilter: 'Mail filter',
 	needsAttention: 'Mail needs attention',
 	unknownSender: 'Unknown sender',
