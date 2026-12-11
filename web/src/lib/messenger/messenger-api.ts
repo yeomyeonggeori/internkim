@@ -213,8 +213,11 @@ export function asPost(message: PersonalMessage): MessengerPost {
 	};
 }
 
-export async function fetchChannels(): Promise<MessengerChannel[]> {
-	const answer = await ask<{ conversations: PersonalConversation[] }>('person.conversations.list');
+export async function fetchChannels(conversationIDs?: readonly string[]): Promise<MessengerChannel[]> {
+	const answer = await ask<{ conversations: PersonalConversation[] }>(
+		'person.conversations.list',
+		conversationIDs ? { conversationIDs } : undefined
+	);
 	return answer.conversations.map(asChannel);
 }
 

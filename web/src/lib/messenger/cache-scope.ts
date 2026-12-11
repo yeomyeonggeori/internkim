@@ -3,6 +3,12 @@ import { readVerifiedCompanyScope } from '$lib/company-session-scope';
 
 export type MessengerCacheScope = { key: string; generation: number };
 
+export class MessengerScopeMoved extends Error {
+	constructor() {
+		super('the messenger account changed');
+	}
+}
+
 let generation = 0;
 let active: MessengerCacheScope | null = null;
 let token = '';
@@ -121,9 +127,9 @@ export function isCurrentMessengerScope(scope: MessengerCacheScope): boolean {
 export async function requireCurrentMessengerScope(scope: MessengerCacheScope): Promise<void> {
 	if (isSupabaseConfigured()) {
 		const { data } = await supabase().auth.getSession();
-		if (data.session?.access_token !== token || projectURL() !== project) throw new Error('the messenger account changed');
+		if (data.session?.access_token !== token || projectURL() !== project) throw new MessengerScopeMoved();
 	}
-	if (!isCurrentMessengerScope(scope)) throw new Error('the messenger account changed');
+	if (!isCurrentMessengerScope(scope)) throw new MessengerScopeMoved();
 }
 
 export async function messengerCacheScope(): Promise<MessengerCacheScope> {
@@ -160,7 +166,7 @@ export async function messengerCacheScope(): Promise<MessengerCacheScope> {
 	const startedToken = token;
 	const attempt = readVerifiedCompanyScope().then(async (scope) => {
 		if (!scope || scope.accessToken !== startedToken || token !== startedToken || generation !== startedGeneration || scope.projectURL !== project) {
-			throw new Error('the messenger account changed');
+			throw new MessengerScopeMoved();
 		}
 		const key = JSON.stringify([scope.projectURL, scope.accountID, scope.companyID]);
 		if (active && active.key !== key) {

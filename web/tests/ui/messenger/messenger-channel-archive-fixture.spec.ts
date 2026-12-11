@@ -12,7 +12,7 @@ type Conversation = { id: string; name: string; kind: 'group'; isPrivate: boolea
 const notice: Conversation = { id: 'channel-notice', name: '공지', kind: 'group', isPrivate: false, participantExternalIDs: [readerExternalID] };
 const project: Conversation = { id: 'channel-project', name: '프로젝트', kind: 'group', isPrivate: true, participantExternalIDs: [readerExternalID] };
 
-async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[]): Promise<void> {
+async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], listsAsked: unknown[] = []): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
 		const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -41,10 +41,13 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 		sockets.push(socket);
 		socket.send(JSON.stringify({ kind: 'presence', isServerConnected: true }));
 		socket.onMessage((raw) => {
-			const message: { kind: string; capability: string; requestID: string } = JSON.parse(String(raw));
+			const message: { kind: string; capability: string; requestID: string; body?: unknown } = JSON.parse(String(raw));
 			if (message.kind !== 'call') return;
 			const answer = (body: object) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
-			if (message.capability === 'person.conversations.list') return answer({ conversations });
+			if (message.capability === 'person.conversations.list') {
+				listsAsked.push(message.body);
+				return answer({ conversations });
+			}
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
 			if (message.capability === 'person.messages.list') return answer({ messages: [], hasMoreBefore: false });
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
@@ -81,4 +84,23 @@ test('a channel someone else archives leaves a member\'s sidebar without a reloa
 	tellEveryoneTheChannelChanged(sockets, project.id);
 
 	await expect(channelRow(page, '프로젝트')).toBeVisible();
+});
+
+test('a channel change asks the company computer again for that channel alone', async ({ page }) => {
+	const conversations = [notice, project];
+	const sockets: WebSocketRoute[] = [];
+	const listsAsked: unknown[] = [];
+	await signInToTheCompanyApp(page, conversations, sockets, listsAsked);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/messenger?channel=channel-notice');
+	await waitForHydration(page);
+	await expect(channelRow(page, '프로젝트')).toBeVisible();
+
+	conversations.splice(conversations.indexOf(project), 1, { ...project, name: '새 프로젝트' });
+	tellEveryoneTheChannelChanged(sockets, project.id);
+
+	await expect(channelRow(page, '새 프로젝트')).toBeVisible();
+	expect(listsAsked.at(-1)).toEqual({ conversationIDs: [project.id] });
+	const wholeLists = listsAsked.filter((body) => typeof body !== 'object' || body === null || !('conversationIDs' in body));
+	expect(wholeLists).toHaveLength(1);
 });

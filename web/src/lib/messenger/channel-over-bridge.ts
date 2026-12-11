@@ -156,9 +156,9 @@ function placementOf(person: MessengerPerson, people: MessengerDirectory): Messe
 	return { ...(memberID ? { memberID } : {}), ...(externalID ? { externalID } : {}) };
 }
 
-export async function bridgeConversations(): Promise<ChannelSummary[]> {
+export async function bridgeConversations(conversationIDs?: readonly string[]): Promise<ChannelSummary[]> {
 	const scope = await messengerCacheScope();
-	const [channels, people] = await Promise.all([fetchChannels(), fetchMessengerPeople()]);
+	const [channels, people] = await Promise.all([fetchChannels(conversationIDs), fetchMessengerPeople()]);
 	const viewer = await whoIsReading(people);
 	await requireCurrentMessengerScope(scope);
 	void personPicture.rememberExternals(channels.flatMap((channel) => channel.participants.map((person) => externalIDOf(person, people))));

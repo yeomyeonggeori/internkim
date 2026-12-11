@@ -1,0 +1,187 @@
+import type { ChannelSummary } from '$lib/components/channel/channel-api';
+import type { CompanyEvent } from '$lib/company-event';
+import { HostUnreachableError, onCompanyEvent } from '$lib/host-bridge';
+import { isSupabaseConfigured } from '$lib/supabase';
+import {
+	adoptRememberedMessengerScope,
+	isCurrentMessengerScope,
+	messengerCacheScope,
+	MessengerScopeMoved,
+	onMessengerCacheReset,
+	requireCurrentMessengerScope,
+	type MessengerCacheScope
+} from './cache-scope';
+import { isChannelChange } from './channel-change';
+import { keepCachedConversations, readCachedConversations } from './conversation-list-cache';
+import { withConversationsReread } from './conversation-list-reread';
+
+type ConversationListFailure = 'offline' | 'unreadable';
+
+type ReadList = { scope: MessengerCacheScope; conversations: ChannelSummary[] };
+
+const wholeReadAttempts = 2;
+
+class ConversationList {
+	conversations = $state.raw<ChannelSummary[]>([]);
+	hasArrived = $state(false);
+	hasReadWhole = $state(false);
+	failure = $state<ConversationListFailure | undefined>(undefined);
+	isReadingWhole = $state(false);
+
+	private scope: MessengerCacheScope | null = null;
+	private generation = 0;
+	private wholeRead: Promise<void> | null = null;
+	private changedRead: Promise<void> | null = null;
+	private readonly wanted = new Set<string>();
+	private readonly notMine = new Set<string>();
+	private followers = 0;
+	private stopFollowing = (): void => {};
+
+	follow = (): (() => void) => {
+		this.followers += 1;
+		if (this.followers === 1) this.startFollowing();
+		return () => {
+			this.followers -= 1;
+			if (this.followers === 0) this.stopFollowing();
+		};
+	};
+
+	has = (conversationID: string): boolean => this.conversations.some((conversation) => conversation.id === conversationID);
+
+	isNotMine = (conversationID: string): boolean => this.notMine.has(conversationID);
+
+	readWhole = (): Promise<void> => {
+		this.wholeRead ??= this.readWholeNow().finally(() => {
+			this.wholeRead = null;
+		});
+		return this.wholeRead;
+	};
+
+	readChanged = (conversationIDs: readonly string[]): Promise<void> => {
+		for (const conversationID of conversationIDs) this.wanted.add(conversationID);
+		this.changedRead ??= this.readChangedUntilSettled().finally(() => {
+			this.changedRead = null;
+		});
+		return this.changedRead;
+	};
+
+	change = (conversationID: string, change: Partial<ChannelSummary>): void => {
+		this.show(this.conversations.map((conversation) => (conversation.id === conversationID ? { ...conversation, ...change } : conversation)));
+	};
+
+	changeEvery = (change: Partial<ChannelSummary>): void => {
+		this.show(this.conversations.map((conversation) => ({ ...conversation, ...change })));
+	};
+
+	remove = (conversationID: string): void => {
+		this.show(this.conversations.filter((conversation) => conversation.id !== conversationID));
+	};
+
+	private startFollowing(): void {
+		const stopResets = onMessengerCacheReset(this.startOver);
+		const stopEvents = isSupabaseConfigured() ? onCompanyEvent(this.followEvent) : () => {};
+		this.stopFollowing = () => {
+			stopResets();
+			stopEvents();
+		};
+		void this.showRemembered().then(this.readWhole);
+	}
+
+	private startOver = (): void => {
+		this.generation += 1;
+		this.scope = null;
+		this.conversations = [];
+		this.hasArrived = false;
+		this.hasReadWhole = false;
+		this.failure = undefined;
+		this.isReadingWhole = false;
+		this.wholeRead = null;
+		this.changedRead = null;
+		this.wanted.clear();
+		this.notMine.clear();
+		void this.readWhole();
+	};
+
+	private followEvent = (event: CompanyEvent): void => {
+		const conversationID = event.conversationID;
+		if (!conversationID) return;
+		if (isChannelChange(event)) {
+			this.notMine.delete(conversationID);
+			void this.readChanged([conversationID]);
+			return;
+		}
+		if (event.kind !== 'message.arrived' || this.notMine.has(conversationID)) return;
+		void this.readChanged([conversationID]).then(() => {
+			if (!this.has(conversationID)) this.notMine.add(conversationID);
+		});
+	};
+
+	private async showRemembered(): Promise<void> {
+		const remembered = await adoptRememberedMessengerScope().catch((failure: unknown) => {
+			console.warn('the conversation list this device keeps was not shown', failure);
+			return null;
+		});
+		if (!remembered || this.hasArrived) return;
+		this.scope = remembered;
+		const kept = readCachedConversations(remembered);
+		if (kept.length === 0) return;
+		this.conversations = kept;
+		this.hasArrived = true;
+	}
+
+	private async readWholeNow(attemptsLeft = wholeReadAttempts): Promise<void> {
+		const generation = this.generation;
+		this.isReadingWhole = true;
+		try {
+			const { scope, conversations } = await readList();
+			if (generation !== this.generation) return;
+			this.scope = scope;
+			this.failure = undefined;
+			this.hasReadWhole = true;
+			this.show(conversations);
+		} catch (failure) {
+			if (generation !== this.generation) return;
+			if (failure instanceof MessengerScopeMoved && attemptsLeft > 1) return this.readWholeNow(attemptsLeft - 1);
+			this.failure = failure instanceof HostUnreachableError ? 'offline' : 'unreadable';
+			console.warn('the conversation list was not read', failure);
+		} finally {
+			if (generation === this.generation) this.isReadingWhole = false;
+		}
+	}
+
+	private async readChangedUntilSettled(): Promise<void> {
+		while (this.wanted.size > 0) {
+			const asked = [...this.wanted];
+			this.wanted.clear();
+			await this.readChangedNow(asked);
+		}
+	}
+
+	private async readChangedNow(asked: string[]): Promise<void> {
+		const generation = this.generation;
+		try {
+			const { conversations } = await readList(asked);
+			if (generation !== this.generation) return;
+			if (this.failure) void this.readWhole();
+			this.show(withConversationsReread(this.conversations, asked, conversations));
+		} catch (failure) {
+			console.warn('the conversations an event named were not read again', asked, failure);
+		}
+	}
+
+	private show(conversations: ChannelSummary[]): void {
+		this.conversations = conversations;
+		this.hasArrived = true;
+		if (this.scope && isCurrentMessengerScope(this.scope)) keepCachedConversations(this.scope, conversations);
+	}
+}
+
+async function readList(conversationIDs?: readonly string[]): Promise<ReadList> {
+	const scope = await messengerCacheScope();
+	const { fetchConversations } = await import('$lib/components/channel/channel-api');
+	const conversations = await fetchConversations(conversationIDs);
+	await requireCurrentMessengerScope(scope);
+	return { scope, conversations };
+}
+
+export const conversationList = new ConversationList();
