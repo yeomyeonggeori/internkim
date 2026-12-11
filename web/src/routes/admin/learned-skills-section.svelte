@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { taskRunDetailPathOf } from '$lib/app-shell';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -12,11 +14,12 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import { fetchLearnedSkills, fetchLearningSettings, fetchLearnedSkillHistory, updateLearningSettings, updateLearnedSkill, type LearnedSkill, type LearnedSkillInventory } from './learned-skills-api';
+	import type { LearnedSkillTrial } from '$lib/persona/learned-skill';
 	import { isSkillReadAccessDenied } from './skill-read-error';
 
 	const text = createPageText({
-		ko: { title: '스스로 배우기', description: '켜 두면 업무가 끝날 때마다 돌아보고 두 가지를 합니다.', effectProcedures: '반복되는 일의 순서를 아래 배운 절차로 남겨 다음부터 그대로 씁니다.', effectPrinciples: '필요하면 일하는 원칙을 고칩니다. 바뀐 내용은 원칙의 변경 이력에 남습니다.', offNote: '꺼져 있어도 배운 절차는 그대로 쓰고, 새로 배우거나 원칙을 고치지는 않습니다.', enabledSaved: '스스로 배우기를 켰습니다.', disabledSaved: '스스로 배우기를 껐습니다.', procedures: '배운 절차', activeCount: '쓰는 중 {count}개', limit: '최대 {count}개까지 씁니다', changeLimit: '바꾸기', limitLabel: '최대 개수', limitSaved: '배운 절차를 최대 {count}개까지 씁니다.', save: '저장', cancel: '취소', refresh: '새로고침', empty: '아직 배운 절차가 없습니다.', failed: '배운 절차를 불러오지 못했습니다.', saveFailed: '설정을 저장하지 못했습니다.', actionFailed: '절차를 바꾸지 못했습니다.', malformed: '응답에 표시할 수 없는 절차가 포함되어 있습니다.', details: '내용과 이력', hideDetails: '접기', lock: '더 고치지 않게', unlock: '다시 고칠 수 있게', locked: '김인턴이 더 고치지 않음', retire: '그만 쓰기', restore: '다시 쓰기', retiredGroup: '그만 쓴 절차 {count}개', evidence: '근거 {count}건', reason: '배운 이유', history: '변경 이력', version: '버전', active: '쓰는 중', retired: '그만 씀', companyAudience: '회사 전체', personalAudience: '개인', scopedAudience: '지정 범위' },
-		en: { title: 'Learning on its own', description: 'When on, the agent looks back at every finished task and does two things.', effectProcedures: 'It keeps the steps of repeated work as a learned procedure below and follows them next time.', effectPrinciples: 'When needed, it rewrites its working principles. Each change is kept in their history.', offNote: 'While off, it keeps using learned procedures but learns nothing new and leaves its principles alone.', enabledSaved: 'Learning is on.', disabledSaved: 'Learning is off.', procedures: 'Learned procedures', activeCount: '{count} in use', limit: 'Up to {count} in use', changeLimit: 'Change', limitLabel: 'Most in use', limitSaved: 'Up to {count} learned procedures are used.', save: 'Save', cancel: 'Cancel', refresh: 'Refresh', empty: 'No learned procedures yet.', failed: 'Could not load learned procedures.', saveFailed: 'Could not save the setting.', actionFailed: 'Could not change the procedure.', malformed: 'Some returned procedures could not be displayed.', details: 'Steps and history', hideDetails: 'Hide', lock: 'Stop changing it', unlock: 'Allow changes', locked: 'The agent leaves it as is', retire: 'Stop using', restore: 'Use again', retiredGroup: '{count} no longer in use', evidence: '{count} pieces of evidence', reason: 'Why it was learned', history: 'History', version: 'Version', active: 'In use', retired: 'Not in use', companyAudience: 'Company-wide', personalAudience: 'Personal', scopedAudience: 'Specific scope' }
+		ko: { title: '스스로 배우기', description: '켜 두면 김인턴이 한 일을 고쳐 달라고 할 때 배웁니다.', effectCorrection: '같은 대화에서 결과를 고쳐 달라고 하면, 다음에는 처음부터 그렇게 하도록 그 사람에게 맞는 절차를 만듭니다.', effectRehearsal: '새 절차는 그 사람의 지난 요청을 절차 없이 한 번, 절차대로 한 번 다시 해 보고, 나아진 것이 있고 나빠진 것이 없을 때만 씁니다. 다시 해 볼 때는 아무것도 실제로 보내거나 바꾸지 않습니다.', effectCost: "다시 해 보는 데 든 비용은 그 작업 기록의 '그중 학습'에서 볼 수 있습니다.", offNote: '꺼져 있어도 배운 절차는 그대로 쓰고, 새로 배우지는 않습니다.', rehearsed: '지난 요청 {count}건으로 다시 해 봄', helped: '{count}건 나아짐', noneWorse: '나빠진 것 없음', worse: '{count}건 나빠짐', whyAdopted: '쓰기로 한 근거', roleEvidence: '고쳐 달라고 한 요청', roleRegression: '그 밖의 최근 요청', verdictHelped: '나아짐', verdictSame: '차이 없음', verdictHurt: '나빠짐', verdictUnrehearsed: '다시 해 보지 못함', openTask: '작업 기록 보기', unverified: '다시 해 보는 확인을 거치지 않은 예전 절차라 쓰지 않습니다.', enabledSaved: '스스로 배우기를 켰습니다.', disabledSaved: '스스로 배우기를 껐습니다.', procedures: '배운 절차', activeCount: '쓰는 중 {count}개', limit: '최대 {count}개까지 씁니다', changeLimit: '바꾸기', limitLabel: '최대 개수', limitSaved: '배운 절차를 최대 {count}개까지 씁니다.', save: '저장', cancel: '취소', refresh: '새로고침', empty: '아직 배운 절차가 없습니다.', failed: '배운 절차를 불러오지 못했습니다.', saveFailed: '설정을 저장하지 못했습니다.', actionFailed: '절차를 바꾸지 못했습니다.', malformed: '응답에 표시할 수 없는 절차가 포함되어 있습니다.', details: '내용과 이력', hideDetails: '접기', lock: '더 고치지 않게', unlock: '다시 고칠 수 있게', locked: '김인턴이 더 고치지 않음', retire: '그만 쓰기', restore: '다시 쓰기', retiredGroup: '쓰지 않는 절차 {count}개', reason: '배운 이유', history: '변경 이력', version: '버전', active: '쓰는 중', retired: '그만 씀', companyAudience: '회사 전체', personalAudience: '나에게만', scopedAudience: '지정 범위' },
+		en: { title: 'Learning on its own', description: 'When on, the agent learns when someone corrects its work.', effectCorrection: 'When someone corrects a result in the same conversation, it writes a procedure for that person so the next one is right the first time.', effectRehearsal: "A new procedure is used only after the agent re-runs that person's past requests once without it and once with it, and something went better while nothing went worse. A re-run sends and changes nothing.", effectCost: 'What re-runs cost appears on that task\'s record as "Of which learning".', offNote: 'While off, it keeps using learned procedures and learns nothing new.', rehearsed: 'Re-ran on {count} past requests', helped: '{count} better', noneWorse: 'none worse', worse: '{count} worse', whyAdopted: 'Why it is used', roleEvidence: 'Corrected request', roleRegression: 'Another recent request', verdictHelped: 'Better', verdictSame: 'No difference', verdictHurt: 'Worse', verdictUnrehearsed: 'Could not re-run', openTask: 'Open task record', unverified: 'An older procedure that never went through a re-run, so it is not used.', enabledSaved: 'Learning is on.', disabledSaved: 'Learning is off.', procedures: 'Learned procedures', activeCount: '{count} in use', limit: 'Up to {count} in use', changeLimit: 'Change', limitLabel: 'Most in use', limitSaved: 'Up to {count} learned procedures are used.', save: 'Save', cancel: 'Cancel', refresh: 'Refresh', empty: 'No learned procedures yet.', failed: 'Could not load learned procedures.', saveFailed: 'Could not save the setting.', actionFailed: 'Could not change the procedure.', malformed: 'Some returned procedures could not be displayed.', details: 'Steps and history', hideDetails: 'Hide', lock: 'Stop changing it', unlock: 'Allow changes', locked: 'The agent leaves it as is', retire: 'Stop using', restore: 'Use again', retiredGroup: '{count} not in use', reason: 'Why it was learned', history: 'History', version: 'Version', active: 'In use', retired: 'Not in use', companyAudience: 'Company-wide', personalAudience: 'Only for you', scopedAudience: 'Specific scope' }
 	});
 	let inventory = $state<LearnedSkillInventory | undefined>();
 	let errorMessage = $state('');
@@ -32,8 +35,14 @@
 	let loadSequence = 0;
 	let historySequence = 0;
 	let mutationSequence = 0;
-	const activeSkills = $derived(inventory?.skills.filter((skill) => skill.status === 'active') ?? []);
-	const retiredSkills = $derived(inventory?.skills.filter((skill) => skill.status !== 'active') ?? []);
+	const activeSkills = $derived(inventory?.skills.filter((skill) => skill.state === 'offered') ?? []);
+	const retiredSkills = $derived(inventory?.skills.filter((skill) => skill.state !== 'offered') ?? []);
+	const roleLabels: Record<LearnedSkillTrial['role'], string> = $derived({ evidence: text.roleEvidence, regression: text.roleRegression });
+	const verdictLabels: Record<LearnedSkillTrial['verdict'], string> = $derived({ helped: text.verdictHelped, same: text.verdictSame, hurt: text.verdictHurt, unrehearsed: text.verdictUnrehearsed });
+	function trialSummary(trials: LearnedSkillTrial[]): string {
+		const worse = trials.filter((trial) => trial.verdict === 'hurt').length;
+		return [countText(text.rehearsed, trials.length), countText(text.helped, trials.filter((trial) => trial.verdict === 'helped').length), worse === 0 ? text.noneWorse : countText(text.worse, worse)].join(' · ');
+	}
 	function countText(template: string, count: number): string { return template.replace('{count}', String(count)); }
 	function audienceLabel(value: string): string { return value === 'company' ? text.companyAudience : value.startsWith('person:') ? text.personalAudience : text.scopedAudience; }
 	function skillTitle(skill: LearnedSkill): string { return skill.description.trim() || skill.id; }
@@ -143,14 +152,26 @@
 {#snippet procedure(skill: LearnedSkill)}
 	<article class="grid gap-1.5 border-t p-4 first:border-t-0">
 		<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-			<span class="font-medium" class:text-muted-foreground={skill.status !== 'active'}>{skillTitle(skill)}</span>
-			{#if skill.protected && skill.status === 'active'}<span class="text-xs text-muted-foreground">{text.locked}</span>{/if}
+			<span class="font-medium" class:text-muted-foreground={skill.state !== 'offered'}>{skillTitle(skill)}</span>
+			{#if skill.protected && skill.state === 'offered'}<span class="text-xs text-muted-foreground">{text.locked}</span>{/if}
 		</div>
 		{#if skill.reason}<p class="text-sm text-muted-foreground">{text.reason}: {skill.reason}</p>{/if}
-		<div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span>{audienceLabel(skill.audience)}</span><span>{countText(text.evidence, skill.evidenceIDs.length)}</span><span>{text.version} {skill.version}</span></div>
+		{#if skill.state === 'unverified'}<p class="text-sm text-muted-foreground">{text.unverified}</p>{/if}
+		<div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span>{audienceLabel(skill.audience)}</span>{#if skill.trials.length > 0}<span>{trialSummary(skill.trials)}</span>{/if}<span>{text.version} {skill.version}</span></div>
 		{#if selectedID === skill.id}
 			<div class="mt-1 grid gap-3 rounded-md bg-muted/50 p-3 text-sm">
 				<p class="whitespace-pre-wrap">{skill.instruction}</p>
+				{#if skill.trials.length > 0}
+					<section class="grid gap-2 border-t pt-2" aria-label={text.whyAdopted}>
+						<h4 class="text-xs font-medium text-muted-foreground">{text.whyAdopted}</h4>
+						{#each skill.trials as trial (trial.taskID + trial.role)}
+							<div class="grid gap-0.5">
+								<div class="flex flex-wrap items-baseline gap-x-2 text-xs"><span class="font-medium">{verdictLabels[trial.verdict]}</span><span class="text-muted-foreground">{roleLabels[trial.role]}</span><a class="text-muted-foreground underline underline-offset-2 hover:text-foreground" href={taskRunDetailPathOf(page.url.pathname, trial.taskID)}>{text.openTask}</a></div>
+								{#if trial.reason}<p class="text-xs text-muted-foreground">{trial.reason}</p>{/if}
+							</div>
+						{/each}
+					</section>
+				{/if}
 				{#if history.length > 0}
 					<section class="grid gap-1 border-t pt-2 text-xs text-muted-foreground" aria-label={text.history}>
 						{#each [...history].sort((first, second) => second.version - first.version) as revision (revision.id + revision.version)}
@@ -165,10 +186,10 @@
 		{/if}
 		<div class="mt-1 flex flex-wrap gap-2">
 			<Button size="sm" variant="outline" aria-expanded={selectedID === skill.id} onclick={() => toggleDetails(skill.id)}>{selectedID === skill.id ? text.hideDetails : text.details}</Button>
-			{#if skill.status === 'active'}
+			{#if skill.state === 'offered'}
 				<Button size="sm" variant="outline" disabled={pendingID === skill.id} onclick={() => change(skill.id, 'protect', !skill.protected)}>{skill.protected ? text.unlock : text.lock}</Button>
 				<Button size="sm" variant="outline" class="text-destructive" disabled={pendingID === skill.id} onclick={() => change(skill.id, 'retire')}>{text.retire}</Button>
-			{:else}
+			{:else if skill.state === 'retired'}
 				<Button size="sm" variant="outline" disabled={pendingID === skill.id} onclick={() => change(skill.id, 'restore')}>{text.restore}</Button>
 			{/if}
 		</div>
@@ -188,8 +209,9 @@
 	</Card.Header>
 	<Card.Content class="grid gap-5">
 		<ul class="grid list-disc gap-1 pl-5 text-sm text-muted-foreground">
-			<li>{text.effectProcedures}</li>
-			<li>{text.effectPrinciples}</li>
+			<li>{text.effectCorrection}</li>
+			<li>{text.effectRehearsal}</li>
+			<li>{text.effectCost}</li>
 		</ul>
 		{#if learningSettings && !learningSettings.enabled}<p class="text-sm text-muted-foreground">{text.offNote}</p>{/if}
 		{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}

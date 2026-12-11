@@ -32,7 +32,7 @@ class EmptyWorkspaceFixture extends WorkspaceLoadingFixture {
 		const status = this.statuses.get(capability);
 		if (status) return { status, body: { error: 'Fixture read unavailable' } };
 		if (capability === 'person.skills.list') return { status: 200, body: { skills: this.empty ? [] : [{ name: 'fixture-loaded-skill', description: 'Synthetic review procedure', path: '/skills/sample', toolReferences: [] }], unavailableSkills: [] } };
-		if (capability === 'person.agent_learning.skills.list') return { status: 200, body: { skills: this.empty ? [] : [{ id: 'fixture-learned-skill', version: 1, audience: 'company', description: 'Synthetic learned procedure', instruction: 'Review sample data', evidenceIDs: [], reason: '', verification: 'evidence-reviewed', status: 'active', protected: false, createdAt: '2026-10-06T03:00:00Z', updatedAt: '2026-10-06T03:00:00Z' }] } };
+		if (capability === 'person.agent_learning.skills.list') return { status: 200, body: { skills: this.empty ? [] : [{ id: 'fixture-learned-skill', version: 1, audience: 'company', description: 'Synthetic learned procedure', instruction: 'Review sample data', evidenceIDs: [], reason: '', verification: 'rehearsed', status: 'active', state: 'offered', protected: false, createdAt: '2026-10-06T03:00:00Z', updatedAt: '2026-10-06T03:00:00Z' }] } };
 		if (capability === 'person.agent_learning.settings.get') return { status: 200, body: { enabled: true, activeLimit: 20 } };
 		const response = super.host(capability, body);
 		if (!this.empty || response.status >= 400) return response;

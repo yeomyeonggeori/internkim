@@ -42,6 +42,11 @@ describe('summarizeTimeline cost and cache accounting', () => {
 		expect(summary.learningCostUSD).toBe(0.002);
 	});
 
+	test('counts only learning purposes as learning', () => {
+		const summary = summarizeTimeline([llmCallEvent({ costUSD: 0.003, purpose: 'briefing.digest' })]);
+		expect(summary.learningCostUSD).toBe(0);
+	});
+
 	test('prefers top-level cost over upstream when both present', () => {
 		const summary = summarizeTimeline([llmCallEvent({ costUSD: 0.02, upstreamInferenceCostUSD: 0.05 })]);
 		expect(summary.llmCostUSD).toBe(0.02);

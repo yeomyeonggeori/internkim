@@ -9,6 +9,7 @@ import {
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 import { personaSoulChangeSchema, personaSoulSchema } from '$lib/persona/persona-schema';
 import { personaGetInputSchema } from './persona';
+import { learnedSkillStates, learnedSkillTrialRoles, learnedSkillTrialVerdicts } from '$lib/persona/learned-skill';
 
 const soulRevisionSchema = z.strictObject({
   version: z.number().int().describe('The revision number. The first revision is 1 and each change adds one.'),
@@ -40,6 +41,13 @@ const learnedSkillSchema = z.strictObject({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   retiredAt: z.string().optional(),
+  state: z.enum(learnedSkillStates).optional().describe('offered: the agent uses it. unverified: learned before rehearsal checks existed, so it is not used. retired: taken out of use.'),
+  trials: z.array(z.strictObject({
+    taskID: z.string(),
+    role: z.enum(learnedSkillTrialRoles),
+    verdict: z.enum(learnedSkillTrialVerdicts),
+    reason: z.string(),
+  })).optional().describe('The past requests re-run with and without the skill before it was adopted, each with the verdict and the reason.'),
 });
 
 const learningOverviewSchema = z.strictObject({
@@ -54,7 +62,7 @@ const principlesRevertInputSchema = z.strictObject({
 });
 
 const learningSettingsChangeSchema = z.strictObject({
-  enabled: z.boolean().optional().describe('Whether the agent learns skills from its work. Turning it off keeps the skills already learned.'),
+  enabled: z.boolean().optional().describe("Whether the agent learns skills from people's corrections of its work. Turning it off keeps the skills already learned."),
   activeLimit: z.number().int().optional().describe('How many learned skills may be in use at once, a whole number from 1 up. The server refuses a value it does not accept.'),
 });
 

@@ -338,7 +338,7 @@ export function summarizeTimeline(taskEvents: TaskEvent[]): TimelineSummary {
 			if (body && typeof body.totalTokens === 'number') summary.llmTotalTokens += body.totalTokens;
 			if (body && typeof body.cachedPromptTokens === 'number') summary.llmCachedPromptTokens += body.cachedPromptTokens;
 			summary.llmCostUSD += effectiveCallCostUSD(body);
-			if (body && typeof body.purpose === 'string' && body.purpose) summary.learningCostUSD += effectiveCallCostUSD(body);
+			if (body && typeof body.purpose === 'string' && body.purpose.startsWith('learning.')) summary.learningCostUSD += effectiveCallCostUSD(body);
 		}
 		if (taskEvent.name.startsWith('tool.') && taskEvent.name.endsWith('.result')) {
 			summary.toolCallCount += 1;
