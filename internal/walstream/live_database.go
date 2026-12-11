@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/jackc/pglogrepl"
 
@@ -38,12 +39,13 @@ type LiveProgress struct {
 }
 
 type liveState struct {
-	CompanyID  string `json:"companyID"`
-	SealingKey string `json:"sealingKey"`
-	SystemID   string `json:"systemID"`
-	BaseBackup string `json:"baseBackup"`
-	Timeline   int32  `json:"timeline"`
-	Through    string `json:"through"`
+	CompanyID           string `json:"companyID"`
+	SealingKey          string `json:"sealingKey"`
+	SystemID            string `json:"systemID"`
+	BaseBackup          string `json:"baseBackup"`
+	NewestOfItsDatabase string `json:"newestBaseBackupOfItsDatabase"`
+	Timeline            int32  `json:"timeline"`
+	Through             string `json:"through"`
 }
 
 func (state liveState) position() (Position, error) {
@@ -65,53 +67,48 @@ func (live LiveDatabase) Build(ctx context.Context, destination offsite.Destinat
 	if errorValue := live.Forget(); errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
-	rebuilt, errorValue := rebuildFrom(ctx, destination, keyring, cache, backup, live.DataPath, standbySignalName)
+	built, errorValue := buildAStandby(ctx, destination, keyring, cache, backup, live.DataPath)
 	if errorValue != nil {
 		return LiveProgress{}, errors.Join(errorValue, live.Forget())
 	}
-	reached := Position{Timeline: rebuilt.timelineReached(), LSN: rebuilt.ReplaysTo}
 	state := liveState{CompanyID: destination.CompanyID, SealingKey: destination.SealingKey, SystemID: backup.SystemID, BaseBackup: backup.Name}
-	if errorValue := live.keep(state, reached); errorValue != nil {
+	if errorValue := live.keep(state, built.reached); errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
-	return LiveProgress{BaseBackup: backup.Name, Through: reached, Pieces: rebuilt.Pieces}, nil
+	return LiveProgress{BaseBackup: backup.Name, Through: built.reached, Pieces: built.pieces}, nil
 }
 
-func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (LiveProgress, error) {
-	return live.catchUp(ctx, destination, keyring)
-}
-
-func (live LiveDatabase) Adopt(ctx context.Context, destination offsite.Destination, keyring box.Keyring, dataDirectoryPath string) (LiveProgress, error) {
-	progress, errorValue := live.catchUp(ctx, destination, keyring)
-	if errorValue != nil {
-		return LiveProgress{}, errorValue
+func (live LiveDatabase) MoveTo(dataDirectoryPath string) error {
+	if _, errorValue := os.Stat(filepath.Join(live.DataPath, standbySignalName)); errorValue == nil {
+		return fmt.Errorf("the live copy at %s still stands by, and only a promoted copy holds the company", live.DataPath)
 	}
 	if errorValue := removeAnEmptyDirectory(dataDirectoryPath); errorValue != nil {
-		return LiveProgress{}, errorValue
+		return errorValue
 	}
 	if errorValue := os.Rename(live.DataPath, dataDirectoryPath); errorValue != nil {
-		return LiveProgress{}, fmt.Errorf("moving the live copy of the company database to %s: %w", dataDirectoryPath, errorValue)
-	}
-	if errorValue := os.Rename(filepath.Join(dataDirectoryPath, standbySignalName), filepath.Join(dataDirectoryPath, recoverySignalName)); errorValue != nil {
-		return LiveProgress{}, errors.Join(fmt.Errorf("asking the adopted copy at %s to finish its recovery: %w", dataDirectoryPath, errorValue), os.RemoveAll(dataDirectoryPath))
+		return fmt.Errorf("moving the promoted live copy of the company database to %s: %w", dataDirectoryPath, errorValue)
 	}
 	if errorValue := addToTheAutomaticSettings(dataDirectoryPath, followerRequired); errorValue != nil {
-		return LiveProgress{}, errors.Join(fmt.Errorf("making the adopted copy at %s wait for its WAL follower: %w", dataDirectoryPath, errorValue), os.RemoveAll(dataDirectoryPath))
+		return errors.Join(fmt.Errorf("making the promoted copy at %s wait for its WAL follower: %w", dataDirectoryPath, errorValue), os.RemoveAll(dataDirectoryPath))
 	}
-	return progress, removeIfPresent(live.statePath())
+	return removeIfPresent(live.statePath())
 }
 
 func (live LiveDatabase) Forget() error {
 	return errors.Join(os.RemoveAll(live.DataPath), removeIfPresent(live.statePath()))
 }
 
-func (live LiveDatabase) catchUp(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (LiveProgress, error) {
+func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (LiveProgress, error) {
 	state, errorValue := live.state()
 	if errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
 	if state.CompanyID != destination.CompanyID || !destination.SealsTo(state.SealingKey) {
 		return LiveProgress{}, fmt.Errorf("%w: it was made for another company or company key", ErrLiveDatabaseBehind)
+	}
+	state, errorValue = stillOfTheCompanysDatabase(ctx, destination, state)
+	if errorValue != nil {
+		return LiveProgress{}, errorValue
 	}
 	from, errorValue := state.position()
 	if errorValue != nil {
@@ -130,6 +127,28 @@ func (live LiveDatabase) catchUp(ctx context.Context, destination offsite.Destin
 		return LiveProgress{}, errorValue
 	}
 	return LiveProgress{BaseBackup: state.BaseBackup, Through: reached, Pieces: len(plan.Pieces)}, nil
+}
+
+func stillOfTheCompanysDatabase(ctx context.Context, destination offsite.Destination, state liveState) (liveState, error) {
+	names, errorValue := baseBackupNames(ctx, destination)
+	if errorValue != nil {
+		return state, errorValue
+	}
+	if len(names) == 0 || slices.Contains([]string{state.BaseBackup, state.NewestOfItsDatabase}, names[len(names)-1]) {
+		return state, nil
+	}
+	newest, errorValue := newestBaseBackupAmong(ctx, destination, names)
+	if errors.Is(errorValue, ErrNoBaseBackup) {
+		return state, nil
+	}
+	if errorValue != nil {
+		return state, errorValue
+	}
+	if newest.SystemID != state.SystemID {
+		return state, fmt.Errorf("%w: the company database was made again as system %s, and this copy follows system %s", ErrLiveDatabaseBehind, newest.SystemID, state.SystemID)
+	}
+	state.NewestOfItsDatabase = newest.Name
+	return state, nil
 }
 
 func (live LiveDatabase) state() (liveState, error) {
@@ -161,10 +180,6 @@ func (live LiveDatabase) keep(state liveState, reached Position) error {
 
 func (live LiveDatabase) statePath() string {
 	return filepath.Clean(live.DataPath) + liveStateSuffix
-}
-
-func (rebuilt Rebuilt) timelineReached() int32 {
-	return rebuilt.lastTimeline
 }
 
 func removeAnEmptyDirectory(directoryPath string) error {

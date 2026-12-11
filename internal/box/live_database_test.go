@@ -36,7 +36,7 @@ func TestAStandbyKeepsTheDatabaseLiveAndStopsBeforeItTakesTheCompanyOver(t *test
 
 	wanted := []string{"keep", "keep", "stop", "take over"}
 	if !slices.Equal(recorded.calls, wanted) {
-		t.Fatalf("the box did %v, want %v: the take-over adopts the live copy, so it is stopped and kept, never forgotten", recorded.calls, wanted)
+		t.Fatalf("the box did %v, want %v: the take-over promotes the live copy, so keeping it stops and the copy is kept, never forgotten", recorded.calls, wanted)
 	}
 }
 

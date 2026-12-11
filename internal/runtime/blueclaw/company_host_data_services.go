@@ -401,22 +401,6 @@ postgres_ready() {
   wait_until postgres_answers || fail "PostgreSQL did not accept connections on $socket_directory"
 }
 
-recovery_has_ended() {
-  [ "$("$programs/psql" --host "$data" --port @PORT@ --username @ROLE@ --dbname postgres --no-psqlrc --tuples-only --no-align \
-    --command 'select pg_is_in_recovery()' 2>/dev/null)" = f ]
-}
-
-wait_for_recovery_to_end() {
-  waited=0
-  while [ "$waited" -lt @RECOVERY_SECONDS@ ]; do
-    recovery_has_ended && return 0
-    "$programs/pg_ctl" --pgdata "$data" --silent status >/dev/null || fail "PostgreSQL stopped before it replayed the kept WAL to its end"
-    sleep 1
-    waited=$((waited + 1))
-  done
-  fail "PostgreSQL was still replaying the kept WAL after @RECOVERY_SECONDS@ seconds"
-}
-
 run_live_postgres() {
   [ -e "$live_data/standby.signal" ] || fail "$live_data holds no live copy of the company database"
   exec "$programs/postgres" -D "$live_data" \
@@ -427,13 +411,10 @@ run_live_postgres() {
     -c hot_standby=on
 }
 
-recover_postgres() {
-  refuse_a_cluster_another_major_made
-  write_access_rules
-  "$programs/pg_ctl" --pgdata "$data" --wait --timeout @RECOVERY_SECONDS@ --silent \
-    --options "-c listen_addresses= -c port=@PORT@ -c unix_socket_directories=$data" start
-  wait_for_recovery_to_end
-  "$programs/pg_ctl" --pgdata "$data" --wait --mode fast --silent stop
+promote_the_live_copy() {
+  wait_until "$programs/pg_isready" --quiet --host "$live_data" --port @PORT@ \
+    || fail "the live copy in $live_data did not take connections, so it was not promoted"
+  "$programs/pg_ctl" --pgdata "$live_data" --wait --timeout @RECOVERY_SECONDS@ --silent promote
 }
 
 cache_program() {
@@ -465,14 +446,14 @@ case "${1:-}" in
   postgres) run_postgres ;;
   postgres-ready) postgres_ready ;;
   postgres-access) reload_access_rules ;;
-  postgres-recover) recover_postgres ;;
   postgres-live) run_live_postgres ;;
+  postgres-promote) promote_the_live_copy ;;
   psql) shift; exec "$programs/psql" --host "$socket_directory" --no-psqlrc "$@" ;;
   pg_dump|pg_restore) program="$1"; shift; exec "$programs/$program" --host "$socket_directory" "$@" ;;
   postgres-major) echo @CARRIED_MAJOR@ ;;
   cache) run_cache ;;
   cache-ready) wait_until cache_answers || fail "the cache did not answer on $cache_socket" ;;
   cache-ping) client="$(cache_client)"; exec "$client" -s "$cache_socket" ping ;;
-  *) fail "usage: data-service postgres|postgres-ready|postgres-access|postgres-recover|postgres-live|psql|pg_dump|pg_restore|postgres-major|cache|cache-ready|cache-ping" ;;
+  *) fail "usage: data-service postgres|postgres-ready|postgres-access|postgres-live|postgres-promote|psql|pg_dump|pg_restore|postgres-major|cache|cache-ready|cache-ping" ;;
 esac
 `

@@ -13,7 +13,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
-var ErrNoKeptWAL = errors.New("the company keeps no base backup and WAL to rebuild its database from")
+var ErrNoKeptWAL = errors.New("the company keeps no base backup and WAL to build a live copy of its database from")
 
 const (
 	replacedDataTimeLayout = "20060102T150405Z"
@@ -21,27 +21,26 @@ const (
 	rebuildingMarkerSuffix = ".rebuilding"
 )
 
-func rebuildTheDatabaseFromKeptWAL(platform companyHostPlatform, machine Machine, rebuild func(dataDirectoryPath string) error, now time.Time, progress io.Writer) (bool, error) {
-	dataPath := blueclaw.CompanyHostDatabaseDataPath
-	if errorValue := platform.StopServices(machine, []string{blueclaw.CompanyHostDatabaseServiceName}, progress); errorValue != nil {
-		return false, fmt.Errorf("the database could not be stopped to rebuild it: %w", errorValue)
+func PromoteTheLiveCopy(machine Machine, progress io.Writer) error {
+	platform, errorValue := ThisMachine()
+	if errorValue != nil {
+		return errorValue
 	}
-	replay := func() error {
-		owner := blueclaw.CompanyHostDatabaseUser + ":" + blueclaw.CompanyHostDatabaseUser
-		if errorValue := machine.Run(blueclaw.ChownProgramName, []string{"-R", owner, dataPath}, nil, progress); errorValue != nil {
-			return fmt.Errorf("giving the rebuilt database to %s: %w", blueclaw.CompanyHostDatabaseUser, errorValue)
-		}
-		fmt.Fprintln(progress, "  replaying the kept WAL; a day of it can take some minutes")
-		program, recovery := theDataService(platform, "postgres-recover")
-		if errorValue := machine.Run(program, recovery, nil, progress); errorValue != nil {
-			return fmt.Errorf("replaying the kept WAL into the rebuilt database: %w", errorValue)
-		}
-		return nil
+	program, arguments := theDataService(platform, "postgres-promote")
+	if errorValue := machine.Run(program, arguments, nil, progress); errorValue != nil {
+		return fmt.Errorf("promoting the live copy of the company database: %w", errorValue)
 	}
-	return rebuildKeepingThisBoxDatabase(dataPath, now, rebuild, replay, progress)
+	return nil
 }
 
-func rebuildKeepingThisBoxDatabase(dataPath string, now time.Time, rebuild func(dataDirectoryPath string) error, replay func() error, progress io.Writer) (bool, error) {
+func putThePromotedLiveCopyInPlace(platform companyHostPlatform, machine Machine, promoteInto func(dataDirectoryPath string) error, now time.Time, progress io.Writer) (bool, error) {
+	if errorValue := platform.StopServices(machine, []string{blueclaw.CompanyHostDatabaseServiceName}, progress); errorValue != nil {
+		return false, fmt.Errorf("the database could not be stopped to put the live copy in its place: %w", errorValue)
+	}
+	return replaceKeepingThisBoxDatabase(blueclaw.CompanyHostDatabaseDataPath, now, promoteInto, progress)
+}
+
+func replaceKeepingThisBoxDatabase(dataPath string, now time.Time, replace func(dataDirectoryPath string) error, progress io.Writer) (bool, error) {
 	replacedPath, errorValue := setThisBoxDatabaseAside(dataPath, now)
 	if errorValue != nil {
 		return false, errorValue
@@ -49,19 +48,16 @@ func rebuildKeepingThisBoxDatabase(dataPath string, now time.Time, rebuild func(
 	if errorValue := os.WriteFile(dataPath+rebuildingMarkerSuffix, nil, 0o600); errorValue != nil {
 		return false, errors.Join(fmt.Errorf("marking %s as being rebuilt: %w", dataPath, errorValue), putTheDatabaseBackAfter(dataPath, replacedPath))
 	}
-	errorValue = rebuild(dataPath)
+	errorValue = replace(dataPath)
 	if errors.Is(errorValue, ErrNoKeptWAL) {
 		fmt.Fprintln(progress, "  the company keeps no base backup and WAL yet")
 		return false, putTheDatabaseBackAfter(dataPath, replacedPath)
 	}
-	if errorValue == nil {
-		errorValue = replay()
-	}
 	if errorValue != nil {
-		return false, errors.Join(fmt.Errorf("rebuilding the database from the company's kept WAL: %w", errorValue), putTheDatabaseBackAfter(dataPath, replacedPath))
+		return false, errors.Join(fmt.Errorf("putting the promoted live copy of the company database in place: %w", errorValue), putTheDatabaseBackAfter(dataPath, replacedPath))
 	}
 	if errorValue := os.Remove(dataPath + rebuildingMarkerSuffix); errorValue != nil {
-		return false, fmt.Errorf("the database was rebuilt, and its marker at %s could not be removed: %w", dataPath+rebuildingMarkerSuffix, errorValue)
+		return false, fmt.Errorf("the promoted live copy is in place, and its marker at %s could not be removed: %w", dataPath+rebuildingMarkerSuffix, errorValue)
 	}
 	fmt.Fprintf(progress, "  %s\n", whereThisBoxDatabaseIsKept(replacedPath))
 	return true, nil
