@@ -111,7 +111,8 @@ function mailDateGroupLabel(key: string, groupText: MailDateGroupText, now: Date
 	return new Intl.DateTimeFormat(locale, isSameYear ? { month: 'long' } : { year: 'numeric', month: 'long' }).format(new Date(year, month - 1, 1));
 }
 
-export function mailHTMLDocument(bodyHTML: string) {
+export function mailHTMLDocument(messageHTML: string) {
+	const message = mailHTMLParts(messageHTML);
 	return `<!doctype html>
 <html>
 <head>
@@ -119,16 +120,21 @@ export function mailHTMLDocument(bodyHTML: string) {
 	<meta name="referrer" content="no-referrer">
 	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: cid:; font-src https: http: data:; style-src 'unsafe-inline' https: http: data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 	<style>
-		html, body { margin: 0; padding: 0; background: #ffffff; color: #111827; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-		html { overflow-y: hidden; overflow-x: auto; }
-		body { padding: 20px 24px; }
-		body { overflow-wrap: anywhere; }
-		img, table { max-width: 100%; }
-		a { color: #0f4c81; }
+		html { overflow-y: hidden; overflow-x: auto; background: #ffffff; }
+		body { margin: 0; padding: 16px 20px; color: #111827; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-wrap: break-word; }
+		img { max-width: 100%; }
 	</style>
+${message.head}
 </head>
-<body>${mailHTMLWithSafeLinkTargets(bodyHTML)}</body>
+<body${message.bodyAttributes}>${mailHTMLWithSafeLinkTargets(message.body)}</body>
 </html>`;
+}
+
+function mailHTMLParts(messageHTML: string) {
+	const head = messageHTML.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+	const body = messageHTML.match(/<body\b([^>]*)>([\s\S]*?)(?:<\/body>|$)/i);
+	if (body) return { head, bodyAttributes: body[1], body: body[2] };
+	return { head, bodyAttributes: '', body: messageHTML.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, '') };
 }
 
 function mailHTMLWithSafeLinkTargets(bodyHTML: string) {

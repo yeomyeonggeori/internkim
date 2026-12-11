@@ -137,6 +137,17 @@ describe('mail message utils', () => {
 		expect(document.includes('<body><a target="_blank" rel="opener noopener noreferrer" href="https://example.com">Open</a></body>')).toBe(true);
 	});
 
+	test('keeps a whole message document its own head and body, under the reader policy', () => {
+		const document = mailHTMLDocument(
+			'<!doctype html><html lang="ko"><head><title>마니또</title><link href="https://fonts.example.com/batang.css" rel="stylesheet"></head><body style="margin:0;background-color:#0b2a20;"><table><tr><td>안녕하세요</td></tr></table></body></html>'
+		);
+
+		expect(document.includes('<body style="margin:0;background-color:#0b2a20;"><table><tr><td>안녕하세요</td></tr></table></body>')).toBe(true);
+		expect(document.includes('<link href="https://fonts.example.com/batang.css" rel="stylesheet">')).toBe(true);
+		expect(document.indexOf('Content-Security-Policy')).toBeLessThan(document.indexOf('batang.css'));
+		expect(document.match(/<body/g)).toHaveLength(1);
+	});
+
 	test('lets the reader measure the message but never run its scripts', () => {
 		expect(MAIL_MESSAGE_IFRAME_SANDBOX).toBe('allow-same-origin allow-popups allow-popups-to-escape-sandbox');
 		expect(MAIL_MESSAGE_IFRAME_SANDBOX.includes('allow-scripts')).toBe(false);
