@@ -47,6 +47,9 @@ const modelGatewayRoutes: Record<string, (event: { request: Request; platform: u
 	'/responses': (event) => Promise.resolve(askResponses(event as unknown as Parameters<typeof askResponses>[0])),
 	'/models': (event) => Promise.resolve(listModels(event as unknown as Parameters<typeof listModels>[0]))
 };
+const { POST: sendEmail } = await import('../../src/routes/api/v1/emails/+server');
+const { POST: sendEmailBatch } = await import('../../src/routes/api/v1/emails/batch/+server');
+const { GET: readEmail } = await import('../../src/routes/api/v1/emails/[id]/+server');
 
 const networkHookTimeout = 60_000;
 const client = controlPlane({ projectURL, serviceRoleKey });
@@ -1126,6 +1129,9 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 		const request = asking(path, holdersToken, { method, ...(carriesBody ? { body: '{}' } : {}) });
 		return answerOf(() => modelGatewayRoute({ request, platform: undefined }));
 	}
+	if (operation.path === '/emails') return emailCall(sendEmail, '/emails', {});
+	if (operation.path === '/emails/batch') return emailCall(sendEmailBatch, '/emails/batch', []);
+	if (operation.path === '/emails/{id}') return readASentEmail();
 	if (path === '/token' && method === 'POST') return mint(holdersToken, {});
 	if (path === '/token' && method === 'DELETE') return revoke(holdersToken, revocableName);
 	return reach(path, holdersToken, {
@@ -1133,6 +1139,23 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 		headers: { 'Content-Type': 'application/json' },
 		...(carriesBody ? { body: '{}' } : {})
 	});
+}
+
+type EmailRoute = (event: never) => Response | Promise<Response>;
+
+function emailCall(route: EmailRoute, path: string, body: unknown): Promise<RouteAnswer> {
+	const request = asking(path, holdersToken, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+	return answerOf(() => Promise.resolve(route({ request, url: new URL(request.url), params: {}, platform: undefined } as never)));
+}
+
+async function readASentEmail(): Promise<RouteAnswer> {
+	const recorded = await client.from('sent_email')
+		.insert({ member_id: memberID, message_id: '<documented@example.test>', sender: 'holder@example.test', to_addresses: ['reader@example.test'], subject: 'Documented' })
+		.select('id').single();
+	if (recorded.error) throw new Error(recorded.error.message);
+	const id = z.string().uuid().parse(recorded.data.id);
+	const request = asking(`/emails/${id}`, holdersToken);
+	return answerOf(() => Promise.resolve(readEmail({ request, url: new URL(request.url), params: { id }, platform: undefined } as unknown as Parameters<typeof readEmail>[0])));
 }
 
 function speakMCP(token: string): Promise<RouteAnswer> {
@@ -1209,7 +1232,10 @@ describe('the documented endpoints', () => {
 			'post /chat/completions',
 			'post /messages',
 			'post /responses',
-			'get /models'
+			'get /models',
+			'post /emails',
+			'post /emails/batch',
+			'get /emails/{id}'
 		];
 		expect(served.filter((operation) => !documented.has(operation))).toEqual([]);
 	});

@@ -11,7 +11,7 @@ import {
 	isCompanyPictureFormat,
 	refusalOfCompanyPictureSize
 } from '$lib/company/company-picture';
-import { attachmentKind, companyPictureKind } from '$lib/server/public-api/asset-address';
+import { companyPictureKind } from '$lib/server/public-api/asset-address';
 import { companyPictureWritten } from '$lib/server/public-api/company-picture-keep';
 import { memberPicturePath } from '$lib/profile/member-picture';
 import { keepTheMemberPicture } from '$lib/server/public-api/member-picture-keep';
@@ -22,8 +22,9 @@ import {
 	dropFileFromTheBucket,
 	filenameOffered,
 	keepFileInTheBucket,
-	materialiseCapability,
+	materialisedInTheWorkspace,
 	mayWriteAFile,
+	type FileToMaterialise,
 	oversizeRefusal,
 	sizeTheHeaderClaims,
 } from '$lib/server/public-api/files';
@@ -157,21 +158,21 @@ async function keepThenMaterialise(
 	const refusal = oversizeRefusal(bytes.byteLength);
 	if (refusal) error(413, refusal);
 
-	const kept = await keptOrRefused(
-		environment,
-		member.companyID,
-		attachmentKind,
+	const answer = await materialisedOrRefused(environment, member, {
 		bytes,
-		contentTypeOffered(request)
-	);
-	const answer = await callCompany(environment, member.companyID, materialiseCapability, {
-		requester: member.email,
-		permission: member.permission,
-		digest: kept.digest,
-		contentType: kept.contentType,
+		contentType: contentTypeOffered(request),
 		filename: filenameOffered(url)
 	});
 	return json(answer.body, { status: answer.status });
+}
+
+async function materialisedOrRefused(environment: Environment, member: CallingMember, offered: FileToMaterialise) {
+	try {
+		return await materialisedInTheWorkspace(environment, member, offered);
+	} catch (refusal) {
+		if (refusal instanceof AssetStoreRefused) error(502, refusal.message);
+		throw refusal;
+	}
 }
 
 async function keptOrRefused(

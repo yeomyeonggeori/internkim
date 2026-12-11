@@ -1,3 +1,4 @@
+import { emailRoutePathOf } from '$lib/email-api-address';
 import { defaultZone } from './fleet-domain';
 import { protectedResourceMetadataPath } from './public-api/protected-resource';
 
@@ -38,6 +39,7 @@ export function movesToTheOneAddress(question: CompanyHostQuestion): boolean {
 	if (!hostname || !zone) return false;
 	if (carriesACallerCredential(question.pathname)) return false;
 	if (describesTheHostItWasAskedOn(question.pathname)) return false;
+	if (emailRoutePathOf(hostname, question.pathname)) return false;
 	if (hostname === zone) return false;
 	return hostname.endsWith(`.${zone}`);
 }

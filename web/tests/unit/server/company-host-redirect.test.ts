@@ -50,6 +50,12 @@ describe('a caller that carries its own credential', () => {
 		expect(asks('api.example.test', '/v1/tools/message_send/invoke')).toBe(false);
 	});
 
+	test('answers a Resend client at the api host, where its SDK asks for /emails', () => {
+		expect(asks('api.example.test', '/emails')).toBe(false);
+		expect(asks('api.example.test', '/emails/batch')).toBe(false);
+		expect(asks('samplecompany.example.test', '/emails')).toBe(true);
+	});
+
 	test('answers the tool server\'s resource metadata on the host it describes', () => {
 		expect(asks('api.example.test', '/.well-known/oauth-protected-resource/v1/mcp')).toBe(false);
 	});
