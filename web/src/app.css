@@ -493,16 +493,8 @@ html.internkim-embedded [data-app-shell-scroll] {
   padding-bottom: 0;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  html, body {
-    overscroll-behavior-x: none;
-  }
-}
-
-@media (max-width: 639px) {
-  html, body {
-    overscroll-behavior: none;
-  }
+html, body {
+  overscroll-behavior: none;
 }
 
 [data-sonner-toaster].toaster [data-sonner-toast][data-front='true'] {
