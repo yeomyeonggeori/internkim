@@ -7,9 +7,10 @@ import {
 	type DesktopAnswer,
 	type DesktopSocketWiring,
 	type DesktopWork,
+	type DesktopWorkers,
 	type WorkSocket
 } from '$lib/native-shell/desktop-control';
-import { desktopAnswerOf } from '$lib/native-shell/desktop-control-tauri';
+import { desktopAnswerOf, desktopControlStateOf } from '$lib/native-shell/desktop-control-tauri';
 
 type FakeSocket = WorkSocket & {
 	url: string;
@@ -57,11 +58,16 @@ function heldOpen<Value>(): { promise: Promise<Value>; resolve: (value: Value) =
 }
 
 const snapshotWork = { arguments: ['snapshot', '--app', 'Finder', '-i'] };
+const stationWork = { requestID: 'browser-1', requester: 'sample@example.com', kind: 'read', commands: [['snapshot']] };
+
+function workers(run: DesktopWorkers['run'], answer: DesktopWorkers['answer'] = async () => ({})): DesktopWorkers {
+	return { run, answer };
+}
 
 describe('a desktop answering work from the gateway', () => {
 	test('says it has room once it is connected', () => {
 		const socket = fakeSocket();
-		serveDesktopWork(socket, async () => ({ output: '' }));
+		serveDesktopWork(socket, workers(async () => ({ output: '' })));
 		socket.open();
 		expect(socket.sent).toEqual([{ kind: 'ready', free: 1 }]);
 	});
@@ -69,10 +75,13 @@ describe('a desktop answering work from the gateway', () => {
 	test('answers work with what the named program printed and has room again afterwards', async () => {
 		const socket = fakeSocket();
 		const ran: DesktopWork[] = [];
-		serveDesktopWork(socket, async (work) => {
-			ran.push(work);
-			return { output: '{"ok":true}' };
-		});
+		serveDesktopWork(
+			socket,
+			workers(async (work) => {
+				ran.push(work);
+				return { output: '{"ok":true}' };
+			})
+		);
 		socket.hand({ kind: 'work', requestID: 'request-1', work: { ...snapshotWork, program: 'agent-browser', text: 'hello' } });
 		await settled();
 		expect(ran).toEqual([{ ...snapshotWork, program: 'agent-browser', text: 'hello' }]);
@@ -86,7 +95,7 @@ describe('a desktop answering work from the gateway', () => {
 	test('has no room while the work is still running', async () => {
 		const socket = fakeSocket();
 		const running = heldOpen<DesktopAnswer>();
-		serveDesktopWork(socket, () => running.promise);
+		serveDesktopWork(socket, workers(() => running.promise));
 		socket.hand({ kind: 'work', requestID: 'request-1', work: snapshotWork });
 		await settled();
 		expect(socket.sent).toEqual([{ kind: 'ready', free: 0 }]);
@@ -97,7 +106,7 @@ describe('a desktop answering work from the gateway', () => {
 
 	test('passes a refusal through as a refusal', async () => {
 		const socket = fakeSocket();
-		serveDesktopWork(socket, async () => ({ refusal: 'the person has not let internkim use this computer' }));
+		serveDesktopWork(socket, workers(async () => ({ refusal: 'the person has not let internkim use this computer' })));
 		socket.hand({ kind: 'work', requestID: 'request-2', work: snapshotWork });
 		await settled();
 		expect(socket.sent).toContainEqual({
@@ -108,9 +117,47 @@ describe('a desktop answering work from the gateway', () => {
 		});
 	});
 
+	test('hands work that needs a capability to the plugin and returns what it answered', async () => {
+		const socket = fakeSocket();
+		const answered: [string, unknown][] = [];
+		serveDesktopWork(
+			socket,
+			workers(
+				async () => ({ refusal: 'not the desktop program' }),
+				async (needs, work) => {
+					answered.push([needs, work]);
+					return { requestID: 'browser-1', run: { steps: [] } };
+				}
+			)
+		);
+		socket.hand({ kind: 'work', requestID: 'browser-1', needs: 'browser-station', work: stationWork });
+		await settled();
+		expect(answered).toEqual([['browser-station', stationWork]]);
+		expect(socket.sent).toContainEqual({ kind: 'result', requestID: 'browser-1', status: 200, body: { requestID: 'browser-1', run: { steps: [] } } });
+	});
+
+	test('answers 502 when the plugin cannot say whether work that needed a capability ran', async () => {
+		const socket = fakeSocket();
+		serveDesktopWork(
+			socket,
+			workers(
+				async () => ({ output: '' }),
+				async () => Promise.reject('the browser station ended before it answered')
+			)
+		);
+		socket.hand({ kind: 'work', requestID: 'browser-2', needs: 'browser-station', work: stationWork });
+		await settled();
+		expect(socket.sent).toContainEqual({
+			kind: 'result',
+			requestID: 'browser-2',
+			status: 502,
+			body: { error: 'the browser station ended before it answered' }
+		});
+	});
+
 	test('refuses work it cannot read instead of leaving the gateway waiting', async () => {
 		const socket = fakeSocket();
-		serveDesktopWork(socket, async () => ({ output: 'never' }));
+		serveDesktopWork(socket, workers(async () => ({ output: 'never' })));
 		socket.hand({ kind: 'work', requestID: 'request-3', work: { arguments: [1, 2] } });
 		await settled();
 		expect(socket.sent).toContainEqual({
@@ -139,18 +186,32 @@ describe('reading what the desktop-control plugin answered', () => {
 	});
 });
 
+describe('reading what the desktop-control plugin says this computer runs', () => {
+	test('reads the names an app announces', () => {
+		expect(desktopControlStateOf({ is_allowed: true, permissions: null, runs: ['agent-desktop', 'browser-station'] }).runs).toEqual([
+			'agent-desktop',
+			'browser-station'
+		]);
+	});
+
+	test('reads none from an app that names nothing it runs', () => {
+		expect(desktopControlStateOf({ is_allowed: true, permissions: null }).runs).toEqual([]);
+	});
+});
+
 describe('holding the desktop socket', () => {
 	type Wired = { wiring: DesktopSocketWiring; dialled: FakeSocket[]; changed: (isAllowed: boolean) => void; redials: number[] };
 
-	function wired(isAllowed: boolean): Wired {
+	function wired(isAllowed: boolean, runs: string[] = []): Wired {
 		const wire: Wired = {
 			dialled: [],
 			redials: [],
 			changed: () => {},
 			wiring: {
 				plugin: {
-					state: async () => ({ isAllowed, accessibility: 'granted' }),
+					state: async () => ({ isAllowed, accessibility: 'granted', runs }),
 					run: async () => ({ output: '' }),
+					answer: async () => ({}),
 					onChanged: async (listener) => {
 						wire.changed = listener;
 						return () => {};
@@ -185,6 +246,15 @@ describe('holding the desktop socket', () => {
 		await settled();
 		expect(wire.dialled.map((socket) => [socket.url, socket.protocols])).toEqual([
 			['wss://gateway.example.com/company/company-1/desktop', ['internkim.bearer.token-1']]
+		]);
+	});
+
+	test('announces what this computer runs when it dials', async () => {
+		const wire = wired(true, ['agent-desktop', 'browser-station']);
+		holdDesktopSocket(wire.wiring);
+		await settled();
+		expect(wire.dialled.map((socket) => socket.url)).toEqual([
+			'wss://gateway.example.com/company/company-1/desktop?runs=agent-desktop,browser-station'
 		]);
 	});
 
@@ -233,7 +303,7 @@ describe('asking once whether internkim may use this computer', () => {
 			plugin: {
 				askOnce: async (language: 'ko' | 'en') => {
 					asked.languages.push(language);
-					return { isAllowed, accessibility };
+					return { isAllowed, accessibility, runs: [] };
 				},
 				openPermissionGuide: async (): Promise<DesktopAnswer> => {
 					asked.guides += 1;
@@ -265,9 +335,9 @@ describe('asking once whether internkim may use this computer', () => {
 	});
 
 	test('needs Accessibility only on a Mac that allowed it without granting it', () => {
-		expect(needsAccessibility({ isAllowed: true, accessibility: 'denied' }, 'macos')).toBe(true);
-		expect(needsAccessibility({ isAllowed: true, accessibility: null }, 'macos')).toBe(true);
-		expect(needsAccessibility({ isAllowed: false, accessibility: 'denied' }, 'macos')).toBe(false);
-		expect(needsAccessibility({ isAllowed: true, accessibility: 'denied' }, 'linux')).toBe(false);
+		expect(needsAccessibility({ isAllowed: true, accessibility: 'denied', runs: [] }, 'macos')).toBe(true);
+		expect(needsAccessibility({ isAllowed: true, accessibility: null, runs: [] }, 'macos')).toBe(true);
+		expect(needsAccessibility({ isAllowed: false, accessibility: 'denied', runs: [] }, 'macos')).toBe(false);
+		expect(needsAccessibility({ isAllowed: true, accessibility: 'denied', runs: [] }, 'linux')).toBe(false);
 	});
 });

@@ -7,12 +7,13 @@ export async function tauriDesktopControl(): Promise<DesktopControlPlugin> {
 	const { invoke } = await import('@tauri-apps/api/core');
 	const { listen } = await import('@tauri-apps/api/event');
 	return {
-		state: async () => controlStateOf(await invoke<unknown>('plugin:desktop-control|state')),
-		allow: async (language: Locale) => controlStateOf(await invoke<unknown>('plugin:desktop-control|allow', { language })),
-		askOnce: async (language: Locale) => controlStateOf(await invoke<unknown>('plugin:desktop-control|ask_once', { language })),
-		disallow: async () => controlStateOf(await invoke<unknown>('plugin:desktop-control|disallow')),
+		state: async () => desktopControlStateOf(await invoke<unknown>('plugin:desktop-control|state')),
+		allow: async (language: Locale) => desktopControlStateOf(await invoke<unknown>('plugin:desktop-control|allow', { language })),
+		askOnce: async (language: Locale) => desktopControlStateOf(await invoke<unknown>('plugin:desktop-control|ask_once', { language })),
+		disallow: async () => desktopControlStateOf(await invoke<unknown>('plugin:desktop-control|disallow')),
 		run: async (work: DesktopWork) =>
 			desktopAnswerOf(await invoke<unknown>('plugin:desktop-control|run', { program: work.program, arguments: work.arguments, text: work.text })),
+		answer: (needs, work) => invoke<unknown>('plugin:desktop-control|answer', { needs, work }),
 		openPermissionGuide: async () => desktopAnswerOf(await invoke<unknown>('plugin:desktop-control|open_permission_guide')),
 		onChanged: (listener) =>
 			listen<unknown>(changedEvent, (event) => {
@@ -27,9 +28,13 @@ function recordOf(value: unknown): Record<string, unknown> | null {
 	return { ...value };
 }
 
-function controlStateOf(value: unknown): DesktopControlState {
+export function desktopControlStateOf(value: unknown): DesktopControlState {
 	const record = recordOf(value);
-	return { isAllowed: record?.is_allowed === true, accessibility: accessibilityOf(record?.permissions) };
+	return { isAllowed: record?.is_allowed === true, accessibility: accessibilityOf(record?.permissions), runs: stringsOf(record?.runs) };
+}
+
+function stringsOf(value: unknown): string[] {
+	return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
 function accessibilityOf(permissions: unknown): string | null {
