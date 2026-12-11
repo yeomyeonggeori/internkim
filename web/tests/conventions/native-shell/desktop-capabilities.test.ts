@@ -42,6 +42,15 @@ describe('what the desktop app announces it runs', () => {
 	});
 });
 
+describe('how long the desktop app waits for its browser station to stop', () => {
+	test('is the bound the station promises to stop within once its input ends', () => {
+		const appWaits = sourceOf(new URL('station.rs', desktopControl)).match(/^const STOP_LIMIT: Duration = Duration::from_secs\((\d+)\);$/m)?.[1] ?? '';
+		const stationStops = sourceOf(new URL('internal/browserstation/serve.go', repositoryRoot)).match(/^\s*LongestStop\s*=\s*(\d+) \* time\.Second$/m)?.[1] ?? '';
+		expect(stationStops).not.toBe('');
+		expect(appWaits).toBe(stationStops);
+	});
+});
+
 describe('the browser station answer the desktop app reads and writes', () => {
 	const station = rustStringConstants(sourceOf(new URL('station.rs', desktopControl)));
 	const answer = sourceOf(new URL('internal/browserstation/request.go', repositoryRoot));
