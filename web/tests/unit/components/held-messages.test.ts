@@ -8,6 +8,7 @@ import type {
 	SettledHeldMessage,
 	StoredHeldMessage
 } from '../../../src/lib/components/channel/held-messages.svelte';
+import type { ChannelKeptAttachment } from '../../../src/lib/components/channel/channel-api';
 
 const originalState: unknown = Reflect.get(globalThis, '$state');
 
@@ -37,6 +38,8 @@ function memoryStorage(): HeldMessageStorage & { kept: (scopeKey: string) => Sto
 		kept: read,
 		read,
 		add: (message) => change(message.scopeKey, [...read(message.scopeKey), { ...message, hasFailed: false }]),
+		replace: (message) =>
+			change(message.scopeKey, read(message.scopeKey).map((stored) => (stored.id === message.id ? { ...message, hasFailed: stored.hasFailed } : stored))),
 		remove: (scopeKey, messageID) => change(scopeKey, read(scopeKey).filter((stored) => stored.id !== messageID)),
 		markFailed: (scopeKey, messageID) =>
 			change(scopeKey, read(scopeKey).map((stored) => (stored.id === messageID ? { ...stored, hasFailed: true } : stored))),
@@ -69,7 +72,13 @@ async function settled(): Promise<void> {
 
 let nextID = 0;
 
-type Instance = { held: HeldMessages; delivered: HeldMessage[]; settledMessages: SettledHeldMessage[] };
+type Instance = {
+	held: HeldMessages;
+	delivered: HeldMessage[];
+	deliveredAttachments: ChannelKeptAttachment[][];
+	settledMessages: SettledHeldMessage[];
+	taken: string[];
+};
 
 async function heldMessagesOver(
 	shared: { storage: HeldMessageStorage; claim: HeldMessageClaim | undefined; wait: () => Promise<void> },
@@ -78,12 +87,19 @@ async function heldMessagesOver(
 ): Promise<Instance> {
 	const { createHeldMessages } = await heldMessagesModule();
 	const delivered: HeldMessage[] = [];
+	const deliveredAttachments: ChannelKeptAttachment[][] = [];
 	const settledMessages: SettledHeldMessage[] = [];
+	const taken: string[] = [];
 	const held = createHeldMessages({
-		deliver: async (message) => {
+		keep: async ({ object, filename, contentType, sizeBytes }) => {
+			taken.push(object);
+			return { address: `https://media.example.com/${filename}`, digest: `digest-${filename}`, filename, contentType, sizeBytes };
+		},
+		deliver: async (message, attachments) => {
 			const answer = answers.shift();
 			if (answer) await answer();
 			delivered.push(message);
+			deliveredAttachments.push(attachments);
 		},
 		waitForCompanyApp: shared.wait,
 		storage: shared.storage,
@@ -92,7 +108,7 @@ async function heldMessagesOver(
 		newID: () => `pending-held-${nextID++}`
 	});
 	held.onSettled((message) => settledMessages.push(message));
-	return { held, delivered, settledMessages };
+	return { held, delivered, deliveredAttachments, settledMessages, taken };
 }
 
 function sharedDevice() {
@@ -330,16 +346,50 @@ describe('a held message with an attachment', () => {
 		]);
 	});
 
+	const keptCopy = { address: 'https://media.example.com/notes.txt', digest: 'digest-notes.txt', filename: 'notes.txt', contentType: 'text/plain', sizeBytes: 5 };
+
 	test('is sent with its attachment, as the send it was first tried as', async () => {
 		const device = sharedDevice();
-		const { held, delivered } = await heldMessagesOver(device);
+		const { held, delivered, deliveredAttachments } = await heldMessagesOver(device);
 
 		held.hold({ ...draftSaying('hello'), attachments: [staged] });
 		await settled();
 		device.comeBack();
 		await settled();
 
-		expect(delivered).toEqual([expect.objectContaining({ attachments: [staged], sendID: 'send-hello', sentAt: '2026-12-03T00:00:00.000Z' })]);
+		expect(delivered).toEqual([expect.objectContaining({ sendID: 'send-hello', sentAt: '2026-12-03T00:00:00.000Z' })]);
+		expect(deliveredAttachments).toEqual([[keptCopy]]);
+	});
+
+	test('keeps on the device what the box took, so a resend after the box went away again does not take it twice', async () => {
+		const device = sharedDevice();
+		const { held, taken, deliveredAttachments } = await heldMessagesOver(device, [refused]);
+
+		held.hold({ ...draftSaying('hello'), attachments: [staged] });
+		await settled();
+		device.comeBack();
+		await settled();
+
+		expect(device.storage.kept('scope-a')).toEqual([expect.objectContaining({ attachments: [{ ...staged, kept: keptCopy }] })]);
+
+		device.comeBack();
+		await settled();
+
+		expect(taken).toEqual(['upload/notes.txt']);
+		expect(deliveredAttachments).toEqual([[keptCopy]]);
+	});
+
+	test('already taken by the box is sent as it was taken', async () => {
+		const device = sharedDevice();
+		const { held, taken, deliveredAttachments } = await heldMessagesOver(device);
+
+		held.hold({ ...draftSaying('hello'), attachments: [{ ...staged, kept: keptCopy }] });
+		await settled();
+		device.comeBack();
+		await settled();
+
+		expect(taken).toEqual([]);
+		expect(deliveredAttachments).toEqual([[keptCopy]]);
 	});
 });
 

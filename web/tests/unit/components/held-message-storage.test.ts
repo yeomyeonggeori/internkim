@@ -45,4 +45,20 @@ describe('a held message with an attachment', () => {
 
 		expect(heldMessageStorage.read('scope-a')).toEqual([expect.objectContaining({ attachments, sendID: 'send-1' })]);
 	});
+
+	test('records in place what the box took of it', () => {
+		const attachments = [{ object: 'upload/notes.txt', filename: 'notes.txt', contentType: 'text/plain', sizeBytes: 5 }];
+		const kept = { address: 'https://media.example.com/notes.txt', digest: 'd1', filename: 'notes.txt', contentType: 'text/plain', sizeBytes: 5 };
+		const { hasFailed: _hasFailed, ...message } = heldByAnEarlierRelease;
+		heldMessageStorage.forgetScope('scope-a');
+		heldMessageStorage.add({ ...message, id: 'first', attachments, sendID: 'send-1' });
+		heldMessageStorage.add({ ...message, id: 'second', attachments: [], sendID: 'send-2' });
+
+		heldMessageStorage.replace({ ...message, id: 'first', attachments: [{ ...attachments[0], kept }], sendID: 'send-1' });
+
+		expect(heldMessageStorage.read('scope-a').map((stored) => [stored.id, stored.attachments])).toEqual([
+			['first', [{ ...attachments[0], kept }]],
+			['second', []]
+		]);
+	});
 });

@@ -64,6 +64,7 @@
 		sendChannelMessage,
 		sendServerSignedMessage,
 		stageChannelAttachments,
+		keepChannelAttachment,
 		type ChannelInteraction,
 		type ChannelConversation,
 		type ChannelConversationChanges,
@@ -292,9 +293,10 @@
 	const outgoing = createOutgoingMessages({
 		sender: () => currentUser,
 		stage: stageChannelAttachments,
-		deliver: (entry) =>
-			entry.staged
-				? sendChannelMessage(entry.draft.text, entry.staged, entry.channelID, entry.threadRootID, entry.draft.mentions, {
+		keep: keepChannelAttachment,
+		deliver: (entry, attachments) =>
+			attachments
+				? sendChannelMessage(entry.draft.text, attachments, entry.channelID, entry.threadRootID, entry.draft.mentions, {
 						sendID: entry.sendID,
 						sentAt: entry.message.sentAt
 					})

@@ -469,6 +469,7 @@ export type StagedAttachment = {
 	filename: string;
 	contentType: string;
 	sizeBytes: number;
+	kept?: KeptAttachment;
 };
 
 export async function stageAttachmentForSending(

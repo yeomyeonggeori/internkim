@@ -20,7 +20,9 @@ import { publishBuzzMessage } from '$lib/buzz-relay-client';
 import { imetaTag, uploadBlob } from '$lib/buzz-blossom';
 import { shortcodePattern } from '$lib/messenger/custom-emoji-names';
 import {
+	keepStagedAttachment,
 	stageAttachmentForSending,
+	type KeptAttachment,
 	type MessengerAnswer,
 	type MessengerAsk,
 	type MessengerReadCount,
@@ -247,6 +249,8 @@ export type ChannelOutgoingAttachment = OutgoingAttachment;
 
 export type ChannelStagedAttachment = StagedAttachment;
 
+export type ChannelKeptAttachment = KeptAttachment;
+
 export type ChannelSend = MessengerSend;
 
 let cachedRelayURL: string | null | undefined;
@@ -327,9 +331,13 @@ export async function stageChannelAttachments(
 	return staged;
 }
 
+export function keepChannelAttachment(attachment: ChannelStagedAttachment): Promise<ChannelKeptAttachment> {
+	return keepStagedAttachment(attachment);
+}
+
 export async function sendChannelMessage(
 	message: string,
-	attachments: ChannelStagedAttachment[],
+	attachments: ChannelKeptAttachment[],
 	channelID: string | undefined,
 	replyToRootID: string | undefined,
 	mentions: ChannelMentions | undefined,

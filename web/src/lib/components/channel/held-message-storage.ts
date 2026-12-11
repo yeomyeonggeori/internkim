@@ -1,6 +1,6 @@
 import { heldMessageStorageKey } from '$lib/messenger/cache-scope';
 import type { DraftMentions } from '$lib/messenger/mention-draft';
-import type { ChannelParticipant, ChannelStagedAttachment } from './channel-api';
+import type { ChannelKeptAttachment, ChannelParticipant, ChannelStagedAttachment } from './channel-api';
 import type { HeldMessage, HeldMessageStorage, StoredHeldMessage } from './held-messages.svelte';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,9 +16,21 @@ function isSender(value: unknown): value is ChannelParticipant {
 	return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string';
 }
 
+function isKeptAttachment(value: unknown): value is ChannelKeptAttachment {
+	return (
+		isRecord(value) &&
+		typeof value.address === 'string' &&
+		typeof value.digest === 'string' &&
+		typeof value.filename === 'string' &&
+		typeof value.contentType === 'string' &&
+		typeof value.sizeBytes === 'number'
+	);
+}
+
 function isStagedAttachment(value: unknown): value is ChannelStagedAttachment {
 	return (
 		isRecord(value) &&
+		(value.kept === undefined || isKeptAttachment(value.kept)) &&
 		typeof value.object === 'string' &&
 		typeof value.filename === 'string' &&
 		typeof value.contentType === 'string' &&
@@ -82,6 +94,10 @@ export const heldMessageStorage: HeldMessageStorage = {
 			...messages.filter((stored) => stored.id !== message.id),
 			{ ...message, hasFailed: false }
 		]),
+	replace: (message: HeldMessage) =>
+		changeHeldMessages(message.scopeKey, (messages) =>
+			messages.map((stored) => (stored.id === message.id ? { ...message, hasFailed: stored.hasFailed } : stored))
+		),
 	remove: (scopeKey, messageID) =>
 		changeHeldMessages(scopeKey, (messages) => messages.filter((stored) => stored.id !== messageID)),
 	markFailed: (scopeKey, messageID) =>

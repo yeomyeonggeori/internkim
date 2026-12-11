@@ -2,9 +2,15 @@ import { feelHaptic } from '$lib/native-shell/haptics';
 import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 import { isRefusedAsTooLarge } from '$lib/transfer/store-upload';
 import { HostUnreachableError, ServerOfflineError } from '$lib/host-presence';
-import type { ChannelMessage, ChannelMessageAttachment, ChannelParticipant, ChannelStagedAttachment } from './channel-api';
+import type {
+	ChannelKeptAttachment,
+	ChannelMessage,
+	ChannelMessageAttachment,
+	ChannelParticipant,
+	ChannelStagedAttachment
+} from './channel-api';
 import type { OutgoingMessage } from './channel-composer.svelte';
-import { stagedPreviewsOf, type HeldDraft, type HeldMessage } from './held-messages.svelte';
+import { keptAttachmentsOf, stagedPreviewsOf, type HeldDraft, type HeldMessage } from './held-messages.svelte';
 
 export type OutgoingEntry = {
 	message: ChannelMessage;
@@ -82,7 +88,8 @@ function shownMessageOf(entry: OutgoingEntry): ChannelMessage {
 export function createOutgoingMessages(options: {
 	sender: () => ChannelParticipant;
 	stage: (attachments: OutgoingMessage['attachments']) => Promise<ChannelStagedAttachment[] | undefined>;
-	deliver: (entry: OutgoingEntry) => Promise<void>;
+	keep: (file: ChannelStagedAttachment) => Promise<ChannelKeptAttachment>;
+	deliver: (entry: OutgoingEntry, attachments: ChannelKeptAttachment[] | undefined) => Promise<void>;
 	hold: (draft: HeldDraft) => boolean;
 	afterDelivered: (entry: OutgoingEntry) => Promise<void>;
 	keepFailed: (draft: HeldDraft) => HeldMessage | undefined;
@@ -150,15 +157,20 @@ export function createOutgoingMessages(options: {
 	}
 
 	async function attempt(entry: OutgoingEntry): Promise<void> {
-		let stagedEntry = entry;
+		let current = entry;
+		const remember = (staged: ChannelStagedAttachment[]): void => {
+			current = { ...current, staged };
+			replace(entry.message.id, { staged });
+		};
 		try {
-			stagedEntry = await stagedEntryOf(entry);
-			await options.deliver(stagedEntry);
+			current = await stagedEntryOf(entry);
+			const kept = current.staged ? await keptAttachmentsOf(current.staged, options.keep, remember) : undefined;
+			await options.deliver(current, kept);
 		} catch (failure) {
-			settleFailure(stagedEntry, failure);
+			settleFailure(current, failure);
 			return;
 		}
-		settleDelivered(stagedEntry);
+		settleDelivered(current);
 	}
 
 	return {
