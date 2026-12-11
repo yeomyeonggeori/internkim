@@ -269,7 +269,7 @@ func (daemon Daemon) standBy(ctx context.Context, session Session) (time.Duratio
 
 func (daemon Daemon) stopServing(reason string) error {
 	daemon.releaseTheLease()
-	if daemon.installedCompany() == "" && !daemon.takeOverIsUnderway() {
+	if daemon.installedCompany() == "" && !daemon.takeOverIsUnderway() && !daemon.hasTheCompanysConnection() {
 		return nil
 	}
 	log.Printf("%s, so this box stops the company's services", reason)

@@ -55,7 +55,7 @@ func TestForeignOwnersAreMadeForTheRestoreAndGivenAway(t *testing.T) {
 }
 
 func TestTheMessengerCommunityMovesToItsMessengerHostOnlyWhenItIsTheOnlyOne(t *testing.T) {
-	statements := messengerCommunityRehoming("acme.example.test")
+	statements := MessengerCommunityRehoming("acme.example.test")
 	for _, clause := range []string{
 		`\connect buzz`,
 		"to_regclass('public.communities') IS NULL",

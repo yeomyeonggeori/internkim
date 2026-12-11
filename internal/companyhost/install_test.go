@@ -261,7 +261,7 @@ func TestThePasswordReachesPostgreSQLThroughTheEnvironmentAndNotACommandLine(t *
 }
 
 func TestTheDatabasePreparationRunsTwiceWithoutFailing(t *testing.T) {
-	statements := databasePreparationStatements("secret")
+	statements := DatabasePreparationStatements("secret")
 	for _, expected := range []string{
 		"IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'internkim')",
 		"ALTER ROLE internkim WITH LOGIN PASSWORD 'secret'",
@@ -275,7 +275,7 @@ func TestTheDatabasePreparationRunsTwiceWithoutFailing(t *testing.T) {
 }
 
 func TestAPasswordCarryingAnApostropheIsQuotedRatherThanEndingTheStatement(t *testing.T) {
-	statements := databasePreparationStatements("it's")
+	statements := DatabasePreparationStatements("it's")
 	if !strings.Contains(statements, "PASSWORD 'it''s'") {
 		t.Fatalf("an apostrophe was not doubled:\n%s", statements)
 	}

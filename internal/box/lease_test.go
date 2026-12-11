@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -107,6 +109,28 @@ func TestAHolderThatStoppedDuringAnUnfinishedTakeOverLeavesTheServicesForTheNext
 	}
 	if errorValue := daemon.standUpForTheLease(); errorValue != nil || startedUp != 1 {
 		t.Fatalf("a holder serving its installed company started its services %d times (%v) once its heartbeat was kept again", startedUp, errorValue)
+	}
+}
+
+func TestABoxThatLostTheCompanyBeforeItWasInstalledStopsWhatItStartedForIt(t *testing.T) {
+	root := t.TempDir()
+	stoodDown := 0
+	daemon := Daemon{
+		Places:    Places{StateDirectoryPath: filepath.Join(root, "box"), ConnectionFilePath: filepath.Join(root, "current", "connection.json")},
+		StandDown: func() error { stoodDown++; return nil },
+	}
+	if errorValue := daemon.stopServing("another box holds the company"); errorValue != nil || stoodDown != 0 {
+		t.Fatalf("a box that never had the company stood down %d times (%v)", stoodDown, errorValue)
+	}
+	if errorValue := os.MkdirAll(filepath.Dir(daemon.Places.ConnectionFilePath), 0o700); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if errorValue := os.WriteFile(daemon.Places.ConnectionFilePath, []byte("{}"), 0o600); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	if errorValue := daemon.stopServing("another box holds the company"); errorValue != nil || stoodDown != 1 {
+		t.Fatalf("a box with the company's connection and no installed company, which another box now holds, stood down %d times (%v), so its WAL follower keeps following a database nobody serves", stoodDown, errorValue)
 	}
 }
 

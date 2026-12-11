@@ -234,6 +234,7 @@ func (macPlatform) AsTheDatabaseAccount(command []string) (string, []string) {
 func (platform macPlatform) RunDatabaseStatements(machine Machine, statements string, progress io.Writer) error {
 	layout := platform.Layout()
 	arguments := asAnAccountOnAMac(blueclaw.CompanyHostDatabaseUser,
+		"/usr/bin/env", HostStatementsCommitLocally,
 		layout.DatabaseProgram("psql"),
 		"--host", layout.DatabaseSocketDirectory,
 		"--port", layout.DatabasePort(),

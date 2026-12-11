@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgproto3"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/offsite"
 )
 
 const (
@@ -21,6 +22,13 @@ const (
 	idleWait            = 10 * time.Second
 	largestPieceBytes   = 8 * 1024 * 1024
 )
+
+var ErrDatabaseOlderThanTheLog = errors.New("this database is older than what the company keeps, so it must take over from the kept WAL instead of serving")
+
+func IsLastingFailure(failure error) bool {
+	var refusal *offsite.Refusal
+	return errors.Is(failure, ErrDatabaseOlderThanTheLog) || (errors.As(failure, &refusal) && refusal.IsLasting())
+}
 
 type Keeper interface {
 	Keep(ctx context.Context, piece Piece) error
@@ -82,7 +90,7 @@ func (follower Follower) startingPoint(ctx context.Context, connection *pgconn.P
 		return firstPositionOn(ctx, connection, system, kept)
 	}
 	if newestEnd > system.XLogPos {
-		return 0, fmt.Errorf("the company's kept WAL runs to %s on timeline %d, past this database's %s; this database is older than what the company keeps, so it must take over from the kept WAL instead of serving", newestEnd, system.Timeline, system.XLogPos)
+		return 0, fmt.Errorf("the company's kept WAL runs to %s on timeline %d, past this database's %s; %w", newestEnd, system.Timeline, system.XLogPos, ErrDatabaseOlderThanTheLog)
 	}
 	return newestEnd, nil
 }
@@ -95,7 +103,7 @@ func refuseANewerKeptTimeline(ctx context.Context, system pglogrepl.IdentifySyst
 	if !isFound || newestTimeline <= system.Timeline {
 		return nil
 	}
-	return fmt.Errorf("the company keeps WAL on timeline %d, newer than this database's timeline %d; this database is older than what the company keeps, so it must take over from the kept WAL instead of serving", newestTimeline, system.Timeline)
+	return fmt.Errorf("the company keeps WAL on timeline %d, newer than this database's timeline %d; %w", newestTimeline, system.Timeline, ErrDatabaseOlderThanTheLog)
 }
 
 func firstPositionOn(ctx context.Context, connection *pgconn.PgConn, system pglogrepl.IdentifySystemResult, kept Keeper) (pglogrepl.LSN, error) {

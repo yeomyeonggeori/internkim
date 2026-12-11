@@ -5,22 +5,29 @@ import "path"
 const (
 	CompanyHostWALFollowServiceName  = "internkim-wal-follow"
 	CompanyHostFileFollowServiceName = "internkim-file-follow"
-	companyHostFollowRestartSeconds  = 1
+	walFollowRestartSeconds          = 1
+	fileFollowRestartSeconds         = 5
 )
 
 func companyHostFollowerServices(layout CompanyHostLayout) []CompanyHostService {
 	return []CompanyHostService{
-		companyHostFollower(layout, CompanyHostWALFollowServiceName, "internkim keeps every commit off the box before it counts", "wal-follow"),
-		companyHostFollower(layout, CompanyHostFileFollowServiceName, "internkim keeps every changed file off the box", "file-follow"),
+		walFollower(layout),
+		companyHostFollower(layout, CompanyHostFileFollowServiceName, "internkim keeps every changed file off the box", "file-follow", fileFollowRestartSeconds),
 	}
 }
 
-func companyHostFollower(layout CompanyHostLayout, name string, description string, verb string) CompanyHostService {
+func walFollower(layout CompanyHostLayout) CompanyHostService {
+	follower := companyHostFollower(layout, CompanyHostWALFollowServiceName, "internkim keeps every commit off the box before it counts", "wal-follow", walFollowRestartSeconds)
+	follower.RestartsWithoutAStartLimit = true
+	return follower
+}
+
+func companyHostFollower(layout CompanyHostLayout, name string, description string, verb string, restartAfterSeconds int) CompanyHostService {
 	return CompanyHostService{
 		Name:                     name,
 		Description:              description,
 		Command:                  []string{layout.CommandPath(), verb},
-		RestartAfterSeconds:      companyHostFollowRestartSeconds,
+		RestartAfterSeconds:      restartAfterSeconds,
 		RestartsEvenOnACleanExit: true,
 		WaitsForTheFileAtPath:    CompanyHostAgentKeyPath,
 	}

@@ -61,7 +61,7 @@ func (platform linuxPlatform) RunDatabaseStatements(machine Machine, statements 
 		blueclaw.ShellProgramName, "-c", `printf '%s' "$`+databasePreparationVariable+`" | `+platform.Layout().DataServicePath()+
 			` psql --set ON_ERROR_STOP=1 --quiet --dbname postgres`,
 	)
-	return machine.Run(blueclaw.RunuserProgramName, arguments, []string{databasePreparationVariable + "=" + statements}, progress)
+	return machine.Run(blueclaw.RunuserProgramName, arguments, []string{databasePreparationVariable + "=" + statements, HostStatementsCommitLocally}, progress)
 }
 
 func (linuxPlatform) AsTheDatabaseAccount(command []string) (string, []string) {

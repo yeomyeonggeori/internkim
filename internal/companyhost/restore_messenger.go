@@ -13,7 +13,7 @@ import (
 // at whatever public host it was given, and an earlier host package at its
 // loopback address, so the company's one community is moved to its messenger
 // host before the relay starts under that name.
-func messengerCommunityRehoming(host string) string {
+func MessengerCommunityRehoming(host string) string {
 	literal := "'" + strings.ReplaceAll(host, "'", "''") + "'"
 	return `\connect ` + blueclaw.BuzzRelayDatabaseName + `
 DO $rehome$
@@ -31,7 +31,7 @@ $rehome$;
 
 func rehomeTheMessengerCommunity(platform companyHostPlatform, machine Machine, connection Connection, progress io.Writer) error {
 	host := MessengerHost(connection)
-	if errorValue := platform.RunDatabaseStatements(machine, messengerCommunityRehoming(host), progress); errorValue != nil {
+	if errorValue := platform.RunDatabaseStatements(machine, MessengerCommunityRehoming(host), progress); errorValue != nil {
 		return fmt.Errorf("the messenger's community could not be moved to %s, the name its apps dial: %w", host, errorValue)
 	}
 	return nil

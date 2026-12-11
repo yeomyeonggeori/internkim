@@ -217,7 +217,23 @@ func (store Store) httpClient() *http.Client {
 	return store.HTTPClient
 }
 
+type Refusal struct {
+	StatusCode int
+	message    string
+}
+
+func (refusal *Refusal) Error() string {
+	return refusal.message
+}
+
+func (refusal *Refusal) IsLasting() bool {
+	return refusal.StatusCode >= 400 && refusal.StatusCode < 500 && refusal.StatusCode != http.StatusRequestTimeout && refusal.StatusCode != http.StatusTooManyRequests
+}
+
 func refusalOf(response *http.Response, doing string) error {
 	detail, _ := io.ReadAll(io.LimitReader(response.Body, 1024))
-	return fmt.Errorf("%s in the company's backups: the central plane answered %d: %s", doing, response.StatusCode, strings.TrimSpace(string(detail)))
+	return &Refusal{
+		StatusCode: response.StatusCode,
+		message:    fmt.Sprintf("%s in the company's backups: the central plane answered %d: %s", doing, response.StatusCode, strings.TrimSpace(string(detail))),
+	}
 }

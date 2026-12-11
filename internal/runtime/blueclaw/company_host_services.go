@@ -53,6 +53,10 @@ type CompanyHostService struct {
 	// RestartsEvenOnACleanExit is the relay, which is the one service that must
 	// be up whether or not anything else is.
 	RestartsEvenOnACleanExit bool
+	// RestartsWithoutAStartLimit lifts systemd's default of five starts in ten
+	// seconds (DefaultStartLimitBurst and DefaultStartLimitIntervalSec in
+	// systemd-system.conf(5)), which a service restarted every second reaches.
+	RestartsWithoutAStartLimit bool
 	// StopTimeoutSeconds is how long a stop may take before the supervisor
 	// kills the process. Zero takes the supervisor's own default.
 	StopTimeoutSeconds int
