@@ -5,7 +5,6 @@ import { oneShotCallBoundMilliseconds, waitingCallsPerCompany, type OneShotAnswe
 import { isPageNavigation } from './messenger';
 import { binaryMediaBody } from './host-protocol';
 import { desktopOwnerHeader } from './company-connection';
-import { hostHoldMilliseconds } from './host-arrivals';
 
 const serverKey = 'company-server-key';
 const companyID = 'c1';
@@ -421,14 +420,10 @@ describe('the public fetch handler', () => {
 });
 
 describe('CompanyCalls.callCompany', () => {
-	test('answers server_offline when no company server connects within the hold', async () => {
-		jest.useFakeTimers();
+	test('answers server_offline when no company server is connected', async () => {
 		const { calls } = await companyWithAServerKey();
 		const call = { requestID: 'r1', capability: 'person.api.request', body: callBody };
-		const answered = calls.callCompany(companyID, call);
-		await flushMicrotasks();
-		jest.advanceTimersByTime(hostHoldMilliseconds);
-		expect(await answered).toEqual({
+		expect(await calls.callCompany(companyID, call)).toEqual({
 			requestID: 'r1',
 			status: 503,
 			body: { error: 'server_offline' }
@@ -524,16 +519,16 @@ describe('CompanyCalls.callCompany', () => {
 				return { fetch: (request: Request) => object.fetch(request) };
 			}
 		};
-		jest.useFakeTimers();
 		const defaultEnv = { COMPANY_CONNECTIONS: namespace } as unknown as WorkerEnvironment;
+		await new CompanyCalls({} as ExecutionContext, defaultEnv).callCompany(companyID, {
+			requestID: 'r-hint-default',
+			capability: 'person.api.request'
+		});
 		const customEnv = { COMPANY_CONNECTIONS: namespace, DO_LOCATION_HINT: 'wnam' } as unknown as WorkerEnvironment;
-		const answered = Promise.all([
-			new CompanyCalls({} as ExecutionContext, defaultEnv).callCompany(companyID, { requestID: 'r-hint-default', capability: 'person.api.request' }),
-			new CompanyCalls({} as ExecutionContext, customEnv).callCompany(companyID, { requestID: 'r-hint-custom', capability: 'person.api.request' })
-		]);
-		await flushMicrotasks();
-		jest.advanceTimersByTime(hostHoldMilliseconds);
-		await answered;
+		await new CompanyCalls({} as ExecutionContext, customEnv).callCompany(companyID, {
+			requestID: 'r-hint-custom',
+			capability: 'person.api.request'
+		});
 		expect(hints).toEqual(['apac', 'wnam']);
 	});
 });
@@ -926,12 +921,9 @@ describe('a company messenger address', () => {
 		expect(isPageNavigation(new Request('https://acme.example.test/', { method: 'POST', headers: navigation }), '/')).toBe(false);
 	});
 
-	test('answers 503 for an http request once the company computer stayed away through the hold', async () => {
-		jest.useFakeTimers();
+	test('answers 503 for an http request while the company computer is away', async () => {
 		const object = new ConnectionObject(newState());
-		const answered = worker.fetch(new Request('https://acme.example.test/info'), hostEnvironment(object));
-		await flushMicrotasks();
-		jest.advanceTimersByTime(hostHoldMilliseconds);
-		expect((await answered).status).toBe(503);
+		const response = await worker.fetch(new Request('https://acme.example.test/info'), hostEnvironment(object));
+		expect(response.status).toBe(503);
 	});
 });

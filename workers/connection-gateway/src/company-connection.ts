@@ -2,7 +2,7 @@ import { AskedCalls } from './asked-calls';
 import { WorkQueue } from './work-queue';
 import { MediaReads, type MediaRequest } from './media-reads';
 import { hasHostGoneSilent } from './host-liveness';
-import { HostArrivals, hostHoldMilliseconds } from './host-arrivals';
+import { HostArrivals, hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
 import {
 	CallLedger,
 	WaitingCalls,
@@ -119,7 +119,7 @@ export class CompanyConnectionObject {
 	private readonly boxes: WorkerPool = { queue: new WorkQueue(), role: 'worker', poolTag: workerTag, tagOf: workerTagOf };
 	private readonly desktops: WorkerPool = { queue: new WorkQueue(), role: 'desktop', poolTag: desktopTag, tagOf: desktopTagOf };
 	private readonly mediaReads = new MediaReads((document) => this.isSentToHost(document));
-	private readonly hostArrivals = new HostArrivals();
+	private readonly hostArrivals = new HostArrivals(messengerCallsPerCompany);
 
 	constructor(private readonly state: DurableObjectState) {
 		this.askedCalls = new AskedCalls(state.storage.sql);
@@ -183,7 +183,11 @@ export class CompanyConnectionObject {
 	private async takeOneShotCall(request: Request, waitingCalls: WaitingCalls): Promise<Response> {
 		const call = parseOneShotCall(await readJSONBody(request));
 		if (!call) return jsonResponse({ error: 'a request identifier and a capability are required' }, 400);
+		return this.carryOneShotCall(call, waitingCalls);
+	}
 
+	private async carryOneShotCall(call: ClientCall, waitingCalls: WaitingCalls): Promise<Response> {
+		if (waitingCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
 		const decision = await this.decideOnceAHostConnects(call);
 		if (decision.action === 'answer') return answerResponse(decision.answer);
 		if (decision.action === 'ignore') return answerResponse(callInFlightAnswer(call.requestID));
@@ -233,9 +237,11 @@ export class CompanyConnectionObject {
 	}
 
 	private async takeMediaHead(request: Request): Promise<Response> {
-		await this.hostWithinTheHold();
+		const call = parseOneShotCall(await readJSONBody(request));
+		if (!call) return jsonResponse({ error: 'a request identifier and a capability are required' }, 400);
+		if (!(await this.hostWithinTheHold())) return answerResponse(serverOfflineAnswer(call.requestID));
 		if (!this.currentHostSupports(messengerMediaHeadCapability)) return hostLacks(messengerMediaHeadCapability);
-		return this.takeOneShotCall(request, this.messengerCalls);
+		return this.carryOneShotCall(call, this.messengerCalls);
 	}
 
 	private async takeMediaRead(request: Request): Promise<Response> {
@@ -460,8 +466,14 @@ export class CompanyConnectionObject {
 	private async hostWithinTheHold(): Promise<WebSocket | null> {
 		const host = this.currentHost();
 		if (host) return host;
+		if (this.hostArrivals.isFull || !(await this.wasAHostSeenRecently())) return null;
 		await this.hostArrivals.whenOneConnects(hostHoldMilliseconds);
 		return this.currentHost();
+	}
+
+	private async wasAHostSeenRecently(): Promise<boolean> {
+		const seenAt = (await this.state.storage.get<number>(serverSeenAtStorageKey)) ?? 0;
+		return Date.now() - seenAt < hostSeenRecentlyMilliseconds;
 	}
 
 	private forward(routed: RoutedCall, memberID?: string): void {

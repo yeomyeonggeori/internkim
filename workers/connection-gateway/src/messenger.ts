@@ -6,7 +6,7 @@ import {
 	messengerMediaWriteCapability
 } from './host-protocol';
 import { relayContentLengthHeader } from './media-reads';
-import type { OneShotAnswer } from './routing';
+import { isServerOfflineAnswer, type OneShotAnswer } from './routing';
 
 export const largestMessengerRequestBytes = 1024 * 1024;
 
@@ -152,6 +152,7 @@ async function relayHTTP(request: Request, target: Target, call: MessengerCall):
 async function readMedia(request: Request, target: Target, messenger: MessengerReach): Promise<Response> {
 	const asked = { ...target, headers: forwardedRequestHeadersOf(request.headers) };
 	const headed = await messenger.headMedia({ ...asked, method: 'HEAD' });
+	if (headed && isServerOfflineAnswer(headed)) return responseOf(headed);
 	const fromTheCopy = headed ? await answerFromTheCopy(request, headed) : null;
 	if (fromTheCopy) return fromTheCopy;
 	const streamed = await messenger.streamMedia(asked);

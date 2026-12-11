@@ -1,7 +1,14 @@
 export const hostHoldMilliseconds = 15_000;
+export const hostSeenRecentlyMilliseconds = 2 * 60_000;
 
 export class HostArrivals {
 	private readonly waiting = new Set<() => void>();
+
+	constructor(private readonly limit: number) {}
+
+	get isFull(): boolean {
+		return this.waiting.size >= this.limit;
+	}
 
 	whenOneConnects(boundMilliseconds: number): Promise<void> {
 		return new Promise((settle) => {
