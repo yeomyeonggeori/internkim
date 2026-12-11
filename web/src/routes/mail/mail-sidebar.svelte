@@ -13,7 +13,8 @@
 	import ShieldAlertIcon from '@lucide/svelte/icons/shield-alert';
 	import StarIcon from '@lucide/svelte/icons/star';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
-	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import SidebarUnreadMark from '$lib/components/sidebar-unread-mark.svelte';
+	import { useSidebar } from '$lib/components/ui/sidebar';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { createIntentPrefetch } from '$lib/ux';
 	import { mailboxDisplayLabel, mailboxRoleOf, mailboxUnreadCount, mailboxUnreadCountText, type MailMailboxRole } from './mail-page-utils';
@@ -44,6 +45,8 @@
 		selectMailbox,
 		prefetchMailbox
 	}: Props = $props();
+
+	const sidebar = useSidebar();
 
 	const mailboxPrefetcher = createIntentPrefetch<string>((mailboxName) => {
 		if (!hasLoadedAccount || !account.isConfigured || mailboxName === selectedMailbox) return;
@@ -96,11 +99,7 @@
 			<Icon />
 			<span>{label}</span>
 		</Sidebar.MenuButton>
-		{#if unreadLabel}
-			<Sidebar.MenuBadge class="px-0">
-				<UnreadBadge label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} />
-			</Sidebar.MenuBadge>
-		{/if}
+		<SidebarUnreadMark label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} isCollapsed={sidebar.state === 'collapsed'} />
 	</Sidebar.MenuItem>
 {/snippet}
 
