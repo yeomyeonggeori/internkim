@@ -907,7 +907,12 @@
 
 <MessengerConversationExportDialog bind:open={isExportOpen} conversation={exportingConversation} />
 
-<MessengerLeaveChannelDialog bind:open={isLeaveOpen} channel={leavingChannel} onLeft={leftChannel} />
+<MessengerLeaveChannelDialog
+	bind:open={isLeaveOpen}
+	channel={leavingChannel}
+	onLeaving={leftChannel}
+	onFailed={(channelID) => conversationList.readChanged([channelID])}
+/>
 
 <MessengerArchiveChannelDialog bind:open={isArchiveOpen} channel={archivingChannel} onArchived={leftChannel} />
 <MessengerRenameChannelDialog
