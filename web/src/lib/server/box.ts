@@ -766,17 +766,19 @@ async function noteLeaseSeenByHolder(client: SupabaseClient, box: BoxRow, acknow
 
 export const leaseClaimOutcomes = ['taken', 'not_a_follower', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
 
-export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null };
+export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null; lapsesInMilliseconds: number | null };
 
 const notAFollowerInARecordWithBoxRoles = z.literal('not_a_standby').transform((): LeaseClaim['outcome'] => 'not_a_follower');
 
 const leaseClaimRecordSchema = z.object({
 	outcome: z.union([z.enum(leaseClaimOutcomes), notAFollowerInARecordWithBoxRoles]),
-	epoch: z.number().int().positive().nullable()
+	epoch: z.number().int().positive().nullable(),
+	lapses_in_milliseconds: z.number().int().nonnegative().nullish()
 });
 
 export function leaseClaimOfRecord(record: unknown): LeaseClaim {
-	return leaseClaimRecordSchema.parse(record);
+	const claim = leaseClaimRecordSchema.parse(record);
+	return { outcome: claim.outcome, epoch: claim.epoch, lapsesInMilliseconds: claim.lapses_in_milliseconds ?? null };
 }
 
 export async function takeTheCompanyIfItsHolderStopped(credentials: SigningCredentials, publicKey: string): Promise<LeaseClaim> {

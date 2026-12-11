@@ -397,12 +397,29 @@ func TestAHolderAcknowledgesTheTransitionItWasGivenAndChecksInSoonUntilItHas(t *
 	}
 }
 
-func TestAStandbyAsksForTheCompanyOftenOnlyWhileAHolderCouldStop(t *testing.T) {
-	if wait := untilTheNextAsk(LeaseClaim{Outcome: LeaseHolderWrites}, nil); wait != whileTheHolderWrites {
-		t.Fatalf("a standby whose holder writes under a bounded lease asks again after %s", wait)
+func TestAFollowerAsksForTheCompanyWhenTheLeaseLapses(t *testing.T) {
+	lapsesIn := func(milliseconds int64) *int64 { return &milliseconds }
+	for _, asked := range []struct {
+		told  string
+		claim LeaseClaim
+		want  time.Duration
+	}{
+		{"the holder writes and the lease lapses in 7.3s", LeaseClaim{Outcome: LeaseHolderWrites, LapsesInMilliseconds: lapsesIn(7300)}, 7300 * time.Millisecond},
+		{"the holder writes, by a web that tells no lapse", LeaseClaim{Outcome: LeaseHolderWrites}, askingOften},
+		{"the holder writes and the lease has just lapsed", LeaseClaim{Outcome: LeaseHolderWrites, LapsesInMilliseconds: lapsesIn(0)}, soonestAsk},
+		{"the holder writes and the lease lapses in an hour", LeaseClaim{Outcome: LeaseHolderWrites, LapsesInMilliseconds: lapsesIn(3_600_000)}, longestWait},
+		{"it is not ready, with the seeding lapse 49s away", LeaseClaim{Outcome: LeaseNotReady, LapsesInMilliseconds: lapsesIn(49_000)}, askingOften},
+		{"it is not ready, with the seeding lapse 0.5s away", LeaseClaim{Outcome: LeaseNotReady, LapsesInMilliseconds: lapsesIn(500)}, 500 * time.Millisecond},
+		{"the lease is unbounded", LeaseClaim{Outcome: LeaseUnbounded}, askingOften},
+		{"the company keeps no backup", LeaseClaim{Outcome: "no_backup"}, askingOften},
+		{"it is no follower", LeaseClaim{Outcome: LeaseNotAFollower}, longestWait},
+	} {
+		if wait := untilTheNextAsk(asked.claim, nil); wait != asked.want {
+			t.Errorf("a follower told %s asks again after %s, want %s", asked.told, wait, asked.want)
+		}
 	}
-	if wait := untilTheNextAsk(LeaseClaim{Outcome: LeaseUnbounded}, nil); wait != whileNothingToTake {
-		t.Fatalf("a standby whose holder cannot be taken over from asks again after %s", wait)
+	if wait := untilTheNextAsk(LeaseClaim{}, errors.New("the web did not answer")); wait != afterAFailedAsk {
+		t.Errorf("a follower whose ask failed asks again after %s, want %s", wait, afterAFailedAsk)
 	}
 }
 

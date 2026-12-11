@@ -1832,6 +1832,7 @@ class Rig:
             "a claimed box that runs no company is a box the setup page lists and nobody can reach",
             lambda scratch: (self.observe_running_services(scratch), self.observe_the_host_holds_the_gateway_socket(scratch)),
         )
+        self.observe_the_store_conforms(step, first)
         self.message_text = message_asking_for_an_answer("before the boxes' state is read")
         self.folded_observation(
             step,
@@ -1860,6 +1861,40 @@ class Rig:
         self.observe_boxes_ready(step, boxes.SETUP_SAYS_READY, [first, second, third])
         self.observe_the_followers_hold_the_roster(step, first, [second, third])
         return first, [second, third]
+
+    def observe_the_store_conforms(self, step, machine):
+        def judge():
+            since = machine.checked_shell(boxes.RUN_THE_CONFORMANCE_PROBE_COMMAND).stdout.strip().splitlines()[-1]
+            said = machine.wait_until(
+                boxes.CONFORMANCE_PROBE_VERDICT_COMMAND % {"since": since},
+                lambda verdict: verdict.strip() != "",
+                timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
+            ).stdout.strip()
+            listening = machine.wait_until(
+                boxes.MESSENGER_LISTENS_COMMAND % {"since": since},
+                lambda count: count.strip() not in ("", "0"),
+                timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
+            ).stdout.strip()
+            port, path = MESSENGER_BRIDGE
+            chatd = machine.wait_until(
+                BRIDGE_COMMAND % {"port": port, "path": path},
+                lambda said: said.strip().endswith("=200"),
+                timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
+            ).stdout.strip()
+            is_listening = listening not in ("", "0")
+            is_passed = boxes.CONFORMANCE_PROBE_PASSED in said and "failed" not in said
+            told = f"{said or 'the relay logged no verdict of the probe'}\nthe messenger listened again since the restart: {is_listening}; chatd: {chatd}"
+            return is_passed and is_listening and chatd.endswith("=200"), told
+
+        self.judged_observation(
+            step,
+            boxes.STORE_CONFORMS,
+            f"what {boxes.MESSENGER_UNIT} on box A logged once the rig restarted it with BUZZ_GIT_CONFORMANCE_PROBE=true for that one start, "
+            "and then whether it listened again and chatd answers ready",
+            "a host skips the probe to start the messenger 11 seconds sooner, so a store backend that breaks the relay's "
+            "conditional writes is caught here, once a release, or nowhere",
+            judge,
+        )
 
     def claim_by_code(self, step, machine, intent, name):
         observation = step.observe(

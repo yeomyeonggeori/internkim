@@ -47,13 +47,15 @@ type fault struct {
 }
 
 type world struct {
-	name                    string
-	inheritsABoundLease     bool
-	seedingFollowers        int
-	holderStoreHangsAtStart time.Duration
-	everyKeepTakes          time.Duration
-	takeOver                takeOver
-	faults                  []fault
+	name                          string
+	inheritsABoundLease           bool
+	seedingFollowers              int
+	holderStoreHangsAtStart       time.Duration
+	everyKeepTakes                time.Duration
+	takeOver                      takeOver
+	followersCatchUpAfterTheLapse time.Duration
+	takesWithin                   time.Duration
+	faults                        []fault
 }
 
 type takeOver struct {
@@ -73,7 +75,8 @@ func TestTheLeaseNeverLetsTwoBoxesServeAndAlwaysLeavesOneServing(t *testing.T) {
 
 func designedWorlds() []world {
 	return []world{
-		{name: "the holder loses its power", faults: []fault{{kind: powerCut, onHolder: true}}},
+		{name: "the holder loses its power", takesWithin: time.Second, faults: []fault{{kind: powerCut, onHolder: true}}},
+		{name: "the holder loses its power while every follower is a round behind the log", followersCatchUpAfterTheLapse: 3 * time.Second, takesWithin: askingOften + time.Second, faults: []fault{{kind: powerCut, onHolder: true}}},
 		{name: "the holder loses its line for longer than the lease", faults: []fault{{kind: lineCut, lasts: 25 * time.Second, onHolder: true}}},
 		{name: "the holder loses its line for less than the lease", faults: []fault{{kind: lineCut, lasts: 3 * time.Second, onHolder: true}}},
 		{name: "the store stops answering the holder", faults: []fault{{kind: storeHangs, lasts: 25 * time.Second, onHolder: true}}},
@@ -152,6 +155,9 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 		}
 		if target := faultedBox(t, record, company, boxes, planned.onHolder); target != nil {
 			target.suffer(t, planned)
+			if planned.kind == powerCut && described.followersCatchUpAfterTheLapse > 0 {
+				everyOtherBoxFallsBehind(t, boxes, target, record.leaseLapse(t)+described.followersCatchUpAfterTheLapse)
+			}
 		}
 	}
 	sleepUntil(start.Add(worldSetsUpFor + faultsFallWithin + faultsLastAtMost + worldSettlesFor))
@@ -166,6 +172,17 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 	assertOneLiveBoxServes(t, boxes, upAtTheEnd, holdingAtTheEnd)
 	assertNoBoxStoppedByItsClockWithoutAFault(t, boxes, start)
 	assertNoBoxServedLongerThanTheLeaseWhileTheStoreRefusedItsLog(t, boxes, start)
+	if described.takesWithin > 0 {
+		assertTheTakeOverCameWithin(t, record, company, described.takesWithin, boxes)
+	}
+}
+
+func everyOtherBoxFallsBehind(t *testing.T, boxes []*simulatedBox, holder *simulatedBox, catchesUpAfter time.Duration) {
+	for _, simulated := range boxes {
+		if simulated != holder && simulated.isAlive() {
+			simulated.fallBehindFor(t, catchesUpAfter)
+		}
+	}
 }
 
 // A holder that dies before it acknowledged a bound can never be taken from,
@@ -291,7 +308,7 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 	if simulated.network.isCut() {
 		return announceInterval
 	}
-	checkedIn, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isSeeding, simulated.heartbeat.Acknowledgment())
+	checkedIn, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isStillSeeding(), simulated.heartbeat.Acknowledgment())
 	if errorValue != nil {
 		simulated.note("its check-in failed: %v", errorValue)
 		return announceInterval
@@ -316,6 +333,30 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 		StandUp:   func() error { simulated.standUp(); return nil },
 	})
 	return simulated.heartbeat.CheckWithin(companyCheckInterval)
+}
+
+func (simulated *simulatedBox) isStillSeeding() bool {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return simulated.isSeeding
+}
+
+func (simulated *simulatedBox) fallBehindFor(t *testing.T, catchesUpAfter time.Duration) {
+	simulated.mutex.Lock()
+	simulated.isSeeding = true
+	simulated.mutex.Unlock()
+	simulated.note("falls a round behind the log")
+	simulated.record.mustExec(t, forgetHowFarAFollowerFollowed, simulated.key)
+	go func() {
+		time.Sleep(catchesUpAfter)
+		simulated.mutex.Lock()
+		simulated.isSeeding = false
+		simulated.mutex.Unlock()
+		simulated.note("follows the log again")
+		if _, errorValue := simulated.record.database.Exec(reportThatAFollowerFollowed, simulated.key); errorValue != nil {
+			t.Errorf("box %s reporting that it follows the log again: %v", simulated.name, errorValue)
+		}
+	}()
 }
 
 func (simulated *simulatedBox) askToTake(ctx context.Context) (LeaseClaim, error) {
@@ -833,7 +874,10 @@ func (record *simulatedRecord) holdTheCompanyKey(t *testing.T, key string) {
 	record.mustExec(t, "update public.box set sealed_company_key = '{\"version\":1}'::jsonb where public_key = $1", key)
 }
 
-const reportHowFarAFollowerFollowed = "select public.note_box_followed($1, case when $2 then null else now() end)"
+const (
+	reportThatAFollowerFollowed   = "select public.note_box_followed($1, now())"
+	forgetHowFarAFollowerFollowed = "update public.box set followed_through = null where public_key = $1"
+)
 
 type checkInAnswer struct {
 	isOfTheCompany  bool
@@ -850,8 +894,11 @@ func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeedin
 	if !holdsTheCompany.Valid {
 		return checkInAnswer{}, nil
 	}
+	if !holdsTheCompany.Bool && isSeeding {
+		return checkInAnswer{isOfTheCompany: true}, nil
+	}
 	if !holdsTheCompany.Bool {
-		_, errorValue := record.database.ExecContext(ctx, reportHowFarAFollowerFollowed, key, isSeeding)
+		_, errorValue := record.database.ExecContext(ctx, reportThatAFollowerFollowed, key)
 		return checkInAnswer{isOfTheCompany: true}, errorValue
 	}
 	sent := int64(-1)
@@ -872,12 +919,54 @@ func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeedin
 
 func (record *simulatedRecord) take(ctx context.Context, key string) (LeaseClaim, error) {
 	claim := LeaseClaim{}
-	var epoch sql.NullInt64
-	errorValue := record.database.QueryRowContext(ctx, "select outcome, epoch from public.take_the_company_if_its_holder_stopped($1)", key).Scan(&claim.Outcome, &epoch)
+	var epoch, lapsesIn sql.NullInt64
+	errorValue := record.database.QueryRowContext(ctx, "select outcome, epoch, lapses_in_milliseconds from public.take_the_company_if_its_holder_stopped($1)", key).
+		Scan(&claim.Outcome, &epoch, &lapsesIn)
 	if epoch.Valid {
 		claim.Epoch = &epoch.Int64
 	}
+	if lapsesIn.Valid {
+		claim.LapsesInMilliseconds = &lapsesIn.Int64
+	}
 	return claim, errorValue
+}
+
+func (record *simulatedRecord) leaseLapse(t *testing.T) time.Duration {
+	var milliseconds int64
+	if errorValue := record.database.QueryRow("select (extract(epoch from internal.company_lease_lapse()) * 1000)::bigint").Scan(&milliseconds); errorValue != nil {
+		t.Fatalf("read the lease lapse: %v", errorValue)
+	}
+	return time.Duration(milliseconds) * time.Millisecond
+}
+
+const secondsFromTheMomentTheHolderCouldBeTaken = `
+select extract(epoch from taken.held_since - greatest(
+  heartbeat.last_written + internal.company_lease_lapse(),
+  coalesce(taker.followed_through, '-infinity')
+))
+from public.company_lease as taken
+join public.box as taker on taker.public_key = taken.holder_key
+cross join lateral (
+  select max(coalesce(kept.updated_at, kept.created_at)) as last_written
+  from storage.objects as kept
+  where kept.bucket_id = 'box_backup' and kept.name = taken.company_id::text || '/lease/' || (taken.epoch - 1)::text
+) as heartbeat
+where taken.company_id = $1`
+
+func assertTheTakeOverCameWithin(t *testing.T, record *simulatedRecord, company string, within time.Duration, boxes []*simulatedBox) {
+	var seconds sql.NullFloat64
+	if errorValue := record.database.QueryRow(secondsFromTheMomentTheHolderCouldBeTaken, company).Scan(&seconds); errorValue != nil {
+		t.Fatalf("read when the company was taken: %v", errorValue)
+	}
+	if !seconds.Valid {
+		t.Errorf("no box took the company from a holder whose heartbeat the record kept\n%s", whatHappened(boxes))
+		return
+	}
+	took := time.Duration(seconds.Float64 * float64(time.Second))
+	t.Logf("a follower took the company %s after it could", took.Round(time.Millisecond))
+	if took > within {
+		t.Errorf("a follower took the company %s after the holder's lease lapsed and it had followed the log, want within %s\n%s", took.Round(time.Millisecond), within, whatHappened(boxes))
+	}
 }
 
 func (record *simulatedRecord) writeHeartbeat(ctx context.Context, company, key string, lease Lease) error {

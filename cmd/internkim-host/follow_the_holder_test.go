@@ -114,3 +114,22 @@ func TestAFollowerReportsOnlyWhatAListingBeforeAWholeRoundSaw(t *testing.T) {
 		t.Fatalf("reported %v: the second report should reach the journal entry the second listing saw", reported.times)
 	}
 }
+
+func TestATickThatFallsDueDuringARoundStartsTheNextRoundAsItEnds(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	ticks := make(chan time.Time, 1)
+	rounds := 0
+	startEvery(ctx, ticks, func() {
+		rounds++
+		if rounds == 3 {
+			stop()
+			return
+		}
+		ticks <- time.Now()
+	})
+
+	if rounds != 3 {
+		t.Fatalf("%d rounds ran, want 3: a tick that falls due while a round runs starts the next round the moment it ends, so a report is at most two periods and one round old against the record's 30 seconds", rounds)
+	}
+}

@@ -1507,7 +1507,7 @@
     {
       "name": "take_the_company_if_its_holder_stopped",
       "arguments": "box_key text",
-      "returns": "TABLE(outcome text, epoch bigint)",
+      "returns": "TABLE(outcome text, epoch bigint, lapses_in_milliseconds bigint)",
       "security": "definer",
       "callableBy": [
         "service_role"

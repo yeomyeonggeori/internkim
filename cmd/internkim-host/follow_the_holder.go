@@ -99,12 +99,18 @@ type followingRounds struct {
 func followUntilStopped(ctx context.Context, latest func() box.Following) {
 	database := &liveDatabaseFollowing{waitAfterABuild: firstWaitAfterAFailedBuild}
 	rounds := followingRounds{keepTheDatabaseLive: database.keepLive, followTheFileJournal: followTheFileJournalOfThisBox()}
+	ticker := time.NewTicker(followedEvery)
+	defer ticker.Stop()
+	startEvery(ctx, ticker.C, func() { rounds.followOnce(ctx, latest()) })
+}
+
+func startEvery(ctx context.Context, ticks <-chan time.Time, round func()) {
 	for {
-		rounds.followOnce(ctx, latest())
+		round()
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(followedEvery):
+		case <-ticks:
 		}
 	}
 }
@@ -140,7 +146,7 @@ func logWhatTheRoundCouldNotDo(ctx context.Context, doing string, errorValue err
 	if !isWorthSaying(ctx, errorValue) {
 		return
 	}
-	log.Printf("%s: %v; trying again in %s", doing, errorValue, followedEvery)
+	log.Printf("%s: %v; trying again in the next round", doing, errorValue)
 }
 
 func isWorthSaying(ctx context.Context, errorValue error) bool {

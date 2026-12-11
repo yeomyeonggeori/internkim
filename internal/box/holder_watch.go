@@ -8,20 +8,24 @@ import (
 )
 
 const (
-	whileTheHolderWrites = 2 * time.Second
-	whileNothingToTake   = 30 * time.Second
-	afterAFailedAsk      = 10 * time.Second
+	soonestAsk      = 100 * time.Millisecond
+	askingOften     = 2 * time.Second
+	longestWait     = 30 * time.Second
+	afterAFailedAsk = 10 * time.Second
 )
 
 const (
 	LeaseTaken        = "taken"
 	LeaseUnbounded    = "unbounded"
 	LeaseHolderWrites = "holder_writes"
+	LeaseNotReady     = "not_ready"
+	LeaseNotAFollower = "not_a_follower"
 )
 
 type LeaseClaim struct {
-	Outcome string `json:"outcome"`
-	Epoch   *int64 `json:"epoch"`
+	Outcome              string `json:"outcome"`
+	Epoch                *int64 `json:"epoch"`
+	LapsesInMilliseconds *int64 `json:"lapsesInMilliseconds"`
 }
 
 type HolderWatch struct {
@@ -81,8 +85,19 @@ func untilTheNextAsk(claim LeaseClaim, errorValue error) time.Duration {
 	if errorValue != nil {
 		return afterAFailedAsk
 	}
-	if claim.Outcome == LeaseHolderWrites {
-		return whileTheHolderWrites
+	switch claim.Outcome {
+	case LeaseNotAFollower:
+		return longestWait
+	case LeaseHolderWrites:
+		return untilTheLapse(claim, askingOften)
+	default:
+		return min(askingOften, untilTheLapse(claim, askingOften))
 	}
-	return whileNothingToTake
+}
+
+func untilTheLapse(claim LeaseClaim, otherwise time.Duration) time.Duration {
+	if claim.LapsesInMilliseconds == nil {
+		return otherwise
+	}
+	return min(max(time.Duration(*claim.LapsesInMilliseconds)*time.Millisecond, soonestAsk), longestWait)
 }

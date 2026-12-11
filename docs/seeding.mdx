@@ -63,7 +63,8 @@ another box can take the company as soon as the log has one.
 
 ## Following
 
-Every ten seconds a follower writes the WAL kept since its last round into its
+A follower starts a round every ten seconds, or as soon as the one before ends
+when that took longer. Each round writes the WAL kept since the last into its
 live copy of the database, writes the file journal's new entries onto its own
 roots, and gives the people in the roster it received their accounts
 (`cmd/internkim-host/follow_the_holder.go`). Doing that lists the WAL and the
