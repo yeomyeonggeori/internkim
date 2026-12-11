@@ -39,7 +39,6 @@ import { sessionWithWhatEarlierHostsRead } from '../../src/lib/server/box-wire-f
 import { adminPasswordStatusFor, noteAdminAccount, pendingAdminPasswordOf, reportAdminPasswordOutcome, requestAdminPassword } from '../../src/lib/server/box-admin-password';
 import {
 	asMember,
-	companyOfHostSession,
 	controlPlane,
 	hostAddressOf,
 	issueAgentKey,
@@ -380,7 +379,7 @@ describe('connecting an empty box', () => {
 		expect(answered?.holdsTheCompany).toBe(true);
 		expect(answered?.sealingKey).toBe(box.encryptionKey);
 		expect(answered?.sealedModelKey).toEqual(sealedModelKey);
-		expect(await companyOfHostSession(credentials, answered?.session.accessToken ?? '')).toBe(companyID);
+		expect((await sessionForHost(credentials, answered?.session.accessToken ?? '')).companyID).toBe(companyID);
 		expect((await connectedBox(companyID, box.publicKey))?.lastSeenAt).not.toBeNull();
 	});
 
@@ -476,8 +475,8 @@ describe('connecting an empty box', () => {
 		expect(waiting?.sealingKey).toBe(first.encryptionKey);
 		expect(waiting?.sealedCompanyKey).toBeNull();
 		expect(waiting?.sealedModelKey).toBeNull();
-		expect(await companyOfHostSession(credentials, waiting?.session.accessToken ?? '')).toBe(adding.companyID);
-		expect(await companyOfHostSession(credentials, holding?.session.accessToken ?? '')).toBe(adding.companyID);
+		await expect(sessionForHost(credentials, waiting?.session.accessToken ?? '')).rejects.toMatchObject({ status: 409 });
+		expect((await sessionForHost(credentials, holding?.session.accessToken ?? '')).companyID).toBe(adding.companyID);
 	});
 
 	test('a box that holds the company key hands it on, and the receiving box then gets the model key', async () => {
@@ -1007,7 +1006,7 @@ describe('the routes a company computer calls accept its session', () => {
 			appMetadata: { company_id: companyID }
 		});
 
-		expect(await companyOfHostSession(credentials, token.accessToken)).toBeNull();
+		await expect(sessionForHost(credentials, token.accessToken)).rejects.toMatchObject({ status: 403 });
 	});
 
 	test('a member’s own session is not a company computer', async () => {
@@ -1058,8 +1057,8 @@ describe('the routes a company computer calls accept its session', () => {
 			appMetadata: { company_id: companyID }
 		});
 
-		expect(await companyOfHostSession(credentials, named)).toBe(companyID);
-		expect(await companyOfHostSession(credentials, unnamed.accessToken)).toBeNull();
+		expect((await sessionForHost(credentials, named)).companyID).toBe(companyID);
+		await expect(sessionForHost(credentials, unnamed.accessToken)).rejects.toMatchObject({ status: 403 });
 		await expect(callingAgent(requestBearing(unnamed.accessToken), environment)).rejects.toMatchObject({ status: 403 });
 		const planted = await asMember({ projectURL, publishableKey }, unnamed.accessToken)
 			.from('contact')
@@ -1072,11 +1071,11 @@ describe('the routes a company computer calls accept its session', () => {
 		const box = await aBox();
 		await claimWithCode(disconnecting.companyID, box.publicKey, await announcedCode(box));
 		const held = (await boxSessionFor(credentials, box.publicKey, environment, appURL))?.session.accessToken ?? '';
-		expect(await companyOfHostSession(credentials, held)).toBe(disconnecting.companyID);
+		expect((await sessionForHost(credentials, held)).companyID).toBe(disconnecting.companyID);
 
 		await releaseBox(client, disconnecting.companyID, box.publicKey);
 
-		expect(await companyOfHostSession(credentials, held)).toBeNull();
+		await expect(sessionForHost(credentials, held)).rejects.toMatchObject({ status: 403 });
 	});
 
 	test('an agent key buys no host session and calls no route', async () => {

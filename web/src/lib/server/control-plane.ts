@@ -785,8 +785,7 @@ export async function sessionForPlatformIdentity(
 	externalID: string,
 ): Promise<MemberSession> {
 	const client = controlPlane(credentials);
-	const companyID = await companyOfHostSession(credentials, apiKey);
-	if (!companyID) throw new Error('that credential belongs to no company computer');
+	const { companyID } = await sessionForHost(credentials, apiKey);
 
 	const memberID =
 		kind === 'email'
@@ -813,10 +812,27 @@ function isHostAddress(address: string): boolean {
 	return address.trim().toLowerCase().endsWith(`@${hostAddressDomain}`);
 }
 
+export class HostRefused extends Error {
+	constructor(
+		message: string,
+		readonly status: 403 | 409,
+	) {
+		super(message);
+	}
+}
+
+const notACompanyComputer = 'that session belongs to no company computer';
+
 export async function sessionForHost(credentials: PlaneCredentials, presented: string): Promise<HostSession> {
-	const session = await verifiedHostSession(credentials, presented);
-	if (!session) throw new Error('that session belongs to no company computer');
-	return session;
+	const payload = await verifiedRecordToken(credentials.signingKey, credentials.projectURL, presented);
+	const claims = hostSessionClaimsSchema.safeParse(payload);
+	if (!claims.success) throw new HostRefused(notACompanyComputer, 403);
+	const companyID = claims.data.app_metadata.company_id;
+	if (claims.data.email !== hostAddressOf(companyID)) throw new HostRefused(notACompanyComputer, 403);
+	const holdsTheCompany = await whetherItsBoxHoldsTheCompany(credentials, presented);
+	if (holdsTheCompany === null) throw new HostRefused(notACompanyComputer, 403);
+	if (!holdsTheCompany) throw new HostRefused('another box holds the company, so this computer does not act for it', 409);
+	return { companyID, accessToken: presented, expiresAt: claims.data.exp };
 }
 
 type HostComputer = { fleetID: string };
@@ -842,30 +858,10 @@ const hostSessionClaimsSchema = z.object({
 	app_metadata: z.object({ company_id: z.string() }),
 });
 
-async function verifiedHostSession(
-	credentials: PlaneCredentials,
-	accessToken: string,
-): Promise<HostSession | null> {
-	const payload = await verifiedRecordToken(credentials.signingKey, credentials.projectURL, accessToken);
-	const claims = hostSessionClaimsSchema.safeParse(payload);
-	if (!claims.success) return null;
-	const companyID = claims.data.app_metadata.company_id;
-	if (claims.data.email !== hostAddressOf(companyID)) return null;
-	if ((await companyTheRecordGrantsTo(credentials, accessToken)) !== companyID) return null;
-	return { companyID, accessToken, expiresAt: claims.data.exp };
-}
-
-async function companyTheRecordGrantsTo(credentials: MemberCredentials, accessToken: string): Promise<string | null> {
-	const { data, error, status } = await asMember(credentials, accessToken).rpc('my_app_company');
+async function whetherItsBoxHoldsTheCompany(credentials: MemberCredentials, accessToken: string): Promise<boolean | null> {
+	const { data, error, status } = await asMember(credentials, accessToken).rpc('my_box_holds_the_company');
 	if (error && status !== 401) throw new Error(`host session: ${error.message}`);
-	return typeof data === 'string' ? data : null;
-}
-
-export async function companyOfHostSession(
-	credentials: PlaneCredentials,
-	accessToken: string,
-): Promise<string | null> {
-	return (await verifiedHostSession(credentials, accessToken))?.companyID ?? null;
+	return typeof data === 'boolean' ? data : null;
 }
 
 async function keepHostAccount(

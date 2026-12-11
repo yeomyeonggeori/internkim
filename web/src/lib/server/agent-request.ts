@@ -1,7 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { error } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { companyOfHostSession, controlPlane, planeCredentialsOf } from './control-plane';
+import { controlPlane, HostRefused, planeCredentialsOf, sessionForHost } from './control-plane';
 
 export type Environment = Record<string, string | undefined>;
 
@@ -21,10 +21,13 @@ export async function callingAgent(request: Request, environment: Environment): 
 	const presented = bearerTokenOf(request);
 	if (!presented) error(401, 'no company computer credential');
 
-	const companyID = await companyOfHostSession(credentials, presented);
-	if (!companyID) error(403, 'refused');
-
+	const { companyID } = await sessionForHost(credentials, presented).catch(answerHostRefused);
 	return { client: controlPlane(credentials), companyID };
+}
+
+export function answerHostRefused(refusal: unknown): never {
+	if (refusal instanceof HostRefused) error(refusal.status, refusal.message);
+	throw refusal;
 }
 
 export function bearerTokenOf(request: Request): string {

@@ -235,8 +235,8 @@ administrator. Which rows a session sees is decided by the database itself.
 The tables are listed in [What lives where](/docs/what-lives-where).
 
 The control plane exists for what a member cannot do alone. Its callers
-present the host session of one of the company's boxes, and what it hands back
-is a session:
+present the host session of the box that holds the company, and what it hands
+back is a session:
 `POST /api/agent/session` turns an identity the company knows into a member
 session, `POST /api/agent/host-session` signs the company's computer in as
 itself. Sibling routes under the same directory let that signed-in host read
@@ -244,7 +244,11 @@ the credentials it needs per call (`/api/agent/messenger-credential`,
 `/api/agent/mail-account`). The service key never leaves these routes.
 Notifications are sent by the project's own edge functions
 (`supabase/functions/`), so the key that reads every member's devices stays
-inside the company's Supabase.
+inside the company's Supabase. These routes and the edge functions answer the
+session of any other box `409`, and every policy a host writes through refuses
+it. A box the lease has moved past is refused from its next call, except on a
+Realtime channel it joined before, because Realtime checks a channel's policies
+when a box joins it.
 
 The app decides at runtime which Supabase project it talks to:
 `hooks.server.ts` injects the values into the `#central-plane` element, so one
