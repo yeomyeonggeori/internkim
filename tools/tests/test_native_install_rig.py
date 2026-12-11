@@ -626,6 +626,28 @@ class TheBoxIsGivenItsAppBeforeTheLine(unittest.TestCase):
         self.assertIn(rig.box_drop_in(installing.plane.application_url), line)
 
 
+class RestoreElsewhereTests(unittest.TestCase):
+    def test_a_restore_machine_whose_install_fails_says_why_and_never_reaches_the_record(self):
+        driver = load_driver()
+        options = unittest.mock.Mock(restore_family="debian-13", package_directory=Path("packages"), kernel=None)
+        options.name = "rig"
+        restoring = driver.Rig(options)
+        restoring.working_directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        restoring.archive_path = restoring.working_directory / "company.tar"
+        restoring.install_line = lambda machine: "install"
+        failed_install = subprocess.CompletedProcess("install", 100, stdout="E: Unable to locate package internkim\n", stderr="")
+        guest = unittest.mock.Mock(**{"shell.return_value": failed_install})
+        self.enterContext(unittest.mock.patch.object(driver, "Machine", return_value=guest))
+        family = unittest.mock.Mock(**{"name": "debian-13", "package_in.return_value": Path("internkim.deb")})
+        self.enterContext(unittest.mock.patch.dict(driver.FAMILIES, {"debian-13": family}))
+        plane = unittest.mock.Mock()
+        step = driver.Step(6, "a backup brings the company back on a fresh debian-13 machine")
+        restoring.restore_elsewhere(step, plane)
+        plane.reach_the_record_from.assert_not_called()
+        self.assertEqual([observation.passed for observation in step.observations], [False])
+        self.assertIn("Unable to locate package internkim", step.observations[0].detail)
+
+
 class MergedUsrTests(unittest.TestCase):
     def setUp(self):
         self.driver = load_driver()
