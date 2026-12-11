@@ -67,6 +67,7 @@ export type MailMessage = {
 	preview: string;
 	body?: string;
 	bodyHTML?: string;
+	senderLogoURL?: string;
 	isRead: boolean;
 };
 

@@ -538,6 +538,10 @@ describe('canonical capability tools', () => {
     expect(capabilityToolResultSchema('mail_message_read')?.safeParse({
       uid: 42, mailbox: 'INBOX', subject: 'Invoice', from: 'alice@example.com', to: 'me@example.com', cc: '', date: '2026-09-17T09:00:00Z', body: 'Hello', isRead: true,
     }).success).toBe(true);
+    expect(capabilityToolResultSchema('mail_message_read')?.safeParse({
+      uid: 42, mailbox: 'INBOX', subject: 'Invoice', from: 'alice@example.com', to: 'me@example.com', cc: '', date: '2026-09-17T09:00:00Z', body: 'Hello', isRead: true,
+      senderLogoURL: 'https://example.com/logo.svg',
+    }).success).toBe(true);
     expect(capabilityToolResultSchema('mail_message_send')?.safeParse({ sent: true, messageID: 'sent-1@example.com', appendedTo: 'Sent' }).success).toBe(true);
     expect(capabilityToolResultSchema('mail_message_send')?.safeParse({ sent: true, appendedTo: 'Sent' }).success).toBe(false);
     expect(capabilityToolResultSchema('mail_message_send')?.safeParse({ sent: false, messageID: 'sent-1@example.com' }).success).toBe(false);

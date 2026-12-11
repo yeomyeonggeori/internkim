@@ -60,6 +60,7 @@
 	const senderAddress = $derived(mailSenderAddress(selectedMessage?.from ?? ''));
 	const senderInitial = $derived(Array.from(senderName.trim())[0]?.toUpperCase() ?? '?');
 	let isShowingDetails = $state(false);
+	let failedLogoURL = $state('');
 	$effect(() => {
 		mailPageMessageKey(selectedMessage);
 		isShowingDetails = false;
@@ -128,7 +129,17 @@
 		<div class="min-h-0 flex-1 overflow-auto bg-muted/40">
 			<article class="mx-auto flex w-full max-w-4xl flex-col gap-4 px-3 pt-5 pb-10 sm:px-7">
 				<header class="flex items-start gap-3 px-1">
-					<PersonAvatar name={senderName} email={senderAddress} initial={senderInitial} class="size-11 shrink-0 rounded-xl text-lg" />
+					{#if selectedMessage.senderLogoURL && failedLogoURL !== selectedMessage.senderLogoURL}
+						<img
+							src={selectedMessage.senderLogoURL}
+							alt=""
+							referrerpolicy="no-referrer"
+							class="size-11 shrink-0 rounded-xl bg-white object-contain"
+							onerror={() => (failedLogoURL = selectedMessage.senderLogoURL ?? '')}
+						/>
+					{:else}
+						<PersonAvatar name={senderName} email={senderAddress} initial={senderInitial} class="size-11 shrink-0 rounded-xl text-lg" />
+					{/if}
 					<div class="grid min-w-0 flex-1 gap-0.5">
 						<div class="flex min-w-0 items-baseline gap-2">
 							<span class="truncate font-semibold">{senderName || text.unknownSender}</span>

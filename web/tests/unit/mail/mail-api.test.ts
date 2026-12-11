@@ -79,6 +79,12 @@ describe('mail api response normalizers', () => {
 		});
 	});
 
+	test('keeps a sender logo address only when it is https', () => {
+		const logoURL = 'https://example.com/logo.svg';
+		expect(normalizeMailMessageDetailResponse({ uid: 1, mailbox: 'INBOX', senderLogoURL: logoURL })?.senderLogoURL).toBe(logoURL);
+		expect(normalizeMailMessageDetailResponse({ uid: 1, mailbox: 'INBOX', senderLogoURL: 'javascript:alert(1)' })?.senderLogoURL).toBeUndefined();
+	});
+
 	test('normalizes bootstrap cached state', () => {
 		expect(
 			normalizeMailBootstrapResponse({

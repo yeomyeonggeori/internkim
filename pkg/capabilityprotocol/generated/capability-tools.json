@@ -41654,6 +41654,10 @@
           "mailbox": {
             "type": "string"
           },
+          "senderLogoURL": {
+            "description": "The https URL of the sender's BIMI logo, an SVG, present only when the message passed DMARC for its From domain and that domain publishes one.",
+            "type": "string"
+          },
           "subject": {
             "type": "string"
           },
@@ -41711,6 +41715,10 @@
               "type": "boolean"
             },
             "mailbox": {
+              "type": "string"
+            },
+            "senderLogoURL": {
+              "description": "The https URL of the sender's BIMI logo, an SVG, present only when the message passed DMARC for its From domain and that domain publishes one.",
               "type": "string"
             },
             "subject": {

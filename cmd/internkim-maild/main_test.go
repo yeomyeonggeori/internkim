@@ -48,7 +48,7 @@ func askMaild(t *testing.T, handler http.Handler, operation string, body map[str
 func TestMaildSignsInOnceForEveryRefetchOfTheMailboxesAndTheFirstPage(t *testing.T) {
 	imapServer := mailtest.Start(t, sampleMailUser)
 	imapServer.Deliver(t, sampleMailUser.Username, "INBOX", 3)
-	backend := mail.NewPooledBackend()
+	backend := mail.NewPooledBackend(nil)
 	defer backend.Close()
 	handler := newMailServer("127.0.0.1:0", backend, t.TempDir()).Handler
 	account := sampleAccountOn(imapServer)

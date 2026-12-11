@@ -193,6 +193,7 @@ func readMessageWithClient(imapClient *imapclient.Client, mailbox string, uid ui
 		Flags:         true,
 		InternalDate:  true,
 		BodyStructure: &imap.FetchItemBodyStructure{},
+		BodySection:   []*imap.FetchItemBodySection{authenticationResultsSection},
 	})
 	if errorValue != nil {
 		return MessageDetailResponse{}, errorValue

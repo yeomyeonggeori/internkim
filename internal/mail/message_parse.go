@@ -49,16 +49,17 @@ func messageDetailFromBuffer(mailbox string, message *imapclient.FetchMessageBuf
 		cc = IMAPAddressListString(message.Envelope.Cc)
 	}
 	return MessageDetailResponse{
-		UID:      response.UID,
-		Mailbox:  response.Mailbox,
-		Subject:  response.Subject,
-		From:     response.From,
-		To:       to,
-		CC:       cc,
-		Date:     response.Date,
-		Body:     parsedDocument.PlainText,
-		BodyHTML: parsedDocument.HTML,
-		IsRead:   response.IsRead,
+		UID:               response.UID,
+		Mailbox:           response.Mailbox,
+		Subject:           response.Subject,
+		From:              response.From,
+		To:                to,
+		CC:                cc,
+		Date:              response.Date,
+		Body:              parsedDocument.PlainText,
+		BodyHTML:          parsedDocument.HTML,
+		IsRead:            response.IsRead,
+		DMARCPassedDomain: dmarcPassedDomain(message),
 	}
 }
 

@@ -26,14 +26,16 @@ type pooledIMAPClient struct {
 
 type PooledBackend struct {
 	standard          StandardBackend
+	senderLogos       *SenderLogos
 	mutex             sync.Mutex
 	idle              map[string][]*pooledIMAPClient
 	idleTTL           time.Duration
 	maxIdlePerAccount int
 }
 
-func NewPooledBackend() *PooledBackend {
+func NewPooledBackend(senderLogos *SenderLogos) *PooledBackend {
 	return &PooledBackend{
+		senderLogos:       senderLogos,
 		idle:              map[string][]*pooledIMAPClient{},
 		idleTTL:           defaultIMAPPoolIdleTTL,
 		maxIdlePerAccount: defaultIMAPPoolMaxPerUser,
@@ -71,7 +73,10 @@ func (backend *PooledBackend) ReadMessage(ctx context.Context, account Account, 
 		response, readError = readMessageWithClient(client, mailbox, uid)
 		return readError
 	})
-	return response, errorValue
+	if errorValue != nil {
+		return MessageDetailResponse{}, errorValue
+	}
+	return backend.senderLogos.Attach(ctx, response), nil
 }
 
 func (backend *PooledBackend) SendMessage(ctx context.Context, account Account, input MessageSendRequest) (SendResult, error) {

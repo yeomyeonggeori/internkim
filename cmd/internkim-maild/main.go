@@ -24,7 +24,7 @@ func main() {
 	boxStatePath := flag.String("box-state", blueclaw.CompanyHostBoxStatePath, "the box's key and company, which open a sealed mail password")
 	flag.Parse()
 
-	backend := mail.NewPooledBackend()
+	backend := mail.NewPooledBackend(mail.NewInternetSenderLogos())
 	server := newMailServer(*listenAddress, backend, *boxStatePath)
 	log.Printf("mail answers on %s", *listenAddress)
 	errorValue := serveUntilStopped(server)
