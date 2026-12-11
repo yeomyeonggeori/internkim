@@ -26,7 +26,7 @@ export const kimMiniText = {
 			items: [
 				{ title: '저장하는 순간 상자 밖에도', body: '메시지와 기억은 저장될 때마다 암호화되어 상자 밖에 보관됩니다. 15분마다 전체 복구본도 만듭니다.' },
 				{ title: '회사만 여는 키', body: '복구본은 회사 키로 봉인됩니다. 호스팅 서비스도 열 수 없습니다.' },
-				{ title: '90초 뒤 자동으로 이어받기', body: '김미니가 여러 대면, 한 대가 멈췄을 때 대기하던 김미니가 회사를 이어받습니다.' },
+				{ title: '한 대가 멈춰도 그대로', body: '김미니가 여러 대면, 한 대가 멈춰도 다른 김미니가 회사를 이어 갑니다.' },
 				{ title: '늘릴수록 넉넉하게', body: '김미니 한 대를 더할 때마다 브라우저를 동시에 쓰는 사람이 네 명 늘어납니다.' },
 				{ title: '누구도 root가 아닙니다', body: '상자에는 root 계정이 없어, 관리자도 다른 사람의 작업 공간을 열지 못합니다.' },
 				{ title: '업데이트는 회사 설정에서', body: '상자에 접속할 필요 없이 intern.kim의 회사 설정에서 업데이트합니다.' }
@@ -87,7 +87,7 @@ export const kimMiniText = {
 			items: [
 				{ title: 'Off the box as soon as it is saved', body: 'Messages and memory are encrypted and stored off the box each time they are saved. A full backup is made every 15 minutes too.' },
 				{ title: 'A key only your company holds', body: 'Backups are sealed with the company key. The hosting service cannot open them either.' },
-				{ title: 'Automatic takeover after 90 seconds', body: 'With several Kim minis, a standby one takes over the company when one stops.' },
+				{ title: 'One stops, the company carries on', body: 'With several Kim minis, another one carries the company on when one stops.' },
 				{ title: 'More room with every box', body: 'Each Kim mini you add lets four more people use the browser at the same time.' },
 				{ title: 'Nobody is root', body: 'The box has no root account, so not even an administrator can open someone else’s workspace.' },
 				{ title: 'Updates from company settings', body: 'Update from your company settings on intern.kim, without connecting to the box.' }

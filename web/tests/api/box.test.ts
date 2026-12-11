@@ -108,7 +108,13 @@ async function claimWithCode(
 ): Promise<boolean> {
 	const { ticket } = await verifyBoxCode(client, claimingCompanyID, publicKey, code);
 	await claimBox(client, claimingCompanyID, publicKey, ticket, intent);
-	return (await connectedBox(claimingCompanyID, publicKey))?.holdsTheCompany ?? false;
+	return (await holderOf(claimingCompanyID)) === publicKey;
+}
+
+async function holderOf(heldCompanyID: string): Promise<string | null> {
+	const { data, error } = await client.from('company_lease').select('holder_key').eq('company_id', heldCompanyID).maybeSingle();
+	if (error) throw new Error(`lease of ${heldCompanyID}: ${error.message}`);
+	return z.object({ holder_key: z.string().nullable() }).nullable().parse(data)?.holder_key ?? null;
 }
 
 async function connectedBox(holdingCompanyID: string, publicKey: string) {
@@ -353,7 +359,6 @@ describe('connecting an empty box', () => {
 			companyID,
 			publicKey: box.publicKey,
 			encryptionKey: box.encryptionKey,
-			holdsTheCompany: true,
 			holdsCompanyKey: true
 		});
 		expect((await companyBoxesOf(client, companyID)).sealingKey).toBe(box.encryptionKey);
@@ -545,8 +550,6 @@ describe('connecting an empty box', () => {
 			holds.push(await claimWithCode(counting.companyID, box.publicKey, await announcedCode(box), 'add'));
 		}
 		expect(holds).toEqual([true, false, false]);
-		const held = await companyBoxesOf(client, counting.companyID);
-		expect(held.boxes.filter((box) => box.holdsTheCompany)).toHaveLength(1);
 	});
 
 	test('an earlier host is told the role the record still answers earlier callers', async () => {
@@ -942,9 +945,8 @@ describe('a connection file claims the computer it is installed on', () => {
 
 		expect(await claimBoxWithConnectionFile(client, computer.publicKey, computer.encryptionKey, issued.apiKey)).toBe(served.companyID);
 
-		expect((await companyBoxesOf(client, served.companyID)).boxes.map((box) => `${box.publicKey}:${box.holdsTheCompany}`).sort()).toEqual(
-			[`${serving.publicKey}:true`, `${computer.publicKey}:false`].sort()
-		);
+		expect((await companyBoxesOf(client, served.companyID)).boxes.map((box) => box.publicKey).sort()).toEqual([serving.publicKey, computer.publicKey].sort());
+		expect(await holderOf(served.companyID)).toBe(serving.publicKey);
 		expect((await boxSessionFor(credentials, computer.publicKey, environment, appURL))?.holdsTheCompany).toBe(false);
 	});
 });
