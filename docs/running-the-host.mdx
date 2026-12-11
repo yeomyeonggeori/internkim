@@ -33,8 +33,8 @@ printed company setup address and choose Check connection.
 
 The second command claims the computer as one of the company's boxes
 and spends the file, so the computer signs in with its own key from then on. It
-serves a company no box serves, and stands by beside the box that does, as a
-computer added with its code would. Run on a computer that already serves the same
+holds a company no box holds, and follows the box that does, as a computer
+added with its code would. Run on a computer that already holds the same
 company, it makes that computer the box in place: its database, workspace,
 secrets, model key, backups and people's accounts stay, and the services restart
 once. A spent file claims nothing, so installing again takes a new one from
@@ -114,13 +114,13 @@ task running at the restart is interrupted and resumed once when the agent is
 back; one that cannot be resumed is marked failed and its requester is told. A
 scheduled job due during the update runs once, late.
 
-A company on several boxes takes a release one box at a time, standby boxes
-first. The service box names the release in the hosted service, each standby
-box takes it at its next check, and the service box installs it only once every
-standby seen in the last ten minutes runs it. A standby box could not take over
-from a snapshot made by a newer release, which is why they go first. If a
-standby has not taken it within twenty minutes, the update stops there, names
-the box, and the service box stays on its release.
+A company on several boxes takes a release one box at a time, the box that
+holds the company last. The holder names the release in the hosted service,
+every other box takes it at its next check, and the holder installs it only
+once every other box seen in the last ten minutes runs it. A box cannot take the
+company from a backup made by a newer release, which is why the others go
+first. If one has not taken it within twenty minutes, the update stops there,
+names the box, and the holder stays on its release.
 
 A failed download or checksum installs nothing, and the host stays on its
 version. A release that installs but whose services do not come back is left

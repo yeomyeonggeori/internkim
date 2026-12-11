@@ -82,15 +82,15 @@ repository-wide rule, are guards. They live in
   local plane throughout, so `tools/verify` never runs it, even when it is
   named: a change to anything the box daemon compiles, the schema, the box
   routes, the gateway or the rig prints `boxes not run`. It
-  installs three guests with one install line, cuts the service box's power
-  while writers run, cuts the power on a
-  standby chosen at random and then on the service box, on the service box and
-  a standby at once, and cuts the service box's line while it keeps its power.
-  How much sooner a standby holding its share takes over than an empty box is
-  timed by hand on real hardware, not in this rig.
+  installs three guests with one install line, cuts the power of the box
+  that holds the company while writers run, cuts the power on another box
+  chosen at random and then on the holder, on the holder and another box at
+  once, and cuts the holder's line while it keeps its power.
+  How much sooner a box holding its share of the log takes the company than an
+  empty box is timed by hand on real hardware, not in this rig.
   One cut lands while the agent works: a member's slow task and a scheduled
-  run are running, and the member writes again before another box serves. The
-  box that takes over has to answer the task once, refuse or answer the late
+  run are running, and the member writes again before another box holds the company. The
+  box that takes it has to answer the task once, refuse or answer the late
   message, and leave the scheduled run's effect once. The agent's model there
   is blueclaw's model stand-in, which plays each run the rig scripts by the
   step its transcript has reached. The rig judges what the boxes keep and
