@@ -140,8 +140,8 @@ export type ChannelSummary = {
 };
 
 
-export async function fetchConversations(): Promise<ChannelSummary[]> {
-	if (isSupabaseConfigured()) return bridgeConversations();
+export async function fetchConversations(conversationIDs?: readonly string[]): Promise<ChannelSummary[]> {
+	if (isSupabaseConfigured()) return bridgeConversations(conversationIDs);
 	const response = await fetch('/agent/api/channels', { credentials: 'include', cache: 'no-store' });
 	if (!response.ok) throw new Error(await response.text());
 	const document: { conversations?: ChannelSummary[] } = await response.json();

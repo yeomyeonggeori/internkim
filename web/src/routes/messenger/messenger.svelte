@@ -51,13 +51,12 @@
 	import {
 		ensureDirectMessage,
 		ensureAgentConversation,
-		fetchConversations,
 		fetchPeople,
 		type ChannelSummary,
 		type Person
 	} from '$lib/components/channel/channel-api';
-	import { onDestroy, onMount, setContext, tick } from 'svelte';
-	import { HostUnreachableError, onCompanyEvent } from '$lib/host-bridge';
+	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
+	import { onCompanyEvent } from '$lib/host-bridge';
 	import type { CompanyEvent } from '$lib/company-event';
 	import { isSupabaseConfigured } from '$lib/supabase';
 	import { keepCentralBuzzIdentity } from '$lib/central-buzz-identity';
@@ -73,12 +72,11 @@
 	import { spokenDirectMessages } from '$lib/messenger/spoken-direct-messages';
 	import { ChannelOrderState } from './channel-order-state.svelte';
 	import { holdBackNotificationsFor } from '$lib/native-shell/open-conversation';
-	import { adoptRememberedMessengerScope, isCurrentMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
-	import { keepCachedConversations, readCachedConversations } from '$lib/messenger/conversation-list-cache';
+	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
+	import { conversationList } from '$lib/messenger/conversation-list.svelte';
 	import { readCachedInbox } from '$lib/messenger/inbox-cache';
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
-	import { isChannelChange } from '$lib/messenger/channel-change';
 	import { messengerUnreadCount } from '$lib/messenger/unread-total';
 	import { countUnreadFromOpenMessenger } from '$lib/messenger/unread-total.svelte';
 	import { prefetchArrivedConversation } from '$lib/messenger/arrived-message-prefetch';
@@ -103,14 +101,14 @@
 	const text = createPageText(channelText);
 	const inboxText = createPageText(messengerInboxText);
 
-	let conversations = $state<ChannelSummary[]>([]);
-	let isLoadingConversations = $state(true);
-	let hasLoadedConversations = $state(false);
-	let hasConversationFailure = $state(false);
-	let isCompanyComputerOffline = $state(false);
+	const conversations = $derived(conversationList.conversations);
+	const hasLoadedConversations = $derived(conversationList.hasArrived);
+	const isLoadingConversations = $derived(!conversationList.hasArrived && conversationList.failure === undefined);
+	const isCompanyComputerOffline = $derived(conversationList.failure === 'offline');
+	const hasConversationFailure = $derived(conversationList.failure === 'unreadable');
+	const isConversationListSettled = $derived(conversationList.hasReadWhole || conversationList.failure !== undefined);
 	let reconnectGeneration = $state(0);
-	let conversationReadSequence = 0;
-	let verifiedScope: MessengerCacheScope | null = null;
+	let wasCompanyComputerOffline = false;
 	let isDestroyed = false;
 	let activeID = $state<string | undefined>(undefined);
 	let isSearchOpen = $state(false);
@@ -193,11 +191,11 @@
 		}
 		markPromise
 			.then(() => {
-				if (wasUnreadRoot) rereadConversationList();
+				if (wasUnreadRoot) void conversationList.readChanged([entry.conversationID]);
 			})
 			.catch((failure: unknown) => {
 				console.warn('the messenger did not record this thread as read', failure);
-				if (wasUnreadRoot) rereadConversationList();
+				if (wasUnreadRoot) void conversationList.readChanged([entry.conversationID]);
 			});
 		if (activeID !== entry.conversationID) selectChannel(entry.conversationID);
 		if (conversations.some((conversation) => conversation.id === entry.conversationID && conversation.isHidden === true)) {
@@ -351,79 +349,49 @@
 	function openChannelMembers() {
 		areChannelMembersExpanded = true;
 		isChannelDetailsOpen = true;
-		refreshConversations('the channel list did not refresh for the member list');
 	}
 
 	function openChannelDetails() {
 		areChannelMembersExpanded = false;
 		isChannelDetailsOpen = true;
-		refreshConversations('the channel list did not refresh for the channel details');
 	}
 
-	function refreshConversations(why: string) {
-		loadConversationList().catch((failure: unknown) => console.warn(why, failure));
+	function loadCircleChannels(): void {
+		circleChannels.load().catch((failure: unknown) => console.warn('the channels circles keep were not read', failure));
 	}
 
-	function recordConversationFailure(failure: unknown) {
-		isCompanyComputerOffline = failure instanceof HostUnreachableError;
-		hasConversationFailure = !isCompanyComputerOffline;
+	function readWholeConversationList(): Promise<void> {
+		loadCircleChannels();
+		return conversationList.readWhole();
 	}
 
-	function recordConversationsAnswered() {
-		if (isCompanyComputerOffline) reconnectGeneration += 1;
-		isCompanyComputerOffline = false;
-	}
+	$effect(() => {
+		if (wasCompanyComputerOffline && !isCompanyComputerOffline) untrack(() => (reconnectGeneration += 1));
+		wasCompanyComputerOffline = isCompanyComputerOffline;
+	});
+
+	$effect(() => {
+		if (!hasLoadedConversations) return;
+		const isSettled = isConversationListSettled;
+		if (activeID !== undefined && (conversationList.has(activeID) || !isSettled)) return;
+		untrack(() => selectInitialChannel(isSettled));
+	});
 
 	function reconnect() {
-		refreshConversations('the channel list did not refresh on reconnect');
+		void readWholeConversationList();
 		void reloadInbox('load');
 	}
 
-	async function leftChannel(channelID: string) {
-		conversations = conversations.filter((conversation) => conversation.id !== channelID);
-		if (activeID !== channelID) {
-			refreshConversations('the channel list did not refresh after leaving');
-			return;
-		}
+	function leftChannel(channelID: string) {
+		conversationList.remove(channelID);
+		if (activeID !== channelID) return;
 		const next = groupChannels[0] ?? conversations[0];
 		if (next) selectChannel(next.id);
-		refreshConversations('the channel list did not refresh after leaving');
 	}
 
 	async function showChannel(channelID: string) {
-		try {
-			await loadConversationList();
-		} catch (failure) {
-			console.warn('the channel list did not refresh', failure);
-		}
+		await conversationList.readChanged([channelID]);
 		selectChannel(channelID);
-	}
-
-	async function loadConversationList() {
-		if (isDestroyed) return;
-		const sequence = ++conversationReadSequence;
-		isLoadingConversations = true;
-		hasConversationFailure = false;
-		void circleChannels.load().catch((failure: unknown) =>
-			console.warn('the channels circles keep were not read', failure)
-		);
-		try {
-			const scope = await messengerCacheScope();
-			const next = await fetchConversations();
-			await requireCurrentMessengerScope(scope);
-			if (sequence !== conversationReadSequence) return;
-			verifiedScope = scope;
-			conversations = next;
-			hasLoadedConversations = true;
-			recordConversationsAnswered();
-			if (activeID === undefined) selectInitialChannel();
-			keepCachedConversations(scope, conversations);
-		} catch (failure) {
-			if (sequence === conversationReadSequence) recordConversationFailure(failure);
-			throw failure;
-		} finally {
-			if (sequence === conversationReadSequence) isLoadingConversations = false;
-		}
 	}
 
 	function selectInitialChannel(isListSettled = true) {
@@ -475,7 +443,7 @@
 		if (!buzzIdentity.secretHex || syncedIdentityRevision === revision) return;
 		syncedIdentityRevision = revision;
 		syncMattermostToBuzz(buzzIdentity.secretHex, () => buzzIdentity.revision === revision)
-			.then(() => { if (buzzIdentity.revision === revision) return loadConversationList(); })
+			.then(() => { if (buzzIdentity.revision === revision) return readWholeConversationList(); })
 			.catch(() => {});
 	});
 
@@ -506,8 +474,7 @@
 		try {
 			const channelID = await ensureDirectMessage(person.id);
 			if (!channelID) return;
-			await loadConversationList();
-			selectChannel(channelID);
+			await showChannel(channelID);
 		} catch {
 			return;
 		}
@@ -517,8 +484,7 @@
 		isNewDirectMessageOpen = false;
 		try {
 			const channelID = await ensureAgentConversation();
-			await loadConversationList();
-			selectChannel(channelID);
+			await showChannel(channelID);
 		} catch {
 			toast.error(text.unavailableTitle);
 		}
@@ -547,9 +513,7 @@
 			toast.error(failure instanceof Error ? failure.message : text.hideConversationFailed);
 			return;
 		}
-		conversations = conversations.map((candidate) =>
-			candidate.id === conversation.id ? { ...candidate, isHidden: true } : candidate
-		);
+		conversationList.change(conversation.id, { isHidden: true });
 		void reloadInbox('refresh');
 		toast.success(text.conversationHidden);
 		if (activeID !== conversation.id) return;
@@ -605,47 +569,18 @@
 
 	function bringBackHiddenConversation(conversationID: string): void {
 		revealDirectChannel(conversationID)
-			.then(() => loadConversationList())
+			.then(() => conversationList.change(conversationID, { isHidden: false }))
 			.catch((failure: unknown) => console.warn('a hidden conversation did not come back', failure));
 	}
 
-	const conversationsNotMine = new Set<string>();
-	let isReadingList: Promise<void> | null = null;
-
-	function readListOnChannelChange(): void {
-		loadConversationList()
-			.then(() => {
-				if (activeID === undefined || conversations.some((conversation) => conversation.id === activeID)) return;
-				const next = groupChannels[0] ?? conversations[0];
-				if (next) selectChannel(next.id);
-			})
-			.catch((failure: unknown) => console.warn('the channel list did not refresh after a channel changed', failure));
-	}
-
-	function readListOnArrival(event: CompanyEvent): void {
-		if (isChannelChange(event)) {
-			if (event.conversationID) conversationsNotMine.delete(event.conversationID);
-			readListOnChannelChange();
-			return;
-		}
+	function followArrival(event: CompanyEvent): void {
 		if (event.kind !== 'message.arrived' || !event.conversationID) return;
-		const conversationID = event.conversationID;
-		if (conversationsNotMine.has(conversationID)) return;
+		if (conversationList.isNotMine(event.conversationID)) return;
 		const answered = hiddenConversationAnsweredBy(conversations, event);
 		if (answered) {
 			bringBackHiddenConversation(answered.id);
 			return;
 		}
-		isReadingList ??= loadConversationList()
-			.then(() => {
-				if (!conversations.some((conversation) => conversation.id === conversationID)) {
-					conversationsNotMine.add(conversationID);
-				}
-			})
-			.catch(() => undefined)
-			.finally(() => {
-				isReadingList = null;
-			});
 		prefetchArrivedConversation(event, activeID);
 		void reloadInbox('refresh');
 	}
@@ -656,31 +591,21 @@
 	});
 
 	let stopListeningForArrivals = () => {};
+	let stopFollowingConversationList = () => {};
 	let stopFollowingCacheScope = () => {};
 
 	countUnreadFromOpenMessenger({
-		conversations: () => (hasLoadedConversations ? conversations : undefined),
 		inboxEntries: () => (inbox.hasLoaded ? inbox.visibleEntries : undefined),
 		mutedIDs: () => muted
 	});
 
 	const markRead = createReadMarker(markReadThrough);
 
-	function keepCachedConversationList(): void {
-		if (!verifiedScope || !isCurrentMessengerScope(verifiedScope)) return;
-		keepCachedConversations(verifiedScope, conversations);
-	}
-
 	function markConversationUnreadCleared(conversationID: string): void {
 		const target = conversations.find((conversation) => conversation.id === conversationID);
 		if (!target) return;
 		if (target.unread?.status === 'exact' && target.unread.value === 0) return;
-		conversations = conversations.map((conversation) =>
-			conversation.id === conversationID
-				? { ...conversation, unread: { status: 'exact', value: 0 } }
-				: conversation
-		);
-		keepCachedConversationList();
+		conversationList.change(conversationID, { unread: { status: 'exact', value: 0 } });
 	}
 
 	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
@@ -694,25 +619,12 @@
 			})
 			.catch((failure: unknown) => {
 				console.warn('the messenger did not record how far this conversation was read', failure);
-				rereadConversationList();
+				void conversationList.readChanged([conversationID]);
 			});
 	}
 
 	function markEveryConversationUnreadCleared(): void {
-		conversations = conversations.map((conversation) => ({
-			...conversation,
-			unread: { status: 'exact', value: 0 }
-		}));
-		keepCachedConversationList();
-		refreshConversations('the channel list did not refresh after marking everything read');
-	}
-
-	function rereadConversationList(): void {
-		isReadingList ??= loadConversationList()
-			.catch(() => undefined)
-			.finally(() => {
-				isReadingList = null;
-			});
+		conversationList.changeEvery({ unread: { status: 'exact', value: 0 } });
 	}
 
 	$effect(() => {
@@ -724,8 +636,8 @@
 	onDestroy(() => {
 		isDestroyed = true;
 		channelListSwipe.destroy();
-		conversationReadSequence += 1;
 		peopleReadSequence += 1;
+		stopFollowingConversationList();
 		stopListeningForArrivals();
 		stopBuzzArrivals();
 		stopFollowingCacheScope();
@@ -736,17 +648,13 @@
 
 	onMount(keepCentralBuzzIdentity);
 	onMount(async () => {
+		stopFollowingConversationList = conversationList.follow();
+		loadCircleChannels();
 		stopFollowingCacheScope = onMessengerCacheReset(() => {
 			cacheGeneration += 1;
-			conversationReadSequence += 1;
 			peopleReadSequence += 1;
-			verifiedScope = null;
-			hasLoadedConversations = false;
-			hasConversationFailure = false;
-			isCompanyComputerOffline = false;
 			isLoadingPeople = false;
 			hasPeopleFailure = false;
-			conversations = [];
 			people = [];
 			activeID = undefined;
 			muted = new Set();
@@ -756,15 +664,13 @@
 			isNewDirectMessageOpen = false;
 			isBrowseChannelsOpen = false;
 			isNewChannelOpen = false;
-			conversationsNotMine.clear();
 			inbox.reset();
 			chosenInboxEntryID = undefined;
 			mutedReady = loadMutedFor(cacheGeneration);
 			void reloadInbox('load', cacheGeneration);
 			void channelOrder.load();
-			void loadConversationList().then(() => selectInitialChannel()).catch(() => undefined);
 		});
-		if (isSupabaseConfigured()) stopListeningForArrivals = onCompanyEvent(readListOnArrival);
+		if (isSupabaseConfigured()) stopListeningForArrivals = onCompanyEvent(followArrival);
 
 		const mountedGeneration = cacheGeneration;
 		const remembered = await adoptRememberedMessengerScope();
@@ -774,37 +680,14 @@
 			mutedReady = loadMutedFor(mountedGeneration);
 			void reloadInbox('load', mountedGeneration);
 		}
-		if (remembered) {
-			verifiedScope = remembered;
-			channelOrder.showCached(remembered);
-		}
-		const cached = remembered ? readCachedConversations(remembered) : [];
-		if (cached.length > 0) {
-			conversations = cached;
-			hasLoadedConversations = true;
-			selectInitialChannel(false);
-		}
-		let scope: MessengerCacheScope;
-		try { scope = await messengerCacheScope(); } catch (failure) {
-			if (isDestroyed || mountedGeneration !== cacheGeneration) return;
-			recordConversationFailure(failure);
-			isLoadingConversations = false;
-			if (activeID === undefined) selectInitialChannel();
-			return;
-		}
-		if (isDestroyed || mountedGeneration !== cacheGeneration) return;
-		verifiedScope = scope;
+		if (remembered) channelOrder.showCached(remembered);
+		const scope = await messengerCacheScope().catch((failure: unknown) => {
+			console.warn('the messenger did not learn whose it is', failure);
+			return null;
+		});
+		if (!scope || isDestroyed || mountedGeneration !== cacheGeneration) return;
 		heldMessages.restore(scope.key);
 		void channelOrder.load();
-		try {
-			await loadConversationList();
-			if (!conversations.some((conversation) => conversation.id === activeID)) {
-				selectInitialChannel();
-			}
-		} catch {
-			if (activeID === undefined) selectInitialChannel();
-			return;
-		}
 	});
 </script>
 
@@ -858,7 +741,7 @@
 		{#if isCompanyComputerOffline}
 			<MessengerOfflineBanner
 				isShowingSavedConversations={hasLoadedConversations}
-				isReconnecting={isLoadingConversations}
+				isReconnecting={conversationList.isReadingWhole}
 				{reconnect}
 			/>
 		{/if}
@@ -976,7 +859,7 @@
 							<Empty.Description>{text.unavailableDescription}</Empty.Description>
 						</Empty.Header>
 						<Empty.Content>
-							<Button variant="outline" size="sm" onclick={() => refreshConversations('the channel list did not refresh')}>
+							<Button variant="outline" size="sm" onclick={readWholeConversationList}>
 								<RefreshCwIcon data-icon="inline-start" />
 								{text.retry}
 							</Button>
@@ -1029,7 +912,7 @@
 <MessengerRenameChannelDialog
 	bind:open={isRenameOpen}
 	channel={renamingChannel}
-	onRenamed={() => refreshConversations('the channel list did not refresh after renaming a channel')}
+	onRenamed={() => renamingChannel && conversationList.readChanged([renamingChannel.id])}
 />
 
 <MessengerPersonProfile bind:open={isPersonProfileOpen} person={profilePerson} onMessage={messagePerson} />
@@ -1039,7 +922,7 @@
 		bind:open={isChannelDetailsOpen}
 		bind:membersExpanded={areChannelMembersExpanded}
 		channel={activeConversation}
-		onMembersChanged={() => refreshConversations('the channel list did not refresh after changing members')}
+		onMembersChanged={() => conversationList.readChanged([activeConversation.id])}
 		openExport={() => ((isChannelDetailsOpen = false), exportConversation(activeConversation))}
 		openLeave={() => ((isChannelDetailsOpen = false), leaveChannel(activeConversation))}
 		openArchive={() => ((isChannelDetailsOpen = false), archiveChannel(activeConversation))}
