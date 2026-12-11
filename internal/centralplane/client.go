@@ -41,8 +41,9 @@ type Client struct {
 	settings   Settings
 	httpClient *http.Client
 
-	mutex    sync.Mutex
-	sessions map[string]memberSession
+	mutex     sync.Mutex
+	sessions  map[string]memberSession
+	directory heldDirectory
 }
 
 type memberSession struct {

@@ -29,6 +29,7 @@ func TestASigningSecretReadsTheDirectoryOnce(t *testing.T) {
 
 	for _, email := range []string{"active@example.com", "departed@example.com"} {
 		directoryReads.Store(0)
+		service.centralPlane().ForgetMembers()
 		secretHex, errorValue := service.buzzSigningSecretForPubkey(context.Background(), derivedKey(t, versionedSubject(email, 1)))
 		if errorValue != nil || secretHex != buzzidentity.Secret(identityTestSeed, versionedSubject(email, 1)) {
 			t.Fatalf("expected the signing secret of %s, got %q %v", email, secretHex, errorValue)

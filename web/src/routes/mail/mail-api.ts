@@ -17,6 +17,10 @@ export type MailErrorMessages = {
 	serviceUnavailable: string;
 };
 
+export function canBootstrapCarryMessages() {
+	return !isSupabaseConfigured();
+}
+
 export async function fetchMailBootstrap(query: URLSearchParams, errors: MailErrorMessages) {
 	if (isSupabaseConfigured()) return normalizeMailBootstrapResponse({ account: await fetchMailAccount(errors) });
 	const response = await fetchMailResponse(`/mail/api/bootstrap?${query}`, {

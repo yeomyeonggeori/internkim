@@ -187,21 +187,32 @@ func readMessageWithClient(imapClient *imapclient.Client, mailbox string, uid ui
 	if _, errorValue := imapClient.Select(mailbox, &imap.SelectOptions{ReadOnly: true}).Wait(); errorValue != nil {
 		return MessageDetailResponse{}, errorValue
 	}
-	bodySection := &imap.FetchItemBodySection{Peek: true}
-	messages, errorValue := imapClient.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{
-		UID:          true,
-		Envelope:     true,
-		Flags:        true,
-		InternalDate: true,
-		BodySection:  []*imap.FetchItemBodySection{bodySection},
-	}).Collect()
+	message, errorValue := fetchOneMessage(imapClient, uid, &imap.FetchOptions{
+		UID:           true,
+		Envelope:      true,
+		Flags:         true,
+		InternalDate:  true,
+		BodyStructure: &imap.FetchItemBodyStructure{},
+	})
 	if errorValue != nil {
 		return MessageDetailResponse{}, errorValue
 	}
-	if len(messages) == 0 {
-		return MessageDetailResponse{}, errors.New("message not found")
+	document, errorValue := readMessageDocument(imapClient, uid, message.BodyStructure)
+	if errorValue != nil {
+		return MessageDetailResponse{}, errorValue
 	}
-	return messageDetailFromBuffer(mailbox, messages[0], bodySection), nil
+	return messageDetailFromBuffer(mailbox, message, document), nil
+}
+
+func fetchOneMessage(imapClient *imapclient.Client, uid uint32, options *imap.FetchOptions) (*imapclient.FetchMessageBuffer, error) {
+	messages, errorValue := imapClient.Fetch(imap.UIDSetNum(imap.UID(uid)), options).Collect()
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	if len(messages) == 0 {
+		return nil, errors.New("message not found")
+	}
+	return messages[0], nil
 }
 
 func moveMessageWithClient(imapClient *imapclient.Client, mailbox string, uid uint32, targetMailbox string) error {

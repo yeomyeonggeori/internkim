@@ -16,7 +16,10 @@ type parsedDocument struct {
 	HTML      string
 }
 
-const maxPreviewCharacters = 220
+const (
+	maxPreviewCharacters = 220
+	maxPartBytes         = 1024 * 1024
+)
 
 func ParseDocument(document []byte) parsedDocument {
 	if len(bytes.TrimSpace(document)) == 0 {
@@ -36,22 +39,35 @@ func ParseDocument(document []byte) parsedDocument {
 		if errorValue != nil || part == nil {
 			continue
 		}
-		body, _ := io.ReadAll(io.LimitReader(part.Body, 1024*1024))
-		contentType := partContentType(part)
-		if result.PlainText == "" && contentType == "text/plain" {
-			result.PlainText = strings.TrimSpace(string(body))
-		}
-		if result.HTML == "" && contentType == "text/html" {
-			result.HTML = strings.TrimSpace(string(body))
-		}
+		result = result.withPart(partContentType(part), readPartText(part))
 	}
-	if result.PlainText == "" && result.HTML != "" {
-		result.PlainText = stripHTML(result.HTML)
-	}
+	result = result.withPlainTextFromHTML()
 	if result.PlainText == "" {
 		result.PlainText = strings.TrimSpace(string(document))
 	}
 	return result
+}
+
+func readPartText(part *messagemail.Part) string {
+	body, _ := io.ReadAll(io.LimitReader(part.Body, maxPartBytes))
+	return strings.TrimSpace(string(body))
+}
+
+func (document parsedDocument) withPart(contentType string, text string) parsedDocument {
+	if document.PlainText == "" && contentType == "text/plain" {
+		document.PlainText = text
+	}
+	if document.HTML == "" && contentType == "text/html" {
+		document.HTML = text
+	}
+	return document
+}
+
+func (document parsedDocument) withPlainTextFromHTML() parsedDocument {
+	if document.PlainText == "" && document.HTML != "" {
+		document.PlainText = stripHTML(document.HTML)
+	}
+	return document
 }
 
 func partContentType(part *messagemail.Part) string {

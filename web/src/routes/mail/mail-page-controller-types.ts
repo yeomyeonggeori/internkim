@@ -16,6 +16,11 @@ export type MailMessageListFilter = {
 	isUnreadOnly: boolean;
 };
 
+export type MailMessageListFetchResult = {
+	messages: MailMessage[];
+	nextCursor: string;
+};
+
 export type MailMessagePageCacheEntry = MailMessageListFilter & {
 	actorEmail: string;
 	mailbox: string;

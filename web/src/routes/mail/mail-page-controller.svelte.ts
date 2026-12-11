@@ -1,7 +1,7 @@
 import { createScopedCache } from '$lib/cache/scoped-cache';
 import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
-import { fetchMailBootstrap } from './mail-api';
+import { canBootstrapCarryMessages, fetchMailBootstrap } from './mail-api';
 import {
 	createMailMessagePageCacheEntry,
 	isWholeMailboxFilter,
@@ -50,12 +50,18 @@ import {
 	selectedMailboxLabel
 } from './mail-page-utils';
 import type { MailMoveTarget } from './mail-page-utils';
-import type { ComposeDraft, MailAccount, MailAccountDraft, Mailbox, MailMessage } from './mail-types';
+import type { ComposeDraft, MailAccount, MailAccountDraft, MailBootstrap, Mailbox, MailMessage } from './mail-types';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 import { createMailboxCountChanges } from './mail-page-mailbox-count-actions';
 import { nothingReadInView, visibleMailMessages, type MailReadInView } from './mail-read-in-view';
 import { mailRefreshMinimumGapMilliseconds } from '$lib/mail/mail-refresh-timing';
-import type { MailComposeFocusField, MailMessagePageCacheEntry, MailPageText, RequestedMailMessage } from './mail-page-controller-types';
+import type {
+	MailComposeFocusField,
+	MailMessageListFetchResult,
+	MailMessagePageCacheEntry,
+	MailPageText,
+	RequestedMailMessage
+} from './mail-page-controller-types';
 
 const maxPersistedMailboxPages = 6;
 const maxPersistedMessageBodies = 12;
@@ -137,7 +143,7 @@ const persistedMailSnapshots = createPersistentCache<PersistedMailSnapshot>({
 	}
 });
 let mailCacheGeneration = 0;
-const mailInFlightPreload = createInFlightPreload<MailScopeCache | null>({ clearOnSignOut: false });
+const mailInFlightPreload = createInFlightPreload<PreloadedMailScope | null>({ clearOnSignOut: false });
 
 function stripMessageBodies(messages: MailMessage[]): MailMessage[] {
 	return messages.slice(0, mailMessagePageSize).map(({ body: _body, bodyHTML: _bodyHTML, ...envelope }) => envelope);
@@ -223,125 +229,159 @@ export function clearMailScopeCache(scope?: string): void {
 	mailInFlightPreload.invalidate(scope);
 }
 
+type MailFirstPage = MailMessageListFetchResult & { isFresh: boolean };
+
+type PreloadedMailScope = { cache: MailScopeCache; isMailboxListPending: boolean };
+
+type EarlyMailRequests = {
+	actorEmail: string;
+	mailbox: string;
+	firstPage: Promise<MailMessageListFetchResult | null> | null;
+	mailboxes: Promise<Mailbox[]> | null;
+};
+
+type MailboxListArrival = { mailboxes: Mailbox[] | null };
+
+const preloadErrors = { fallback: '', serviceUnavailable: '' };
+
 export function preloadMailScope(scope: string): Promise<void> {
 	if (!scope || mailCacheByScope.get(scope)) return Promise.resolve();
 	const generation = mailCacheGeneration;
 	return mailInFlightPreload
-		.start(scope, async (): Promise<MailScopeCache | null> => {
+		.start(scope, async (): Promise<PreloadedMailScope | null> => {
 			try {
-				const errors = { fallback: '', serviceUnavailable: '' };
-				const persisted = persistedMailSnapshots.get(scope);
-				const initialMailbox = persisted?.selectedMailbox || persisted?.account.defaultMailbox || 'INBOX';
-				const query = mailMessageListQuery(initialMailbox, wholeMailboxFilter);
-
-				let bootstrap;
-				let mailboxes: Mailbox[] = [];
-				let messages: MailMessage[] = [];
-				let nextCursor = '';
-				let hasFreshMessages = false;
-
-				if (persisted?.account.isConfigured) {
-					const actorEmail = resolveMailActorEmail(persisted.account.email, '');
-					const [resolvedBootstrap, resolvedMailboxes, resolvedMessages] = await Promise.all([
-						fetchMailBootstrap(query, errors),
-						fetchMailboxesDeduped(actorEmail, errors).catch(() => persisted.mailboxes),
-						fetchMessagePageDeduped(actorEmail, initialMailbox, wholeMailboxFilter, 0, '', errors).catch(() => null)
-					]);
-					bootstrap = resolvedBootstrap;
-					mailboxes = resolvedMailboxes;
-					if (resolvedMessages) {
-						messages = resolvedMessages.messages;
-						nextCursor = resolvedMessages.nextCursor;
-						hasFreshMessages = true;
-					}
-				} else {
-					bootstrap = await fetchMailBootstrap(query, errors);
-					const bootstrappedAccount = { ...emptyMailAccount, ...bootstrap.account };
-					if (bootstrappedAccount.isConfigured) {
-						const targetMailbox = bootstrappedAccount.defaultMailbox || 'INBOX';
-						const actorEmail = resolveMailActorEmail(bootstrappedAccount.email, '');
-						const [resolvedMailboxes, resolvedMessages] = await Promise.all([
-							bootstrap.hasCachedMailboxes ? Promise.resolve(bootstrap.mailboxes) : fetchMailboxesDeduped(actorEmail, errors).catch(() => []),
-							bootstrap.hasCachedMessages
-								? Promise.resolve({ messages: bootstrap.messages, nextCursor: bootstrap.nextCursor })
-								: fetchMessagePageDeduped(actorEmail, targetMailbox, wholeMailboxFilter, 0, '', errors).catch(() => null)
-						]);
-						mailboxes = resolvedMailboxes;
-						if (resolvedMessages) {
-							messages = resolvedMessages.messages;
-							nextCursor = resolvedMessages.nextCursor;
-							hasFreshMessages = !bootstrap.hasCachedMessages;
-						}
-					}
-				}
-
-				if (generation !== mailCacheGeneration || mailCacheByScope.get(scope)) return mailCacheByScope.get(scope) ?? null;
-				const account = { ...emptyMailAccount, ...bootstrap.account };
-				const selectedMailbox = persisted?.selectedMailbox || account.defaultMailbox || 'INBOX';
-				const messageListCache = new Map<string, MailMessagePageCacheEntry>();
-				const messageDetailCache = new Map<string, MailMessage>();
-
-				if (persisted && account.isConfigured) {
-					for (const entry of persisted.recentBodies) {
-						messageDetailCache.set(entry.key, entry.message);
-					}
-					const actorEmail = resolveMailActorEmail(account.email, '');
-					for (const page of persisted.mailboxPages) {
-						const key = mailMessagePageCacheKey(actorEmail, page.mailbox, wholeMailboxFilter, 0);
-						messageListCache.set(key, {
-							...createMailMessagePageCacheEntry({
-								actorEmail,
-								mailbox: page.mailbox,
-								...wholeMailboxFilter,
-								pageIndex: 0,
-								cursor: '',
-								messages: page.messages,
-								nextCursor: page.nextCursor
-							}),
-							fetchedAt: 0
-						});
-					}
-				}
-
-				if (account.isConfigured && (hasFreshMessages || bootstrap.hasCachedMessages)) {
-					const actorEmail = resolveMailActorEmail(account.email, '');
-					const pageEntry = createMailMessagePageCacheEntry({
-						actorEmail,
-						mailbox: selectedMailbox,
-						...wholeMailboxFilter,
-						pageIndex: 0,
-						cursor: '',
-						messages,
-						nextCursor
-					});
-					if (!hasFreshMessages) pageEntry.fetchedAt = 0;
-					messageListCache.set(mailMessagePageCacheKey(actorEmail, selectedMailbox, wholeMailboxFilter, 0), pageEntry);
-				}
-
-				const cached: MailScopeCache = {
-					account,
-					hasLoadedAccount: true,
-					mailboxes: account.isConfigured ? mailboxes : [],
-					selectedMailbox,
-					messages: account.isConfigured ? messages : [],
-					selectedMessage: null,
-					activeSearchText: '',
-					isUnreadOnly: false,
-					isShowingUnreadOnly: false,
-					messagePageIndex: 0,
-					nextCursor: account.isConfigured ? nextCursor : '',
-					hasMoreMessages: account.isConfigured && nextCursor !== '',
-					messageListCache,
-					messageDetailCache
-				};
-				mailCacheByScope.set(scope, cached);
-				persistMailSnapshot(scope, cached);
-				return cached;
+				const preloaded = await fetchMailScope(persistedMailSnapshots.get(scope));
+				const current = mailCacheByScope.get(scope);
+				if (generation !== mailCacheGeneration || current) return current ? { cache: current, isMailboxListPending: false } : null;
+				mailCacheByScope.set(scope, preloaded.cache);
+				persistMailSnapshot(scope, preloaded.cache);
+				return preloaded;
 			} catch {
 				return null;
 			}
 		})
 		.then(() => undefined);
+}
+
+async function fetchMailScope(persisted: PersistedMailSnapshot | undefined): Promise<PreloadedMailScope> {
+	const early = startEarlyMailRequests(persisted);
+	const bootstrap = await fetchMailBootstrap(mailMessageListQuery(early.mailbox, wholeMailboxFilter), preloadErrors);
+	const account = { ...emptyMailAccount, ...bootstrap.account };
+	const selectedMailbox = persisted?.selectedMailbox || account.defaultMailbox || 'INBOX';
+	if (!account.isConfigured) return { cache: createMailScopeCache(account, selectedMailbox, [], new Map(), new Map()), isMailboxListPending: false };
+	const actorEmail = resolveMailActorEmail(account.email, '');
+	const persistedForActor = early.actorEmail === actorEmail ? persisted : undefined;
+	const mailboxArrival = followMailboxList(early, bootstrap, actorEmail, persistedForActor);
+	const firstPage = await resolveFirstPage(early, bootstrap, actorEmail, selectedMailbox);
+	const messageListCache = restoredMessagePages(actorEmail, persistedForActor);
+	if (firstPage) messageListCache.set(mailMessagePageCacheKey(actorEmail, selectedMailbox, wholeMailboxFilter, 0), firstPageCacheEntry(actorEmail, selectedMailbox, firstPage));
+	const mailboxes = mailboxArrival.mailboxes ?? persistedForActor?.mailboxes ?? [];
+	return {
+		cache: createMailScopeCache(account, selectedMailbox, mailboxes, messageListCache, restoredMessageBodies(persistedForActor)),
+		isMailboxListPending: mailboxArrival.mailboxes === null
+	};
+}
+
+function startEarlyMailRequests(persisted: PersistedMailSnapshot | undefined): EarlyMailRequests {
+	const actorEmail = persisted?.account.isConfigured ? resolveMailActorEmail(persisted.account.email, '') : '';
+	const mailbox = persisted?.selectedMailbox || persisted?.account.defaultMailbox || 'INBOX';
+	const isFirstPageExpected = Boolean(actorEmail) || !canBootstrapCarryMessages();
+	return {
+		actorEmail,
+		mailbox,
+		firstPage: isFirstPageExpected ? fetchFirstMailboxPage(actorEmail, mailbox) : null,
+		mailboxes: actorEmail ? fetchMailboxesDeduped(actorEmail, preloadErrors) : null
+	};
+}
+
+function fetchFirstMailboxPage(actorEmail: string, mailbox: string): Promise<MailMessageListFetchResult | null> {
+	return fetchMessagePageDeduped(actorEmail, mailbox, wholeMailboxFilter, 0, '', preloadErrors).catch(() => null);
+}
+
+function followMailboxList(
+	early: EarlyMailRequests,
+	bootstrap: MailBootstrap,
+	actorEmail: string,
+	persistedForActor: PersistedMailSnapshot | undefined
+): MailboxListArrival {
+	if (bootstrap.hasCachedMailboxes) return { mailboxes: bootstrap.mailboxes };
+	const request = early.mailboxes && early.actorEmail === actorEmail ? early.mailboxes : fetchMailboxesDeduped(actorEmail, preloadErrors);
+	const arrival: MailboxListArrival = { mailboxes: null };
+	void request.then(
+		(mailboxes) => {
+			arrival.mailboxes = mailboxes;
+		},
+		() => {
+			arrival.mailboxes = persistedForActor?.mailboxes ?? [];
+		}
+	);
+	return arrival;
+}
+
+async function resolveFirstPage(early: EarlyMailRequests, bootstrap: MailBootstrap, actorEmail: string, selectedMailbox: string): Promise<MailFirstPage | null> {
+	const isEarlyPageUsable = Boolean(early.firstPage) && (!early.actorEmail || early.actorEmail === actorEmail) && early.mailbox === selectedMailbox;
+	if (early.firstPage && isEarlyPageUsable) return freshOrBootstrapPage(await early.firstPage, bootstrap);
+	if (bootstrap.hasCachedMessages) return freshOrBootstrapPage(null, bootstrap);
+	return freshOrBootstrapPage(await fetchFirstMailboxPage(actorEmail, selectedMailbox), bootstrap);
+}
+
+function freshOrBootstrapPage(page: MailMessageListFetchResult | null, bootstrap: MailBootstrap): MailFirstPage | null {
+	if (page) return { ...page, isFresh: true };
+	if (!bootstrap.hasCachedMessages) return null;
+	return { messages: bootstrap.messages, nextCursor: bootstrap.nextCursor, isFresh: false };
+}
+
+function firstPageCacheEntry(actorEmail: string, mailbox: string, page: MailFirstPage): MailMessagePageCacheEntry {
+	const entry = createMailMessagePageCacheEntry({
+		actorEmail,
+		mailbox,
+		...wholeMailboxFilter,
+		pageIndex: 0,
+		cursor: '',
+		messages: page.messages,
+		nextCursor: page.nextCursor
+	});
+	return page.isFresh ? entry : { ...entry, fetchedAt: 0 };
+}
+
+function restoredMessagePages(actorEmail: string, persisted: PersistedMailSnapshot | undefined): Map<string, MailMessagePageCacheEntry> {
+	const messageListCache = new Map<string, MailMessagePageCacheEntry>();
+	for (const page of persisted?.mailboxPages ?? []) {
+		const restoredPage = { messages: page.messages, nextCursor: page.nextCursor, isFresh: false };
+		messageListCache.set(mailMessagePageCacheKey(actorEmail, page.mailbox, wholeMailboxFilter, 0), firstPageCacheEntry(actorEmail, page.mailbox, restoredPage));
+	}
+	return messageListCache;
+}
+
+function restoredMessageBodies(persisted: PersistedMailSnapshot | undefined): Map<string, MailMessage> {
+	return new Map((persisted?.recentBodies ?? []).map((entry) => [entry.key, entry.message]));
+}
+
+function createMailScopeCache(
+	account: MailAccount,
+	selectedMailbox: string,
+	mailboxes: Mailbox[],
+	messageListCache: Map<string, MailMessagePageCacheEntry>,
+	messageDetailCache: Map<string, MailMessage>
+): MailScopeCache {
+	const shownPage = messageListCache.get(mailMessagePageCacheKey(resolveMailActorEmail(account.email, ''), selectedMailbox, wholeMailboxFilter, 0));
+	const nextCursor = shownPage?.nextCursor ?? '';
+	return {
+		account,
+		hasLoadedAccount: true,
+		mailboxes,
+		selectedMailbox,
+		messages: shownPage?.messages ?? [],
+		selectedMessage: null,
+		activeSearchText: '',
+		isUnreadOnly: false,
+		isShowingUnreadOnly: false,
+		messagePageIndex: 0,
+		nextCursor,
+		hasMoreMessages: nextCursor !== '',
+		messageListCache,
+		messageDetailCache
+	};
 }
 
 registerSignOutCleanup(() => clearMailScopeCache());
@@ -516,7 +556,7 @@ class MailPageController {
 			const isDeepLink = this.requestedMessage !== null;
 
 			if (preloaded) {
-				this.applyScopeCache(preloaded);
+				this.applyScopeCache(preloaded.cache);
 				if (!this.account.isConfigured) {
 					this.mailboxes = [];
 					this.resetMessageList();
@@ -527,10 +567,11 @@ class MailPageController {
 				const preloadedPage = this.messageListCache.get(
 					mailMessagePageCacheKey(this.mailActorEmail(), this.selectedMailbox, wholeMailboxFilter, 0)
 				);
-				if (preloadedPage && preloadedPage.fetchedAt > 0 && this.mailboxes.length > 0) {
+				if (preloadedPage && preloadedPage.fetchedAt > 0) {
 					showVisibleMessage(this, this.text);
 					this.persistCache();
 					this.prefetchInitialMessages();
+					if (preloaded.isMailboxListPending || this.mailboxes.length === 0) await loadPageMailboxes(this, this.text);
 					return;
 				}
 				await Promise.all([loadPageMailboxes(this, this.text), this.loadMessages()]);

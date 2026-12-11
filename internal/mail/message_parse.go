@@ -11,11 +11,15 @@ import (
 )
 
 func messageResponseFromBuffer(mailbox string, message *imapclient.FetchMessageBuffer, bodySection *imap.FetchItemBodySection) MessageResponse {
+	response := messageSummaryFromBuffer(mailbox, message)
+	response.Preview = Preview(ParseDocument(bodySectionBytes(message, bodySection)).previewText())
+	return response
+}
+
+func messageSummaryFromBuffer(mailbox string, message *imapclient.FetchMessageBuffer) MessageResponse {
 	if message == nil {
 		return MessageResponse{}
 	}
-	document := bodySectionBytes(message, bodySection)
-	parsedDocument := ParseDocument(document)
 	date := message.InternalDate
 	subject := ""
 	from := ""
@@ -32,14 +36,12 @@ func messageResponseFromBuffer(mailbox string, message *imapclient.FetchMessageB
 		Subject: subject,
 		From:    from,
 		Date:    formatDate(date),
-		Preview: Preview(parsedDocument.previewText()),
 		IsRead:  containsFlag(message.Flags, imap.FlagSeen),
 	}
 }
 
-func messageDetailFromBuffer(mailbox string, message *imapclient.FetchMessageBuffer, bodySection *imap.FetchItemBodySection) MessageDetailResponse {
-	response := messageResponseFromBuffer(mailbox, message, bodySection)
-	parsedDocument := ParseDocument(bodySectionBytes(message, bodySection))
+func messageDetailFromBuffer(mailbox string, message *imapclient.FetchMessageBuffer, parsedDocument parsedDocument) MessageDetailResponse {
+	response := messageSummaryFromBuffer(mailbox, message)
 	to := ""
 	cc := ""
 	if message != nil && message.Envelope != nil {

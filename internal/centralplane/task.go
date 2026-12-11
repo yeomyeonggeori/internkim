@@ -15,37 +15,11 @@ import (
 // string when nobody does. Somebody who has not been invited yet is an ordinary
 // answer, not a failure.
 func (client *Client) MemberOf(ctx context.Context, email string) (string, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
-		return "", nil
-	}
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet,
-		strings.TrimSuffix(client.settings.AppURL, "/")+"/api/agent/member?email="+url.QueryEscape(email), nil)
-	if errorValue != nil {
+	member, isKnown, errorValue := client.MemberByEmail(ctx, email)
+	if errorValue != nil || !isKnown {
 		return "", errorValue
 	}
-	request.Header.Set("Authorization", "Bearer "+client.settings.HostCredential())
-
-	response, errorValue := client.httpClient.Do(request)
-	if errorValue != nil {
-		return "", errorValue
-	}
-	defer response.Body.Close()
-	if response.StatusCode >= 300 {
-		return "", fmt.Errorf("central plane refused a lookup of %s: %s", email, response.Status)
-	}
-	var answer struct {
-		Member *struct {
-			MemberID string `json:"memberID"`
-		} `json:"member"`
-	}
-	if errorValue := json.NewDecoder(response.Body).Decode(&answer); errorValue != nil {
-		return "", errorValue
-	}
-	if answer.Member == nil {
-		return "", nil
-	}
-	return answer.Member.MemberID, nil
+	return member.MemberID, nil
 }
 
 // DeleteTask removes the task the central plane holds, as the person who may.
