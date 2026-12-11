@@ -348,6 +348,13 @@ keep-alive ping without waking the object, and a member's call still waiting
 for its answer is kept in the object's storage, so the object can sleep between
 messages and lose nothing.
 
+A call, a stream or a media read that arrives while no box is connected waits
+in the object for up to 15 seconds and goes to the relay that connects in that
+time, which covers a box handing the company to another. Past that the object
+answers `server_offline`, and the messenger keeps the message on the device
+until a box is back. A relay connects only once its connector answers ready, so
+a message that reaches a box from that moment is one its agent receives.
+
 ## The processes on the host
 
 The package registers each as its own service with systemd or launchd;
