@@ -15,6 +15,7 @@ type AnsweredPerson = {
 	supervisorID?: string;
 	phoneNumber?: string;
 	hireDate?: string;
+	employmentStatus?: string;
 };
 
 type AnsweredCompany = { representativePersonID: string | null };
@@ -52,7 +53,8 @@ function recordOf(person: AnsweredPerson): UserRecord {
 		phoneNumber: person.phoneNumber,
 		hireDate: person.hireDate,
 		groupID: person.teamID,
-		supervisorID: person.supervisorID
+		supervisorID: person.supervisorID,
+		status: person.employmentStatus
 	};
 }
 

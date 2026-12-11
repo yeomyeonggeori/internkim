@@ -1221,6 +1221,16 @@
       ]
     },
     {
+      "name": "member_withdraw_self",
+      "arguments": "",
+      "returns": "uuid",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "member_work_hours",
       "arguments": "target_member uuid",
       "returns": "jsonb",

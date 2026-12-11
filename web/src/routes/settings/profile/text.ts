@@ -12,7 +12,15 @@ export const myProfileText = {
 		saved: '저장했습니다.',
 		saveFailed: '저장하지 못했습니다.',
 		loadFailed: '내 프로필을 불러오지 못했습니다.',
-		logOut: '로그아웃'
+		logOut: '로그아웃',
+		accountDelete: '계정 삭제',
+		accountDeleteTitle: '계정을 삭제할까요?',
+		accountDeleteDescription: '다시 로그인할 수 없고, 전화번호와 알림 설정 같은 개인 정보가 지워집니다. 이름, 사진, 메시지, 업무, 근태 기록은 회사에 남습니다. 되돌릴 수 없습니다. 계속하려면 이메일 주소를 입력하세요.',
+		accountDeleteFailed: '계정을 삭제하지 못했습니다.',
+		accountDeleteLastMember: '회사에 혼자 남아 있어 탈퇴할 수 없습니다.',
+		accountDeleteLastMemberDescription: '회사를 지우려면 문의하기로 알려 주세요.',
+		accountDeleteLastAdministrator: '유일한 관리자라 탈퇴할 수 없습니다.',
+		accountDeleteLastAdministratorDescription: '설정의 구성원에서 다른 관리자를 먼저 정해 주세요.'
 	},
 	en: {
 		pictureChoose: 'Change picture',
@@ -27,6 +35,14 @@ export const myProfileText = {
 		saved: 'Saved.',
 		saveFailed: 'This could not be saved.',
 		loadFailed: 'Your profile could not be loaded.',
-		logOut: 'Log out'
+		logOut: 'Log out',
+		accountDelete: 'Delete account',
+		accountDeleteTitle: 'Delete your account?',
+		accountDeleteDescription: 'You will not be able to sign in again, and personal details such as your phone number and notification settings are erased. Your name, picture, messages, tasks and attendance stay with the company. This cannot be undone. Type your email address to continue.',
+		accountDeleteFailed: 'Your account could not be deleted.',
+		accountDeleteLastMember: 'You are the only member left, so you cannot leave.',
+		accountDeleteLastMemberDescription: 'To delete the company, let us know through Contact us.',
+		accountDeleteLastAdministrator: 'You are the only administrator, so you cannot leave.',
+		accountDeleteLastAdministratorDescription: 'Make someone else an administrator in Settings › Members first.'
 	}
 };

@@ -55,7 +55,7 @@ export function sortTaskList(tasks: Task[]): Task[] {
 export function buildMemberFilterOptions(members: TaskMember[], allLabel: string): TaskOption[] {
 	return [
 		{ value: 'all', label: allLabel },
-		...members.map((member) => ({
+		...members.filter((member) => !member.hasLeft).map((member) => ({
 			value: member.id,
 			label: member.name,
 			email: member.email,

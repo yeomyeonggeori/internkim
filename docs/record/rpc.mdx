@@ -131,6 +131,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `member_timezone_set` | `chosen text` | `void` | definer | authenticated |
 | `member_today` | `target_member uuid` | `date` | definer | anon, authenticated, service_role |
 | `member_topic` | `target_member uuid` | `text` | invoker | anon, authenticated, service_role |
+| `member_withdraw_self` | — | `uuid` | definer | authenticated, service_role |
 | `member_work_hours` | `target_member uuid` | `jsonb` | definer | anon, authenticated, service_role |
 | `member_work_hours_on` | `target_member uuid, target_day date` | `jsonb` | definer | anon, authenticated, service_role |
 | `my_app_box_role` | — | `text` | definer | authenticated, service_role |

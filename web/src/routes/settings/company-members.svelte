@@ -21,6 +21,7 @@
 		type MemberInvitation
 	} from '$lib/organization/invite-member';
 	import { supabaseOrganizationDirectory } from '$lib/organization/supabase-directory';
+	import { isStillWithTheCompany } from '$lib/record/person-directory';
 	import { companySettingsText } from './text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { toast } from 'svelte-sonner';
@@ -55,7 +56,7 @@
 		errorMessage = '';
 		try {
 			const directory = await supabaseOrganizationDirectory();
-			members = (directory.records ?? []).map((record) => ({
+			members = (directory.records ?? []).filter((record) => isStillWithTheCompany({ employmentStatus: record.status })).map((record) => ({
 				id: record.memberID ?? record.email,
 				name: record.name ?? '',
 				email: record.email,
