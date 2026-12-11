@@ -1,8 +1,8 @@
 diff --git a/crates/buzz-media/src/validation.rs b/crates/buzz-media/src/validation.rs
-index 706c354d0..9479b8c93 100644
+index 183b9db4e..821cd13e0 100644
 --- a/crates/buzz-media/src/validation.rs
 +++ b/crates/buzz-media/src/validation.rs
-@@ -195,18 +195,9 @@ pub fn validate_file_content(
+@@ -197,18 +197,9 @@ pub fn validate_file_content(
      match infer::get(bytes) {
          Some(kind) => {
              let mime = kind.mime_type().to_string();
@@ -24,7 +24,7 @@ index 706c354d0..9479b8c93 100644
                  return Err(MediaError::DisallowedContentType(mime));
              }
              let ext = file_mime_to_ext(&mime)
-@@ -214,7 +205,7 @@ pub fn validate_file_content(
+@@ -216,7 +207,7 @@ pub fn validate_file_content(
                  .unwrap_or_else(|| kind.extension().to_string());
              Ok((mime, ext))
          }
@@ -33,7 +33,7 @@ index 706c354d0..9479b8c93 100644
      }
  }
  
-@@ -229,6 +220,74 @@ pub fn serve_inline(mime: &str) -> bool {
+@@ -231,6 +222,74 @@ pub fn serve_inline(mime: &str) -> bool {
      mime.starts_with("image/") || mime.starts_with("video/")
  }
  
@@ -108,7 +108,7 @@ index 706c354d0..9479b8c93 100644
  /// Metadata extracted from a validated MP4 file.
  #[derive(Debug, Clone)]
  pub struct VideoMeta {
-@@ -2724,4 +2783,162 @@ mod tests {
+@@ -2833,4 +2892,162 @@ mod tests {
          assert!(!serve_inline("audio/mpeg"));
          assert!(!serve_inline("text/plain"));
      }
@@ -272,19 +272,19 @@ index 706c354d0..9479b8c93 100644
 +    }
  }
 diff --git a/crates/buzz-relay/src/handlers/imeta.rs b/crates/buzz-relay/src/handlers/imeta.rs
-index e3d564e44..cda745879 100644
+index 2e5e1a032..9db846b4e 100644
 --- a/crates/buzz-relay/src/handlers/imeta.rs
 +++ b/crates/buzz-relay/src/handlers/imeta.rs
-@@ -1,7 +1,7 @@
- //! imeta tag validation helpers — shared between ingest pipeline and bridge.
+@@ -2,7 +2,7 @@
  
  use buzz_core::tenant::TenantContext;
+ use buzz_media::thumbnail::Thumb;
 -use buzz_media::validation::mime_to_ext;
 +use buzz_media::validation::{declared_mime_matches_stored, mime_to_ext};
  
  /// Validate imeta tags for correctness and safety.
  ///
-@@ -72,9 +72,11 @@ pub fn validate_imeta_tags(tags: &[Vec<String>], media_base_url: &str) -> Result
+@@ -73,9 +73,11 @@ pub fn validate_imeta_tags(tags: &[Vec<String>], media_base_url: &str) -> Result
                  "m" => {
                      // Accept any well-formed `type/subtype` MIME token. The
                      // authoritative gate is `verify_imeta_blobs`, which requires
@@ -299,12 +299,12 @@ index e3d564e44..cda745879 100644
                      if !is_well_formed_mime(value) {
                          return Err("imeta m must be a valid MIME type".into());
                      }
-@@ -255,7 +257,7 @@ pub async fn verify_imeta_blobs(
+@@ -276,7 +278,7 @@ pub async fn verify_imeta_blobs(
          }
  
          // 3. Cross-check claimed metadata against sidecar.
 -        if !m_value.is_empty() && sidecar.mime_type != m_value {
 +        if !m_value.is_empty() && !declared_mime_matches_stored(&m_value, &sidecar.mime_type) {
-             return Err(format!(
+             return Err(ImetaBlobError::Invalid(format!(
                  "imeta m ({m_value}) does not match stored MIME ({})",
                  sidecar.mime_type
