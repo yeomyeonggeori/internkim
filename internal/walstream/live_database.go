@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/jackc/pglogrepl"
 
@@ -38,12 +39,13 @@ type LiveProgress struct {
 }
 
 type liveState struct {
-	CompanyID  string `json:"companyID"`
-	SealingKey string `json:"sealingKey"`
-	SystemID   string `json:"systemID"`
-	BaseBackup string `json:"baseBackup"`
-	Timeline   int32  `json:"timeline"`
-	Through    string `json:"through"`
+	CompanyID           string `json:"companyID"`
+	SealingKey          string `json:"sealingKey"`
+	SystemID            string `json:"systemID"`
+	BaseBackup          string `json:"baseBackup"`
+	NewestOfItsDatabase string `json:"newestBaseBackupOfItsDatabase"`
+	Timeline            int32  `json:"timeline"`
+	Through             string `json:"through"`
 }
 
 func (state liveState) position() (Position, error) {
@@ -104,6 +106,10 @@ func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destina
 	if state.CompanyID != destination.CompanyID || !destination.SealsTo(state.SealingKey) {
 		return LiveProgress{}, fmt.Errorf("%w: it was made for another company or company key", ErrLiveDatabaseBehind)
 	}
+	state, errorValue = stillOfTheCompanysDatabase(ctx, destination, state)
+	if errorValue != nil {
+		return LiveProgress{}, errorValue
+	}
 	from, errorValue := state.position()
 	if errorValue != nil {
 		return LiveProgress{}, errorValue
@@ -121,6 +127,28 @@ func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destina
 		return LiveProgress{}, errorValue
 	}
 	return LiveProgress{BaseBackup: state.BaseBackup, Through: reached, Pieces: len(plan.Pieces)}, nil
+}
+
+func stillOfTheCompanysDatabase(ctx context.Context, destination offsite.Destination, state liveState) (liveState, error) {
+	names, errorValue := baseBackupNames(ctx, destination)
+	if errorValue != nil {
+		return state, errorValue
+	}
+	if len(names) == 0 || slices.Contains([]string{state.BaseBackup, state.NewestOfItsDatabase}, names[len(names)-1]) {
+		return state, nil
+	}
+	newest, errorValue := newestBaseBackupAmong(ctx, destination, names)
+	if errors.Is(errorValue, ErrNoBaseBackup) {
+		return state, nil
+	}
+	if errorValue != nil {
+		return state, errorValue
+	}
+	if newest.SystemID != state.SystemID {
+		return state, fmt.Errorf("%w: the company database was made again as system %s, and this copy follows system %s", ErrLiveDatabaseBehind, newest.SystemID, state.SystemID)
+	}
+	state.NewestOfItsDatabase = newest.Name
+	return state, nil
 }
 
 func (live LiveDatabase) state() (liveState, error) {

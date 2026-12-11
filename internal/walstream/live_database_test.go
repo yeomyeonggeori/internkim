@@ -130,6 +130,51 @@ func TestACopyBuiltByAnEarlierReleaseStillWaitsForItsFollowerOncePromoted(t *tes
 	}
 }
 
+func TestALiveCopyOfADatabaseTheCompanyMadeAgainIsBehind(t *testing.T) {
+	database := carriedpostgresql.Find(t)
+	company := carriedpostgresql.ACompanyStore(t)
+	first := database.Start(t)
+	stopFollowingTheFirst := followInto(database, company)
+	carriedpostgresql.WaitForABaseBackup(t, company.Destination)
+	taking := database.Elsewhere(t)
+	live := walstream.LiveDatabase{DataPath: taking.DataPath + "-live", CarriedMajor: 17}
+	buildOnceWhatItNeedsIsKept(t, live, company, offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "base-chunks")})
+	stopFollowingTheFirst()
+	first.Stop(t)
+	built, errorValue := walstream.NewestBaseBackup(context.Background(), company.Destination)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	madeAgain := database.Elsewhere(t)
+	madeAgain.Start(t)
+	stopFollowingTheSecond := followInto(madeAgain, company)
+	defer stopFollowingTheSecond()
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(200 * time.Millisecond) {
+		newest, errorValue := walstream.NewestBaseBackup(context.Background(), company.Destination)
+		if errorValue == nil && newest.SystemID != built.SystemID {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the database made again kept no base backup within a minute")
+		}
+	}
+
+	if _, errorValue := live.KeepUp(context.Background(), company.Destination, company.Keyring); !errors.Is(errorValue, walstream.ErrLiveDatabaseBehind) {
+		t.Fatalf("a copy of system %s kept up with a company whose database was made again, giving %v, want it behind so it is built again", built.SystemID, errorValue)
+	}
+}
+
+func followInto(database carriedpostgresql.Database, company carriedpostgresql.Company) func() {
+	following, stop := context.WithCancel(context.Background())
+	followed := make(chan error, 1)
+	go func() { followed <- database.Follower(company).Run(following) }()
+	return func() {
+		stop()
+		<-followed
+	}
+}
+
 func buildOnceWhatItNeedsIsKept(t *testing.T, live walstream.LiveDatabase, company carriedpostgresql.Company, cache offsite.ChunkCache) {
 	t.Helper()
 	var errorValue error

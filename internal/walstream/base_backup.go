@@ -316,6 +316,10 @@ func NewestBaseBackup(ctx context.Context, destination offsite.Destination) (Bas
 	if errorValue != nil {
 		return BaseBackup{}, errorValue
 	}
+	return newestBaseBackupAmong(ctx, destination, names)
+}
+
+func newestBaseBackupAmong(ctx context.Context, destination offsite.Destination, names []string) (BaseBackup, error) {
 	for index := len(names) - 1; index >= 0; index-- {
 		backup, isReadable := readBaseBackup(ctx, destination, names[index])
 		if isReadable && destination.SealsTo(backup.SealingKey) {
