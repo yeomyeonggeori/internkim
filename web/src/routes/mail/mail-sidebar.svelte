@@ -105,14 +105,13 @@
 
 <Sidebar.Root collapsible="icon" class="absolute h-full">
 	<Sidebar.Header class="p-2 pt-3">
-		<Button
-			class="w-full group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0"
-			disabled={!canUseMail}
-			aria-label={text.compose}
-			onclick={openCompose}
-		>
+		<Button class="w-full justify-start overflow-hidden px-2" disabled={!canUseMail} aria-label={text.compose} onclick={openCompose}>
 			<PencilIcon />
-			<span class="group-data-[collapsible=icon]:hidden">{text.compose}</span>
+			<span
+				class="transition-opacity delay-75 duration-200 ease-(--ease-out-strong) group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:delay-0 group-data-[collapsible=icon]:duration-100"
+			>
+				{text.compose}
+			</span>
 		</Button>
 	</Sidebar.Header>
 
