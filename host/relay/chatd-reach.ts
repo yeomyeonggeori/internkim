@@ -6,11 +6,29 @@ export const chatdRestartWaitMilliseconds = 30_000;
 const firstPauseMilliseconds = 250;
 const longestPauseMilliseconds = 4_000;
 const refusedConnectionCodes = new Set(['ConnectionRefused', 'ECONNREFUSED']);
-const takingMessagesPauseMilliseconds = 500;
 const takingMessagesAnswerMilliseconds = 2_000;
 
-export async function untilChatdTakesMessages(chatdBaseURL: string, pauseMilliseconds = takingMessagesPauseMilliseconds): Promise<void> {
-	while (!(await isTakingMessages(`${chatdBaseURL}${healthPath}`))) await Bun.sleep(pauseMilliseconds);
+export type TakingMessagesWait = { pauseMilliseconds: number; reportEveryMilliseconds: number; giveUpAfterMilliseconds: number };
+
+export const takingMessagesWait: TakingMessagesWait = { pauseMilliseconds: 500, reportEveryMilliseconds: 10_000, giveUpAfterMilliseconds: 90_000 };
+
+export async function untilChatdTakesMessages(
+	chatdBaseURL: string,
+	report: (line: string) => void,
+	wait: TakingMessagesWait = takingMessagesWait
+): Promise<boolean> {
+	const startedAt = Date.now();
+	let reportedAt = startedAt;
+	while (!(await isTakingMessages(`${chatdBaseURL}${healthPath}`))) {
+		const waitedMilliseconds = Date.now() - startedAt;
+		if (waitedMilliseconds >= wait.giveUpAfterMilliseconds) return false;
+		if (Date.now() - reportedAt >= wait.reportEveryMilliseconds) {
+			reportedAt = Date.now();
+			report(`chatd at ${chatdBaseURL} does not take messages yet after ${Math.round(waitedMilliseconds / 1000)} s`);
+		}
+		await Bun.sleep(wait.pauseMilliseconds);
+	}
+	return true;
 }
 
 async function isTakingMessages(healthURL: string): Promise<boolean> {

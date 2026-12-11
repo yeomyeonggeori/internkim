@@ -707,8 +707,11 @@ void keepWatchingArrivals(arrivalWatchers, (milliseconds, renew) => setTimeout((
 // Whatever the last relay took and had not delivered is still on disk.
 inboundTurns.startDraining();
 
-await untilChatdTakesMessages(chatdBaseURL);
-console.log(`chatd takes messages at ${chatdBaseURL}, so this computer answers for its company`);
+if (await untilChatdTakesMessages(chatdBaseURL, (line) => console.log(line))) {
+	console.log(`chatd takes messages at ${chatdBaseURL}, so this computer answers for its company`);
+} else {
+	console.error(`chatd at ${chatdBaseURL} still takes no messages, so this computer answers for its company without the messenger; a message to the agent may wait for chatd's catch-up`);
+}
 gateway = openGatewayConnection();
 
 function servedResponse(served: { status: number; body: unknown }): Response {

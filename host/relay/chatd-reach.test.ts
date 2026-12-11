@@ -138,8 +138,28 @@ describe('waiting until chatd takes messages', () => {
 			);
 		}, 100);
 
-		await untilChatdTakesMessages(`http://127.0.0.1:${port}`, 20);
+		const reported: string[] = [];
+		const isTakingMessages = await untilChatdTakesMessages(`http://127.0.0.1:${port}`, (line) => reported.push(line), {
+			pauseMilliseconds: 20,
+			reportEveryMilliseconds: 0,
+			giveUpAfterMilliseconds: 10_000
+		});
 
+		expect(isTakingMessages).toBe(true);
 		expect(asked).toBe(3);
+		expect(reported.length).toBeGreaterThan(0);
+	});
+
+	test('gives up after its bound when chatd never answers ready, saying so as it waits', async () => {
+		const port = unusedPort();
+		const reported: string[] = [];
+		const isTakingMessages = await untilChatdTakesMessages(`http://127.0.0.1:${port}`, (line) => reported.push(line), {
+			pauseMilliseconds: 20,
+			reportEveryMilliseconds: 100,
+			giveUpAfterMilliseconds: 400
+		});
+
+		expect(isTakingMessages).toBe(false);
+		expect(reported[0]).toContain('does not take messages yet');
 	});
 });
