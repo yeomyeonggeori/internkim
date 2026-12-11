@@ -18,7 +18,7 @@ fixed_rustls_version="0.23.45"
 # only by the order of its zip entries, otherwise calling it application/zip.
 declared_mime_patch="$repository_root/tools/buzz-relay-patches/declared-mime-agrees-with-stored.patch"
 declared_mime_patch_digest="$(git hash-object "$declared_mime_patch" | cut -c1-12)"
-built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-1+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+rustls-$fixed_rustls_version"
+built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-1+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+no-workflow-schedule-1+rustls-$fixed_rustls_version"
 
 # The messenger is built for the machine that will run it. linux/arm64 is the
 # appliance and stays the default, so the artifact directory every other caller
@@ -172,6 +172,30 @@ if since_fourteen in text:
 if since_sixteen not in text:
     raise SystemExit("buzz moved the huddle link query; re-anchor the PostgreSQL 14 patch")
 source.write_text(text.replace(since_sixteen, since_fourteen, 1))
+PATCH
+
+# buzz's relay starts buzz-workflow's schedule loop unconditionally
+# (crates/buzz-relay/src/main.rs), and a scheduled step may be a CallWebhook.
+# Whether a fire was claimed is kept in the relay's own PostgreSQL.
+python3 - "$source_directory/crates/buzz-relay/src" <<'PATCH'
+import pathlib
+import re
+import sys
+
+crate = pathlib.Path(sys.argv[1])
+main = crate / "main.rs"
+schedule_loop = """    // Start the cron loop AFTER the action sink is wired.
+    let wf_cron = Arc::clone(&workflow_engine);
+    tokio::spawn(async move { wf_cron.run().await });
+"""
+main.write_text(main.read_text().replace(schedule_loop, "", 1))
+
+engine_clone = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*=\s*(?:Arc::clone\(\s*&\s*workflow_engine\s*\)|workflow_engine\.clone\(\))")
+for source in sorted(crate.rglob("*.rs")):
+    text = source.read_text()
+    engines = {"workflow_engine", *engine_clone.findall(text)}
+    if any(re.search(rf"\b{engine}\s*\.run\(\)", text) for engine in engines):
+        raise SystemExit(f"buzz still starts the workflow schedule loop in {source}; re-anchor the no-workflow-schedule patch")
 PATCH
 
 python3 - "$source_directory/Cargo.toml" "$patched_s3_repository" "$patched_s3_revision" <<'PATCH'
