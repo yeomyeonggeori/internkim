@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(7);
 
 delete from public.company;
 
@@ -24,9 +24,9 @@ select isnt(
   'and is spent by the claim'
 );
 select is(
-  (select role from public.box where public_key = 'computer'),
-  'service',
-  'the computer serves the company it served on the file, since no box served it'
+  (select holder_key from public.company_lease where company_id = '7d000000-0000-0000-0000-0000000000e1'),
+  'computer',
+  'the computer holds the company it served on the file, since no box held it'
 );
 select is(
   (select sealing_key from public.box_keyring where company_id = '7d000000-0000-0000-0000-0000000000e1'),
@@ -48,11 +48,6 @@ select is(
   public.keep_claimed_box('7d000000-0000-0000-0000-0000000000e2', 'first-box', repeat('m', 43), null, false),
   'service',
   'the first box claimed by its code serves a company whose only key a script holds'
-);
-select is(
-  public.make_box_serve('7d000000-0000-0000-0000-0000000000e2', 'first-box'),
-  'serving',
-  'and an administrator may make it serve'
 );
 
 select * from finish();

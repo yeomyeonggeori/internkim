@@ -179,7 +179,7 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 		return announceInterval, nil
 	}
 	daemon.keepTheShare(ctx, session, identity)
-	if session.Role == RoleStandby {
+	if !session.HoldsTheCompany {
 		daemon.releaseTheLease()
 		daemon.watchTheHolder(ctx, identity)
 		daemon.keepTheDatabaseLive(ctx, session, keyring)
@@ -305,9 +305,9 @@ func (daemon Daemon) followTheRelease(session Session) {
 	if daemon.FollowRelease == nil || session.TargetVersion == "" || session.TargetVersion == daemon.PackageVersion {
 		return
 	}
-	log.Printf("%s's service box is updating to %s, so this standby box takes it first", session.Configuration.Company.Name, session.TargetVersion)
+	log.Printf("the box that holds %s is updating to %s, so this box takes it first", session.Configuration.Company.Name, session.TargetVersion)
 	if errorValue := daemon.FollowRelease(session.TargetVersion); errorValue != nil {
-		log.Printf("taking %s: %v; the service box waits, and this box tries again at the next check", session.TargetVersion, errorValue)
+		log.Printf("taking %s: %v; the box that holds the company waits, and this box tries again at the next check", session.TargetVersion, errorValue)
 	}
 }
 
@@ -357,31 +357,31 @@ func companyModelKey(session Session, keyring Keyring) (string, error) {
 	return keyring.OpenModelKey(*session.SealedModelKey, session.Configuration.Company.ID)
 }
 
-func (daemon Daemon) InstallWithConnectionFile(ctx context.Context, connectionKey string, modelKey string, promptForModelKey func() (string, error)) (Role, error) {
+func (daemon Daemon) InstallWithConnectionFile(ctx context.Context, connectionKey string, modelKey string, promptForModelKey func() (string, error)) (bool, error) {
 	identity, errorValue := LoadOrCreateIdentity(identityPathIn(daemon.Places.StateDirectoryPath))
 	if errorValue != nil {
-		return "", errorValue
+		return false, errorValue
 	}
 	if errorValue := daemon.Client.Claim(ctx, identity, connectionKey); errorValue != nil {
-		return "", errorValue
+		return false, errorValue
 	}
 	session, isClaimed, errorValue := daemon.Client.Session(ctx, identity, daemon.PackageVersion, nil)
 	if errorValue != nil {
-		return "", errorValue
+		return false, errorValue
 	}
 	if !isClaimed {
-		return "", fmt.Errorf("the central plane accepted the connection file and then gave this computer no company")
+		return false, fmt.Errorf("the central plane accepted the connection file and then gave this computer no company")
 	}
 	if errorValue := daemon.forgetAnEarlierCompany(ctx, session.Configuration.Company.ID, session.Configuration.Company.Name); errorValue != nil {
-		return "", errorValue
+		return false, errorValue
 	}
 	if errorValue := rememberAppURL(daemon.Places.StateDirectoryPath, session.Configuration.AppURL); errorValue != nil {
-		return "", errorValue
+		return false, errorValue
 	}
-	if session.Role == RoleStandby {
-		return RoleStandby, nil
+	if !session.HoldsTheCompany {
+		return false, nil
 	}
-	return RoleService, daemon.installFor(session, modelKey, promptForModelKey)
+	return true, daemon.installFor(session, modelKey, promptForModelKey)
 }
 
 func askNobodyForAModelKey() (string, error) {

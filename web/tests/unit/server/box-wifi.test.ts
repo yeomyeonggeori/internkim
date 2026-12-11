@@ -16,7 +16,6 @@ function aBox(wifiChange?: { requestID: string; sealed: typeof sealed; requested
 		companyID: 'company-a',
 		publicKey: sealed.recipient,
 		encryptionKey: sealed.recipient,
-		role: 'service',
 		hostName: null,
 		site: '',
 		settings: { ...(wifiChange ? { wifiChange } : {}) },

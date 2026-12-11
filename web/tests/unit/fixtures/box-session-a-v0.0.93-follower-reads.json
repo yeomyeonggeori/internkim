@@ -1,0 +1,30 @@
+{
+	"configuration": {
+		"schemaVersion": 1,
+		"appURL": "https://app.example.com",
+		"company": {
+			"id": "7f000000-0000-4000-8000-0000000001a1",
+			"name": "샘플회사",
+			"slug": "sample-company"
+		},
+		"centralPlane": {
+			"projectURL": "https://plane.example.com",
+			"publishableKey": "sb_publishable_sample"
+		},
+		"gatewayURL": "https://gateway.example.com"
+	},
+	"session": {
+		"companyID": "7f000000-0000-4000-8000-0000000001a1",
+		"accessToken": "a.follower.session",
+		"expiresAt": 1797000000
+	},
+	"role": "standby",
+	"sealingKey": "e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM",
+	"sealedCompanyKey": null,
+	"sealedModelKey": null,
+	"awaitingCompanyKey": [],
+	"awaitsAnAdministrator": false,
+	"keepsBackups": true,
+	"lease": null,
+	"targetVersion": "v0.0.94"
+}

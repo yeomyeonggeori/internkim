@@ -15,7 +15,7 @@ import {
 	verifyBoxCode
 } from '../../src/lib/server/box';
 import { controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
-import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-standby';
+import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
@@ -87,10 +87,10 @@ async function aClaimedBox(intent: 'replace' | 'add', address: string): Promise<
 	return x;
 }
 
-async function sessionOf(publicKey: string): Promise<{ role: string; accessToken: string }> {
+async function sessionOf(publicKey: string): Promise<{ holdsTheCompany: boolean; accessToken: string }> {
 	const session = await boxSessionFor(credentials, publicKey, environment, appURL);
 	if (!session) throw new Error('a claimed box gets a session');
-	return { role: session.role, accessToken: session.session.accessToken };
+	return { holdsTheCompany: session.holdsTheCompany, accessToken: session.session.accessToken };
 }
 
 async function worker(publicKey: string, free: number, answer: (frame: Frame) => unknown): Promise<WebSocket> {
@@ -144,8 +144,8 @@ afterAll(async () => {
 }, startupMilliseconds);
 
 test('work the service box puts in the queue is answered by the other box, which named only its room', async () => {
-	expect((await sessionOf(headOffice)).role).toBe('service');
-	expect((await sessionOf(annex)).role).toBe('standby');
+	expect((await sessionOf(headOffice)).holdsTheCompany).toBe(true);
+	expect((await sessionOf(annex)).holdsTheCompany).toBe(false);
 	const annexWorker = await worker(annex, 1, () => ({ content: 'opened on the annex' }));
 
 	const answered = await postWork(headOffice, 'browser:sample@example.com');
@@ -169,9 +169,9 @@ test('work no box has room for is answered that no box had room', async () => {
 
 async function theAnnexTakesTheCompany(): Promise<void> {
 	const holder = await boxOfPublicKey(client, headOffice);
-	const standby = await boxOfPublicKey(client, annex);
-	if (!holder || !standby) throw new Error('both claimed boxes are found by their public keys');
-	await keepSealedCompanyKeys(client, holder, [{ version: 1, recipient: standby.encryptionKey, enc: standby.encryptionKey, ciphertext: 'a2V5' }]);
+	const follower = await boxOfPublicKey(client, annex);
+	if (!holder || !follower) throw new Error('both claimed boxes are found by their public keys');
+	await keepSealedCompanyKeys(client, holder, [{ version: 1, recipient: follower.encryptionKey, enc: follower.encryptionKey, ciphertext: 'a2V5' }]);
 	const bounded = await boxSessionFor(credentials, headOffice, environment, appURL);
 	if (!bounded?.lease?.isBounded) throw new Error('the head office is told a bounded lease once the annex holds the company key');
 	await boxSessionFor(credentials, headOffice, environment, appURL, null, bounded.lease.transition);
@@ -182,10 +182,10 @@ async function theAnnexTakesTheCompany(): Promise<void> {
 	await client.storage.from('box_backup').remove(kept);
 }
 
-test('when the other box takes the company, the queue follows the new service box', async () => {
+test('when the other box takes the company, the queue follows the new holder', async () => {
 	await theAnnexTakesTheCompany();
-	expect((await sessionOf(annex)).role).toBe('service');
-	expect((await sessionOf(headOffice)).role).toBe('standby');
+	expect((await sessionOf(annex)).holdsTheCompany).toBe(true);
+	expect((await sessionOf(headOffice)).holdsTheCompany).toBe(false);
 	const headOfficeWorker = await worker(headOffice, 1, () => ({ content: 'opened at the head office' }));
 
 	expect((await postWork(headOffice, 'browser:sample@example.com')).httpStatus).toBe(409);

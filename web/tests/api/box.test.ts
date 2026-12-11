@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
-import { pairingPageAddressSchema, type BoxRole } from '../../src/lib/company/box';
+import { pairingPageAddressSchema } from '../../src/lib/company/box';
 import { companyComputerName } from '../../src/lib/company/host-setup';
 import { callingAgent } from '../../src/lib/server/agent-request';
 import {
@@ -11,7 +11,7 @@ import {
 	boxKeyOfAssertion,
 	boxOfPublicKey,
 	BoxRefused,
-	aimStandbyBoxesAt,
+	aimTheOtherBoxesAt,
 	boxSessionFor,
 	type ClaimIntent,
 	claimBox,
@@ -34,6 +34,7 @@ import { keptModelKeyReport } from '../../../supabase/functions/_shared/model-ke
 import { pendingWifiChangeOf, recordNearbyNetworks, reportWifiOutcome, requestWifiChange, wifiChangeStatusFor } from '../../src/lib/server/box-wifi';
 import { askForCompanyKeySeal, companyKeySealsOf } from '../../src/lib/server/box-company-key-seal';
 import { handedOnKeysSchema } from '../../src/lib/server/box-company-key-earlier-releases';
+import { sessionWithWhatEarlierHostsRead } from '../../src/lib/server/box-wire-for-earlier-hosts';
 import { adminPasswordStatusFor, noteAdminAccount, pendingAdminPasswordOf, reportAdminPasswordOutcome, requestAdminPassword } from '../../src/lib/server/box-admin-password';
 import {
 	asMember,
@@ -46,7 +47,7 @@ import {
 	sessionForMember
 } from '../../src/lib/server/control-plane';
 import { recordTokenFor } from '../../src/lib/server/record-token';
-import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-standby';
+import { holdTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const networkHookTimeout = 60_000;
@@ -103,9 +104,10 @@ async function claimWithCode(
 	publicKey: string,
 	code: string,
 	intent: ClaimIntent = 'replace'
-): Promise<BoxRole> {
+): Promise<boolean> {
 	const { ticket } = await verifyBoxCode(client, claimingCompanyID, publicKey, code);
-	return claimBox(client, claimingCompanyID, publicKey, ticket, intent);
+	await claimBox(client, claimingCompanyID, publicKey, ticket, intent);
+	return (await connectedBox(claimingCompanyID, publicKey))?.holdsTheCompany ?? false;
 }
 
 async function connectedBox(holdingCompanyID: string, publicKey: string) {
@@ -344,13 +346,13 @@ describe('connecting an empty box', () => {
 
 	test('claiming binds the box to the company and takes it off the list', async () => {
 		const box = await aBox();
-		expect(await claimWithCode(companyID, box.publicKey, await announcedCode(box))).toBe('service');
+		expect(await claimWithCode(companyID, box.publicKey, await announcedCode(box))).toBe(true);
 
 		expect(await connectedBox(companyID, box.publicKey)).toMatchObject({
 			companyID,
 			publicKey: box.publicKey,
 			encryptionKey: box.encryptionKey,
-			role: 'service',
+			holdsTheCompany: true,
 			holdsCompanyKey: true
 		});
 		expect((await companyBoxesOf(client, companyID)).sealingKey).toBe(box.encryptionKey);
@@ -359,7 +361,7 @@ describe('connecting an empty box', () => {
 		expect((await emptyBoxesAt(client, officeAddress)).map((listed) => listed.publicKey)).not.toContain(box.publicKey);
 	});
 
-	test('a claimed box gets its company, a host session, its role and the model key sealed to the company', async () => {
+	test('a claimed box gets its company, a host session, whether it holds the company and the model key sealed to the company', async () => {
 		const box = await aBox();
 		await claimWithCode(companyID, box.publicKey, await announcedCode(box));
 		const sealedModelKey = { version: 1 as const, recipient: box.encryptionKey, enc: box.encryptionKey, ciphertext: 'c2VhbGVk' };
@@ -369,7 +371,7 @@ describe('connecting an empty box', () => {
 
 		expect(answered?.configuration.company.id).toBe(companyID);
 		expect(answered?.configuration.appURL).toBe(appURL);
-		expect(answered?.role).toBe('service');
+		expect(answered?.holdsTheCompany).toBe(true);
 		expect(answered?.sealingKey).toBe(box.encryptionKey);
 		expect(answered?.sealedModelKey).toEqual(sealedModelKey);
 		expect(await companyOfHostSession(credentials, answered?.session.accessToken ?? '')).toBe(companyID);
@@ -389,7 +391,7 @@ describe('connecting an empty box', () => {
 		expect((await boxSessionFor(credentials, box.publicKey, environment, appURL))?.sealedModelKey).toBeNull();
 	});
 
-	test('the service box is told to start its services again when the payer it started with is no longer what the subscription says', async () => {
+	test('the holder is told to start its services again when the payer it started with is no longer what the subscription says', async () => {
 		const box = await aBox();
 		await claimWithCode(companyID, box.publicKey, await announcedCode(box));
 		await client.from('company').update({ subscription_status: null }).eq('id', companyID);
@@ -450,7 +452,7 @@ describe('connecting an empty box', () => {
 		expect(await boxSessionFor(credentials, first.publicKey, environment, appURL)).toBeNull();
 	});
 
-	test('adding a second box keeps the first serving, and the second waits for the company key from it', async () => {
+	test('adding a second box leaves the company with the first, and the second waits for the company key from it', async () => {
 		const adding = await aCompany('adding');
 		const first = await aBox();
 		const second = await aBox();
@@ -458,18 +460,18 @@ describe('connecting an empty box', () => {
 		const sealedModelKey = { version: 1 as const, recipient: first.encryptionKey, enc: first.encryptionKey, ciphertext: 'c2VhbGVk' };
 		await keepSealedModelKey(client, adding.companyID, sealedModelKey);
 
-		expect(await claimWithCode(adding.companyID, second.publicKey, await announcedCode(second), 'add')).toBe('standby');
+		expect(await claimWithCode(adding.companyID, second.publicKey, await announcedCode(second), 'add')).toBe(false);
 
-		const serving = await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		const holding = await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		const waiting = await boxSessionFor(credentials, second.publicKey, environment, appURL);
-		expect(serving?.role).toBe('service');
-		expect(serving?.awaitingCompanyKey).toEqual([second.encryptionKey]);
-		expect(waiting?.role).toBe('standby');
+		expect(holding?.holdsTheCompany).toBe(true);
+		expect(holding?.awaitingCompanyKey).toEqual([second.encryptionKey]);
+		expect(waiting?.holdsTheCompany).toBe(false);
 		expect(waiting?.sealingKey).toBe(first.encryptionKey);
 		expect(waiting?.sealedCompanyKey).toBeNull();
 		expect(waiting?.sealedModelKey).toBeNull();
 		expect(await companyOfHostSession(credentials, waiting?.session.accessToken ?? '')).toBe(adding.companyID);
-		expect(await companyOfHostSession(credentials, serving?.session.accessToken ?? '')).toBe(adding.companyID);
+		expect(await companyOfHostSession(credentials, holding?.session.accessToken ?? '')).toBe(adding.companyID);
 	});
 
 	test('a box that holds the company key hands it on, and the receiving box then gets the model key', async () => {
@@ -534,19 +536,34 @@ describe('connecting an empty box', () => {
 		await expect(keepSealedCompanyKeys(client, holder, [sealed])).rejects.toMatchObject({ status: 404 });
 	});
 
-	test('a company runs one service box however many it adds', async () => {
+	test('one box holds the company however many it adds', async () => {
 		const counting = await aCompany('counting');
-		const roles: BoxRole[] = [];
+		const holds: boolean[] = [];
 		for (let index = 0; index < 3; index += 1) {
 			const box = await aBox();
-			roles.push(await claimWithCode(counting.companyID, box.publicKey, await announcedCode(box), 'add'));
+			holds.push(await claimWithCode(counting.companyID, box.publicKey, await announcedCode(box), 'add'));
 		}
-		expect(roles).toEqual(['service', 'standby', 'standby']);
+		expect(holds).toEqual([true, false, false]);
 		const held = await companyBoxesOf(client, counting.companyID);
-		expect(held.boxes.filter((box) => box.role === 'service')).toHaveLength(1);
+		expect(held.boxes.filter((box) => box.holdsTheCompany)).toHaveLength(1);
 	});
 
-	test('a ready standby takes the company only once the holder acknowledged a bounded lease and its heartbeat went unwritten for the lapse', async () => {
+	test('an earlier host is told the role the record still answers earlier callers', async () => {
+		const earlier = await aCompany('earlier-hosts');
+		const first = await aBox();
+		const second = await aBox();
+		await claimWithCode(earlier.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(earlier.companyID, second.publicKey, await announcedCode(second), 'add');
+		for (const box of [first, second]) {
+			const session = await boxSessionFor(credentials, box.publicKey, environment, appURL);
+			if (!session) throw new Error('a claimed box gets a session');
+			const { data, error } = await client.rpc('note_box_seen', { box_key: box.publicKey, seen_version: null });
+			if (error) throw new Error(error.message);
+			expect(sessionWithWhatEarlierHostsRead(session).role).toBe(data);
+		}
+	});
+
+	test('a ready follower takes the company only once the holder acknowledged a bounded lease and its heartbeat went unwritten for the lapse', async () => {
 		const leased = await aCompany('leased');
 		const first = await aBox();
 		const second = await aBox();
@@ -583,15 +600,15 @@ describe('connecting an empty box', () => {
 		await theHolderWroteNothingForAMinute(client, leased.companyID);
 		await client.storage.from('box_backup').remove([heartbeat]);
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'taken', epoch: bounded.lease.epoch + 1 });
-		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.role).toBe('standby');
+		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.holdsTheCompany).toBe(false);
 		expect(await boxSessionFor(credentials, second.publicKey, environment, appURL)).toMatchObject({
-			role: 'service',
+			holdsTheCompany: true,
 			lease: { epoch: bounded.lease.epoch + 1, isBounded: true }
 		});
 		await client.storage.from('box_backup').remove(kept);
 	});
 
-	test('a ready standby takes a company no box holds, whatever its lease says', async () => {
+	test('a ready follower takes a company no box holds once its holder is removed', async () => {
 		const orphaned = await aCompany('orphaned');
 		const first = await aBox();
 		const second = await aBox();
@@ -606,13 +623,15 @@ describe('connecting an empty box', () => {
 		const kept = await holdTheWholeLogOn(client, orphaned.companyID, second.publicKey);
 
 		expect(await releaseBox(client, orphaned.companyID, first.publicKey)).toBe(true);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'holder_writes' });
 
+		await theHolderWroteNothingForAMinute(client, orphaned.companyID);
 		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'taken' });
-		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL))?.role).toBe('service');
+		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL))?.holdsTheCompany).toBe(true);
 		await client.storage.from('box_backup').remove(kept);
 	});
 
-	test('a standby box is aimed at the release the service box is about to take, and the service box waits for it', async () => {
+	test('the other boxes are aimed at the release the holder is about to take, and the holder waits for them', async () => {
 		const updating = await aCompany('updating');
 		const first = await aBox();
 		const second = await aBox();
@@ -621,16 +640,16 @@ describe('connecting an empty box', () => {
 		await boxSessionFor(credentials, first.publicKey, environment, appURL, 'v0.0.1');
 		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.1'))?.targetVersion).toBeNull();
 
-		await expect(aimStandbyBoxesAt(client, second.publicKey, 'v0.0.2')).rejects.toMatchObject({ status: 409 });
-		expect((await aimStandbyBoxesAt(client, first.publicKey, 'v0.0.2')).map((short) => short.publicKey)).toEqual([second.publicKey]);
+		await expect(aimTheOtherBoxesAt(client, second.publicKey, 'v0.0.2')).rejects.toMatchObject({ status: 409 });
+		expect((await aimTheOtherBoxesAt(client, first.publicKey, 'v0.0.2')).map((short) => short.publicKey)).toEqual([second.publicKey]);
 		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.1'))?.targetVersion).toBe('v0.0.2');
 		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL, 'v0.0.1'))?.targetVersion).toBeNull();
 
 		await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.2');
-		expect(await aimStandbyBoxesAt(client, first.publicKey, 'v0.0.2')).toEqual([]);
+		expect(await aimTheOtherBoxesAt(client, first.publicKey, 'v0.0.2')).toEqual([]);
 	});
 
-	test('a standby box that runs a newer release than the company target is never aimed back at the older one', async () => {
+	test('a follower that runs a newer release than the company target is never aimed back at the older one', async () => {
 		const outrun = await aCompany('outrun-target');
 		const first = await aBox();
 		const second = await aBox();
@@ -639,7 +658,7 @@ describe('connecting an empty box', () => {
 		await boxSessionFor(credentials, first.publicKey, environment, appURL, 'v0.0.28');
 		await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.76');
 
-		expect(await aimStandbyBoxesAt(client, first.publicKey, 'v0.0.28')).toEqual([]);
+		expect(await aimTheOtherBoxesAt(client, first.publicKey, 'v0.0.28')).toEqual([]);
 		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.76'))?.targetVersion).toBeNull();
 		expect((await boxSessionFor(credentials, second.publicKey, environment, appURL, 'v0.0.1'))?.targetVersion).toBe('v0.0.28');
 	});
@@ -913,7 +932,7 @@ describe('a connection file claims the computer it is installed on', () => {
 		expect(await claimBoxWithConnectionFile(client, box.publicKey, box.encryptionKey, other.apiKey)).toBeNull();
 	});
 
-	test('a file of a company a box serves claims the computer as a standby, as its code would', async () => {
+	test('a file of a company a box holds claims the computer as a follower, as its code would', async () => {
 		const served = await aCompany('box-serves');
 		const serving = await aBox();
 		await claimWithCode(served.companyID, serving.publicKey, await announcedCode(serving));
@@ -922,15 +941,15 @@ describe('a connection file claims the computer it is installed on', () => {
 
 		expect(await claimBoxWithConnectionFile(client, computer.publicKey, computer.encryptionKey, issued.apiKey)).toBe(served.companyID);
 
-		expect((await companyBoxesOf(client, served.companyID)).boxes.map((box) => `${box.publicKey}:${box.role}`).sort()).toEqual(
-			[`${serving.publicKey}:service`, `${computer.publicKey}:standby`].sort()
+		expect((await companyBoxesOf(client, served.companyID)).boxes.map((box) => `${box.publicKey}:${box.holdsTheCompany}`).sort()).toEqual(
+			[`${serving.publicKey}:true`, `${computer.publicKey}:false`].sort()
 		);
-		expect((await boxSessionFor(credentials, computer.publicKey, environment, appURL))?.role).toBe('standby');
+		expect((await boxSessionFor(credentials, computer.publicKey, environment, appURL))?.holdsTheCompany).toBe(false);
 	});
 });
 
-describe('a standby keeps its share of the log', () => {
-	test('a standby is ready once it reports holding its whole share through the newest piece the store keeps', async () => {
+describe('a follower keeps its share of the log', () => {
+	test('a follower is ready once it reports holding its whole share through the newest piece the store keeps', async () => {
 		const sharing = await aCompany('sharing');
 		const first = await aBox();
 		const second = await aBox();
@@ -949,20 +968,20 @@ describe('a standby keeps its share of the log', () => {
 		await client.storage.from('box_backup').upload(piece, new Blob(['sealed']), { contentType: 'application/octet-stream' });
 		const listed = await client.storage.from('box_backup').list(walFolder);
 		const keptAt = listed.data?.[0]?.created_at ?? null;
-		const standby = await boxOfPublicKey(client, second.publicKey);
-		if (!standby || !keptAt) throw new Error('the standby and the piece it holds are in the record');
+		const follower = await boxOfPublicKey(client, second.publicKey);
+		if (!follower || !keptAt) throw new Error('the follower and the piece it holds are in the record');
 
-		const placement = await reportBoxShare(client, standby, null);
-		expect(placement.standbys).toEqual([{ publicKey: second.publicKey, keptThrough: null }]);
+		const placement = await reportBoxShare(client, follower, null);
+		expect(placement.followers).toEqual([{ publicKey: second.publicKey, keptThrough: null }]);
 		expect(await connectedBox(sharing.companyID, second.publicKey)).toMatchObject({ isReady: false, share: null });
 		expect(await connectedBox(sharing.companyID, first.publicKey)).toMatchObject({ isReady: true, share: null });
 
-		const report = { rankedAgainst: placement.standbysDigest, keptThrough: keptAt, sharePieces: 1, heldPieces: 1, logPieces: 1 };
-		const reported = await reportBoxShare(client, standby, report);
-		expect(Date.parse(reported.standbys[0]?.keptThrough ?? '')).toBe(Date.parse(keptAt));
+		const report = { rankedAgainst: placement.followersDigest, keptThrough: keptAt, sharePieces: 1, heldPieces: 1, logPieces: 1 };
+		const reported = await reportBoxShare(client, follower, report);
+		expect(Date.parse(reported.followers[0]?.keptThrough ?? '')).toBe(Date.parse(keptAt));
 		expect(await connectedBox(sharing.companyID, second.publicKey)).toMatchObject({ isReady: true, share: 1 });
 
-		await expect(reportBoxShare(client, standby, { ...report, sharePieces: 2 })).rejects.toMatchObject({ status: 400 });
+		await expect(reportBoxShare(client, follower, { ...report, sharePieces: 2 })).rejects.toMatchObject({ status: 400 });
 		await client.storage.from('box_backup').remove([piece, baseBackup]);
 	});
 });
@@ -1136,7 +1155,7 @@ describe('an administrator\'s passkey keeps the company key', () => {
 		await askForCompanyKeySeal(member, { recipient, credentialID: 'passkey-credential-sample' });
 		await keepSealedCompanyKeys(client, lost, [sealedTo(recipient)]);
 
-		expect(await claimWithCode(recoveringCompanyID, freshBox.publicKey, await announcedCode(freshBox), 'replace')).toBe('service');
+		expect(await claimWithCode(recoveringCompanyID, freshBox.publicKey, await announcedCode(freshBox), 'replace')).toBe(true);
 
 		const waiting = await boxSessionFor(credentials, freshBox.publicKey, environment, appURL);
 		expect(waiting?.sealingKey).toBe(lostBox.encryptionKey);

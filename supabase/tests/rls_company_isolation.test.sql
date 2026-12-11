@@ -1013,8 +1013,8 @@ declare
   hosted_contacts integer;
   planted boolean := true;
 begin
-  insert into public.box (public_key, company_id, encryption_key, role) values
-    ('box-e-before', '00000000-0000-0000-0000-0000ffffff0e', repeat('e', 43), 'service');
+  insert into public.box (public_key, company_id, encryption_key) values
+    ('box-e-before', '00000000-0000-0000-0000-0000ffffff0e', repeat('e', 43));
 
   set local role authenticated;
   perform set_config('request.jwt.claims',

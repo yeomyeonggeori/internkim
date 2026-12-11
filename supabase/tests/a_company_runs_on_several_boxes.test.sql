@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(23);
 
 delete from public.company;
 
@@ -38,12 +38,14 @@ select is(
   'standby',
   'claiming a box again keeps its role'
 );
-select throws_ok(
-  $$insert into public.box (public_key, company_id, encryption_key, role)
-    values ('box-rogue', '7e000000-0000-0000-0000-0000000000c1', repeat('9', 43), 'service')$$,
-  '23505', null,
-  'a company runs one service box'
+insert into public.box (public_key, company_id, encryption_key)
+  values ('box-rogue', '7e000000-0000-0000-0000-0000000000c1', repeat('9', 43));
+select is(
+  (select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'),
+  'box-one',
+  'a box written straight into the record holds nothing'
 );
+delete from public.box where public_key = 'box-rogue';
 
 update public.box_keyring set sealed_model_key = '{"version": 1}'
   where company_id = '7e000000-0000-0000-0000-0000000000c1';
@@ -81,40 +83,17 @@ select public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-four
 select public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-five', repeat('5', 43), null, false);
 
 select is(
-  public.make_box_serve('7e000000-0000-0000-0000-0000000000c1', 'box-five'),
-  'no_backup',
-  'a standby box is not made the service box while the company keeps no backup for it to take over from'
+  (select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'),
+  'box-four',
+  'a company every box left is held by the next box claimed'
 );
+select internal.hand_the_company_to('7e000000-0000-0000-0000-0000000000c1', 'box-five');
 select is(
-  (select role from public.box where public_key = 'box-four'),
-  'service',
-  'so the box that serves keeps serving'
+  (select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'),
+  'box-five',
+  'and by whichever box the lease is handed to, so the company still has one holder'
 );
-
-insert into storage.objects (bucket_id, name)
-values ('box_backup', '7e000000-0000-0000-0000-0000000000c1/snapshots/internkim-snapshot-20261020T000000Z.json');
-insert into public.company_lease (company_id, held_since) values ('7e000000-0000-0000-0000-0000000000c1', now() - interval '1 hour')
-  on conflict (company_id) do update set held_since = excluded.held_since;
-
-select is(
-  public.make_box_serve('7e000000-0000-0000-0000-0000000000c1', 'box-five'),
-  'serving',
-  'once a backup is kept, a standby box is made the service box'
-);
-select is(
-  (select string_agg(public_key || '=' || role, ',' order by public_key) from public.box
-    where company_id = '7e000000-0000-0000-0000-0000000000c1'),
-  'box-five=service,box-four=standby',
-  'and the box that served stands by, so the company still has one service box'
-);
-select is(
-  public.make_box_serve('7e000000-0000-0000-0000-0000000000c1', 'box-three'),
-  'not_its_box',
-  'another company''s box is never made this company''s service box'
-);
-insert into public.company_lease (company_id, held_since) values ('7e000000-0000-0000-0000-0000000000c1', now() - interval '1 hour')
-  on conflict (company_id) do update set held_since = excluded.held_since;
-select public.make_box_serve('7e000000-0000-0000-0000-0000000000c1', 'box-four');
+select internal.hand_the_company_to('7e000000-0000-0000-0000-0000000000c1', 'box-four');
 
 set local role authenticated;
 
@@ -122,15 +101,15 @@ select set_config('request.jwt.claims',
   '{"sub":"7e000000-0000-0000-0000-00000000f0f0","app_metadata":{"company_id":"7e000000-0000-0000-0000-0000000000c1","fleet_id":"box-five"}}',
   true);
 select is(public.my_app_company(), '7e000000-0000-0000-0000-0000000000c1'::uuid, 'a standby box''s session names its company');
-select is(public.my_app_box_role(), 'standby', 'and says it stands by');
+select is(public.my_box_holds_the_company(), false, 'and says it does not hold the company');
 
 select set_config('request.jwt.claims',
   '{"sub":"7e000000-0000-0000-0000-00000000f0f0","app_metadata":{"company_id":"7e000000-0000-0000-0000-0000000000c1","fleet_id":"box-four"}}',
   true);
-select is(public.my_app_box_role(), 'service', 'the service box''s session says it serves');
+select is(public.my_box_holds_the_company(), true, 'the holder''s session says it holds the company');
 select lives_ok(
   $$insert into storage.objects (bucket_id, name) values ('box_backup', '7e000000-0000-0000-0000-0000000000c1/archive/manifest.json')$$,
-  'the service box keeps a backup under its own company'
+  'the holder keeps a backup under its own company'
 );
 select throws_ok(
   $$insert into storage.objects (bucket_id, name) values ('box_backup', '7e000000-0000-0000-0000-0000000000c2/archive/manifest.json')$$,
@@ -141,7 +120,7 @@ select throws_ok(
 select set_config('request.jwt.claims',
   '{"sub":"7e000000-0000-0000-0000-00000000f0f0","app_metadata":{"company_id":"7e000000-0000-0000-0000-0000000000c1","fleet_id":"box-three"}}',
   true);
-select is(public.my_app_box_role(), null, 'a box the company let go is nothing to it');
+select is(public.my_box_holds_the_company(), null, 'a box the company let go is nothing to it');
 
 select is(
   (select count(*)::integer from storage.objects where bucket_id = 'box_backup'),
@@ -161,7 +140,7 @@ select is(
   'an administrator reads their own company''s boxes'
 );
 select throws_ok(
-  $$update public.box set role = 'service' where public_key = 'box-five'$$,
+  $$update public.box set host_name = 'renamed' where public_key = 'box-five'$$,
   '42501', null,
   'an administrator changes a box only through the server'
 );

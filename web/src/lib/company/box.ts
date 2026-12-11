@@ -87,15 +87,11 @@ export const boxConfigurationSchema = hostConfigurationSchema.omit({ agentKey: t
 
 export type BoxConfiguration = z.infer<typeof boxConfigurationSchema>;
 
-export const boxRoleSchema = z.enum(['service', 'standby']);
-
-export type BoxRole = z.infer<typeof boxRoleSchema>;
-
 export const connectedBoxSchema = z.object({
 	companyID: z.string(),
 	publicKey: boxKeySchema,
 	encryptionKey: boxKeySchema,
-	role: boxRoleSchema,
+	holdsTheCompany: z.boolean(),
 	hostName: z.string().nullable(),
 	site: z.string(),
 	lastSeenAt: z.string().nullable(),
@@ -118,8 +114,8 @@ export const boxShareReportSchema = z.object({
 export type BoxShareReport = z.infer<typeof boxShareReportSchema>;
 
 export type SharePlacement = {
-	standbysDigest: string;
-	standbys: { publicKey: string; keptThrough: string | null }[];
+	followersDigest: string;
+	followers: { publicKey: string; keptThrough: string | null }[];
 };
 
 export const companyBoxesSchema = z.object({

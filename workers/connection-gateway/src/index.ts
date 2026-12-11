@@ -4,10 +4,9 @@ import {
 	TokenRefused,
 	companyOfMessengerAddress,
 	resolveMember,
-	roleOfHost,
 	verifyToken,
+	whetherTheHostHoldsTheCompany,
 	type CallerIdentity,
-	type HostRole,
 	type TokenClaims
 } from './identity';
 import type { OneShotAnswer, OneShotCall } from './routing';
@@ -242,9 +241,9 @@ async function verifiedServingHostOf(
 		if (claims.hostCompanyID !== companyID) {
 			return jsonResponse({ error: 'this token is not the company host' }, 403);
 		}
-		const role = await roleOfHost(environment.SUPABASE_URL, environment.SUPABASE_PUBLISHABLE_KEY, token);
-		if (!role) return jsonResponse({ error: 'this computer is no longer the company host' }, 403);
-		if (role === 'standby') return jsonResponse({ error: 'this computer stands by for the company and does not serve it' }, 409);
+		const holdsTheCompany = await whetherTheHostHoldsTheCompany(environment.SUPABASE_URL, environment.SUPABASE_PUBLISHABLE_KEY, token);
+		if (holdsTheCompany === null) return jsonResponse({ error: 'this computer is no longer the company host' }, 403);
+		if (!holdsTheCompany) return jsonResponse({ error: 'another box holds the company, so this computer does not serve it' }, 409);
 		return claims;
 	} catch (refusal) {
 		if (refusal instanceof TokenRefused) return jsonResponse({ error: refusal.message }, 401);
@@ -252,7 +251,7 @@ async function verifiedServingHostOf(
 	}
 }
 
-type VerifiedBox = { boxKey: string; role: HostRole };
+type VerifiedBox = { boxKey: string; holdsTheCompany: boolean };
 
 async function verifiedBoxOf(request: Request, environment: WorkerEnvironment, companyID: string): Promise<VerifiedBox | Response> {
 	const token = bearerOf(request);
@@ -262,9 +261,9 @@ async function verifiedBoxOf(request: Request, environment: WorkerEnvironment, c
 		if (claims.hostCompanyID !== companyID || !claims.hostBoxKey) {
 			return jsonResponse({ error: 'this token is not one of the company\'s boxes' }, 403);
 		}
-		const role = await roleOfHost(environment.SUPABASE_URL, environment.SUPABASE_PUBLISHABLE_KEY, token);
-		if (!role) return jsonResponse({ error: 'this computer is no longer one of the company\'s boxes' }, 403);
-		return { boxKey: claims.hostBoxKey, role };
+		const holdsTheCompany = await whetherTheHostHoldsTheCompany(environment.SUPABASE_URL, environment.SUPABASE_PUBLISHABLE_KEY, token);
+		if (holdsTheCompany === null) return jsonResponse({ error: 'this computer is no longer one of the company\'s boxes' }, 403);
+		return { boxKey: claims.hostBoxKey, holdsTheCompany };
 	} catch (refusal) {
 		if (refusal instanceof TokenRefused) return jsonResponse({ error: refusal.message }, 401);
 		throw refusal;
@@ -285,7 +284,7 @@ async function joinAsWorker(request: Request, environment: WorkerEnvironment, co
 async function postWork(request: Request, environment: WorkerEnvironment, companyID: string): Promise<Response> {
 	const verified = await verifiedBoxOf(request, environment, companyID);
 	if (verified instanceof Response) return verified;
-	if (verified.role !== 'service') return jsonResponse({ error: 'only the box that serves the company puts work in its queue' }, 409);
+	if (!verified.holdsTheCompany) return jsonResponse({ error: 'only the box that holds the company puts work in its queue' }, 409);
 	return connectionFor(environment, companyID).fetch(
 		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/work`, {
 			method: 'POST',

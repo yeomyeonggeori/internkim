@@ -24,14 +24,14 @@ func (recorded *liveDatabaseCalls) wire(daemon *Daemon) {
 }
 
 func TestAStandbyKeepsTheDatabaseLiveAndStopsBeforeItTakesTheCompanyOver(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", role: RoleStandby}
+	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", isFollower: true}
 	daemon, places := daemonFor(t, plane, &installs{})
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
 	recorded := &liveDatabaseCalls{}
 	recorded.wire(&daemon)
 
 	runSteps(t, daemon, 2)
-	plane.role = RoleService
+	plane.isFollower = false
 	runSteps(t, daemon, 1)
 
 	wanted := []string{"keep", "keep", "stop", "take over"}

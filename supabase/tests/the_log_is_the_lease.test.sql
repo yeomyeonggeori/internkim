@@ -38,7 +38,7 @@ update public.box set sealed_company_key = '{"version":1}'::jsonb where public_k
 insert into storage.objects (bucket_id, name)
 values ('box_backup', '7f000000-0000-0000-0000-0000000000f1/base/internkim-base-20261209T000000Z.json');
 update public.box
-  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
+  set share_ranked_against = internal.followers_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
   where public_key = 'follower';
 select ok(internal.box_is_ready((select box from public.box as box where public_key = 'follower')), 'the follower is ready to take the company');
 update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000000f1';
@@ -90,10 +90,9 @@ select results_eq(
   'a ready standby takes the company with a new epoch once the acknowledged holder''s heartbeat went unwritten for the lapse'
 );
 select is(
-  (select string_agg(public_key || '=' || role, ',' order by public_key) from public.box
-    where company_id = '7f000000-0000-0000-0000-0000000000f1'),
-  'follower=service,holder=standby',
-  'and the roles change with it'
+  (select holder_key from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'),
+  'follower',
+  'and the lease names it the holder'
 );
 select results_eq(
   $$select epoch, is_bounded from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
@@ -120,24 +119,30 @@ select results_eq(
 
 delete from public.box where public_key = 'follower';
 update public.box
-  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now(), last_seen_at = now()
+  set share_ranked_against = internal.followers_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now(), last_seen_at = now()
   where public_key = 'holder';
+select results_eq(
+  $$select outcome from public.take_the_company_if_its_holder_stopped('holder')$$,
+  $$values ('holder_writes'::text)$$,
+  'a follower waits out the lapse after the holder is removed, since the removed holder runs until its own clock stops it'
+);
+update public.company_lease set held_since = now() - interval '1 minute' where company_id = '7f000000-0000-0000-0000-0000000000f1';
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('holder')$$,
   $$values ('taken'::text)$$,
   'a ready standby takes a company no box holds, as after an administrator removed the holder, though no bound was ever acknowledged'
 );
 select is(
-  (select role from public.box where public_key = 'holder'),
-  'service',
-  'and serves it'
+  (select holder_key from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'),
+  'holder',
+  'and holds it'
 );
 
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'seeder', repeat('s', 43), null, false);
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'late-one', repeat('l', 43), null, false);
 update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key in ('seeder', 'late-one');
 update public.box
-  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 1, held_pieces = 0, share_kept_through = now()
+  set share_ranked_against = internal.followers_digest(company_id), share_pieces = 1, held_pieces = 0, share_kept_through = now()
   where public_key in ('seeder', 'late-one');
 select public.note_lease_seen_by_holder('holder', -1);
 select public.note_lease_seen_by_holder('holder', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'));
@@ -149,12 +154,7 @@ select results_eq(
   'a standby still seeding leaves a holder silent for less than a minute to a ready standby'
 );
 
-insert into public.box_move (company_id, from_box, to_box) values ('7f000000-0000-0000-0000-0000000000f1', 'holder', 'seeder');
-select results_eq(
-  $$select outcome from public.take_the_company_if_its_holder_stopped('seeder')$$,
-  $$values ('taken'::text)$$,
-  'but the box a move was asked to takes it as soon as a ready standby could, seeding or not'
-);
+select internal.hand_the_company_to('7f000000-0000-0000-0000-0000000000f1', 'seeder');
 
 select public.note_lease_seen_by_holder('seeder', -1);
 select public.note_lease_seen_by_holder('seeder', (select transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'));
@@ -178,33 +178,31 @@ select ok(
   (select is_bounded and acknowledged_transition = transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1'),
   'the box about to be replaced holds a bounded lease it acknowledged'
 );
+create temporary table lease_before_the_replace as
+  select epoch, transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1';
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'replacing', repeat('p', 43), null, true);
+select results_eq(
+  $$select l.holder_key, l.epoch > before.epoch, l.transition > before.transition, l.acknowledged_transition = l.transition
+    from public.company_lease as l, lease_before_the_replace as before
+    where l.company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
+  $$values ('replacing'::text, true, true, false)$$,
+  'a claim that replaces every box hands the company to the new box under an epoch of its own, which an acknowledgement of the old one cannot satisfy'
+);
+select is(
+  (select quiet_milliseconds from public.note_lease_seen_by_holder('replacing', (select transition from lease_before_the_replace))),
+  0::bigint,
+  'and counts the new holder quiet from the epoch it just started, whatever the old epoch''s heartbeat says'
+);
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000f1', 'after-replace', repeat('a', 43), null, false);
 update public.box set sealed_company_key = '{"version":1}'::jsonb, last_seen_at = now() where public_key in ('replacing', 'after-replace');
 update public.box
-  set share_ranked_against = internal.standbys_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
+  set share_ranked_against = internal.followers_digest(company_id), share_pieces = 0, held_pieces = 0, share_kept_through = now()
   where public_key = 'after-replace';
 update public.company_lease set held_since = now() - interval '2 minutes' where company_id = '7f000000-0000-0000-0000-0000000000f1';
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('after-replace')$$,
   $$values ('unbounded'::text)$$,
   'a box that replaced every other has acknowledged nothing yet, so no standby takes the company from it on the lease it found'
-);
-create temporary table lease_before_the_replace as
-  select epoch, transition from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000f1';
-create temporary table replacing_first_check_in as
-  select * from public.note_lease_seen_by_holder('replacing', (select transition from lease_before_the_replace));
-select results_eq(
-  $$select l.epoch > before.epoch, l.transition > before.transition, l.acknowledged_transition = l.transition
-    from public.company_lease as l, lease_before_the_replace as before
-    where l.company_id = '7f000000-0000-0000-0000-0000000000f1'$$,
-  $$values (true, true, false)$$,
-  'and its first check-in starts an epoch of its own, which an acknowledgement of the old one cannot satisfy'
-);
-select is(
-  (select quiet_milliseconds from replacing_first_check_in),
-  0::bigint,
-  'and counts the new holder quiet from the epoch it just started, whatever the old epoch''s heartbeat says'
 );
 
 select * from finish();

@@ -243,7 +243,7 @@ func TestNothingIsEmptiedWhileATakeOverIsUnderway(t *testing.T) {
 }
 
 func TestAStandbyHoldingItsOwnCompanysDirectoryKeepsIt(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "first.session.token", role: RoleStandby}
+	plane := &fakePlane{isClaimed: true, accessToken: "first.session.token", isFollower: true}
 	installed := &installs{}
 	daemon, _ := daemonFor(t, plane, installed)
 	daemon.CompaniesHeld = holding("", sampleCompanyID)

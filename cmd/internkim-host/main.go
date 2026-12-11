@@ -421,7 +421,7 @@ func runUpdate(arguments []string) error {
 		return errorValue
 	}
 	target := hostupdate.TagOf(*version)
-	return hostupdate.Update(hostupdate.NotePath, target, standbyBoxesTakeItFirst(target), hostupdate.RunPackagedInstallScript, time.Now)
+	return hostupdate.Update(hostupdate.NotePath, target, theOtherBoxesTakeItFirst(target), hostupdate.RunPackagedInstallScript, time.Now)
 }
 
 func runInstall(arguments []string) error {
@@ -457,17 +457,17 @@ func waitForACompany() error {
 
 func installByClaiming(connection companyhost.Connection, modelKey string) error {
 	daemon := boxDaemon(connection.AppURL)
-	role, errorValue := daemon.InstallWithConnectionFile(context.Background(), connection.AgentKey, modelKey, promptForModelKey)
+	holdsTheCompany, errorValue := daemon.InstallWithConnectionFile(context.Background(), connection.AgentKey, modelKey, promptForModelKey)
 	if errorValue != nil {
 		return errorValue
 	}
 	if errorValue := companyhost.KeepTheBoxSessionFresh(thisComputer{}, os.Stdout); errorValue != nil {
 		return errorValue
 	}
-	if role == box.RoleStandby {
-		fmt.Printf("\nThis computer stands by for %s beside the box that serves it.\n", connection.Company.Name)
-	} else {
+	if holdsTheCompany {
 		fmt.Printf("\nServer ready. Open %s/settings/setup and choose Check connection.\n", connection.AppURL)
+	} else {
+		fmt.Printf("\nThis computer follows %s beside the box that holds it.\n", connection.Company.Name)
 	}
 	fmt.Printf("The connection file is spent: this computer now proves itself with its own key, and %s keeps it signed in.\n", blueclaw.BoxServiceName)
 	return nil

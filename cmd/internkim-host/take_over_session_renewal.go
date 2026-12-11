@@ -28,8 +28,8 @@ func (session takeOverSession) renew(ctx context.Context) (box.Session, error) {
 	if errorValue != nil {
 		return box.Session{}, fmt.Errorf("asking for the session this box finishes the take-over with: %w", errorValue)
 	}
-	if asked.Role != box.RoleService {
-		return box.Session{}, fmt.Errorf("another box serves the company now")
+	if !asked.HoldsTheCompany {
+		return box.Session{}, fmt.Errorf("another box holds the company now")
 	}
 	if errorValue := keepTheTakeOverSession(session.Path, asked.Session.AccessToken); errorValue != nil {
 		return box.Session{}, fmt.Errorf("keeping the session this box finishes the take-over with: %w", errorValue)

@@ -27,7 +27,7 @@ type fakePlane struct {
 	codesAskedFor    int
 	pageAddresses    []string
 	claimedWith      []string
-	role             Role
+	isFollower       bool
 	sealingKey       string
 	sealedCompanyKey *SealedSecret
 	awaiting         []string
@@ -43,13 +43,6 @@ type fakePlane struct {
 	isHanging        bool
 	targetVersion    string
 	releases         int
-}
-
-func (plane *fakePlane) sessionRole() Role {
-	if plane.role == "" {
-		return RoleService
-	}
-	return plane.role
 }
 
 func (plane *fakePlane) sessionSealingKey() string {
@@ -119,7 +112,7 @@ func (plane *fakePlane) serve(t *testing.T) *httptest.Server {
 					GatewayURL:    "wss://gateway.example.test",
 				},
 				Session:               HostSession{CompanyID: sampleCompanyID, AccessToken: plane.accessToken, ExpiresAt: time.Now().Add(time.Hour).Unix()},
-				Role:                  plane.sessionRole(),
+				HoldsTheCompany:       !plane.isFollower,
 				SealingKey:            plane.sessionSealingKey(),
 				SealedCompanyKey:      plane.sealedCompanyKey,
 				SealedModelKey:        plane.sealedModelKey,
@@ -536,20 +529,20 @@ func TestAConnectionFileClaimsThisComputerAndInstallsFromItsSession(t *testing.T
 }
 
 func TestAConnectionFileThatJoinsAServedCompanyStandsByAndInstallsNothing(t *testing.T) {
-	plane := &fakePlane{accessToken: "file.session.token", role: RoleStandby}
+	plane := &fakePlane{accessToken: "file.session.token", isFollower: true}
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 
-	role, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
+	holdsTheCompany, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
-	if role != RoleStandby || len(recorded.requests) != 0 {
-		t.Fatalf("role = %q, installs = %d; a standby box starts no second copy of the company beside the box that serves it", role, len(recorded.requests))
+	if holdsTheCompany || len(recorded.requests) != 0 {
+		t.Fatalf("holds the company = %v, installs = %d; a follower starts no second copy of the company beside the box that holds it", holdsTheCompany, len(recorded.requests))
 	}
 	if installed := installedCompanyIn(places.StateDirectoryPath); installed != "" {
-		t.Fatalf("a standby box is marked as having installed %q", installed)
+		t.Fatalf("a follower is marked as having installed %q", installed)
 	}
 
 	writeConnectionFile(t, places.ConnectionFilePath, sampleConnectionDocument(t))
@@ -779,5 +772,21 @@ func TestAnEmptyBoxThatLosesItsNetworkTriesToGetOnlineAgain(t *testing.T) {
 	runSteps(t, daemon, 2)
 	if attempts < 2 {
 		t.Fatalf("the box tried to get online %d times, want once at start and again after the plane was unreachable", attempts)
+	}
+}
+
+func TestASessionThatNamesOnlyARoleLeavesTheBoxFollowing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Write([]byte(`{"role":"service","session":{"companyID":"company-a","accessToken":"a.session","expiresAt":1797000000}}`))
+	}))
+	defer server.Close()
+
+	session, isClaimed, errorValue := Client{AppURL: server.URL}.Session(context.Background(), freshTestIdentity(t), "", nil)
+
+	if errorValue != nil || !isClaimed {
+		t.Fatalf("claimed = %v, error = %v", isClaimed, errorValue)
+	}
+	if session.HoldsTheCompany {
+		t.Fatal("a session that does not say the box holds the company must leave it following")
 	}
 }

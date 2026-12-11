@@ -29,9 +29,9 @@ func (sessions *sessionsAsked) ask(_ context.Context, acknowledged *int64) (box.
 		sessions.acknowledged = append(sessions.acknowledged, *acknowledged)
 	}
 	return box.Session{
-		Role:    box.RoleService,
-		Session: box.HostSession{AccessToken: fmt.Sprintf("session-%d", sessions.asked), ExpiresAt: time.Now().Add(time.Hour).Unix()},
-		Lease:   sessions.lease,
+		HoldsTheCompany: true,
+		Session:         box.HostSession{AccessToken: fmt.Sprintf("session-%d", sessions.asked), ExpiresAt: time.Now().Add(time.Hour).Unix()},
+		Lease:           sessions.lease,
 	}, nil
 }
 
@@ -125,7 +125,7 @@ func TestATakeOverKeepsTheLeaseItTookWhileItRestores(t *testing.T) {
 	lease := &box.Lease{Epoch: 4, Transition: 9, IsBounded: true}
 	sessions := &sessionsAsked{lease: lease}
 	written := &heartbeatsWritten{}
-	claim := box.Session{Role: box.RoleService, Lease: lease}
+	claim := box.Session{HoldsTheCompany: true, Lease: lease}
 	session := takeOverSession{Path: sessionPath, Ask: sessions.ask, Heartbeat: &box.Heartbeat{LogKeepsUp: logKeepsUp, IsRestoring: restoring, Write: written.write}}
 	renewing, stop := context.WithCancel(context.Background())
 	defer stop()
@@ -149,7 +149,7 @@ func TestATakeOverKeepsTheLeaseItTookWhileItRestores(t *testing.T) {
 func TestATakeOverStartsNothingOnceAnotherBoxServes(t *testing.T) {
 	sessionPath := filepath.Join(t.TempDir(), takeOverSessionFileName)
 	standingBy := func(context.Context, *int64) (box.Session, error) {
-		return box.Session{Role: box.RoleStandby, Session: box.HostSession{AccessToken: "a-standby-session", ExpiresAt: time.Now().Add(time.Hour).Unix()}}, nil
+		return box.Session{Session: box.HostSession{AccessToken: "a-follower-session", ExpiresAt: time.Now().Add(time.Hour).Unix()}}, nil
 	}
 	session := takeOverSession{Path: sessionPath, Ask: standingBy, Heartbeat: &box.Heartbeat{LogKeepsUp: logKeepsUp, IsRestoring: restoring, Write: noHeartbeat}}
 

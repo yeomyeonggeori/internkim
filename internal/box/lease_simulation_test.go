@@ -31,10 +31,12 @@ const (
 type faultKind string
 
 const (
-	powerCut   faultKind = "power cut"
-	lineCut    faultKind = "line cut"
-	storeHangs faultKind = "store that does not answer"
-	logRefused faultKind = "store that keeps its heartbeat and refuses its log"
+	powerCut         faultKind = "power cut"
+	lineCut          faultKind = "line cut"
+	storeHangs       faultKind = "store that does not answer"
+	logRefused       faultKind = "store that keeps its heartbeat and refuses its log"
+	removal          faultKind = "removal by an administrator"
+	everyBoxReplaced faultKind = "claim of a box that replaces every box"
 )
 
 type fault struct {
@@ -47,7 +49,7 @@ type fault struct {
 type world struct {
 	name                    string
 	inheritsABoundLease     bool
-	seedingStandbys         int
+	seedingFollowers        int
 	holderStoreHangsAtStart time.Duration
 	everyKeepTakes          time.Duration
 	takeOver                takeOver
@@ -79,9 +81,14 @@ func designedWorlds() []world {
 		{name: "the store keeps every piece of the log slowly", everyKeepTakes: 9 * time.Second, faults: []fault{{kind: powerCut, onHolder: true}}},
 		{name: "a take-over starts the database seconds before its WAL follower streams", takeOver: takeOver{restoresFor: 15 * time.Second, followerLagsFor: 7 * time.Second}, faults: []fault{{kind: powerCut, onHolder: true}}},
 		{name: "a box replaces every box of a company another box held, and its first heartbeats go unanswered", inheritsABoundLease: true, holderStoreHangsAtStart: 20 * time.Second},
-		{name: "the holder and then the ready standby lose their power, leaving a standby still seeding", seedingStandbys: 1, faults: []fault{
+		{name: "the holder and then the ready follower lose their power, leaving a follower still seeding", seedingFollowers: 1, faults: []fault{
 			{kind: powerCut, onHolder: true},
 			{after: faultsStandApartBy, kind: powerCut, onHolder: true},
+		}},
+		{name: "an administrator removes the holder while a follower lives", faults: []fault{{kind: removal, onHolder: true}}},
+		{name: "an administrator replaces every box while the holder's line is cut", faults: []fault{
+			{kind: lineCut, lasts: 25 * time.Second, onHolder: true},
+			{after: StopAfterTheLastAcceptedSend + 2*heartbeatTick, kind: everyBoxReplaced},
 		}},
 	}
 }
@@ -94,7 +101,7 @@ func randomWorlds(count int) []world {
 		described := world{
 			name:                fmt.Sprintf("the world of seed %d", seed),
 			inheritsABoundLease: random.Intn(2) == 0,
-			seedingStandbys:     random.Intn(2),
+			seedingFollowers:    random.Intn(2),
 		}
 		for after := time.Duration(0); after <= faultsFallWithin; after += faultsStandApartBy {
 			described.faults = append(described.faults, fault{
@@ -125,30 +132,38 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 
 	time.Sleep(2 * time.Second)
 	for index, name := range []string{"b", "c"} {
-		standby := newSimulatedBox(t, record, company, name, start, described)
-		standby.isSeeding = index < described.seedingStandbys
-		record.claim(t, company, standby.key, false)
-		record.holdTheCompanyKey(t, standby.key)
-		boxes = append(boxes, standby)
-		standby.startIn(running)
+		follower := newSimulatedBox(t, record, company, name, start, described)
+		follower.isSeeding = index < described.seedingFollowers
+		record.claim(t, company, follower.key, false)
+		record.holdTheCompanyKey(t, follower.key)
+		boxes = append(boxes, follower)
+		follower.startIn(running)
 	}
 
 	for _, planned := range described.faults {
 		sleepUntil(start.Add(worldSetsUpFor + planned.after))
+		if planned.kind == everyBoxReplaced {
+			replacing := newSimulatedBox(t, record, company, "d", start, described)
+			replacing.note("is claimed in place of every box of the company")
+			record.claim(t, company, replacing.key, true)
+			boxes = append(boxes, replacing)
+			replacing.startIn(running)
+			continue
+		}
 		if target := faultedBox(t, record, company, boxes, planned.onHolder); target != nil {
-			target.suffer(planned)
+			target.suffer(t, planned)
 		}
 	}
 	sleepUntil(start.Add(worldSetsUpFor + faultsFallWithin + faultsLastAtMost + worldSettlesFor))
 
-	servingAtTheEnd := record.serviceBox(t, company)
+	holdingAtTheEnd := record.holder(t, company)
 	upAtTheEnd := boxesUp(boxes)
 	endTheWorld()
 	for _, simulated := range boxes {
 		simulated.waitUntilGone()
 	}
 	assertNoTwoBoxesServedAtOnce(t, boxes, start)
-	assertOneLiveBoxServes(t, boxes, upAtTheEnd, servingAtTheEnd)
+	assertOneLiveBoxServes(t, boxes, upAtTheEnd, holdingAtTheEnd)
 	assertNoBoxStoppedByItsClockWithoutAFault(t, boxes, start)
 	assertNoBoxServedLongerThanTheLeaseWhileTheStoreRefusedItsLog(t, boxes, start)
 }
@@ -156,12 +171,12 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 // A holder that dies before it acknowledged a bound can never be taken from,
 // as docs/kim-mini.mdx says, so a fault falls on a holder only once it has.
 func faultedBox(t *testing.T, record *simulatedRecord, company string, boxes []*simulatedBox, onHolder bool) *simulatedBox {
-	serving := record.serviceBox(t, company)
+	holding := record.holder(t, company)
 	if onHolder && !record.holderAcknowledgedItsBound(t, company) {
 		return nil
 	}
 	for _, simulated := range boxes {
-		if simulated.isAlive() && (simulated.key == serving) == onHolder {
+		if simulated.isAlive() && (simulated.key == holding) == onHolder {
 			return simulated
 		}
 	}
@@ -276,19 +291,24 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 	if simulated.network.isCut() {
 		return announceInterval
 	}
-	role, session, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isSeeding, simulated.heartbeat.Acknowledgment())
+	checkedIn, errorValue := simulated.record.checkIn(ctx, simulated.key, simulated.isSeeding, simulated.heartbeat.Acknowledgment())
 	if errorValue != nil {
 		simulated.note("its check-in failed: %v", errorValue)
 		return announceInterval
 	}
-	if role != RoleService {
+	if !checkedIn.isOfTheCompany {
+		simulated.watch.end()
 		simulated.heartbeat.Release()
-		simulated.leaveService("the record names it " + roleOrGone(role))
-		if role == RoleStandby {
-			simulated.watch.start(ctx, simulated.askToTake, simulated.wake)
-		}
+		simulated.leaveService("the record has it as no box of the company")
 		return companyCheckInterval
 	}
+	if !checkedIn.holdsTheCompany {
+		simulated.heartbeat.Release()
+		simulated.leaveService("the lease names another box")
+		simulated.watch.start(ctx, simulated.askToTake, simulated.wake)
+		return companyCheckInterval
+	}
+	session := checkedIn.session
 	simulated.watch.end()
 	simulated.holdTheCompany(ctx)
 	simulated.heartbeat.Hold(ctx, session, StandingHooks{
@@ -296,13 +316,6 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 		StandUp:   func() error { simulated.standUp(); return nil },
 	})
 	return simulated.heartbeat.CheckWithin(companyCheckInterval)
-}
-
-func roleOrGone(role Role) string {
-	if role == "" {
-		return "no box of the company"
-	}
-	return string(role)
 }
 
 func (simulated *simulatedBox) askToTake(ctx context.Context) (LeaseClaim, error) {
@@ -402,7 +415,7 @@ func (simulated *simulatedBox) sendTheLog(ctx context.Context) error {
 	return nil
 }
 
-func (simulated *simulatedBox) suffer(planned fault) {
+func (simulated *simulatedBox) suffer(t *testing.T, planned fault) {
 	simulated.note("suffers a %s lasting %s", planned.kind, planned.lasts)
 	switch planned.kind {
 	case powerCut:
@@ -423,6 +436,9 @@ func (simulated *simulatedBox) suffer(planned fault) {
 		simulated.mutex.Lock()
 		simulated.logRefusals = append(simulated.logRefusals, refusal)
 		simulated.mutex.Unlock()
+	case removal:
+		simulated.record.mustExec(t, "delete from public.box where public_key = $1", simulated.key)
+		simulated.noteAFault(span{from: time.Now(), to: time.Now().Add(faultsLastAtMost)})
 	}
 }
 
@@ -473,7 +489,7 @@ func (simulated *simulatedBox) holdTheCompany(ctx context.Context) {
 	isInstalled, isRestoring := simulated.isInstalled, simulated.endTheTakeOver != nil
 	simulated.mutex.Unlock()
 	if isInstalled && isNew {
-		simulated.servicesUp("the record names it the holder")
+		simulated.servicesUp("the lease names it the holder")
 	}
 	if !isInstalled && !isRestoring {
 		simulated.startTheTakeOver(ctx)
@@ -773,8 +789,10 @@ func (record *simulatedRecord) newCompany(t *testing.T, inheritsABoundLease bool
 	record.mustExec(t, "insert into storage.objects (bucket_id, name, created_at, updated_at) values ('box_backup', $1, now() - interval '1 hour', now() - interval '1 hour')",
 		company+"/base/internkim-base-20261210T000000Z.json")
 	if inheritsABoundLease {
+		goneKey := "a-box-long-gone-" + company
+		record.mustExec(t, "insert into public.box (public_key, company_id, encryption_key) values ($1, $2, $3)", goneKey, company, randomHex(t, 43))
 		record.mustExec(t, "insert into public.company_lease (company_id, epoch, transition, is_bounded, acknowledged_transition, held_since, holder_key) "+
-			"values ($1, 5, 9, true, 9, now() - interval '1 hour', 'a-box-long-gone')", company)
+			"values ($1, 5, 9, true, 9, now() - interval '1 hour', $2)", company, goneKey)
 	}
 	t.Cleanup(func() { record.removeCompany(t, company) })
 	return company
@@ -815,37 +833,42 @@ func (record *simulatedRecord) holdTheCompanyKey(t *testing.T, key string) {
 	record.mustExec(t, "update public.box set sealed_company_key = '{\"version\":1}'::jsonb where public_key = $1", key)
 }
 
-const checkInAndReportTheShare = "update public.box set last_seen_at = now(), " +
-	"share_ranked_against = case when role = 'standby' then internal.standbys_digest(company_id) else share_ranked_against end, " +
-	"share_pieces = case when role = 'standby' then 1 else share_pieces end, " +
-	"held_pieces = case when role = 'standby' then (case when $2 then 0 else 1 end) else held_pieces end, " +
-	"share_kept_through = case when role = 'standby' then now() else share_kept_through end " +
-	"where public_key = $1 returning role"
+const reportAFollowersShare = "update public.box set share_ranked_against = internal.followers_digest(company_id), " +
+	"share_pieces = 1, held_pieces = case when $2 then 0 else 1 end, share_kept_through = now() where public_key = $1"
 
-func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeeding bool, acknowledged *int64) (Role, Session, error) {
+type checkInAnswer struct {
+	isOfTheCompany  bool
+	holdsTheCompany bool
+	session         Session
+}
+
+func (record *simulatedRecord) checkIn(ctx context.Context, key string, isSeeding bool, acknowledged *int64) (checkInAnswer, error) {
 	askedAt := time.Now()
-	var role Role
-	errorValue := record.database.QueryRowContext(ctx, checkInAndReportTheShare, key, isSeeding).Scan(&role)
-	if errors.Is(errorValue, sql.ErrNoRows) {
-		return "", Session{}, nil
+	var holdsTheCompany sql.NullBool
+	if errorValue := record.database.QueryRowContext(ctx, "select public.note_box_checked_in($1, null)", key).Scan(&holdsTheCompany); errorValue != nil {
+		return checkInAnswer{}, errorValue
 	}
-	if errorValue != nil || role != RoleService {
-		return role, Session{}, errorValue
+	if !holdsTheCompany.Valid {
+		return checkInAnswer{}, nil
+	}
+	if !holdsTheCompany.Bool {
+		_, errorValue := record.database.ExecContext(ctx, reportAFollowersShare, key, isSeeding)
+		return checkInAnswer{isOfTheCompany: true}, errorValue
 	}
 	sent := int64(-1)
 	if acknowledged != nil {
 		sent = *acknowledged
 	}
 	lease := Lease{QuietMilliseconds: new(int64)}
-	errorValue = record.database.QueryRowContext(ctx, "select epoch, transition, is_bounded, quiet_milliseconds from public.note_lease_seen_by_holder($1, $2)", key, sent).
+	errorValue := record.database.QueryRowContext(ctx, "select epoch, transition, is_bounded, quiet_milliseconds from public.note_lease_seen_by_holder($1, $2)", key, sent).
 		Scan(&lease.Epoch, &lease.Transition, &lease.IsBounded, lease.QuietMilliseconds)
 	if errors.Is(errorValue, sql.ErrNoRows) {
-		return RoleStandby, Session{}, nil
+		return checkInAnswer{isOfTheCompany: true}, nil
 	}
 	if errorValue != nil {
-		return "", Session{}, errorValue
+		return checkInAnswer{}, errorValue
 	}
-	return RoleService, Session{Lease: &lease, askedAt: askedAt}, nil
+	return checkInAnswer{isOfTheCompany: true, holdsTheCompany: true, session: Session{HoldsTheCompany: true, Lease: &lease, askedAt: askedAt}}, nil
 }
 
 func (record *simulatedRecord) take(ctx context.Context, key string) (LeaseClaim, error) {
@@ -891,10 +914,11 @@ const keepTheHeartbeatObject = "with kept as (" +
 	"update storage.objects set updated_at = now() where bucket_id = 'box_backup' and name = $1 and archived_at is null returning id" +
 	") insert into storage.objects (bucket_id, name) select 'box_backup', $1 where not exists (select 1 from kept)"
 
-func (record *simulatedRecord) serviceBox(t *testing.T, company string) string {
+func (record *simulatedRecord) holder(t *testing.T, company string) string {
 	var key sql.NullString
-	if errorValue := record.database.QueryRow("select min(public_key) from public.box where company_id = $1 and role = 'service'", company).Scan(&key); errorValue != nil {
-		t.Fatalf("read the company's service box: %v", errorValue)
+	errorValue := record.database.QueryRow("select holder_key from public.company_lease where company_id = $1", company).Scan(&key)
+	if errorValue != nil && !errors.Is(errorValue, sql.ErrNoRows) {
+		t.Fatalf("read which box holds the company: %v", errorValue)
 	}
 	return key.String
 }

@@ -16,7 +16,6 @@ function aBox(adminPassword?: { settingID: string; sealed: typeof sealed; reques
 		companyID: 'company-a',
 		publicKey: sealed.recipient,
 		encryptionKey: sealed.recipient,
-		role: 'service',
 		hostName: null,
 		site: '',
 		settings: { hasAdminAccount: true, ...(adminPassword ? { adminPassword } : {}) },

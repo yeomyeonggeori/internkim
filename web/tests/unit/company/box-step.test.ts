@@ -6,7 +6,7 @@ const connected = {
 	companyID: 'company-a',
 	publicKey,
 	encryptionKey: publicKey,
-	role: 'service' as const,
+	holdsTheCompany: true,
 	hostName: null,
 	site: '',
 	lastSeenAt: null,
@@ -32,8 +32,8 @@ describe('the company computer step', () => {
 	});
 
 	test('is done once the company has its model key, however many boxes it runs on', () => {
-		const standby = { ...connected, publicKey: 'p'.repeat(43), role: 'standby' as const, holdsCompanyKey: false };
-		expect(boxStepOf({ boxes: [connected, standby], sealingKey: publicKey, hasModelKey: true, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, empty: [] })).toBe('connected');
+		const follower = { ...connected, publicKey: 'p'.repeat(43), holdsTheCompany: false, holdsCompanyKey: false };
+		expect(boxStepOf({ boxes: [connected, follower], sealingKey: publicKey, hasModelKey: true, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, empty: [] })).toBe('connected');
 	});
 
 	test('is done without a model key while a subscription pays for the models', () => {

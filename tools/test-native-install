@@ -1908,7 +1908,7 @@ class Rig:
 
     def what_a_standby_needs_to_be_ready(self):
         status, document = self.plane.read_record(
-            "/rest/v1/box?select=host_name,role,last_seen_at,share_ranked_against,share_pieces,held_pieces,share_kept_through"
+            "/rest/v1/box?select=host_name,last_seen_at,share_ranked_against,share_pieces,held_pieces,share_kept_through"
             f"&company_id=eq.{self.company_id}"
         )
         kept_at = self.plane.stored_backup_times(self.company_id + "/")
@@ -1925,7 +1925,7 @@ class Rig:
 
         def reported():
             listed = self.boxes_in_the_record().get("boxes", [])
-            shares = {box["publicKey"]: box.get("share") for box in listed if box.get("role") == "standby" and box["publicKey"] in keys}
+            shares = {box["publicKey"]: box.get("share") for box in listed if not box.get("holdsTheCompany") and box["publicKey"] in keys}
             return boxes.shares_reported_evenly(shares, len(self.pieces_in_the_store()))
 
         def on_disk():
@@ -2205,9 +2205,9 @@ class Rig:
         deadline = since + timeout_seconds
         began = {key: machine.shell("date +%s").stdout.strip() for key, machine in keys.items()}
         while time.monotonic() < deadline:
-            roles = {box["publicKey"]: box["role"] for box in self.boxes_in_the_record().get("boxes", [])}
+            holders = {box["publicKey"] for box in self.boxes_in_the_record().get("boxes", []) if box.get("holdsTheCompany")}
             for key, machine in keys.items():
-                if roles.get(key) == "service" and self.relay_reached_the_gateway(machine, began[key]):
+                if key in holders and self.relay_reached_the_gateway(machine, began[key]):
                     return machine
             time.sleep(5)
         return None
@@ -2572,9 +2572,9 @@ class Rig:
         return standbys
 
     def serving_box(self):
-        roles = {box["publicKey"]: box["role"] for box in self.boxes_in_the_record().get("boxes", [])}
+        holders = {box["publicKey"] for box in self.boxes_in_the_record().get("boxes", []) if box.get("holdsTheCompany")}
         running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
-        return next((machine for machine in running if roles.get(self.box_key_of(machine)) == "service"), None)
+        return next((machine for machine in running if self.box_key_of(machine) in holders), None)
 
     def chosen_at_random(self, what, machines):
         ordered = sorted(machines, key=lambda machine: machine.name)
@@ -2616,9 +2616,9 @@ class Rig:
                 if is_acknowledged or time.monotonic() > deadline:
                     break
                 time.sleep(5)
-            role = next((box["role"] for box in self.boxes_in_the_record().get("boxes", []) if box["publicKey"] == serving_key), "unlisted")
+            holds = next((box.get("holdsTheCompany") for box in self.boxes_in_the_record().get("boxes", []) if box["publicKey"] == serving_key), None)
             said = serving.shell(boxes.WRITER_JOURNAL_COMMAND % {"writer": writer}).stdout.strip()[-1500:]
-            return is_acknowledged and role == "service", f"the record names {serving.name} {role}; {told}\n{said}"
+            return is_acknowledged and holds is True, f"the record says {serving.name} holds the company: {holds}; {told}\n{said}"
 
         self.judged_observation(
             step,
@@ -2650,31 +2650,31 @@ class Rig:
     def observe_the_powered_boxes_stand_by(self, step, machines, name):
         def observe(scratch):
             for machine in machines:
-                self.observe_the_role(scratch, machine, "standby", "after it came back")
+                self.observe_whether_it_holds(scratch, machine, False, "after it came back")
                 self.observe_a_standby(scratch, machine, timeout_seconds=600)
 
         self.folded_observation(
             step,
             name,
-            f"the role GET /api/company/box lists for the box whose power went, and `systemctl is-active` of the company's units and {BOX_UNIT_NAME} on it",
+            f"whether GET /api/company/box lists the box whose power went as holding the company, and `systemctl is-active` of the company's units and {BOX_UNIT_NAME} on it",
             "a box that comes back serving runs the company a second time beside the box that took it over",
             observe,
         )
 
-    def observe_the_role(self, step, machine, expected, occasion, timeout_seconds=600):
+    def observe_whether_it_holds(self, step, machine, expected, occasion, timeout_seconds=600):
         key = self.box_key_of(machine)
         deadline = time.monotonic() + timeout_seconds
         while True:
             held = self.boxes_in_the_record()
-            role = next((box["role"] for box in held.get("boxes", []) if box["publicKey"] == key), "unlisted")
-            if role == expected or time.monotonic() > deadline:
+            holds = next((box.get("holdsTheCompany") for box in held.get("boxes", []) if box["publicKey"] == key), None)
+            if holds is expected or time.monotonic() > deadline:
                 break
             time.sleep(10)
         step.observe(
-            f"the record names {machine.name} {expected} {occasion}",
-            "the role of that box the setup page lists for the company",
-            "the record is what every box reads to decide which of them serves",
-        ).record(role == expected, json.dumps(held)[:1200])
+            f"the record says {machine.name} {'holds' if expected else 'does not hold'} the company {occasion}",
+            "holdsTheCompany of that box as the setup page lists it",
+            "the lease in the record is what every box reads to decide which of them holds the company",
+        ).record(holds is expected, json.dumps(held)[:1200])
 
     def print_the_take_over_evidence(self, which, machines, since):
         for key, machine in machines.items():

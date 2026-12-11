@@ -11,7 +11,7 @@ import (
 )
 
 type releasePlane struct {
-	role        Role
+	isFollower  bool
 	shortRounds int
 	aimed       int
 }
@@ -21,18 +21,18 @@ func (plane *releasePlane) serve(t *testing.T) *httptest.Server {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/api/box/session":
-			json.NewEncoder(writer).Encode(map[string]any{"role": plane.role})
+			json.NewEncoder(writer).Encode(map[string]any{"holdsTheCompany": !plane.isFollower})
 		case "/api/box/release":
 			plane.aimed++
-			if plane.role == RoleStandby {
-				http.Error(writer, "only the box that serves the company aims its standby boxes at a release", http.StatusConflict)
+			if plane.isFollower {
+				http.Error(writer, "only the box that holds the company aims its other boxes at a release", http.StatusConflict)
 				return
 			}
 			shortOfIt := []BoxShortOfRelease{}
 			if plane.aimed <= plane.shortRounds {
-				shortOfIt = append(shortOfIt, BoxShortOfRelease{HostName: "standby-sample", PackageVersion: "v0.0.1"})
+				shortOfIt = append(shortOfIt, BoxShortOfRelease{HostName: "follower-sample", PackageVersion: "v0.0.1"})
 			}
-			json.NewEncoder(writer).Encode(map[string]any{"standbyBoxesShortOfIt": shortOfIt})
+			json.NewEncoder(writer).Encode(map[string]any{"otherBoxesShortOfIt": shortOfIt})
 		default:
 			http.NotFound(writer, request)
 		}
@@ -53,39 +53,39 @@ func releaseOrderFor(t *testing.T, server *httptest.Server, now func() time.Time
 	}
 }
 
-func TestAStandbyBoxTakesTheReleaseItWasAimedAtWithoutAimingOthers(t *testing.T) {
-	plane := &releasePlane{role: RoleStandby}
-	order := releaseOrderFor(t, plane.serve(t), time.Now, func(time.Duration) { t.Fatal("a standby box has no one to wait for") })
+func TestAFollowerTakesTheReleaseItWasAimedAtWithoutAimingOthers(t *testing.T) {
+	plane := &releasePlane{isFollower: true}
+	order := releaseOrderFor(t, plane.serve(t), time.Now, func(time.Duration) { t.Fatal("a follower has no one to wait for") })
 
-	if errorValue := order.StandbyBoxesTakeItFirst(context.Background(), "v0.0.2"); errorValue != nil {
-		t.Fatalf("a standby box must go on to install the release it follows, got %v", errorValue)
+	if errorValue := order.TheOtherBoxesTakeItFirst(context.Background(), "v0.0.2"); errorValue != nil {
+		t.Fatalf("a follower must go on to install the release it follows, got %v", errorValue)
 	}
 	if plane.aimed != 0 {
-		t.Fatalf("a standby box must not aim the company's standby boxes, but it asked %d times", plane.aimed)
+		t.Fatalf("a follower must not aim the company's other boxes, but it asked %d times", plane.aimed)
 	}
 }
 
-func TestTheServiceBoxWaitsForItsStandbyBoxesBeforeItInstalls(t *testing.T) {
-	plane := &releasePlane{role: RoleService, shortRounds: 2}
+func TestTheHolderWaitsForTheOtherBoxesBeforeItInstalls(t *testing.T) {
+	plane := &releasePlane{shortRounds: 2}
 	slept := 0
 	order := releaseOrderFor(t, plane.serve(t), time.Now, func(time.Duration) { slept++ })
 
-	if errorValue := order.StandbyBoxesTakeItFirst(context.Background(), "v0.0.2"); errorValue != nil {
-		t.Fatalf("the service box must install once its standby boxes run the release, got %v", errorValue)
+	if errorValue := order.TheOtherBoxesTakeItFirst(context.Background(), "v0.0.2"); errorValue != nil {
+		t.Fatalf("the holder must install once the other boxes run the release, got %v", errorValue)
 	}
 	if plane.aimed != 3 || slept != 2 {
-		t.Fatalf("expected two rounds of waiting before the standby caught up, got %d aims and %d sleeps", plane.aimed, slept)
+		t.Fatalf("expected two rounds of waiting before the follower caught up, got %d aims and %d sleeps", plane.aimed, slept)
 	}
 }
 
-func TestTheServiceBoxStaysWhereItIsWhenAStandbyNeverCatchesUp(t *testing.T) {
-	plane := &releasePlane{role: RoleService, shortRounds: 1000}
+func TestTheHolderStaysWhereItIsWhenAFollowerNeverCatchesUp(t *testing.T) {
+	plane := &releasePlane{shortRounds: 1000}
 	clock := time.Unix(1_800_000_000, 0)
 	order := releaseOrderFor(t, plane.serve(t), func() time.Time { return clock }, func(interval time.Duration) { clock = clock.Add(interval) })
 
-	errorValue := order.StandbyBoxesTakeItFirst(context.Background(), "v0.0.2")
+	errorValue := order.TheOtherBoxesTakeItFirst(context.Background(), "v0.0.2")
 
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "standby-sample") {
-		t.Fatalf("the service box must refuse to install past a standby that never took the release, got %v", errorValue)
+	if errorValue == nil || !strings.Contains(errorValue.Error(), "follower-sample") {
+		t.Fatalf("the holder must refuse to install past a follower that never took the release, got %v", errorValue)
 	}
 }
