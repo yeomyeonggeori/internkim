@@ -3212,22 +3212,15 @@ class Rig:
         installed = self.restored_machine.shell(
             self.install_line(self.restored_machine), timeout_seconds=2400
         )
+        if installed.returncode != 0:
+            self.observe_the_restore(step, family, installed, None)
+            return step
         plane.reach_the_record_from(self.restored_machine)
         shutil.copyfile(self.archive_path, share / self.archive_path.name)
         restored = self.restored_machine.shell(
             f"{PACKAGE_NAME} restore {SHARE_PATH}/{self.archive_path.name} 2>&1", timeout_seconds=1800
         )
-        step.observe(
-            f"`internkim restore` brings the company back on a fresh {family.name} machine",
-            f"the exit status of `{PACKAGE_NAME} restore` on a guest that had only run `install.sh host`",
-            "a restore that needs anything but the package and the archive is not a restore a person can do "
-            "the morning after",
-        ).record(
-            installed.returncode == 0 and restored.returncode == 0,
-            f"install.sh exited {installed.returncode}\n"
-            + (without_apt_noise(installed.stdout + installed.stderr).strip()[-900:] + "\n" if installed.returncode else "")
-            + f"{PACKAGE_NAME} restore exited {restored.returncode}\n{restored.stdout.strip()[-1800:]}",
-        )
+        self.observe_the_restore(step, family, installed, restored)
         with self.driving(self.restored_machine, family.files_command):
             self.observe_what_came_back(step)
             self.observe_running_services(step)
@@ -3235,6 +3228,21 @@ class Rig:
             self.message_text = message_asking_for_an_answer("after restore")
             self.observe_the_member_round_trip(step, plane)
         return step
+
+    def observe_the_restore(self, step, family, installed, restored):
+        installed_output = without_apt_noise(installed.stdout + installed.stderr).strip()[-900:]
+        step.observe(
+            f"`internkim restore` brings the company back on a fresh {family.name} machine",
+            f"the exit status of `{PACKAGE_NAME} restore` on a guest that had only run `install.sh host`",
+            "a restore that needs anything but the package and the archive is not a restore a person can do "
+            "the morning after",
+        ).record(
+            installed.returncode == 0 and restored is not None and restored.returncode == 0,
+            f"install.sh exited {installed.returncode}\n"
+            + (installed_output + "\n" if installed.returncode else "")
+            + (f"{PACKAGE_NAME} restore exited {restored.returncode}\n{restored.stdout.strip()[-1800:]}"
+               if restored is not None else f"{PACKAGE_NAME} restore was not run: the install it needs failed"),
+        )
 
     def observe_what_came_back(self, step):
         nearest = self.machine.shell(in_the_agents_database(REMEMBERED_ROW_AFTER_RESTORE % {"conversation": BACKUP_CONVERSATION}))
