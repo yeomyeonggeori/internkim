@@ -199,10 +199,11 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	if errorValue != nil {
 		return 0, errorValue
 	}
-	if errorValue := daemon.installFor(session, modelKey, askNobodyForAModelKey); errorValue != nil {
+	hasInstalled, errorValue := daemon.installUnlessInstalled(session, modelKey)
+	if errorValue != nil {
 		return 0, errorValue
 	}
-	if modelKey != "" {
+	if hasInstalled && modelKey != "" {
 		if errorValue := daemon.noteModelKeyFromCompany(); errorValue != nil {
 			return 0, errorValue
 		}
@@ -389,6 +390,24 @@ func askNobodyForAModelKey() (string, error) {
 }
 
 func (daemon Daemon) installFor(session Session, modelKey string, promptForModelKey func() (string, error)) error {
+	return holdingTheInstallLock(daemon.Places.StateDirectoryPath, func() error {
+		return daemon.installTheServer(session, modelKey, promptForModelKey)
+	})
+}
+
+func (daemon Daemon) installUnlessInstalled(session Session, modelKey string) (bool, error) {
+	hasInstalled := false
+	errorValue := holdingTheInstallLock(daemon.Places.StateDirectoryPath, func() error {
+		if daemon.installedCompany() == session.Configuration.Company.ID {
+			return nil
+		}
+		hasInstalled = true
+		return daemon.installTheServer(session, modelKey, askNobodyForAModelKey)
+	})
+	return hasInstalled, errorValue
+}
+
+func (daemon Daemon) installTheServer(session Session, modelKey string, promptForModelKey func() (string, error)) error {
 	connection := connectionOf(session)
 	log.Printf("installing the server for %s", connection.Company.Name)
 	if errorValue := daemon.Install(companyhost.Request{
