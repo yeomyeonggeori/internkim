@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 type aMachineThatSearchesPath struct {
 	recordedMachine
+	systemFiles []string
 }
 
 func (aMachineThatSearchesPath) CarriesProgram(programName string) error {
@@ -19,9 +21,20 @@ func (aMachineThatSearchesPath) CarriesProgram(programName string) error {
 	return errorValue
 }
 
-func (aMachineThatSearchesPath) CarriesFile(path string) error {
+func (machine aMachineThatSearchesPath) CarriesFile(path string) error {
+	if slices.Contains(machine.systemFiles, path) {
+		return nil
+	}
 	_, errorValue := os.Stat(path)
 	return errorValue
+}
+
+func filesAMacShips() []string {
+	files := []string{}
+	for _, dependency := range blueclaw.HostDependencies() {
+		files = append(files, dependency.MacFilePathCandidates...)
+	}
+	return files
 }
 
 func placeStubPrograms(t *testing.T, directory string, names []string) {
@@ -77,7 +90,7 @@ func TestAKegFindsThePackagesProgramsWhereTheLayoutPutsThemAndNotOnPath(t *testi
 	placeStubPrograms(t, filepath.Join(prefix, "bin"), []string{blueclaw.CompanyPackageName})
 	t.Setenv("PATH", filepath.Join(prefix, "bin"))
 
-	if errorValue := requireWhatTheCompanyHostRuns(platform, &aMachineThatSearchesPath{}); errorValue != nil {
+	if errorValue := requireWhatTheCompanyHostRuns(platform, &aMachineThatSearchesPath{systemFiles: filesAMacShips()}); errorValue != nil {
 		t.Fatalf("a keg holding every program in %s was refused, because the preflight searched PATH for them:\n%v", layout.BinaryRoot, errorValue)
 	}
 }
