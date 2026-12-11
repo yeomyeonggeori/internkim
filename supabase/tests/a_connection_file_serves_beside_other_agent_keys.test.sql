@@ -44,11 +44,8 @@ select is(
   'the other agent key is not the claim''s to spend'
 );
 
-select is(
-  public.keep_claimed_box('7d000000-0000-0000-0000-0000000000e2', 'first-box', repeat('m', 43), null, false),
-  'service',
-  'the first box claimed by its code serves a company whose only key a script holds'
-);
+select public.keep_claimed_box('7d000000-0000-0000-0000-0000000000e2', 'first-box', repeat('m', 43), null, false);
+select is((select holder_key from public.company_lease where company_id = '7d000000-0000-0000-0000-0000000000e2'), 'first-box', 'the first box claimed by its code holds a company whose only key a script holds');
 
 select * from finish();
 rollback;

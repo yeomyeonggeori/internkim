@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(7);
 
 delete from public.company;
 
@@ -55,17 +55,6 @@ select throws_ok(
   $$select * from public.aim_the_other_boxes_at('holding', 'not a tag')$$,
   '23514', null,
   'a release is named by its tag'
-);
-
-select is(
-  public.note_box_seen('annex', 'v0.0.2'),
-  'standby',
-  'a web that still asks for a role is answered standby for a follower'
-);
-select is(
-  (select count(*)::integer from public.aim_standby_boxes_at('holding', 'v0.0.2')),
-  0,
-  'and aims the other boxes under the name it knows'
 );
 
 select * from finish();

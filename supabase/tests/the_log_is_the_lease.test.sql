@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 delete from public.company;
 
@@ -113,8 +113,13 @@ reset role;
 
 select results_eq(
   $$select outcome from public.take_the_company_if_its_holder_stopped('follower')$$,
-  $$values ('not_a_standby'::text)$$,
+  $$values ('not_a_follower'::text)$$,
   'the holder asks for nothing'
+);
+select results_eq(
+  $$select outcome, epoch from public.take_the_company_if_its_holder_stopped('no-such-box')$$,
+  $$values ('not_a_follower'::text, null::bigint)$$,
+  'nor does a box no company has'
 );
 
 delete from public.box where public_key = 'follower';
