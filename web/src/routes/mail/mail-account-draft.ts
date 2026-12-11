@@ -91,6 +91,6 @@ export function composeDraftPayload(composeDraft: ComposeDraft): ComposePayload 
 		cc: mailAddressList(composeDraft.cc),
 		bcc: mailAddressList(composeDraft.bcc),
 		subject: composeDraft.subject,
-		body: composeDraft.body
+		text: composeDraft.body
 	};
 }

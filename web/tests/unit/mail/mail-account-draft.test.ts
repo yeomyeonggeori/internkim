@@ -81,7 +81,7 @@ describe('mail account draft', () => {
 			cc: [],
 			bcc: ['c@example.com'],
 			subject: 'Subject',
-			body: 'Body'
+			text: 'Body'
 		});
 	});
 });

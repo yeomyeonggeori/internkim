@@ -42358,7 +42358,7 @@
     },
     {
       "answeredBy": "company",
-      "approvalQuotedField": "body",
+      "approvalQuotedField": "text",
       "availability": {
         "state": "ok"
       },
@@ -42368,7 +42368,7 @@
         "mode": "success",
         "targetKind": "email"
       },
-      "description": "Send an email message from the requester's connected mail account. Provide at least one recipient in 'to', a subject, and a body.",
+      "description": "Send an email message from the requester's connected mail account. Provide at least one recipient in 'to', a subject, and text, html, or both.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -42379,16 +42379,20 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "description": "Workspace file paths to attach, copied exactly from the attachment catalog or a file tool result. An image the html cites as cid:<its file name> shows inside the body instead of as a file.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "bcc": {
             "description": "BCC recipient email addresses. Recipients cannot see each other.",
             "items": {
               "type": "string"
             },
             "type": "array"
-          },
-          "body": {
-            "description": "Email body text. Plain text or HTML.",
-            "type": "string"
           },
           "cc": {
             "description": "CC recipient email addresses.",
@@ -42397,8 +42401,34 @@
             },
             "type": "array"
           },
+          "fromName": {
+            "description": "Name shown beside the requester's address in From. Omit it for the account's own display name.",
+            "type": "string"
+          },
+          "headers": {
+            "description": "Extra header lines as 'Name: value', e.g. 'In-Reply-To: <id@example.com>' to answer within a thread. A header that sets the sender, recipients, subject, date, Message-ID or MIME structure is refused.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "html": {
+            "description": "HTML body. When text is omitted, a plain-text version is derived from it.",
+            "type": "string"
+          },
+          "replyTo": {
+            "description": "Addresses replies go to instead of the sender.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "subject": {
             "description": "Email subject line.",
+            "type": "string"
+          },
+          "text": {
+            "description": "Plain-text body, which the person approving the send reads. Give text, html, or both.",
             "type": "string"
           },
           "to": {
@@ -42415,16 +42445,20 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "description": "Workspace file paths to attach, copied exactly from the attachment catalog or a file tool result. An image the html cites as cid:<its file name> shows inside the body instead of as a file.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "bcc": {
             "description": "BCC recipient email addresses. Recipients cannot see each other.",
             "items": {
               "type": "string"
             },
             "type": "array"
-          },
-          "body": {
-            "description": "Email body text. Plain text or HTML.",
-            "type": "string"
           },
           "cc": {
             "description": "CC recipient email addresses.",
@@ -42433,8 +42467,34 @@
             },
             "type": "array"
           },
+          "fromName": {
+            "description": "Name shown beside the requester's address in From. Omit it for the account's own display name.",
+            "type": "string"
+          },
+          "headers": {
+            "description": "Extra header lines as 'Name: value', e.g. 'In-Reply-To: <id@example.com>' to answer within a thread. A header that sets the sender, recipients, subject, date, Message-ID or MIME structure is refused.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "html": {
+            "description": "HTML body. When text is omitted, a plain-text version is derived from it.",
+            "type": "string"
+          },
+          "replyTo": {
+            "description": "Addresses replies go to instead of the sender.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "subject": {
             "description": "Email subject line.",
+            "type": "string"
+          },
+          "text": {
+            "description": "Plain-text body, which the person approving the send reads. Give text, html, or both.",
             "type": "string"
           },
           "to": {
@@ -42446,7 +42506,6 @@
           }
         },
         "required": [
-          "body",
           "subject",
           "to"
         ],
@@ -42532,7 +42591,7 @@
       },
       "sideEffect": "external_send",
       "sideEffectClass": "external_send",
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {

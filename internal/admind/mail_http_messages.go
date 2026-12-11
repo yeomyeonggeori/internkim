@@ -92,7 +92,7 @@ func (service *Service) writeMailAttachment(responseWriter http.ResponseWriter, 
 		return
 	}
 	content, errorValue := service.mailBackend.ReadAttachment(request.Context(), account, mailbox, uid, request.URL.Query().Get("part"))
-	if status, isRefusal := mail.AttachmentRefusalStatus(errorValue); isRefusal {
+	if status, isRefusal := mail.RefusalStatus(errorValue); isRefusal {
 		http.Error(responseWriter, errorValue.Error(), status)
 		return
 	}
@@ -121,6 +121,10 @@ func (service *Service) sendMailMessage(responseWriter http.ResponseWriter, requ
 		return
 	}
 	result, errorValue := service.mailBackend.SendMessage(request.Context(), account, payload)
+	if status, isRefusal := mail.RefusalStatus(errorValue); isRefusal {
+		http.Error(responseWriter, errorValue.Error(), status)
+		return
+	}
 	if errorValue != nil {
 		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)

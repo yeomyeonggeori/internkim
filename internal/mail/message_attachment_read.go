@@ -3,7 +3,6 @@ package mail
 import (
 	"bytes"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"io"
 	"mime/quotedprintable"
@@ -26,23 +25,6 @@ type AttachmentContent struct {
 	ContentType   string `json:"contentType"`
 	Size          int    `json:"size"`
 	ContentBase64 string `json:"contentBase64"`
-}
-
-type AttachmentRefusal struct {
-	Status int
-	Reason string
-}
-
-func (refusal AttachmentRefusal) Error() string {
-	return refusal.Reason
-}
-
-func AttachmentRefusalStatus(errorValue error) (int, bool) {
-	var refusal AttachmentRefusal
-	if !errors.As(errorValue, &refusal) {
-		return 0, false
-	}
-	return refusal.Status, true
 }
 
 func readAttachmentWithClient(imapClient *imapclient.Client, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
@@ -76,13 +58,13 @@ func readAttachmentWithClient(imapClient *imapclient.Client, mailbox string, uid
 func partPathOf(partID string) ([]int, error) {
 	trimmedPartID := strings.TrimSpace(partID)
 	if !partIDGrammar.MatchString(trimmedPartID) {
-		return nil, AttachmentRefusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("partID %q is not an IMAP part number such as 2 or 1.2", partID)}
+		return nil, Refusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("partID %q is not an IMAP part number such as 2 or 1.2", partID)}
 	}
 	path := []int{}
 	for _, number := range strings.Split(trimmedPartID, ".") {
 		parsedNumber, errorValue := strconv.Atoi(number)
 		if errorValue != nil {
-			return nil, AttachmentRefusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("partID %q holds a number too large for a part", partID)}
+			return nil, Refusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("partID %q holds a number too large for a part", partID)}
 		}
 		path = append(path, parsedNumber)
 	}
@@ -96,10 +78,10 @@ func readablePartAt(imapClient *imapclient.Client, uid uint32, path []int) (*ima
 	}
 	part := singlePartAt(message.BodyStructure, path)
 	if part == nil {
-		return nil, AttachmentRefusal{Status: http.StatusNotFound, Reason: fmt.Sprintf("message %d has no part %s", uid, partIDOf(path))}
+		return nil, Refusal{Status: http.StatusNotFound, Reason: fmt.Sprintf("message %d has no part %s", uid, partIDOf(path))}
 	}
 	if part.Size > largestAttachmentBytes {
-		return nil, AttachmentRefusal{
+		return nil, Refusal{
 			Status: http.StatusRequestEntityTooLarge,
 			Reason: fmt.Sprintf("part %s is %d bytes, over the %d bytes an attachment read returns", partIDOf(path), part.Size, largestAttachmentBytes),
 		}
@@ -130,7 +112,7 @@ func fetchPartBody(imapClient *imapclient.Client, uid uint32, path []int) ([]byt
 	}
 	body := message.FindBodySection(section)
 	if body == nil {
-		return nil, AttachmentRefusal{Status: http.StatusNotFound, Reason: fmt.Sprintf("message %d answered no body for part %s", uid, partIDOf(path))}
+		return nil, Refusal{Status: http.StatusNotFound, Reason: fmt.Sprintf("message %d answered no body for part %s", uid, partIDOf(path))}
 	}
 	return body, nil
 }

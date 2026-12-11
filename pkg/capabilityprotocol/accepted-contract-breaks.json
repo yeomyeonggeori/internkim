@@ -1613,5 +1613,10 @@
 		"path": "mail_message_search.result.messages[].hasAttachments",
 		"reason": "A matching message may carry hasAttachments, the same optional boolean mail_message_list answers. Only host code shipped with this catalog sends it.",
 		"release": "the next host release carries this catalog with the code that sends hasAttachments; the web/API catalog accepts the optional field before any host sends it"
+	},
+	{
+		"path": "mail_message_send.input.body",
+		"reason": "One body field could not say whether it held plain text or HTML, so HTML went out as text/plain. Version 2 takes text and html, at least one, and sends both as multipart/alternative, deriving the plain text from html when only html is given; replyTo, fromName, headers and attachments (workspace paths) are new optional fields.",
+		"release": "the next host release carries the version 2 catalog with the composer that reads text and html; until a host takes it, a send from the web/API catalog to an older host has no body field and is refused there"
 	}
 ]

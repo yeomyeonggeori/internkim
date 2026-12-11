@@ -101,5 +101,5 @@ export type ComposePayload = {
 	cc: string[];
 	bcc: string[];
 	subject: string;
-	body: string;
+	text: string;
 };
