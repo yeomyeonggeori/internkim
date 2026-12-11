@@ -769,6 +769,7 @@ class MailPageController {
 	openSettings = () => openMailSettings(this);
 
 	openCompose = () => openMailCompose(this);
+	openComposeTo = (address: string) => openMailCompose(this, address);
 
 	openReply = () => openMailReply(this);
 

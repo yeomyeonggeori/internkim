@@ -1,3 +1,4 @@
+import type { MessengerDirectory } from '$lib/messenger/messenger-directory';
 import type { MailMessage } from './mail-types';
 
 export const MAIL_MESSAGE_IFRAME_SANDBOX = 'allow-same-origin allow-popups allow-popups-to-escape-sandbox';
@@ -13,14 +14,26 @@ export function mailSenderAddress(from: string) {
 	return address?.trim() ?? '';
 }
 
-export function mailRecipientSummary(recipients: string, moreLabel: string, shownCount = 2) {
-	const names = splitMailAddressList(recipients).map((recipient) => mailSenderName(recipient));
-	if (names.length <= shownCount) return names.join(', ');
-	const more = moreLabel.replace('{count}', String(names.length - shownCount));
-	return `${names.slice(0, shownCount).join(', ')} ${more}`;
+export type MailMemberNames = ReadonlyMap<string, string>;
+
+export function mailMemberNamesByEmail(directory: MessengerDirectory): MailMemberNames {
+	return new Map(
+		[...directory.memberOfEmail].flatMap(([email, memberID]) => {
+			const name = directory.nameOfMember.get(memberID);
+			return name ? [[email, name] as const] : [];
+		})
+	);
 }
 
-function splitMailAddressList(recipients: string) {
+export function mailAddressOf(person: string) {
+	return (mailSenderAddress(person) || person).trim();
+}
+
+export function mailPersonName(person: string, memberNames: MailMemberNames) {
+	return memberNames.get(mailAddressOf(person).toLowerCase()) || mailSenderName(person);
+}
+
+export function mailAddressList(recipients: string) {
 	return recipients.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g)?.map((recipient) => recipient.trim()).filter(Boolean) ?? [];
 }
 

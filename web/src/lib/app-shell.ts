@@ -53,6 +53,10 @@ export function taskRunDetailPathOf(pathname: string, taskRunID: string): string
 	return companyPathOf(companySlugOf(pathname), `/runs/${encodeURIComponent(taskRunID)}`);
 }
 
+export function mailComposePathOf(pathname: string, address: string): string {
+	return `${companyPathOf(companySlugOf(pathname), '/mail')}?to=${encodeURIComponent(address)}`;
+}
+
 export function pendingApprovalsPathOf(pathname: string): string {
 	return companyPathOf(companySlugOf(pathname), '/runs/approvals');
 }

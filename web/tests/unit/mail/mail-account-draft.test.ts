@@ -7,8 +7,7 @@ import {
 	isPasswordNeededAgain,
 	keepsSavedIMAPPassword,
 	keepsSavedSMTPPassword,
-	mailAccountDraftPayload,
-	splitMailAddressList
+	mailAccountDraftPayload
 } from '../../../src/routes/mail/mail-account-draft';
 
 describe('mail account draft', () => {
@@ -69,7 +68,6 @@ describe('mail account draft', () => {
 	});
 
 	test('trims compose address lists', () => {
-		expect(splitMailAddressList(' a@example.com, ,b@example.com ')).toEqual(['a@example.com', 'b@example.com']);
 		expect(
 			composeDraftPayload({
 				to: 'a@example.com, b@example.com',

@@ -17,6 +17,7 @@
 	import MailSettingsSheet from './mail-settings-sheet.svelte';
 	import MailSidebar from './mail-sidebar.svelte';
 	import { mailText } from './text';
+	import { mailMemberNames } from './mail-member-names.svelte';
 	import { mailboxUnreadCount } from './mail-page-utils';
 	import type { Mailbox } from './mail-types';
 
@@ -81,6 +82,9 @@
 			appliedMessageKey = `${requestedMessage.mailbox}:${requestedMessage.uid}`;
 		}
 		void page.loadMail();
+		void mailMemberNames.load();
+		const composeTo = navigationPage.url.searchParams.get('to');
+		if (composeTo) page.openComposeTo(composeTo);
 		const stopRefreshing = followMailChanges({
 			onChange: page.refreshInBackground,
 			onReturn: page.refreshInBackgroundIfStale
@@ -179,6 +183,7 @@
 		markSelectedMessageUnread={page.markSelectedMessageUnread}
 		openReply={page.openReply}
 		openForward={page.openForward}
+		writeTo={page.openComposeTo}
 		{goBack}
 	/>
 {/snippet}

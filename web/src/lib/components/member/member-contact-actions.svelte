@@ -2,6 +2,8 @@
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
 	import PhoneIcon from '@lucide/svelte/icons/phone';
+	import { page } from '$app/state';
+	import { mailComposePathOf } from '$lib/app-shell';
 	import { Button } from '$lib/components/ui/button';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { cn } from '$lib/utils';
@@ -36,7 +38,7 @@
 				<PhoneIcon />
 			</Button>
 		{/if}
-		<Button variant="ghost" size="icon" class={buttonClass} href={member.email ? `mailto:${member.email}` : undefined} disabled={!member.email} aria-label={text.sendEmail} title={member.email || text.sendEmail}>
+		<Button variant="ghost" size="icon" class={buttonClass} href={member.email ? mailComposePathOf(page.url.pathname, member.email) : undefined} disabled={!member.email} aria-label={text.sendEmail} title={member.email || text.sendEmail}>
 			<MailIcon />
 		</Button>
 	</div>

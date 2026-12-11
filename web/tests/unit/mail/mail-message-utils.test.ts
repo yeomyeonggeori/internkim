@@ -5,8 +5,10 @@ import {
 	groupMailMessagesByDate,
 	mailHTMLDocument,
 	mailMessageFullDateLabel,
+	mailMemberNamesByEmail,
 	mailMessageKey,
-	mailRecipientSummary,
+	mailPersonName,
+	mailAddressList,
 	mailMessageTimeLabel,
 	mailSenderAddress,
 	mailSenderName
@@ -88,10 +90,26 @@ describe('mail message utils', () => {
 		expect(groups.map((group) => group.messages.map((message) => message.uid))).toEqual([[1, 3], [2]]);
 	});
 
-	test('names the first two recipients and counts the rest', () => {
-		expect(mailRecipientSummary('a@example.com', '외 {count}명')).toBe('a@example.com');
-		expect(mailRecipientSummary('"Park, Yesi" <yesi@example.com>, b@example.com, c@example.com', '외 {count}명')).toBe('Park, Yesi, b@example.com 외 1명');
-		expect(mailRecipientSummary('', '외 {count}명')).toBe('');
+	test('splits an address list without breaking a quoted name at its comma', () => {
+		expect(mailAddressList(' a@example.com, ,b@example.com ')).toEqual(['a@example.com', 'b@example.com']);
+		expect(mailAddressList('"Park, Yesi" <yesi@example.com>, b@example.com')).toEqual(['"Park, Yesi" <yesi@example.com>', 'b@example.com']);
+		expect(mailAddressList('')).toEqual([]);
+	});
+
+	test('names a member of the company by their name, whatever the mail calls them', () => {
+		const memberNames = mailMemberNamesByEmail({
+			nameOfMember: new Map([['member-1', '이샘플']]),
+			nameOfExternal: new Map(),
+			memberOfExternal: new Map(),
+			externalsOfMember: new Map(),
+			memberOfEmail: new Map([['sample@example.com', 'member-1'], ['gone@example.com', 'member-2']])
+		});
+
+		expect(mailPersonName('Sample Lee <Sample@Example.com>', memberNames)).toBe('이샘플');
+		expect(mailPersonName('sample@example.com', memberNames)).toBe('이샘플');
+		expect(mailPersonName('Outside <outside@example.com>', memberNames)).toBe('Outside');
+		expect(mailPersonName('gone@example.com', memberNames)).toBe('gone@example.com');
+		expect(mailAddressList('sample@example.com, Bee <b@example.com>').map((recipient) => mailPersonName(recipient, memberNames))).toEqual(['이샘플', 'Bee']);
 	});
 
 	test('keys messages by mailbox and uid', () => {

@@ -38,13 +38,14 @@
 
 	let isCopyShown = $state(false);
 	let recipientInput = $state<HTMLInputElement | null>(null);
+	let subjectInput = $state<HTMLInputElement | null>(null);
 	let bodyTextarea = $state<HTMLTextAreaElement | null>(null);
 
 	const canSend = $derived(!isSending && composeDraft.to.trim() !== '' && (composeDraft.subject.trim() !== '' || composeDraft.body.trim() !== ''));
 
 	function focusRequestedField(event: Event) {
 		event.preventDefault();
-		const field = focusField === 'body' ? bodyTextarea : recipientInput;
+		const field = { to: recipientInput, subject: subjectInput, body: bodyTextarea }[focusField];
 		field?.focus();
 	}
 
@@ -85,7 +86,7 @@
 
 			<div class={fieldRowClass}>
 				<Label for="mail-compose-subject" class={labelClass}>{text.fields.subject}</Label>
-				<Input id="mail-compose-subject" class="{fieldClass} font-medium" bind:value={composeDraft.subject} />
+				<Input id="mail-compose-subject" class="{fieldClass} font-medium" bind:ref={subjectInput} bind:value={composeDraft.subject} />
 			</div>
 
 			<Label for="mail-compose-body" class="sr-only">{text.fields.body}</Label>

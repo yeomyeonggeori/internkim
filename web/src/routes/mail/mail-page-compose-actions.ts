@@ -4,10 +4,10 @@ import { createMailForwardDraft, createMailReplyDraft } from './mail-page-utils'
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
 
-export function openMailCompose(controller: MailPageControllerState) {
-	controller.composeDraft = { ...emptyComposeDraft };
+export function openMailCompose(controller: MailPageControllerState, to = '') {
+	controller.composeDraft = { ...emptyComposeDraft, to };
 	controller.composeMessage = '';
-	controller.composeFocusField = 'to';
+	controller.composeFocusField = to ? 'subject' : 'to';
 	controller.isComposeOpen = true;
 }
 

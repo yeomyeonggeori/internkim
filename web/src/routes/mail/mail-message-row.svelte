@@ -3,7 +3,8 @@
 	import UnreadDot from '$lib/components/unread-dot.svelte';
 	import { intentPrefetch } from '$lib/ux';
 	import { cn } from '$lib/utils';
-	import { mailMessageTimeLabel, mailSenderName } from './mail-message-utils';
+	import { mailMemberNames } from './mail-member-names.svelte';
+	import { mailMessageTimeLabel, mailPersonName } from './mail-message-utils';
 	import type { MailMessage } from './mail-types';
 	import type { mailText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -42,7 +43,7 @@
 			<span class="absolute top-[0.95rem] left-2.5"><UnreadDot label={text.unread} /></span>
 		{/if}
 		<span class="flex w-full items-baseline gap-2">
-			<span class={cn('min-w-0 flex-1 truncate', isUnread ? 'font-semibold' : 'font-normal')}>{mailSenderName(message.from) || text.unknownSender}</span>
+			<span class={cn('min-w-0 flex-1 truncate', isUnread ? 'font-semibold' : 'font-normal')}>{mailPersonName(message.from, mailMemberNames.byEmail) || text.unknownSender}</span>
 			{#if timeLabel}
 				<span class={cn('shrink-0 text-xs tabular-nums', isUnread ? 'text-foreground/80' : 'text-muted-foreground')}>{timeLabel}</span>
 			{/if}
