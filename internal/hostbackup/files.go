@@ -14,9 +14,10 @@ import (
 )
 
 type FileRoot struct {
-	Role     string
-	Path     string
-	Excluded []string
+	Role          string
+	Path          string
+	Excluded      []string
+	KeptByThisBox []string
 }
 
 type FilesReport struct {
@@ -59,7 +60,16 @@ func WriteEntries(output io.Writer, entries []ChangedEntry, snapshots Snapshotte
 }
 
 func (root FileRoot) Excludes(relative string) bool {
-	return isExcluded(relative, root.Excluded)
+	return isExcluded(relative, root.Excluded) || root.IsKeptByThisBox(relative)
+}
+
+func (root FileRoot) IsKeptByThisBox(relative string) bool {
+	for inside := path.Clean(relative); inside != "." && inside != "/"; inside = path.Dir(inside) {
+		if isExcluded(inside, root.KeptByThisBox) {
+			return true
+		}
+	}
+	return false
 }
 
 func (writer *fileTreeWriter) writeRoot(root FileRoot) error {
@@ -81,7 +91,7 @@ func (writer *fileTreeWriter) writeRoot(root FileRoot) error {
 			return errorValue
 		}
 		relative = filepath.ToSlash(relative)
-		if isExcluded(relative, root.Excluded) {
+		if root.Excludes(relative) {
 			return skipped(entry)
 		}
 		return writer.writeEntry(filePath, path.Join(root.Role, relative))

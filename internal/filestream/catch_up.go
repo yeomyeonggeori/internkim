@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log"
 	"path/filepath"
 	"time"
 
@@ -16,12 +17,16 @@ func (state *following) catchUp(ctx context.Context) error {
 	if state.entriesKept > fullEntryAfter {
 		return state.startFullEntry(ctx)
 	}
-	entries, errorValue := state.Journal.sinceNewestFull(ctx, state.Keyring)
+	entries, errorValue := state.Journal.EntriesAfter(ctx, state.Keyring, 0)
 	if errors.Is(errorValue, ErrNoFullEntry) {
 		return state.startFullEntry(ctx)
 	}
 	if errorValue != nil {
 		return errorValue
+	}
+	if len(UpToTheFirstGap(entries, 0)) < len(entries) {
+		log.Printf("the file journal skips a number after its newest full entry, as when a full entry was cut off; a box following it would stop there, so the whole tree is kept again")
+		return state.startFullEntry(ctx)
 	}
 	for _, entry := range entries {
 		for _, identifier := range entry.Chunks {

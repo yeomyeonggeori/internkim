@@ -113,8 +113,9 @@ store.
 Every fifteen minutes the holder dumps both databases and archives every file
 root into a snapshot (`companyhost.SnapshotTo`). A take-over reads one only when
 the company keeps no base backup. Otherwise it starts from the logs alone: the
-database comes from the base backup and the WAL, and the newest full entry
-empties each root before the journal is replayed
+database comes from the base backup and the WAL, and the files from the journal
+the box wrote onto its disk while it followed. A full entry empties each root of
+everything but what the box keeps of its own
 (`internal/companyhost/restore_file_journal.go`). The seven older snapshots have
 no reader, since no command fetches one.
 

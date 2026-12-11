@@ -38,18 +38,7 @@ func TestATakeOverReplaysTheFileJournalOverTheSnapshot(t *testing.T) {
 		{isFull: true, files: map[string]string{"workspace/report.txt": "first", "workspace/doomed.txt": "soon gone"}},
 		{removed: []string{"workspace/doomed.txt"}, files: map[string]string{"workspace/report.txt": "second", "workspace/last.txt": "written last"}},
 	}
-	var extracted hostbackup.ExtractionReport
-	replay := func(apply FileJournalApplier) (int, error) {
-		for _, entry := range entries {
-			if errorValue := apply(entry.isFull, entry.removed, tarOf(t, entry.files)); errorValue != nil {
-				return 0, errorValue
-			}
-		}
-		return len(entries), nil
-	}
-	if _, errorValue := replayTheFileJournal(replay, map[string]string{"workspace": workspace}, &extracted); errorValue != nil {
-		t.Fatal(errorValue)
-	}
+	replayed(t, workspace, entries)
 	for name, want := range map[string]string{"report.txt": "second", "last.txt": "written last"} {
 		got, errorValue := os.ReadFile(filepath.Join(workspace, name))
 		if errorValue != nil || string(got) != want {
@@ -92,17 +81,17 @@ func TestAFullFileJournalEntryLeavesNothingEarlierToOwn(t *testing.T) {
 
 func replayed(t *testing.T, workspace string, entries []journalEntry) hostbackup.ExtractionReport {
 	t.Helper()
-	replay := func(apply FileJournalApplier) (int, error) {
-		for index, entry := range entries {
-			if errorValue := apply(entry.isFull, entry.removed, tarOf(t, entry.files)); errorValue != nil {
-				return index, errorValue
-			}
-		}
-		return len(entries), nil
-	}
+	return replayedOnto(t, []hostbackup.FileRoot{{Role: "workspace", Path: workspace}}, entries)
+}
+
+func replayedOnto(t *testing.T, roots []hostbackup.FileRoot, entries []journalEntry) hostbackup.ExtractionReport {
+	t.Helper()
 	var extracted hostbackup.ExtractionReport
-	if _, errorValue := replayTheFileJournal(replay, map[string]string{"workspace": workspace}, &extracted); errorValue != nil {
-		t.Fatal(errorValue)
+	apply := ApplyingTheFileJournalOnto(roots, &extracted)
+	for _, entry := range entries {
+		if errorValue := apply(entry.isFull, entry.removed, tarOf(t, entry.files)); errorValue != nil {
+			t.Fatal(errorValue)
+		}
 	}
 	return extracted
 }
@@ -126,8 +115,45 @@ func pathsOf(ownerships []hostbackup.Ownership) []string {
 
 func TestTheFileJournalNeverRemovesOutsideItsRoot(t *testing.T) {
 	for _, name := range []string{"workspace/../escape", "workspace/", "nowhere/file", "workspace"} {
-		if _, errorValue := removeArchived(map[string]string{"workspace": t.TempDir()}, name); errorValue == nil {
+		if _, _, errorValue := removeArchived([]hostbackup.FileRoot{{Role: "workspace", Path: t.TempDir()}}, name); errorValue == nil {
 			t.Errorf("%q was removed", name)
+		}
+	}
+}
+
+func TestAFullEntryEmptiesTheRootsButLeavesWhatThisBoxKeepsUntouched(t *testing.T) {
+	state := resolvedTemporaryDirectory(t)
+	for _, name := range []string{"box/identity.json", ".file-journal-barrier/marker", "companies/earlier/connection.json", "media/.vgwlocks/lock"} {
+		if errorValue := os.MkdirAll(filepath.Dir(filepath.Join(state, name)), 0o700); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		if errorValue := os.WriteFile(filepath.Join(state, name), []byte("before"), 0o600); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+	}
+	if errorValue := os.Symlink(filepath.Join(state, "companies", "earlier"), filepath.Join(state, "current")); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	roots := []hostbackup.FileRoot{{Role: "state", Path: state, Excluded: []string{"media/.vgwlocks"}, KeptByThisBox: []string{"box", "current", ".file-journal-barrier"}}}
+	entries := []journalEntry{
+		{isFull: true, files: map[string]string{"state/companies/held/connection.json": "the holder's", "state/current": "an earlier holder journaled its own link"}},
+		{removed: []string{"state/box", "state/current"}},
+	}
+
+	replayedOnto(t, roots, entries)
+
+	if target, errorValue := os.Readlink(filepath.Join(state, "current")); errorValue != nil || target != filepath.Join(state, "companies", "earlier") {
+		t.Errorf("this box's own link to the company it runs reads %q (%v)", target, errorValue)
+	}
+	for name, wanted := range map[string]string{"box/identity.json": "before", ".file-journal-barrier/marker": "before", "companies/held/connection.json": "the holder's"} {
+		held, errorValue := os.ReadFile(filepath.Join(state, name))
+		if errorValue != nil || string(held) != wanted {
+			t.Errorf("%s holds %q (%v), want %q", name, held, errorValue, wanted)
+		}
+	}
+	for _, gone := range []string{"companies/earlier", "media/.vgwlocks"} {
+		if _, errorValue := os.Lstat(filepath.Join(state, gone)); !os.IsNotExist(errorValue) {
+			t.Errorf("%s survived a full entry that does not hold it", gone)
 		}
 	}
 }

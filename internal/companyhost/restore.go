@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +24,7 @@ type RestoreRequest struct {
 	EarlierFinding         SafetyFinding
 	FindingKept            func(SafetyFinding) error
 	PromoteTheLiveCopyInto func(dataDirectoryPath string) error
-	ReplayFiles            FileJournalReplay
+	FileJournal            FileJournal
 	ReleaseTheFollower     func() error
 	BeforeStarting         func(companyID string) error
 	OnceServing            func(companyID string) error
@@ -118,7 +119,7 @@ func checkTheSource(platform companyHostPlatform, request RestoreRequest, machin
 
 func checkTheLog(platform companyHostPlatform, request RestoreRequest, machine Machine) (restoreSource, error) {
 	kept := request.Log
-	if kept.CompanyID == "" || request.PromoteTheLiveCopyInto == nil || request.ReplayFiles == nil {
+	if kept.CompanyID == "" || request.PromoteTheLiveCopyInto == nil || request.FileJournal.Replay == nil {
 		return restoreSource{}, errors.New("a restore names the archive it restores, or restores a company from its log by promoting the live copy of its database and replaying its file journal")
 	}
 	if errorValue := refuseANewerPackage(kept.PackageVersion, PackageVersion); errorValue != nil {
@@ -288,37 +289,34 @@ func containsRole(roles []string, wanted string) bool {
 }
 
 func restoreTheFiles(platform companyHostPlatform, source restoreSource, machine Machine, request RestoreRequest, progress io.Writer) (hostbackup.ExtractionReport, []hostbackup.Ownership, error) {
-	var extracted hostbackup.ExtractionReport
-	extract := func() error {
-		destinations := destinationsOf(platform, source.Manifest.FileRoots)
-		if errorValue := extractTheArchivedFiles(source, destinations, &extracted); errorValue != nil {
-			return errorValue
-		}
-		return replayTheFileJournalOnto(source, request.ReplayFiles, destinations, &extracted, progress)
-	}
-	errorValue := extractKeepingThisBoxIf(request.KeepsThisBox, extract)
+	extracted, errorValue := extractTheArchivedFiles(platform, source, request.KeepsThisBox)
 	if errorValue != nil {
 		return hostbackup.ExtractionReport{}, nil, errorValue
 	}
-	if errorValue := recreateThePeople(platform, machine, progress); errorValue != nil {
+	if errorValue := replayTheFileJournalOnto(source, request.FileJournal, &extracted, progress); errorValue != nil {
 		return hostbackup.ExtractionReport{}, nil, errorValue
 	}
-	unresolved, errorValue := ownWhatThePeopleOwn(extracted.Unresolved)
+	unresolved, errorValue := projectThePeople(platform, machine, extracted.Unresolved, progress)
 	return extracted, unresolved, errorValue
 }
 
-func extractTheArchivedFiles(source restoreSource, destinations map[string]string, extracted *hostbackup.ExtractionReport) error {
+func extractTheArchivedFiles(platform companyHostPlatform, source restoreSource, keepsThisBox bool) (hostbackup.ExtractionReport, error) {
+	var extracted hostbackup.ExtractionReport
 	if source.archive == nil {
-		return nil
+		return extracted, nil
 	}
-	if errorValue := emptyTheDestinations(destinations); errorValue != nil {
-		return errorValue
-	}
-	return source.archive.ReadMember(hostbackup.FilesMemberName, func(input io.Reader) error {
-		report, errorValue := hostbackup.ExtractFiles(input, destinations)
-		*extracted = report
-		return errorValue
+	roots := rootsOf(platform, source.Manifest.FileRoots)
+	errorValue := extractKeepingThisBoxIf(keepsThisBox, func() error {
+		if errorValue := emptyTheRoots(roots); errorValue != nil {
+			return errorValue
+		}
+		return source.archive.ReadMember(hostbackup.FilesMemberName, func(input io.Reader) error {
+			report, errorValue := hostbackup.ExtractFiles(input, roots)
+			extracted = report
+			return errorValue
+		})
 	})
+	return extracted, errorValue
 }
 
 func extractKeepingThisBoxIf(keepsThisBox bool, extract func() error) error {
@@ -328,19 +326,15 @@ func extractKeepingThisBoxIf(keepsThisBox bool, extract func() error) error {
 	return keepingThisBoxThrough(blueclaw.CompanyHostBoxStatePath, extract)
 }
 
-func destinationsOf(platform companyHostPlatform, roles []string) map[string]string {
-	destinations := map[string]string{}
-	for _, root := range hostFileRoots(platform.Layout()) {
-		if containsRole(roles, root.Role) {
-			destinations[root.Role] = root.Path
-		}
-	}
-	return destinations
+func rootsOf(platform companyHostPlatform, roles []string) []hostbackup.FileRoot {
+	return slices.DeleteFunc(hostFileRoots(platform.Layout()), func(root hostbackup.FileRoot) bool {
+		return !containsRole(roles, root.Role)
+	})
 }
 
-func emptyTheDestinations(destinations map[string]string) error {
-	for _, rootPath := range destinations {
-		if errorValue := emptyTheDirectory(rootPath); errorValue != nil {
+func emptyTheRoots(roots []hostbackup.FileRoot) error {
+	for _, root := range roots {
+		if errorValue := emptyTheDirectory(root.Path); errorValue != nil {
 			return errorValue
 		}
 	}

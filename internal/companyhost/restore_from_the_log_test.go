@@ -20,7 +20,7 @@ func aKeptLog(major int, release string) RestoreRequest {
 			PostgreSQLMajor: major,
 		},
 		PromoteTheLiveCopyInto: func(string) error { return nil },
-		ReplayFiles:            func(FileJournalApplier) (int, error) { return 0, nil },
+		FileJournal:            FileJournal{Replay: func(bool, FileJournalApplier) (int, error) { return 0, nil }},
 		Now:                    time.Now(),
 	}
 }
@@ -73,7 +73,7 @@ func TestATakeOverFromABaseBackupThatNamesNoMajorIsRefusedBeforeAnythingChanges(
 
 func TestARestoreNamesAnArchiveOrTheMeansToRestoreFromTheLog(t *testing.T) {
 	request := aKeptLog(17, "")
-	request.ReplayFiles = nil
+	request.FileJournal.Replay = nil
 
 	errorValue := refusalOfTheLog(t, request, machineRunningPostgreSQL("17"))
 
@@ -96,4 +96,20 @@ func TestTheRosterIsInARootTheFileJournalCarries(t *testing.T) {
 		return
 	}
 	t.Fatalf("no root the file journal carries holds %s, so a take-over from the log recreates nobody's account", rosterPath)
+}
+
+func TestTheFileJournalCarriesNothingThatSaysWhatThisBoxIsOrRuns(t *testing.T) {
+	for _, root := range JournaledFileRoots(blueclaw.LinuxCompanyHostLayout(), ".file-journal-barrier") {
+		if root.Role != stateRole {
+			continue
+		}
+		for _, path := range []string{blueclaw.CompanyHostBoxStatePath, blueclaw.CompanyHostCurrentPath, filepath.Join(root.Path, ".file-journal-barrier")} {
+			relative, errorValue := filepath.Rel(root.Path, path)
+			if errorValue != nil || !root.IsKeptByThisBox(filepath.ToSlash(relative)) {
+				t.Errorf("the file journal carries %s, which belongs to the box it is on, so a follower replaying it would take the holder's", path)
+			}
+		}
+		return
+	}
+	t.Fatal("the file journal carries no state root")
 }

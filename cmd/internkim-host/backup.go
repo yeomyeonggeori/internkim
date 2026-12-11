@@ -10,6 +10,7 @@ import (
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
 	"github.com/yeomyeonggeori/internkim/internal/companyhost"
+	"github.com/yeomyeonggeori/internkim/internal/filestream"
 	"github.com/yeomyeonggeori/internkim/internal/hostbackup"
 	"github.com/yeomyeonggeori/internkim/internal/offsite"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -167,11 +168,15 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 	if errorValue != nil {
 		return errorValue
 	}
+	following, errorValue := thisBoxFileJournalFollowing()
+	if errorValue != nil {
+		return errorValue
+	}
 	request.Replace, request.KeepsThisBox = holdsACompany, true
-	request.BeforeStarting = startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh)
+	request.BeforeStarting = forgettingWhereItFollowedBeforeStarting(following.followed, startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh))
 	request.OnceServing = markThisBoxInstalled
 	request.EarlierFinding, request.FindingKept = attempts.finding(), takeOverRetries().keepTheFinding
-	request.PromoteTheLiveCopyInto, request.ReplayFiles = promoteTheLiveCopyInto(kept), replayTheFileJournal(kept)
+	request.PromoteTheLiveCopyInto, request.FileJournal = promoteTheLiveCopyInto(kept), following.forTheTakeOver(kept)
 	result, errorValue := companyhost.Restore(request, thisComputer{}, os.Stdout)
 	if errorValue != nil {
 		return errorValue
@@ -181,6 +186,15 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 		return errorValue
 	}
 	return takeOverRetries().finishTheTakeOver()
+}
+
+func forgettingWhereItFollowedBeforeStarting(followed filestream.Followed, beforeStarting func(companyID string) error) func(companyID string) error {
+	return func(companyID string) error {
+		if errorValue := followed.Forget(); errorValue != nil {
+			return fmt.Errorf("forgetting how far this box followed the file journal, which stops being true once its services write: %w", errorValue)
+		}
+		return beforeStarting(companyID)
+	}
 }
 
 func claimTheCompanyToTakeOver() (takeOverSession, box.Session, keptOffTheBox, error) {

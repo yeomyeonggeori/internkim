@@ -8,5 +8,5 @@ import (
 )
 
 func forgetEveryCompany() error {
-	return errors.Join(forgetTheLiveDatabase(), companyhost.ForgetEveryCompany(thisComputer{}, os.Stdout))
+	return errors.Join(forgetWhatThisBoxFollowed(), companyhost.ForgetEveryCompany(thisComputer{}, os.Stdout))
 }

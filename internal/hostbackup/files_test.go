@@ -25,7 +25,7 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-func archiveAndExtract(t *testing.T, roots []FileRoot, destinations map[string]string) (FilesReport, ExtractionReport) {
+func archiveAndExtract(t *testing.T, roots []FileRoot, destinations []FileRoot) (FilesReport, ExtractionReport) {
 	t.Helper()
 	var archived bytes.Buffer
 	written, errorValue := WriteFiles(&archived, roots, SQLiteSnapshots{ScratchDirectoryPath: t.TempDir()})
@@ -55,7 +55,7 @@ func TestFilesComeBackUnderTheRootsTheyWereTakenFrom(t *testing.T) {
 	}
 	destination := filepath.Join(t.TempDir(), "workspace")
 	roots := []FileRoot{{Role: "workspace", Path: source, Excluded: []string{"shared/cache", "private/people/*/tmp"}}}
-	written, extracted := archiveAndExtract(t, roots, map[string]string{"workspace": destination})
+	written, extracted := archiveAndExtract(t, roots, []FileRoot{{Role: "workspace", Path: destination}})
 
 	if written.Files != 2 || extracted.Files != 2 {
 		t.Errorf("wrote %d and restored %d files; the two outside the caches are wanted", written.Files, extracted.Files)
@@ -111,7 +111,7 @@ func TestAnOwnerThisComputerLacksIsReportedAndNotGuessedFromItsNumber(t *testing
 	writer.Write([]byte("x"))
 	writer.Close()
 	destination := filepath.Join(t.TempDir(), "workspace")
-	extracted, errorValue := ExtractFiles(&archived, map[string]string{"workspace": destination})
+	extracted, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "workspace", Path: destination}})
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -129,7 +129,7 @@ func TestAnEntryCannotBeWrittenThroughASymlinkTheArchivePlanted(t *testing.T) {
 	writer.WriteHeader(&tar.Header{Name: "workspace/door/planted", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
 	writer.Write([]byte("x"))
 	writer.Close()
-	_, errorValue := ExtractFiles(&archived, map[string]string{"workspace": filepath.Join(t.TempDir(), "workspace")})
+	_, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "workspace", Path: filepath.Join(t.TempDir(), "workspace")}})
 	if errorValue == nil {
 		t.Fatal("an entry was written through a symlink")
 	}
@@ -144,7 +144,7 @@ func TestAnEntryThatClimbsOutOfItsRootIsRefused(t *testing.T) {
 	writer.WriteHeader(&tar.Header{Name: "workspace/../../escape", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
 	writer.Write([]byte("x"))
 	writer.Close()
-	_, errorValue := ExtractFiles(&archived, map[string]string{"workspace": filepath.Join(t.TempDir(), "workspace")})
+	_, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "workspace", Path: filepath.Join(t.TempDir(), "workspace")}})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "outside") {
 		t.Fatalf("an entry outside every root was accepted: %v", errorValue)
 	}
@@ -156,7 +156,7 @@ func TestAnEntryUnderARootTheBackupDoesNotListIsRefused(t *testing.T) {
 	writer.WriteHeader(&tar.Header{Name: "elsewhere/file", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
 	writer.Write([]byte("x"))
 	writer.Close()
-	if _, errorValue := ExtractFiles(&archived, map[string]string{"workspace": t.TempDir()}); errorValue == nil {
+	if _, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "workspace", Path: t.TempDir()}}); errorValue == nil {
 		t.Fatal("an entry under an unknown root was accepted")
 	}
 }
@@ -183,7 +183,7 @@ func TestALiveSQLiteDatabaseIsTakenWholeWithWhatItsLogHolds(t *testing.T) {
 		t.Fatalf("the test needs the row to still be in the write-ahead log: %v", errorValue)
 	}
 	destination := filepath.Join(t.TempDir(), "state")
-	archiveAndExtract(t, []FileRoot{{Role: "state", Path: source}}, map[string]string{"state": destination})
+	archiveAndExtract(t, []FileRoot{{Role: "state", Path: source}}, []FileRoot{{Role: "state", Path: destination}})
 
 	if _, errorValue := os.Stat(filepath.Join(destination, "internkim.sqlite-wal")); errorValue == nil {
 		t.Error("the write-ahead log was archived beside a snapshot that already holds it")
@@ -208,7 +208,7 @@ func TestARootThatIsASymlinkIsFollowedOnBothSides(t *testing.T) {
 	destinationLink := filepath.Join(t.TempDir(), "workspace")
 	os.Symlink(destinationTarget, destinationLink)
 
-	archiveAndExtract(t, []FileRoot{{Role: "workspace", Path: sourceLink}}, map[string]string{"workspace": destinationLink})
+	archiveAndExtract(t, []FileRoot{{Role: "workspace", Path: sourceLink}}, []FileRoot{{Role: "workspace", Path: destinationLink}})
 
 	if document, _ := os.ReadFile(filepath.Join(destinationTarget, "shared/public/deck.pdf")); string(document) != "deck" {
 		t.Errorf("the file did not land behind the destination's symlink: %q", document)
@@ -229,7 +229,7 @@ func TestEverySQLiteDatabaseUnderARootIsTakenWholeHoweverDeepItSits(t *testing.T
 	}
 
 	destination := filepath.Join(t.TempDir(), "workspace")
-	archiveAndExtract(t, []FileRoot{{Role: "workspace", Path: source}}, map[string]string{"workspace": destination})
+	archiveAndExtract(t, []FileRoot{{Role: "workspace", Path: source}}, []FileRoot{{Role: "workspace", Path: destination}})
 
 	for relativePath, name := range databasePaths {
 		restoredPath := filepath.Join(destination, relativePath)
@@ -271,5 +271,38 @@ func writeLiveDatabase(t *testing.T, databasePath string, name string) {
 	}
 	if information, errorValue := os.Stat(databasePath + "-wal"); errorValue != nil || information.Size() == 0 {
 		t.Fatalf("the test needs the row to still be in the write-ahead log: %v", errorValue)
+	}
+}
+
+func TestAnEntryItsRootKeepsForThisBoxIsNotRestored(t *testing.T) {
+	var archived bytes.Buffer
+	writer := tar.NewWriter(&archived)
+	writer.WriteHeader(&tar.Header{Name: "state/current", Typeflag: tar.TypeSymlink, Linkname: "companies/another"})
+	writer.WriteHeader(&tar.Header{Name: "state/box/identity.json", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
+	writer.Write([]byte("y"))
+	writer.WriteHeader(&tar.Header{Name: "state/companies/held/roster.json", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
+	writer.Write([]byte("x"))
+	writer.Close()
+	destination := t.TempDir()
+	if errorValue := os.MkdirAll(filepath.Join(destination, "box"), 0o700); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if errorValue := os.WriteFile(filepath.Join(destination, "box", "identity.json"), []byte("this box"), 0o600); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	extracted, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "state", Path: destination, KeptByThisBox: []string{"current", "box"}}})
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if _, errorValue := os.Lstat(filepath.Join(destination, "current")); !os.IsNotExist(errorValue) {
+		t.Error("an entry the root keeps for this box was restored over it")
+	}
+	if held, _ := os.ReadFile(filepath.Join(destination, "box", "identity.json")); string(held) != "this box" {
+		t.Errorf("an entry inside what the root keeps for this box wrote over it: %q", held)
+	}
+	if extracted.Files != 1 {
+		t.Errorf("restored %d files, want the one roster", extracted.Files)
 	}
 }
