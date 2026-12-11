@@ -98,6 +98,8 @@ BACK_AFTER_TWO_DIED = "the two boxes that lost their power at once come back fol
 REPLY_LANDS = "the agent's reply that it wrote the file a member asked for lands at the member"
 REPLY_TAKE_OVER = "a follower takes the company over by itself within five minutes of the power going the moment that reply landed"
 REPLIED_FILE_KEPT = "the file the agent replied it wrote is on the box that took over"
+SEAM_MESSAGE_ANSWERED_ONCE = "a member's message that reaches the gateway as the box taking over connects gets one run and one reply"
+SEAM_FILE_KEPT_ONCE = "a file a member sends as the box taking over connects is kept once"
 
 TASK_IN_FLIGHT_TAKE_OVER = "a follower takes the company over by itself within five minutes of the power going while a task and a scheduled run were running"
 TASK_IN_FLIGHT_FINISHED = "the task running when the power went is finished by the box that took over, and its answer lands at the member"
@@ -163,6 +165,8 @@ OBSERVATIONS = (
     REPLY_LANDS,
     REPLY_TAKE_OVER,
     REPLIED_FILE_KEPT,
+    SEAM_MESSAGE_ANSWERED_ONCE,
+    SEAM_FILE_KEPT_ONCE,
     TASK_IN_FLIGHT_TAKE_OVER,
     TASK_IN_FLIGHT_FINISHED,
     TASK_IN_FLIGHT_ANSWERED_ONCE,

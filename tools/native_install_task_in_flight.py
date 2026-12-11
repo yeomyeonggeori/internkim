@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import native_install_boxes as boxes
 import native_install_model_stand_in as model_stand_in
+import native_install_take_over as take_over
 from native_install_rig import REPOSITORY_ROOT, RigFailure
 
 RUNTIME_TEMPLATE_PATH = REPOSITORY_ROOT / "host" / "runtime.template.json"
@@ -233,6 +234,7 @@ def the_power_goes_with_a_task_in_flight(rig, step, holder, names, commands):
         with rig.driving(holder, rig.files_command):
             schedule_id, in_flight = start_the_work(rig, commands, token, schedule_token, asked)
         keys, since, powered_off = rig.cut_the_power([holder], followers)
+        cut_since = min(since.values(), default=0)
         gap = pool.submit(sent_into_the_gap, rig, (gap_message, in_flight.conversation_id), powered_off)
         successor = rig.wait_for_a_take_over(step, keys, powered_off, taken_over_name, OCCASION)
         taken_over_at_milliseconds = time.time() * 1000
@@ -243,7 +245,7 @@ def the_power_goes_with_a_task_in_flight(rig, step, holder, names, commands):
         rig.wait_for_the_take_over_unit()
         observe_the_request(rig, step, commands, token, session, in_flight, (finished_name, answered_once_name))
         gap_told += f"; a follower was read holding the company {taken_over - powered_off:.0f}s after the power went"
-        observe_the_gap_message(rig, step, commands, (gap_message, gap_token), (gap_session, gap_told, taken_over_at_milliseconds, in_flight.conversation_id), gap_name)
+        observe_the_gap_message(rig, step, commands, (gap_message, gap_token), (gap_session, gap_told, taken_over_at_milliseconds, in_flight.conversation_id, cut_since), gap_name)
         observe_the_scheduled_run(rig, step, commands, (schedule_id, schedule_token), (in_flight, taken_over), ran_once_name)
     if not all(observation.passed for observation in step.observations if observation.name in names):
         print(f"the model stand-in's leftovers: {json.dumps(rig.model.leftovers())}", flush=True)
@@ -331,14 +333,16 @@ def observe_the_request(rig, step, commands, token, session, in_flight, names):
 
 def observe_the_gap_message(rig, step, commands, gap, sending, name):
     gap_message, gap_token = gap
-    session, told, taken_over_at_milliseconds, conversation_id = sending
+    session, told, taken_over_at_milliseconds, conversation_id, cut_since = sending
 
     def judge():
         if not conversation_id:
             return False, f"the request's conversation could not be read before the power went, so no message was sent into the gap\n{told}"
         kind, sent = classified_send(session)
         if kind == REFUSED:
-            return True, f"refused at send: {sent}\n{told}"
+            connected_at = rig.gateway_connections_since(cut_since)
+            is_owed, owed = take_over.refusal_is_owed(session.get("sentAtMilliseconds"), connected_at, take_over.gateway_hold_seconds())
+            return is_owed, f"refused at send: {sent}\n{owed}\n{told}"
         if kind == UNANSWERED:
             return False, f"{sent}\n{told}"
         if kind == UNSENT:
@@ -363,10 +367,12 @@ def observe_the_gap_message(rig, step, commands, gap, sending, name):
         name,
         "what the member's session was told when it sent a message asking for a token of its own just after the power went, into the request's "
         "conversation as the agent's ledger on the holder recorded it at launch, the time it sent "
-        "beside the time a follower was first read holding the company, and when it was acknowledged before that, the row the messenger store on the box "
+        "beside the time a follower was first read holding the company, and when it was refused, every time a box's relay journal says it reached the "
+        "gateway since the power went; when it was acknowledged before that, the row the messenger store on the box "
         "that took over holds for it, the status of its task in the agent's ledger there once it ends, within "
         f"{LONGEST_WAIT_FOR_THE_GAP_ANSWER_SECONDS}s, and every message after it from anyone but the member that carries its token",
-        "a message acknowledged to the member and then neither kept nor answered is one the company lost without telling anyone",
+        "a message acknowledged to the member and then neither kept nor answered is one the company lost without telling anyone, "
+        "and one refused while a box connected within the gateway's hold is one the gateway should have handed over",
         judge,
     )
 

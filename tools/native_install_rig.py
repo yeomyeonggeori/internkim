@@ -1902,6 +1902,18 @@ class CompanyPlane:
     def stored_backup_paths(self, prefix):
         return list(self.stored_backup_times(prefix))
 
+    def lease_heartbeat_written_at(self, company_id, epoch):
+        """When the store last accepted the holder's heartbeat under an epoch, as the store's ISO time, or "" when it keeps none."""
+        status, document = answered(
+            f"{self.settings['API_URL']}/storage/v1/object/list/{BACKUP_BUCKET}",
+            {**self.record_headers(), "Content-Type": "application/json"},
+            json.dumps({"prefix": f"{company_id}/lease/", "limit": BACKUP_LISTING_PAGE, "search": str(epoch)}).encode(),
+            "POST",
+        )
+        if status != 200:
+            raise RigFailure(f"the lease heartbeats of {company_id} could not be listed ({status}): {document[:300]!r}")
+        return next((stored.get("updated_at") or "" for stored in json.loads(document) if stored.get("name") == str(epoch)), "")
+
     def stored_backup_times(self, prefix):
         headers = {**self.record_headers(), "Content-Type": "application/json"}
         kept_at = {}

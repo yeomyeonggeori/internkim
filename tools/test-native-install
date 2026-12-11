@@ -39,6 +39,7 @@ import native_install_boxes as boxes  # noqa: E402
 import native_install_unset_clock as unset_clock  # noqa: E402
 import native_install_line_cut as line_cut  # noqa: E402
 import native_install_task_in_flight as task_in_flight  # noqa: E402
+import native_install_take_over as take_over  # noqa: E402
 import native_install_model_stand_in as model_stand_in  # noqa: E402
 import released_packages  # noqa: E402
 from native_install_rig import (  # noqa: E402
@@ -123,6 +124,16 @@ AGENT_UNIT_NAME = "blueclaw.service"
 PREPARE_UNIT_NAME = "internkim-prepare.service"
 AGENT_HEALTH_COMMAND = "printf 'agent=%%s\\n' \"$(curl -s -o /dev/null -w '%%{http_code}' --max-time 5 http://127.0.0.1:%d%s)\"" % AGENT_HEALTH
 TAKE_OVER_STATE_COMMAND = "systemctl show -p ActiveState -p Result %s"
+JOURNAL_COMMAND = "journalctl --no-pager -o short-precise %(since)s 2>&1"
+AGENT_RUN_COUNT_COMMAND = r"""
+agent_url="$(sed -n 's/^DATABASE_URL=//p' %(agent_path)s 2>/dev/null | head -1)"
+printf 'runs=%%s\n' "$(psql "$agent_url" -tAc "select count(*) from task_run where position('%(marker)s' in prompt) > 0" 2>&1 | tr -d ' \n')"
+"""
+MESSAGES_CARRYING_FILE_COMMAND = r"""
+messenger_url="$(sed -n 's/^DATABASE_URL=//p' %(path)s 2>/dev/null | head -1)"
+printf 'carrying=%%s\n' "$(psql "$messenger_url" -tAc "select count(*) from events where kind = 9 and position('x %(digest)s' in tags::text) > 0" 2>&1 | tr -d ' \n')"
+"""
+
 TAKE_OVER_EVIDENCE_COMMAND = r"""
 journalctl -u %(units)s --since @%(since)d --no-pager -o short-precise 2>&1 | tail -n 120
 echo '--- disk and memory'
@@ -713,6 +724,8 @@ class Rig:
         self.member_conversation = None
         self.message_tokens = {}
         self.chance = None
+        self.journals_kept = 0
+        self.journal_read_through = {}
 
     def step(self, number, name):
         step = Step(number, name)
@@ -1750,6 +1763,7 @@ class Rig:
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
         finally:
+            self.keep_the_journals("the end of the boxes scenario")
             self.acknowledgements.stop_the_messages()
             self.model.stop()
             if self.member_conversation:
@@ -1985,6 +1999,7 @@ class Rig:
         self.observe_the_writers_acknowledged(step, writer, holder, boxes.WRITERS_ACKNOWLEDGED)
         self.acknowledgements.pause_the_messages()
         at_rest = self.wait_for_the_agent_at_rest(holder, writer)
+        self.keep_the_journals(f"before the power goes on {holder.name}")
         schedule_id = self.schedule_just_after_the_state_is_read(holder)
         for machine in followers:
             machine.checked_shell(HOLD_THE_AGENT_COMMAND)
@@ -2209,6 +2224,8 @@ class Rig:
     def wait_for_a_take_over(self, step, keys, powered_off, name, occasion="the power went"):
         successor = self.wait_for_a_follower_to_hold(keys, powered_off, boxes.AUTOMATIC_TAKE_OVER_SECONDS)
         seconds = round(time.monotonic() - powered_off)
+        cut_at = time.time() - (time.monotonic() - powered_off)
+        self.print_the_take_over_timings([successor] if successor else list(keys.values()), occasion, cut_at, successor is not None)
         step.observe(
             name,
             f"GET /api/company/box every few seconds after {occasion}, with no administrator call, until a follower "
@@ -2230,6 +2247,59 @@ class Rig:
                     return machine
             time.sleep(5)
         return None
+
+    def print_the_take_over_timings(self, machines, occasion, cut_at, is_taken):
+        lapsed_at = self.lease_lapsed_at(is_taken)
+        for machine in machines:
+            try:
+                reading = machine.shell(take_over.phases_command(cut_at - 1)).stdout
+            except RigFailure as failure:
+                print(f"the rig could not read the take-over timings on {machine.name}: {failure}", flush=True)
+                continue
+            print(take_over.timings_told(machine.name, occasion, cut_at, lapsed_at, take_over.phases_read(reading)), flush=True)
+
+    def lease_lapsed_at(self, is_taken):
+        """When the record let a follower take the company: the dead holder's last heartbeat the store accepted, and the lapse after it."""
+        try:
+            status, document = self.plane.read_record(f"/rest/v1/company_lease?select=epoch&company_id=eq.{self.company_id}")
+            rows = json.loads(document) if status == 200 and document else []
+            if not rows:
+                return None
+            written = self.plane.lease_heartbeat_written_at(self.company_id, rows[0]["epoch"] - (1 if is_taken else 0))
+        except RigFailure as failure:
+            print(f"the rig could not read when the lease lapsed: {failure}", flush=True)
+            return None
+        if not written:
+            return None
+        return datetime.datetime.fromisoformat(written.replace("Z", "+00:00")).timestamp() + take_over.lease_lapse_seconds()
+
+    def gateway_connections_since(self, since):
+        """Every moment since then that a running box's relay logged reaching the gateway for the company."""
+        command = take_over.gateway_connected_command(self.company_id, since)
+        running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
+        return sorted(moment for machine in running for moment in take_over.moments(machine.shell(command).stdout))
+
+    def keep_the_journals(self, occasion):
+        """Each running box's journal since the rig last kept it, beside the rig's logs, before a power cut takes it."""
+        running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
+        if not running:
+            return
+        self.journals_kept += 1
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(running)) as pool:
+            list(pool.map(lambda machine: self.keep_the_journal_of(machine, occasion), running))
+
+    def keep_the_journal_of(self, machine, occasion):
+        path = self.working_directory / "journals" / f"{self.journals_kept:02d}-{take_over.file_name_of(occasion)}-{machine.name}.log"
+        try:
+            read_at = machine.shell("date +%s").stdout.strip()
+            since = self.journal_read_through.get(machine.name)
+            reading = machine.shell(JOURNAL_COMMAND % {"since": f"--since @{since}" if since else ""}, timeout_seconds=300)
+        except RigFailure as failure:
+            print(f"the rig could not keep the journal of {machine.name} {occasion}: {failure}", flush=True)
+            return
+        self.journal_read_through[machine.name] = read_at
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(reading.stdout)
 
     def relay_reached_the_gateway(self, machine, since):
         reading = machine.shell(RELAY_REACHED_THE_GATEWAY_COMMAND % {"since": since, "company": self.company_id})
@@ -2373,19 +2443,112 @@ class Rig:
         self.acknowledgements.pause_the_messages()
         self.point_the_boxes_at_the_model(holder)
         token = uuid.uuid4().hex
+        seam = take_over.Seam(message_token=uuid.uuid4().hex, file_token=uuid.uuid4().hex)
         self.model.play(model_stand_in.a_file_and_its_token(token))
+        for seam_token in (seam.message_token, seam.file_token):
+            self.model.play(task_in_flight.the_gap_message_played(seam_token))
+        self.keep_the_journals(f"before the reply lands on {holder.name}")
         with self.driving(holder, self.files_command):
             reply = self.observe_the_reply_lands(step, token)
-        keys, since, powered_off = self.cut_the_power([holder], followers)
+        keys, since, powered_off = self.cut_the_power([holder], followers, keeps_the_journals=False)
         if reply:
             print(f"the power went {time.time() - reply['landedAt'] / 1000:.2f}s after the reply landed at the member", flush=True)
-        successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.REPLY_TAKE_OVER)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            sending = pool.submit(self.send_at_the_seam, keys, since, seam)
+            successor = self.wait_for_a_take_over(step, keys, powered_off, boxes.REPLY_TAKE_OVER)
+            sent = sending.result()
         with self.driving(successor, self.files_command):
             self.wait_for_the_take_over_unit()
             self.observe_the_replied_file_kept(step, token, reply)
+            self.observe_the_seam_message(step, since[self.box_key_of(successor)], seam, sent)
+            self.observe_the_seam_file(step, seam, sent)
         if not all(observation.passed for observation in step.observations if observation.name in (boxes.REPLY_TAKE_OVER, boxes.REPLIED_FILE_KEPT)):
             self.print_the_take_over_evidence("the box that took over", {key: machine for key, machine in keys.items() if machine is successor}, since)
         return successor
+
+    def send_at_the_seam(self, keys, since, seam):
+        """The member's message and file, sent the moment a box taking the company over starts its messenger.
+
+        The relay dials the gateway once chatd takes messages, a few seconds after the messenger listens, so the
+        two sends reach the gateway while it holds calls for that box or in the first seconds after it connects.
+        """
+        deadline = time.monotonic() + boxes.AUTOMATIC_TAKE_OVER_SECONDS
+        while time.monotonic() < deadline:
+            for key, machine in keys.items():
+                if take_over.moments(machine.shell(take_over.messenger_listens_command(since[key])).stdout):
+                    return self.sent_at_the_seam(machine, seam)
+            time.sleep(take_over.SEAM_POLL_SECONDS)
+        return take_over.SeamSent("", {}, {}, f"no box's messenger listened within {boxes.AUTOMATIC_TAKE_OVER_SECONDS}s of the power going, so nothing was sent")
+
+    def sent_at_the_seam(self, machine, seam):
+        picture = self.working_directory / f"seam-{seam.file_token}.png"
+        picture.write_bytes(take_over.a_picture_of_its_own(seam.file_token))
+        attachment = {"path": str(picture), "filename": picture.name, "contentType": "image/png"}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            message = pool.submit(
+                self.plane.member_session,
+                self.company_id,
+                task_in_flight.request_for_the_gap_token(seam.message_token),
+                awaited_reply=seam.message_token,
+                reply_wait_seconds=boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS,
+            )
+            file = pool.submit(
+                self.plane.member_session,
+                self.company_id,
+                task_in_flight.request_for_the_gap_token(seam.file_token),
+                attachments=[attachment],
+                awaited_reply=seam.file_token,
+                reply_wait_seconds=boxes.LONGEST_WAIT_FOR_THE_REPLY_SECONDS,
+            )
+            return take_over.SeamSent(machine.name, message.result(), file.result(), f"sent the moment {machine.name}'s messenger listened")
+
+    def observe_the_seam_message(self, step, since, seam, sent):
+        def judge():
+            kind, told = task_in_flight.classified_send(sent.message) if sent.message else (task_in_flight.UNSENT, sent.told)
+            if kind != task_in_flight.ACKNOWLEDGED:
+                return False, f"{kind}: {told}"
+            connected = take_over.moments(self.machine.shell(take_over.gateway_connected_command(self.company_id, since)).stdout)
+            is_at_the_seam, timing = take_over.sent_at_the_seam(sent.message.get("sentAtMilliseconds"), connected[0] if connected else None, take_over.gateway_hold_seconds())
+            ended = self.machine.wait_until(
+                AGENT_TASK_STATUS_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": seam.message_token},
+                lambda said: task_in_flight.reported(said).get("status") in TERMINAL_TASK_STATUSES,
+                timeout_seconds=task_in_flight.LONGEST_WAIT_FOR_THE_GAP_ANSWER_SECONDS,
+            )
+            is_run_once, runs = take_over.runs_once(self.machine.shell(AGENT_RUN_COUNT_COMMAND % {"agent_path": COMPANY_CONDITION_PATH, "marker": seam.message_token}).stdout)
+            ledger = self.machine.shell(
+                AGENT_LEDGER_COMMAND
+                % {"agent_path": COMPANY_CONDITION_PATH, "messenger_path": MESSENGER_DATABASE_PATH, "marker": seam.message_token, "message": sent.message["sent"]["messageID"]}
+            ).stdout
+            is_answered_once, answers = task_in_flight.answered_once(ledger, seam.message_token)
+            return is_at_the_seam and is_run_once and is_answered_once, f"{told}\n{sent.told}; {timing}\n{runs}; {answers}\n{ended.stdout.strip()}"
+
+        self.judged_observation(
+            step,
+            boxes.SEAM_MESSAGE_ANSWERED_ONCE,
+            "a member's message sent the moment the box taking over started its messenger: when it left beside when that box's relay "
+            "journal says it reached the gateway, the runs whose prompt carries its token, and every answer after it that carries the token",
+            "a message the gateway held for the new box, or one that landed in its first seconds, is the one #3457 lost; a run "
+            "started twice answers twice",
+            judge,
+        )
+
+    def observe_the_seam_file(self, step, seam, sent):
+        def judge():
+            kind, told = task_in_flight.classified_send(sent.file) if sent.file else (task_in_flight.UNSENT, sent.told)
+            if kind != task_in_flight.ACKNOWLEDGED:
+                return False, f"{kind}: {told}"
+            carrying = self.machine.shell(MESSAGES_CARRYING_FILE_COMMAND % {"path": MESSENGER_DATABASE_PATH, "digest": take_over.picture_digest(seam.file_token)}).stdout
+            is_kept_once, kept = take_over.kept_once(carrying)
+            return is_kept_once, f"{told}\n{sent.told}; {kept}"
+
+        self.judged_observation(
+            step,
+            boxes.SEAM_FILE_KEPT_ONCE,
+            "a picture of its own a member sent beside that message: every message in the messenger store on the box that took over "
+            "whose imeta tag names the picture's SHA-256",
+            "an upload the gateway held and released can be taken twice, and a file the take-over dropped is one the member was told was sent",
+            judge,
+        )
 
     def the_power_goes_with_a_task_in_flight(self, step, holder):
         """A member's slow task and a scheduled run are running when the power goes, and the member writes into the gap.
@@ -2556,6 +2719,7 @@ class Rig:
         self.observe_the_writers_acknowledged(step, writer, holder, boxes.A_FOLLOWER_DIES_WRITERS_ACKNOWLEDGED)
         dying = self.chosen_at_random("the follower that loses its power while the holder holds the company", followers)
         left = next(machine for machine in followers if machine is not dying)
+        self.keep_the_journals(f"before the power goes on {dying.name}")
         dying.power_off()
         self.observe_boxes_ready(step, boxes.LEFT_FOLLOWER_READY, [left])
         self.observe_the_holder_outlives(step, writer, holder, time.time())
@@ -2597,9 +2761,11 @@ class Rig:
         print(f"{what}: {chosen.name}, of {', '.join(machine.name for machine in ordered)}, by seed {self.options.boxes_seed}", flush=True)
         return chosen
 
-    def cut_the_power(self, cut, left):
+    def cut_the_power(self, cut, left, keeps_the_journals=True):
         """The power goes on every box in cut at the same moment; what the boxes left need to be judged by."""
         keys = {self.box_key_of(machine): machine for machine in left}
+        if keeps_the_journals:
+            self.keep_the_journals(f"before the power goes on {', '.join(machine.name for machine in cut)}")
         since = {key: int(machine.shell("date +%s").stdout.strip() or 0) for key, machine in keys.items()}
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(cut)) as pool:
             list(pool.map(lambda machine: machine.power_off(), cut))
