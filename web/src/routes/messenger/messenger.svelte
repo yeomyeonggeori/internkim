@@ -103,7 +103,7 @@
 	let conversations = $state<ChannelSummary[]>([]);
 	let isLoadingConversations = $state(true);
 	let hasLoadedConversations = $state(false);
-	let conversationError = $state('');
+	let hasConversationFailure = $state(false);
 	let isCompanyComputerOffline = $state(false);
 	let reconnectGeneration = $state(0);
 	let conversationReadSequence = 0;
@@ -268,7 +268,7 @@
 	const threadSwipe = new ThreadSwipeBack();
 	let people = $state<Person[]>([]);
 	let isLoadingPeople = $state(false);
-	let peopleError = $state('');
+	let hasPeopleFailure = $state(false);
 	let peopleReadSequence = 0;
 	let syncedIdentityRevision = -1;
 	const channelOrder = new ChannelOrderState();
@@ -363,8 +363,7 @@
 
 	function recordConversationFailure(failure: unknown) {
 		isCompanyComputerOffline = failure instanceof HostUnreachableError;
-		if (isCompanyComputerOffline) conversationError = '';
-		else conversationError = failure instanceof Error ? failure.message : text.unavailableDescription;
+		hasConversationFailure = !isCompanyComputerOffline;
 	}
 
 	function recordConversationsAnswered() {
@@ -401,7 +400,7 @@
 		if (isDestroyed) return;
 		const sequence = ++conversationReadSequence;
 		isLoadingConversations = true;
-		conversationError = '';
+		hasConversationFailure = false;
 		void circleChannels.load().catch((failure: unknown) =>
 			console.warn('the channels circles keep were not read', failure)
 		);
@@ -481,7 +480,7 @@
 		isNewDirectMessageOpen = true;
 		const sequence = ++peopleReadSequence;
 		isLoadingPeople = true;
-		peopleError = '';
+		hasPeopleFailure = false;
 		try {
 			const scope = await messengerCacheScope();
 			const next = await fetchPeople();
@@ -491,7 +490,8 @@
 		} catch (failure) {
 			if (sequence === peopleReadSequence) {
 				people = [];
-				peopleError = failure instanceof Error ? failure.message : text.unavailableDescription;
+				hasPeopleFailure = true;
+				console.warn('the people to message were not read', failure);
 			}
 		} finally {
 			if (sequence === peopleReadSequence) isLoadingPeople = false;
@@ -739,10 +739,10 @@
 			peopleReadSequence += 1;
 			verifiedScope = null;
 			hasLoadedConversations = false;
-			conversationError = '';
+			hasConversationFailure = false;
 			isCompanyComputerOffline = false;
 			isLoadingPeople = false;
-			peopleError = '';
+			hasPeopleFailure = false;
 			conversations = [];
 			people = [];
 			activeID = undefined;
@@ -830,8 +830,6 @@
 		</Sheet.Header>
 		<MessengerChannelList
 			isLoading={isLoadingConversations && !hasLoadedConversations}
-			error={conversationError}
-			retry={() => refreshConversations('the channel list did not refresh')}
 			{activeID}
 			inbox={inboxEntry}
 			{directMessages}
@@ -865,8 +863,6 @@
 			<MessengerChannelList
 				class={isChannelSidebarCollapsed ? 'hidden' : 'border-r'}
 				isLoading={isLoadingConversations && !hasLoadedConversations}
-				error={conversationError}
-				retry={() => refreshConversations('the channel list did not refresh')}
 				{activeID}
 				inbox={inboxEntry}
 				{directMessages}
@@ -969,8 +965,8 @@
 					<ChannelLoadingSkeleton label={text.loadingConversations} />
 				{:else if !hasLoadedConversations && isCompanyComputerOffline}
 					<div class="flex-1"></div>
-				{:else if !hasLoadedConversations && conversationError}
-					<div class="grid flex-1 place-content-center gap-3 p-6"><p role="alert" class="text-sm text-destructive">{conversationError}</p><Button variant="outline" onclick={() => refreshConversations('the channel list did not refresh')}>{text.retry}</Button></div>
+				{:else if !hasLoadedConversations && hasConversationFailure}
+					<div class="grid flex-1 place-content-center gap-3 p-6"><p role="alert" class="text-sm text-destructive">{text.loadConversationsFailed}</p><Button variant="outline" onclick={() => refreshConversations('the channel list did not refresh')}>{text.retry}</Button></div>
 				{:else}
 				{#key `${cacheGeneration}:${reconnectGeneration}`}
 					<Channel
@@ -1044,8 +1040,8 @@
 		</Dialog.Header>
 		<div class="-mx-2 max-h-80 overflow-y-auto">
 				<Button variant="ghost" class="w-full justify-start" onclick={startAgentConversation}>{text.openLabel}</Button>
-				{#if peopleError}
-					<div class="space-y-2 px-2 py-3"><p role="alert" class="text-destructive text-sm">{peopleError}</p><Button variant="outline" size="sm" onclick={openNewDirectMessage}>{text.retry}</Button></div>
+				{#if hasPeopleFailure}
+					<div class="space-y-2 px-2 py-3"><p role="alert" class="text-destructive text-sm">{text.loadPeopleFailed}</p><Button variant="outline" size="sm" onclick={openNewDirectMessage}>{text.retry}</Button></div>
 				{/if}
 				{#if isLoadingPeople && !people.length}
 					<MessengerListSkeleton label={text.loadingPeople} />
@@ -1065,7 +1061,7 @@
 					<span class="truncate text-sm font-medium">{displayPersonName(person.name)}</span>
 				</button>
 			{/each}
-				{#if people.length === 0 && !peopleError}
+				{#if people.length === 0 && !hasPeopleFailure}
 					<Empty.Root><Empty.Header><Empty.Title>{text.noPeople}</Empty.Title></Empty.Header></Empty.Root>
 				{/if}
 				{/if}
