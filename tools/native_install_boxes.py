@@ -318,6 +318,10 @@ CONFORMANCE_PROBE_VERDICT_COMMAND = (
     f"journalctl -u {MESSENGER_UNIT} --since @%(since)s --no-pager -o short-precise 2>/dev/null"
     " | grep -E 'conformance probe (passed|failed)' | tail -n 5 || true"
 )
+MESSENGER_LISTENS_COMMAND = (
+    f"journalctl -u {MESSENGER_UNIT} --since @%(since)s --no-pager 2>/dev/null"
+    " | grep -c -F 'buzz-relay TCP listening' || true"
+)
 CONFORMANCE_PROBE_PASSED = "A3 conformance probe passed"
 LONGEST_CONFORMANCE_PROBE_SECONDS = 180
 RELAY_PROBE_WRITER = "relay-probe"

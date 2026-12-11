@@ -78,7 +78,6 @@ from native_install_rig import (  # noqa: E402
     READINESS_PROBES,
     REVISION_PROBE,
     RELAY_REACHED_THE_GATEWAY_COMMAND,
-    wait_until_the_relay_reaches_the_gateway,
     CONFIGURATION_DIRECTORY,
     PACKAGE_NAME,
     PRESEEDED_PACKAGES,
@@ -1871,13 +1870,27 @@ class Rig:
                 lambda verdict: verdict.strip() != "",
                 timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
             ).stdout.strip()
-            wait_until_the_relay_reaches_the_gateway(machine, self.company_id, since)
-            return boxes.CONFORMANCE_PROBE_PASSED in said and "failed" not in said, said or "the relay logged no verdict of the probe"
+            listening = machine.wait_until(
+                boxes.MESSENGER_LISTENS_COMMAND % {"since": since},
+                lambda count: count.strip() not in ("", "0"),
+                timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
+            ).stdout.strip()
+            port, path = MESSENGER_BRIDGE
+            chatd = machine.wait_until(
+                BRIDGE_COMMAND % {"port": port, "path": path},
+                lambda said: said.strip().endswith("=200"),
+                timeout_seconds=boxes.LONGEST_CONFORMANCE_PROBE_SECONDS,
+            ).stdout.strip()
+            is_listening = listening not in ("", "0")
+            is_passed = boxes.CONFORMANCE_PROBE_PASSED in said and "failed" not in said
+            told = f"{said or 'the relay logged no verdict of the probe'}\nthe messenger listened again since the restart: {is_listening}; chatd: {chatd}"
+            return is_passed and is_listening and chatd.endswith("=200"), told
 
         self.judged_observation(
             step,
             boxes.STORE_CONFORMS,
-            f"what {boxes.MESSENGER_UNIT} on box A logged once the rig restarted it with BUZZ_GIT_CONFORMANCE_PROBE=true for that one start",
+            f"what {boxes.MESSENGER_UNIT} on box A logged once the rig restarted it with BUZZ_GIT_CONFORMANCE_PROBE=true for that one start, "
+            "and then whether it listened again and chatd answers ready",
             "a host skips the probe to start the messenger 11 seconds sooner, so a store backend that breaks the relay's "
             "conditional writes is caught here, once a release, or nowhere",
             judge,

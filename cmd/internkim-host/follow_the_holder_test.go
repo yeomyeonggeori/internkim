@@ -115,22 +115,21 @@ func TestAFollowerReportsOnlyWhatAListingBeforeAWholeRoundSaw(t *testing.T) {
 	}
 }
 
-func TestEachRoundStartsOnThePeriodHoweverLongTheRoundBeforeTook(t *testing.T) {
-	const period, eachRoundTakes = 200 * time.Millisecond, 150 * time.Millisecond
+func TestATickThatFallsDueDuringARoundStartsTheNextRoundAsItEnds(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	started := []time.Time{}
-	startEvery(ctx, period, func() {
-		started = append(started, time.Now())
-		if len(started) == 5 {
+	ticks := make(chan time.Time, 1)
+	rounds := 0
+	startEvery(ctx, ticks, func() {
+		rounds++
+		if rounds == 3 {
 			stop()
+			return
 		}
-		time.Sleep(eachRoundTakes)
+		ticks <- time.Now()
 	})
 
-	for index := 1; index < len(started); index++ {
-		if gap := started[index].Sub(started[index-1]); gap >= period+eachRoundTakes/2 {
-			t.Fatalf("round %d started %s after the one before, want about %s: a report is a round behind, and the record counts a follower behind once it is 30 seconds old, so two periods and one round must fit in that", index+1, gap, period)
-		}
+	if rounds != 3 {
+		t.Fatalf("%d rounds ran, want 3: a tick that falls due while a round runs starts the next round the moment it ends, so a report is at most two periods and one round old against the record's 30 seconds", rounds)
 	}
 }
