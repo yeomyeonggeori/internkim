@@ -9,6 +9,7 @@
 	import { groupMailMessagesByDate } from './mail-message-utils';
 	import * as Empty from '$lib/components/ui/empty';
 	import MailMessageRow from './mail-message-row.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import MailOpenIcon from '@lucide/svelte/icons/mail-open';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
@@ -138,7 +139,8 @@
 		{/if}
 
 			{#if !messages.length && (isLoading || !hasLoadedAccount || (isLoadingMessages && account.isConfigured))}
-				<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col pt-2">
+				<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col">
+					<div class="flex h-7 items-center pr-4 pl-7"><Skeleton class="h-3 w-8" /></div>
 					{#each [0, 1, 2, 3, 4, 5, 6, 7] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
 				</div>
 			{:else if !messages.length && !errorMessage}

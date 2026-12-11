@@ -119,9 +119,15 @@
 		<Sidebar.Group>
 			<Sidebar.GroupContent>
 				<Sidebar.Menu aria-label={text.mailboxes}>
-					{#each roleMailboxes as mailbox (mailbox.name)}
-						{@render mailboxItem(mailbox)}
-					{/each}
+					{#if hasLoadedAccount}
+						{#each roleMailboxes as mailbox (mailbox.name)}
+							{@render mailboxItem(mailbox)}
+						{/each}
+					{:else}
+						{#each roleMailboxes as mailbox (mailbox.name)}
+							<Sidebar.MenuItem><Sidebar.MenuSkeleton showIcon /></Sidebar.MenuItem>
+						{/each}
+					{/if}
 				</Sidebar.Menu>
 			</Sidebar.GroupContent>
 		</Sidebar.Group>
