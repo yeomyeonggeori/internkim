@@ -25,10 +25,10 @@ select is(
   'the log is placed on the standbys holding the company key, never on the service box'
 );
 
-create temporary table digest_alone as select public.standbys_digest_of('7f000000-0000-0000-0000-0000000000d1') as digest;
+create temporary table digest_alone as select public.followers_digest_of('7f000000-0000-0000-0000-0000000000d1') as digest;
 update public.box set sealed_company_key = '{"version":1}'::jsonb where public_key = 'standby-c';
 select isnt(
-  public.standbys_digest_of('7f000000-0000-0000-0000-0000000000d1'),
+  public.followers_digest_of('7f000000-0000-0000-0000-0000000000d1'),
   (select digest from digest_alone),
   'a standby handed the company key changes the list the log is placed against'
 );
@@ -59,14 +59,14 @@ select is(
   'and no other box drops a piece on the strength of it'
 );
 
-select public.note_box_share('standby-b', public.standbys_digest_of('7f000000-0000-0000-0000-0000000000d1'), now() - interval '5 minutes', 1, 2, 2);
+select public.note_box_share('standby-b', public.followers_digest_of('7f000000-0000-0000-0000-0000000000d1'), now() - interval '5 minutes', 1, 2, 2);
 select is(
   (select is_ready from public.box_readiness_of('7f000000-0000-0000-0000-0000000000d1') where public_key = 'standby-b'),
   false,
   'a standby still holding a piece of another standby''s share is not ready'
 );
 
-select public.note_box_share('standby-b', public.standbys_digest_of('7f000000-0000-0000-0000-0000000000d1'), now() - interval '5 minutes', 1, 1, 2);
+select public.note_box_share('standby-b', public.followers_digest_of('7f000000-0000-0000-0000-0000000000d1'), now() - interval '5 minutes', 1, 1, 2);
 select is(
   (select is_ready from public.box_readiness_of('7f000000-0000-0000-0000-0000000000d1') where public_key = 'standby-b'),
   false,

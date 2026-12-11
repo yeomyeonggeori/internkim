@@ -18,26 +18,17 @@ insert into public.member (id, company_id, email, user_id, status, is_admin) val
   ('7e000000-0000-0000-0000-0000000000a2', '7e000000-0000-0000-0000-0000000000c2',
    'admin-b@example.test', '7e000000-0000-0000-0000-000000000012', 'active', true);
 
-select is(
-  public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-one', repeat('1', 43), 'kimmini', false),
-  'service',
-  'the first box of a company runs its services'
-);
-select is(
-  public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-two', repeat('2', 43), null, false),
-  'standby',
-  'a box added beside it stands by'
-);
+select public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-one', repeat('1', 43), 'kimmini', false);
+select is((select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'), 'box-one', 'the first box of a company holds it');
+select public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-two', repeat('2', 43), null, false);
+select is((select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'), 'box-one', 'a box added beside it follows');
 select is(
   (select sealing_key from public.box_keyring where company_id = '7e000000-0000-0000-0000-0000000000c1'),
   repeat('1', 43),
   'the first box''s own key is what the company seals to'
 );
-select is(
-  public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-two', repeat('2', 43), null, false),
-  'standby',
-  'claiming a box again keeps its role'
-);
+select public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-two', repeat('2', 43), null, false);
+select is((select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'), 'box-one', 'claiming a follower again leaves the company with its holder');
 insert into public.box (public_key, company_id, encryption_key)
   values ('box-rogue', '7e000000-0000-0000-0000-0000000000c1', repeat('9', 43));
 select is(
@@ -51,11 +42,8 @@ update public.box_keyring set sealed_model_key = '{"version": 1}'
   where company_id = '7e000000-0000-0000-0000-0000000000c1';
 update public.box set sealed_company_key = '{"version": 1}' where public_key = 'box-two';
 
-select is(
-  public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-three', repeat('3', 43), null, true),
-  'service',
-  'replacing lets every other box go and serves from the new one'
-);
+select public.keep_claimed_box('7e000000-0000-0000-0000-0000000000c1', 'box-three', repeat('3', 43), null, true);
+select is((select holder_key from public.company_lease where company_id = '7e000000-0000-0000-0000-0000000000c1'), 'box-three', 'replacing lets every other box go and hands the company to the new one');
 select is(
   (select count(*)::integer from public.box where company_id = '7e000000-0000-0000-0000-0000000000c1'),
   1,

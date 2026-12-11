@@ -19,15 +19,6 @@
       ]
     },
     {
-      "name": "aim_standby_boxes_at",
-      "arguments": "box_key text, target text",
-      "returns": "TABLE(public_key text, host_name text, package_version text)",
-      "security": "definer",
-      "callableBy": [
-        "service_role"
-      ]
-    },
-    {
       "name": "aim_the_other_boxes_at",
       "arguments": "box_key text, target text",
       "returns": "TABLE(public_key text, host_name text, package_version text)",
@@ -303,7 +294,7 @@
     {
       "name": "box_readiness_of",
       "arguments": "ready_company uuid",
-      "returns": "TABLE(public_key text, holds_the_company boolean, is_ready boolean, share double precision)",
+      "returns": "TABLE(public_key text, is_ready boolean, share double precision)",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -416,7 +407,7 @@
     {
       "name": "claim_empty_box",
       "arguments": "claiming_company uuid, box_key text, ticket_hash text, fresh_since timestamp with time zone, is_replacing boolean",
-      "returns": "TABLE(outcome text, given_role text)",
+      "returns": "TABLE(outcome text)",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -994,7 +985,7 @@
     {
       "name": "keep_claimed_box",
       "arguments": "claiming_company uuid, box_key text, box_encryption_key text, box_host_name text, is_replacing boolean",
-      "returns": "text",
+      "returns": "void",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -1357,15 +1348,6 @@
       ]
     },
     {
-      "name": "note_box_seen",
-      "arguments": "box_key text, seen_version text",
-      "returns": "text",
-      "security": "definer",
-      "callableBy": [
-        "service_role"
-      ]
-    },
-    {
       "name": "note_box_share",
       "arguments": "box_key text, reported_digest text, reported_kept_through timestamp with time zone, reported_share_pieces integer, reported_held_pieces integer, reported_log_pieces integer",
       "returns": "boolean",
@@ -1510,15 +1492,6 @@
       "security": "invoker",
       "callableBy": [
         "authenticated",
-        "service_role"
-      ]
-    },
-    {
-      "name": "standbys_digest_of",
-      "arguments": "standing_company uuid",
-      "returns": "text",
-      "security": "definer",
-      "callableBy": [
         "service_role"
       ]
     },

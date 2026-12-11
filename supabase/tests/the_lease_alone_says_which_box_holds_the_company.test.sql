@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(18);
 
 delete from public.company;
 
@@ -22,15 +22,13 @@ select is(
   'a second box claimed does not'
 );
 
-create temporary table replacing_claim as
-  select public.keep_claimed_box('7f000000-0000-0000-0000-0000000001a1', 'replacing', repeat('3', 43), null, true) as given;
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000001a1', 'replacing', repeat('3', 43), null, true);
 select results_eq(
-  $$select claimed.given, leased.holder_key, leased.epoch,
-      (select string_agg(public_key || '=' || role, ',' order by public_key) from public.box
-        where company_id = '7f000000-0000-0000-0000-0000000001a1')
-    from replacing_claim as claimed, public.company_lease as leased
+  $$select leased.holder_key, leased.epoch,
+      (select string_agg(public_key, ',' order by public_key) from public.box where company_id = '7f000000-0000-0000-0000-0000000001a1')
+    from public.company_lease as leased
     where leased.company_id = '7f000000-0000-0000-0000-0000000001a1'$$,
-  $$values ('service'::text, 'replacing'::text, 2::bigint, 'replacing=service'::text)$$,
+  $$values ('replacing'::text, 2::bigint, 'replacing'::text)$$,
   'a claim that replaces every box hands the company to the claimed box under a new epoch in the same transaction'
 );
 
@@ -105,14 +103,6 @@ select throws_ok(
   'a follower does not aim the other boxes at a release'
 );
 
-update public.box set role = 'service' where public_key = 'next';
-select results_eq(
-  $$select role, (select holder_key from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000001a1')
-    from public.box where public_key = 'next'$$,
-  $$values ('standby'::text, 'third'::text)$$,
-  'writing a role onto a follower changes nothing'
-);
-
 select public.keep_claimed_box('7f000000-0000-0000-0000-0000000001a2', 'third', repeat('5', 43), null, false);
 select results_eq(
   $$select company_id, holder_key from public.company_lease order by company_id$$,
@@ -137,23 +127,7 @@ select results_eq(
   'a removed holder that acknowledged its bound has stopped by its own clock, so a follower takes once the lapse has passed'
 );
 
-select is_empty(
-  $$select box.public_key from public.box
-    left join public.company_lease as leased on leased.company_id = box.company_id
-    where (box.role = 'service') is distinct from (box.public_key is not distinct from leased.holder_key)$$,
-  'every box is named service exactly where the lease names it the holder'
-);
-
-select is_empty(
-  $$select p.oid::regprocedure::text
-    from pg_proc as p
-    join pg_namespace as n on n.oid = p.pronamespace
-    where n.nspname in ('public', 'internal')
-      and p.prosrc ~ 'public\.box\M'
-      and p.prosrc ~ '\mrole\M'
-      and p.proname not in ('box_role_follows_the_lease', 'box_roles_follow_the_lease')$$,
-  'no function reads a box''s role but the triggers that write it'
-);
+select hasnt_column('public', 'box', 'role', 'a box carries no role: the lease alone says which box holds the company');
 
 select * from finish();
 rollback;

@@ -550,7 +550,7 @@ describe('connecting an empty box', () => {
 		expect(holds).toEqual([true, false, false]);
 	});
 
-	test('an earlier host is told the role the record still answers earlier callers', async () => {
+	test('an earlier host is told the role the record answers its relay', async () => {
 		const earlier = await aCompany('earlier-hosts');
 		const first = await aBox();
 		const second = await aBox();
@@ -559,7 +559,7 @@ describe('connecting an empty box', () => {
 		for (const box of [first, second]) {
 			const session = await boxSessionFor(credentials, box.publicKey, environment, appURL);
 			if (!session) throw new Error('a claimed box gets a session');
-			const { data, error } = await client.rpc('note_box_seen', { box_key: box.publicKey, seen_version: null });
+			const { data, error } = await asMember(credentials, session.session.accessToken).rpc('my_app_box_role');
 			if (error) throw new Error(error.message);
 			expect(sessionWithWhatEarlierHostsRead(session).role).toBe(data);
 		}
@@ -572,6 +572,7 @@ describe('connecting an empty box', () => {
 		await claimWithCode(leased.companyID, first.publicKey, await announcedCode(first));
 		const alone = await boxSessionFor(credentials, first.publicKey, environment, appURL);
 		expect(alone?.lease).toMatchObject({ epoch: 1, isBounded: false });
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, first.publicKey)).toEqual({ outcome: 'not_a_follower', epoch: null });
 
 		await claimWithCode(leased.companyID, second.publicKey, await announcedCode(second), 'add');
 		const holder = await boxOfPublicKey(client, first.publicKey);

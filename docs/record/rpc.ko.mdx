@@ -9,7 +9,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | --- | --- | --- | --- | --- |
 | `account_of_address` | `address text` | `uuid` | definer | service_role |
 | `advance_tasks_by_their_dates` | — | `void` | definer | service_role |
-| `aim_standby_boxes_at` | `box_key text, target text` | `TABLE(public_key text, host_name text, package_version text)` | definer | service_role |
 | `aim_the_other_boxes_at` | `box_key text, target text` | `TABLE(public_key text, host_name text, package_version text)` | definer | service_role |
 | `announce_event_reminders` | — | `void` | definer | service_role |
 | `apns_key_keep` | `new_key_id text, new_team_id text, new_bundle_id text, new_private_key text, new_environment text DEFAULT 'production'::text` | `void` | definer | service_role |
@@ -38,7 +37,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `attendance_work_policies` | — | `TABLE(member_id uuid, work_hours jsonb, minimum_daily_minutes integer, work_mode text, work_policy jsonb)` | definer | anon, authenticated, service_role |
 | `attendance_work_policy_save` | `target_policy jsonb` | `jsonb` | definer | authenticated |
 | `box_pairing_attempts_remain` | `claiming_company uuid` | `boolean` | definer | 없음 |
-| `box_readiness_of` | `ready_company uuid` | `TABLE(public_key text, holds_the_company boolean, is_ready boolean, share double precision)` | definer | service_role |
+| `box_readiness_of` | `ready_company uuid` | `TABLE(public_key text, is_ready boolean, share double precision)` | definer | service_role |
 | `calendar_subscription_company` | `target_token_hash text` | `uuid` | definer | service_role |
 | `calendar_subscription_save` | `target_token_hash text` | `void` | definer | authenticated |
 | `can_manage_task_relationship` | `target_task_id uuid` | `boolean` | definer | 없음 |
@@ -50,7 +49,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `circle_channel_delete` | `target_company uuid, target_circle text, confirmed_name text` | `void` | definer | authenticated, service_role |
 | `circle_set` | `target_company uuid, circle_id text, circle_name text, readable_categories text[]` | `void` | definer | authenticated, service_role |
 | `claim_box_with_connection_file` | `connection_key_hash text, connection_agent_name text, box_key text, box_encryption_key text` | `uuid` | definer | service_role |
-| `claim_empty_box` | `claiming_company uuid, box_key text, ticket_hash text, fresh_since timestamp with time zone, is_replacing boolean` | `TABLE(outcome text, given_role text)` | definer | service_role |
+| `claim_empty_box` | `claiming_company uuid, box_key text, ticket_hash text, fresh_since timestamp with time zone, is_replacing boolean` | `TABLE(outcome text)` | definer | service_role |
 | `company_billed_seats` | `target_company uuid` | `integer` | definer | service_role |
 | `company_credit_top_up_configured` | `target_company uuid, is_enabled boolean, threshold bigint, charged_amount bigint` | `void` | definer | service_role |
 | `company_credit_top_up_failed` | `target_top_up uuid, target_invoice text, reason text` | `void` | definer | service_role |
@@ -109,7 +108,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `is_money` | `money jsonb` | `boolean` | invoker | anon, authenticated, service_role |
 | `is_public_identity_credential` | `kind text` | `boolean` | definer | authenticated, service_role |
 | `is_work_hours` | `schedule jsonb` | `boolean` | invoker | anon, authenticated, service_role |
-| `keep_claimed_box` | `claiming_company uuid, box_key text, box_encryption_key text, box_host_name text, is_replacing boolean` | `text` | definer | service_role |
+| `keep_claimed_box` | `claiming_company uuid, box_key text, box_encryption_key text, box_host_name text, is_replacing boolean` | `void` | definer | service_role |
 | `keep_model_key_report` | `reporting_company uuid, reporting_box text, holds boolean` | `boolean` | definer | service_role |
 | `leave_accrue_due` | — | `jsonb` | definer | authenticated, service_role |
 | `leave_balances` | `target_year integer` | `jsonb` | definer | authenticated, service_role |
@@ -144,7 +143,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `my_notification_settings` | — | `jsonb` | definer | authenticated, service_role |
 | `my_team` | — | `uuid` | definer | anon, authenticated, service_role |
 | `note_box_checked_in` | `box_key text, seen_version text` | `boolean` | definer | service_role |
-| `note_box_seen` | `box_key text, seen_version text` | `text` | definer | service_role |
 | `note_box_share` | `box_key text, reported_digest text, reported_kept_through timestamp with time zone, reported_share_pieces integer, reported_held_pieces integer, reported_log_pieces integer` | `boolean` | definer | service_role |
 | `note_lease_seen_by_holder` | `box_key text, acknowledged bigint` | `TABLE(epoch bigint, transition bigint, is_bounded boolean, quiet_milliseconds bigint)` | definer | service_role |
 | `notification_settings_set` | `chosen jsonb` | `void` | definer | anon, authenticated, service_role |
@@ -160,7 +158,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `reserve_document_number` | `target_company uuid, requested_prefix text` | `text` | definer | authenticated, service_role |
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |
 | `size_bytes` | `document company_document` | `bigint` | invoker | authenticated, service_role |
-| `standbys_digest_of` | `standing_company uuid` | `text` | definer | service_role |
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
 | `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |

@@ -764,7 +764,7 @@ async function noteLeaseSeenByHolder(client: SupabaseClient, box: BoxRow, acknow
 	return { epoch: lease.epoch, transition: lease.transition, isBounded: lease.is_bounded, quietMilliseconds: lease.quiet_milliseconds };
 }
 
-export const leaseClaimOutcomes = ['taken', 'not_a_standby', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
+export const leaseClaimOutcomes = ['taken', 'not_a_follower', 'unbounded', 'holder_writes', 'not_ready', 'no_backup'] as const;
 
 export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null };
 

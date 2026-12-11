@@ -95,11 +95,8 @@ insert into public.company_key_seal (company_id, member_id, recipient, credentia
 values ('7f000000-0000-0000-0000-0000000000c1', '7f000000-0000-0000-0000-0000000000a1', repeat('r', 43), repeat('c', 22), '{"version": 1}', now());
 update public.box_keyring set sealed_model_key = '{"version": 1}' where company_id = '7f000000-0000-0000-0000-0000000000c1';
 
-select is(
-  public.keep_claimed_box('7f000000-0000-0000-0000-0000000000c1', 'box-three', repeat('3', 43), null, true),
-  'service',
-  'a fresh box replacing every box of a company whose key a passkey keeps serves it'
-);
+select public.keep_claimed_box('7f000000-0000-0000-0000-0000000000c1', 'box-three', repeat('3', 43), null, true);
+select is((select holder_key from public.company_lease where company_id = '7f000000-0000-0000-0000-0000000000c1'), 'box-three', 'a fresh box replacing every box of a company whose key a passkey keeps holds it');
 select is(
   (select sealing_key from public.box_keyring where company_id = '7f000000-0000-0000-0000-0000000000c1'),
   repeat('2', 43),
