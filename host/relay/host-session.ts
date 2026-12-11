@@ -30,27 +30,26 @@ export async function keepHostSession(source: HostSessionSource): Promise<HostSe
 	return { current: () => session, keepFresh };
 }
 
-export type RoleAnswer = { data: unknown; error: { message: string } | null; status: number };
+export type HoldingAnswer = { data: unknown; error: { message: string } | null; status: number };
 
-export class NoLongerServes extends Error {}
+export class NoLongerHolds extends Error {}
 
-export async function confirmStillServing(askRole: () => PromiseLike<RoleAnswer>): Promise<void> {
-	const answer = await askRole();
+export async function confirmStillHolding(askWhetherItHolds: () => PromiseLike<HoldingAnswer>): Promise<void> {
+	const answer = await askWhetherItHolds();
 	if (answer.status === 401 || answer.status === 403) {
-		throw new NoLongerServes(`the central plane refused this computer's session (${answer.status})`);
+		throw new NoLongerHolds(`the central plane refused this computer's session (${answer.status})`);
 	}
-	if (answer.error) throw new Error(`asking whether this computer still serves its company: ${answer.error.message}`);
-	if (answer.data !== 'service') {
-		throw new NoLongerServes(`the central plane answers that this computer is ${answer.data ?? 'no longer its company\'s'}`);
-	}
+	if (answer.error) throw new Error(`asking whether this computer still holds its company: ${answer.error.message}`);
+	if (answer.data === false) throw new NoLongerHolds('the central plane answers that another box holds the company');
+	if (answer.data !== true) throw new NoLongerHolds('the central plane answers that this computer is no longer its company\'s');
 }
 
-export async function letGoUnlessStillServing(askRole: () => PromiseLike<RoleAnswer>, letGo: (reason: string) => void): Promise<void> {
+export async function letGoUnlessStillHolding(askWhetherItHolds: () => PromiseLike<HoldingAnswer>, letGo: (reason: string) => void): Promise<void> {
 	try {
-		await confirmStillServing(askRole);
+		await confirmStillHolding(askWhetherItHolds);
 	} catch (refusal) {
-		if (!(refusal instanceof NoLongerServes)) {
-			console.error(`${refusal instanceof Error ? refusal.message : refusal}; still serving, and asking again in a minute`);
+		if (!(refusal instanceof NoLongerHolds)) {
+			console.error(`${refusal instanceof Error ? refusal.message : refusal}; still holding the company, and asking again in a minute`);
 			return;
 		}
 		letGo(refusal.message);

@@ -7,7 +7,6 @@ import {
 	adminPasswordOutcomeSchema,
 	boxConfigurationSchema,
 	boxKeySchema,
-	boxRoleSchema,
 	keptBackupManifestSchema,
 	keptBaseBackupSchema,
 	nearbyNetworkListSchema,
@@ -16,7 +15,6 @@ import {
 	type BoxConfiguration,
 	type BoxShareReport,
 	type BoxPlacement,
-	type BoxRole,
 	type CompanyBoxes,
 	type ConnectedBox,
 	type EmptyBox,
@@ -26,7 +24,7 @@ import {
 } from '$lib/company/box';
 import type { Environment } from './agent-request';
 import { type BoxAwaitingByBothKeys, boxesAwaitingByBothKeys } from './box-company-key-earlier-releases';
-import { standbyBoxesShortOf, targetAStandbyTakes } from './box-release-target';
+import { otherBoxesShortOf, targetAFollowerTakes } from './box-release-target';
 import {
 	controlPlane,
 	hashOf,
@@ -44,7 +42,7 @@ const emptyBoxesListed = 10;
 const pairingCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const pairingCodeLength = 8;
 const pairingCodeLifetimeMilliseconds = 15 * 60 * 1000;
-const boxColumns = 'public_key, company_id, encryption_key, role, host_name, site, settings, sealed_company_key, last_seen_at';
+const boxColumns = 'public_key, company_id, encryption_key, host_name, site, settings, sealed_company_key, last_seen_at';
 
 export class BoxRefused extends Error {
 	constructor(
@@ -227,7 +225,7 @@ export async function claimBox(
 	ticket: string,
 	intent: ClaimIntent,
 	now: Date = new Date()
-): Promise<BoxRole> {
+): Promise<void> {
 	const { data, error } = await client
 		.rpc('claim_empty_box', {
 			claiming_company: companyID,
@@ -236,10 +234,9 @@ export async function claimBox(
 			fresh_since: freshSince(now),
 			is_replacing: intent === 'replace'
 		})
-		.single<{ outcome: VerificationOutcome; given_role: string | null }>();
+		.single<{ outcome: VerificationOutcome }>();
 	if (error) throw new Error(`claiming box ${publicKey}: ${error.message}`);
 	refuseUnless(data.outcome, 'claimed');
-	return boxRoleSchema.parse(data.given_role);
 }
 
 function claimTicketHashOf(ticket: string): Promise<string> {
@@ -334,7 +331,6 @@ const boxRecordSchema = z.object({
 	public_key: boxKeySchema,
 	company_id: z.string(),
 	encryption_key: boxKeySchema,
-	role: boxRoleSchema,
 	host_name: z.string().nullable(),
 	site: z.string(),
 	settings: boxSettingsSchema,
@@ -348,7 +344,6 @@ export type BoxRow = {
 	companyID: string;
 	publicKey: string;
 	encryptionKey: string;
-	role: BoxRole;
 	hostName: string | null;
 	site: string;
 	settings: BoxSettings;
@@ -361,7 +356,6 @@ function boxRowOf(record: BoxRecord): BoxRow {
 		companyID: record.company_id,
 		publicKey: record.public_key,
 		encryptionKey: record.encryption_key,
-		role: record.role,
 		hostName: record.host_name,
 		site: record.site,
 		settings: record.settings,
@@ -525,14 +519,18 @@ async function companyKeepsABackup(client: SupabaseClient, companyID: string): P
 	return data === true;
 }
 
-const boxReadinessSchema = z.array(z.object({ public_key: z.string(), is_ready: z.boolean(), share: z.number().nullable() }));
+const boxReadinessSchema = z.array(
+	z.object({ public_key: z.string(), holds_the_company: z.boolean(), is_ready: z.boolean(), share: z.number().nullable() })
+);
 
-type BoxReadiness = { isReady: boolean; share: number | null };
+type BoxReadiness = { holdsTheCompany: boolean; isReady: boolean; share: number | null };
 
 async function boxReadinessOf(client: SupabaseClient, companyID: string): Promise<Map<string, BoxReadiness>> {
 	const { data, error } = await client.rpc('box_readiness_of', { ready_company: companyID });
 	if (error) throw new Error(`readiness of the boxes of ${companyID}: ${error.message}`);
-	return new Map(boxReadinessSchema.parse(data).map((row) => [row.public_key, { isReady: row.is_ready, share: row.share }]));
+	return new Map(
+		boxReadinessSchema.parse(data).map((row) => [row.public_key, { holdsTheCompany: row.holds_the_company, isReady: row.is_ready, share: row.share }])
+	);
 }
 
 function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxReadiness | undefined): ConnectedBox {
@@ -540,7 +538,7 @@ function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxRead
 		companyID: box.companyID,
 		publicKey: box.publicKey,
 		encryptionKey: box.encryptionKey,
-		role: box.role,
+		holdsTheCompany: readiness?.holdsTheCompany ?? false,
 		hostName: box.hostName,
 		site: box.site,
 		lastSeenAt: box.lastSeenAt,
@@ -556,14 +554,14 @@ const sharePlacementSchema = z.array(z.object({ public_key: z.string(), kept_thr
 export async function reportBoxShare(client: SupabaseClient, box: BoxRow, report: BoxShareReport | null): Promise<SharePlacement> {
 	if (report) await noteBoxShare(client, box, report);
 	const [digest, placed] = await Promise.all([
-		client.rpc('standbys_digest_of', { standing_company: box.companyID }),
+		client.rpc('followers_digest_of', { followed_company: box.companyID }),
 		client.rpc('share_placement_of', { placed_company: box.companyID })
 	]);
-	if (digest.error) throw new Error(`standbys of ${box.companyID}: ${digest.error.message}`);
+	if (digest.error) throw new Error(`followers of ${box.companyID}: ${digest.error.message}`);
 	if (placed.error) throw new Error(`where the log of ${box.companyID} is placed: ${placed.error.message}`);
 	return {
-		standbysDigest: z.string().parse(digest.data),
-		standbys: sharePlacementSchema.parse(placed.data).map((standby) => ({ publicKey: standby.public_key, keptThrough: standby.kept_through }))
+		followersDigest: z.string().parse(digest.data),
+		followers: sharePlacementSchema.parse(placed.data).map((follower) => ({ publicKey: follower.public_key, keptThrough: follower.kept_through }))
 	};
 }
 
@@ -679,7 +677,7 @@ async function awaitsAnAdministrator(client: SupabaseClient, companyID: string, 
 export type BoxSession = {
 	configuration: BoxConfiguration;
 	session: HostSession;
-	role: BoxRole;
+	holdsTheCompany: boolean;
 	sealingKey: string;
 	sealedCompanyKey: SealedSecret | null;
 	sealedModelKey: HeldModelKey | null;
@@ -706,13 +704,13 @@ export async function boxSessionFor(
 	const keyring = await keyringOf(client, box.companyID);
 	if (!keyring) throw new Error(`company ${box.companyID} has a box and no keyring`);
 
-	const role = await noteBoxSeen(client, box, packageVersion);
+	const holdsTheCompany = await noteBoxCheckedIn(client, box, packageVersion);
 	const holdsKey = holdsCompanyKey(box, keyring);
 	const awaitingBoxes = holdsKey ? await boxesAwaitingCompanyKey(client, box.companyID, keyring) : [];
 	return {
 		configuration: await boxConfigurationOf(client, box.companyID, environment, appURL),
 		session: await hostSessionOfCompany(credentials, box.companyID, { fleetID: publicKey }),
-		role,
+		holdsTheCompany,
 		sealingKey: keyring.sealingKey,
 		sealedCompanyKey: box.sealedCompanyKey,
 		sealedModelKey: holdsKey ? keyring.sealedModelKey : null,
@@ -720,9 +718,9 @@ export async function boxSessionFor(
 		boxesAwaitingCompanyKey: boxesAwaitingByBothKeys(awaitingBoxes),
 		awaitsAnAdministrator: !holdsKey && (await awaitsAnAdministrator(client, box.companyID, keyring)),
 		keepsBackups: await companyKeepsABackup(client, box.companyID),
-		lease: role === 'service' ? await noteLeaseSeenByHolder(client, box, acknowledgedLeaseTransition) : null,
-		targetVersion: role === 'standby' ? targetAStandbyTakes(await targetVersionOf(client, box.companyID), packageVersion) : null,
-		restartsToFollowTheModelPayer: role === 'service' && (await payerChangeWaitsOn(client, box))
+		lease: holdsTheCompany ? await noteLeaseSeenByHolder(client, box, acknowledgedLeaseTransition) : null,
+		targetVersion: holdsTheCompany ? null : targetAFollowerTakes(await targetVersionOf(client, box.companyID), packageVersion),
+		restartsToFollowTheModelPayer: holdsTheCompany && (await payerChangeWaitsOn(client, box))
 	};
 }
 
@@ -755,12 +753,12 @@ const boxShortOfReleaseSchema = z.object({
 	package_version: z.string().nullable()
 });
 
-export async function aimStandbyBoxesAt(client: SupabaseClient, servingKey: string, targetVersion: string): Promise<BoxShortOfRelease[]> {
-	const { data, error } = await client.rpc('aim_standby_boxes_at', { box_key: servingKey, target: targetVersion });
-	if (error?.code === insufficientPrivilege) throw new BoxRefused('only the box that serves the company aims its standby boxes at a release', 409);
+export async function aimTheOtherBoxesAt(client: SupabaseClient, holderKey: string, targetVersion: string): Promise<BoxShortOfRelease[]> {
+	const { data, error } = await client.rpc('aim_the_other_boxes_at', { box_key: holderKey, target: targetVersion });
+	if (error?.code === insufficientPrivilege) throw new BoxRefused('only the box that holds the company aims its other boxes at a release', 409);
 	if (error?.code === checkViolation) throw new BoxRefused(`the record refused this release: ${error.message}`, 400);
-	if (error) throw new Error(`aiming the standby boxes of ${servingKey} at ${targetVersion}: ${error.message}`);
-	return standbyBoxesShortOf(
+	if (error) throw new Error(`aiming the boxes beside ${holderKey} at ${targetVersion}: ${error.message}`);
+	return otherBoxesShortOf(
 		targetVersion,
 		z.array(boxShortOfReleaseSchema).parse(data).map((short) => ({
 			publicKey: short.public_key,
@@ -770,10 +768,10 @@ export async function aimStandbyBoxesAt(client: SupabaseClient, servingKey: stri
 	);
 }
 
-async function noteBoxSeen(client: SupabaseClient, box: BoxRow, packageVersion: string | null): Promise<BoxRole> {
-	const { data, error } = await client.rpc('note_box_seen', { box_key: box.publicKey, seen_version: packageVersion });
+async function noteBoxCheckedIn(client: SupabaseClient, box: BoxRow, packageVersion: string | null): Promise<boolean> {
+	const { data, error } = await client.rpc('note_box_checked_in', { box_key: box.publicKey, seen_version: packageVersion });
 	if (error) throw new Error(`box ${box.publicKey}: ${error.message}`);
-	return boxRoleSchema.parse(data);
+	return z.boolean().parse(data);
 }
 
 export type CompanyLease = { epoch: number; transition: number; isBounded: boolean; quietMilliseconds: number };

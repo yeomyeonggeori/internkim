@@ -17,17 +17,17 @@ type ReleaseOrder struct {
 	Sleep          func(time.Duration)
 }
 
-func (order ReleaseOrder) StandbyBoxesTakeItFirst(ctx context.Context, targetVersion string) error {
+func (order ReleaseOrder) TheOtherBoxesTakeItFirst(ctx context.Context, targetVersion string) error {
 	session, isKnown, errorValue := order.Client.Session(ctx, order.Identity, order.PackageVersion, nil)
 	if errorValue != nil {
-		return fmt.Errorf("asking whether this box serves its company before it takes %s: %w", targetVersion, errorValue)
+		return fmt.Errorf("asking whether this box holds its company before it takes %s: %w", targetVersion, errorValue)
 	}
-	if isKnown && session.Role == RoleStandby {
+	if isKnown && !session.HoldsTheCompany {
 		return nil
 	}
 	deadline := order.Client.now().Add(order.Wait)
 	for {
-		shortOfIt, errorValue := order.Client.AimStandbyBoxesAt(ctx, order.Identity, targetVersion)
+		shortOfIt, errorValue := order.Client.AimTheOtherBoxesAt(ctx, order.Identity, targetVersion)
 		if errorValue != nil {
 			return errorValue
 		}
@@ -35,9 +35,9 @@ func (order ReleaseOrder) StandbyBoxesTakeItFirst(ctx context.Context, targetVer
 			return nil
 		}
 		if order.Client.now().After(deadline) {
-			return fmt.Errorf("the standby boxes %s did not take %s within %s, so this box stays where it is", namesOf(shortOfIt), targetVersion, order.Wait)
+			return fmt.Errorf("the boxes %s did not take %s within %s, so this box stays where it is", namesOf(shortOfIt), targetVersion, order.Wait)
 		}
-		log.Printf("waiting for the standby boxes %s to take %s before this box does", namesOf(shortOfIt), targetVersion)
+		log.Printf("waiting for the boxes %s to take %s before this box does", namesOf(shortOfIt), targetVersion)
 		order.Sleep(order.Interval)
 	}
 }

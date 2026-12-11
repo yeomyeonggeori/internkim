@@ -42,7 +42,7 @@ from released_packages import RELEASE_REPOSITORY  # noqa: E402
 INTERNKIM = str(REPOSITORY_ROOT / "internkim")
 WEB_ORIGIN = "https://intern.kim"
 WEB_BUILD_ADDRESS = f"{WEB_ORIGIN}/_app/version.json"
-WHAT_THE_HOST_ASKS_THE_WEB = ["web/src/routes/api/agent", "supabase/migrations"]
+WHAT_THE_HOST_ASKS_THE_WEB = ["web/src/routes/api/agent", "web/src/routes/api/box", "web/src/lib/server/box*.ts", "supabase/migrations"]
 INSTALL_LINE = f"curl -fsSL {WEB_ORIGIN}/install.sh | sh -s -- host"
 PACKAGE_NAME = "internkim"
 PACKAGE_ARCHITECTURE = os.environ.get("INTERNKIM_RIG_ARCHITECTURE", "arm64")

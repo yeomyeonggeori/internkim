@@ -316,7 +316,7 @@ func TestAHolderCountsTheRecordsQuietFromWhenItSentTheSessionRequest(t *testing.
 		mutex.Lock()
 		clock = clock.Add(3 * time.Second)
 		mutex.Unlock()
-		writer.Write([]byte(`{"role":"service","lease":{"epoch":3,"transition":7,"isBounded":true,"quietMilliseconds":1000}}`))
+		writer.Write([]byte(`{"holdsTheCompany":true,"lease":{"epoch":3,"transition":7,"isBounded":true,"quietMilliseconds":1000}}`))
 	}))
 	defer server.Close()
 
@@ -407,7 +407,7 @@ func TestAStandbyAsksForTheCompanyOftenOnlyWhileAHolderCouldStop(t *testing.T) {
 }
 
 func TestAStandbyThatTakesTheCompanyWakesTheDaemon(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", role: RoleStandby, leaseOutcome: LeaseTaken}
+	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", isFollower: true, leaseOutcome: LeaseTaken}
 	daemon, places := daemonFor(t, plane, &installs{})
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
 	daemon.HolderWatch = &HolderWatch{}

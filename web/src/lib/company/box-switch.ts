@@ -6,9 +6,9 @@ export function boxesTheCompanySwitchesTo(boxes: Pick<CompanyBoxes, 'boxes'>): s
 }
 
 function isLapsedService(box: ConnectedBox): boolean {
-	return box.role === 'service' && box.holdsCompanyKey && !box.isReady;
+	return box.holdsTheCompany && box.holdsCompanyKey && !box.isReady;
 }
 
 function isReadyStandby(box: ConnectedBox): boolean {
-	return box.role === 'standby' && box.holdsCompanyKey && box.isReady;
+	return !box.holdsTheCompany && box.holdsCompanyKey && box.isReady;
 }

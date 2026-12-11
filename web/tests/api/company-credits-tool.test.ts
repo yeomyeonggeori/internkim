@@ -134,7 +134,7 @@ describe('who pays for the models', () => {
 
 	beforeEach(async () => {
 		await client.from('box').delete().eq('company_id', companyID);
-		const { error } = await client.from('box').insert({ public_key: boxKey, company_id: companyID, encryption_key: 'k'.repeat(43), role: 'service' });
+		const { error } = await client.rpc('keep_claimed_box', { claiming_company: companyID, box_key: boxKey, box_encryption_key: 'k'.repeat(43), box_host_name: null, is_replacing: false });
 		if (error) throw new Error(error.message);
 		await subscriptionIs(null);
 	}, networkHookTimeout);

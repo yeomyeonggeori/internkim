@@ -28,7 +28,7 @@ import { PersonPictures, type PictureRequest } from './person-picture';
 import { notificationPicturePathOf, type NotificationPictureSources } from './notification-picture';
 import { defaultAnswerByteCeiling, largestRawBytesThatFit } from './answer-size';
 import { positiveNumberSetting } from './settings';
-import { keepHostSession, letGoUnlessStillServing, type HostSession } from './host-session';
+import { keepHostSession, letGoUnlessStillHolding, type HostSession } from './host-session';
 import {
 	answerBodyOf,
 	askAdmind,
@@ -356,7 +356,7 @@ const dispatch = {
 	})
 };
 
-await letGoUnlessThisComputerStillServes();
+await letGoUnlessThisComputerStillHolds();
 gateway = openGatewayConnection();
 
 let credentialKindAsked: Promise<string> | undefined;
@@ -783,11 +783,11 @@ async function keepSessionFresh(): Promise<void> {
 
 async function keepServingWithAFreshSession(): Promise<void> {
 	await keepSessionFresh().catch((refusal) => console.error('session renewal failed:', refusal instanceof Error ? refusal.message : refusal));
-	await letGoUnlessThisComputerStillServes();
+	await letGoUnlessThisComputerStillHolds();
 }
 
-async function letGoUnlessThisComputerStillServes(): Promise<void> {
-	await letGoUnlessStillServing(() => client.rpc('my_app_box_role'), letGoOfTheGateway);
+async function letGoUnlessThisComputerStillHolds(): Promise<void> {
+	await letGoUnlessStillHolding(() => client.rpc('my_box_holds_the_company'), letGoOfTheGateway);
 }
 
 function letGoOfTheGateway(reason: string): void {

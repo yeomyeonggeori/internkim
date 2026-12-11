@@ -28,6 +28,15 @@
       ]
     },
     {
+      "name": "aim_the_other_boxes_at",
+      "arguments": "box_key text, target text",
+      "returns": "TABLE(public_key text, host_name text, package_version text)",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "announce_event_reminders",
       "arguments": "",
       "returns": "void",
@@ -294,7 +303,7 @@
     {
       "name": "box_readiness_of",
       "arguments": "ready_company uuid",
-      "returns": "TABLE(public_key text, is_ready boolean, share double precision)",
+      "returns": "TABLE(public_key text, holds_the_company boolean, is_ready boolean, share double precision)",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -883,6 +892,15 @@
       ]
     },
     {
+      "name": "followers_digest_of",
+      "arguments": "followed_company uuid",
+      "returns": "text",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "forget_a_request_of_oneself",
       "arguments": "target_task_id uuid",
       "returns": "void",
@@ -1039,15 +1057,6 @@
       "security": "definer",
       "callableBy": [
         "authenticated",
-        "service_role"
-      ]
-    },
-    {
-      "name": "make_box_serve",
-      "arguments": "serving_company uuid, box_key text",
-      "returns": "text",
-      "security": "definer",
-      "callableBy": [
         "service_role"
       ]
     },
@@ -1244,6 +1253,16 @@
       ]
     },
     {
+      "name": "my_box_holds_the_company",
+      "arguments": "",
+      "returns": "boolean",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "my_company_headcount",
       "arguments": "",
       "returns": "integer",
@@ -1319,9 +1338,9 @@
       ]
     },
     {
-      "name": "note_box_move",
-      "arguments": "box_key text, stopped_timeline integer, stopped_position pg_lsn, stopped_entry bigint",
-      "returns": "text",
+      "name": "note_box_checked_in",
+      "arguments": "box_key text, seen_version text",
+      "returns": "boolean",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -1466,15 +1485,6 @@
       ]
     },
     {
-      "name": "seconds_until_the_service_box_lapses",
-      "arguments": "lapsing_company uuid",
-      "returns": "integer",
-      "security": "definer",
-      "callableBy": [
-        "service_role"
-      ]
-    },
-    {
       "name": "share_placement_of",
       "arguments": "placed_company uuid",
       "returns": "TABLE(public_key text, kept_through timestamp with time zone)",
@@ -1509,15 +1519,6 @@
       "security": "definer",
       "callableBy": [
         "authenticated",
-        "service_role"
-      ]
-    },
-    {
-      "name": "take_over_of",
-      "arguments": "taken_company uuid",
-      "returns": "TABLE(is_automatic boolean, lapse_seconds integer)",
-      "security": "definer",
-      "callableBy": [
         "service_role"
       ]
     },

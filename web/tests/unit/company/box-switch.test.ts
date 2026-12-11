@@ -11,7 +11,7 @@ const service: ConnectedBox = {
 	companyID: 'company-a',
 	publicKey: serviceKey,
 	encryptionKey: serviceKey,
-	role: 'service',
+	holdsTheCompany: true,
 	hostName: 'sample-service',
 	site: '',
 	lastSeenAt: null,
@@ -20,7 +20,7 @@ const service: ConnectedBox = {
 	isReady: true,
 	share: null
 };
-const readyStandby: ConnectedBox = { ...service, publicKey: readyStandbyKey, role: 'standby', hostName: 'sample-standby' };
+const readyStandby: ConnectedBox = { ...service, publicKey: readyStandbyKey, holdsTheCompany: false, hostName: 'sample-standby' };
 const unreadyStandby: ConnectedBox = { ...readyStandby, publicKey: unreadyStandbyKey, isReady: false };
 const keylessStandby: ConnectedBox = { ...readyStandby, publicKey: keylessStandbyKey, holdsCompanyKey: false };
 const lapsedService: ConnectedBox = { ...service, isReady: false };

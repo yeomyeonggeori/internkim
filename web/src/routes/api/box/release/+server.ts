@@ -1,7 +1,8 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { bearerTokenOf, environmentOfPlatform } from '$lib/server/agent-request';
-import { aimStandbyBoxesAt, boxKeyOfAssertion, BoxRefused } from '$lib/server/box';
+import { aimTheOtherBoxesAt, boxKeyOfAssertion, BoxRefused } from '$lib/server/box';
+import { shortOfReleaseWithWhatEarlierHostsRead } from '$lib/server/box-wire-for-earlier-hosts';
 import { controlPlane, planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 
@@ -15,11 +16,11 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	if (!publicKey) error(401, 'a release is aimed at with an assertion signed by the box key');
 
 	const aimed = aimedReleaseSchema.safeParse(await request.json().catch(() => null));
-	if (!aimed.success) error(400, 'name the release the service box is about to install as targetVersion');
+	if (!aimed.success) error(400, 'name the release the box that holds the company is about to install as targetVersion');
 
 	try {
-		const shortOfIt = await aimStandbyBoxesAt(controlPlane(plane), publicKey, aimed.data.targetVersion);
-		return json({ standbyBoxesShortOfIt: shortOfIt }, { headers: { 'Cache-Control': 'no-store' } });
+		const shortOfIt = await aimTheOtherBoxesAt(controlPlane(plane), publicKey, aimed.data.targetVersion);
+		return json(shortOfReleaseWithWhatEarlierHostsRead(shortOfIt), { headers: { 'Cache-Control': 'no-store' } });
 	} catch (refusal) {
 		if (refusal instanceof BoxRefused) error(refusal.status, refusal.message);
 		throw refusal;

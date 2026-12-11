@@ -14,9 +14,9 @@ export async function holdTheWholeLogOn(client: SupabaseClient, companyID: strin
 	await client.storage.from('box_backup').upload(piece, new Blob(['sealed']), { contentType: 'application/octet-stream' });
 	const listed = await client.storage.from('box_backup').list(walFolder);
 	const keptAt = listed.data?.[0]?.created_at ?? null;
-	const standby = await boxOfPublicKey(client, publicKey);
-	if (!standby || !keptAt) throw new Error('the standby and the piece it holds are in the record');
-	const placement = await reportBoxShare(client, standby, null);
-	await reportBoxShare(client, standby, { rankedAgainst: placement.standbysDigest, keptThrough: keptAt, sharePieces: 1, heldPieces: 1, logPieces: 1 });
+	const follower = await boxOfPublicKey(client, publicKey);
+	if (!follower || !keptAt) throw new Error('the follower and the piece it holds are in the record');
+	const placement = await reportBoxShare(client, follower, null);
+	await reportBoxShare(client, follower, { rankedAgainst: placement.followersDigest, keptThrough: keptAt, sharePieces: 1, heldPieces: 1, logPieces: 1 });
 	return [piece, baseBackup];
 }

@@ -13,7 +13,7 @@ test.beforeAll(async () => {
 	await unsubscribeTheCompany();
 	const { error } = await centralPlaneAdminClient()
 		.from('box')
-		.insert({ public_key: boxPublicKey, company_id: exampleCompanyID, encryption_key: 'A'.repeat(43), role: 'service' });
+		.insert({ public_key: boxPublicKey, company_id: exampleCompanyID, encryption_key: 'A'.repeat(43) });
 	if (error) throw new Error(error.message);
 });
 

@@ -27,17 +27,10 @@ type HostSession struct {
 	ExpiresAt   int64  `json:"expiresAt"`
 }
 
-type Role string
-
-const (
-	RoleService Role = "service"
-	RoleStandby Role = "standby"
-)
-
 type Session struct {
 	Configuration         Configuration   `json:"configuration"`
 	Session               HostSession     `json:"session"`
-	Role                  Role            `json:"role"`
+	HoldsTheCompany       bool            `json:"holdsTheCompany"`
 	SealingKey            string          `json:"sealingKey"`
 	SealedCompanyKey      *SealedSecret   `json:"sealedCompanyKey"`
 	SealedModelKey        *SealedModelKey `json:"sealedModelKey"`
@@ -155,12 +148,25 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 	if response.StatusCode != http.StatusOK {
 		return Session{}, false, refusalOf(response, "asking for this box's session")
 	}
-	var session Session
-	if errorValue := json.NewDecoder(response.Body).Decode(&session); errorValue != nil {
+	session, errorValue := sessionAnswered(response.Body)
+	if errorValue != nil {
 		return Session{}, false, fmt.Errorf("asking for this box's session: %w", errorValue)
 	}
 	session.askedAt = askedAt
 	return session, true, nil
+}
+
+func sessionAnswered(body io.Reader) (Session, error) {
+	answer, errorValue := io.ReadAll(body)
+	if errorValue != nil {
+		return Session{}, errorValue
+	}
+	var session Session
+	if errorValue := json.Unmarshal(answer, &session); errorValue != nil {
+		return Session{}, errorValue
+	}
+	session.HoldsTheCompany, errorValue = whetherTheSessionHoldsTheCompany(answer)
+	return session, errorValue
 }
 
 func (client Client) TakeTheCompany(ctx context.Context, identity Identity) (LeaseClaim, error) {
@@ -179,7 +185,7 @@ func (client Client) TakeTheCompany(ctx context.Context, identity Identity) (Lea
 	return claim, nil
 }
 
-func (client Client) AimStandbyBoxesAt(ctx context.Context, identity Identity, targetVersion string) ([]BoxShortOfRelease, error) {
+func (client Client) AimTheOtherBoxesAt(ctx context.Context, identity Identity, targetVersion string) ([]BoxShortOfRelease, error) {
 	body, errorValue := json.Marshal(map[string]string{"targetVersion": targetVersion})
 	if errorValue != nil {
 		return nil, errorValue
@@ -190,15 +196,15 @@ func (client Client) AimStandbyBoxesAt(ctx context.Context, identity Identity, t
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, refusalOf(response, "aiming the standby boxes at "+targetVersion)
+		return nil, refusalOf(response, "aiming the other boxes at "+targetVersion)
 	}
 	var answer struct {
-		StandbyBoxesShortOfIt []BoxShortOfRelease `json:"standbyBoxesShortOfIt"`
+		OtherBoxesShortOfIt []BoxShortOfRelease `json:"otherBoxesShortOfIt"`
 	}
 	if errorValue := json.NewDecoder(response.Body).Decode(&answer); errorValue != nil {
-		return nil, fmt.Errorf("aiming the standby boxes at %s: %w", targetVersion, errorValue)
+		return nil, fmt.Errorf("aiming the other boxes at %s: %w", targetVersion, errorValue)
 	}
-	return answer.StandbyBoxesShortOfIt, nil
+	return answer.OtherBoxesShortOfIt, nil
 }
 
 func (client Client) HandOnCompanyKey(ctx context.Context, identity Identity, sealed []SealedSecret) error {

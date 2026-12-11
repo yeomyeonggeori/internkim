@@ -12,7 +12,7 @@ import (
 )
 
 func TestAStandbyBoxHoldsTheCompanyKeyInstallsNothingAndKeepsItsShareOfTheLog(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", role: RoleStandby}
+	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", isFollower: true}
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
@@ -240,13 +240,13 @@ func TestAServiceBoxMadeAStandbyStopsItsServicesAndTakesOverAgainWhenItServesOnc
 	tookOver := 0
 	daemon.TakeOver = func(context.Context, Session, Keyring) error { tookOver++; return ErrTakeOverUnderway }
 
-	plane.role = RoleStandby
+	plane.isFollower = true
 	runSteps(t, daemon, 2)
 	if stoodDown != 1 || installedCompanyIn(places.StateDirectoryPath) != "" {
 		t.Fatalf("stood down %d times; installed %q", stoodDown, installedCompanyIn(places.StateDirectoryPath))
 	}
 
-	plane.role = RoleService
+	plane.isFollower = false
 	runSteps(t, daemon, 1)
 	if tookOver != 1 || len(recorded.requests) != 1 {
 		t.Fatalf("serving again took over %d times and installed %d times", tookOver, len(recorded.requests))
@@ -277,7 +277,7 @@ func TestABoxMadeAStandbyWhileItTakesOverStopsTheTakeOver(t *testing.T) {
 	standDowns := 0
 	daemon.StandDown = func() error { standDowns++; takeOver.isUnderway = false; return nil }
 
-	plane.role = RoleStandby
+	plane.isFollower = true
 	runSteps(t, daemon, 1)
 
 	if standDowns != 1 {
@@ -341,7 +341,7 @@ func TestOnlyTheServiceBoxKeepsTheCompanyQueueAddress(t *testing.T) {
 		t.Fatalf("wrote %+v (%v)", address, isRead)
 	}
 
-	plane.role = RoleStandby
+	plane.isFollower = true
 	runSteps(t, daemon, 1)
 	if _, isRead := workqueue.Read(daemon.Places.WorkQueuePath); isRead {
 		t.Fatal("a box that stood by kept the queue address, so it would still put work in the queue")
@@ -349,7 +349,7 @@ func TestOnlyTheServiceBoxKeepsTheCompanyQueueAddress(t *testing.T) {
 }
 
 func TestAStandbyBoxTakesWorkAndTakesTheReleaseItIsAimedAt(t *testing.T) {
-	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", role: RoleStandby, targetVersion: "v0.0.2"}
+	plane := &fakePlane{isClaimed: true, accessToken: "standby.session.token", isFollower: true, targetVersion: "v0.0.2"}
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")

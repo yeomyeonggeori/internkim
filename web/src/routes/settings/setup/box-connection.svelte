@@ -72,7 +72,7 @@
 
 	function roleOf(box: ConnectedBox): string {
 		if (!box.holdsCompanyKey) return boxes.boxes.some((other) => other.holdsCompanyKey) ? text.boxAwaitingCompanyKey : text.boxAwaitingUnseal;
-		return box.role === 'service' ? text.boxRoleService : text.boxRoleStandby;
+		return box.holdsTheCompany ? text.boxRoleService : text.boxRoleStandby;
 	}
 
 	function readinessOf(box: ConnectedBox): string {

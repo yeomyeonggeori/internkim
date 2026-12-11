@@ -60,8 +60,8 @@ insert into storage.objects (bucket_id, name, created_at) values
   ('asset', '44000000-0000-0000-0000-0000000000a0/shared/person-picture/face', now() - interval '30 days'),
   ('asset', '44000000-0000-0000-0000-0000000000b0/shared/transfer/other-company', now() - interval '30 days');
 
-insert into public.box (public_key, company_id, encryption_key, role) values
-  ('transfer-host', '44000000-0000-0000-0000-0000000000a0', repeat('t', 43), 'service');
+insert into public.box (public_key, company_id, encryption_key) values
+  ('transfer-host', '44000000-0000-0000-0000-0000000000a0', repeat('t', 43));
 
 create temporary table expired_as (caller text, name text);
 grant insert on expired_as to authenticated;

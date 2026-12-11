@@ -43,13 +43,13 @@ class StoodDownTests(unittest.TestCase):
 
 
 class ReadUntilTests(unittest.TestCase):
-    def test_each_reading_asks_the_record_before_the_box_and_ignores_the_cut_boxs_own_role(self):
+    def test_each_reading_asks_the_record_before_the_box_and_counts_only_another_holder(self):
         giving_up = threading.Event()
         asked = []
 
-        def read_roles():
+        def read_the_holder():
             asked.append("record")
-            return {"cut": "service", "left": "standby"} if len(asked) < 3 else {"cut": "service", "left": "service"}
+            return "cut" if len(asked) < 3 else "left"
 
         def read_units():
             asked.append("box")
@@ -57,7 +57,7 @@ class ReadUntilTests(unittest.TestCase):
                 giving_up.set()
             return "blueclaw.service=active\nbox=active\n"
 
-        readings = line_cut.read_until(giving_up, 0, read_roles, read_units, "cut", lambda said: "blueclaw.service=active" in said)
+        readings = line_cut.read_until(giving_up, 0, read_the_holder, read_units, "cut", lambda said: "blueclaw.service=active" in said)
 
         self.assertEqual(asked, ["record", "box", "record", "box"])
         self.assertEqual([made.another_box_serves for made in readings], [False, True])

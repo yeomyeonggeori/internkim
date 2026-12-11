@@ -216,21 +216,19 @@ export async function resolveMember(
 	};
 }
 
-export type HostRole = 'service' | 'standby';
-
-export async function roleOfHost(
+export async function whetherTheHostHoldsTheCompany(
 	supabaseURL: string,
 	apiKey: string,
 	token: string,
 	fetchDocument: FetchDocument = fetchThroughTheRuntime
-): Promise<HostRole | null> {
-	const url = `${supabaseURL.replace(/\/+$/, '')}/rest/v1/rpc/my_app_box_role`;
+): Promise<boolean | null> {
+	const url = `${supabaseURL.replace(/\/+$/, '')}/rest/v1/rpc/my_box_holds_the_company`;
 	const response = await fetchDocument(url, {
 		headers: { apikey: apiKey, Authorization: `Bearer ${token}` }
 	});
 	if (!response.ok) throw new TokenRefused(`the record answered ${response.status} for this computer`);
-	const role = await response.json();
-	return role === 'service' || role === 'standby' ? role : null;
+	const holds = await response.json();
+	return typeof holds === 'boolean' ? holds : null;
 }
 
 export async function companyOfMessengerAddress(

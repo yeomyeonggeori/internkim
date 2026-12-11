@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { bearerTokenOf, environmentOfPlatform } from '$lib/server/agent-request';
 import { boxKeyOfAssertion, boxSessionFor } from '$lib/server/box';
+import { sessionWithWhatEarlierHostsRead } from '$lib/server/box-wire-for-earlier-hosts';
 import { planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 
@@ -22,5 +23,5 @@ export const POST: RequestHandler = async ({ request, platform, url }) => {
 	const report = reported.success ? reported.data : {};
 	const session = await boxSessionFor(plane, publicKey, environment, url.origin, report.packageVersion ?? null, report.acknowledgedLeaseTransition ?? null);
 	if (!session) error(404, 'this box belongs to no company yet');
-	return json(session, { headers: { 'Cache-Control': 'no-store' } });
+	return json(sessionWithWhatEarlierHostsRead(session), { headers: { 'Cache-Control': 'no-store' } });
 };

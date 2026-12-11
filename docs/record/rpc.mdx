@@ -10,6 +10,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `account_of_address` | `address text` | `uuid` | definer | service_role |
 | `advance_tasks_by_their_dates` | — | `void` | definer | service_role |
 | `aim_standby_boxes_at` | `box_key text, target text` | `TABLE(public_key text, host_name text, package_version text)` | definer | service_role |
+| `aim_the_other_boxes_at` | `box_key text, target text` | `TABLE(public_key text, host_name text, package_version text)` | definer | service_role |
 | `announce_event_reminders` | — | `void` | definer | service_role |
 | `apns_key_keep` | `new_key_id text, new_team_id text, new_bundle_id text, new_private_key text, new_environment text DEFAULT 'production'::text` | `void` | definer | service_role |
 | `ask_about_shifts_nobody_closed` | — | `void` | definer | service_role |
@@ -37,7 +38,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `attendance_work_policies` | — | `TABLE(member_id uuid, work_hours jsonb, minimum_daily_minutes integer, work_mode text, work_policy jsonb)` | definer | anon, authenticated, service_role |
 | `attendance_work_policy_save` | `target_policy jsonb` | `jsonb` | definer | authenticated |
 | `box_pairing_attempts_remain` | `claiming_company uuid` | `boolean` | definer | nobody |
-| `box_readiness_of` | `ready_company uuid` | `TABLE(public_key text, is_ready boolean, share double precision)` | definer | service_role |
+| `box_readiness_of` | `ready_company uuid` | `TABLE(public_key text, holds_the_company boolean, is_ready boolean, share double precision)` | definer | service_role |
 | `calendar_subscription_company` | `target_token_hash text` | `uuid` | definer | service_role |
 | `calendar_subscription_save` | `target_token_hash text` | `void` | definer | authenticated |
 | `can_manage_task_relationship` | `target_task_id uuid` | `boolean` | definer | nobody |
@@ -98,6 +99,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `digest_target_keep` | `new_project_url text` | `void` | definer | service_role |
 | `expired_transfer_copies` | `kept_days integer` | `SETOF text` | definer | authenticated, service_role |
 | `fcm_key_keep` | `new_project_id text, new_client_email text, new_private_key text` | `void` | definer | service_role |
+| `followers_digest_of` | `followed_company uuid` | `text` | definer | service_role |
 | `forget_a_request_of_oneself` | `target_task_id uuid` | `void` | definer | nobody |
 | `is_a_scheduled_job` | `presented text` | `boolean` | definer | service_role |
 | `is_company_admin` | — | `boolean` | definer | anon, authenticated, service_role |
@@ -114,7 +116,6 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `leave_in_full` | — | `TABLE(id uuid, member_id uuid, kind text, is_paid boolean, is_deducted boolean, days numeric, status leave_status, starts_at timestamp with time zone, ends_at timestamp with time zone, note text, original_leave_id uuid)` | definer | authenticated, service_role |
 | `leave_management_source` | — | `jsonb` | definer | authenticated, service_role |
 | `leave_return_early` | `work_location text` | `jsonb` | definer | authenticated, service_role |
-| `make_box_serve` | `serving_company uuid, box_key text` | `text` | definer | service_role |
 | `member_circles_set` | `target_company uuid, target_member uuid, circle_ids text[]` | `void` | definer | authenticated, service_role |
 | `member_hr_file` | `target_member uuid` | `TABLE(member_id uuid, leave_days numeric, note text)` | definer | authenticated, service_role |
 | `member_leave_days` | `target_member uuid` | `numeric` | definer | anon, authenticated, service_role |
@@ -133,6 +134,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `member_work_hours_on` | `target_member uuid, target_day date` | `jsonb` | definer | anon, authenticated, service_role |
 | `my_app_box_role` | — | `text` | definer | authenticated, service_role |
 | `my_app_company` | — | `uuid` | definer | anon, authenticated, service_role |
+| `my_box_holds_the_company` | — | `boolean` | definer | authenticated, service_role |
 | `my_company_headcount` | — | `integer` | definer | anon, authenticated, service_role |
 | `my_company_topic` | — | `text` | definer | anon, authenticated, service_role |
 | `my_member` | — | `uuid` | definer | anon, authenticated, service_role |
@@ -140,7 +142,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `my_muted_conversations` | — | `text[]` | definer | authenticated, service_role |
 | `my_notification_settings` | — | `jsonb` | definer | authenticated, service_role |
 | `my_team` | — | `uuid` | definer | anon, authenticated, service_role |
-| `note_box_move` | `box_key text, stopped_timeline integer, stopped_position pg_lsn, stopped_entry bigint` | `text` | definer | service_role |
+| `note_box_checked_in` | `box_key text, seen_version text` | `boolean` | definer | service_role |
 | `note_box_seen` | `box_key text, seen_version text` | `text` | definer | service_role |
 | `note_box_share` | `box_key text, reported_digest text, reported_kept_through timestamp with time zone, reported_share_pieces integer, reported_held_pieces integer, reported_log_pieces integer` | `boolean` | definer | service_role |
 | `note_lease_seen_by_holder` | `box_key text, acknowledged bigint` | `TABLE(epoch bigint, transition bigint, is_bounded boolean, quiet_milliseconds bigint)` | definer | service_role |
@@ -155,12 +157,10 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `read_member_secret` | `target_member uuid, target_kind text` | `text` | definer | service_role |
 | `reopen_parent_for_an_unfinished_child` | `parent_id uuid` | `void` | definer | service_role |
 | `reserve_document_number` | `target_company uuid, requested_prefix text` | `text` | definer | authenticated, service_role |
-| `seconds_until_the_service_box_lapses` | `lapsing_company uuid` | `integer` | definer | service_role |
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |
 | `size_bytes` | `document company_document` | `bigint` | invoker | authenticated, service_role |
 | `standbys_digest_of` | `standing_company uuid` | `text` | definer | service_role |
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
-| `take_over_of` | `taken_company uuid` | `TABLE(is_automatic boolean, lapse_seconds integer)` | definer | service_role |
 | `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |
 | `task_deletable` | `task task` | `boolean` | invoker | authenticated |

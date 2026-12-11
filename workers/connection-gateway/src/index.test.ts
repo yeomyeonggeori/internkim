@@ -13,7 +13,7 @@ const hostCompanyID = 'host-company';
 const desktopAccount = 'desktop-account';
 let recordURL = '';
 let issuer = '';
-let roleTheRecordGrants: 'service' | 'standby' | null = 'service';
+let holdingTheRecordAnswers: boolean | null = true;
 let signingKey: CryptoKey;
 let keyServer: ReturnType<typeof Bun.serve>;
 
@@ -143,7 +143,7 @@ beforeAll(async () => {
 		fetch(request) {
 			const path = new URL(request.url).pathname;
 			if (path === '/jwks') return new Response(publicKeyDocument);
-			if (path === '/rest/v1/rpc/my_app_box_role') return Response.json(roleTheRecordGrants);
+			if (path === '/rest/v1/rpc/my_box_holds_the_company') return Response.json(holdingTheRecordAnswers);
 			if (path === '/rest/v1/member' && new URL(request.url).searchParams.get('user_id') === `eq.${desktopAccount}`) {
 				return Response.json([{ id: 'member-1', company_id: hostCompanyID, email: 'Sample@Example.com' }]);
 			}
@@ -239,7 +239,7 @@ describe('the public fetch handler', () => {
 			exp: 4102444800,
 			app_metadata: { company_id: hostCompanyID }
 		});
-		roleTheRecordGrants = null;
+		holdingTheRecordAnswers = null;
 		try {
 			const refused = await worker.fetch(
 				new Request(`https://gateway/company/${hostCompanyID}/host`, {
@@ -249,7 +249,7 @@ describe('the public fetch handler', () => {
 			);
 			expect(refused.status).toBe(403);
 		} finally {
-			roleTheRecordGrants = 'service';
+			holdingTheRecordAnswers = true;
 		}
 	});
 
@@ -275,16 +275,16 @@ describe('the public fetch handler', () => {
 			hostEnvironment(new ConnectionObject(newState()))
 		);
 		try {
-			roleTheRecordGrants = 'service';
+			holdingTheRecordAnswers = true;
 			expect((await asWorker()).status).toBe(101);
 			expect((await handingOn()).status).toBe(200);
-			roleTheRecordGrants = 'standby';
+			holdingTheRecordAnswers = false;
 			expect((await asWorker()).status).toBe(101);
 			expect((await handingOn()).status).toBe(409);
-			roleTheRecordGrants = null;
+			holdingTheRecordAnswers = null;
 			expect((await asWorker()).status).toBe(403);
 		} finally {
-			roleTheRecordGrants = 'service';
+			holdingTheRecordAnswers = true;
 		}
 	});
 
@@ -343,28 +343,28 @@ describe('the public fetch handler', () => {
 		expect(response.status).toBe(403);
 	});
 
-	test('refuses desktop work from a host that stands by or no longer serves, as it refuses that host joining', async () => {
+	test('refuses desktop work from a host that follows or is no longer the company\'s, as it refuses that host joining', async () => {
 		const token = await hostTokenWithoutABox();
 		const posting = () => worker.fetch(desktopWorkPosted(token, 'desk-2', 'sample@example.com'), hostEnvironment(new ConnectionObject(newState())));
 		try {
 			expect((await worker.fetch(new Request(`https://gateway/company/${hostCompanyID}/desktop-work`, { method: 'POST', body: '{}' }), hostEnvironment(new ConnectionObject(newState())))).status).toBe(401);
-			roleTheRecordGrants = 'standby';
+			holdingTheRecordAnswers = false;
 			expect((await posting()).status).toBe(409);
-			roleTheRecordGrants = null;
+			holdingTheRecordAnswers = null;
 			expect((await posting()).status).toBe(403);
 		} finally {
-			roleTheRecordGrants = 'service';
+			holdingTheRecordAnswers = true;
 		}
 	});
 
-	test('refuses a host token from a box that stands by, leaving the serving box connected', async () => {
+	test('refuses a host token from a box that follows, leaving the holder connected', async () => {
 		const token = await signedHostToken({
 			sub: 'account-1',
 			iss: issuer, aud: 'authenticated',
 			exp: 4102444800,
-			app_metadata: { company_id: hostCompanyID, fleet_id: 'standby-box' }
+			app_metadata: { company_id: hostCompanyID, fleet_id: 'following-box' }
 		});
-		roleTheRecordGrants = 'standby';
+		holdingTheRecordAnswers = false;
 		try {
 			const refused = await worker.fetch(
 				new Request(`https://gateway/company/${hostCompanyID}/host`, {
@@ -374,7 +374,7 @@ describe('the public fetch handler', () => {
 			);
 			expect(refused.status).toBe(409);
 		} finally {
-			roleTheRecordGrants = 'service';
+			holdingTheRecordAnswers = true;
 		}
 	});
 

@@ -21,7 +21,7 @@ LINE_TOOLS_COMMAND = "command -v ip"
 CUT_THE_LINE_COMMAND = f"ip rule add priority {LINE_RULE_PRIORITY} blackhole && ip rule show"
 RESTORE_THE_LINE_COMMAND = f"ip rule del priority {LINE_RULE_PRIORITY} 2>/dev/null; ip rule show"
 STOP_THE_WRITERS_COMMAND = "systemctl stop 'rig-*-writer-*' 2>/dev/null; true"
-ROLES_PATH = "/rest/v1/box?select=public_key,role&company_id=eq.%s"
+HOLDER_PATH = "/rest/v1/company_lease?select=holder_key&company_id=eq.%s"
 
 
 @dataclass(frozen=True)
@@ -51,15 +51,15 @@ def stood_down_before_another_served(readings):
     return True, f"{told}\n{served[0].said}"
 
 
-def read_until(giving_up, started, read_roles, read_units, cut_key, runs_the_company):
+def read_until(giving_up, started, read_the_holder, read_units, cut_key, runs_the_company):
     readings = []
     while not giving_up.is_set():
-        roles = read_roles()
+        holder = read_the_holder()
         said = read_units()
         readings.append(
             Reading(
                 seconds_after_the_cut=time.monotonic() - started,
-                another_box_serves=any(role == "service" for key, role in roles.items() if key != cut_key),
+                another_box_serves=holder is not None and holder != cut_key,
                 cut_box_runs_the_company=runs_the_company(said),
                 said=said.strip(),
             )
@@ -89,7 +89,7 @@ def the_service_box_loses_its_line(rig, step, serving, names, units_command, is_
                 read_until,
                 giving_up,
                 started,
-                lambda: roles_in_the_record(rig),
+                lambda: holder_in_the_record(rig),
                 lambda: serving.shell(units_command).stdout,
                 cut_key,
                 lambda said: not is_standing_by(said),
@@ -104,7 +104,7 @@ def the_service_box_loses_its_line(rig, step, serving, names, units_command, is_
     rig.judged_observation(
         step,
         stood_down,
-        f"the role the record gives every box of the company and then `systemctl is-active` of the company's units on "
+        f"the box the company's lease names and then `systemctl is-active` of the company's units on "
         f"{serving.name}, read every {READING_INTERVAL_SECONDS}s from its line going until a standby held the gateway",
         "a box cut off cannot be told another serves, so only its own units say whether the company ran twice",
         lambda: stood_down_before_another_served(readings),
@@ -112,17 +112,17 @@ def the_service_box_loses_its_line(rig, step, serving, names, units_command, is_
     rig.folded_observation(
         step,
         line_back,
-        f"the role GET /api/company/box lists for {serving.name} once its line is back, and `systemctl is-active` of the company's units on it",
+        f"whether GET /api/company/box lists {serving.name} as holding the company once its line is back, and `systemctl is-active` of the company's units on it",
         "a box that serves again the moment it reaches the record runs the company beside the box that took it over",
         lambda scratch: (
-            rig.observe_the_role(scratch, serving, "standby", "after its line came back", LONGEST_WAIT_FOR_THE_LINE_BACK_SECONDS),
+            rig.observe_whether_it_holds(scratch, serving, False, "after its line came back", LONGEST_WAIT_FOR_THE_LINE_BACK_SECONDS),
             rig.observe_a_standby(scratch, serving, timeout_seconds=LONGEST_WAIT_FOR_THE_LINE_BACK_SECONDS),
         ),
     )
     return successor
 
 
-def roles_in_the_record(rig):
-    status, document = rig.plane.read_record(ROLES_PATH % rig.company_id)
+def holder_in_the_record(rig):
+    status, document = rig.plane.read_record(HOLDER_PATH % rig.company_id)
     rows = json.loads(document) if status == 200 and document else []
-    return {row["public_key"]: row["role"] for row in rows}
+    return rows[0]["holder_key"] if rows else None

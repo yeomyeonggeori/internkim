@@ -38,8 +38,8 @@ func (share Share) KeepUp(ctx context.Context, destination Destination, logFolde
 	if errorValue != nil {
 		return box.ShareReport{}, nil, errorValue
 	}
-	standbys := standbyKeysOf(placement)
-	mine := piecesOwnedBy(thisBox, standbys, pieces)
+	followers := followerKeysOf(placement)
+	mine := piecesOwnedBy(thisBox, followers, pieces)
 	if errorValue := share.fetch(ctx, destination, piecesNotHeld(mine, held)); errorValue != nil {
 		return box.ShareReport{}, nil, errorValue
 	}
@@ -51,7 +51,7 @@ func (share Share) KeepUp(ctx context.Context, destination Destination, logFolde
 		return box.ShareReport{}, nil, errorValue
 	}
 	return box.ShareReport{
-		RankedAgainst: placement.StandbysDigest,
+		RankedAgainst: placement.FollowersDigest,
 		KeptThrough:   newestTheLastListingSaw,
 		SharePieces:   len(mine),
 		HeldPieces:    len(stillHeld),
@@ -73,12 +73,12 @@ func listTheLog(ctx context.Context, destination Destination, logFolders []strin
 	return pieces, nil
 }
 
-func ownerOf(standbys []string, path string) string {
+func ownerOf(followers []string, path string) string {
 	owner, ownerScore := "", uint64(0)
-	for _, standby := range standbys {
-		score := rendezvousScore(standby, path)
-		if owner == "" || score > ownerScore || (score == ownerScore && standby < owner) {
-			owner, ownerScore = standby, score
+	for _, follower := range followers {
+		score := rendezvousScore(follower, path)
+		if owner == "" || score > ownerScore || (score == ownerScore && follower < owner) {
+			owner, ownerScore = follower, score
 		}
 	}
 	return owner
@@ -89,18 +89,18 @@ func rendezvousScore(publicKey, path string) uint64 {
 	return binary.BigEndian.Uint64(hashed[:8])
 }
 
-func standbyKeysOf(placement box.SharePlacement) []string {
-	keys := make([]string, 0, len(placement.Standbys))
-	for _, standby := range placement.Standbys {
-		keys = append(keys, standby.PublicKey)
+func followerKeysOf(placement box.SharePlacement) []string {
+	keys := make([]string, 0, len(placement.Followers))
+	for _, follower := range placement.Followers {
+		keys = append(keys, follower.PublicKey)
 	}
 	return keys
 }
 
-func piecesOwnedBy(thisBox string, standbys []string, pieces []logPiece) []logPiece {
+func piecesOwnedBy(thisBox string, followers []string, pieces []logPiece) []logPiece {
 	owned := []logPiece{}
 	for _, piece := range pieces {
-		if ownerOf(standbys, piece.path) == thisBox {
+		if ownerOf(followers, piece.path) == thisBox {
 			owned = append(owned, piece)
 		}
 	}
@@ -165,13 +165,13 @@ func (share Share) handOn(held map[string]bool, pieces []logPiece, thisBox strin
 }
 
 func isHeldByItsOwner(piece logPiece, thisBox string, placement box.SharePlacement) bool {
-	owner := ownerOf(standbyKeysOf(placement), piece.path)
+	owner := ownerOf(followerKeysOf(placement), piece.path)
 	if owner == thisBox {
 		return false
 	}
-	for _, standby := range placement.Standbys {
-		if standby.PublicKey == owner && standby.KeptThrough != nil {
-			return !piece.createdAt.After(*standby.KeptThrough)
+	for _, follower := range placement.Followers {
+		if follower.PublicKey == owner && follower.KeptThrough != nil {
+			return !piece.createdAt.After(*follower.KeptThrough)
 		}
 	}
 	return false

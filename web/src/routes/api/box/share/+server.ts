@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { boxShareReportSchema } from '$lib/company/box';
 import { bearerTokenOf, environmentOfPlatform } from '$lib/server/agent-request';
 import { boxKeyOfAssertion, boxOfPublicKey, BoxRefused, reportBoxShare } from '$lib/server/box';
+import { placementWithWhatEarlierHostsRead } from '$lib/server/box-wire-for-earlier-hosts';
 import { controlPlane, planeCredentialsOf } from '$lib/server/control-plane';
 import type { RequestHandler } from './$types';
 
@@ -24,7 +25,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	if (!reported.success) error(400, 'report the share as the digest it was placed against, the store time it is kept through, and its counts of pieces');
 
 	try {
-		return json(await reportBoxShare(client, box, reported.data.report), { headers: { 'Cache-Control': 'no-store' } });
+		const placement = await reportBoxShare(client, box, reported.data.report);
+		return json(placementWithWhatEarlierHostsRead(placement), { headers: { 'Cache-Control': 'no-store' } });
 	} catch (refusal) {
 		if (refusal instanceof BoxRefused) error(refusal.status, refusal.message);
 		throw refusal;

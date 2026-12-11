@@ -25,8 +25,8 @@ func TestAServiceBoxHoldsOnToItsShareUntilItServesAndThenHandsItOn(t *testing.T)
 	}
 	runSteps(t, daemon, 1)
 
-	if len(kept) != 2 || kept[0].Session.Role != RoleService || !kept[0].IsStartingTheCompany || kept[1].IsStartingTheCompany {
-		t.Fatalf("a service box kept its share as %+v", kept)
+	if len(kept) != 2 || !kept[0].Session.HoldsTheCompany || !kept[0].IsStartingTheCompany || kept[1].IsStartingTheCompany {
+		t.Fatalf("the holder kept its share as %+v", kept)
 	}
 }
 
@@ -40,7 +40,7 @@ func TestABoxReportsItsShareSignedByItsKeyAndReadsWhereThePiecesGo(t *testing.T)
 			return
 		}
 		json.NewDecoder(request.Body).Decode(&reported)
-		writer.Write([]byte(`{"standbysDigest":"d1","standbys":[{"publicKey":"b","keptThrough":"2026-11-22T13:00:00Z"},{"publicKey":"c","keptThrough":null}]}`))
+		writer.Write([]byte(`{"followersDigest":"d1","followers":[{"publicKey":"b","keptThrough":"2026-11-22T13:00:00Z"},{"publicKey":"c","keptThrough":null}]}`))
 	}))
 	defer server.Close()
 
@@ -52,7 +52,7 @@ func TestABoxReportsItsShareSignedByItsKeyAndReadsWhereThePiecesGo(t *testing.T)
 	if reported.Report == nil || reported.Report.RankedAgainst != "d0" || !reported.Report.KeptThrough.Equal(keptThrough) || reported.Report.LogPieces != 4 {
 		t.Fatalf("the plane was told %+v", reported.Report)
 	}
-	if placement.StandbysDigest != "d1" || len(placement.Standbys) != 2 || placement.Standbys[1].KeptThrough != nil || !placement.Standbys[0].KeptThrough.Equal(keptThrough) {
+	if placement.FollowersDigest != "d1" || len(placement.Followers) != 2 || placement.Followers[1].KeptThrough != nil || !placement.Followers[0].KeptThrough.Equal(keptThrough) {
 		t.Fatalf("the placement read %+v", placement)
 	}
 }

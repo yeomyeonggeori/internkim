@@ -25,8 +25,8 @@ type ShareHolder struct {
 }
 
 type SharePlacement struct {
-	StandbysDigest string        `json:"standbysDigest"`
-	Standbys       []ShareHolder `json:"standbys"`
+	FollowersDigest string        `json:"followersDigest"`
+	Followers       []ShareHolder `json:"followers"`
 }
 
 type ShareKeeping struct {
@@ -66,7 +66,7 @@ func (daemon Daemon) keepTheShare(ctx context.Context, session Session, identity
 	daemon.KeepTheShare(ctx, ShareKeeping{
 		Session:              session,
 		PublicKey:            identity.PublicKey(),
-		IsStartingTheCompany: session.Role == RoleService && daemon.installedCompany() != session.Configuration.Company.ID,
+		IsStartingTheCompany: session.HoldsTheCompany && daemon.installedCompany() != session.Configuration.Company.ID,
 		Report: func(reporting context.Context, report *ShareReport) (SharePlacement, error) {
 			return daemon.Client.ReportShare(reporting, identity, report)
 		},

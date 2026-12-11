@@ -189,7 +189,7 @@ func (heartbeat *Heartbeat) checkTheLog(ctx context.Context) error {
 func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {
 	mustStop, mustStart := heartbeat.whatTheLeaseAsks()
 	if mustStop {
-		log.Printf("the store has accepted none of this box's writes for %s, and a standby could take the company, so this box stops its services", StopAfterTheLastAcceptedSend)
+		log.Printf("the store has accepted none of this box's writes for %s, and another box could take the company, so this box stops its services", StopAfterTheLastAcceptedSend)
 		heartbeat.noteStanding(run(hooks.StandDown), true)
 	}
 	if mustStart {

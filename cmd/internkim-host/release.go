@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	standbyReleaseWait     = 20 * time.Minute
-	standbyReleaseInterval = 15 * time.Second
+	otherBoxesReleaseWait     = 20 * time.Minute
+	otherBoxesReleaseInterval = 15 * time.Second
 )
 
 func thisBoxRelease() string {
@@ -29,7 +29,7 @@ func followTheServiceBoxRelease(targetVersion string) error {
 	return supervisor.Start(hostCommandPath, targetVersion)
 }
 
-func standbyBoxesTakeItFirst(targetVersion string) func() error {
+func theOtherBoxesTakeItFirst(targetVersion string) func() error {
 	return func() error {
 		connected, errorValue := box.LoadConnected(blueclaw.CompanyHostBoxStatePath)
 		if errorValue != nil {
@@ -43,10 +43,10 @@ func standbyBoxesTakeItFirst(targetVersion string) func() error {
 			Client:         box.Client{AppURL: connection.AppURL},
 			Identity:       connected.Keyring.Identity,
 			PackageVersion: thisBoxRelease(),
-			Wait:           standbyReleaseWait,
-			Interval:       standbyReleaseInterval,
+			Wait:           otherBoxesReleaseWait,
+			Interval:       otherBoxesReleaseInterval,
 			Sleep:          time.Sleep,
 		}
-		return order.StandbyBoxesTakeItFirst(context.Background(), targetVersion)
+		return order.TheOtherBoxesTakeItFirst(context.Background(), targetVersion)
 	}
 }
