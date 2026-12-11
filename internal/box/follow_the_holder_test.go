@@ -13,6 +13,10 @@ type followingCalls struct {
 func (recorded *followingCalls) wire(daemon *Daemon) {
 	daemon.FollowTheHolder = func(context.Context, Session, Keyring) { recorded.calls = append(recorded.calls, "follow") }
 	daemon.StopFollowingTheHolder = func() { recorded.calls = append(recorded.calls, "stop") }
+	daemon.LetGoOfWhatItFollowed = func() error {
+		recorded.calls = append(recorded.calls, "let go")
+		return nil
+	}
 	daemon.ForgetWhatItFollowed = func() error {
 		recorded.calls = append(recorded.calls, "forget")
 		return nil
@@ -56,7 +60,7 @@ func TestABoxThatHoldsTheCompanyForgetsWhatItFollowed(t *testing.T) {
 	}
 }
 
-func TestABoxNoCompanyHoldsForgetsWhatItFollowed(t *testing.T) {
+func TestABoxNoCompanyHoldsLetsGoOfTheCompanyItFollowed(t *testing.T) {
 	plane := &fakePlane{}
 	daemon, _ := daemonFor(t, plane, &installs{})
 	calls := &followingCalls{}
@@ -64,7 +68,28 @@ func TestABoxNoCompanyHoldsForgetsWhatItFollowed(t *testing.T) {
 
 	runSteps(t, daemon, 1)
 
-	if !slices.Equal(calls.calls, []string{"forget"}) {
-		t.Fatalf("a box no company holds did %v, want it to forget what it followed", calls.calls)
+	if !slices.Equal(calls.calls, []string{"let go"}) {
+		t.Fatalf("a box no company holds did %v, want it to let go of the company it followed", calls.calls)
+	}
+}
+
+func TestABoxThatLostTheCompanyStandsDownBeforeItFollowsTheHolder(t *testing.T) {
+	plane := &fakePlane{isClaimed: true, accessToken: "follower.session.token", isFollower: true}
+	daemon, places := daemonFor(t, plane, &installs{})
+	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
+	if errorValue := MarkInstalledCompany(places.StateDirectoryPath, sampleCompanyID); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	recorded := &followingCalls{}
+	recorded.wire(&daemon)
+	daemon.StandDown = func() error {
+		recorded.calls = append(recorded.calls, "stand down")
+		return nil
+	}
+
+	runSteps(t, daemon, 1)
+
+	if !slices.Equal(recorded.calls, []string{"stand down", "follow"}) {
+		t.Fatalf("a box that held the company did %v, want it to stop its services before a full file journal entry empties their roots", recorded.calls)
 	}
 }

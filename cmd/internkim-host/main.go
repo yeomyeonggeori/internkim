@@ -352,6 +352,7 @@ func boxDaemon(appURL string) box.Daemon {
 		FollowTheHolder:        followTheHolder,
 		StopFollowingTheHolder: stopFollowingTheHolder,
 		ForgetWhatItFollowed:   forgetWhatThisBoxFollowed,
+		LetGoOfWhatItFollowed:  letGoOfTheCompanyThisBoxFollowed,
 		FollowRelease:          followTheServiceBoxRelease,
 		StartWorking:           startWorkingForTheServiceBox,
 		PackageVersion:         thisBoxRelease(),

@@ -21,8 +21,9 @@ type FileJournalApplier func(isFull bool, removed []string, contents io.Reader) 
 type FileJournalReplay func(fromTheNewestFull bool, apply FileJournalApplier) (int, error)
 
 type FileJournal struct {
-	Roots  []hostbackup.FileRoot
-	Replay FileJournalReplay
+	Roots   []hostbackup.FileRoot
+	Unowned []hostbackup.Ownership
+	Replay  FileJournalReplay
 }
 
 func ProjectThePeople(machine Machine, unresolved []hostbackup.Ownership, progress io.Writer) ([]hostbackup.Ownership, error) {
@@ -45,6 +46,9 @@ func replayTheFileJournalOnto(source restoreSource, journal FileJournal, extract
 		return nil
 	}
 	isOverAnArchive := source.archive != nil
+	if !isOverAnArchive {
+		extracted.Unresolved = append(extracted.Unresolved, journal.Unowned...)
+	}
 	replayed, errorValue := journal.Replay(isOverAnArchive, ApplyingTheFileJournalOnto(journal.Roots, extracted))
 	switch {
 	case errors.Is(errorValue, ErrNoFileJournal) && isOverAnArchive:

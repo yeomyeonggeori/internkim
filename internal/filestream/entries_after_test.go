@@ -2,7 +2,9 @@ package filestream
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -69,4 +71,56 @@ func TestAFollowingBoxStopsAtTheFirstEntryStillBeingKept(t *testing.T) {
 			t.Errorf("after %d, %v is followed as %v, want %v", given.applied, sequencesOf(given.entries), followed, given.wanted)
 		}
 	}
+}
+
+func TestABoxFollowingRoundAfterRoundReadsEachEntryOnce(t *testing.T) {
+	kept := &keptObjects{objects: map[string][]byte{}}
+	follower := aFollower(t, kept)
+	state := startedWithItsFullEntryKept(t, follower)
+	keepOneChange(t, state, 1)
+	journal := follower.Journal
+	journal.AlreadyRead = NewEntriesRead()
+	for range 2 {
+		if _, errorValue := journal.EntriesAfter(context.Background(), follower.Keyring, 1); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+	}
+	keepOneChange(t, state, 2)
+	kept.mutex.Lock()
+	kept.entriesRead = 0
+	kept.mutex.Unlock()
+
+	given, errorValue := journal.EntriesAfter(context.Background(), follower.Keyring, 1)
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !slices.Equal(sequencesOf(given), []int64{2, 3}) || kept.entriesRead != 1 {
+		t.Fatalf("a third round was given %v after reading %d entries, want 2 and 3 after reading only the new one", sequencesOf(given), kept.entriesRead)
+	}
+}
+
+func TestAHolderStartingOnAJournalWithAHoleKeepsTheWholeTreeAgain(t *testing.T) {
+	kept := &keptObjects{objects: map[string][]byte{}}
+	follower := aFollower(t, kept)
+	state := startedWithItsFullEntryKept(t, follower)
+	keepOneChange(t, state, 1)
+	keepOneChange(t, state, 2)
+	kept.mutex.Lock()
+	for name := range kept.objects {
+		if strings.HasSuffix(name, "/"+journalFolder+"/"+fmt.Sprintf(entryNameLayout, 2)) {
+			delete(kept.objects, name)
+		}
+	}
+	kept.mutex.Unlock()
+
+	restarted, errorValue := follower.start(context.Background())
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if restarted.fullEntry == nil {
+		t.Fatal("a holder started on a journal whose entry 2 never landed kept no new full entry, so every box following it stays stopped at 2")
+	}
+	landTheFullEntry(t, restarted)
 }

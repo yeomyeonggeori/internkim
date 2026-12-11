@@ -20,3 +20,10 @@ func (daemon Daemon) forgetWhatItFollowed() error {
 	}
 	return daemon.ForgetWhatItFollowed()
 }
+
+func (daemon Daemon) letGoOfWhatItFollowed() error {
+	if daemon.LetGoOfWhatItFollowed == nil {
+		return nil
+	}
+	return daemon.LetGoOfWhatItFollowed()
+}

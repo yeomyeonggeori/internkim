@@ -278,18 +278,29 @@ func TestAnEntryItsRootKeepsForThisBoxIsNotRestored(t *testing.T) {
 	var archived bytes.Buffer
 	writer := tar.NewWriter(&archived)
 	writer.WriteHeader(&tar.Header{Name: "state/current", Typeflag: tar.TypeSymlink, Linkname: "companies/another"})
+	writer.WriteHeader(&tar.Header{Name: "state/box/identity.json", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
+	writer.Write([]byte("y"))
 	writer.WriteHeader(&tar.Header{Name: "state/companies/held/roster.json", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
 	writer.Write([]byte("x"))
 	writer.Close()
 	destination := t.TempDir()
+	if errorValue := os.MkdirAll(filepath.Join(destination, "box"), 0o700); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if errorValue := os.WriteFile(filepath.Join(destination, "box", "identity.json"), []byte("this box"), 0o600); errorValue != nil {
+		t.Fatal(errorValue)
+	}
 
-	extracted, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "state", Path: destination, KeptByThisBox: []string{"current"}}})
+	extracted, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "state", Path: destination, KeptByThisBox: []string{"current", "box"}}})
 
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	if _, errorValue := os.Lstat(filepath.Join(destination, "current")); !os.IsNotExist(errorValue) {
 		t.Error("an entry the root keeps for this box was restored over it")
+	}
+	if held, _ := os.ReadFile(filepath.Join(destination, "box", "identity.json")); string(held) != "this box" {
+		t.Errorf("an entry inside what the root keeps for this box wrote over it: %q", held)
 	}
 	if extracted.Files != 1 {
 		t.Errorf("restored %d files, want the one roster", extracted.Files)

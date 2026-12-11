@@ -58,6 +58,7 @@ type Daemon struct {
 	FollowTheHolder        func(ctx context.Context, session Session, keyring Keyring)
 	StopFollowingTheHolder func()
 	ForgetWhatItFollowed   func() error
+	LetGoOfWhatItFollowed  func() error
 	FollowRelease          func(targetVersion string) error
 	StartWorking           func(ctx context.Context, session Session)
 	PackageVersion         string
@@ -149,7 +150,7 @@ func (daemon Daemon) step(ctx context.Context, identity Identity, page *pairingP
 		if errorValue := daemon.stopServing("no company holds this box any longer"); errorValue != nil {
 			return 0, false, errorValue
 		}
-		if errorValue := daemon.forgetWhatItFollowed(); errorValue != nil {
+		if errorValue := daemon.letGoOfWhatItFollowed(); errorValue != nil {
 			return 0, false, errorValue
 		}
 		return announceInterval, false, daemon.announce(ctx, identity, page.localPage())
@@ -182,8 +183,12 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	if !session.HoldsTheCompany {
 		daemon.releaseTheLease()
 		daemon.watchTheHolder(ctx, identity)
+		wait, errorValue := daemon.standBy(ctx, session)
+		if errorValue != nil {
+			return wait, errorValue
+		}
 		daemon.followTheHolder(ctx, session, keyring)
-		return daemon.standBy(ctx, session)
+		return wait, nil
 	}
 	daemon.endTheHolderWatch()
 	daemon.stopFollowingTheHolder()

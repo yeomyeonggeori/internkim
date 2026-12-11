@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/companyhost"
 )
 
 const followedEvery = 10 * time.Second
@@ -39,6 +42,18 @@ func stopFollowingTheHolder() {
 func forgetWhatThisBoxFollowed() error {
 	stopFollowingTheHolder()
 	return errors.Join(forgetTheLiveDatabase(), thisBoxFollowedFileJournal().Forget())
+}
+
+func letGoOfTheCompanyThisBoxFollowed() error {
+	if !thisBoxFollowedFileJournal().IsKept() {
+		return forgetWhatThisBoxFollowed()
+	}
+	stopFollowingTheHolder()
+	log.Printf("no company holds this box any longer, so it removes the company it followed: the files, the people's accounts and the live copy of the database")
+	if errorValue := companyhost.ForgetEveryCompany(thisComputer{}, os.Stdout); errorValue != nil {
+		return errorValue
+	}
+	return forgetWhatThisBoxFollowed()
 }
 
 func (keeping *keeping) start(ctx context.Context, session box.Session, keyring box.Keyring, keep func(context.Context, latestSession)) {

@@ -64,7 +64,12 @@ func (root FileRoot) Excludes(relative string) bool {
 }
 
 func (root FileRoot) IsKeptByThisBox(relative string) bool {
-	return isExcluded(relative, root.KeptByThisBox)
+	for inside := path.Clean(relative); inside != "." && inside != "/"; inside = path.Dir(inside) {
+		if isExcluded(inside, root.KeptByThisBox) {
+			return true
+		}
+	}
+	return false
 }
 
 func (writer *fileTreeWriter) writeRoot(root FileRoot) error {

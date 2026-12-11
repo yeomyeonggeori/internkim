@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -66,33 +67,38 @@ func writeAFile(t *testing.T, filePath string, contents string) {
 }
 
 type projections struct {
-	count int
+	count    int
+	failures int
 }
 
-func aFollowerOf(t *testing.T, projected *projections) fileJournalFollowing {
+func aFollowerOf(t *testing.T, projected *projections) *fileJournalFollowing {
 	t.Helper()
 	following := t.TempDir()
 	writeAFile(t, filepath.Join(following, "box", "identity.json"), "this box")
-	return fileJournalFollowing{
+	return &fileJournalFollowing{
 		roots:    []hostbackup.FileRoot{{Role: "state", Path: following, KeptByThisBox: []string{"box", filestream.BarrierDirectoryName}}},
 		followed: filestream.Followed{Path: filepath.Join(t.TempDir(), "followed.json")},
 		cache:    offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "file-chunks")},
 		projectThePeople: func(unresolved []hostbackup.Ownership) ([]hostbackup.Ownership, error) {
+			if projected.failures > 0 {
+				projected.failures--
+				return nil, errors.New("blueclaw-posix-helper sync could not make an account")
+			}
 			projected.count++
 			return unresolved, nil
 		},
 	}
 }
 
-func (following fileJournalFollowing) holds(relative string) string {
+func (following *fileJournalFollowing) holds(relative string) string {
 	held, _ := os.ReadFile(filepath.Join(following.roots[0].Path, relative))
 	return string(held)
 }
 
-func catchUpUntilItHolds(t *testing.T, following fileJournalFollowing, kept keptOffTheBox, relative string, wanted string) {
+func catchUpUntilItHolds(t *testing.T, following *fileJournalFollowing, kept keptOffTheBox, relative string, wanted string) {
 	t.Helper()
 	for range 100 {
-		if errorValue := following.catchUp(context.Background(), kept); errorValue != nil {
+		if errorValue := following.catchUp(context.Background(), kept); isWorthSaying(context.Background(), errorValue) {
 			t.Fatal(errorValue)
 		}
 		if following.holds(relative) == wanted {
@@ -142,5 +148,56 @@ func TestATakeOverReplaysOnlyWhatCameAfterWhereTheFollowerGot(t *testing.T) {
 	}
 	if replayed != 1 || following.holds("companies/example/minutes.md") != "the holder's last minutes" {
 		t.Fatalf("the take-over replayed %d entries and holds the minutes as %q, want the one entry the follower had not applied", replayed, following.holds("companies/example/minutes.md"))
+	}
+}
+
+func TestAFollowerWhosePeopleCouldNotBeProjectedWaitsAndRetriesOnlyTheProjection(t *testing.T) {
+	company := carriedpostgresql.ACompanyStore(t)
+	aHolderJournaling(t, company)
+	projected := &projections{failures: 1}
+	following := aFollowerOf(t, projected)
+	kept := keptOffTheBox{destination: company.Destination, keyring: company.Keyring, holdsTheCompanyKey: true}
+	var errorValue error
+	for range 100 {
+		if errorValue = following.catchUp(context.Background(), kept); isWorthSaying(context.Background(), errorValue) {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if errorValue == nil {
+		t.Fatal("the projection that fails was never reached")
+	}
+	writeAFile(t, filepath.Join(following.roots[0].Path, "written-after-the-round"), "a full entry applied again would remove this")
+	if errorValue := following.catchUp(context.Background(), kept); !errors.Is(errorValue, errFollowedAgainLater) {
+		t.Fatalf("the round right after a failed one gave %v, want it to wait", errorValue)
+	}
+	following.followAgainAt = time.Time{}
+
+	if errorValue := following.catchUp(context.Background(), kept); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	if following.holds("written-after-the-round") == "" {
+		t.Error("the round after a failed projection applied the full entry again")
+	}
+	if position := following.followed.Position(company.Destination.CompanyID); projected.count != 1 || position.IsProjectionOwed || position.Sequence == 0 {
+		t.Errorf("projected %d times and kept %+v, want one projection and nothing owed", projected.count, position)
+	}
+}
+
+func TestATakeOverForgetsWhereItFollowedBeforeAnyServiceStarts(t *testing.T) {
+	followed := filestream.Followed{Path: filepath.Join(t.TempDir(), "followed.json")}
+	if errorValue := followed.Keep(carriedpostgresql.CompanyID, filestream.FollowedPosition{Sequence: 7}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	wasKeptWhenStarting := true
+
+	errorValue := forgettingWhereItFollowedBeforeStarting(followed, func(string) error {
+		wasKeptWhenStarting = followed.IsKept()
+		return nil
+	})(carriedpostgresql.CompanyID)
+
+	if errorValue != nil || wasKeptWhenStarting {
+		t.Fatalf("the services started while this box still said it held the journal through 7 (%v)", errorValue)
 	}
 }

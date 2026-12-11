@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"time"
@@ -50,6 +51,7 @@ var LogFolders = []string{journalFolder + "/", fileChunkFolder + "/"}
 
 type Journal struct {
 	Destination offsite.Destination
+	AlreadyRead *EntriesRead
 }
 
 func (journal Journal) chunkDestination() offsite.Destination {
@@ -134,13 +136,22 @@ func (journal Journal) EntriesAfter(ctx context.Context, keyring box.Keyring, ap
 	}
 	if len(sequences) == 0 || slices.Max(sequences) < applied {
 		applied = 0
+		journal.AlreadyRead.forgetThrough(math.MaxInt64)
 	}
+	journal.AlreadyRead.forgetThrough(applied)
 	newer := slices.DeleteFunc(sequences, func(sequence int64) bool { return sequence <= applied })
 	slices.Sort(newer)
 	slices.Reverse(newer)
 	entries := []Entry{}
 	read := func(reading context.Context, sequence int64) (Entry, error) {
-		return journal.Read(reading, sequence, keyring)
+		if entry, isRead := journal.AlreadyRead.entry(sequence); isRead {
+			return entry, nil
+		}
+		entry, errorValue := journal.Read(reading, sequence, keyring)
+		if errorValue == nil {
+			journal.AlreadyRead.keep(entry)
+		}
+		return entry, errorValue
 	}
 	untilTheFullOne := func(entry Entry) error {
 		entries = append(entries, entry)

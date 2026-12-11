@@ -227,10 +227,10 @@ func TestARootMadeAfterTheFollowerStartedIsKeptBeforeItsWriterIsAnswered(t *test
 	}
 
 	restored := t.TempDir()
-	destinations := map[string]string{barrierRoot.Role: filepath.Join(restored, barrierRoot.Role), lateRoot.Role: filepath.Join(restored, lateRoot.Role)}
+	roots := []hostbackup.FileRoot{{Role: barrierRoot.Role, Path: filepath.Join(restored, barrierRoot.Role)}, {Role: lateRoot.Role, Path: filepath.Join(restored, lateRoot.Role)}}
 	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "file-chunks")}
 	if _, errorValue := follower.Journal.Replay(context.Background(), follower.Keyring, cache, func(entry Entry, contents io.Reader) error {
-		_, errorValue := hostbackup.ExtractFiles(contents, destinations)
+		_, errorValue := hostbackup.ExtractFiles(contents, roots)
 		return errorValue
 	}); errorValue != nil {
 		t.Fatal(errorValue)

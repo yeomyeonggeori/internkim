@@ -5,6 +5,8 @@ on:
     paths:
       - internal/filestream/**
       - internal/hostbackup/**
+      - internal/companyhost/**
+      - cmd/internkim-host/**
       - go.mod
       - go.sum
       - .github/workflows/file-journal.yml
@@ -31,4 +33,4 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: keep and replay the file journal where inotify watches it
-        run: go test ./internal/filestream/ ./internal/hostbackup/
+        run: go test ./internal/filestream/ ./internal/hostbackup/ ./internal/companyhost/ ./cmd/internkim-host/
