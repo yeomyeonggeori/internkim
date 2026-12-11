@@ -130,3 +130,44 @@ func replayedInto(t *testing.T, follower Follower) string {
 	}
 	return restored
 }
+
+func TestARootMadeAfterTheFollowerStartedIsKeptBeforeItsWriterIsAnswered(t *testing.T) {
+	kept := &keptObjects{objects: map[string][]byte{}}
+	follower := aFollower(t, kept)
+	barrierRoot := follower.Roots[0]
+	lateRoot := hostbackup.FileRoot{Role: "administration", Path: filepath.Join(t.TempDir(), "administration")}
+	follower.Roots = append(follower.Roots, lateRoot)
+	follower.Barrier = NewBarrier(barrierRoot.Path, barrierRoot.Role)
+	if errorValue := follower.Barrier.Prepare(); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ended := make(chan error, 1)
+	go func() { ended <- follower.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		<-ended
+	})
+	waitForTheFullEntry(t, follower)
+
+	writeTestFile(t, filepath.Join(lateRoot.Path, "state", "admin", "buzz-invites.json"), "invites")
+	asking, stopAsking := context.WithTimeout(ctx, 10*time.Second)
+	defer stopAsking()
+	if errorValue := follower.Barrier.Wait(asking); errorValue != nil {
+		t.Fatalf("the writer was never answered: %v", errorValue)
+	}
+
+	restored := t.TempDir()
+	destinations := map[string]string{barrierRoot.Role: filepath.Join(restored, barrierRoot.Role), lateRoot.Role: filepath.Join(restored, lateRoot.Role)}
+	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "file-chunks")}
+	if _, errorValue := follower.Journal.Replay(context.Background(), follower.Keyring, cache, func(entry Entry, contents io.Reader) error {
+		_, errorValue := hostbackup.ExtractFiles(contents, destinations)
+		return errorValue
+	}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	contents, errorValue := os.ReadFile(filepath.Join(restored, lateRoot.Role, "state", "admin", "buzz-invites.json"))
+	if errorValue != nil || string(contents) != "invites" {
+		t.Errorf("the journal replays a file under a root made after the follower started as %q (%v), and its writer had been told it was kept", contents, errorValue)
+	}
+}

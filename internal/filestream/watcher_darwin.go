@@ -39,6 +39,7 @@ type Watcher struct {
 	queue       int
 	entries     map[int]*watchedEntry
 	descriptors map[string]int
+	awaited     awaitedRoots
 	pending     []Change
 }
 
@@ -48,7 +49,7 @@ func NewWatcher(roots []hostbackup.FileRoot) (*Watcher, error) {
 		return nil, fmt.Errorf("starting to watch the company's files: %w", errorValue)
 	}
 	unix.CloseOnExec(queue)
-	watcher := &Watcher{queue: queue, entries: map[int]*watchedEntry{}, descriptors: map[string]int{}}
+	watcher := &Watcher{queue: queue, entries: map[int]*watchedEntry{}, descriptors: map[string]int{}, awaited: rootsNotYetMade(roots)}
 	for _, root := range roots {
 		if _, errorValue := watcher.watchTree(root, ""); errorValue != nil {
 			watcher.Close()
@@ -194,6 +195,9 @@ func (watcher *Watcher) Next(ctx context.Context) ([]Change, error) {
 			return nil, errorValue
 		}
 		if errorValue := watcher.drain(&wait); errorValue != nil {
+			return nil, errorValue
+		}
+		if errorValue := watcher.watchTheRootsMadeSince(); errorValue != nil {
 			return nil, errorValue
 		}
 	}
