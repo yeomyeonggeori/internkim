@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import SidebarUnreadMark from '$lib/components/sidebar-unread-mark.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
 	import type { AppRailItem } from '$lib/components/app-rail-types';
@@ -52,73 +52,21 @@
 			{/if}
 		{/snippet}
 	</Sidebar.MenuButton>
-	{#if badgeLabel}
-		<span
-			class="mark-anchor pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2"
-		>
-			<span
-				class="mark-position flex"
-				data-collapsed={isCollapsed ? 'true' : 'false'}
-			>
-				{#key badgeArrivals}
-					<span
-						class={['mark flex', hasArrived && 'has-arrived']}
-						onanimationend={settleArrival}
-					>
-						<UnreadBadge
-							data-testid={isCollapsed ? 'app-rail-nav-dot' : 'app-rail-nav-badge'}
-							dot={isCollapsed}
-							label={badgeLabel}
-							srLabel={item.badgeCountLabel}
-						/>
-					</span>
-				{/key}
-			</span>
-		</span>
-	{/if}
+	<SidebarUnreadMark
+		label={badgeLabel}
+		srLabel={item.badgeCountLabel}
+		{isCollapsed}
+		arrivals={badgeArrivals}
+		{hasArrived}
+		{settleArrival}
+		testID="app-rail-nav"
+	/>
 </Sidebar.MenuItem>
 
 <style>
-	.mark-position {
-		transform: translate3d(0, 0, 0);
-		transition: transform 200ms var(--ease-in-out);
-		will-change: transform;
-	}
-
-	.mark-position[data-collapsed='true'] {
-		transform: translate3d(4px, -8px, 0);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.mark-position {
-			transition: none;
-			will-change: auto;
-		}
-	}
-
 	@media (prefers-reduced-motion: no-preference) {
-		.mark.has-arrived {
-			animation: pop 320ms var(--ease-out-strong);
-		}
-
-		:global([data-collapsible='icon']) .mark.has-arrived,
 		:global([data-collapsible='icon']) a.has-arrived > :global(svg) {
-			animation: hop 420ms var(--ease-out-strong);
-		}
-	}
-
-	@keyframes pop {
-		40% {
-			transform: scale(1.35);
-		}
-	}
-
-	@keyframes hop {
-		35% {
-			transform: translateY(-5px);
-		}
-		70% {
-			transform: translateY(1px);
+			animation: sidebar-unread-hop 420ms var(--ease-out-strong);
 		}
 	}
 </style>
