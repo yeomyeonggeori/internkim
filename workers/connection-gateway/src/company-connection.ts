@@ -2,6 +2,7 @@ import { AskedCalls } from './asked-calls';
 import { WorkQueue } from './work-queue';
 import { MediaReads, type MediaRequest } from './media-reads';
 import { hasHostGoneSilent } from './host-liveness';
+import { HostArrivals, hostHoldMilliseconds } from './host-arrivals';
 import {
 	CallLedger,
 	WaitingCalls,
@@ -12,9 +13,13 @@ import {
 	parseClientCall,
 	parseOneShotCall,
 	parseServerMessage,
+	routedCallOf,
+	serverOfflineAnswer,
 	tooManyWaitingCallsAnswer,
+	type ClientCall,
 	type RoutedCall,
-	type ServerAnswer
+	type ServerAnswer,
+	type SettledCallDecision
 } from './routing';
 import {
 	clientTag,
@@ -114,6 +119,7 @@ export class CompanyConnectionObject {
 	private readonly boxes: WorkerPool = { queue: new WorkQueue(), role: 'worker', poolTag: workerTag, tagOf: workerTagOf };
 	private readonly desktops: WorkerPool = { queue: new WorkQueue(), role: 'desktop', poolTag: desktopTag, tagOf: desktopTagOf };
 	private readonly mediaReads = new MediaReads((document) => this.isSentToHost(document));
+	private readonly hostArrivals = new HostArrivals();
 
 	constructor(private readonly state: DurableObjectState) {
 		this.askedCalls = new AskedCalls(state.storage.sql);
@@ -142,7 +148,7 @@ export class CompanyConnectionObject {
 		return this.acceptClient(request);
 	}
 
-	webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+	async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
 		const attachment = socketAttachmentOf(socket);
 		if (attachment?.role === 'host') return this.onServerMessage(socket, attachment, message);
 		if (attachment?.role === 'client') return this.onClientMessage(attachment.memberID, socket, message);
@@ -178,7 +184,7 @@ export class CompanyConnectionObject {
 		const call = parseOneShotCall(await readJSONBody(request));
 		if (!call) return jsonResponse({ error: 'a request identifier and a capability are required' }, 400);
 
-		const decision = decideCall(call, undefined, this.ledger, this.currentHost() !== null);
+		const decision = await this.decideOnceAHostConnects(call);
 		if (decision.action === 'answer') return answerResponse(decision.answer);
 		if (decision.action === 'ignore') return answerResponse(callInFlightAnswer(call.requestID));
 		if (waitingCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
@@ -222,15 +228,18 @@ export class CompanyConnectionObject {
 		const supports = capabilitiesListedIn(request.headers.get(hostSupportsHeader));
 		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false, supports } satisfies HostAttachment);
 		this.deliver(JSON.stringify(await this.presence()));
+		this.hostArrivals.announce();
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
 	private async takeMediaHead(request: Request): Promise<Response> {
+		await this.hostWithinTheHold();
 		if (!this.currentHostSupports(messengerMediaHeadCapability)) return hostLacks(messengerMediaHeadCapability);
 		return this.takeOneShotCall(request, this.messengerCalls);
 	}
 
 	private async takeMediaRead(request: Request): Promise<Response> {
+		await this.hostWithinTheHold();
 		if (!this.currentHostSupports(messengerMediaStreamCapability)) return hostLacks(messengerMediaStreamCapability);
 		const mediaRequest = parseMediaRequest(await readJSONBody(request));
 		if (!mediaRequest) return jsonResponse({ error: 'a media read names a method, a path, a host and headers' }, 400);
@@ -411,11 +420,11 @@ export class CompanyConnectionObject {
 		});
 	}
 
-	private acceptStream(request: Request): Response {
-		const host = this.currentHost();
-		if (!host) return jsonResponse({ error: 'the company computer is not connected' }, 503);
+	private async acceptStream(request: Request): Promise<Response> {
 		const publicHost = request.headers.get(streamHostHeader) ?? '';
 		if (!publicHost) return jsonResponse({ error: 'a stream names the host it was dialled on' }, 400);
+		const host = await this.hostWithinTheHold();
+		if (!host) return jsonResponse({ error: 'the company computer is not connected' }, 503);
 		const streamID = crypto.randomUUID();
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [streamTag, streamTagOf(streamID)]);
@@ -426,16 +435,33 @@ export class CompanyConnectionObject {
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
-	private onClientMessage(memberID: string, socket: WebSocket, message: string | ArrayBuffer): void {
+	private async onClientMessage(memberID: string, socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
 		const call = parseClientCall(readJSON(message));
 		if (!call) return;
-		const decision = decideCall(call, memberID, this.ledger, this.currentHost() !== null);
+		const decision = await this.decideOnceAHostConnects(call, memberID);
 		if (decision.action === 'ignore') return;
 		if (decision.action === 'answer') {
-			socket.send(JSON.stringify(decision.answer));
+			sendIgnoringFailure(socket, JSON.stringify(decision.answer));
 			return;
 		}
 		this.forward(decision.routed, memberID);
+	}
+
+	private async decideOnceAHostConnects(call: ClientCall, memberID?: string): Promise<SettledCallDecision> {
+		const decision = decideCall(call, memberID, this.ledger, this.currentHost() !== null);
+		if (decision.action !== 'hold') return decision;
+		this.ledger.markPending(call.requestID);
+		const host = await this.hostWithinTheHold();
+		this.ledger.forgetPending(call.requestID);
+		if (!host) return { action: 'answer', answer: serverOfflineAnswer(call.requestID) };
+		return { action: 'forward', routed: routedCallOf(call, memberID) };
+	}
+
+	private async hostWithinTheHold(): Promise<WebSocket | null> {
+		const host = this.currentHost();
+		if (host) return host;
+		await this.hostArrivals.whenOneConnects(hostHoldMilliseconds);
+		return this.currentHost();
 	}
 
 	private forward(routed: RoutedCall, memberID?: string): void {

@@ -238,10 +238,12 @@ export class CallLedger {
 	}
 }
 
-export type CallDecision =
+export type SettledCallDecision =
 	| { action: 'answer'; answer: ServerAnswer }
 	| { action: 'ignore' }
 	| { action: 'forward'; routed: RoutedCall };
+
+export type CallDecision = SettledCallDecision | { action: 'hold' };
 
 export function decideCall(
 	call: ClientCall,
@@ -252,6 +254,6 @@ export function decideCall(
 	const alreadyAnswered = ledger.answerFor(call.requestID);
 	if (alreadyAnswered) return { action: 'answer', answer: alreadyAnswered };
 	if (ledger.isPending(call.requestID)) return { action: 'ignore' };
-	if (!isServerConnected) return { action: 'answer', answer: serverOfflineAnswer(call.requestID) };
+	if (!isServerConnected) return { action: 'hold' };
 	return { action: 'forward', routed: routedCallOf(call, memberID) };
 }
