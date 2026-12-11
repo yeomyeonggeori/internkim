@@ -1,9 +1,30 @@
 import { memberAccessToken } from '$lib/public-api-call';
+import type { AccountListing } from '$lib/stores/person-picture.svelte';
 import { acceptedMemberPicture, memberPicturePath } from './member-picture';
 
 const answeredKey = 'internkim.member-picture-answered';
 const checkedAtKey = 'internkim.member-picture-checked-at';
 export const checkCooldownMs = 24 * 60 * 60 * 1000;
+
+export type AccountPicture = { readable: string; listing: AccountListing };
+
+export type PictureSource = { kind: 'messenger'; readable: string } | { kind: 'drawn' } | { kind: 'unread' };
+
+export function pictureSourceOf(accounts: AccountPicture[]): PictureSource {
+	const readable = accounts.find((account) => account.readable !== '')?.readable;
+	if (readable) return { kind: 'messenger', readable };
+	if (accounts.length === 0) return { kind: 'drawn' };
+	if (accounts.some((account) => account.listing === 'with-picture')) return { kind: 'unread' };
+	if (accounts.some((account) => account.listing === 'without-picture')) return { kind: 'drawn' };
+	return { kind: 'unread' };
+}
+
+export class MessengerPictureUnread extends Error {
+	constructor(owner: string) {
+		super(`the messenger picture of ${owner} could not be read yet, so the kept member picture is left as it is`);
+		this.name = 'MessengerPictureUnread';
+	}
+}
 
 export async function keepMemberPicture(email: string, now: number = Date.now()): Promise<void> {
 	const owner = email.trim().toLowerCase();
@@ -36,14 +57,19 @@ export async function keepMemberPicture(email: string, now: number = Date.now())
 }
 
 async function messengerPictureOf(owner: string): Promise<Blob | null> {
-	const { externalIDFor, fetchMessengerDirectory } = await import('$lib/messenger/messenger-directory');
-	const externalID = externalIDFor({ email: owner }, await fetchMessengerDirectory());
-	if (!externalID) return null;
+	const { accountsHeldBy, fetchMessengerDirectory } = await import('$lib/messenger/messenger-directory');
+	const accounts = accountsHeldBy({ email: owner }, await fetchMessengerDirectory());
 	const { personPicture } = await import('$lib/stores/person-picture.svelte');
-	await personPicture.rememberExternals([externalID]);
-	const readable = personPicture.pictureOfExternal(externalID);
-	if (!readable) return null;
-	const response = await fetch(readable);
+	await personPicture.rememberExternals(accounts);
+	const source = pictureSourceOf(
+		accounts.map((externalID) => ({
+			readable: personPicture.pictureOfExternal(externalID),
+			listing: personPicture.listingOf(externalID)
+		}))
+	);
+	if (source.kind === 'unread') throw new MessengerPictureUnread(owner);
+	if (source.kind === 'drawn') return null;
+	const response = await fetch(source.readable);
 	if (!response.ok) throw new Error(`the kept messenger picture answered ${response.status}`);
 	return acceptedMemberPicture(await response.blob());
 }

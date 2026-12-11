@@ -24,6 +24,8 @@ import { restoreKeptPictures } from './person-picture-restore';
 
 export type PersonIdentity = { memberID?: string; email?: string; externalID?: string };
 
+export type AccountListing = 'with-picture' | 'without-picture' | 'unlisted';
+
 type HostPicture = { email: string; pictureURL?: string };
 
 type PictureAnswer = { externalID: string; address: string; failed: boolean };
@@ -83,6 +85,12 @@ class PersonPictureStore {
 
 	pictureOfExternal(externalID: string): string {
 		return this.readableOfExternal.get(externalID) ?? '';
+	}
+
+	listingOf(externalID: string): AccountListing {
+		const avatarURL = this.avatarURLOfExternal.get(externalID);
+		if (avatarURL === undefined) return 'unlisted';
+		return avatarURL === '' ? 'without-picture' : 'with-picture';
 	}
 
 	seedOf(person: PersonIdentity): string {

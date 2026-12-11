@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { checkCooldownMs, keepMemberPicture } from '$lib/profile/keep-member-picture';
+import { checkCooldownMs, keepMemberPicture, pictureSourceOf } from '$lib/profile/keep-member-picture';
 
 const originalStorage = globalThis.localStorage;
 const originalFetch = globalThis.fetch;
@@ -68,5 +68,41 @@ describe('keepMemberPicture', () => {
 		});
 
 		await expect(keepMemberPicture('sample@example.com', now)).rejects.toThrow();
+	});
+});
+
+describe('pictureSourceOf', () => {
+	test('keeps the current picture of whichever account answered with one', () => {
+		expect(
+			pictureSourceOf([
+				{ readable: '', listing: 'unlisted' },
+				{ readable: 'https://example.com/face.png', listing: 'with-picture' }
+			])
+		).toEqual({ kind: 'messenger', readable: 'https://example.com/face.png' });
+	});
+
+	test('draws a picture for someone whose current account has none, even beside an old account', () => {
+		expect(pictureSourceOf([{ readable: '', listing: 'without-picture' }])).toEqual({ kind: 'drawn' });
+		expect(
+			pictureSourceOf([
+				{ readable: '', listing: 'without-picture' },
+				{ readable: '', listing: 'unlisted' }
+			])
+		).toEqual({ kind: 'drawn' });
+		expect(pictureSourceOf([])).toEqual({ kind: 'drawn' });
+	});
+
+	test('draws nothing when a picture the messenger lists could not be read', () => {
+		expect(pictureSourceOf([{ readable: '', listing: 'with-picture' }])).toEqual({ kind: 'unread' });
+		expect(
+			pictureSourceOf([
+				{ readable: '', listing: 'without-picture' },
+				{ readable: '', listing: 'with-picture' }
+			])
+		).toEqual({ kind: 'unread' });
+	});
+
+	test('draws nothing when no account could be found in the messenger list', () => {
+		expect(pictureSourceOf([{ readable: '', listing: 'unlisted' }])).toEqual({ kind: 'unread' });
 	});
 });
