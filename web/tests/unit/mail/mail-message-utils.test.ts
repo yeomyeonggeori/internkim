@@ -6,6 +6,7 @@ import {
 	mailHTMLDocument,
 	mailMessageFullDateLabel,
 	mailMessageKey,
+	mailRecipientSummary,
 	mailMessageTimeLabel,
 	mailSenderAddress,
 	mailSenderName
@@ -85,6 +86,12 @@ describe('mail message utils', () => {
 		const groups = groupMailMessagesByDate(messages, groupText, now, 'en-US');
 
 		expect(groups.map((group) => group.messages.map((message) => message.uid))).toEqual([[1, 3], [2]]);
+	});
+
+	test('names the first two recipients and counts the rest', () => {
+		expect(mailRecipientSummary('a@example.com', '외 {count}명')).toBe('a@example.com');
+		expect(mailRecipientSummary('"Park, Yesi" <yesi@example.com>, b@example.com, c@example.com', '외 {count}명')).toBe('Park, Yesi, b@example.com 외 1명');
+		expect(mailRecipientSummary('', '외 {count}명')).toBe('');
 	});
 
 	test('keys messages by mailbox and uid', () => {

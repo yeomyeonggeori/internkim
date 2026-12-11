@@ -15,6 +15,7 @@
 		externalID = '',
 		isOnline,
 		presenceLabel = '',
+		initial = '',
 		class: className
 	}: {
 		name?: string;
@@ -25,6 +26,7 @@
 		externalID?: string;
 		isOnline?: boolean;
 		presenceLabel?: string;
+		initial?: string;
 		class?: string;
 	} = $props();
 
@@ -58,6 +60,9 @@
 		<Avatar.Fallback class="relative size-full rounded-[inherit] bg-transparent p-0">
 			{#if showsGradient}
 				<GradientAvatar seed={avatarSeed} class="size-full rounded-[inherit]" />
+				{#if initial}
+					<span aria-hidden="true" class="relative flex size-full items-center justify-center font-bold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.3)]">{initial}</span>
+				{/if}
 			{/if}
 		</Avatar.Fallback>
 	</Avatar.Root>

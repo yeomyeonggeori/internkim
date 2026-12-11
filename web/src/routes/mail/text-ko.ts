@@ -25,6 +25,9 @@ export const mailTextKo = {
 		undated: '날짜 없음'
 	},
 	folders: '폴더',
+	moreRecipients: '외 {count}명',
+	showDetails: '자세히',
+	hideDetails: '간단히',
 	mailFilter: '메일 보기',
 	needsAttention: '메일 확인 필요',
 	unknownSender: '알 수 없는 발신자',

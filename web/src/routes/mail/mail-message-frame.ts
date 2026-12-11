@@ -2,17 +2,17 @@ export function fitFrameToContent(frame: HTMLIFrameElement) {
 	let observer: ResizeObserver | undefined;
 
 	function fitHeight() {
-		const height = frame.contentDocument?.documentElement.scrollHeight;
-		if (height) frame.style.height = `${height}px`;
+		const root = frame.contentDocument?.documentElement;
+		if (root) frame.style.height = `${Math.ceil(root.getBoundingClientRect().height)}px`;
 	}
 
 	function followContent() {
 		observer?.disconnect();
 		fitHeight();
-		const body = frame.contentDocument?.body;
-		if (!body) return;
+		const root = frame.contentDocument?.documentElement;
+		if (!root) return;
 		observer = new ResizeObserver(fitHeight);
-		observer.observe(body);
+		observer.observe(root);
 	}
 
 	frame.addEventListener('load', followContent);
