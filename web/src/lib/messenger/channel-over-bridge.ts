@@ -17,6 +17,7 @@ import {
 	editPost,
 	fetchChannels,
 	fetchInbox,
+	fetchPostChanges,
 	fetchPosts,
 	keepAttachmentForSending,
 	openDirectChannel,
@@ -96,6 +97,14 @@ type Conversation = {
 	hasMoreBefore: boolean;
 	historyCursor: string;
 	agent?: Participant;
+	readAt?: string;
+};
+
+type ConversationChanges = {
+	currentUserID: string;
+	messages: Message[];
+	withdrawnIDs: string[];
+	readAt: string;
 };
 
 // key is the one name this app knows the reader by; names is every name they
@@ -285,7 +294,7 @@ function prepareToShow(posts: MessengerPost[], people: MessengerPeople): void {
 
 function conversationPageOf(
 	channelID: string,
-	{ posts, hasMoreBefore }: MessengerPostPage,
+	{ posts, hasMoreBefore, readAt }: MessengerPostPage,
 	people: MessengerPeople,
 	viewer: Viewer
 ): Conversation {
@@ -295,7 +304,23 @@ function conversationPageOf(
 		messages: posts.map((post) => messageOf(post, people, viewer)),
 		hasMoreBefore,
 		historyCursor: posts[0]?.id ?? '',
-		agent: agentOf(people)
+		agent: agentOf(people),
+		readAt
+	};
+}
+
+export async function bridgeConversationChanges(channelID: string, since: string): Promise<ConversationChanges | undefined> {
+	const scope = await messengerCacheScope();
+	const [people, changes] = await Promise.all([fetchMessengerPeople(), fetchPostChanges(channelID, since)]);
+	if (!changes) return undefined;
+	const viewer = await whoIsReading(people);
+	await requireCurrentMessengerScope(scope);
+	prepareToShow(changes.posts, people);
+	return {
+		currentUserID: viewer.key,
+		messages: changes.posts.map((post) => messageOf(post, people, viewer)),
+		withdrawnIDs: changes.withdrawnIDs,
+		readAt: changes.readAt
 	};
 }
 

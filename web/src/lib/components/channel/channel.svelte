@@ -26,6 +26,7 @@
 	import { toast } from 'svelte-sonner';
 	import { createOutgoingMessages } from './outgoing-messages.svelte';
 	import { decideOnArrival } from './arrived-message-insert';
+	import { withMessagesChanged, withMessagesReplaced } from './channel-message-changes';
 	import { heldMessages } from './device-held-messages';
 	import type { SettledHeldMessage } from './held-messages.svelte';
 	import MessageReactions from './message-reactions.svelte';
@@ -56,11 +57,14 @@
 	import {
 		arrivedChannelMessage,
 		canChangeMessages,
+		fetchChannelChanges,
 		fetchChannelConversation,
 		applyCustomEmoji,
 		sendChannelAnswer,
 		sendChannelMessage,
 		type ChannelInteraction,
+		type ChannelConversation,
+		type ChannelConversationChanges,
 		type ChannelMessage,
 		type ChannelParticipant,
 		type ThreadSummary
@@ -84,6 +88,7 @@
 	import {
 		channelMessageCacheGeneration,
 		getCachedMessages,
+		getCachedReadAt,
 		getCachedReaderID,
 		setCachedMessages,
 		setCachedReaderID
@@ -125,6 +130,8 @@
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
 	import type { CompanyEvent } from '$lib/company-event';
+	import { isMessageChange } from '$lib/messenger/message-change';
+	import { isRelayResumed } from '$lib/messenger/relay-resumed';
 	import { isSupabaseConfigured } from '$lib/supabase';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -145,6 +152,7 @@
 		currentUserEmail: providedUserEmail = '',
 		currentUserImage: providedUserImage = '',
 		threadSwipe = new ThreadSwipeBack(),
+		hearsEveryChange = false,
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -160,6 +168,7 @@
 		currentUserEmail?: string;
 		currentUserImage?: string;
 		threadSwipe?: ThreadSwipeBack;
+		hearsEveryChange?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
@@ -400,33 +409,12 @@
 			draftScopeKey = scope.key;
 			messageCacheGeneration = channelMessageCacheGeneration();
 			if (!isCurrentRead(requestedChannelID, generation, messageCacheGeneration, readSequence)) return;
-			const conversation = await fetchChannelConversation(requestedChannelID);
+			const changes = await readChangesSinceShown(requestedChannelID);
+			const conversation = changes ? undefined : await fetchChannelConversation(requestedChannelID);
 			await requireCurrentMessengerScope(scope);
 			if (!isCurrentRead(requestedChannelID, generation, messageCacheGeneration, readSequence)) return;
-			currentUserID = conversation.currentUserID;
-			agent = conversation.agent ?? agent;
-			setCachedReaderID(conversation.currentUserID);
-			const latestIncoming = conversation.messages.at(-1);
-			if (latestIncoming && !isMine(latestIncoming) && latestIncoming.id !== messages.at(-1)?.id) {
-				agentWorkingSince = null;
-			}
-			// Only replace the list when it actually changed. A poll that returns the
-			// same messages must not reassign the array, or the re-render resets the
-			// scroll position and the view keeps jumping.
-			if (olderMessages.length === 0) {
-				hasMoreBefore = conversation.hasMoreBefore;
-				historyCursor = conversation.historyCursor;
-			}
-			const signature = conversationSignature(conversation.messages);
-			messagesChannelID = requestedChannelID;
-			if (signature !== lastConversationSignature) {
-				lastConversationSignature = signature;
-				messages = mergeOlderMessages(olderMessages, conversation.messages);
-				setCachedMessages(requestedChannelID, conversation.messages);
-				if (openThreadRoot) {
-					openThreadRoot = visibleMessages.find((message) => message.id === openThreadRoot?.id) ?? openThreadRoot;
-				}
-			}
+			if (changes && requestedChannelID) showChanges(requestedChannelID, changes);
+			if (conversation) showConversation(requestedChannelID, conversation);
 			outgoing.forgetDeliveredThrough(deliveredBeforeReading, requestedChannelID);
 			heldMessages.forgetDeliveredThrough(heldDeliveredBeforeReading);
 			loadFailed = false;
@@ -438,6 +426,54 @@
 			if ((!scope || isCurrentMessengerScope(scope)) &&
 				isCurrentRead(requestedChannelID, generation, messageCacheGeneration, readSequence)) hasLoadedOnce = true;
 		}
+	}
+
+	async function readChangesSinceShown(channelID: string | undefined): Promise<ChannelConversationChanges | undefined> {
+		if (!channelID || messagesChannelID !== channelID) return undefined;
+		const since = getCachedReadAt(channelID);
+		return since ? fetchChannelChanges(channelID, since) : undefined;
+	}
+
+	function showConversation(channelID: string | undefined, conversation: ChannelConversation) {
+		currentUserID = conversation.currentUserID;
+		agent = conversation.agent ?? agent;
+		setCachedReaderID(conversation.currentUserID);
+		stopAgentWorkingOnReplyAmong(conversation.messages);
+		if (olderMessages.length === 0) {
+			hasMoreBefore = conversation.hasMoreBefore;
+			historyCursor = conversation.historyCursor;
+		}
+		const signature = conversationSignature(conversation.messages);
+		messagesChannelID = channelID;
+		setCachedMessages(channelID, conversation.messages, conversation.readAt);
+		// Only replace the list when it actually changed. A poll that returns the
+		// same messages must not reassign the array, or the re-render resets the
+		// scroll position and the view keeps jumping.
+		if (signature === lastConversationSignature) return;
+		lastConversationSignature = signature;
+		messages = mergeOlderMessages(olderMessages, conversation.messages);
+		keepOpenThreadRootCurrent();
+	}
+
+	function showChanges(channelID: string, changes: ChannelConversationChanges) {
+		currentUserID = changes.currentUserID;
+		setCachedReaderID(changes.currentUserID);
+		stopAgentWorkingOnReplyAmong(changes.messages);
+		setCachedMessages(channelID, withMessagesChanged(getCachedMessages(channelID) ?? [], changes.messages, changes.withdrawnIDs), changes.readAt);
+		if (changes.messages.length === 0 && changes.withdrawnIDs.length === 0) return;
+		olderMessages = withMessagesReplaced(olderMessages, changes.messages, changes.withdrawnIDs);
+		messages = withMessagesChanged(messages, changes.messages, changes.withdrawnIDs);
+		lastConversationSignature = undefined;
+		keepOpenThreadRootCurrent();
+	}
+
+	function stopAgentWorkingOnReplyAmong(latest: ChannelMessage[]) {
+		const newest = latest.at(-1);
+		if (newest && !isMine(newest) && !messages.some((message) => message.id === newest.id)) agentWorkingSince = null;
+	}
+
+	function keepOpenThreadRootCurrent() {
+		if (openThreadRoot) openThreadRoot = visibleMessages.find((message) => message.id === openThreadRoot?.id) ?? openThreadRoot;
 	}
 
 	function mergeOlderMessages(older: ChannelMessage[], latest: ChannelMessage[]): ChannelMessage[] {
@@ -670,7 +706,7 @@
 		if (!isActive) return;
 		const delay = isAgentWorking || liveWork.length > 0 ? agentWorkingRefreshIntervalMs : idleRefreshIntervalMs;
 		refreshTimer = setTimeout(async () => {
-			await loadConversation();
+			if (!hearsEveryChange) await loadConversation();
 			scheduleRefresh();
 		}, delay);
 	}
@@ -680,12 +716,21 @@
 
 	function hearCompanyEvent(event: CompanyEvent): void {
 		liveWork = liveWorkAfterEvent(liveWork, event, channelId, Date.now());
+		if (isRelayResumed(event) || (isMessageChange(event) && event.conversationID === channelId)) {
+			void readAgain();
+			return;
+		}
 		void readAgainOnArrival(event);
 	}
 
 	async function readAgainOnArrival(event: CompanyEvent) {
 		if (event.kind !== 'message.arrived' || !channelId || event.conversationID !== channelId) return;
 		if (await needsNoReadOnArrival(event)) return;
+		await readAgain();
+	}
+
+	async function readAgain() {
+		if (!channelId) return;
 		if (isReadingAgain) {
 			isAnotherReadWanted = true;
 			return;

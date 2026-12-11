@@ -11,6 +11,7 @@ import {
 	requireCurrentMessengerScope,
 	type MessengerCacheScope
 } from './cache-scope';
+import { isRelayResumed } from './relay-resumed';
 import { isChannelChange } from './channel-change';
 import { keepCachedConversations, readCachedConversations } from './conversation-list-cache';
 import { withConversationsReread } from './conversation-list-reread';
@@ -103,6 +104,10 @@ class ConversationList {
 	};
 
 	private followEvent = (event: CompanyEvent): void => {
+		if (isRelayResumed(event)) {
+			void this.readWhole();
+			return;
+		}
 		const conversationID = event.conversationID;
 		if (!conversationID) return;
 		if (isChannelChange(event)) {

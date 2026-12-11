@@ -343,14 +343,31 @@ export async function deleteArchivedChannel(channelID: string): Promise<void> {
 	await ask('person.channel.archived.delete', { conversationID: channelID });
 }
 
-export type MessengerPostPage = { posts: MessengerPost[]; hasMoreBefore: boolean };
+export type MessengerPostPage = { posts: MessengerPost[]; hasMoreBefore: boolean; readAt?: string };
+
+export type MessengerPostChanges = { posts: MessengerPost[]; withdrawnIDs: string[]; readAt: string };
+
+type MessagesAnswer = {
+	messages: PersonalMessage[];
+	hasMoreBefore?: boolean;
+	withdrawnIDs?: string[];
+	hasMoreSince?: boolean;
+	readAt?: string;
+};
+
+function askForMessages(body: Record<string, unknown>): Promise<MessagesAnswer> {
+	return ask<MessagesAnswer>('person.messages.list', body);
+}
 
 export async function fetchPosts(channelID: string, before?: string): Promise<MessengerPostPage> {
-	const answer = await ask<{ messages: PersonalMessage[]; hasMoreBefore: boolean }>('person.messages.list', {
-		conversationID: channelID,
-		before
-	});
-	return { posts: answer.messages.map(asPost), hasMoreBefore: answer.hasMoreBefore };
+	const answer = await askForMessages({ conversationID: channelID, before });
+	return { posts: answer.messages.map(asPost), hasMoreBefore: answer.hasMoreBefore === true, readAt: answer.readAt };
+}
+
+export async function fetchPostChanges(channelID: string, since: string): Promise<MessengerPostChanges | undefined> {
+	const answer = await askForMessages({ conversationID: channelID, since });
+	if (answer.hasMoreSince !== false || !answer.withdrawnIDs || !answer.readAt) return undefined;
+	return { posts: answer.messages.map(asPost), withdrawnIDs: answer.withdrawnIDs, readAt: answer.readAt };
 }
 
 export type MessengerInboxReason = 'mention' | 'direct' | 'thread_reply' | 'channel';

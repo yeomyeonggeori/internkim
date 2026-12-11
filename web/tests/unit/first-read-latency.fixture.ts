@@ -145,6 +145,7 @@ if (scenario === 'mail') {
 		fetchChannels: async () => ({}), fetchPeople: async () => ({ people: [], agentExternalID: 'agent' }), openDirectChannel: async () => ({}),
 		removeReaction: async () => {}, searchPosts: async () => [], fetchInbox: async () => [], writePost: async () => {}, keepAttachmentForSending: async () => ({}),
 		asPost: () => ({}),
+		fetchPostChanges: async () => undefined,
 		fetchPosts: async () => {
 			postsStarted = true;
 			return {
@@ -314,7 +315,7 @@ if (scenario === 'mail') {
 	releaseVerification();
 	await cache.messengerCacheScope();
 	messages.setCachedMessages('c2', Array.from({ length: 60 }, (_, index) => ({ ...kept, id: `p${index}` })));
-	const storedLength = JSON.parse(localStorage.getItem(cache.messageStorageKey(key, 'c2')) ?? '[]').length;
+	const storedLength = JSON.parse(localStorage.getItem(cache.messageStorageKey(key, 'c2')) ?? '{"messages":[]}').messages.length;
 	session = null;
 	authChanged('SIGNED_OUT', session);
 	console.log(JSON.stringify({ otherAccountAdopted, adoptedKey: adopted?.key === key, listBeforeVerification, messagesBeforeVerification,

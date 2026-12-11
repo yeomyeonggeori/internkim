@@ -3,6 +3,7 @@ import type { Event } from 'nostr-tools/pure';
 import { matchFilters } from 'nostr-tools/filter';
 import { buzzArrivalFilters } from '$lib/messenger/buzz-arrival-filters';
 import { channelChangeOf } from '$lib/messenger/channel-change';
+import { messageChangeOf } from '$lib/messenger/message-change';
 
 const member = 'b'.repeat(64);
 const since = 100;
@@ -25,6 +26,15 @@ describe('buzzArrivalFilters', () => {
 		expect(matchFilters(filters, restored)).toBe(true);
 		expect(channelChangeOf(restored)?.conversationID).toBe('channel-archived');
 		expect(matchFilters(filters, relayEvent(44100, [['p', 'c'.repeat(64)], ['h', 'channel-archived']]))).toBe(false);
+	});
+
+	test('hears a reaction, an edit and a deletion in a channel the member is in, as a change to its messages', () => {
+		for (const kind of [7, 40003, 9005, 5]) {
+			const change = relayEvent(kind, [['h', 'channel-1'], ['e', 'd'.repeat(64)]]);
+			expect(matchFilters(filters, change)).toBe(true);
+			expect(messageChangeOf(change)).toEqual({ kind: 'message.changed', conversationID: 'channel-1' });
+		}
+		expect(matchFilters(filters, relayEvent(7, [['h', 'channel-2']]))).toBe(false);
 	});
 
 	test('a member in no channel still hears the notices sent to them', () => {
