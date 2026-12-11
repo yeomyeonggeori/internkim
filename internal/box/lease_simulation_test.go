@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	pieceEvery         = 300 * time.Millisecond
 	worldSetsUpFor     = 75 * time.Second
 	faultsFallWithin   = 60 * time.Second
 	faultsLastAtMost   = 25 * time.Second
@@ -33,6 +34,7 @@ const (
 	powerCut   faultKind = "power cut"
 	lineCut    faultKind = "line cut"
 	storeHangs faultKind = "store that does not answer"
+	logRefused faultKind = "store that keeps its heartbeat and refuses its log"
 )
 
 type fault struct {
@@ -47,7 +49,14 @@ type world struct {
 	inheritsABoundLease     bool
 	seedingStandbys         int
 	holderStoreHangsAtStart time.Duration
+	everyKeepTakes          time.Duration
+	takeOver                takeOver
 	faults                  []fault
+}
+
+type takeOver struct {
+	restoresFor     time.Duration
+	followerLagsFor time.Duration
 }
 
 func TestTheLeaseNeverLetsTwoBoxesServeAndAlwaysLeavesOneServing(t *testing.T) {
@@ -66,6 +75,9 @@ func designedWorlds() []world {
 		{name: "the holder loses its line for longer than the lease", faults: []fault{{kind: lineCut, lasts: 25 * time.Second, onHolder: true}}},
 		{name: "the holder loses its line for less than the lease", faults: []fault{{kind: lineCut, lasts: 3 * time.Second, onHolder: true}}},
 		{name: "the store stops answering the holder", faults: []fault{{kind: storeHangs, lasts: 25 * time.Second, onHolder: true}}},
+		{name: "the store keeps the holder's heartbeat and refuses its log", faults: []fault{{kind: logRefused, lasts: 25 * time.Second, onHolder: true}}},
+		{name: "the store keeps every piece of the log slowly", everyKeepTakes: 9 * time.Second, faults: []fault{{kind: powerCut, onHolder: true}}},
+		{name: "a take-over starts the database seconds before its WAL follower streams", takeOver: takeOver{restoresFor: 15 * time.Second, followerLagsFor: 7 * time.Second}, faults: []fault{{kind: powerCut, onHolder: true}}},
 		{name: "a box replaces every box of a company another box held, and its first heartbeats go unanswered", inheritsABoundLease: true, holderStoreHangsAtStart: 20 * time.Second},
 		{name: "the holder and then the ready standby lose their power, leaving a standby still seeding", seedingStandbys: 1, faults: []fault{
 			{kind: powerCut, onHolder: true},
@@ -75,7 +87,7 @@ func designedWorlds() []world {
 }
 
 func randomWorlds(count int) []world {
-	kinds := []faultKind{powerCut, lineCut, storeHangs}
+	kinds := []faultKind{powerCut, lineCut, storeHangs, logRefused}
 	worlds := make([]world, 0, count)
 	for seed := int64(1); seed <= int64(count); seed++ {
 		random := mathrand.New(mathrand.NewSource(seed))
@@ -103,7 +115,8 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 	running, endTheWorld := context.WithCancel(context.Background())
 	defer endTheWorld()
 
-	holder := newSimulatedBox(t, record, company, "a", start)
+	holder := newSimulatedBox(t, record, company, "a", start, described)
+	holder.installTheCompany()
 	holder.network.hangUntil(start.Add(described.holderStoreHangsAtStart))
 	holder.noteAFault(span{from: start, to: start.Add(described.holderStoreHangsAtStart)})
 	record.claim(t, company, holder.key, described.inheritsABoundLease)
@@ -112,7 +125,7 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 
 	time.Sleep(2 * time.Second)
 	for index, name := range []string{"b", "c"} {
-		standby := newSimulatedBox(t, record, company, name, start)
+		standby := newSimulatedBox(t, record, company, name, start, described)
 		standby.isSeeding = index < described.seedingStandbys
 		record.claim(t, company, standby.key, false)
 		record.holdTheCompanyKey(t, standby.key)
@@ -137,6 +150,7 @@ func runTheWorld(t *testing.T, record *simulatedRecord, described world) {
 	assertNoTwoBoxesServedAtOnce(t, boxes, start)
 	assertOneLiveBoxServes(t, boxes, upAtTheEnd, servingAtTheEnd)
 	assertNoBoxStoppedByItsClockWithoutAFault(t, boxes, start)
+	assertNoBoxServedLongerThanTheLeaseWhileTheStoreRefusedItsLog(t, boxes, start)
 }
 
 // A holder that dies before it acknowledged a bound can never be taken from,
@@ -177,36 +191,53 @@ type simulatedBox struct {
 	record    *simulatedRecord
 	start     time.Time
 	isSeeding bool
+	world     world
 	network   *simulatedNetwork
 	heartbeat *Heartbeat
 	watch     *HolderWatch
 	woken     chan struct{}
 	gone      chan struct{}
 
-	mutex     sync.Mutex
-	isDead    bool
-	isServing bool
-	upSince   time.Time
-	served    []span
-	faults    []span
-	stoppedAt []time.Time
-	happened  []string
+	mutex          sync.Mutex
+	isDead         bool
+	isServing      bool
+	isInstalled    bool
+	databaseRuns   bool
+	endTheTakeOver context.CancelFunc
+	log            *LogProgress
+	upSince        time.Time
+	hasUnkeptLog   bool
+	keptThrough    uint64
+	served         []span
+	faults         []span
+	logRefusals    []span
+	stoppedAt      []time.Time
+	happened       []string
 }
 
-func newSimulatedBox(t *testing.T, record *simulatedRecord, company, name string, start time.Time) *simulatedBox {
+func newSimulatedBox(t *testing.T, record *simulatedRecord, company, name string, start time.Time, described world) *simulatedBox {
 	simulated := &simulatedBox{
 		name:    name,
 		key:     name + "-" + randomHex(t, 20),
 		company: company,
 		record:  record,
 		start:   start,
+		world:   described,
 		network: &simulatedNetwork{powerGone: make(chan struct{})},
 		watch:   &HolderWatch{},
 		woken:   make(chan struct{}, 1),
 		gone:    make(chan struct{}),
+		log:     &LogProgress{},
 	}
-	simulated.heartbeat = &Heartbeat{Write: simulated.writeHeartbeat}
+	simulated.heartbeat = &Heartbeat{LogKeepsUp: simulated.logKeepsUp, IsRestoring: simulated.isRestoring, Write: simulated.writeHeartbeat}
 	return simulated
+}
+
+func (simulated *simulatedBox) installTheCompany() {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	simulated.isInstalled, simulated.databaseRuns = true, true
+	simulated.log.Follows(simulated.keptThrough)
 }
 
 func (simulated *simulatedBox) startIn(world context.Context) {
@@ -218,6 +249,7 @@ func (simulated *simulatedBox) startIn(world context.Context) {
 		case <-living.Done():
 		}
 	}()
+	go simulated.shipTheLog(living)
 	go func() {
 		defer close(simulated.gone)
 		defer die()
@@ -258,10 +290,10 @@ func (simulated *simulatedBox) step(ctx context.Context) time.Duration {
 		return companyCheckInterval
 	}
 	simulated.watch.end()
-	simulated.becomeService()
+	simulated.holdTheCompany(ctx)
 	simulated.heartbeat.Hold(ctx, session, StandingHooks{
 		StandDown: func() error { simulated.stopByItsOwnClock(); return nil },
-		StandUp:   func() error { simulated.servicesUp("the store accepts its heartbeat again"); return nil },
+		StandUp:   func() error { simulated.standUp(); return nil },
 	})
 	return simulated.heartbeat.CheckWithin(companyCheckInterval)
 }
@@ -301,6 +333,75 @@ func (simulated *simulatedBox) writeHeartbeat(ctx context.Context, session Sessi
 	return simulated.record.writeHeartbeat(ctx, simulated.company, simulated.key, *session.Lease)
 }
 
+func (simulated *simulatedBox) logKeepsUp(context.Context) error {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	if !simulated.databaseRuns {
+		return nil
+	}
+	return simulated.log.KeepsUp()
+}
+
+func (simulated *simulatedBox) isRestoring() bool {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return simulated.endTheTakeOver != nil
+}
+
+func (simulated *simulatedBox) shipTheLog(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(pieceEvery):
+		}
+		if progress, hasAPiece := simulated.pieceToShip(); hasAPiece {
+			simulated.keepAPiece(ctx, progress)
+		}
+	}
+}
+
+func (simulated *simulatedBox) pieceToShip() (*LogProgress, bool) {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return simulated.log, simulated.databaseRuns && (simulated.hasUnkeptLog || !simulated.upSince.IsZero())
+}
+
+func (simulated *simulatedBox) keepAPiece(ctx context.Context, progress *LogProgress) {
+	progress.StartsKeeping()
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(simulated.world.everyKeepTakes):
+	}
+	errorValue := simulated.sendTheLog(ctx)
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	if progress != simulated.log {
+		return
+	}
+	simulated.hasUnkeptLog = errorValue != nil
+	if errorValue != nil {
+		progress.FailedToKeep(simulated.keptThrough+1, errorValue)
+		return
+	}
+	progress.HasKept()
+	simulated.keptThrough++
+}
+
+func (simulated *simulatedBox) sendTheLog(ctx context.Context) error {
+	if simulated.network.isCut() {
+		return errors.New("the line is cut")
+	}
+	if errorValue := simulated.network.waitWhileTheStoreHangs(ctx); errorValue != nil {
+		return errorValue
+	}
+	if simulated.network.refusesTheLog() {
+		return errors.New("the store refuses its log")
+	}
+	return nil
+}
+
 func (simulated *simulatedBox) suffer(planned fault) {
 	simulated.note("suffers a %s lasting %s", planned.kind, planned.lasts)
 	switch planned.kind {
@@ -315,6 +416,13 @@ func (simulated *simulatedBox) suffer(planned fault) {
 	case storeHangs:
 		simulated.network.hangUntil(time.Now().Add(planned.lasts))
 		simulated.noteAFault(span{from: time.Now(), to: time.Now().Add(planned.lasts)})
+	case logRefused:
+		refusal := span{from: time.Now(), to: time.Now().Add(planned.lasts)}
+		simulated.network.refuseTheLogUntil(refusal.to)
+		simulated.noteAFault(refusal)
+		simulated.mutex.Lock()
+		simulated.logRefusals = append(simulated.logRefusals, refusal)
+		simulated.mutex.Unlock()
 	}
 }
 
@@ -327,8 +435,18 @@ func (simulated *simulatedBox) noteAFault(window span) {
 func (simulated *simulatedBox) stopByItsOwnClock() {
 	simulated.mutex.Lock()
 	simulated.stoppedAt = append(simulated.stoppedAt, time.Now())
+	simulated.abandonTheTakeOver()
 	simulated.mutex.Unlock()
 	simulated.servicesDown("its own clock ran past its last accepted heartbeat")
+}
+
+func (simulated *simulatedBox) standUp() {
+	simulated.mutex.Lock()
+	isInstalled := simulated.isInstalled
+	simulated.mutex.Unlock()
+	if isInstalled {
+		simulated.servicesUp("the store accepts its heartbeat again")
+	}
 }
 
 func (simulated *simulatedBox) sufferedAFaultWithin(window span) bool {
@@ -348,19 +466,75 @@ func (simulated *simulatedBox) momentsItStoppedByItsClock() []time.Time {
 	return append([]time.Time(nil), simulated.stoppedAt...)
 }
 
-func (simulated *simulatedBox) becomeService() {
+func (simulated *simulatedBox) holdTheCompany(ctx context.Context) {
 	simulated.mutex.Lock()
 	isNew := !simulated.isServing
 	simulated.isServing = true
+	isInstalled, isRestoring := simulated.isInstalled, simulated.endTheTakeOver != nil
 	simulated.mutex.Unlock()
-	if isNew {
-		simulated.servicesUp("the record names it the service box")
+	if isInstalled && isNew {
+		simulated.servicesUp("the record names it the holder")
+	}
+	if !isInstalled && !isRestoring {
+		simulated.startTheTakeOver(ctx)
+	}
+}
+
+func (simulated *simulatedBox) startTheTakeOver(ctx context.Context) {
+	restoring, endTheTakeOver := context.WithCancel(ctx)
+	simulated.mutex.Lock()
+	simulated.endTheTakeOver = endTheTakeOver
+	simulated.mutex.Unlock()
+	simulated.note("starts taking the company over")
+	go simulated.takeOver(restoring)
+}
+
+func (simulated *simulatedBox) takeOver(ctx context.Context) {
+	if !waitFor(ctx, simulated.world.takeOver.restoresFor) {
+		return
+	}
+	simulated.mutex.Lock()
+	simulated.databaseRuns = true
+	simulated.mutex.Unlock()
+	if !waitFor(ctx, simulated.world.takeOver.followerLagsFor) {
+		return
+	}
+	simulated.mutex.Lock()
+	if ctx.Err() != nil {
+		simulated.mutex.Unlock()
+		return
+	}
+	simulated.log.Follows(simulated.keptThrough)
+	simulated.isInstalled = true
+	simulated.endTheTakeOver()
+	simulated.endTheTakeOver = nil
+	simulated.mutex.Unlock()
+	simulated.servicesUp("its take-over finished")
+}
+
+func (simulated *simulatedBox) abandonTheTakeOver() {
+	if simulated.endTheTakeOver == nil {
+		return
+	}
+	simulated.endTheTakeOver()
+	simulated.endTheTakeOver = nil
+	simulated.databaseRuns = false
+}
+
+func waitFor(ctx context.Context, wait time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(wait):
+		return true
 	}
 }
 
 func (simulated *simulatedBox) leaveService(why string) {
 	simulated.mutex.Lock()
-	simulated.isServing = false
+	simulated.abandonTheTakeOver()
+	simulated.isServing, simulated.isInstalled, simulated.databaseRuns, simulated.hasUnkeptLog = false, false, false, false
+	simulated.log = &LogProgress{}
 	simulated.mutex.Unlock()
 	simulated.servicesDown(why)
 }
@@ -412,6 +586,12 @@ func (simulated *simulatedBox) waitUntilGone() {
 	<-simulated.gone
 }
 
+func (simulated *simulatedBox) refusalsOfItsLog() []span {
+	simulated.mutex.Lock()
+	defer simulated.mutex.Unlock()
+	return append([]span(nil), simulated.logRefusals...)
+}
+
 func (simulated *simulatedBox) spans() []span {
 	simulated.mutex.Lock()
 	defer simulated.mutex.Unlock()
@@ -421,10 +601,11 @@ func (simulated *simulatedBox) spans() []span {
 type simulatedNetwork struct {
 	powerGone chan struct{}
 
-	mutex      sync.Mutex
-	cutEnds    time.Time
-	hangEnds   time.Time
-	isPowerOff bool
+	mutex          sync.Mutex
+	cutEnds        time.Time
+	hangEnds       time.Time
+	logRefusalEnds time.Time
+	isPowerOff     bool
 }
 
 func (network *simulatedNetwork) isCut() bool {
@@ -443,6 +624,18 @@ func (network *simulatedNetwork) hangUntil(moment time.Time) {
 	network.mutex.Lock()
 	defer network.mutex.Unlock()
 	network.hangEnds = moment
+}
+
+func (network *simulatedNetwork) refuseTheLogUntil(moment time.Time) {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	network.logRefusalEnds = moment
+}
+
+func (network *simulatedNetwork) refusesTheLog() bool {
+	network.mutex.Lock()
+	defer network.mutex.Unlock()
+	return time.Now().Before(network.logRefusalEnds)
 }
 
 func (network *simulatedNetwork) cutThePower() {
@@ -508,6 +701,21 @@ func assertNoBoxStoppedByItsClockWithoutAFault(t *testing.T, boxes []*simulatedB
 			if !simulated.sufferedAFaultWithin(window) {
 				t.Errorf("box %s stopped its services by its own clock at %.1fs with no line cut or unanswered store in the %s before\n%s",
 					simulated.name, moment.Sub(start).Seconds(), StopAfterTheLastAcceptedSend+heartbeatTick, whatHappened(boxes))
+			}
+		}
+	}
+}
+
+func assertNoBoxServedLongerThanTheLeaseWhileTheStoreRefusedItsLog(t *testing.T, boxes []*simulatedBox, start time.Time) {
+	allowed := HeartbeatEvery + StopAfterTheLastAcceptedSend + heartbeatTick
+	for _, simulated := range boxes {
+		for _, refusal := range simulated.refusalsOfItsLog() {
+			for _, served := range simulated.spans() {
+				overlapFrom, overlapTo := latest(refusal.from, served.from), earliest(refusal.to, served.to)
+				if overlapTo.Sub(overlapFrom) > allowed {
+					t.Errorf("box %s ran the company's services from %.1fs to %.1fs while the store refused its log, longer than the %s a holder takes to stop once no heartbeat of it is kept\n%s",
+						simulated.name, overlapFrom.Sub(start).Seconds(), overlapTo.Sub(start).Seconds(), allowed, whatHappened(boxes))
+				}
 			}
 		}
 	}

@@ -45,6 +45,11 @@ func (daemon Daemon) takeOverIsUnderway() bool {
 	return daemon.TakeOverIsUnderway != nil && daemon.TakeOverIsUnderway()
 }
 
+func (daemon Daemon) hasTheCompanysConnection() bool {
+	_, errorValue := os.Stat(daemon.Places.ConnectionFilePath)
+	return daemon.Places.ConnectionFilePath != "" && errorValue == nil
+}
+
 func (daemon Daemon) companiesHeld() (companyhost.CompaniesHeld, error) {
 	if daemon.CompaniesHeld == nil {
 		return companyhost.CompaniesHeld{}, nil

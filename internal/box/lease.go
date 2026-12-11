@@ -10,6 +10,7 @@ import (
 const (
 	HeartbeatEvery               = 2 * time.Second
 	StopAfterTheLastAcceptedSend = 5 * time.Second
+	SlowestKeepThatCounts        = 8 * time.Second
 	acknowledgementCheckIn       = 5 * time.Second
 	heartbeatTick                = time.Second
 )
@@ -22,8 +23,10 @@ type Lease struct {
 }
 
 type Heartbeat struct {
-	Write func(ctx context.Context, session Session) error
-	Now   func() time.Time
+	LogKeepsUp  func(ctx context.Context) error
+	IsRestoring func() bool
+	Write       func(ctx context.Context, session Session) error
+	Now         func() time.Time
 
 	mutex              sync.Mutex
 	session            Session
@@ -151,12 +154,18 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	heartbeat.mutex.Lock()
 	session := heartbeat.session
 	heartbeat.mutex.Unlock()
+	if errorValue := heartbeat.checkTheLog(ctx); errorValue != nil {
+		if ctx.Err() == nil {
+			log.Printf("this box wrote no heartbeat: the company's log does not keep up: %v", errorValue)
+		}
+		return
+	}
 	sentAt := heartbeat.now()
 	writing, stopWriting := context.WithTimeout(ctx, HeartbeatEvery)
 	defer stopWriting()
 	if errorValue := heartbeat.Write(writing, session); errorValue != nil {
 		if ctx.Err() == nil {
-			log.Printf("the store did not accept this box's heartbeat: %v", errorValue)
+			log.Printf("this box wrote no heartbeat: the store did not accept it: %v", errorValue)
 		}
 		return
 	}
@@ -167,6 +176,16 @@ func (heartbeat *Heartbeat) writeOnce(ctx context.Context) {
 	}
 }
 
+func (heartbeat *Heartbeat) checkTheLog(ctx context.Context) error {
+	checking, stopChecking := context.WithTimeout(ctx, HeartbeatEvery)
+	defer stopChecking()
+	errorValue := heartbeat.LogKeepsUp(checking)
+	if errorValue == nil || heartbeat.IsRestoring() {
+		return nil
+	}
+	return errorValue
+}
+
 func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {
 	mustStop, mustStart := heartbeat.whatTheLeaseAsks()
 	if mustStop {
@@ -174,7 +193,7 @@ func (heartbeat *Heartbeat) standByTheLease(hooks StandingHooks) {
 		heartbeat.noteStanding(run(hooks.StandDown), true)
 	}
 	if mustStart {
-		log.Printf("the store accepts this box's writes again and it still holds the company, so it starts the services it stopped")
+		log.Printf("the store accepts this box's heartbeat again and it still holds the company")
 		heartbeat.noteStanding(run(hooks.StandUp), false)
 	}
 }

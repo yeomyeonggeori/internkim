@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -208,6 +209,18 @@ func TestEachDataDirectoryBelongsToTheAccountThatRunsInIt(t *testing.T) {
 	} {
 		if !machine.ran("install", "-d", "-o", account, "-g", account, "-m", "0700", path) {
 			t.Fatalf("%s is not made as %s's alone: %v", path, account, machine.runs)
+		}
+	}
+}
+
+func TestTheHostsOwnStatementsCommitWithoutWaitingForTheWALFollowerOnEveryPlatform(t *testing.T) {
+	for _, platform := range []companyHostPlatform{linuxPlatform{}, macPlatformForTest(t)} {
+		machine := &recordedMachine{}
+		if errorValue := platform.RunDatabaseStatements(machine, "SELECT 1;", io.Discard); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		if len(machine.runs) != 1 || !slices.Contains(machine.runs[0], HostStatementsCommitLocally) {
+			t.Fatalf("%s runs the host's statements without %s, so a take-over's own statements wait for a WAL follower that starts after them: %v", platform.NameOfItsSupervisor(), HostStatementsCommitLocally, machine.runs)
 		}
 	}
 }

@@ -25,8 +25,23 @@ type Shipment struct {
 }
 
 func (place ThisBox) Destination() (Destination, box.Keyring, bool, error) {
-	connected, errorValue := box.LoadConnected(place.BoxStatePath)
+	connected, errorValue := place.connected()
 	return place.destinationOf(connected, errorValue)
+}
+
+func (place ThisBox) connected() (box.Connected, error) {
+	connected, errorValue := box.LoadConnected(place.BoxStatePath)
+	if !errors.Is(errorValue, box.ErrNoCompanyInstalled) {
+		return connected, errorValue
+	}
+	connection, readError := companyhost.ReadConnection(place.ConnectionPath)
+	if errors.Is(readError, os.ErrNotExist) {
+		return box.Connected{}, errorValue
+	}
+	if readError != nil {
+		return box.Connected{}, fmt.Errorf("reading the company's connection at %s: %w", place.ConnectionPath, readError)
+	}
+	return box.LoadConnectedTo(place.BoxStatePath, connection.Company.ID)
 }
 
 func (place ThisBox) destinationOf(connected box.Connected, errorValue error) (Destination, box.Keyring, bool, error) {

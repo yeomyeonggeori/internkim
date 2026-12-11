@@ -120,8 +120,9 @@ func runRestore(arguments []string) error {
 		return errorValue
 	}
 	request := companyhost.RestoreRequest{
-		Replace: *isReplacing,
-		Now:     time.Now(),
+		Replace:            *isReplacing,
+		ReleaseTheFollower: releaseTheWALFollower,
+		Now:                time.Now(),
 	}
 	if len(archivePaths) == 1 {
 		request.ArchivePath = archivePaths[0]
@@ -195,8 +196,7 @@ func claimTheCompanyToTakeOver() (takeOverSession, box.Session, keptOffTheBox, e
 		return takeOverSession{}, box.Session{}, keptOffTheBox{}, fmt.Errorf("keeping the session this box takes the company over with: %w", errorValue)
 	}
 	kept, errorValue := keptForTheTakeOver(claim, blueclaw.CompanyHostBoxStatePath, takeOverSessionPath())
-	heartbeat := &box.Heartbeat{Write: writeTheHeartbeat}
-	return takeOverSession{Path: takeOverSessionPath(), Ask: ask, Heartbeat: heartbeat}, claim, kept, errorValue
+	return takeOverSession{Path: takeOverSessionPath(), Ask: ask, Heartbeat: thisBoxHeartbeat()}, claim, kept, errorValue
 }
 
 func printRestore(output io.Writer, result companyhost.RestoreResult) {

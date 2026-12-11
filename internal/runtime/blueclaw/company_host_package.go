@@ -296,6 +296,9 @@ func systemdUnitFor(layout CompanyHostLayout, service CompanyHostService) string
 	writeSystemdList(unit, "Requires", ordering.Requires)
 	writeSystemdList(unit, "BindsTo", ordering.BindsTo)
 	writeSystemdList(unit, "OnFailure", ordering.OnFailure)
+	if service.RestartsWithoutAStartLimit {
+		unit.WriteString("StartLimitIntervalSec=0\n")
+	}
 	if service.WaitsForTheFileAtPath != "" {
 		unit.WriteString("ConditionPathExists=" + service.WaitsForTheFileAtPath + "\n")
 	}

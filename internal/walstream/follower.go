@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pglogrepl"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
+
+	"github.com/yeomyeonggeori/internkim/internal/box"
 )
 
 const (
@@ -19,6 +21,8 @@ const (
 	idleWait            = 10 * time.Second
 	largestPieceBytes   = 8 * 1024 * 1024
 )
+
+var ErrDatabaseOlderThanTheLog = errors.New("this database is older than what the company keeps, so it must take over from the kept WAL instead of serving")
 
 type Keeper interface {
 	Keep(ctx context.Context, piece Piece) error
@@ -31,6 +35,7 @@ type Follower struct {
 	ReplicationConnection string
 	KeptFor               func(systemID string) Keeper
 	OnStreaming           func(ctx context.Context) error
+	Progress              *box.LogProgress
 }
 
 func (follower Follower) Run(ctx context.Context) error {
@@ -60,8 +65,11 @@ func (follower Follower) Run(ctx context.Context) error {
 			return errorValue
 		}
 	}
-	stream := walStream{connection: connection, kept: kept, pending: Piece{Timeline: system.Timeline, Start: start}}
-	return stream.follow(ctx)
+	stream := walStream{connection: connection, kept: kept, pending: Piece{Timeline: system.Timeline, Start: start}, progress: follower.Progress}
+	follower.Progress.Follows(uint64(start))
+	errorValue = stream.follow(ctx)
+	follower.Progress.StopsFollowing(errorValue)
+	return errorValue
 }
 
 func (follower Follower) startingPoint(ctx context.Context, connection *pgconn.PgConn, system pglogrepl.IdentifySystemResult, kept Keeper) (pglogrepl.LSN, error) {
@@ -76,7 +84,7 @@ func (follower Follower) startingPoint(ctx context.Context, connection *pgconn.P
 		return firstPositionOn(ctx, connection, system, kept)
 	}
 	if newestEnd > system.XLogPos {
-		return 0, fmt.Errorf("the company's kept WAL runs to %s on timeline %d, past this database's %s; this database is older than what the company keeps, so it must take over from the kept WAL instead of serving", newestEnd, system.Timeline, system.XLogPos)
+		return 0, fmt.Errorf("the company's kept WAL runs to %s on timeline %d, past this database's %s; %w", newestEnd, system.Timeline, system.XLogPos, ErrDatabaseOlderThanTheLog)
 	}
 	return newestEnd, nil
 }
@@ -89,7 +97,7 @@ func refuseANewerKeptTimeline(ctx context.Context, system pglogrepl.IdentifySyst
 	if !isFound || newestTimeline <= system.Timeline {
 		return nil
 	}
-	return fmt.Errorf("the company keeps WAL on timeline %d, newer than this database's timeline %d; this database is older than what the company keeps, so it must take over from the kept WAL instead of serving", newestTimeline, system.Timeline)
+	return fmt.Errorf("the company keeps WAL on timeline %d, newer than this database's timeline %d; %w", newestTimeline, system.Timeline, ErrDatabaseOlderThanTheLog)
 }
 
 func firstPositionOn(ctx context.Context, connection *pgconn.PgConn, system pglogrepl.IdentifySystemResult, kept Keeper) (pglogrepl.LSN, error) {
@@ -127,6 +135,7 @@ type walStream struct {
 	connection *pgconn.PgConn
 	kept       Keeper
 	pending    Piece
+	progress   *box.LogProgress
 	lastReport time.Time
 }
 
@@ -211,9 +220,12 @@ func (stream *walStream) takeCopyData(ctx context.Context, data []byte) error {
 }
 
 func (stream *walStream) keep(ctx context.Context) error {
+	stream.progress.StartsKeeping()
 	if errorValue := stream.kept.Keep(ctx, stream.pending); errorValue != nil {
+		stream.progress.FailedToKeep(uint64(stream.pending.End()), errorValue)
 		return errorValue
 	}
+	stream.progress.HasKept()
 	stream.pending = Piece{Timeline: stream.pending.Timeline, Start: stream.pending.End()}
 	return stream.report(ctx)
 }

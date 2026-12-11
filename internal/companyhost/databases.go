@@ -18,11 +18,13 @@ import (
 
 const databasePreparationVariable = "INTERNKIM_COMPANY_HOST_SQL"
 
+const HostStatementsCommitLocally = "PGOPTIONS=-c synchronous_commit=local"
+
 func prepareDatabases(platform companyHostPlatform, machine Machine, settings companyHostSettings, progress io.Writer) error {
 	if errorValue := platform.StartTheDatabaseAndTheCache(machine); errorValue != nil {
 		return errorValue
 	}
-	statements := databasePreparationStatements(settings.DatabasePassword)
+	statements := DatabasePreparationStatements(settings.DatabasePassword)
 	if errorValue := platform.RunDatabaseStatements(machine, statements, progress); errorValue != nil {
 		identity := platform.SupervisorIdentityFor(databaseServiceName)
 		explanation := strings.Join(platform.HowToSeeWhyItIsSilent(identity), "\n")
@@ -33,11 +35,11 @@ func prepareDatabases(platform companyHostPlatform, machine Machine, settings co
 	return nil
 }
 
-// databasePreparationStatements is a pure function of the password so a test can
+// DatabasePreparationStatements is a pure function of the password so a test can
 // read what would run without a PostgreSQL to run it against. It is written to
 // be run twice: a company host is installed again whenever its connection file
 // is downloaded again.
-func databasePreparationStatements(password string) string {
+func DatabasePreparationStatements(password string) string {
 	quotedPassword := "'" + strings.ReplaceAll(password, "'", "''") + "'"
 	return strings.Join([]string{
 		`DO $$ BEGIN`,

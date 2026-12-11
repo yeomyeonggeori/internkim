@@ -26,7 +26,8 @@ const (
 	dataFileMode           = 0o600
 	recoverySignalName     = "recovery.signal"
 	automaticSettingsName  = "postgresql.auto.conf"
-	recoverySettings       = "restore_command = 'false'\nrecovery_target_timeline = 'latest'\nsynchronous_standby_names = ''\n"
+	followerRequired       = "synchronous_standby_names = '" + StandbyName + "'\n"
+	recoverySettings       = "restore_command = 'false'\nrecovery_target_timeline = 'latest'\n" + followerRequired
 )
 
 type Rebuilt struct {
@@ -92,11 +93,15 @@ func askForRecovery(dataDirectoryPath string, signalName string) error {
 	if errorValue := writeOwnedLikeItsDirectory(filepath.Join(dataDirectoryPath, signalName), nil); errorValue != nil {
 		return errorValue
 	}
+	return addToTheAutomaticSettings(dataDirectoryPath, recoverySettings)
+}
+
+func addToTheAutomaticSettings(dataDirectoryPath string, added string) error {
 	settings, errorValue := os.OpenFile(filepath.Join(dataDirectoryPath, automaticSettingsName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, dataFileMode)
 	if errorValue != nil {
 		return errorValue
 	}
-	if _, errorValue := settings.WriteString(recoverySettings); errorValue != nil {
+	if _, errorValue := settings.WriteString(added); errorValue != nil {
 		settings.Close()
 		return errorValue
 	}

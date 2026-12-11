@@ -212,6 +212,32 @@ func TestABoxStandsDownByKeepingTheCompanysServicesFromStartingAndStoppingThem(t
 	}
 }
 
+func TestAHolderWhoseHeartbeatsStopBeingKeptStopsEveryServiceButTheWALFollower(t *testing.T) {
+	walFollower := blueclaw.CompanyHostWALFollowServiceName + ".service"
+	pausing := &recordedMachine{}
+	if errorValue := stopTheCompanyServicesKeepingTheWAL(linuxPlatform{}, pausing, io.Discard); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if len(pausing.runs) != 2 {
+		t.Fatalf("stopping for the lease ran %v", pausing.runs)
+	}
+	for _, run := range pausing.runs {
+		if slices.Contains(run, walFollower) {
+			t.Fatalf("stopping for the lease stops the WAL follower, so no heartbeat could show the store keeps the log again: %v", run)
+		}
+		if !slices.Contains(run, blueclaw.BlueclawServiceName+".service") {
+			t.Fatalf("stopping for the lease leaves the agent running: %v", run)
+		}
+	}
+	standingDown := &recordedMachine{}
+	if errorValue := stopTheCompanyServices(linuxPlatform{}, standingDown, io.Discard); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !slices.Contains(standingDown.runs[1], walFollower) {
+		t.Fatalf("a box that no longer holds the company leaves its WAL follower running: %v", standingDown.runs)
+	}
+}
+
 func TestEveryBoxRunsTheDataServiceAsTheDatabasesAccount(t *testing.T) {
 	for _, platform := range []companyHostPlatform{linuxPlatform{}, macPlatformForTest(t)} {
 		machine := &recordedMachine{answers: map[string]string{"runuser": "17\n", "sudo": "17\n"}}

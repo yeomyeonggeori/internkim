@@ -95,6 +95,9 @@ func (live LiveDatabase) Adopt(ctx context.Context, destination offsite.Destinat
 	if errorValue := os.Rename(filepath.Join(dataDirectoryPath, standbySignalName), filepath.Join(dataDirectoryPath, recoverySignalName)); errorValue != nil {
 		return LiveProgress{}, errors.Join(fmt.Errorf("asking the adopted copy at %s to finish its recovery: %w", dataDirectoryPath, errorValue), os.RemoveAll(dataDirectoryPath))
 	}
+	if errorValue := addToTheAutomaticSettings(dataDirectoryPath, followerRequired); errorValue != nil {
+		return LiveProgress{}, errors.Join(fmt.Errorf("making the adopted copy at %s wait for its WAL follower: %w", dataDirectoryPath, errorValue), os.RemoveAll(dataDirectoryPath))
+	}
 	return progress, removeIfPresent(live.statePath())
 }
 

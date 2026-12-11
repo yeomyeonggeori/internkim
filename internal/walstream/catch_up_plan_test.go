@@ -29,6 +29,28 @@ func TestALiveCopyThatIsCaughtUpTakesNothing(t *testing.T) {
 	}
 }
 
+func TestWALAStoppedHolderKeptAfterTheTakerBranchedIsReplayedByNobody(t *testing.T) {
+	branchedAt := PieceName{Timeline: 1, Start: 0x200, End: 0x300}.End
+	names := []PieceName{
+		{Timeline: 1, Start: 0x200, End: 0x300},
+		{Timeline: 1, Start: 0x300, End: 0x380},
+		{Timeline: 2, Start: 0x300, End: 0x400},
+	}
+	oldTimeline := timelineStretch{Timeline: 1, From: 0x200, To: branchedAt}
+
+	replayed, errorValue := piecesCovering(names, oldTimeline)
+	if errorValue != nil || len(replayed) != 1 || replayed[0].End != branchedAt {
+		t.Fatalf("a taker replays %v (%v) of the timeline it branched from at %s, want only what came before", replayed, errorValue, branchedAt)
+	}
+	caughtUp, errorValue := piecesAfter(names, timelineStretch{Timeline: 1, From: 0x250, To: branchedAt})
+	if errorValue != nil || len(caughtUp) != 1 || caughtUp[0].End != branchedAt {
+		t.Fatalf("a live copy catches up with %v (%v) of the timeline that branched at %s, want only what came before", caughtUp, errorValue, branchedAt)
+	}
+	if _, errorValue := piecesAfter(names, timelineStretch{Timeline: 1, From: 0x380, To: branchedAt}); !errors.Is(errorValue, ErrLiveDatabaseBehind) {
+		t.Fatalf("a live copy that replayed the stopped holder's late WAL past the branch was answered %v, want it rebuilt", errorValue)
+	}
+}
+
 func TestALiveCopyIsBehindWhenWhatItNeedsIsNoLongerKept(t *testing.T) {
 	cases := map[string]struct {
 		names   []PieceName

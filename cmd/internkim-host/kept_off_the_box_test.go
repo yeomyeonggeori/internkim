@@ -73,6 +73,36 @@ func TestAFollowerStartsKeepingWhenTheBoxBecomesTheCompanysWithoutStoppingItsPro
 	}
 }
 
+func TestAFollowerKeepsTheCompanyAWhileTakeOverStartsAndGoesOnKeepingItOnceTheCompanyIsInstalled(t *testing.T) {
+	place := boxWithAConnectionAndNoCompany(t)
+	identity := identityOfTheBoxAt(t, place)
+	holdTheCompanyKey(t, place, identity)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	held := []bool{}
+
+	errorValue := keepWhatTheBoxKeeps(ctx, place, 10*time.Millisecond, func(_, watched context.Context, kept keptOffTheBox) error {
+		held = append(held, kept.holdsTheCompanyKey)
+		if errorValue := box.MarkInstalledCompany(place.BoxStatePath, exampleCompanyID); errorValue != nil {
+			return errorValue
+		}
+		select {
+		case <-watched.Done():
+			return watched.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+		cancel()
+		return nil
+	})
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if fmt.Sprint(held) != "[true]" {
+		t.Fatalf("while a take-over had started the services and not yet installed the company, the follower kept %v, so the database committed with nothing keeping its WAL", held)
+	}
+}
+
 func TestABoxOfACompanyWithoutTheCompanyKeyJournalsNothing(t *testing.T) {
 	place := boxWithAConnectionAndNoCompany(t)
 	identityOfTheBoxAt(t, place)
