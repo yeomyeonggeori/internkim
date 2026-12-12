@@ -1,13 +1,16 @@
 package admind
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/yeomyeonggeori/internkim/internal/mail"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func (service *Service) writeMailboxes(responseWriter http.ResponseWriter, request *http.Request) {
@@ -80,28 +83,58 @@ func (service *Service) writeMailMessage(responseWriter http.ResponseWriter, req
 	service.writeJSON(responseWriter, message)
 }
 
+const (
+	mailAttachmentSuffix     = "/attachment"
+	mailAttachmentFileSuffix = "/attachment/file"
+)
+
 func (service *Service) writeMailAttachment(responseWriter http.ResponseWriter, request *http.Request) {
+	part, isRead := service.readMailAttachmentPart(responseWriter, request, mailAttachmentSuffix)
+	if !isRead {
+		return
+	}
+	service.writeJSON(responseWriter, part.Encoded())
+}
+
+func (service *Service) serveMailAttachmentFile(responseWriter http.ResponseWriter, request *http.Request) {
+	part, isRead := service.readMailAttachmentPart(responseWriter, request, mailAttachmentFileSuffix)
+	if !isRead {
+		return
+	}
+	responseWriter.Header().Set("Content-Type", part.ContentType)
+	responseWriter.Header().Set("Content-Disposition", attachmentDisposition(part.Filename))
+	http.ServeContent(responseWriter, request, "", time.Time{}, bytes.NewReader(part.Bytes))
+}
+
+func (service *Service) readMailAttachmentPart(responseWriter http.ResponseWriter, request *http.Request, suffix string) (mail.AttachmentPart, bool) {
 	account, _, errorValue := service.readConfiguredMailAccount(request)
 	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
-		return
+		return mail.AttachmentPart{}, false
 	}
-	mailbox, uid, errorValue := mail.MessagePathParts(request, "/attachment")
+	mailbox, uid, errorValue := mail.MessagePathParts(request, suffix)
 	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
-		return
+		return mail.AttachmentPart{}, false
 	}
-	content, errorValue := service.mailBackend.ReadAttachment(request.Context(), account, mailbox, uid, request.URL.Query().Get("part"))
+	part, errorValue := service.mailBackend.ReadAttachment(request.Context(), account, mailbox, uid, request.URL.Query().Get("part"))
 	if status, isRefusal := mail.RefusalStatus(errorValue); isRefusal {
 		http.Error(responseWriter, errorValue.Error(), status)
-		return
+		return mail.AttachmentPart{}, false
 	}
 	if errorValue != nil {
 		service.evictCachedMailAccount(account.ActorEmail)
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
-		return
+		return mail.AttachmentPart{}, false
 	}
-	service.writeJSON(responseWriter, content)
+	return part, true
+}
+
+func attachmentDisposition(filename string) string {
+	if disposition := mime.FormatMediaType("attachment", map[string]string{"filename": filename}); filename != "" && disposition != "" {
+		return disposition
+	}
+	return "attachment"
 }
 
 func (service *Service) sendMailMessage(responseWriter http.ResponseWriter, request *http.Request) {

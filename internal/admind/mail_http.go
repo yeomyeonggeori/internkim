@@ -27,7 +27,9 @@ func (service *Service) handleMail(responseWriter http.ResponseWriter, request *
 		service.writeMailboxes(responseWriter, request)
 	case request.Method == http.MethodGet && path == "/messages":
 		service.writeMailMessages(responseWriter, request)
-	case request.Method == http.MethodGet && strings.HasSuffix(path, "/attachment"):
+	case request.Method == http.MethodGet && strings.HasSuffix(path, mailAttachmentFileSuffix):
+		service.serveMailAttachmentFile(responseWriter, request)
+	case request.Method == http.MethodGet && strings.HasSuffix(path, mailAttachmentSuffix):
 		service.writeMailAttachment(responseWriter, request)
 	case request.Method == http.MethodGet && strings.HasPrefix(path, "/messages/"):
 		service.writeMailMessage(responseWriter, request)

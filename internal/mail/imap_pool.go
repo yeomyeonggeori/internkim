@@ -114,14 +114,14 @@ func (backend *PooledBackend) MarkMessage(ctx context.Context, account Account, 
 	})
 }
 
-func (backend *PooledBackend) ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
-	var content AttachmentContent
+func (backend *PooledBackend) ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentPart, error) {
+	var part AttachmentPart
 	errorValue := backend.withIMAPClient(account, func(client *imapclient.Client) error {
 		var readError error
-		content, readError = readAttachmentWithClient(client, mailbox, uid, partID)
+		part, readError = readAttachmentWithClient(client, mailbox, uid, partID)
 		return readError
 	})
-	return content, errorValue
+	return part, errorValue
 }
 
 func (backend *PooledBackend) Close() {

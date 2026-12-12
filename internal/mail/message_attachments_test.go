@@ -171,46 +171,38 @@ func TestListMessagesMarksOnlyLettersCarryingAFile(t *testing.T) {
 	}
 }
 
-func readAttachment(t *testing.T, server *mailtest.Server, uid uint32, partID string) (AttachmentContent, error) {
+func readAttachment(t *testing.T, server *mailtest.Server, uid uint32, partID string) (AttachmentPart, error) {
 	t.Helper()
 	return StandardBackend{}.ReadAttachment(t.Context(), accountOn(server, firstMailUser), "INBOX", uid, partID)
-}
-
-func decodedContent(t *testing.T, content AttachmentContent) string {
-	t.Helper()
-	decoded, errorValue := base64.StdEncoding.DecodeString(content.ContentBase64)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	return string(decoded)
 }
 
 func TestReadAttachmentDecodesABase64Part(t *testing.T) {
 	server := deliveredServer(t, letterWithReportAttached("See the attached report."))
 
-	content, errorValue := readAttachment(t, server, 1, "2")
+	part, errorValue := readAttachment(t, server, 1, "2")
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
-	if decodedContent(t, content) != "%PDF-1.4\n" || content.Size != len("%PDF-1.4\n") {
-		t.Fatalf("content = %+v", content)
+	if string(part.Bytes) != "%PDF-1.4\n" || part.Filename != "report.pdf" || part.ContentType != "application/pdf" {
+		t.Fatalf("part = %+v", part)
 	}
-	if content.Filename != "report.pdf" || content.ContentType != "application/pdf" {
-		t.Fatalf("content = %+v", content)
+	encoded := part.Encoded()
+	if encoded.ContentBase64 != base64.StdEncoding.EncodeToString(part.Bytes) || encoded.Size != len("%PDF-1.4\n") {
+		t.Fatalf("encoded = %+v", encoded)
 	}
 }
 
 func TestReadAttachmentDecodesAQuotedPrintablePart(t *testing.T) {
 	server := deliveredServer(t, letterWithQuotedPrintableNotes)
 
-	content, errorValue := readAttachment(t, server, 1, "2")
+	part, errorValue := readAttachment(t, server, 1, "2")
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
-	if decodedContent(t, content) != "café notes" || content.Filename != "notes.txt" {
-		t.Fatalf("content = %+v, decoded %q", content, decodedContent(t, content))
+	if string(part.Bytes) != "café notes" || part.Filename != "notes.txt" {
+		t.Fatalf("part = %+v, decoded %q", part, part.Bytes)
 	}
 }
 

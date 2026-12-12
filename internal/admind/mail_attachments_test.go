@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"mime"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/mail"
@@ -90,7 +93,7 @@ INSERT INTO mail_message_cache VALUES ('admin@example.com', 'INBOX', 42, 'Report
 
 func TestMailAttachmentRouteReadsThePartItNames(t *testing.T) {
 	service := newMailTestService(t)
-	backend := &fakeMailBackend{attachment: mail.AttachmentContent{Filename: "report.pdf", ContentType: "application/pdf", Size: 9, ContentBase64: "JVBERi0xLjQK"}}
+	backend := &fakeMailBackend{attachment: mail.AttachmentPart{Filename: "report.pdf", ContentType: "application/pdf", Bytes: []byte("%PDF-1.4\n")}}
 	service.mailBackend = backend
 	saveConfiguredMailTestAccount(t, service)
 
@@ -103,7 +106,82 @@ func TestMailAttachmentRouteReadsThePartItNames(t *testing.T) {
 	if errorValue := json.Unmarshal(recorder.Body.Bytes(), &content); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if content != backend.attachment {
-		t.Fatalf("content = %+v", content)
+	want := mail.AttachmentContent{Filename: "report.pdf", ContentType: "application/pdf", Size: 9, ContentBase64: "JVBERi0xLjQK"}
+	if content != want {
+		t.Fatalf("content = %+v, want %+v", content, want)
+	}
+}
+
+func performMailAttachmentFileRequest(t *testing.T, service *Service, path string, rangeHeader string) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	request.RemoteAddr = "127.0.0.1:12345"
+	request.Header.Set("CF-Access-Authenticated-User-Email", "admin@example.com")
+	if rangeHeader != "" {
+		request.Header.Set("Range", rangeHeader)
+	}
+	response := httptest.NewRecorder()
+	service.handleMail(response, request)
+	return response
+}
+
+func TestMailAttachmentFileRouteAnswersTheRangeAskedOfThePartItNames(t *testing.T) {
+	service := newMailTestService(t)
+	backend := &fakeMailBackend{attachment: mail.AttachmentPart{Filename: "분기 보고.pdf", ContentType: "application/pdf", Bytes: []byte("%PDF-1.4 quarterly")}}
+	service.mailBackend = backend
+	saveConfiguredMailTestAccount(t, service)
+
+	recorder := performMailAttachmentFileRequest(t, service, "/mail/api/messages/Work%2FReports/42/attachment/file?part=1.2", "bytes=5-7")
+
+	if recorder.Code != http.StatusPartialContent || backend.attachmentAsk != "Work/Reports/1.2" {
+		t.Fatalf("status=%d asked=%q body=%s", recorder.Code, backend.attachmentAsk, recorder.Body.String())
+	}
+	if recorder.Body.String() != "1.4" || recorder.Header().Get("Content-Range") != "bytes 5-7/18" {
+		t.Fatalf("body=%q content-range=%q", recorder.Body.String(), recorder.Header().Get("Content-Range"))
+	}
+	if recorder.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("content-type = %q", recorder.Header().Get("Content-Type"))
+	}
+	_, parameters, errorValue := mime.ParseMediaType(recorder.Header().Get("Content-Disposition"))
+	if errorValue != nil || parameters["filename"] != "분기 보고.pdf" {
+		t.Fatalf("content-disposition = %q (%v)", recorder.Header().Get("Content-Disposition"), errorValue)
+	}
+}
+
+func TestMailAttachmentFileRouteAnswersTheWholePartWhenNoRangeIsAsked(t *testing.T) {
+	service := newMailTestService(t)
+	service.mailBackend = &fakeMailBackend{attachment: mail.AttachmentPart{ContentType: "application/octet-stream", Bytes: []byte("unnamed")}}
+	saveConfiguredMailTestAccount(t, service)
+
+	recorder := performMailAttachmentFileRequest(t, service, "/mail/api/messages/INBOX/42/attachment/file?part=2", "")
+
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "unnamed" || recorder.Header().Get("Content-Disposition") != "attachment" {
+		t.Fatalf("status=%d body=%q disposition=%q", recorder.Code, recorder.Body.String(), recorder.Header().Get("Content-Disposition"))
+	}
+}
+
+func TestBothAttachmentRoutesRefuseAsThePartReaderRefuses(t *testing.T) {
+	for _, path := range []string{"/mail/api/messages/INBOX/42/attachment?part=2", "/mail/api/messages/INBOX/42/attachment/file?part=2"} {
+		service := newMailTestService(t)
+		service.mailBackend = &fakeMailBackend{readRefusal: mail.Refusal{Status: http.StatusRequestEntityTooLarge, Reason: "part 2 is too large"}}
+		saveConfiguredMailTestAccount(t, service)
+
+		recorder := performMailAttachmentFileRequest(t, service, path, "")
+
+		if recorder.Code != http.StatusRequestEntityTooLarge || !strings.Contains(recorder.Body.String(), "part 2 is too large") {
+			t.Fatalf("%s: status=%d body=%s", path, recorder.Code, recorder.Body.String())
+		}
+	}
+}
+
+func TestMailAttachmentFileRouteRefusesARequesterWithoutAMailAccount(t *testing.T) {
+	service := newMailTestService(t)
+	backend := &fakeMailBackend{attachment: mail.AttachmentPart{Bytes: []byte("never read")}}
+	service.mailBackend = backend
+
+	recorder := performMailAttachmentFileRequest(t, service, "/mail/api/messages/INBOX/42/attachment/file?part=2", "bytes=0-3")
+
+	if recorder.Code != http.StatusBadRequest || backend.attachmentAsk != "" {
+		t.Fatalf("status=%d asked=%q body=%s", recorder.Code, backend.attachmentAsk, recorder.Body.String())
 	}
 }
