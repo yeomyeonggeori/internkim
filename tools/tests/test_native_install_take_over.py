@@ -113,6 +113,15 @@ class PictureTests(unittest.TestCase):
         self.assertTrue(picture.startswith(b"\x89PNG\r\n\x1a\n"))
         self.assertNotEqual(take_over.picture_digest("one"), take_over.picture_digest("two"))
 
+    def test_it_holds_only_chunks_no_sender_strips(self):
+        picture = take_over.a_picture_of_its_own("0123456789abcdef0123456789abcdef")
+        offset, kinds = 8, []
+        while offset < len(picture):
+            length = int.from_bytes(picture[offset : offset + 4], "big")
+            kinds.append(picture[offset + 4 : offset + 8])
+            offset += 12 + length
+        self.assertEqual(kinds, [b"IHDR", b"IDAT", b"IEND"])
+
     def test_every_chunk_carries_the_checksum_a_decoder_checks(self):
         picture = take_over.a_picture_of_its_own("one")
         offset = 8

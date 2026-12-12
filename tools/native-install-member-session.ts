@@ -14,12 +14,11 @@
 import { typingEventKind } from '../web/src/lib/messenger/typing-signal';
 import { transferThroughTheHost, type HostConnection } from '../web/src/lib/transfer/host-transfer';
 import { uploadToStore, type StoreSession } from '../web/src/lib/transfer/store-upload';
+import { outgoingAttachmentOf, type AttachmentFile } from './native-install-member-attachment';
 
 type Frame = Record<string, unknown>;
 
 type Answer = { status: number; body: unknown };
-
-type AttachmentFile = { path: string; filename: string; contentType: string };
 
 type KeptAttachment = { address: string; digest: string; sizeBytes: number; filename: string; contentType: string };
 
@@ -224,7 +223,7 @@ function answerField(answer: Answer, name: string): string {
 	return typeof held === 'string' ? held : '';
 }
 
-function keptAttachmentOf(result: unknown, file: AttachmentFile): KeptAttachment {
+function keptAttachmentOf(result: unknown, file: Pick<AttachmentFile, 'filename' | 'contentType'>): KeptAttachment {
 	const kept = (result as { attachment?: Partial<KeptAttachment> } | null)?.attachment;
 	if (!kept || typeof kept.address !== 'string' || typeof kept.digest !== 'string') {
 		throw new Error(`the company computer kept ${file.filename} and said nothing about where: ${JSON.stringify(result)}`);
@@ -267,16 +266,17 @@ async function keptAttachments(connection: MemberConnection, store: StoreSession
 }
 
 async function keptAttachment(connection: MemberConnection, store: StoreSession, file: AttachmentFile): Promise<KeptAttachment> {
-	const object = await uploadToStore(store, Bun.file(file.path), file.contentType);
+	const outgoing = await outgoingAttachmentOf(file);
+	const object = await uploadToStore(store, outgoing.content, outgoing.contentType);
 	const hostConnection: HostConnection = {
 		call: (call) => connection.ask(call.capability, call.body ?? {}),
 		listen: (listener) => connection.listen((event) => listener(event as Parameters<typeof listener>[0]))
 	};
 	const result = await transferThroughTheHost(hostConnection, {
 		capability: 'person.media.upload',
-		body: { filename: file.filename, object, contentType: file.contentType }
+		body: { filename: outgoing.filename, object, contentType: outgoing.contentType }
 	});
-	return keptAttachmentOf(result, file);
+	return keptAttachmentOf(result, outgoing);
 }
 
 type Talk = { connection: MemberConnection; conversationID: string };

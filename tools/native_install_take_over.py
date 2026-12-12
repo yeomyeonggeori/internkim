@@ -161,14 +161,16 @@ def kept_once(carrying_reading):
 
 
 def a_picture_of_its_own(token):
-    """A one-pixel PNG carrying the token in a text chunk, so no other file the rig sends has its digest."""
+    """A one-row PNG whose pixels are the token, so no other file the rig sends has its digest."""
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
-    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
-    pixels = zlib.compress(b"\x00\xff\xff\xff")
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"tEXt", b"rig\x00" + token.encode()) + chunk(b"IDAT", pixels) + chunk(b"IEND", b"")
+    colors = token.encode()
+    width = -(-len(colors) // 3)
+    header = struct.pack(">IIBBBBB", width, 1, 8, 2, 0, 0, 0)
+    pixels = zlib.compress(b"\x00" + colors.ljust(width * 3, b"\x00"))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", pixels) + chunk(b"IEND", b"")
 
 
 def picture_digest(token):

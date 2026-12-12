@@ -219,6 +219,7 @@ WEB_PATTERNS = [
     "internal/commandline/commands.json",
     "internal/*/testdata/*",
     "tools/environment.json",
+    "tools/native-install-member-attachment.ts",
 ]
 
 
@@ -701,6 +702,7 @@ GROUPS = [
             "tools/native_install_rig.py",
             "tools/released_packages.py",
             "tools/native-install-member-session.ts",
+            "tools/native-install-member-attachment.ts",
             "tools/tests/test_native_install_rig.py",
             "internal/cli/release_package.go",
             "tools/test-native-install-family",
@@ -770,6 +772,7 @@ GROUPS = [
             "tools/test-native-install",
             "tools/native_install_*.py",
             "tools/native-install-member-session.ts",
+            "tools/native-install-member-attachment.ts",
         ],
         [],
         ignored_patterns=["*_test.go"],

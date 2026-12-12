@@ -4,7 +4,7 @@ import type { AttachmentProgress, AttachmentSourceStatus } from '$lib/stores/att
 import type { LightboxItem } from './channel-lightbox.svelte';
 import { previewKindOf } from '$lib/files/preview/kind';
 import { encodeCanvasAsWebP } from '$lib/images/encode-webp';
-import { withoutPictureMetadata } from './picture-metadata';
+import { isReencodedPicture, pictureAttachmentOf } from './picture-metadata';
 
 export function openableAttachments(
 	attachments: ChannelMessageAttachment[],
@@ -95,7 +95,6 @@ export function formatReceivedBytes(receivedBytes: number, totalBytes: number): 
 
 const defaultMaxImageDimension = 2048;
 const defaultImageQuality = 0.85;
-const reencodedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 export type AttachmentEncodeOptions = {
 	maxDimension?: number;
@@ -106,7 +105,7 @@ export async function fileToAttachment(
 	file: File,
 	options: AttachmentEncodeOptions = {}
 ): Promise<ChannelOutgoingAttachment> {
-	if (reencodedImageTypes.has(file.type)) return reencodeImage(file, options);
+	if (isReencodedPicture(file.type)) return reencodeImage(file, options);
 	if (file.type.startsWith('video/')) {
 		const { convertVideoForRelay } = await import('./channel-video-conversion');
 		return convertVideoForRelay(file);
@@ -134,16 +133,5 @@ async function reencodeImage(file: File, options: AttachmentEncodeOptions): Prom
 	bitmap.close();
 	const fallbackType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
 	const { blob, contentType } = await encodeCanvasAsWebP(canvas, { quality, fallbackType });
-	const encoded = new Uint8Array(await blob.arrayBuffer());
-	return {
-		filename: withExtension(file.name, contentType),
-		contentType,
-		content: new Blob([withoutPictureMetadata(encoded, contentType)], { type: contentType })
-	};
-}
-
-function withExtension(filename: string, contentType: string): string {
-	const extension = contentType === 'image/webp' ? 'webp' : contentType === 'image/png' ? 'png' : 'jpg';
-	const base = filename.replace(/\.[^.]+$/, '');
-	return `${base || 'image'}.${extension}`;
+	return pictureAttachmentOf(file.name, contentType, new Uint8Array(await blob.arrayBuffer()));
 }

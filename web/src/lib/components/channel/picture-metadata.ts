@@ -1,3 +1,4 @@
+import type { ChannelOutgoingAttachment } from './channel-api';
 import { withoutWebPMetadata } from '$lib/images/encode-webp';
 
 const jpegMarkerPrefix = 0xff;
@@ -13,6 +14,30 @@ const pngChunkOverheadLength = 12;
 const pngMetadataChunkTypes = new Set(['iCCP', 'eXIf', 'tEXt', 'zTXt', 'iTXt']);
 
 const textEncoder = new TextEncoder();
+
+const reencodedPictureTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+export function isReencodedPicture(contentType: string): boolean {
+	return reencodedPictureTypes.has(contentType);
+}
+
+export function pictureAttachmentOf(
+	filename: string,
+	contentType: string,
+	encoded: Uint8Array<ArrayBuffer>
+): ChannelOutgoingAttachment {
+	return {
+		filename: withExtension(filename, contentType),
+		contentType,
+		content: new Blob([withoutPictureMetadata(encoded, contentType)], { type: contentType })
+	};
+}
+
+function withExtension(filename: string, contentType: string): string {
+	const extension = contentType === 'image/webp' ? 'webp' : contentType === 'image/png' ? 'png' : 'jpg';
+	const base = filename.replace(/\.[^.]+$/, '');
+	return `${base || 'image'}.${extension}`;
+}
 
 export function withoutPictureMetadata(bytes: Uint8Array<ArrayBuffer>, contentType: string): Uint8Array<ArrayBuffer> {
 	if (contentType === 'image/jpeg') return withoutJpegMetadata(bytes);
