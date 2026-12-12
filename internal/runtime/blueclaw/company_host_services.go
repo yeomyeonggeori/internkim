@@ -244,7 +244,7 @@ func companyHostMessengerService(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
 		Name:        BuzzRelayServiceName,
 		Description: "Buzz Relay",
-		Command:     []string{layout.BinaryPath(BuzzRelayName)},
+		Command:     []string{layout.CommandPath(), "messenger", layout.BinaryPath(BuzzRelayName)},
 		Environment: withCommonEnvironment(
 			environmentFile(CompanyHostBuzzRelayKeyPath),
 			environmentFile(CompanyHostBuzzDatabasePath),
