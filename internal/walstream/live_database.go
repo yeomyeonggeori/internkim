@@ -119,6 +119,9 @@ func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destina
 	if errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
+	if errorValue := live.keepTheHistoryItStandsOn(ctx, kept, keyring, from.Timeline); errorValue != nil {
+		return LiveProgress{}, errorValue
+	}
 	if errorValue := writeThePlan(ctx, kept, keyring, plan, filepath.Join(live.DataPath, walDirectoryName)); errorValue != nil {
 		return LiveProgress{}, errorValue
 	}
@@ -127,6 +130,21 @@ func (live LiveDatabase) KeepUp(ctx context.Context, destination offsite.Destina
 		return LiveProgress{}, errorValue
 	}
 	return LiveProgress{BaseBackup: state.BaseBackup, Through: reached, Pieces: len(plan.Pieces)}, nil
+}
+
+func (live LiveDatabase) keepTheHistoryItStandsOn(ctx context.Context, kept KeptPieces, keyring box.Keyring, timeline int32) error {
+	if timeline == 1 {
+		return nil
+	}
+	historyPath := filepath.Join(live.DataPath, walDirectoryName, TimelineHistory{Timeline: timeline}.FileName())
+	if _, errorValue := os.Stat(historyPath); !errors.Is(errorValue, fs.ErrNotExist) {
+		return errorValue
+	}
+	history, errorValue := kept.ReadHistory(ctx, timeline, keyring)
+	if errorValue != nil {
+		return errorValue
+	}
+	return writeOwnedLikeItsDirectory(historyPath, history.Content)
 }
 
 func stillOfTheCompanysDatabase(ctx context.Context, destination offsite.Destination, state liveState) (liveState, error) {

@@ -74,6 +74,13 @@ func planTheReplay(ctx context.Context, kept KeptPieces, backup BaseBackup, keyr
 	if errorValue != nil {
 		return replayPlan{}, errorValue
 	}
+	if backup.Timeline > 1 {
+		standsOn, errorValue := kept.ReadHistory(ctx, backup.Timeline, keyring)
+		if errorValue != nil {
+			return replayPlan{}, errorValue
+		}
+		histories = append(histories, standsOn)
+	}
 	plan := replayPlan{Histories: histories}
 	for index, stretch := range stretches {
 		covered, errorValue := piecesCovering(names, stretch)
@@ -104,27 +111,36 @@ func stretchesFrom(ctx context.Context, kept KeptPieces, keyring box.Keyring, ba
 	if errorValue != nil {
 		return nil, nil, errorValue
 	}
-	stretches := []timelineStretch{}
+	stretches, errorValue := stretchesAlong(ancestors, backup, start, newest)
+	if errorValue != nil {
+		return nil, nil, errorValue
+	}
 	histories := []TimelineHistory{newestHistory}
+	for _, stretch := range stretches[1 : len(stretches)-1] {
+		history, errorValue := kept.ReadHistory(ctx, stretch.Timeline, keyring)
+		if errorValue != nil {
+			return nil, nil, errorValue
+		}
+		histories = append(histories, history)
+	}
+	return stretches, histories, nil
+}
+
+func stretchesAlong(ancestors []TimelineSwitch, backup BaseBackup, start pglogrepl.LSN, newest int32) ([]timelineStretch, error) {
+	stretches := []timelineStretch{}
 	from := start
 	for _, ancestor := range ancestors {
 		if ancestor.Timeline < backup.Timeline {
 			continue
 		}
 		stretches = append(stretches, timelineStretch{Timeline: ancestor.Timeline, From: from, To: ancestor.EndsAt})
-		from = ancestor.EndsAt
-		if ancestor.Timeline > 1 {
-			history, errorValue := kept.ReadHistory(ctx, ancestor.Timeline, keyring)
-			if errorValue != nil {
-				return nil, nil, errorValue
-			}
-			histories = append(histories, history)
-		}
+		from = segmentStartOf(ancestor.EndsAt)
 	}
-	if len(stretches) == 0 || stretches[0].Timeline != backup.Timeline {
-		return nil, nil, fmt.Errorf("timeline %d, the newest the company keeps WAL on, did not branch from timeline %d of the base backup %s", newest, backup.Timeline, backup.Name)
+	stretches = append(stretches, timelineStretch{Timeline: newest, From: from, To: endless})
+	if stretches[0].Timeline != backup.Timeline {
+		return nil, fmt.Errorf("timeline %d, the newest the company keeps WAL on, did not branch from timeline %d of the base backup %s", newest, backup.Timeline, backup.Name)
 	}
-	return append(stretches, timelineStretch{Timeline: newest, From: from, To: endless}), histories, nil
+	return stretches, nil
 }
 
 func piecesCovering(names []PieceName, stretch timelineStretch) ([]PieceName, error) {
