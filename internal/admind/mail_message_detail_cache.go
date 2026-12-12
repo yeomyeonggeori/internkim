@@ -3,6 +3,7 @@ package admind
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -21,8 +22,9 @@ func (service *Service) readCachedMailMessageDetail(ctx context.Context, actorEm
 	defer database.Close()
 	var detail mail.MessageDetailResponse
 	var isRead int
+	var attachments string
 	row := database.QueryRowContext(ctx, `
-SELECT uid, mailbox, subject, from_address, to_addresses, cc_addresses, date, body, body_html, is_read, dmarc_passed_domain
+SELECT uid, mailbox, subject, from_address, to_addresses, cc_addresses, date, body, body_html, is_read, dmarc_passed_domain, attachments
 FROM mail_message_cache
 WHERE actor_email = ? AND mailbox = ? AND uid = ? AND detail_cached = 1`,
 		strings.ToLower(strings.TrimSpace(actorEmail)),
@@ -41,11 +43,15 @@ WHERE actor_email = ? AND mailbox = ? AND uid = ? AND detail_cached = 1`,
 		&detail.BodyHTML,
 		&isRead,
 		&detail.DMARCPassedDomain,
+		&attachments,
 	)
 	if errors.Is(errorValue, sql.ErrNoRows) {
 		return mail.MessageDetailResponse{}, false, nil
 	}
 	if errorValue != nil {
+		return mail.MessageDetailResponse{}, false, errorValue
+	}
+	if errorValue := json.Unmarshal([]byte(attachments), &detail.Attachments); errorValue != nil {
 		return mail.MessageDetailResponse{}, false, errorValue
 	}
 	detail.IsRead = isRead != 0
@@ -61,9 +67,13 @@ func (service *Service) saveCachedMailMessageDetail(ctx context.Context, actorEm
 		return errorValue
 	}
 	defer database.Close()
+	attachments, errorValue := json.Marshal(message.Attachments)
+	if errorValue != nil {
+		return errorValue
+	}
 	_, errorValue = database.ExecContext(ctx, `
-INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, dmarc_passed_domain, detail_cached, updated_at)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, 1, ?)
+INSERT INTO mail_message_cache(actor_email, mailbox, uid, subject, from_address, to_addresses, cc_addresses, date, preview, body, body_html, is_read, dmarc_passed_domain, attachments, has_attachments, detail_cached, updated_at)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 1, ?)
 ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	subject = excluded.subject,
 	from_address = excluded.from_address,
@@ -74,6 +84,8 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 	body_html = excluded.body_html,
 	is_read = excluded.is_read,
 	dmarc_passed_domain = excluded.dmarc_passed_domain,
+	attachments = excluded.attachments,
+	has_attachments = excluded.has_attachments,
 	detail_cached = 1,
 	updated_at = excluded.updated_at`,
 		strings.ToLower(strings.TrimSpace(actorEmail)),
@@ -88,11 +100,12 @@ ON CONFLICT(actor_email, mailbox, uid) DO UPDATE SET
 		message.BodyHTML,
 		boolInteger(message.IsRead),
 		message.DMARCPassedDomain,
+		string(attachments),
+		boolInteger(mail.HasFileAttachments(message.Attachments)),
 		time.Now().UTC().Format(time.RFC3339Nano),
 	)
 	return errorValue
 }
-
 func (service *Service) deleteCachedMailMessage(ctx context.Context, actorEmail string, mailbox string, uid uint32) error {
 	database, errorValue := service.openMailDatabase(ctx)
 	if errorValue != nil {

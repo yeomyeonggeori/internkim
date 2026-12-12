@@ -20,6 +20,7 @@ type Backend interface {
 	SendMessage(ctx context.Context, account Account, input MessageSendRequest) (SendResult, error)
 	MoveMessage(ctx context.Context, account Account, mailbox string, uid uint32, targetMailbox string) error
 	MarkMessage(ctx context.Context, account Account, mailbox string, uid uint32, input MessageMarkRequest) error
+	ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error)
 }
 
 type StandardBackend struct{}
@@ -62,6 +63,15 @@ func (backend StandardBackend) ReadMessage(ctx context.Context, account Account,
 	}
 	defer closeIMAPClient(imapClient)
 	return readMessageWithClient(imapClient, mailbox, uid)
+}
+
+func (backend StandardBackend) ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
+	imapClient, errorValue := backend.openIMAPClient(account)
+	if errorValue != nil {
+		return AttachmentContent{}, errorValue
+	}
+	defer closeIMAPClient(imapClient)
+	return readAttachmentWithClient(imapClient, mailbox, uid, partID)
 }
 
 func (backend StandardBackend) SendMessage(ctx context.Context, account Account, input MessageSendRequest) (SendResult, error) {
@@ -128,10 +138,11 @@ func listMessagesWithClient(imapClient *imapclient.Client, input MessageListRequ
 		return response, nil
 	}
 	fetchOptions := &imap.FetchOptions{
-		UID:          true,
-		Envelope:     true,
-		Flags:        true,
-		InternalDate: true,
+		UID:           true,
+		Envelope:      true,
+		Flags:         true,
+		InternalDate:  true,
+		BodyStructure: bodyStructureWithDisposition,
 	}
 	var messages []*imapclient.FetchMessageBuffer
 	var hasMoreMessages bool
@@ -192,7 +203,7 @@ func readMessageWithClient(imapClient *imapclient.Client, mailbox string, uid ui
 		Envelope:      true,
 		Flags:         true,
 		InternalDate:  true,
-		BodyStructure: &imap.FetchItemBodyStructure{},
+		BodyStructure: bodyStructureWithDisposition,
 		BodySection:   []*imap.FetchItemBodySection{authenticationResultsSection},
 	})
 	if errorValue != nil {

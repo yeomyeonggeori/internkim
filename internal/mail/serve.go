@@ -18,6 +18,7 @@ type call struct {
 	List          MessageListRequest `json:"list"`
 	Send          MessageSendRequest `json:"send"`
 	Mark          MessageMarkRequest `json:"mark"`
+	PartID        string             `json:"partID"`
 }
 
 func Handler(backend Backend, openPasswords PasswordOpener) http.Handler {
@@ -49,7 +50,7 @@ func Handler(backend Backend, openPasswords PasswordOpener) http.Handler {
 			return
 		}
 		if errorValue != nil {
-			refuse(responseWriter, http.StatusBadGateway, errorValue.Error())
+			refuse(responseWriter, failureStatus(errorValue), errorValue.Error())
 			return
 		}
 		writeJSON(responseWriter, answer)
@@ -69,6 +70,8 @@ func serve(request *http.Request, backend Backend, capability string, asked call
 		return backend.ListMessages(context, asked.Account, asked.List)
 	case "message":
 		return backend.ReadMessage(context, asked.Account, asked.Mailbox, asked.UID)
+	case "attachment":
+		return backend.ReadAttachment(context, asked.Account, asked.Mailbox, asked.UID, asked.PartID)
 	case "send":
 		return backend.SendMessage(context, asked.Account, asked.Send)
 	case "move":
@@ -78,6 +81,13 @@ func serve(request *http.Request, backend Backend, capability string, asked call
 	default:
 		return nil, errUnknownCapability
 	}
+}
+
+func failureStatus(errorValue error) int {
+	if status, isRefusal := AttachmentRefusalStatus(errorValue); isRefusal {
+		return status
+	}
+	return http.StatusBadGateway
 }
 
 func done(errorValue error) (any, error) {

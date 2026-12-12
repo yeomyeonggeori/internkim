@@ -1566,6 +1566,7 @@ var toolsWithNoGateCaseYet = map[string]string{
 	"task_delete":            implementedOnThePlaneToo,
 	"task_list":              implementedOnThePlaneToo,
 	"task_update":            implementedOnThePlaneToo,
+	"mail_attachment_read":   overIMAPAndSMTP,
 	"mail_connection_start":  overIMAPAndSMTP,
 	"mail_connection_status": overIMAPAndSMTP,
 	"mail_mailbox_list":      overIMAPAndSMTP,

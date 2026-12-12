@@ -13,10 +13,15 @@
 	import ReplyIcon from '@lucide/svelte/icons/reply';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { untrack } from 'svelte';
 
 	import { Button } from '$lib/components/ui/button';
 	import { fitFrameToContent } from './mail-message-frame';
-	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailAddressList, mailAddressOf, mailPersonName, mailSenderAddress } from './mail-message-utils';
+	import MailMessageAttachments from './mail-message-attachments.svelte';
+	import { loadInlineImageURLs, revokeObjectURLs } from './mail-attachment-transfer';
+	import { mailFileAttachments, mailHTMLWithInlineImages, mailInlineImageAttachments } from './mail-message-attachments';
+	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailAddressList, mailAddressOf, mailMessageKey, mailPersonName, mailSenderAddress } from './mail-message-utils';
+	import { mailApiErrorMessages } from './mail-page-utils';
 	import { mailMemberNames } from './mail-member-names.svelte';
 	import type { MailMoveTarget } from './mail-page-utils';
 	import type { MailMessage } from './mail-types';
@@ -69,6 +74,35 @@
 		].filter((line) => line.recipients.length > 0)
 	);
 	const dateLabel = $derived(mailMessageFullDateLabel(selectedMessage?.date ?? '', new Date(), text.dateLocale));
+	const attachmentErrors = $derived(mailApiErrorMessages(text.errors.loadAttachment, text.errors.serviceUnavailable));
+	const attachments = $derived(selectedMessage?.attachments ?? []);
+	const fileAttachments = $derived(mailFileAttachments(attachments, messageBodyHTML));
+	const inlineImages = $derived(mailInlineImageAttachments(attachments, messageBodyHTML));
+	const inlineImageRequestKey = $derived(
+		selectedMessage && inlineImages.length > 0 ? `${mailMessageKey(selectedMessage)}\0${inlineImages.map((image) => image.partID).join(',')}` : ''
+	);
+	const noInlineImageURLs: ReadonlyMap<string, string> = new Map();
+	let loadedInlineImages = $state({ requestKey: '', urlByContentID: noInlineImageURLs });
+	const inlineImageURLs = $derived(loadedInlineImages.requestKey === inlineImageRequestKey ? loadedInlineImages.urlByContentID : noInlineImageURLs);
+	const isWaitingForInlineImages = $derived(inlineImageRequestKey !== '' && loadedInlineImages.requestKey !== inlineImageRequestKey);
+
+	$effect(() => {
+		const requestKey = inlineImageRequestKey;
+		if (!requestKey) return;
+		const request = untrack(() => ({ message: selectedMessage, images: inlineImages, errors: attachmentErrors }));
+		if (!request.message) return;
+		let isCurrent = true;
+		let loadedURLs = noInlineImageURLs;
+		void loadInlineImageURLs(request.message, request.images, request.errors).then((urlByContentID) => {
+			loadedURLs = urlByContentID;
+			if (isCurrent) loadedInlineImages = { requestKey, urlByContentID };
+			else revokeObjectURLs(urlByContentID);
+		});
+		return () => {
+			isCurrent = false;
+			revokeObjectURLs(loadedURLs);
+		};
+	});
 </script>
 
 {#snippet writableAddress(address: string, label: string, className: string)}
@@ -163,7 +197,10 @@
 						{/each}
 					</div>
 				</header>
-				{#if isLoadingMessage && !messageBodyHTML && !messageBody}
+				{#if fileAttachments.length > 0}
+					<MailMessageAttachments message={selectedMessage} attachments={fileAttachments} errors={attachmentErrors} {text} />
+				{/if}
+				{#if (isLoadingMessage && !messageBodyHTML && !messageBody) || isWaitingForInlineImages}
 					<div role="status" aria-label={text.loadingMessage} aria-busy="true" class="rounded-xl bg-background px-6 py-6" data-testid="mail-body-loading-skeleton">
 						<div aria-hidden="true" class="grid gap-3"><Skeleton class="h-4 w-4/5" /><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-11/12" /><Skeleton class="h-4 w-2/3" /><Skeleton class="mt-5 h-4 w-full" /><Skeleton class="h-4 w-3/4" /></div>
 					</div>
@@ -173,7 +210,7 @@
 						class="block h-[60vh] w-full rounded-xl bg-white"
 						sandbox={MAIL_MESSAGE_IFRAME_SANDBOX}
 						referrerpolicy="no-referrer"
-						srcdoc={mailHTMLDocument(messageBodyHTML)}
+						srcdoc={mailHTMLDocument(mailHTMLWithInlineImages(messageBodyHTML, inlineImageURLs))}
 						{@attach fitFrameToContent}
 					></iframe>
 				{:else}

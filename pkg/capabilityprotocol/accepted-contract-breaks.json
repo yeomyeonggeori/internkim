@@ -1598,5 +1598,20 @@
 		"path": "mail_message_read.result.senderLogoURL",
 		"reason": "A message that passed DMARC for its From domain may carry senderLogoURL, an optional string: the https URL of that domain's BIMI logo. Only host code shipped with this catalog sends it.",
 		"release": "the next host release carries this catalog with the code that sends senderLogoURL; the web/API catalog accepts the optional field before any host sends it"
+	},
+	{
+		"path": "mail_message_read.result.attachments",
+		"reason": "A message with files or inline parts may carry attachments, an optional array of {partID, filename, contentType, size, contentID, isInline} read from its BODYSTRUCTURE; it is metadata only and never holds the bytes. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends attachments; the web/API catalog accepts the optional field before any host sends it"
+	},
+	{
+		"path": "mail_message_list.result.messages[].hasAttachments",
+		"reason": "A listed message may carry hasAttachments, an optional boolean that is true when it holds a file other than an image its HTML body shows by Content-ID. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends hasAttachments; the web/API catalog accepts the optional field before any host sends it"
+	},
+	{
+		"path": "mail_message_search.result.messages[].hasAttachments",
+		"reason": "A matching message may carry hasAttachments, the same optional boolean mail_message_list answers. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends hasAttachments; the web/API catalog accepts the optional field before any host sends it"
 	}
 ]

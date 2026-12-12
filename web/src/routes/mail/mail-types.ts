@@ -68,7 +68,24 @@ export type MailMessage = {
 	body?: string;
 	bodyHTML?: string;
 	senderLogoURL?: string;
+	hasAttachments?: boolean;
+	attachments?: MailAttachment[];
 	isRead: boolean;
+};
+
+export type MailAttachment = {
+	partID: string;
+	filename: string;
+	contentType: string;
+	size: number;
+	contentID: string;
+	isInline: boolean;
+};
+
+export type MailAttachmentContent = {
+	filename: string;
+	contentType: string;
+	contentBase64: string;
 };
 
 export type ComposeDraft = {

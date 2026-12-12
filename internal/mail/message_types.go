@@ -8,28 +8,30 @@ type MessageListResponse struct {
 }
 
 type MessageResponse struct {
-	UID     uint32 `json:"uid"`
-	Mailbox string `json:"mailbox"`
-	Subject string `json:"subject"`
-	From    string `json:"from"`
-	Date    string `json:"date"`
-	Preview string `json:"preview"`
-	IsRead  bool   `json:"isRead"`
+	UID            uint32 `json:"uid"`
+	Mailbox        string `json:"mailbox"`
+	Subject        string `json:"subject"`
+	From           string `json:"from"`
+	Date           string `json:"date"`
+	Preview        string `json:"preview"`
+	IsRead         bool   `json:"isRead"`
+	HasAttachments bool   `json:"hasAttachments,omitempty"`
 }
 
 type MessageDetailResponse struct {
-	UID               uint32 `json:"uid"`
-	Mailbox           string `json:"mailbox"`
-	Subject           string `json:"subject"`
-	From              string `json:"from"`
-	To                string `json:"to"`
-	CC                string `json:"cc"`
-	Date              string `json:"date"`
-	Body              string `json:"body"`
-	BodyHTML          string `json:"bodyHTML,omitempty"`
-	IsRead            bool   `json:"isRead"`
-	SenderLogoURL     string `json:"senderLogoURL,omitempty"`
-	DMARCPassedDomain string `json:"-"`
+	UID               uint32              `json:"uid"`
+	Mailbox           string              `json:"mailbox"`
+	Subject           string              `json:"subject"`
+	From              string              `json:"from"`
+	To                string              `json:"to"`
+	CC                string              `json:"cc"`
+	Date              string              `json:"date"`
+	Body              string              `json:"body"`
+	BodyHTML          string              `json:"bodyHTML,omitempty"`
+	IsRead            bool                `json:"isRead"`
+	SenderLogoURL     string              `json:"senderLogoURL,omitempty"`
+	Attachments       []MessageAttachment `json:"attachments,omitempty"`
+	DMARCPassedDomain string              `json:"-"`
 }
 
 type SendResult struct {

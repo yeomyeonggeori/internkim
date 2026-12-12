@@ -199,6 +199,7 @@ describe('canonical capability tools', () => {
       'leave_request',
       'leave_return_early',
       'leave_update',
+      'mail_attachment_read',
       'mail_connection_start',
       'mail_connection_status',
       'mail_mailbox_list',
@@ -521,6 +522,7 @@ describe('canonical capability tools', () => {
       .filter(tool => tool.namespace === 'mail' && tool.modelVisible)
       .map(tool => tool.name);
     expect(visibleMailToolNames).toEqual([
+      'mail_attachment_read',
       'mail_connection_start',
       'mail_connection_status',
       'mail_mailbox_list',
@@ -542,6 +544,17 @@ describe('canonical capability tools', () => {
       uid: 42, mailbox: 'INBOX', subject: 'Invoice', from: 'alice@example.com', to: 'me@example.com', cc: '', date: '2026-09-17T09:00:00Z', body: 'Hello', isRead: true,
       senderLogoURL: 'https://example.com/logo.svg',
     }).success).toBe(true);
+    expect(capabilityToolResultSchema('mail_message_read')?.safeParse({
+      uid: 42, mailbox: 'INBOX', subject: 'Invoice', from: 'alice@example.com', to: 'me@example.com', cc: '', date: '2026-09-17T09:00:00Z', body: 'Hello', isRead: true,
+      attachments: [{ partID: '2', filename: 'invoice.pdf', contentType: 'application/pdf', size: 1200, contentID: '', isInline: false }],
+    }).success).toBe(true);
+    expect(capabilityToolResultSchema('mail_message_read')?.safeParse({
+      uid: 42, mailbox: 'INBOX', subject: 'Invoice', from: 'alice@example.com', to: 'me@example.com', cc: '', date: '2026-09-17T09:00:00Z', body: 'Hello', isRead: true,
+      attachments: [{ partID: '2', filename: 'invoice.pdf', contentType: 'application/pdf', size: 1200, contentID: '', isInline: false, contentBase64: 'JVBERi0xLjQK' }],
+    }).success).toBe(false);
+    expect(capabilityToolResultSchema('mail_message_list')?.safeParse({ messages: [{ ...message, hasAttachments: true }], nextCursor: '' }).success).toBe(true);
+    expect(capabilityToolResultSchema('mail_attachment_read')?.safeParse({ filename: 'invoice.pdf', contentType: 'application/pdf', size: 9, contentBase64: 'JVBERi0xLjQK' }).success).toBe(true);
+    expect(capabilityToolResultSchema('mail_attachment_read')?.safeParse({ filename: 'invoice.pdf', contentType: 'application/pdf', size: 9 }).success).toBe(false);
     expect(capabilityToolResultSchema('mail_message_send')?.safeParse({ sent: true, messageID: 'sent-1@example.com', appendedTo: 'Sent' }).success).toBe(true);
     expect(capabilityToolResultSchema('mail_message_send')?.safeParse({ sent: true, appendedTo: 'Sent' }).success).toBe(false);
     expect(capabilityToolResultSchema('mail_message_send')?.safeParse({ sent: false, messageID: 'sent-1@example.com' }).success).toBe(false);

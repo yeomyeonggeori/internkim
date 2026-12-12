@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
+	import PaperclipIcon from '@lucide/svelte/icons/paperclip';
 	import { intentPrefetch } from '$lib/ux';
 	import { cn } from '$lib/utils';
 	import { mailMemberNames } from './mail-member-names.svelte';
@@ -48,7 +49,12 @@
 				<span class={cn('shrink-0 text-xs tabular-nums', isUnread ? 'text-foreground/80' : 'text-muted-foreground')}>{timeLabel}</span>
 			{/if}
 		</span>
-		<span class="w-full truncate text-[13px] leading-5">{message.subject || text.noSubject}</span>
+		<span class="flex w-full items-center gap-1.5">
+			<span class="min-w-0 flex-1 truncate text-[13px] leading-5">{message.subject || text.noSubject}</span>
+			{#if message.hasAttachments}
+				<PaperclipIcon class="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label={text.hasAttachments} />
+			{/if}
+		</span>
 		<span class="line-clamp-2 min-h-8 w-full text-xs leading-4 break-words text-muted-foreground">{message.preview}</span>
 	{/if}
 {/snippet}

@@ -54,6 +54,10 @@ export const mailTextKo = {
 	markUnread: '읽지 않음으로 표시',
 	loadingMessage: '메일을 불러오는 중...',
 	messageBody: '메일 본문',
+	attachments: '첨부 파일',
+	untitledAttachment: '첨부 파일',
+	downloadAttachment: '{filename} 내려받기',
+	hasAttachments: '첨부 파일 있음',
 	chooseMessage: '목록에서 메일을 선택하세요.',
 	fields: {
 		emailAddress: '이메일 주소',
@@ -149,6 +153,7 @@ export const mailTextKo = {
 		loadMailboxes: '메일함을 불러오지 못했습니다.',
 		loadMessages: '메일을 불러오지 못했습니다.',
 		loadMessage: '메일을 불러오지 못했습니다.',
+		loadAttachment: '첨부 파일을 내려받지 못했습니다.',
 		messageNotFound: '요청한 메일함에 이 메일이 없습니다. 새로고침하여 다시 확인할 수 있습니다.',
 		saveAccount: '계정을 저장하지 못했습니다.',
 		sendMessage: '메일을 보내지 못했습니다.',

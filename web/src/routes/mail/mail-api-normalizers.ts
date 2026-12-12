@@ -1,4 +1,6 @@
-import type { MailAccount, MailBootstrap, Mailbox, MailMessage } from './mail-types';
+import type { MailAccount, MailAttachment, MailAttachmentContent, MailBootstrap, Mailbox, MailMessage } from './mail-types';
+
+const imapPartIDPattern = /^[1-9]\d*(\.[1-9]\d*)*$/;
 
 export function normalizeMailAccountResponse(value: unknown): Partial<MailAccount> {
 	const objectValue = objectRecord(value);
@@ -75,6 +77,36 @@ export function normalizeMailMessageDetailResponse(value: unknown): Partial<Mail
 	return normalizeMailMessageResponse(value) ?? {};
 }
 
+export function normalizeMailAttachmentContentResponse(value: unknown): MailAttachmentContent | undefined {
+	const objectValue = objectRecord(value);
+	const contentBase64 = objectValue ? stringField(objectValue, 'contentBase64') : undefined;
+	if (!objectValue || contentBase64 === undefined) return undefined;
+	return {
+		filename: stringField(objectValue, 'filename') ?? '',
+		contentType: stringField(objectValue, 'contentType') || 'application/octet-stream',
+		contentBase64
+	};
+}
+
+function normalizeMailAttachments(value: unknown): MailAttachment[] | undefined {
+	if (!Array.isArray(value)) return undefined;
+	return value.map(normalizeMailAttachment).filter(isDefined);
+}
+
+function normalizeMailAttachment(value: unknown): MailAttachment | undefined {
+	const objectValue = objectRecord(value);
+	const partID = objectValue ? stringField(objectValue, 'partID') : undefined;
+	if (!objectValue || !partID || !imapPartIDPattern.test(partID)) return undefined;
+	return {
+		partID,
+		filename: stringField(objectValue, 'filename') ?? '',
+		contentType: stringField(objectValue, 'contentType') || 'application/octet-stream',
+		size: numberField(objectValue, 'size') ?? 0,
+		contentID: stringField(objectValue, 'contentID') ?? '',
+		isInline: booleanField(objectValue, 'isInline') ?? false
+	};
+}
+
 function normalizeMailboxResponse(value: unknown): Mailbox | undefined {
 	const objectValue = objectRecord(value);
 	if (!objectValue) return undefined;
@@ -113,6 +145,10 @@ function normalizeMailMessageResponse(value: unknown): MailMessage | undefined {
 	if (bodyHTML !== undefined) message.bodyHTML = bodyHTML;
 	const senderLogoURL = stringField(objectValue, 'senderLogoURL');
 	if (senderLogoURL?.startsWith('https://')) message.senderLogoURL = senderLogoURL;
+	const hasAttachments = booleanField(objectValue, 'hasAttachments');
+	if (hasAttachments !== undefined) message.hasAttachments = hasAttachments;
+	const attachments = normalizeMailAttachments(objectValue.attachments);
+	if (attachments !== undefined) message.attachments = attachments;
 	return message;
 }
 
