@@ -438,10 +438,11 @@ blueclaw는 프로세스 하나이고, 저마다 한 가지 일을 하는 별개
 [무엇이 어디에 사는가](/ko/docs/what-lives-where#the-record)에 있습니다.
 
 읽을 때 브라우저는 메신저 첨부면 `person.media.prepare`를, 워크스페이스
-파일이면 `person.files.download`를 자기가 정한 `transferID`와 함께
+파일이면 `person.files.download`를, 메일 첨부면
+`person.mail.attachment.download`를 자기가 정한 `transferID`와 함께
 호출합니다. 릴레이는 요청을 그 구성원으로서 확인합니다. 메신저는 구성원
 자신의 키로 읽고, admind는 무엇이든 읽기 전에 그 구성원으로서 디렉터리를
-나열합니다. 그런 다음 릴레이가 커넥터나 admind에 6 MiB 범위를 하나씩
+나열하며, 메일 파트는 그 구성원 자신의 메일 계정에서 읽습니다. 그런 다음 릴레이가 커넥터나 admind에 6 MiB 범위를 하나씩
 요청해서, 이어 올리기 업로드로 버킷에 복사합니다. 이미 있는 사본은 바로
 주소로 답합니다. 아니면 호출은 `pending`으로 답하고, 릴레이는 복사하는 동안
 `transfer.progress` 이벤트를 보내다가 주소를 담은 `transfer.done`이나 이유를

@@ -70,10 +70,10 @@ func (backend *recordingBackend) MarkMessage(_ context.Context, account Account,
 	return backend.refuse
 }
 
-func (backend *recordingBackend) ReadAttachment(_ context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
+func (backend *recordingBackend) ReadAttachment(_ context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentPart, error) {
 	backend.note("attachment", account)
 	backend.mailbox, backend.uid, backend.partID = mailbox, uid, partID
-	return AttachmentContent{}, backend.refuse
+	return AttachmentPart{}, backend.refuse
 }
 
 func aConfiguredAccount() Account {

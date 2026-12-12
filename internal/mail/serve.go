@@ -71,7 +71,7 @@ func serve(request *http.Request, backend Backend, capability string, asked call
 	case "message":
 		return backend.ReadMessage(context, asked.Account, asked.Mailbox, asked.UID)
 	case "attachment":
-		return backend.ReadAttachment(context, asked.Account, asked.Mailbox, asked.UID, asked.PartID)
+		return encodedAttachment(backend.ReadAttachment(context, asked.Account, asked.Mailbox, asked.UID, asked.PartID))
 	case "send":
 		return backend.SendMessage(context, asked.Account, asked.Send)
 	case "move":
@@ -88,6 +88,13 @@ func failureStatus(errorValue error) int {
 		return status
 	}
 	return http.StatusBadGateway
+}
+
+func encodedAttachment(part AttachmentPart, errorValue error) (any, error) {
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	return part.Encoded(), nil
 }
 
 func done(errorValue error) (any, error) {

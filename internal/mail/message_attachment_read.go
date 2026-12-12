@@ -27,32 +27,42 @@ type AttachmentContent struct {
 	ContentBase64 string `json:"contentBase64"`
 }
 
-func readAttachmentWithClient(imapClient *imapclient.Client, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
+type AttachmentPart struct {
+	Filename    string
+	ContentType string
+	Bytes       []byte
+}
+
+func (part AttachmentPart) Encoded() AttachmentContent {
+	return AttachmentContent{
+		Filename:      part.Filename,
+		ContentType:   part.ContentType,
+		Size:          len(part.Bytes),
+		ContentBase64: base64.StdEncoding.EncodeToString(part.Bytes),
+	}
+}
+
+func readAttachmentWithClient(imapClient *imapclient.Client, mailbox string, uid uint32, partID string) (AttachmentPart, error) {
 	path, errorValue := partPathOf(partID)
 	if errorValue != nil {
-		return AttachmentContent{}, errorValue
+		return AttachmentPart{}, errorValue
 	}
 	if _, errorValue := imapClient.Select(mailbox, &imap.SelectOptions{ReadOnly: true}).Wait(); errorValue != nil {
-		return AttachmentContent{}, errorValue
+		return AttachmentPart{}, errorValue
 	}
 	part, errorValue := readablePartAt(imapClient, uid, path)
 	if errorValue != nil {
-		return AttachmentContent{}, errorValue
+		return AttachmentPart{}, errorValue
 	}
 	encoded, errorValue := fetchPartBody(imapClient, uid, path)
 	if errorValue != nil {
-		return AttachmentContent{}, errorValue
+		return AttachmentPart{}, errorValue
 	}
 	decoded, errorValue := decodedTransferEncoding(encoded, part.Encoding)
 	if errorValue != nil {
-		return AttachmentContent{}, fmt.Errorf("part %s does not decode as %s: %w", partID, part.Encoding, errorValue)
+		return AttachmentPart{}, fmt.Errorf("part %s does not decode as %s: %w", partID, part.Encoding, errorValue)
 	}
-	return AttachmentContent{
-		Filename:      part.Filename(),
-		ContentType:   part.MediaType(),
-		Size:          len(decoded),
-		ContentBase64: base64.StdEncoding.EncodeToString(decoded),
-	}, nil
+	return AttachmentPart{Filename: part.Filename(), ContentType: part.MediaType(), Bytes: decoded}, nil
 }
 
 func partPathOf(partID string) ([]int, error) {

@@ -464,10 +464,12 @@ through the company's `asset` bucket, whose prefixes are listed in
 [What lives where](/docs/what-lives-where#the-record).
 
 To read one, the browser calls `person.media.prepare` for a messenger
-attachment or `person.files.download` for a workspace file, with a
+attachment, `person.files.download` for a workspace file or
+`person.mail.attachment.download` for a mail attachment, with a
 `transferID` it chose. The relay checks the request as the member: the
-messenger reads with the member's own key, and admind lists the directory as
-the member before anything is read. The relay then copies the file into the
+messenger reads with the member's own key, admind lists the directory as
+the member before anything is read, and a mail part is read from the
+member's own mail account. The relay then copies the file into the
 bucket with a resumable upload, asking the connector or admind for one 6 MiB
 range at a time. A copy that already exists is answered at once with its
 address. Otherwise the call answers `pending`, and the relay delivers

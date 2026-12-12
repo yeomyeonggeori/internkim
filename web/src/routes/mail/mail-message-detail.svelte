@@ -198,7 +198,7 @@
 					</div>
 				</header>
 				{#if fileAttachments.length > 0}
-					<MailMessageAttachments message={selectedMessage} attachments={fileAttachments} errors={attachmentErrors} {text} />
+					<MailMessageAttachments message={selectedMessage} attachments={fileAttachments} {text} />
 				{/if}
 				{#if (isLoadingMessage && !messageBodyHTML && !messageBody) || isWaitingForInlineImages}
 					<div role="status" aria-label={text.loadingMessage} aria-busy="true" class="rounded-xl bg-background px-6 py-6" data-testid="mail-body-loading-skeleton">

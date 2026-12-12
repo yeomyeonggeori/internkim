@@ -20,7 +20,7 @@ type Backend interface {
 	SendMessage(ctx context.Context, account Account, input MessageSendRequest) (SendResult, error)
 	MoveMessage(ctx context.Context, account Account, mailbox string, uid uint32, targetMailbox string) error
 	MarkMessage(ctx context.Context, account Account, mailbox string, uid uint32, input MessageMarkRequest) error
-	ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error)
+	ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentPart, error)
 }
 
 type StandardBackend struct{}
@@ -65,10 +65,10 @@ func (backend StandardBackend) ReadMessage(ctx context.Context, account Account,
 	return readMessageWithClient(imapClient, mailbox, uid)
 }
 
-func (backend StandardBackend) ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentContent, error) {
+func (backend StandardBackend) ReadAttachment(ctx context.Context, account Account, mailbox string, uid uint32, partID string) (AttachmentPart, error) {
 	imapClient, errorValue := backend.openIMAPClient(account)
 	if errorValue != nil {
-		return AttachmentContent{}, errorValue
+		return AttachmentPart{}, errorValue
 	}
 	defer closeIMAPClient(imapClient)
 	return readAttachmentWithClient(imapClient, mailbox, uid, partID)

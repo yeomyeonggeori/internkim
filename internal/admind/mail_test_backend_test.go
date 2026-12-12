@@ -25,8 +25,10 @@ type fakeMailBackend struct {
 	mailboxes     []mail.MailboxResponse
 	messages      []mail.MessageResponse
 	messageDetail mail.MessageDetailResponse
-	attachment    mail.AttachmentContent
+	attachment    mail.AttachmentPart
 	attachmentAsk string
+	partReads     int
+	readRefusal   error
 	sendRefusal   error
 }
 
@@ -83,9 +85,10 @@ func (backend *fakeMailBackend) MarkMessage(ctx context.Context, account mail.Ac
 	return nil
 }
 
-func (backend *fakeMailBackend) ReadAttachment(ctx context.Context, account mail.Account, mailbox string, uid uint32, partID string) (mail.AttachmentContent, error) {
+func (backend *fakeMailBackend) ReadAttachment(ctx context.Context, account mail.Account, mailbox string, uid uint32, partID string) (mail.AttachmentPart, error) {
 	backend.attachmentAsk = mailbox + "/" + partID
-	return backend.attachment, nil
+	backend.partReads++
+	return backend.attachment, backend.readRefusal
 }
 
 func mailMessageResponseUIDs(messages []mail.MessageResponse) []imap.UID {

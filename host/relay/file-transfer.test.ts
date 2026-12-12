@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
 	keepWorkspaceFileInTheMessenger,
+	prepareMailAttachment,
 	prepareMedia,
 	prepareWorkspaceFile,
 	takeUploadIntoMessenger,
@@ -8,7 +9,8 @@ import {
 	type FileTransferDependencies
 } from './file-transfer';
 import { MessengerCopies } from './messenger-copies';
-import { Transfers } from './transfers';
+import { transferChunkBytes } from './transfer-store';
+import { Transfers, type TransferEvent } from './transfers';
 
 const realFetch = globalThis.fetch;
 const projectURL = 'https://company.supabase.test';
@@ -62,6 +64,7 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 		uploadMedia: neverAsked,
 		listWorkspaceDirectory: async () => ({ status: 200, body: { entries: [] } }),
 		readWorkspaceRange: neverAsked,
+		readMailAttachmentRange: neverAsked,
 		writeWorkspaceFile: neverAsked,
 		report: () => undefined,
 		...overrides
@@ -359,6 +362,122 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 		);
 
 		expect(String(failure)).toContain('workspace path is not accessible');
+		expect(calls.some((call) => call.url.endsWith('/storage/v1/upload/resumable'))).toBe(false);
+	});
+});
+
+const quarterlyReport = { mailbox: 'Work/Reports', messageUID: '42', partID: '1.2' };
+
+function mailPartServing(bytes: Uint8Array<ArrayBuffer>) {
+	const asked: { requester: string; attachment: unknown; range: string }[] = [];
+	const read: FileTransferDependencies['readMailAttachmentRange'] = async (requester, attachment, range) => {
+		asked.push({ requester, attachment, range });
+		const [first, last] = range.replace('bytes=', '').split('-').map(Number);
+		const end = Math.min(last ?? bytes.byteLength - 1, bytes.byteLength - 1);
+		return new Response(bytes.slice(first, end + 1), {
+			status: 206,
+			headers: { 'content-range': `bytes ${first}-${end}/${bytes.byteLength}`, 'content-type': 'application/pdf' }
+		});
+	};
+	return { asked, read };
+}
+
+async function settledEventOf(events: TransferEvent[]): Promise<TransferEvent> {
+	for (let attempt = 0; attempt < 200; attempt += 1) {
+		const settled = events.find((event) => event.kind !== 'transfer.progress');
+		if (settled) return settled;
+		await Bun.sleep(5);
+	}
+	throw new Error('the copy never finished');
+}
+
+describe('preparing a mail attachment for reading', () => {
+	test('a call that does not name the part it reads is refused, and nothing is copied', async () => {
+		storeHolding({});
+		const { values, started } = dependencies();
+
+		for (const body of [
+			{ ...quarterlyReport },
+			{ ...quarterlyReport, transferID: 'transfer-0006', messageUID: 'forty-two' },
+			{ ...quarterlyReport, transferID: 'transfer-0006', partID: '' },
+			{ ...quarterlyReport, transferID: 'transfer-0006', mailbox: ' ' }
+		]) {
+			const answer = await prepareMailAttachment(values, 'member-1', 'sample@example.test', body);
+			expect(answer.status).toBe(400);
+		}
+		expect(started).toEqual([]);
+	});
+
+	test('is copied under the person who asked, one copy for each part', async () => {
+		storeHolding({});
+		const { values, started } = dependencies();
+
+		const answer = await prepareMailAttachment(values, 'member-1', 'sample@example.test', { ...quarterlyReport, transferID: 'transfer-0006' });
+		await prepareMailAttachment(values, 'member-1', 'sample@example.test', { ...quarterlyReport, partID: '3', transferID: 'transfer-0007' });
+		await prepareMailAttachment(values, 'member-2', 'other@example.test', { ...quarterlyReport, transferID: 'transfer-0008' });
+
+		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'pending' } } });
+		expect(started).toHaveLength(3);
+		expect(started[0]?.startsWith(`${companyID}/person/member-1/transfer/`)).toBe(true);
+		expect(started[1]?.startsWith(`${companyID}/person/member-1/transfer/`)).toBe(true);
+		expect(started[2]?.startsWith(`${companyID}/person/member-2/transfer/`)).toBe(true);
+		expect(new Set(started).size).toBe(3);
+	});
+
+	test('a part copied before is answered at once from its copy, without the mail being read again', async () => {
+		storeHolding({});
+		const first = dependencies();
+		await prepareMailAttachment(first.values, 'member-1', 'sample@example.test', { ...quarterlyReport, transferID: 'transfer-0006' });
+		const copied = first.started[0] ?? '';
+		storeHolding({ [copied]: 9_400_000 });
+		const again = dependencies();
+
+		const answer = await prepareMailAttachment(again.values, 'member-1', 'sample@example.test', { ...quarterlyReport, transferID: 'transfer-0009' });
+
+		expect(answer).toEqual({
+			status: 200,
+			body: { transfer: { state: 'ready', address: `${projectURL}/storage/v1/object/asset/${copied}`, sizeBytes: 9_400_000 } }
+		});
+		expect(again.started).toEqual([]);
+	});
+
+	test('a part larger than one relay answer carries is copied through ranges read as the person who asked', async () => {
+		const calls = storeTakingUploads();
+		const part = new Uint8Array(7_000_000).map((_, index) => index % 251);
+		const mail = mailPartServing(part);
+		const events: TransferEvent[] = [];
+		const { values } = dependencies({ readMailAttachmentRange: mail.read, transfers: new Transfers((event) => events.push(event)) });
+
+		const answer = await prepareMailAttachment(values, 'member-1', 'sample@example.test', { ...quarterlyReport, transferID: 'transfer-0010' });
+		const settled = await settledEventOf(events);
+
+		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'pending' } } });
+		expect(mail.asked.map((one) => one.range)).toEqual([
+			`bytes=0-${transferChunkBytes - 1}`,
+			`bytes=${transferChunkBytes}-${2 * transferChunkBytes - 1}`
+		]);
+		expect(mail.asked.every((one) => one.requester === 'sample@example.test')).toBe(true);
+		expect(mail.asked[0]?.attachment).toEqual(quarterlyReport);
+		const sent = calls.filter((call) => call.method === 'PATCH');
+		expect(sent).toHaveLength(2);
+		expect(settled).toMatchObject({ kind: 'transfer.done', transferID: 'transfer-0010', result: { sizeBytes: 7_000_000 } });
+		const address = (settled as { result: { address: string } }).result.address;
+		expect(address.startsWith(`${projectURL}/storage/v1/object/asset/${companyID}/person/member-1/transfer/`)).toBe(true);
+	});
+
+	test('a part the mail refuses fails the copy with what the mail said, and nothing is kept', async () => {
+		const calls = storeTakingUploads();
+		const events: TransferEvent[] = [];
+		const { values } = dependencies({
+			readMailAttachmentRange: async () => new Response('part 2 is 30000000 bytes, over the 26214400 bytes an attachment read returns', { status: 413 }),
+			transfers: new Transfers((event) => events.push(event))
+		});
+
+		await prepareMailAttachment(values, 'member-1', 'sample@example.test', { ...quarterlyReport, transferID: 'transfer-0011' });
+		const settled = await settledEventOf(events);
+
+		expect(settled).toMatchObject({ kind: 'transfer.failed', transferID: 'transfer-0011', status: 413 });
+		expect((settled as { error: string }).error).toContain('over the 26214400 bytes');
 		expect(calls.some((call) => call.url.endsWith('/storage/v1/upload/resumable'))).toBe(false);
 	});
 });
