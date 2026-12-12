@@ -2369,9 +2369,9 @@ class Rig:
             list(pool.map(lambda machine: self.keep_the_live_copy_of(machine, occasion), running))
 
     def keep_the_live_copy_of(self, machine, occasion):
-        path = self.working_directory / "live-copies" / f"{self.live_copies_kept:02d}-{take_over.file_name_of(occasion)}-{machine.name}.txt"
+        path = self.working_directory / "live-copies" / f"{self.live_copies_kept:02d}-{take_over.file_name_of(occasion)}-{machine.name}.log"
         try:
-            reading = machine.shell(take_over.LIVE_COPY_COMMAND, timeout_seconds=120)
+            reading = machine.shell(take_over.live_copy_command(), timeout_seconds=120)
         except RigFailure as failure:
             print(f"the rig could not keep the live copy of {machine.name} {occasion}: {failure}", flush=True)
             return

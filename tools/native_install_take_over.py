@@ -28,34 +28,36 @@ CHATD_READY_WITHIN_TEN_SECONDS_COMMAND = (
 )
 
 LIVE_COPY_PATH = f"{DATABASE_DATA_DIRECTORY}-live"
-FIRST_BYTE_NOT_ZERO = (
-    'import sys; held = open(sys.argv[1], "rb").read(); zeros = len(held) - len(held.lstrip(bytes(1))); '
-    'print(zeros if zeros < len(held) else "none")'
-)
-LIVE_COPY_COMMAND = rf"""
-live={LIVE_COPY_PATH}
-programs=/opt/internkim/postgresql/bin
+
+
+def live_copy_command(live_path=LIVE_COPY_PATH):
+    """A guest script that writes out a live copy as PostgreSQL holds it, with the database programs on the preamble's PATH."""
+    return rf"""
+live={shlex.quote(live_path)}
 echo "== what the box records of its live copy, $live.json"
 cat "$live.json" 2>&1; echo
 echo "== pg_wal: name, bytes, offset of the first byte that is not zero"
 for entry in "$live"/pg_wal/*; do
   [ -f "$entry" ] || continue
-  first="$(/opt/internkim/python/bin/python3 -c '{FIRST_BYTE_NOT_ZERO}' "$entry")"
-  printf '%s %s %s\n' "$(basename "$entry")" "$(stat -c %s "$entry")" "$first"
+  first="$(cmp -l "$entry" /dev/zero 2>/dev/null | head -n 1 | awk '{{ print $1 - 1 }}')"
+  printf '%s %s %s\n' "$(basename "$entry")" "$(wc -c < "$entry" | tr -d ' ')" "${{first:-none}}"
 done
 for history in "$live"/pg_wal/*.history; do
   [ -f "$history" ] || continue
   echo "== $(basename "$history")"; cat "$history"
 done
 echo "== pg_controldata"
-"$programs/pg_controldata" "$live" 2>&1 | grep -E 'cluster state|Latest checkpoint location|REDO location|TimeLineID|Minimum recovery ending|Backup (start|end) location|End-of-backup'
+pg_controldata "$live" 2>&1 | grep -E 'cluster state|Latest checkpoint location|REDO location|TimeLineID|Minimum recovery ending|Backup (start|end) location|End-of-backup'
 echo "== replay and pg_stat_wal_receiver"
-"$programs/psql" --host "$live" --port 5432 --username {DATABASE_USER} --dbname postgres --no-psqlrc --tuples-only --no-align --command "\
+socket="$(ls "$live"/.s.PGSQL.* 2>/dev/null | grep -v '\.lock$' | head -n 1)"
+if [ -z "$socket" ]; then echo "the live copy listens on no socket in $live"; exit 0; fi
+psql --host "$live" --port "${{socket##*.}}" --username {DATABASE_USER} --dbname postgres --no-psqlrc --tuples-only --no-align --command "\
 select 'in recovery ' || pg_is_in_recovery() || ', received ' || coalesce(pg_last_wal_receive_lsn()::text, 'nothing') \
 || ', replayed ' || coalesce(pg_last_wal_replay_lsn()::text, 'nothing') \
 || ', last replayed commit ' || coalesce(pg_last_xact_replay_timestamp()::text, 'none') \
 || ', ' || (select count(*) from pg_stat_wal_receiver) || ' WAL receivers'" 2>&1
 """
+
 
 PHASES = (
     ("take", BOX_UNIT_NAME, "this box took the company"),

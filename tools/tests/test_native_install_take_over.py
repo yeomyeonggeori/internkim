@@ -1,4 +1,7 @@
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -80,9 +83,58 @@ class PromoteTests(unittest.TestCase):
 
 
 class LiveCopyTests(unittest.TestCase):
-    def test_the_live_copy_is_read_as_postgresql_holds_it(self):
-        for asked in ("pg_wal", ".history", "pg_controldata", "pg_last_wal_replay_lsn()", "pg_stat_wal_receiver", "$live.json", f"live={take_over.LIVE_COPY_PATH}"):
-            self.assertIn(asked, take_over.LIVE_COPY_COMMAND)
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.live = self.root / "internkim-postgres-live"
+        wal = self.live / "pg_wal"
+        wal.mkdir(parents=True)
+        (wal / "000000020000000000000003").write_bytes(bytes(32) + b"WAL past the zeros")
+        (wal / "000000010000000000000002").write_bytes(bytes(64))
+        (wal / "00000002.history").write_text("1\t0/3872F70\tno recovery target specified\n")
+        (self.live / ".s.PGSQL.6543").touch()
+        (self.live / ".s.PGSQL.6543.lock").touch()
+        self.root.joinpath("internkim-postgres-live.json").write_text('{"through":"0/3900000"}')
+        programs = self.root / "programs"
+        programs.mkdir()
+        self.program(programs / "pg_controldata", "printf 'Database cluster state:               in archive recovery\\nDatabase block size:                  8192\\n'")
+        self.program(programs / "psql", 'echo "psql $*"')
+        self.path = f"{programs}:{os.environ['PATH']}"
+
+    def program(self, path, body):
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+
+    def written(self):
+        completed = subprocess.run(["bash", "-c", take_over.live_copy_command(str(self.live))], capture_output=True, text=True, env={"PATH": self.path})
+        return completed.stdout.splitlines()
+
+    def test_each_wal_file_is_told_with_where_its_zeros_end(self):
+        lines = self.written()
+        self.assertIn("000000020000000000000003 50 32", lines)
+        self.assertIn("000000010000000000000002 64 none", lines)
+
+    def test_the_histories_the_box_record_and_the_control_file_are_kept(self):
+        lines = self.written()
+        self.assertIn("1\t0/3872F70\tno recovery target specified", lines)
+        self.assertIn('{"through":"0/3900000"}', lines)
+        self.assertIn("Database cluster state:               in archive recovery", lines)
+        self.assertNotIn("Database block size:                  8192", lines)
+
+    def test_the_copy_is_asked_on_the_port_its_own_socket_names(self):
+        asked = [line for line in self.written() if line.startswith("psql ")]
+        self.assertEqual(len(asked), 1)
+        self.assertIn(f"--host {self.live} --port 6543", asked[0])
+        self.assertIn("pg_last_wal_replay_lsn()", asked[0])
+        self.assertIn("pg_stat_wal_receiver", asked[0])
+
+    def test_a_copy_with_no_socket_says_so_instead_of_asking(self):
+        (self.live / ".s.PGSQL.6543").unlink()
+        (self.live / ".s.PGSQL.6543.lock").unlink()
+        lines = self.written()
+        self.assertIn(f"the live copy listens on no socket in {self.live}", lines)
+        self.assertFalse(any(line.startswith("psql ") for line in lines))
 
 
 class ChatdTests(unittest.TestCase):
