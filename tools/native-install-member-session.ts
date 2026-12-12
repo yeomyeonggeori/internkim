@@ -13,7 +13,7 @@
 
 import { typingEventKind } from '../web/src/lib/messenger/typing-signal';
 import { transferThroughTheHost, type HostConnection } from '../web/src/lib/transfer/host-transfer';
-import { uploadToStore } from '../web/src/lib/transfer/store-upload';
+import { uploadToStore, type StoreSession } from '../web/src/lib/transfer/store-upload';
 
 type Frame = Record<string, unknown>;
 
@@ -34,7 +34,6 @@ const settings = {
 	keepsTalking: process.env.MEMBER_SESSION_KEEPS_TALKING === '1',
 	answerTimeoutMilliseconds: Number(process.env.MEMBER_SESSION_ANSWER_TIMEOUT_MS ?? 60_000),
 	typingWaitMilliseconds: Number(process.env.MEMBER_SESSION_TYPING_WAIT_MS ?? 0),
-	memberID: process.env.MEMBER_SESSION_MEMBER_ID?.trim() ?? '',
 	parentID: process.env.MEMBER_SESSION_PARENT_ID?.trim() ?? '',
 	timeZone: process.env.MEMBER_SESSION_TIME_ZONE?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone,
 	attachmentFiles: JSON.parse(process.env.MEMBER_SESSION_ATTACHMENTS ?? '[]') as AttachmentFile[],
@@ -50,17 +49,19 @@ function required(name: string): string {
 	return value;
 }
 
-async function signIn(): Promise<{ accessToken: string; algorithm: string }> {
+type SignedIn = { accessToken: string; algorithm: string; accountID: string };
+
+async function signIn(): Promise<SignedIn> {
 	const response = await fetch(`${settings.projectURL}/auth/v1/token?grant_type=password`, {
 		method: 'POST',
 		headers: { apikey: settings.publishableKey, 'Content-Type': 'application/json' },
 		body: JSON.stringify({ email: settings.email, password: settings.password })
 	});
-	const document = (await response.json()) as { access_token?: string };
+	const document = (await response.json()) as { access_token?: string; user?: { id?: string } };
 	if (!response.ok || !document.access_token) {
 		throw new Error(`${settings.email} could not sign in: ${response.status} ${JSON.stringify(document)}`);
 	}
-	return { accessToken: document.access_token, algorithm: algorithmOf(document.access_token) };
+	return { accessToken: document.access_token, algorithm: algorithmOf(document.access_token), accountID: document.user?.id ?? '' };
 }
 
 function algorithmOf(token: string): string {
@@ -237,15 +238,36 @@ function keptAttachmentOf(result: unknown, file: AttachmentFile): KeptAttachment
 	};
 }
 
-async function keptAttachment(connection: MemberConnection, bearer: string, file: AttachmentFile): Promise<KeptAttachment> {
-	const storeSession = {
+async function memberIDOf(session: SignedIn): Promise<string> {
+	const response = await fetch(`${settings.projectURL}/rest/v1/member?select=id&user_id=eq.${encodeURIComponent(session.accountID)}`, {
+		headers: { apikey: settings.publishableKey, Authorization: `Bearer ${session.accessToken}` }
+	});
+	const rows = (await response.json()) as { id?: string }[];
+	const memberID = response.ok ? rows[0]?.id : undefined;
+	if (!memberID) throw new Error(`${settings.email} is no member the record knows: ${response.status} ${JSON.stringify(rows)}`);
+	return memberID;
+}
+
+async function storeSessionOf(session: SignedIn): Promise<StoreSession> {
+	return {
 		projectURL: settings.projectURL,
 		publishableKey: settings.publishableKey,
-		accessToken: async () => bearer,
+		accessToken: async () => session.accessToken,
 		companyID: settings.companyID,
-		memberID: settings.memberID
+		memberID: await memberIDOf(session)
 	};
-	const object = await uploadToStore(storeSession, Bun.file(file.path), file.contentType);
+}
+
+async function keptAttachments(connection: MemberConnection, store: StoreSession): Promise<KeptAttachment[]> {
+	const kept: KeptAttachment[] = [];
+	for (const file of settings.attachmentFiles) {
+		kept.push(await keptAttachment(connection, store, file));
+	}
+	return kept;
+}
+
+async function keptAttachment(connection: MemberConnection, store: StoreSession, file: AttachmentFile): Promise<KeptAttachment> {
+	const object = await uploadToStore(store, Bun.file(file.path), file.contentType);
 	const hostConnection: HostConnection = {
 		call: (call) => connection.ask(call.capability, call.body ?? {}),
 		listen: (listener) => connection.listen((event) => listener(event as Parameters<typeof listener>[0]))
@@ -312,11 +334,9 @@ async function sayOnce(): Promise<void> {
 	const session = await signIn();
 	const connection = await MemberConnection.open(session.accessToken);
 	const presence = await connection.whetherTheHostIsConnected();
+	const store = settings.attachmentFiles.length > 0 ? await storeSessionOf(session) : undefined;
 	await untilTheRigSaysSend();
-	const attachments: KeptAttachment[] = [];
-	for (const file of settings.attachmentFiles) {
-		attachments.push(await keptAttachment(connection, session.accessToken, file));
-	}
+	const attachments = store ? await keptAttachments(connection, store) : [];
 
 	const conversation = settings.conversationID ? null : await connection.ask('person.dm.ensure', { counterpartExternalIDs: [] });
 	const conversationID = conversation ? answerField(conversation, 'id') : settings.conversationID;

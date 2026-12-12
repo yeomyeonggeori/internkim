@@ -215,21 +215,19 @@ class TaskRunner:
         member_id = self.plane.member_identity(self.host.company_id, email)
         self.plane.wait_until_the_member_holds_a_messenger_credential(member_id)
         self.host.messenger.wait_until_the_relay_knows(email)
-        return member_id
 
     def run(self, request):
         case_directory = self.directory / request["name"]
         case_directory.mkdir(parents=True, exist_ok=True)
         (case_directory / "request.txt").write_text(request["instruction"])
         email = request["requesterEmail"]
-        member_id = self.requester_ready_to_send(email)
+        self.requester_ready_to_send(email)
         started = time.monotonic()
         print(f"  → {request['name']} as {email}", flush=True)
         session = self.plane.member_session(
             self.host.company_id,
             request["instruction"],
             attachments=request["attachments"],
-            member_id=member_id,
             time_zone=request.get("timeZone", ""),
             email=email,
         )
@@ -256,7 +254,7 @@ class TaskRunner:
                 break
             print(f"    {status_of_latest(tasks)}, answering {answer!r}", flush=True)
             self.plane.member_session(
-                self.host.company_id, answer, member_id=member_id, time_zone=request.get("timeZone", ""), email=email,
+                self.host.company_id, answer, time_zone=request.get("timeZone", ""), email=email,
                 parent_id=message_id,
             )
             tasks = self.follow_the_task(conversation, posted_at, message_id, timeout_seconds, before=ledger_state(tasks))
@@ -275,7 +273,7 @@ class TaskRunner:
         record["elapsedSeconds"] = round(time.monotonic() - started)
         record["outcome"] = status_of_latest(tasks)
         if record["outcome"] in STILL_OPEN_STATUSES or record["outcome"] in ("running", "planned", "no task"):
-            self.plane.member_session(self.host.company_id, "/stop-all", member_id=member_id, email=email)
+            self.plane.member_session(self.host.company_id, "/stop-all", email=email)
             time.sleep(10)
         print(f"    {record['outcome']} in {record['elapsedSeconds']}s, files {[file.get('name') for file in record['files']]}", flush=True)
         record["inboxes"] = self.read_inboxes(request["assertions"], posted_at)

@@ -332,10 +332,6 @@
     "process": "tools/native-install-member-session.ts",
     "description": "how long the native-install rig's member session stays connected after sending, waiting for someone to be shown typing in the conversation; defaults to 0, which closes at once"
   },
-  "MEMBER_SESSION_MEMBER_ID": {
-    "process": "tools/native-install-member-session.ts",
-    "description": "the member row the session's attachments are kept under in the object store; empty when the session sends no attachment"
-  },
   "MEMBER_SESSION_PARENT_ID": {
     "process": "tools/native-install-member-session.ts",
     "description": "the message the session's message replies to in its thread, as a person answering the agent's question does; empty for a new message"
