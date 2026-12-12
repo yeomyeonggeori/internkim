@@ -31,6 +31,7 @@ export type FileTransferDependencies = {
 	uploadMedia: (actor: ActorCredential, sourceURL: string, contentType: string) => Promise<Answered>;
 	listWorkspaceDirectory: (requesterEmail: string, directoryPath: string) => Promise<Answered>;
 	readWorkspaceRange: (requesterEmail: string, path: string, rangeHeader: string) => Promise<Response>;
+	readMailAttachmentRange: (requesterEmail: string, attachment: MailAttachmentReference, rangeHeader: string) => Promise<Response>;
 	writeWorkspaceFile: (
 		write: { requester: string; permission?: string; path: string },
 		body: ReadableStream<Uint8Array>
@@ -42,6 +43,12 @@ export type WorkspaceFile = {
 	filename: string;
 	workspacePath: string;
 	contentType: string;
+};
+
+export type MailAttachmentReference = {
+	mailbox: string;
+	messageUID: string;
+	partID: string;
 };
 
 export type KeptAttachment = {
@@ -56,6 +63,7 @@ const transferKind = 'transfer';
 const uploadReadableSeconds = 60 * 60;
 const transferIDPattern = /^[A-Za-z0-9-]{8,64}$/;
 const digestPattern = /^[0-9a-f]{64}$/;
+const messageUIDPattern = /^[1-9][0-9]{0,9}$/;
 const defaultContentType = 'application/octet-stream';
 const refusedByTheMessengerStatus = 415;
 
@@ -85,6 +93,10 @@ function reasonOf(body: unknown, status: number): string {
 	return typeof said === 'string' && said.trim() !== '' ? said : `answered ${status}`;
 }
 
+function personTransferPath(dependencies: FileTransferDependencies, memberID: string, key: string): string {
+	return `${dependencies.companyID}/person/${memberID}/${transferKind}/${key}`;
+}
+
 function watcherOf(memberID: string, body: Record<string, unknown>): TransferWatcher | null {
 	const transferID = text(body, 'transferID');
 	return transferIDPattern.test(transferID) ? { memberID, transferID } : null;
@@ -97,6 +109,20 @@ async function preparedCopy(dependencies: FileTransferDependencies, path: string
 	}
 	startCopying();
 	return pending();
+}
+
+function preparedPersonCopy(
+	dependencies: FileTransferDependencies,
+	path: string,
+	watcher: TransferWatcher,
+	source: RangedSource
+): Promise<Answered> {
+	return preparedCopy(dependencies, path, () =>
+		dependencies.transfers.start(path, watcher, async (progress) => {
+			const copied = await copyIntoStore(dependencies.hostAccess, path, defaultContentType, source, { onProgress: progress });
+			return { address: attachmentAddress(dependencies.hostAccess.projectURL, path), sizeBytes: copied.sizeBytes };
+		})
+	);
 }
 
 export async function prepareMedia(
@@ -150,14 +176,30 @@ export async function prepareWorkspaceFile(
 	const found = await workspaceEntryOf(dependencies, requesterEmail, filePath);
 	if ('refusal' in found) return found.refusal;
 	const key = digestOfText(`${filePath}\n${found.entry.size}\n${found.entry.modifiedAt}`);
-	const path = `${dependencies.companyID}/person/${memberID}/${transferKind}/${key}`;
 	const source: RangedSource = (rangeHeader) => dependencies.readWorkspaceRange(requesterEmail, filePath, rangeHeader);
-	return preparedCopy(dependencies, path, () =>
-		dependencies.transfers.start(path, watcher, async (progress) => {
-			const copied = await copyIntoStore(dependencies.hostAccess, path, defaultContentType, source, { onProgress: progress });
-			return { address: attachmentAddress(dependencies.hostAccess.projectURL, path), sizeBytes: copied.sizeBytes };
-		})
-	);
+	return preparedPersonCopy(dependencies, personTransferPath(dependencies, memberID, key), watcher, source);
+}
+
+function mailAttachmentOf(body: Record<string, unknown>): MailAttachmentReference | null {
+	const attachment = { mailbox: text(body, 'mailbox'), messageUID: text(body, 'messageUID'), partID: text(body, 'partID') };
+	if (!attachment.mailbox || !messageUIDPattern.test(attachment.messageUID) || !attachment.partID) return null;
+	return attachment;
+}
+
+export async function prepareMailAttachment(
+	dependencies: FileTransferDependencies,
+	memberID: string,
+	requesterEmail: string,
+	body: Record<string, unknown>
+): Promise<Answered> {
+	const watcher = watcherOf(memberID, body);
+	const attachment = mailAttachmentOf(body);
+	if (!watcher || !attachment) {
+		return refused(400, 'a mail attachment transfer names a transferID and the mailbox, messageUID and partID it reads');
+	}
+	const key = digestOfText(['mail', attachment.mailbox, attachment.messageUID, attachment.partID].join('\n'));
+	const source: RangedSource = (rangeHeader) => dependencies.readMailAttachmentRange(requesterEmail, attachment, rangeHeader);
+	return preparedPersonCopy(dependencies, personTransferPath(dependencies, memberID, key), watcher, source);
 }
 
 async function letGoOfUpload(dependencies: FileTransferDependencies, object: string): Promise<void> {
@@ -250,7 +292,7 @@ export async function keepWorkspaceFileInTheMessenger(
 	requesterEmail: string,
 	file: WorkspaceFile
 ): Promise<KeptAttachment> {
-	const object = `${dependencies.companyID}/person/${memberID}/${transferKind}/${crypto.randomUUID()}`;
+	const object = personTransferPath(dependencies, memberID, crypto.randomUUID());
 	const source: RangedSource = (rangeHeader) => dependencies.readWorkspaceRange(requesterEmail, file.workspacePath, rangeHeader);
 	try {
 		await copyIntoStore(dependencies.hostAccess, object, file.contentType, source);

@@ -1,6 +1,6 @@
 import { extensionOf } from './asset-store';
 import { isBrowserHandoffCapability } from './browser-handoff';
-import { leafNameOf, type Answered, type KeptFileReference } from './file-transfer';
+import { leafNameOf, type Answered, type KeptFileReference, type MailAttachmentReference } from './file-transfer';
 import { TransferFailed } from './transfer-store';
 import { MessengerAnswered } from './person-picture';
 import { reasonOf } from './failure';
@@ -32,6 +32,7 @@ const prepareMediaCapability = 'person.media.prepare';
 const uploadMediaCapability = 'person.media.upload';
 const downloadFileCapability = 'person.files.download';
 const uploadFileCapability = 'person.files.upload';
+const downloadMailAttachmentCapability = 'person.mail.attachment.download';
 const pictureCapability = 'person.picture';
 const registrationPrefix = 'person.credential.';
 const issueCapability = 'person.credential.issue';
@@ -109,6 +110,11 @@ export function workspaceFileURL(path: string): string {
 
 export function workspaceDownloadURL(path: string): string {
 	return `${admindHost}${workspaceDownloadPath}?path=${encodeURIComponent(path)}`;
+}
+
+export function mailAttachmentFileURL(attachment: MailAttachmentReference): string {
+	const message = `${encodeURIComponent(attachment.mailbox)}/${encodeURIComponent(attachment.messageUID)}`;
+	return `${admindHost}/mail/api/messages/${message}/attachment/file?part=${encodeURIComponent(attachment.partID)}`;
 }
 
 export type AdmindCall = {
@@ -240,6 +246,7 @@ export type FileTransfer = {
 	) => Promise<Answered>;
 	prepareWorkspaceFile: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
 	takeUploadIntoWorkspace: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
+	prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
 	writeKeptFileIntoWorkspace: (kept: KeptFileReference, path: string) => Promise<{ path: string; sizeBytes: number }>;
 };
 
@@ -270,6 +277,9 @@ async function serveForMember(
 		return { status: 200, body: await dispatch.serveAsset(capability, body), replyTo };
 	}
 
+	if (capability === downloadMailAttachmentCapability) {
+		return { ...(await serveMailAttachmentDownload(dispatch, body, replyTo)), replyTo };
+	}
 	const operation = mailOperationOf(capability);
 	if (operation) return { ...(await serveMail(dispatch, operation, body, replyTo)), replyTo };
 
@@ -421,6 +431,12 @@ async function serveMail(
 		dispatch.invalidateMailAccount(memberID);
 	}
 	return answered;
+}
+
+async function serveMailAttachmentDownload(dispatch: Dispatch, body: Record<string, unknown>, memberID: string): Promise<Answered> {
+	const requesterEmail = await dispatch.emailOfMember(memberID);
+	if (!requesterEmail) return noAddressRefusal();
+	return dispatch.transfer.prepareMailAttachment(memberID, requesterEmail, body);
 }
 
 function shouldInvalidateMailAccount(answer: Answered): boolean {

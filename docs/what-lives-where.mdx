@@ -29,7 +29,7 @@ only ever holds a copy.
 | Prefix | What it holds | Who reads it | How long |
 |---|---|---|---|
 | `<company>/shared/transfer/` | a messenger attachment copied for reading or kept from an app's upload, named by its digest | the company | seven days |
-| `<company>/person/<member>/transfer/` | a workspace file copied for its owner, named by its path, size and modification time | that member | seven days |
+| `<company>/person/<member>/transfer/` | a workspace file copied for its owner, named by its path, size and modification time, or a mail attachment, named by its mailbox, message and part | that member | seven days |
 | `<company>/person/<member>/upload/` | a file the browser put there to send or to save | that member | until the host takes it, seven days at most |
 | `<company>/shared/attachment/` | a file the messenger's own store refused, which the message names here instead | the company | for good |
 

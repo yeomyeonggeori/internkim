@@ -11,6 +11,7 @@ import {
 } from './asset-store';
 import {
 	keepWorkspaceFileInTheMessenger,
+	prepareMailAttachment,
 	prepareMedia,
 	prepareWorkspaceFile,
 	removeExpiredCopies,
@@ -36,6 +37,7 @@ import {
 	forwardToAdmind,
 	forwardToAdmindAPI,
 	forwardToChatd,
+	mailAttachmentFileURL,
 	workspaceCallOf,
 	workspaceDownloadURL,
 	workspaceFileURL,
@@ -244,6 +246,8 @@ const fileTransfer: FileTransferDependencies = {
 	},
 	readWorkspaceRange: (requesterEmail, path, rangeHeader) =>
 		askAdmind(admindSocketPath, { method: 'GET', url: workspaceDownloadURL(path), requester: requesterEmail, range: rangeHeader }),
+	readMailAttachmentRange: (requesterEmail, attachment, rangeHeader) =>
+		askAdmind(admindSocketPath, { method: 'GET', url: mailAttachmentFileURL(attachment), requester: requesterEmail, range: rangeHeader }),
 	writeWorkspaceFile: async (write, body) => {
 		const response = await askAdmind(admindSocketPath, {
 			method: 'PUT',
@@ -316,6 +320,8 @@ const dispatch = {
 			prepareWorkspaceFile(fileTransfer, memberID, requesterEmail, body),
 		takeUploadIntoWorkspace: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
 			takeUploadIntoWorkspace(fileTransfer, memberID, requesterEmail, body),
+		prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
+			prepareMailAttachment(fileTransfer, memberID, requesterEmail, body),
 		writeKeptFileIntoWorkspace: (kept: KeptFileReference, path: string) => writeKeptFileIntoWorkspace(fileTransfer, kept, path)
 	},
 	keptPersonPicture: async (request: PictureRequest) => {

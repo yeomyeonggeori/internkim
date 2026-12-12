@@ -11,6 +11,7 @@ import {
 	isRegistrationCapability,
 	isLoginRefusal,
 	isWorkspaceCapability,
+	mailAttachmentFileURL,
 	mailOperationOf,
 	publicAPIRequestOf,
 	publicAPIFileOf,
@@ -114,6 +115,10 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 				},
 				prepareWorkspaceFile: async (memberID: string, requester: string, body: Record<string, unknown>) => {
 					transfers.push({ operation: 'prepareWorkspaceFile', memberID, requester, body });
+					return { status: 200, body: { transfer: { state: 'pending' } } };
+				},
+				prepareMailAttachment: async (memberID: string, requester: string, body: Record<string, unknown>) => {
+					transfers.push({ operation: 'prepareMailAttachment', memberID, requester, body });
 					return { status: 200, body: { transfer: { state: 'pending' } } };
 				},
 				takeUploadIntoWorkspace: async (memberID: string, requester: string, body: Record<string, unknown>) => {
@@ -601,6 +606,25 @@ describe('a file moving between a browser and this machine', () => {
 			['takeUploadIntoWorkspace', 'sample@example.test']
 		]);
 		expect(admindCalls).toEqual([]);
+	});
+
+	test('a mail attachment is copied as the member, never answered by the mail daemon', async () => {
+		const { dispatch, transfers, asked } = dispatchThatKnows({});
+		const body = { transferID: 'transfer-5', mailbox: 'INBOX', messageUID: '42', partID: '2' };
+
+		const served = await serveCallForMember(dispatch, { capability: 'person.mail.attachment.download', body }, 'member-1');
+		const withoutAddress = await serveCallForMember(dispatch, { capability: 'person.mail.attachment.download', body }, 'member-2');
+
+		expect(served).toEqual({ status: 200, body: { transfer: { state: 'pending' } }, replyTo: 'member-1' });
+		expect(transfers).toEqual([{ operation: 'prepareMailAttachment', memberID: 'member-1', requester: 'sample@example.test', body }]);
+		expect(withoutAddress.status).toBe(409);
+		expect(asked).toEqual([]);
+	});
+
+	test('a mail attachment is read from admind by mailbox, message and part', () => {
+		expect(mailAttachmentFileURL({ mailbox: 'Work/Reports', messageUID: '42', partID: '1.2' })).toBe(
+			'http://internkim/mail/api/messages/Work%2FReports/42/attachment/file?part=1.2'
+		);
 	});
 
 	test('a member the record has no address for moves nothing', async () => {
