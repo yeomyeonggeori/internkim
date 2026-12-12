@@ -133,7 +133,20 @@ export const mailTextEn = {
 	composeSheet: {
 		title: 'Compose',
 		sending: 'Sending...',
-		send: 'Send'
+		send: 'Send',
+		cancel: 'Cancel',
+		close: 'Close',
+		attach: 'Attach file',
+		attachPhoto: 'Attach photo',
+		from: 'From',
+		attachedFiles: 'Attached files',
+		uploading: 'Uploading',
+		overLimit: 'Over {limit} · cannot be sent',
+		uploadFailed: 'Could not upload',
+		mailSize: 'Mail size {size} / {limit}',
+		mailSizeShort: '{size} / {limit}',
+		dropTitle: 'Drop to attach',
+		dropDescription: 'One mail can carry up to {limit}'
 	},
 	defaultMailboxes: {
 		inbox: 'Inbox',

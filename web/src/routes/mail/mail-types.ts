@@ -1,3 +1,5 @@
+import type { ComposeAttachment } from './mail-compose-attachments';
+
 export type MailAccount = {
 	email: string;
 	fromAddress: string;
@@ -94,6 +96,7 @@ export type ComposeDraft = {
 	bcc: string;
 	subject: string;
 	body: string;
+	attachments: ComposeAttachment[];
 };
 
 export type ComposePayload = {
@@ -102,4 +105,5 @@ export type ComposePayload = {
 	bcc: string[];
 	subject: string;
 	text: string;
+	attachments?: string[];
 };

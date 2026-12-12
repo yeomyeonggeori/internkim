@@ -100,7 +100,7 @@ describe('mail page utils', () => {
 
 		expect(mailMessageBody(message)).toBe('body');
 		expect(mailMessageBodyHTML(message)).toBe('<p>html</p>');
-		expect(createMailReplyDraft(message)).toEqual({ to: 'sender@example.com', cc: '', bcc: '', subject: 'Re: Subject', body: '' });
+		expect(createMailReplyDraft(message)).toEqual({ to: 'sender@example.com', cc: '', bcc: '', subject: 'Re: Subject', body: '', attachments: [] });
 		expect(createMailReplyDraft({ ...message, subject: 're: Subject' }).subject).toBe('re: Subject');
 	});
 

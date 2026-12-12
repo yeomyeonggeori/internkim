@@ -1,3 +1,4 @@
+import { sentWorkspacePaths } from './mail-compose-attachments';
 import { mailAddressList } from './mail-message-utils';
 import type { ComposeDraft, ComposePayload, MailAccount, MailAccountDraft, MailAccountWritePayload } from './mail-types';
 
@@ -25,7 +26,8 @@ export const emptyComposeDraft: ComposeDraft = {
 	cc: '',
 	bcc: '',
 	subject: '',
-	body: ''
+	body: '',
+	attachments: []
 };
 
 export function createMailAccountDraft(account: MailAccount): MailAccountDraft {
@@ -91,6 +93,11 @@ export function composeDraftPayload(composeDraft: ComposeDraft): ComposePayload 
 		cc: mailAddressList(composeDraft.cc),
 		bcc: mailAddressList(composeDraft.bcc),
 		subject: composeDraft.subject,
-		text: composeDraft.body
+		text: composeDraft.body,
+		...attachmentsPayload(sentWorkspacePaths(composeDraft.attachments))
 	};
+}
+
+function attachmentsPayload(paths: string[]): Pick<ComposePayload, 'attachments'> {
+	return paths.length > 0 ? { attachments: paths } : {};
 }

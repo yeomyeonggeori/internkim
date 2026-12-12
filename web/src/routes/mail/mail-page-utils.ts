@@ -121,7 +121,8 @@ export function createMailReplyDraft(message: MailMessage): ComposeDraft {
 		cc: '',
 		bcc: '',
 		subject: message.subject.toLowerCase().startsWith('re:') ? message.subject : `Re: ${message.subject}`,
-		body: ''
+		body: '',
+		attachments: []
 	};
 }
 
@@ -131,7 +132,8 @@ export function createMailForwardDraft(message: MailMessage, quotedHeader: strin
 		cc: '',
 		bcc: '',
 		subject: message.subject.toLowerCase().startsWith('fwd:') ? message.subject : `Fwd: ${message.subject}`,
-		body: `\n\n${quotedHeader}\n${mailMessageBody(message)}`
+		body: `\n\n${quotedHeader}\n${mailMessageBody(message)}`,
+		attachments: []
 	};
 }
 
