@@ -13,6 +13,7 @@ repository_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repository_root / "tools"))
 
 import native_install_boxes as boxes  # noqa: E402
+import native_install_files  # noqa: E402
 
 FIRST, SECOND, THIRD = boxes.OBSERVATIONS[:3]
 
@@ -157,22 +158,43 @@ class OutlivingTests(unittest.TestCase):
 
 
 class StateTests(unittest.TestCase):
+    left_out = {"state": ("media/.vgwlocks", "media/*/.sgwtmp")}
+
     def test_only_the_box_directory_and_the_session_key_are_exempt(self):
         before = {"state\tbox/identity.json": "a", "configuration\tagent-key": "a", "state\tcompanies/x/secrets/agent-key": "a", "workspace\tshared/note": "a", "relay\tqueue": "a"}
         after = {"state\tbox/identity.json": "b", "configuration\tagent-key": "b", "state\tcompanies/x/secrets/agent-key": "b", "workspace\tshared/note": "b"}
-        self.assertEqual(boxes.compare_to_the_state_read(before, after), ["missing relay/queue: a", "differs workspace/shared/note: a -> b"])
+        self.assertEqual(boxes.compare_to_the_state_read(before, after, {}), ["missing relay/queue: a", "differs workspace/shared/note: a -> b"])
 
-    def test_the_media_store_s_locks_and_the_barrier_s_markers_are_exempt(self):
-        before = {"state\tmedia/.vgwlocks/x/09": "a", "state\t.file-journal-barrier/m": "a", "state\tmedia/buzz-media/packs/p": "a"}
+    def test_what_the_backup_leaves_out_and_the_barrier_s_markers_are_exempt(self):
+        before = {
+            "state\tmedia/.vgwlocks/x/09": "a",
+            "state\t.file-journal-barrier/m": "a",
+            "state\tmedia/buzz-media/.sgwtmp": "type=d",
+            "state\tmedia/buzz-media/.sgwtmp/multipart/part": "a",
+            "state\tmedia/buzz-media/.sgwtmpx": "a",
+            "state\tmedia/buzz-media/packs/p": "a",
+        }
         after = {"state\tmedia/.vgwlocks/x/17": "a", "state\tmedia/buzz-media/packs/p": "b"}
-        self.assertEqual(boxes.compare_to_the_state_read(before, after), ["differs state/media/buzz-media/packs/p: a -> b"])
+        self.assertEqual(
+            boxes.compare_to_the_state_read(before, after, self.left_out),
+            ["missing state/media/buzz-media/.sgwtmpx: a", "differs state/media/buzz-media/packs/p: a -> b"],
+        )
+
+    def test_a_pattern_matches_one_segment_per_star_as_go_s_path_match_does(self):
+        self.assertTrue(boxes.is_left_out("state", "media/buzz-media/.sgwtmp", self.left_out))
+        self.assertFalse(boxes.is_left_out("state", "media/a/b/.sgwtmp", self.left_out))
+        self.assertFalse(boxes.is_left_out("workspace", "media/buzz-media/.sgwtmp", self.left_out))
+
+    def test_the_paths_counted_as_not_compared_are_the_exempt_ones(self):
+        entries = {"state\tbox/identity.json": "a", "state\tmedia/buzz-media/.sgwtmp": "a", "state\tmedia/buzz-media/packs/p": "a"}
+        self.assertEqual(boxes.not_compared(entries, self.left_out), 2)
 
     def test_an_object_the_relay_s_probe_adds_is_not_counted_and_one_it_loses_is(self):
         probe = "type=f digest=x written-by=relay-probe"
         before = {"state\tmedia/buzz-media/packs/old": probe}
         after = {"state\tmedia/buzz-media/packs/new": probe, "state\tmedia/buzz-media/packs/real": "type=f digest=y"}
         self.assertEqual(
-            boxes.compare_to_the_state_read(before, after),
+            boxes.compare_to_the_state_read(before, after, {}),
             ["missing state/media/buzz-media/packs/old: " + probe, "extra state/media/buzz-media/packs/real: type=f digest=y"],
         )
 
@@ -202,17 +224,21 @@ class StateTests(unittest.TestCase):
         self.assertIn('format!("round={round},racer={i},nonce={nonce}")', source)
         self.assertIn("let nonce = uuid::Uuid::new_v4();", source)
 
-    def test_what_is_exempt_under_the_state_root_is_what_the_backup_and_the_journal_leave_out(self):
-        backup = (repository_root / "internal" / "companyhost" / "backup.go").read_text()
-        excluded = re.search(r"Role: stateRole, Path: [^,]+, Excluded: \[\]string\{([^}]*)\}", backup).group(1)
+    def test_what_each_box_keeps_for_itself_is_what_the_journal_leaves_to_it(self):
         barrier = (repository_root / "internal" / "filestream" / "barrier.go").read_text()
         barrier_directory = re.search(r'BarrierDirectoryName = "([^"]+)"', barrier).group(1)
         package = (repository_root / "internal" / "runtime" / "blueclaw" / "company_host_package.go").read_text()
         box_state = re.search(r'CompanyHostBoxStatePath\s+= "([^"]+)"', package).group(1)
         self.assertIn("filepath.Base(blueclaw.CompanyHostBoxStatePath)", (repository_root / "internal" / "companyhost" / "file_journal_roots.go").read_text())
-        left_out = {*re.findall(r'"([^"]+)"', excluded), barrier_directory, box_state.rsplit("/", 1)[-1]}
         exempt = {path for role, path in boxes.EXEMPT if role == "state"}
-        self.assertEqual(sorted(exempt - left_out), [])
+        self.assertEqual(exempt, {barrier_directory, box_state.rsplit("/", 1)[-1]})
+
+    def test_every_root_s_left_out_paths_are_read_where_host_file_roots_declares_them(self):
+        left_out = boxes.left_out_of_every_backup()
+        self.assertEqual(sorted(left_out), sorted(role for role, _ in native_install_files.BACKUP_ROOTS))
+        self.assertTrue(boxes.is_left_out("state", "media/buzz-media/.sgwtmp", left_out))
+        self.assertTrue(boxes.is_left_out("relay", "inbound/0123abcd.json", left_out))
+        self.assertFalse(boxes.is_left_out("relay", "inbound/0123abcd.settled", left_out))
 
     def test_a_member_writes_slower_than_the_relay_lets_a_person_write(self):
         source = (repository_root / ".dependency" / "buzz-relay" / "src" / "crates" / "buzz-auth" / "src" / "rate_limit.rs").read_text()

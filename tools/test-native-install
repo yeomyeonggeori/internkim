@@ -2427,13 +2427,19 @@ class Rig:
             )
 
         def files():
-            differences = boxes.compare_to_the_state_read(before["files"], after["files"])
+            left_out = boxes.left_out_of_every_backup()
+            differences = boxes.compare_to_the_state_read(before["files"], after["files"], left_out)
             exempt = "\n".join([
                 *(f"not compared {role}/{path}: {reason}" for (role, path), reason in boxes.EXEMPT.items()),
+                *(f"not compared {role}/{pattern}: {boxes.LEFT_OUT_OF_EVERY_BACKUP}" for role, patterns in left_out.items() for pattern in patterns),
                 f"not compared: {boxes.EXEMPT_SESSION_KEYS}",
                 f"not counted when only added: {boxes.ADDED_WHEN_A_BOX_STARTS}",
             ])
-            summary = f"{len(before['files'])} paths read before, {len(after['files'])} after, {len(differences)} differ"
+            summary = (
+                f"{len(before['files'])} paths read before and {len(after['files'])} after, of which "
+                f"{boxes.not_compared(before['files'], left_out)} and {boxes.not_compared(after['files'], left_out)} are not compared; "
+                f"{len(differences)} differ"
+            )
             return not differences and not unreadable, "\n".join([*unreadable, summary, *differences[:200], exempt])
 
         def schedules():

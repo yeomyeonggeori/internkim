@@ -1,13 +1,4 @@
-"""What the native-install rig compares of a company's files across a take-over.
-
-A manifest is every entry under the roots a backup carries, read as root in the guest: its
-type, size, mode, owner and group by name and by number, link target, and the SHA-256 of a
-regular file. The rig takes one on the box that holds the company right after the snapshot it takes over
-from, one just before that box goes dark, and one on the box that took over, then compares
-them here.
-"""
-
-from dataclasses import dataclass
+"""The roots a company host's backup carries, and the files the native-install rig spreads to try the walls between people."""
 
 BACKUP_ROOTS = (
     ("state", "/var/lib/internkim"),
@@ -17,47 +8,6 @@ BACKUP_ROOTS = (
     ("administration", "/root/.internkim"),
     ("workspace", "/workspace"),
 )
-
-COMPARED_FIELDS = ("type", "size", "mode", "owner", "group", "target", "digest")
-
-SEEDED_COMPANY = "000000cc-0000-4000-8000-000000000001"
-SEEDED_FIRST_MEMBER = "000000ee-0000-0000-0000-000000000001"
-SQLITE_COPY = (
-    "a SQLite database the backup copies as one consolidated file through SQLite's own snapshot "
-    "(hostbackup.SQLiteSnapshots), so its bytes and size are not the live file's"
-)
-SQLITE_SIDE_FILE = "a SQLite -wal or -shm file, which the backup folds into the database it copies and SQLite makes again when it opens it"
-
-DIFFERING_BY_DESIGN = {
-    ("state", "box"): "each box keeps its own identity, pairing state and session under box/, which no backup carries to another box",
-    ("state", "media/.vgwlocks"): "the media store's lock files, which the backup excludes (hostFileRoots in internal/companyhost/backup.go)",
-    ("state", ".file-journal-barrier"): "the file follower's own working directory, made when it starts following (internal/filestream/barrier.go)",
-    ("workspace", ".blueclaw/state/record-index.db-wal"): SQLITE_SIDE_FILE,
-    ("workspace", ".blueclaw/state/record-index.db-shm"): SQLITE_SIDE_FILE,
-    ("workspace", f"private/protected/{SEEDED_FIRST_MEMBER}/memory.db-wal"): SQLITE_SIDE_FILE,
-    ("workspace", f"private/protected/{SEEDED_FIRST_MEMBER}/memory.db-shm"): SQLITE_SIDE_FILE,
-}
-
-CONTENT_DIFFERS_BY_DESIGN = {
-    ("configuration", "agent-key"): "the session key of the box that holds the company, which the take-over writes for this box",
-    ("state", f"companies/{SEEDED_COMPANY}/secrets/agent-key"): "the same session key, kept with the company",
-    ("state", f"companies/{SEEDED_COMPANY}/connection.json"): "the connection file, which carries the holder's session",
-    ("administration", "state/internkim.sqlite"): SQLITE_COPY,
-    ("workspace", ".blueclaw/state/record-index.db"): SQLITE_COPY,
-    ("workspace", f"private/protected/{SEEDED_FIRST_MEMBER}/memory.db"): SQLITE_COPY,
-    ("workspace", ".blueclaw/skill-index.json"): (
-        "the agent's cache of skill embeddings, keyed by each SKILL.md's path and SHA-256 and rewritten from the skills "
-        "on hand at start-up and at every skill search (refresh in bluecollar loop/skill_retriever.go), so its size "
-        "follows the last search"
-    ),
-}
-
-ARRIVING_BY_DESIGN = {
-    ("state", "media/buzz-media/probe"): "the media store writes a probe object each time it starts",
-    ("state", "media/buzz-media/packs"): "the media store packs its start-up probe objects; a pack the backup carried still has to arrive unchanged",
-}
-
-CONTENT_FIELDS = ("size", "digest")
 
 SPREAD_COMMAND = r"""
 set -eu
@@ -126,119 +76,6 @@ EXPECTED_ACCESS = {
     "write-under-protected": "refused",
     "protected-file-written": "no",
 }
-
-def manifest_of(reading):
-    """Each entry of a manifest reading, keyed by (root, relative path)."""
-    entries = {}
-    digests = {}
-    for line in reading.splitlines():
-        kind, _, rest = line.partition("\t")
-        if kind == "entry":
-            role, path, kind_of_entry, size, mode, owner, group, uid, gid, target = rest.split("\t")
-            entries[(role, path)] = {
-                "type": kind_of_entry,
-                "size": size if kind_of_entry in ("f", "l") else "",
-                "mode": mode,
-                "owner": owner,
-                "group": group,
-                "uid": uid,
-                "gid": gid,
-                "target": target,
-                "digest": "",
-            }
-        elif kind == "digest":
-            role, root_path, summed = rest.split("\t", 2)
-            digest, _, absolute = summed.partition("  ")
-            digests[(role, absolute.removeprefix(root_path + "/"))] = digest.lstrip("\\")
-    for key, digest in digests.items():
-        if key in entries:
-            entries[key]["digest"] = digest
-    return entries
-
-
-def under(key, named):
-    role, path = key
-    for (named_role, named_path), reason in named.items():
-        if role == named_role and (path == named_path or path.startswith(named_path + "/")):
-            return reason
-    return ""
-
-
-def compared(entry, fields):
-    return None if entry is None else tuple(entry[field] for field in fields)
-
-
-@dataclass
-class Comparison:
-    compared: int
-    differences: list
-    changed_after_the_backup: int
-    exempted: int
-
-
-def compare(at_backup, before_dark, after):
-    """What differs on the box that took over from the holder at the backup.
-
-    A path that changed on the holder between the backup and going dark may be found as
-    it was at either moment; anything else must match the backup exactly, apart from the
-    paths the lists above name with their reasons.
-    """
-    differences = []
-    changed_after_the_backup = 0
-    exempted = 0
-    keys = sorted(set(at_backup) | set(before_dark) | set(after))
-    for key in keys:
-        is_new = key not in at_backup and key not in before_dark
-        if under(key, DIFFERING_BY_DESIGN) or (is_new and under(key, ARRIVING_BY_DESIGN)):
-            exempted += 1
-            continue
-        fields = COMPARED_FIELDS
-        if key in CONTENT_DIFFERS_BY_DESIGN:
-            fields = tuple(field for field in COMPARED_FIELDS if field not in CONTENT_FIELDS)
-        expected = {compared(at_backup.get(key), fields)}
-        if compared(before_dark.get(key), COMPARED_FIELDS) != compared(at_backup.get(key), COMPARED_FIELDS):
-            changed_after_the_backup += 1
-            expected.add(compared(before_dark.get(key), fields))
-        if compared(after.get(key), fields) not in expected:
-            differences.append(describe_difference(key, at_backup.get(key), after.get(key)))
-    return Comparison(len(keys) - exempted, differences, changed_after_the_backup, exempted)
-
-
-def describe_difference(key, expected, found):
-    role, path = key
-    if expected is None:
-        return f"extra {role}/{path}: {row_of(found)}"
-    if found is None:
-        return f"missing {role}/{path}: {row_of(expected)}"
-    fields = [f"{field} {expected[field]!r} -> {found[field]!r}" for field in COMPARED_FIELDS if expected[field] != found[field]]
-    return f"differs {role}/{path}: {', '.join(fields)}"
-
-
-def row_of(entry):
-    return " ".join(f"{field}={entry[field]}" for field in COMPARED_FIELDS + ("uid", "gid") if entry[field])
-
-
-def numbers_by_name(manifest):
-    """The numeric ids each owner and group name carries in a manifest."""
-    numbers = {}
-    for entry in manifest.values():
-        numbers.setdefault(("user", entry["owner"]), set()).add(entry["uid"])
-        numbers.setdefault(("group", entry["group"]), set()).add(entry["gid"])
-    return numbers
-
-
-def renumbered_names(before, after):
-    """Each name whose number differs between two manifests, and whether every name keeps one number on each box."""
-    numbers_before, numbers_after = numbers_by_name(before), numbers_by_name(after)
-    renumbered = []
-    is_consistent = True
-    for name in sorted(set(numbers_before) & set(numbers_after)):
-        if len(numbers_before[name]) != 1 or len(numbers_after[name]) != 1:
-            is_consistent = False
-        if numbers_before[name] != numbers_after[name]:
-            renumbered.append(f"{name[0]} {name[1]}: {','.join(sorted(numbers_before[name]))} -> {','.join(sorted(numbers_after[name]))}")
-    return renumbered, is_consistent
-
 
 def spread_names(reading):
     return dict(line.split("=", 1) for line in reading.splitlines() if "=" in line)
