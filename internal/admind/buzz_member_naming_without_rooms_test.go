@@ -11,6 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 	nostr "github.com/nbd-wtf/go-nostr"
+	blueclawruntime "github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
 type profilesHeardByTheRelay struct {
@@ -28,6 +29,9 @@ func relayHearingProfiles(t *testing.T) (*httptest.Server, *profilesHeardByTheRe
 	t.Helper()
 	heard := &profilesHeardByTheRelay{byName: map[string]string{}}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == blueclawruntime.BuzzRelayReadinessPath {
+			return
+		}
 		connection, errorValue := websocket.Accept(writer, request, nil)
 		if errorValue != nil {
 			return

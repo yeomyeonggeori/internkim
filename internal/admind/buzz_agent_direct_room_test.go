@@ -94,6 +94,7 @@ func TestEveryAdmittedMemberGetsOneRoomWithTheAgentAndASecondPassOpensNothing(t 
 	service.Configuration.BuzzDatabaseURL = "postgres://the-disposable-relay"
 	service.buzzDatabaseOwner.database = relay
 	service.buzzDatabaseOwner.connectionURL = service.Configuration.BuzzDatabaseURL
+	pointAtARelay(t, service, true)
 	pointAtACompanyDirectory(t, service)
 	service.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		if isTheDirectoryAsked(request) {

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,20 @@ func packagedUnit(t *testing.T, name string) string {
 	}
 	t.Fatalf("the package installs no %s unit", name)
 	return ""
+}
+
+func TestAdmindStopsBeforeTheRelayAndStartsAfterIt(t *testing.T) {
+	for _, line := range strings.Split(packagedUnit(t, AdmindServiceName), "\n") {
+		if !strings.HasPrefix(line, "After=") {
+			continue
+		}
+		if !slices.Contains(strings.Fields(strings.TrimPrefix(line, "After=")), BuzzRelayServiceName+".service") {
+			t.Fatalf("%s is not ordered after %s, so a restart of the bundle runs the old admind beside the relay migrating its database: %s",
+				AdmindServiceName, BuzzRelayServiceName, line)
+		}
+		return
+	}
+	t.Fatalf("%s carries no After= line", AdmindServiceName)
 }
 
 func TestNoPackagedUnitNamesTheDistributionsDatabaseOrCache(t *testing.T) {

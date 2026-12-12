@@ -16,6 +16,7 @@ import (
 
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/mattermostadmin"
@@ -59,6 +60,7 @@ type Service struct {
 	requestMetrics          *adminRequestMetrics
 	databaseSchemas         *adminDatabaseSchemas
 	buzzDatabaseOwner       buzzDatabaseHandle
+	relayHasMigrated        atomic.Bool
 	legacyDatabaseMigration sync.Once
 	mailNotifyMarkMutex     sync.Mutex
 	mailInboxes             mailInboxes

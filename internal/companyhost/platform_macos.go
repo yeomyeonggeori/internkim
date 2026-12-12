@@ -372,10 +372,10 @@ func (platform macPlatform) StopServices(machine Machine, names []string, progre
 // Unloading and loading again is what makes launchd read a plist that was
 // rewritten, and `launchctl bootstrap` refuses a label already loaded.
 func (platform macPlatform) RestartServices(machine Machine, names []string, progress io.Writer) error {
+	if errorValue := platform.StopServices(machine, names, progress); errorValue != nil {
+		return errorValue
+	}
 	for _, name := range names {
-		if errorValue := platform.StopServices(machine, []string{name}, progress); errorValue != nil {
-			return errorValue
-		}
 		if errorValue := platform.bootstrap(machine, name, progress); errorValue != nil {
 			return errorValue
 		}

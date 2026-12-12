@@ -314,14 +314,41 @@ func TestASecondInstallUnloadsBeforeItLoads(t *testing.T) {
 	if errorValue := macPlatformForTest(t).superviseLaunchDaemons(bundleDaemonsForTest(t, layout), machine, io.Discard); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	for index, run := range machine.runs {
-		if run[0] != "launchctl" || run[1] != "bootstrap" {
+	bootedOut := map[string]bool{}
+	for _, run := range machine.runs {
+		if run[0] != "launchctl" {
 			continue
 		}
-		previous := machine.runs[index-1]
-		if previous[0] != "launchctl" || previous[1] != "bootout" {
+		if run[1] == "bootout" {
+			bootedOut[strings.TrimPrefix(run[2], "system/")] = true
+		}
+		if run[1] == "bootstrap" && !bootedOut[strings.TrimSuffix(filepath.Base(run[3]), ".plist")] {
 			t.Fatalf("%v is bootstrapped without being booted out first", run)
 		}
+	}
+}
+
+func TestARestartOfTheBundleRunsNoOldDaemonBesideANewOne(t *testing.T) {
+	layout := blueclaw.MacCompanyHostLayout(homebrewPrefixForTest)
+	machine := &recordedMachine{}
+	if errorValue := macPlatformForTest(t).superviseLaunchDaemons(bundleDaemonsForTest(t, layout), machine, io.Discard); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	lastBootout, firstBootstrap := -1, -1
+	for index, run := range machine.runs {
+		if run[0] != "launchctl" {
+			continue
+		}
+		if run[1] == "bootout" {
+			lastBootout = index
+		}
+		if run[1] == "bootstrap" && firstBootstrap < 0 {
+			firstBootstrap = index
+		}
+	}
+	if firstBootstrap < 0 || lastBootout > firstBootstrap {
+		t.Fatalf("%v is loaded while %v of the old bundle still runs, so the relay can migrate its database under an admind that writes to it",
+			machine.runs[firstBootstrap], machine.runs[lastBootout])
 	}
 }
 

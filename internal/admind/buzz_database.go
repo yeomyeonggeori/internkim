@@ -26,6 +26,9 @@ func (service *Service) buzzDatabase() (*sql.DB, error) {
 	if connectionURL == "" {
 		return nil, errors.New("the buzz database url is not configured")
 	}
+	if errorValue := service.refuseUntilTheRelayHasMigrated(); errorValue != nil {
+		return nil, errorValue
+	}
 	handle := &service.buzzDatabaseOwner
 	handle.mutex.Lock()
 	defer handle.mutex.Unlock()

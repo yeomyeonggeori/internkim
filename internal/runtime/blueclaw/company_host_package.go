@@ -271,7 +271,7 @@ func companyHostOrderingFor(serviceName string) companyHostUnitOrdering {
 		}
 	case AdmindServiceName:
 		return companyHostUnitOrdering{
-			After:    []string{CompanyHostPrepareServiceName + ".service"},
+			After:    []string{CompanyHostPrepareServiceName + ".service", BuzzRelayServiceName + ".service"},
 			Wants:    []string{BlueclawServiceName + ".service"},
 			Requires: []string{CompanyHostPrepareServiceName + ".service"},
 		}

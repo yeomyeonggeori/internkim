@@ -25,8 +25,8 @@ func serviceRecordingRelayMembershipGrants(t *testing.T) (*Service, string) {
 		t.Fatalf("write fake buzz-admin: %v", errorValue)
 	}
 	service.Configuration.BuzzAdminCommandPath = commandPath
-	service.Configuration.BuzzRelayURL = "ws://127.0.0.1:3000"
 	service.Configuration.BuzzDatabaseURL = "postgres://buzz@127.0.0.1:1/buzz?sslmode=disable"
+	pointAtARelay(t, service, true)
 	return service, grantsPath
 }
 
