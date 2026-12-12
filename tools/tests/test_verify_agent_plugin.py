@@ -64,6 +64,13 @@ class VerifyAgentPluginTest(unittest.TestCase):
         (self.plugin_root / "tests" / "test_bundle.py").write_text("")
         self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])
 
+    def test_repository_ci_and_other_published_plugins_are_allowed(self):
+        (self.plugin_root / ".github" / "workflows").mkdir(parents=True)
+        (self.plugin_root / ".github" / "workflows" / "tests.yml").write_text("on: push\n")
+        (self.plugin_root / "plugins" / "sample-directory" / ".claude-plugin").mkdir(parents=True)
+        (self.plugin_root / "plugins" / "sample-directory" / ".claude-plugin" / "plugin.json").write_text("{}")
+        self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])
+
     def test_a_client_manifest_beside_a_catalog_is_a_finding(self):
         (self.plugin_root / ".claude-plugin").mkdir()
         (self.plugin_root / ".claude-plugin" / "marketplace.json").write_text("{}")

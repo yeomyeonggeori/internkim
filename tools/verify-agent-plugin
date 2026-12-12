@@ -6,7 +6,9 @@ plugin.json, skills/ and mcp.json, with anything client-specific under a
 reverse-domain directory. A client manifest or adapter at the root is what
 this fails on. The repository may also publish itself as a marketplace: a
 client's catalog directory is accepted when it holds that catalog and nothing
-else, because a catalog points at the plugin and adds nothing to it.
+else, because a catalog points at the plugin and adds nothing to it. The
+repository's own CI under .github/ and the other plugins it publishes under
+plugins/ are accepted too: a client installs neither as part of this plugin.
 """
 
 import json
@@ -24,6 +26,7 @@ PERMITTED_MANIFEST_FIELDS = {
 MCP_TRANSPORTS = {"stdio": "command", "streamable-http": "url", "sse": "url"}
 PORTABLE_ROOT_ENTRIES = {"plugin.json", "mcp.json", "skills", "tests", "README.md", "DOCS.md", "LICENSE", "NOTICE", ".gitignore", ".git"}
 MARKETPLACE_CATALOGS = {".claude-plugin": {"marketplace.json"}, ".agents": {"plugins/marketplace.json"}}
+REPOSITORY_DIRECTORIES = {".github", "plugins"}
 REVERSE_DOMAIN_DIRECTORY = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")
 
 
@@ -115,6 +118,8 @@ def check_marketplace_catalog(entry: Path, findings: list[str]) -> None:
 def check_root_entries(plugin_root: Path, findings: list[str]) -> None:
     for entry in root_entries(plugin_root):
         if entry.name in PORTABLE_ROOT_ENTRIES:
+            continue
+        if entry.is_dir() and entry.name in REPOSITORY_DIRECTORIES:
             continue
         if entry.is_dir() and entry.name in MARKETPLACE_CATALOGS:
             check_marketplace_catalog(entry, findings)
