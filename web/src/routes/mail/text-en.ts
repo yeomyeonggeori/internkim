@@ -56,7 +56,6 @@ export const mailTextEn = {
 	messageBody: 'Message body',
 	attachments: 'Attachments',
 	untitledAttachment: 'Attachment',
-	downloadAttachment: 'Download {filename}',
 	hasAttachments: 'Has attachments',
 	chooseMessage: 'Choose a message from the list.',
 	fields: {

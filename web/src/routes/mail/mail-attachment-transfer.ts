@@ -23,6 +23,10 @@ export function revokeObjectURLs(urlByContentID: ReadonlyMap<string, string>): v
 	for (const url of urlByContentID.values()) URL.revokeObjectURL(url);
 }
 
+export function mailAttachmentIdentity(message: MailMessage, attachment: MailAttachment): string {
+	return `mail:${message.mailbox}/${message.uid}/${attachment.partID}`;
+}
+
 function attachmentFilename(attachment: MailAttachment): string {
 	return attachment.filename || `attachment-${attachment.partID}`;
 }

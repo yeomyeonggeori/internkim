@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { toast } from 'svelte-sonner';
-	import { Button } from '$lib/components/ui/button';
-	import { fileVisual, formatFileSize } from '$lib/files/view';
-	import { downloadMailAttachment } from './mail-attachment-transfer';
+	import FileAttachment from '$lib/components/file-attachment.svelte';
+	import { downloadProgress, receivingProgress } from '$lib/files/download-progress.svelte';
+	import { formatFileSize } from '$lib/files/view';
+	import { downloadMailAttachment, mailAttachmentIdentity } from './mail-attachment-transfer';
 	import type { MailAttachment, MailMessage } from './mail-types';
 	import type { mailText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -14,52 +14,43 @@
 	};
 
 	let { message, attachments, text }: Props = $props();
-	let copiedFractionByPartID = $state<ReadonlyMap<string, number | null>>(new Map());
+	let failureByPartID = $state<ReadonlyMap<string, string>>(new Map());
 
-	function showCopied(partID: string, fraction: number | null) {
-		copiedFractionByPartID = new Map(copiedFractionByPartID).set(partID, fraction);
+	function forgetFailure(partID: string) {
+		failureByPartID = new Map([...failureByPartID].filter(([failed]) => failed !== partID));
 	}
 
-	function stopShowingCopied(partID: string) {
-		copiedFractionByPartID = new Map([...copiedFractionByPartID].filter(([shown]) => shown !== partID));
+	function rememberFailure(partID: string, failure: unknown) {
+		const reason = failure instanceof Error ? failure.message : '';
+		failureByPartID = new Map(failureByPartID).set(partID, reason);
 	}
 
 	async function download(attachment: MailAttachment) {
-		showCopied(attachment.partID, null);
+		forgetFailure(attachment.partID);
 		try {
-			await downloadMailAttachment(message, attachment, (copiedBytes, totalBytes) =>
-				showCopied(attachment.partID, totalBytes > 0 ? copiedBytes / totalBytes : null)
+			await downloadProgress.run(mailAttachmentIdentity(message, attachment), (report) =>
+				downloadMailAttachment(message, attachment, (copiedBytes, totalBytes) => report(receivingProgress(copiedBytes, totalBytes)))
 			);
 		} catch (failure) {
-			toast.error(failure instanceof Error && failure.message ? failure.message : text.errors.loadAttachment);
-		} finally {
-			stopShowingCopied(attachment.partID);
+			rememberFailure(attachment.partID, failure);
 		}
 	}
 </script>
 
 <ul class="flex flex-wrap gap-2 px-1" aria-label={text.attachments}>
 	{#each attachments as attachment (attachment.partID)}
-		{@const name = attachment.filename || text.untitledAttachment}
-		{@const visual = fileVisual(attachment.filename)}
-		{@const copiedFraction = copiedFractionByPartID.get(attachment.partID)}
-		<li class="min-w-0">
-			<Button
-				variant="outline"
-				size="sm"
-				class="max-w-64"
-				title={text.downloadAttachment.replace('{filename}', name)}
-				disabled={copiedFractionByPartID.has(attachment.partID)}
-				onclick={() => download(attachment)}
-			>
-				<visual.icon class={visual.colorClass} />
-				<span class="truncate">{name}</span>
-				{#if typeof copiedFraction === 'number'}
-					<span class="shrink-0 text-muted-foreground tabular-nums">{Math.floor(copiedFraction * 100)}%</span>
-				{:else if attachment.size > 0}
-					<span class="shrink-0 text-muted-foreground tabular-nums">{formatFileSize(attachment.size)}</span>
-				{/if}
-			</Button>
+		{@const failure = failureByPartID.get(attachment.partID)}
+		<li class="max-w-64 min-w-0">
+			<FileAttachment
+				name={attachment.filename || text.untitledAttachment}
+				state={failure === undefined ? 'done' : 'error'}
+				description={failure === undefined ? (attachment.size > 0 ? formatFileSize(attachment.size) : '') : text.errors.loadAttachment}
+				{failure}
+				sizeBytes={attachment.size}
+				downloadIdentity={mailAttachmentIdentity(message, attachment)}
+				onDownload={() => download(attachment)}
+				onRetry={() => download(attachment)}
+			/>
 		</li>
 	{/each}
 </ul>

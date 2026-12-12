@@ -56,7 +56,6 @@ export const mailTextKo = {
 	messageBody: '메일 본문',
 	attachments: '첨부 파일',
 	untitledAttachment: '첨부 파일',
-	downloadAttachment: '{filename} 내려받기',
 	hasAttachments: '첨부 파일 있음',
 	chooseMessage: '목록에서 메일을 선택하세요.',
 	fields: {
