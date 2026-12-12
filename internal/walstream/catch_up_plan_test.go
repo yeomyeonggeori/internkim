@@ -78,6 +78,35 @@ func TestATimelineATakerBranchedIsTakenFromTheStartOfTheSegmentItBranchedIn(t *t
 	}
 }
 
+func TestATimelineIsWrittenOnlyUpToWhereItsTakerBranched(t *testing.T) {
+	branchedAt := pglogrepl.LSN(0x3872F70)
+	stretches, errorValue := stretchesAlong([]TimelineSwitch{{Timeline: 1, EndsAt: branchedAt}}, BaseBackup{Timeline: 1}, 0x3800000, 2)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	spanning := PieceName{Timeline: 1, Start: 0x3800000, End: 0x3880000}
+	plan := replayPlan{}
+	for _, stretch := range stretches {
+		pieces, errorValue := piecesAfter([]PieceName{spanning}, stretch)
+		if errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		plan.take(pieces, stretch)
+	}
+
+	written := plan.clipped(Piece{Timeline: 1, Start: spanning.Start, Bytes: make([]byte, spanning.End-spanning.Start)})
+	if written.End() != branchedAt {
+		t.Fatalf("the piece of timeline 1 that runs past the branch at %s is written to %s", branchedAt, written.End())
+	}
+	if reached := plan.reach(); reached != (Position{Timeline: 1, LSN: branchedAt}) {
+		t.Fatalf("a copy given timeline 1 to its branch reaches %s, want the branch, from which the next catch-up takes timeline 2", reached)
+	}
+	newer := Piece{Timeline: 2, Start: 0x3800000, Bytes: make([]byte, 0x100000)}
+	if plan.clipped(newer).End() != newer.End() {
+		t.Fatal("the newest timeline, which has not ended, was cut short")
+	}
+}
+
 func TestALiveCopyIsBehindWhenWhatItNeedsIsNoLongerKept(t *testing.T) {
 	cases := map[string]struct {
 		names   []PieceName

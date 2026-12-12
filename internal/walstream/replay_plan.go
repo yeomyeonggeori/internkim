@@ -12,8 +12,37 @@ import (
 )
 
 type replayPlan struct {
-	Pieces    []PieceName
-	Histories []TimelineHistory
+	Pieces       []PieceName
+	Histories    []TimelineHistory
+	TimelineEnds map[int32]pglogrepl.LSN
+}
+
+func (plan *replayPlan) take(pieces []PieceName, stretch timelineStretch) {
+	plan.Pieces = append(plan.Pieces, pieces...)
+	if stretch.To == endless {
+		return
+	}
+	if plan.TimelineEnds == nil {
+		plan.TimelineEnds = map[int32]pglogrepl.LSN{}
+	}
+	plan.TimelineEnds[stretch.Timeline] = stretch.To
+}
+
+func (plan replayPlan) clipped(piece Piece) Piece {
+	end, isEnded := plan.TimelineEnds[piece.Timeline]
+	if !isEnded || piece.End() <= end {
+		return piece
+	}
+	return Piece{Timeline: piece.Timeline, Start: piece.Start, Bytes: piece.Bytes[:max(end, piece.Start)-piece.Start]}
+}
+
+func (plan replayPlan) reach() Position {
+	last := plan.Pieces[len(plan.Pieces)-1]
+	end := last.End
+	if timelineEnd, isEnded := plan.TimelineEnds[last.Timeline]; isEnded {
+		end = min(end, timelineEnd)
+	}
+	return Position{Timeline: last.Timeline, LSN: end}
 }
 
 const endless = pglogrepl.LSN(math.MaxUint64)
@@ -94,7 +123,7 @@ func planTheReplay(ctx context.Context, kept KeptPieces, backup BaseBackup, keyr
 		if reach != endless && covered[len(covered)-1].End < reach {
 			return replayPlan{}, fmt.Errorf("the company's kept WAL on timeline %d stops at %s, before %s; the database cannot be rebuilt past it", stretch.Timeline, covered[len(covered)-1].End, reach)
 		}
-		plan.Pieces = append(plan.Pieces, covered...)
+		plan.take(covered, stretch)
 	}
 	return plan, nil
 }

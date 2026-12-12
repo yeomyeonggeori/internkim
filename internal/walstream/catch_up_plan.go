@@ -28,7 +28,7 @@ func planTheCatchUp(ctx context.Context, kept KeptPieces, keyring box.Keyring, f
 		if errorValue != nil {
 			return replayPlan{}, errorValue
 		}
-		plan.Pieces = append(plan.Pieces, pieces...)
+		plan.take(pieces, stretch)
 	}
 	return plan, nil
 }
@@ -67,6 +67,5 @@ func (plan replayPlan) reachedFrom(from Position) Position {
 	if len(plan.Pieces) == 0 {
 		return from
 	}
-	last := plan.Pieces[len(plan.Pieces)-1]
-	return Position{Timeline: last.Timeline, LSN: last.End}
+	return plan.reach()
 }

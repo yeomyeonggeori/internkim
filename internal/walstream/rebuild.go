@@ -56,8 +56,7 @@ func buildAStandby(ctx context.Context, destination offsite.Destination, keyring
 	if errorValue := askToStandBy(dataDirectoryPath); errorValue != nil {
 		return standbyBuilt{}, errorValue
 	}
-	last := plan.Pieces[len(plan.Pieces)-1]
-	return standbyBuilt{reached: Position{Timeline: last.Timeline, LSN: last.End}, pieces: len(plan.Pieces)}, nil
+	return standbyBuilt{reached: plan.reach(), pieces: len(plan.Pieces)}, nil
 }
 
 func writeThePlan(ctx context.Context, kept KeptPieces, keyring box.Keyring, plan replayPlan, walDirectoryPath string) error {
@@ -65,17 +64,14 @@ func writeThePlan(ctx context.Context, kept KeptPieces, keyring box.Keyring, pla
 		return kept.Read(reading, name, keyring)
 	}
 	write := func(piece Piece) error {
-		return writeIntoSegments(walDirectoryPath, piece)
-	}
-	if errorValue := offsite.FetchAhead(ctx, plan.Pieces, read, write); errorValue != nil {
-		return errorValue
+		return writeIntoSegments(walDirectoryPath, plan.clipped(piece))
 	}
 	for _, history := range plan.Histories {
 		if errorValue := writeOwnedLikeItsDirectory(filepath.Join(walDirectoryPath, history.FileName()), history.Content); errorValue != nil {
 			return errorValue
 		}
 	}
-	return nil
+	return offsite.FetchAhead(ctx, plan.Pieces, read, write)
 }
 
 func askToStandBy(dataDirectoryPath string) error {
