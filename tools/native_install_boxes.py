@@ -8,6 +8,7 @@ not hold.
 """
 
 import datetime
+import fnmatch
 import grp
 import hashlib
 import http.client
@@ -292,14 +293,14 @@ def every_kind_acknowledged_since(times_by_kind, since):
 
 
 SESSION_KEY_NAME = "agent-key"
+HOST_FILE_ROOTS_SOURCE = Path(__file__).resolve().parent.parent / "internal" / "companyhost" / "backup.go"
+HOST_FILE_ROOTS_DECLARATION = re.compile(r"func hostFileRoots\(.*?\n\}", re.DOTALL)
+DECLARED_ROOT = re.compile(r"\{Role: (\w+), Path: [^,}]+(?:, Excluded: (\[\]string\{[^}]*\}|\w+))?\}")
+LEFT_OUT_OF_EVERY_BACKUP = "hostFileRoots in internal/companyhost/backup.go leaves it out of every backup and every journal"
 WRITE_PATH_PREFIX = "rig-writes-"
 
 EXEMPT = {
     ("state", "box"): "each box keeps its own identity, pairing state and session under box/",
-    ("state", "media/.vgwlocks"): (
-        "the media store's lock files, empty and made and removed as objects are written: a lock is not data, and "
-        "hostFileRoots in internal/companyhost/backup.go leaves them out of every backup and every journal"
-    ),
     ("state", ".file-journal-barrier"): (
         "the file barrier's markers, each empty and removed once the journal holds the writes before it "
         "(internal/filestream/barrier.go): a marker is not data, and JournaledFileRoots in "
@@ -352,16 +353,44 @@ def is_under(role, path, places):
     return any(role == place_role and (path == place_path or path.startswith(place_path + "/")) for place_role, place_path in places)
 
 
-def is_exempt(role, path):
-    return is_under(role, path, EXEMPT) or path.rsplit("/", 1)[-1] == SESSION_KEY_NAME
+def left_out_of_every_backup(source=None):
+    """The patterns each root leaves out of every backup and every journal, by role, read where hostFileRoots declares them."""
+    text = source if source is not None else HOST_FILE_ROOTS_SOURCE.read_text()
+    declared = HOST_FILE_ROOTS_DECLARATION.search(text)
+    if declared is None:
+        raise ValueError(f"{HOST_FILE_ROOTS_SOURCE} declares no hostFileRoots")
+    roles = dict(re.findall(r'(\w+Role)\s*= "([^"]+)"', text))
+    named_lists = dict(re.findall(r"var (\w+) = (\[\]string\{[^}]*\})", text))
+    return {
+        roles[role]: tuple(re.findall(r'"([^"]+)"', named_lists.get(excluded, excluded)))
+        for role, excluded in DECLARED_ROOT.findall(declared.group(0))
+    }
 
 
-def compare_to_the_state_read(before, after):
+def is_left_out(role, path, left_out):
+    """Whether the path, or a directory it is in, matches a pattern its root leaves out, one segment per segment as Go's path.Match does."""
+    segments = path.split("/")
+    patterns = (pattern.split("/") for pattern in left_out.get(role, ()))
+    return any(
+        len(wanted) <= len(segments) and all(fnmatch.fnmatchcase(segment, part) for segment, part in zip(segments, wanted))
+        for wanted in patterns
+    )
+
+
+def is_exempt(role, path, left_out):
+    return is_under(role, path, EXEMPT) or is_left_out(role, path, left_out) or path.rsplit("/", 1)[-1] == SESSION_KEY_NAME
+
+
+def not_compared(entries, left_out):
+    return sum(1 for key in entries if is_exempt(*key.split("\t", 1), left_out))
+
+
+def compare_to_the_state_read(before, after, left_out):
     """Every difference between two readings of the files off the write paths, each path with one expected value."""
     differences = []
     for key in sorted(set(before) | set(after)):
         role, path = key.split("\t", 1)
-        if is_exempt(role, path):
+        if is_exempt(role, path, left_out):
             continue
         if key not in after:
             differences.append(f"missing {role}/{path}: {before[key]}")
