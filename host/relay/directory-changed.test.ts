@@ -21,8 +21,6 @@ function dispatchThatRecords(told: string[]): Dispatch {
 	} as unknown as Dispatch;
 }
 
-const ceiling = 3_000_000;
-
 function directoryChanged(memberID: string | null) {
 	return { kind: 'call' as const, requestID: 'call-1', memberID, capability: directoryChangedCapability, body: {} };
 }
@@ -30,7 +28,7 @@ function directoryChanged(memberID: string | null) {
 test('a member saying the directory changed reaches admind', async () => {
 	const told: string[] = [];
 
-	const served = await serveRoutedCall(directoryChanged('member-1'), dispatchThatRecords(told), ceiling);
+	const served = await serveRoutedCall(directoryChanged('member-1'), dispatchThatRecords(told));
 
 	expect(told).toEqual(['admind']);
 	expect(served.status).toBe(202);
@@ -39,7 +37,7 @@ test('a member saying the directory changed reaches admind', async () => {
 test('the record saying the directory changed reaches admind without naming a member', async () => {
 	const told: string[] = [];
 
-	const served = await serveRoutedCall(directoryChanged(null), dispatchThatRecords(told), ceiling);
+	const served = await serveRoutedCall(directoryChanged(null), dispatchThatRecords(told));
 
 	expect(told).toEqual(['admind']);
 	expect(served.status).toBe(202);
@@ -50,8 +48,7 @@ test('anything else still goes where it went before', async () => {
 
 	await serveRoutedCall(
 		{ kind: 'call', requestID: 'call-2', memberID: 'member-1', capability: 'asset.link', body: {} },
-		dispatchThatRecords(told),
-		ceiling
+		dispatchThatRecords(told)
 	);
 
 	expect(told).toEqual(['asset:asset.link']);

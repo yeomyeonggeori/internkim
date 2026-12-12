@@ -453,9 +453,10 @@ sign-in, a secret or a redirect and which fields to draw, and
 `person.credential.issue` turns the answers into a durable credential, proving
 it works before anything is stored.
 
-An answer larger than the byte ceiling is refused with a `413` naming the
-size, because the transport would otherwise drop it silently; the ceiling and
-its default are in [Running the host](/docs/running-the-host#how-big-an-answer-may-be).
+An answer larger than the 32 MiB the connection gateway receives in one message
+is refused with a `413` naming the size. Sent anyway, it would close the host's
+socket and every call on it. [Running the host](/docs/running-the-host#answer-size)
+has the ceiling.
 
 ### How a file crosses
 

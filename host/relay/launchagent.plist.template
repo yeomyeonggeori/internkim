@@ -25,8 +25,6 @@
         <string>ADMIND_SOCKET_PATH_VALUE</string>
         <key>AGENT_API_KEY_PATH</key>
         <string>AGENT_API_KEY_PATH_VALUE</string>
-        <key>ANSWER_BYTE_CEILING</key>
-        <string>ANSWER_BYTE_CEILING_VALUE</string>
         <key>ARRIVALS_PORT</key>
         <string>ARRIVALS_PORT_VALUE</string>
         <key>BLUECLAW_ACP_SOCKET_PATH</key>

@@ -352,13 +352,12 @@ resolves owners by name and never by number. The roots:
 The dumps are compressed by `pg_dump` and nothing else is. Most of what
 `files.tar` holds, pictures and documents, is compressed already.
 
-## Answer size
+## Answer size [#answer-size]
 
-The relay replies with `413` and the byte count when an answer exceeds its
-transport limit. The default ceiling is 3,000,000 bytes; set
-`ANSWER_BYTE_CEILING` to change it. A non-positive value prevents startup.
-Profile-picture limits are derived from this ceiling because base64 encoding
-increases their size.
+The relay replies with `413` and the byte count when an answer is larger than
+the 32 MiB the connection gateway receives in one message. Profile-picture
+limits are derived from this ceiling because base64 encoding increases their
+size.
 
 ## Network access
 

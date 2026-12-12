@@ -184,7 +184,6 @@ async function connectTheHost(): Promise<void> {
 		companyID,
 		hostAccessToken: async () => session.accessToken,
 		dispatch: dispatch as unknown as Dispatch,
-		byteCeiling: 3_000_000,
 		messengerRelayURL: `ws://127.0.0.1:${relayPort}`,
 		report: (line) => writeFileSync(join(workDirectory, 'host.log'), `${line}\n`, { flag: 'a' })
 	});

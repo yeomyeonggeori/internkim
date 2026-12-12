@@ -91,7 +91,6 @@ describe('host gateway connections', () => {
 			companyID: 'company-1',
 			hostAccessToken: async () => `token-${++tokenNumber}`,
 			dispatch: {} as Dispatch,
-			byteCeiling: 1024,
 			messengerRelayURL: 'ws://127.0.0.1:1',
 			report: () => undefined
 		});
@@ -145,7 +144,6 @@ describe('the host socket keeping itself alive', () => {
 			companyID: 'company-1',
 			hostAccessToken: async () => 'token',
 			dispatch: {} as Dispatch,
-			byteCeiling: 1024,
 			messengerRelayURL: 'ws://127.0.0.1:1',
 			report: () => undefined,
 			pingMilliseconds: 20,
@@ -219,7 +217,6 @@ describe('app streams over the host socket', () => {
 			companyID: 'company-1',
 			hostAccessToken: async () => 'token',
 			dispatch: {} as Dispatch,
-			byteCeiling: 1024,
 			messengerRelayURL: `ws://127.0.0.1:${relay.port}`,
 			report: () => undefined
 		});
@@ -267,7 +264,6 @@ describe('app streams over the host socket', () => {
 			companyID: 'company-1',
 			hostAccessToken: async () => 'token',
 			dispatch: {} as Dispatch,
-			byteCeiling: 1024,
 			messengerRelayURL: `ws://127.0.0.1:${relay.port}`,
 			report: () => undefined
 		});
