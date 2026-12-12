@@ -12,6 +12,7 @@
 	import ChannelTextBubble from '$lib/components/channel/channel-text-bubble.svelte';
 	import ChannelLinkCard from '$lib/components/channel/channel-link-card.svelte';
 	import ChannelFileAttachment from '$lib/components/channel/channel-file-attachment.svelte';
+	import FileAttachment from '$lib/components/file-attachment.svelte';
 	import type { ChannelMessageAttachment } from '$lib/components/channel/channel-api';
 	import FailedMessageActions from '$lib/components/channel/failed-message-actions.svelte';
 	import ActivityMarker from '$lib/components/channel/activity-marker.svelte';
@@ -356,6 +357,22 @@
 				<ChannelFileAttachment attachment={pendingFile} attachmentState="uploading" />
 				<ChannelFileAttachment attachment={pendingFile} attachmentState="processing" />
 				<ChannelFileAttachment attachment={pendingFile} attachmentState="error" />
+			</div>
+			{/snippet}
+		</DesignFrame>
+
+		<DesignFrame id="file-attachment-sizes" source="file-attachment.svelte" name={text.fileAttachmentTitle} note={text.fileAttachmentCondition} class="w-[30rem]">
+			{#snippet children()}
+			<div class="grid gap-3">
+				<div class="flex flex-wrap items-start gap-2">
+					<FileAttachment name="settlement.pdf" size="sm" description="1.2 MB" onRemove={doNothing} />
+					<FileAttachment name="clients.xlsx" size="sm" state="uploading" description={channel.attachmentUploading} onRemove={doNothing} />
+					<FileAttachment name="meeting.mp4" size="sm" state="error" description={channel.attachmentCannotBeSent} onRemove={doNothing} />
+				</div>
+				<div class="flex flex-wrap items-start gap-2">
+					<FileAttachment name="settlement.pdf" description="1.2 MB" onDownload={doNothing} />
+					<FileAttachment name="meeting.mp4" state="error" description={channel.attachmentUnavailable} onRetry={doNothing} />
+				</div>
 			</div>
 			{/snippet}
 		</DesignFrame>

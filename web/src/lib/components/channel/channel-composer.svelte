@@ -11,7 +11,7 @@
 
 <script lang="ts">
 	import * as Attachment from '$lib/components/ui/attachment/index.js';
-	import FileName from '$lib/files/file-name.svelte';
+	import FileAttachment from '$lib/components/file-attachment.svelte';
 	import * as Popover from '$lib/components/ui/popover/index.js';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import ComposerFormatButtons from './composer-format-buttons.svelte';
@@ -31,7 +31,7 @@
 	import type { ComposerFormat } from './composer-formatting';
 	import { canChangeMessages } from './channel-api';
 	import { formatAttachmentMeta } from './channel-attachments';
-	import { PendingAttachments } from './composer-pending-attachments.svelte';
+	import { PendingAttachments, type PendingAttachment } from './composer-pending-attachments.svelte';
 	import { openOnceKeyboardDismissed } from './keyboard-dismissal';
 	import type { MentionCandidate, MentionPerson } from '$lib/messenger/mention-candidates';
 	import { mentionKeyAction } from '$lib/messenger/mention-draft';
@@ -44,10 +44,8 @@
 	import CaseSensitiveIcon from '@lucide/svelte/icons/case-sensitive';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CropIcon from '@lucide/svelte/icons/crop';
-	import FileIcon from '@lucide/svelte/icons/file';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SmilePlusIcon from '@lucide/svelte/icons/smile-plus';
-	import XIcon from '@lucide/svelte/icons/x';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import { hideKeyboardAccessoryBarInside } from '$lib/native-shell/keyboard-accessory-bar';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -98,6 +96,12 @@
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
 	const messageEdit = new ComposerMessageEdit();
+
+	function pendingDescription(pending: PendingAttachment): string {
+		if (pending.state === 'processing') return text.attachmentPreparing;
+		if (pending.state === 'error') return text.attachmentCannotBeSent;
+		return formatAttachmentMeta({ mimeType: pending.contentType, filename: pending.filename, sizeBytes: pending.sizeBytes });
+	}
 	let shownDraftKey: string | undefined = undefined;
 	let showsFormatToolbar = $state(false);
 	const formatToggleLabel = $derived(showsFormatToolbar ? text.hideFormatting : text.showFormatting);
@@ -326,40 +330,15 @@
 			<InputGroup.Addon align="block-start" class="composer-attachments">
 				<Attachment.Group class="w-full">
 					{#each pendingAttachments.items as pending (pending.id)}
-						<Attachment.Root size="sm" state={pending.state}>
-							{#if pending.isImage}
-								<Attachment.Media variant="image">
-									<img src={pending.previewURL} alt="" />
-								</Attachment.Media>
-							{:else}
-								<Attachment.Media>
-									<FileIcon />
-								</Attachment.Media>
-							{/if}
-							<Attachment.Content>
-								<Attachment.Title><FileName name={pending.filename} /></Attachment.Title>
-								{#if pending.state === 'processing'}
-									<Attachment.Description>{text.attachmentPreparing}</Attachment.Description>
-								{:else if pending.state === 'error'}
-									<Attachment.Description title={pending.failure}>
-										{text.attachmentCannotBeSent}
-									</Attachment.Description>
-								{:else}
-									<Attachment.Description>
-										{formatAttachmentMeta({
-											mimeType: pending.contentType,
-											filename: pending.filename,
-											sizeBytes: pending.sizeBytes
-										})}
-									</Attachment.Description>
-								{/if}
-							</Attachment.Content>
-							<Attachment.Actions>
-								<Attachment.Action aria-label={text.removeAttachment} onclick={() => pendingAttachments.remove(pending.id)}>
-									<XIcon />
-								</Attachment.Action>
-							</Attachment.Actions>
-						</Attachment.Root>
+						<FileAttachment
+							name={pending.filename}
+							state={pending.state}
+							size="sm"
+							imageAddress={pending.isImage ? pending.previewURL : undefined}
+							description={pendingDescription(pending)}
+							failure={pending.failure}
+							onRemove={() => pendingAttachments.remove(pending.id)}
+						/>
 					{/each}
 				</Attachment.Group>
 			</InputGroup.Addon>
