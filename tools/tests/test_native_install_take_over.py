@@ -1,4 +1,7 @@
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -53,6 +56,85 @@ class PhaseTests(unittest.TestCase):
         told = take_over.timings_told("box-b", "the power went", 100.0, None, {"gateway connected": 118.5})
         self.assertIn("lapse unread", told)
         self.assertNotIn("from the lapse", told)
+
+
+class PromoteTests(unittest.TestCase):
+    def test_take_overs_that_promoted_within_the_bound_hold(self):
+        is_prompt, told = take_over.promotes_promptly([("box-b", "the power went", {"restore": 109.0, "promote": 110.6})])
+        self.assertTrue(is_prompt)
+        self.assertIn("box-b after the power went: promoted 1.6s after its restore began", told)
+
+    def test_one_take_over_that_waited_past_the_bound_fails_them_all(self):
+        timed = [
+            ("box-b", "the power went", {"restore": 109.0, "promote": 110.6}),
+            ("box-c", "the holder lost its line", {"restore": 113.6, "promote": 113.6 + take_over.boxes.PROMOTE_SECONDS_AFTER_THE_RESTORE + 45}),
+        ]
+        is_prompt, told = take_over.promotes_promptly(timed)
+        self.assertFalse(is_prompt)
+        self.assertIn("box-c after the holder lost its line: promoted 55.0s", told)
+
+    def test_a_take_over_that_logged_no_promotion_does_not_hold(self):
+        is_prompt, told = take_over.promotes_promptly([("box-b", "the power went", {"restore": 109.0, "promote": None})])
+        self.assertFalse(is_prompt)
+        self.assertIn("no promotion logged", told)
+
+    def test_no_timed_take_over_does_not_hold(self):
+        self.assertFalse(take_over.promotes_promptly([])[0])
+
+
+class LiveCopyTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.live = self.root / "internkim-postgres-live"
+        wal = self.live / "pg_wal"
+        wal.mkdir(parents=True)
+        (wal / "000000020000000000000003").write_bytes(bytes(32) + b"WAL past the zeros")
+        (wal / "000000010000000000000002").write_bytes(bytes(64))
+        (wal / "00000002.history").write_text("1\t0/3872F70\tno recovery target specified\n")
+        (self.live / ".s.PGSQL.6543").touch()
+        (self.live / ".s.PGSQL.6543.lock").touch()
+        self.root.joinpath("internkim-postgres-live.json").write_text('{"through":"0/3900000"}')
+        programs = self.root / "programs"
+        programs.mkdir()
+        self.program(programs / "pg_controldata", "printf 'Database cluster state:               in archive recovery\\nDatabase block size:                  8192\\n'")
+        self.program(programs / "psql", 'echo "psql $*"')
+        self.path = f"{programs}:{os.environ['PATH']}"
+
+    def program(self, path, body):
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+
+    def written(self):
+        completed = subprocess.run(["bash", "-c", take_over.live_copy_command(str(self.live))], capture_output=True, text=True, env={"PATH": self.path})
+        return completed.stdout.splitlines()
+
+    def test_each_wal_file_is_told_with_where_its_zeros_end(self):
+        lines = self.written()
+        self.assertIn("000000020000000000000003 50 32", lines)
+        self.assertIn("000000010000000000000002 64 none", lines)
+
+    def test_the_histories_the_box_record_and_the_control_file_are_kept(self):
+        lines = self.written()
+        self.assertIn("1\t0/3872F70\tno recovery target specified", lines)
+        self.assertIn('{"through":"0/3900000"}', lines)
+        self.assertIn("Database cluster state:               in archive recovery", lines)
+        self.assertNotIn("Database block size:                  8192", lines)
+
+    def test_the_copy_is_asked_on_the_port_its_own_socket_names(self):
+        asked = [line for line in self.written() if line.startswith("psql ")]
+        self.assertEqual(len(asked), 1)
+        self.assertIn(f"--host {self.live} --port 6543", asked[0])
+        self.assertIn("pg_last_wal_replay_lsn()", asked[0])
+        self.assertIn("pg_stat_wal_receiver", asked[0])
+
+    def test_a_copy_with_no_socket_says_so_instead_of_asking(self):
+        (self.live / ".s.PGSQL.6543").unlink()
+        (self.live / ".s.PGSQL.6543.lock").unlink()
+        lines = self.written()
+        self.assertIn(f"the live copy listens on no socket in {self.live}", lines)
+        self.assertFalse(any(line.startswith("psql ") for line in lines))
 
 
 class ChatdTests(unittest.TestCase):

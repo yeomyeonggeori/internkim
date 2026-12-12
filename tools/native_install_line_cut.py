@@ -74,6 +74,7 @@ def the_holder_loses_its_line(rig, step, holder, names, units_command, is_follow
     rig.start_the_writers(holder, writer)
     rig.observe_the_writers_acknowledged(step, writer, holder, writers_acknowledged)
     holder.checked_shell(LINE_TOOLS_COMMAND)
+    rig.keep_the_live_copies(f"before {holder.name} loses its line")
     keys = {rig.box_key_of(machine): machine for machine in followers}
     since = {key: int(machine.shell("date +%s").stdout.strip() or 0) for key, machine in keys.items()}
     cut_key = rig.box_key_of(holder)

@@ -757,6 +757,8 @@ class Rig:
         self.chance = None
         self.journals_kept = 0
         self.journal_read_through = {}
+        self.live_copies_kept = 0
+        self.timed_take_overs = []
 
     def step(self, number, name):
         step = Step(number, name)
@@ -1821,6 +1823,13 @@ class Rig:
         except RigFailure as failure:
             self.boxes_stopped_because = str(failure)
         finally:
+            self.judged_observation(
+                step,
+                boxes.TAKE_OVERS_PROMOTE_PROMPTLY,
+                f"the {TAKE_OVER_UNIT_NAME} line that says the live copy was promoted, against the {BOX_UNIT_NAME} line that began the restore, on the box that took over each time",
+                "a copy that replays what it was given is promoted within seconds; one that waits out a budget kept the company down while it waited",
+                lambda: take_over.promotes_promptly(self.timed_take_overs),
+            )
             self.keep_the_journals("the end of the boxes scenario")
             self.acknowledgements.stop_the_messages()
             self.model.stop()
@@ -2058,6 +2067,7 @@ class Rig:
         self.acknowledgements.pause_the_messages()
         at_rest = self.wait_for_the_agent_at_rest(holder, writer)
         self.keep_the_journals(f"before the power goes on {holder.name}")
+        self.keep_the_live_copies(f"before the power goes on {holder.name}")
         schedule_id = self.schedule_just_after_the_state_is_read(holder)
         for machine in followers:
             machine.checked_shell(HOLD_THE_AGENT_COMMAND)
@@ -2314,7 +2324,10 @@ class Rig:
             except RigFailure as failure:
                 print(f"the rig could not read the take-over timings on {machine.name}: {failure}", flush=True)
                 continue
-            print(take_over.timings_told(machine.name, occasion, cut_at, lapsed_at, take_over.phases_read(reading)), flush=True)
+            phases = take_over.phases_read(reading)
+            print(take_over.timings_told(machine.name, occasion, cut_at, lapsed_at, phases), flush=True)
+            if is_taken:
+                self.timed_take_overs.append((machine.name, occasion, phases))
 
     def lease_lapsed_at(self, is_taken):
         """When the record let a follower take the company: the dead holder's last heartbeat the store accepted, and the lapse after it."""
@@ -2345,6 +2358,25 @@ class Rig:
         self.journals_kept += 1
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(running)) as pool:
             list(pool.map(lambda machine: self.keep_the_journal_of(machine, occasion), running))
+
+    def keep_the_live_copies(self, occasion):
+        """Each running box's live copy as PostgreSQL holds it: its pg_wal, its histories, its control file and where it replayed to."""
+        running = [machine for machine in self.box_machines if machine.created and machine.container_state() == "running"]
+        if not running:
+            return
+        self.live_copies_kept += 1
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(running)) as pool:
+            list(pool.map(lambda machine: self.keep_the_live_copy_of(machine, occasion), running))
+
+    def keep_the_live_copy_of(self, machine, occasion):
+        path = self.working_directory / "live-copies" / f"{self.live_copies_kept:02d}-{take_over.file_name_of(occasion)}-{machine.name}.log"
+        try:
+            reading = machine.shell(take_over.live_copy_command(), timeout_seconds=120)
+        except RigFailure as failure:
+            print(f"the rig could not keep the live copy of {machine.name} {occasion}: {failure}", flush=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(reading.stdout + reading.stderr)
 
     def keep_the_journal_of(self, machine, occasion):
         path = self.working_directory / "journals" / f"{self.journals_kept:02d}-{take_over.file_name_of(occasion)}-{machine.name}.log"
@@ -2511,6 +2543,7 @@ class Rig:
         self.model.play(model_stand_in.a_file_and_its_token(token))
         self.model.play(task_in_flight.the_gap_message_played(seam_token))
         self.keep_the_journals(f"before the reply lands on {holder.name}")
+        self.keep_the_live_copies(f"before the reply lands on {holder.name}")
         with self.driving(holder, self.files_command):
             reply, conversation_id = self.observe_the_reply_lands(step, token)
         keys, since, powered_off = self.cut_the_power([holder], followers, keeps_the_journals=False)
@@ -2792,6 +2825,7 @@ class Rig:
         dying = self.chosen_at_random("the follower that loses its power while the holder holds the company", followers)
         left = next(machine for machine in followers if machine is not dying)
         self.keep_the_journals(f"before the power goes on {dying.name}")
+        self.keep_the_live_copies(f"before the power goes on {dying.name}")
         dying.power_off()
         self.observe_boxes_ready(step, boxes.LEFT_FOLLOWER_READY, [left])
         self.observe_the_holder_outlives(step, writer, holder, time.time())
@@ -2853,6 +2887,7 @@ class Rig:
         keys = {self.box_key_of(machine): machine for machine in left}
         if keeps_the_journals:
             self.keep_the_journals(f"before the power goes on {', '.join(machine.name for machine in cut)}")
+            self.keep_the_live_copies(f"before the power goes on {', '.join(machine.name for machine in cut)}")
         since = {key: int(machine.shell("date +%s").stdout.strip() or 0) for key, machine in keys.items()}
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(cut)) as pool:
             list(pool.map(lambda machine: machine.power_off(), cut))

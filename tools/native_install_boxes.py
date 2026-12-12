@@ -108,6 +108,9 @@ TASK_IN_FLIGHT_ANSWERED_ONCE = "the member gets one answer to the task running w
 GAP_MESSAGE_NOT_LOST = "a message a member sends after the power went and before another box holds the company is refused at send or answered by the box that took over"
 SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE = "the scheduled run in flight when the power went leaves its effect once on the box that took over"
 
+PROMOTE_SECONDS_AFTER_THE_RESTORE = 10
+TAKE_OVERS_PROMOTE_PROMPTLY = f"every take-over promotes its live copy within {PROMOTE_SECONDS_AFTER_THE_RESTORE} seconds of starting its restore"
+
 COMPANY_KEY_SEALED = "an administrator's passkey keeps the company key, sealed to it by a box that holds it"
 AFTER_EVERY_BOX_DIED = (
     "every writer is acknowledged before every box loses its power",
@@ -173,6 +176,7 @@ OBSERVATIONS = (
     TASK_IN_FLIGHT_ANSWERED_ONCE,
     GAP_MESSAGE_NOT_LOST,
     SCHEDULED_RUN_IN_FLIGHT_RAN_ONCE,
+    TAKE_OVERS_PROMOTE_PROMPTLY,
     COMPANY_KEY_SEALED,
     *AFTER_EVERY_BOX_DIED,
 )
