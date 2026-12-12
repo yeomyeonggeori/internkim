@@ -74,7 +74,8 @@ describe('mail account draft', () => {
 				cc: '',
 				bcc: 'c@example.com',
 				subject: 'Subject',
-				body: 'Body'
+				body: 'Body',
+				attachments: []
 			})
 		).toEqual({
 			to: ['a@example.com', 'b@example.com'],

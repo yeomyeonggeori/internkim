@@ -133,7 +133,20 @@ export const mailTextKo = {
 	composeSheet: {
 		title: '작성',
 		sending: '보내는 중...',
-		send: '보내기'
+		send: '보내기',
+		cancel: '취소',
+		close: '닫기',
+		attach: '파일 첨부',
+		attachPhoto: '사진 첨부',
+		from: '보낸 사람',
+		attachedFiles: '첨부한 파일',
+		uploading: '올리는 중',
+		overLimit: '{limit} 초과 · 보낼 수 없음',
+		uploadFailed: '올리지 못했어요',
+		mailSize: '메일 크기 {size} / {limit}',
+		mailSizeShort: '{size} / {limit}',
+		dropTitle: '놓으면 첨부됩니다',
+		dropDescription: '한 통에 {limit}까지 보낼 수 있어요'
 	},
 	defaultMailboxes: {
 		inbox: '받은편지함',

@@ -214,6 +214,7 @@ WEB_PATTERNS = [
     "internal/tasksize/*",
     "internal/admind/persona-schema/*",
     "internal/admind/persona.go",
+    "internal/mail/message_attachment_read.go",
     "internal/companyzone/*",
     "internal/commandline/commands.json",
     "internal/*/testdata/*",

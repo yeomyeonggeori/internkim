@@ -1,12 +1,8 @@
 import { z } from 'zod';
 import type { Environment } from '$lib/server/agent-request';
 import type { CallingMember } from '$lib/server/member-request';
-import {
-	AssetStoreRefused,
-	largestFileAnAttachmentCanBe,
-	materialisedInTheWorkspace,
-	type FileToMaterialise
-} from '$lib/server/public-api/files';
+import { largestMailAttachmentsBytes } from '$lib/mail/mail-size-limit';
+import { AssetStoreRefused, materialisedInTheWorkspace, type FileToMaterialise } from '$lib/server/public-api/files';
 import { isPrivateHost } from './public-address';
 import type { ResendAttachment } from './resend-email';
 import { ResendRefusal, refusalWithStatus } from './resend-refusal';
@@ -22,7 +18,7 @@ const materialisedSchema = z.object({ file: z.object({ path: z.string().min(1) }
 export async function filesOfAttachments(attachments: ResendAttachment[], fetchFile: FetchFile = fetch): Promise<FileToMaterialise[]> {
 	refuseRepeatedNames(attachments);
 	const files: FileToMaterialise[] = [];
-	let bytesLeft = largestFileAnAttachmentCanBe;
+	let bytesLeft = largestMailAttachmentsBytes;
 	for (const attachment of attachments) {
 		const file = attachment.content
 			? fileOfContent(attachment, attachment.content, bytesLeft)
@@ -156,5 +152,5 @@ function joined(chunks: Uint8Array[], length: number): Uint8Array<ArrayBuffer> {
 }
 
 function tooLargeRefusal(): ResendRefusal {
-	return new ResendRefusal(422, 'validation_error', `The attachments come to more than the ${largestFileAnAttachmentCanBe} bytes one email may carry.`);
+	return new ResendRefusal(422, 'validation_error', `The attachments come to more than the ${largestMailAttachmentsBytes} bytes one email may carry.`);
 }
