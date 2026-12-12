@@ -15,6 +15,7 @@ import (
 
 func TestTheBuzzDatabaseIsOpenedOnceAndBounded(t *testing.T) {
 	service := NewService(Configuration{BuzzDatabaseURL: "postgres://nobody@127.0.0.1:1/buzz"})
+	pointAtARelay(t, service, true)
 
 	first, errorValue := service.buzzDatabase()
 	if errorValue != nil {

@@ -78,9 +78,9 @@ func (service *Service) pubkeysTheRelayMayNotHold(ctx context.Context, pubkeys [
 }
 
 func (service *Service) grantRelayMembership(ctx context.Context, pubkey string) error {
-	execution := service.buzzAdminCommand(ctx, "add-member", "--pubkey", pubkey)
-	if execution == nil {
-		return nil
+	execution, errorValue := service.buzzAdminCommand(ctx, "add-member", "--pubkey", pubkey)
+	if errorValue != nil || execution == nil {
+		return errorValue
 	}
 	output, errorValue := execution.CombinedOutput()
 	if errorValue != nil && !strings.Contains(string(output), "already") {
@@ -92,18 +92,21 @@ func (service *Service) grantRelayMembership(ctx context.Context, pubkey string)
 // buzz-admin as this host runs it: the binary, the relay's database and its
 // public address from the admind configuration, and the relay's signing key when
 // the host holds one. Nil when the host names no binary or database.
-func (service *Service) buzzAdminCommand(ctx context.Context, arguments ...string) *exec.Cmd {
+func (service *Service) buzzAdminCommand(ctx context.Context, arguments ...string) (*exec.Cmd, error) {
 	command := strings.TrimSpace(service.Configuration.BuzzAdminCommandPath)
 	databaseURL := strings.TrimSpace(service.Configuration.BuzzDatabaseURL)
 	if command == "" || databaseURL == "" {
-		return nil
+		return nil, nil
+	}
+	if errorValue := service.refuseUntilTheRelayHasMigrated(); errorValue != nil {
+		return nil, errorValue
 	}
 	execution := exec.CommandContext(ctx, command, arguments...)
 	execution.Env = append(os.Environ(), "DATABASE_URL="+databaseURL, "RELAY_URL="+service.buzzRelayEffectiveURL())
 	if relayKey := service.buzzRelayKeySetting(); relayKey != "" {
 		execution.Env = append(execution.Env, relayKey)
 	}
-	return execution
+	return execution, nil
 }
 
 func (service *Service) buzzRelayKeySetting() string {

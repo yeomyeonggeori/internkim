@@ -25,6 +25,7 @@ func serviceRunningAFakeBuzzAdmin(t *testing.T, relayKeySetting string) (*Servic
 	service.Configuration.BuzzAdminCommandPath = commandPath
 	service.Configuration.BuzzDatabaseURL = "postgres://buzz@127.0.0.1:1/buzz?sslmode=disable"
 	service.Configuration.BuzzRelayPublicURL = "wss://relay.example.com"
+	pointAtARelay(t, service, true)
 	if relayKeySetting != "" {
 		service.Configuration.BuzzRelayKeyPath = writeTestFile(t, relayKeySetting+"\n")
 	}

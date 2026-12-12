@@ -68,7 +68,10 @@ var errNoClientCanBeTold = errors.New("this host names no buzz-admin, relay data
 // their kind 39000 event too, so dropping it without writing it again takes the
 // room off every client: nothing is dropped until the rewrite can run.
 func (service *Service) tellClientsWhoIsInTheRoom(ctx context.Context, relay *sql.DB, channelID string) error {
-	republish := service.buzzAdminCommand(ctx, "reconcile-channels")
+	republish, errorValue := service.buzzAdminCommand(ctx, "reconcile-channels")
+	if errorValue != nil {
+		return errorValue
+	}
 	if republish == nil || service.buzzRelayKeySetting() == "" {
 		return errNoClientCanBeTold
 	}
