@@ -20,13 +20,14 @@ import (
 )
 
 const (
-	firstWaitAfterAFailedBuild = time.Minute
-	longestWaitAfterFailures   = 30 * time.Minute
-	firstStandingAllowance     = 30 * time.Second
-	longestStandingAllowance   = 30 * time.Minute
-	answerBudgetAtATakeOver    = 15 * time.Second
-	standingBudgetAtATakeOver  = 10 * time.Second
-	replayCheckedEvery         = 200 * time.Millisecond
+	firstWaitAfterAFailedBuild  = time.Minute
+	longestWaitAfterFailures    = 30 * time.Minute
+	firstStandingAllowance      = 30 * time.Second
+	longestStandingAllowance    = 30 * time.Minute
+	answerBudgetAtATakeOver     = 15 * time.Second
+	startingUpBudgetAtATakeOver = 30 * time.Second
+	standingBudgetAtATakeOver   = 10 * time.Second
+	replayCheckedEvery          = 200 * time.Millisecond
 )
 
 func thisBoxLiveDatabase() walstream.LiveDatabase {
@@ -52,13 +53,14 @@ var (
 )
 
 type liveDatabaseFollowing struct {
-	live              walstream.LiveDatabase
-	service           liveDatabaseService
-	waitAfterABuild   time.Duration
-	buildAgainAt      time.Time
-	wroteBefore       walstream.Position
-	watched           replayWatch
-	standingAllowance time.Duration
+	live                walstream.LiveDatabase
+	service             liveDatabaseService
+	waitAfterABuild     time.Duration
+	buildAgainAt        time.Time
+	wroteBefore         walstream.Position
+	wroteTheRoundBefore bool
+	watched             replayWatch
+	standingAllowance   time.Duration
 }
 
 func thisBoxLiveDatabaseFollowing() *liveDatabaseFollowing {
@@ -83,10 +85,14 @@ func (following *liveDatabaseFollowing) keepLive(ctx context.Context, kept keptO
 		following.waitAfterABuild = firstWaitAfterAFailedBuild
 	}
 	if errorValue != nil {
+		following.wroteTheRoundBefore = false
 		return errorValue
 	}
-	wroteBefore := following.wroteBefore
-	following.wroteBefore = progress.Through
+	wroteBefore, wroteTheRoundBefore := following.wroteBefore, following.wroteTheRoundBefore
+	following.wroteBefore, following.wroteTheRoundBefore = progress.Through, true
+	if !wroteTheRoundBefore {
+		return fmt.Errorf("%w: the round before wrote it nothing", errTheLiveCopyHasNotReplayed)
+	}
 	return following.requireTheReplayOf(ctx, kept, wroteBefore)
 }
 
@@ -103,6 +109,7 @@ func (following *liveDatabaseFollowing) requireTheReplayOf(ctx context.Context, 
 	}
 	if isReplayed {
 		following.standingAllowance = firstStandingAllowance
+		following.watched = replayWatch{last: replay, movedAt: now}
 		return nil
 	}
 	standing := following.watched.standsStillFor(now)
@@ -160,7 +167,7 @@ func replayOfThisBoxLiveDatabase(ctx context.Context) (walstream.Replay, error) 
 		return walstream.Replay{}, errorValue
 	}
 	layout.DatabaseSocketDirectory = blueclaw.CompanyHostLiveDatabasePath
-	return walstream.ReplayOf(ctx, walstream.DatabaseConnection(layout)), nil
+	return thisBoxLiveDatabase().ReplayOf(ctx, walstream.DatabaseConnection(layout)), nil
 }
 
 func catchTheLiveDatabaseUp(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, bool, error) {
@@ -275,8 +282,11 @@ func waitUntilItReplayed(ctx context.Context, live walstream.LiveDatabase, servi
 }
 
 func budgetAtATakeOver(replay walstream.Replay) time.Duration {
-	if replay.Answers {
+	switch {
+	case replay.Answers:
 		return standingBudgetAtATakeOver
+	case replay.StartingUp:
+		return startingUpBudgetAtATakeOver
 	}
 	return answerBudgetAtATakeOver
 }

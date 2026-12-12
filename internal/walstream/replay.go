@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/jackc/pglogrepl"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -23,19 +25,28 @@ const (
 )
 
 type Replay struct {
-	Answers  bool
-	Position pglogrepl.LSN
+	Answers    bool
+	Position   pglogrepl.LSN
+	StartingUp bool
+	Activity   string
 }
 
 func (replay Replay) String() string {
-	if !replay.Answers {
-		return "takes no connections"
+	switch {
+	case replay.Answers:
+		return "has replayed to " + replay.Position.String()
+	case replay.StartingUp:
+		return fmt.Sprintf("is starting up (%q)", replay.Activity)
 	}
-	return "has replayed to " + replay.Position.String()
+	return "takes no connections"
 }
 
-func ReplayOf(ctx context.Context, connection string) Replay {
+func (live LiveDatabase) ReplayOf(ctx context.Context, connection string) Replay {
 	database, errorValue := pgconn.Connect(ctx, connection)
+	var databaseError *pgconn.PgError
+	if errors.As(errorValue, &databaseError) && databaseError.Code == cannotConnectNowCode {
+		return Replay{StartingUp: true, Activity: live.startupActivity(ctx)}
+	}
 	if errorValue != nil {
 		return Replay{}
 	}
@@ -155,4 +166,23 @@ func (live LiveDatabase) timelinesNewestFirst(newest int32) ([]timelineBeginning
 		began = ancestor.EndsAt
 	}
 	return append([]timelineBeginning{{timeline: newest, began: began}}, timelines...), nil
+}
+
+func (live LiveDatabase) startupActivity(ctx context.Context) string {
+	written, errorValue := os.ReadFile(filepath.Join(live.DataPath, "postmaster.pid"))
+	if errorValue != nil {
+		return ""
+	}
+	postmaster, _, _ := strings.Cut(string(written), "\n")
+	listed, errorValue := exec.CommandContext(ctx, "ps", "-axo", "ppid=,command=").Output()
+	if errorValue != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(listed), "\n") {
+		parent, title, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if parent == strings.TrimSpace(postmaster) && strings.Contains(title, ": startup") {
+			return strings.TrimSpace(title)
+		}
+	}
+	return ""
 }

@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pglogrepl"
 
+	"github.com/yeomyeonggeori/internkim/internal/box"
+	"github.com/yeomyeonggeori/internkim/internal/offsite"
 	"github.com/yeomyeonggeori/internkim/internal/walstream"
 	"github.com/yeomyeonggeori/internkim/internal/walstream/carriedpostgresql"
 )
@@ -108,6 +111,104 @@ func TestAFollowerWhoseCopyStandsStillHasNotFollowedTheLogUntilItIsBuiltAgain(t 
 	roundsUntilItFollowed()
 	if answered, _ := service.replay(context.Background()); !answered.Answers {
 		t.Fatal("the follower counted as having followed the log with a copy that takes no connections")
+	}
+}
+
+func TestACopyThatIdledCaughtUpIsNotRebuiltOnTheFirstRoundThatGivesItWAL(t *testing.T) {
+	caughtUp := walstream.Replay{Answers: true, Position: 0x3000100}
+	builds := 0
+	following := &liveDatabaseFollowing{
+		live:              walstream.LiveDatabase{DataPath: t.TempDir()},
+		service:           aServiceThatReplays(&caughtUp, &builds, nil),
+		standingAllowance: firstStandingAllowance,
+		watched:           replayWatch{last: caughtUp, movedAt: time.Now().Add(-time.Hour)},
+	}
+
+	if errorValue := following.requireTheReplayOf(context.Background(), keptOffTheBox{}, walstream.Position{Timeline: 1, LSN: 0x3000100}); errorValue != nil {
+		t.Fatalf("a caught-up copy answered %v", errorValue)
+	}
+	errorValue := following.requireTheReplayOf(context.Background(), keptOffTheBox{}, walstream.Position{Timeline: 1, LSN: 0x3000200})
+
+	if !errors.Is(errorValue, errTheLiveCopyHasNotReplayed) || builds != 0 {
+		t.Fatalf("one round after an hour of idling caught up, the copy answered %v and was built %d times, so its idle hour counted as standing still", errorValue, builds)
+	}
+}
+
+func TestTheRoundAfterOneThatWroteNothingHasNotFollowedTheLog(t *testing.T) {
+	replayed := walstream.Replay{Answers: true, Position: 0x3000000}
+	builds := 0
+	refusals := []error{errors.New("the store refused the base backup")}
+	following := &liveDatabaseFollowing{
+		live:              walstream.LiveDatabase{DataPath: filepath.Join(t.TempDir(), "live")},
+		service:           aServiceThatReplays(&replayed, &builds, &refusals),
+		standingAllowance: time.Hour,
+	}
+	aRound := func() error { return following.keepLive(context.Background(), keptOffTheBox{}) }
+
+	if errorValue := aRound(); errorValue == nil {
+		t.Fatal("a round whose build the store refused answered as followed")
+	}
+	if errorValue := aRound(); !errors.Is(errorValue, errTheLiveCopyHasNotReplayed) {
+		t.Fatalf("the round after one that wrote nothing answered %v, though nothing says the copy replayed what the failed round listed", errorValue)
+	}
+	if errorValue := aRound(); errorValue != nil {
+		t.Fatalf("a round after one that wrote what the copy replayed answered %v", errorValue)
+	}
+}
+
+func TestACopyStartingUpMovesWhilePostgreSQLOpensItsNextSegment(t *testing.T) {
+	now := time.Now()
+	watched := replayWatch{}.after(walstream.Replay{StartingUp: true, Activity: "postgres: startup recovering 000000010000000000000002"}, now.Add(-time.Minute))
+	watched = watched.after(walstream.Replay{StartingUp: true, Activity: "postgres: startup recovering 000000010000000000000003"}, now)
+	if watched.standsStillFor(now) != 0 {
+		t.Fatal("a copy whose startup process opened its next segment was counted as standing still")
+	}
+	if budgetAtATakeOver(walstream.Replay{StartingUp: true}) <= budgetAtATakeOver(walstream.Replay{}) {
+		t.Fatal("a copy that is starting up gets no more time than one that does not listen at all")
+	}
+}
+
+func TestACopyThatCannotReadItsCheckpointIsSeenStartingUpAndStandingStill(t *testing.T) {
+	database := carriedpostgresql.Find(t)
+	company := carriedpostgresql.ACompanyStore(t)
+	keepACompanysLogReachingPastItsBaseBackupsSegment(t, database, company)
+	taking := database.Elsewhere(t)
+	live := walstream.LiveDatabase{DataPath: taking.DataPath + "-live", CarriedMajor: 17}
+	buildTheLiveCopy(t, live, company)
+	zeroTheFirstPageOf(t, live, 0x2000000)
+	service := theLiveCopyServiceOf(t, taking, live)
+	if errorValue := service.start(); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	var replay walstream.Replay
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && !replay.StartingUp; time.Sleep(200 * time.Millisecond) {
+		replay, _ = service.replay(context.Background())
+	}
+	if !replay.StartingUp || !strings.Contains(replay.Activity, "startup") {
+		t.Fatalf("a copy that cannot read its checkpoint was read as %+v, want it starting up with its startup process named", replay)
+	}
+	time.Sleep(6 * time.Second)
+	if again, _ := service.replay(context.Background()); again != replay {
+		t.Fatalf("a copy that cannot read its checkpoint moved from %+v to %+v", replay, again)
+	}
+}
+
+func aServiceThatReplays(replay *walstream.Replay, builds *int, refusals *[]error) liveDatabaseService {
+	return liveDatabaseService{
+		start:   func() error { return nil },
+		stop:    func() error { return nil },
+		promote: func() error { return nil },
+		replay:  func(context.Context) (walstream.Replay, error) { return *replay, nil },
+		build: func(context.Context, offsite.Destination, box.Keyring) (walstream.LiveProgress, error) {
+			*builds++
+			if refusals != nil && len(*refusals) > 0 {
+				refused := (*refusals)[0]
+				*refusals = (*refusals)[1:]
+				return walstream.LiveProgress{}, refused
+			}
+			return walstream.LiveProgress{Through: walstream.Position{Timeline: 1, LSN: replay.Position}}, nil
+		},
 	}
 }
 
