@@ -117,7 +117,7 @@ func (service *Service) readMailAttachmentPart(responseWriter http.ResponseWrite
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return mail.AttachmentPart{}, false
 	}
-	part, errorValue := service.mailBackend.ReadAttachment(request.Context(), account, mailbox, uid, request.URL.Query().Get("part"))
+	part, errorValue := service.readMailPart(request.Context(), account, mailbox, uid, request.URL.Query().Get("part"))
 	if status, isRefusal := mail.RefusalStatus(errorValue); isRefusal {
 		http.Error(responseWriter, errorValue.Error(), status)
 		return mail.AttachmentPart{}, false
