@@ -1,11 +1,16 @@
 import { callingAgent } from '../_shared/agent-caller.ts';
 import { notificationCategories, type NotificationCategory } from '../_shared/categories.ts';
 import { askedObject, json, refuse, serveRefusals } from '../_shared/http.ts';
-import { membersOfCompanyByEmail, membersOfCompanyByExternalID, signedPictureURL } from '../_shared/member-directory.ts';
+import {
+	membersOfCompanyByEmail,
+	membersOfCompanyByExternalID,
+	pictureURLOfMember,
+	signedPictureURL
+} from '../_shared/member-directory.ts';
 import { addressedIn } from '../_shared/notify-recipients.ts';
 import { bodyWithAttachmentLabels } from '../_shared/attachment-labels.ts';
 import { localeOfMember } from '../_shared/member-locale.ts';
-import { isCompanySharedPath, pictureURLOfSender } from '../_shared/sender-picture.ts';
+import { isCompanySharedPath } from '../_shared/company-shared-path.ts';
 import { notifyMember, type Delivery, type Notification } from '../_shared/notify-member.ts';
 import type { SupabaseClient } from '../_shared/service-client.ts';
 import { pushKeysFromVault, reachesSomeDevice } from '../_shared/push-keys.ts';
@@ -27,7 +32,6 @@ type NotifyRequest = {
 	withdrawnMessageIDs?: unknown;
 	senderExternalID?: unknown;
 	senderIsTheAgent?: unknown;
-	senderPicturePath?: unknown;
 	attachmentKinds?: unknown;
 	messagePicturePath?: unknown;
 };
@@ -69,7 +73,7 @@ Deno.serve(
 				...askedNotification(asked),
 				...(reply ? { reply } : {}),
 				senderID: sender ?? '',
-				icon: await pictureURLOfSender(client, companyID, asked.senderPicturePath, sender ?? ''),
+				icon: await pictureURLOfMember(client, sender ?? ''),
 				...(await messagePictureOf(client, companyID, asked.messagePicturePath))
 			},
 			pushKeys,

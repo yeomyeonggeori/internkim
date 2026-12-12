@@ -1,6 +1,6 @@
-import { memberAccessToken } from '$lib/public-api-call';
 import type { AccountListing } from '$lib/stores/person-picture.svelte';
-import { acceptedMemberPicture, memberPicturePath } from './member-picture';
+import { acceptedMemberPicture } from './member-picture';
+import { sendMemberPicture } from './send-member-picture';
 
 const answeredKey = 'internkim.member-picture-answered';
 const checkedAtKey = 'internkim.member-picture-checked-at';
@@ -39,19 +39,7 @@ export async function keepMemberPicture(email: string, now: number = Date.now())
 		return;
 	}
 
-	const { pictureEveryBrowserShows } = await import('$lib/files/heic-picture');
-	const picture = await pictureEveryBrowserShows(source);
-	const carried = new FormData();
-	carried.set('file', new File([picture], 'picture', { type: picture.type }));
-	const response = await fetch(`/api/v1${memberPicturePath}`, {
-		method: 'POST',
-		headers: { Authorization: `Bearer ${await memberAccessToken()}` },
-		body: carried
-	});
-	if (!response.ok) {
-		const said = (await response.text()).trim();
-		throw new Error(said || `the member picture endpoint answered ${response.status}`);
-	}
+	await sendMemberPicture(source);
 	rememberAnswered(answer);
 	rememberCheckedAt(owner, now);
 }
