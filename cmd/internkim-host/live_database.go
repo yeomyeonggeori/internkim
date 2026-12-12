@@ -22,6 +22,11 @@ import (
 const (
 	firstWaitAfterAFailedBuild = time.Minute
 	longestWaitAfterFailures   = 30 * time.Minute
+	firstStandingAllowance     = 30 * time.Second
+	longestStandingAllowance   = 30 * time.Minute
+	answerBudgetAtATakeOver    = 15 * time.Second
+	standingBudgetAtATakeOver  = 10 * time.Second
+	replayCheckedEvery         = 200 * time.Millisecond
 )
 
 func thisBoxLiveDatabase() walstream.LiveDatabase {
@@ -40,18 +45,36 @@ func forgetTheLiveDatabase() error {
 	return thisBoxLiveDatabase().Forget()
 }
 
-var errBuiltAgainLater = errors.New("the live copy of the company database is built again once its wait after a failed build ends")
+var (
+	errBuiltAgainLater           = errors.New("the live copy of the company database is built again once its wait after a failed build ends")
+	errTheLiveCopyHasNotReplayed = errors.New("the live copy of the company database has not replayed the WAL the round before wrote into it")
+	errTheLiveCopyStandsStill    = errors.New("the live copy of the company database stands still short of the WAL it was given")
+)
 
 type liveDatabaseFollowing struct {
-	waitAfterABuild time.Duration
-	buildAgainAt    time.Time
+	live              walstream.LiveDatabase
+	service           liveDatabaseService
+	waitAfterABuild   time.Duration
+	buildAgainAt      time.Time
+	wroteBefore       walstream.Position
+	watched           replayWatch
+	standingAllowance time.Duration
+}
+
+func thisBoxLiveDatabaseFollowing() *liveDatabaseFollowing {
+	return &liveDatabaseFollowing{
+		live:              thisBoxLiveDatabase(),
+		service:           thisBoxLiveDatabaseService(),
+		waitAfterABuild:   firstWaitAfterAFailedBuild,
+		standingAllowance: firstStandingAllowance,
+	}
 }
 
 func (following *liveDatabaseFollowing) keepLive(ctx context.Context, kept keptOffTheBox) error {
 	if time.Now().Before(following.buildAgainAt) {
 		return errBuiltAgainLater
 	}
-	_, isABuild, errorValue := catchTheLiveDatabaseUp(ctx, thisBoxLiveDatabase(), thisBoxLiveDatabaseService(), kept.destination, kept.keyring)
+	progress, isABuild, errorValue := catchTheLiveDatabaseUp(ctx, following.live, following.service, kept.destination, kept.keyring)
 	switch {
 	case isABuild && isWorthSaying(context.Background(), errorValue):
 		following.buildAgainAt = time.Now().Add(following.waitAfterABuild)
@@ -59,13 +82,64 @@ func (following *liveDatabaseFollowing) keepLive(ctx context.Context, kept keptO
 	case isABuild:
 		following.waitAfterABuild = firstWaitAfterAFailedBuild
 	}
-	return errorValue
+	if errorValue != nil {
+		return errorValue
+	}
+	wroteBefore := following.wroteBefore
+	following.wroteBefore = progress.Through
+	return following.requireTheReplayOf(ctx, kept, wroteBefore)
+}
+
+func (following *liveDatabaseFollowing) requireTheReplayOf(ctx context.Context, kept keptOffTheBox, wroteBefore walstream.Position) error {
+	replay, errorValue := following.service.replay(ctx)
+	if errorValue != nil {
+		return errorValue
+	}
+	now := time.Now()
+	following.watched = following.watched.after(replay, now)
+	isReplayed, errorValue := following.live.HasReplayed(replay, wroteBefore)
+	if errorValue != nil {
+		return errorValue
+	}
+	if isReplayed {
+		following.standingAllowance = firstStandingAllowance
+		return nil
+	}
+	standing := following.watched.standsStillFor(now)
+	if standing < following.standingAllowance {
+		return fmt.Errorf("%w: it %s, and the round before wrote it WAL to %s", errTheLiveCopyHasNotReplayed, replay, wroteBefore)
+	}
+	log.Printf("the live copy of the company database %s and has not moved for %s, while the round before wrote it WAL to %s; building it again", replay, standing.Round(time.Second), wroteBefore)
+	following.standingAllowance = min(following.standingAllowance*2, longestStandingAllowance)
+	following.watched = replayWatch{movedAt: now}
+	if _, errorValue := buildTheLiveDatabase(ctx, following.service, kept.destination, kept.keyring); errorValue != nil {
+		return errorValue
+	}
+	return errTheLiveCopyHasNotReplayed
+}
+
+type replayWatch struct {
+	last    walstream.Replay
+	movedAt time.Time
+}
+
+func (watch replayWatch) after(replay walstream.Replay, now time.Time) replayWatch {
+	if watch.movedAt.IsZero() || replay != watch.last {
+		return replayWatch{last: replay, movedAt: now}
+	}
+	return watch
+}
+
+func (watch replayWatch) standsStillFor(now time.Time) time.Duration {
+	return now.Sub(watch.movedAt)
 }
 
 type liveDatabaseService struct {
 	start   func() error
 	stop    func() error
 	promote func() error
+	replay  func(ctx context.Context) (walstream.Replay, error)
+	build   func(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, error)
 }
 
 func thisBoxLiveDatabaseService() liveDatabaseService {
@@ -75,7 +149,18 @@ func thisBoxLiveDatabaseService() liveDatabaseService {
 		promote: func() error {
 			return companyhost.PromoteTheLiveCopy(thisComputer{}, os.Stdout)
 		},
+		replay: replayOfThisBoxLiveDatabase,
+		build:  buildThisBoxLiveDatabase,
 	}
+}
+
+func replayOfThisBoxLiveDatabase(ctx context.Context) (walstream.Replay, error) {
+	layout, errorValue := companyhost.LayoutOfThisMachine()
+	if errorValue != nil {
+		return walstream.Replay{}, errorValue
+	}
+	layout.DatabaseSocketDirectory = blueclaw.CompanyHostLiveDatabasePath
+	return walstream.ReplayOf(ctx, walstream.DatabaseConnection(layout)), nil
 }
 
 func catchTheLiveDatabaseUp(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, bool, error) {
@@ -84,7 +169,7 @@ func catchTheLiveDatabaseUp(ctx context.Context, live walstream.LiveDatabase, se
 		log.Printf("%v; building it again from the newest base backup", errorValue)
 	}
 	if errors.Is(errorValue, walstream.ErrNoLiveDatabase) || errors.Is(errorValue, walstream.ErrLiveDatabaseBehind) {
-		progress, errorValue = buildTheLiveDatabase(ctx, live, service, destination, keyring)
+		progress, errorValue = buildTheLiveDatabase(ctx, service, destination, keyring)
 		return progress, true, errorValue
 	}
 	if errorValue != nil {
@@ -93,10 +178,20 @@ func catchTheLiveDatabaseUp(ctx context.Context, live walstream.LiveDatabase, se
 	return progress, false, service.start()
 }
 
-func buildTheLiveDatabase(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, error) {
+func buildTheLiveDatabase(ctx context.Context, service liveDatabaseService, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, error) {
 	if errorValue := service.stop(); errorValue != nil {
 		return walstream.LiveProgress{}, errorValue
 	}
+	progress, errorValue := service.build(ctx, destination, keyring)
+	if errorValue != nil {
+		return walstream.LiveProgress{}, errorValue
+	}
+	log.Printf("built a live copy of the company database from %s and %d pieces of kept WAL, to %s", progress.BaseBackup, progress.Pieces, progress.Through)
+	return progress, service.start()
+}
+
+func buildThisBoxLiveDatabase(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, error) {
+	live := thisBoxLiveDatabase()
 	cache := offsite.ChunkCache{DirectoryPath: filepath.Join(blueclaw.CompanyHostBackupsPath, "live-base-chunks")}
 	defer os.RemoveAll(cache.DirectoryPath)
 	progress, errorValue := live.Build(ctx, destination, keyring, cache)
@@ -106,8 +201,7 @@ func buildTheLiveDatabase(ctx context.Context, live walstream.LiveDatabase, serv
 	if errorValue := giveToTheDatabaseAccount(live.DataPath); errorValue != nil {
 		return walstream.LiveProgress{}, errors.Join(errorValue, live.Forget())
 	}
-	log.Printf("built a live copy of the company database from %s and %d pieces of kept WAL, to %s", progress.BaseBackup, progress.Pieces, progress.Through)
-	return progress, service.start()
+	return progress, nil
 }
 
 func promoteTheLiveCopyInto(kept keptOffTheBox) func(dataDirectoryPath string) error {
@@ -140,6 +234,9 @@ func promoteTheLiveCopyWhereItStands(ctx context.Context, live walstream.LiveDat
 	if errorValue != nil {
 		return errorValue
 	}
+	if errorValue := waitUntilItReplayed(ctx, live, service, progress.Through); errorValue != nil {
+		return errorValue
+	}
 	if errorValue := service.promote(); errorValue != nil {
 		return errorValue
 	}
@@ -151,6 +248,37 @@ func promoteTheLiveCopyWhereItStands(ctx context.Context, live walstream.LiveDat
 	}
 	fmt.Printf("  the live copy of the database, kept from %s, caught up to %s and was promoted in %s\n", progress.BaseBackup, progress.Through, time.Since(started).Round(time.Millisecond))
 	return nil
+}
+
+func waitUntilItReplayed(ctx context.Context, live walstream.LiveDatabase, service liveDatabaseService, through walstream.Position) error {
+	watched := replayWatch{movedAt: time.Now()}
+	for {
+		replay, errorValue := service.replay(ctx)
+		if errorValue != nil {
+			return errorValue
+		}
+		isReplayed, errorValue := live.HasReplayed(replay, through)
+		if errorValue != nil || isReplayed {
+			return errorValue
+		}
+		now := time.Now()
+		watched = watched.after(replay, now)
+		if standing := watched.standsStillFor(now); standing >= budgetAtATakeOver(replay) {
+			return fmt.Errorf("%w: it %s for %s, and the company kept WAL to %s", errTheLiveCopyStandsStill, replay, standing.Round(time.Millisecond), through)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(replayCheckedEvery):
+		}
+	}
+}
+
+func budgetAtATakeOver(replay walstream.Replay) time.Duration {
+	if replay.Answers {
+		return standingBudgetAtATakeOver
+	}
+	return answerBudgetAtATakeOver
 }
 
 func startTheLiveDatabase() error {
