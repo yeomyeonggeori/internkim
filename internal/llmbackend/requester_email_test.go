@@ -56,7 +56,7 @@ func TestOpenRouterBackendNamesTheRequesterOnlyToTheGateway(t *testing.T) {
 }
 
 func TestRequesterEmailHeaderIsTheOneTheModelGatewayReads(t *testing.T) {
-	gateway, errorValue := os.ReadFile(filepath.Join("..", "..", "supabase", "functions", "model-gateway", "index.ts"))
+	gateway, errorValue := os.ReadFile(filepath.Join("..", "..", "web", "src", "lib", "server", "model-gateway", "model-call.ts"))
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}

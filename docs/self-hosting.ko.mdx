@@ -86,6 +86,10 @@ bun run scripts/deploy-pages.ts --project <your-pages-project> --output .svelte-
 - `api.<zone>`은 같은 프로젝트에 연결합니다. 공개 API가 같은 라우트이기 때문입니다.
 - `GATEWAY_URL`과 `GATEWAY_ADMIN_TOKEN`이 있어야 API 호출이 연결 게이트웨이를 거쳐 회사
   컴퓨터에 닿습니다. 없으면 호출은 `503`으로 답하고, 카탈로그와 토큰은 그대로 동작합니다.
+- `OPENROUTER_API_KEY`와 `MODEL_CREDIT_DOLLARS`가 있어야 회사 컴퓨터와 구성원 토큰이
+  `/v1/chat/completions`, `/v1/messages`, `/v1/responses`로 모델을 부르고 크레딧으로
+  값을 치릅니다. 없으면 모델 호출은 `402`로 답합니다. `model-gateway` 엣지 함수는 둘 다
+  갖지 않고, 시크릿은 이전 호스트의 호출을 옮길 주소인 `INTERNKIM_APP_URL` 하나입니다.
 - 구성원이 Buzz 데스크톱 앱이나 폰 앱을 쓰는 회사는 메신저 주소 `<slug>.<zone>`을
   게이트웨이의 Workers 라우트로 줍니다. 그 호스트명은 메신저의 것이고 Pages에 연결하지
   않습니다. 릴레이가 `/api/` 아래에 자기 경로를 갖고 있기 때문입니다. 브라우저로 그 주소를

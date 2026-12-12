@@ -196,11 +196,14 @@ for the rest of the period, and its invoice grants credits for what its
 prorated lines net to. A seat given up is not refunded; the next period bills
 the lower count.
 
-A model call spends them through the `model-gateway` edge function. The
-company's box signs in with its host session and names the
-email of the person who asked in the `x-internkim-requester-email` header. The
-gateway charges the company member with that email; a call nobody asked for, or
-one whose email matches no member, is held only to the company's balance.
+A model call spends them through the model gateway the web app answers under
+`/v1`. The `model-gateway` edge function only carries the calls of hosts
+released before it there. The company's box signs in with its host session
+and names the email of the person who asked in the
+`x-internkim-requester-email` header. The gateway charges the company member
+with that email; a call nobody asked for, or one whose email matches no member,
+is held only to the company's balance. A member calling with their own `ik_`
+token that may write is charged as that member.
 `company_member_credit_refusal` says whether that member may start a call, and
 names the reason when not. The call goes to OpenRouter with our key, and
 `company_credit_usage_charged` writes what it cost once it finishes: subscription

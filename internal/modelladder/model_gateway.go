@@ -12,10 +12,7 @@ import (
 	"time"
 )
 
-const (
-	modelGatewayFunctionPath = "/functions/v1/model-gateway"
-	ModelGatewayPayerPath    = modelGatewayFunctionPath + "/payer"
-)
+const ModelGatewayPayerPath = "/functions/v1/model-gateway/payer"
 
 const RequesterEmailHeader = "X-INTERNKIM-REQUESTER-EMAIL"
 
@@ -24,9 +21,9 @@ type CompanyKeyUse func(isKeyHeld bool) (bool, error)
 var errNoModelRoute = errors.New("the ladder reaches the model route on this computer, and no model route was named")
 
 // GatewayOrigin is the root the model gateway answers OpenRouter's own paths
-// under.
-func GatewayOrigin(centralPlaneURL string) string {
-	return planeRootOf(centralPlaneURL) + modelGatewayFunctionPath
+// under: the company's web app.
+func GatewayOrigin(appURL string) string {
+	return planeRootOf(appURL)
 }
 
 func OpenRouterOrigin() string {

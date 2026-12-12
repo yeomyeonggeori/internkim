@@ -1,26 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-import { asksWhoPays, modelGatewayRoute } from '../../../../supabase/functions/_shared/model-gateway-route.ts';
+import { asksWhoPays, webPathOfModelCall } from '../../../../supabase/functions/_shared/model-gateway-route.ts';
 
-describe('which OpenRouter route a gateway request reaches', () => {
-	test('a chat and a decision are charged, the model list is not', () => {
-		expect(modelGatewayRoute('POST', '/model-gateway/api/v1/chat/completions')).toEqual({
-			upstreamPath: '/api/v1/chat/completions',
-			isCharged: true
-		});
-		expect(modelGatewayRoute('POST', '/functions/v1/model-gateway/api/alpha/decisions')?.isCharged).toBe(true);
-		expect(modelGatewayRoute('GET', '/model-gateway/api/v1/models/')?.isCharged).toBe(false);
+describe('which web path an earlier host reaches through the model gateway function', () => {
+	test('a chat, a decision and the model list are carried to the same path on the web app', () => {
+		expect(webPathOfModelCall('POST', '/model-gateway/api/v1/chat/completions')).toBe('/api/v1/chat/completions');
+		expect(webPathOfModelCall('POST', '/functions/v1/model-gateway/api/alpha/decisions')).toBe('/api/alpha/decisions');
+		expect(webPathOfModelCall('GET', '/model-gateway/api/v1/models/')).toBe('/api/v1/models');
 	});
 
-	test('anything else OpenRouter answers is not passed through', () => {
-		expect(modelGatewayRoute('POST', '/model-gateway')).toBeNull();
-		expect(modelGatewayRoute('POST', '/model-gateway/api/v1/keys')).toBeNull();
-		expect(modelGatewayRoute('GET', '/model-gateway/api/v1/chat/completions')).toBeNull();
+	test('anything else is carried nowhere', () => {
+		expect(webPathOfModelCall('POST', '/model-gateway')).toBeNull();
+		expect(webPathOfModelCall('POST', '/model-gateway/api/v1/keys')).toBeNull();
+		expect(webPathOfModelCall('GET', '/model-gateway/api/v1/chat/completions')).toBeNull();
 	});
 
-	test('who pays is answered by the gateway itself and passed to nobody', () => {
+	test('who pays is answered by the function itself and carried nowhere', () => {
 		expect(asksWhoPays('POST', '/functions/v1/model-gateway/payer')).toBe(true);
 		expect(asksWhoPays('POST', '/model-gateway/payer/')).toBe(true);
 		expect(asksWhoPays('GET', '/model-gateway/payer')).toBe(false);
-		expect(modelGatewayRoute('POST', '/model-gateway/payer')).toBeNull();
+		expect(webPathOfModelCall('POST', '/model-gateway/payer')).toBeNull();
 	});
 });

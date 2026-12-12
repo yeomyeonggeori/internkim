@@ -133,6 +133,18 @@ export async function memberOfCompanyByEmail(
 	return data?.id ?? null;
 }
 
+export async function memberInTheRecordByEmail(client: SupabaseClient, companyID: string, email: string): Promise<string | null> {
+	const { data, error } = await client
+		.from('member')
+		.select('id')
+		.eq('company_id', companyID)
+		.eq('is_in_the_record', true)
+		.ilike('email', likePatternMatchingOnly(email.trim()))
+		.maybeSingle<{ id: string }>();
+	if (error) throw new Error(error.message);
+	return data?.id ?? null;
+}
+
 function likePatternMatchingOnly(literal: string): string {
 	return literal.replace(/[\\%_]/g, (character) => `\\${character}`);
 }

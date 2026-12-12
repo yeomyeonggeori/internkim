@@ -103,8 +103,8 @@ func TestAComputerWithNoCentralPlaneHasNoGatewayToPayThrough(t *testing.T) {
 	}
 }
 
-func TestTheGatewayAnswersOpenRoutersPathsUnderItsFunction(t *testing.T) {
-	if origin := GatewayOrigin("https://plane.example/"); origin != "https://plane.example/functions/v1/model-gateway" {
+func TestTheGatewayAnswersOpenRoutersPathsUnderTheWebApp(t *testing.T) {
+	if origin := GatewayOrigin("https://app.example/"); origin != "https://app.example" {
 		t.Fatalf("unexpected gateway origin %q", origin)
 	}
 	if origin := OpenRouterOrigin(); origin != "https://openrouter.ai" {

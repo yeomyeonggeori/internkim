@@ -36,6 +36,17 @@ const { GET: findPublicDataRoom } = await import('../../src/routes/api/v1/data-r
 const { GET: readWebsitePreview } = await import('../../src/routes/api/v1/data-room/[companyID]/website-preview/+server');
 const { POST: acceptTaskInvitation } = await import('../../src/routes/api/v1/tasks/invitations/[invitationID]/+server');
 const { GET: readSharedTasks } = await import('../../src/routes/api/v1/tasks/shared/[companyID]/+server');
+const { POST: askChatCompletions } = await import('../../src/routes/api/v1/chat/completions/+server');
+const { POST: askMessages } = await import('../../src/routes/api/v1/messages/+server');
+const { POST: askResponses } = await import('../../src/routes/api/v1/responses/+server');
+const { GET: listModels } = await import('../../src/routes/api/v1/models/+server');
+
+const modelGatewayRoutes: Record<string, (event: { request: Request; platform: undefined }) => Promise<Response>> = {
+	'/chat/completions': (event) => Promise.resolve(askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0])),
+	'/messages': (event) => Promise.resolve(askMessages(event as unknown as Parameters<typeof askMessages>[0])),
+	'/responses': (event) => Promise.resolve(askResponses(event as unknown as Parameters<typeof askResponses>[0])),
+	'/models': (event) => Promise.resolve(listModels(event as unknown as Parameters<typeof listModels>[0]))
+};
 
 const networkHookTimeout = 60_000;
 const client = controlPlane({ projectURL, serviceRoleKey });
@@ -1110,6 +1121,11 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 	}
 	if (operation.path === '/tasks/invitations/{invitationID}') return acceptTaskInvitationAs(sessionToken, crypto.randomUUID());
 	if (operation.path === '/tasks/shared/{companyID}') return sharedTasksAs(sessionToken);
+	const modelGatewayRoute = modelGatewayRoutes[path];
+	if (modelGatewayRoute) {
+		const request = asking(path, holdersToken, { method, ...(carriesBody ? { body: '{}' } : {}) });
+		return answerOf(() => modelGatewayRoute({ request, platform: undefined }));
+	}
 	if (path === '/token' && method === 'POST') return mint(holdersToken, {});
 	if (path === '/token' && method === 'DELETE') return revoke(holdersToken, revocableName);
 	return reach(path, holdersToken, {
@@ -1189,7 +1205,11 @@ describe('the documented endpoints', () => {
 			'get /data-room/links/{linkID}',
 			'post /data-room/links/{linkID}',
 			'post /tasks/invitations/{invitationID}',
-			'get /tasks/shared/{companyID}'
+			'get /tasks/shared/{companyID}',
+			'post /chat/completions',
+			'post /messages',
+			'post /responses',
+			'get /models'
 		];
 		expect(served.filter((operation) => !documented.has(operation))).toEqual([]);
 	});
