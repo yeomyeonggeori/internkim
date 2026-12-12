@@ -234,11 +234,16 @@ Every follower holds the company once more, as the log leaves it
 ([Keeping the company across boxes](/docs/seeding)). The setup page says whether
 each box is ready: the holder while it holds the company key and checked in
 within the last three minutes, a follower once the log holds a base backup and
-it has followed the log through the newest piece the hosted service kept.
+its live copy has replayed the log through the newest piece the hosted service
+kept. A copy that stops replaying short of the WAL written into it for 30
+seconds is built again.
 
 A box that takes the company over writes the WAL kept since its live copy last
-caught up into that copy, promotes it with `pg_ctl promote` and moves it into
-place. A box without a usable live copy first builds one from the newest base
+caught up into that copy, waits until the copy has replayed all of it, promotes
+it with `pg_ctl promote` and moves it into place. A copy that does not
+listen for 15 seconds, stays starting up for 30 seconds without opening another
+WAL segment, or replays nothing for 10 seconds short of that WAL, is built again
+rather than promoted where it stands. A box without a usable live copy first builds one from the newest base
 backup and every piece of WAL kept after it, fetching them from the hosted
 service sixteen at a time. It then writes the file journal entries kept
 since it last caught up and starts the company while keeping its own identity. A company that keeps no base backup yet is taken over

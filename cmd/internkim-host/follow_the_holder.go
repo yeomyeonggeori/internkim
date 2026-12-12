@@ -19,7 +19,7 @@ const followedEvery = 10 * time.Second
 
 var (
 	followedFolders = []string{walstream.PiecesFolder, filestream.EntriesFolder}
-	quietRounds     = []error{errBuiltAgainLater, errFollowedAgainLater, errStoppedAtAGap, walstream.ErrNoBaseBackup, filestream.ErrNoFullEntry}
+	quietRounds     = []error{errBuiltAgainLater, errTheLiveCopyHasNotReplayed, errFollowedAgainLater, errStoppedAtAGap, walstream.ErrNoBaseBackup, filestream.ErrNoFullEntry}
 )
 
 type holderFollowing struct {
@@ -97,8 +97,7 @@ type followingRounds struct {
 }
 
 func followUntilStopped(ctx context.Context, latest func() box.Following) {
-	database := &liveDatabaseFollowing{waitAfterABuild: firstWaitAfterAFailedBuild}
-	rounds := followingRounds{keepTheDatabaseLive: database.keepLive, followTheFileJournal: followTheFileJournalOfThisBox()}
+	rounds := followingRounds{keepTheDatabaseLive: thisBoxLiveDatabaseFollowing().keepLive, followTheFileJournal: followTheFileJournalOfThisBox()}
 	ticker := time.NewTicker(followedEvery)
 	defer ticker.Stop()
 	startEvery(ctx, ticker.C, func() { rounds.followOnce(ctx, latest()) })

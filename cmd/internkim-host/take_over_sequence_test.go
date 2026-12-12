@@ -137,6 +137,14 @@ func theLiveCopyServiceOf(t *testing.T, taking carriedpostgresql.Database, live 
 			}
 			return nil
 		},
+		replay: func(ctx context.Context) (walstream.Replay, error) {
+			layout := taking.Layout
+			layout.DatabaseSocketDirectory = live.DataPath
+			return live.ReplayOf(ctx, walstream.DatabaseConnection(layout)), nil
+		},
+		build: func(ctx context.Context, destination offsite.Destination, keyring box.Keyring) (walstream.LiveProgress, error) {
+			return live.Build(ctx, destination, keyring, offsite.ChunkCache{DirectoryPath: filepath.Join(t.TempDir(), "live-base-chunks")})
+		},
 	}
 }
 
