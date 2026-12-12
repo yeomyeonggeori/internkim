@@ -12,8 +12,37 @@ import (
 )
 
 type replayPlan struct {
-	Pieces    []PieceName
-	Histories []TimelineHistory
+	Pieces       []PieceName
+	Histories    []TimelineHistory
+	TimelineEnds map[int32]pglogrepl.LSN
+}
+
+func (plan *replayPlan) take(pieces []PieceName, stretch timelineStretch) {
+	plan.Pieces = append(plan.Pieces, pieces...)
+	if stretch.To == endless {
+		return
+	}
+	if plan.TimelineEnds == nil {
+		plan.TimelineEnds = map[int32]pglogrepl.LSN{}
+	}
+	plan.TimelineEnds[stretch.Timeline] = stretch.To
+}
+
+func (plan replayPlan) clipped(piece Piece) Piece {
+	end, isEnded := plan.TimelineEnds[piece.Timeline]
+	if !isEnded || piece.End() <= end {
+		return piece
+	}
+	return Piece{Timeline: piece.Timeline, Start: piece.Start, Bytes: piece.Bytes[:max(end, piece.Start)-piece.Start]}
+}
+
+func (plan replayPlan) reach() Position {
+	last := plan.Pieces[len(plan.Pieces)-1]
+	end := last.End
+	if timelineEnd, isEnded := plan.TimelineEnds[last.Timeline]; isEnded {
+		end = min(end, timelineEnd)
+	}
+	return Position{Timeline: last.Timeline, LSN: end}
 }
 
 const endless = pglogrepl.LSN(math.MaxUint64)
@@ -74,6 +103,13 @@ func planTheReplay(ctx context.Context, kept KeptPieces, backup BaseBackup, keyr
 	if errorValue != nil {
 		return replayPlan{}, errorValue
 	}
+	if backup.Timeline > 1 {
+		standsOn, errorValue := kept.ReadHistory(ctx, backup.Timeline, keyring)
+		if errorValue != nil {
+			return replayPlan{}, errorValue
+		}
+		histories = append(histories, standsOn)
+	}
 	plan := replayPlan{Histories: histories}
 	for index, stretch := range stretches {
 		covered, errorValue := piecesCovering(names, stretch)
@@ -87,7 +123,7 @@ func planTheReplay(ctx context.Context, kept KeptPieces, backup BaseBackup, keyr
 		if reach != endless && covered[len(covered)-1].End < reach {
 			return replayPlan{}, fmt.Errorf("the company's kept WAL on timeline %d stops at %s, before %s; the database cannot be rebuilt past it", stretch.Timeline, covered[len(covered)-1].End, reach)
 		}
-		plan.Pieces = append(plan.Pieces, covered...)
+		plan.take(covered, stretch)
 	}
 	return plan, nil
 }
@@ -104,27 +140,36 @@ func stretchesFrom(ctx context.Context, kept KeptPieces, keyring box.Keyring, ba
 	if errorValue != nil {
 		return nil, nil, errorValue
 	}
-	stretches := []timelineStretch{}
+	stretches, errorValue := stretchesAlong(ancestors, backup, start, newest)
+	if errorValue != nil {
+		return nil, nil, errorValue
+	}
 	histories := []TimelineHistory{newestHistory}
+	for _, stretch := range stretches[1 : len(stretches)-1] {
+		history, errorValue := kept.ReadHistory(ctx, stretch.Timeline, keyring)
+		if errorValue != nil {
+			return nil, nil, errorValue
+		}
+		histories = append(histories, history)
+	}
+	return stretches, histories, nil
+}
+
+func stretchesAlong(ancestors []TimelineSwitch, backup BaseBackup, start pglogrepl.LSN, newest int32) ([]timelineStretch, error) {
+	stretches := []timelineStretch{}
 	from := start
 	for _, ancestor := range ancestors {
 		if ancestor.Timeline < backup.Timeline {
 			continue
 		}
 		stretches = append(stretches, timelineStretch{Timeline: ancestor.Timeline, From: from, To: ancestor.EndsAt})
-		from = ancestor.EndsAt
-		if ancestor.Timeline > 1 {
-			history, errorValue := kept.ReadHistory(ctx, ancestor.Timeline, keyring)
-			if errorValue != nil {
-				return nil, nil, errorValue
-			}
-			histories = append(histories, history)
-		}
+		from = segmentStartOf(ancestor.EndsAt)
 	}
-	if len(stretches) == 0 || stretches[0].Timeline != backup.Timeline {
-		return nil, nil, fmt.Errorf("timeline %d, the newest the company keeps WAL on, did not branch from timeline %d of the base backup %s", newest, backup.Timeline, backup.Name)
+	stretches = append(stretches, timelineStretch{Timeline: newest, From: from, To: endless})
+	if stretches[0].Timeline != backup.Timeline {
+		return nil, fmt.Errorf("timeline %d, the newest the company keeps WAL on, did not branch from timeline %d of the base backup %s", newest, backup.Timeline, backup.Name)
 	}
-	return append(stretches, timelineStretch{Timeline: newest, From: from, To: endless}), histories, nil
+	return stretches, nil
 }
 
 func piecesCovering(names []PieceName, stretch timelineStretch) ([]PieceName, error) {

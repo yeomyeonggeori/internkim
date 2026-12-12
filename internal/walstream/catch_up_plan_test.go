@@ -2,7 +2,10 @@ package walstream
 
 import (
 	"errors"
+	"slices"
 	"testing"
+
+	"github.com/jackc/pglogrepl"
 )
 
 func TestALiveCopyCatchesUpFromWhereItStands(t *testing.T) {
@@ -48,6 +51,59 @@ func TestWALAStoppedHolderKeptAfterTheTakerBranchedIsReplayedByNobody(t *testing
 	}
 	if _, errorValue := piecesAfter(names, timelineStretch{Timeline: 1, From: 0x380, To: branchedAt}); !errors.Is(errorValue, ErrLiveDatabaseBehind) {
 		t.Fatalf("a live copy that replayed the stopped holder's late WAL past the branch was answered %v, want it rebuilt", errorValue)
+	}
+}
+
+func TestATimelineATakerBranchedIsTakenFromTheStartOfTheSegmentItBranchedIn(t *testing.T) {
+	branchedAt := pglogrepl.LSN(0x3872F70)
+	stretches, errorValue := stretchesAlong([]TimelineSwitch{{Timeline: 1, EndsAt: branchedAt}}, BaseBackup{Timeline: 1}, 0x3800000, 2)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	names := []PieceName{
+		{Timeline: 1, Start: 0x3800000, End: branchedAt},
+		{Timeline: 2, Start: 0x3000000, End: 0x3800000},
+		{Timeline: 2, Start: 0x3800000, End: 0x3900000},
+	}
+	taken := []PieceName{}
+	for _, stretch := range stretches {
+		pieces, errorValue := piecesAfter(names, stretch)
+		if errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		taken = append(taken, pieces...)
+	}
+	if !slices.Equal(taken, names) {
+		t.Fatalf("a copy at %s when the taker branched takes %v, want every piece of timeline 2 from the start of its segment, which PostgreSQL reads before the branch", stretches[0].From, taken)
+	}
+}
+
+func TestATimelineIsWrittenOnlyUpToWhereItsTakerBranched(t *testing.T) {
+	branchedAt := pglogrepl.LSN(0x3872F70)
+	stretches, errorValue := stretchesAlong([]TimelineSwitch{{Timeline: 1, EndsAt: branchedAt}}, BaseBackup{Timeline: 1}, 0x3800000, 2)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	spanning := PieceName{Timeline: 1, Start: 0x3800000, End: 0x3880000}
+	plan := replayPlan{}
+	for _, stretch := range stretches {
+		pieces, errorValue := piecesAfter([]PieceName{spanning}, stretch)
+		if errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		plan.take(pieces, stretch)
+	}
+
+	written := plan.clipped(Piece{Timeline: 1, Start: spanning.Start, Bytes: make([]byte, spanning.End-spanning.Start)})
+	if written.End() != branchedAt {
+		t.Fatalf("the piece of timeline 1 that runs past the branch at %s is written to %s", branchedAt, written.End())
+	}
+	if reached := plan.reach(); reached != (Position{Timeline: 1, LSN: branchedAt}) {
+		t.Fatalf("a copy given timeline 1 to its branch reaches %s, want the branch, from which the next catch-up takes timeline 2", reached)
+	}
+	newer := Piece{Timeline: 2, Start: 0x3800000, Bytes: make([]byte, 0x100000)}
+	if plan.clipped(newer).End() != newer.End() {
+		t.Fatal("the newest timeline, which has not ended, was cut short")
 	}
 }
 

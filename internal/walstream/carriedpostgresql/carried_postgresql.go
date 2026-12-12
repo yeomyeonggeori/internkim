@@ -159,6 +159,15 @@ func (running Running) Stop(t *testing.T) {
 	}
 }
 
+func (running Running) LosePower(t *testing.T) {
+	t.Helper()
+	if running.server.ProcessState != nil {
+		return
+	}
+	running.server.Process.Kill()
+	<-running.ended
+}
+
 func (running Running) Connect(t *testing.T) *pgconn.PgConn {
 	t.Helper()
 	connection, errorValue := pgconn.Connect(context.Background(), walstream.DatabaseConnection(running.Layout))
