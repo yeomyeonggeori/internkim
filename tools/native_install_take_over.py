@@ -12,7 +12,7 @@ import zlib
 from dataclasses import dataclass
 
 import native_install_boxes as boxes
-from native_install_rig import BOX_UNIT_NAME, MESSENGER_BRIDGE, RELAY_UNIT_NAME, REPOSITORY_ROOT, TAKE_OVER_UNIT_NAME
+from native_install_rig import BOX_UNIT_NAME, DATABASE_DATA_DIRECTORY, DATABASE_USER, MESSENGER_BRIDGE, RELAY_UNIT_NAME, REPOSITORY_ROOT, TAKE_OVER_UNIT_NAME
 
 GATEWAY_HOLD_SOURCE = REPOSITORY_ROOT / "workers" / "connection-gateway" / "src" / "host-arrivals.ts"
 GATEWAY_HOLD_DECLARATION = re.compile(r"export const hostHoldMilliseconds = ([0-9_]+);")
@@ -26,6 +26,36 @@ CHATD_READY_WITHIN_TEN_SECONDS_COMMAND = (
     f"curl -sf -o /dev/null --max-time 1 http://127.0.0.1:{MESSENGER_BRIDGE[0]}{MESSENGER_BRIDGE[1]} && {{ echo ready; exit 0; }}; "
     "sleep 0.1; done; echo waiting"
 )
+
+LIVE_COPY_PATH = f"{DATABASE_DATA_DIRECTORY}-live"
+FIRST_BYTE_NOT_ZERO = (
+    'import sys; held = open(sys.argv[1], "rb").read(); zeros = len(held) - len(held.lstrip(bytes(1))); '
+    'print(zeros if zeros < len(held) else "none")'
+)
+LIVE_COPY_COMMAND = rf"""
+live={LIVE_COPY_PATH}
+programs=/opt/internkim/postgresql/bin
+echo "== what the box records of its live copy, $live.json"
+cat "$live.json" 2>&1; echo
+echo "== pg_wal: name, bytes, offset of the first byte that is not zero"
+for entry in "$live"/pg_wal/*; do
+  [ -f "$entry" ] || continue
+  first="$(/opt/internkim/python/bin/python3 -c '{FIRST_BYTE_NOT_ZERO}' "$entry")"
+  printf '%s %s %s\n' "$(basename "$entry")" "$(stat -c %s "$entry")" "$first"
+done
+for history in "$live"/pg_wal/*.history; do
+  [ -f "$history" ] || continue
+  echo "== $(basename "$history")"; cat "$history"
+done
+echo "== pg_controldata"
+"$programs/pg_controldata" "$live" 2>&1 | grep -E 'cluster state|Latest checkpoint location|REDO location|TimeLineID|Minimum recovery ending|Backup (start|end) location|End-of-backup'
+echo "== replay and pg_stat_wal_receiver"
+"$programs/psql" --host "$live" --port 5432 --username {DATABASE_USER} --dbname postgres --no-psqlrc --tuples-only --no-align --command "\
+select 'in recovery ' || pg_is_in_recovery() || ', received ' || coalesce(pg_last_wal_receive_lsn()::text, 'nothing') \
+|| ', replayed ' || coalesce(pg_last_wal_replay_lsn()::text, 'nothing') \
+|| ', last replayed commit ' || coalesce(pg_last_xact_replay_timestamp()::text, 'none') \
+|| ', ' || (select count(*) from pg_stat_wal_receiver) || ' WAL receivers'" 2>&1
+"""
 
 PHASES = (
     ("take", BOX_UNIT_NAME, "this box took the company"),
@@ -112,6 +142,23 @@ def timings_told(box_name, occasion, cut_at, lapsed_at, phases):
     if lapsed_at and connected:
         told += f"; from the lapse to the gateway connected {connected - lapsed_at:.1f}"
     return told
+
+
+def promotes_promptly(take_overs):
+    """Whether every timed take-over promoted its live copy within the bound after its restore began, told one take-over a line."""
+    if not take_overs:
+        return False, "no take-over was timed"
+    lines, is_prompt = [], True
+    for box_name, occasion, phases in take_overs:
+        restore, promote = phases.get("restore"), phases.get("promote")
+        if restore is None or promote is None:
+            is_prompt = False
+            lines.append(f"{box_name} after {occasion}: {'no restore' if restore is None else 'no promotion'} logged")
+            continue
+        seconds = promote - restore
+        is_prompt = is_prompt and seconds <= boxes.PROMOTE_SECONDS_AFTER_THE_RESTORE
+        lines.append(f"{box_name} after {occasion}: promoted {seconds:.1f}s after its restore began")
+    return is_prompt, "\n".join(lines)
 
 
 def refusal_is_owed(sent_at_milliseconds, connected_at, hold_seconds):

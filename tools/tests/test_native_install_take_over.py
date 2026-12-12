@@ -55,6 +55,36 @@ class PhaseTests(unittest.TestCase):
         self.assertNotIn("from the lapse", told)
 
 
+class PromoteTests(unittest.TestCase):
+    def test_take_overs_that_promoted_within_the_bound_hold(self):
+        is_prompt, told = take_over.promotes_promptly([("box-b", "the power went", {"restore": 109.0, "promote": 110.6})])
+        self.assertTrue(is_prompt)
+        self.assertIn("box-b after the power went: promoted 1.6s after its restore began", told)
+
+    def test_one_take_over_that_waited_past_the_bound_fails_them_all(self):
+        timed = [
+            ("box-b", "the power went", {"restore": 109.0, "promote": 110.6}),
+            ("box-c", "the holder lost its line", {"restore": 113.6, "promote": 113.6 + take_over.boxes.PROMOTE_SECONDS_AFTER_THE_RESTORE + 45}),
+        ]
+        is_prompt, told = take_over.promotes_promptly(timed)
+        self.assertFalse(is_prompt)
+        self.assertIn("box-c after the holder lost its line: promoted 55.0s", told)
+
+    def test_a_take_over_that_logged_no_promotion_does_not_hold(self):
+        is_prompt, told = take_over.promotes_promptly([("box-b", "the power went", {"restore": 109.0, "promote": None})])
+        self.assertFalse(is_prompt)
+        self.assertIn("no promotion logged", told)
+
+    def test_no_timed_take_over_does_not_hold(self):
+        self.assertFalse(take_over.promotes_promptly([])[0])
+
+
+class LiveCopyTests(unittest.TestCase):
+    def test_the_live_copy_is_read_as_postgresql_holds_it(self):
+        for asked in ("pg_wal", ".history", "pg_controldata", "pg_last_wal_replay_lsn()", "pg_stat_wal_receiver", "$live.json", f"live={take_over.LIVE_COPY_PATH}"):
+            self.assertIn(asked, take_over.LIVE_COPY_COMMAND)
+
+
 class ChatdTests(unittest.TestCase):
     def test_chatd_is_ready_only_when_the_guest_loop_said_so(self):
         self.assertTrue(take_over.is_chatd_ready("ready\n"))
