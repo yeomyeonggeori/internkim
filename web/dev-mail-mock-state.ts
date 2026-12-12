@@ -70,6 +70,11 @@ function createDevMailMessages(userEmail: string): MailMessage[] {
 			date: '2026-06-18T09:00:00+09:00',
 			preview: '목록은 유지하고 새로고침 아이콘만 회전합니다.',
 			body: '목록은 유지하고 새로고침 아이콘만 회전합니다.',
+			hasAttachments: true,
+			attachments: [
+				{ partID: '2', filename: '12월_정산서.pdf', contentType: 'application/pdf', size: 1_258_291, contentID: '', isInline: false },
+				{ partID: '3', filename: '거래처_목록.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 348_160, contentID: '', isInline: false }
+			],
 			isRead: true
 		},
 		{
