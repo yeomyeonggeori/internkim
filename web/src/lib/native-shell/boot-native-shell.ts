@@ -5,12 +5,13 @@ import type { Locale } from '$lib/i18n/locale';
 import { goWhereNativeNotificationsPoint, keepNativeDeviceClaimed } from '$lib/notifications/native-device';
 import { keepActivityTokensClaimed } from '$lib/widget/attendance-activity-tokens';
 import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
+import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-menu-tauri';
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
 import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
 import { keepReadConversationsCleared } from './read-notifications';
 
-export function bootNativeShellOnMount(onNotificationPath: (path: string) => void): () => void {
+export function bootNativeShellOnMount(onNotificationPath: (path: string) => void, appUpdateText: AppUpdateMenuText): () => void {
 	let stopped = false;
 	const stopExternalLinks = openLinksLeavingTheAppInBrowser();
 	const stopBackGesture = keepBackGestureOffOnMainPages();
@@ -46,8 +47,18 @@ export function bootNativeShellOnMount(onNotificationPath: (path: string) => voi
 		(failure: unknown) => console.warn('the shell is not clearing conversations read elsewhere', failure)
 	);
 
+	let stopAnsweringAppMenu = () => {};
+	answerAppMenuWithToasts(appUpdateText).then(
+		(stop) => {
+			if (stopped) stop();
+			else stopAnsweringAppMenu = stop;
+		},
+		(failure: unknown) => console.warn('the app menu cannot check for updates through this page', failure)
+	);
+
 	return () => {
 		stopped = true;
+		stopAnsweringAppMenu();
 		stopClearingReadConversations();
 		stopFollowingPageTheme();
 		stopFollowingNativeNotifications();

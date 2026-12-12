@@ -208,7 +208,7 @@
 				.load()
 				.then(({ bootNativeShellOnMount }) => {
 					if (stopped) return;
-					stopNativeShell = bootNativeShellOnMount(notificationArrival.go);
+					stopNativeShell = bootNativeShellOnMount(notificationArrival.go, text);
 				})
 				.catch((failure: unknown) => console.warn('the native shell could not start', failure));
 		}
