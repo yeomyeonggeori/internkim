@@ -5,7 +5,6 @@
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
-	import { hasNativeAppUpdater } from '$lib/native-shell/app-update';
 	import { tauriAppUpdate } from '$lib/native-shell/app-update-tauri';
 	import { appUpdate } from '$lib/native-shell/app-update.svelte';
 	import { shellPlatform } from '$lib/native-shell/shell';
@@ -16,10 +15,7 @@
 	const isInstalling = $derived(appUpdate.state.isInstalling);
 	const shownLabel = $derived(isInstalling ? updatingLabel : label);
 
-	onMount(() => {
-		if (!hasNativeAppUpdater()) return;
-		return appUpdate.watch(shellPlatform(), tauriAppUpdate);
-	});
+	onMount(() => appUpdate.watch(shellPlatform(), tauriAppUpdate));
 
 	async function install() {
 		if ((await appUpdate.install()) === 'failed') toast.error(failedLabel);
