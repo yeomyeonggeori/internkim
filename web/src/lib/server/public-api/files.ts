@@ -1,6 +1,8 @@
-import { assetBucket, digestOf, sharedAssetPath } from './asset-address';
+import { assetBucket, attachmentKind, digestOf, sharedAssetPath } from './asset-address';
+import { callCompany, type CompanyAnswer, type CompanyCallEnvironment } from './company-call';
 import type { PublicAPIPermission } from '$lib/public-api-permission';
 import type { ControlPlaneCredentials } from '$lib/server/control-plane';
+import type { CallingMember } from '$lib/server/member-request';
 
 export const materialiseCapability = 'person.api.file';
 export const filenameParameter = 'filename';
@@ -108,6 +110,33 @@ async function namesAFileAlreadyKept(response: StoreAnswer): Promise<boolean> {
 	} catch {
 		return false;
 	}
+}
+
+export type FileToMaterialise = {
+	bytes: Uint8Array<ArrayBuffer>;
+	contentType: string;
+	filename: string;
+};
+
+export async function materialisedInTheWorkspace(
+	environment: CompanyCallEnvironment & Record<string, unknown>,
+	member: Pick<CallingMember, 'companyID' | 'email' | 'permission'>,
+	file: FileToMaterialise
+): Promise<CompanyAnswer> {
+	const kept = await keepFileInTheBucket(
+		assetStoreCredentialsOf(environment as Record<string, string | undefined>),
+		member.companyID,
+		attachmentKind,
+		file.bytes,
+		file.contentType
+	);
+	return callCompany(environment, member.companyID, materialiseCapability, {
+		requester: member.email,
+		permission: member.permission,
+		digest: kept.digest,
+		contentType: kept.contentType,
+		filename: file.filename
+	});
 }
 
 export async function dropFileFromTheBucket(

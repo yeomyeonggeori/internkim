@@ -36,7 +36,7 @@ func TestMailHandlersUseBackendForActions(t *testing.T) {
 	if messageResponse.Code != http.StatusOK || backend.readUID != 42 {
 		t.Fatalf("message status = %d readUID = %d", messageResponse.Code, backend.readUID)
 	}
-	sendResponse := performMailRequest(t, service, http.MethodPost, "/mail/api/messages/send", `{"to":["recipient@example.com"],"subject":"Demo","body":"Hello"}`)
+	sendResponse := performMailRequest(t, service, http.MethodPost, "/mail/api/messages/send", `{"to":["recipient@example.com"],"subject":"Demo","text":"Hello"}`)
 	if sendResponse.Code != http.StatusOK {
 		t.Fatalf("send status = %d body = %s", sendResponse.Code, sendResponse.Body.String())
 	}
@@ -54,5 +54,16 @@ func TestMailHandlersUseBackendForActions(t *testing.T) {
 	markResponse := performMailRequest(t, service, http.MethodPost, "/mail/api/messages/INBOX/42/flags", `{"seen":true}`)
 	if markResponse.Code != http.StatusOK || backend.markedSeen == nil || !*backend.markedSeen {
 		t.Fatalf("mark status=%d seen=%v", markResponse.Code, backend.markedSeen)
+	}
+}
+
+func TestMailSendAnswersARefusalWithItsOwnStatus(t *testing.T) {
+	service := newMailTestService(t)
+	service.mailBackend = &fakeMailBackend{sendRefusal: mail.Refusal{Status: http.StatusRequestEntityTooLarge, Reason: "the attachments are too large"}}
+	saveConfiguredMailTestAccount(t, service)
+
+	response := performMailRequest(t, service, http.MethodPost, "/mail/api/messages/send", `{"to":["recipient@example.com"],"subject":"Demo","text":"Hello"}`)
+	if response.Code != http.StatusRequestEntityTooLarge || !strings.Contains(response.Body.String(), "too large") {
+		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
 }

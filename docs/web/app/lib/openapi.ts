@@ -867,6 +867,97 @@ function diagnosticsPath(copy: ApiCopy) {
 	};
 }
 
+const resendAddressesSchema = { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] };
+
+const resendEmailSchema = {
+	type: 'object',
+	required: ['to', 'subject'],
+	properties: {
+		from: { type: 'string', description: 'The connected mail account\'s address, alone or as Name <address>. Omit it to send from that account; any other address is refused with 403.' },
+		to: { ...resendAddressesSchema, description: 'Up to 50 addresses.' },
+		subject: { type: 'string' },
+		cc: resendAddressesSchema,
+		bcc: resendAddressesSchema,
+		reply_to: resendAddressesSchema,
+		html: { type: 'string', description: 'With no text, a plain-text alternative is derived from it.' },
+		text: { type: 'string' },
+		headers: { type: 'object', additionalProperties: { type: 'string' }, description: 'Headers that set the sender, recipients, subject, date, Message-ID or MIME structure are refused.' },
+		attachments: {
+			type: 'array',
+			items: {
+				type: 'object',
+				properties: {
+					filename: { type: 'string' },
+					content: { type: 'string', description: 'The file, base64-encoded.' },
+					path: { type: 'string', description: 'A public https URL the server fetches.' },
+					content_type: { type: 'string' },
+					content_id: { type: 'string', description: 'Makes the file an inline part the html cites as cid:<content_id>.' }
+				}
+			}
+		},
+		tags: { type: 'array', items: { type: 'object', required: ['name', 'value'], properties: { name: { type: 'string' }, value: { type: 'string' } } } }
+	}
+};
+
+const resendErrorSchema = {
+	type: 'object',
+	properties: { statusCode: { type: 'integer' }, message: { type: 'string' }, name: { type: 'string' } }
+};
+
+function resendErrorResponse(description: string) {
+	return { description, content: { 'application/json': { schema: resendErrorSchema } } };
+}
+
+const idempotencyKeyParameter = {
+	name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string', minLength: 1, maxLength: 256 },
+	description: 'The same key within 24 hours answers the first response without sending again; the same key with another body is refused with 409.'
+};
+
+function emailPaths() {
+	const sendingRefusals = {
+		'401': resendErrorResponse('missing_api_key, or a key that is not valid'),
+		'403': resendErrorResponse('validation_error: from names another address than the connected mail account, or none is connected'),
+		'409': resendErrorResponse('invalid_idempotent_request or concurrent_idempotent_requests'),
+		'422': resendErrorResponse('validation_error, missing_required_field or invalid_attachment')
+	};
+	return {
+		'/emails': {
+			post: {
+				operationId: 'sendEmail', summary: 'Send an email the way Resend\'s POST /emails does',
+				description: 'Takes a Resend email and sends it from the caller\'s connected mail account through the company computer. A Resend SDK pointed at api.<zone> with an ik_ token as its API key reaches it at /emails. scheduled_at, template and topic_id are refused.',
+				security: [{ memberToken: [] }],
+				parameters: [idempotencyKeyParameter],
+				requestBody: { required: true, content: { 'application/json': { schema: resendEmailSchema } } },
+				responses: { '200': { description: 'id of the sent email', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } } } }, ...sendingRefusals }
+			}
+		},
+		'/emails/batch': {
+			post: {
+				operationId: 'sendEmailBatch', summary: 'Send up to 100 emails the way Resend\'s POST /emails/batch does',
+				description: 'Every email is checked before the first is sent. As in Resend, a batch carries no attachments.',
+				security: [{ memberToken: [] }],
+				parameters: [idempotencyKeyParameter],
+				requestBody: { required: true, content: { 'application/json': { schema: { type: 'array', maxItems: 100, items: resendEmailSchema } } } },
+				responses: { '200': { description: 'data: the id of each email, in the order sent' }, ...sendingRefusals }
+			}
+		},
+		'/emails/{id}': {
+			get: {
+				operationId: 'readEmail', summary: 'Read an email this caller sent, the way Resend\'s GET /emails/{id} answers',
+				description: 'Answers from, to, cc, bcc, reply_to, subject, tags, created_at and last_event sent. The body is not kept, so html and text are null.',
+				security: [{ memberToken: [] }],
+				parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+				responses: {
+					'200': { description: 'The email' },
+					'401': resendErrorResponse('missing_api_key, or a key that is not valid'),
+					'404': resendErrorResponse('not_found'),
+					'422': resendErrorResponse('invalid_parameter')
+				}
+			}
+		}
+	};
+}
+
 function createPaths(copy: ApiCopy) {
 	const paths: Record<string, unknown> = {
 		'/tokens': listTokensPath(copy),
@@ -980,6 +1071,7 @@ function createPaths(copy: ApiCopy) {
 			'Takes and answers the Responses format Codex speaks with its base URL at this API.'
 		),
 		'/models': modelListPath(),
+		...emailPaths(),
 		'/company/profile-image': companyPicturePath(copy),
 		'/member/profile-image': memberPicturePath(copy),
 		'/agent/messages': agentMessagePath(copy),

@@ -33,11 +33,23 @@ type messageCursor struct {
 }
 
 type MessageSendRequest struct {
-	To      []string `json:"to"`
-	CC      []string `json:"cc"`
-	BCC     []string `json:"bcc"`
-	Subject string   `json:"subject"`
-	Body    string   `json:"body"`
+	FromName    string               `json:"fromName"`
+	To          []string             `json:"to"`
+	CC          []string             `json:"cc"`
+	BCC         []string             `json:"bcc"`
+	ReplyTo     []string             `json:"replyTo"`
+	Subject     string               `json:"subject"`
+	Text        string               `json:"text"`
+	HTML        string               `json:"html"`
+	Headers     []string             `json:"headers"`
+	Attachments []OutgoingAttachment `json:"attachments"`
+}
+
+type OutgoingAttachment struct {
+	Filename      string `json:"filename"`
+	ContentType   string `json:"contentType"`
+	ContentID     string `json:"contentID"`
+	ContentBase64 string `json:"contentBase64"`
 }
 
 type MessageMoveRequest struct {
@@ -156,13 +168,19 @@ func ValidateMessageSendRequest(input MessageSendRequest) (MessageSendRequest, e
 	if errorValue != nil {
 		return MessageSendRequest{}, errorValue
 	}
+	input.ReplyTo, errorValue = validateAddressList(input.ReplyTo, "replyTo")
+	if errorValue != nil {
+		return MessageSendRequest{}, errorValue
+	}
+	input.FromName = strings.TrimSpace(input.FromName)
 	input.Subject = strings.TrimSpace(input.Subject)
-	input.Body = strings.TrimSpace(input.Body)
+	input.Text = strings.TrimSpace(input.Text)
+	input.HTML = strings.TrimSpace(input.HTML)
 	if len(input.To) == 0 {
 		return MessageSendRequest{}, errors.New("to is required")
 	}
-	if input.Subject == "" && input.Body == "" {
-		return MessageSendRequest{}, errors.New("subject or body is required")
+	if input.Text == "" && input.HTML == "" {
+		return MessageSendRequest{}, errors.New("text or html is required")
 	}
 	return input, nil
 }

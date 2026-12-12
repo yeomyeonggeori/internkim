@@ -16,7 +16,7 @@ import (
 
 func TestMailMessageSendRequiresDescriptorApproval(t *testing.T) {
 	service := Service{Configuration: Configuration{AdmindBaseURL: "http://admind.local"}}
-	response, errorValue := service.invokeCapabilityTool(context.Background(), "mail_message_send", strings.NewReader(`{"input":{"to":["recipient@example.com"],"subject":"Demo","body":"Hello"}}`))
+	response, errorValue := service.invokeCapabilityTool(context.Background(), "mail_message_send", strings.NewReader(`{"input":{"to":["recipient@example.com"],"subject":"Demo","text":"Hello"}}`))
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -42,7 +42,7 @@ func TestMailMessageSendApprovedContinuationPostsToAdmind(t *testing.T) {
 
 	result, errorValue := service.invokeMailMessageSend(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "mail_message_send",
-		Input:    []byte(`{"to":["recipient@example.com"],"subject":"Demo","body":"Hello"}`),
+		Input:    []byte(`{"to":["recipient@example.com"],"subject":"Demo","text":"Hello"}`),
 		Context: capabilities.ToolInvokeContext{
 			RequesterEmail: "Member@Example.com",
 			HoldID:         "held-test",
@@ -59,6 +59,54 @@ func TestMailMessageSendApprovedContinuationPostsToAdmind(t *testing.T) {
 	}
 	if strings.TrimSpace(string(result)) != `{"sent":true}` {
 		t.Fatalf("result = %s", string(result))
+	}
+}
+
+func TestMailMessageSendCarriesWorkspaceFilesAsAttachments(t *testing.T) {
+	var sent mail.MessageSendRequest
+	service := Service{
+		Configuration: Configuration{AdmindBaseURL: "http://admind.local"},
+		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			if errorValue := json.NewDecoder(request.Body).Decode(&sent); errorValue != nil {
+				t.Fatal(errorValue)
+			}
+			return mailToolJSONResponse(`{"sent":true,"messageID":"sent-1@example.com"}`), nil
+		})},
+	}
+	request := capabilities.ToolInvokeRequest{
+		ToolName: "mail_message_send",
+		Input:    []byte(`{"to":["recipient@example.com"],"subject":"Report","html":"<p><img src=\"cid:logo.png\"></p>","replyTo":["replies@example.com"],"headers":["In-Reply-To: <earlier@example.com>"],"attachments":["/workspace/private/people/p1/logo.png","/workspace/private/people/p1/report.pdf"]}`),
+	}
+	request.Transport.WorkspaceFiles = []capabilities.WorkspaceFile{
+		{WorkspacePath: "/workspace/private/people/p1/logo.png", Filename: "logo.png", ContentBase64: "iVBORw0KGgo="},
+		{WorkspacePath: "/workspace/private/people/p1/report.pdf", Filename: "report.pdf", ContentBase64: "JVBERi0xLjQK"},
+	}
+	if _, errorValue := service.invokeMailMessageSend(context.Background(), request); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	want := []mail.OutgoingAttachment{
+		{Filename: "logo.png", ContentID: "logo.png", ContentBase64: "iVBORw0KGgo="},
+		{Filename: "report.pdf", ContentBase64: "JVBERi0xLjQK"},
+	}
+	if fmt.Sprint(sent.Attachments) != fmt.Sprint(want) || sent.ReplyTo[0] != "replies@example.com" || sent.Headers[0] != "In-Reply-To: <earlier@example.com>" {
+		t.Fatalf("sent = %+v", sent)
+	}
+}
+
+func TestMailMessageSendRefusesFilesNamedButNotCarried(t *testing.T) {
+	service := Service{Configuration: Configuration{AdmindBaseURL: "http://admind.local"}}
+	_, errorValue := service.invokeMailMessageSend(context.Background(), capabilities.ToolInvokeRequest{
+		ToolName: "mail_message_send",
+		Input:    []byte(`{"to":["recipient@example.com"],"subject":"Report","text":"See attached","attachments":["/workspace/report.pdf"]}`),
+	})
+	if errorValue == nil || !strings.Contains(errorValue.Error(), "carried") {
+		t.Fatalf("error = %v", errorValue)
+	}
+}
+
+func TestMailMessageSendNeedsTextOrHTML(t *testing.T) {
+	if _, errorValue := decodeMailMessageSendInput([]byte(`{"to":["recipient@example.com"],"subject":"Only a subject"}`)); errorValue == nil {
+		t.Fatal("a send with no body was accepted")
 	}
 }
 
@@ -222,7 +270,7 @@ func TestMailAnswersHoldTheirResultContracts(t *testing.T) {
 			{PartID: "1.2", ContentType: "image/png", Size: 300, ContentID: "logo@example.com", IsInline: true},
 		}}},
 		{toolName: "mail_attachment_read", input: `{"mailbox":"INBOX","messageUID":"42","partID":"2"}`, answer: mail.AttachmentContent{Filename: "report.pdf", ContentType: "application/pdf", Size: 9, ContentBase64: "JVBERi0xLjQK"}},
-		{toolName: "mail_message_send", input: `{"to":["recipient@example.com"],"subject":"Demo","body":"Hello"}`, answer: mail.SendResult{Sent: true, MessageID: "sent-1@example.com", AppendedTo: "Sent"}},
+		{toolName: "mail_message_send", input: `{"to":["recipient@example.com"],"subject":"Demo","text":"Hello"}`, answer: mail.SendResult{Sent: true, MessageID: "sent-1@example.com", AppendedTo: "Sent"}},
 		{toolName: "mail_message_mark", input: `{"mailbox":"INBOX","uid":"42","seen":true}`, answer: map[string]any{"marked": true, "uid": "42"}},
 		{toolName: "mail_message_move", input: `{"mailbox":"INBOX","uid":"42","targetMailbox":"Archive"}`, answer: map[string]any{"moved": true, "uid": "42"}},
 		{toolName: "mail_connection_start", input: `{}`},

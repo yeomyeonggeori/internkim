@@ -226,6 +226,23 @@ store and materialised into the workspace, and the answer names the path a
 later call can reach it by. A reading token is refused here, because keeping
 bytes anywhere is a write.
 
+## Sending email with a Resend SDK [#resend]
+
+`POST /emails`, `POST /emails/batch` and `GET /emails/{id}` take and answer
+Resend's request and response bodies, so a Resend SDK works unchanged with
+`https://api.<zone>` as its base URL and an `ik_` token as its API key. The
+same routes answer under `/v1/emails`. The mail leaves from the caller's
+connected mail account through the company computer, as `mail_message_send`
+sends it.
+
+`from` may be left out. When given, its address must be that account's, and a
+display name written with it becomes the From name; another address is refused
+with `403 validation_error`, which is what Resend answers for an unverified
+domain. An `Idempotency-Key` holds for 24 hours. `scheduled_at`, `template`
+and `topic_id` are refused, a batch carries no attachments, and `GET` answers
+`last_event: sent` with no body, because the body is not kept. Errors take
+Resend's shape, `{statusCode, message, name}`.
+
 ## Revoking a token [#revoking-a-token]
 
 `DELETE /v1/token?name=<name>` forgets the token by that name, and the next
@@ -252,6 +269,7 @@ The API is part of the web app, so a company that hosts the app hosts the API.
 | Token issue, `ik_` format, SHA-256 hashing, store | `issuePersonalAccessToken` in `web/src/lib/server/control-plane.ts`; the rules in `web/src/lib/server/public-api/tokens.ts` |
 | Permission rungs and the tools each reaches | `web/src/lib/server/public-api/catalog.ts`, over `web/src/lib/public-api-permission.ts` |
 | Carrying a tool call to the company machine | `web/src/lib/server/public-api/company-call.ts`, through `workers/connection-gateway` to the company's relay |
+| The Resend-shaped email routes | `web/src/routes/api/v1/emails/`, over `web/src/lib/server/email-api/`; `api.<zone>/emails` is rewritten onto them in `web/src/hooks.ts` |
 | What the company machine does with it | `handlePublicAPI` in `internal/admind/public_tool_gateway.go`, then `invokeCapabilityTool` over the `capabilityd` socket |
 | Agent endpoints | `internal/admind/agent_drive.go`, forwarding to Blueclaw through `blueclawJSONRequest` |
 | Wire types | `pkg/capabilityprotocol/protocol.go` |

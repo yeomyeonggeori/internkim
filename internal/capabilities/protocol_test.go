@@ -543,8 +543,9 @@ func TestMailDescriptorsMatchSkillInputs(t *testing.T) {
 	assertSchemaRequires(t, searchSchema, "query")
 	assertSchemaHasProperties(t, readSchema, "mailbox", "uid")
 	assertSchemaRequires(t, readSchema, "mailbox", "uid")
-	assertSchemaHasProperties(t, sendSchema, "to", "subject", "body", "cc", "bcc")
-	assertSchemaRequires(t, sendSchema, "to", "subject", "body")
+	assertSchemaHasProperties(t, sendSchema, "to", "subject", "text", "html", "cc", "bcc", "replyTo", "attachments")
+	assertSchemaOmitsProperties(t, sendSchema, "body")
+	assertSchemaRequires(t, sendSchema, "to", "subject")
 }
 
 func TestCapabilityDescriptorSchemasAreCanonicalObjects(t *testing.T) {

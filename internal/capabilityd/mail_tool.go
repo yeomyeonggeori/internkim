@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/mail"
 )
 
 type mailMessageListInput struct {
@@ -34,11 +35,16 @@ type mailAttachmentReadInput struct {
 }
 
 type mailMessageSendInput struct {
-	To      []string `json:"to"`
-	Subject string   `json:"subject"`
-	Body    string   `json:"body"`
-	CC      []string `json:"cc"`
-	BCC     []string `json:"bcc"`
+	FromName    string   `json:"fromName"`
+	To          []string `json:"to"`
+	CC          []string `json:"cc"`
+	BCC         []string `json:"bcc"`
+	ReplyTo     []string `json:"replyTo"`
+	Subject     string   `json:"subject"`
+	Text        string   `json:"text"`
+	HTML        string   `json:"html"`
+	Headers     []string `json:"headers"`
+	Attachments []string `json:"attachments"`
 }
 
 type mailMessageMoveInput struct {
@@ -132,7 +138,23 @@ func (service Service) invokeMailMessageSend(ctx context.Context, request capabi
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	return service.sendMailToolRequest(ctx, http.MethodPost, "/mail/api/messages/send", input, request.Context.RequesterEmail)
+	attachments, errorValue := outgoingMailAttachments(input, request.Transport.WorkspaceFiles)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	message := mail.MessageSendRequest{
+		FromName:    input.FromName,
+		To:          input.To,
+		CC:          input.CC,
+		BCC:         input.BCC,
+		ReplyTo:     input.ReplyTo,
+		Subject:     input.Subject,
+		Text:        input.Text,
+		HTML:        input.HTML,
+		Headers:     input.Headers,
+		Attachments: attachments,
+	}
+	return service.sendMailToolRequest(ctx, http.MethodPost, "/mail/api/messages/send", message, request.Context.RequesterEmail)
 }
 
 func (service Service) invokeMailMessageMove(ctx context.Context, request capabilities.ToolInvokeRequest) (json.RawMessage, error) {
@@ -231,17 +253,35 @@ func decodeMailMessageSendInput(document json.RawMessage) (mailMessageSendInput,
 		return mailMessageSendInput{}, errorValue
 	}
 	input.Subject = strings.TrimSpace(input.Subject)
-	input.Body = strings.TrimSpace(input.Body)
+	input.Text = strings.TrimSpace(input.Text)
+	input.HTML = strings.TrimSpace(input.HTML)
 	input.To = normalizeMailAddresses(input.To)
 	input.CC = normalizeMailAddresses(input.CC)
 	input.BCC = normalizeMailAddresses(input.BCC)
+	input.ReplyTo = normalizeMailAddresses(input.ReplyTo)
 	if len(input.To) == 0 {
 		return mailMessageSendInput{}, fmt.Errorf("to is required")
 	}
-	if input.Subject == "" && input.Body == "" {
-		return mailMessageSendInput{}, fmt.Errorf("subject or body is required")
+	if input.Text == "" && input.HTML == "" {
+		return mailMessageSendInput{}, fmt.Errorf("text or html is required")
 	}
 	return input, nil
+}
+
+func outgoingMailAttachments(input mailMessageSendInput, carriedFiles []capabilities.WorkspaceFile) ([]mail.OutgoingAttachment, error) {
+	if len(carriedFiles) != len(input.Attachments) {
+		return nil, fmt.Errorf("attachments named %d files and %d were carried; the caller reads them as the person who asked and sends their content", len(input.Attachments), len(carriedFiles))
+	}
+	citedContentIDs := mail.ContentIDsCitedBy(input.HTML)
+	attachments := make([]mail.OutgoingAttachment, 0, len(carriedFiles))
+	for _, carried := range carriedFiles {
+		attachment := mail.OutgoingAttachment{Filename: carried.Filename, ContentBase64: carried.ContentBase64}
+		if citedContentIDs[carried.Filename] {
+			attachment.ContentID = carried.Filename
+		}
+		attachments = append(attachments, attachment)
+	}
+	return attachments, nil
 }
 
 func decodeMailMessageMoveInput(document json.RawMessage) (mailMessageMoveInput, error) {

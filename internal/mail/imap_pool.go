@@ -166,7 +166,7 @@ func (backend *PooledBackend) runOnIMAPClient(key string, client *imapclient.Cli
 
 func leavesSessionUsable(errorValue error) bool {
 	var serverAnswer *imap.Error
-	var refusal AttachmentRefusal
+	var refusal Refusal
 	return errorValue == nil || errors.As(errorValue, &serverAnswer) || errors.As(errorValue, &refusal)
 }
 

@@ -41,7 +41,7 @@
 	let subjectInput = $state<HTMLInputElement | null>(null);
 	let bodyTextarea = $state<HTMLTextAreaElement | null>(null);
 
-	const canSend = $derived(!isSending && composeDraft.to.trim() !== '' && (composeDraft.subject.trim() !== '' || composeDraft.body.trim() !== ''));
+	const canSend = $derived(!isSending && composeDraft.to.trim() !== '' && composeDraft.body.trim() !== '');
 
 	function focusRequestedField(event: Event) {
 		event.preventDefault();

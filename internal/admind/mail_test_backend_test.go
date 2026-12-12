@@ -27,6 +27,7 @@ type fakeMailBackend struct {
 	messageDetail mail.MessageDetailResponse
 	attachment    mail.AttachmentContent
 	attachmentAsk string
+	sendRefusal   error
 }
 
 func (backend *fakeMailBackend) TestAccount(ctx context.Context, account mail.Account) error {
@@ -63,6 +64,9 @@ func (backend *fakeMailBackend) ReadMessage(ctx context.Context, account mail.Ac
 func (backend *fakeMailBackend) SendMessage(ctx context.Context, account mail.Account, input mail.MessageSendRequest) (mail.SendResult, error) {
 	backend.sentAccount = account
 	backend.sentMessage = input
+	if backend.sendRefusal != nil {
+		return mail.SendResult{}, backend.sendRefusal
+	}
 	return mail.SendResult{Sent: true, MessageID: "sent-1@example.com", AppendedTo: account.SentMailbox}, nil
 }
 

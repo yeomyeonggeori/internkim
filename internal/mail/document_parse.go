@@ -3,7 +3,6 @@ package mail
 import (
 	"bytes"
 	"errors"
-	"html"
 	"io"
 	"mime"
 	"strings"
@@ -65,7 +64,7 @@ func (document parsedDocument) withPart(contentType string, text string) parsedD
 
 func (document parsedDocument) withPlainTextFromHTML() parsedDocument {
 	if document.PlainText == "" && document.HTML != "" {
-		document.PlainText = stripHTML(document.HTML)
+		document.PlainText = PlainTextOfHTML(document.HTML)
 	}
 	return document
 }
@@ -93,26 +92,7 @@ func (document parsedDocument) previewText() string {
 	if strings.TrimSpace(document.PlainText) != "" {
 		return document.PlainText
 	}
-	return stripHTML(document.HTML)
-}
-
-func stripHTML(document string) string {
-	builder := strings.Builder{}
-	isTag := false
-	for _, value := range document {
-		switch value {
-		case '<':
-			isTag = true
-		case '>':
-			isTag = false
-			builder.WriteRune(' ')
-		default:
-			if !isTag {
-				builder.WriteRune(value)
-			}
-		}
-	}
-	return strings.Join(strings.Fields(html.UnescapeString(builder.String())), " ")
+	return PlainTextOfHTML(document.HTML)
 }
 
 func Preview(body string) string {

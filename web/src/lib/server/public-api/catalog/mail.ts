@@ -61,10 +61,15 @@ const mailMessageSearchInputSchema = z.strictObject({
 });
 
 const mailMessageSendInputSchema = z.strictObject({
+  attachments: z.array(z.string().min(1)).describe("Workspace file paths to attach, copied exactly from the attachment catalog or a file tool result. An image the html cites as cid:<its file name> shows inside the body instead of as a file.").optional(),
   bcc: z.array(z.string()).describe("BCC recipient email addresses. Recipients cannot see each other.").optional(),
-  body: z.string().describe("Email body text. Plain text or HTML."),
   cc: z.array(z.string()).describe("CC recipient email addresses.").optional(),
+  fromName: z.string().describe("Name shown beside the requester's address in From. Omit it for the account's own display name.").optional(),
+  headers: z.array(z.string()).describe("Extra header lines as 'Name: value', e.g. 'In-Reply-To: <id@example.com>' to answer within a thread. A header that sets the sender, recipients, subject, date, Message-ID or MIME structure is refused.").optional(),
+  html: z.string().describe("HTML body. When text is omitted, a plain-text version is derived from it.").optional(),
+  replyTo: z.array(z.string()).describe("Addresses replies go to instead of the sender.").optional(),
   subject: z.string().describe("Email subject line."),
+  text: z.string().describe("Plain-text body, which the person approving the send reads. Give text, html, or both.").optional(),
   to: z.array(z.string()).describe("Primary recipient email addresses, e.g. [\"alice@example.com\"]. At least one required."),
 });
 
@@ -303,14 +308,14 @@ export const mailToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: "workspace_mail",
     policyResource: "tool:mail_message_send",
-    description: "Send an email message from the requester's connected mail account. Provide at least one recipient in 'to', a subject, and a body.",
-    version: "1",
+    description: "Send an email message from the requester's connected mail account. Provide at least one recipient in 'to', a subject, and text, html, or both.",
+    version: "2",
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: mailMessageSendInputSchema,
     inputIntentSchema: mailMessageSendInputIntentSchema,
     result: { schema: mailMessageSendResultSchema, effects: [{ objectType: "email", effect: ResourceMutationEffect.Sent, resultField: "messageID", effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.ExternalSend,
-    approvalQuotedField: "body",
+    approvalQuotedField: "text",
     completionEvidence: { mode: "success", action: "send_email", targetKind: "email" },
     idempotency: { supported: true, required: false, scope: "operation" },
   },

@@ -23,6 +23,7 @@ import {
   buildCapabilityToolCatalog,
   calendarAddInputSchema,
   capabilityToolResultSchema,
+  capabilityToolInputSchema,
   calendarDeleteInputSchema,
   calendarDeleteInputIntentSchema,
   calendarListInputSchema,
@@ -571,6 +572,17 @@ describe('canonical capability tools', () => {
     expect(capabilityToolResultSchema('mail_message_mark')?.safeParse({ marked: true }).success).toBe(false);
     expect(capabilityToolResultSchema('mail_message_move')?.safeParse({ moved: true, uid: '42' }).success).toBe(true);
     expect(capabilityToolResultSchema('mail_message_move')?.safeParse({ moved: true, uid: 42 }).success).toBe(false);
+  });
+
+  test('sends mail as text, html or both, with files named by their workspace paths', () => {
+    const sendInput = capabilityToolInputSchema('mail_message_send');
+    const addressed = { to: ['recipient@example.com'], subject: 'Report' };
+    expect(sendInput?.safeParse({ ...addressed, text: 'Hello' }).success).toBe(true);
+    expect(sendInput?.safeParse({ ...addressed, html: '<p>Hello</p>', replyTo: ['replies@example.com'], fromName: '이샘플' }).success).toBe(true);
+    expect(sendInput?.safeParse({ ...addressed, text: 'See the file', attachments: ['/workspace/private/people/p1/report.pdf'], headers: ['In-Reply-To: <earlier@example.com>'] }).success).toBe(true);
+    expect(sendInput?.safeParse({ ...addressed, body: 'Hello' }).success).toBe(false);
+    expect(sendInput?.safeParse({ ...addressed, text: 'Hello', attachments: [{ filename: 'report.pdf', content: 'JVBERi0xLjQK' }] }).success).toBe(false);
+    expect(builtCatalog().tools.find(tool => tool.name === 'mail_message_send')?.approvalQuotedField).toBe('text');
   });
 
   test('holds the browser tools to command lines and what each one printed', () => {

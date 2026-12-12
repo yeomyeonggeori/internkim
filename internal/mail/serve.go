@@ -84,7 +84,7 @@ func serve(request *http.Request, backend Backend, capability string, asked call
 }
 
 func failureStatus(errorValue error) int {
-	if status, isRefusal := AttachmentRefusalStatus(errorValue); isRefusal {
+	if status, isRefusal := RefusalStatus(errorValue); isRefusal {
 		return status
 	}
 	return http.StatusBadGateway

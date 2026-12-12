@@ -182,8 +182,8 @@ func TestHandlerReadsTheAttachmentPartItIsAskedFor(t *testing.T) {
 	}
 }
 
-func TestHandlerAnswersAnAttachmentRefusalWithItsOwnStatus(t *testing.T) {
-	backend := &recordingBackend{refuse: AttachmentRefusal{Status: http.StatusRequestEntityTooLarge, Reason: "part 2 is too large"}}
+func TestHandlerAnswersAnRefusalWithItsOwnStatus(t *testing.T) {
+	backend := &recordingBackend{refuse: Refusal{Status: http.StatusRequestEntityTooLarge, Reason: "part 2 is too large"}}
 
 	recorder := ask(t, backend, "attachment", map[string]any{
 		"account": aConfiguredAccount(), "mailbox": "INBOX", "uid": 7, "partID": "2",

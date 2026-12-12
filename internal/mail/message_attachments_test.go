@@ -235,7 +235,7 @@ func TestReadAttachmentRefusesAPartOverTheLimitBeforeFetchingIt(t *testing.T) {
 
 	_, errorValue := readAttachment(t, server, 1, "2")
 
-	status, isRefusal := AttachmentRefusalStatus(errorValue)
+	status, isRefusal := RefusalStatus(errorValue)
 	if !isRefusal || status != http.StatusRequestEntityTooLarge {
 		t.Fatalf("error = %v, want a refusal for its size", errorValue)
 	}
@@ -246,7 +246,7 @@ func TestReadAttachmentRefusesAPartIDThatNamesNoPart(t *testing.T) {
 
 	for partID, wantStatus := range map[string]int{"0": http.StatusBadRequest, "2.": http.StatusBadRequest, "one": http.StatusBadRequest, "9": http.StatusNotFound} {
 		_, errorValue := readAttachment(t, server, 1, partID)
-		if status, isRefusal := AttachmentRefusalStatus(errorValue); !isRefusal || status != wantStatus {
+		if status, isRefusal := RefusalStatus(errorValue); !isRefusal || status != wantStatus {
 			t.Fatalf("partID %q: error = %v, want status %d", partID, errorValue, wantStatus)
 		}
 	}
