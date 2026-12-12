@@ -543,6 +543,11 @@ GROUPS = [
                 [["go", "test", "./internal/admind"]],
             ),
             Group(
+                "listed-channel-names",
+                ["internal/companyhost/listed_channel_names*"],
+                [["go", "test", "-run", "TestListedChannels|TestARelayDatabase|TestADatabaseTheRelay|TestNothingIsRenamedOnceTheIndex", "./internal/companyhost"]],
+            ),
+            Group(
                 "lease-simulation",
                 ["internal/box/lease*", "internal/box/holder_watch*", "supabase/migrations/*lease*"],
                 [["go", "test", "-run", "TestTheLease", "-parallel", "32", "./internal/box"]],

@@ -88,6 +88,7 @@ from native_install_rig import (  # noqa: E402
     INSTALLED_COMPANY_MARKER_PATH,
     MESSENGER_BRIDGE,
     MESSENGER_DATABASE_PATH,
+    MESSENGER_READINESS,
     BOX_DROP_IN_DIRECTORY,
     BOX_UNIT_NAME,
     CompanyPlane,
@@ -318,6 +319,36 @@ HOST_SOCKET_COMMAND = r"""
 pid="$(systemctl show %(unit)s -p MainPID --value 2>/dev/null)"
 printf 'serverkey=%%s\n' "$(tr '\0' '\n' < /proc/${pid:-0}/environ 2>/dev/null | grep -c '^GATEWAY_SERVER_KEY=' || true)"
 printf 'connected=%%s\n' "$(journalctl -u %(unit)s --no-pager -n 500 2>/dev/null | grep -c 'gateway connected for company %(company)s' || true)"
+"""
+
+
+LISTED_NAME_PLANTING_COMMAND = r"""
+url="$(sed -n 's/^DATABASE_URL=//p' %(path)s 2>/dev/null | head -1)"
+systemctl stop %(unit)s
+psql "$url" -v ON_ERROR_STOP=1 -qtA <<'SQL' 2>&1
+begin;
+drop index idx_channels_listed_name;
+delete from _sqlx_migrations where version = 83;
+insert into channels (community_id, name, channel_type, visibility, created_by)
+select oldest.community_id, '%(name)s', 'stream', 'open', oldest.created_by
+from (select community_id, created_by from channels order by created_at limit 1) oldest
+cross join generate_series(1, 2);
+commit;
+SQL
+systemctl start %(unit)s
+"""
+
+LISTED_NAME_READING_COMMAND = r"""
+url="$(sed -n 's/^DATABASE_URL=//p' %(path)s 2>/dev/null | head -1)"
+printf 'ready=%%s\n' "$(curl -s -o /dev/null -w '%%{http_code}' http://127.0.0.1:%(port)s%(readiness)s 2>/dev/null)"
+printf 'names=%%s\n' "$(psql "$url" -tAc "select string_agg(case when name = '%(name)s' then 'kept' when name = '%(name)s-' || left(id::text, 8) then 'renamed' else name end, ',' order by name) from channels where name like '%(name)s%%'" 2>&1 | tr -d '\n')"
+printf 'migrated=%%s\n' "$(psql "$url" -tAc "select count(*) from _sqlx_migrations where version = 83 and success" 2>&1 | tr -d ' \n')"
+printf 'said=%%s\n' "$(journalctl -u %(unit)s --no-pager 2>/dev/null | grep -c 'renamed listed channel' || true)"
+"""
+
+LISTED_NAME_REMOVAL_COMMAND = r"""
+url="$(sed -n 's/^DATABASE_URL=//p' %(path)s 2>/dev/null | head -1)"
+psql "$url" -qtAc "delete from channels where name like '%(name)s%%'" 2>&1
 """
 
 # The messenger keeps its own store on the company's machine, and a message that
@@ -1586,6 +1617,33 @@ class Rig:
         self.observe_a_picture_reaches_the_agent(step, requester)
         self.observe_the_api_messages_a_colleague(step, requester, recipient)
         self.observe_an_inbound_mention(step, requester)
+
+    def observe_a_shared_listed_name_does_not_stop_the_messenger(self, step):
+        name = f"rig shared {uuid.uuid4().hex[:8]}"
+        port, readiness = MESSENGER_READINESS
+        arguments = {"path": MESSENGER_DATABASE_PATH, "unit": boxes.MESSENGER_UNIT, "name": name, "port": port, "readiness": readiness}
+        planted = self.machine.shell(LISTED_NAME_PLANTING_COMMAND % arguments)
+        reading = self.machine.wait_until(
+            LISTED_NAME_READING_COMMAND % arguments, lambda text: "ready=200" in text, timeout_seconds=180
+        )
+        states = dict(line.split("=", 1) for line in reading.stdout.splitlines() if "=" in line)
+        is_ready = states.get("ready") == "200"
+        step.observe(
+            "a messenger holding two listed channels of one name still starts, and one of the two steps aside",
+            f"{boxes.MESSENGER_UNIT}'s readiness once the rig took block/buzz migration 0083 back out of the guest's messenger "
+            "database, planted two listed channels of one name and restarted it; then the pair's names, the migration's "
+            "row and the relay's journal",
+            "0083 refuses to build its unique index over two listed channels of one name, and a relay that cannot migrate "
+            "does not start, which is how an upgrade stopped a company's messenger; only a start over that state shows "
+            "the messenger comes up and the names became distinct",
+        ).record(
+            is_ready and states.get("names") == "kept,renamed" and states.get("migrated") == "1" and states.get("said") == "1",
+            (planted.stdout + reading.stdout).strip()[-1200:]
+            + ("" if is_ready else "\n" + self.machine.shell(
+                f"journalctl -u {boxes.MESSENGER_UNIT} --no-pager -n 20 2>/dev/null; true"
+            ).stdout.strip()[-1500:]),
+        )
+        self.machine.shell(LISTED_NAME_REMOVAL_COMMAND % arguments)
 
     def observe_a_picture_reaches_the_agent(self, step, requester):
         self.messenger.wait_until_the_relay_knows(requester["email"])
@@ -3552,6 +3610,7 @@ def judge_what_the_release_under_test_does(rig, step_five):
     rig.observe_a_message_that_arrives_before_the_roster(step_eight, rig.plane)
     step_twelve = rig.step(12, "the messenger carries a picture, a mention and an agent's direct message")
     rig.observe_the_messenger_paths(step_twelve, rig.plane)
+    rig.observe_a_shared_listed_name_does_not_stop_the_messenger(step_twelve)
 
 
 def run_every_step(rig, options, releases, baseline):
