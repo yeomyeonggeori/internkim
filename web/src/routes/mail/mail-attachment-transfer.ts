@@ -1,3 +1,6 @@
+import { downloadFile } from '$lib/files/download';
+import { isSupabaseConfigured } from '$lib/supabase';
+import { copiedForReading, signedForReading, type TransferProgress } from '$lib/transfer/company-transfer';
 import { fetchMailAttachment, type MailErrorMessages } from './mail-api';
 import { mailAttachmentBlob } from './mail-message-attachments';
 import type { MailAttachment, MailMessage } from './mail-types';
@@ -20,12 +23,29 @@ export function revokeObjectURLs(urlByContentID: ReadonlyMap<string, string>): v
 	for (const url of urlByContentID.values()) URL.revokeObjectURL(url);
 }
 
-export async function downloadMailAttachment(message: MailMessage, attachment: MailAttachment, errors: MailErrorMessages): Promise<void> {
-	const content = await fetchMailAttachment(message, attachment.partID, errors);
-	const url = URL.createObjectURL(mailAttachmentBlob(content));
-	const link = document.createElement('a');
-	link.href = url;
-	link.download = attachment.filename || content.filename || `attachment-${attachment.partID}`;
-	link.click();
-	setTimeout(() => URL.revokeObjectURL(url));
+function attachmentFilename(attachment: MailAttachment): string {
+	return attachment.filename || `attachment-${attachment.partID}`;
+}
+
+function attachmentFileAddressOnTheDevice(message: MailMessage, attachment: MailAttachment): string {
+	const messagePath = `${encodeURIComponent(message.mailbox)}/${message.uid}`;
+	const query = new URLSearchParams({ part: attachment.partID });
+	return new URL(`/mail/api/messages/${messagePath}/attachment/file?${query}`, window.location.origin).toString();
+}
+
+async function attachmentFileAddress(
+	message: MailMessage,
+	attachment: MailAttachment,
+	filename: string,
+	onProgress?: TransferProgress
+): Promise<string> {
+	if (!isSupabaseConfigured()) return attachmentFileAddressOnTheDevice(message, attachment);
+	const target = { mailbox: message.mailbox, messageUID: String(message.uid), partID: attachment.partID };
+	const copy = await copiedForReading('person.mail.attachment.download', target, onProgress);
+	return signedForReading(copy.address, filename);
+}
+
+export async function downloadMailAttachment(message: MailMessage, attachment: MailAttachment, onProgress?: TransferProgress): Promise<void> {
+	const filename = attachmentFilename(attachment);
+	await downloadFile(await attachmentFileAddress(message, attachment, filename, onProgress), filename);
 }
