@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { BuzzAdapter } from '../../../.dependency/blueclaw/chatd/src/adapters/buzz/adapter';
 import { closeEveryPooledRelay } from '../../../.dependency/blueclaw/chatd/src/adapters/buzz/relay-pool';
+import { deleteChannelMessageAsUser } from '../../../.dependency/blueclaw/chatd/src/adapters/buzz/user-session';
 import { createBuzzPersonalGateway } from '../../../.dependency/blueclaw/chatd/src/personal/buzz';
 import type { ActorCredential, PersonalGateway } from '../../../.dependency/blueclaw/chatd/src/personal/gateway';
 import { LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
@@ -52,7 +53,6 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 	const channel = await messenger.createChannel(writer, { name, visibility: 'private', memberExternalIDs: [reader.externalID] });
 	const direct = await messenger.ensureDirectConversation(writer, [reader.externalID]);
 	const exactlyNone = { status: 'exact', value: 0 };
-	const atLeastOne = { status: 'at_least', value: 1 };
 	expect(await unreadOfInbox()).toEqual({});
 	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: exactlyNone });
 
@@ -62,7 +62,7 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 	const latest = await messenger.sendMessage(writer, channel.id, 'the latest of the channel');
 	await messenger.sendMessage(writer, direct.id, 'a direct message');
 
-	expect(await unreadOfConversations()).toEqual({ [channel.id]: atLeastOne, [direct.id]: atLeastOne });
+	expect(await unreadOfConversations()).toEqual({ [channel.id]: { status: 'exact', value: 2 }, [direct.id]: { status: 'exact', value: 1 } });
 	expect(await unreadOfInbox()).toEqual({
 		'an answer in its thread': true,
 		'a mention': true,
@@ -71,7 +71,7 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 	});
 
 	await messenger.markReadThrough(reader, channel.id, latest.id);
-	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: atLeastOne });
+	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: { status: 'exact', value: 1 } });
 	expect(await unreadOfInbox()).toEqual({
 		'an answer in its thread': true,
 		'a mention': false,
@@ -84,3 +84,50 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: exactlyNone });
 	expect(Object.values(await unreadOfInbox())).toEqual([false, false, false, false]);
 }, 60_000);
+
+test('the count is of the messages still there, whatever moment they were signed at', async () => {
+	const channel = await messenger.createChannel(writer, { name: `${name}-count`, visibility: 'private', memberExternalIDs: [reader.externalID] });
+	const unread = async () => (await unreadOfConversations())[channel.id];
+	expect(await unread()).toEqual({ status: 'exact', value: 0 });
+
+	await messenger.sendMessage(writer, channel.id, 'the first');
+	const withdrawn = await messenger.sendMessage(writer, channel.id, 'the second');
+	const third = await messenger.sendMessage(writer, channel.id, 'the third');
+	expect(await unread()).toEqual({ status: 'exact', value: 3 });
+
+	await deleteChannelMessageAsUser({ relayURL, userSecretHex: writer.secret, channelID: channel.id, targetEventId: withdrawn.id });
+	expect(await unread()).toEqual({ status: 'exact', value: 2 });
+
+	await messenger.markReadThrough(reader, channel.id, third.id);
+	expect(await unread()).toEqual({ status: 'exact', value: 0 });
+
+	const aMinuteAgo = { sendID: crypto.randomUUID(), sentAt: new Date(Date.now() - 60_000) };
+	await messenger.sendMessage(writer, channel.id, 'written before the third, delivered after it', undefined, [], undefined, undefined, undefined, aMinuteAgo);
+	expect(await unread()).toEqual({ status: 'exact', value: 1 });
+
+	await messenger.markReadThrough(reader, channel.id, third.id);
+	expect(await unread()).toEqual({ status: 'exact', value: 0 });
+
+	await Bun.sleep(1100);
+	const newest = await messenger.sendMessage(writer, channel.id, 'written and delivered after the third');
+	await messenger.markReadThrough(reader, channel.id, third.id);
+	expect(await unread()).toEqual({ status: 'exact', value: 1 });
+
+	await messenger.markReadThrough(reader, channel.id, newest.id);
+	expect(await unread()).toEqual({ status: 'exact', value: 0 });
+}, 60_000);
+
+test('past a hundred, the count is a lower bound', async () => {
+	const writers = Array.from({ length: 4 }, aPerson);
+	const [owner = writer, ...members] = writers;
+	const channel = await messenger.createChannel(owner, {
+		name: `${name}-hundred`,
+		visibility: 'private',
+		memberExternalIDs: [reader, ...members].map((person) => person.externalID)
+	});
+	for (let sent = 0; sent < 101; sent += 1) {
+		await messenger.sendMessage(writers[sent % writers.length] ?? owner, channel.id, `message ${sent}`);
+	}
+
+	expect((await unreadOfConversations())[channel.id]).toEqual({ status: 'at_least', value: 100 });
+}, 120_000);

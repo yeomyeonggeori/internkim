@@ -13,12 +13,20 @@ import (
 const relayRevisionBeforeTheDeclaredMimePatch = "973386351646d01efca2735ad4921c0d219cff85" +
 	"+rust-s3-786653e1b4abd47cb046ef1227aa646d97073c2c+traceless-delete-1+rustls-0.23.45"
 
-const declaredMimePatchPath = "tools/buzz-relay-patches/declared-mime-agrees-with-stored.patch"
+const messengerPatchesPath = "tools/buzz-relay-patches"
 
 func repositoryWithThePrepareScript(t *testing.T) string {
 	t.Helper()
 	repository := t.TempDir()
-	for _, source := range []string{messengerPrepareScriptPath, declaredMimePatchPath} {
+	patches, errorValue := os.ReadDir(filepath.Join("..", "..", messengerPatchesPath))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	sources := []string{messengerPrepareScriptPath}
+	for _, patch := range patches {
+		sources = append(sources, filepath.Join(messengerPatchesPath, patch.Name()))
+	}
+	for _, source := range sources {
 		content, errorValue := os.ReadFile(filepath.Join("..", "..", source))
 		if errorValue != nil {
 			t.Fatal(errorValue)
@@ -71,8 +79,10 @@ func revisionThisTreeBuilds(t *testing.T, repository string) string {
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if !strings.Contains(revision, "+declared-mime-") {
-		t.Fatalf("the prepare script printed %q, which names no declared-mime patch", revision)
+	for _, patch := range []string{"+declared-mime-", "+unread-messages-"} {
+		if !strings.Contains(revision, patch) {
+			t.Fatalf("the prepare script printed %q, which names no %s patch", revision, strings.Trim(patch, "+-"))
+		}
 	}
 	return revision
 }

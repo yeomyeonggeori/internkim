@@ -597,19 +597,20 @@
 		mutedIDs: () => muted
 	});
 
-	const markRead = createReadMarker(markReadThrough);
+	const readMarker = createReadMarker(markReadThrough);
 
 	function markConversationUnreadCleared(conversationID: string): void {
 		const target = conversations.find((conversation) => conversation.id === conversationID);
 		if (!target) return;
 		if (target.unread?.status === 'exact' && target.unread.value === 0) return;
+		readMarker.forget(conversationID);
 		conversationList.change(conversationID, { unread: { status: 'exact', value: 0 } });
 	}
 
 	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
 		if (!conversationID || !isSupabaseConfigured()) return;
 		if (!threadRootID) markConversationUnreadCleared(conversationID);
-		markRead(conversationID, messageID, threadRootID)
+		readMarker.mark(conversationID, messageID, threadRootID)
 			.then((isNewlyRead) => {
 				if (!isNewlyRead) return;
 				if (!threadRootID) markConversationUnreadCleared(conversationID);

@@ -49,7 +49,7 @@ describe('latest message read', () => {
 describe('read marker', () => {
 	test('records each conversation and each thread once per message seen', async () => {
 		const recorded: string[] = [];
-		const markRead = createReadMarker(async (conversationID, messageID, threadRootID) => {
+		const { mark: markRead } = createReadMarker(async (conversationID, messageID, threadRootID) => {
 			recorded.push(`${conversationID}/${threadRootID ?? ''}@${messageID}`);
 		});
 		expect(await markRead('channel-1', 'message-1')).toBe(true);
@@ -61,7 +61,7 @@ describe('read marker', () => {
 
 	test('a failed record is tried again the next time', async () => {
 		let shouldFail = true;
-		const markRead = createReadMarker(async () => {
+		const { mark: markRead } = createReadMarker(async () => {
 			if (shouldFail) throw new Error('the messenger did not answer');
 		});
 		await expect(markRead('channel-1', 'message-1')).rejects.toThrow('did not answer');

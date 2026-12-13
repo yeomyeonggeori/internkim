@@ -107,7 +107,7 @@ describe('createReadMarker', () => {
 	test('deduplicates repeated marks per conversation and thread while rolling back on failure', async () => {
 		const calls: Array<[string, string, string | undefined]> = [];
 		let shouldFail = false;
-		const mark = createReadMarker(async (conversationID, messageID, threadRootID) => {
+		const { mark } = createReadMarker(async (conversationID, messageID, threadRootID) => {
 			calls.push([conversationID, messageID, threadRootID]);
 			if (shouldFail) throw new Error('network down');
 		});
@@ -124,5 +124,20 @@ describe('createReadMarker', () => {
 		await expect(mark('ch-a', 'msg-2')).rejects.toThrow('network down');
 		shouldFail = false;
 		expect(await mark('ch-a', 'msg-2')).toBe(true);
+	});
+
+	test('marks the same message again once the conversation is unread again', async () => {
+		const marked: string[] = [];
+		const { mark, forget } = createReadMarker(async (conversationID, messageID) => {
+			marked.push(`${conversationID} ${messageID}`);
+		});
+
+		await mark('ch-a', 'msg-1');
+		await mark('ch-b', 'msg-2');
+		forget('ch-a');
+
+		expect(await mark('ch-a', 'msg-1')).toBe(true);
+		expect(await mark('ch-b', 'msg-2')).toBe(false);
+		expect(marked).toEqual(['ch-a msg-1', 'ch-b msg-2', 'ch-a msg-1']);
 	});
 });
