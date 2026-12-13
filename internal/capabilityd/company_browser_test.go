@@ -15,12 +15,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
-	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -40,6 +40,14 @@ const invoiceTablePage = `<!doctype html>
 <tr><td>박예시물산</td><td class="amount">300,000</td></tr>
 <tr><td>최견본상사</td><td class="amount">45,000</td></tr>
 </table></body></html>`
+
+const signedInPage = `<!doctype html>
+<html><body>
+<p id="greeting"></p>
+<button id="post" onclick="fetch('/posts', {method: 'POST', body: 'hello'}).then(answer => answer.text()).then(text => { document.getElementById('posted').textContent = text })">Post</button>
+<p id="posted"></p>
+<script>fetch('/session', {method: 'POST'}).then(answer => answer.text()).then(text => { document.getElementById('greeting').textContent = text })</script>
+</body></html>`
 
 type headlessBrowser struct {
 	command *exec.Cmd
@@ -114,6 +122,66 @@ func TestCompanyBrowserScreenshotReturnsTheRenderedPage(t *testing.T) {
 	}
 }
 
+func TestAPageHoldingCookiesSendsItsOwnRequestsAndReadsTheirAnswers(t *testing.T) {
+	service := companyBrowserService(t)
+	site := httptest.NewServer(http.HandlerFunc(answerAsTheSignedInSite))
+	t.Cleanup(site.Close)
+
+	response := invokeCompanyBrowserTool(t, service, browserActToolName, fmt.Sprintf(`{"commands":[["open",%q],["wait","500"],["get","text","#greeting"],["click","#post"],["wait","500"],["get","text","#posted"]]}`, site.URL))
+
+	for _, answered := range []string{"/session answered 이샘플", "/posts answered 이샘플"} {
+		if !strings.Contains(response.Content, answered) {
+			t.Fatalf("the page never read %q: %s", answered, response.Content)
+		}
+	}
+}
+
+func answerAsTheSignedInSite(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if request.Method != http.MethodPost {
+		http.SetCookie(writer, &http.Cookie{Name: "session", Value: "signed-in", Path: "/"})
+		_, _ = writer.Write([]byte(signedInPage))
+		return
+	}
+	if cookie, errorValue := request.Cookie("session"); errorValue != nil || cookie.Value != "signed-in" {
+		http.Error(writer, "nobody is signed in", http.StatusUnauthorized)
+		return
+	}
+	fmt.Fprintf(writer, "%s answered 이샘플", request.URL.Path)
+}
+
+func TestASignInChangesTheCookieJarDigestOfItsSiteAlone(t *testing.T) {
+	service := companyBrowserService(t)
+	site := httptest.NewServer(http.HandlerFunc(answerAsTheSignedInSite))
+	t.Cleanup(site.Close)
+	blank := servingPage(t, "<!doctype html><p>blank</p>")
+	otherSite := strings.Replace(blank.URL, "127.0.0.1", "localhost", 1)
+	invokeCompanyBrowserTool(t, service, browserActToolName, fmt.Sprintf(`{"commands":[["open",%q]]}`, otherSite))
+	signedOut, otherBefore := cookieJarDigestOf(t, service, site.URL), cookieJarDigestOf(t, service, otherSite)
+
+	invokeCompanyBrowserTool(t, service, browserActToolName, fmt.Sprintf(`{"commands":[["open",%q]]}`, site.URL))
+
+	if signedIn := cookieJarDigestOf(t, service, site.URL); signedIn == signedOut || signedIn != cookieJarDigestOf(t, service, site.URL) {
+		t.Fatalf("the digest of a site went from %q to %q when it set a cookie", signedOut, signedIn)
+	}
+	if otherAfter := cookieJarDigestOf(t, service, otherSite); otherAfter != otherBefore {
+		t.Fatalf("another site's digest changed from %q to %q", otherBefore, otherAfter)
+	}
+}
+
+func cookieJarDigestOf(t *testing.T, service Service, address string) string {
+	t.Helper()
+	runtime, errorValue := service.deviceBrowserRuntime(context.Background(), capabilities.ToolInvokeContext{RequesterEmail: companyBrowserRequesterEmail})
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	digest, errorValue := service.cookieJarDigest(context.Background(), runtime.CDPURL, address)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return digest
+}
+
 func servingPage(t *testing.T, document string) *httptest.Server {
 	t.Helper()
 	page := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -153,11 +221,9 @@ func companyBrowserService(t *testing.T) Service {
 	})
 	t.Cleanup(browsers.StopAll)
 	service := Service{
-		Configuration:        Configuration{AgentBrowserPath: agentBrowserPath},
-		DeviceBrowsers:       browsers,
-		browserRequestGuards: &browserstation.RequestGuards{},
-		keptRequestBodies:    &keptRequestBodies{},
-		browserHandoffs:      &browserHandoffs{},
+		Configuration:   Configuration{AgentBrowserPath: agentBrowserPath},
+		DeviceBrowsers:  browsers,
+		browserHandoffs: &browserHandoffs{},
 	}
 	t.Cleanup(func() { closeCompanyBrowserSession(service) })
 	return service
@@ -245,4 +311,37 @@ func forgetBrowserSessionOf(service Service, requester capabilities.ToolInvokeCo
 	for _, path := range saved {
 		_ = os.Remove(path)
 	}
+}
+
+func testDeviceBrowser(t *testing.T) (string, func(context.Context, browserruntime.DeviceBrowserLaunch) (browserruntime.RunningDeviceBrowser, error)) {
+	if moliPath := strings.TrimSpace(os.Getenv("INTERNKIM_TEST_MOLI")); moliPath != "" {
+		return moliPath, launchMoliThatReachesLoopback
+	}
+	if chromiumPath := strings.TrimSpace(os.Getenv("INTERNKIM_TEST_CDP_BROWSER")); chromiumPath != "" {
+		return chromiumPath, launchHeadlessBrowser
+	}
+	t.Skip("INTERNKIM_TEST_MOLI names a moli binary, or INTERNKIM_TEST_CDP_BROWSER a Chromium-family executable to stand in for it")
+	return "", nil
+}
+
+func launchMoliThatReachesLoopback(ctx context.Context, launch browserruntime.DeviceBrowserLaunch) (browserruntime.RunningDeviceBrowser, error) {
+	command := exec.Command(launch.ExecutablePath, "serve",
+		"--host", "127.0.0.1", "--port", strconv.Itoa(launch.Port), "--layout", "--resource",
+		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory)
+	if errorValue := os.MkdirAll(launch.ProfileDirectory, 0o700); errorValue != nil {
+		return nil, errorValue
+	}
+	if errorValue := command.Start(); errorValue != nil {
+		return nil, errorValue
+	}
+	browser := &headlessBrowser{command: command, exited: make(chan struct{})}
+	go func() {
+		_ = command.Wait()
+		close(browser.exited)
+	}()
+	if errorValue := waitForDevtoolsVersion(ctx, launch.Port); errorValue != nil {
+		browser.Stop()
+		return nil, errorValue
+	}
+	return browser, nil
 }

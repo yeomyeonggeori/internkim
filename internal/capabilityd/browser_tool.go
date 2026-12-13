@@ -28,23 +28,16 @@ func (service Service) invokeDeviceBrowserTool(ctx context.Context, request capa
 
 func (service Service) answerBrowserCall(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, browserPlacement, error) {
 	requester := requesterKeyOf(request.Context)
-	recorded, isRecorded := service.browserLocations.placeOf(requester)
-	asRecorded := browserPlacement{place: cmp.Or(recorded, theCompanyComputer)}
-	if refusal, isRefused := service.refusalOfAnUnapprovedResend(ctx, request); isRefused {
-		return refusal, asRecorded, nil
-	}
 	if service.browserHandoffs.isHandedOver(requester) {
 		return service.handedOverResponse(request.ToolName, requester), browserPlacement{place: handoffPlace}, nil
 	}
-	call, refusal := service.browserCallOf(request)
+	recorded, isRecorded := service.browserLocations.placeOf(requester)
+	call, refusal := browserCallOf(request)
 	if refusal != "" {
-		return deviceBrowserFailedResponse(request.ToolName, refusal), asRecorded, nil
-	}
-	if len(call.station.Resend) > 0 {
-		return service.resendWhereItWasHeld(ctx, request, call)
+		return deviceBrowserFailedResponse(request.ToolName, refusal), browserPlacement{place: cmp.Or(recorded, theCompanyComputer)}, nil
 	}
 	if !isRecorded || recorded == theRequestersComputer {
-		if response, isTaken, errorValue := service.answerOnTheRequestersComputer(ctx, request, call); isTaken {
+		if response, isTaken, errorValue := service.answerOnTheRequestersComputer(ctx, request.ToolName, call); isTaken {
 			return response, browserPlacement{place: theRequestersComputer}, errorValue
 		}
 	}
@@ -52,53 +45,39 @@ func (service Service) answerBrowserCall(ctx context.Context, request capabiliti
 	return response, browserPlacement{place: theCompanyComputer, movedFrom: recorded}, errorValue
 }
 
-func (service Service) resendWhereItWasHeld(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, browserPlacement, error) {
-	placement := browserPlacement{place: call.place}
-	if call.place != theRequestersComputer {
-		response, errorValue := service.answerOnTheCompanyComputer(ctx, request, call)
-		return response, placement, errorValue
-	}
-	response, isTaken, errorValue := service.answerOnTheRequestersComputer(ctx, request, call)
-	if !isTaken {
-		return deviceBrowserFailedResponse(request.ToolName, "the approved request was not sent: the browser that held it runs on the requester's computer, which is not taking browser work now"), placement, nil
-	}
-	return response, placement, errorValue
-}
-
-func (service Service) answerOnTheRequestersComputer(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, bool, error) {
-	if service.requesterBrowserStations == nil || call.station.Requester == "" {
+func (service Service) answerOnTheRequestersComputer(ctx context.Context, toolName string, call browserstation.Request) (capabilities.ToolInvokeResponse, bool, error) {
+	if service.requesterBrowserStations == nil || call.Requester == "" {
 		return capabilities.ToolInvokeResponse{}, false, nil
 	}
-	answer, errorValue := service.requesterBrowserStations.Answer(ctx, call.station)
+	answer, errorValue := service.requesterBrowserStations.Answer(ctx, call)
 	if isDesktopWorkNotRun(errorValue) {
 		return capabilities.ToolInvokeResponse{}, false, nil
 	}
-	service.browserLocations.record(call.station.Requester, theRequestersComputer)
+	service.browserLocations.record(call.Requester, theRequestersComputer)
 	if errorValue != nil {
-		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; read the page there before acting again"), true, nil
+		return deviceBrowserFailedResponse(toolName, errorValue.Error()+"; read the page there before acting again"), true, nil
 	}
-	call.place = theRequestersComputer
-	response, errorValue := service.browserResponse(request, call, answer)
+	response, errorValue := browserResponse(toolName, answer)
 	return response, true, errorValue
 }
 
-func (service Service) answerOnTheCompanyComputer(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, error) {
+func (service Service) answerOnTheCompanyComputer(ctx context.Context, request capabilities.ToolInvokeRequest, call browserstation.Request) (capabilities.ToolInvokeResponse, error) {
 	response, errorValue := service.runOnACompanyComputer(ctx, request, call)
 	if errorValue == nil {
-		service.browserLocations.record(call.station.Requester, theCompanyComputer)
+		service.browserLocations.record(call.Requester, theCompanyComputer)
 	}
 	return response, errorValue
 }
 
-func (service Service) runOnACompanyComputer(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, error) {
-	requester := call.station.Requester
+func (service Service) runOnACompanyComputer(ctx context.Context, request capabilities.ToolInvokeRequest, call browserstation.Request) (capabilities.ToolInvokeResponse, error) {
+	requester := call.Requester
 	if service.handedElsewhere.has(requester) {
 		if answer, isAnswered, errorValue := service.putInTheQueue(ctx, request, requester); isAnswered {
 			return answer, errorValue
 		}
 		service.handedElsewhere.forget(requester)
 	}
-	answer, errorValue := service.answerHere(ctx, request, call)
+	answer, errorValue := service.answerHere(ctx, request.ToolName, call)
 	if !errors.Is(errorValue, browserruntime.ErrDeviceBrowsersFull) {
 		return answer, errorValue
 	}
@@ -135,6 +114,10 @@ func (service Service) putInTheQueue(ctx context.Context, request capabilities.T
 	return response, true, nil
 }
 
+func requesterKeyOf(toolContext capabilities.ToolInvokeContext) string {
+	return strings.ToLower(strings.TrimSpace(toolContext.RequesterEmail))
+}
+
 func readTrimmedFile(path string) (string, error) {
 	document, errorValue := os.ReadFile(path)
 	return strings.TrimSpace(string(document)), errorValue
@@ -155,20 +138,19 @@ func (service Service) InvokeLocalDeviceBrowserTool(ctx context.Context, request
 }
 
 func (service Service) runBrowserToolHere(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	call, refusal := service.browserCallOf(request)
+	call, refusal := browserCallOf(request)
 	if refusal != "" {
 		return deviceBrowserFailedResponse(request.ToolName, refusal), nil
 	}
-	return service.answerHere(ctx, request, call)
+	return service.answerHere(ctx, request.ToolName, call)
 }
 
-func (service Service) answerHere(ctx context.Context, request capabilities.ToolInvokeRequest, call browserCall) (capabilities.ToolInvokeResponse, error) {
-	answer, errorValue := service.companyStations().Answer(ctx, call.station)
+func (service Service) answerHere(ctx context.Context, toolName string, call browserstation.Request) (capabilities.ToolInvokeResponse, error) {
+	answer, errorValue := service.companyStations().Answer(ctx, call)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
-	call.place = theCompanyComputer
-	return service.browserResponse(request, call, answer)
+	return browserResponse(toolName, answer)
 }
 
 func (configuration Configuration) newDeviceBrowsers() *browserruntime.DeviceBrowsers {
@@ -208,7 +190,7 @@ func (runner serviceBrowserCommandRunner) Run(ctx context.Context, commandPath s
 
 func NewBrowserWorker(ctx context.Context, configuration Configuration) Service {
 	configuration = configuration.WithDefaults()
-	service := Service{Configuration: configuration, DeviceBrowsers: configuration.newDeviceBrowsers(), browserRequestGuards: &browserstation.RequestGuards{}, keptRequestBodies: &keptRequestBodies{}, browserHandoffs: &browserHandoffs{}}
+	service := Service{Configuration: configuration, DeviceBrowsers: configuration.newDeviceBrowsers(), browserHandoffs: &browserHandoffs{}}
 	go service.DeviceBrowsers.KeepTidy(ctx)
 	return service
 }

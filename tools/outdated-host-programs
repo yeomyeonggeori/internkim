@@ -2,7 +2,7 @@
 """Say which pinned host programs have a newer upstream release.
 
 A pin that is never moved ages silently: Moli 1.1.12 hung on every named
-host under the request guard for weeks after 1.1.20 fixed it. This asks the
+host for weeks after 1.1.20 fixed it. This asks the
 package what it pins, exactly as tools/verify-vendored-downloads does, and
 compares each GitHub release download with that repository's latest release.
 The desktop programs the app runs are pinned in internal/commandline/
@@ -14,8 +14,7 @@ request:
 
   - Moli: the real-browser tests (INTERNKIM_TEST_MOLI,
     INTERNKIM_AGENT_BROWSER_PATH) over internal/browser and
-    internal/capabilityd, which cover approval across a restart, and an open
-    of a named internet host under the request guard.
+    internal/capabilityd, and an open of a named internet host.
   - agent-browser and agent-desktop: the new --help read against
     commands.json. Every new command is classified as a read or an act, and
     every option that writes a file, loads or saves state, or changes what

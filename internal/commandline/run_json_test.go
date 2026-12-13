@@ -18,7 +18,6 @@ func TestARunReadsBackAsTheRunThatWasWritten(t *testing.T) {
 		Planned:      3,
 		Failure:      "gone",
 		Interruption: errors.New("the page went away"),
-		IsHeld:       true,
 		Screen:       "the screen after the last act",
 	}
 

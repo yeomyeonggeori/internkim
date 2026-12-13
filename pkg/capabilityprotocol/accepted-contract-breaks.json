@@ -1618,5 +1618,15 @@
 		"path": "mail_message_send.input.body",
 		"reason": "One body field could not say whether it held plain text or HTML, so HTML went out as text/plain. Version 2 takes text and html, at least one, and sends both as multipart/alternative, deriving the plain text from html when only html is given; replyTo, fromName, headers and attachments (workspace paths) are new optional fields.",
 		"release": "the next host release carries the version 2 catalog with the composer that reads text and html; until a host takes it, a send from the web/API catalog to an older host has no body field and is refused there"
+	},
+	{
+		"path": "browser_read.input.withheldRequest",
+		"reason": "The browser asks by the one approval rule every writing tool follows, so no request a page sends is held and there is none for the runtime to name after an approval.",
+		"release": "the next host release carries browser tools version 2 with the capabilityd that reads it; the runtime alone ever set the field, and a host on an older release keeps the descriptors its own build embeds"
+	},
+	{
+		"path": "browser_act.input.withheldRequest",
+		"reason": "The browser asks by the one approval rule every writing tool follows, so no request a page sends is held and there is none for the runtime to name after an approval.",
+		"release": "the next host release carries browser tools version 2 with the capabilityd that reads it; the runtime alone ever set the field, and a host on an older release keeps the descriptors its own build embeds"
 	}
 ]

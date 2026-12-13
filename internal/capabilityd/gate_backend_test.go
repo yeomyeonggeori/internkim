@@ -13,9 +13,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
-	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 )
 
 // capabilityd reaches everything it does not do itself through one field of its
@@ -121,7 +121,7 @@ func serviceReaching(t *testing.T, reaches map[gateBackend]*standingIn) Service 
 		case browserAsACommand:
 			configuration.AgentBrowserPath = "/usr/local/bin/agent-browser"
 			runsACommand = standIn
-			deviceBrowsers = fakeDeviceBrowsersWithEmptyDevtools(t)
+			deviceBrowsers = fakeDeviceBrowsers(1, time.Now())
 		case converterAsACommand:
 			runsACommand = standIn
 		case relayOverHTTP:
@@ -132,7 +132,7 @@ func serviceReaching(t *testing.T, reaches map[gateBackend]*standingIn) Service 
 			t.Fatalf("no stand-in knows how to be %s", backend)
 		}
 	}
-	service := Service{Configuration: configuration, DeviceBrowsers: deviceBrowsers, browserRequestGuards: &browserstation.RequestGuards{}}
+	service := Service{Configuration: configuration, DeviceBrowsers: deviceBrowsers}
 	if runsACommand != nil {
 		service.RunCommand = func(_ context.Context, executablePath string, arguments []string, _ []byte) ([]byte, error) {
 			runsACommand.mutex.Lock()

@@ -21,7 +21,6 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
-	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 )
@@ -92,12 +91,10 @@ func evaluationBrowserService(t *testing.T, moliPath string, agentBrowserPath st
 	})
 	t.Cleanup(browsers.StopAll)
 	service := Service{
-		Configuration:        Configuration{AgentBrowserPath: agentBrowserPath},
-		DeviceBrowsers:       browsers,
-		handedElsewhere:      &handedElsewhere{},
-		browserRequestGuards: &browserstation.RequestGuards{},
-		keptRequestBodies:    &keptRequestBodies{},
-		browserHandoffs:      &browserHandoffs{},
+		Configuration:   Configuration{AgentBrowserPath: agentBrowserPath},
+		DeviceBrowsers:  browsers,
+		handedElsewhere: &handedElsewhere{},
+		browserHandoffs: &browserHandoffs{},
 	}
 	t.Cleanup(func() { forgetBrowserSessionOf(service, requester) })
 	return service

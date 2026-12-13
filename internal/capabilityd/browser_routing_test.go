@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -86,7 +85,6 @@ func serviceWithItsRelayAt(t *testing.T, recorder *commandLineRecorder, relayURL
 	service := browserServiceRecordedBy(recorder)
 	service.Configuration.RelayBaseURL = relayURL
 	service.Configuration.ServiceTokenPath = tokenPath
-	service.keptRequestBodies = &keptRequestBodies{}
 	service.browserHandoffs = &browserHandoffs{}
 	service.browserLocations = &browserLocations{}
 	service.requesterBrowserStations = relayedBrowserStations{service: service}
@@ -99,16 +97,11 @@ func noStationOfTheRequester(browserstation.Request) (int, browserstation.Answer
 
 func stationThatRan(request browserstation.Request) (int, browserstation.Answer) {
 	calls, _ := commandline.NewCalls(request.Kind, browserstation.Program, request.Commands)
-	calls = calls[min(request.ResumeAt, len(calls)):]
 	steps := []commandline.Step{}
 	for _, call := range calls {
 		steps = append(steps, commandline.Step{Call: call, Answer: commandline.Answer{Output: `{"success":true,"data":{"title":"run on the requester's computer"},"error":null}`}})
 	}
-	sent := []browserruntime.WithheldRequest{}
-	for _, held := range request.Resend {
-		sent = append(sent, held.Request)
-	}
-	return http.StatusOK, browserstation.Answer{Sent: sent, Run: commandline.Run{Steps: steps, Planned: len(calls)}}
+	return http.StatusOK, browserstation.Answer{Run: commandline.Run{Steps: steps, Planned: len(calls)}}
 }
 
 func TestABrowserCallRunsOnTheCompanyComputerWhenNoDesktopOfTheRequesterRunsAStation(t *testing.T) {
@@ -228,76 +221,6 @@ func TestTheBrowserMovesToTheCompanyComputerWhenTheRequestersStopsTakingBrowserW
 	}
 	if asked := relay.asked(); len(asked) != 2 || len(recorder.ran) != 2 {
 		t.Fatalf("the requester's station was asked %d times and the company browser ran %v", len(asked), recorder.commands())
-	}
-}
-
-type approvalOnTheRequestersComputer struct {
-	service       Service
-	relay         *stationRelay
-	recorder      *commandLineRecorder
-	approvedInput string
-	onHold        capabilities.ToolInvokeContext
-}
-
-var heldTransfer = browserruntime.HeldRequest{Request: browserruntime.WithheldRequest{Method: "POST", URL: "https://bank.example/transfer", ResourceType: "Document"}, Body: "to=box"}
-
-func heldOnTheRequestersComputer(t *testing.T, isTakingAfterTheHold *bool) approvalOnTheRequestersComputer {
-	t.Helper()
-	recorder := &commandLineRecorder{}
-	service, relay := routedBrowserService(t, recorder, func(request browserstation.Request) (int, browserstation.Answer) {
-		if len(request.Resend) > 0 && !*isTakingAfterTheHold {
-			return noStationOfTheRequester(request)
-		}
-		if len(request.Resend) > 0 {
-			return stationThatRan(request)
-		}
-		click, _ := commandline.NewCall(commandline.KindAct, browserstation.Program, []string{"click", "@e2"})
-		return http.StatusOK, browserstation.Answer{Withheld: []browserruntime.HeldRequest{heldTransfer}, Run: commandline.Run{Steps: []commandline.Step{{Call: click, Answer: commandline.Answer{Output: succeededEnvelope}}}, Planned: 2, IsHeld: true}}
-	})
-	ledger := &approvalLedger{approved: map[string]json.RawMessage{}, redeemed: map[string]bool{}}
-	ledgerServer := httptest.NewServer(ledger)
-	t.Cleanup(ledgerServer.Close)
-	service.Configuration.BlueclawBaseURL = ledgerServer.URL
-	requester := capabilities.ToolInvokeContext{RequesterEmail: "kim@example.test", RequesterPersonID: "person-1", TaskRunID: "run-1"}
-	commands := `{"commands":[["click","@e2"],["snapshot"]]}`
-
-	target := approvalTargetOfAnswer(t, invokeBrowserToolFor(t, service, browserActToolName, commands, requester))
-
-	var carried withheldCall
-	if errorValue := json.Unmarshal([]byte(target.ID), &carried); errorValue != nil || carried.Place != theRequestersComputer || carried.ResumeAt != 1 {
-		t.Fatalf("the approval does not say which computer holds the request: %s (%v)", target.ID, errorValue)
-	}
-	approvedInput := approvedInputOf(commands, target)
-	ledger.approve("hold-1", json.RawMessage(approvedInput))
-	onHold := requester
-	onHold.HoldID = "hold-1"
-	service.browserLocations.record("kim@example.test", theCompanyComputer)
-	return approvalOnTheRequestersComputer{service: service, relay: relay, recorder: recorder, approvedInput: approvedInput, onHold: onHold}
-}
-
-func TestAnApprovedRequestIsSentAgainByTheStationThatHeldIt(t *testing.T) {
-	isTaking := true
-	held := heldOnTheRequestersComputer(t, &isTaking)
-
-	sent := invokeBrowserToolFor(t, held.service, browserActToolName, held.approvedInput, held.onHold)
-
-	if sent.Outcome != capabilities.ToolOutcomeSucceeded || !strings.HasPrefix(sent.Content, onTheRequestersComputer+"The requester approved, and the browser sent: POST https://bank.example/transfer.") {
-		t.Fatalf("the approved call answered %+v", sent)
-	}
-	asked := held.relay.asked()
-	if len(asked) != 2 || !reflect.DeepEqual(asked[1].Work.Resend, []browserruntime.HeldRequest{heldTransfer}) || asked[1].Work.ResumeAt != 1 || len(held.recorder.ran) != 0 {
-		t.Fatalf("the requester's station was asked %+v and the company browser ran %v", asked, held.recorder.commands())
-	}
-}
-
-func TestAnApprovedRequestIsSentNowhereElseWhenItsStationIsGone(t *testing.T) {
-	isTaking := false
-	held := heldOnTheRequestersComputer(t, &isTaking)
-
-	refused := invokeBrowserToolFor(t, held.service, browserActToolName, held.approvedInput, held.onHold)
-
-	if refused.Outcome != capabilities.ToolOutcomeFailed || !strings.HasPrefix(refused.Content, onTheRequestersComputer+"the approved request was not sent") || len(held.recorder.ran) != 0 {
-		t.Fatalf("answered %+v after the company browser ran %v", refused, held.recorder.commands())
 	}
 }
 

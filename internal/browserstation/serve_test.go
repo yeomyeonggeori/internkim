@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
@@ -24,20 +23,18 @@ func (stations *answeringByTheBook) Answer(_ context.Context, request Request) (
 	if request.Requester == "nobody@example.com" {
 		return Answer{}, errors.New("every device browser is in use by someone else")
 	}
-	return heldAnswer(), nil
+	return ranAnswer(), nil
 }
 
-func heldAnswer() Answer {
+func ranAnswer() Answer {
 	click, _ := commandline.NewCall(commandline.KindAct, Program, []string{"click", "@e2"})
 	return Answer{
-		Sent:     []browser.WithheldRequest{{Method: "POST", URL: "https://bank.example/first", ResourceType: "Document"}},
-		Withheld: []browser.HeldRequest{{Request: browser.WithheldRequest{Method: "POST", URL: "https://bank.example/transfer", Headers: map[string]string{"content-type": "application/x-www-form-urlencoded"}, ResourceType: "Document"}, Body: "to=%EB%B0%95%EC%98%88%EC%8B%9C"}},
-		Run:      commandline.Run{Steps: []commandline.Step{{Call: click, Answer: commandline.Answer{Output: succeeded}}}, Planned: 2, IsHeld: true},
+		Run: commandline.Run{Steps: []commandline.Step{{Call: click, Answer: commandline.Answer{Output: succeeded}}}, Planned: 2, Failure: "gone"},
 	}
 }
 
 func TestEachRequestLineIsAnsweredByOneAnswerLineCarryingItsIdentifier(t *testing.T) {
-	request := Request{RequestID: "request-1", Requester: "sample@example.com", Kind: commandline.KindAct, Commands: [][]string{{"click", "@e2"}, {"snapshot"}}, ResumeAt: 1, Resend: []browser.HeldRequest{{Request: browser.WithheldRequest{Method: "POST", URL: "https://bank.example/first"}, Body: "a=1"}}}
+	request := Request{RequestID: "request-1", Requester: "sample@example.com", Kind: commandline.KindAct, Commands: [][]string{{"click", "@e2"}, {"snapshot"}}}
 	written, _ := json.Marshal(request)
 	lines := []string{string(written), "not json", `{"requestID":"request-3","requester":"nobody@example.com","kind":"read","commands":[["snapshot"]]}`}
 	stations := &answeringByTheBook{}
@@ -47,7 +44,7 @@ func TestEachRequestLineIsAnsweredByOneAnswerLineCarryingItsIdentifier(t *testin
 	if len(stations.asked) != 2 || !reflect.DeepEqual(stations.asked[0], request) {
 		t.Fatalf("the station was asked %+v", stations.asked)
 	}
-	expected := heldAnswer()
+	expected := ranAnswer()
 	expected.RequestID = "request-1"
 	if len(read) != 3 || !reflect.DeepEqual(read[0], expected) {
 		t.Fatalf("answered %+v", read)

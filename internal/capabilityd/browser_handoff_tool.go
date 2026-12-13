@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"strings"
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
-	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -64,22 +64,18 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
-	guard, errorValue := service.browserRequestGuards.GuardFor(ctx, browserRuntime.CDPURL)
-	if errorValue != nil {
-		return deviceBrowserFailedResponse(request.ToolName, "the device browser could not be prepared for the hand-over: "+errorValue.Error()), nil
-	}
-	handoff, refusal := service.handoffOfTheShownPage(ctx, browserRuntime, guard, requester)
+	handoff, refusal := service.handoffOfTheShownPage(ctx, browserRuntime, requester)
 	if refusal != "" {
 		return deviceBrowserFailedResponse(request.ToolName, refusal), nil
 	}
 	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff, browserRuntime.CDPURL); errorValue != nil {
 		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; nothing was handed over"), nil
 	}
-	service.beginHandoff(handoff, guard)
+	service.beginHandoff(handoff)
 	return handoffRequiredResponse(request.ToolName, handoff), nil
 }
 
-func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, guard browserstation.Guard, requester string) (openHandoff, string) {
+func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, requester string) (openHandoff, string) {
 	shownURL, errorValue := browserRuntime.CurrentURL(ctx)
 	if errorValue != nil {
 		return openHandoff{}, "the device browser could not say which page it shows: " + errorValue.Error()
@@ -87,7 +83,7 @@ func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime
 	if !isWebPageAddress(shownURL) {
 		return openHandoff{}, "the device browser shows no web page, so there is nothing to hand over; open the page that needs the requester first"
 	}
-	digest, digestError := guard.CookieJarDigest(ctx, shownURL)
+	digest, digestError := service.cookieJarDigest(ctx, browserRuntime.CDPURL, shownURL)
 	if digestError != nil {
 		log.Printf("tool.browser.handoff_cookies_unread: %v; whether the sign-in changed them will not be known", digestError)
 	}
@@ -97,15 +93,10 @@ func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime
 		signInOrigin: originOf(shownURL),
 		cookieDigest: digest,
 		expiresAt:    time.Now().Add(browserHandoffLifetime),
-		guard:        guard,
 	}, ""
 }
 
-func (service Service) beginHandoff(handoff openHandoff, guard browserstation.Guard) {
-	dropped := guard.TakeWithheld()
-	if len(dropped.Held) > 0 {
-		log.Printf("tool.browser.handoff_dropped_withheld: requests=%s; the requester drives the page now", withheldRequestTitles(dropped.Held))
-	}
+func (service Service) beginHandoff(handoff openHandoff) {
 	service.handedElsewhere.forget(handoff.requester)
 	service.browserHandoffs.open(handoff)
 	if service.DeviceBrowsers != nil {
@@ -200,11 +191,7 @@ func (service Service) handedBackResult(ctx context.Context, browserRuntime brow
 	if !isKnown || handoff.cookieDigest == "" {
 		return result, nil
 	}
-	guard, errorValue := service.browserRequestGuards.GuardFor(ctx, browserRuntime.CDPURL)
-	if errorValue != nil {
-		return result, nil
-	}
-	digest, errorValue := guard.CookieJarDigest(ctx, result.SignInOrigin)
+	digest, errorValue := service.cookieJarDigest(ctx, browserRuntime.CDPURL, result.SignInOrigin)
 	if errorValue != nil {
 		return result, nil
 	}
@@ -246,6 +233,21 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 		FailureStage:    "authorization",
 		Result:          result,
 	}
+}
+
+func (service Service) cookieJarDigest(ctx context.Context, devtoolsURL string, address string) (string, error) {
+	if service.readCookieJarDigest == nil {
+		return browserruntime.CookieJarDigest(ctx, devtoolsURL, address)
+	}
+	return service.readCookieJarDigest(ctx, devtoolsURL, address)
+}
+
+func originOf(address string) string {
+	parsed, errorValue := url.Parse(address)
+	if errorValue != nil || parsed.Host == "" {
+		return address
+	}
+	return parsed.Scheme + "://" + parsed.Host
 }
 
 func isWebPageAddress(address string) bool {

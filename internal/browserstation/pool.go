@@ -14,7 +14,6 @@ const longestSessionClose = 5 * time.Second
 
 type Pool struct {
 	Browsers         *browser.DeviceBrowsers
-	Guards           *RequestGuards
 	AgentBrowserPath string
 	Runner           browser.CommandRunner
 }
@@ -44,12 +43,7 @@ func (pool Pool) Answer(ctx context.Context, request Request) (Answer, error) {
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
-	guard, errorValue := pool.Guards.GuardFor(ctx, runtime.CDPURL)
-	if errorValue != nil {
-		log.Printf("tool.browser.request_guard_unavailable: %v", errorValue)
-		return Answer{Refusal: "the device browser could not hold its pages' requests for the requester's approval, so this call was not done: " + errorValue.Error()}, nil
-	}
-	return Station{Runtime: runtime, Guard: guard}.Answer(ctx, request), nil
+	return Station{Runtime: runtime}.Answer(ctx, request), nil
 }
 
 func (pool Pool) Stop() {

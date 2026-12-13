@@ -436,9 +436,9 @@ func TestBrowserToolsTakeCommandLinesAndAnswerWhatTheyPrinted(t *testing.T) {
 			t.Fatalf("%s result contract = %+v", toolName, descriptor.ResultContract)
 		}
 		schema := descriptorSchema(t, BrowserToolDescriptors(), toolName)
-		assertSchemaHasProperties(t, schema, "commands", "withheldRequest")
+		assertSchemaHasProperties(t, schema, "commands")
 		assertSchemaRequires(t, schema, "commands")
-		assertSchemaOmitsProperties(t, schema, "url", "ref", "selector", "text")
+		assertSchemaOmitsProperties(t, schema, "url", "ref", "selector", "text", "withheldRequest")
 	}
 }
 

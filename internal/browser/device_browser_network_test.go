@@ -81,16 +81,15 @@ func evaluateInDeviceBrowserPage(t *testing.T, port int, script string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	socketURL, errorValue := devtoolsBrowserSocketURL(ctx, fmt.Sprintf("http://127.0.0.1:%d", port))
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	connection, errorValue := dialDevtoolsSocket(ctx, socketURL)
+	connection, errorValue := dialDevtools(ctx, fmt.Sprintf("http://127.0.0.1:%d", port))
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	defer connection.close()
-	sessionID := attachToFirstPage(t, ctx, connection)
+	sessionID, errorValue := connection.attachToAPage(ctx)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
 	evaluated, errorValue := connection.call(ctx, sessionID, "Runtime.evaluate", map[string]any{"expression": script, "awaitPromise": true, "returnByValue": true})
 	if errorValue != nil {
 		t.Fatal(errorValue)
@@ -104,39 +103,4 @@ func evaluateInDeviceBrowserPage(t *testing.T, port int, script string) string {
 		t.Fatal(errorValue)
 	}
 	return outcome.Result.Value
-}
-
-func attachToFirstPage(t *testing.T, ctx context.Context, connection *devtoolsConnection) string {
-	t.Helper()
-	targets, errorValue := connection.call(ctx, "", "Target.getTargets", map[string]any{})
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	var targetList struct {
-		TargetInfos []struct {
-			TargetID string `json:"targetId"`
-			Type     string `json:"type"`
-		} `json:"targetInfos"`
-	}
-	if errorValue := json.Unmarshal(targets, &targetList); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	for _, target := range targetList.TargetInfos {
-		if target.Type != "page" {
-			continue
-		}
-		attached, errorValue := connection.call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true})
-		if errorValue != nil {
-			t.Fatal(errorValue)
-		}
-		var session struct {
-			SessionID string `json:"sessionId"`
-		}
-		if errorValue := json.Unmarshal(attached, &session); errorValue != nil {
-			t.Fatal(errorValue)
-		}
-		return session.SessionID
-	}
-	t.Fatal("the device browser has no page")
-	return ""
 }
