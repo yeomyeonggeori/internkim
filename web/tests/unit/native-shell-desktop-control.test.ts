@@ -296,11 +296,12 @@ describe('holding the desktop socket', () => {
 describe('asking once whether internkim may use this computer', () => {
 	type Asked = { languages: string[]; guides: number };
 
-	function plugin(isAllowed: boolean, accessibility: string | null) {
+	function plugin(isAllowed: boolean, accessibility: string | null, wasAllowed = false) {
 		const asked: Asked = { languages: [], guides: 0 };
 		return {
 			asked,
 			plugin: {
+				state: async () => ({ isAllowed: wasAllowed, accessibility: wasAllowed ? accessibility : null, runs: [] }),
 				askOnce: async (language: 'ko' | 'en') => {
 					asked.languages.push(language);
 					return { isAllowed, accessibility, runs: [] };
@@ -318,6 +319,13 @@ describe('asking once whether internkim may use this computer', () => {
 		const state = await askOnceAndGuide(stand, 'ko', 'macos');
 		expect(state.isAllowed).toBe(true);
 		expect(asked).toEqual({ languages: ['ko'], guides: 1 });
+	});
+
+	test('opens nothing on a computer already allowed, though the Mac still lacks Accessibility', async () => {
+		const { asked, plugin: stand } = plugin(true, 'denied', true);
+		const state = await askOnceAndGuide(stand, 'ko', 'macos');
+		expect(state).toEqual({ isAllowed: true, accessibility: 'denied', runs: [] });
+		expect(asked.guides).toBe(0);
 	});
 
 	test('opens nothing when the person declines', async () => {

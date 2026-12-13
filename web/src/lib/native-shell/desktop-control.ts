@@ -71,10 +71,12 @@ async function askThisComputer(language: Locale): Promise<DesktopControlState | 
 }
 
 export async function askOnceAndGuide(
-	plugin: Pick<DesktopControlPlugin, 'askOnce' | 'openPermissionGuide'>,
+	plugin: Pick<DesktopControlPlugin, 'state' | 'askOnce' | 'openPermissionGuide'>,
 	language: Locale,
 	platform: string
 ): Promise<DesktopControlState> {
+	const known = await plugin.state();
+	if (known.isAllowed) return known;
 	const state = await plugin.askOnce(language);
 	await guideToAccessibilityWhenNeeded(plugin, state, platform);
 	return state;
