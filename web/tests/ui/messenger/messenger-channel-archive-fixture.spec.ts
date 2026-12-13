@@ -16,7 +16,7 @@ type MessagesAnswer = (body: Record<string, unknown>) => object;
 
 const noMessages: MessagesAnswer = () => ({ messages: [], hasMoreBefore: false });
 
-async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], listsAsked: unknown[] = [], answerMessages = noMessages): Promise<void> {
+async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], listsAsked: unknown[] = [], answerMessages = noMessages, agentExternalID = ''): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
 		const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -53,7 +53,7 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 				return answer({ conversations });
 			}
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
-			if (message.capability === 'person.people.list') return answer({ people: [], agentExternalID: '' });
+			if (message.capability === 'person.people.list') return answer({ people: [], agentExternalID });
 			if (message.capability === 'person.messages.list') return answer(answerMessages(message.body ?? {}));
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
 			answer({});
@@ -130,4 +130,35 @@ test('a reaction someone adds is read as a change since the conversation was rea
 
 	await expect.poll(() => messagesAsked.slice(pagesRead)).toEqual([{ conversationID: notice.id, since: '2026-10-06T02:01:00.000Z' }]);
 	await expect(page.getByRole('button', { name: /👍/ })).toBeVisible();
+});
+
+test('a conversation reopened from this device shows the agent at work once, though the agent is also typing', async ({ page }) => {
+	const sockets: WebSocketRoute[] = [];
+	const messagesAsked: Record<string, unknown>[] = [];
+	const agentExternalID = 'b'.repeat(64);
+	const greeting = { id: 'message-1', conversationID: notice.id, authorExternalID: agentExternalID, body: '무엇을 도와드릴까요?', postedAt: '2026-10-06T02:00:00.000Z', reactions: [], attachments: [] };
+	const answerMessages: MessagesAnswer = (body) => {
+		messagesAsked.push(body);
+		if (!body.since) return { messages: [greeting], hasMoreBefore: false, readAt: '2026-10-06T02:01:00.000Z' };
+		return { messages: [], withdrawnIDs: [], hasMoreSince: false, readAt: '2026-10-06T02:02:00.000Z' };
+	};
+	await signInToTheCompanyApp(page, [notice], sockets, [], answerMessages, agentExternalID);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/messenger?channel=channel-notice');
+	await expect(page.getByText('무엇을 도와드릴까요?')).toBeVisible();
+	await expect.poll(() => messagesAsked.length).toBeGreaterThan(0);
+
+	messagesAsked.length = 0;
+	sockets.length = 0;
+	await page.reload();
+	await waitForHydration(page);
+	await expect.poll(() => messagesAsked).toEqual([{ conversationID: notice.id, since: '2026-10-06T02:01:00.000Z' }]);
+	const tellEveryone = (event: object) => {
+		for (const socket of sockets) socket.send(JSON.stringify({ kind: 'deliver', event: { conversationID: notice.id, ...event } }));
+	};
+	tellEveryone({ kind: 'typing.started', authorExternalID: agentExternalID });
+	tellEveryone({ kind: 'agent.working', work: { threadID: 'message-2', deliveryID: 'turn-1', steps: [{ title: 'web_search', status: 'in_progress' }] } });
+
+	await expect(page.getByText('web_search')).toBeVisible();
+	expect(await page.getByRole('status', { name: /김인턴/ }).count()).toBe(1);
 });
