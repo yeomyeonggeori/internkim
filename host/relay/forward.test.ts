@@ -30,9 +30,8 @@ import {
 } from './forward';
 import { CredentialCache, type HeldCredential } from './credential-cache';
 import type { SeatedOwner } from './seated-owner';
-import { leafNameOf, type KeptFileReference } from './file-transfer';
-import { TransferFailed } from './transfer-store';
-import { MessengerAnswered } from './person-picture';
+import { TransferFailed } from '../../web/src/lib/file-store/store';
+import { leafNameOf, type UploadedFile } from './file-transfer';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -125,14 +124,10 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 					transfers.push({ operation: 'takeUploadIntoWorkspace', memberID, requester, body });
 					return { status: 200, body: { transfer: { state: 'pending' } } };
 				},
-				writeKeptFileIntoWorkspace: async (kept: KeptFileReference, path: string) => {
-					transfers.push({ operation: 'writeKeptFileIntoWorkspace', memberID: '', requester: kept.requester, body: { kept, path } });
+				writeUploadIntoWorkspace: async (uploaded: UploadedFile, path: string) => {
+					transfers.push({ operation: 'writeUploadIntoWorkspace', memberID: '', requester: uploaded.requester, body: { uploaded, path } });
 					return { path, sizeBytes: 'kept bytes'.length };
 				}
-			},
-			keptPersonPicture: async ({ externalID, avatarURL }: { externalID: string; avatarURL: string }) => {
-				asked.push({ capability: 'person.picture', body: { externalID, avatarURL } });
-				return externalID === 'npub-bare' ? '' : keptAddress(`person-picture/${externalID}`);
 			},
 			askAdmindAsRequester: async (call: AdmindCall) => {
 				admindCalls.push(call);
@@ -144,10 +139,6 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 			}
 		}
 	};
-}
-
-function keptAddress(digest: string): string {
-	return `https://company.supabase.co/storage/v1/object/asset/company-1/shared/attachment/${digest}`;
 }
 
 describe('persona identity forwarding', () => {
@@ -173,7 +164,6 @@ describe('isPersonCapability', () => {
 		expect(isPersonCapability('person.conversations.list')).toBe(true);
 		expect(isPersonCapability('person.message.send')).toBe(true);
 		expect(isPersonCapability('person.emoji.list')).toBe(true);
-		expect(isPersonCapability('person.picture')).toBe(true);
 		expect(isPersonCapability('asset.link')).toBe(false);
 	});
 });
@@ -647,56 +637,6 @@ describe('a file moving between a browser and this machine', () => {
 
 		expect(served.status).toBe(409);
 		expect(transfers).toEqual([]);
-	});
-});
-
-describe('the picture of a person', () => {
-	const read = (body: Record<string, unknown>) => ({ callID: 'c1', capability: 'person.picture', body });
-
-	test('is answered with an address in the company bucket the reader signs for, never with bytes', async () => {
-		const { asked, dispatch } = dispatchThatKnows({});
-
-		const served = await serveCallForMember(
-			dispatch,
-			read({ externalID: 'npub-drawn', avatarURL: 'https://relay.example.com/media/abc.png' }),
-			'member-1'
-		);
-
-		expect(served).toEqual({
-			status: 200,
-			body: { picture: { address: keptAddress('person-picture/npub-drawn') } },
-			replyTo: 'member-1'
-		});
-		expect(asked).toEqual([
-			{ capability: 'person.picture', body: { externalID: 'npub-drawn', avatarURL: 'https://relay.example.com/media/abc.png' } }
-		]);
-	});
-
-	test('someone who set none has none', async () => {
-		const { dispatch } = dispatchThatKnows({});
-		const served = await serveCallForMember(dispatch, read({ externalID: 'npub-bare' }), 'member-1');
-		expect(served.body).toEqual({ picture: null });
-	});
-
-	test('a messenger that could not hand it over is answered as the failure it is', async () => {
-		const { dispatch } = dispatchThatKnows({});
-		const served = await serveCallForMember(
-			{
-				...dispatch,
-				keptPersonPicture: async () => {
-					throw new MessengerAnswered(502, 'person.picture answered 502');
-				}
-			},
-			read({ externalID: 'npub-drawn' }),
-			'member-1'
-		);
-		expect(served.status).toBe(502);
-		expect(served.body).toEqual({ picture: null, error: 'person.picture answered 502' });
-	});
-
-	test('is asked after by account, or not at all', async () => {
-		const { dispatch } = dispatchThatKnows({});
-		expect((await serveCallForMember(dispatch, read({}), 'member-1')).status).toBe(400);
 	});
 });
 
@@ -1255,13 +1195,11 @@ describe('admindAPIURL', () => {
 	});
 });
 
-describe('a file the plane already kept in the company bucket', () => {
-	const digest = 'a'.repeat(64);
-	const kept = {
+describe('a file the plane uploaded for whoever sent it', () => {
+	const uploaded = {
 		requester: 'sample@example.test',
 		permission: 'write',
-		digest,
-		contentType: 'image/png',
+		object: 'company-1/person/member-1/upload/1f0e',
 		filename: 'mascot.png'
 	};
 
@@ -1294,44 +1232,32 @@ describe('a file the plane already kept in the company bucket', () => {
 		return transfers.map((one) => (one.body as { path: string }).path);
 	}
 
-	test('is read as a digest, a content type and who asked, and never as a destination', () => {
-		expect(publicAPIFileOf({ ...kept, path: '/workspace/etc' })).toEqual(kept);
-		expect(publicAPIFileOf({ requester: 'sample@example.test', permission: 'write', digest })).toEqual({
-			requester: 'sample@example.test',
-			permission: 'write',
-			digest,
-			contentType: 'application/octet-stream',
-			filename: ''
-		});
+	test('is read as the upload, its name and who asked, and never as a destination', () => {
+		expect(publicAPIFileOf({ ...uploaded, path: '/workspace/etc' })).toEqual(uploaded);
 	});
 
-	test('is nothing to write when nobody, no permission, or no digest is named', () => {
-		expect(publicAPIFileOf({ ...kept, digest: 'nope' })).toBeNull();
-		expect(publicAPIFileOf({ ...kept, digest: `${digest}/../x` })).toBeNull();
-		expect(publicAPIFileOf({ ...kept, requester: '' })).toBeNull();
-		expect(publicAPIFileOf({ ...kept, permission: '' })).toBeNull();
+	test.each(['object', 'requester', 'permission', 'filename'])('is nothing to write when it names no %s', (field) => {
+		expect(publicAPIFileOf({ ...uploaded, [field]: ' ' })).toBeNull();
 	});
 
 	test('is written into the requester own home, under the inbox a file arrives in', async () => {
 		const { dispatch, transfers } = dispatchWithHome('/workspace/private/people/person-1');
 
-		const served = await servePublicAPIFile(dispatch, kept);
+		const served = await servePublicAPIFile(dispatch, uploaded);
 
 		expect(served.status).toBe(200);
 		expect(served.body).toEqual({
 			file: {
 				path: '/workspace/private/people/person-1/inbox/api/mascot.png',
-				sizeBytes: 'kept bytes'.length,
-				digest,
-				contentType: 'image/png'
+				sizeBytes: 'kept bytes'.length
 			}
 		});
 		expect(transfers).toEqual([
 			{
-				operation: 'writeKeptFileIntoWorkspace',
+				operation: 'writeUploadIntoWorkspace',
 				memberID: '',
 				requester: 'sample@example.test',
-				body: { kept, path: '/workspace/private/people/person-1/inbox/api/mascot.png' }
+				body: { uploaded, path: '/workspace/private/people/person-1/inbox/api/mascot.png' }
 			}
 		]);
 	});
@@ -1339,23 +1265,15 @@ describe('a file the plane already kept in the company bucket', () => {
 	test('carries the leaf of the name offered, so a caller cannot climb out of the directory', async () => {
 		const { dispatch, transfers } = dispatchWithHome('/workspace/private/people/person-1');
 
-		await servePublicAPIFile(dispatch, { ...kept, filename: '../../../etc/passwd' });
+		await servePublicAPIFile(dispatch, { ...uploaded, filename: '../../../etc/passwd' });
 
 		expect(writtenPathsOf(transfers)).toEqual(['/workspace/private/people/person-1/inbox/api/passwd']);
-	});
-
-	test('takes the digest and its extension when the caller offered no name', async () => {
-		const { dispatch, transfers } = dispatchWithHome('/workspace/private/people/person-1');
-
-		await servePublicAPIFile(dispatch, { ...kept, filename: '   ' });
-
-		expect(writtenPathsOf(transfers)).toEqual([`/workspace/private/people/person-1/inbox/api/${digest}.png`]);
 	});
 
 	test('is refused when the address the key resolved to has no home, before anything is uploaded', async () => {
 		const { dispatch, admindCalls } = dispatchWithHome(null);
 
-		const served = await servePublicAPIFile(dispatch, { ...kept, requester: 'stranger@example.test' });
+		const served = await servePublicAPIFile(dispatch, { ...uploaded, requester: 'stranger@example.test' });
 
 		expect(served.status).toBe(409);
 		expect(admindCalls).toHaveLength(1);
@@ -1376,13 +1294,13 @@ describe('a file the plane already kept in the company bucket', () => {
 			...dispatch,
 			transfer: {
 				...dispatch.transfer,
-				writeKeptFileIntoWorkspace: async () => {
+				writeUploadIntoWorkspace: async () => {
 					throw new TransferFailed(403, 'workspace path is not accessible');
 				}
 			}
 		};
 
-		const served = await servePublicAPIFile(refusing, kept);
+		const served = await servePublicAPIFile(refusing, uploaded);
 
 		expect(served).toEqual({ status: 403, body: { error: 'workspace path is not accessible' } });
 	});

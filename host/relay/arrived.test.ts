@@ -163,7 +163,7 @@ describe('notifyRequestOf', () => {
 	});
 
 	test('the project is told who wrote the message, so it can show their picture', () => {
-		const messagePicturePath = `43000000-0000-0000-0000-0000000000a0/shared/transfer/${'a'.repeat(64)}`;
+		const messagePicturePath = `43000000-0000-0000-0000-0000000000a0/file/43000000-0000-4000-8000-000000000001`;
 		expect(
 			notifyRequestOf(readArrivedMessage(posted)!, '이샘플', 'buzz', ['post-3'], messagePicturePath)
 		).toEqual({

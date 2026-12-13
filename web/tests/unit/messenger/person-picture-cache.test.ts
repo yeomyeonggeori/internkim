@@ -28,10 +28,9 @@ function createMemoryStorage(): Storage {
 	};
 }
 
-const hour = 60 * 60 * 1000;
+const minute = 60 * 1000;
 const keptAt = Date.parse('2026-07-01T00:00:00Z');
-const address = 'https://company.supabase.co/storage/v1/object/asset/company-1/shared/person-picture/a.png';
-const signedURL = 'https://company.supabase.co/storage/v1/object/sign/asset/company-1/shared/person-picture/a.png?token=t';
+const signedURL = 'https://company.supabase.co/storage/v1/object/sign/asset/company-1/file/a?token=t';
 const avatarURL = 'https://relay.example.com/media/aaa.png';
 
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -55,20 +54,20 @@ afterAll(() => {
 describe('kept picture signatures', () => {
 	beforeEach(() => {
 		window.localStorage.clear();
-		writeKeptPictures(new Map([['account-1', keptPictureOf(address, signedURL, avatarURL, keptAt)]]));
+		writeKeptPictures(new Map([['account-1', keptPictureOf(avatarURL, signedURL, keptAt)]]));
 	});
 
 	test('are read back on a later visit while the signature has time left', () => {
 		const kept = readKeptPictures().get('account-1');
 
-		expect(kept && freshSignedURLOf(kept, keptAt + hour)).toBe(signedURL);
+		expect(kept && freshSignedURLOf(kept, keptAt + 54 * minute)).toBe(signedURL);
 	});
 
-	test('keep the picture address once the signature is within an hour of expiring', () => {
+	test('keep which avatar they are of once the signature is within five minutes of expiring', () => {
 		const kept = readKeptPictures().get('account-1');
 
-		expect(kept?.address).toBe(address);
-		expect(kept && freshSignedURLOf(kept, keptAt + 23 * hour + 1)).toBe('');
+		expect(kept?.avatarURL).toBe(avatarURL);
+		expect(kept && freshSignedURLOf(kept, keptAt + 56 * minute)).toBe('');
 	});
 
 	test('are gone after being forgotten', () => {

@@ -20,7 +20,7 @@ select throws_ok(
   'a follower keeps no contact for the company'
 );
 select throws_ok(
-  $$insert into storage.objects (bucket_id, name) values ('asset', '7e000000-0000-0000-0000-0000000000c1/shared/kept-by-a-follower')$$,
+  $$insert into storage.objects (bucket_id, name) values ('asset', '7e000000-0000-0000-0000-0000000000c1/file/kept-by-a-follower')$$,
   '42501', null,
   'nor any of its files'
 );
@@ -50,7 +50,7 @@ select lives_ok(
   'the holder keeps a contact for the company'
 );
 select lives_ok(
-  $$insert into storage.objects (bucket_id, name) values ('asset', '7e000000-0000-0000-0000-0000000000c1/shared/kept-by-the-holder')$$,
+  $$insert into storage.objects (bucket_id, name) values ('asset', '7e000000-0000-0000-0000-0000000000c1/file/kept-by-the-holder')$$,
   'and its files'
 );
 select set_config('realtime.topic', 'member:7e000000-0000-0000-0000-0000000000a1', true);

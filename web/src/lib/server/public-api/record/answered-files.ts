@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assetBucket } from '../asset-address';
+import { assetBucket } from '$lib/file-store/address';
 import { serviceFileNames } from '$lib/data-room/service-files';
 import { newestServiceFile, type KeptServiceFile } from './service-files';
 import { refusalOfServiceError } from '../refusal';

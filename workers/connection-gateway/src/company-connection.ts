@@ -1,6 +1,5 @@
 import { AskedCalls } from './asked-calls';
 import { WorkQueue } from './work-queue';
-import { MediaReads, type MediaRequest } from './media-reads';
 import { hasHostGoneSilent } from './host-liveness';
 import { HostArrivals, hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
 import {
@@ -39,12 +38,6 @@ import {
 import {
 	binaryStreamFrame,
 	bytesOfBinaryFrame,
-	hostSupportsHeader,
-	isMediaKind,
-	messengerMediaHeadCapability,
-	messengerMediaStreamCapability,
-	parseBinaryMediaBody,
-	parseHostMediaMessage,
 	isBinaryFrameTooBig,
 	isFrameTooBig,
 	isStreamKind,
@@ -67,7 +60,6 @@ export const workerBoxHeader = 'x-internkim-worker-box';
 export const desktopOwnerHeader = 'x-internkim-desktop-owner';
 export const desktopRunsParameter = 'runs';
 export const desktopProgramCapability = 'agent-desktop';
-export const hostLacksHeader = 'x-internkim-host-lacks';
 export const workerCallsPerCompany = 64;
 export const workerCallBoundMilliseconds = 120_000;
 export const workHoldMilliseconds = 3_000;
@@ -118,7 +110,6 @@ export class CompanyConnectionObject {
 	private readonly workerCalls = new WaitingCalls(workerCallsPerCompany, workerCallBoundMilliseconds);
 	private readonly boxes: WorkerPool = { queue: new WorkQueue(), role: 'worker', poolTag: workerTag, tagOf: workerTagOf };
 	private readonly desktops: WorkerPool = { queue: new WorkQueue(), role: 'desktop', poolTag: desktopTag, tagOf: desktopTagOf };
-	private readonly mediaReads = new MediaReads((document) => this.isSentToHost(document));
 	private readonly hostArrivals = new HostArrivals(messengerCallsPerCompany);
 
 	constructor(private readonly state: DurableObjectState) {
@@ -133,8 +124,6 @@ export class CompanyConnectionObject {
 		if (url.pathname.endsWith('/server-key')) return this.keepServerKey(request);
 		if (url.pathname.endsWith('/call')) return this.takeOneShotCall(request, this.waitingCalls);
 		if (url.pathname.endsWith('/messenger-call')) return this.takeOneShotCall(request, this.messengerCalls);
-		if (url.pathname.endsWith('/messenger-media')) return this.takeMediaRead(request);
-		if (url.pathname.endsWith('/messenger-media-head')) return this.takeMediaHead(request);
 		if (url.pathname.endsWith('/desktop-work')) return this.takeDesktopWork(request);
 		if (url.pathname.endsWith('/work')) return this.takeWork(request);
 		if (request.headers.get('Upgrade') !== 'websocket') {
@@ -229,45 +218,10 @@ export class CompanyConnectionObject {
 		this.retireCurrentHost('another server connected');
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [hostTag]);
-		const supports = capabilitiesListedIn(request.headers.get(hostSupportsHeader));
-		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false, supports } satisfies HostAttachment);
+		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false } satisfies HostAttachment);
 		this.deliver(JSON.stringify(await this.presence()));
 		this.hostArrivals.announce();
 		return new Response(null, { status: 101, webSocket: client });
-	}
-
-	private async takeMediaHead(request: Request): Promise<Response> {
-		const call = parseOneShotCall(await readJSONBody(request));
-		if (!call) return jsonResponse({ error: 'a request identifier and a capability are required' }, 400);
-		if (!(await this.hostWithinTheHold())) return answerResponse(serverOfflineAnswer(call.requestID));
-		if (!this.currentHostSupports(messengerMediaHeadCapability)) return hostLacks(messengerMediaHeadCapability);
-		return this.carryOneShotCall(call, this.messengerCalls);
-	}
-
-	private async takeMediaRead(request: Request): Promise<Response> {
-		await this.hostWithinTheHold();
-		if (!this.currentHostSupports(messengerMediaStreamCapability)) return hostLacks(messengerMediaStreamCapability);
-		const mediaRequest = parseMediaRequest(await readJSONBody(request));
-		if (!mediaRequest) return jsonResponse({ error: 'a media read names a method, a path, a host and headers' }, 400);
-		if (this.mediaReads.isFull) return jsonResponse({ error: 'too many media reads are open for this company at once' }, 503);
-		return this.mediaReads.open(mediaRequest);
-	}
-
-	private currentHostSupports(capability: string): boolean {
-		const host = this.currentHost();
-		const attachment = host ? socketAttachmentOf(host) : null;
-		return attachment?.role === 'host' && attachment.supports.includes(capability);
-	}
-
-	private isSentToHost(document: string): boolean {
-		const host = this.currentHost();
-		if (!host) return false;
-		try {
-			host.send(document);
-			return true;
-		} catch {
-			return false;
-		}
 	}
 
 	private acceptWorker(request: Request): Response {
@@ -490,9 +444,8 @@ export class CompanyConnectionObject {
 	private onServerMessage(socket: WebSocket, attachment: HostAttachment, message: string | ArrayBuffer): void {
 		if (attachment.isRetired) return;
 		this.noteServerSeen(socket, attachment);
-		if (message instanceof ArrayBuffer) return this.onHostBinaryMessage(message);
+		if (message instanceof ArrayBuffer) return;
 		const payload = readJSON(message);
-		if (isMediaKind(recordKindOf(payload))) return this.onHostMediaMessage(payload);
 		if (isStreamKind(recordKindOf(payload))) {
 			const streamMessage = parseStreamMessage(payload);
 			if (streamMessage) this.onHostStreamMessage(socket, streamMessage);
@@ -505,16 +458,6 @@ export class CompanyConnectionObject {
 			return;
 		}
 		this.deliver(JSON.stringify({ kind: 'deliver', event: parsed.event }), parsed.audienceMemberIDs);
-	}
-
-	private onHostBinaryMessage(message: ArrayBuffer): void {
-		const body = parseBinaryMediaBody(message);
-		if (body) this.mediaReads.take(body);
-	}
-
-	private onHostMediaMessage(payload: unknown): void {
-		const message = parseHostMediaMessage(payload);
-		if (message) this.mediaReads.take(message);
 	}
 
 	private onHostStreamMessage(host: WebSocket, message: StreamMessage): void {
@@ -618,7 +561,6 @@ export class CompanyConnectionObject {
 	private retireHost(socket: WebSocket, attachment: HostAttachment, reason: string): void {
 		socket.serializeAttachment({ ...attachment, isRetired: true });
 		this.closeEveryStream(streamCloseCode.hostGone, reason);
-		this.mediaReads.failEverything(reason);
 	}
 
 	private async announceHostGone(seenAt: number): Promise<void> {
@@ -632,7 +574,6 @@ export class CompanyConnectionObject {
 		const attachment = socketAttachmentOf(current);
 		if (attachment?.role === 'host') current.serializeAttachment({ ...attachment, isRetired: true });
 		this.closeEveryStream(streamCloseCode.hostGone, reason);
-		this.mediaReads.failEverything(reason);
 		this.closeQuietly(current, streamCloseCode.hostGone, reason);
 	}
 
@@ -740,28 +681,12 @@ function capabilitiesListedIn(announced: string | null): string[] {
 	return (announced ?? '').split(',').map((capability) => capability.trim()).filter((capability) => capability !== '');
 }
 
-function parseMediaRequest(payload: unknown): MediaRequest | null {
-	if (typeof payload !== 'object' || payload === null) return null;
-	const record: Record<string, unknown> = { ...payload };
-	const { method, path, host, headers } = record;
-	if (typeof method !== 'string' || method === '') return null;
-	if (typeof path !== 'string' || !path.startsWith('/')) return null;
-	if (typeof host !== 'string' || host === '') return null;
-	if (typeof headers !== 'object' || headers === null) return null;
-	const strings = Object.entries(headers).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
-	return { method, path, host, headers: Object.fromEntries(strings) };
-}
-
 function freeSlotsOf(payload: unknown): number | null {
 	if (typeof payload !== 'object' || payload === null) return null;
 	const record: Record<string, unknown> = { ...payload };
 	const { kind, free } = record;
 	if (kind !== 'ready' || typeof free !== 'number' || !Number.isFinite(free)) return null;
 	return free;
-}
-
-function hostLacks(capability: string): Response {
-	return new Response(null, { status: 204, headers: { [hostLacksHeader]: capability } });
 }
 
 function answerResponse(answer: ServerAnswer): Response {

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { Environment } from '$lib/server/agent-request';
 import type { CallingMember } from '$lib/server/member-request';
 import { largestMailAttachmentsBytes } from '$lib/mail/mail-size-limit';
-import { AssetStoreRefused, materialisedInTheWorkspace, type FileToMaterialise } from '$lib/server/public-api/files';
+import { TransferFailed } from '$lib/file-store/store';
+import { materialisedInTheWorkspace, type FileToMaterialise } from '$lib/server/public-api/files';
 import { isPrivateHost } from './public-address';
 import type { ResendAttachment } from './resend-email';
 import { ResendRefusal, refusalWithStatus } from './resend-refusal';
@@ -41,7 +42,7 @@ export async function workspacePathsOf(
 
 async function workspacePathOf(environment: Environment, member: CallingMember, file: FileToMaterialise): Promise<string> {
 	const answer = await materialisedInTheWorkspace(environment, member, file).catch((refusal: unknown) => {
-		if (refusal instanceof AssetStoreRefused) throw refusalWithStatus(502, refusal.message);
+		if (refusal instanceof TransferFailed) throw refusalWithStatus(502, refusal.message);
 		throw refusal;
 	});
 	if (answer.status >= 300) throw refusalWithStatus(answer.status, `The company computer could not keep ${file.filename}: ${JSON.stringify(answer.body)}`);

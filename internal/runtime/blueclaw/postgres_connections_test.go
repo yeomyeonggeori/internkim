@@ -33,6 +33,13 @@ func TestTheMessengerIsToldTheShareTheBudgetGivesIt(t *testing.T) {
 	}
 }
 
+func TestTheMessengerOpensAFileOnlyForSomebodyWhoReadsAMessageNamingIt(t *testing.T) {
+	messenger, _ := CompanyHostServiceNamed(LinuxCompanyHostLayout(), BuzzRelayServiceName)
+	if mode, _ := environmentSettingOf(messenger, "BUZZ_MEDIA_READ_MODE"); mode != "enforce" {
+		t.Fatalf("the messenger reads media in mode %q, so any member opens any file they can name", mode)
+	}
+}
+
 func environmentSettingOf(service CompanyHostService, name string) (string, bool) {
 	for _, source := range service.Environment {
 		for _, setting := range source.Settings {

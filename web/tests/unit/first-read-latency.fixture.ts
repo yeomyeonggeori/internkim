@@ -104,11 +104,11 @@ if (scenario === 'mail') {
 	Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
 	let requests = 0;
 	let release = () => {};
-	const names = new Promise<string[]>((resolve) => { release = () => resolve(['sample']); });
+	const listed = new Promise<{ name: string; url: string }[]>((resolve) => { release = () => resolve([{ name: 'sample', url: 'sample' }]); });
 	mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true }));
 	mock.module('$lib/messenger/messenger-api', () => ({
-		fetchCustomEmojiNames: () => { requests += 1; return names; },
-		fetchCustomEmojiImage: async () => ({ dataURL: 'data:image/png;base64,test' })
+		fetchCustomEmoji: () => { requests += 1; return listed; },
+		messengerPictureHeldHere: async () => 'data:image/png;base64,test'
 	}));
 	const { customEmoji } = await import('../../src/lib/stores/custom-emoji.svelte');
 	const first = customEmoji.load();
@@ -167,27 +167,24 @@ if (scenario === 'mail') {
 	console.log(JSON.stringify({ postsStarted: postsBeforeDirectory, text: result.messages[0]?.text, agent: result.agent?.externalID, emojiBefore, emojiAfter: drawn }));
 } else if (scenario === 'asset-scope') {
 	Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+	URL.revokeObjectURL = () => {};
 	const resets: (() => void)[] = [];
 	let releaseEmoji = () => {};
 	let releaseAvatar = () => {};
 	let releaseAttachment = () => {};
 	let signedOldAssets = 0;
 	let useNewEmoji = false;
-	const emoji = new Promise<{ dataURL: string }>((resolve) => { releaseEmoji = () => resolve({ dataURL: 'old-image' }); });
-	const avatar = new Promise<{ address: string }>((resolve) => { releaseAvatar = () => resolve({ address: 'old-avatar' }); });
+	const emoji = new Promise<string>((resolve) => { releaseEmoji = () => resolve('old-image'); });
+	const avatar = new Promise<string>((resolve) => { releaseAvatar = () => resolve('signed-old-avatar'); });
 	const attachment = new Promise<{ address: string }>((resolve) => { releaseAttachment = () => resolve({ address: 'old-address' }); });
 	mock.module('$lib/messenger/cache-scope', () => ({ adoptRememberedMessengerScope: async () => null, messengerCacheKey: () => 'scope', messengerCacheScope: async () => ({ key: 'scope', generation: 0 }), requireCurrentMessengerScope: async () => {}, onMessengerCacheReset: (reset: () => void) => { resets.push(reset); return () => {}; } }));
 	mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com', supabase: () => ({ storage: { from: () => ({}) } }) }));
 	mock.module('$lib/messenger/messenger-api', () => ({
-		fetchCustomEmojiNames: async () => ['logo'], fetchCustomEmojiImage: () => useNewEmoji ? Promise.resolve({ dataURL: 'new-image' }) : emoji,
+		fetchCustomEmoji: async () => [{ name: 'logo', url: 'logo' }], messengerPictureHeldHere: () => useNewEmoji ? Promise.resolve('new-image') : emoji,
 		fetchPeople: async () => [{ externalID: 'same-person', avatarURL: 'source' }],
-		keepPersonPictureForReading: () => avatar, copyAttachmentForReading: () => attachment
+		signedMessengerPicture: () => avatar, copyAttachmentForReading: () => attachment
 	}));
 	mock.module('$lib/messenger/messenger-directory', () => ({ accountsHeldBy: () => [], fetchMessengerDirectory: async () => null }));
-	mock.module('$lib/messenger/kept-attachment', () => ({
-		assetBucket: 'assets', readableForSeconds: 86400, keptAssetPathOf: () => null,
-		readableAddresses: async () => { signedOldAssets += 1; return new Map([['old-avatar', 'signed-old-avatar'], ['old-address', 'signed-old-file']]); }
-	}));
 	mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 3600, signedForReading: async () => { signedOldAssets += 1; return 'signed-old-file'; } }));
 	const { customEmoji } = await import('../../src/lib/stores/custom-emoji.svelte');
 	const { personPicture } = await import('../../src/lib/stores/person-picture.svelte');

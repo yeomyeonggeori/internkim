@@ -49,8 +49,6 @@ type ApiCopy = {
 		| 'speakMCP'
 		| 'invokeTool'
 	| 'previewTool'
-		| 'saveCompanyPicture'
-		| 'forgetCompanyPicture'
 		| 'keepMemberPicture',
 		EndpointCopy
 	>;
@@ -142,19 +140,10 @@ const localizedCopy: Record<ApiDocumentationLanguage, ApiCopy> = {
 				idempotency:
 					'같은 키로 다시 부르면 이 도구는 같은 일을 두 번 하지 않습니다. 이 필드는 그것을 지원하는 도구에만 있습니다.'
 			},
-			saveCompanyPicture: {
-				summary: '회사 사진 올리기',
-				description:
-					'회사 로고나 대표 이미지를 `multipart/form-data`의 `file` 필드로 올립니다. 사진은 바이트로 도착하고 이 API의 나머지는 JSON을 받으므로, 이것만 도구가 아니라 엔드포인트입니다. 답의 `profileImageURL`은 한 시간 동안 유효한 주소이고, `company_settings_get`도 같은 주소를 답합니다. 관리자만 바꿀 수 있습니다.'
-			},
-			forgetCompanyPicture: {
-				summary: '회사 사진 내리기',
-				description: '회사 사진을 지웁니다. 관리자만 내릴 수 있고, 답의 `profileImageURL`은 `null`입니다.'
-			},
 			keepMemberPicture: {
 				summary: '내 사진 저장하기',
 				description:
-					'메신저에 등록한 내 사진을, 없으면 앱이 이메일로 그려 주는 그라데이션을 `multipart/form-data`의 `file` 필드로 올려 내 사진으로 저장합니다. PNG, JPEG, WebP, GIF, HEIC, HEIF를 받습니다. 알림은 그림을 그릴 수 없어서 저장된 사진만 보여 줄 수 있습니다. 이 엔드포인트로 저장한 사진은 새 사진으로 바뀌고, 그 밖의 곳에서 정한 사진이나 이미 같은 사진이면 아무것도 바꾸지 않고 `kept`가 `false`입니다.'
+					'메신저에 등록한 내 사진을, 없으면 앱이 이메일로 그려 주는 그라데이션을 내 사진으로 저장합니다. `storagePath`는 `company_image_upload`가 `image: \'picture\'`에 답한 자리이고, 거기에 PNG, JPEG, WebP, GIF, HEIC, HEIF를 먼저 올려 둡니다. 알림은 그림을 그릴 수 없어서 저장된 사진만 보여 줄 수 있습니다. 이미 같은 사진이면 아무것도 바꾸지 않고 `kept`가 `false`입니다.'
 			},
 			previewTool: {
 				summary: '무엇을 건드릴지 미리 보기',
@@ -263,20 +252,10 @@ const localizedCopy: Record<ApiDocumentationLanguage, ApiCopy> = {
 				idempotency:
 					'Calling again with the same key makes this tool do the same work once. Only tools that support it carry this field.'
 			},
-			saveCompanyPicture: {
-				summary: "Upload the company's picture",
-				description:
-					"The company's logo or portrait, sent as `multipart/form-data` in a `file` field. A picture arrives as bytes and the rest of this API takes JSON, which is why this one is an endpoint rather than a tool. The answer's `profileImageURL` is readable for an hour, and `company_settings_get` answers the same address. Only an administrator may change it."
-			},
-			forgetCompanyPicture: {
-				summary: "Take the company's picture down",
-				description:
-					"Removes the company's picture. Only an administrator may take it down, and the answer's `profileImageURL` is `null`."
-			},
 			keepMemberPicture: {
 				summary: 'Keep my picture',
 				description:
-					'The picture the member set on their messenger, or when there is none the gradient the app draws from their email, sent in the `file` field of `multipart/form-data` as PNG, JPEG, WebP, GIF, HEIC or HEIF and kept as that member\'s picture. A notification cannot draw, so it can only show a picture that is kept. A picture kept through this endpoint is replaced by a new one; a picture set anywhere else, or the same picture again, is left as it is and `kept` is `false`.'
+					'The picture the member set on their messenger, or when there is none the gradient the app draws from their email, kept as that member\'s picture. `storagePath` is the place `company_image_upload` answered for `image: \'picture\'`, where a PNG, JPEG, WebP, GIF, HEIC or HEIF has been put first. A notification cannot draw, so it can only show a picture that is kept. The same picture again is left as it is and `kept` is `false`.'
 			},
 			previewTool: {
 				summary: 'Look at what a call would touch',
@@ -477,55 +456,6 @@ function uploadFilePath(copy: ApiCopy) {
 	};
 }
 
-function companyPicturePath(copy: ApiCopy) {
-	const pictureResponse = {
-		description: copy.endpoints.saveCompanyPicture.summary,
-		content: {
-			'application/json': {
-				schema: { $ref: '#/components/schemas/CompanyPicture' }
-			}
-		}
-	};
-	return {
-		post: {
-			tags: [copy.tags.token],
-			operationId: 'saveCompanyPicture',
-			summary: copy.endpoints.saveCompanyPicture.summary,
-			description: copy.endpoints.saveCompanyPicture.description,
-			requestBody: {
-				required: true,
-				content: {
-					'multipart/form-data': {
-						schema: {
-							type: 'object',
-							required: ['file'],
-							properties: { file: { type: 'string', format: 'binary' } }
-						}
-					}
-				}
-			},
-			responses: {
-				'200': pictureResponse,
-				'400': errorResponse(copy.errors.badRequest),
-				'401': errorResponse(copy.errors.unauthorized),
-				'403': errorResponse(copy.errors.forbidden),
-				'413': errorResponse(copy.errors.tooLarge)
-			}
-		},
-		delete: {
-			tags: [copy.tags.token],
-			operationId: 'forgetCompanyPicture',
-			summary: copy.endpoints.forgetCompanyPicture.summary,
-			description: copy.endpoints.forgetCompanyPicture.description,
-			responses: {
-				'200': pictureResponse,
-				'401': errorResponse(copy.errors.unauthorized),
-				'403': errorResponse(copy.errors.forbidden)
-			}
-		}
-	};
-}
-
 function memberPicturePath(copy: ApiCopy) {
 	return {
 		post: {
@@ -533,24 +463,12 @@ function memberPicturePath(copy: ApiCopy) {
 			operationId: 'keepMemberPicture',
 			summary: copy.endpoints.keepMemberPicture.summary,
 			description: copy.endpoints.keepMemberPicture.description,
-			requestBody: {
-				required: true,
-				content: {
-					'multipart/form-data': {
-						schema: {
-							type: 'object',
-							required: ['file'],
-							properties: { file: { type: 'string', format: 'binary' } }
-						}
-					}
-				}
-			},
+			requestBody: jsonBody('MemberPictureUpload'),
 			responses: {
 				'200': jsonResponse(copy.endpoints.keepMemberPicture.summary, 'MemberPicture'),
 				'400': errorResponse(copy.errors.badRequest),
 				'401': errorResponse(copy.errors.unauthorized),
-				'403': errorResponse(copy.errors.forbidden),
-				'413': errorResponse(copy.errors.tooLarge)
+				'403': errorResponse(copy.errors.forbidden)
 			}
 		}
 	};
@@ -1072,7 +990,6 @@ function createPaths(copy: ApiCopy) {
 		),
 		'/models': modelListPath(),
 		...emailPaths(),
-		'/company/profile-image': companyPicturePath(copy),
 		'/member/profile-image': memberPicturePath(copy),
 		'/agent/messages': agentMessagePath(copy),
 		'/agent/replies': agentRepliesPath(copy),
@@ -1147,10 +1064,10 @@ function createComponents(copy: ApiCopy) {
 					}
 				}
 			},
-			CompanyPicture: {
+			MemberPictureUpload: {
 				type: 'object',
-				required: ['profileImageURL'],
-				properties: { profileImageURL: { type: 'string', nullable: true } }
+				required: ['storagePath'],
+				properties: { storagePath: { type: 'string' } }
 			},
 			MemberPicture: {
 				type: 'object',

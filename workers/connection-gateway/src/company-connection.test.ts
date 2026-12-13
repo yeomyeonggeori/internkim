@@ -436,7 +436,7 @@ describe('while the company computer that just left is away', () => {
 		jest.useFakeTimers();
 		const object = new ConnectionObject(new TestState());
 		await aComputerThatJustLeft(object);
-		const answered = postToTheObject(object, 'messenger-media-head', { requestID: 'h1', capability: 'messenger.media.head', body: {} });
+		const answered = postToTheObject(object, 'messenger-call', { requestID: 'h1', capability: 'messenger.media.head', body: {} });
 		await flushMicrotasks();
 		jest.advanceTimersByTime(hostHoldMilliseconds);
 

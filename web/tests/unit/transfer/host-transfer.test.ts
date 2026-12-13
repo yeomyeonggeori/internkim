@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { CompanyEvent } from '$lib/company-event';
-import { TransferFailed, transferThroughTheHost, type HostConnection } from '$lib/transfer/host-transfer';
+import { TransferFailed } from '$lib/file-store/store';
+import { transferThroughTheHost, type HostConnection } from '$lib/transfer/host-transfer';
 
 function hostThat(answer: (transferID: string) => { status: number; body: unknown }) {
 	const listeners = new Set<(event: CompanyEvent) => void>();

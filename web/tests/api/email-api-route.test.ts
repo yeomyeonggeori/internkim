@@ -174,7 +174,12 @@ describe('POST /emails', () => {
 			attachments: [{ filename: 'logo.png', content: btoa('not really a png'), content_id: 'logo', content_type: 'image/png' }]
 		});
 		expect(sent.status).toBe(200);
-		expect(calls.find((call) => call.capability === 'person.api.file')?.body).toMatchObject({ filename: 'logo', contentType: 'image/png' });
+		expect(calls.find((call) => call.capability === 'person.api.file')?.body).toEqual({
+			requester: senderAddress,
+			permission: 'delete',
+			filename: 'logo',
+			object: expect.stringMatching(new RegExp(`^${companyID}/person/[0-9a-f-]{36}/upload/[0-9a-f-]{36}$`))
+		});
 		expect(sentInputs()[0].attachments).toEqual(['/workspace/private/people/p1/api inbox/logo']);
 	});
 

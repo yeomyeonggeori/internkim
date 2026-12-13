@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { MessengerRelay } from './messenger-calls';
+import { fileRecordInMemory, type RecordInMemory } from './file-record-in-memory';
 import { MessengerCopies } from './messenger-copies';
-import { messengerStoreOf } from './messenger-store';
 import { Transfers } from './transfers';
 import type { RangedSource } from './transfer-store';
 
@@ -40,7 +40,7 @@ function digestOf(bytes: Uint8Array): string {
 
 function servedByTheRelay(request: Request, url: URL, received: Uint8Array): Response {
 	if (url.pathname === '/query') return Response.json({ events: [] }, { headers: { 'x-relay': 'buzz' } });
-	if (url.pathname === `/media/${sha}.png`) {
+	if (url.pathname === `/media/${sha}` || url.pathname === `/media/${sha}.png`) {
 		if (!readsTheRelayAllows.has(request.headers.get('authorization') ?? '')) return new Response('auth required', { status: 401 });
 		const headers = { 'content-type': 'image/png', 'cache-control': 'immutable' };
 		if (request.method === 'HEAD') return new Response(null, { headers: { ...headers, 'content-length': String(blob.byteLength) } });
@@ -150,30 +150,39 @@ beforeEach(() => {
 	resumableUploads.clear();
 });
 
-type Copying = { readersAsked: { requesterKey: string; mediaURL: string }[]; reported: string[] };
+type Copying = { readersAsked: { requesterKey: string; mediaURL: string }[]; reported: string[]; record: RecordInMemory };
 
-function messengerRelay(readsAs: () => RangedSource | null = readsAsTheApp): MessengerRelay & Copying {
+function messengerRelay(readsAs: () => RangedSource | null = readsAsTheApp, copyWaitMilliseconds?: number): MessengerRelay & Copying {
 	const access = { projectURL: `http://127.0.0.1:${storage.port}`, apiKey: 'publishable', accessToken: async () => 'host-token' };
-	const copying: Copying = { readersAsked: [], reported: [] };
+	const record = fileRecordInMemory((path) => kept.get(path)?.byteLength ?? 0);
+	const copying: Copying = { readersAsked: [], reported: [], record };
 	const copies = new MessengerCopies({
 		companyID,
 		access,
 		transfers: new Transfers(() => undefined),
-		readerOf: async (key, mediaURL) => {
-			copying.readersAsked.push({ requesterKey: key, mediaURL });
-			return readsAs();
-		},
+		record,
 		report: (line) => copying.reported.push(line)
 	});
-	return Object.assign(new MessengerRelay(`http://127.0.0.1:${relay.port}`, messengerStoreOf(companyID, access, copies)), copying);
+	const readerOf = async (key: string, mediaURL: string) => {
+		copying.readersAsked.push({ requesterKey: key, mediaURL });
+		return readsAs();
+	};
+	return Object.assign(new MessengerRelay(`http://127.0.0.1:${relay.port}`, { companyID, access, copies, readerOf, copyWaitMilliseconds }), copying);
 }
 
 function readsAsTheApp(): RangedSource {
 	return (range) => fetch(`http://127.0.0.1:${relay.port}/media/${sha}.png`, { headers: { authorization: 'Nostr get', range, host } });
 }
 
-function copyPathOf(digest: string): string {
-	return `${companyID}/shared/transfer/${digest}`;
+const keptPath = `${companyID}/file/43000000-0000-4000-8000-000000000001`;
+
+function keepsTheCopy({ record }: Copying): void {
+	kept.set(keptPath, blob);
+	record.kept.set(sha, { path: keptPath, sizeBytes: blob.byteLength });
+}
+
+function askedByTheApp(messenger: MessengerRelay, method = 'GET', { authorization = appAuthorization, path = `/media/${sha}.png` } = {}): ReturnType<MessengerRelay['serve']> {
+	return messenger.serve('messenger.media.head', { method, path, host, headers: { authorization } });
 }
 
 async function until(condition: () => boolean, what: string): Promise<void> {
@@ -182,10 +191,6 @@ async function until(condition: () => boolean, what: string): Promise<void> {
 		await Bun.sleep(5);
 	}
 	throw new Error(`waited for ${what}`);
-}
-
-function headAsTheApp(messenger: MessengerRelay, authorization = appAuthorization): ReturnType<MessengerRelay['serve']> {
-	return messenger.serve('messenger.media.head', { method: 'HEAD', path: `/media/${sha}.png`, host, headers: { authorization } });
 }
 
 function storeAddress(path: string): string {
@@ -213,32 +218,12 @@ describe('MessengerRelay', () => {
 		expect(answer.body).toMatchObject({ headers: { 'x-relay': 'buzz' }, bodyBase64: btoa('{"events":[]}') });
 	});
 
-	test('answers a media read from a gateway that does not stream by carrying the relay answer inline', async () => {
-		const answer = await messengerRelay().serve('messenger.media.read', {
-			method: 'GET',
-			path: `/media/${sha}.png`,
-			host,
-			headers: { authorization: 'Nostr get', range: 'bytes=4-8' }
-		});
-		expect(heard.at(-1)).toMatchObject({ method: 'GET', host, authorization: 'Nostr get', range: 'bytes=4-8' });
-		expect(answer.status).toBe(206);
-		expect(answer.body).toMatchObject({
-			headers: { 'content-range': `bytes 4-8/${blob.byteLength}`, 'content-type': 'image/png' },
-			bodyBase64: btoa('bytes')
-		});
-		expect(answer.body).not.toHaveProperty('objectURL');
-		expect(kept.size).toBe(0);
-	});
-
-	test('answers a HEAD from the relay alone', async () => {
-		const answer = await messengerRelay().serve('messenger.media.read', {
-			method: 'HEAD',
-			path: `/media/${sha}.png`,
-			host,
-			headers: { authorization: 'Nostr get' }
-		});
+	test('answers a HEAD from the relay alone, copying nothing', async () => {
+		const messenger = messengerRelay();
+		const answer = await askedByTheApp(messenger, 'HEAD', { authorization: 'Nostr get' });
 		expect(answer.status).toBe(200);
 		expect(answer.body).toMatchObject({ headers: { 'content-length': String(blob.byteLength) }, bodyBase64: '' });
+		expect(answer.body).not.toHaveProperty('objectURL');
 		expect(kept.size).toBe(0);
 	});
 
@@ -246,7 +231,7 @@ describe('MessengerRelay', () => {
 		const messenger = messengerRelay();
 		const stage = await messenger.serve('messenger.media.stage', { method: 'PUT', path: '/upload', host });
 		const { stagedPath, uploadURL } = stage.body as { stagedPath: string; uploadURL: string };
-		expect(stagedPath.startsWith(`${companyID}/shared/transfer/staged-`)).toBe(true);
+		expect(stagedPath.startsWith(`${companyID}/file/`)).toBe(true);
 		expect(uploadURL).toBe(storeAddress(`/object/upload/sign/asset/${stagedPath}?token=u`));
 		const uploadedBytes = new TextEncoder().encode('uploaded bytes');
 		kept.set(stagedPath, uploadedBytes);
@@ -266,8 +251,8 @@ describe('MessengerRelay', () => {
 			size: 14,
 			url: `https://${host}/media/${uploaded}`
 		});
-		expect(kept.has(stagedPath)).toBe(false);
-		expect(kept.get(copyPathOf(uploaded))).toEqual(uploadedBytes);
+		expect(messenger.record.kept.get(uploaded)).toEqual({ path: stagedPath, sizeBytes: uploadedBytes.byteLength });
+		expect(kept.get(stagedPath)).toEqual(uploadedBytes);
 	});
 
 	test('lets a staged upload go when the relay refuses it, keeping no copy', async () => {
@@ -284,68 +269,66 @@ describe('MessengerRelay', () => {
 		});
 		expect(written.status).toBe(413);
 		expect(kept.size).toBe(0);
+		expect(messenger.record.kept.size).toBe(0);
 	});
 
-	test('lets the staged upload go when a copy of the same bytes is already kept', async () => {
+	test('answers a read the relay allows with the address of the copy the company keeps, filling nothing', async () => {
 		const messenger = messengerRelay();
-		const stage = await messenger.serve('messenger.media.stage', { method: 'PUT', path: '/upload', host });
-		const { stagedPath } = stage.body as { stagedPath: string };
-		const uploadedBytes = new TextEncoder().encode('uploaded twice');
-		kept.set(stagedPath, uploadedBytes);
-		kept.set(copyPathOf(digestOf(uploadedBytes)), uploadedBytes);
-		const written = await messenger.serve('messenger.media.write', { method: 'PUT', path: '/upload', host, headers: {}, stagedPath });
-		expect(written.status).toBe(200);
-		expect([...kept.keys()]).toEqual([copyPathOf(digestOf(uploadedBytes))]);
-		expect(messenger.reported).toEqual([]);
-	});
-
-	test('answers a head the relay allows with the address of the copy the company keeps, filling nothing', async () => {
-		kept.set(copyPathOf(sha), blob);
-		const messenger = messengerRelay();
-		const answer = await headAsTheApp(messenger);
-		expect(heard.at(-1)).toMatchObject({ method: 'HEAD', path: `/media/${sha}.png`, host, authorization: appAuthorization });
+		keepsTheCopy(messenger);
+		const answer = await askedByTheApp(messenger);
+		expect(heard.at(-1)).toMatchObject({ method: 'HEAD', path: `/media/${sha}`, host, authorization: appAuthorization });
 		expect(answer.status).toBe(200);
 		expect(answer.body).toMatchObject({
 			headers: { 'content-type': 'image/png', 'content-length': String(blob.byteLength) },
 			bodyBase64: '',
-			objectURL: storeAddress(`/object/sign/asset/${copyPathOf(sha)}?signature=r`)
+			objectURL: storeAddress(`/object/sign/asset/${keptPath}?signature=r`)
 		});
 		expect(messenger.readersAsked).toEqual([]);
 	});
 
-	test('answers a head the relay refuses with the refusal alone, neither signing the copy nor filling one', async () => {
-		kept.set(copyPathOf(sha), blob);
+	test('answers a thumbnail with the picture it is of', async () => {
 		const messenger = messengerRelay();
-		const answer = await headAsTheApp(messenger, 'Nostr stolen');
+		const answer = await askedByTheApp(messenger, 'GET', { path: `/media/${sha}.thumb.jpg` });
+		expect(answer.body).toHaveProperty('objectURL');
+		expect(messenger.record.kept.has(sha)).toBe(true);
+	});
+
+	test('answers a read the relay refuses with the refusal alone, neither signing the copy nor filling one', async () => {
+		const messenger = messengerRelay();
+		keepsTheCopy(messenger);
+		const answer = await askedByTheApp(messenger, 'GET', { authorization: 'Nostr stolen' });
 		expect(answer.status).toBe(401);
 		expect(answer.body).not.toHaveProperty('objectURL');
-		await Bun.sleep(20);
 		expect(messenger.readersAsked).toEqual([]);
 		expect(resumableUploads.size).toBe(0);
 	});
 
-	test('fills a missing copy once, reading as the requester, however many heads ask for it at once', async () => {
+	test('fills a missing copy once, reading as the requester, and answers every read that waited for it', async () => {
 		const messenger = messengerRelay();
-		const answers = await Promise.all(Array.from({ length: 5 }, () => headAsTheApp(messenger)));
-		for (const answer of answers) {
-			expect(answer.status).toBe(200);
-			expect(answer.body).not.toHaveProperty('objectURL');
-		}
-		await until(() => kept.has(copyPathOf(sha)), 'the copy to be filled');
-		expect(kept.get(copyPathOf(sha))).toEqual(blob);
+		const answers = await Promise.all(Array.from({ length: 5 }, () => askedByTheApp(messenger)));
+		const path = messenger.record.kept.get(sha)?.path ?? '';
+		expect(kept.get(path)).toEqual(blob);
+		expect(answers.map((answer) => answer.body)).toEqual(
+			Array.from({ length: 5 }, () => expect.objectContaining({ objectURL: storeAddress(`/object/sign/asset/${path}?signature=r`) }))
+		);
 		expect(resumableUploads.size).toBe(1);
-		expect(messenger.readersAsked).toEqual([{ requesterKey, mediaURL: `https://${host}/media/${sha}.png` }]);
-
-		const later = await headAsTheApp(messenger);
-		expect(later.body).toHaveProperty('objectURL');
+		expect(messenger.readersAsked).toEqual([{ requesterKey, mediaURL: `https://${host}/media/${sha}` }]);
 	});
 
-	test('logs one line naming the digest when the company holds no key to fill a copy with', async () => {
+	test('a copy that takes longer than a read may wait is answered as still coming, and goes on', async () => {
+		const messenger = messengerRelay(() => async (range) => {
+			await Bun.sleep(60);
+			return readsAsTheApp()(range);
+		}, 10);
+		expect((await askedByTheApp(messenger)).status).toBe(503);
+		await until(() => messenger.record.kept.has(sha), 'the copy to be filled');
+		expect((await askedByTheApp(messenger)).body).toHaveProperty('objectURL');
+	});
+
+	test('fails, logging one line that names the digest, when the company holds no key to fill a copy with', async () => {
 		const messenger = messengerRelay(() => null);
-		await headAsTheApp(messenger);
-		await until(() => messenger.reported.length > 0, 'the failure to be logged');
-		await Bun.sleep(20);
-		expect(messenger.reported).toEqual([`messenger copy ${sha} not filled: the company holds no messenger key for ${requesterKey}`]);
+		await expect(askedByTheApp(messenger)).rejects.toThrow('the company holds no messenger key');
+		expect(messenger.reported).toEqual([expect.stringContaining(`messenger copy ${sha} not filled`)]);
 		expect(kept.size).toBe(0);
 	});
 
@@ -371,7 +354,7 @@ describe('MessengerRelay', () => {
 			method: 'PUT',
 			path: '/upload',
 			host,
-			stagedPath: `${companyID}/shared/attachment/someone-elses`
+			stagedPath: `${companyID}/person/43000000-0000-4000-8000-000000000001/upload/someone-elses`
 		});
 		expect(answer.status).toBe(400);
 	});

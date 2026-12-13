@@ -217,6 +217,9 @@ verify_jwt = true
 [functions.announce-event-reminder]
 verify_jwt = false
 
+[functions.let-files-go]
+verify_jwt = false
+
 [functions.notify-test]
 verify_jwt = true
 

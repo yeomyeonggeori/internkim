@@ -10,7 +10,7 @@ import {
 import { addressedIn } from '../_shared/notify-recipients.ts';
 import { bodyWithAttachmentLabels } from '../_shared/attachment-labels.ts';
 import { localeOfMember } from '../_shared/member-locale.ts';
-import { isCompanySharedPath } from '../_shared/company-shared-path.ts';
+import { isCompanyFilePath } from '../_shared/company-file-path.ts';
 import { notifyMember, type Delivery, type Notification } from '../_shared/notify-member.ts';
 import type { SupabaseClient } from '../_shared/service-client.ts';
 import { pushKeysFromVault, reachesSomeDevice } from '../_shared/push-keys.ts';
@@ -123,7 +123,7 @@ async function messagePictureOf(
 	companyID: string,
 	path: unknown
 ): Promise<Pick<Notification, 'imageURL'>> {
-	if (!isCompanySharedPath(companyID, path)) return {};
+	if (!isCompanyFilePath(companyID, path)) return {};
 	const imageURL = await signedPictureURL(client, path);
 	return imageURL ? { imageURL } : {};
 }

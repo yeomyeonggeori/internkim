@@ -1,24 +1,15 @@
 import { base64Of, bytesOfBase64 } from './base64';
 import {
 	messengerHTTPCapability,
-	messengerMediaReadCapability,
+	messengerMediaHeadCapability,
 	messengerMediaStageCapability,
 	messengerMediaWriteCapability
 } from './host-protocol';
-import { relayContentLengthHeader } from './media-reads';
-import { isServerOfflineAnswer, type OneShotAnswer } from './routing';
+import type { OneShotAnswer } from './routing';
 
 export const largestMessengerRequestBytes = 1024 * 1024;
 
 export type MessengerCall = (capability: string, body: Record<string, unknown>) => Promise<OneShotAnswer>;
-
-export type MediaAsk = { method: string; path: string; host: string; headers: Record<string, string> };
-
-export type MediaStreamer = (asked: MediaAsk) => Promise<Response | null>;
-
-export type MediaHeadCall = (asked: MediaAsk) => Promise<OneShotAnswer | null>;
-
-export type MessengerReach = { call: MessengerCall; streamMedia: MediaStreamer; headMedia: MediaHeadCall };
 
 export type RelayResponse = {
 	status: number;
@@ -50,8 +41,7 @@ const responseHeadersLeftBehind = new Set([
 	'content-length',
 	'keep-alive',
 	'trailer',
-	'transfer-encoding',
-	relayContentLengthHeader
+	'transfer-encoding'
 ]);
 
 const mediaBlobPath = /^\/media\/[0-9a-f]{64}(\.[a-z0-9.]+)?$/;
@@ -122,13 +112,13 @@ function stringRecordOf(value: unknown): Record<string, string> {
 export async function answerMessengerRequest(
 	request: Request,
 	publicHost: string,
-	messenger: MessengerReach
+	call: MessengerCall
 ): Promise<Response> {
 	const url = new URL(request.url);
 	const target = { method: request.method, path: `${url.pathname}${url.search}`, host: publicHost };
-	if (isMediaRead(request.method, url.pathname)) return readMedia(request, target, messenger);
-	if (isMediaWrite(request.method, url.pathname)) return writeMedia(request, target, messenger.call);
-	return relayHTTP(request, target, messenger.call);
+	if (isMediaRead(request.method, url.pathname)) return readMedia(request, target, call);
+	if (isMediaWrite(request.method, url.pathname)) return writeMedia(request, target, call);
+	return relayHTTP(request, target, call);
 }
 
 type Target = { method: string; path: string; host: string };
@@ -149,50 +139,20 @@ async function relayHTTP(request: Request, target: Target, call: MessengerCall):
 	return responseOf(answer);
 }
 
-async function readMedia(request: Request, target: Target, messenger: MessengerReach): Promise<Response> {
-	const asked = { ...target, headers: forwardedRequestHeadersOf(request.headers) };
-	const headed = await messenger.headMedia({ ...asked, method: 'HEAD' });
-	if (headed && isServerOfflineAnswer(headed)) return responseOf(headed);
-	const fromTheCopy = headed ? await answerFromTheCopy(request, headed) : null;
-	if (fromTheCopy) return fromTheCopy;
-	const streamed = await messenger.streamMedia(asked);
-	if (streamed) return streamedMediaResponseOf(streamed);
-	return readMediaByCall(request, asked, messenger.call);
-}
-
-async function answerFromTheCopy(request: Request, headed: OneShotAnswer): Promise<Response | null> {
-	const relayed = relayResponseOf(headed);
-	if (!relayed) return null;
-	if (!isSuccessful(relayed.status) || request.method === 'HEAD') return headResponseOf(relayed);
-	if (!relayed.objectURL) return null;
-	const stored = await fetchTheCopy(request, relayed.objectURL);
-	return stored.ok ? copyResponseOf(stored, relayed) : null;
+async function readMedia(request: Request, target: Target, call: MessengerCall): Promise<Response> {
+	const answer = await call(messengerMediaHeadCapability, { ...target, headers: forwardedRequestHeadersOf(request.headers) });
+	const relayed = relayResponseOf(answer);
+	if (relayed && request.method === 'HEAD') return headResponseOf(relayed);
+	if (!relayed || !isSuccessful(relayed.status)) return responseOf(answer);
+	if (!relayed.objectURL) return refusal(503, 'the company computer named no copy of this blob');
+	const range = request.headers.get('Range');
+	const stored = await fetch(relayed.objectURL, { headers: range ? { Range: range } : {} });
+	if (!stored.ok) return refusal(502, `the file store answered ${stored.status} for this blob`);
+	return copyResponseOf(stored, relayed);
 }
 
 function isSuccessful(status: number): boolean {
 	return status >= 200 && status < 300;
-}
-
-function streamedMediaResponseOf(streamed: Response): Response {
-	const headers = answeredHeadersOf(Object.fromEntries(streamed.headers.entries()));
-	const length = streamed.headers.get(relayContentLengthHeader);
-	if (length) headers.set('content-length', length);
-	return new Response(streamed.body, { status: streamed.status, headers });
-}
-
-async function readMediaByCall(request: Request, asked: MediaAsk, call: MessengerCall): Promise<Response> {
-	const answer = await call(messengerMediaReadCapability, asked);
-	const relayed = relayResponseOf(answer);
-	if (relayed && request.method === 'HEAD') return headResponseOf(relayed);
-	if (!relayed?.objectURL) return responseOf(answer);
-	const stored = await fetchTheCopy(request, relayed.objectURL);
-	if (!stored.ok) return refusal(502, `the transfer store answered ${stored.status} for this blob`);
-	return copyResponseOf(stored, relayed);
-}
-
-function fetchTheCopy(request: Request, objectURL: string): Promise<Response> {
-	const range = request.headers.get('Range');
-	return fetch(objectURL, { headers: range ? { Range: range } : {} });
 }
 
 function copyResponseOf(stored: Response, relayed: RelayResponse): Response {

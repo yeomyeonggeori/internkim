@@ -57,6 +57,7 @@ const slug = `public-api-${Date.now()}`;
 
 let companyID = '';
 let memberID = '';
+let adminMemberID = '';
 let holdersToken = '';
 let readersToken = '';
 let departedToken = '';
@@ -82,6 +83,7 @@ beforeAll(async () => {
 		.from('member')
 		.update({ user_id: administrator.user!.id, status: 'active' })
 		.eq('id', provisioned.adminMemberID);
+	adminMemberID = provisioned.adminMemberID;
 	administratorsToken = await issuePersonalAccessToken(client, provisioned.adminMemberID, 'administrator', 'delete');
 
 	memberID = await addMember(client, companyID, `${slug}-holder@example.test`);
@@ -987,98 +989,47 @@ describe('the CRM this company keeps', () => {
 	});
 });
 
-function pictureCall(token: string, picture?: File): Promise<RouteAnswer> {
-	const carried = new FormData();
-	if (picture) carried.set('file', picture);
-	return reach('/company/profile-image', token, {
-		method: 'POST',
-		...(picture ? { body: carried } : { headers: { 'Content-Type': 'application/json' }, body: '{}' })
-	});
+async function uploadedBy(uploaderID: string, picture: File): Promise<string> {
+	const storagePath = `${companyID}/person/${uploaderID}/upload/${crypto.randomUUID()}`;
+	const { error } = await client.storage.from('asset').upload(storagePath, picture, { contentType: picture.type });
+	if (error) throw new Error(error.message);
+	return storagePath;
 }
 
-describe("the company's picture", () => {
-	const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'logo.png', { type: 'image/png' });
-
-	test('is refused to a token that may only read', async () => {
-		const answered = await pictureCall(readersToken, png());
-
-		expect(answered.status).toBe(403);
-	});
-
-	test('is refused to somebody who does not administer the company', async () => {
-		const answered = await pictureCall(holdersToken, png());
-
-		expect(answered.status).toBe(403);
-		expect(messageOf(answered)).toContain('administrator');
-	});
-
-	test('is refused when the call carries no picture, and when it carries something else', async () => {
-		expect((await pictureCall(administratorsToken)).status).toBe(400);
-		const document = new File([new Uint8Array([37, 80, 68, 70])], 'terms.pdf', { type: 'application/pdf' });
-		expect((await pictureCall(administratorsToken, document)).status).toBe(400);
-	});
-
-	// The bucket is private, so what comes back is an address somebody signed
-	// rather than the path it was stored at, and company_settings_get answers
-	// the same picture from the same row.
-	test('is kept for an administrator, and answered as an address a browser can show', async () => {
-		const answered = await pictureCall(administratorsToken, png());
-
-		expect(answered.status).toBe(200);
-		const kept = (answered.body as { profileImageURL: string }).profileImageURL;
-		expect(kept).toContain('/storage/v1/');
-
-		const settings = await invoke('company_settings_get', administratorsToken, {});
-		expect((settings.body as { result: { profileImageURL: string } }).result.profileImageURL).toContain('/storage/v1/');
-	});
-
-	test('is kept as an SVG logo', async () => {
-		const logo = new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>'], 'logo.svg', { type: 'image/svg+xml' });
-
-		const answered = await pictureCall(administratorsToken, logo);
-
-		expect(answered.status).toBe(200);
-		expect((answered.body as { profileImageURL: string }).profileImageURL).toContain('.svg');
-	});
-
-	test('is taken down by an administrator, and nothing is answered in its place', async () => {
-		const answered = await reach('/company/profile-image', administratorsToken, { method: 'DELETE' });
-
-		expect(answered.status).toBe(200);
-		expect((answered.body as { profileImageURL: string | null }).profileImageURL).toBeNull();
-
-		const settings = await invoke('company_settings_get', administratorsToken, {});
-		expect((settings.body as { result: { profileImageURL: string | null } }).result.profileImageURL).toBeNull();
-	});
-});
-
-function memberPictureCall(token: string, picture?: File): Promise<RouteAnswer> {
-	const carried = new FormData();
-	if (picture) carried.set('file', picture);
-	return reach('/member/profile-image', token, {
-		method: 'POST',
-		...(picture ? { body: carried } : { headers: { 'Content-Type': 'application/json' }, body: '{}' })
-	});
+function memberPictureCall(token: string, body: Record<string, unknown>): Promise<RouteAnswer> {
+	return reach('/member/profile-image', token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 describe("a member's own picture", () => {
 	const drawn = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1])], 'drawn.png', { type: 'image/png' });
 	const messenger = () => new File([new Uint8Array([255, 216, 255, 224, 2])], 'messenger.jpg', { type: 'image/jpeg' });
+	const kept = async (picture: File) => memberPictureCall(holdersToken, { storagePath: await uploadedBy(memberID, picture) });
 
 	test('is refused to a token that may only read', async () => {
-		expect((await memberPictureCall(readersToken, drawn())).status).toBe(403);
+		expect((await memberPictureCall(readersToken, { storagePath: await uploadedBy(memberID, drawn()) })).status).toBe(403);
 	});
 
-	test('is refused when the call carries no picture, and when it carries something that is not a picture', async () => {
-		expect((await memberPictureCall(holdersToken)).status).toBe(400);
-		const document = new File([new Uint8Array([37, 80, 68, 70])], 'terms.pdf', { type: 'application/pdf' });
-		expect((await memberPictureCall(holdersToken, document)).status).toBe(400);
+	test('is refused when nothing was uploaded, when somebody else uploaded it, and when it is not a picture', async () => {
+		expect((await memberPictureCall(holdersToken, {})).status).toBe(400);
+		expect((await memberPictureCall(holdersToken, { storagePath: `${companyID}/person/${memberID}/upload/nothing` })).status).toBe(409);
+		expect((await memberPictureCall(holdersToken, { storagePath: await uploadedBy(adminMemberID, drawn()) })).status).toBe(400);
+		expect((await kept(new File([new Uint8Array([37, 80, 68, 70])], 'terms.pdf', { type: 'application/pdf' }))).status).toBe(400);
 	});
 
 	test('is kept, left alone when the same picture comes again, and replaced by the messenger picture', async () => {
-		expect((await memberPictureCall(holdersToken, drawn())).body).toEqual({ kept: true });
-		expect((await memberPictureCall(holdersToken, drawn())).body).toEqual({ kept: false });
-		expect((await memberPictureCall(holdersToken, messenger())).body).toEqual({ kept: true });
+		expect((await kept(drawn())).body).toEqual({ kept: true });
+		expect((await kept(drawn())).body).toEqual({ kept: false });
+		expect((await kept(messenger())).body).toEqual({ kept: true });
+	});
+
+	test('is read by a colleague, and the one it replaced by nobody', async () => {
+		const shown = async () => (await client.from('member').select('profile_image').eq('id', memberID).single<{ profile_image: string }>()).data?.profile_image ?? '';
+		const replaced = await shown();
+		await kept(drawn());
+		const colleague = asMember({ projectURL, publishableKey }, administratorSession).storage.from('asset');
+
+		expect((await colleague.createSignedUrl(await shown(), 60)).error).toBeNull();
+		expect((await colleague.createSignedUrl(replaced, 60)).error).not.toBeNull();
 	});
 });
 
@@ -1216,8 +1167,6 @@ describe('the documented endpoints', () => {
 			'post /token',
 			'delete /token',
 			'post /files',
-			'post /company/profile-image',
-			'delete /company/profile-image',
 			'post /member/profile-image',
 			'post /agent/messages',
 			'get /agent/replies',
@@ -1371,39 +1320,6 @@ describe('an administrator and another administrator', () => {
 			.eq('email', `${slug}-promoted@example.test`)
 			.single();
 		expect(promoted).toEqual({ is_admin: true });
-	});
-});
-
-describe('a refused picture write', () => {
-	test("takes down no picture another row still shows", async () => {
-		const { data: top } = await client
-			.from('member')
-			.select('id')
-			.eq('company_id', companyID)
-			.eq('email', `${slug}-admin@example.test`)
-			.single();
-		await client.from('member').update({ status: 'active' }).eq('id', top!.id);
-		const administratorSession = (await sessionForMember({ projectURL, serviceRoleKey, signingKey }, top!.id))
-			.accessToken;
-		const picture = () => {
-			const form = new FormData();
-			form.set('file', new File([new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4])], 'logo.png', { type: 'image/png' }));
-			return { method: 'POST', body: form };
-		};
-
-		const shown = await reach('/company/profile-image', administratorSession, picture());
-		expect(shown.status).toBe(200);
-		const { data: company } = await client.from('company').select('profile_image').eq('id', companyID).single();
-
-		const refused = await reach('/company/profile-image', sessionToken, picture());
-		expect(refused.status).toBe(403);
-
-		const { data: stillThere, error } = await client.storage.from('asset').download(company!.profile_image);
-		expect(error).toBeNull();
-		expect(stillThere?.size).toBeGreaterThan(0);
-
-		await client.from('company').update({ profile_image: null }).eq('id', companyID);
-		await client.storage.from('asset').remove([company!.profile_image]);
 	});
 });
 

@@ -3,7 +3,6 @@ import worker, { CompanyCalls, CompanyConnectionObject, type WorkerEnvironment }
 import { ConnectionObject, TestSocket, newState, socketHeldByTheObject } from './test-durable-object';
 import { oneShotCallBoundMilliseconds, waitingCallsPerCompany, type OneShotAnswer } from './routing';
 import { isPageNavigation } from './messenger';
-import { binaryMediaBody } from './host-protocol';
 import { desktopOwnerHeader } from './company-connection';
 
 const serverKey = 'company-server-key';
@@ -624,10 +623,10 @@ describe('what the server delivers unasked', () => {
 });
 
 describe('a company messenger address', () => {
-	async function messengerCompany(supports: Record<string, string> = {}): Promise<{ object: CompanyConnectionObject; host: TestSocket }> {
+	async function messengerCompany(): Promise<{ object: CompanyConnectionObject; host: TestSocket }> {
 		const object = new ConnectionObject(newState());
 		await object.fetch(
-			new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket', ...supports } })
+			new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket' } })
 		);
 		if (!socketHeldByTheObject) throw new Error('the object accepted no host socket');
 		return { object, host: socketHeldByTheObject };
@@ -699,67 +698,8 @@ describe('a company messenger address', () => {
 		expect(await response.text()).toBe('[]');
 	});
 
-	async function mediaOpenTheHostReceived(host: TestSocket): Promise<{ streamID: string; method: string; path: string; host: string; headers: Record<string, string> }> {
-		for (let round = 0; round < 50; round += 1) {
-			const opened = host.documents().findLast((document) => (document as { kind?: string }).kind === 'media.open');
-			if (opened) return opened as { streamID: string; method: string; path: string; host: string; headers: Record<string, string> };
-			await Bun.sleep(2);
-		}
-		throw new Error('the host was asked for no media');
-	}
-
-	const streamingHost = { 'x-internkim-host-supports': 'messenger.media.stream' };
-
-	test('streams a blob from a host that announces streaming, carrying the range there and the 206 back', async () => {
-		const { object, host } = await messengerCompany(streamingHost);
-		const sha = 'a'.repeat(64);
-		const answered = worker.fetch(
-			new Request(`https://acme-media.example.test/media/${sha}.png`, {
-				headers: { Authorization: 'Nostr get-token', Range: 'bytes=4-8', 'CF-Ray': 'ray' }
-			}),
-			hostEnvironment(object)
-		);
-		const opened = await mediaOpenTheHostReceived(host);
-		expect(opened).toMatchObject({ method: 'GET', path: `/media/${sha}.png`, host: 'acme-media.example.test', headers: { authorization: 'Nostr get-token', range: 'bytes=4-8' } });
-		expect(opened.headers).not.toHaveProperty('cf-ray');
-		host.receive(
-			JSON.stringify({
-				kind: 'media.head',
-				streamID: opened.streamID,
-				status: 206,
-				headers: { 'content-type': 'image/png', 'content-range': 'bytes 4-8/22', 'content-length': '5', connection: 'keep-alive' }
-			})
-		);
-		const response = await answered;
-		expect(response.status).toBe(206);
-		expect(response.headers.get('content-range')).toBe('bytes 4-8/22');
-		expect(response.headers.get('connection')).toBeNull();
-		const body = response.text();
-		host.receive(JSON.stringify({ kind: 'media.body', streamID: opened.streamID, data: btoa('bytes') }));
-		host.receive(JSON.stringify({ kind: 'media.end', streamID: opened.streamID }));
-		expect(await body).toBe('bytes');
-		expect(host.documents().some((document) => (document as { kind?: string }).kind === 'call')).toBe(false);
-	});
-
-	test('answers a HEAD from a streaming host with the length the relay gave', async () => {
-		const { object, host } = await messengerCompany(streamingHost);
-		const answered = worker.fetch(new Request(`https://acme-media.example.test/media/${'a'.repeat(64)}`, { method: 'HEAD' }), hostEnvironment(object));
-		const opened = await mediaOpenTheHostReceived(host);
-		host.receive(JSON.stringify({ kind: 'media.head', streamID: opened.streamID, status: 200, headers: { 'content-type': 'image/png', 'content-length': '22' } }));
-		const response = await answered;
-		expect(response.status).toBe(200);
-		expect(response.headers.get('content-length')).toBe('22');
-		expect(response.headers.get('x-internkim-relay-content-length')).toBeNull();
-	});
-
-	const copyKeepingHost = { 'x-internkim-host-supports': 'messenger.media.stream,messenger.media.head' };
-
-	function mediaOpensSentTo(host: TestSocket): unknown[] {
-		return host.documents().filter((document) => (document as { kind?: string }).kind === 'media.open');
-	}
-
-	test('serves a blob the relay allows from the company copy, with the range asked, opening no stream on the host', async () => {
-		const { object, host } = await messengerCompany(copyKeepingHost);
+	test('serves a blob the relay allows from the company copy, with the range asked', async () => {
+		const { object, host } = await messengerCompany();
 		const sha = 'a'.repeat(64);
 		const readsBefore = storedBlobRanges.length;
 		const answered = worker.fetch(
@@ -768,7 +708,7 @@ describe('a company messenger address', () => {
 		);
 		const head = await callTheHostReceived(host);
 		expect(head.capability).toBe('messenger.media.head');
-		expect(head.body).toMatchObject({ method: 'HEAD', path: `/media/${sha}.png`, host: 'acme-media.example.test', headers: { authorization: 'Nostr get-token', range: 'bytes=4-8' } });
+		expect(head.body).toMatchObject({ method: 'GET', path: `/media/${sha}.png`, host: 'acme-media.example.test', headers: { authorization: 'Nostr get-token', range: 'bytes=4-8' } });
 		host.receive(
 			relayAnswer(head.requestID, 200, {
 				headers: { 'content-type': 'image/png', 'content-length': '22', 'cache-control': 'private, max-age=31536000, immutable', 'accept-ranges': 'bytes' },
@@ -784,11 +724,10 @@ describe('a company messenger address', () => {
 		expect(response.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
 		expect(await response.text()).toBe('bytes');
 		expect(storedBlobRanges.slice(readsBefore)).toEqual(['bytes=4-8']);
-		expect(mediaOpensSentTo(host)).toEqual([]);
 	});
 
-	test('serves nothing the relay refuses, reading neither the copy nor the host stream', async () => {
-		const { object, host } = await messengerCompany(copyKeepingHost);
+	test('serves nothing the relay refuses, without reading the copy', async () => {
+		const { object, host } = await messengerCompany();
 		const readsBefore = storedBlobRanges.length;
 		const answered = worker.fetch(new Request(`https://acme-media.example.test/media/${'b'.repeat(64)}`), hostEnvironment(object));
 		const head = await callTheHostReceived(host);
@@ -798,11 +737,10 @@ describe('a company messenger address', () => {
 		expect(response.headers.get('x-reason')).toBe('auth required');
 		expect(await response.text()).toBe('');
 		expect(storedBlobRanges.length).toBe(readsBefore);
-		expect(mediaOpensSentTo(host)).toEqual([]);
 	});
 
 	test('answers a HEAD from the head the relay answered, without reading the copy', async () => {
-		const { object, host } = await messengerCompany(copyKeepingHost);
+		const { object, host } = await messengerCompany();
 		const readsBefore = storedBlobRanges.length;
 		const answered = worker.fetch(new Request(`https://acme-media.example.test/media/${'a'.repeat(64)}`, { method: 'HEAD' }), hostEnvironment(object));
 		const head = await callTheHostReceived(host);
@@ -811,53 +749,6 @@ describe('a company messenger address', () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-length')).toBe('22');
 		expect(storedBlobRanges.length).toBe(readsBefore);
-		expect(mediaOpensSentTo(host)).toEqual([]);
-	});
-
-	test('streams a blob the relay allows from the host when the company keeps no copy of it yet', async () => {
-		const { object, host } = await messengerCompany(copyKeepingHost);
-		const sha = 'c'.repeat(64);
-		const answered = worker.fetch(
-			new Request(`https://acme-media.example.test/media/${sha}`, { headers: { Authorization: 'Nostr get-token' } }),
-			hostEnvironment(object)
-		);
-		const head = await callTheHostReceived(host);
-		host.receive(relayAnswer(head.requestID, 200, { headers: { 'content-type': 'image/png', 'content-length': '5' }, bodyBase64: '' }));
-		const opened = await mediaOpenTheHostReceived(host);
-		expect(opened).toMatchObject({ method: 'GET', path: `/media/${sha}`, headers: { authorization: 'Nostr get-token' }, bodyFrames: 'binary' });
-		host.receive(JSON.stringify({ kind: 'media.head', streamID: opened.streamID, status: 200, headers: { 'content-type': 'image/png', 'content-length': '5' } }));
-		const response = await answered;
-		const body = response.text();
-		host.receive(binaryMediaBody(opened.streamID, new TextEncoder().encode('bytes')).buffer);
-		host.receive(JSON.stringify({ kind: 'media.end', streamID: opened.streamID }));
-		expect(response.status).toBe(200);
-		expect(await body).toBe('bytes');
-	});
-
-	test('reads a blob through the transfer store for a host that does not announce streaming', async () => {
-		const { object, host } = await messengerCompany();
-		const sha = 'a'.repeat(64);
-		const answered = worker.fetch(
-			new Request(`https://acme-media.example.test/media/${sha}.png`, {
-				headers: { Authorization: 'Nostr get-token', Range: 'bytes=4-8' }
-			}),
-			hostEnvironment(object)
-		);
-		const call = await callTheHostReceived(host);
-		expect(call.capability).toBe('messenger.media.read');
-		expect(call.body).toMatchObject({ method: 'GET', path: `/media/${sha}.png`, headers: { authorization: 'Nostr get-token', range: 'bytes=4-8' } });
-		host.receive(
-			relayAnswer(call.requestID, 200, {
-				headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=31536000, immutable' },
-				bodyBase64: '',
-				objectURL: `${recordURL}/store/blob`
-			})
-		);
-		const response = await answered;
-		expect(response.status).toBe(206);
-		expect(response.headers.get('content-range')).toBe(`bytes 4-8/${storedBlob.byteLength}`);
-		expect(response.headers.get('content-type')).toBe('image/png');
-		expect(await response.text()).toBe('bytes');
 	});
 
 	test('passes a refusal from the relay through without touching the store', async () => {

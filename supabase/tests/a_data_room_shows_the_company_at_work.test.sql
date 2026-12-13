@@ -9,10 +9,12 @@ insert into public.company (id, name, slug, country, locale, timezone, rules) va
 select internal.seed_data_room('44300000-0000-0000-0000-000000000000');
 insert into public.team (id, company_id, name, position) values
   ('44300000-0000-0000-0000-000000000010', '44300000-0000-0000-0000-000000000000', '샘플팀', 0);
+insert into storage.objects (bucket_id, name) values ('asset', '44300000-0000-0000-0000-000000000000/file/44300000-0000-4000-8000-000000000001');
+insert into public.file (path, digest) values ('44300000-0000-0000-0000-000000000000/file/44300000-0000-4000-8000-000000000001', repeat('a', 64));
 insert into public.member (id, company_id, email, user_id, status, is_admin, name, team_id, profile_image) values
   ('44300000-0000-0000-0000-000000000011', '44300000-0000-0000-0000-000000000000', 'work-owner@example.com',
    '44300000-0000-0000-0000-000000000001', 'active', true, '이샘플', '44300000-0000-0000-0000-000000000010',
-   '44300000-0000-0000-0000-000000000000/shared/member/owner.png'),
+   '44300000-0000-0000-0000-000000000000/file/44300000-0000-4000-8000-000000000001'),
   ('44300000-0000-0000-0000-000000000012', '44300000-0000-0000-0000-000000000000', 'work-peer@example.com',
    null, 'active', false, '박예시', null, null);
 insert into public.attendance (member_id, kind, occurred_at, location) values
@@ -45,7 +47,7 @@ select ok(not internal.data_room_company_shown('44300000-0000-0000-0000-00000000
 
 select is(internal.data_room_activity('44300000-0000-0000-0000-000000000000') -> 'people',
   jsonb_build_object(
-    'p1', jsonb_build_object('name', '이••', 'picture', '44300000-0000-0000-0000-000000000000/shared/member/owner.png'),
+    'p1', jsonb_build_object('name', '이••', 'picture', '44300000-0000-0000-0000-000000000000/file/44300000-0000-4000-8000-000000000001'),
     'p2', jsonb_build_object('name', '박••')),
   'people are named only masked, with the picture path the server turns into a thumbnail');
 select is(jsonb_array_length(internal.data_room_activity('44300000-0000-0000-0000-000000000000') -> 'board' -> 'tasks'), 1,

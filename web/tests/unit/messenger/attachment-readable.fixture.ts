@@ -9,7 +9,6 @@ let isSigningRefused = false;
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com' }));
-mock.module('$lib/messenger/kept-attachment', () => ({ keptAssetPathOf: () => 'company/shared/transfer/digest' }));
 mock.module('$lib/messenger/messenger-api', () => ({ copyAttachmentForReading: async () => ({ address: 'unused' }) }));
 mock.module('$lib/messenger/attachment-files', () => ({
 	isKeptAsFile: () => false,

@@ -16,7 +16,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `asset_company` | `object_name text` | `uuid` | invoker | anon, authenticated, service_role |
 | `asset_dataroom_writer_may_write` | `object_name text` | `boolean` | definer | anon, authenticated, service_role |
 | `asset_is_own_upload` | `object_name text` | `boolean` | invoker | anon, authenticated, service_role |
-| `asset_is_transfer_copy` | `object_name text` | `boolean` | invoker | anon, authenticated, service_role |
 | `asset_reader_may_read` | `object_name text` | `boolean` | definer | anon, authenticated, service_role |
 | `asset_scope` | `object_name text` | `text` | invoker | anon, authenticated, service_role |
 | `asset_segment` | `object_name text, segment_index integer` | `text` | invoker | anon, authenticated, service_role |
@@ -96,8 +95,11 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `data_room_visible_category` | `target_company uuid, target_category text` | `boolean` | definer | anon, authenticated, service_role |
 | `digest_app_url_keep` | `new_app_url text` | `boolean` | definer | service_role |
 | `digest_target_keep` | `new_project_url text` | `void` | definer | service_role |
-| `expired_transfer_copies` | `kept_days integer` | `SETOF text` | definer | authenticated, service_role |
+| `email_idempotency_claim` | `claimed_key text, claimed_digest text` | `TABLE(held_digest text, held_response jsonb, is_claimed boolean)` | invoker | authenticated, service_role |
 | `fcm_key_keep` | `new_project_id text, new_client_email text, new_private_key text` | `void` | definer | service_role |
+| `file_copy_of` | `object_digest text, reader uuid DEFAULT NULL::uuid` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
+| `file_keep` | `object_path text, object_digest text` | `void` | definer | authenticated, service_role |
+| `files_past_their_time` | — | `SETOF text` | definer | service_role |
 | `followers_digest_of` | `followed_company uuid` | `text` | definer | service_role |
 | `forget_a_request_of_oneself` | `target_task_id uuid` | `void` | definer | 없음 |
 | `is_a_scheduled_job` | `presented text` | `boolean` | definer | service_role |
@@ -115,6 +117,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `leave_in_full` | — | `TABLE(id uuid, member_id uuid, kind text, is_paid boolean, is_deducted boolean, days numeric, status leave_status, starts_at timestamp with time zone, ends_at timestamp with time zone, note text, original_leave_id uuid)` | definer | authenticated, service_role |
 | `leave_management_source` | — | `jsonb` | definer | authenticated, service_role |
 | `leave_return_early` | `work_location text` | `jsonb` | definer | authenticated, service_role |
+| `let_files_go` | — | `void` | definer | service_role |
 | `member_circles_set` | `target_company uuid, target_member uuid, circle_ids text[]` | `void` | definer | authenticated, service_role |
 | `member_hr_file` | `target_member uuid` | `TABLE(member_id uuid, leave_days numeric, note text)` | definer | authenticated, service_role |
 | `member_leave_days` | `target_member uuid` | `numeric` | definer | anon, authenticated, service_role |
@@ -201,7 +204,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 
 | 이름 |
 | --- |
-| `abandon_the_profile_image` |
 | `announce_task_write` |
 | `approved_replacement_removes_its_original` |
 | `ask_the_subscription_to_follow_its_seats` |

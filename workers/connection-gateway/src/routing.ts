@@ -84,11 +84,6 @@ export function serverOfflineAnswer(requestID: string): ServerAnswer {
 	return { kind: 'result', requestID, status: serverOfflineStatus, body: { error: 'server_offline' } };
 }
 
-export function isServerOfflineAnswer(answer: OneShotAnswer): boolean {
-	const { status, body } = answer;
-	return status === serverOfflineStatus && typeof body === 'object' && body !== null && 'error' in body && body.error === 'server_offline';
-}
-
 export function callInFlightAnswer(requestID: string): ServerAnswer {
 	return { kind: 'result', requestID, status: callInFlightStatus, body: { error: 'call_in_flight' } };
 }

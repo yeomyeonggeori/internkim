@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assetBucket } from '$lib/messenger/kept-attachment';
+import { assetBucket } from '$lib/file-store/address';
 
 const readableForSeconds = 60 * 60 * 24;
 

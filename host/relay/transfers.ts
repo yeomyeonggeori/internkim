@@ -1,5 +1,5 @@
 import { reasonOf } from './failure';
-import type { CopyProgress } from './transfer-store';
+import type { TransferProgress } from '../../web/src/lib/file-store/store';
 
 export type TransferWatcher = { memberID: string; transferID: string };
 
@@ -10,7 +10,7 @@ export type TransferEvent =
 
 export type DeliverToMember = (event: TransferEvent, memberID: string) => void;
 
-export type TransferWork = (progress: CopyProgress) => Promise<unknown>;
+export type TransferWork = (progress: TransferProgress) => Promise<unknown>;
 
 type Job = {
 	watchers: TransferWatcher[];

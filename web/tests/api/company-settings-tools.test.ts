@@ -12,7 +12,7 @@ const { runToolOverTheRecord, previewToolOverTheRecord } = await import('../../s
 const { buildCapabilityToolCatalog } = await import('../../src/lib/server/public-api/catalog/tools');
 const { protocolVersion } = await import('../../src/lib/server/public-api/catalog/protocol');
 const { newestServiceFile } = await import('../../src/lib/server/public-api/record/service-files');
-const { assetBucket } = await import('../../src/lib/server/public-api/asset-address');
+const { assetBucket } = await import('../../src/lib/file-store/address');
 const { dayIn } = await import('../../src/lib/server/public-api/record/days');
 
 const networkHookTimeout = 60_000;
@@ -434,13 +434,13 @@ describe("the company's picture", () => {
 
 	test('is put where the app picture is kept, then kept by the settings, which answer it as an address', async () => {
 		const storagePath = await anUploadedPicture('image/png');
-		expect(storagePath).toMatch(new RegExp(`^${companyID}/shared/company/upload-${uuidPattern}\\.png$`));
+		expect(storagePath).toMatch(new RegExp(`^${companyID}/person/${uuidPattern}/upload/${uuidPattern}$`));
 
 		const kept = await asAdmin('company_settings_update', { profileImage: storagePath });
 
 		expect(kept.status).toBe(200);
 		expect(String(resultOf(kept).profileImageURL)).toContain('/storage/v1/');
-		expect(await keptPicturePath()).toBe(storagePath);
+		expect(await keptPicturePath()).toMatch(new RegExp(`^${companyID}/file/${uuidPattern}$`));
 	});
 
 	test('is kept as an SVG logo, put with the SVG Content-Type', async () => {
@@ -456,9 +456,8 @@ describe("the company's picture", () => {
 
 		const kept = await asAdmin('company_settings_update', { profileImage: storagePath });
 
-		expect(storagePath).toMatch(new RegExp(`^${companyID}/shared/company/upload-${uuidPattern}\\.svg$`));
 		expect(kept.status).toBe(200);
-		expect(await keptPicturePath()).toBe(storagePath);
+		expect(await keptPicturePath()).toMatch(new RegExp(`^${companyID}/file/${uuidPattern}$`));
 	});
 
 	test('is taken down by an empty profileImage', async () => {
@@ -482,9 +481,11 @@ describe("the company's picture", () => {
 
 	test('is an administrator to put up or take down', async () => {
 		const asked = await asSample('company_image_upload', { image: 'picture', fileName: 'picture.png' });
+		await fetch(String(resultOf(asked).uploadURL), { method: 'PUT', headers: { 'content-type': 'image/png' }, body: aPixelPNG });
+		const putUp = await asSample('company_settings_update', { profileImage: String(resultOf(asked).storagePath) });
 		const takenDown = await asSample('company_settings_update', { profileImage: '' });
 
-		expect(asked.status).toBe(403);
+		expect(putUp.status).toBe(403);
 		expect(takenDown.status).toBe(403);
 	});
 });

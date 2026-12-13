@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { HostUnreachableError, ServerOfflineError } from '../../../src/lib/host-presence';
-import { TransferFailed } from '../../../src/lib/transfer/host-transfer';
+import { TransferFailed } from '../../../src/lib/file-store/store';
 import type { OutgoingEntry } from '../../../src/lib/components/channel/outgoing-messages.svelte';
 import type { HeldDraft, HeldMessage } from '../../../src/lib/components/channel/held-messages.svelte';
 import type { ChannelKeptAttachment, ChannelOutgoingAttachment, ChannelStagedAttachment } from '../../../src/lib/components/channel/channel-api';
@@ -384,5 +384,18 @@ describe('a file the box failed to take', () => {
 
 		expect(kept).toHaveLength(1);
 		expect(replaced.at(-1)?.attachments.map((file) => file.kept?.filename)).toEqual(['first.txt', 'second.txt']);
+	});
+});
+
+describe('a file refused for what it is', () => {
+	test.each([
+		[413, 'size'],
+		[415, 'type']
+	] as const)('answered %d is said to be refused for its %s', async (status, refusal) => {
+		const { outbox } = await outboxAnswering([], true, undefined, ['notes.html'], new TransferFailed(status, 'refused'));
+		await outbox.send({ ...draft, attachments: [{ filename: 'notes.html', contentType: 'text/html', content: new Blob(['notes']) }] }, 'channel-1');
+
+		const [failed] = outbox.messagesIn('channel-1');
+		expect(outbox.refusalOf(failed.id)).toBe(refusal);
 	});
 });

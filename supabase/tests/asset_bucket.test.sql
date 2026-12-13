@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(10);
 
 insert into auth.users (id, email) values
   ('43000000-0000-0000-0000-000000000001', 'asset-a@example.test'),
@@ -12,47 +12,39 @@ insert into public.company (id, name, slug, country, locale, timezone) values
   ('43000000-0000-0000-0000-0000000000a0', 'Asset A', 'asset-a', 'KR', 'ko', 'Asia/Seoul'),
   ('43000000-0000-0000-0000-0000000000b0', 'Asset B', 'asset-b', 'KR', 'ko', 'Asia/Seoul');
 
-insert into public.team (id, company_id, name) values
-  ('43000000-0000-0000-0000-0000000000c1', '43000000-0000-0000-0000-0000000000a0', 'Makers'),
-  ('43000000-0000-0000-0000-0000000000c2', '43000000-0000-0000-0000-0000000000a0', 'Sellers');
-
-insert into public.member (id, company_id, email, user_id, status, team_id, is_admin) values
+insert into public.member (id, company_id, email, user_id, status, is_admin) values
   (
     '43000000-0000-0000-0000-0000000000a4',
     '43000000-0000-0000-0000-0000000000a0',
     'asset-admin@example.test',
     '43000000-0000-0000-0000-000000000004',
     'active',
-    null,
     true
   );
 
 select public.keep_claimed_box('43000000-0000-0000-0000-0000000000a0', 'asset-test-box', repeat('e', 43), null, false);
 
-insert into public.member (id, company_id, email, user_id, status, team_id) values
+insert into public.member (id, company_id, email, user_id, status) values
   (
     '43000000-0000-0000-0000-0000000000a1',
     '43000000-0000-0000-0000-0000000000a0',
     'asset-a@example.test',
     '43000000-0000-0000-0000-000000000001',
-    'active',
-    '43000000-0000-0000-0000-0000000000c1'
+    'active'
   ),
   (
     '43000000-0000-0000-0000-0000000000a2',
     '43000000-0000-0000-0000-0000000000a0',
     'asset-c@example.test',
     '43000000-0000-0000-0000-000000000003',
-    'active',
-    '43000000-0000-0000-0000-0000000000c2'
+    'active'
   ),
   (
     '43000000-0000-0000-0000-0000000000b1',
     '43000000-0000-0000-0000-0000000000b0',
     'asset-b@example.test',
     '43000000-0000-0000-0000-000000000002',
-    'active',
-    null
+    'active'
   );
 
 select is(
@@ -68,156 +60,66 @@ select is(
 );
 
 select is(
-  public.asset_company('../43000000-0000-0000-0000-0000000000a0/shared/x'),
+  public.asset_company('../43000000-0000-0000-0000-0000000000a0/file/x'),
   null,
   'a path that only contains a company does not belong to it'
 );
 
+select is(
+  public.asset_scope('43000000-0000-0000-0000-0000000000a0/shared/note.txt'),
+  null,
+  'nor is shared, which everybody in the company used to read'
+);
+
 insert into storage.objects (bucket_id, name, owner) values
   ('asset', '43000000-0000-0000-0000-0000000000a0/shared/picture-hash', null),
+  ('asset', '43000000-0000-0000-0000-0000000000a0/file/43000000-0000-4000-8000-000000000001', null),
   ('asset', '43000000-0000-0000-0000-0000000000a0/person/43000000-0000-0000-0000-0000000000a1/mine.txt', null),
   ('asset', '43000000-0000-0000-0000-0000000000a0/person/43000000-0000-0000-0000-0000000000a2/theirs.txt', null),
-  ('asset', '43000000-0000-0000-0000-0000000000a0/team/43000000-0000-0000-0000-0000000000c1/makers.txt', null),
-  ('asset', '43000000-0000-0000-0000-0000000000a0/team/43000000-0000-0000-0000-0000000000c2/sellers.txt', null),
-  ('asset', '43000000-0000-0000-0000-0000000000a0/secrets/unnamed-scope.txt', null),
-  ('asset', '43000000-0000-0000-0000-0000000000b0/shared/other-company.txt', null);
+  ('asset', '43000000-0000-0000-0000-0000000000b0/file/43000000-0000-4000-8000-000000000002', null);
 
-do $$
-declare
-  readable text[];
-begin
-  set local role authenticated;
-  perform set_config('request.jwt.claims', '{"sub":"43000000-0000-0000-0000-000000000001"}', true);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"43000000-0000-0000-0000-000000000001"}', true);
 
-  select array_agg(name order by name) into readable from storage.objects where bucket_id = 'asset';
+select results_eq(
+  $$ select name from storage.objects where bucket_id = 'asset' $$,
+  array['43000000-0000-0000-0000-0000000000a0/person/43000000-0000-0000-0000-0000000000a1/mine.txt'],
+  'a member reads their own person path, and nothing that names no reader'
+);
 
-  assert readable = array[
-    '43000000-0000-0000-0000-0000000000a0/person/43000000-0000-0000-0000-0000000000a1/mine.txt',
-    '43000000-0000-0000-0000-0000000000a0/shared/picture-hash',
-    '43000000-0000-0000-0000-0000000000a0/team/43000000-0000-0000-0000-0000000000c1/makers.txt'
-  ], 'a member reads shared, their own person path and their own team, and nothing else; saw ' || coalesce(array_to_string(readable, ', '), 'nothing');
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('asset', '43000000-0000-0000-0000-0000000000a0/file/planted') $$,
+  '42501', null, 'a member may not write a file others read'
+);
 
-  reset role;
-end;
-$$;
+select set_config('request.jwt.claims', '{"sub":"43000000-0000-0000-0000-000000000004"}', true);
 
-select pass('a member reads their own company shared assets');
-select pass('a member reads their own person path');
-select pass('a member reads their own team path');
-select pass('a member reads neither another person nor another team nor an unnamed scope');
-select pass('a member reads nothing of another company');
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('asset', '43000000-0000-0000-0000-0000000000a0/shared/company/picture.png') $$,
+  '42501', null, 'nor does an administrator write one by its path'
+);
 
-do $$
-declare
-  planting_blocked boolean := false;
-begin
-  set local role authenticated;
-  perform set_config('request.jwt.claims', '{"sub":"43000000-0000-0000-0000-000000000001"}', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"43000000-0000-0000-0000-000000000001","app_metadata":{"company_id":"43000000-0000-0000-0000-0000000000a0","fleet_id":"asset-test-box"}}',
+  true
+);
 
-  begin
-    insert into storage.objects (bucket_id, name)
-    values ('asset', '43000000-0000-0000-0000-0000000000a0/shared/planted');
-  exception when insufficient_privilege then
-    planting_blocked := true;
-  end;
-  assert planting_blocked, 'a member may read an asset but never write one';
+select lives_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('asset', '43000000-0000-0000-0000-0000000000a0/file/written-by-host') $$,
+  'the host writes the files of the company it hosts'
+);
 
-  reset role;
-end;
-$$;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('asset', '43000000-0000-0000-0000-0000000000a0/shared/written-by-host') $$,
+  '42501', null, 'but none outside the scopes there are'
+);
 
-select pass('a member may not write an asset');
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('asset', '43000000-0000-0000-0000-0000000000b0/file/planted') $$,
+  '42501', null, 'and none of another company'
+);
 
-do $$
-declare
-  planting_blocked boolean := false;
-  rows_changed integer;
-begin
-  set local role authenticated;
-  perform set_config(
-    'request.jwt.claims',
-    '{"sub":"43000000-0000-0000-0000-000000000001","app_metadata":{"company_id":"43000000-0000-0000-0000-0000000000a0","fleet_id":"asset-test-box"}}',
-    true
-  );
-
-  insert into storage.objects (bucket_id, name)
-  values ('asset', '43000000-0000-0000-0000-0000000000a0/person/43000000-0000-0000-0000-0000000000a2/written-by-host.txt');
-  get diagnostics rows_changed = row_count;
-  assert rows_changed = 1, 'the host writes any scope of the company it hosts';
-
-  begin
-    insert into storage.objects (bucket_id, name)
-    values ('asset', '43000000-0000-0000-0000-0000000000b0/shared/planted');
-  exception when insufficient_privilege then
-    planting_blocked := true;
-  end;
-  assert planting_blocked, 'the host of one company does not write into another';
-
-  reset role;
-end;
-$$;
-
-select pass('the host writes the assets of the company it hosts, and no other');
-
-do $$
-declare
-  rows_changed integer;
-  planting_blocked boolean;
-begin
-  set local role authenticated;
-  perform set_config('request.jwt.claims', '{"sub":"43000000-0000-0000-0000-000000000004"}', true);
-
-  insert into storage.objects (bucket_id, name)
-  values ('asset', '43000000-0000-0000-0000-0000000000a0/shared/company/picture.png');
-  get diagnostics rows_changed = row_count;
-  assert rows_changed = 1, 'an administrator sets the picture of the company they belong to';
-
-  planting_blocked := false;
-  begin
-    insert into storage.objects (bucket_id, name)
-    values ('asset', '43000000-0000-0000-0000-0000000000a0/shared/attachment/planted');
-  exception when insufficient_privilege then
-    planting_blocked := true;
-  end;
-  assert planting_blocked, 'the exception is the company picture, not everything the company shares';
-
-  planting_blocked := false;
-  begin
-    insert into storage.objects (bucket_id, name)
-    values ('asset', '43000000-0000-0000-0000-0000000000b0/shared/company/picture.png');
-  exception when insufficient_privilege then
-    planting_blocked := true;
-  end;
-  assert planting_blocked, 'an administrator of one company does not set the picture of another';
-
-  reset role;
-end;
-$$;
-
-select pass('an administrator writes the picture of their own company');
-select pass('an administrator writes nothing else the company shares');
-select pass('an administrator writes no other company picture');
-
-do $$
-declare
-  planting_blocked boolean := false;
-begin
-  set local role authenticated;
-  perform set_config('request.jwt.claims', '{"sub":"43000000-0000-0000-0000-000000000001"}', true);
-
-  begin
-    insert into storage.objects (bucket_id, name)
-    values ('asset', '43000000-0000-0000-0000-0000000000a0/shared/company/planted.png');
-  exception when insufficient_privilege then
-    planting_blocked := true;
-  end;
-  assert planting_blocked, 'a member who is not an administrator does not set the company picture';
-
-  reset role;
-end;
-$$;
-
-select pass('a member who is not an administrator writes no company picture');
-
+reset role;
 select finish();
 rollback;

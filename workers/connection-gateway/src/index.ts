@@ -14,7 +14,6 @@ import {
 	digestOf,
 	digestsMatch,
 	desktopOwnerHeader,
-	hostLacksHeader,
 	jsonResponse,
 	memberHeader,
 	streamAddressHeader,
@@ -22,8 +21,7 @@ import {
 	streamPathHeader,
 	workerBoxHeader
 } from './company-connection';
-import { answerMessengerRequest, isPageNavigation, type MediaAsk } from './messenger';
-import { messengerMediaHeadCapability } from './host-protocol';
+import { answerMessengerRequest, isPageNavigation } from './messenger';
 import { MessengerAddresses } from './messenger-address';
 
 export type WorkerEnvironment = {
@@ -69,11 +67,7 @@ async function reachTheMessenger(request: Request, environment: WorkerEnvironmen
 	const companyID = await messengerAddressesFor(environment).companyOf(slug);
 	if (!companyID) return jsonResponse({ error: 'no company messenger answers at this address' }, 404);
 	if (request.headers.get('Upgrade') === 'websocket') return openMessengerStream(request, environment, companyID, url);
-	return answerMessengerRequest(request, url.host, {
-		call: (capability, body) => callTheMessenger(environment, companyID, capability, body),
-		streamMedia: (asked) => streamTheMedia(environment, companyID, asked),
-		headMedia: (asked) => headTheMedia(environment, companyID, asked)
-	});
+	return answerMessengerRequest(request, url.host, (capability, body) => callTheMessenger(environment, companyID, capability, body));
 }
 
 function theZoneAddressOf(url: URL): string {
@@ -122,18 +116,6 @@ async function callTheMessenger(
 ): Promise<OneShotAnswer> {
 	const answered = await askTheCompany(environment, companyID, 'messenger-call', { requestID: crypto.randomUUID(), capability, body });
 	return oneShotAnswerOfResponse(await answered.json());
-}
-
-async function headTheMedia(environment: WorkerEnvironment, companyID: string, asked: MediaAsk): Promise<OneShotAnswer | null> {
-	const body = { requestID: crypto.randomUUID(), capability: messengerMediaHeadCapability, body: asked };
-	const answered = await askTheCompany(environment, companyID, 'messenger-media-head', body);
-	if (answered.headers.has(hostLacksHeader)) return null;
-	return oneShotAnswerOfResponse(await answered.json());
-}
-
-async function streamTheMedia(environment: WorkerEnvironment, companyID: string, asked: MediaAsk): Promise<Response | null> {
-	const answered = await askTheCompany(environment, companyID, 'messenger-media', asked);
-	return answered.headers.has(hostLacksHeader) ? null : answered;
 }
 
 function askTheCompany(environment: WorkerEnvironment, companyID: string, endpoint: string, body: unknown): Promise<Response> {

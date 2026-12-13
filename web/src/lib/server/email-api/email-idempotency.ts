@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { digestOf } from '$lib/server/public-api/asset-address';
+import { digestOf } from '$lib/file-store/address';
 import { ResendRefusal } from './resend-refusal';
 
 export type EmailAnswer = Record<string, unknown>;

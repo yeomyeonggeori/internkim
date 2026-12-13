@@ -2,13 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { largestNotificationPictureBytes, notificationPicturePathOf, type NotificationPictureSources } from './notification-picture';
 
 const digest = 'a'.repeat(64);
-const keptPath = `43000000-0000-0000-0000-0000000000a0/shared/transfer/${digest}`;
+const keptPath = `43000000-0000-0000-0000-0000000000a0/file/43000000-0000-4000-8000-000000000001`;
 const picture = { pictureDigest: digest, pictureContentType: 'image/png' };
 
-function sourcesWith(keptSizeOf: (path: string) => Promise<number | null>, reported: string[] = []): NotificationPictureSources {
+function sourcesWith(sizeOfTheCopy: () => Promise<number | null>, reported: string[] = []): NotificationPictureSources {
 	return {
-		pathOf: (named) => `43000000-0000-0000-0000-0000000000a0/shared/transfer/${named}`,
-		keptSizeOf,
+		keptCopyOf: async () => {
+			const sizeBytes = await sizeOfTheCopy();
+			return sizeBytes === null ? null : { path: keptPath, sizeBytes };
+		},
 		report: (line) => reported.push(line),
 		timeLimitMilliseconds: 20
 	};

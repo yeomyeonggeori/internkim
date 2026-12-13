@@ -96,6 +96,7 @@ export async function startPinnedMessengerRelay(
 			RELAY_URL: `wss://${publicHost}`,
 			BUZZ_AUTO_MIGRATE: '1',
 			BUZZ_REQUIRE_RELAY_MEMBERSHIP: 'false',
+			BUZZ_MEDIA_READ_MODE: 'enforce',
 			BUZZ_V1_ENABLED: 'true',
 			BUZZ_GIT_CONFORMANCE_PROBE: 'false',
 			BUZZ_GIT_REPO_PATH: join(processes.directory, 'repos'),

@@ -304,7 +304,7 @@
 			</Message.Root>
 			<Message.Root align="end">
 				<Message.Content>
-					<FailedMessageActions isTooLarge onRetry={doNothing} onDiscard={doNothing} />
+					<FailedMessageActions refusal="size" onRetry={doNothing} onDiscard={doNothing} />
 				</Message.Content>
 			</Message.Root>
 			{/snippet}

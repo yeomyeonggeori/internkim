@@ -1,7 +1,7 @@
 import { feelHaptic } from '$lib/native-shell/haptics';
 import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 import { isGoneFromTheStore } from '$lib/transfer/host-transfer';
-import { isRefusedAsTooLarge } from '$lib/transfer/store-upload';
+import { refusalOf, type FileRefusal } from '$lib/file-store/store';
 import { HostUnreachableError, ServerOfflineError } from '$lib/host-presence';
 import type {
 	ChannelKeptAttachment,
@@ -21,7 +21,7 @@ export type OutgoingEntry = {
 	channelID: string | undefined;
 	threadRootID: string | undefined;
 	hasFailed: boolean;
-	isTooLarge: boolean;
+	refusal?: FileRefusal;
 	isUnanswered: boolean;
 	deliveredSerial?: number;
 	keptFailureID?: string;
@@ -72,7 +72,6 @@ function failedEntryOf(message: HeldMessage): OutgoingEntry {
 		channelID: message.channelID,
 		threadRootID: message.threadRootID,
 		hasFailed: true,
-		isTooLarge: false,
 		isUnanswered: false,
 		keptFailureID: message.id
 	};
@@ -147,7 +146,7 @@ export function createOutgoingMessages(options: {
 		}
 		replace(entry.message.id, {
 			hasFailed: true,
-			isTooLarge: isRefusedAsTooLarge(failure),
+			refusal: refusalOf(failure),
 			isUnanswered: failure instanceof HostUnreachableError,
 			keptFailureID: keptFailureIDOf(entry)
 		});
@@ -212,8 +211,8 @@ export function createOutgoingMessages(options: {
 		hasFailed(messageID: string): boolean {
 			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed);
 		},
-		isTooLarge(messageID: string): boolean {
-			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed && entry.isTooLarge);
+		refusalOf(messageID: string): FileRefusal | undefined {
+			return entries.find((entry) => entry.message.id === messageID && entry.hasFailed)?.refusal;
 		},
 		isUnanswered(messageID: string): boolean {
 			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed && entry.isUnanswered);
@@ -234,7 +233,6 @@ export function createOutgoingMessages(options: {
 				channelID,
 				threadRootID,
 				hasFailed: false,
-				isTooLarge: false,
 				isUnanswered: false
 			};
 			entries = [...entries, entry];
@@ -243,8 +241,8 @@ export function createOutgoingMessages(options: {
 		retry(messageID: string): Promise<void> {
 			const entry = entries.find((candidate) => candidate.message.id === messageID && candidate.hasFailed);
 			if (!entry) return Promise.resolve();
-			replace(messageID, { hasFailed: false, isTooLarge: false, isUnanswered: false });
-			return attempt({ ...entry, hasFailed: false, isTooLarge: false, isUnanswered: false });
+			replace(messageID, { hasFailed: false, refusal: undefined, isUnanswered: false });
+			return attempt({ ...entry, hasFailed: false, refusal: undefined, isUnanswered: false });
 		},
 		adoptFailed(message: HeldMessage): void {
 			if (entries.some((entry) => entry.keptFailureID === message.id)) return;
