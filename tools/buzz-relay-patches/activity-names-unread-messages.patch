@@ -1,0 +1,209 @@
+diff --git a/crates/buzz-db/src/store/activity/fill.rs b/crates/buzz-db/src/store/activity/fill.rs
+index fbb545348..9a3a386a3 100644
+--- a/crates/buzz-db/src/store/activity/fill.rs
++++ b/crates/buzz-db/src/store/activity/fill.rs
+@@ -52,7 +52,7 @@ const WARM_WINDOW_HOURS: i64 = 24;
+ /// its outbox row's time, so a notice retried or delayed by an outage can
+ /// arrive later than this. Repair can miss such a notice only when its
+ /// hand-off to the writer was lost too.
+-const LATE_ARRIVAL: &str = "interval '900 seconds'";
++pub(super) const LATE_ARRIVAL: &str = "interval '900 seconds'";
+ 
+ /// A channel row `h` of channel `c` that is missing, behind the log, or names
+ /// a deleted message or edit. "Behind" is one index probe, pruned to the
+diff --git a/crates/buzz-db/src/store/activity/mod.rs b/crates/buzz-db/src/store/activity/mod.rs
+index a133d9af8..461a76857 100644
+--- a/crates/buzz-db/src/store/activity/mod.rs
++++ b/crates/buzz-db/src/store/activity/mod.rs
+@@ -31,6 +31,7 @@
+ mod fill;
+ mod model;
+ mod read;
++mod unread;
+ mod writer;
+ 
+ pub use fill::Warmed;
+diff --git a/crates/buzz-db/src/store/activity/model.rs b/crates/buzz-db/src/store/activity/model.rs
+index 6fd3d2705..c1fe2b84d 100644
+--- a/crates/buzz-db/src/store/activity/model.rs
++++ b/crates/buzz-db/src/store/activity/model.rs
+@@ -105,6 +105,15 @@ pub struct Preview {
+     pub text: String,
+ }
+ 
++/// The messages that make a conversation or thread unread.
++#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
++pub struct UnreadMessages {
++    /// Event ids, lowercase hex, newest first.
++    pub ids: Vec<String>,
++    /// Whether more are unread than `ids` names.
++    pub has_more: bool,
++}
++
+ /// One row of the list.
+ #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+ pub struct Row {
+@@ -125,6 +134,9 @@ pub struct Row {
+     pub preview: Option<Preview>,
+     /// Whether the row needs the person's attention.
+     pub unread: bool,
++    /// The messages behind `unread`. A mention is one message, so its row has none.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub unread_messages: Option<UnreadMessages>,
+     /// `default` or `muted`.
+     pub state: &'static str,
+     /// Arrival in microseconds: the exact sort key, for cursors.
+diff --git a/crates/buzz-db/src/store/activity/read.rs b/crates/buzz-db/src/store/activity/read.rs
+index 027adfde6..fc01aeefd 100644
+--- a/crates/buzz-db/src/store/activity/read.rs
++++ b/crates/buzz-db/src/store/activity/read.rs
+@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
+ use sqlx::{postgres::PgRow, Connection as _, PgConnection, Row as _};
+ use uuid::Uuid;
+ 
+-use super::{fill, model::*};
++use super::{fill, model::*, unread::name_unread_messages};
+ use crate::{
+     observability,
+     store::{channel::legacy_channel_type_sql, personal_read::ELIGIBLE_KINDS},
+@@ -399,6 +399,7 @@ fn row(row: &PgRow) -> Result<Row> {
+         at: sort_at.timestamp(),
+         preview,
+         unread: row.try_get("unread")?,
++        unread_messages: None,
+         state,
+         sort_at: sort_at.timestamp_micros(),
+     })
+@@ -711,6 +712,14 @@ impl Db {
+                 _ => None,
+             };
+         }
++        name_unread_messages(
++            &mut tx,
++            *community.as_uuid(),
++            &actor_bytes,
++            snapshot,
++            &mut rows,
++        )
++        .await?;
+         page.rows = rows;
+         if let Some(since) = since {
+             // A conversation's removal is always reported: its threads go
+diff --git a/crates/buzz-db/src/store/activity/unread.rs b/crates/buzz-db/src/store/activity/unread.rs
+new file mode 100644
+index 000000000..2570f4140
+--- /dev/null
++++ b/crates/buzz-db/src/store/activity/unread.rs
+@@ -0,0 +1,100 @@
++//! The messages behind each unread row: what a client counts, and which of
++//! the messages it shows still carry an unread mark.
++
++use std::collections::HashMap;
++
++use sqlx::{PgConnection, Row as _};
++
++use super::{fill::LATE_ARRIVAL, model::*};
++use crate::{store::personal_read::ELIGIBLE_KINDS, Result};
++
++/// Most unread messages named per row.
++const MOST_NAMED: usize = 100;
++
++// scope-lint: manual: f, e, tm all bind community_id = $1
++/// The newest messages from others that arrived after the person's read
++/// position, for each `(channel, thread root or '')` asked for. A message
++/// counts here when it can be its row's preview, so a row has one exactly
++/// when its preview makes it unread. An event's signed time is at most
++/// [`LATE_ARRIVAL`] behind its arrival, which is what bounds the scan.
++fn unread_messages_sql() -> String {
++    format!(
++        r#"SELECT w.channel_id, w.root_id, m.id
++    FROM unnest($3::uuid[], $4::bytea[]) AS w(channel_id, root_id)
++    LEFT JOIN personal_read_frontiers f ON f.community_id = $1 AND f.actor = $2
++        AND f.channel_id = w.channel_id AND f.root_id = w.root_id
++    CROSS JOIN LATERAL (
++        SELECT GREATEST(COALESCE(f.through_timestamp, '-infinity'), $5::timestamptz) AS position
++    ) p
++    CROSS JOIN LATERAL (
++        (SELECT e.id, e.created_at FROM events e
++            LEFT JOIN thread_metadata tm ON tm.community_id = $1
++                AND tm.event_created_at = e.created_at AND tm.event_id = e.id
++            WHERE w.root_id = ''::bytea AND e.community_id = $1 AND e.channel_id = w.channel_id
++                AND e.created_at > p.position - {LATE_ARRIVAL} AND e.received_at > p.position
++                AND e.kind = ANY($6) AND e.deleted_at IS NULL AND e.pubkey <> $2
++                AND (tm.depth IS NULL OR tm.depth = 0 OR (tm.depth = 1 AND tm.broadcast))
++                AND NOT e.tags @> '[["audience","agents"]]'::jsonb
++            ORDER BY e.created_at DESC, e.id LIMIT $7)
++        UNION ALL
++        (SELECT e.id, e.created_at FROM thread_metadata tm
++            JOIN events e ON e.community_id = $1 AND e.created_at = tm.event_created_at
++                AND e.id = tm.event_id
++            WHERE w.root_id <> ''::bytea AND tm.community_id = $1
++                AND tm.root_event_id = w.root_id
++                AND tm.event_created_at > p.position - {LATE_ARRIVAL}
++                AND e.received_at > p.position AND e.channel_id = w.channel_id
++                AND e.kind = ANY($6) AND e.deleted_at IS NULL AND e.pubkey <> $2
++            ORDER BY tm.event_created_at DESC, tm.event_id LIMIT $7)
++    ) m
++    ORDER BY m.created_at DESC, m.id"#
++    )
++}
++
++/// Fill in [`Row::unread_messages`] of conversation and thread rows, in the
++/// transaction that read them.
++pub(super) async fn name_unread_messages(
++    conn: &mut PgConnection,
++    community: uuid::Uuid,
++    actor: &[u8; 32],
++    snapshot: Snapshot,
++    rows: &mut [Row],
++) -> Result<()> {
++    let mut named: HashMap<(uuid::Uuid, String), Vec<String>> = HashMap::new();
++    let unread: Vec<&Row> = rows.iter().filter(|row| row.unread).collect();
++    if let (false, Some(started_at)) = (unread.is_empty(), snapshot.started_at) {
++        let channels: Vec<uuid::Uuid> = unread.iter().map(|row| row.channel_id).collect();
++        let roots = unread
++            .iter()
++            .map(|row| hex::decode(row.root_id.as_deref().unwrap_or_default()))
++            .collect::<std::result::Result<Vec<_>, _>>()
++            .map_err(|error| crate::DbError::InvalidData(error.to_string()))?;
++        // scope-lint: manual: unread_messages_sql() binds community_id = $1 on every table
++        let found = sqlx::query(sqlx::AssertSqlSafe(unread_messages_sql()))
++            .bind(community)
++            .bind(actor.as_slice())
++            .bind(&channels)
++            .bind(&roots)
++            .bind(started_at)
++            .bind(ELIGIBLE_KINDS.to_vec())
++            .bind(MOST_NAMED as i64 + 1)
++            .fetch_all(&mut *conn)
++            .await?;
++        for message in found {
++            let root: Vec<u8> = message.try_get("root_id")?;
++            let id: Vec<u8> = message.try_get("id")?;
++            named
++                .entry((message.try_get("channel_id")?, hex::encode(root)))
++                .or_default()
++                .push(hex::encode(id));
++        }
++    }
++    for row in rows {
++        let key = (row.channel_id, row.root_id.clone().unwrap_or_default());
++        let mut ids = named.remove(&key).unwrap_or_default();
++        let has_more = ids.len() > MOST_NAMED;
++        ids.truncate(MOST_NAMED);
++        row.unread_messages = Some(UnreadMessages { ids, has_more });
++    }
++    Ok(())
++}
+diff --git a/crates/buzz-relay/src/api/buzz_v1/handlers.rs b/crates/buzz-relay/src/api/buzz_v1/handlers.rs
+index 3941e338b..38dd32ab3 100644
+--- a/crates/buzz-relay/src/api/buzz_v1/handlers.rs
++++ b/crates/buzz-relay/src/api/buzz_v1/handlers.rs
+@@ -450,6 +450,7 @@ mod tests {
+                 text: text.to_owned(),
+             }),
+             unread: true,
++            unread_messages: None,
+             state: "default",
+             sort_at: 1_700_000_000_000_000 - i as i64,
+         }

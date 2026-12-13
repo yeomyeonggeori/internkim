@@ -1,6 +1,9 @@
 export type ReadThrough = (conversationID: string, messageID: string, threadRootID?: string) => Promise<void>;
 
-export type ReadMarker = (conversationID: string, messageID: string, threadRootID?: string) => Promise<boolean>;
+export type ReadMarker = {
+	mark: (conversationID: string, messageID: string, threadRootID?: string) => Promise<boolean>;
+	forget: (conversationID: string) => void;
+};
 
 export type ReadThroughTarget = {
 	messageID: string;
@@ -35,8 +38,9 @@ export function readThroughTarget(options: {
 
 export function createReadMarker(mark: ReadThrough): ReadMarker {
 	const markedThrough = new Map<string, string>();
-	return async (conversationID, messageID, threadRootID) => {
-		const context = `${conversationID} ${threadRootID ?? ''}`;
+	const contextOf = (conversationID: string, threadRootID = '') => `${conversationID} ${threadRootID}`;
+	const markOnce: ReadMarker['mark'] = async (conversationID, messageID, threadRootID) => {
+		const context = contextOf(conversationID, threadRootID);
 		const previous = markedThrough.get(context);
 		if (previous === messageID) return false;
 		markedThrough.set(context, messageID);
@@ -49,6 +53,7 @@ export function createReadMarker(mark: ReadThrough): ReadMarker {
 		}
 		return true;
 	};
+	return { mark: markOnce, forget: (conversationID) => markedThrough.delete(contextOf(conversationID)) };
 }
 
 export type ReadableMessage = { id: string; sentAt: string; threadRootId?: string };

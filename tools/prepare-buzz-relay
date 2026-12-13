@@ -17,7 +17,12 @@ patched_s3_revision="786653e1b4abd47cb046ef1227aa646d97073c2c"
 # only by the order of its zip entries, otherwise calling it application/zip.
 declared_mime_patch="$repository_root/tools/buzz-relay-patches/declared-mime-agrees-with-stored.patch"
 declared_mime_patch_digest="$(git hash-object "$declared_mime_patch" | cut -c1-12)"
-built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+no-workflow-schedule-1"
+
+# buzz's GET /buzz/v1/me/activity says whether a conversation or thread is
+# unread and names none of the messages behind it (docs/buzz-v1-activity.md).
+unread_messages_patch="$repository_root/tools/buzz-relay-patches/activity-names-unread-messages.patch"
+unread_messages_patch_digest="$(git hash-object "$unread_messages_patch" | cut -c1-12)"
+built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+no-workflow-schedule-1"
 
 # The messenger is built for the machine that will run it. linux/arm64 is the
 # appliance and stays the default, so the artifact directory every other caller
@@ -81,6 +86,7 @@ git -C "$source_directory" fetch --depth 1 origin "$pinned_revision"
 # The clone carries the last build's patches, so a moved pin is checked out over
 # them; every patch below is applied again to the clean tree.
 git -C "$source_directory" checkout --force --detach "$pinned_revision"
+git -C "$source_directory" clean -fdq crates
 
 # A deletion leaves a relay-signed kind:40099 "removed a message" row in the
 # channel, and the desktop app renders it forever. The app already removes the
@@ -211,12 +217,7 @@ if "[patch.crates-io]" not in text:
 manifest.write_text(text.replace("[patch.crates-io]\n", f"[patch.crates-io]\n{entry}\n", 1))
 PATCH
 
-declared_mime_patched_files=()
-while IFS=$'\t' read -r _ _ patched_file; do
-  declared_mime_patched_files+=("$patched_file")
-done < <(git -C "$source_directory" apply --numstat "$declared_mime_patch")
-git -C "$source_directory" checkout "$pinned_revision" -- "${declared_mime_patched_files[@]}"
-git -C "$source_directory" apply "$declared_mime_patch"
+git -C "$source_directory" apply "$declared_mime_patch" "$unread_messages_patch"
 
 if [ "$target" = "darwin-arm64" ]; then
   # macOS 27's dyld refuses a dylib cargo's release strip leaves with a
