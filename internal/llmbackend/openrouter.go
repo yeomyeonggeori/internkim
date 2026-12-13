@@ -55,16 +55,18 @@ func (backend OpenRouterBackend) CompleteStructured(ctx context.Context, request
 	if isActionTurnStructuredRequest(request) {
 		return backend.completeActionStructured(ctx, apiKey, request, backend.actionModelNames(modelName))
 	}
-	return backend.completeStructuredModels(ctx, apiKey, request, backend.actionModelNames(modelName))
+	return answerFromFirstModelAble(ctx, backend.actionModelNames(modelName), func(modelName string) (Response, error) {
+		return backend.completeStructuredModel(ctx, apiKey, request, modelName)
+	})
 }
 
-func (backend OpenRouterBackend) completeStructuredModels(ctx context.Context, apiKey string, request StructuredRequest, modelNames []string) (Response, error) {
+func answerFromFirstModelAble(ctx context.Context, modelNames []string, complete func(modelName string) (Response, error)) (Response, error) {
 	attemptErrors := []error{}
 	for _, modelName := range modelNames {
 		if errorValue := ctx.Err(); errorValue != nil {
 			return Response{}, errors.Join(append(attemptErrors, errorValue)...)
 		}
-		response, errorValue := backend.completeStructuredModel(ctx, apiKey, request, modelName)
+		response, errorValue := complete(modelName)
 		if errorValue == nil {
 			if len(attemptErrors) > 0 {
 				response.UsedFallback = true
@@ -72,7 +74,7 @@ func (backend OpenRouterBackend) completeStructuredModels(ctx context.Context, a
 			}
 			return response, nil
 		}
-		log.Printf("structured completion attempt failed: model=%s error=%v", modelName, truncatedAttemptErrorText(errorValue))
+		log.Printf("completion attempt failed: model=%s error=%v", modelName, truncatedAttemptErrorText(errorValue))
 		attemptErrors = append(attemptErrors, fmt.Errorf("%s: %w", modelName, errorValue))
 		if contextError := ctx.Err(); contextError != nil {
 			return Response{}, errors.Join(append(attemptErrors, contextError)...)
@@ -300,7 +302,12 @@ func (backend OpenRouterBackend) CompleteText(ctx context.Context, request TextR
 	if errorValue != nil {
 		return Response{}, errorValue
 	}
-	modelName := backend.resolveModelName(request.Model)
+	return answerFromFirstModelAble(ctx, backend.actionModelNames(backend.resolveModelName(request.Model)), func(modelName string) (Response, error) {
+		return backend.completeTextModel(ctx, apiKey, request, modelName)
+	})
+}
+
+func (backend OpenRouterBackend) completeTextModel(ctx context.Context, apiKey string, request TextRequest, modelName string) (Response, error) {
 	completion, errorValue := backend.send(ctx, apiKey, backend.buildTextRequest(request, modelName))
 	if errorValue != nil {
 		return Response{}, errorValue
@@ -398,7 +405,7 @@ type openRouterRequest struct {
 	SessionID         string
 	Document          map[string]any
 	RequireParameters bool
-	IsResponseHealed  bool
+	IsAnsweredWhole   bool
 }
 
 type openRouterCompletion struct {
@@ -434,7 +441,7 @@ func isStructuredOutputLimitError(errorValue error) bool {
 // Response healing only applies to non-streaming requests.
 // https://openrouter.ai/docs/features/response-healing
 func (backend OpenRouterBackend) send(ctx context.Context, apiKey string, request openRouterRequest) (openRouterCompletion, error) {
-	if request.IsResponseHealed {
+	if request.IsAnsweredWhole {
 		return backend.sendWhole(ctx, apiKey, request)
 	}
 	return backend.sendStreamed(ctx, apiKey, request)
@@ -598,7 +605,7 @@ func (backend OpenRouterBackend) buildStructuredRequest(request StructuredReques
 	addPromptCacheKey(document, request.SessionID)
 	addResponseHealing(document, request.EnableResponseHealing)
 	addGenerationOptions(document, request.GenerationOptions)
-	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsResponseHealed: request.EnableResponseHealing}
+	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsAnsweredWhole: request.EnableResponseHealing}
 }
 
 func (backend OpenRouterBackend) buildPromptedStructuredRequest(request StructuredRequest, modelName string) openRouterRequest {
@@ -615,7 +622,7 @@ func (backend OpenRouterBackend) buildPromptedStructuredRequest(request Structur
 	addPromptCacheKey(document, request.SessionID)
 	addResponseHealing(document, request.EnableResponseHealing)
 	addGenerationOptions(document, request.GenerationOptions)
-	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsResponseHealed: request.EnableResponseHealing}
+	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsAnsweredWhole: request.EnableResponseHealing}
 }
 
 // One id for every call of a task run pins the run to one upstream provider and
@@ -647,6 +654,13 @@ func addResponseHealing(document map[string]any, isEnabled bool) {
 		return
 	}
 	document["plugins"] = []map[string]string{{"id": "response-healing"}}
+}
+
+func addServerTools(document map[string]any, serverTools []ServerTool) {
+	if len(serverTools) == 0 {
+		return
+	}
+	document["tools"] = serverTools
 }
 
 func promptedStructuredOutputInstruction(schema StructuredOutputSchema) string {
@@ -729,7 +743,8 @@ func (backend OpenRouterBackend) buildTextRequest(request TextRequest, modelName
 	backend.applyServingPreferences(document, modelName, request.RequireParameters, request.ReasoningEffort)
 	addPromptCacheKey(document, request.SessionID)
 	addResponseHealing(document, request.EnableResponseHealing)
-	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsResponseHealed: request.EnableResponseHealing}
+	addServerTools(document, request.ServerTools)
+	return openRouterRequest{ModelName: modelName, SessionID: request.SessionID, Document: document, RequireParameters: request.RequireParameters, IsAnsweredWhole: request.EnableResponseHealing || len(request.ServerTools) > 0}
 }
 
 func addGenerationOptions(document map[string]any, options *GenerationOptions) {

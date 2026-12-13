@@ -15,7 +15,6 @@ func (configuration Configuration) reachingModels() Configuration {
 	chatCompletionsURL := modelladder.ModelRouteEndpoint("http://"+configuration.ModelRouteListenAddress) + "/chat/completions"
 	configuration.OpenRouterKeyPath = configuration.ServiceTokenPath
 	configuration.OpenRouterBaseURL = chatCompletionsURL
-	configuration.OpenRouterWebBaseURL = chatCompletionsURL
 	configuration.ModelGatewayNamesRequester = true
 	return configuration
 }

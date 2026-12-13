@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 )
 
 func TestWebSearchUsesOpenRouterAutoServerTool(t *testing.T) {
@@ -18,9 +19,9 @@ func TestWebSearchUsesOpenRouterAutoServerTool(t *testing.T) {
 	var requestDocument map[string]any
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			if request.Header.Get("Authorization") != "Bearer sk-web" {
@@ -43,8 +44,44 @@ func TestWebSearchUsesOpenRouterAutoServerTool(t *testing.T) {
 	if tool["type"] != "openrouter:web_search" || parameters["engine"] != "auto" || parameters["max_results"] != float64(3) {
 		t.Fatalf("unexpected web search tool: %+v", tool)
 	}
+	if requestDocument["stream"] != false {
+		t.Fatal("a streamed request may be asked a second time when it is slow, and a search is paid for each time it runs")
+	}
 	if response.Provider != "openrouter" || response.SelectedBackend != "remote" || response.ToolName != "web_search" || response.Outcome != capabilities.ToolOutcomeSucceeded || response.IsError {
 		t.Fatalf("unexpected response: %+v", response)
+	}
+}
+
+func TestAWebToolMovesOnFromAModelNobodyServes(t *testing.T) {
+	for toolName, input := range map[string]string{
+		"web_search": `{"input":{"query":"internkim"}}`,
+		"web_fetch":  `{"input":{"urls":["https://example.com"]}}`,
+	} {
+		t.Run(toolName, func(t *testing.T) {
+			service := Service{
+				Configuration: Configuration{OpenRouterKeyPath: writeOpenRouterSecretForWebToolTest(t, "sk-web")}.WithDefaults(),
+				HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+					var document struct {
+						Model string `json:"model"`
+					}
+					if errorValue := json.NewDecoder(request.Body).Decode(&document); errorValue != nil {
+						t.Fatal(errorValue)
+					}
+					if document.Model == modelladder.PrimaryModel {
+						refusal := jsonResponseBody(`{"error":{"message":"No endpoints found","code":404}}`)
+						refusal.StatusCode = http.StatusNotFound
+						return refusal, nil
+					}
+					return jsonResponseBody(`{"choices":[{"message":{"content":"answered"}}]}`), nil
+				})},
+			}
+
+			response, errorValue := service.invokeCapabilityTool(context.Background(), toolName, strings.NewReader(input))
+
+			if errorValue != nil || response.IsError || !strings.Contains(string(response.Result), "answered") {
+				t.Fatalf("a model with no provider took the tool down with it: %+v %v", response, errorValue)
+			}
+		})
 	}
 }
 
@@ -53,9 +90,9 @@ func TestWebSearchExtractsJSONFromMarkdownCodeFence(t *testing.T) {
 	content := "```json\n{\"provider\":\"openrouter\",\"remoteLLMInvolved\":true,\"compatibility\":\"openrouter_server_tool_auto\",\"query\":\"internkim\",\"answer\":\"result\",\"results\":[{\"title\":\"internkim\",\"url\":\"https://internkim.example\",\"snippet\":\"An agent platform\",\"source\":\"internkim.example\"}]}\n```"
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
@@ -87,9 +124,9 @@ func TestWebSearchExtractsJSONAfterLeadingProse(t *testing.T) {
 	content := "Here are the search results you requested:\n{\"provider\":\"openrouter\",\"remoteLLMInvolved\":true,\"compatibility\":\"openrouter_server_tool_auto\",\"query\":\"internkim\",\"answer\":\"result\",\"results\":[{\"title\":\"internkim\",\"url\":\"https://internkim.example\",\"snippet\":\"An agent platform\",\"source\":\"internkim.example\"}]}\nHope that helps!"
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
@@ -121,9 +158,9 @@ func TestWebSearchWrapsPlainProseContentAsAnswer(t *testing.T) {
 	content := "I could not find structured results, but internkim.com is internkim's agent platform site."
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			return jsonResponseBody(`{"choices":[{"message":{"content":"I could not find structured results, but internkim.com is internkim's agent platform site."}}]}`), nil
@@ -154,9 +191,9 @@ func TestWebSearchFillsMissingEchoFieldsDeterministically(t *testing.T) {
 	content := `{"results":[{"title":"internkim","url":"https://internkim.example","snippet":"An agent platform"}],"extraProviderField":"dropped"}`
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
@@ -194,9 +231,9 @@ func TestWebFetchRejectsPrivateURLBeforeProviderCall(t *testing.T) {
 	wasCalled := false
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			wasCalled = true
@@ -218,9 +255,9 @@ func TestWebFetchAcceptsPlainTextOpenRouterContent(t *testing.T) {
 	content := "\n  Dawn is a website for planning and operating a business.  \n"
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
@@ -254,9 +291,9 @@ func TestWebFetchWrapsMultiURLPlainTextAsCombinedContent(t *testing.T) {
 	secretPath := writeOpenRouterSecretForWebToolTest(t, "sk-web")
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			return jsonResponseBody(`{"choices":[{"message":{"content":"Combined page content"}}]}`), nil
@@ -287,9 +324,9 @@ func TestWebFetchAcceptsSchemaJSONOpenRouterContent(t *testing.T) {
 	content := `{"provider":"openrouter","remoteLLMInvolved":true,"compatibility":"openrouter_server_tool_auto","results":[{"url":"https://example.com","finalURL":"https://example.com","title":"Dawn","content":"Fetched"}],"errors":[]}`
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
@@ -311,9 +348,9 @@ func TestWebFetchFillsMissingFieldsSoTheAnswerHoldsItsContract(t *testing.T) {
 	content := `{"provider":"openrouter","results":[{"url":"https://example.com","title":"Dawn"}]}`
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
@@ -336,9 +373,9 @@ func TestWebFetchWrapsNonSchemaJSONAsRawContent(t *testing.T) {
 	content := `{"provider":"openrouter","note":"not fetch schema"}`
 	service := Service{
 		Configuration: Configuration{
-			OpenRouterKeyPath:    secretPath,
-			OpenRouterWebBaseURL: "https://openrouter.test/chat",
-			OpenRouterModel:      "openrouter/search-model",
+			OpenRouterKeyPath: secretPath,
+			OpenRouterBaseURL: "https://openrouter.test/chat",
+			OpenRouterModel:   "openrouter/search-model",
 		}.WithDefaults(),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			responseDocument, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})

@@ -24,7 +24,6 @@ func TestLiveCatalogModelToolContracts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			service := serviceReaching(t, gateCase.reaches)
 			service.Configuration.OpenRouterBaseURL = "https://openrouter.ai/api/v1/chat/completions"
-			service.Configuration.OpenRouterWebBaseURL = service.Configuration.OpenRouterBaseURL
 			service.Configuration.OpenRouterKeyPath = keyPath
 			service.Configuration.OpenRouterModel = modelName
 			service.Configuration.ForceOpenRouterModel = true
