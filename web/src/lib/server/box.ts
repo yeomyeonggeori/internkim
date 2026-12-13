@@ -768,10 +768,8 @@ export const leaseClaimOutcomes = ['taken', 'not_a_follower', 'unbounded', 'hold
 
 export type LeaseClaim = { outcome: (typeof leaseClaimOutcomes)[number]; epoch: number | null; lapsesInMilliseconds: number | null };
 
-const notAFollowerInARecordWithBoxRoles = z.literal('not_a_standby').transform((): LeaseClaim['outcome'] => 'not_a_follower');
-
 const leaseClaimRecordSchema = z.object({
-	outcome: z.union([z.enum(leaseClaimOutcomes), notAFollowerInARecordWithBoxRoles]),
+	outcome: z.enum(leaseClaimOutcomes),
 	epoch: z.number().int().positive().nullable(),
 	lapses_in_milliseconds: z.number().int().nonnegative().nullish()
 });
