@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, open, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ServerWebSocket, Subprocess } from 'bun';
+import type { Subprocess } from 'bun';
 import {
 	addMember,
 	asMember,
@@ -12,11 +12,11 @@ import {
 	sessionForMember,
 	sessionForPlatformIdentity
 } from '../../src/lib/server/control-plane';
-import type { CompanyEvent } from '../../src/lib/company-event';
-import { transferThroughTheHost, type HostConnection } from '../../src/lib/transfer/host-transfer';
+import { transferThroughTheHost } from '../../src/lib/transfer/host-transfer';
 import { newUploadPath } from '../../src/lib/file-store/address';
 import { chunksOf, putInStore } from '../../src/lib/file-store/store';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
+import { StandInGateway } from '../support/stand-in-gateway';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const mebibyte = 1024 * 1024;
@@ -28,6 +28,7 @@ const client = controlPlane(credentials);
 const stamp = Date.now();
 const relayEntry = join(import.meta.dir, '../../../host/relay/relay.ts');
 const transferTimeout = 600_000;
+const gateway = new StandInGateway();
 
 type Member = { id: string; email: string; accessToken: string; workspaceHome: string };
 
@@ -43,7 +44,7 @@ let relay: Subprocess | null = null;
 const peakResidentBytes = { baseline: 0, peak: 0 };
 let residentSampler: ReturnType<typeof setInterval> | undefined;
 
-type Servers = { app: ReturnType<typeof Bun.serve>; chatd: ReturnType<typeof Bun.serve>; admind: ReturnType<typeof Bun.serve>; gateway: ReturnType<typeof Bun.serve> };
+type Servers = { app: ReturnType<typeof Bun.serve>; chatd: ReturnType<typeof Bun.serve>; admind: ReturnType<typeof Bun.serve> };
 let servers: Servers;
 
 async function fileTheBrowserPicked(): Promise<File> {
@@ -197,56 +198,6 @@ function serveAdmind(socketPath: string): ReturnType<typeof Bun.serve> {
 	});
 }
 
-type Frame = Record<string, unknown>;
-let hostSocket: ServerWebSocket<unknown> | null = null;
-let hostConnected: () => void = () => undefined;
-const hostIsConnected = new Promise<void>((resolve) => (hostConnected = resolve));
-const answers = new Map<string, (frame: Frame) => void>();
-const listeners = new Set<(event: CompanyEvent, audience: string[]) => void>();
-
-function serveGateway(): ReturnType<typeof Bun.serve> {
-	return Bun.serve({
-		port: 0,
-		hostname: '127.0.0.1',
-		fetch(request, server) {
-			if (server.upgrade(request, { data: undefined })) return undefined;
-			return new Response('a socket is all this fake gateway serves', { status: 400 });
-		},
-		websocket: {
-			open(socket) {
-				hostSocket = socket;
-				hostConnected();
-			},
-			message(_socket, data) {
-				const frame = JSON.parse(String(data)) as Frame;
-				if (frame.kind === 'result') answers.get(String(frame.requestID))?.(frame);
-				if (frame.kind === 'deliver') {
-					const audience = Array.isArray(frame.audienceMemberIDs) ? frame.audienceMemberIDs.map(String) : [];
-					for (const listener of listeners) listener(frame.event as CompanyEvent, audience);
-				}
-			}
-		}
-	});
-}
-
-function browserOf(member: Member): HostConnection {
-	return {
-		call: (call) =>
-			new Promise((resolve) => {
-				const requestID = crypto.randomUUID();
-				answers.set(requestID, (frame) => resolve({ status: Number(frame.status), body: frame.body }));
-				hostSocket?.send(JSON.stringify({ kind: 'call', requestID, memberID: member.id, capability: call.capability, body: call.body ?? {} }));
-			}),
-		listen: (listener) => {
-			const forMember = (event: CompanyEvent, audience: string[]) => {
-				if (audience.includes(member.id)) listener(event);
-			};
-			listeners.add(forMember);
-			return () => listeners.delete(forMember);
-		}
-	};
-}
-
 async function uploadedBy(member: Member, file: Blob, contentType: string): Promise<string> {
 	const access = { projectURL, apiKey: publishableKey, accessToken: async () => member.accessToken };
 	const path = newUploadPath(companyID, member.id);
@@ -289,7 +240,7 @@ async function startRelay(): Promise<void> {
 			MESSENGER_PLATFORM: 'buzz',
 			CHATD_BASE_URL: `http://127.0.0.1:${servers.chatd.port}`,
 			ADMIND_SOCKET_PATH: join(directory, 'admind.sock'),
-			GATEWAY_URL: `http://127.0.0.1:${servers.gateway.port}`,
+			GATEWAY_URL: gateway.url,
 			ARRIVALS_PORT: String(40_000 + Math.floor(Math.random() * 20_000)),
 			RELAY_STATE_DIR: stateDirectory,
 			BLUECLAW_ACP_SOCKET_PATH: join(directory, 'no-agent.sock'),
@@ -298,7 +249,7 @@ async function startRelay(): Promise<void> {
 		stdout: 'inherit',
 		stderr: 'inherit'
 	});
-	await hostIsConnected;
+	await gateway.computerIsConnected;
 }
 
 beforeAll(async () => {
@@ -317,7 +268,7 @@ beforeAll(async () => {
 	owner = await memberOf(`transfer-owner-${stamp}@example.test`, '/workspace/private/people/person-owner');
 	colleague = await memberOf(`transfer-colleague-${stamp}@example.test`, '/workspace/private/people/person-colleague');
 
-	servers = { app: serveApp(), chatd: serveChatd(), admind: serveAdmind(join(directory, 'admind.sock')), gateway: serveGateway() };
+	servers = { app: serveApp(), chatd: serveChatd(), admind: serveAdmind(join(directory, 'admind.sock')) };
 	await startRelay();
 	await warmUp();
 	peakResidentBytes.baseline = residentBytesOf(relay?.pid ?? 0);
@@ -330,7 +281,7 @@ beforeAll(async () => {
 async function warmUp(): Promise<void> {
 	const small = new Blob([chunkAt(0)]);
 	const object = await uploadedBy(owner, small, 'application/octet-stream');
-	await transferThroughTheHost(browserOf(owner), {
+	await transferThroughTheHost(gateway.connectionOf(owner), {
 		capability: 'person.files.upload',
 		body: { object, directoryPath: owner.workspaceHome, filename: 'warm.bin' }
 	});
@@ -342,6 +293,7 @@ afterAll(async () => {
 	relay?.kill();
 	await relay?.exited;
 	for (const server of Object.values(servers ?? {})) server.stop(true);
+	gateway.stop();
 	if (companyID) {
 		const { data: objects } = await client.storage.from('asset').list(`${companyID}/file`);
 		const kept = (objects ?? []).map((one) => `${companyID}/file/${one.name}`);
@@ -378,7 +330,7 @@ async function pathsListedTo(member: Member, folder: string): Promise<string[]> 
 }
 
 async function directMessageAttachmentOpenedBy(member: Member): Promise<string> {
-	const opened = await transferThroughTheHost(browserOf(member), {
+	const opened = await transferThroughTheHost(gateway.connectionOf(member), {
 		capability: 'person.media.prepare',
 		body: { mediaURL: `http://direct.media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
 	});
@@ -396,7 +348,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		const progress: number[] = [];
 		const copy = readableCopy(
 			await transferThroughTheHost(
-				browserOf(owner),
+				gateway.connectionOf(owner),
 				{
 					capability: 'person.media.prepare',
 					body: { mediaURL: `http://media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
@@ -433,7 +385,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	}, transferTimeout);
 
 	test('an address that is no file of the messenger opens nothing, whatever digest the caller claims for it', async () => {
-		const asked = transferThroughTheHost(browserOf(colleague), {
+		const asked = transferThroughTheHost(gateway.connectionOf(colleague), {
 			capability: 'person.media.prepare',
 			body: { mediaURL: 'http://media.test/info', digest: sourceDigest, contentType: 'video/mp4' }
 		});
@@ -445,7 +397,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	test('the same attachment again is answered at once from the copy, the messenger only being asked whether they may', async () => {
 		chatdRangesAsked.length = 0;
 		const copy = readableCopy(
-			await transferThroughTheHost(browserOf(colleague), {
+			await transferThroughTheHost(gateway.connectionOf(colleague), {
 				capability: 'person.media.prepare',
 				body: { mediaURL: `http://media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
 			})
@@ -458,7 +410,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 	test('an attachment whose bytes are not the digest it was asked by is refused, and nothing is kept under that digest', async () => {
 		const forged = 'f'.repeat(64);
-		const failure = await transferThroughTheHost(browserOf(colleague), {
+		const failure = await transferThroughTheHost(gateway.connectionOf(colleague), {
 			capability: 'person.media.prepare',
 			body: { mediaURL: `http://media.test/media/${forged}.mp4`, contentType: 'video/mp4' }
 		}).catch((thrown: unknown) => thrown);
@@ -472,7 +424,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		admindAsked.length = 0;
 		const path = `${owner.workspaceHome}/film.mov`;
 		const copy = readableCopy(
-			await transferThroughTheHost(browserOf(owner), { capability: 'person.files.download', body: { path } })
+			await transferThroughTheHost(gateway.connectionOf(owner), { capability: 'person.files.download', body: { path } })
 		);
 
 		expect(await readAsMember(owner, copy.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
@@ -483,7 +435,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 	test('another member cannot have somebody else\'s private file copied for them', async () => {
 		admindAsked.length = 0;
-		const failure = await transferThroughTheHost(browserOf(colleague), {
+		const failure = await transferThroughTheHost(gateway.connectionOf(colleague), {
 			capability: 'person.files.download',
 			body: { path: `${owner.workspaceHome}/film.mov` }
 		}).catch((thrown: unknown) => thrown);
@@ -495,7 +447,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	test('a file sent with a message goes from the browser to the store, then on to the messenger, unchanged', async () => {
 		chatdUploads.length = 0;
 		const object = await uploadedBy(owner, await fileTheBrowserPicked(), 'video/mp4');
-		const result = (await transferThroughTheHost(browserOf(owner), {
+		const result = (await transferThroughTheHost(gateway.connectionOf(owner), {
 			capability: 'person.media.upload',
 			body: { object, filename: 'film.mov', contentType: 'video/mp4' }
 		})) as { attachment: { address: string; digest: string; sizeBytes: number; filename: string } };
@@ -514,7 +466,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 	test('a file added on the Files screen lands in the owner\'s workspace, written as the owner, unchanged', async () => {
 		const object = await uploadedBy(owner, await fileTheBrowserPicked(), 'video/mp4');
-		const result = (await transferThroughTheHost(browserOf(owner), {
+		const result = (await transferThroughTheHost(gateway.connectionOf(owner), {
 			capability: 'person.files.upload',
 			body: { object, directoryPath: owner.workspaceHome, filename: '../film.mov' }
 		})) as { file: { path: string; sizeBytes: number } };
@@ -529,11 +481,11 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		const object = await uploadedBy(owner, new Blob([chunkAt(1)]), 'application/octet-stream');
 		workspaceWrites.length = 0;
 
-		const intoTheirWorkspace = await transferThroughTheHost(browserOf(colleague), {
+		const intoTheirWorkspace = await transferThroughTheHost(gateway.connectionOf(colleague), {
 			capability: 'person.files.upload',
 			body: { object, directoryPath: colleague.workspaceHome, filename: 'taken.bin' }
 		}).catch((thrown: unknown) => thrown);
-		const intoTheMessenger = await transferThroughTheHost(browserOf(colleague), {
+		const intoTheMessenger = await transferThroughTheHost(gateway.connectionOf(colleague), {
 			capability: 'person.media.upload',
 			body: { object, filename: 'taken.bin', contentType: 'application/octet-stream' }
 		}).catch((thrown: unknown) => thrown);

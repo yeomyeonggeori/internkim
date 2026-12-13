@@ -571,6 +571,7 @@ GROUPS = [
             "web/src/lib/file-store/*",
             "web/src/lib/transfer/*",
             "web/scripts/empty-the-shared-folder.ts",
+            "web/tests/support/stand-in-gateway.ts",
             "web/tests/transfer/*",
             "supabase/config.toml",
         ],
@@ -593,7 +594,9 @@ GROUPS = [
             "supabase/migrations/*messenger_address*",
             "tools/prepare-buzz-relay",
             "tools/buzz-relay-patches/*",
+            "web/tests/support/connection-gateway.ts",
             "web/tests/support/pinned-messenger-relay.ts",
+            "web/tests/support/stand-in-gateway.ts",
             ".dependency/blueclaw",
         ],
         [

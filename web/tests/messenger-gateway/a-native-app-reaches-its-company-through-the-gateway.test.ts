@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { SQL } from 'bun';
 import { writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { AbstractRelay } from 'nostr-tools/abstract-relay';
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type EventTemplate } from 'nostr-tools/pure';
 import { asMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
@@ -13,11 +13,10 @@ import { fileRecordOf } from '../../../host/relay/file-record';
 import { Transfers } from '../../../host/relay/transfers';
 import type { RangedSource } from '../../../host/relay/transfer-store';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
-import { freePort, LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
+import { startConnectionGateway } from '../support/connection-gateway';
+import { LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
-const repositoryRoot = resolve(import.meta.dir, '../../..');
-const gatewayDirectory = join(repositoryRoot, 'workers/connection-gateway');
 const startupMilliseconds = 120_000;
 const credentials = { projectURL, publishableKey, serviceRoleKey, signingKey };
 const client = controlPlane(credentials);
@@ -34,26 +33,6 @@ let relayPort = 0;
 let messengerRelay: PinnedMessengerRelay | null = null;
 let host: GatewayConnection | null = null;
 const keysTheCompanyHolds = new Map<string, Uint8Array>();
-
-async function startTheGateway(): Promise<void> {
-	gatewayPort = freePort();
-	const configuration = {
-		...JSON.parse(await Bun.file(join(gatewayDirectory, 'wrangler.jsonc')).text()),
-		main: join(gatewayDirectory, 'src/index.ts'),
-		vars: { SUPABASE_URL: projectURL, SUPABASE_PUBLISHABLE_KEY: publishableKey }
-	};
-	const configurationPath = join(workDirectory, 'gateway.jsonc');
-	writeFileSync(configurationPath, JSON.stringify(configuration));
-	const gateway = processes.spawn(
-		'gateway',
-		[
-			'bunx', 'wrangler', 'dev', '--local', '--port', String(gatewayPort), '--inspector-port', '0',
-			'--persist-to', join(workDirectory, 'gateway-state'), '--config', configurationPath
-		],
-		{ cwd: join(repositoryRoot, 'web') }
-	);
-	await processes.untilAnswered('gateway', async () => (await fetch(`http://127.0.0.1:${gatewayPort}/missing`)).status === 404, gateway);
-}
 
 async function connectTheHost(): Promise<void> {
 	const provisioned = await provisionCompany(
@@ -117,7 +96,7 @@ async function appConnectedAs(secretKey: Uint8Array, port: () => number): Promis
 beforeAll(async () => {
 	messengerRelay = await startPinnedMessengerRelay(processes, slug, publicHost);
 	relayPort = messengerRelay.port;
-	await startTheGateway();
+	gatewayPort = await startConnectionGateway(processes);
 	await connectTheHost();
 	for (let attempt = 0; attempt < 100; attempt += 1) {
 		const probe = await fetch(`http://127.0.0.1:${gatewayPort}/info`, { headers: { Host: publicHost } });

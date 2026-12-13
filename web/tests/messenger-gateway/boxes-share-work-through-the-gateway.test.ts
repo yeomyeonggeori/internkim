@@ -1,7 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync, openSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { exportJWK, generateKeyPair } from 'jose';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
@@ -16,15 +13,15 @@ import {
 } from '../../src/lib/server/box';
 import { controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
 import { followTheWholeLogOn, theHolderWroteNothingForAMinute } from '../support/a-ready-follower';
+import { startConnectionGateway } from '../support/connection-gateway';
+import { LocalProcesses } from '../support/pinned-messenger-relay';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
-const repositoryRoot = resolve(import.meta.dir, '../../..');
-const gatewayDirectory = join(repositoryRoot, 'workers/connection-gateway');
 const startupMilliseconds = 120_000;
 const credentials = { projectURL, publishableKey, serviceRoleKey, signingKey };
 const client = controlPlane(credentials);
 const stamp = Date.now();
-const workDirectory = mkdtempSync(join(tmpdir(), 'boxes-share-work-'));
+const processes = new LocalProcesses();
 const environment = {
 	SUPABASE_URL: projectURL,
 	SUPABASE_PUBLISHABLE_KEY: publishableKey,
@@ -34,46 +31,12 @@ const environment = {
 };
 const appURL = 'https://intern.example.test';
 
-let gateway: Bun.Subprocess | null = null;
 let gatewayPort = 0;
 let companyID = '';
 let headOffice = '';
 let annex = '';
 
 type Frame = { kind: string; requestID?: string; work?: { toolName?: string } };
-
-function freePort(): number {
-	const probe = Bun.serve({ port: 0, fetch: () => new Response('') });
-	const port = probe.port;
-	probe.stop(true);
-	if (port === undefined) throw new Error('the port probe bound no port');
-	return port;
-}
-
-async function startTheGateway(): Promise<void> {
-	gatewayPort = freePort();
-	const configuration = {
-		...JSON.parse(await Bun.file(join(gatewayDirectory, 'wrangler.jsonc')).text()),
-		main: join(gatewayDirectory, 'src/index.ts'),
-		vars: { SUPABASE_URL: projectURL, SUPABASE_PUBLISHABLE_KEY: publishableKey }
-	};
-	const configurationPath = join(workDirectory, 'gateway.jsonc');
-	writeFileSync(configurationPath, JSON.stringify(configuration));
-	const log = openSync(join(workDirectory, 'gateway.log'), 'a');
-	gateway = Bun.spawn(
-		[
-			'bunx', 'wrangler', 'dev', '--local', '--port', String(gatewayPort), '--inspector-port', '0',
-			'--persist-to', join(workDirectory, 'gateway-state'), '--config', configurationPath
-		],
-		{ cwd: join(repositoryRoot, 'web'), stdout: log, stderr: log }
-	);
-	for (let attempt = 0; attempt < 480; attempt += 1) {
-		if ((await fetch(`http://127.0.0.1:${gatewayPort}/missing`).catch(() => null))?.status === 404) return;
-		if (gateway.exitCode !== null) throw new Error(`the gateway exited with ${gateway.exitCode}; see ${workDirectory}/gateway.log`);
-		await Bun.sleep(250);
-	}
-	throw new Error(`the gateway never answered; see ${workDirectory}/gateway.log`);
-}
 
 async function aClaimedBox(intent: 'replace' | 'add', address: string): Promise<string> {
 	const { publicKey } = await generateKeyPair('EdDSA', { crv: 'Ed25519' });
@@ -133,13 +96,11 @@ beforeAll(async () => {
 	companyID = provisioned.companyID;
 	headOffice = await aClaimedBox('replace', `198.51.100.${stamp % 200}`);
 	annex = await aClaimedBox('add', `203.0.113.${stamp % 200}`);
-	await startTheGateway();
+	gatewayPort = await startConnectionGateway(processes);
 }, startupMilliseconds);
 
 afterAll(async () => {
-	gateway?.kill('SIGTERM');
-	if (gateway) await Promise.race([gateway.exited, Bun.sleep(3000)]);
-	gateway?.kill('SIGKILL');
+	await processes.stop();
 	if (companyID) await client.from('company').delete().eq('id', companyID);
 }, startupMilliseconds);
 
