@@ -775,15 +775,13 @@ func TestAnEmptyBoxThatLosesItsNetworkTriesToGetOnlineAgain(t *testing.T) {
 	}
 }
 
-func TestASessionSaysWhetherTheBoxHoldsTheCompanyByEitherWebsKey(t *testing.T) {
+func TestASessionSaysWhetherTheBoxHoldsTheCompany(t *testing.T) {
 	answers := []struct {
 		body            string
 		holdsTheCompany bool
 	}{
-		{`{"holdsTheCompany":true,"role":"service"}`, true},
-		{`{"holdsTheCompany":false,"role":"service"}`, false},
-		{`{"role":"service"}`, true},
-		{`{"role":"standby"}`, false},
+		{`{"holdsTheCompany":true}`, true},
+		{`{"holdsTheCompany":false}`, false},
 		{`{}`, false},
 	}
 	for _, answer := range answers {
