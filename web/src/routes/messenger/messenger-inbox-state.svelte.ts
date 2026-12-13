@@ -43,7 +43,6 @@ export class MessengerInboxState {
 		const sequence = ++this.readSequence;
 		const excluded = new Set(this.mutedIDs);
 		this.isLoading = true;
-		this.error = '';
 		try {
 			const scope = await messengerCacheScope();
 			const answer = await bridgeInbox(undefined, excluded);
@@ -53,6 +52,7 @@ export class MessengerInboxState {
 			this.entries = answer.entries;
 			this.hasMoreBefore = answer.hasMoreBefore;
 			this.hasLoaded = true;
+			this.error = '';
 			this.keepCached();
 		} catch (failure) {
 			console.warn('the inbox did not load', failure);

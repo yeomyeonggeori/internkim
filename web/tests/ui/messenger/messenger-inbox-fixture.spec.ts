@@ -97,6 +97,15 @@ class ReadEverythingFixture extends MessengerInboxFixture {
 	}
 }
 
+class FailingInboxFixture extends MessengerInboxFixture {
+	isFailing = true;
+
+	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+		if (capability === 'person.inbox.list' && this.isFailing) return { status: 502, body: { error: 'the inbox is broken' } };
+		return super.host(capability, body);
+	}
+}
+
 class EmptyInboxFixture extends MessengerInboxFixture {
 	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		if (capability === 'person.inbox.list') return { status: 200, body: { items: [] } };
@@ -154,6 +163,24 @@ test('an empty inbox cannot be selected and clicking it tells the reader with a 
 	await expect(inboxPanel(page)).toBeHidden();
 	await expect(page.getByText('수신함이 비어 있습니다.')).toBeVisible();
 });
+
+for (const width of everyScreen) {
+	test(`an inbox that did not load says so, waits beside nothing, and comes back on retry at ${width}px`, async ({ page }) => {
+		const fixture = new FailingInboxFixture();
+		await openMessenger(page, width, fixture);
+
+		const panel = inboxPanel(page);
+		await expect(panel.getByRole('alert')).toHaveText('수신함을 불러오지 못했습니다');
+		await expect(page.locator('[data-message-skeleton]:visible')).toHaveCount(0);
+
+		await panel.getByRole('button', { name: '다시 시도' }).click();
+		await expect(panel.getByRole('alert')).toBeVisible();
+
+		fixture.isFailing = false;
+		await panel.getByRole('button', { name: '다시 시도' }).click();
+		await expect(panel.locator('[data-inbox-entry]').first()).toContainText('로그인 화면 고쳤어요');
+	});
+}
 
 test('returning to the inbox from a channel opens the newest item right away', async ({ page }) => {
 	await openMessenger(page, 1280, new MessengerInboxFixture(), '/messenger?channel=channel-1');
