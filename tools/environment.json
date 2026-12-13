@@ -59,6 +59,14 @@
     "process": "relay",
     "description": "chatd's base URL the relay calls; defaults to http://127.0.0.1:18090"
   },
+  "CHATD_BUZZ_RELAY_DIAL_URL": {
+    "process": "messenger gateway tests",
+    "description": "the loopback address web/tests/messenger-gateway has chatd's code dial the pinned Buzz relay at, as a host does"
+  },
+  "CHATD_BUZZ_RELAY_URL": {
+    "process": "messenger gateway tests",
+    "description": "the public Buzz relay address web/tests/messenger-gateway has chatd's code sign its requests for, as a host does"
+  },
   "CHATD_ENDPOINT": {
     "process": "tools/render-company-runtime",
     "description": "chatd's endpoint rendered into the company plane's runtime document; defaults to http://127.0.0.1:18090"

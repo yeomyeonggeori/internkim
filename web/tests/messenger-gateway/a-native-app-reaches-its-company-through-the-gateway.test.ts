@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { SQL } from 'bun';
-import { mkdtempSync, openSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AbstractRelay } from 'nostr-tools/abstract-relay';
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type EventTemplate } from 'nostr-tools/pure';
@@ -14,6 +13,7 @@ import { messengerStoreOf } from '../../../host/relay/messenger-store';
 import { Transfers } from '../../../host/relay/transfers';
 import type { RangedSource } from '../../../host/relay/transfer-store';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
+import { freePort, LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
@@ -24,122 +24,16 @@ const client = controlPlane(credentials);
 const stamp = Date.now();
 const slug = `gateway-app-${stamp}`;
 const publicHost = `${slug}.example.test`;
-const relayDatabase = `buzz_gateway_app_${stamp}`;
-const mediaBucket = `buzz-gateway-app-${stamp}`;
-const workDirectory = mkdtempSync(join(tmpdir(), 'messenger-gateway-'));
-const started: Bun.Subprocess[] = [];
+const processes = new LocalProcesses();
+const workDirectory = processes.directory;
 
 let companyID = '';
 let hostAccountID = '';
 let gatewayPort = 0;
 let relayPort = 0;
+let messengerRelay: PinnedMessengerRelay | null = null;
 let host: GatewayConnection | null = null;
 const keysTheCompanyHolds = new Map<string, Uint8Array>();
-
-function databaseURL(): string {
-	const named = process.env.SUPABASE_DB_URL ?? '';
-	if (!named) throw new Error('SUPABASE_DB_URL is not set; run this as "bun run test:messenger-gateway"');
-	return named;
-}
-
-let cachedLocalPlaneStatusOutput: string | null = null;
-
-function localPlaneSetting(name: string): string {
-	if (cachedLocalPlaneStatusOutput === null) {
-		const status = Bun.spawnSync(
-			[join(repositoryRoot, 'tools/with-local-plane'), '--within', '30', 'supabase', 'status', '--env', '--output-format', 'text'],
-			{ cwd: repositoryRoot }
-		);
-		if (status.exitCode !== 0) {
-			throw new Error(`supabase status failed (exit ${status.exitCode}): ${status.stderr.toString()}`);
-		}
-		cachedLocalPlaneStatusOutput = status.stdout.toString();
-	}
-	const line = cachedLocalPlaneStatusOutput
-		.split('\n')
-		.find((entry) => entry.startsWith(`${name}=`));
-	const value = line?.slice(name.length + 1).replace(/^(["'])(.*)\1$/, '$2') ?? '';
-	if (!value) throw new Error(`the local plane names no ${name}`);
-	return value;
-}
-
-function relayBinary(): string {
-	const directory = process.platform === 'darwin' ? 'buzz-relay-darwin-arm64' : 'buzz-relay';
-	return join(repositoryRoot, '.dependency', directory, 'buzz-relay');
-}
-
-function freePort(): number {
-	const probe = Bun.serve({ port: 0, fetch: () => new Response('') });
-	const port = probe.port;
-	probe.stop(true);
-	if (port === undefined) throw new Error('the port probe bound no port');
-	return port;
-}
-
-function spawnLogged(name: string, command: string[], options: { cwd?: string; env?: Record<string, string> } = {}): Bun.Subprocess {
-	const log = openSync(join(workDirectory, `${name}.log`), 'a');
-	const child = Bun.spawn(command, {
-		cwd: options.cwd,
-		env: { ...process.env, ...options.env },
-		stdout: log,
-		stderr: log
-	});
-	started.push(child);
-	return child;
-}
-
-async function untilAnswered(what: string, probe: () => Promise<boolean>, child: Bun.Subprocess): Promise<void> {
-	for (let attempt = 0; attempt < 240; attempt += 1) {
-		if (await probe().catch(() => false)) return;
-		if (child.exitCode !== null) throw new Error(`${what} exited with ${child.exitCode}; see ${workDirectory}/${what}.log`);
-		await Bun.sleep(250);
-	}
-	throw new Error(`${what} never answered; see ${workDirectory}/${what}.log`);
-}
-
-async function startTheMessengerRelay(): Promise<void> {
-	const administrator = new SQL(databaseURL());
-	await administrator.unsafe(`create database ${relayDatabase}`);
-	await administrator.close();
-	const relayDatabaseURL = new URL(databaseURL());
-	relayDatabaseURL.pathname = `/${relayDatabase}`;
-
-	const redisPort = freePort();
-	const redis = spawnLogged('redis', ['redis-server', '--port', String(redisPort), '--save', '', '--appendonly', 'no']);
-	await untilAnswered('redis', async () => (await Bun.connect({ hostname: '127.0.0.1', port: redisPort, socket: { data() {} } })) !== null, redis);
-
-	const bucket = await client.storage.createBucket(mediaBucket, { public: false });
-	if (bucket.error) throw new Error(`the media bucket could not be made: ${bucket.error.message}`);
-
-	relayPort = freePort();
-	const relay = spawnLogged('buzz-relay', [relayBinary()], {
-		env: {
-			BUZZ_S3_ENDPOINT: localPlaneSetting('STORAGE_S3_URL'),
-			BUZZ_S3_ACCESS_KEY: localPlaneSetting('S3_PROTOCOL_ACCESS_KEY_ID'),
-			BUZZ_S3_SECRET_KEY: localPlaneSetting('S3_PROTOCOL_ACCESS_KEY_SECRET'),
-			BUZZ_S3_REGION: localPlaneSetting('S3_PROTOCOL_REGION'),
-			BUZZ_S3_BUCKET: mediaBucket,
-			BUZZ_S3_ADDRESSING_STYLE: 'path',
-			BUZZ_MEDIA_BASE_URL: `https://${publicHost}/media`,
-			DATABASE_URL: relayDatabaseURL.toString(),
-			REDIS_URL: `redis://127.0.0.1:${redisPort}`,
-			BUZZ_BIND_ADDR: `127.0.0.1:${relayPort}`,
-			BUZZ_HEALTH_PORT: String(freePort()),
-			RELAY_URL: `wss://${publicHost}`,
-			BUZZ_AUTO_MIGRATE: '1',
-			BUZZ_REQUIRE_RELAY_MEMBERSHIP: 'false',
-			BUZZ_GIT_CONFORMANCE_PROBE: 'false',
-			BUZZ_GIT_REPO_PATH: join(workDirectory, 'repos'),
-			BUZZ_RELAY_PRIVATE_KEY: Buffer.from(generateSecretKey()).toString('hex'),
-			RUST_LOG: 'buzz_relay=info,buzz_media=info'
-		}
-	});
-	await untilAnswered(
-		'buzz-relay',
-		async () => (await fetch(`http://127.0.0.1:${relayPort}/info`, { headers: { Host: publicHost } })).ok,
-		relay
-	);
-}
 
 async function startTheGateway(): Promise<void> {
 	gatewayPort = freePort();
@@ -150,7 +44,7 @@ async function startTheGateway(): Promise<void> {
 	};
 	const configurationPath = join(workDirectory, 'gateway.jsonc');
 	writeFileSync(configurationPath, JSON.stringify(configuration));
-	const gateway = spawnLogged(
+	const gateway = processes.spawn(
 		'gateway',
 		[
 			'bunx', 'wrangler', 'dev', '--local', '--port', String(gatewayPort), '--inspector-port', '0',
@@ -158,7 +52,7 @@ async function startTheGateway(): Promise<void> {
 		],
 		{ cwd: join(repositoryRoot, 'web') }
 	);
-	await untilAnswered('gateway', async () => (await fetch(`http://127.0.0.1:${gatewayPort}/missing`)).status === 404, gateway);
+	await processes.untilAnswered('gateway', async () => (await fetch(`http://127.0.0.1:${gatewayPort}/missing`)).status === 404, gateway);
 }
 
 async function connectTheHost(): Promise<void> {
@@ -216,7 +110,8 @@ async function appConnectedAs(secretKey: Uint8Array, port: () => number): Promis
 }
 
 beforeAll(async () => {
-	await startTheMessengerRelay();
+	messengerRelay = await startPinnedMessengerRelay(processes, slug, publicHost);
+	relayPort = messengerRelay.port;
 	await startTheGateway();
 	await connectTheHost();
 	for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -229,23 +124,15 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	host?.close();
-	for (const child of started.reverse()) {
-		child.kill('SIGTERM');
-		await Promise.race([child.exited, Bun.sleep(3000)]);
-		child.kill('SIGKILL');
-	}
+	await processes.stop();
 	if (companyID) {
 		const kept = await client.storage.from('asset').list(`${companyID}/shared/transfer`);
 		const keptPaths = (kept.data ?? []).map((object) => `${companyID}/shared/transfer/${object.name}`);
 		if (keptPaths.length > 0) await client.storage.from('asset').remove(keptPaths);
 		await client.from('company').delete().eq('id', companyID);
 	}
-	await client.storage.emptyBucket(mediaBucket);
-	await client.storage.deleteBucket(mediaBucket);
 	if (hostAccountID) await client.auth.admin.deleteUser(hostAccountID);
-	const administrator = new SQL(databaseURL());
-	await administrator.unsafe(`drop database if exists ${relayDatabase} with (force)`);
-	await administrator.close();
+	await messengerRelay?.removeWhatItKept();
 }, startupMilliseconds);
 
 test('the relay information document answers through the gateway, from the relay on the host', async () => {
@@ -514,9 +401,7 @@ test('an owner deletes an archived channel in one request, and the relay never r
 	await publish(9008, [['h', channelID]]);
 	owning.close();
 
-	const relayDatabaseURL = new URL(databaseURL());
-	relayDatabaseURL.pathname = `/${relayDatabase}`;
-	const relayRecord = new SQL(relayDatabaseURL.toString());
+	const relayRecord = new SQL(messengerRelay?.databaseURL ?? '');
 	const channels = await relayRecord`
 		select archived_at is not null as "isArchived", deleted_at is not null as "isDeleted"
 		from channels where id = ${channelID}::uuid`;
