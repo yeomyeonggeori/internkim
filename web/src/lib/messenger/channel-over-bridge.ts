@@ -104,6 +104,7 @@ type ConversationChanges = {
 	currentUserID: string;
 	messages: Message[];
 	withdrawnIDs: string[];
+	agent?: Participant;
 	readAt: string;
 };
 
@@ -320,6 +321,7 @@ export async function bridgeConversationChanges(channelID: string, since: string
 		currentUserID: viewer.key,
 		messages: changes.posts.map((post) => messageOf(post, people, viewer)),
 		withdrawnIDs: changes.withdrawnIDs,
+		agent: agentOf(people),
 		readAt: changes.readAt
 	};
 }

@@ -118,6 +118,7 @@ export type ChannelConversationChanges = {
 	currentUserID: string;
 	messages: ChannelMessage[];
 	withdrawnIDs: string[];
+	agent?: ChannelParticipant;
 	readAt: string;
 };
 

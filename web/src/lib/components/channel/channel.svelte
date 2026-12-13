@@ -440,11 +440,15 @@
 		return since ? fetchChannelChanges(channelID, since) : undefined;
 	}
 
+	function learnFromRead(read: ChannelConversation | ChannelConversationChanges) {
+		currentUserID = read.currentUserID;
+		agent = read.agent ?? agent;
+		setCachedReaderID(read.currentUserID);
+		stopAgentWorkingOnReplyAmong(read.messages);
+	}
+
 	function showConversation(channelID: string | undefined, conversation: ChannelConversation) {
-		currentUserID = conversation.currentUserID;
-		agent = conversation.agent ?? agent;
-		setCachedReaderID(conversation.currentUserID);
-		stopAgentWorkingOnReplyAmong(conversation.messages);
+		learnFromRead(conversation);
 		if (olderMessages.length === 0) {
 			hasMoreBefore = conversation.hasMoreBefore;
 			historyCursor = conversation.historyCursor;
@@ -462,9 +466,7 @@
 	}
 
 	function showChanges(channelID: string, changes: ChannelConversationChanges) {
-		currentUserID = changes.currentUserID;
-		setCachedReaderID(changes.currentUserID);
-		stopAgentWorkingOnReplyAmong(changes.messages);
+		learnFromRead(changes);
 		setCachedMessages(channelID, withMessagesChanged(getCachedMessages(channelID) ?? [], changes.messages, changes.withdrawnIDs), changes.readAt);
 		if (changes.messages.length === 0 && changes.withdrawnIDs.length === 0) return;
 		olderMessages = withMessagesReplaced(olderMessages, changes.messages, changes.withdrawnIDs);
