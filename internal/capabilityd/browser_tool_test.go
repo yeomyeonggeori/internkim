@@ -43,10 +43,9 @@ func (recorder *commandLineRecorder) commands() [][]string {
 
 func browserServiceRecordedBy(recorder *commandLineRecorder) Service {
 	return Service{
-		Configuration:        Configuration{AgentBrowserPath: "agent-browser-test"},
-		DeviceBrowsers:       fakeDeviceBrowsers(4, time.Now()),
-		browserRequestGuards: guardsHoldingNothing(),
-		RunCommand:           recorder.run,
+		Configuration:  Configuration{AgentBrowserPath: "agent-browser-test"},
+		DeviceBrowsers: fakeDeviceBrowsers(4, time.Now()),
+		RunCommand:     recorder.run,
 	}
 }
 

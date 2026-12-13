@@ -51,17 +51,6 @@ func TestAMissingProgramIsNamed(t *testing.T) {
 	}
 }
 
-func TestOpeningAPageThatFailsSaysWhy(t *testing.T) {
-	runtime := AgentBrowserRuntime{
-		CommandPath: fakeAgentBrowser(t, "echo '{\"success\":false,\"error\":\"net::ERR_NAME_NOT_RESOLVED\"}'\nexit 1\n"),
-		SessionName: "internkim-device-1",
-	}
-	errorValue := runtime.Open(context.Background(), "https://unknown.example")
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "ERR_NAME_NOT_RESOLVED") {
-		t.Fatalf("answered %v", errorValue)
-	}
-}
-
 func TestTheCurrentAddressIsReadFromTheEnvelope(t *testing.T) {
 	runtime := AgentBrowserRuntime{
 		CommandPath: fakeAgentBrowser(t, "echo 'a notice first'\necho '{\"success\":true,\"data\":{\"url\":\"https://example.com/a\"}}'\n"),

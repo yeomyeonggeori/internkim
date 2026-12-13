@@ -17,11 +17,7 @@ func closeThroughDevtools(devtoolsURL string, exited <-chan struct{}) {
 }
 
 func askBrowserToClose(ctx context.Context, devtoolsURL string) error {
-	socketURL, errorValue := devtoolsBrowserSocketURL(ctx, devtoolsURL)
-	if errorValue != nil {
-		return errorValue
-	}
-	connection, errorValue := dialDevtoolsSocket(ctx, socketURL)
+	connection, errorValue := dialDevtools(ctx, devtoolsURL)
 	if errorValue != nil {
 		return errorValue
 	}

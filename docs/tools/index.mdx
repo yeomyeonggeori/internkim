@@ -66,8 +66,12 @@ Whether a call pauses for your approval is descriptor metadata
 `.dependency/blueclaw/internal/approvalgate` before the call executes. The
 [catalog](/docs/tools/catalog) marks every tool the flag is set on, so read it
 there rather than from a list written by hand. Among workspace tools,
-`file_delete` is gated, and `bash` gates itself per call: the agent sets
-`approvalRequired` on a command it judges consequential.
+`file_delete` is gated.
+
+Every other tool that writes asks per call, `bash`, `browser_act` and
+`desktop_act` included. The agent sets `approvalRequired`, with its reason, on a
+call you asked to confirm first, one that would be hard to take back, or one
+that reaches people you did not name. What you plainly asked for goes ahead.
 
 One exemption: a `message_send` that lands in the conversation the agent is
 answering does not need a second yes. That is `currentThread` and
@@ -83,23 +87,9 @@ carries out whatever its instruction needs without asking again, whether it
 runs once or every week. A run acts as you, so it can do nothing you could not
 do yourself.
 
-Browser calls ask by what the page would send in your name. While the agent's
-browser runs, a request with a method other than GET, HEAD, OPTIONS or TRACE
-(the safe methods of RFC 9110) is stopped before it leaves when the browser
-holds cookies for its address. The browser's own cookie jar decides, so a search
-form on a site that never set a cookie goes out unasked. A request stopped
-during a browser call makes that call ask. One a page sends later by itself,
-such as a delayed send, is put to you on the next browser call, which waits for
-your answer before it runs. The question shows each request's method, address
-and form fields. Approving sends exactly those, once, from the same browser with
-its cookies. Declining sends nothing. Beacons (`navigator.sendBeacon`) that
-would carry cookies are dropped without a question, and a browser that cannot
-stop requests does not act at all. GET requests are not asked about.
-
-The approved request is kept in the hold, so it survives a restart. A body over
-64 KiB is the exception: it stays only in the browser service's memory, and if
-that service restarted before you approved, nothing is sent and the agent asks
-again.
+The agent's browser starts signed in to nothing, one profile per person. It can
+act as you on a site only after you sign in there yourself, and that sign-in
+stays for later tasks.
 
 A sign-in, a one-time code or a check meant for a person is never the agent's
 to do. It calls `browser_handoff`, which posts a link in the thread. The link
@@ -107,9 +97,8 @@ opens the agent's browser live in the app for the person who asked, and for
 nobody else. You work in it and press Done or Stop. The task waits on that as
 it waits on an approval, and resumes when you hand the browser back or after
 fifteen minutes. The agent is told how it ended, which site the browser shows,
-and whether that site's cookies changed. While you hold the browser its
-requests are yours and go out unasked, and the agent's own browser calls are
-refused. The screen and your typing travel between the company's computer and
+and whether that site's cookies changed. While you hold the browser, the
+agent's own browser calls are refused. The screen and your typing travel between the company's computer and
 the app through the connection gateway, which keeps neither.
 
 <Callout>

@@ -19744,10 +19744,6 @@
             "maxItems": 20,
             "minItems": 1,
             "type": "array"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
           }
         },
         "required": [
@@ -19866,7 +19862,7 @@
       "sideEffect": "read",
       "sideEffectClass": "read",
       "timeoutSecond": 120,
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {
@@ -19875,7 +19871,7 @@
         "state": "ok"
       },
       "canonicalName": "browser_act",
-      "description": "Operate the page in the company computer's browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A request the page would send with this browser's cookies for its site, other than a GET, is held for the requester's approval and the call stops there; once the requester approves, it goes out and the rest of the call runs. A sign-in, a one-time code or a check meant for a person goes to browser_handoff.",
+      "description": "Operate the page in the company computer's browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -19898,10 +19894,6 @@
             "maxItems": 20,
             "minItems": 1,
             "type": "array"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
           }
         },
         "type": "object"
@@ -19922,10 +19914,6 @@
             "maxItems": 20,
             "minItems": 1,
             "type": "array"
-          },
-          "withheldRequest": {
-            "description": "Leave unset. The runtime sets it when the requester approves a request the page tried to send.",
-            "type": "string"
           }
         },
         "required": [
@@ -20044,7 +20032,7 @@
       "sideEffect": "external_write",
       "sideEffectClass": "external_write",
       "timeoutSecond": 120,
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {

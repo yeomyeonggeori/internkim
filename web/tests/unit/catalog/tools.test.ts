@@ -593,7 +593,7 @@ describe('canonical capability tools', () => {
         required: ['commands'],
         properties: { commands: { maxItems: commandLinesPerCall, items: { type: 'array', items: { type: 'string' } } } },
       });
-      expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(['commands', 'withheldRequest']);
+      expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(['commands']);
     }
     const picture = { filename: 'shot.png', contentType: 'image/png', sizeBytes: 3, contentBase64: 'AAAA' };
 

@@ -152,13 +152,11 @@ func desktopEvaluationService(t *testing.T, computer desktopEvaluationComputer) 
 		t.Fatal(errorValue)
 	}
 	service := Service{
-		Configuration:        Configuration{RelayBaseURL: relay.URL, ServiceTokenPath: tokenPath},
-		handedElsewhere:      &handedElsewhere{},
-		observedWindows:      &observedWindows{},
-		browserRequestGuards: &browserstation.RequestGuards{},
-		keptRequestBodies:    &keptRequestBodies{},
-		browserHandoffs:      &browserHandoffs{},
-		browserLocations:     &browserLocations{},
+		Configuration:    Configuration{RelayBaseURL: relay.URL, ServiceTokenPath: tokenPath},
+		handedElsewhere:  &handedElsewhere{},
+		observedWindows:  &observedWindows{},
+		browserHandoffs:  &browserHandoffs{},
+		browserLocations: &browserLocations{},
 	}
 	service.requesterBrowserStations = relayedBrowserStations{service: service}
 	return service
@@ -304,7 +302,7 @@ func desktopEvaluationBrowserStations(t *testing.T, programDirectory string) bro
 		Capacity:       1,
 		Launch:         launchMoliThatReachesLoopback,
 	})
-	stations := browserstation.Pool{Browsers: browsers, Guards: &browserstation.RequestGuards{}, AgentBrowserPath: filepath.Join(programDirectory, desktopEvaluationAgentBrowser)}
+	stations := browserstation.Pool{Browsers: browsers, AgentBrowserPath: filepath.Join(programDirectory, desktopEvaluationAgentBrowser)}
 	t.Cleanup(stations.Stop)
 	return stations
 }

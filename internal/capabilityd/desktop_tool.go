@@ -90,7 +90,3 @@ func (computer requestersComputer) ScopeOf(snapshotID string) commandline.Scope 
 func (computer requestersComputer) Remember(snapshotID string, scope commandline.Scope) {
 	computer.service.observedWindows.remember(computer.owner, snapshotID, scope)
 }
-
-func (requestersComputer) HoldsAnything(context.Context) bool {
-	return false
-}

@@ -14,7 +14,6 @@ type Runner interface {
 	Run(ctx context.Context, call Call) (Step, error)
 	ScopeOf(snapshotID string) Scope
 	Remember(snapshotID string, scope Scope)
-	HoldsAnything(ctx context.Context) bool
 }
 
 type Step struct {
@@ -30,7 +29,6 @@ type Run struct {
 	Planned      int
 	Failure      string
 	Interruption error
-	IsHeld       bool
 	Screen       string
 }
 
@@ -53,10 +51,6 @@ func Execute(ctx context.Context, runner Runner, calls []Call) Run {
 			break
 		}
 		rememberWhatItShowed(runner, step)
-		if call.Acts() && runner.HoldsAnything(ctx) {
-			run.IsHeld = true
-			return run
-		}
 	}
 	run.Screen = screenAfter(ctx, runner, run.actLeftUnread())
 	return run

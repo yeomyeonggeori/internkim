@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/coder/websocket"
 )
@@ -34,10 +33,15 @@ type devtoolsConnection struct {
 	mutex    sync.Mutex
 	nextID   int64
 	answers  map[int64]chan devtoolsMessage
-	events   chan devtoolsMessage
-	received atomic.Int64
-	closed   chan struct{}
 	readDone chan struct{}
+}
+
+func dialDevtools(ctx context.Context, devtoolsURL string) (*devtoolsConnection, error) {
+	socketURL, errorValue := devtoolsBrowserSocketURL(ctx, devtoolsURL)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	return dialDevtoolsSocket(ctx, socketURL)
 }
 
 func dialDevtoolsSocket(ctx context.Context, socketURL string) (*devtoolsConnection, error) {
@@ -49,8 +53,6 @@ func dialDevtoolsSocket(ctx context.Context, socketURL string) (*devtoolsConnect
 	connection := &devtoolsConnection{
 		socket:   socket,
 		answers:  map[int64]chan devtoolsMessage{},
-		events:   make(chan devtoolsMessage, 256),
-		closed:   make(chan struct{}),
 		readDone: make(chan struct{}),
 	}
 	go connection.read()
@@ -78,7 +80,6 @@ func devtoolsBrowserSocketURL(ctx context.Context, devtoolsURL string) (string, 
 
 func (connection *devtoolsConnection) read() {
 	defer close(connection.readDone)
-	defer close(connection.events)
 	for {
 		_, document, errorValue := connection.socket.Read(context.Background())
 		if errorValue != nil {
@@ -86,18 +87,8 @@ func (connection *devtoolsConnection) read() {
 			return
 		}
 		var message devtoolsMessage
-		if json.Unmarshal(document, &message) != nil {
-			continue
-		}
-		if message.ID != 0 {
+		if json.Unmarshal(document, &message) == nil && message.ID != 0 {
 			connection.deliverAnswer(message)
-			continue
-		}
-		connection.received.Add(1)
-		select {
-		case connection.events <- message:
-		case <-connection.closed:
-			return
 		}
 	}
 }
@@ -150,8 +141,47 @@ func (connection *devtoolsConnection) call(ctx context.Context, sessionID string
 	}
 }
 
+func (connection *devtoolsConnection) attachToAPage(ctx context.Context) (string, error) {
+	targetID, errorValue := connection.aPage(ctx)
+	if errorValue != nil {
+		return "", errorValue
+	}
+	answer, errorValue := connection.call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": targetID, "flatten": true})
+	if errorValue != nil {
+		return "", errorValue
+	}
+	var attached struct {
+		SessionID string `json:"sessionId"`
+	}
+	if errorValue := json.Unmarshal(answer, &attached); errorValue != nil || attached.SessionID == "" {
+		return "", errors.New("the device browser attached to its page without naming a session")
+	}
+	return attached.SessionID, nil
+}
+
+func (connection *devtoolsConnection) aPage(ctx context.Context) (string, error) {
+	answer, errorValue := connection.call(ctx, "", "Target.getTargets", map[string]any{})
+	if errorValue != nil {
+		return "", errorValue
+	}
+	var targets struct {
+		TargetInfos []struct {
+			TargetID string `json:"targetId"`
+			Type     string `json:"type"`
+		} `json:"targetInfos"`
+	}
+	if errorValue := json.Unmarshal(answer, &targets); errorValue != nil {
+		return "", errors.New("the device browser listed its pages in a shape it never uses")
+	}
+	for _, target := range targets.TargetInfos {
+		if target.Type == "page" {
+			return target.TargetID, nil
+		}
+	}
+	return "", errors.New("the device browser has no page")
+}
+
 func (connection *devtoolsConnection) close() {
-	close(connection.closed)
 	_ = connection.socket.CloseNow()
 	<-connection.readDone
 }

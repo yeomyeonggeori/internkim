@@ -42,7 +42,7 @@ func (run Run) Report(interruption string) string {
 }
 
 func (run Run) stoppedNote() string {
-	if run.UnrunCount() == 0 || run.IsHeld {
+	if run.Planned == len(run.Steps) {
 		return ""
 	}
 	stoppedAt := len(run.Steps)
@@ -50,8 +50,4 @@ func (run Run) stoppedNote() string {
 		stoppedAt++
 	}
 	return fmt.Sprintf("The call stopped at command %d of %d, so the %d after it did not run.", stoppedAt, run.Planned, run.Planned-stoppedAt)
-}
-
-func (run Run) UnrunCount() int {
-	return run.Planned - len(run.Steps)
 }

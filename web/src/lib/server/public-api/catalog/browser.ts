@@ -11,18 +11,12 @@ import type { CapabilityToolDefinition } from './definition';
 
 export const browserWorkTimeoutSecond = 120;
 
-export const browserWithheldRequestSchema = z.string()
-  .describe('Leave unset. The runtime sets it when the requester approves a request the page tried to send.')
-  .optional();
-
 const browserReadInputSchema = z.strictObject({
   commands: commandLinesSchema('agent-browser command lines without the program name, one word per entry, run in order in this one call: [["snapshot"], ["get", "text", "@e12"]]. The first word of each line is the command.'),
-  withheldRequest: browserWithheldRequestSchema,
 });
 
 const browserActInputSchema = z.strictObject({
   commands: commandLinesSchema('agent-browser command lines without the program name, one word per entry, run in order in this one call: [["open", "https://example.com/form"], ["fill", "@e3", "이샘플"], ["select", "@e5", "sales"], ["click", "@e7"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.'),
-  withheldRequest: browserWithheldRequestSchema,
 });
 
 const browserActInputIntentSchema = browserActInputSchema.partial();
@@ -54,7 +48,7 @@ export const browserToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: 'device_browser',
     policyResource: 'tool:browser_read',
     description: "Read the page in the company computer's browser with agent-browser commands that change nothing, several in one call: snapshot, the page as a tree whose refs such as @e3 name elements for later commands; get text, value, attribute, title or url; is visible, enabled or checked; wait a number of milliseconds or for a load state such as --load networkidle; screenshot, whose picture comes back attached and which takes only its options here; console; errors. A snapshot that names no size is taken interactive, and one too long for an answer comes back shallower with how to read one region in full. eval and a wait on a JavaScript condition run JavaScript in the page, so they are in browser_act, because a script can change the page.",
-    version: '1',
+    version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     timeoutSecond: browserWorkTimeoutSecond,
     inputSchema: browserReadInputSchema,
@@ -67,8 +61,8 @@ export const browserToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Local,
     privacyClass: 'device_browser',
     policyResource: 'tool:browser_act',
-    description: "Operate the page in the company computer's browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A request the page would send with this browser's cookies for its site, other than a GET, is held for the requester's approval and the call stops there; once the requester approves, it goes out and the rest of the call runs. A sign-in, a one-time code or a check meant for a person goes to browser_handoff.",
-    version: '1',
+    description: "Operate the page in the company computer's browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff.",
+    version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     timeoutSecond: browserWorkTimeoutSecond,
     inputSchema: browserActInputSchema,

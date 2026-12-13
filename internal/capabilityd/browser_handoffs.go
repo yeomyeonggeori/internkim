@@ -5,18 +5,12 @@ import (
 	"time"
 )
 
-type pageRequestHandover interface {
-	HandOver()
-	TakeBack()
-}
-
 type openHandoff struct {
 	handoffID    string
 	requester    string
 	signInOrigin string
 	cookieDigest string
 	expiresAt    time.Time
-	guard        pageRequestHandover
 }
 
 const endedHandoffsKept = 64
@@ -50,7 +44,6 @@ func (handoffs *browserHandoffs) open(handoff openHandoff) {
 		handoffs.byRequester = map[string]openHandoff{}
 	}
 	handoffs.byRequester[handoff.requester] = handoff
-	handoff.guard.HandOver()
 }
 
 func (handoffs *browserHandoffs) end(requester string, handoffID string) (openHandoff, bool) {
@@ -64,7 +57,6 @@ func (handoffs *browserHandoffs) end(requester string, handoffID string) (openHa
 		return openHandoff{}, false
 	}
 	delete(handoffs.byRequester, requester)
-	handoff.guard.TakeBack()
 	handoffs.keepEnded(handoff)
 	return handoff, true
 }

@@ -21,7 +21,6 @@ type runDocument struct {
 	Planned      int    `json:"planned"`
 	Failure      string `json:"failure,omitempty"`
 	Interruption string `json:"interruption,omitempty"`
-	IsHeld       bool   `json:"isHeld,omitempty"`
 	Screen       string `json:"screen,omitempty"`
 }
 
@@ -54,7 +53,7 @@ func (step *Step) UnmarshalJSON(document []byte) error {
 }
 
 func (run Run) MarshalJSON() ([]byte, error) {
-	document := runDocument{Steps: run.Steps, Planned: run.Planned, Failure: run.Failure, IsHeld: run.IsHeld, Screen: run.Screen}
+	document := runDocument{Steps: run.Steps, Planned: run.Planned, Failure: run.Failure, Screen: run.Screen}
 	if run.Interruption != nil {
 		document.Interruption = run.Interruption.Error()
 	}
@@ -66,7 +65,7 @@ func (run *Run) UnmarshalJSON(document []byte) error {
 	if errorValue := json.Unmarshal(document, &read); errorValue != nil {
 		return errorValue
 	}
-	*run = Run{Steps: read.Steps, Planned: read.Planned, Failure: read.Failure, IsHeld: read.IsHeld, Screen: read.Screen}
+	*run = Run{Steps: read.Steps, Planned: read.Planned, Failure: read.Failure, Screen: read.Screen}
 	if read.Interruption != "" {
 		run.Interruption = errors.New(read.Interruption)
 	}

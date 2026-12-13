@@ -18,7 +18,6 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
-	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -76,11 +75,10 @@ type Service struct {
 	handedElsewhere  *handedElsewhere
 	observedWindows  *observedWindows
 
-	browserRequestGuards     *browserstation.RequestGuards
-	keptRequestBodies        *keptRequestBodies
 	browserHandoffs          *browserHandoffs
 	browserLocations         *browserLocations
 	requesterBrowserStations browserStations
+	readCookieJarDigest      func(context.Context, string, string) (string, error)
 }
 
 type platformHealthState struct {
@@ -133,12 +131,6 @@ func (service Service) Run(ctx context.Context) error {
 	}
 	if service.observedWindows == nil {
 		service.observedWindows = &observedWindows{}
-	}
-	if service.browserRequestGuards == nil {
-		service.browserRequestGuards = &browserstation.RequestGuards{}
-	}
-	if service.keptRequestBodies == nil {
-		service.keptRequestBodies = &keptRequestBodies{}
 	}
 	if service.browserHandoffs == nil {
 		service.browserHandoffs = &browserHandoffs{}
