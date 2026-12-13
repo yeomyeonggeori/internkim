@@ -2,7 +2,7 @@ import { error, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { bearerTokenOf, callingAgent, environmentOf, type CallingAgent, type Environment } from '../agent-request';
 import { isPersonalAccessToken } from '../control-plane';
-import { memberInTheRecordByEmail } from '../member-credential';
+import { memberOfCompanyByEmail } from '../member-credential';
 import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '../member-request';
 import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
 import { dollarsPerCreditOf } from './model-call-cost';
@@ -88,7 +88,7 @@ async function agentPaying(request: Request, agent: CallingAgent): Promise<Model
 async function requestingMember(request: Request, agent: CallingAgent): Promise<string | null> {
 	const email = (request.headers.get(requesterEmailHeader) ?? '').trim();
 	if (email === '') return null;
-	const memberID = await memberInTheRecordByEmail(agent.client, agent.companyID, email);
+	const memberID = await memberOfCompanyByEmail(agent.client, agent.companyID, email);
 	if (memberID === null) {
 		console.warn(JSON.stringify({ event: 'model_gateway.requester_not_a_member', companyID: agent.companyID }));
 	}

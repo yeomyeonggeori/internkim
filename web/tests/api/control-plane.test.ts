@@ -401,4 +401,15 @@ describe('a member found by their address', () => {
 		expect(await memberOfCompanyByEmail(client, companyID, `${slug}-a%@example.test`)).toBeNull();
 		expect(await memberOfCompanyByEmail(client, companyID, `${slug}-a_c@example.test`)).toBeNull();
 	});
+
+	test('is nobody once they are withdrawn from the record', async () => {
+		const email = `${slug}-withdrawn@example.test`;
+		const withdrawnID = await addMember(client, companyID, email);
+		expect(await memberOfCompanyByEmail(client, companyID, email)).toBe(withdrawnID);
+
+		const { error } = await client.from('member').update({ status: 'withdrawn' }).eq('id', withdrawnID);
+		expect(error).toBeNull();
+
+		expect(await memberOfCompanyByEmail(client, companyID, email)).toBeNull();
+	});
 });
