@@ -419,9 +419,8 @@ async function previewOf(link: string): Promise<LinkPreview | null> {
 async function tellThoseAddressed(arrived: ArrivedMessage): Promise<number> {
 	if (arrived.recipientExternalIDs.length === 0) return 0;
 	await readClearing.arrived(arrived.conversationID, arrived.recipientExternalIDs);
-	const [authorName, senderPicturePath, messagePicturePath] = await Promise.all([
+	const [authorName, messagePicturePath] = await Promise.all([
 		authorNameOf(arrived),
-		personPictures.pathForNotification(arrived.authorExternalID),
 		notificationPicturePathOf(arrived, notificationPictureSources)
 	]);
 	const spoken = await askTheProject<{ told?: number }>(
@@ -430,7 +429,6 @@ async function tellThoseAddressed(arrived: ArrivedMessage): Promise<number> {
 			arrived,
 			authorName,
 			messengerPlatform,
-			senderPicturePath,
 			withdrawnMessages.in(arrived.conversationID),
 			messagePicturePath
 		)
@@ -473,10 +471,7 @@ const personPictures = new PersonPictures({
 	keptAlready: (digest) => sharedAssetKeptAs(client.storage.from(assetBucket), companyID, personPictureKind, digest),
 	askChatd: (capability, body) => dispatch.askChatd(capability, body),
 	keep: async (bytes, contentType) =>
-		(await keepSharedAsset(client.storage.from(assetBucket), companyID, personPictureKind, bytes, contentType)).path,
-	memberIDOf,
-	credentialOf: (memberID) => credentials.credentialOf(memberID),
-	report: (line) => console.log(line)
+		(await keepSharedAsset(client.storage.from(assetBucket), companyID, personPictureKind, bytes, contentType)).path
 });
 
 async function memberIDOf(externalID: string): Promise<string | null> {

@@ -16,8 +16,6 @@ function sourcesWith(overrides: Partial<PersonPictureSources> = {}) {
 	const asked: Record<string, unknown>[] = [];
 	const kept: { bytes: number[]; contentType: string }[] = [];
 	const lookedFor: string[] = [];
-	const reported: string[] = [];
-	let clock = 0;
 	const sources: PersonPictureSources = {
 		keptAlready: async (wanted) => {
 			lookedFor.push(wanted);
@@ -31,13 +29,9 @@ function sourcesWith(overrides: Partial<PersonPictureSources> = {}) {
 			kept.push({ bytes: [...bytes], contentType });
 			return 'company/shared/person-picture/digest.png';
 		},
-		memberIDOf: async (externalID) => (externalID === 'npub-member' ? 'member-1' : null),
-		credentialOf: async () => actor,
-		report: (line) => reported.push(line),
-		now: () => clock,
 		...overrides
 	};
-	return { sources, asked, kept, lookedFor, reported, advance: (milliseconds: number) => (clock += milliseconds) };
+	return { sources, asked, kept, lookedFor };
 }
 
 describe('the kept copy of a picture', () => {
@@ -68,53 +62,6 @@ describe('the kept copy of a picture', () => {
 		const read = new PersonPictures(held.sources).keptPathOf({ externalID: 'npub-member', avatarURL: namedPicture, actor });
 		await expect(read).rejects.toBeInstanceOf(MessengerAnswered);
 		await expect(read).rejects.toMatchObject({ status: 502, message: 'person.picture answered 502' });
-	});
-});
-
-describe('the sender picture on a notification', () => {
-	test('is read as the sender and kept where the phone can fetch it', async () => {
-		const held = sourcesWith();
-		expect(await new PersonPictures(held.sources).pathForNotification('npub-member')).toBe(
-			'company/shared/person-picture/digest.png'
-		);
-		expect(held.asked).toEqual([{ actor, externalID: 'npub-member' }]);
-	});
-
-	test('is read once for a burst of messages, and again after an hour', async () => {
-		const held = sourcesWith();
-		const pictures = new PersonPictures(held.sources);
-		await pictures.pathForNotification('npub-member');
-		await pictures.pathForNotification('npub-member');
-		expect(held.asked).toHaveLength(1);
-		held.advance(60 * 60 * 1000);
-		await pictures.pathForNotification('npub-member');
-		expect(held.asked).toHaveLength(2);
-	});
-
-	test('is nothing for someone who is not a member, or a member with no messenger credential', async () => {
-		const stranger = sourcesWith();
-		expect(await new PersonPictures(stranger.sources).pathForNotification('npub-contact')).toBe('');
-		const uncredentialed = sourcesWith({ credentialOf: async () => null });
-		expect(await new PersonPictures(uncredentialed.sources).pathForNotification('npub-member')).toBe('');
-		expect(stranger.asked).toHaveLength(0);
-		expect(uncredentialed.asked).toHaveLength(0);
-	});
-
-	test('a failed read is reported and tried again on the next message', async () => {
-		let answers = 0;
-		const held = sourcesWith({
-			askChatd: async () => (++answers === 1 ? { status: 502, body: null } : pictureAnswer)
-		});
-		const pictures = new PersonPictures(held.sources);
-		expect(await pictures.pathForNotification('npub-member')).toBe('');
-		expect(held.reported[0]).toContain('person.picture answered 502');
-		expect(await pictures.pathForNotification('npub-member')).toBe('company/shared/person-picture/digest.png');
-	});
-
-	test('gives up on a picture that does not come in time, so the notification still goes out', async () => {
-		const held = sourcesWith({ askChatd: () => new Promise(() => {}), timeLimitMilliseconds: 10 });
-		expect(await new PersonPictures(held.sources).pathForNotification('npub-member')).toBe('');
-		expect(held.reported[0]).toContain('no answer within 10ms');
 	});
 });
 

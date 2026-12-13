@@ -1,21 +1,13 @@
-import { reasonOf } from './failure';
-import { readTimeLimitMilliseconds, withinTimeLimit } from './time-limit';
 import type { ActorCredential } from './forward';
 
 export const personPictureKind = 'person-picture';
 
 const pictureCapability = 'person.picture';
-const rememberedForMilliseconds = 60 * 60 * 1000;
 
 export type PersonPictureSources = {
 	keptAlready: (digest: string) => Promise<string | null>;
 	askChatd: (capability: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
 	keep: (bytes: Uint8Array, contentType: string) => Promise<string>;
-	memberIDOf: (externalID: string) => Promise<string | null>;
-	credentialOf: (memberID: string) => Promise<ActorCredential | null>;
-	report: (line: string) => void;
-	now?: () => number;
-	timeLimitMilliseconds?: number;
 };
 
 export type PictureRequest = { externalID: string; avatarURL: string; actor: ActorCredential };
@@ -29,15 +21,11 @@ export class MessengerAnswered extends Error {
 	}
 }
 
-type Remembered = { path: string; keptAt: number };
-
 // A person's picture is the object in the company's bucket that its bytes hash
 // to. The messenger names a picture by that same hash (Blossom BUD-02), so one
 // the company has kept is found by its name alone, and the messenger is read
 // only for bytes the company has never seen.
 export class PersonPictures {
-	private readonly rememberedOfExternal = new Map<string, Remembered>();
-
 	constructor(private readonly sources: PersonPictureSources) {}
 
 	async keptPathOf(request: PictureRequest): Promise<string> {
@@ -56,35 +44,6 @@ export class PersonPictures {
 		const picture = pictureOf(answer.body);
 		if (!picture) return '';
 		return this.sources.keep(picture.bytes, picture.contentType);
-	}
-
-	async pathForNotification(externalID: string): Promise<string> {
-		if (!externalID) return '';
-		const now = this.sources.now?.() ?? Date.now();
-		const held = this.rememberedOfExternal.get(externalID);
-		if (held && now - held.keptAt < rememberedForMilliseconds) return held.path;
-
-		try {
-			const path = await withinTimeLimit(
-				this.pathAsTheSender(externalID),
-				this.sources.timeLimitMilliseconds ?? readTimeLimitMilliseconds
-			);
-			this.rememberedOfExternal.set(externalID, { path, keptAt: now });
-			return path;
-		} catch (thrown) {
-			this.sources.report(
-				`sender picture of ${externalID} not kept: ${reasonOf(thrown)}`
-			);
-			return '';
-		}
-	}
-
-	private async pathAsTheSender(externalID: string): Promise<string> {
-		const memberID = await this.sources.memberIDOf(externalID);
-		if (!memberID) return '';
-		const actor = await this.sources.credentialOf(memberID);
-		if (!actor) return '';
-		return this.keptPathOf({ externalID, avatarURL: '', actor });
 	}
 }
 

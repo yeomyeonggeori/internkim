@@ -76,7 +76,6 @@ export type NotifyRequest = Told & {
 	conversationKind?: ConversationKind;
 	messageID: string;
 	withdrawnMessageIDs: string[];
-	senderPicturePath: string;
 	attachmentKinds: string[];
 	messagePicturePath: string;
 };
@@ -99,7 +98,6 @@ export function notifyRequestOf(
 	arrived: ArrivedMessage,
 	authorName: string,
 	platform: string,
-	senderPicturePath: string,
 	withdrawnMessageIDs: string[],
 	messagePicturePath: string
 ): NotifyRequest {
@@ -113,7 +111,6 @@ export function notifyRequestOf(
 		...(arrived.conversationKind ? { conversationKind: arrived.conversationKind } : {}),
 		messageID: arrived.messageID,
 		withdrawnMessageIDs,
-		senderPicturePath,
 		attachmentKinds: arrived.attachmentKinds,
 		messagePicturePath,
 		...tellingOf(arrived, authorName)
