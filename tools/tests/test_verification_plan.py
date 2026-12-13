@@ -359,7 +359,8 @@ class VerificationPlanTests(unittest.TestCase):
         preparing = next(index for index, command in enumerate(commands) if "prepare-buzz-relay" in command)
         testing = next(index for index, command in enumerate(commands) if "test:messenger-gateway" in command)
         self.assertLess(preparing, testing)
-        self.assertTrue(group.matches("tools/buzz-relay-patches/archived-delete.patch"))
+        for side_of_the_contract in ["tools/buzz-relay-patches/archived-delete.patch", "tools/prepare-buzz-relay", ".dependency/blueclaw"]:
+            self.assertTrue(group.matches(side_of_the_contract), side_of_the_contract)
 
     def test_the_boxes_group_runs_nothing_here_and_still_notices_what_reaches_the_boxes(self):
         boxes = next(group for group in verification_module().GROUPS if group.name == "boxes")

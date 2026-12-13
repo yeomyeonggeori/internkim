@@ -589,9 +589,11 @@ GROUPS = [
             "supabase/migrations/*messenger_address*",
             "tools/prepare-buzz-relay",
             "tools/buzz-relay-patches/*",
+            "web/tests/support/pinned-messenger-relay.ts",
+            ".dependency/blueclaw",
         ],
         [
-            BUN_INSTALL,
+            *WEB_INSTALLS,
             ["../tools/prepare-buzz-relay", "--target", "darwin-arm64" if sys.platform == "darwin" else "linux-arm64"],
             holding_the_local_plane(["bun", "run", "test:messenger-gateway"]),
         ],
