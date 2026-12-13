@@ -4,6 +4,7 @@
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import { toast } from 'svelte-sonner';
+	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -96,10 +97,7 @@
 	{#if inbox.error && !inbox.hasLoaded && isOfflineNoticeShown}
 		<div class="flex-1"></div>
 	{:else if inbox.error && !inbox.hasLoaded}
-		<div class="space-y-2 px-4 py-3">
-			<p role="alert" class="text-destructive text-sm">{text.loadFailed}</p>
-			<Button variant="outline" size="sm" onclick={() => inbox.load()}>{text.retry}</Button>
-		</div>
+		<ChannelLoadFailure title={text.loadFailed} retry={() => inbox.load()} />
 	{:else if !inbox.hasLoaded || !hasLoadedConversations}
 		<MessengerInboxSkeleton label={text.loading} />
 	{:else if inbox.shown.length === 0}

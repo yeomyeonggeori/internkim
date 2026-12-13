@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Empty from '$lib/components/ui/empty';
 	import Channel from '$lib/components/channel/channel.svelte';
+	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
 	import ChannelLoadingSkeleton from '$lib/components/channel/channel-loading-skeleton.svelte';
 	import MessengerChannelList from './messenger-channel-list.svelte';
 	import MessengerInbox from './messenger-inbox.svelte';
@@ -40,9 +41,6 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 	import SearchIcon from '@lucide/svelte/icons/search';
-	import MessageCircleWarningIcon from '@lucide/svelte/icons/message-circle-warning';
-	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
-	import UsersRoundIcon from '@lucide/svelte/icons/users-round';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { mentionPeopleOf, type MentionPerson } from '$lib/messenger/mention-candidates';
 	import { personProfileContext, type PersonProfileActions } from '$lib/messenger/person-profile';
@@ -793,7 +791,7 @@
 			{/if}
 			{#if isInboxOpen && chosenInboxEntryID === undefined}
 				<div class={['flex min-h-0 min-w-0 flex-1 flex-col', isSinglePane && 'hidden']}>
-					{#if isCompanyComputerOffline}
+					{#if isCompanyComputerOffline || (inbox.error && !inbox.hasLoaded)}
 						<div class="flex-1"></div>
 					{:else}
 						<ChannelLoadingSkeleton label={text.loadingConversations} />
@@ -852,19 +850,7 @@
 				{:else if !hasLoadedConversations && isCompanyComputerOffline}
 					<div class="flex-1"></div>
 				{:else if !hasLoadedConversations && hasConversationFailure}
-					<Empty.Root class="flex-1">
-						<Empty.Header>
-							<Empty.Media variant="icon"><MessageCircleWarningIcon /></Empty.Media>
-							<Empty.Title role="alert">{text.loadConversationsFailed}</Empty.Title>
-							<Empty.Description>{text.unavailableDescription}</Empty.Description>
-						</Empty.Header>
-						<Empty.Content>
-							<Button variant="outline" size="sm" onclick={readWholeConversationList}>
-								<RefreshCwIcon data-icon="inline-start" />
-								{text.retry}
-							</Button>
-						</Empty.Content>
-					</Empty.Root>
+					<ChannelLoadFailure title={text.loadConversationsFailed} retry={readWholeConversationList} />
 				{:else}
 				{#key `${cacheGeneration}:${reconnectGeneration}`}
 					<Channel
@@ -945,19 +931,7 @@
 		<div class="-mx-2 max-h-80 overflow-y-auto">
 				<Button variant="ghost" class="w-full justify-start" onclick={startAgentConversation}>{text.openLabel}</Button>
 				{#if hasPeopleFailure}
-					<Empty.Root class="gap-4 p-6">
-						<Empty.Header>
-							<Empty.Media variant="icon"><UsersRoundIcon /></Empty.Media>
-							<Empty.Title role="alert">{text.loadPeopleFailed}</Empty.Title>
-							<Empty.Description>{text.unavailableDescription}</Empty.Description>
-						</Empty.Header>
-						<Empty.Content>
-							<Button variant="outline" size="sm" onclick={openNewDirectMessage}>
-								<RefreshCwIcon data-icon="inline-start" />
-								{text.retry}
-							</Button>
-						</Empty.Content>
-					</Empty.Root>
+					<ChannelLoadFailure title={text.loadPeopleFailed} retry={openNewDirectMessage} />
 				{/if}
 				{#if isLoadingPeople && !people.length}
 					<MessengerListSkeleton label={text.loadingPeople} />

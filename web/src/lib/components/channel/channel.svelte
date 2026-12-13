@@ -104,6 +104,7 @@
 	} from './channel-message-groups';
 	import { jumpToLatestLabel } from './channel-unseen-messages';
 	import { createLatestAnchor } from './latest-anchor.svelte';
+	import ChannelLoadFailure from './channel-load-failure.svelte';
 	import JumpToLatestButton from './jump-to-latest-button.svelte';
 	import {
 		forgetOpenedThreadInHistory,
@@ -1301,13 +1302,7 @@
 		{:else if loadFailed && shownMessages.length === 0 && isOfflineNoticeShown}
 			<div class="h-full"></div>
 		{:else if loadFailed && shownMessages.length === 0}
-			<div class="flex h-full items-center justify-center px-6 pb-[var(--dock-height)]">
-				<div role="alert" class="grid max-w-sm gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm">
-					<p class="font-medium text-destructive">{text.unavailableTitle}</p>
-					<p class="text-muted-foreground">{text.unavailableDescription}</p>
-					<Button variant="outline" size="sm" onclick={loadConversation}>{text.retry}</Button>
-				</div>
-			</div>
+			<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
 		{:else if shownMessages.length === 0}
 			<Empty.Root class="h-full pb-[var(--dock-height)]">
 				<Empty.Header>
