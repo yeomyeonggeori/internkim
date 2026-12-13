@@ -1,46 +1,32 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	answerByteLength,
-	defaultAnswerByteCeiling,
-	largestMessageTheProPlanCarries,
-	oversizeNotice
-} from './answer-size';
-
-const ceiling = 200_000;
+import { answerByteLength, largestPictureBytes, oversizeNotice } from './answer-size';
+import { answer } from './gateway-connector';
+import { largestMessageTheGatewayReceives } from '../../workers/connection-gateway/src/host-protocol';
 
 describe('oversizeNotice', () => {
 	test('an ordinary answer passes through untouched', () => {
-		const answer = { callID: 'a', status: 200, body: { channels: ['general'] } };
-		expect(oversizeNotice(answer, ceiling)).toBeNull();
+		expect(oversizeNotice(answer('a', 200, { channels: ['general'] }))).toBeNull();
 	});
 
-	test('an answer over the ceiling becomes a 413 naming the size', () => {
-		const answer = { callID: 'a', status: 200, body: { dataURL: 'x'.repeat(ceiling) } };
-		const notice = oversizeNotice(answer, ceiling);
-		expect(notice?.status).toBe(413);
-		expect(notice?.callID).toBe('a');
-		expect(answerByteLength(notice!)).toBeLessThan(ceiling);
+	test('measures the very message the relay sends', () => {
+		const sent = answer('a', 200, { text: '가' });
+		expect(answerByteLength(sent)).toBe(new TextEncoder().encode(JSON.stringify(sent)).byteLength);
 	});
 
 	test('multi-byte characters are counted as bytes, not characters', () => {
-		const answer = { callID: 'a', status: 200, body: { text: '가'.repeat(100) } };
-		expect(answerByteLength(answer)).toBeGreaterThan(300);
+		expect(answerByteLength(answer('a', 200, { text: '가'.repeat(100) }))).toBeGreaterThan(300);
+	});
+
+	test('the refusal itself fits the gateway', () => {
+		const notice = oversizeNotice(answer('a', 200, { text: '가'.repeat(largestMessageTheGatewayReceives / 3) }));
+		expect(notice?.status).toBe(413);
+		expect(answerByteLength(notice ?? answer('a', 200, null))).toBeLessThan(1_000);
 	});
 });
 
-describe('the ceiling the plan actually has', () => {
-	test('spends the whole of it, because httpSend wraps the answer in no envelope', () => {
-		expect(defaultAnswerByteCeiling).toBe(largestMessageTheProPlanCarries);
-	});
-
-	test('an answer at the default ceiling is sent, and one byte past it is refused', () => {
-		const room = defaultAnswerByteCeiling - answerByteLength({ callID: 'a', status: 200, body: { dataURL: '' } });
-		const fits = { callID: 'a', status: 200, body: { dataURL: 'x'.repeat(room) } };
-
-		expect(answerByteLength(fits)).toBe(defaultAnswerByteCeiling);
-		expect(oversizeNotice(fits, defaultAnswerByteCeiling)).toBeNull();
-
-		const over = { callID: 'a', status: 200, body: { dataURL: 'x'.repeat(room + 1) } };
-		expect(oversizeNotice(over, defaultAnswerByteCeiling)?.status).toBe(413);
+describe('largestPictureBytes', () => {
+	test('a picture that large still fits the gateway once written in base64', () => {
+		const dataURL = `data:image/png;base64,${Buffer.alloc(largestPictureBytes).toString('base64')}`;
+		expect(oversizeNotice(answer('a', 200, { image: { dataURL } }))).toBeNull();
 	});
 });

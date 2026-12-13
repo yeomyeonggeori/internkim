@@ -48,16 +48,11 @@ export function answer(requestID: string, status: number, body: unknown): Gatewa
 	return { kind: 'result', requestID, status, body };
 }
 
-export async function serveRoutedCall(
-	call: RoutedCall,
-	dispatch: Dispatch,
-	byteCeiling: number
-): Promise<GatewayAnswer> {
+export async function serveRoutedCall(call: RoutedCall, dispatch: Dispatch): Promise<GatewayAnswer> {
 	try {
 		const served = await servedCall(call, dispatch);
-		const tooBig = oversizeNotice({ callID: call.requestID, status: served.status, body: served.body }, byteCeiling);
-		if (tooBig) return answer(call.requestID, tooBig.status, tooBig.body);
-		return answer(call.requestID, served.status, served.body);
+		const answered = answer(call.requestID, served.status, served.body);
+		return oversizeNotice(answered) ?? answered;
 	} catch (refusal) {
 		const reason = refusal instanceof Error ? refusal.message : 'the company machine could not do that';
 		return answer(call.requestID, 500, { error: reason });

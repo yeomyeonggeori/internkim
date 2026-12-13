@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { parseRoutedCall, serveRoutedCall } from './gateway-connector';
+import { answer, parseRoutedCall, serveRoutedCall } from './gateway-connector';
+import { answerByteLength } from './answer-size';
+import { largestMessageTheGatewayReceives } from '../../workers/connection-gateway/src/host-protocol';
 import type { AdmindCall, Dispatch, PublicAPIRequest } from './forward';
 
-const ceiling = 3_000_000;
 const call = {
 	kind: 'call' as const,
 	requestID: 'r1',
@@ -46,13 +47,13 @@ describe('parseRoutedCall', () => {
 describe('serveRoutedCall', () => {
 	test('serves the capability as the member the gateway named', async () => {
 		const seen: { capability?: string } = {};
-		const result = await serveRoutedCall(call, dispatchAnswering({ channels: [] }, seen), ceiling);
+		const result = await serveRoutedCall(call, dispatchAnswering({ channels: [] }, seen));
 		expect(result).toEqual({ kind: 'result', requestID: 'r1', status: 200, body: { channels: [] } });
 		expect(seen.capability).toBe('person.messenger.channels');
 	});
 
 	test('needs no credential in the body to know who is asking', async () => {
-		const result = await serveRoutedCall({ ...call, body: {} }, dispatchAnswering({ channels: [] }), ceiling);
+		const result = await serveRoutedCall({ ...call, body: {} }, dispatchAnswering({ channels: [] }));
 		expect(result.status).toBe(200);
 	});
 
@@ -62,7 +63,7 @@ describe('serveRoutedCall', () => {
 			...dispatch,
 			askChatd: () => Promise.reject(new Error('chatd is not running'))
 		} as unknown as Dispatch;
-		expect(await serveRoutedCall(call, throwing, ceiling)).toEqual({
+		expect(await serveRoutedCall(call, throwing)).toEqual({
 			kind: 'result',
 			requestID: 'r1',
 			status: 500,
@@ -71,15 +72,31 @@ describe('serveRoutedCall', () => {
 	});
 });
 
-describe('an answer too big for the socket', () => {
-	test('comes back as a refusal naming the size, rather than vanishing', async () => {
-		const wide = { rows: 'x'.repeat(2_000) };
-		const result = await serveRoutedCall(call, dispatchAnswering(wide), 500);
+describe('how large an answer may be', () => {
+	const roomForRows = largestMessageTheGatewayReceives - answerByteLength(answer('r1', 200, { rows: '' }));
+
+	test('a 10 MB answer travels whole', async () => {
+		const wide = { rows: 'x'.repeat(10_000_000) };
+		expect(await serveRoutedCall(call, dispatchAnswering(wide))).toEqual(answer('r1', 200, wide));
+	});
+
+	test('an answer exactly as large as the gateway receives is sent whole', async () => {
+		const result = await serveRoutedCall(call, dispatchAnswering({ rows: 'x'.repeat(roomForRows) }));
+
+		expect(result.status).toBe(200);
+		expect(Buffer.byteLength(JSON.stringify(result))).toBe(largestMessageTheGatewayReceives);
+	});
+
+	test('one byte more is refused naming the gateway limit, rather than closing the socket every call shares', async () => {
+		const result = await serveRoutedCall(call, dispatchAnswering({ rows: 'x'.repeat(roomForRows + 1) }));
 
 		expect(result.status).toBe(413);
-		expect(String((result.body as { error: string }).error)).toContain('500');
+		expect(result.requestID).toBe('r1');
+		expect((result.body as { error: string }).error).toBe(
+			`the answer is ${largestMessageTheGatewayReceives + 1} bytes, over the ${largestMessageTheGatewayReceives} the connection gateway receives in one message`
+		);
 	});
-})
+});
 
 describe('a call from the public API', () => {
 	const apiCall = {
@@ -117,7 +134,7 @@ describe('a call from the public API', () => {
 			}
 		};
 
-		const result = await serveRoutedCall({ ...apiCall, memberID: null }, dispatch, ceiling);
+		const result = await serveRoutedCall({ ...apiCall, memberID: null }, dispatch);
 
 		expect(result).toEqual({ kind: 'result', requestID: 'r2', status: 200, body: { invoked: true } });
 		expect(asked).toEqual({
@@ -137,7 +154,7 @@ describe('a call from the public API', () => {
 			}
 		};
 
-		const result = await serveRoutedCall({ ...apiCall, memberID: 'm1' }, dispatch, ceiling);
+		const result = await serveRoutedCall({ ...apiCall, memberID: 'm1' }, dispatch);
 
 		expect(result.status).toBe(403);
 		expect(asked.path).toBeUndefined();
@@ -146,8 +163,7 @@ describe('a call from the public API', () => {
 	test('anything else arriving for no member is told so rather than served as nobody', async () => {
 		const result = await serveRoutedCall(
 			{ ...call, memberID: null },
-			dispatchAnswering({ channels: [] }),
-			ceiling
+			dispatchAnswering({ channels: [] })
 		);
 
 		expect(result.status).toBe(400);
@@ -177,7 +193,7 @@ describe('a telling the plane sends as the bot', () => {
 			}
 		} as unknown as Dispatch;
 
-		const result = await serveRoutedCall({ ...telling, memberID: null }, dispatch, ceiling);
+		const result = await serveRoutedCall({ ...telling, memberID: null }, dispatch);
 
 		expect(result).toEqual({ kind: 'result', requestID: 'r3', status: 200, body: { delivered: true } });
 		expect(calls[0]?.url).toBe('http://internkim/tell/api/direct-message');
@@ -193,7 +209,7 @@ describe('a telling the plane sends as the bot', () => {
 			}
 		} as unknown as Dispatch;
 
-		const result = await serveRoutedCall({ ...telling, memberID: 'm1' }, dispatch, ceiling);
+		const result = await serveRoutedCall({ ...telling, memberID: 'm1' }, dispatch);
 
 		expect(result.status).toBe(403);
 		expect(calls).toHaveLength(0);

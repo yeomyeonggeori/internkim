@@ -27,7 +27,7 @@ import { keptSizeOf, type RangedSource, type StoreAccess } from './transfer-stor
 import { Transfers } from './transfers';
 import { PersonPictures, type PictureRequest } from './person-picture';
 import { notificationPicturePathOf, type NotificationPictureSources } from './notification-picture';
-import { defaultAnswerByteCeiling, largestRawBytesThatFit } from './answer-size';
+import { largestPictureBytes } from './answer-size';
 import { positiveNumberSetting } from './settings';
 import { keepHostSession, letGoUnlessStillHolding, type HostSession } from './host-session';
 import {
@@ -91,12 +91,6 @@ const workspaceRootPath = process.env.WORKSPACE_ROOT_PATH ?? '/workspace';
 const relayStateDirectory = process.env.RELAY_STATE_DIR ?? '/var/lib/internkim/relay';
 const appURL = required('INTERNKIM_APP_URL');
 const messengerPlatform = required('MESSENGER_PLATFORM');
-const answerByteCeiling = positiveNumberSetting(
-	'ANSWER_BYTE_CEILING',
-	process.env.ANSWER_BYTE_CEILING,
-	defaultAnswerByteCeiling
-);
-const largestPictureBytes = largestRawBytesThatFit(answerByteCeiling);
 const transferCopiesKeptDays = 7;
 
 
@@ -128,7 +122,6 @@ function openGatewayConnection(): GatewayConnection | null {
 		companyID,
 		...(serverKey ? { serverKey } : { hostAccessToken: freshHostAccessToken }),
 		dispatch,
-		byteCeiling: answerByteCeiling,
 		messengerRelayURL
 	});
 }

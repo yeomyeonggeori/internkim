@@ -23,10 +23,6 @@
     "process": "web",
     "description": "the Workers AI binding the web app asks Clef through for personal data a model call still carries; without it the check answers 503"
   },
-  "ANSWER_BYTE_CEILING": {
-    "process": "relay",
-    "description": "maximum bytes the relay will broadcast through Supabase Realtime before answering 413; defaults to the Supabase Pro plan's 3,000,000-byte limit"
-  },
   "ARRIVALS_PORT": {
     "process": "relay",
     "description": "the loopback port the relay listens on for the messenger connector's arrival notifications; defaults to 18091"
@@ -283,14 +279,6 @@
   "MAILD_BASE_URL": {
     "process": "relay",
     "description": "maild's base URL the relay calls to answer mail; defaults to http://127.0.0.1:18092"
-  },
-  "MEASURE_ACCESS_TOKEN": {
-    "process": "relay diagnostics",
-    "description": "a Supabase Realtime access token host/relay/measure-broadcast-ceiling.ts uses instead of the anonymous publishable key"
-  },
-  "MEASURE_TOPIC": {
-    "process": "relay diagnostics",
-    "description": "the Realtime topic host/relay/measure-broadcast-ceiling.ts binary-searches the broadcast size ceiling against; defaults to \"size-probe\""
   },
   "MEMBER_SESSION_ANSWER_TIMEOUT_MS": {
     "process": "tools/native-install-member-session.ts",

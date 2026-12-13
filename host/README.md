@@ -59,36 +59,17 @@ a machine that stays on. A Jetson, a Mac Studio and a laptop are all fine.
 
 ### How big an answer may be
 
-The broadcast endpoint refuses an oversize frame with `422 Payload size exceeds
-tenant limit`, which reaches the relay's log and nobody else. The caller is left
-waiting on an answer that will never arrive, so the relay measures every answer
-first and replies `413` with the byte count, which does reach them.
+An answer travels to the connection gateway as one WebSocket message, and a
+Durable Object receives at most 32 MiB in one
+(`largestMessageTheGatewayReceives` in
+`workers/connection-gateway/src/host-protocol.ts`). One byte more and Cloudflare
+closes the host's socket with `1009`, taking every call in flight with it. The
+relay therefore measures the exact message it is about to send and replies
+`413` with the byte count instead.
 
-How much a broadcast carries is set by the Supabase plan:
-
-| Plan | Realtime message size |
-| --- | --- |
-| Free | 256 KB |
-| Pro, Team | 3 MB, meaning 3,000,000 |
-| Enterprise | negotiated |
-| Self-hosted | whatever the proxy in front of it accepts |
-
-Those figures are decimal: `3 * 1024 * 1024` lands 145 KB over.
-`measure-broadcast-ceiling.ts` finds a project's ceiling by binary search.
-
-The default ceiling is the whole Pro figure, because `httpSend` puts the topic
-and the event in the URL and sends the answer as the entire body, so there is no
-envelope to keep room for. `ANSWER_BYTE_CEILING` overrides it, and **a
-deployment on any other row has to set it.** Self-hosted Realtime publishes no
-payload setting (`ENVS.md` carries only `MAX_HEADER_LENGTH`, which is headers),
-so run the script against it.
-
-Unset or empty takes the default; anything that is not a positive number stops
-the boot, so a value like `1MB` is refused at startup.
-
-The profile-picture limit is derived from the ceiling
-(`largestRawBytesThatFit`), because base64 inflates by a third. Anything
-larger comes back without a picture, and the call survives.
+The picture and custom emoji limit (`largestPictureBytes`) is derived from the
+same figure, because base64 inflates by a third. Anything larger comes back
+without a picture, and the call survives.
 
 ### Files never cross it
 
@@ -102,9 +83,8 @@ than a few ranges of one.
 
 `make build-relay` compiles it into a single
 `internkim-relay` executable, so the box needs no Bun and no
-`node_modules`. It requires five settings, plus the optional
-`ANSWER_BYTE_CEILING` above. Every setting the relay and the host bundle
-read, whether required or optional, in one table:
+`node_modules`. It requires five settings. Every setting the relay and the
+host bundle read, whether required or optional, in one table:
 
 <!-- BEGIN GENERATED from tools/environment.json — edit that file, then run tools/render-environment-documents -->
 | Name | Used by | What it is |
@@ -113,7 +93,6 @@ read, whether required or optional, in one table:
 | `ADMIND_SOCKET_PATH` | relay | the admind Unix socket the relay calls for workspace screens; defaults to /run/internkim/admind.sock |
 | `AGENT_API_KEY` | relay | the host session of one of the company's boxes as a value, read only when AGENT_API_KEY_PATH is unset; for a shell driven by hand, never a deployment |
 | `AGENT_API_KEY_PATH` | relay | the path to the file the box daemon keeps its host session in, so the session never lands in the process environment (ps eww) |
-| `ANSWER_BYTE_CEILING` | relay | maximum bytes the relay will broadcast through Supabase Realtime before answering 413; defaults to the Supabase Pro plan's 3,000,000-byte limit |
 | `ARRIVALS_PORT` | relay | the loopback port the relay listens on for the messenger connector's arrival notifications; defaults to 18091 |
 | `BLUECLAW_ACP_SOCKET_PATH` | relay | the Unix socket blueclaw serves its ACP agent on, which the relay opens sessions over; defaults to /run/internkim/acp/blueclaw-acp.sock |
 | `CHATD_BASE_URL` | relay | chatd's base URL the relay calls; defaults to http://127.0.0.1:18090 |

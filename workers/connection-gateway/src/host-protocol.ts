@@ -2,6 +2,9 @@ import { base64Of, bytesOfBase64 } from './base64';
 
 export const largestStreamFrameBytes = 512 * 1024;
 
+// A Durable Object receives a WebSocket message of at most 32 MiB (https://developers.cloudflare.com/durable-objects/platform/limits/)
+export const largestMessageTheGatewayReceives = 32 * 1024 * 1024;
+
 export const pingFrame = '{"kind":"ping"}';
 export const pongFrame = '{"kind":"pong"}';
 export const hostPingEveryMilliseconds = 20_000;

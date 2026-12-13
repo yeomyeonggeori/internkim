@@ -1,26 +1,20 @@
-export type Answer = { callID: string; status: number; body: unknown };
+import { largestMessageTheGatewayReceives } from '../../workers/connection-gateway/src/host-protocol';
+import type { GatewayAnswer } from './gateway-connector';
 
 const answerOverheadBytes = 512;
 
-// measure-broadcast-ceiling.ts took 3,000,491 bytes and got 422 "Payload size exceeds
-// tenant limit" on the next, so the 3 MB Supabase publishes for Pro and Team is decimal.
-export const largestMessageTheProPlanCarries = 3_000_000;
-export const defaultAnswerByteCeiling = largestMessageTheProPlanCarries;
+export const largestPictureBytes = Math.floor(((largestMessageTheGatewayReceives - answerOverheadBytes) * 3) / 4);
 
-export function answerByteLength(answer: Answer): number {
-	return new TextEncoder().encode(JSON.stringify(answer)).length;
+export function answerByteLength(answer: GatewayAnswer): number {
+	return Buffer.byteLength(JSON.stringify(answer));
 }
 
-export function largestRawBytesThatFit(ceiling: number): number {
-	return Math.floor(((ceiling - answerOverheadBytes) * 3) / 4);
-}
-
-export function oversizeNotice(answer: Answer, ceiling: number): Answer | null {
+export function oversizeNotice(answer: GatewayAnswer): GatewayAnswer | null {
 	const bytes = answerByteLength(answer);
-	if (bytes <= ceiling) return null;
+	if (bytes <= largestMessageTheGatewayReceives) return null;
 	return {
-		callID: answer.callID,
+		...answer,
 		status: 413,
-		body: { error: `the answer is ${bytes} bytes, over the ${ceiling} this relay sends` }
+		body: { error: `the answer is ${bytes} bytes, over the ${largestMessageTheGatewayReceives} the connection gateway receives in one message` }
 	};
 }

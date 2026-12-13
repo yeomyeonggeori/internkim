@@ -61,7 +61,6 @@ export function connectToGateway(settings: {
 	serverKey?: string;
 	hostAccessToken?: () => Promise<string>;
 	dispatch: Dispatch;
-	byteCeiling: number;
 	messengerRelayURL: string;
 	report?: (line: string) => void;
 	pingMilliseconds?: number;
@@ -156,7 +155,7 @@ export function connectToGateway(settings: {
 	const answerOne = async (payload: unknown) => {
 		const call = parseRoutedCall(payload);
 		if (!call) return;
-		const answer = await serveRoutedCall(call, settings.dispatch, settings.byteCeiling);
+		const answer = await serveRoutedCall(call, settings.dispatch);
 		if (answer.status >= 400) {
 			const asked = call.memberID ? `member ${call.memberID}` : 'the plane';
 			report(`${call.capability} for ${asked} answered ${answer.status}: ${reasonOf(answer.body)}`);
