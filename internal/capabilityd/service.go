@@ -36,7 +36,6 @@ type Configuration struct {
 	ForceOpenRouterModel          bool
 	OpenRouterGatewaySecretPath   string
 	OpenRouterGatewaySecretHeader string
-	OpenRouterWebBaseURL          string
 	ModelGatewayNamesRequester    bool
 	EmbeddingServerURL            string
 	OpenRouterImageModel          string
@@ -97,7 +96,6 @@ func DefaultConfiguration() Configuration {
 		OpenRouterBaseURL:             "https://openrouter.ai/api/v1/chat/completions",
 		OpenRouterModel:               blueclaw.BlueclawDefaultModelName,
 		OpenRouterGatewaySecretHeader: "X-INTERNKIM-GATEWAY-SECRET",
-		OpenRouterWebBaseURL:          "https://openrouter.ai/api/v1/chat/completions",
 		EmbeddingServerURL:            "http://" + blueclaw.EmbeddingListenAddress,
 		OpenRouterImageModel:          modelladder.ImageModel,
 		SocketGroupName:               "blueclaw",
@@ -459,9 +457,6 @@ func (configuration Configuration) WithDefaults() Configuration {
 	}
 	if configuration.OpenRouterModel == "" {
 		configuration.OpenRouterModel = defaultConfiguration.OpenRouterModel
-	}
-	if configuration.OpenRouterWebBaseURL == "" {
-		configuration.OpenRouterWebBaseURL = defaultConfiguration.OpenRouterWebBaseURL
 	}
 	if configuration.EmbeddingServerURL == "" {
 		configuration.EmbeddingServerURL = defaultConfiguration.EmbeddingServerURL

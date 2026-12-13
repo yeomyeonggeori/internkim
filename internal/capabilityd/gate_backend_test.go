@@ -116,7 +116,6 @@ func serviceReaching(t *testing.T, reaches map[gateBackend]*standingIn) Service 
 			configuration.ChatdPlatform = "buzz"
 		case openRouterOverHTTP:
 			configuration.OpenRouterBaseURL = servedOnLoopback(t, standIn.handler(t))
-			configuration.OpenRouterWebBaseURL = configuration.OpenRouterBaseURL
 			configuration.OpenRouterKeyPath = keyFileHolding(t, "openrouter-key")
 		case browserAsACommand:
 			configuration.AgentBrowserPath = "/usr/local/bin/agent-browser"

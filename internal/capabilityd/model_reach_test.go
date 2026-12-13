@@ -37,7 +37,7 @@ func TestCapabilitydWithoutACentralPlanePaysWithTheCompanyKey(t *testing.T) {
 		ServiceTokenPath:        filepath.Join(directory, "service-token"),
 		ModelRouteListenAddress: "127.0.0.1:18093",
 	})
-	if askedURL != DefaultConfiguration().OpenRouterWebBaseURL || authorization != "Bearer sk-own" {
+	if askedURL != DefaultConfiguration().OpenRouterBaseURL || authorization != "Bearer sk-own" {
 		t.Fatalf("with no central plane there is no one but the company to pay; asked %s with %q", askedURL, authorization)
 	}
 }

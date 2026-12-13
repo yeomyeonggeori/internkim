@@ -69,6 +69,11 @@ type StructuredRequest struct {
 	EnableResponseHealing  bool                   `json:"enableResponseHealing"`
 }
 
+type ServerTool struct {
+	Type       string         `json:"type"`
+	Parameters map[string]any `json:"parameters,omitempty"`
+}
+
 type TextRequest struct {
 	Model                 string         `json:"model"`
 	ModelTier             string         `json:"modelTier,omitempty"`
@@ -79,6 +84,7 @@ type TextRequest struct {
 	Context               RequestContext `json:"context,omitempty"`
 	SessionID             string         `json:"sessionID,omitempty"`
 	Messages              []Message      `json:"messages"`
+	ServerTools           []ServerTool   `json:"-"`
 	RequireParameters     bool           `json:"requireParameters"`
 	EnableResponseHealing bool           `json:"enableResponseHealing"`
 }

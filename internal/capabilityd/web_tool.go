@@ -1,13 +1,10 @@
 package capabilityd
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"strings"
 
@@ -39,7 +36,7 @@ func (service Service) invokeWebTool(ctx context.Context, request capabilities.T
 	if strings.TrimSpace(apiKey) == "" || isPlaceholderOpenRouterKey(apiKey) {
 		return webToolErrorResponse(request.ToolName, "OpenRouter API key is not configured", "missing_openrouter_key", false), nil
 	}
-	result, errorValue := service.invokeOpenRouterWebTool(llmbackend.ContextWithRequesterEmail(ctx, request.Context.RequesterEmail), request, apiKey)
+	result, errorValue := service.invokeOpenRouterWebTool(ctx, request)
 	if errorValue != nil {
 		return webToolErrorResponse(request.ToolName, errorValue.Error(), "openrouter_web_tool_failed", true), nil
 	}
@@ -49,20 +46,28 @@ func (service Service) invokeWebTool(ctx context.Context, request capabilities.T
 	})
 }
 
-func (service Service) invokeOpenRouterWebTool(ctx context.Context, request capabilities.ToolInvokeRequest, apiKey string) (json.RawMessage, error) {
+func (service Service) invokeOpenRouterWebTool(ctx context.Context, request capabilities.ToolInvokeRequest) (json.RawMessage, error) {
 	switch strings.TrimSpace(request.ToolName) {
 	case "web_search":
 		input, errorValue := decodeWebSearchInput(request.Input)
 		if errorValue != nil {
 			return nil, errorValue
 		}
-		return service.invokeOpenRouterWebSearch(ctx, input, apiKey)
+		content, errorValue := service.askWithServerTool(ctx, request.Context.RequesterEmail, openRouterWebSearchMessages(input), openRouterWebSearchTool(input))
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		return normalizeOpenRouterSearchContent(input, content)
 	case "web_fetch":
 		input, errorValue := decodeWebFetchInput(request.Input)
 		if errorValue != nil {
 			return nil, errorValue
 		}
-		return service.invokeOpenRouterWebFetch(ctx, input, apiKey)
+		content, errorValue := service.askWithServerTool(ctx, request.Context.RequesterEmail, openRouterWebFetchMessages(input), openRouterWebFetchTool(input))
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		return normalizeOpenRouterFetchContent(input, content)
 	default:
 		return nil, errors.New("web tool is not configured: " + request.ToolName)
 	}
@@ -119,44 +124,23 @@ func decodeWebFetchInput(document json.RawMessage) (webFetchInput, error) {
 	return input, nil
 }
 
-func (service Service) invokeOpenRouterWebSearch(ctx context.Context, input webSearchInput, apiKey string) (json.RawMessage, error) {
-	requestDocument := openRouterWebToolRequest(
-		service.Configuration.OpenRouterModel,
-		openRouterWebSearchMessages(input),
-		openRouterWebSearchTool(input),
-		openRouterWebSearchSchema(),
-	)
-	return service.sendOpenRouterWebRequest(ctx, apiKey, requestDocument, normalizeOpenRouterSearchContent(input))
-}
-
-func (service Service) invokeOpenRouterWebFetch(ctx context.Context, input webFetchInput, apiKey string) (json.RawMessage, error) {
-	requestDocument := openRouterWebToolRequest(
-		service.Configuration.OpenRouterModel,
-		openRouterWebFetchMessages(input),
-		openRouterWebFetchTool(input),
-		openRouterWebFetchSchema(),
-	)
-	return service.sendOpenRouterWebRequest(ctx, apiKey, requestDocument, normalizeOpenRouterFetchContent(input))
-}
-
-func openRouterWebToolRequest(modelName string, messages []map[string]string, tool map[string]any, schema json.RawMessage) map[string]any {
-	return map[string]any{
-		"model":    modelName,
-		"messages": messages,
-		"tools":    []map[string]any{tool},
-		"stream":   false,
-		"response_format": map[string]any{
-			"type": "json_schema",
-			"json_schema": map[string]any{
-				"name":   "web_tool_result",
-				"strict": true,
-				"schema": schema,
-			},
-		},
+func (service Service) askWithServerTool(ctx context.Context, requesterEmail string, messages []LLMMessage, serverTool llmbackend.ServerTool) (string, error) {
+	response, errorValue := service.completeText(ctx, TextLLMRequest{
+		ExecutionMode: "remote",
+		Context:       llmbackend.RequestContext{RequesterEmail: requesterEmail},
+		Messages:      messages,
+		ServerTools:   []llmbackend.ServerTool{serverTool},
+	})
+	if errorValue != nil {
+		return "", errorValue
 	}
+	if strings.TrimSpace(response.Content) == "" {
+		return "", errors.New("openrouter web response content was empty")
+	}
+	return response.Content, nil
 }
 
-func openRouterWebSearchTool(input webSearchInput) map[string]any {
+func openRouterWebSearchTool(input webSearchInput) llmbackend.ServerTool {
 	parameters := map[string]any{
 		"engine":      "auto",
 		"max_results": input.Limit,
@@ -167,10 +151,10 @@ func openRouterWebSearchTool(input webSearchInput) map[string]any {
 	if len(input.ExcludedDomains) > 0 {
 		parameters["excluded_domains"] = input.ExcludedDomains
 	}
-	return map[string]any{"type": "openrouter:web_search", "parameters": parameters}
+	return llmbackend.ServerTool{Type: "openrouter:web_search", Parameters: parameters}
 }
 
-func openRouterWebFetchTool(input webFetchInput) map[string]any {
+func openRouterWebFetchTool(input webFetchInput) llmbackend.ServerTool {
 	parameters := map[string]any{
 		"engine":             "auto",
 		"max_uses":           len(input.URLs),
@@ -182,10 +166,10 @@ func openRouterWebFetchTool(input webFetchInput) map[string]any {
 	if len(input.BlockedDomains) > 0 {
 		parameters["blocked_domains"] = input.BlockedDomains
 	}
-	return map[string]any{"type": "openrouter:web_fetch", "parameters": parameters}
+	return llmbackend.ServerTool{Type: "openrouter:web_fetch", Parameters: parameters}
 }
 
-func openRouterWebSearchMessages(input webSearchInput) []map[string]string {
+func openRouterWebSearchMessages(input webSearchInput) []LLMMessage {
 	prompt := "Search the web for: " + input.Query + "\nReturn only the JSON schema result with provider openrouter and remoteLLMInvolved true."
 	if input.Location != "" {
 		prompt += "\nLocation hint: " + input.Location
@@ -193,20 +177,22 @@ func openRouterWebSearchMessages(input webSearchInput) []map[string]string {
 	if input.Language != "" {
 		prompt += "\nLanguage hint: " + input.Language
 	}
-	return []map[string]string{
-		{"role": "system", "content": "Use the OpenRouter web search server tool. Return concise structured search results. Do not include secrets."},
-		{"role": "user", "content": prompt},
+	return []LLMMessage{
+		{Role: "system", Content: "Use the OpenRouter web search server tool. Return concise structured search results. Do not include secrets." + answerSchemaInstruction(openRouterWebSearchSchema())},
+		{Role: "user", Content: prompt},
 	}
 }
 
-func openRouterWebFetchMessages(input webFetchInput) []map[string]string {
-	return []map[string]string{
-		{"role": "system", "content": "Use the OpenRouter web fetch server tool. Return concise structured fetched page content. Do not include secrets."},
-		{"role": "user", "content": "Fetch these URLs and return only the JSON schema result with provider openrouter and remoteLLMInvolved true:\n" + strings.Join(input.URLs, "\n")},
+func openRouterWebFetchMessages(input webFetchInput) []LLMMessage {
+	return []LLMMessage{
+		{Role: "system", Content: "Use the OpenRouter web fetch server tool. Return concise structured fetched page content. Do not include secrets." + answerSchemaInstruction(openRouterWebFetchSchema())},
+		{Role: "user", Content: "Fetch these URLs and return only the JSON schema result with provider openrouter and remoteLLMInvolved true:\n" + strings.Join(input.URLs, "\n")},
 	}
 }
 
-type openRouterWebContentNormalizer func(string) (json.RawMessage, error)
+func answerSchemaInstruction(schema json.RawMessage) string {
+	return " Answer with one JSON object that satisfies this schema:\n" + string(schema)
+}
 
 type openRouterFetchDocumentResult struct {
 	URL      string `json:"url"`
@@ -220,71 +206,23 @@ type openRouterFetchDocumentError struct {
 	Error string `json:"error"`
 }
 
-func (service Service) sendOpenRouterWebRequest(ctx context.Context, apiKey string, document map[string]any, normalizeContent openRouterWebContentNormalizer) (json.RawMessage, error) {
-	requestBody, errorValue := json.Marshal(document)
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	httpRequest, errorValue := http.NewRequestWithContext(ctx, http.MethodPost, service.Configuration.OpenRouterWebBaseURL, bytes.NewReader(requestBody))
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	httpRequest.Header.Set("Authorization", "Bearer "+apiKey)
-	httpRequest.Header.Set("Content-Type", "application/json")
-	service.nameRequesterToTheGateway(httpRequest)
-	httpResponse, errorValue := service.httpClient().Do(httpRequest)
-	if errorValue != nil {
-		return nil, errorValue
-	}
-	defer httpResponse.Body.Close()
-	responseBody, errorValue := io.ReadAll(httpResponse.Body)
-	if errorValue != nil {
-		return nil, errors.New("read openrouter web response: " + errorValue.Error())
-	}
-	if httpResponse.StatusCode >= http.StatusBadRequest {
-		return nil, errors.New(safeProviderError(responseBody))
-	}
-	var parsed struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if errorValue := json.Unmarshal(responseBody, &parsed); errorValue != nil {
-		return nil, errorValue
-	}
-	if len(parsed.Choices) == 0 {
-		return nil, errors.New("openrouter web response did not include choices")
-	}
-	content := parsed.Choices[0].Message.Content
-	if strings.TrimSpace(content) == "" {
-		return nil, errors.New("openrouter web response content was empty")
-	}
-	return normalizeContent(content)
-}
-
-func normalizeOpenRouterSearchContent(input webSearchInput) openRouterWebContentNormalizer {
-	return func(content string) (json.RawMessage, error) {
-		embeddedContent, found := extractEmbeddedJSON(content)
-		if !found {
-			return marshalOpenRouterSearchTextResult(input, content)
-		}
-		if normalizedContent, isSearchSchemaJSON := normalizeOpenRouterSearchJSON(embeddedContent, input); isSearchSchemaJSON {
-			return normalizedContent, nil
-		}
+func normalizeOpenRouterSearchContent(input webSearchInput, content string) (json.RawMessage, error) {
+	embeddedContent, found := extractEmbeddedJSON(content)
+	if !found {
 		return marshalOpenRouterSearchTextResult(input, content)
 	}
+	if normalizedContent, isSearchSchemaJSON := normalizeOpenRouterSearchJSON(embeddedContent, input); isSearchSchemaJSON {
+		return normalizedContent, nil
+	}
+	return marshalOpenRouterSearchTextResult(input, content)
 }
 
-func normalizeOpenRouterFetchContent(input webFetchInput) openRouterWebContentNormalizer {
-	return func(content string) (json.RawMessage, error) {
-		embeddedContent, found := extractEmbeddedJSON(content)
-		if !found {
-			return marshalOpenRouterFetchTextResult(input, content)
-		}
-		return normalizeOpenRouterFetchJSON(string(embeddedContent), input)
+func normalizeOpenRouterFetchContent(input webFetchInput, content string) (json.RawMessage, error) {
+	embeddedContent, found := extractEmbeddedJSON(content)
+	if !found {
+		return marshalOpenRouterFetchTextResult(input, content)
 	}
+	return normalizeOpenRouterFetchJSON(string(embeddedContent), input)
 }
 
 func extractEmbeddedJSON(content string) (json.RawMessage, bool) {
