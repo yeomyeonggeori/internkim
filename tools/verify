@@ -545,9 +545,9 @@ GROUPS = [
                 [["go", "test", "./internal/admind"]],
             ),
             Group(
-                "listed-channel-names",
-                ["internal/companyhost/listed_channel_names*"],
-                [["go", "test", "-run", "TestListedChannels|TestARelayDatabase|TestADatabaseTheRelay|TestNothingIsRenamedOnceTheIndex", "./internal/companyhost"]],
+                "messenger-database-before-the-relay",
+                ["internal/companyhost/listed_channel_names*", "internal/companyhost/message_partitions*"],
+                [["go", "test", "-run", "TestListedChannels|TestARelayDatabase|TestADatabaseTheRelay|TestNothingIsRenamedOnceTheIndex|CatchAll|TestAMessengerDatabase|TestAClosedPartition", "./internal/companyhost"]],
             ),
             Group(
                 "lease-simulation",

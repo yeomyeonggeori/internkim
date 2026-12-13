@@ -148,7 +148,7 @@ func scratchDatabaseFor(t *testing.T) *pgx.Conn {
 	if query.Get("sslmode") == "" {
 		query.Set("sslmode", "disable")
 	}
-	schema := "listed_channel_names_" + randomSuffix(t)
+	schema := "messenger_database_" + randomSuffix(t)
 	query.Set("search_path", schema)
 	parsed.RawQuery = query.Encode()
 	ctx := context.Background()
