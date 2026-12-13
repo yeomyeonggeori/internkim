@@ -1,5 +1,7 @@
 import { sendMailMessage } from './mail-api';
 import { composeDraftPayload, emptyComposeDraft } from './mail-account-draft';
+import { changedAttachment, type ComposeAttachment } from './mail-compose-attachments';
+import { attachmentsInTheWorkspace } from './mail-compose-upload';
 import { createMailForwardDraft, createMailReplyDraft } from './mail-page-utils';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
@@ -34,10 +36,15 @@ function forwardedHeader(message: MailMessage, text: MailPageText) {
 }
 
 export async function sendMailComposeDraft(controller: MailPageControllerState, text: MailPageText) {
+	const draft = { ...controller.composeDraft };
+	const changeAttachment = (id: string, changes: Partial<ComposeAttachment>) => {
+		controller.composeDraft.attachments = changedAttachment(controller.composeDraft.attachments, id, changes);
+	};
 	controller.isSending = true;
 	controller.composeMessage = '';
 	try {
-		await sendMailMessage(composeDraftPayload(controller.composeDraft), controller.mailErrors(text.errors.sendMessage));
+		const attachments = await attachmentsInTheWorkspace(draft.attachments, changeAttachment);
+		await sendMailMessage(composeDraftPayload({ ...draft, attachments }), controller.mailErrors(text.errors.sendMessage));
 		controller.isComposeOpen = false;
 		await controller.loadMail();
 	} catch (error) {

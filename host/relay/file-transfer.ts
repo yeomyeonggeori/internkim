@@ -215,11 +215,9 @@ function startUpload(
 	work: (progress: CopyProgress) => Promise<unknown>
 ): Answered {
 	dependencies.transfers.start(`upload\n${watcher.transferID}`, watcher, async (progress) => {
-		try {
-			return await work(progress);
-		} finally {
-			await letGoOfUpload(dependencies, object);
-		}
+		const taken = await work(progress);
+		await letGoOfUpload(dependencies, object);
+		return taken;
 	});
 	return pending();
 }

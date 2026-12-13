@@ -6,19 +6,16 @@ export type ComposeAttachmentFailure = 'overLimit' | 'uploadFailed';
 
 export type ComposeAttachment = {
 	id: string;
-	filename: string;
-	contentType: string;
-	sizeBytes: number;
+	file: File;
 	isImage: boolean;
 	previewAddress: string;
 	state: ComposeAttachmentState;
 	failure: ComposeAttachmentFailure | null;
 	failureReason: string;
 	sentBytes: number;
+	stagedObject: string;
 	workspacePath: string;
 };
-
-export type AttachableFile = { name: string; type: string; size: number };
 
 export type AttachmentDescriptionLabels = {
 	uploading: string;
@@ -34,38 +31,37 @@ function isCarried(attachment: ComposeAttachment): boolean {
 }
 
 export function carriedBytes(attachments: ComposeAttachment[]): number {
-	return attachments.filter(isCarried).reduce((total, attachment) => total + attachment.sizeBytes, 0);
+	return attachments.filter(isCarried).reduce((total, attachment) => total + attachment.file.size, 0);
 }
 
 export function isAnyUploading(attachments: ComposeAttachment[]): boolean {
 	return attachments.some((attachment) => attachment.state === 'uploading');
 }
 
-export function sentWorkspacePaths(attachments: ComposeAttachment[]): string[] {
-	return attachments.filter((attachment) => attachment.state === 'done').map((attachment) => attachment.workspacePath);
+export function workspacePathsOf(attachments: ComposeAttachment[]): string[] {
+	return attachments.map((attachment) => attachment.workspacePath).filter((path) => path !== '');
 }
 
-function attachmentOf(file: AttachableFile, id: string, previewAddress: string, fits: boolean): ComposeAttachment {
+function attachmentOf(file: File, id: string, previewAddress: string, fits: boolean): ComposeAttachment {
 	return {
 		id,
-		filename: file.name,
-		contentType: file.type,
-		sizeBytes: file.size,
+		file,
 		isImage: file.type.startsWith('image/'),
 		previewAddress,
 		state: fits ? 'uploading' : 'error',
 		failure: fits ? null : 'overLimit',
 		failureReason: '',
 		sentBytes: 0,
+		stagedObject: '',
 		workspacePath: ''
 	};
 }
 
-export function attachmentsFor<Candidate extends AttachableFile>(
+export function attachmentsFor(
 	current: ComposeAttachment[],
-	files: Candidate[],
+	files: File[],
 	identify: () => string,
-	previewAddressOf: (file: Candidate) => string
+	previewAddressOf: (file: File) => string
 ): ComposeAttachment[] {
 	let bytesLeft = largestMailAttachmentsBytes - carriedBytes(current);
 	return files.map((file) => {
@@ -93,15 +89,15 @@ export function withoutAttachment(attachments: ComposeAttachment[], id: string):
 }
 
 export function uploadedFraction(attachment: ComposeAttachment): number {
-	if (attachment.sizeBytes <= 0) return 0;
-	return Math.min(1, attachment.sentBytes / attachment.sizeBytes);
+	if (attachment.file.size <= 0) return 0;
+	return Math.min(1, attachment.sentBytes / attachment.file.size);
 }
 
 export function attachmentDescription(attachment: ComposeAttachment, labels: AttachmentDescriptionLabels): string {
 	if (attachment.failure === 'overLimit') return labels.overLimit;
 	if (attachment.failure === 'uploadFailed') return labels.uploadFailed;
 	if (attachment.state === 'uploading') return `${labels.uploading} · ${Math.floor(uploadedFraction(attachment) * 100)}%`;
-	return labels.formatSize(attachment.sizeBytes);
+	return labels.formatSize(attachment.file.size);
 }
 
 export function isShownInline(attachment: ComposeAttachment): boolean {

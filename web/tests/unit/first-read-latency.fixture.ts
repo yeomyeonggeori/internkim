@@ -9,7 +9,8 @@ if (scenario === 'mail') {
 	let accounts = 0;
 	let mailboxes = 0;
 	let messages = 0;
-	mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true }));
+	const centralPlane = { ...(await import('$lib/supabase')) };
+	mock.module('$lib/supabase', () => ({ ...centralPlane, isSupabaseConfigured: () => true }));
 	mock.module('../../src/routes/mail/mail-account-api', () => ({
 		recordMailAccount: async () => {
 			accounts += 1;

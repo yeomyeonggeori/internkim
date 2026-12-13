@@ -11,7 +11,8 @@ if (scenario === 'mail') {
 	let holdPage = false;
 	let missing = false;
 	let late = new Promise<{ messages: []; nextCursor: string }>((resolve) => { releaseLate = () => resolve({ messages: [], nextCursor: '' }); });
-	mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true }));
+	const centralPlane = { ...(await import('$lib/supabase')) };
+	mock.module('$lib/supabase', () => ({ ...centralPlane, isSupabaseConfigured: () => true }));
 	mock.module('../../src/routes/mail/mail-account-api', () => ({ recordMailAccount: async () => ({ email: 'sample@example.com', isConfigured: true, defaultMailbox: 'INBOX' }), keepRecordMailAccount: async () => ({}), testRecordMailAccount: async () => ({}) }));
 	mock.module('$lib/public-api-call', () => ({ invokeTool: async (name: string, input: Record<string, unknown>) => {
 		if (name === 'mail_mailbox_list') return { mailboxes: [] };

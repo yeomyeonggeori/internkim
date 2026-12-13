@@ -1,5 +1,6 @@
 import { feelHaptic } from '$lib/native-shell/haptics';
 import { attachmentKindOf } from '$lib/messenger/attachment-kind';
+import { isGoneFromTheStore } from '$lib/transfer/host-transfer';
 import { isRefusedAsTooLarge } from '$lib/transfer/store-upload';
 import { HostUnreachableError, ServerOfflineError } from '$lib/host-presence';
 import type {
@@ -17,7 +18,6 @@ export type OutgoingEntry = {
 	draft: OutgoingMessage;
 	sendID: string;
 	staged?: ChannelStagedAttachment[];
-	isStagingSpent?: boolean;
 	channelID: string | undefined;
 	threadRootID: string | undefined;
 	hasFailed: boolean;
@@ -132,25 +132,11 @@ export function createOutgoingMessages(options: {
 		options.forgetFailed(entry.keptFailureID);
 	}
 
-	async function stagedFilesOf(entry: OutgoingEntry): Promise<ChannelStagedAttachment[] | undefined> {
-		const { staged } = entry;
-		if (!staged) return options.stage(entry.draft.attachments);
-		const restaged = await options.stage(entry.draft.attachments.filter((_attachment, index) => !staged[index]?.kept));
-		if (!restaged) return undefined;
-		return staged.map((file) => (file.kept ? file : (restaged.shift() ?? file)));
-	}
-
-	async function stagedEntryOf(entry: OutgoingEntry): Promise<OutgoingEntry> {
-		if (entry.staged && !entry.isStagingSpent) return entry;
-		const staged = await stagedFilesOf(entry);
-		replace(entry.message.id, { staged, isStagingSpent: false });
-		return { ...entry, staged, isStagingSpent: false };
-	}
-
-	function isStagingSpentBy(entry: OutgoingEntry, failure: unknown): boolean {
-		if (failure instanceof ServerOfflineError || !entry.staged) return false;
-		const hasEveryFileToRestage = entry.draft.attachments.length === entry.staged.length;
-		return hasEveryFileToRestage && entry.staged.some((file) => !file.kept);
+	async function stagedAgain(draft: OutgoingMessage, staged: ChannelStagedAttachment[]): Promise<ChannelStagedAttachment[] | undefined> {
+		const hasEveryFileToStage = draft.attachments.length === staged.length;
+		if (!hasEveryFileToStage) return undefined;
+		const restaged = await options.stage(draft.attachments.filter((_attachment, index) => !staged[index]?.kept));
+		return restaged && staged.map((file) => (file.kept ? file : (restaged.shift() ?? file)));
 	}
 
 	function settleFailure(entry: OutgoingEntry, failure: unknown): void {
@@ -163,7 +149,6 @@ export function createOutgoingMessages(options: {
 			hasFailed: true,
 			isTooLarge: isRefusedAsTooLarge(failure),
 			isUnanswered: failure instanceof HostUnreachableError,
-			isStagingSpent: isStagingSpentBy(entry, failure),
 			keptFailureID: keptFailureIDOf(entry)
 		});
 		feelHaptic('failure');
@@ -182,9 +167,22 @@ export function createOutgoingMessages(options: {
 			current = { ...current, staged };
 			replace(entry.message.id, { staged });
 		};
+		const keepEvery = async (staged: ChannelStagedAttachment[]): Promise<ChannelKeptAttachment[]> => {
+			remember(staged);
+			return keptAttachmentsOf(staged, options.keep, remember);
+		};
+		const keepOrStageAgain = async (staged: ChannelStagedAttachment[]): Promise<ChannelKeptAttachment[]> => {
+			try {
+				return await keepEvery(staged);
+			} catch (failure) {
+				const restaged = isGoneFromTheStore(failure) && (await stagedAgain(entry.draft, current.staged ?? staged));
+				if (!restaged) throw failure;
+				return keepEvery(restaged);
+			}
+		};
 		try {
-			current = await stagedEntryOf(entry);
-			const kept = current.staged ? await keptAttachmentsOf(current.staged, options.keep, remember) : undefined;
+			const staged = entry.staged ?? (await options.stage(entry.draft.attachments));
+			const kept = staged && (await keepOrStageAgain(staged));
 			await options.deliver(current, kept);
 		} catch (failure) {
 			settleFailure(current, failure);

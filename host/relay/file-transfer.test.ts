@@ -244,6 +244,50 @@ describe('taking an upload the browser put in the store', () => {
 	});
 });
 
+describe('an upload the company computer failed to take', () => {
+	const object = `${companyID}/person/member-1/upload/1f0e`;
+	const asked = { transferID: 'transfer-0005', object, filename: 'clip.mp4', contentType: 'video/mp4' };
+	const kept = { address: 'http://127.0.0.1:3000/media/9f2c.mp4', digest: '9f2c', sizeBytes: 12, contentType: 'video/mp4' };
+
+	test.each([
+		[
+			'the messenger',
+			(values: FileTransferDependencies) => takeUploadIntoMessenger(values, 'member-1', actor, 'sample@example.test', asked),
+			(isTaken: boolean): Partial<FileTransferDependencies> => ({
+				uploadMedia: async () => (isTaken ? { status: 200, body: { media: kept } } : { status: 502, body: { error: 'the disk is full' } })
+			})
+		],
+		[
+			'the workspace',
+			(values: FileTransferDependencies) =>
+				takeUploadIntoWorkspace(values, 'member-1', 'sample@example.test', { ...asked, directoryPath: '/workspace/private/people/person-1' }),
+			(isTaken: boolean): Partial<FileTransferDependencies> => ({
+				writeWorkspaceFile: async () => (isTaken ? { status: 200, body: { sizeBytes: 12 } } : { status: 502, body: { error: 'the disk is full' } })
+			})
+		]
+	])('by %s stays in the store for another try, and is let go once it was taken', async (_taker, take, answering) => {
+		const calls = storeTakingUploads();
+		const told: string[] = [];
+		const attempt = async (isTaken: boolean): Promise<void> => {
+			const settled = new Promise<void>((resolve) => {
+				const transfers = new Transfers((event) => {
+					if (event.kind === 'transfer.progress') return;
+					told.push(event.kind === 'transfer.failed' ? event.error : event.kind);
+					resolve();
+				});
+				void take({ ...dependencies(answering(isTaken)).values, transfers });
+			});
+			await settled;
+		};
+		const letGo = () => calls.filter((call) => call.method === 'DELETE').length;
+
+		await attempt(false);
+		expect([...told, letGo()]).toEqual(['the disk is full', 0]);
+		await attempt(true);
+		expect([...told, letGo()]).toEqual(['the disk is full', 'transfer.done', 1]);
+	});
+});
+
 type StoreCall = { method: string; url: string; body?: string };
 
 function storeTakingUploads(): StoreCall[] {
@@ -259,6 +303,7 @@ function storeTakingUploads(): StoreCall[] {
 		const signed = url.split('/storage/v1/object/sign/asset/')[1];
 		if (signed !== undefined) return Response.json({ signedURL: `/object/sign/asset/${signed}?token=t` });
 		if (method === 'DELETE') return Response.json([]);
+		if (url.includes('/storage/v1/object/info/') && url.includes('/upload/')) return Response.json({ size: 12 });
 		return new Response('unexpected', { status: 599 });
 	}) as typeof fetch;
 	return calls;

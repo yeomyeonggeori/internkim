@@ -1,5 +1,8 @@
-import { fetchWorkspaceRoots, uploadWorkspaceFiles, type UploadProgress } from '../files/files-api';
-import { outgoingAttachmentDirectory } from './mail-compose-attachments';
+import { isGoneFromTheStore } from '$lib/transfer/host-transfer';
+import { fetchWorkspaceRoots, takeStagedFile, uploadWorkspaceFiles } from '../files/files-api';
+import { outgoingAttachmentDirectory, type ComposeAttachment } from './mail-compose-attachments';
+
+export type ChangeAttachment = (id: string, changes: Partial<ComposeAttachment>) => void;
 
 let requesterHome: Promise<string> | null = null;
 
@@ -18,8 +21,30 @@ function requesterHomePath(): Promise<string> {
 	return requesterHome;
 }
 
-export async function uploadedAttachmentPath(file: File, uploadID: string, onProgress: UploadProgress): Promise<string> {
-	const directory = outgoingAttachmentDirectory(await requesterHomePath(), uploadID);
-	const [uploadedName] = await uploadWorkspaceFiles(directory, [file], onProgress);
-	return `${directory}/${uploadedName ?? file.name}`;
+async function takeOrUploadAgain(stagedObject: string, directory: string, file: File): Promise<void> {
+	try {
+		if (stagedObject) return await takeStagedFile(stagedObject, directory, file);
+	} catch (failure) {
+		if (!isGoneFromTheStore(failure)) throw failure;
+	}
+	await uploadWorkspaceFiles(directory, [file]);
+}
+
+async function takenIntoTheWorkspace({ id, file, stagedObject }: ComposeAttachment): Promise<string> {
+	const directory = outgoingAttachmentDirectory(await requesterHomePath(), id);
+	await takeOrUploadAgain(stagedObject, directory, file);
+	return `${directory}/${file.name}`;
+}
+
+async function attachmentInTheWorkspace(attachment: ComposeAttachment, change: ChangeAttachment): Promise<ComposeAttachment> {
+	if (attachment.state !== 'done' || attachment.workspacePath) return attachment;
+	const workspacePath = await takenIntoTheWorkspace(attachment);
+	change(attachment.id, { workspacePath });
+	return { ...attachment, workspacePath };
+}
+
+export async function attachmentsInTheWorkspace(attachments: ComposeAttachment[], change: ChangeAttachment): Promise<ComposeAttachment[]> {
+	const taking = attachments.map((attachment) => attachmentInTheWorkspace(attachment, change));
+	await Promise.allSettled(taking);
+	return Promise.all(taking);
 }

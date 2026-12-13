@@ -50,17 +50,6 @@ export function takenThroughTheHost(capability: string, body: Record<string, unk
 	return transferThroughTheHost(hostConnection, { capability, body });
 }
 
-export async function uploadedThroughTheHost(
-	capability: string,
-	file: Blob,
-	contentType: string,
-	body: Record<string, unknown>,
-	onProgress?: TransferProgress
-): Promise<unknown> {
-	const object = await stagedInTheStore(file, contentType, onProgress);
-	return takenThroughTheHost(capability, { ...body, object, contentType });
-}
-
 export async function signedForReading(address: string, downloadAs?: string): Promise<string> {
 	const path = keptAssetPathOf(projectURL(), address);
 	if (!path) throw new TransferFailed(400, 'that copy is not in the company store');

@@ -18,6 +18,10 @@ export class TransferFailed extends Error {
 	}
 }
 
+export function isGoneFromTheStore(failure: unknown): boolean {
+	return failure instanceof TransferFailed && failure.status === 404;
+}
+
 export const stalledAfterMilliseconds = 90_000;
 
 type TransferAnswer = { state?: unknown; address?: unknown; sizeBytes?: unknown };

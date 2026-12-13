@@ -9,7 +9,8 @@ let releaseAccount = () => {};
 const account = new Promise<{ email: string; isConfigured: boolean; defaultMailbox: string }>((resolve) => {
 	releaseAccount = () => resolve({ email: 'member@example.com', isConfigured: true, defaultMailbox: 'INBOX' });
 });
-mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true }));
+const centralPlane = { ...(await import('$lib/supabase')) };
+mock.module('$lib/supabase', () => ({ ...centralPlane, isSupabaseConfigured: () => true }));
 mock.module('../../../src/routes/mail/mail-account-api', () => ({
 	recordMailAccount: () => account,
 	keepRecordMailAccount: async () => ({}),
