@@ -33,7 +33,7 @@
 
 	async function readableAddressOf(entry: WorkspaceEntry): Promise<string> {
 		if (!isOnTheCompanyComputer) return workspaceDownloadURL(entry.agentPath);
-		return workspaceFileForReading(entry, 'preview');
+		return workspaceFileForReading(entry);
 	}
 
 	async function downloadFromTheCompanyComputer() {
@@ -42,7 +42,7 @@
 		preparedFraction = null;
 		downloadFailure = '';
 		try {
-			const address = await workspaceFileForReading(entry, 'download', (copiedBytes, totalBytes) => {
+			const address = await workspaceFileForReading(entry, (copiedBytes, totalBytes) => {
 				preparedFraction = totalBytes > 0 ? copiedBytes / totalBytes : null;
 			});
 			await downloadFile(address, entry.name);

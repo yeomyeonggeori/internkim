@@ -6,11 +6,10 @@ import { callCompanyApp, onCompanyEvent } from '../../src/lib/host-bridge';
 import { HostUnreachableError, ServerOfflineError } from '../../src/lib/host-presence';
 import { addMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { supabase } from '../../src/lib/supabase';
-import type { HostConnection } from '../../src/lib/transfer/host-transfer';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { startConnectionGateway } from '../support/connection-gateway';
 import { LocalProcesses } from '../support/pinned-messenger-relay';
-import { StandInGateway } from '../support/stand-in-gateway';
+import { StandInGateway, type HostConnection } from '../support/stand-in-gateway';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const startupMilliseconds = 120_000;
@@ -96,14 +95,14 @@ describe.each(Object.keys(gateways))('%s', (name) => {
 
 		const events: CompanyEvent[] = [];
 		const stopListening = browser.listen((event) => events.push(event));
-		const delivered = (transferID: string, audienceMemberIDs?: string[]) =>
-			computer.say(JSON.stringify({ kind: 'deliver', event: { kind: 'transfer.done', transferID }, audienceMemberIDs }));
+		const delivered = (messageID: string, audienceMemberIDs?: string[]) =>
+			computer.say(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', messageID }, audienceMemberIDs }));
 		delivered('for-somebody-else', [crypto.randomUUID()]);
 		delivered('for-the-member', [member.id]);
 		delivered('for-everybody');
 		await until(() => events.length === 2);
 		stopListening();
-		expect(events.map(({ transferID }) => transferID)).toEqual(['for-the-member', 'for-everybody']);
+		expect(events.map(({ messageID }) => messageID)).toEqual(['for-the-member', 'for-everybody']);
 
 		computer.say(pingFrame);
 		await until(() => computer.heard.length === 2);

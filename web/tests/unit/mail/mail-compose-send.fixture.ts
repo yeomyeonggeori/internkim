@@ -16,7 +16,7 @@ const companyTransfer = { ...(await import('../../../src/lib/transfer/company-tr
 const publicAPICall = { ...(await import('../../../src/lib/public-api-call')) };
 const hostBridge = { ...(await import('../../../src/lib/host-bridge')) };
 
-async function takeFromTheStore(body: Record<string, unknown>): Promise<void> {
+async function takeFromTheStore(body: Record<string, unknown>): Promise<{ file: { path: string } }> {
 	const file = companyStore.get(String(body.object));
 	if (!file) throw new companyTransfer.TransferFailed(404, 'nothing this member may read was uploaded there');
 	takesAtOnce += 1;
@@ -28,11 +28,13 @@ async function takeFromTheStore(body: Record<string, unknown>): Promise<void> {
 		throw new companyTransfer.TransferFailed(502, 'the workspace did not take the file');
 	}
 	companyStore.delete(String(body.object));
-	workspace.set(`${body.directoryPath}/${body.filename}`, contents);
+	const path = `${body.directoryPath}/${body.filename}`;
+	workspace.set(path, contents);
 	if (takesUnanswered > 0) {
 		takesUnanswered -= 1;
-		throw new companyTransfer.TransferFailed(504, 'the company computer stopped saying how the copy is going');
+		throw new companyTransfer.TransferFailed(504, 'the company computer went away');
 	}
+	return { file: { path } };
 }
 
 Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);

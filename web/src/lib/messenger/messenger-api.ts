@@ -1,10 +1,8 @@
 import {
-	copiedForReading,
-	signedForReading,
+	openedThroughTheHost,
 	stagedInTheStore,
 	takenThroughTheHost,
 	TransferFailed,
-	type ReadableCopy,
 	type TransferProgress
 } from '$lib/transfer/company-transfer';
 import { callCompanyApp } from '$lib/host-bridge';
@@ -434,11 +432,11 @@ export async function searchPosts(channelID: string, query: string): Promise<Mes
 	return answer.matches.map(asSearchMatch);
 }
 
-export function copyAttachmentForReading(
+export function openedAttachment(
 	attachment: { url: string; contentType?: string },
 	onProgress?: TransferProgress
-): Promise<ReadableCopy> {
-	return copiedForReading(
+): Promise<string> {
+	return openedThroughTheHost(
 		'person.media.prepare',
 		{ mediaURL: attachment.url, contentType: attachment.contentType },
 		onProgress
@@ -546,13 +544,8 @@ export async function fetchCustomEmoji(): Promise<CustomEmoji[]> {
 	return answer.emoji;
 }
 
-export async function signedMessengerPicture(mediaURL: string): Promise<string> {
-	const copy = await copyAttachmentForReading({ url: mediaURL });
-	return signedForReading(copy.address);
-}
-
 export async function messengerPictureHeldHere(mediaURL: string): Promise<string> {
-	const response = await fetch(await signedMessengerPicture(mediaURL));
+	const response = await fetch(await openedAttachment({ url: mediaURL }));
 	if (!response.ok) throw new Error(`the store answered ${response.status} for ${mediaURL}`);
 	return URL.createObjectURL(await response.blob());
 }

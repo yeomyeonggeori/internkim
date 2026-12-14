@@ -20,12 +20,6 @@ export function objectAddress(projectURL: string, path: string): string {
 	return `${projectURL.replace(/\/+$/, '')}${objectPrefix}${path}`;
 }
 
-export function pathOfAddress(projectURL: string, address: string): string | null {
-	if (!projectURL) return null;
-	const prefix = objectAddress(projectURL, '');
-	return address.startsWith(prefix) ? address.slice(prefix.length) : null;
-}
-
 export async function digestOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 	const digest = await crypto.subtle.digest('SHA-256', bytes);
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');

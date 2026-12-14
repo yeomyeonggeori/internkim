@@ -1,4 +1,5 @@
 import type { MessengerDirectory } from '$lib/messenger/messenger-directory';
+import { unopenedImageAddress } from './mail-message-attachments';
 import type { MailMessage } from './mail-types';
 
 export const MAIL_MESSAGE_IFRAME_SANDBOX = 'allow-same-origin allow-popups allow-popups-to-escape-sandbox';
@@ -123,6 +124,8 @@ export function mailHTMLDocument(messageHTML: string) {
 		html { overflow-y: hidden; overflow-x: auto; background: #ffffff; }
 		body { margin: 0; padding: 16px 20px; color: #111827; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-wrap: break-word; }
 		img { max-width: 100%; }
+		img[src^="cid:" i] { visibility: hidden; }
+		img[src="${unopenedImageAddress}"][alt=""] { display: inline-block; min-width: 16px; min-height: 16px; border: 1px solid #c0c0c0; }
 	</style>
 ${message.head}
 </head>

@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 
 import {
 	normalizeMailAccountResponse,
-	normalizeMailAttachmentContentResponse,
 	normalizeMailBootstrapResponse,
 	normalizeMailboxesResponse,
 	normalizeMailMessageDetailResponse,
@@ -112,15 +111,6 @@ describe('mail api response normalizers', () => {
 			]
 		});
 		expect(messages.map((message) => message.hasAttachments)).toEqual([true, undefined]);
-	});
-
-	test('reads an attachment answer only when it carries the bytes', () => {
-		expect(normalizeMailAttachmentContentResponse({ filename: 'report.pdf', contentType: 'application/pdf', size: 9, contentBase64: 'JVBERi0xLjQK' })).toEqual({
-			filename: 'report.pdf',
-			contentType: 'application/pdf',
-			contentBase64: 'JVBERi0xLjQK'
-		});
-		expect(normalizeMailAttachmentContentResponse({ filename: 'report.pdf', contentType: 'application/pdf' })).toBeUndefined();
 	});
 
 	test('normalizes bootstrap cached state', () => {

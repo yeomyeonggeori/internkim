@@ -2,9 +2,13 @@ import type { Server, ServerWebSocket } from 'bun';
 import { companyEventOf, type CompanyEvent } from '../../src/lib/company-event';
 import type { HostAnswer, HostCall } from '../../src/lib/host-bridge';
 import { HostUnreachableError, ServerOfflineError } from '../../src/lib/host-presence';
-import type { HostConnection } from '../../src/lib/transfer/host-transfer';
 import { pingFrame, pongFrame } from '../../../workers/connection-gateway/src/host-protocol';
 import { parseServerMessage, routedCallOf, type ServerDelivery } from '../../../workers/connection-gateway/src/routing';
+
+export type HostConnection = {
+	call: (call: HostCall) => Promise<HostAnswer>;
+	listen: (listener: (event: CompanyEvent) => void) => () => void;
+};
 
 type Listener = { memberID: string; hear: (event: CompanyEvent) => void };
 
@@ -14,6 +18,7 @@ export class StandInGateway {
 	private readonly waiting = new Map<string, PromiseWithResolvers<HostAnswer>>();
 	private readonly listeners = new Set<Listener>();
 	private computer: ServerWebSocket<undefined> | null = null;
+	readonly deliveries: ServerDelivery[] = [];
 
 	readonly computerIsConnected = this.arrival.promise;
 
@@ -73,7 +78,9 @@ export class StandInGateway {
 		this.waiting.delete(said.requestID);
 	}
 
-	private deliver({ event, audienceMemberIDs }: ServerDelivery): void {
+	private deliver(delivery: ServerDelivery): void {
+		this.deliveries.push(delivery);
+		const { event, audienceMemberIDs } = delivery;
 		const heard = companyEventOf(event);
 		if (!heard) return;
 		for (const { memberID, hear } of this.listeners) {

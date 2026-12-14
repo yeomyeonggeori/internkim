@@ -4,12 +4,19 @@ Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const minute = 60 * 1000;
 let clock = Date.parse('2026-10-12T09:00:00Z');
-let signings = 0;
-let isSigningRefused = false;
+let openings = 0;
+let isOpeningRefused = false;
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com' }));
-mock.module('$lib/messenger/messenger-api', () => ({ copyAttachmentForReading: async () => ({ address: 'unused' }) }));
+mock.module('$lib/messenger/messenger-api', () => ({
+	openedAttachment: async () => {
+		await nextTurn();
+		if (isOpeningRefused) throw new Error('the company computer would not open this file');
+		openings += 1;
+		return `opened-${openings}`;
+	}
+}));
 mock.module('$lib/messenger/attachment-files', () => ({
 	isKeptAsFile: () => false,
 	keptAttachmentFile: async () => '',
@@ -17,15 +24,7 @@ mock.module('$lib/messenger/attachment-files', () => ({
 	forgetAttachmentFile: async () => {},
 	forgetAttachmentFiles: async () => {}
 }));
-mock.module('$lib/transfer/company-transfer', () => ({
-	readableForSeconds: 60 * 60,
-	signedForReading: async () => {
-		await nextTurn();
-		if (isSigningRefused) throw new Error('the store would not sign for this copy');
-		signings += 1;
-		return `signed-${signings}`;
-	}
-}));
+mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 60 * 60 }));
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 const attachment = { url: 'notes-url', filename: 'notes.pdf', contentType: 'application/pdf', sizeBytes: 1, digest: 'digest' };
@@ -39,15 +38,15 @@ advance(0);
 const unknown = await attachmentSource.readable('sent-blob-url', 'blob:sent');
 attachmentSource.wants([attachment]);
 const whileFresh = await attachmentSource.readable(attachment.url, 'held');
-const signingsWhileFresh = signings;
+const openingsWhileFresh = openings;
 advance(56);
 const [afterAnHour, together] = await Promise.all([
 	attachmentSource.readable(attachment.url, 'held'),
 	attachmentSource.readable(attachment.url, 'held')
 ]);
-const signingsAfterAnHour = signings;
+const openingsAfterAnHour = openings;
 advance(56);
-isSigningRefused = true;
+isOpeningRefused = true;
 const refused = await failureOf(attachmentSource.readable(attachment.url, 'held'));
 
-console.log(JSON.stringify({ unknown, whileFresh, signingsWhileFresh, afterAnHour, together, signingsAfterAnHour, refused }));
+console.log(JSON.stringify({ unknown, whileFresh, openingsWhileFresh, afterAnHour, together, openingsAfterAnHour, refused }));

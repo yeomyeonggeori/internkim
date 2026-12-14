@@ -7,8 +7,8 @@ describe('a messenger picture whose first read failed', () => {
 		expect(outcome).toEqual({
 			afterFirstRead: { status: 'failed', failure: 'Object not found' },
 			whileReadingAgain: 'loading',
-			afterNextRead: { status: 'ready', openable: 'signed-2' },
-			signings: 2
+			afterNextRead: { status: 'ready', openable: 'opened-2' },
+			openings: 2
 		});
 	}, ownProcessTimeoutMilliseconds);
 });

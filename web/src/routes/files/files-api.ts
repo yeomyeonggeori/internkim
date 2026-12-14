@@ -1,9 +1,9 @@
+import { z } from 'zod';
 import { callCompanyApp } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
 import { FilesReadError } from './files-read-error';
 import {
-	copiedForReading,
-	signedForReading,
+	openedThroughTheHost,
 	stagedInTheStore,
 	takenThroughTheHost,
 	type TransferProgress
@@ -65,59 +65,31 @@ export function isWorkspaceOnTheCompanyComputer(): boolean {
 	return isSupabaseConfigured();
 }
 
-export async function workspaceFileForReading(
-	entry: WorkspaceEntry,
-	purpose: 'preview' | 'download',
-	onProgress?: TransferProgress
-): Promise<string> {
-	const copy = await copiedForReading('person.files.download', { path: entry.agentPath }, onProgress);
-	return signedForReading(copy.address, purpose === 'download' ? entry.name : undefined);
+export function workspaceFileForReading(entry: WorkspaceEntry, onProgress?: TransferProgress): Promise<string> {
+	return openedThroughTheHost('person.files.download', { path: entry.agentPath }, onProgress);
 }
 
 export type UploadProgress = (sentBytes: number, totalBytes: number) => void;
 
-function contentTypeOf(file: File): string {
-	return file.type || 'application/octet-stream';
+export function stageWorkspaceFile(file: File, onProgress?: UploadProgress): Promise<string> {
+	return stagedInTheStore(file, file.type || 'application/octet-stream', onProgress);
 }
 
-export async function stageWorkspaceFile(file: File, onProgress: UploadProgress): Promise<string> {
-	if (!isSupabaseConfigured()) return '';
-	return stagedInTheStore(file, contentTypeOf(file), onProgress);
+const takenFileSchema = z.object({ file: z.object({ path: z.string() }) });
+
+export async function takeStagedFile(object: string, directoryPath: string, file: File): Promise<string> {
+	const taken = await takenThroughTheHost('person.files.upload', { object, directoryPath, filename: file.name });
+	return takenFileSchema.parse(taken).file.path;
 }
 
-export async function takeStagedFile(object: string, directoryPath: string, file: File): Promise<void> {
-	await takenThroughTheHost('person.files.upload', { object, directoryPath, filename: file.name, contentType: contentTypeOf(file) });
-}
-
-async function uploadThroughTheCompanyComputer(path: string, files: File[], onProgress: UploadProgress): Promise<string[]> {
+export async function uploadWorkspaceFiles(directoryPath: string, files: File[], onProgress: UploadProgress): Promise<void> {
 	const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
 	let finishedBytes = 0;
-	const uploaded: string[] = [];
 	for (const file of files) {
 		const object = await stageWorkspaceFile(file, (sentBytes) => onProgress(finishedBytes + sentBytes, totalBytes));
-		await takeStagedFile(object, path, file);
+		await takeStagedFile(object, directoryPath, file);
 		finishedBytes += file.size;
-		uploaded.push(file.name);
 	}
-	return uploaded;
-}
-
-export async function uploadWorkspaceFiles(
-	path: string,
-	files: File[],
-	onProgress: UploadProgress = () => undefined
-): Promise<string[]> {
-	if (isSupabaseConfigured()) return uploadThroughTheCompanyComputer(path, files, onProgress);
-	const form = new FormData();
-	for (const file of files) form.append('files', file, file.name);
-	const response = await fetch(`/files/api/upload?path=${encodeURIComponent(path)}`, {
-		method: 'POST',
-		credentials: 'include',
-		body: form
-	});
-	if (!response.ok) throw new Error(await failedResponseMessage(response));
-	const payload = (await response.json()) as { uploaded: string[] };
-	return payload.uploaded ?? [];
 }
 
 async function askTheCompanyApp(capability: string, body: Record<string, unknown>): Promise<unknown> {

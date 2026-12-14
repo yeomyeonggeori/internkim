@@ -12,16 +12,16 @@
 	import MoreVerticalIcon from '@lucide/svelte/icons/more-vertical';
 	import ReplyIcon from '@lucide/svelte/icons/reply';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { MediaQuery, SvelteMap } from 'svelte/reactivity';
 	import { untrack } from 'svelte';
 
 	import { Button } from '$lib/components/ui/button';
-	import { fitFrameToContent } from './mail-message-frame';
+	import { fitFrameToContent, showInlineImages } from './mail-message-frame';
 	import MailMessageAttachments from './mail-message-attachments.svelte';
-	import { loadInlineImageURLs, revokeObjectURLs } from './mail-attachment-transfer';
-	import { mailFileAttachments, mailHTMLWithInlineImages, mailInlineImageAttachments } from './mail-message-attachments';
+	import { readableForSeconds } from '$lib/transfer/company-transfer';
+	import { openInlineImages } from './mail-attachment-transfer';
+	import { mailFileAttachments, mailInlineImageAttachments, unopenedImageAddress } from './mail-message-attachments';
 	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailAddressList, mailAddressOf, mailMessageKey, mailPersonName, mailSenderAddress } from './mail-message-utils';
-	import { mailApiErrorMessages } from './mail-page-utils';
 	import { mailMemberNames } from './mail-member-names.svelte';
 	import type { MailMoveTarget } from './mail-page-utils';
 	import type { MailMessage } from './mail-types';
@@ -74,34 +74,27 @@
 		].filter((line) => line.recipients.length > 0)
 	);
 	const dateLabel = $derived(mailMessageFullDateLabel(selectedMessage?.date ?? '', new Date(), text.dateLocale));
-	const attachmentErrors = $derived(mailApiErrorMessages(text.errors.loadAttachment, text.errors.serviceUnavailable));
 	const attachments = $derived(selectedMessage?.attachments ?? []);
 	const fileAttachments = $derived(mailFileAttachments(attachments, messageBodyHTML));
 	const inlineImages = $derived(mailInlineImageAttachments(attachments, messageBodyHTML));
 	const inlineImageRequestKey = $derived(
-		selectedMessage && inlineImages.length > 0 ? `${mailMessageKey(selectedMessage)}\0${inlineImages.map((image) => image.partID).join(',')}` : ''
+		selectedMessage && inlineImages.length > 0 ? `${mailMessageKey(selectedMessage)}\0${inlineImages.map((image) => `${image.partID}:${image.size}`).join(',')}` : ''
 	);
-	const noInlineImageURLs: ReadonlyMap<string, string> = new Map();
-	let loadedInlineImages = $state({ requestKey: '', urlByContentID: noInlineImageURLs });
-	const inlineImageURLs = $derived(loadedInlineImages.requestKey === inlineImageRequestKey ? loadedInlineImages.urlByContentID : noInlineImageURLs);
-	const isWaitingForInlineImages = $derived(inlineImageRequestKey !== '' && loadedInlineImages.requestKey !== inlineImageRequestKey);
+	const addressesByRequest = new SvelteMap<string, ReadonlyMap<string, string>>();
+	const inlineImageAddresses = $derived(addressesByRequest.get(inlineImageRequestKey) ?? new Map<string, string>());
 
 	$effect(() => {
 		const requestKey = inlineImageRequestKey;
 		if (!requestKey) return;
-		const request = untrack(() => ({ message: selectedMessage, images: inlineImages, errors: attachmentErrors }));
-		if (!request.message) return;
-		let isCurrent = true;
-		let loadedURLs = noInlineImageURLs;
-		void loadInlineImageURLs(request.message, request.images, request.errors).then((urlByContentID) => {
-			loadedURLs = urlByContentID;
-			if (isCurrent) loadedInlineImages = { requestKey, urlByContentID };
-			else revokeObjectURLs(urlByContentID);
+		const { message, images, addresses } = untrack(() => ({ message: selectedMessage, images: inlineImages, addresses: inlineImageAddresses }));
+		const opened = new Map([...addresses].filter(([, address]) => address !== unopenedImageAddress));
+		const unopened = images.filter((image) => !opened.has(image.contentID));
+		if (!message || unopened.length === 0) return;
+		addressesByRequest.set(requestKey, opened);
+		void openInlineImages(message, unopened, (contentID, address) => {
+			addressesByRequest.set(requestKey, new Map(addressesByRequest.get(requestKey)).set(contentID, address));
 		});
-		return () => {
-			isCurrent = false;
-			revokeObjectURLs(loadedURLs);
-		};
+		setTimeout(() => addressesByRequest.delete(requestKey), readableForSeconds * 1000);
 	});
 </script>
 
@@ -200,7 +193,7 @@
 				{#if fileAttachments.length > 0}
 					<MailMessageAttachments message={selectedMessage} attachments={fileAttachments} {text} />
 				{/if}
-				{#if (isLoadingMessage && !messageBodyHTML && !messageBody) || isWaitingForInlineImages}
+				{#if isLoadingMessage && !messageBodyHTML && !messageBody}
 					<div role="status" aria-label={text.loadingMessage} aria-busy="true" class="rounded-xl bg-background px-6 py-6" data-testid="mail-body-loading-skeleton">
 						<div aria-hidden="true" class="grid gap-3"><Skeleton class="h-4 w-4/5" /><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-11/12" /><Skeleton class="h-4 w-2/3" /><Skeleton class="mt-5 h-4 w-full" /><Skeleton class="h-4 w-3/4" /></div>
 					</div>
@@ -210,8 +203,9 @@
 						class="block h-[60vh] w-full rounded-xl bg-white"
 						sandbox={MAIL_MESSAGE_IFRAME_SANDBOX}
 						referrerpolicy="no-referrer"
-						srcdoc={mailHTMLDocument(mailHTMLWithInlineImages(messageBodyHTML, inlineImageURLs))}
+						srcdoc={mailHTMLDocument(messageBodyHTML)}
 						{@attach fitFrameToContent}
+						{@attach showInlineImages(inlineImageAddresses)}
 					></iframe>
 				{:else}
 					<p class="rounded-xl bg-background px-6 py-5 text-[15px] leading-7 break-words whitespace-pre-wrap">{messageBody}</p>

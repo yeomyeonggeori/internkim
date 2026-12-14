@@ -72,8 +72,8 @@ export function attachmentsFor(
 	});
 }
 
-export function outgoingAttachmentDirectory(homePath: string, uploadID: string): string {
-	return `${homePath.replace(/\/+$/, '')}/${outgoingAttachmentsFolder}/${uploadID}`;
+export function outgoingAttachmentDirectory(homePath: string, stagedObject: string): string {
+	return `${homePath.replace(/\/+$/, '')}/${outgoingAttachmentsFolder}/${stagedObject.split('/').pop()}`;
 }
 
 export function changedAttachment(

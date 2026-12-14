@@ -1,17 +1,13 @@
-import { callCompanyApp, onCompanyEvent } from '$lib/host-bridge';
-import { assetBucket, newUploadPath, pathOfAddress } from '$lib/file-store/address';
+import { callCompanyApp } from '$lib/host-bridge';
+import { assetBucket, newUploadPath } from '$lib/file-store/address';
 import { chunksOf, putInStore, TransferFailed, type TransferProgress } from '$lib/file-store/store';
 import { projectURL, publishableKey, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
-import { transferThroughTheHost, type HostConnection } from './host-transfer';
+import { transferThroughTheHost } from './host-transfer';
 
 export { TransferFailed, type TransferProgress };
 
-export type ReadableCopy = { address: string; sizeBytes: number };
-
 export const readableForSeconds = 60 * 60;
-
-const hostConnection: HostConnection = { call: callCompanyApp, listen: onCompanyEvent };
 
 async function accessToken(): Promise<string> {
 	const { data } = await supabase().auth.getSession();
@@ -20,20 +16,14 @@ async function accessToken(): Promise<string> {
 	return token;
 }
 
-export function readableCopyOf(result: unknown): ReadableCopy {
-	const copy = result as { address?: unknown; sizeBytes?: unknown } | null;
-	if (typeof copy?.address !== 'string' || copy.address === '') {
-		throw new TransferFailed(502, 'the company computer copied the file and said nothing about where');
-	}
-	return { address: copy.address, sizeBytes: typeof copy.sizeBytes === 'number' ? copy.sizeBytes : 0 };
-}
-
-export async function copiedForReading(
+export async function openedThroughTheHost(
 	capability: string,
 	body: Record<string, unknown>,
 	onProgress?: TransferProgress
-): Promise<ReadableCopy> {
-	return readableCopyOf(await transferThroughTheHost(hostConnection, { capability, body }, onProgress));
+): Promise<string> {
+	const { address } = await transferThroughTheHost(callCompanyApp, { capability, body }, onProgress);
+	if (typeof address === 'string' && address !== '') return address;
+	throw new TransferFailed(502, 'the company computer copied the file and said nothing about where');
 }
 
 export async function stagedInTheStore(file: Blob, contentType: string, onProgress?: TransferProgress): Promise<string> {
@@ -46,25 +36,11 @@ export async function stagedInTheStore(file: Blob, contentType: string, onProgre
 }
 
 export function takenThroughTheHost(capability: string, body: Record<string, unknown>): Promise<unknown> {
-	return transferThroughTheHost(hostConnection, { capability, body });
+	return transferThroughTheHost(callCompanyApp, { capability, body });
 }
 
 export async function signedPathsForReading(paths: string[]): Promise<Map<string, string>> {
-	const signed = await companyStore().createSignedUrls(paths, readableForSeconds);
+	const signed = await supabase().storage.from(assetBucket).createSignedUrls(paths, readableForSeconds);
 	if (signed.error) throw new TransferFailed(403, signed.error.message);
 	return new Map(signed.data.flatMap(({ path, signedUrl }) => (path && signedUrl ? [[path, signedUrl] as const] : [])));
-}
-
-function companyStore() {
-	return supabase().storage.from(assetBucket);
-}
-
-export async function signedForReading(address: string, downloadAs?: string): Promise<string> {
-	const path = pathOfAddress(projectURL(), address);
-	if (!path) throw new TransferFailed(400, 'that copy is not in the company store');
-	const signed = await companyStore().createSignedUrl(path, readableForSeconds, downloadAs ? { download: downloadAs } : undefined);
-	if (signed.error || !signed.data?.signedUrl) {
-		throw new TransferFailed(403, signed.error?.message ?? 'the store would not sign for this copy');
-	}
-	return signed.data.signedUrl;
 }

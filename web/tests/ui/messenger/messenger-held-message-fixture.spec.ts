@@ -40,13 +40,12 @@ class CompanyComputerFixture {
 				return;
 			}
 			socket.send(JSON.stringify({ kind: 'result', requestID: call.requestID, ...this.answer(call.capability, call.body ?? {}) }));
-			if (call.capability === 'person.media.upload' && this.isServing) this.finishTaking(socket, call.body ?? {});
 		});
 	}
 
-	private finishTaking(socket: WebSocketRoute, body: Record<string, unknown>): void {
+	private taken(body: Record<string, unknown>): { status: number; body: unknown } {
 		const attachment = { address: 'https://media.example.com/notes.txt', digest: 'd1', sizeBytes: 5, filename: body.filename, contentType: body.contentType };
-		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'transfer.done', transferID: body.transferID, result: { attachment } } }));
+		return { status: 200, body: { transfer: { state: 'ready', attachment } } };
 	}
 
 	comeBack(): void {
@@ -72,7 +71,7 @@ class CompanyComputerFixture {
 
 	private answer(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		if (capability === 'person.message.send') return this.send(body);
-		if (capability === 'person.media.upload') return this.isServing ? { status: 202, body: { transfer: { state: 'pending' } } } : offline;
+		if (capability === 'person.media.upload') return this.isServing ? this.taken(body) : offline;
 		if (capability === 'person.conversations.list') return { status: 200, body: { conversations } };
 		if (capability === 'person.identity') return { status: 200, body: { externalID: readerExternalID, name: '이샘플' } };
 		if (capability === 'person.messages.list') return { status: 200, body: { messages: this.sentMessages(), hasMoreBefore: false } };
@@ -114,14 +113,11 @@ async function signInToTheCompanyApp(page: Page, companyComputer: CompanyCompute
 const storeHeaders = {
 	'access-control-allow-origin': '*',
 	'access-control-allow-headers': '*',
-	'access-control-allow-methods': 'POST, PATCH, HEAD, OPTIONS',
-	'access-control-expose-headers': 'location, upload-offset'
+	'access-control-allow-methods': 'POST, OPTIONS'
 };
 
 function theStoreTaking(method: string): { status: number; headers: Record<string, string> } {
-	if (method === 'OPTIONS') return { status: 204, headers: storeHeaders };
-	if (method === 'POST') return { status: 201, headers: { ...storeHeaders, location: 'http://127.0.0.1:56801/storage/v1/upload/resumable/upload-1' } };
-	return { status: 204, headers: { ...storeHeaders, 'upload-offset': '5' } };
+	return { status: method === 'OPTIONS' ? 204 : 200, headers: storeHeaders };
 }
 
 const heldNotice = (page: Page) => page.getByRole('group', { name: '회사 컴퓨터가 돌아오면 보내겠습니다' });
@@ -165,7 +161,7 @@ test('a message sent while no company computer serves is held through a reload a
 test('a file sent while no company computer serves is held with the message and sent with it once it is back', async ({ page }) => {
 	const companyComputer = new CompanyComputerFixture();
 	await signInToTheCompanyApp(page, companyComputer);
-	await page.route('http://127.0.0.1:56801/storage/v1/upload/resumable**', (route) => route.fulfill(theStoreTaking(route.request().method())));
+	await page.route('http://127.0.0.1:56801/storage/v1/object/asset/**', (route) => route.fulfill(theStoreTaking(route.request().method())));
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto(`/messenger?channel=${channelID}`);
 	await waitForHydration(page);

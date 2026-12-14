@@ -8,11 +8,11 @@ async function outcome() {
 describe('a messenger attachment whose signed address runs out', () => {
 	test('is signed again once the address is about to expire, and not before', async () => {
 		expect(await outcome()).toEqual({
-			first: 'signed-1',
-			whileFresh: 'signed-1',
-			afterBrokenImage: 'signed-2',
-			afterReopen: 'signed-3',
-			signings: 3
+			first: 'opened-1',
+			whileFresh: 'opened-1',
+			afterBrokenImage: 'opened-2',
+			afterReopen: 'opened-3',
+			openings: 3
 		});
 	}, ownProcessTimeoutMilliseconds);
 
@@ -20,17 +20,17 @@ describe('a messenger attachment whose signed address runs out', () => {
 		const read = JSON.parse(await runInItsOwnProcess(new URL('./attachment-readable.fixture.ts', import.meta.url), 'browser'));
 		expect(read).toEqual({
 			unknown: 'blob:sent',
-			whileFresh: 'signed-1',
-			signingsWhileFresh: 1,
-			afterAnHour: 'signed-2',
-			together: 'signed-2',
-			signingsAfterAnHour: 2,
-			refused: 'the store would not sign for this copy'
+			whileFresh: 'opened-1',
+			openingsWhileFresh: 1,
+			afterAnHour: 'opened-2',
+			together: 'opened-2',
+			openingsAfterAnHour: 2,
+			refused: 'the company computer would not open this file'
 		});
 	}, ownProcessTimeoutMilliseconds);
 
 	test('asks the company computer again before it is signed again, since the conversation may have let the reader go', async () => {
 		const read = JSON.parse(await runInItsOwnProcess(new URL('./attachment-asked-again.fixture.ts', import.meta.url), 'browser'));
-		expect(read).toEqual({ first: 'copy-1-signed-1', afterAnHour: 'copy-2-signed-2' });
+		expect(read).toEqual({ first: 'opened-1', afterAnHour: 'opened-2' });
 	}, ownProcessTimeoutMilliseconds);
 });

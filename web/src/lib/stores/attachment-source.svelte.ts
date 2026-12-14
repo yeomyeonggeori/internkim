@@ -1,9 +1,9 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { isSupabaseConfigured } from '$lib/supabase';
-import { copyAttachmentForReading, type MessengerAttachment } from '$lib/messenger/messenger-api';
+import { openedAttachment, type MessengerAttachment } from '$lib/messenger/messenger-api';
 import { forgetAttachmentFile, forgetAttachmentFiles, isKeptAsFile, keepAttachmentFile, keptAttachmentFile } from '$lib/messenger/attachment-files';
 import { onMessengerCacheReset } from '$lib/messenger/cache-scope';
-import { readableForSeconds, signedForReading } from '$lib/transfer/company-transfer';
+import { readableForSeconds } from '$lib/transfer/company-transfer';
 
 export type AttachmentSourceStatus = 'unasked' | 'loading' | 'ready' | 'failed';
 
@@ -179,12 +179,14 @@ class AttachmentSourceStore {
 			}
 			const result = await this.withOpenSlot(generation, highPriority, async () => {
 				const expiresAt = Date.now() + readableForSeconds * 1000;
-				const signed = await this.signedCopyOf(attachment, generation);
-				return { signed, expiresAt };
+				const address = await openedAttachment(attachment, (copiedBytes, totalBytes) => {
+					if (generation === this.generation) this.progressByURL.set(url, { copiedBytes, totalBytes });
+				});
+				return { address, expiresAt };
 			});
 			if (!result || generation !== this.generation) return;
-			this.opened(url, { address: result.signed, expiresAt: result.expiresAt });
-			if (isKeptAsFile(attachment.contentType)) void keepAttachmentFile(url, result.signed);
+			this.opened(url, result);
+			if (isKeptAsFile(attachment.contentType)) void keepAttachmentFile(url, result.address);
 		} catch (failure) {
 			if (generation !== this.generation) return;
 			const reason = failure instanceof Error ? failure.message : String(failure);
@@ -193,15 +195,6 @@ class AttachmentSourceStore {
 			if (generation !== this.generation) return;
 			this.progressByURL.delete(url);
 		}
-	}
-
-	private async signedCopyOf(attachment: MessengerAttachment, generation: number): Promise<string> {
-		const copy = await copyAttachmentForReading(attachment, (copiedBytes, totalBytes) => {
-			if (generation !== this.generation) return;
-			this.progressByURL.set(attachment.url, { copiedBytes, totalBytes });
-		});
-		if (generation !== this.generation) return '';
-		return signedForReading(copy.address);
 	}
 
 	private opened(url: string, openable: Openable): void {
