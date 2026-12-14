@@ -6,6 +6,7 @@
 	import { cn } from '$lib/utils';
 	import { calendarParticipantKey } from '../embed/calendar-participants';
 	import { isSameCalendarGridDay } from './calendar-grid-dates';
+	import { calendarGridHolidayDateKeys } from './calendar-grid-events';
 	import type { CalendarGridEvent } from './calendar-grid-layout';
 	import { calendarGridEventsOnDay, calendarGridMonthWeeks, shiftedCalendarGridMonthDay } from './calendar-month-agenda-days';
 	import type { CalendarVisibleDateRange } from './calendar-visible-event-range';
@@ -52,6 +53,7 @@
 		)
 	);
 	const dayLabelFormatter = $derived(new Intl.DateTimeFormat(localeCode, { month: 'long', day: 'numeric', weekday: 'long' }));
+	const holidayDateKeys = $derived(calendarGridHolidayDateKeys(events));
 	const selectedDayEvents = $derived(calendarGridEventsOnDay(events, visibleDate));
 
 	let swipeStart: { clientX: number; clientY: number } | null = null;
@@ -67,13 +69,13 @@
 		return day.getMonth() !== visibleDate.getMonth() || day.getFullYear() !== visibleDate.getFullYear();
 	}
 
-	function isRedDate(day: Date, dayEvents: CalendarGridEvent[]): boolean {
-		return day.getDay() === 0 || day.getDay() === 6 || dayEvents.some((event) => event.readOnly);
+	function isRedDate(day: Date): boolean {
+		return day.getDay() === 0 || day.getDay() === 6 || holidayDateKeys.has(localDateKey(day));
 	}
 
 	function markerColors(dayEvents: CalendarGridEvent[]): string[] {
 		return dayEvents
-			.filter((event) => !event.readOnly)
+			.filter((event) => !event.isHoliday)
 			.slice(0, markerLimit)
 			.map((event) => event.color);
 	}
@@ -161,7 +163,7 @@
 					{@const dayEvents = calendarGridEventsOnDay(events, day)}
 					{@const isToday = isSameCalendarGridDay(day, today)}
 					{@const isSelected = isSameCalendarGridDay(day, visibleDate)}
-					{@const isRed = isRedDate(day, dayEvents)}
+					{@const isRed = isRedDate(day)}
 					<div role="gridcell" aria-selected={isSelected} data-calendar-date={localDateKey(day)}>
 						<button
 							type="button"
