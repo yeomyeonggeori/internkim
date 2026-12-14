@@ -81,6 +81,9 @@ on conflict (id) do nothing;
 update public.member set supervisor_id = '000000ee-0000-0000-0000-000000000002'
   where id = '000000ee-0000-0000-0000-000000000001';
 
+update public.member set consented_at = joined_at
+  where company_id = '000000cc-0000-4000-8000-000000000001';
+
 insert into public.organization (
   id, company_id, name, status, types, tags, importance, owner_id, address, description
 ) values
