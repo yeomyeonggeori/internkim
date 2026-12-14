@@ -9,6 +9,7 @@ import type {
 	CRMVocabulary
 } from './crm-api-types';
 import type { CRMDataResponse } from './crm-api-types';
+import type { CRMAnswerListener } from './crm-answers';
 import type { CRMReadPart } from './crm-public-api';
 export type { CRMReadPart } from './crm-public-api';
 import * as central from './crm-public-api';
@@ -22,9 +23,9 @@ export function loadCRMOrganizationDirectory() {
 export function loadCRMData(
 	previous?: CRMDataResponse,
 	changed?: readonly CRMReadPart[],
-	onFirstPaint?: (partial: CRMDataResponse) => void
+	listen?: CRMAnswerListener
 ) {
-	return central.loadSupabaseCRMData(previous, changed, onFirstPaint);
+	return central.loadSupabaseCRMData(previous, changed, listen);
 }
 
 export function createCRMOrganization(payload: CRMOrganizationPayload) {

@@ -26,6 +26,7 @@
 	import OrganizationPersonDetailPanel from './organization-person-detail-panel.svelte';
 	import { organizationDirectoryText } from './text';
 
+	let { data } = $props();
 	const text = createPageText(organizationDirectoryText);
 	const adminPageText = createPageText(adminText);
 	const adminBaseURL = '/admin/api';
@@ -34,6 +35,7 @@
 	let isCompactOrg = $derived(orgContainerWidth > 0 ? orgContainerWidth < 960 : detailSheetViewport.current);
 	const controller = new OrganizationDirectoryController(adminBaseURL, text, adminPageText, () => currentLocale.value, page.data.workspaceScope ?? '');
 
+	const isAwaitingTeams = $derived(!controller.hasTeams && !controller.errorMessage);
 	const orderedRecords = $derived([
 		...controller.records.filter((record) => controller.isOwnRecord(record)),
 		...controller.records.filter((record) => !controller.isOwnRecord(record))
@@ -73,6 +75,7 @@
 
 	onMount(() => {
 		void controller.load();
+		if (data.peopleRead) void controller.showPeopleBeforeTeams(data.peopleRead);
 		return () => controller.dispose();
 	});
 
@@ -94,109 +97,109 @@
 <main bind:clientWidth={orgContainerWidth} class="@container/org h-full min-h-0 w-full flex-1 overflow-hidden bg-background text-foreground">
 	<div class="grid h-full min-h-0">
 		<section class="min-h-0 overflow-hidden">
-			{#if controller.isLoading}
-					<OrganizationLoadingSkeleton label={text.title} {text} canManage={controller.canManage} />
-			{:else}
-				<div class="grid h-full min-h-0 @[960px]/org:grid-cols-[270px_minmax(0,1fr)]" data-testid="organization-board">
-					<div class="hidden min-h-0 @[960px]/org:block">
-						<OrganizationOrganizationTree
-							tree={controller.organizationTree}
-							canManage={controller.canManage}
-							isEditing={controller.organizationEdit.isEditing}
-							isSaving={controller.isSavingGroups}
-							{text}
-							onSelect={selectOrganization}
-							onAddOrganization={() => (controller.isAddingGroup = true)}
-							onBeginEdit={() => controller.beginOrganizationEdit()}
-							onCancelEdit={() => controller.cancelOrganizationEdit()}
-							onSaveEdit={() => controller.saveOrganizationEdit()}
-							onMove={(groupID, insertionIndex, depth) => controller.moveOrganization(groupID, insertionIndex, depth)}
-							onDelete={(groupID) => controller.organizationEdit.requestDelete(groupID)}
-						/>
-					</div>
+			<div class="grid h-full min-h-0 @[960px]/org:grid-cols-[270px_minmax(0,1fr)]" data-testid="organization-board">
+				<div class="hidden min-h-0 @[960px]/org:block">
+					<OrganizationOrganizationTree
+						tree={controller.organizationTree}
+						canManage={controller.canManageTeams}
+						isEditing={controller.organizationEdit.isEditing}
+						isSaving={controller.isSavingGroups}
+						{isAwaitingTeams}
+						{text}
+						onSelect={selectOrganization}
+						onAddOrganization={() => (controller.isAddingGroup = true)}
+						onBeginEdit={() => controller.beginOrganizationEdit()}
+						onCancelEdit={() => controller.cancelOrganizationEdit()}
+						onSaveEdit={() => controller.saveOrganizationEdit()}
+						onMove={(groupID, insertionIndex, depth) => controller.moveOrganization(groupID, insertionIndex, depth)}
+						onDelete={(groupID) => controller.organizationEdit.requestDelete(groupID)}
+					/>
+				</div>
 
-					<div class="grid min-h-0 min-w-0 grid-cols-1">
-						<div class="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-							<div class="flex min-w-0 items-center gap-2 px-4 py-3 sm:px-6">
-								{#if controller.canManage}
-									<Button type="button" size="icon" variant="outline" aria-label={text.inviteMember} onclick={() => (isInviteOpen = true)}>
-										<UserPlusIcon />
-									</Button>
-								{/if}
-								{#if isCompactOrg}
-									<Button type="button" size="icon" variant="outline" aria-label={text.openOrganizations} onclick={() => (isOrganizationSheetOpen = true)}>
-										<NetworkIcon />
-									</Button>
-								{/if}
-								<FilterCombobox
-									value={controller.groupID || ''}
-									onSelect={(groupID) => controller.selectGroup(groupID)}
-									options={organizationOptions}
-									label={text.selectOrganization}
-									searchPlaceholder={text.organization}
-									class="min-w-0 flex-1 @max-[639px]/org:hidden @[640px]/org:ml-auto @[640px]/org:w-52 @[640px]/org:flex-none"
-								>
-								</FilterCombobox>
-								<FilterCombobox
-									bind:value={controller.query}
-									options={personOptions}
-									label={text.selectEmployee}
-									searchPlaceholder={text.searchPlaceholder}
-									class="order-first w-full min-w-0 @max-[639px]/org:w-auto @max-[639px]/org:flex-1 @[640px]/org:order-none @[640px]/org:w-72 @[640px]/org:flex-none"
-								>
-									{#snippet selectedContent(option)}
+				<div class="grid min-h-0 min-w-0 grid-cols-1">
+					<div class="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+						<div class="flex min-w-0 items-center gap-2 px-4 py-3 sm:px-6">
+							{#if controller.canManage}
+								<Button type="button" size="icon" variant="outline" aria-label={text.inviteMember} onclick={() => (isInviteOpen = true)}>
+									<UserPlusIcon />
+								</Button>
+							{/if}
+							<Button type="button" size="icon" variant="outline" class="@[960px]/org:hidden" aria-label={text.openOrganizations} onclick={() => (isOrganizationSheetOpen = true)}>
+								<NetworkIcon />
+							</Button>
+							<FilterCombobox
+								value={controller.groupID || ''}
+								onSelect={(groupID) => controller.selectGroup(groupID)}
+								options={organizationOptions}
+								label={text.selectOrganization}
+								searchPlaceholder={text.organization}
+								disabled={!controller.hasTeams}
+								class="min-w-0 flex-1 @max-[639px]/org:hidden @[640px]/org:ml-auto @[640px]/org:w-52 @[640px]/org:flex-none"
+							>
+							</FilterCombobox>
+							<FilterCombobox
+								bind:value={controller.query}
+								options={personOptions}
+								label={text.selectEmployee}
+								searchPlaceholder={text.searchPlaceholder}
+								disabled={controller.isLoading}
+								class="order-first w-full min-w-0 @max-[639px]/org:w-auto @max-[639px]/org:flex-1 @[640px]/org:order-none @[640px]/org:w-72 @[640px]/org:flex-none"
+							>
+								{#snippet selectedContent(option)}
+									<PersonAvatar
+										name={option.label}
+										email={option.email}
+										seed={option.seed}
+										class="size-5 shrink-0"
+									/>
+									<span class="truncate">{option.label}</span>
+								{/snippet}
+								{#snippet optionContent(option)}
+									{#if option.value}
 										<PersonAvatar
 											name={option.label}
 											email={option.email}
 											seed={option.seed}
-											class="size-5 shrink-0"
+											class="size-6"
 										/>
+									{/if}
+									<span class="grid min-w-0">
 										<span class="truncate">{option.label}</span>
-									{/snippet}
-									{#snippet optionContent(option)}
-										{#if option.value}
-											<PersonAvatar
-												name={option.label}
-												email={option.email}
-												seed={option.seed}
-												class="size-6"
-											/>
+										{#if option.jobTitle}
+											<span class="text-muted-foreground truncate text-xs">{option.jobTitle}</span>
 										{/if}
-										<span class="grid min-w-0">
-											<span class="truncate">{option.label}</span>
-											{#if option.jobTitle}
-												<span class="text-muted-foreground truncate text-xs">{option.jobTitle}</span>
-											{/if}
-										</span>
-									{/snippet}
-								</FilterCombobox>
-							</div>
-							<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-organization-scroll data-testid="organization-list-scroll">
-								{#if controller.errorMessage}
-									<p role="alert" class="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{controller.errorMessage}</p>
-								{/if}
-									{#if controller.organizationSections.every((section) => section.records.length === 0) && !controller.errorMessage}
-									<Empty.Root>
-										<Empty.Header><Empty.Title>{controller.query.trim() || controller.groupID ? text.noMatches : text.empty}</Empty.Title></Empty.Header>
-										{#if controller.query.trim() || controller.groupID}
-											<Empty.Content><Button variant="outline" size="sm" onclick={() => { controller.query = ''; controller.selectGroup(''); }}>{text.resetFilters}</Button></Empty.Content>
-										{/if}
-									</Empty.Root>
-								{:else}
-									<OrganizationPeopleLayer
-										sections={controller.organizationSections}
-										selectedUserID={controller.selectedUserID}
-										hidesEmptySections={Boolean(controller.query.trim())}
-										{text}
-										selectRecord={(record) => controller.selectRecord(record)}
-									/>
-								{/if}
-							</div>
+									</span>
+								{/snippet}
+							</FilterCombobox>
 						</div>
-
+						<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-organization-scroll data-testid="organization-list-scroll">
+							{#if controller.errorMessage}
+								<p role="alert" class="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{controller.errorMessage}</p>
+							{/if}
+							{#if controller.isLoading}
+								<OrganizationLoadingSkeleton label={text.title} organizationName={text.allOrganizations} />
+							{:else if controller.organizationSections.every((section) => section.records.length === 0) && !controller.errorMessage}
+								<Empty.Root>
+									<Empty.Header><Empty.Title>{controller.query.trim() || controller.groupID ? text.noMatches : text.empty}</Empty.Title></Empty.Header>
+									{#if controller.query.trim() || controller.groupID}
+										<Empty.Content><Button variant="outline" size="sm" onclick={() => { controller.query = ''; controller.selectGroup(''); }}>{text.resetFilters}</Button></Empty.Content>
+									{/if}
+								</Empty.Root>
+							{:else}
+								{#if isAwaitingTeams}<span role="status" aria-busy="true" class="sr-only">{text.title}</span>{/if}
+								<OrganizationPeopleLayer
+									sections={controller.organizationSections}
+									selectedUserID={controller.selectedUserID}
+									hidesEmptySections={Boolean(controller.query.trim())}
+									{text}
+									selectRecord={controller.hasTeams ? (record) => controller.selectRecord(record) : undefined}
+								/>
+							{/if}
+						</div>
 					</div>
+
 				</div>
-			{/if}
+			</div>
 		</section>
 	</div>
 
@@ -208,9 +211,10 @@
 			</Sheet.Header>
 			<OrganizationOrganizationTree
 				tree={controller.organizationTree}
-				canManage={controller.canManage}
+				canManage={controller.canManageTeams}
 				isEditing={controller.organizationEdit.isEditing}
 				isSaving={controller.isSavingGroups}
+				{isAwaitingTeams}
 				{text}
 				onSelect={selectOrganization}
 				onAddOrganization={() => (controller.isAddingGroup = true)}

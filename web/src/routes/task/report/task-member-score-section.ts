@@ -24,7 +24,7 @@ export function buildMemberScoreSection(input: BuildMemberScoreSectionInput): Ta
 		unit: input.copy.scoreUnit,
 		total,
 		maxValue,
-		averageValue: input.averageValue ?? 0,
+		averageValue: input.averageValue,
 		alertValue: 0,
 		emptyLabel: input.emptyLabel,
 		teamAverageLabel: input.copy.teamAverageLabel,

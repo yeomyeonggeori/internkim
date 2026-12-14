@@ -8,6 +8,7 @@ import {
 	saveTaskVocabulary,
 	taskDetail,
 	taskState,
+	taskStatePreviewOf,
 	taskWeeklySummaryOf,
 	updateTaskParent as setTaskParentOnRecord,
 	updateTaskParents as setTaskParentsOnRecord
@@ -16,6 +17,8 @@ import { windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-win
 import type { LabelRenames } from '$lib/task/task-vocabulary';
 
 export const taskStateDependency = 'app:task-state';
+
+type TaskViewer = Parameters<typeof taskStatePreviewOf>[1];
 
 export function fetchTaskState(scope?: string, window: TaskWindow = { kind: 'history' }): Promise<TaskState> {
 	return taskState(scope, window);
@@ -48,6 +51,12 @@ export function mergeTaskSummary(state: TaskState, weeklySummary: TaskWeeklySumm
 		currentUserName: state.currentUserName,
 		isAdmin: state.isAdmin
 	};
+}
+
+export function awaitedTaskSummary(viewer: TaskViewer, window: TaskWindow, weekCode: string): TaskSummary {
+	const nothingListed = { scope: 'all', count: 0, tasks: [], registeredLabels: { businesses: [], types: [], sizes: [], statuses: [] } };
+	const state = taskStatePreviewOf(nothingListed, viewer, window);
+	return mergeTaskSummary(state, taskWeeklySummaryOf(state, weekCode));
 }
 
 export function saveTask(

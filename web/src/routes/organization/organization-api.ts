@@ -1,5 +1,6 @@
 import { apiErrorMessage } from '../admin/admin-api';
-import type { OrgGroup, OrgProfileUpdate, UsersResponse } from '../../lib/organization/types';
+import type { OrgGroup, OrgProfileUpdate, UserRecord, UsersResponse } from '../../lib/organization/types';
+import { companyDirectory, type RecordPerson } from '$lib/record/person-directory';
 import {
 	deleteSupabaseTeam,
 	saveOwnSupabaseProfile,
@@ -8,8 +9,17 @@ import {
 	supabaseOrganizationDirectory
 } from '$lib/organization/supabase-directory';
 
+type DirectoryPerson = RecordPerson & { kind?: string; jobTitle?: string; phoneNumber?: string };
+
 export async function fetchOrganizationDirectory(): Promise<UsersResponse> {
 	return supabaseOrganizationDirectory();
+}
+
+export async function fetchOrganizationPeople(): Promise<UserRecord[]> {
+	const directory = await companyDirectory<DirectoryPerson>();
+	return directory.people
+		.filter((person) => person.kind === 'human')
+		.map(({ personID, name, email, jobTitle, phoneNumber, hireDate }) => ({ memberID: personID, handle: '', name, email, jobTitle, phoneNumber, hireDate }));
 }
 
 export async function saveOrganizationProfiles(profiles: OrgProfileUpdate[]): Promise<UsersResponse> {

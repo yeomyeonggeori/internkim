@@ -3,6 +3,7 @@
 	import './task-board-layout.css';
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { cn } from '$lib/utils';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -51,6 +52,7 @@
 		fitsViewport?: boolean;
 		emptyLabel?: string;
 		showEmpty?: boolean;
+		isPending?: boolean;
 	};
 
 	let {
@@ -75,7 +77,8 @@
 		participantScope,
 		fitsViewport = true,
 		emptyLabel = '',
-		showEmpty = true
+		showEmpty = true,
+		isPending = false
 	}: Props = $props();
 
 	const columnClass = [
@@ -84,7 +87,7 @@
 		'@max-[559px]/task:h-auto'
 	].join(' ');
 	const boardScrollClass = [
-		'h-[var(--task-board-height,32rem)] min-h-80 min-w-0',
+		'h-[var(--task-board-height,calc(100svh-11.5rem))] min-h-80 min-w-0',
 		'overflow-x-auto overflow-y-hidden px-[var(--task-board-gutter,1rem)] scroll-px-[var(--task-board-gutter,1rem)] md:px-[var(--task-board-gutter,2rem)] md:scroll-px-[var(--task-board-gutter,2rem)]',
 		'snap-x snap-mandatory',
 		'@max-[559px]/task:h-auto @max-[559px]/task:min-h-0 @max-[559px]/task:overflow-visible @max-[559px]/task:snap-none'
@@ -145,18 +148,22 @@
 					ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 					ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 				>
-					<header class={cn('flex h-11 items-center justify-between gap-3 border-b bg-card pl-3 pr-2', column.tasks.length === 0 && '@max-[559px]/task:border-b-0')}>
+					<header class={cn('flex h-11 items-center justify-between gap-3 border-b bg-card pl-3 pr-2', column.tasks.length === 0 && !isPending && '@max-[559px]/task:border-b-0')}>
 						<div class="flex min-w-0 items-center gap-2">
 							<StatusIcon class={cn('size-4 shrink-0', statusIconClass(column.status))} aria-hidden="true" />
 							<h3 class="truncate text-sm font-semibold text-foreground">{statusLabel(column.status)}</h3>
-							<UnreadBadge
-								label={String(column.tasks.length)}
-								tone={column.status === 'requested' && column.tasks.length > 0 ? 'destructive' : 'muted'}
-								aria-label={taskCountLabel(column.tasks.length)}
-								data-task-board-task-count
-							/>
+							{#if isPending}
+								<Skeleton class="h-[18px] w-5 rounded-[6px]" aria-hidden="true" />
+							{:else}
+								<UnreadBadge
+									label={String(column.tasks.length)}
+									tone={column.status === 'requested' && column.tasks.length > 0 ? 'destructive' : 'muted'}
+									aria-label={taskCountLabel(column.tasks.length)}
+									data-task-board-task-count
+								/>
+							{/if}
 						</div>
-						{#if createTask}
+						{#if createTask && !isPending}
 							<Button
 								type="button"
 								variant="ghost"
@@ -173,13 +180,19 @@
 					</header>
 
 					<div
-						class={cn('no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-3 pt-3 @max-[559px]/task:overflow-visible', column.tasks.length === 0 && '@max-[559px]/task:hidden')}
+						class={cn('no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-3 pt-3 @max-[559px]/task:overflow-visible', column.tasks.length === 0 && !isPending && '@max-[559px]/task:hidden')}
 						role="list"
 						aria-label={statusLabel(column.status)}
 						ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 						ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 					>
 						<div class="flex flex-1 flex-col gap-2">
+							{#if isPending}
+								<div class="animate-skeleton-still space-y-1 rounded-md border border-border/80 bg-card px-3 py-2 shadow-xs" aria-hidden="true" data-task-board-card-skeleton>
+									<div class="flex h-5 items-center"><Skeleton class="h-4 w-4/5" /></div>
+									<div class="flex h-5 items-center"><Skeleton class="h-3 w-2/5" /></div>
+								</div>
+							{/if}
 							{#each column.tasks as task (task.id)}
 								<div role="listitem">
 									<TaskBoardCard
@@ -216,7 +229,7 @@
 								ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 								ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 							>
-								{#if createTask}
+								{#if createTask && !isPending}
 									<Button
 										type="button"
 										variant="ghost"

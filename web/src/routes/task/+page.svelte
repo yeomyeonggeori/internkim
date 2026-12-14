@@ -9,8 +9,10 @@
 	import TaskInvitations from './task-invitations.svelte';
 	import { taskBusinessColor } from './task-definition-colors';
 	import TasksView from './tasks-view.svelte';
-	import TaskContentSkeleton from './task-content-skeleton.svelte';
-	import { taskWeeklySummaryOf, mergeTaskSummary, fetchTaskState, forgetTaskStateRead } from './task-api';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { taskTeamDistance } from './report/task-report-distance';
+	import TaskReportFrame from './task-report-frame.svelte';
+	import { awaitedTaskSummary, taskWeeklySummaryOf, mergeTaskSummary, fetchTaskState, forgetTaskStateRead } from './task-api';
 	import { taskWeekForCode } from '$lib/task/task-week-code';
 	import { taskByID, taskHistory, taskStatePreview } from '$lib/task/task-state';
 	import { taskWindowKey, type TaskWindow } from '$lib/task/task-window';
@@ -73,6 +75,12 @@
 	let stateReadGeneration = $state(-1);
 	let isStateFresh = $derived(stateReadGeneration === taskSnapshotGeneration() && !cacheSavedAt);
 	let isWindowShown = $derived(summary !== null && taskWindowKey(summary.window) === wantedWindowKey);
+	let awaitedSummary = $derived(data.taskViewer ? awaitedTaskSummary(data.taskViewer, windowOfWeek(selectedWeek), selectedWeek) : null);
+
+	const knownSummary = $derived(summary ?? awaitedSummary);
+	const hasWeeklyDistance = $derived(
+		knownSummary?.tasks.some((task) => task.weekCode === selectedWeek && taskTeamDistance(task, knownSummary.definitions) > 0) ?? false
+	);
 
 	const currentWeek = () => summary?.week.code ?? '';
 	const members = () => summary?.members ?? [];
@@ -420,6 +428,7 @@
 				{openDefinitions}
 				openInvitations={() => { isInvitationsOpen = true; }}
 				{summary}
+				{awaitedSummary}
 				shownWeek={selectedWeek ? taskWeekForCode(selectedWeek, new Date()) : summary?.week}
 				canNavigateWeek={Boolean(summary) && !cacheSavedAt}
 				{focusedTask}
@@ -446,11 +455,11 @@
 {#snippet report()}
 	{#if TaskReportView && sections && isWindowShown}
 		<div aria-busy={isRefreshing}>
-			<TaskReportView {sections} {summary} text={text.report} showEmpty={isStateFresh && !isLoading && !isRefreshing && !errorMessage} />
+			<TaskReportView {sections} {summary} text={text.report} isAwaitingPeople={isRefreshing && !summary?.peopleReady} showEmpty={isStateFresh && !isLoading && !errorMessage} />
 		</div>
 	{/if}
 	{#if paneError}<p role="alert" class="text-sm text-destructive">{paneError}</p><button class="mt-2 text-sm underline" onclick={selectReport}>{text.retryHistory}</button>
-	{:else if !TaskReportView || !isWindowShown}<TaskContentSkeleton variant="report" label={text.loading} {text} />{/if}
+	{:else if !errorMessage && (!TaskReportView || !isWindowShown)}<TaskReportFrame label={text.loading} text={text.report} members={knownSummary?.members ?? []} arePeopleKnown={knownSummary?.peopleReady ?? false} {hasWeeklyDistance} />{/if}
 {/snippet}
 
 <Sheet.Root bind:open={isDefinitionsOpen}>
@@ -470,7 +479,11 @@
 			{:else if paneError}
 				<p role="alert" class="text-sm text-destructive">{paneError}</p>
 			{:else}
-				<TaskContentSkeleton variant="definitions" label={text.loading} {text} />
+				<span role="status" aria-busy="true" class="sr-only">{text.loading}</span>
+				<div class="grid gap-3" aria-hidden="true">
+					<Skeleton class="h-5 w-24" />
+					<Skeleton class="h-4 w-2/3" />
+				</div>
 			{/if}
 		</div>
 	</Sheet.Content>

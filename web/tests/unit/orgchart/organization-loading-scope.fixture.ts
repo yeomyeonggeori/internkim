@@ -3,20 +3,21 @@ import { ToolRefused } from '../../../src/lib/tool-answer';
 import { adminText } from '../../../src/routes/admin/text';
 import { organizationDirectoryText } from '../../../src/routes/organization/text';
 import { forgetLastSeenDirectory, lastSeenDirectory, rememberDirectory } from '../../../src/routes/organization/organization-last-seen';
-import type { UsersResponse } from '../../../src/lib/organization/types';
+import type { OrgGroup, UsersResponse } from '../../../src/lib/organization/types';
 
 Object.assign(globalThis, { $state: <Value>(value: Value) => value, $derived: <Value>(value: Value) => value });
 const directory: UsersResponse = { records: [{ memberID: 'sample-member', name: '이샘플', email: 'sample@example.com', handle: 'sample' }], availableGroups: [] };
 let read: () => Promise<UsersResponse>;
 let role: () => Promise<string>;
-mock.module('../../../src/routes/organization/organization-api', () => ({ fetchOrganizationDirectory: () => read(), organizationApiErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback, deleteOrganizationGroup: async () => directory, saveOrganizationGroups: async () => directory, saveOrganizationProfiles: async () => directory, saveOwnOrganizationProfile: async () => ({}) }));
+let savedGroups: OrgGroup[][] = [];
+mock.module('../../../src/routes/organization/organization-api', () => ({ fetchOrganizationDirectory: () => read(), organizationApiErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback, deleteOrganizationGroup: async () => directory, saveOrganizationGroups: async (groups: OrgGroup[]) => { savedGroups.push(groups); return { ...directory, availableGroups: groups }; }, saveOrganizationProfiles: async () => directory, saveOwnOrganizationProfile: async () => ({}) }));
 mock.module('$lib/supabase-session', () => ({ isSupabaseConfigured: () => true, supabaseMemberRole: () => role() }));
 mock.module('$lib/signed-in-email', () => ({ signedInEmail: async () => 'sample@example.com' }));
 mock.module('svelte-sonner', () => ({ toast: { error: () => {} } }));
 const { OrganizationDirectoryController } = await import('../../../src/routes/organization/organization-directory-controller.svelte');
 const controllerFor = (scope: string) => new OrganizationDirectoryController('/admin/api', organizationDirectoryText.ko, adminText.ko, () => 'ko', scope);
 
-beforeEach(() => { forgetLastSeenDirectory(); read = async () => directory; role = async () => 'admin'; });
+beforeEach(() => { forgetLastSeenDirectory(); read = async () => directory; role = async () => 'admin'; savedGroups = []; });
 
 test('only the same resolved company, member and role can reuse a directory snapshot', () => {
 	rememberDirectory('company-a/member-a/admin', { records: directory.records ?? [], groups: [], representativeID: '' });
@@ -84,4 +85,45 @@ test('a role answer arriving after a directory denial cannot re-enable managemen
 	gate.resolve('admin');
 	await loading;
 	expect(controller.canManage).toBe(false);
+});
+
+const rememberedTeam: OrgGroup = { id: 'remembered-team', name: '기억된 팀' };
+const addedTeam: OrgGroup = { id: 'added-team', name: '새로 생긴 팀' };
+
+function controllerRememberingOneTeam() {
+	rememberDirectory('company-a/member-a/admin', { records: directory.records ?? [], groups: [rememberedTeam], representativeID: '' });
+	return controllerFor('company-a/member-a/admin');
+}
+
+test('a remembered team list is shown but cannot be edited or added to before the current one arrives', async () => {
+	const gate = Promise.withResolvers<UsersResponse>();
+	read = () => gate.promise;
+	const controller = controllerRememberingOneTeam();
+	const loading = controller.load();
+	await controller.loadAdminAccess();
+	expect(controller.canManage).toBe(true);
+	expect(controller.hasTeams).toBe(true);
+	expect(controller.groups).toEqual([rememberedTeam]);
+	expect(controller.canManageTeams).toBe(false);
+	controller.beginOrganizationEdit();
+	expect(controller.organizationEdit.isEditing).toBe(false);
+	controller.newGroupName = '기획팀';
+	await controller.addGlobalGroup();
+	expect(savedGroups).toEqual([]);
+
+	gate.resolve({ ...directory, availableGroups: [rememberedTeam, addedTeam] });
+	await loading;
+	expect(controller.canManageTeams).toBe(true);
+	controller.beginOrganizationEdit();
+	await controller.saveOrganizationEdit();
+	expect(savedGroups).toEqual([[rememberedTeam, addedTeam]]);
+});
+
+test('a failed team read leaves the remembered teams visible and closed to editing', async () => {
+	read = async () => { throw new Error('offline'); };
+	const controller = controllerRememberingOneTeam();
+	await controller.load();
+	expect(controller.groups).toEqual([rememberedTeam]);
+	expect(controller.errorMessage).toBe('offline');
+	expect(controller.canManageTeams).toBe(false);
 });

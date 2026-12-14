@@ -1,6 +1,7 @@
 import { invokeTool, ToolRefused } from '$lib/public-api-call';
 import { CRMApiError } from './crm-error';
 import { taskStatus } from '$lib/task/central-task';
+import { answering, everyAnswer, type CRMAnswerListener } from './crm-answers';
 import { crmPipelinesOf } from './crm-mappers';
 import type {
 	CRMOrganizationPayload,
@@ -37,7 +38,7 @@ export type CRMReadPart = 'organizations' | 'contacts' | 'opportunities' | 'acti
 export async function loadSupabaseCRMData(
 	previous?: CRMDataResponse,
 	changed?: readonly CRMReadPart[],
-	onFirstPaint?: (partial: CRMDataResponse) => void
+	listen: CRMAnswerListener = () => {}
 ): Promise<CRMDataResponse> {
 	const organizationsPromise =
 		previous && changed && !changed.includes('organizations')
@@ -75,33 +76,13 @@ export async function loadSupabaseCRMData(
 					pipelines: answer.pipelines
 				}));
 
-	let settledAll = false;
-	if (onFirstPaint) {
-		void Promise.all([organizationsPromise, opportunitiesPromise, activitiesPromise, vocabularyPromise]).then(
-			([organizations, opportunities, activities, vocabulary]) => {
-				if (settledAll) return;
-				onFirstPaint({
-					organizations,
-					contacts: previous?.contacts ?? [],
-					opportunities,
-					activities: activities.activities,
-					pipelines: crmPipelinesOf(vocabulary),
-					vocabulary,
-					taskVocabulary: activities.taskVocabulary
-				});
-			},
-			() => {}
-		);
-	}
-
-	const [organizations, contacts, opportunities, activities, vocabulary] = await Promise.all([
-		organizationsPromise,
-		contactsPromise,
-		opportunitiesPromise,
-		activitiesPromise,
-		vocabularyPromise
+	const [organizations, contacts, opportunities, activities, vocabulary] = await everyAnswer([
+		answering(organizationsPromise, (organizations) => listen({ organizations })),
+		answering(contactsPromise, (contacts) => listen({ contacts })),
+		answering(opportunitiesPromise, (opportunities) => listen({ opportunities })),
+		answering(activitiesPromise, listen),
+		answering(vocabularyPromise, (vocabulary) => listen({ vocabulary, pipelines: crmPipelinesOf(vocabulary) }))
 	]);
-	settledAll = true;
 	return {
 		organizations,
 		contacts,

@@ -14,14 +14,12 @@
 	import TaskWeekSelector from './task-week-selector.svelte';
 	import TaskRoadmapWeekSelector from './task-roadmap-week-selector.svelte';
 	import TaskRoadmap from './task-roadmap.svelte';
-	import TaskRoadmapSkeleton from './task-roadmap-skeleton.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import { taskRoadmapDayCount } from './task-roadmap-window';
+	import { shiftTaskRoadmapDate, tasksWithinPeriod } from './task-roadmap-model';
+	import { taskRoadmapDayCount, taskRoadmapWideDayCount } from './task-roadmap-window';
 	import { isTaskViewTab, type TaskViewTab } from './task-view-memory';
 	import TaskBoard from './task-board.svelte';
-	import TaskBoardSkeleton from './task-board-skeleton.svelte';
 	import TaskChildCompletionDialog from './task-child-completion-dialog.svelte';
-	import TaskContentSkeleton from './task-content-skeleton.svelte';
 	import { taskBoardWeekPosition } from './task-board-week-position';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import ViewTabs, { type ViewTab } from '$lib/components/view-tabs.svelte';
@@ -39,6 +37,7 @@
 
 	type Props = {
 		summary: TaskSummary | null;
+		awaitedSummary: TaskSummary | null;
 		shownWeek: TaskSummary['week'] | undefined;
 		canNavigateWeek: boolean;
 		focusedTask: Task | null;
@@ -65,7 +64,7 @@
 		openInvitations: () => void;
 	};
 
-	let { summary, shownWeek, canNavigateWeek, focusedTask, text, isLoading, isPendingRead, loadError, relationshipHistory, isRelationshipHistoryReady, relationshipHistoryError, loadRelationshipHistory, loadTask, selectWeek, applyOptimistic, setPageErrorMessage, report, taskViewTab, roadmapStartISO, selectTab, selectRoadmapStart, isWindowShown, isAdmin, openDefinitions, openInvitations }: Props = $props();
+	let { summary, awaitedSummary, shownWeek, canNavigateWeek, focusedTask, text, isLoading, isPendingRead, loadError, relationshipHistory, isRelationshipHistoryReady, relationshipHistoryError, loadRelationshipHistory, loadTask, selectWeek, applyOptimistic, setPageErrorMessage, report, taskViewTab, roadmapStartISO, selectTab, selectRoadmapStart, isWindowShown, isAdmin, openDefinitions, openInvitations }: Props = $props();
 
 	const page = createTasksController();
 	let relationshipTasks = $derived(relationshipHistory ? relationshipTasksWithSnapshot(page.tasks(), relationshipHistory) : page.tasks());
@@ -74,14 +73,25 @@
 	const isPhoneViewport = new IsMobile();
 	const roadmapNarrowContainerWidth = 820;
 	let taskContainerWidth = $state(0);
-	const taskHeaderNarrowContainerWidth = 720;
-	const isTaskHeaderNarrow = $derived(taskContainerWidth > 0 ? taskContainerWidth < taskHeaderNarrowContainerWidth : isPhoneViewport.current);
+	const hasNothingToShow = $derived(!summary && !isPendingRead);
 	const taskViewTabs: ViewTab[] = $derived([
 		{ value: 'board', label: text.task.viewTabs.board, icon: BoardIcon },
-		{ value: 'list', label: text.task.viewTabs.list, icon: TableIcon, disabled: !summary },
-		{ value: 'roadmap', label: text.task.viewTabs.roadmap, icon: RoadmapIcon, disabled: !summary },
-		{ value: 'report', label: text.task.viewTabs.report, icon: ReportIcon, disabled: !summary }
+		{ value: 'list', label: text.task.viewTabs.list, icon: TableIcon, disabled: hasNothingToShow },
+		{ value: 'roadmap', label: text.task.viewTabs.roadmap, icon: RoadmapIcon, disabled: hasNothingToShow },
+		{ value: 'report', label: text.task.viewTabs.report, icon: ReportIcon, disabled: hasNothingToShow }
 	]);
+	const isAwaitingWindow = $derived(!isWindowShown && !loadError);
+	const showEmpty = $derived(isWindowShown && !isLoading && !loadError);
+	const boardSummary = $derived(isWindowShown ? summary : awaitedSummary);
+	const listTasks = $derived(
+		isWindowShown ? page.filteredTasks() : tasksWithinPeriod(page.filteredTasks(), shownWeek?.startISO ?? '', shownWeek?.endISO ?? '')
+	);
+	const holdsRoadmapTasks = $derived(summary?.window.kind === 'period');
+	const roadmapTasks = $derived(
+		holdsRoadmapTasks
+			? page.filteredTasks()
+			: tasksWithinPeriod(page.filteredTasks(), roadmapStartISO, shiftTaskRoadmapDate(roadmapStartISO, taskRoadmapWideDayCount - 1))
+	);
 	let roadmapDayCount = $derived(
 		taskRoadmapDayCount(taskContainerWidth > 0 ? taskContainerWidth < roadmapNarrowContainerWidth : isPhoneViewport.current)
 	);
@@ -89,6 +99,7 @@
 	let isFilterPanelOpen = $state(false);
 	$effect(() => {
 		const nextSummary = summary;
+		const nextAwaitedSummary = awaitedSummary;
 		const nextText = text;
 		const nextLoadTask = loadTask;
 		const nextApplyOptimistic = applyOptimistic;
@@ -97,6 +108,7 @@
 		untrack(() => {
 			page.sync({
 				summary: nextSummary,
+				awaitedSummary: nextAwaitedSummary,
 				relationshipsReady: nextRelationshipsReady,
 				text: nextText,
 				loadTask: nextLoadTask,
@@ -119,6 +131,10 @@
 	});
 </script>
 
+{#snippet pendingNotice(label: string)}
+	<span role="status" aria-busy="true" class="sr-only" data-task-pending>{label}</span>
+{/snippet}
+
 <div
 	bind:clientWidth={taskContainerWidth}
 	class={taskViewTab === 'board' ? '@container/task flex flex-col gap-4 pb-0 max-sm:pb-24' : '@container/task flex flex-col gap-4 pb-36 md:pb-16'}
@@ -129,9 +145,8 @@
 				<ViewTabs
 					tabs={taskViewTabs}
 					value={taskViewTab}
-					isFilled={isTaskHeaderNarrow}
 					select={(tab) => { if (isTaskViewTab(tab)) selectTab(tab); }}
-					class="@max-[719px]/task:order-2"
+					class="@max-[719px]/task:order-2 @max-[719px]/task:flex @max-[719px]/task:w-full @max-[719px]/task:[&>button]:flex-auto"
 				/>
 				<div class="ml-auto flex items-center gap-2 @max-[719px]/task:order-1 @max-[719px]/task:ml-0 @max-[719px]/task:w-full @max-[719px]/task:gap-1.5">
 					{#if taskViewTab === 'roadmap'}
@@ -150,7 +165,7 @@
 							class="@max-[719px]/task:mr-auto"
 							triggerClass="@max-[719px]/task:-ml-1.5 @max-[719px]/task:h-9 @max-[719px]/task:border-transparent @max-[719px]/task:bg-transparent @max-[719px]/task:px-1.5 @max-[719px]/task:text-[15px] @max-[719px]/task:dark:bg-transparent @max-[719px]/task:hover:bg-accent"
 							week={shownWeek}
-							currentWeekStartISO={summary?.currentWeek?.startISO ?? ''}
+							currentWeekStartISO={(summary ?? awaitedSummary)?.currentWeek?.startISO ?? ''}
 							disabled={!canNavigateWeek}
 							selectWeekLabel={text.selectWeekDate}
 							currentWeekLabel={text.currentWeek}
@@ -191,6 +206,7 @@
 				bind:businessFilter={page.filters.businessFilter}
 				bind:typeFilter={page.filters.typeFilter}
 				participantFilterIDs={page.filters.participantFilterIDs}
+				isViewerKnown={page.isViewerKnown()}
 				statusOptions={page.statusFilterOptions()}
 				participantOptions={page.memberFilterOptions()}
 				businessOptions={page.categoryFilterOptions()}
@@ -203,15 +219,15 @@
 			{/if}
 		</div>
 		<Tabs.Content value="board">
-			{#if !isWindowShown}
-				{#if isPendingRead && !loadError}<TaskBoardSkeleton label={text.loading} statusLabel={page.statusLabel} />{/if}
-			{:else}
+			{#if isAwaitingWindow}{@render pendingNotice(text.loading)}{/if}
+			{#if isWindowShown || isAwaitingWindow}
 			<TaskBoard
 				memberEmail={page.memberEmail}
 				emptyLabel={page.tasks().length > 0 ? text.task.empty : text.task.noTasks}
-				showEmpty={!isPendingRead && !loadError}
-				tasks={page.filteredTasks()}
-				allTasks={page.tasks()}
+				{showEmpty}
+				isPending={isAwaitingWindow}
+				tasks={isWindowShown ? page.filteredTasks() : []}
+				allTasks={isWindowShown ? page.tasks() : []}
 				serverChildProgress={summary?.childProgressByParent}
 				boardText={text.task.board}
 				etcLabel={text.task.etcLabel}
@@ -221,10 +237,10 @@
 				moveTask={page.moveTaskOnBoard}
 				pendingTaskIDs={page.pendingTaskIDs()}
 				canUpdateTask={isLoading ? () => false : page.canUpdateTask}
-				weekStartISO={summary?.week.startISO ?? ''}
-				weekEndISO={summary?.week.endISO ?? ''}
+				weekStartISO={boardSummary?.week.startISO ?? ''}
+				weekEndISO={boardSummary?.week.endISO ?? ''}
 				participantScope={page.participantScope()}
-				weekPosition={taskBoardWeekPosition(summary)}
+				weekPosition={taskBoardWeekPosition(boardSummary)}
 				businessColor={page.businessColor}
 				taskTypeColor={page.taskTypeColor}
 				childProgressLabel={text.task.relationships.progressLabel}
@@ -232,14 +248,17 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="list" class="min-h-[36rem]">
-			{#if isWindowShown}
+			{#if isAwaitingWindow}{@render pendingNotice(text.loading)}{/if}
+			{#if isWindowShown || isAwaitingWindow}
 			<TaskListView
 				emptyLabel={page.tasks().length > 0 ? text.task.empty : text.task.noTasks}
-				showEmpty={!isPendingRead && !loadError}
+				{showEmpty}
+				isPending={isAwaitingWindow}
+				skeletonRowCount={isWindowShown ? 0 : listTasks.length > 0 ? 1 : 3}
 				memberEmail={page.memberEmail}
 				businessColor={page.businessColor}
 				taskTypeColor={page.taskTypeColor}
-				tasks={page.filteredTasks()}
+				tasks={listTasks}
 				{text}
 				statusOptionsForTask={page.statusSelectOptions}
 				pendingStatusTaskID={page.pendingStatusTaskID}
@@ -249,21 +268,21 @@
 				canUpdateTask={isLoading ? () => false : page.canUpdateTask}
 				focusedTaskID={focusedTask?.id ?? ''}
 			/>
-			{:else if !loadError}
-				<TaskContentSkeleton label={text.loading} {text} />
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="roadmap" class="min-h-[36rem]">
-			{#if taskViewTab !== 'roadmap'}
-			{:else if summary?.window.kind === 'period'}
+			{#if taskViewTab === 'roadmap' && (holdsRoadmapTasks || isAwaitingWindow)}
 			<div aria-busy={!isWindowShown}>
+			{#if isAwaitingWindow}{@render pendingNotice(text.task.roadmap.loading)}{/if}
 			<TaskRoadmap
 				bind:this={roadmapView}
 				emptyLabel={page.tasks().length > 0 ? text.task.empty : text.task.noTasks}
-				showEmpty={!isPendingRead && !loadError}
-				tasks={page.filteredTasks()}
+				{showEmpty}
+				isPending={!holdsRoadmapTasks}
+				isAwaitingMore={isAwaitingWindow}
+				tasks={roadmapTasks}
 				allTasks={page.tasks()}
-				serverChildProgress={summary.childProgressByParent}
+				serverChildProgress={summary?.childProgressByParent}
 				startISO={roadmapStartISO}
 				{todayISO}
 				dayCount={roadmapDayCount}
@@ -277,8 +296,6 @@
 				selectStart={selectRoadmapStart}
 			/>
 			</div>
-			{:else if !loadError}
-				<TaskRoadmapSkeleton label={text.task.roadmap.loading} startISO={roadmapStartISO} {todayISO} dayCount={roadmapDayCount} text={text.task.roadmap} />
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="report">

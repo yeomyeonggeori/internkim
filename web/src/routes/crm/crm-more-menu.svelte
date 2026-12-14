@@ -11,18 +11,19 @@
 	type Props = {
 		text: CRMText;
 		class?: string;
+		disabled?: boolean;
 		onExport: () => void;
 		onImport?: () => void;
 	};
 
-	let { text, class: className = '', onExport, onImport }: Props = $props();
+	let { text, class: className = '', disabled = false, onExport, onImport }: Props = $props();
 	const importText = createPageText(crmImportText);
 </script>
 
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} type="button" variant="outline" size="icon" class={className} aria-label={text.more}>
+			<Button {...props} type="button" variant="outline" size="icon" class={className} {disabled} aria-label={text.more}>
 				<EllipsisIcon />
 			</Button>
 		{/snippet}

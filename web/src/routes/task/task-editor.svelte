@@ -1,5 +1,4 @@
 <script lang="ts">
-	import TaskRelationshipsSkeleton from './task-relationships-skeleton.svelte';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import EditorSheetLayout, { mobileBottomSheetClass } from '$lib/components/editor-sheet-layout.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
@@ -156,7 +155,7 @@
 		[formatTaskWeekCodeRange(taskDraft?.weekCode ?? ''), pageTitle].filter(Boolean).join(' · ')
 	);
 
-	let parentTask = $derived(relatedTasks?.find((relative) => relative.id === taskDraft?.parentTaskID));
+	let parentTask = $derived([...(relatedTasks ?? []), ...tasks].find((relative) => relative.id === taskDraft?.parentTaskID));
 	let childTasks = $derived(relatedTasks?.filter((relative) => relative.parentTaskID === taskDraft?.id) ?? []);
 	let childProgress = $derived(taskDraft ? buildTaskChildProgress(taskDraft.id, childTasks) : undefined);
 
@@ -183,29 +182,35 @@
 	}
 </script>
 
+{#snippet relationshipsStatus()}
+	<span role="status" aria-busy="true" class="sr-only">{relationshipsLoadingLabel}</span>
+{/snippet}
+
+{#snippet relationshipsRequest(isReading: boolean)}
+	<Button variant="outline" size="sm" class="self-start text-muted-foreground hover:text-foreground" onclick={requestRelationships} disabled={isReading} aria-busy={isReading}>
+		{#if isReading}<Spinner class="size-3.5" aria-hidden="true" />{:else}<Link2Icon class="size-3.5" aria-hidden="true" />{/if}
+		{text.relationships.title}
+	</Button>
+	{#if isReading}{@render relationshipsStatus()}{/if}
+{/snippet}
+
 {#snippet relationships(editable: boolean, allowTaskSwitching: boolean)}
 	{#if taskDraft?.id}
 		{#if !editable && allowTaskSwitching && relatedTasks !== null && requestedRelationshipTaskID !== taskDraft.id}
-			{#if relatedTasks === undefined}
-				<TaskRelationshipsSkeleton label={relationshipsLoadingLabel} title={text.relationships.title} />
-			{:else}
-				<TaskDetailRelationships
-					task={taskDraft}
-					children={childTasks}
-					text={text.relationships}
-					{statusLabel}
-					canManage={canEditTask}
-					pendingTaskIDs={pendingRelationshipTaskIDs}
-					onOpenTask={openRelatedTask}
-					onCreateChild={createChildTask}
-					onDetachChild={(childTaskID) => void setTaskParent(childTaskID, undefined)}
-				/>
-			{/if}
+			{#if relatedTasks === undefined}{@render relationshipsStatus()}{/if}
+			<TaskDetailRelationships
+				task={taskDraft}
+				children={childTasks}
+				text={text.relationships}
+				{statusLabel}
+				canManage={canEditTask}
+				pendingTaskIDs={pendingRelationshipTaskIDs}
+				onOpenTask={openRelatedTask}
+				onCreateChild={createChildTask}
+				onDetachChild={(childTaskID) => void setTaskParent(childTaskID, undefined)}
+			/>
 		{:else if requestedRelationshipTaskID !== taskDraft.id}
-			<Button variant="outline" size="sm" class="self-start text-muted-foreground hover:text-foreground" onclick={requestRelationships}>
-				<Link2Icon class="size-3.5" aria-hidden="true" />
-				{text.relationships.title}
-			</Button>
+			{@render relationshipsRequest(false)}
 		{:else if hasRelationshipData}
 				{#if !relationshipsReady && relationshipsError}
 					<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
@@ -229,14 +234,11 @@
 			/>
 			{:else}
 				{#if relationshipsError}<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
-				{:else}<TaskRelationshipsSkeleton label={relationshipsLoadingLabel} title={text.relationships.title} />{/if}
+				{:else}{@render relationshipsRequest(true)}{/if}
 		{/if}
 	{:else if taskDraft}
 		{#if !hasRelationshipData && requestedRelationshipTaskID !== draftRelationshipKey}
-			<Button variant="outline" size="sm" class="self-start text-muted-foreground hover:text-foreground" onclick={requestRelationships}>
-				<Link2Icon class="size-3.5" aria-hidden="true" />
-				{text.relationships.title}
-			</Button>
+			{@render relationshipsRequest(false)}
 		{:else if hasRelationshipData}
 			<TaskDraftRelationships
 				{taskDraft}
@@ -255,7 +257,7 @@
 		{:else if relationshipsError}
 			<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
 		{:else}
-			<TaskRelationshipsSkeleton label={relationshipsLoadingLabel} title={text.relationships.title} />
+			{@render relationshipsRequest(true)}
 		{/if}
 	{/if}
 {/snippet}

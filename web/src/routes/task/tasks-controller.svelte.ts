@@ -4,7 +4,7 @@ import type { TaskBoardMoveRequest } from './task-board-drag';
 import { TaskBoardController } from './task-board-controller.svelte';
 import { TaskEditorController } from './task-editor-controller.svelte';
 import { TaskFiltersController } from './task-filters-controller.svelte';
-import { taskBoardParticipantScope } from './task-board-participant-scope';
+import { taskBoardParticipantScope, type TaskBoardParticipantScope } from './task-board-participant-scope';
 import { taskBusinessColor, taskTypeColor } from './task-definition-colors';
 import {
 	isOptimisticTaskID,
@@ -39,6 +39,7 @@ type TaskPageText = PageText<typeof taskText>;
 
 type TasksControllerInput = {
 	summary: TaskSummary | null;
+	awaitedSummary?: TaskSummary | null;
 	text: TaskPageText;
 	loadTask: LoadTask;
 	setPageErrorMessage: (message: string) => void;
@@ -55,6 +56,7 @@ export function createTasksController() {
 
 class TasksController {
 	summary = $state<TaskSummary | null>(null);
+	private awaitedSummary = $state<TaskSummary | null>(null);
 	text: TaskPageText = taskText.ko;
 	board = new TaskBoardController();
 	editor = new TaskEditorController();
@@ -99,12 +101,13 @@ class TasksController {
 		} else {
 			this.summary = this.fallbackOptimistic.setBase(input.summary, { clearSettled: true, readGeneration: taskSnapshotGeneration() });
 		}
+		this.awaitedSummary = input.awaitedSummary ?? null;
 		if (!this.summary) this.editor.closeEditor();
 		this.relationshipsReady = input.relationshipsReady ?? false;
 		this.text = input.text;
 		this.loadTask = input.loadTask;
 		this.setPageErrorMessage = input.setPageErrorMessage;
-		this.filters.sync(this.summary);
+		this.filters.sync(this.knownSummary());
 		this.quickTask.sync({
 			summary: this.summary,
 			loadTask: this.loadTask
@@ -143,6 +146,8 @@ class TasksController {
 		});
 	};
 
+	private knownSummary = () => this.summary ?? this.awaitedSummary;
+	isViewerKnown = () => this.knownSummary() !== null;
 	currentWeek = () => this.summary?.week.code ?? '';
 	taskWeek = () => this.summary?.currentWeek?.code ?? this.summary?.week.code ?? '';
 	members = () => this.summary?.members ?? [];
@@ -153,13 +158,16 @@ class TasksController {
 	typeOptions = () => typeSelectOptions(this.definitions(), this.text.report.etcLabel);
 	sizeOptions = () => sizeSelectOptions(this.definitions());
 	statusFilterOptions = () => this.filters.statusOptions(this.summary, this.text, this.statusLabel);
-	memberFilterOptions = () => this.filters.memberOptions(this.summary, this.text);
+	memberFilterOptions = () => this.filters.memberOptions(this.knownSummary(), this.text);
 	categoryFilterOptions = () => this.filters.businessOptions(this.summary, this.text);
 	typeFilterOptions = () => this.filters.typeOptions(this.summary, this.text);
 	statusSelectOptions = (task?: Task | null) => statusSelectOptions(this.statusOptions(task ?? this.taskDraft), this.statusLabel);
 	businessColor = (business: string | null) => taskBusinessColor(business, this.definitions());
 	taskTypeColor = (type: string | null) => taskTypeColor(type, this.definitions());
-	participantScope = () => taskBoardParticipantScope(this.filters.participantFilterIDs, currentTaskMember(this.summary)?.id);
+	participantScope = (): TaskBoardParticipantScope => {
+		const summary = this.knownSummary();
+		return summary ? taskBoardParticipantScope(this.filters.participantFilterIDs, currentTaskMember(summary)?.id) : 'self';
+	};
 	memberEmail = (memberID: string) => this.memberEmailByID.get(memberID) ?? '';
 	currentMemberID = () => currentTaskMember(this.summary)?.id ?? '';
 
@@ -275,7 +283,7 @@ class TasksController {
 	pendingTaskIDs = (): string[] => [...this.board.pendingTaskIDs, ...this.editor.backgroundSave.savingTaskIDs];
 
 	resetFilters = (): void => {
-		this.filters.reset(this.summary);
+		this.filters.reset(this.knownSummary());
 	};
 
 	setParticipantFilterIDs = (memberIDs: string[]): void => {

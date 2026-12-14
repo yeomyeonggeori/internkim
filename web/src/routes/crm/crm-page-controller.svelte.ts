@@ -1,17 +1,15 @@
 import type { OrgGroup, UserRecord } from '$lib/organization/types';
-import {
-	interimCurrencyCatalogue,
-	loadCurrencyCatalogue,
-	type CurrencyCatalogue
-} from '$lib/currency/currency-catalogue';
-import { interimCompanyBaseCurrency, loadCompanyBaseCurrency } from '$lib/company/base-currency';
+import { interimCurrencyCatalogue, type CurrencyCatalogue } from '$lib/currency/currency-catalogue';
+import { interimCompanyBaseCurrency } from '$lib/company/base-currency';
+import { unansweredCRMData, type CRMAnswer } from './crm-answers';
+import { readWholeCRM } from './crm-first-read';
 import { loadCRMOrganizationDirectory } from './crm-data-source';
-import { crmInFlightPreload, forgetCRMData, rememberCRMData, rememberedCRMData, type CRMDataSnapshot } from './crm-data-cache';
+import { currentCRMPreload, forgetCRMData, rememberCRMData, rememberedCRMData, type CRMDataSnapshot } from './crm-data-cache';
 import type { CRMReadPart } from './crm-data-source';
 import type { CRMDataResponse } from './crm-api-types';
 import { activityDatesWritten } from './crm-activity-dates';
+import { isPermissionDenial } from './crm-error';
 import {
-	CRMApiError,
 	archiveCRMOrganization,
 	archiveCRMOpportunity,
 	createCRMActivity,
@@ -74,6 +72,7 @@ import {
 	CRMRelationshipContactCreateError
 } from './crm-relationship-create';
 
+const partsThatStandAlone: (keyof CRMAnswer)[] = ['organizations', 'opportunities', 'activities', 'vocabulary'];
 
 export class CRMPageController {
 	organizations = $state<CRMOrganization[]>([]);
@@ -90,7 +89,6 @@ export class CRMPageController {
 	groups = $state<OrgGroup[]>([]);
 	isLoading = $state(true);
 	hasData = $state(false);
-	isHydratingContacts = $state(false);
 	isDirectoryLoading = $state(false);
 	isDirectoryReady = $state(false);
 	directoryErrorMessage = $state('');
@@ -98,6 +96,9 @@ export class CRMPageController {
 	permissionDenied = $state(false);
 	currentEmail = $state('');
 	private error = $state<unknown>(null);
+	private answeredParts = $state<string[]>([]);
+	private hasUnreadParts = $state(false);
+	private answer: CRMAnswer = {};
 	private remoteData: CRMDataResponse | undefined;
 	private generation = 0;
 	private mutationQueue: Promise<void> = Promise.resolve();
@@ -108,6 +109,15 @@ export class CRMPageController {
 
 	get errorMessage(): string {
 		return this.error === null ? '' : crmErrorMessage(this.error, this.text);
+	}
+
+	isAnswered = (part: keyof CRMAnswer): boolean => {
+		if (part === 'people') return this.isDirectoryReady || this.directoryErrorMessage !== '';
+		return this.hasData || this.answeredParts.includes(part);
+	};
+
+	get areContactsUnread(): boolean {
+		return this.hasUnreadParts && !this.answeredParts.includes('contacts');
 	}
 
 	get currentOwnerName(): string {
@@ -143,7 +153,9 @@ export class CRMPageController {
 		this.currentEmail = currentEmail;
 		this.isLoading = true;
 		this.hasData = false;
-		this.isHydratingContacts = false;
+		this.answer = {};
+		this.answeredParts = [];
+		this.hasUnreadParts = false;
 		this.isSaving = false;
 		this.pendingMutations = 0;
 		this.mutationQueue = Promise.resolve();
@@ -163,23 +175,41 @@ export class CRMPageController {
 			}
 			const remembered = rememberedCRMData(currentEmail);
 			if (remembered) this.restore(remembered);
+			else this.showAnswers();
 			await this.fetchAll(generation);
 		} catch (error) {
 			if (generation === this.generation) this.applyError(error);
 		} finally {
-			if (generation === this.generation) {
-				this.isLoading = false;
-				this.isHydratingContacts = false;
-			}
+			if (generation === this.generation) this.isLoading = false;
 		}
+	}
+
+	private takeAnswer(answer: CRMAnswer): void {
+		this.answer = { ...this.answer, ...answer };
+		this.answeredParts = Object.keys(this.answer);
+		if (answer.currencyCatalogue) this.currencyCatalogue = answer.currencyCatalogue;
+		if (answer.companyBaseCurrency) this.companyBaseCurrency = answer.companyBaseCurrency;
+		if (answer.people) {
+			this.people = answer.people;
+			this.groups = answer.groups ?? [];
+			this.isDirectoryReady = true;
+		}
+		this.showAnswers();
+	}
+
+	private showAnswers(): void {
+		this.applyViewData(mapCRMViewData({ ...unansweredCRMData, ...this.answer }, this.people, browserTimeZone(), this.groups));
 	}
 
 	private async fetchAll(generation: number): Promise<void> {
 		const readMutationVersion = this.mutationVersion;
-		const inFlight = !this.hasData ? crmInFlightPreload.current(this.currentEmail) : undefined;
-		if (inFlight) {
-			const preloaded = await inFlight;
-			if (generation !== this.generation || readMutationVersion !== this.mutationVersion) return;
+		const isCurrent = () => generation === this.generation && readMutationVersion === this.mutationVersion;
+		const listen = (answer: CRMAnswer) => { if (isCurrent() && !this.hasData) this.takeAnswer(answer); };
+		const preload = this.hasData ? undefined : currentCRMPreload(this.currentEmail);
+		if (preload) {
+			preload.answers.follow(listen);
+			const preloaded = await preload.snapshot;
+			if (!isCurrent()) return;
 			if (preloaded) {
 				this.validateCurrencies(preloaded.data, preloaded.currencyCatalogue);
 				this.restore(preloaded);
@@ -188,34 +218,24 @@ export class CRMPageController {
 			}
 		}
 		void this.loadDirectory(generation);
-		const allowProgressiveFirstPaint = !this.hasData;
-		const [data, catalogue, baseCurrency] = await Promise.all([
-			loadCRMData(
-				undefined,
-				undefined,
-				allowProgressiveFirstPaint
-					? (partial) => {
-							if (generation !== this.generation || readMutationVersion !== this.mutationVersion || this.hasData) return;
-							this.remoteData = partial;
-							this.applyViewData(mapCRMViewData(partial, this.people, browserTimeZone(), this.groups));
-							this.hasData = true;
-							this.isHydratingContacts = true;
-							this.isLoading = false;
-						}
-					: undefined
-			),
-			loadCurrencyCatalogue(),
-			loadCompanyBaseCurrency()
-		]);
-		if (generation !== this.generation || readMutationVersion !== this.mutationVersion) return;
-		this.validateCurrencies(data, catalogue);
-		this.currencyCatalogue = catalogue;
-		this.companyBaseCurrency = baseCurrency;
-		this.remoteData = data;
-		this.applyViewData(mapCRMViewData(data, this.people, browserTimeZone(), this.groups));
+		const whole = await readWholeCRM(listen).catch((error: unknown) => {
+			if (isCurrent() && !this.hasData) this.standOnAnswers();
+			throw error;
+		});
+		if (!isCurrent()) return;
+		this.validateCurrencies(whole.data, whole.currencyCatalogue);
+		this.currencyCatalogue = whole.currencyCatalogue;
+		this.companyBaseCurrency = whole.companyBaseCurrency;
+		this.remoteData = whole.data;
+		this.applyViewData(mapCRMViewData(whole.data, this.people, browserTimeZone(), this.groups));
 		this.hasData = true;
-		this.isHydratingContacts = false;
 		this.remember();
+	}
+
+	private standOnAnswers(): void {
+		if (!partsThatStandAlone.every(this.isAnswered)) return;
+		this.hasUnreadParts = true;
+		this.hasData = true;
 	}
 
 	private restore(snapshot: CRMDataSnapshot): void {
@@ -246,7 +266,7 @@ export class CRMPageController {
 	dispose(): void {
 		this.generation += 1;
 		this.hasData = false;
-		this.isHydratingContacts = false;
+		this.answeredParts = [];
 		this.isDirectoryReady = false;
 		this.remoteData = undefined;
 	}
@@ -266,6 +286,7 @@ export class CRMPageController {
 			this.groups = directory.availableGroups ?? [];
 			this.isDirectoryReady = true;
 			if (this.remoteData) this.applyViewData(mapCRMViewData(this.remoteData, this.people, browserTimeZone(), this.groups));
+			else if (!this.hasData || this.hasUnreadParts) this.showAnswers();
 			this.remember();
 		} catch {
 			if (generation === this.generation) this.directoryErrorMessage = this.text.organizationLoadFailed;
@@ -491,6 +512,7 @@ export class CRMPageController {
 		if (generation !== this.generation) return;
 		this.validateCurrencies(data, this.currencyCatalogue);
 		this.remoteData = data;
+		this.hasUnreadParts = false;
 		this.applyViewData(mapCRMViewData(data, this.people, browserTimeZone(), this.groups));
 		this.remember();
 	}
@@ -623,8 +645,4 @@ export class CRMPageController {
 
 function ownerHint(draft: CRMCreateDraft): string {
 	return draft.kind === 'progress' ? draft.ownerPersonID : '';
-}
-
-function isPermissionDenial(error: unknown): boolean {
-	return error instanceof CRMApiError && (error.status === 401 || error.status === 403);
 }

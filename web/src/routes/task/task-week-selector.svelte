@@ -2,6 +2,7 @@
 	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
 	import * as Select from '$lib/components/ui/select';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { cn } from '$lib/utils';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -47,7 +48,6 @@
 		}))
 	);
 	const weekName = $derived(week?.startISO ? nameOfWeek(week.startISO) : '');
-	const dateRange = $derived(week?.startISO ? formatTaskWeekDateRange(week) : selectWeekLabel);
 	let selectedWeekCode = $state('');
 
 	$effect(() => {
@@ -78,8 +78,12 @@
 	</TooltipIconButton>
 	<Select.Root type="single" bind:value={selectedWeekCode} {disabled} onValueChange={(weekCode) => weekCode && onSelectWeek(weekCode)}>
 		<Select.Trigger class={cn('gap-2 tabular-nums @max-[719px]/task:rounded-lg!', triggerClass)} aria-label={selectWeekLabel}>
-			{#if weekName}<span class="font-medium @max-[719px]/task:font-semibold">{weekName}</span>{/if}
-			<span class="text-muted-foreground @max-[719px]/task:text-xs">{dateRange}</span>
+			{#if week?.startISO}
+				{#if weekName}<span class="font-medium @max-[719px]/task:font-semibold">{weekName}</span>{/if}
+				<span class="text-muted-foreground @max-[719px]/task:text-xs">{formatTaskWeekDateRange(week)}</span>
+			{:else}
+				<Skeleton class="h-4 w-36" aria-hidden="true" />
+			{/if}
 		</Select.Trigger>
 		<Select.Content><Select.Group>
 			{#each weekChoices as choice (choice.value)}

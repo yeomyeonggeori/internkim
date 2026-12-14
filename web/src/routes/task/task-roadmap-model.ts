@@ -90,6 +90,13 @@ export function taskDateRange(task: Pick<Task, 'startDate' | 'endDate'>): TaskDa
 	return startDate <= endDate ? { startDate, endDate } : { startDate: endDate, endDate: startDate };
 }
 
+export function tasksWithinPeriod(tasks: Task[], firstDayISO: string, lastDayISO: string): Task[] {
+	return tasks.filter((task) => {
+		const range = taskDateRange(task);
+		return range !== undefined && range.startDate <= lastDayISO && range.endDate >= firstDayISO;
+	});
+}
+
 export function moveTaskDateRange(range: TaskDateRange, dayOffset: number): TaskDateRange {
 	return { startDate: shiftTaskRoadmapDate(range.startDate, dayOffset), endDate: shiftTaskRoadmapDate(range.endDate, dayOffset) };
 }

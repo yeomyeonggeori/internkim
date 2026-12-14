@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { displayPersonName } from '$lib/person-name.svelte';
@@ -16,6 +17,7 @@
 		businessFilter: string;
 		typeFilter: string;
 		participantFilterIDs: string[];
+		isViewerKnown: boolean;
 		statusOptions: Option[];
 		participantOptions: Option[];
 		businessOptions: Option[];
@@ -32,6 +34,7 @@
 		businessFilter = $bindable('all'),
 		typeFilter = $bindable('all'),
 		participantFilterIDs,
+		isViewerKnown,
 		statusOptions,
 		participantOptions,
 		businessOptions,
@@ -59,7 +62,14 @@
 	}
 </script>
 
-{#if chips.length > 0}
+{#if !isViewerKnown}
+	<div class="flex items-center" aria-hidden="true">
+		<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-muted/40 px-2.5 text-xs">
+			<span class="text-muted-foreground">{text.participants}</span>
+			<Skeleton class="h-3 w-10" />
+		</span>
+	</div>
+{:else if chips.length > 0}
 	<div class="flex flex-wrap items-center gap-1.5 @max-[719px]/task:flex-nowrap @max-[719px]/task:overflow-x-auto @max-[719px]/task:no-scrollbar" data-task-filter-chips>
 		{#each chips as chip (chip.key)}
 			<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-muted/40 pr-1 pl-2.5 text-xs">

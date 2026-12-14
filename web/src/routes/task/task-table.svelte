@@ -3,6 +3,7 @@
 	import { FlexRender } from '$lib/components/ui/data-table';
 	import * as Table from '$lib/components/ui/table';
 	import * as Empty from '$lib/components/ui/empty';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { cn } from '$lib/utils';
 	import type { Table as TableInstance } from '@tanstack/table-core';
 	import { isOptimisticTaskID } from './task-persistence';
@@ -21,12 +22,16 @@
 		pageSize: number;
 		emptyLabel: string;
 		showEmpty?: boolean;
+		isPending?: boolean;
+		skeletonRowCount?: number;
 		pagination: PaginationText;
 		openTask?: (task: Task) => void;
 		focusedTaskID: string;
 	};
 
-	let { taskTable, columnCount, pageSize, emptyLabel, showEmpty = true, pagination, openTask, focusedTaskID }: Props = $props();
+	const skeletonLineClasses: Record<string, string> = { content: 'w-3/5', participants: 'w-20', startDate: 'w-20', endDate: 'w-20' };
+
+	let { taskTable, columnCount, pageSize, emptyLabel, showEmpty = true, isPending = false, skeletonRowCount = 0, pagination, openTask, focusedTaskID }: Props = $props();
 	let rowModel = $derived(taskTable.getRowModel());
 	let totalRows = $derived(taskTable.getFilteredRowModel().rows.length);
 	let pageCount = $derived(taskTable.getPageCount());
@@ -71,6 +76,17 @@
 						{/each}
 					</Table.Row>
 				{/each}
+				{#each { length: skeletonRowCount } as _, row (row)}
+					<Table.Row class="animate-skeleton-still hover:bg-transparent" aria-hidden="true">
+						{#each taskTable.getVisibleLeafColumns() as column (column.id)}
+							<Table.Cell class={columnWidthClass(column.id)}>
+								<div class="flex h-7 items-center">
+									{#if skeletonLineClasses[column.id]}<Skeleton class={cn('h-4', skeletonLineClasses[column.id])} />{/if}
+								</div>
+							</Table.Cell>
+						{/each}
+					</Table.Row>
+				{/each}
 				{#if rowModel.rows.length === 0 && showEmpty}
 					<Table.Row class="hover:bg-transparent">
 						<Table.Cell colspan={columnCount}>
@@ -81,19 +97,23 @@
 			</Table.Body>
 		</Table.Root>
 	</div>
-	<ListPaginationFooter
- onPageChange={(page) => taskTable.setPageIndex(page)}
-		totalItems={totalRows}
-		{pageIndex}
-		{pageSize}
-		{pageCount}
-		canPreviousPage={taskTable.getCanPreviousPage()}
-		canNextPage={taskTable.getCanNextPage()}
-		previousPage={() => taskTable.previousPage()}
-		nextPage={() => taskTable.nextPage()}
-		summary={pagination.summary}
-		previousLabel={pagination.previous}
-		nextLabel={pagination.next}
-		ariaLabel={pagination.label}
-	/>
+	{#if isPending}
+		<div class="flex h-11 items-center sm:h-8" aria-hidden="true"><Skeleton class="h-4 w-24" /></div>
+	{:else}
+		<ListPaginationFooter
+			onPageChange={(page) => taskTable.setPageIndex(page)}
+			totalItems={totalRows}
+			{pageIndex}
+			{pageSize}
+			{pageCount}
+			canPreviousPage={taskTable.getCanPreviousPage()}
+			canNextPage={taskTable.getCanNextPage()}
+			previousPage={() => taskTable.previousPage()}
+			nextPage={() => taskTable.nextPage()}
+			summary={pagination.summary}
+			previousLabel={pagination.previous}
+			nextLabel={pagination.next}
+			ariaLabel={pagination.label}
+		/>
+	{/if}
 </div>

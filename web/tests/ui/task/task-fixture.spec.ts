@@ -37,6 +37,7 @@ class TaskFixture {
 	writes: TaskDateWrite[] = [];
 	isBoardFailing = false;
 	isPeriodFailing = false;
+	boardGate = Promise.resolve();
 	failingRelationshipReads = 0;
 
 	answer: ToolAnswer = async (tool, input, route) => {
@@ -53,6 +54,7 @@ class TaskFixture {
 			await route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } });
 			return true;
 		}
+		if (tool === 'task_board_get') await this.boardGate;
 		if (tool === 'task_board_get' || tool === 'task_list') {
 			await route.fulfill({ json: { result: taskListOf(this.tasks) } });
 			return true;
@@ -137,6 +139,38 @@ test('the report tab shows the report', async ({ page }) => {
 	await page.getByRole('tab', { name: '보고', exact: true }).click();
 
 	await expect(page.getByText('이번 주간 업무 일별 종류 거리 분포', { exact: true })).toBeVisible();
+});
+
+test('a failed report read shows its error without a placeholder that never ends', async ({ page }) => {
+	const fixture = new TaskFixture();
+	fixture.isPeriodFailing = true;
+	await openBoard(page, fixture);
+
+	await page.getByRole('tab', { name: '보고', exact: true }).click();
+
+	await expect(page.getByText('Task read unavailable').first()).toBeVisible();
+	await expect(page.locator('[data-task-report-frame]')).toHaveCount(0);
+});
+
+test('a remembered empty board claims no tasks only once the current read answers', async ({ page }) => {
+	const fixture = new TaskFixture();
+	const tasks = fixture.tasks;
+	fixture.tasks = [];
+	await openFixtureTaskScreen(page, fixture.answer);
+	const emptyTitle = page.locator('[data-slot="empty-title"]').filter({ hasText: '아직 업무가 없습니다.', visible: true }).first();
+	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
+	await expect(emptyTitle).toBeVisible();
+
+	const gate = Promise.withResolvers<void>();
+	fixture.boardGate = gate.promise;
+	fixture.tasks = tasks;
+	await page.reload();
+	await expect(page.locator('[data-task-progress="snapshot"]')).toBeVisible();
+	await expect(emptyTitle).toHaveCount(0);
+
+	gate.resolve();
+	await expectFixtureBoardLoaded(page, childTitle);
+	await expect(emptyTitle).toHaveCount(0);
 });
 
 test('a failed board load shows its error', async ({ page }) => {

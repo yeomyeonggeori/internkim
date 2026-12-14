@@ -24,6 +24,7 @@ export class CRMViewCurrency implements CRMViewCurrencyReader {
 	hasManualChoice = $state(false);
 	pending = $state('');
 	failed = $state('');
+	isAwaitingFirstRates = $state(true);
 
 	private lastFailedFollowKey = '';
 	private manualView = '';
@@ -94,6 +95,7 @@ export class CRMViewCurrency implements CRMViewCurrencyReader {
 		} finally {
 			if (request === this.requestSequence) {
 				this.isLoading = false;
+				this.isAwaitingFirstRates = false;
 				this.pending = '';
 			}
 		}
