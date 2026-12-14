@@ -80,12 +80,23 @@ export function liveWorkShownInTimeline(
 }
 
 function worksStillShown(works: LiveWork[], loadedMessageIDs: ReadonlySet<string>): ShownWork[] {
-	return works.flatMap((work) => {
-		if (work.becomingMessageID === undefined || !loadedMessageIDs.has(work.becomingMessageID)) {
-			return [{ key: work.key, steps: work.steps.map(stepAsShown) }];
-		}
-		return work.isStillWorking ? [{ key: work.key, steps: [] }] : [];
-	});
+	const shown = works.filter((work) => !hasSaidItsLastWord(work, loadedMessageIDs));
+	const threadsAtWork = new Set(shown.filter((work) => !isProvisional(work)).map((work) => work.threadID));
+	return shown
+		.filter((work) => !isProvisional(work) || !threadsAtWork.has(work.threadID))
+		.map((work) => ({ key: work.key, steps: isLoaded(work, loadedMessageIDs) ? [] : work.steps.map(stepAsShown) }));
+}
+
+function isLoaded(work: LiveWork, loadedMessageIDs: ReadonlySet<string>): boolean {
+	return work.becomingMessageID !== undefined && loadedMessageIDs.has(work.becomingMessageID);
+}
+
+function hasSaidItsLastWord(work: LiveWork, loadedMessageIDs: ReadonlySet<string>): boolean {
+	return isLoaded(work, loadedMessageIDs) && !work.isStillWorking;
+}
+
+function isProvisional(work: LiveWork): boolean {
+	return work.key.startsWith(promptKeyPrefix);
 }
 
 function stepAsShown(step: ToolStep): ShownStep {
@@ -97,7 +108,7 @@ function worksAfterWorking(works: LiveWork[], report: WorkReport, now: number): 
 	if (key === undefined) return works;
 	const heard: LiveWork = { key, threadID: report.threadID, steps: report.steps ?? [], heardAt: now };
 	if (works.some((work) => work.key === key)) return works.map((work) => (work.key === key ? heard : work));
-	const provisional = works.find((work) => work.key.startsWith(promptKeyPrefix) && work.threadID === report.threadID);
+	const provisional = works.find((work) => isProvisional(work) && work.threadID === report.threadID);
 	if (report.deliveryID && provisional) return works.map((work) => (work === provisional ? heard : work));
 	return [...works, heard];
 }

@@ -125,6 +125,10 @@ export class ToolProgress {
 		});
 	}
 
+	async stopEverything(): Promise<void> {
+		await Promise.all([...this.deliveries.keys()].map((deliveryID) => this.stop(deliveryID)));
+	}
+
 	private timelineOf(deliveryID: string): DeliveryTimeline {
 		const known = this.deliveries.get(deliveryID);
 		if (known) return known;

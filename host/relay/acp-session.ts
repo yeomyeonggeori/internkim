@@ -48,6 +48,7 @@ export type MessageFacts = {
 export const deliveryMetaKey = 'kim.intern/delivery';
 export const deliveredExtensionMethod = '_kim.intern/delivered';
 export const undeliveredExtensionMethod = '_kim.intern/undelivered';
+export const deliveryEndedExtensionMethod = '_kim.intern/deliveryEnded';
 export const handoffEndedExtensionMethod = '_kim.intern/handoffEnded';
 export const handoffClosedExtensionMethod = '_kim.intern/handoffClosed';
 export const handedBackOptionKey = 'approve';
@@ -129,8 +130,6 @@ export class BlueclawACPClient {
 	private closeSocket: (() => void) | null = null;
 	private isClosed = false;
 	private readonly bindingBySpeaker = new Map<string, SessionBinding>();
-	private readonly sessionOfPromptInFlight = new Map<string, string>();
-	private readonly deliveriesSeenInSession = new Map<string, Set<string>>();
 	private readonly toolProgress: ToolProgress;
 
 	constructor(settings: ACPSessionSettings) {
@@ -179,7 +178,6 @@ export class BlueclawACPClient {
 		const agent = await fromTheAgent(this.agent());
 		const sessionID = await fromTheAgent(this.sessionFor(agent, requester, addressing));
 		const messageID = facts?.messageID;
-		if (messageID !== undefined) this.sessionOfPromptInFlight.set(messageID, sessionID);
 		if (messageID !== undefined && addressing.conversationType === directConversationType) {
 			this.settings.work?.working(addressing, { promptID: messageID, steps: [] });
 		}
@@ -193,24 +191,8 @@ export class BlueclawACPClient {
 			);
 			return answer.stopReason;
 		} finally {
-			if (messageID !== undefined) this.sessionOfPromptInFlight.delete(messageID);
 			if (messageID !== undefined) this.settings.work?.said(addressing, { promptID: messageID, isStillWorking: false });
-			this.stopDeliveriesOnceIdle(sessionID);
 		}
-	}
-
-	private noteDelivery(sessionID: string, delivery: Delivery): void {
-		if (!delivery.deliveryID) return;
-		const seen = this.deliveriesSeenInSession.get(sessionID) ?? new Set<string>();
-		seen.add(delivery.deliveryID);
-		this.deliveriesSeenInSession.set(sessionID, seen);
-	}
-
-	private stopDeliveriesOnceIdle(sessionID: string): void {
-		if ([...this.sessionOfPromptInFlight.values()].includes(sessionID)) return;
-		const seen = this.deliveriesSeenInSession.get(sessionID);
-		this.deliveriesSeenInSession.delete(sessionID);
-		for (const deliveryID of seen ?? []) void this.toolProgress.stop(deliveryID);
 	}
 
 	private async agent(): Promise<ClientSideConnection> {
@@ -244,6 +226,7 @@ export class BlueclawACPClient {
 		if (!this.connection) return;
 		this.connection = null;
 		this.settings.report?.('blueclaw left the socket; reconnecting');
+		void this.toolProgress.stopEverything();
 		void this.reconnectUntilItComesBack();
 	}
 
@@ -305,7 +288,6 @@ export class BlueclawACPClient {
 
 	private readUpdate(notification: SessionNotification): void {
 		const update = notification.update;
-		this.noteDelivery(notification.sessionId, deliveryOf(notification._meta));
 		if (update.sessionUpdate === 'agent_thought_chunk' && update.content.type === 'text') {
 			void this.showCheckpoint(notification.sessionId, update.content.text, deliveryOf(notification._meta));
 			return;
@@ -397,10 +379,23 @@ export class BlueclawACPClient {
 	}
 
 	private async readExtensionNotification(method: string, params: Record<string, unknown>): Promise<void> {
-		if (method !== handoffClosedExtensionMethod) return;
-		const handoffID = handoffClosedOf(params);
+		if (method === deliveryEndedExtensionMethod) return this.endDelivery(params);
+		if (method === handoffClosedExtensionMethod) return this.closeHandoff(params);
+	}
+
+	private async endDelivery(notice: Record<string, unknown>): Promise<void> {
+		const deliveryID = deliveryEndedOf(notice);
+		if (!deliveryID) {
+			this.settings.report?.(`blueclaw ended a delivery without naming it: ${JSON.stringify(notice)}`);
+			return;
+		}
+		await this.toolProgress.stop(deliveryID);
+	}
+
+	private async closeHandoff(notice: Record<string, unknown>): Promise<void> {
+		const handoffID = handoffClosedOf(notice);
 		if (!handoffID) {
-			this.settings.report?.(`blueclaw closed a hand-over without naming it: ${JSON.stringify(params)}`);
+			this.settings.report?.(`blueclaw closed a hand-over without naming it: ${JSON.stringify(notice)}`);
 			return;
 		}
 		await this.settings.handoffs?.closeUnfinished(handoffID);
@@ -479,6 +474,10 @@ export function deliveredReport(deliveryID: string, messageID: string): Record<s
 
 export function undeliveredReport(deliveryID: string, reason: string): Record<string, string> {
 	return { deliveryID, reason };
+}
+
+export function deliveryEndedOf(notice: Record<string, unknown>): string | undefined {
+	return nonEmptyStringIn(notice, 'deliveryID');
 }
 
 export function handoffClosedOf(notice: Record<string, unknown>): string | undefined {
