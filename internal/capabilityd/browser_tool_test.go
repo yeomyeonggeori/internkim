@@ -26,11 +26,18 @@ type commandLineRecorder struct {
 }
 
 func (recorder *commandLineRecorder) run(_ context.Context, _ string, arguments []string, _ []byte) ([]byte, error) {
+	if asksWhichFramesTheSnapshotLeftOut(arguments) {
+		return []byte(succeededEnvelope), nil
+	}
 	recorder.ran = append(recorder.ran, slices.Clone(arguments))
 	if recorder.answer == nil {
 		return []byte(succeededEnvelope), nil
 	}
 	return []byte(recorder.answer(arguments)), nil
+}
+
+func asksWhichFramesTheSnapshotLeftOut(arguments []string) bool {
+	return slices.ContainsFunc(arguments, func(argument string) bool { return strings.Contains(argument, "isInsideAFrame") })
 }
 
 func (recorder *commandLineRecorder) commands() [][]string {
