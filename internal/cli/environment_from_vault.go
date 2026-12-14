@@ -19,10 +19,10 @@ import (
 // so the second run knows the values already arrived.
 //
 // Outside a checkout, or in one whose manifest names no secret for the
-// profile, there is nothing to hand over and the CLI runs as it was started. A
-// profile the manifest does declare is served in full or not at all: no
-// monkeys, a key the vault lacks, or a doctor that cannot answer stops the
-// command before it runs against whatever environment happened to be set.
+// profile, there is nothing to hand over and the CLI runs as it was started.
+// The first profile the manifest declares runs with the keys the vault holds,
+// and `monkeys run` names the ones it lacks. Any other profile is served in full
+// or not at all.
 //
 // The profile is chosen by a leading `@profile` argument, the way `monkeys`
 // itself takes one, and is otherwise the first the manifest declares. monkeys
@@ -98,16 +98,30 @@ func plannedVaultRun(requestedProfile string) (vaultRun, bool, error) {
 		return vaultRun{}, false, fmt.Errorf("%s lists a @%s profile but monkeys is not installed, "+
 			"so the vault cannot supply it", vaultManifestName, profile)
 	}
-	missing, errorValue := vaultProfileGap(monkeysPath, repositoryRootPath, profile)
-	if errorValue != nil {
-		return vaultRun{}, false, errorValue
-	}
-	if len(missing) > 0 {
-		return vaultRun{}, false, fmt.Errorf("the vault has no %s for @%s; a human types each into "+
-			"`monkeys remember @%s <name>`, or unpacks the bundle that carries them",
-			strings.Join(missing, ", "), profile, profile)
+	if !isDefaultVaultProfile(string(manifest), profile) {
+		if errorValue := requireFullVaultProfile(monkeysPath, repositoryRootPath, profile); errorValue != nil {
+			return vaultRun{}, false, errorValue
+		}
 	}
 	return vaultRun{monkeysPath: monkeysPath, profile: profile}, true, nil
+}
+
+func isDefaultVaultProfile(manifest, profile string) bool {
+	declared := vaultManifestProfiles(manifest)
+	return len(declared) > 0 && declared[0] == profile
+}
+
+func requireFullVaultProfile(monkeysPath, repositoryRootPath, profile string) error {
+	missing, errorValue := vaultProfileGap(monkeysPath, repositoryRootPath, profile)
+	if errorValue != nil {
+		return errorValue
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the vault has no %s for @%s; a human types each into "+
+		"`monkeys remember @%s <name>`, or unpacks the bundle that carries them",
+		strings.Join(missing, ", "), profile, profile)
 }
 
 func chosenVaultProfile(manifest, requestedProfile string) (string, error) {

@@ -178,10 +178,21 @@ func writeFile(t *testing.T, path string, contents string) {
 	}
 }
 
-func TestAProfileTheVaultCannotFillStopsTheCommand(t *testing.T) {
-	repositoryRootPath := checkoutWithAFakeVault(t, "echo 'missing @test: FIRST_KEY, SECOND_KEY'")
+func TestTheDefaultProfileRunsWithoutTheKeysTheVaultLacks(t *testing.T) {
+	checkoutWithAFakeVault(t, "echo 'missing @test: FIRST_KEY, SECOND_KEY'; exit 1")
 
-	_, shouldRun, errorValue := plannedVaultRun("")
+	for _, requestedProfile := range []string{"", "test"} {
+		plan, shouldRun, errorValue := plannedVaultRun(requestedProfile)
+		if errorValue != nil || !shouldRun || plan.profile != "test" {
+			t.Fatalf("asked for %q, keys missing from @test stopped the command: %+v %v %v", requestedProfile, plan, shouldRun, errorValue)
+		}
+	}
+}
+
+func TestAnotherProfileTheVaultCannotFillStopsTheCommand(t *testing.T) {
+	repositoryRootPath := checkoutWithAFakeVault(t, "echo 'missing @production: FIRST_KEY, SECOND_KEY'; exit 1")
+
+	_, shouldRun, errorValue := plannedVaultRun("production")
 
 	if shouldRun || errorValue == nil {
 		t.Fatalf("a vault missing two declared keys let the command run in %s", repositoryRootPath)
@@ -194,7 +205,7 @@ func TestAProfileTheVaultCannotFillStopsTheCommand(t *testing.T) {
 func TestAVaultThatCannotSayWhatItLacksStopsTheCommand(t *testing.T) {
 	checkoutWithAFakeVault(t, "exit 3")
 
-	if _, shouldRun, errorValue := plannedVaultRun(""); shouldRun || errorValue == nil {
+	if _, shouldRun, errorValue := plannedVaultRun("production"); shouldRun || errorValue == nil {
 		t.Fatal("a doctor that failed was read as a vault with nothing missing")
 	}
 }
