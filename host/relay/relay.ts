@@ -64,7 +64,8 @@ import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
 import { asAHostService, carriesTheHostServiceToken } from './host-service-token';
 import { BrowserHandoffs, handoffsPath } from './browser-handoff';
-import { desktopWorkForwarder, desktopWorkPath } from './desktop-work';
+import { desktopWorkForwarder, desktopWorkPath, type DesktopWorkRoute } from './desktop-work';
+import { openRequestersScreen } from './requesters-screen';
 import { DevtoolsPage } from './devtools-page';
 
 
@@ -586,10 +587,13 @@ const postFileToConversation = agentFilePoster({
 	postToConversation
 });
 
+const desktopWorkRoute: DesktopWorkRoute = { gatewayURL, companyID, hostAccessToken: freshHostAccessToken };
+
 const browserHandoffs = new BrowserHandoffs({
 	appURL,
 	filePath: `${relayStateDirectory}/browser-handoffs.json`,
-	openPage: (devtoolsURL) => DevtoolsPage.open(devtoolsURL),
+	openPage: (screen, requesterEmail) =>
+		screen.place === 'company' ? DevtoolsPage.over(new WebSocket(screen.pageSocketURL)) : openRequestersScreen(desktopWorkRoute, requesterEmail),
 	deliver: (event, memberID) => gateway?.deliver(event, [memberID]),
 	emailOfMember: (memberID) => dispatch.emailOfMember(memberID),
 	whenEnded: (ended) => void blueclawClient.reportHandoffEnded(ended),
@@ -597,7 +601,7 @@ const browserHandoffs = new BrowserHandoffs({
 });
 await browserHandoffs.restore();
 
-const forwardDesktopWork = desktopWorkForwarder({ gatewayURL, companyID, hostAccessToken: freshHostAccessToken });
+const forwardDesktopWork = desktopWorkForwarder(desktopWorkRoute);
 
 const blueclawClient = new BlueclawACPClient({
 	socketPath: blueclawACPSocketPath,

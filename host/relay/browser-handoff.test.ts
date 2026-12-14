@@ -66,7 +66,8 @@ function registration(expiresInMilliseconds = 15 * 60_000) {
 	return {
 		handoffID: 'handoff-1',
 		requesterEmail: 'Sample@example.com',
-		devtoolsURL: 'http://127.0.0.1:9230',
+		place: 'company',
+		pageSocketURL: 'ws://127.0.0.1:9230/devtools/page/1',
 		signInOrigin: 'https://portal.example.com',
 		expiresAt: new Date(Date.now() + expiresInMilliseconds).toISOString()
 	};
@@ -93,10 +94,10 @@ describe('BrowserHandoffs', () => {
 
 		await handoffs.register(registration());
 
-		expect(handoffs.statusOf('handoff-1')).toEqual({ status: 200, body: { status: 'waiting', signInOrigin: 'https://portal.example.com' } });
+		expect(handoffs.statusOf('handoff-1')).toEqual({ status: 200, body: { status: 'waiting', place: 'company', signInOrigin: 'https://portal.example.com' } });
 		expect(handoffs.linkOf('handoff-1')).toBe('https://intern.example.com/handoff/handoff-1');
 		expect(await handoffs.claim('handoff-1', requester.email, claimingSessionID)).toBe('open');
-		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'open', signInOrigin: 'https://portal.example.com' });
+		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'open', place: 'company', signInOrigin: 'https://portal.example.com' });
 	});
 
 	test('a question asked in someone else’s session cannot open the hand-over', async () => {
@@ -104,7 +105,7 @@ describe('BrowserHandoffs', () => {
 		await handoffs.register(registration());
 
 		expect(await handoffs.claim('handoff-1', stranger.email, claimingSessionID)).toBe('refused');
-		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'waiting', signInOrigin: 'https://portal.example.com' });
+		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'waiting', place: 'company', signInOrigin: 'https://portal.example.com' });
 	});
 
 	test('only the requester sees or drives the handed-over browser', async () => {
@@ -160,7 +161,7 @@ describe('BrowserHandoffs', () => {
 
 		await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-1', outcome: 'abandoned' }, requester.memberID);
 
-		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'abandoned', signInOrigin: 'https://portal.example.com' });
+		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'abandoned', place: 'company', signInOrigin: 'https://portal.example.com' });
 		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
 	});
 
@@ -174,7 +175,7 @@ describe('BrowserHandoffs', () => {
 
 		await eventually(() => ended.length > 0);
 
-		expect(fixture.handoffs.statusOf('handoff-1').body).toEqual({ status: 'expired', signInOrigin: 'https://portal.example.com' });
+		expect(fixture.handoffs.statusOf('handoff-1').body).toEqual({ status: 'expired', place: 'company', signInOrigin: 'https://portal.example.com' });
 		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
 	});
 
@@ -184,7 +185,7 @@ describe('BrowserHandoffs', () => {
 
 		await eventually(() => JSON.stringify(handoffs.statusOf('handoff-1').body).includes('expired'));
 
-		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'expired', signInOrigin: 'https://portal.example.com' });
+		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'expired', place: 'company', signInOrigin: 'https://portal.example.com' });
 	});
 
 	test('a hand-over no session claimed ends without a report, since no run is parked on it', async () => {
@@ -218,11 +219,93 @@ describe('BrowserHandoffs', () => {
 		await handoffs.closeUnfinished('handoff-1');
 		await handoffs.closeUnfinished('handoff-nobody-registered');
 
-		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'abandoned', signInOrigin: 'https://portal.example.com' });
+		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'abandoned', place: 'company', signInOrigin: 'https://portal.example.com' });
 		expect(delivered).toContainEqual({ event: { kind: handoffEndedEventKind, handoffID: 'handoff-1', status: 'abandoned' }, memberID: requester.memberID });
 		expect(ended).toEqual([]);
 		await Bun.sleep(10);
 		expect(page.isOpen).toBe(false);
+	});
+
+	test('a page on the requester’s own computer is opened there, also after a relay restart', async () => {
+		const opened: unknown[] = [];
+		const page = new FakePage();
+		const { handoffs, settings } = handoffsFixture({
+			openPage: async (...asked) => {
+				opened.push(asked);
+				return page;
+			}
+		});
+		const { pageSocketURL: _, ...elsewhere } = registration();
+		expect((await handoffs.register({ ...elsewhere, place: 'requester' })).status).toBe(201);
+		await handoffs.claim('handoff-1', requester.email, claimingSessionID);
+		const restarted = new BrowserHandoffs(settings);
+		await restarted.restore();
+
+		await restarted.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, requester.memberID);
+
+		expect(opened).toEqual([[{ place: 'requester' }, requester.email]]);
+		expect(restarted.statusOf('handoff-1').body).toMatchObject({ place: 'requester' });
+		handoffs.close();
+		restarted.close();
+	});
+
+	test('a page too wide for the watcher is laid out as wide as it needs, in the watcher’s shape', async () => {
+		const page = new FakePage();
+		const sendPlain = page.send.bind(page);
+		page.send = async (method, params = {}) =>
+			String(params.expression).includes('scrollWidth') ? { result: { value: 1000 } } : sendPlain(method, params);
+		const { handoffs } = await openedHandoff({ openPage: async () => page });
+
+		const watched = await handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-1', viewport: { width: 400, height: 700 } }, requester.memberID);
+		const watchedAgain = await handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-1', viewport: { width: 400, height: 700 } }, requester.memberID);
+
+		expect(watched.body).toMatchObject({ viewport: { width: 1000, height: 1750 } });
+		expect(watchedAgain.body).toMatchObject({ viewport: { width: 1000, height: 1750 } });
+		expect(page.methods().filter((method) => method === 'Page.startScreencast')).toHaveLength(1);
+		handoffs.close();
+	});
+
+	test('a phone turned while a page loads ends at the size it was turned to', async () => {
+		const page = new FakePage();
+		const listeners: ((event: DevtoolsEvent) => void)[] = [];
+		page.onEvent = (listener) => void listeners.push(listener);
+		const sendPlain = page.send.bind(page);
+		page.send = async (method, params) => {
+			await Bun.sleep(1);
+			return sendPlain(method, params);
+		};
+		const { handoffs } = await openedHandoff({ openPage: async () => page });
+		const watchAt = (width: number, height: number) =>
+			handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-1', viewport: { width, height } }, requester.memberID);
+		await watchAt(390, 700);
+
+		for (const listener of listeners) listener({ method: 'Page.loadEventFired', params: {} });
+		await watchAt(844, 390);
+		await Bun.sleep(30);
+
+		const lastSize = page.sent.filter(({ method }) => method === 'Emulation.setDeviceMetricsOverride').at(-1)?.params;
+		expect(lastSize).toMatchObject({ width: 844, height: 390 });
+		handoffs.close();
+	});
+
+	test('a field inside a frame is named where it is on the whole page, and only as far as the frame shows it', async () => {
+		const page = new FakePage();
+		const sendPlain = page.send.bind(page);
+		page.send = async (method, params = {}) => {
+			if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'top' }, childFrames: [{ frame: { id: 'sign-in' } }] } };
+			if (method === 'DOM.getFrameOwner') return { backendNodeId: 7 };
+			if (method === 'DOM.getBoxModel') return { model: { content: [100, 200, 300, 200, 300, 260, 100, 260] } };
+			if (method === 'Page.createIsolatedWorld') return { executionContextId: 3 };
+			if (params.contextId === 3) return { result: { value: JSON.stringify([[10, 20, 250, 30], [10, 80, 50, 20]]) } };
+			return sendPlain(method, params);
+		};
+		const { handoffs, delivered } = await openedHandoff({ openPage: async () => page });
+
+		await handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, requester.memberID);
+
+		await eventually(() => delivered.some(({ event }) => JSON.stringify(event.fields) === '[[110,220,190,30]]'));
+		expect(delivered.at(-1)?.event.fields).toEqual([[110, 220, 190, 30]]);
+		handoffs.close();
 	});
 
 	test('an open hand-over survives a relay restart', async () => {
@@ -231,7 +314,7 @@ describe('BrowserHandoffs', () => {
 
 		await restarted.restore();
 
-		expect(restarted.statusOf('handoff-1').body).toEqual({ status: 'open', signInOrigin: 'https://portal.example.com' });
+		expect(restarted.statusOf('handoff-1').body).toEqual({ status: 'open', place: 'company', signInOrigin: 'https://portal.example.com' });
 		expect(await restarted.claim('handoff-1', requester.email, claimingSessionID)).toBe('open');
 		first.handoffs.close();
 		restarted.close();
@@ -248,7 +331,7 @@ describe('BrowserHandoffs', () => {
 	test('a registration naming a browser off this computer is refused', async () => {
 		const { handoffs } = handoffsFixture();
 
-		const refused = await handoffs.register({ ...registration(), devtoolsURL: 'http://browser.example.com:9230' });
+		const refused = await handoffs.register({ ...registration(), pageSocketURL: 'ws://browser.example.com:9230/devtools/page/1' });
 
 		expect(refused.status).toBe(400);
 	});

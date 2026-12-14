@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, jest, setSystemTime, test } from 'bun:test';
 import {
+	busyDesktopHoldMilliseconds,
+	desktopAnswersProbesParameter,
 	desktopOwnerHeader,
+	desktopProbeMilliseconds,
 	desktopRunsParameter,
+	screenHeader,
+	screenSideHeader,
 	streamAddressHeader,
 	streamHostHeader,
 	streamPathHeader,
@@ -11,7 +16,7 @@ import {
 } from './company-connection';
 import { hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
 import { hostSilenceLapseMilliseconds } from './host-liveness';
-import { largestStreamFrameBytes, pingFrame, pongFrame } from './host-protocol';
+import { largestStreamFrameBytes, pingFrame, pongFrame, probeFrame } from './host-protocol';
 import { ConnectionObject, TestSocket, TestState, socketHeldByTheObject } from './test-durable-object';
 
 const companyID = 'c1';
@@ -599,7 +604,10 @@ describe('work taken from the company queue', () => {
 });
 
 async function connectDesktop(object: ConnectionObject, ownerEmail: string, runs?: string): Promise<TestSocket> {
-	const announced = runs === undefined ? '' : `?${desktopRunsParameter}=${encodeURIComponent(runs)}`;
+	return connectDesktopAnnouncing(object, ownerEmail, runs === undefined ? '' : `?${desktopRunsParameter}=${encodeURIComponent(runs)}`);
+}
+
+async function connectDesktopAnnouncing(object: ConnectionObject, ownerEmail: string, announced: string): Promise<TestSocket> {
 	const accepted = await object.fetch(
 		new Request(`https://connection-gateway/company/${companyID}/desktop-session${announced}`, {
 			headers: { Upgrade: 'websocket', [desktopOwnerHeader]: ownerEmail }
@@ -623,6 +631,52 @@ function postBrowserWork(object: ConnectionObject, requestID: string, desktopOwn
 	return postToTheObject(object, 'desktop-work', { requestID, desktopOwner, needs: 'browser-station', work: { requester: desktopOwner } });
 }
 
+function joinScreen(object: ConnectionObject, side: 'watcher' | 'shown', screenID = 'screen-1'): Promise<Response> {
+	return object.fetch(
+		new Request(`https://connection-gateway/company/${companyID}/screen-session`, {
+			headers: { Upgrade: 'websocket', [screenHeader]: screenID, [screenSideHeader]: side }
+		})
+	);
+}
+
+describe('a screen shown to the company computer', () => {
+	async function bothSides(): Promise<{ watcher: TestSocket; shown: TestSocket; object: ConnectionObject }> {
+		const object = new ConnectionObject(new TestState());
+		expect((await joinScreen(object, 'watcher')).status).toBe(101);
+		const watcher = heldSocket();
+		expect((await joinScreen(object, 'shown')).status).toBe(101);
+		return { watcher, shown: heldSocket(), object };
+	}
+
+	test('carries what each side says to the other and to nobody else', async () => {
+		const { watcher, shown, object } = await bothSides();
+		const member = await connectMember(object, 'member-1');
+		const heardBefore = member.sent.length;
+
+		watcher.receive('{"id":1,"method":"Page.enable"}');
+		shown.receive('{"id":1,"result":{}}');
+
+		expect(shown.sent).toEqual(['{"id":1,"method":"Page.enable"}']);
+		expect(watcher.sent).toEqual(['{"id":1,"result":{}}']);
+		expect(member.sent).toHaveLength(heardBefore);
+	});
+
+	test('is joined only by a desktop the company computer is waiting for, and only once', async () => {
+		const object = new ConnectionObject(new TestState());
+		expect((await joinScreen(object, 'shown')).status).toBe(404);
+		expect((await joinScreen(object, 'watcher')).status).toBe(101);
+		expect((await joinScreen(object, 'shown', 'screen-guessed')).status).toBe(404);
+		expect((await joinScreen(object, 'shown')).status).toBe(101);
+		expect((await joinScreen(object, 'shown')).status).toBe(404);
+	});
+
+	test('closes on one side when the other goes away', async () => {
+		const { watcher, shown } = await bothSides();
+		await shown.drop();
+		expect(watcher.closedWith).not.toBeNull();
+	});
+});
+
 describe('work for a person\'s own desktop', () => {
 	test('that needs what the person\'s desktop did not announce is refused at once and never sent', async () => {
 		for (const runs of [undefined, 'agent-desktop']) {
@@ -633,7 +687,7 @@ describe('work for a person\'s own desktop', () => {
 
 			const response = await postBrowserWork(object, 'browser-1', 'sample@example.com');
 
-			expect(await response.json()).toMatchObject({ requestID: 'browser-1', status: 503, body: { error: 'this person has no desktop that can run this' } });
+			expect(await response.json()).toMatchObject({ requestID: 'browser-1', status: 503, body: { reason: 'cannot_run' } });
 			expect(Date.now() - askedAt).toBeLessThan(workHoldMilliseconds);
 			expect(desktop.documents()).toEqual([]);
 		}
@@ -705,7 +759,7 @@ describe('work for a person\'s own desktop', () => {
 		sayFree(annex, 4);
 
 		const response = await postDesktopWork(object, 'desk-2', 'sample@example.com');
-		expect(await response.json()).toMatchObject({ requestID: 'desk-2', status: 503, body: { error: 'this person has no desktop connected' } });
+		expect(await response.json()).toMatchObject({ requestID: 'desk-2', status: 503, body: { reason: 'not_connected' } });
 		expect(colleague.documents()).toEqual([]);
 		expect(annex.documents()).toEqual([]);
 	});
@@ -780,7 +834,75 @@ describe('work for a person\'s own desktop', () => {
 
 		const answered = postDesktopWork(object, 'desk-5', 'sample@example.com');
 		await desktop.drop();
-		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-5', status: 503 });
+		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-5', status: 503, body: { reason: 'not_connected' } });
+	});
+
+	test('is let go as busy, never as work that may have run, when the desktop stays occupied', async () => {
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktop(object, 'sample@example.com');
+		sayFree(desktop, 0);
+		jest.useFakeTimers();
+
+		const answered = postDesktopWork(object, 'desk-busy', 'sample@example.com');
+		await flushMicrotasks();
+		jest.advanceTimersByTime(busyDesktopHoldMilliseconds);
+		jest.useRealTimers();
+
+		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-busy', status: 503, body: { reason: 'busy' } });
+		expect(desktop.documents()).toEqual([]);
+	});
+
+	test('is sent once a desktop not heard from lately answers the probe', async () => {
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktopAnnouncing(object, 'sample@example.com', `?${desktopAnswersProbesParameter}=1`);
+		sayFree(desktop, 1);
+
+		const answered = postDesktopWork(object, 'desk-awake', 'sample@example.com');
+		await flushMicrotasks();
+		expect(desktop.sent).toEqual([probeFrame]);
+		desktop.receive(JSON.stringify({ kind: 'alive' }));
+		expect((await untilWorkIsSent(desktop)).requestID).toBe('desk-awake');
+		desktop.receive(JSON.stringify({ kind: 'result', requestID: 'desk-awake', status: 200, body: {} }));
+
+		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-awake', status: 200 });
+	});
+
+	test('is not sent to a desktop that does not answer the probe, whose socket only looks open', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktopAnnouncing(object, 'sample@example.com', `?${desktopAnswersProbesParameter}=1`);
+		desktop.isPeerAsleep = true;
+		sayFree(desktop, 1);
+
+		const answered = postDesktopWork(object, 'desk-asleep', 'sample@example.com');
+		await flushMicrotasks();
+		jest.advanceTimersByTime(desktopProbeMilliseconds);
+
+		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-asleep', status: 503, body: { reason: 'not_connected' } });
+		expect(desktop.sent).toEqual([probeFrame]);
+		expect(desktop.closedWith).not.toBeNull();
+
+		const askedAgain = await postDesktopWork(object, 'desk-still-asleep', 'sample@example.com');
+		expect(await askedAgain.json()).toMatchObject({ status: 503, body: { reason: 'not_connected' } });
+	});
+
+	test('goes to the desktop that came back while the one that slept still holds a closing socket', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const asleep = await connectDesktopAnnouncing(object, 'sample@example.com', `?${desktopAnswersProbesParameter}=1`);
+		asleep.isPeerAsleep = true;
+		sayFree(asleep, 1);
+		const missed = postDesktopWork(object, 'desk-missed', 'sample@example.com');
+		await flushMicrotasks();
+		jest.advanceTimersByTime(desktopProbeMilliseconds);
+		expect(await (await missed).json()).toMatchObject({ status: 503 });
+		jest.useRealTimers();
+
+		const back = await connectDesktop(object, 'sample@example.com');
+		sayFree(back, 1);
+		void postDesktopWork(object, 'desk-back', 'sample@example.com');
+
+		expect((await untilWorkIsSent(back)).requestID).toBe('desk-back');
 	});
 
 	test('is refused after the hold window when the desktop never announced capacity', async () => {
@@ -788,7 +910,7 @@ describe('work for a person\'s own desktop', () => {
 		await connectDesktop(object, 'sample@example.com');
 
 		const response = await postDesktopWork(object, 'desk-unready', 'sample@example.com');
-		expect(await response.json()).toMatchObject({ requestID: 'desk-unready', status: 503 });
+		expect(await response.json()).toMatchObject({ requestID: 'desk-unready', status: 503, body: { reason: 'busy' } });
 	}, 10_000);
 
 	test('rebuilds worker and desktop free slots after hibernation without stalling', async () => {

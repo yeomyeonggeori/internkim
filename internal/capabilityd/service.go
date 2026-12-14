@@ -77,6 +77,7 @@ type Service struct {
 	browserHandoffs          *browserHandoffs
 	browserLocations         *browserLocations
 	requesterBrowserStations browserStations
+	readPageSocketURL        func(context.Context, string, string) (string, error)
 	readCookieJarDigest      func(context.Context, string, string) (string, error)
 }
 

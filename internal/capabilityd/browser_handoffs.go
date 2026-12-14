@@ -8,6 +8,7 @@ import (
 type openHandoff struct {
 	handoffID    string
 	requester    string
+	place        browserPlace
 	signInOrigin string
 	cookieDigest string
 	expiresAt    time.Time

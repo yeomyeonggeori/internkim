@@ -1,14 +1,31 @@
 package browserstation
 
 import (
+	"time"
+
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
+)
+
+const (
+	KindHandOver   commandline.Kind = "hand_over"
+	KindTakeBack   commandline.Kind = "take_back"
+	KindShowScreen commandline.Kind = "show_screen"
 )
 
 type Request struct {
 	RequestID string           `json:"requestID,omitempty"`
 	Requester string           `json:"requester"`
 	Kind      commandline.Kind `json:"kind"`
-	Commands  [][]string       `json:"commands"`
+	Commands  [][]string       `json:"commands,omitempty"`
+	HeldUntil time.Time        `json:"heldUntil,omitzero"`
+	CookiesOf string           `json:"cookiesOf,omitempty"`
+	ScreenURL string           `json:"screenURL,omitempty"`
+}
+
+type Page struct {
+	URL          string `json:"url"`
+	SocketURL    string `json:"socketURL"`
+	CookieDigest string `json:"cookieDigest,omitempty"`
 }
 
 type Answer struct {
@@ -17,4 +34,5 @@ type Answer struct {
 	Refusal             string          `json:"refusal,omitempty"`
 	ChangesWhatItRunsOn bool            `json:"changesWhatItRunsOn,omitempty"`
 	Run                 commandline.Run `json:"run"`
+	Page                *Page           `json:"page,omitempty"`
 }

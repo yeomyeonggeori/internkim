@@ -159,7 +159,7 @@ func TestAnActStandsWhenTheScreenAfterItCouldNotBeReadAndSaysWhy(t *testing.T) {
 				return answeredByTheGateway(http.StatusServiceUnavailable, `{"error":"this person has no desktop connected"}`)(posted)
 			}
 			return answeredByTheDesktop(commandline.Answer{Output: launchedEnvelope})(posted)
-		}, asked + "it was not read: " + errNoDesktopTookTheWork.Error()},
+		}, asked + "it was not read: " + errNoDesktopTookTheWork.Error() + ": this person has no desktop connected"},
 	} {
 		service, _ := serviceWithARelay(t, example.answer)
 

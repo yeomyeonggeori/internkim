@@ -19,10 +19,12 @@ export function isBrowserHandoffCapability(capability: string): boolean {
 
 export type HandoffStatus = 'waiting' | 'open' | 'done' | 'abandoned' | 'expired';
 
+export type HandoffScreen = { place: 'company'; pageSocketURL: string } | { place: 'requester' };
+
 export type HandoffRegistration = {
 	handoffID: string;
 	requesterEmail: string;
-	devtoolsURL: string;
+	screen: HandoffScreen;
 	signInOrigin: string;
 	expiresAt: number;
 	status: HandoffStatus;
@@ -32,7 +34,7 @@ export type HandoffRegistration = {
 export type BrowserHandoffSettings = {
 	appURL: string;
 	filePath: string;
-	openPage: (devtoolsURL: string) => Promise<DevtoolsConnection>;
+	openPage: (screen: HandoffScreen, requesterEmail: string) => Promise<DevtoolsConnection>;
 	deliver: (event: Record<string, unknown>, memberID: string) => void;
 	emailOfMember: (memberID: string) => Promise<string | null>;
 	whenEnded?: (ended: EndedHandoff) => void;
@@ -82,7 +84,8 @@ export class BrowserHandoffs {
 	statusOf(handoffID: string): Served {
 		const handoff = this.handoffs.get(handoffID);
 		if (!handoff) return { status: 404, body: { error: 'no such hand-over' } };
-		return { status: 200, body: { status: handoff.registration.status, signInOrigin: handoff.registration.signInOrigin } };
+		const { status, screen, signInOrigin } = handoff.registration;
+		return { status: 200, body: { status, place: screen.place, signInOrigin } };
 	}
 
 	linkOf(handoffID: string): string {
@@ -189,7 +192,7 @@ export class BrowserHandoffs {
 		const stream = new HandoffStream({
 			handoffID: handoff.registration.handoffID,
 			memberID,
-			page: await this.settings.openPage(handoff.registration.devtoolsURL),
+			page: await this.settings.openPage(handoff.registration.screen, handoff.registration.requesterEmail),
 			deliver: this.settings.deliver,
 			now: this.now,
 			report: this.report
@@ -249,30 +252,34 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 	const held = recordOf(offered);
 	const handoffID = textOf(held.handoffID);
 	const requesterEmail = textOf(held.requesterEmail).toLowerCase();
-	const devtoolsURL = loopbackDevtoolsURLOf(held.devtoolsURL);
+	const screen = screenOf(held);
 	const signInOrigin = textOf(held.signInOrigin);
 	const expiresAt = Date.parse(textOf(held.expiresAt));
-	if (!handoffID || !requesterEmail || !devtoolsURL || !signInOrigin || !Number.isFinite(expiresAt)) return null;
-	return { handoffID, requesterEmail, devtoolsURL, signInOrigin, expiresAt, status: 'waiting' };
+	if (!handoffID || !requesterEmail || !screen || !signInOrigin || !Number.isFinite(expiresAt)) return null;
+	return { handoffID, requesterEmail, screen, signInOrigin, expiresAt, status: 'waiting' };
 }
 
 function readKeptRegistration(offered: unknown): HandoffRegistration | null {
 	const held = recordOf(offered);
 	const statuses: HandoffStatus[] = ['waiting', 'open', 'done', 'abandoned', 'expired'];
 	const status = statuses.find((candidate) => candidate === held.status);
-	const registration = readRegistration({ ...held, expiresAt: new Date(Number(held.expiresAt)).toISOString() });
+	const registration = readRegistration({ ...held, ...recordOf(held.screen), expiresAt: new Date(Number(held.expiresAt)).toISOString() });
 	if (!registration || !status) return null;
 	const sessionID = textOf(held.sessionID);
 	return { ...registration, status, ...(sessionID ? { sessionID } : {}) };
 }
 
-function loopbackDevtoolsURLOf(offered: unknown): string {
-	const text = textOf(offered);
-	if (!URL.canParse(text)) return '';
-	const address = new URL(text);
-	const isLoopback = address.hostname === '127.0.0.1' || address.hostname === 'localhost';
-	if (address.protocol !== 'http:' || !isLoopback || !address.port) return '';
-	return address.origin;
+function screenOf(held: Record<string, unknown>): HandoffScreen | null {
+	if (held.place === 'requester') return { place: 'requester' };
+	const pageSocketURL = textOf(held.pageSocketURL);
+	if (held.place !== 'company' || !isLoopbackSocketURL(pageSocketURL)) return null;
+	return { place: 'company', pageSocketURL };
+}
+
+function isLoopbackSocketURL(text: string): boolean {
+	if (!URL.canParse(text)) return false;
+	const { protocol, hostname, port } = new URL(text);
+	return protocol === 'ws:' && (hostname === '127.0.0.1' || hostname === 'localhost') && port !== '';
 }
 
 function textOf(offered: unknown): string {

@@ -16,6 +16,9 @@ type Pool struct {
 	Browsers         *browser.DeviceBrowsers
 	AgentBrowserPath string
 	Runner           browser.CommandRunner
+
+	ReadPageSocketURL   func(ctx context.Context, devtoolsURL string, shownURL string) (string, error)
+	ReadCookieJarDigest func(ctx context.Context, devtoolsURL string, address string) (string, error)
 }
 
 func (pool Pool) RuntimeOf(ctx context.Context, requester string) (browser.AgentBrowserRuntime, error) {
@@ -39,6 +42,14 @@ func (pool Pool) runtimeOf(running browser.DeviceBrowser) browser.AgentBrowserRu
 }
 
 func (pool Pool) Answer(ctx context.Context, request Request) (Answer, error) {
+	switch request.Kind {
+	case KindHandOver:
+		return pool.handOver(ctx, request)
+	case KindTakeBack:
+		return pool.takeBack(ctx, request)
+	case KindShowScreen:
+		return pool.showScreen(ctx, request)
+	}
 	runtime, errorValue := pool.RuntimeOf(ctx, request.Requester)
 	if errorValue != nil {
 		return Answer{}, errorValue

@@ -3,11 +3,6 @@ export type DevtoolsEvent = {
 	params: Record<string, unknown>;
 };
 
-type DevtoolsTarget = {
-	type?: unknown;
-	webSocketDebuggerUrl?: unknown;
-};
-
 type WaitingCommand = {
 	resolve: (result: Record<string, unknown>) => void;
 	reject: (reason: Error) => void;
@@ -26,14 +21,10 @@ export class DevtoolsPage {
 		socket.addEventListener('close', () => this.forgetEverythingWaiting());
 	}
 
-	static async open(devtoolsURL: string): Promise<DevtoolsPage> {
-		const socketURL = await pageSocketURLOf(devtoolsURL);
-		const socket = new WebSocket(socketURL);
+	static async over(socket: WebSocket): Promise<DevtoolsPage> {
 		await new Promise<void>((resolve, reject) => {
 			socket.addEventListener('open', () => resolve(), { once: true });
-			socket.addEventListener('error', () => reject(new Error(`the device browser at ${devtoolsURL} refused the page connection`)), {
-				once: true
-			});
+			socket.addEventListener('error', () => reject(new Error('the connection to the browser page was refused')), { once: true });
 		});
 		return new DevtoolsPage(socket);
 	}
@@ -106,19 +97,6 @@ export class DevtoolsPage {
 		}
 		waiting.resolve(recordOf(message.result));
 	}
-}
-
-async function pageSocketURLOf(devtoolsURL: string): Promise<string> {
-	const response = await fetch(`${devtoolsURL.replace(/\/+$/, '')}/json/list`);
-	if (!response.ok) throw new Error(`the device browser at ${devtoolsURL} answered ${response.status} for its page list`);
-	const targets: unknown = await response.json();
-	const page = Array.isArray(targets) ? targets.find(isPageTarget) : undefined;
-	if (!page) throw new Error(`the device browser at ${devtoolsURL} has no open page`);
-	return page.webSocketDebuggerUrl;
-}
-
-function isPageTarget(target: DevtoolsTarget): target is { type: 'page'; webSocketDebuggerUrl: string } {
-	return target.type === 'page' && typeof target.webSocketDebuggerUrl === 'string';
 }
 
 function parsedMessageOf(data: unknown): Record<string, unknown> | null {

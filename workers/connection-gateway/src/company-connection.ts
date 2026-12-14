@@ -26,6 +26,7 @@ import {
 	desktopTagOf,
 	hostTag,
 	memberTagOf,
+	screenTagOf,
 	socketAttachmentOf,
 	streamTag,
 	streamTagOf,
@@ -33,6 +34,7 @@ import {
 	workerTagOf,
 	type DesktopAttachment,
 	type HostAttachment,
+	type ScreenAttachment,
 	type StreamAttachment
 } from './socket-attachment';
 import {
@@ -42,8 +44,10 @@ import {
 	isFrameTooBig,
 	isStreamKind,
 	parseStreamMessage,
+	isProbeAnswer,
 	pingFrame,
 	pongFrame,
+	probeFrame,
 	sendableClose,
 	streamClose,
 	streamCloseCode,
@@ -58,11 +62,17 @@ export const streamAddressHeader = 'x-internkim-stream-address';
 export const streamPathHeader = 'x-internkim-stream-path';
 export const workerBoxHeader = 'x-internkim-worker-box';
 export const desktopOwnerHeader = 'x-internkim-desktop-owner';
+export const screenHeader = 'x-internkim-screen';
+export const screenSideHeader = 'x-internkim-screen-side';
 export const desktopRunsParameter = 'runs';
+export const desktopAnswersProbesParameter = 'answersProbes';
 export const desktopProgramCapability = 'agent-desktop';
 export const workerCallsPerCompany = 64;
 export const workerCallBoundMilliseconds = 120_000;
 export const workHoldMilliseconds = 3_000;
+export const busyDesktopHoldMilliseconds = 8_000;
+export const desktopHeardLatelyMilliseconds = 30_000;
+export const desktopProbeMilliseconds = 3_000;
 export const noBoxTookTheWorkStatus = 503;
 
 const bearerPrefix = 'Bearer ';
@@ -70,6 +80,7 @@ const serverKeyDigestStorageKey = 'serverKeyDigest';
 const legacyServerKeyStorageKey = 'serverKey';
 const serverSeenAtStorageKey = 'serverSeenAt';
 const seenAtResolutionMilliseconds = 1_000;
+const openReadyState = 1;
 export const messengerCallsPerCompany = 256;
 export const messengerCallBoundMilliseconds = 60_000;
 
@@ -100,6 +111,8 @@ type WorkerPool = {
 	tagOf: (key: string) => string;
 };
 
+export type DesktopAbsence = 'not_connected' | 'cannot_run' | 'busy';
+
 type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: number };
 
 export class CompanyConnectionObject {
@@ -111,6 +124,7 @@ export class CompanyConnectionObject {
 	private readonly boxes: WorkerPool = { queue: new WorkQueue(), role: 'worker', poolTag: workerTag, tagOf: workerTagOf };
 	private readonly desktops: WorkerPool = { queue: new WorkQueue(), role: 'desktop', poolTag: desktopTag, tagOf: desktopTagOf };
 	private readonly hostArrivals = new HostArrivals(messengerCallsPerCompany);
+	private readonly desktopProbes = new Map<string, { answered: Promise<boolean>; settle: (isListening: boolean) => void }>();
 
 	constructor(private readonly state: DurableObjectState) {
 		this.askedCalls = new AskedCalls(state.storage.sql);
@@ -132,6 +146,7 @@ export class CompanyConnectionObject {
 		if (url.pathname.endsWith('/host-session')) return this.acceptConnectedServer(request);
 		if (url.pathname.endsWith('/worker-session')) return this.acceptWorker(request);
 		if (url.pathname.endsWith('/desktop-session')) return this.acceptDesktop(request);
+		if (url.pathname.endsWith('/screen-session')) return this.acceptScreen(request);
 		if (url.pathname.endsWith('/stream-session')) return this.acceptStream(request);
 		if (url.pathname.endsWith('/server')) return this.acceptServer(request);
 		return this.acceptClient(request);
@@ -141,6 +156,7 @@ export class CompanyConnectionObject {
 		const attachment = socketAttachmentOf(socket);
 		if (attachment?.role === 'host') return this.onServerMessage(socket, attachment, message);
 		if (attachment?.role === 'client') return this.onClientMessage(attachment.memberID, socket, message);
+		if (attachment?.role === 'screen') return this.otherSidesOf(socket, attachment).forEach((other) => other.send(message));
 		if (attachment?.role === 'stream') return this.onAppFrame(socket, attachment, message);
 		if (attachment?.role === 'worker') return this.onWorkerMessage(this.boxes, attachment.boxKey, message);
 		if (attachment?.role === 'desktop') return this.onWorkerMessage(this.desktops, attachment.ownerEmail, message);
@@ -150,6 +166,7 @@ export class CompanyConnectionObject {
 		this.closeQuietly(socket, code, reason);
 		const attachment = socketAttachmentOf(socket);
 		if (attachment?.role === 'host') return this.onServerClose(socket, attachment);
+		if (attachment?.role === 'screen') this.otherSidesOf(socket, attachment).forEach((other) => this.closeQuietly(other, code, reason));
 		if (attachment?.role === 'stream') this.onAppClose(attachment, code, reason);
 		if (attachment?.role === 'worker') this.forgetWorker(this.boxes, socket, attachment.boxKey);
 		if (attachment?.role === 'desktop') this.forgetWorker(this.desktops, socket, attachment.ownerEmail);
@@ -236,8 +253,10 @@ export class CompanyConnectionObject {
 		const ownerEmail = request.headers.get(desktopOwnerHeader);
 		if (!ownerEmail) return jsonResponse({ error: 'a desktop names the person it belongs to' }, 400);
 		const server = this.replaceWorker(this.desktops, ownerEmail, 'the same person opened another desktop');
-		const runs = capabilitiesListedIn(new URL(request.url).searchParams.get(desktopRunsParameter));
-		server.accepted.serializeAttachment({ role: 'desktop', ownerEmail, runs } satisfies DesktopAttachment);
+		const announced = new URL(request.url).searchParams;
+		const runs = capabilitiesListedIn(announced.get(desktopRunsParameter));
+		const answersProbes = announced.has(desktopAnswersProbesParameter);
+		server.accepted.serializeAttachment({ role: 'desktop', ownerEmail, runs, answersProbes } satisfies DesktopAttachment);
 		const spoken = request.headers.get('Sec-WebSocket-Protocol')?.split(',')[0]?.trim();
 		return new Response(null, {
 			status: 101,
@@ -256,10 +275,10 @@ export class CompanyConnectionObject {
 	}
 
 	private forgetWorker(pool: WorkerPool, closed: WebSocket, key: string): void {
-		const isReplaced = this.state.getWebSockets(pool.tagOf(key)).some((socket) => socket !== closed);
+		const isReplaced = this.openSockets(pool.tagOf(key)).some((socket) => socket !== closed);
 		if (isReplaced) return;
 		for (const stranded of pool.queue.forget(key)) {
-			this.workerCalls.settle(noBoxTookTheWork(stranded.requestID, 'the box went away before it took the work'));
+			this.workerCalls.settle(noBoxTookTheWork(stranded.requestID, 'the box went away before it took the work', 'not_connected'));
 		}
 	}
 
@@ -268,7 +287,7 @@ export class CompanyConnectionObject {
 		if (!call) return jsonResponse({ error: 'work names a request identifier, whose it is and what to do, and no desktop' }, 400);
 		if (this.workerCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
 		const waited = this.workerCalls.waitFor(call.requestID);
-		if (!this.dispatch(this.boxes, call)) this.letGoIfNoBoxTakesIt(this.boxes, call.requestID);
+		if (!this.dispatch(this.boxes, call)) this.letGoIfNoBoxTakesIt(this.boxes, call.requestID, workHoldMilliseconds);
 		const answer = await waited;
 		if (answer.status === callTimedOutStatus) this.boxes.queue.withdraw(call.requestID);
 		return answerResponse(answer);
@@ -278,20 +297,53 @@ export class CompanyConnectionObject {
 		const call = parseDesktopWork(await readJSONBody(request));
 		if (!call) return jsonResponse({ error: 'desktop work names a request identifier, the person whose desktop it is for and what to do' }, 400);
 		if (this.workerCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
-		const desktops = this.state.getWebSockets(desktopTagOf(call.onlyBoxKey));
+		await this.letGoOfADeadDesktopOf(call.onlyBoxKey);
+		const desktops = this.openSockets(desktopTagOf(call.onlyBoxKey));
 		if (desktops.length === 0) {
-			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop connected'));
+			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop connected', 'not_connected'));
 		}
 		if (!desktops.some((desktop) => canRun(desktop, call.needs ?? desktopProgramCapability))) {
-			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop that can run this'));
+			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop that can run this', 'cannot_run'));
 		}
 		const waited = this.workerCalls.waitFor(call.requestID);
-		if (!this.dispatch(this.desktops, call) && !this.desktops.queue.hasKnownBox(call.onlyBoxKey)) {
-			this.letGoIfNoBoxTakesIt(this.desktops, call.requestID);
+		if (!this.dispatch(this.desktops, call)) {
+			const isKnown = this.desktops.queue.hasKnownBox(call.onlyBoxKey);
+			this.letGoIfNoBoxTakesIt(this.desktops, call.requestID, isKnown ? busyDesktopHoldMilliseconds : workHoldMilliseconds);
 		}
-		const answer = await waited;
-		if (answer.status === callTimedOutStatus) this.desktops.queue.withdraw(call.requestID);
-		return answerResponse(answer);
+		return answerResponse(await waited);
+	}
+
+	// A socket closed here stays among the accepted ones until its peer answers the close, which a sleeping computer never does.
+	private openSockets(tag: string): WebSocket[] {
+		return this.state.getWebSockets(tag).filter((socket) => socket.readyState === openReadyState);
+	}
+
+	private async letGoOfADeadDesktopOf(ownerEmail: string): Promise<void> {
+		const [desktop] = this.openSockets(desktopTagOf(ownerEmail));
+		if (!desktop || (await this.isListening(desktop, ownerEmail))) return;
+		this.closeQuietly(desktop, streamCloseCode.normal, 'this desktop did not answer');
+		this.forgetWorker(this.desktops, desktop, ownerEmail);
+	}
+
+	private isListening(desktop: WebSocket, ownerEmail: string): Promise<boolean> {
+		const attachment = socketAttachmentOf(desktop);
+		if (attachment?.role !== 'desktop' || !attachment.answersProbes) return Promise.resolve(true);
+		const heardAt = this.state.getWebSocketAutoResponseTimestamp(desktop)?.getTime() ?? 0;
+		if (Date.now() - heardAt < desktopHeardLatelyMilliseconds) return Promise.resolve(true);
+		return this.desktopProbes.get(ownerEmail)?.answered ?? this.probe(desktop, ownerEmail);
+	}
+
+	private probe(desktop: WebSocket, ownerEmail: string): Promise<boolean> {
+		const { promise: answered, resolve } = Promise.withResolvers<boolean>();
+		const settle = (isListening: boolean) => {
+			clearTimeout(bound);
+			this.desktopProbes.delete(ownerEmail);
+			resolve(isListening);
+		};
+		const bound = setTimeout(() => settle(false), desktopProbeMilliseconds);
+		this.desktopProbes.set(ownerEmail, { answered, settle });
+		sendIgnoringFailure(desktop, probeFrame);
+		return answered;
 	}
 
 	private dispatch(pool: WorkerPool, call: Work): boolean {
@@ -311,7 +363,7 @@ export class CompanyConnectionObject {
 
 	private rebuildWorkerSlotsIfEmpty(pool: WorkerPool): void {
 		if (pool.queue.knownBoxCount > 0) return;
-		for (const socket of this.state.getWebSockets()) {
+		for (const socket of this.openSockets(pool.poolTag)) {
 			const attachment = socketAttachmentOf(socket);
 			if (!attachment || attachment.role !== pool.role || attachment.free === undefined) continue;
 			const key = attachment.role === 'worker' ? attachment.boxKey : attachment.ownerEmail;
@@ -320,26 +372,26 @@ export class CompanyConnectionObject {
 	}
 
 	private rememberWorkerFree(pool: WorkerPool, key: string, free: number): void {
-		const worker = this.state.getWebSockets(pool.tagOf(key))[0];
+		const worker = this.openSockets(pool.tagOf(key))[0];
 		const attachment = worker ? socketAttachmentOf(worker) : null;
 		if (!worker || !attachment || attachment.role !== pool.role) return;
 		worker.serializeAttachment({ ...attachment, free: Math.max(0, Math.floor(free)) });
 	}
 
-	private letGoIfNoBoxTakesIt(pool: WorkerPool, requestID: string): void {
+	private letGoIfNoBoxTakesIt(pool: WorkerPool, requestID: string, holdMilliseconds: number): void {
 		setTimeout(() => {
 			if (!pool.queue.withdraw(requestID)) return;
-			this.workerCalls.settle(noBoxTookTheWork(requestID, 'no box had room for this work'));
-		}, workHoldMilliseconds);
+			this.workerCalls.settle(noBoxTookTheWork(requestID, 'no box had room for this work', 'busy'));
+		}, holdMilliseconds);
 	}
 
 	private sendWork(pool: WorkerPool, boxKey: string, { requestID, needs, work }: Work): void {
 		if (this.isSentTo(pool, boxKey, JSON.stringify({ kind: 'work', requestID, ...(needs ? { needs } : {}), work }))) return;
-		this.workerCalls.settle(noBoxTookTheWork(requestID, 'the box went away before it took the work'));
+		this.workerCalls.settle(noBoxTookTheWork(requestID, 'the box went away before it took the work', 'not_connected'));
 	}
 
 	private isSentTo(pool: WorkerPool, boxKey: string, document: string): boolean {
-		const worker = this.state.getWebSockets(pool.tagOf(boxKey))[0];
+		const worker = this.openSockets(pool.tagOf(boxKey))[0];
 		if (!worker) return false;
 		try {
 			worker.send(document);
@@ -361,6 +413,10 @@ export class CompanyConnectionObject {
 			}
 			return;
 		}
+		if (isProbeAnswer(payload)) {
+			this.desktopProbes.get(boxKey)?.settle(true);
+			return;
+		}
 		const parsed = parseServerMessage(payload);
 		if (parsed?.kind === 'result') this.workerCalls.settle(parsed);
 	}
@@ -378,6 +434,24 @@ export class CompanyConnectionObject {
 			webSocket: client,
 			headers: spoken ? { 'Sec-WebSocket-Protocol': spoken } : undefined
 		});
+	}
+
+	private acceptScreen(request: Request): Response {
+		const screenID = request.headers.get(screenHeader) ?? '';
+		const side = request.headers.get(screenSideHeader) === 'watcher' ? 'watcher' : 'shown';
+		const joined = this.state.getWebSockets(screenTagOf(screenID)).map((socket) => socketAttachmentOf(socket));
+		const isJoined = (wanted: ScreenAttachment['side']) => joined.some((attachment) => attachment?.role === 'screen' && attachment.side === wanted);
+		if (screenID === '' || isJoined(side) || (side === 'shown' && !isJoined('watcher'))) {
+			return jsonResponse({ error: 'nobody is waiting to watch this screen' }, 404);
+		}
+		const { client, server } = newSocketPair();
+		this.state.acceptWebSocket(server, [screenTagOf(screenID)]);
+		server.serializeAttachment({ role: 'screen', screenID, side } satisfies ScreenAttachment);
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	private otherSidesOf(socket: WebSocket, attachment: ScreenAttachment): WebSocket[] {
+		return this.state.getWebSockets(screenTagOf(attachment.screenID)).filter((other) => other !== socket);
 	}
 
 	private async acceptStream(request: Request): Promise<Response> {
@@ -643,8 +717,8 @@ type Work = { requestID: string; affinityKey: string; onlyBoxKey?: string; needs
 
 type DesktopWork = Work & { onlyBoxKey: string };
 
-function noBoxTookTheWork(requestID: string, error: string): ServerAnswer {
-	return { kind: 'result', requestID, status: noBoxTookTheWorkStatus, body: { error } };
+function noBoxTookTheWork(requestID: string, error: string, reason: DesktopAbsence): ServerAnswer {
+	return { kind: 'result', requestID, status: noBoxTookTheWorkStatus, body: { error, reason } };
 }
 
 function parseWork(payload: unknown): Work | null {

@@ -40,17 +40,22 @@ export type DesktopSocketWiring = {
 	gatewayURL(): string;
 	openSocket(url: string, protocols: string[]): WorkSocket;
 	later(callback: () => void, milliseconds: number): void;
+	every(callback: () => void, milliseconds: number): () => void;
 };
 
 type HandedWork = { requestID: string; needs?: string; work: unknown };
 type WorkResult = { status: number; body: unknown };
 
 export const desktopRunsParameter = 'runs';
+export const desktopAnswersProbesParameter = 'answersProbes';
 const tokenProtocol = 'internkim.bearer.';
 const answeredStatus = 200;
 const mayHaveRunStatus = 502;
 const firstRedialMilliseconds = 1_000;
 const longestRedialMilliseconds = 30_000;
+const pingFrame = JSON.stringify({ kind: 'ping' });
+const aliveFrame = JSON.stringify({ kind: 'alive' });
+const pingEveryMilliseconds = 25_000;
 
 export async function desktopControlShell(): Promise<DesktopControlPlugin | null> {
 	return isInsideTauriDesktopShell() ? tauriDesktopControl() : null;
@@ -124,6 +129,7 @@ class DesktopSocketHolder {
 	private isStopped = false;
 	private redialsInARow = 0;
 	private stopListening = () => {};
+	private stopPinging = () => {};
 	private runs: Promise<string[]> = Promise.resolve([]);
 
 	constructor(private readonly wiring: DesktopSocketWiring) {}
@@ -181,12 +187,31 @@ class DesktopSocketHolder {
 		serveDesktopWork(socket, this.wiring.plugin);
 		socket.onOpen(() => {
 			this.redialsInARow = 0;
+			this.keepPinging(socket);
 		});
 		socket.onClose(() => this.dropped(socket));
 	}
 
+	private keepPinging(socket: WorkSocket): void {
+		let isAnswered = true;
+		socket.onFrame((data) => {
+			if (frameOf(data)?.kind === 'pong') isAnswered = true;
+		});
+		this.stopPinging();
+		this.stopPinging = this.wiring.every(() => {
+			if (!isAnswered) {
+				socket.close();
+				this.dropped(socket);
+				return;
+			}
+			isAnswered = false;
+			socket.send(pingFrame);
+		}, pingEveryMilliseconds);
+	}
+
 	private dropped(socket: WorkSocket): void {
 		if (this.socket !== socket) return;
+		this.stopPinging();
 		this.socket = undefined;
 		this.redialLater();
 	}
@@ -199,6 +224,7 @@ class DesktopSocketHolder {
 	}
 
 	private hangUp(): void {
+		this.stopPinging();
 		const socket = this.socket;
 		this.socket = undefined;
 		socket?.close();
@@ -206,15 +232,17 @@ class DesktopSocketHolder {
 }
 
 function desktopURL(address: string, companyID: string, runs: string[]): string {
-	const url = `${address.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/desktop`;
+	const url = `${address.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/desktop?${desktopAnswersProbesParameter}=1`;
 	if (runs.length === 0) return url;
-	return `${url}?${desktopRunsParameter}=${runs.map(encodeURIComponent).join(',')}`;
+	return `${url}&${desktopRunsParameter}=${runs.map(encodeURIComponent).join(',')}`;
 }
 
 export function serveDesktopWork(socket: WorkSocket, workers: DesktopWorkers): void {
 	socket.onOpen(() => announceRoom(socket, 1));
 	socket.onFrame((data) => {
-		const handed = handedWorkOf(frameOf(data));
+		const frame = frameOf(data);
+		if (frame?.kind === 'probe') socket.send(aliveFrame);
+		const handed = handedWorkOf(frame);
 		if (handed) void answerHandedWork(socket, workers, handed);
 	});
 }
@@ -282,7 +310,11 @@ function liveWiring(plugin: DesktopControlPlugin): DesktopSocketWiring {
 		owner: signedInDesktopOwner,
 		gatewayURL,
 		openSocket: (url, protocols) => workSocketOf(new WebSocket(url, protocols)),
-		later: (callback, milliseconds) => void setTimeout(callback, milliseconds)
+		later: (callback, milliseconds) => void setTimeout(callback, milliseconds),
+		every: (callback, milliseconds) => {
+			const timer = setInterval(callback, milliseconds);
+			return () => clearInterval(timer);
+		}
 	};
 }
 

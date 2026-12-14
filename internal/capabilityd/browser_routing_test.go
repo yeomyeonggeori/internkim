@@ -24,7 +24,6 @@ import (
 const (
 	onTheCompanyComputer    = "Browser on the company computer.\n\n"
 	onTheRequestersComputer = "Browser on the requester's computer.\n\n"
-	movedToTheCompany       = "Browser on the company computer, moved from the requester's computer: the pages open there are not open here.\n\n"
 )
 
 type postedBrowserWork struct {
@@ -62,7 +61,7 @@ func routedBrowserService(t *testing.T, recorder *commandLineRecorder, station r
 		answer.RequestID = posted.Work.RequestID
 		body, _ := json.Marshal(answer)
 		if status != http.StatusOK {
-			body = []byte(`{"error":"this person has no desktop that can run this"}`)
+			body, _ = json.Marshal(map[string]string{"error": "no desktop took it", "reason": answer.Error})
 		}
 		fmt.Fprintf(writer, `{"requestID":%q,"status":%d,"body":%s}`, posted.RequestID, status, body)
 	})
@@ -154,12 +153,6 @@ func TestABrowserCallRunsOnTheCompanyComputerWhenItCertainlyRanNowhereElse(t *te
 				writer.WriteHeader(relayHasNoGatewayStatus)
 			})
 		},
-		"a station that could not run the call": func(recorder *commandLineRecorder) Service {
-			service, _ := routedBrowserService(t, recorder, func(browserstation.Request) (int, browserstation.Answer) {
-				return http.StatusOK, browserstation.Answer{Error: "the device browser on port 9230 did not start"}
-			})
-			return service
-		},
 	} {
 		recorder := &commandLineRecorder{}
 
@@ -191,48 +184,127 @@ func TestABrowserCallThatMayHaveRunOnTheRequestersComputerRunsNowhereElse(t *tes
 		response, errorValue := service.invokeDeviceBrowserTool(ctx, capabilities.ToolInvokeRequest{ToolName: browserActToolName, Input: []byte(`{"commands":[["click","@e2"]]}`), Context: capabilities.ToolInvokeContext{RequesterEmail: "kim@example.test"}})
 		cancel()
 
-		place, isKnown := service.browserLocations.placeOf("kim@example.test")
+		location, _ := service.browserLocations.locationOf("kim@example.test")
 		if errorValue != nil || response.Outcome != capabilities.ToolOutcomeFailed || !strings.HasPrefix(response.Content, onTheRequestersComputer+"it is not known whether the call ran on the requester's computer") || !strings.HasSuffix(response.Content, "read the page there before acting again") {
 			t.Errorf("after %s answered %+v (%v)", name, response, errorValue)
 		}
-		if len(recorder.ran) != 0 || !isKnown || place != theRequestersComputer {
-			t.Errorf("after %s the company browser ran %v and the browser is kept on %q", name, recorder.commands(), place)
+		if len(recorder.ran) != 0 || location.place != theRequestersComputer {
+			t.Errorf("after %s the company browser ran %v and the browser is kept on %q", name, recorder.commands(), location.place)
 		}
 	}
 }
 
-func TestTheBrowserMovesToTheCompanyComputerWhenTheRequestersStopsTakingBrowserWork(t *testing.T) {
+func TestARequestersComputerThatIsThereButDidNothingSaysWhyAndTheBrowserStays(t *testing.T) {
+	for reason, station := range map[string]requestersStation{
+		"the device browser on port 9230 did not start": func(browserstation.Request) (int, browserstation.Answer) {
+			return http.StatusOK, browserstation.Answer{Error: "the device browser on port 9230 did not start"}
+		},
+		"busy with other work": func(browserstation.Request) (int, browserstation.Answer) {
+			return http.StatusServiceUnavailable, browserstation.Answer{Error: desktopIsBusyReason}
+		},
+	} {
+		recorder := &commandLineRecorder{}
+		service, _ := routedBrowserService(t, recorder, station)
+
+		response := invokeBrowser(t, service, browserActToolName, `{"commands":[["open","https://example.com"]]}`)
+
+		if response.Outcome != capabilities.ToolOutcomeFailed || !strings.HasPrefix(response.Content, onTheRequestersComputer) || !strings.Contains(response.Content, reason) || len(recorder.ran) != 0 {
+			t.Errorf("expected %q and nothing run, answered %+v and the company browser ran %v", reason, response, recorder.commands())
+		}
+	}
+}
+
+type switchedStation struct {
+	isConnected bool
+}
+
+func (station *switchedStation) answer(request browserstation.Request) (int, browserstation.Answer) {
+	if station.isConnected {
+		return stationThatRan(request)
+	}
+	return noStationOfTheRequester(request)
+}
+
+const (
+	openAPage    = `{"commands":[["open","https://example.com"]]}`
+	readThatPage = `{"commands":[["snapshot"]]}`
+)
+
+func TestAPageLeftOnAComputerThatWentAwayIsSaidToBeThereAndOpensAgainOnTheCompanys(t *testing.T) {
 	recorder := &commandLineRecorder{}
-	isTaking := true
-	service, relay := routedBrowserService(t, recorder, func(request browserstation.Request) (int, browserstation.Answer) {
-		if isTaking {
+	station := &switchedStation{isConnected: true}
+	service, _ := routedBrowserService(t, recorder, station.answer)
+	invokeBrowser(t, service, browserActToolName, openAPage)
+	station.isConnected = false
+
+	outOfReach := invokeBrowser(t, service, browserReadToolName, readThatPage)
+	ranBeforeItWasOpenedAgain := len(recorder.ran)
+	opened := invokeBrowser(t, service, browserActToolName, openAPage)
+
+	if outOfReach.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(outOfReach.Content, pageOutOfReachMessage) || ranBeforeItWasOpenedAgain != 0 {
+		t.Fatalf("answered %+v after the company browser ran %d commands", outOfReach, ranBeforeItWasOpenedAgain)
+	}
+	if opened.Outcome != capabilities.ToolOutcomeSucceeded || !strings.HasPrefix(opened.Content, onTheCompanyComputer) {
+		t.Fatalf("answered %+v", opened)
+	}
+}
+
+func TestANewAddressOpensOnTheRequestersComputerOnceItIsBackUnlessTheySignedInOnTheCompanys(t *testing.T) {
+	for name, isSignedIn := range map[string]bool{"nothing signed in": false, "signed in by hand-over": true} {
+		station := &switchedStation{}
+		service, _ := routedBrowserService(t, &commandLineRecorder{}, station.answer)
+		invokeBrowser(t, service, browserActToolName, openAPage)
+		if isSignedIn {
+			service.browserLocations.pin("kim@example.test", theCompanyComputer)
+		}
+		station.isConnected = true
+
+		continued := invokeBrowser(t, service, browserReadToolName, readThatPage)
+		opened := invokeBrowser(t, service, browserActToolName, openAPage)
+
+		if !strings.HasPrefix(continued.Content, onTheCompanyComputer) {
+			t.Errorf("%s: a page open on the company computer was looked for elsewhere: %q", name, continued.Content)
+		}
+		if isOnTheCompanys := strings.HasPrefix(opened.Content, onTheCompanyComputer); isOnTheCompanys != isSignedIn {
+			t.Errorf("%s: a new address was answered %q", name, opened.Content)
+		}
+	}
+}
+
+func TestAPageOnTheRequestersComputerIsHandedOverThere(t *testing.T) {
+	handedOver := []browserstation.Request{}
+	service, _ := routedBrowserService(t, &commandLineRecorder{}, func(request browserstation.Request) (int, browserstation.Answer) {
+		if request.Kind != browserstation.KindHandOver {
 			return stationThatRan(request)
 		}
-		return noStationOfTheRequester(request)
+		handedOver = append(handedOver, request)
+		return http.StatusOK, browserstation.Answer{Page: &browserstation.Page{URL: "https://portal.example.com/login"}}
 	})
-	invokeBrowser(t, service, browserActToolName, `{"commands":[["open","https://example.com"]]}`)
-	isTaking = false
+	invokeBrowser(t, service, browserActToolName, openAPage)
 
-	moved := invokeBrowser(t, service, browserReadToolName, `{"commands":[["snapshot"]]}`)
-	settled := invokeBrowser(t, service, browserReadToolName, `{"commands":[["snapshot"]]}`)
+	invokeBrowserIn(t, service, "conversation-1", browserHandoffToolName, `{"step":"sign in"}`)
 
-	if !strings.HasPrefix(moved.Content, movedToTheCompany) || !strings.HasPrefix(settled.Content, onTheCompanyComputer) {
-		t.Fatalf("answered %q, then %q", moved.Content, settled.Content)
-	}
-	if asked := relay.asked(); len(asked) != 2 || len(recorder.ran) != 2 {
-		t.Fatalf("the requester's station was asked %d times and the company browser ran %v", len(asked), recorder.commands())
+	location, _ := service.browserLocations.locationOf("kim@example.test")
+	if len(handedOver) != 1 || handedOver[0].HeldUntil.IsZero() || location.place != theRequestersComputer {
+		t.Fatalf("the requester's station was asked to hand over %+v and the browser is on %q", handedOver, location.place)
 	}
 }
 
-func TestTheHandoffMovesTheBrowserToTheCompanyComputerAndSaysSo(t *testing.T) {
-	service, _ := routedBrowserService(t, &commandLineRecorder{}, stationThatRan)
-	invokeBrowser(t, service, browserActToolName, `{"commands":[["open","https://example.com"]]}`)
+func TestAnAppTooOldToHandItsBrowserOverMovesTheWorkToTheCompanyComputer(t *testing.T) {
+	recorder := &commandLineRecorder{}
+	service, _ := routedBrowserService(t, recorder, func(request browserstation.Request) (int, browserstation.Answer) {
+		if request.Kind != browserstation.KindHandOver {
+			return stationThatRan(request)
+		}
+		return http.StatusOK, browserstation.Answer{Refusal: "commands is empty"}
+	})
+	invokeBrowser(t, service, browserActToolName, openAPage)
 
-	handoff := invokeBrowser(t, service, browserHandoffToolName, `{"step":"sign in"}`)
+	refused := invokeBrowserIn(t, service, "conversation-1", browserHandoffToolName, `{"step":"sign in"}`)
+	opened := invokeBrowser(t, service, browserActToolName, openAPage)
 
-	place, isKnown := service.browserLocations.placeOf("kim@example.test")
-	if !strings.HasPrefix(handoff.Content, movedToTheCompany) || !isKnown || place != handoffPlace {
-		t.Fatalf("answered %q and the browser is on %q", handoff.Content, place)
+	if !strings.Contains(refused.Content, appTooOldToHandOverMessage) || !strings.HasPrefix(opened.Content, onTheCompanyComputer) {
+		t.Fatalf("answered %q, then %q", refused.Content, opened.Content)
 	}
 }
 
@@ -242,18 +314,27 @@ func TestWhereABrowserIsIsForgottenWhenAnIdleCompanyBrowserWouldHaveClosed(t *te
 	locations.record("kim@example.test", theRequestersComputer)
 
 	now = now.Add(browserruntime.DeviceBrowserIdleTimeout - time.Second)
-	if place, isKnown := locations.placeOf("kim@example.test"); !isKnown || place != theRequestersComputer {
+	if location, isKnown := locations.locationOf("kim@example.test"); !isKnown || location.place != theRequestersComputer {
 		t.Fatalf("a browser used %s ago was forgotten", browserruntime.DeviceBrowserIdleTimeout-time.Second)
 	}
 	now = now.Add(2 * time.Second)
-	if _, isKnown := locations.placeOf("kim@example.test"); isKnown {
+	if _, isKnown := locations.locationOf("kim@example.test"); isKnown {
 		t.Fatal("a browser idle longer than a company browser stays open is still remembered")
 	}
 }
 
 func TestABrowserStationAnswersBeforeTheGatewayGivesUpOnIt(t *testing.T) {
-	bound := time.Duration(numberDeclaredIn(t, "../../workers/connection-gateway/src/company-connection.ts", "workerCallBoundMilliseconds")) * time.Millisecond
-	if browserstation.LongestAnswer >= bound {
-		t.Fatalf("a station may take %s and the gateway holds its work for %s", browserstation.LongestAnswer, bound)
+	gateway := "../../workers/connection-gateway/src/company-connection.ts"
+	bound := time.Duration(numberDeclaredIn(t, gateway, "workerCallBoundMilliseconds")) * time.Millisecond
+	waitForRoom := time.Duration(numberDeclaredIn(t, gateway, "busyDesktopHoldMilliseconds")) * time.Millisecond
+	if waitForRoom+browserstation.LongestAnswer >= bound {
+		t.Fatalf("work may wait %s for room and then take %s, and the gateway holds it for %s", waitForRoom, browserstation.LongestAnswer, bound)
+	}
+}
+
+func TestTheGatewaySaysBusyInTheWordThisSideReads(t *testing.T) {
+	source, errorValue := os.ReadFile("../../workers/connection-gateway/src/company-connection.ts")
+	if errorValue != nil || !strings.Contains(string(source), "'no box had room for this work', '"+desktopIsBusyReason+"'") {
+		t.Fatalf("the gateway does not say %q when a desktop has no room (%v)", desktopIsBusyReason, errorValue)
 	}
 }

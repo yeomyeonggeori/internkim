@@ -2,8 +2,10 @@ export type HostAttachment = { role: 'host'; seenAt: number; isRetired: boolean 
 export type ClientAttachment = { role: 'client'; memberID: string };
 export type StreamAttachment = { role: 'stream'; streamID: string; isClosing: boolean };
 export type WorkerAttachment = { role: 'worker'; boxKey: string; free?: number };
-export type DesktopAttachment = { role: 'desktop'; ownerEmail: string; runs: string[]; free?: number };
-export type SocketAttachment = HostAttachment | ClientAttachment | StreamAttachment | WorkerAttachment | DesktopAttachment;
+export type DesktopAttachment = { role: 'desktop'; ownerEmail: string; runs: string[]; answersProbes: boolean; free?: number };
+export type ScreenSide = 'watcher' | 'shown';
+export type ScreenAttachment = { role: 'screen'; screenID: string; side: ScreenSide };
+export type SocketAttachment = ScreenAttachment | HostAttachment | ClientAttachment | StreamAttachment | WorkerAttachment | DesktopAttachment;
 
 export const hostTag = 'host';
 export const clientTag = 'client';
@@ -17,6 +19,10 @@ export function workerTagOf(boxKey: string): string {
 
 export function desktopTagOf(ownerEmail: string): string {
 	return `desktop:${ownerEmail}`;
+}
+
+export function screenTagOf(screenID: string): string {
+	return `screen:${screenID}`;
 }
 
 export function memberTagOf(memberID: string): string {
@@ -43,10 +49,11 @@ export function socketAttachmentOf(socket: WebSocket): SocketAttachment | null {
 			: { role: 'worker', boxKey: record.boxKey };
 	}
 	if (record.role === 'desktop' && typeof record.ownerEmail === 'string') {
-		const runs = stringsOf(record.runs);
-		return typeof record.free === 'number' && Number.isFinite(record.free)
-			? { role: 'desktop', ownerEmail: record.ownerEmail, runs, free: record.free }
-			: { role: 'desktop', ownerEmail: record.ownerEmail, runs };
+		const desktop = { role: 'desktop', ownerEmail: record.ownerEmail, runs: stringsOf(record.runs), answersProbes: record.answersProbes === true } as const;
+		return typeof record.free === 'number' && Number.isFinite(record.free) ? { ...desktop, free: record.free } : desktop;
+	}
+	if (record.role === 'screen' && typeof record.screenID === 'string' && (record.side === 'watcher' || record.side === 'shown')) {
+		return { role: 'screen', screenID: record.screenID, side: record.side };
 	}
 	if (record.role === 'stream' && typeof record.streamID === 'string') {
 		return { role: 'stream', streamID: record.streamID, isClosing: record.isClosing === true };

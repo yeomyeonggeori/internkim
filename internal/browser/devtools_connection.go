@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -76,6 +77,34 @@ func devtoolsBrowserSocketURL(ctx context.Context, devtoolsURL string) (string, 
 		return "", errors.New("the device browser's DevTools endpoint named no browser socket")
 	}
 	return version.WebSocketDebuggerURL, nil
+}
+
+func PageSocketURL(ctx context.Context, devtoolsURL string, shownURL string) (string, error) {
+	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(devtoolsURL, "/")+"/json/list", nil)
+	if errorValue != nil {
+		return "", errorValue
+	}
+	response, errorValue := deviceBrowserHTTPClient.Do(request)
+	if errorValue != nil {
+		return "", fmt.Errorf("the device browser's page list did not answer: %w", errorValue)
+	}
+	defer response.Body.Close()
+	var targets []devtoolsTarget
+	if errorValue := json.NewDecoder(response.Body).Decode(&targets); errorValue != nil {
+		return "", errors.New("the device browser listed its pages in a shape it never uses")
+	}
+	pages := slices.DeleteFunc(targets, func(target devtoolsTarget) bool { return target.Type != "page" || target.SocketURL == "" })
+	if len(pages) == 0 {
+		return "", errors.New("the device browser has no page")
+	}
+	shown := max(0, slices.IndexFunc(pages, func(page devtoolsTarget) bool { return page.URL == shownURL }))
+	return pages[shown].SocketURL, nil
+}
+
+type devtoolsTarget struct {
+	Type      string `json:"type"`
+	URL       string `json:"url"`
+	SocketURL string `json:"webSocketDebuggerUrl"`
 }
 
 func (connection *devtoolsConnection) read() {

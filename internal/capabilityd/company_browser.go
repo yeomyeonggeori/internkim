@@ -1,9 +1,6 @@
 package capabilityd
 
 import (
-	"context"
-
-	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
@@ -19,11 +16,10 @@ func (service Service) companyStations() browserstation.Pool {
 		Browsers:         service.DeviceBrowsers,
 		AgentBrowserPath: service.Configuration.WithDefaults().AgentBrowserPath,
 		Runner:           service.browserCommandRunner(),
-	}
-}
 
-func (service Service) deviceBrowserRuntime(ctx context.Context, requestContext capabilities.ToolInvokeContext) (browserruntime.AgentBrowserRuntime, error) {
-	return service.companyStations().RuntimeOf(ctx, requestContext.RequesterEmail)
+		ReadPageSocketURL:   service.readPageSocketURL,
+		ReadCookieJarDigest: service.readCookieJarDigest,
+	}
 }
 
 func browserCallOf(request capabilities.ToolInvokeRequest) (browserstation.Request, string) {

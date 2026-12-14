@@ -18,12 +18,14 @@ const (
 	relayHasNoGatewayStatus       = http.StatusNotImplemented
 	relayDidNotReachGatewayStatus = http.StatusBadGateway
 	noDesktopTookTheWorkStatus    = http.StatusServiceUnavailable
+	desktopIsBusyReason           = "busy"
 	desktopWorkPatience           = 150 * time.Second
 	desktopWorkNotSentConsequence = "so the desktop work was not sent and whether a computer of the requester's is taking desktop work was not asked"
 )
 
 var (
 	errNoDesktopTookTheWork         = errors.New("no desktop of the requester's took the work")
+	errDesktopIsBusy                = errors.New("the requester's computer is busy with other work of theirs, so nothing was done there; try again shortly")
 	errDesktopUnavailableOnThisHost = errors.New("desktop_unavailable_on_this_host")
 )
 
@@ -62,12 +64,24 @@ func (service Service) handDesktopWorkToTheRelay(ctx context.Context, work deskt
 		return nil, errorValue
 	}
 	if answered.Status == noDesktopTookTheWorkStatus {
-		return nil, desktopWorkNotRun{errNoDesktopTookTheWork}
+		return nil, desktopWorkNotRun{reasonNoDesktopTookTheWork(answered.Body)}
 	}
 	if answered.Status != http.StatusOK {
 		return nil, fmt.Errorf("the gateway answered %d to desktop work: %s", answered.Status, answered.Body)
 	}
 	return answered.Body, nil
+}
+
+func reasonNoDesktopTookTheWork(body json.RawMessage) error {
+	var refused struct {
+		Error  string `json:"error"`
+		Reason string `json:"reason"`
+	}
+	_ = json.Unmarshal(body, &refused)
+	if refused.Reason == desktopIsBusyReason {
+		return errDesktopIsBusy
+	}
+	return fmt.Errorf("%w: %s", errNoDesktopTookTheWork, refused.Error)
 }
 
 func (service Service) postToTheRelay(ctx context.Context, work desktopWork) (gatewayAnswer, error) {

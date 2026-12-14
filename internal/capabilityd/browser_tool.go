@@ -28,30 +28,47 @@ func (service Service) invokeDeviceBrowserTool(ctx context.Context, request capa
 
 func (service Service) answerBrowserCall(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, browserPlacement, error) {
 	requester := requesterKeyOf(request.Context)
-	if service.browserHandoffs.isHandedOver(requester) {
-		return service.handedOverResponse(request.ToolName, requester), browserPlacement{place: handoffPlace}, nil
+	if handoff, isOpen := service.browserHandoffs.openFor(requester); isOpen {
+		return handedOverResponse(request.ToolName, handoff), browserPlacement{place: handoff.place}, nil
 	}
-	recorded, isRecorded := service.browserLocations.placeOf(requester)
+	location, _ := service.browserLocations.locationOf(requester)
 	call, refusal := browserCallOf(request)
 	if refusal != "" {
-		return deviceBrowserFailedResponse(request.ToolName, refusal), browserPlacement{place: cmp.Or(recorded, theCompanyComputer)}, nil
+		return deviceBrowserFailedResponse(request.ToolName, refusal), browserPlacement{place: cmp.Or(location.place, theCompanyComputer)}, nil
 	}
-	if !isRecorded || recorded == theRequestersComputer {
-		if response, isTaken, errorValue := service.answerOnTheRequestersComputer(ctx, request.ToolName, call); isTaken {
-			return response, browserPlacement{place: theRequestersComputer}, errorValue
-		}
+	if location.place == theCompanyComputer && (location.isPinned || !opensAnAddressFirst(call)) {
+		response, errorValue := service.answerOnTheCompanyComputer(ctx, request, call)
+		return response, browserPlacement{place: theCompanyComputer}, errorValue
+	}
+	if response, isThere, errorValue := service.answerOnTheRequestersComputer(ctx, request.ToolName, call); isThere {
+		return response, browserPlacement{place: theRequestersComputer, movedFrom: location.place}, errorValue
+	}
+	if location.place == theRequestersComputer && !opensAnAddressFirst(call) {
+		service.browserLocations.forget(requester)
+		return deviceBrowserFailedResponse(request.ToolName, pageOutOfReachMessage), browserPlacement{place: theRequestersComputer}, nil
 	}
 	response, errorValue := service.answerOnTheCompanyComputer(ctx, request, call)
-	return response, browserPlacement{place: theCompanyComputer, movedFrom: recorded}, errorValue
+	return response, browserPlacement{place: theCompanyComputer, movedFrom: location.place}, errorValue
+}
+
+const pageOutOfReachMessage = "the page is open on the requester's computer, which is not connected now, so nothing was done in it. " +
+	"Open the address again to go on in the company computer's browser, where sign-ins made on the requester's computer are not."
+
+func opensAnAddressFirst(call browserstation.Request) bool {
+	return len(call.Commands) > 0 && len(call.Commands[0]) > 0 && call.Commands[0][0] == "open"
 }
 
 func (service Service) answerOnTheRequestersComputer(ctx context.Context, toolName string, call browserstation.Request) (capabilities.ToolInvokeResponse, bool, error) {
-	if service.requesterBrowserStations == nil || call.Requester == "" {
+	if call.Requester == "" {
 		return capabilities.ToolInvokeResponse{}, false, nil
 	}
-	answer, errorValue := service.requesterBrowserStations.Answer(ctx, call)
-	if isDesktopWorkNotRun(errorValue) {
+	answer, errorValue := service.stationsAt(theRequestersComputer).Answer(ctx, call)
+	if isTheRequestersComputerAway(errorValue) {
+		log.Printf("tool.browser.requesters_computer_away: %v", errorValue)
 		return capabilities.ToolInvokeResponse{}, false, nil
+	}
+	if isCertainlyNotRun(errorValue) {
+		return deviceBrowserFailedResponse(toolName, errorValue.Error()), true, nil
 	}
 	service.browserLocations.record(call.Requester, theRequestersComputer)
 	if errorValue != nil {
