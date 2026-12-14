@@ -42,13 +42,16 @@ export const termsOfService = {
 			{
 				title: 'AI 답변',
 				paragraphs: [
-					'AI 에이전트의 답변과 작업 결과는 틀리거나 빠진 내용이 있을 수 있습니다. 중요한 결정을 내리거나 외부에 보내기 전에 이용자가 직접 확인해 주세요.'
+					'AI 에이전트의 답변과 작업 결과는 틀리거나 빠진 내용이 있을 수 있습니다. 중요한 결정을 내리거나 외부에 보내기 전에 이용자가 직접 확인해 주세요.',
+					`답변을 만들기 위해 ${korean.service}은 외부 AI 서비스를 이용합니다. 요청은 중계 서비스를 거쳐 AI 모델 제공사에 전달됩니다. 운영자는 품질과 비용, 안정성을 위해 이용하는 중계 서비스와 모델 제공사를 바꾸거나 추가할 수 있습니다. 지금 이용하는 서비스와 전달되는 정보는 ${privacyLabel.ko}에서 설명합니다.`
 				]
 			},
 			{
 				title: '유료 요금제와 크레딧',
 				paragraphs: [
-					'일부 기능은 유료 구독이나 크레딧이 필요합니다. 웹에서 하는 결제는 Stripe가 처리하며, 가격과 결제 주기는 결제 화면에 표시됩니다.',
+					'일부 기능은 유료 구독이나 크레딧이 필요합니다. 구독과 크레딧은 회사 단위로 적용되어, 회사 구성원이 함께 씁니다. 웹에서 하는 결제는 Stripe가 처리하며, 가격과 결제 주기는 결제 화면에 표시됩니다.',
+					'구독은 해지하기 전까지 매달 자동으로 갱신되고, 그 시점의 구독 금액이 결제됩니다. 웹 구독은 설정의 결제 화면에서, App Store 구독은 Apple 계정의 구독 관리에서 해지할 수 있습니다.',
+					'구독에 포함된 크레딧은 그 결제 기간 동안 쓸 수 있고, 기간이 끝나면 남은 양은 사라집니다. 따로 구매한 크레딧은 만료되지 않습니다.',
 					'App Store에서 구매한 경우 결제, 갱신, 해지와 환불은 Apple의 약관과 절차를 따릅니다.'
 				]
 			},
@@ -120,13 +123,16 @@ export const termsOfService = {
 			{
 				title: 'AI answers',
 				paragraphs: [
-					'Answers and work produced by the AI agent can be wrong or incomplete. Check them yourself before making an important decision or sending them outside the company.'
+					'Answers and work produced by the AI agent can be wrong or incomplete. Check them yourself before making an important decision or sending them outside the company.',
+					`To write its answers, ${english.service} uses external AI services. A request passes through a gateway to an AI model provider. The operator may change or add gateways and model providers for quality, cost and reliability. The ${privacyLabel.en.toLowerCase()} lists the services in use and the information sent to them.`
 				]
 			},
 			{
 				title: 'Paid plans and credits',
 				paragraphs: [
-					'Some features require a paid subscription or credits. Stripe processes payments made on the web, and the checkout screen shows the price and billing period.',
+					'Some features require a paid subscription or credits. Subscriptions and credits apply to the whole company and are shared by its members. Stripe processes payments made on the web, and the checkout screen shows the price and billing period.',
+					'A subscription renews automatically every month at the subscription price then in effect until it is cancelled. Cancel a web subscription in the billing screen of settings, and an App Store subscription in your Apple account’s subscription settings.',
+					'Credits included in a subscription can be used during that billing period, and what is left ends with the period. Credits bought separately do not expire.',
 					'Purchases made through the App Store follow Apple’s terms and procedures for payment, renewal, cancellation and refunds.'
 				]
 			},

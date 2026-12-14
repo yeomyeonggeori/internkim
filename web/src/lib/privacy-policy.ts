@@ -53,7 +53,7 @@ export const privacyPolicy = {
 					'김인턴에게 보내는 메시지와 첨부 파일, 업무에 필요한 회사 정보는 답변을 만들기 위해 외부 AI 서비스로 전송됩니다. 요청은 중계 서비스를 거쳐 선택된 모델 제공사에 전달됩니다.',
 					`중계 서비스: ${aiGateways}.`,
 					`모델 제공사: ${aiModelProviders}.`,
-					'예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 OpenRouter로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.',
+					'예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 위의 중계 서비스로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.',
 					'메일 계정을 연결하면 사용자가 선택한 메일 제공자가 요청을 처리하고, 발송 메일은 지정한 수신인에게 전달됩니다.',
 					'유료 구독이나 크레딧 결제를 선택하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
 				]
@@ -107,7 +107,7 @@ export const privacyPolicy = {
 					'The messages and attachments you send to Intern Kim, and the company information a task needs, are sent to external AI services to write the answer. A request passes through a gateway to the selected model provider.',
 					`Gateways: ${aiGateways}.`,
 					`Model providers: ${aiModelProviders}.`,
-					'A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to OpenRouter. These tools may use external services even when an app has read access.',
+					'A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to one of the gateways above. These tools may use external services even when an app has read access.',
 					'Your chosen mailbox provider processes operations involving a connected mailbox. Outgoing email is delivered to the recipients you specify.',
 					'If you purchase a subscription or credits, Stripe processes company and customer identifiers and subscription or payment information. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'
 				]
