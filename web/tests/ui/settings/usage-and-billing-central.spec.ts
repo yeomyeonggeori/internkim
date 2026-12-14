@@ -47,20 +47,30 @@ async function openBilling(page: Page): Promise<void> {
 async function openInsideTheIPhoneApp(page: Page): Promise<void> {
 	await page.addInitScript(() => {
 		const askedCommands: string[] = [];
+		const askedProducts: string[] = [];
 		Object.assign(window, {
 			__INTERNKIM_STORE_PURCHASE__: true,
 			askedStoreCommands: askedCommands,
+			askedStoreProducts: askedProducts,
 			__TAURI_INTERNALS__: {
 				transformCallback: () => 0,
-				invoke: async (command: string) => {
+				invoke: async (command: string, args?: { productIDs?: string[] }) => {
 					askedCommands.push(command);
-					if (command === 'plugin:store-purchase|products') return { products: [] };
+					if (command === 'plugin:store-purchase|products') {
+						const productIDs = args?.productIDs ?? [];
+						askedProducts.push(...productIDs);
+						return { products: productIDs.map((productID) => ({ productID, displayName: productID, displayPrice: '₩1' })) };
+					}
 					if (command === 'plugin:store-purchase|unfinished') return { transactionIDs: [] };
 					throw new Error(`no fake answer for ${command}`);
 				}
 			}
 		});
 	});
+}
+
+async function storeProductsAsked(page: Page): Promise<string[]> {
+	return page.evaluate(() => (window as unknown as { askedStoreProducts: string[] }).askedStoreProducts);
 }
 
 async function storeCommandsAsked(page: Page): Promise<string[]> {
@@ -97,6 +107,22 @@ test('the iPhone app says the subscription renews monthly and links the terms an
 	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Apple 계정의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
 	await expect(page.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms');
 	await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/share/privacy-policy');
+});
+
+test('the iPhone app subscribes the company for every member it has, and nobody picks the count', async ({ page }) => {
+	await openInsideTheIPhoneApp(page);
+	await openBilling(page);
+	const { count: members, error } = await centralPlaneAdminClient()
+		.from('member')
+		.select('id', { count: 'exact', head: true })
+		.eq('company_id', exampleCompanyID)
+		.eq('kind', 'human')
+		.not('status', 'in', '(departed,withdrawn)');
+	if (error) throw new Error(error.message);
+	await expect(page.getByText(`구성원 ${members}명`, { exact: true })).toBeVisible();
+	await expect(page.getByRole('spinbutton')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: '매달 ₩1 구독' })).toBeEnabled();
+	expect(await storeProductsAsked(page)).toEqual([`ai.intern.kim.seats.${members}`]);
 });
 
 test('the iPhone app settles unfinished App Store purchases when it opens signed in, before billing is visited', async ({ page }) => {
