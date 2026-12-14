@@ -508,10 +508,10 @@ test('where browsers draw the work, steps and what the agent said go out as even
 	expect(conversation.edited).toEqual([]);
 	expect(conversation.deleted).toEqual([]);
 	expect(recorder.heard).toEqual([
-		{ event: 'working', threadID: progressThread, deliveryID: 'turn-1', steps: [{ title: 'event_list', status: 'in_progress' }] },
-		{ event: 'working', threadID: progressThread, deliveryID: 'turn-1', steps: [{ title: 'event_list', status: 'completed' }] },
+		{ event: 'working', threadID: progressThread, deliveryID: 'turn-1', requesterEmail: 'sample@example.test', steps: [{ title: 'event_list', status: 'in_progress' }] },
+		{ event: 'working', threadID: progressThread, deliveryID: 'turn-1', requesterEmail: 'sample@example.test', steps: [{ title: 'event_list', status: 'completed' }] },
 		{ event: 'said', threadID: progressThread, deliveryID: 'turn-1', messageID: 'posted-1', isStillWorking: true },
-		{ event: 'working', threadID: progressThread, deliveryID: 'turn-1', steps: [{ title: 'room_list', status: 'in_progress' }] },
+		{ event: 'working', threadID: progressThread, deliveryID: 'turn-1', requesterEmail: 'sample@example.test', steps: [{ title: 'room_list', status: 'in_progress' }] },
 		{ event: 'said', threadID: progressThread, deliveryID: 'turn-1', messageID: 'posted-2', isStillWorking: false }
 	]);
 });

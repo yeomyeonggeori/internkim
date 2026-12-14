@@ -332,6 +332,16 @@ func TestABrowserStationAnswersBeforeTheGatewayGivesUpOnIt(t *testing.T) {
 	}
 }
 
+func TestABrowserCallMayWaitOutATakeoverAndStillReadThePage(t *testing.T) {
+	for _, toolName := range []string{browserReadToolName, browserActToolName} {
+		descriptor, isKnown := capabilityToolDescriptorFor(toolName)
+		limit := time.Duration(descriptor.TimeoutSecond) * time.Second
+		if needed := browserHandoffLifetime + handoffWatchInterval + browserstation.LongestAnswer; !isKnown || limit < needed {
+			t.Fatalf("%s is cut off after %s, and a browser taken and handed back needs %s", toolName, limit, needed)
+		}
+	}
+}
+
 func TestTheGatewaySaysBusyInTheWordThisSideReads(t *testing.T) {
 	source, errorValue := os.ReadFile("../../workers/connection-gateway/src/company-connection.ts")
 	if errorValue != nil || !strings.Contains(string(source), "'no box had room for this work', '"+desktopIsBusyReason+"'") {

@@ -308,7 +308,10 @@ export class BlueclawACPClient {
 			this.settings.report?.(`progress for ${call.toolCallId} has no conversation or delivery to show in, so it was not shown`);
 			return;
 		}
-		await this.toolProgress.showToolCall(delivery.deliveryID, addressedBy(binding, delivery), progressOfToolCall(call));
+		await this.toolProgress.showToolCall(delivery.deliveryID, addressedBy(binding, delivery), {
+			...progressOfToolCall(call),
+			requesterEmail: binding.requester.email
+		});
 	}
 
 	private async showCheckpoint(sessionID: string, checkpoint: string, delivery: Delivery): Promise<void> {

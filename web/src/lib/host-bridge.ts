@@ -2,6 +2,7 @@ import { gatewayURL, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
 import { companyEventOf, type CompanyEvent } from '$lib/company-event';
 import { handoffEventOf, type HandoffEvent } from '$lib/browser-handoff/handoff-event';
+import { screenEventOf, type ScreenEvent } from '$lib/browser-handoff/screen-event';
 import {
 	HostUnreachableError,
 	ServerOfflineError,
@@ -47,11 +48,12 @@ let awaitingPongTimer: ReturnType<typeof setTimeout> | undefined;
 const waiting = new Map<string, (answer: HostAnswer | null) => void>();
 const listeners = new Set<(event: CompanyEvent) => void>();
 const handoffListeners = new Set<(event: HandoffEvent) => void>();
+const screenListeners = new Set<(event: ScreenEvent) => void>();
 const connectedListeners = new Set<() => void>();
 const isRepeatedArrival = createRepeatedArrivalFilter(1_000);
 
 function isAnyoneListening(): boolean {
-	return listeners.size > 0 || handoffListeners.size > 0 || connectedListeners.size > 0;
+	return listeners.size > 0 || handoffListeners.size > 0 || screenListeners.size > 0 || connectedListeners.size > 0;
 }
 
 export function redialDelayMilliseconds(attempt: number, random: () => number = Math.random): number {
@@ -243,6 +245,11 @@ function receive(payload: Frame): void {
 			for (const listener of handoffListeners) listener(handoffEvent);
 			return;
 		}
+		const screenEvent = screenEventOf(payload.event);
+		if (screenEvent) {
+			for (const listener of screenListeners) listener(screenEvent);
+			return;
+		}
 		const event = companyEventOf(payload.event);
 		if (event) announceCompanyEvent(event);
 		return;
@@ -268,6 +275,14 @@ export function onHandoffEvent(listener: (event: HandoffEvent) => void): () => v
 	void companyWire().catch(() => undefined);
 	return () => {
 		handoffListeners.delete(listener);
+	};
+}
+
+export function onScreenEvent(listener: (event: ScreenEvent) => void): () => void {
+	screenListeners.add(listener);
+	void companyWire().catch(() => undefined);
+	return () => {
+		screenListeners.delete(listener);
 	};
 }
 

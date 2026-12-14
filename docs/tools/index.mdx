@@ -102,6 +102,14 @@ agent's own browser calls are refused. The screen and your typing travel between
 the app through the connection gateway, which keeps neither. An end without
 Done leaves that one step undone; the agent may still hand you another.
 
+You do not have to be asked. While the agent uses the browser for you, its
+progress bubble offers Watch the screen, which shows the page live and outlines
+what is being clicked, typed into or read. Take over gives you the same browser
+at once: the agent's command in progress finishes, the rest of that call does
+not run, and the call waits up to fifteen minutes. After you hand it back, the
+agent reads the page you left before it does anything else. On a computer where
+the agent uses other apps, its own labelled cursor shows where it acts.
+
 <Callout>
 A held call is persisted to the task ledger as `approval.hold_opened`, so an
 approval survives a daemon restart. Approving replays the recorded call

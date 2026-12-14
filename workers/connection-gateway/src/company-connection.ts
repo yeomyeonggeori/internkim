@@ -306,7 +306,9 @@ export class CompanyConnectionObject {
 			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop that can run this', 'cannot_run'));
 		}
 		const waited = this.workerCalls.waitFor(call.requestID);
-		if (!this.dispatch(this.desktops, call)) {
+		if (call.isAside) {
+			this.sendWork(this.desktops, call.onlyBoxKey, call);
+		} else if (!this.dispatch(this.desktops, call)) {
 			const isKnown = this.desktops.queue.hasKnownBox(call.onlyBoxKey);
 			this.letGoIfNoBoxTakesIt(this.desktops, call.requestID, isKnown ? busyDesktopHoldMilliseconds : workHoldMilliseconds);
 		}
@@ -385,8 +387,8 @@ export class CompanyConnectionObject {
 		}, holdMilliseconds);
 	}
 
-	private sendWork(pool: WorkerPool, boxKey: string, { requestID, needs, work }: Work): void {
-		if (this.isSentTo(pool, boxKey, JSON.stringify({ kind: 'work', requestID, ...(needs ? { needs } : {}), work }))) return;
+	private sendWork(pool: WorkerPool, boxKey: string, { requestID, needs, isAside, work }: Work & { isAside?: boolean }): void {
+		if (this.isSentTo(pool, boxKey, JSON.stringify({ kind: 'work', requestID, ...(needs ? { needs } : {}), ...(isAside ? { isAside } : {}), work }))) return;
 		this.workerCalls.settle(noBoxTookTheWork(requestID, 'the box went away before it took the work', 'not_connected'));
 	}
 
@@ -715,7 +717,7 @@ async function readJSONBody(request: Request): Promise<unknown> {
 
 type Work = { requestID: string; affinityKey: string; onlyBoxKey?: string; needs?: string; work: unknown };
 
-type DesktopWork = Work & { onlyBoxKey: string };
+type DesktopWork = Work & { onlyBoxKey: string; isAside: boolean };
 
 function noBoxTookTheWork(requestID: string, error: string, reason: DesktopAbsence): ServerAnswer {
 	return { kind: 'result', requestID, status: noBoxTookTheWorkStatus, body: { error, reason } };
@@ -735,13 +737,13 @@ function parseWork(payload: unknown): Work | null {
 function parseDesktopWork(payload: unknown): DesktopWork | null {
 	if (typeof payload !== 'object' || payload === null) return null;
 	const record: Record<string, unknown> = { ...payload };
-	const { requestID, desktopOwner, needs, work } = record;
+	const { requestID, desktopOwner, needs, isAside, work } = record;
 	if (typeof requestID !== 'string' || requestID === '') return null;
 	if (typeof work !== 'object' || work === null) return null;
 	if (needs !== undefined && (typeof needs !== 'string' || needs === '')) return null;
 	const owner = typeof desktopOwner === 'string' ? desktopOwner.trim().toLowerCase() : '';
 	if (owner === '') return null;
-	return { requestID, affinityKey: owner, onlyBoxKey: owner, ...(needs ? { needs } : {}), work };
+	return { requestID, affinityKey: owner, onlyBoxKey: owner, isAside: isAside === true, ...(needs ? { needs } : {}), work };
 }
 
 function canRun(desktop: WebSocket, needs: string): boolean {

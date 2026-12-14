@@ -16,8 +16,9 @@ func (service Service) companyStations() browserstation.Pool {
 		Browsers:         service.DeviceBrowsers,
 		AgentBrowserPath: service.Configuration.WithDefaults().AgentBrowserPath,
 		Runner:           service.browserCommandRunner(),
+		Desks:            service.companyDesks,
 
-		ReadPageSocketURL:   service.readPageSocketURL,
+		ReadShownPage:       service.readShownPage,
 		ReadCookieJarDigest: service.readCookieJarDigest,
 	}
 }

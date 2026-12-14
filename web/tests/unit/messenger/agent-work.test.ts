@@ -49,6 +49,16 @@ describe('liveWorkAfterEvent', () => {
 		]);
 	});
 
+	test('work in a browser names whose browser it is, and other work does not', () => {
+		const requesterEmail = 'sample@example.com';
+		const works = heard([
+			working({ deliveryID: 'turn-A', requesterEmail, steps: [{ title: 'event_list', status: 'completed' }, { title: 'browser_act', status: 'in_progress' }] }),
+			working({ deliveryID: 'turn-B', requesterEmail, steps: [{ title: 'event_list', status: 'in_progress' }] })
+		]);
+
+		expect(liveWorkShownIn(works, conversationID, nothingLoaded).map((work) => work.browserOf)).toEqual([requesterEmail, undefined]);
+	});
+
 	test('a step the host reported as started but not finished is shown running, and finished or failed steps keep their result', () => {
 		const works = heard([
 			working({

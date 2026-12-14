@@ -10,7 +10,12 @@ const (
 	KindHandOver   commandline.Kind = "hand_over"
 	KindTakeBack   commandline.Kind = "take_back"
 	KindShowScreen commandline.Kind = "show_screen"
+	KindLetGo      commandline.Kind = "let_go"
 )
+
+func (request Request) RunsCommands() bool {
+	return request.Kind == commandline.KindRead || request.Kind == commandline.KindAct
+}
 
 type Request struct {
 	RequestID string           `json:"requestID,omitempty"`

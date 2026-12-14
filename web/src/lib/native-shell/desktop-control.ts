@@ -43,7 +43,7 @@ export type DesktopSocketWiring = {
 	every(callback: () => void, milliseconds: number): () => void;
 };
 
-type HandedWork = { requestID: string; needs?: string; work: unknown };
+type HandedWork = { requestID: string; needs?: string; isAside: boolean; work: unknown };
 type WorkResult = { status: number; body: unknown };
 
 export const desktopRunsParameter = 'runs';
@@ -248,12 +248,12 @@ export function serveDesktopWork(socket: WorkSocket, workers: DesktopWorkers): v
 }
 
 async function answerHandedWork(socket: WorkSocket, workers: DesktopWorkers, handed: HandedWork): Promise<void> {
-	announceRoom(socket, 0);
+	if (!handed.isAside) announceRoom(socket, 0);
 	const { status, body } = handed.needs
 		? await answerNeededWork(workers.answer, handed.needs, handed.work)
 		: await answerDesktopWork(workers.run, handed.work);
 	socket.send(JSON.stringify({ kind: 'result', requestID: handed.requestID, status, body }));
-	announceRoom(socket, 1);
+	if (!handed.isAside) announceRoom(socket, 1);
 }
 
 async function answerNeededWork(answer: AnswerNeededWork, needs: string, work: unknown): Promise<WorkResult> {
@@ -289,7 +289,8 @@ function announceRoom(socket: WorkSocket, free: number): void {
 function handedWorkOf(frame: Frame | null): HandedWork | null {
 	if (frame?.kind !== 'work' || typeof frame.requestID !== 'string' || frame.requestID === '') return null;
 	const { requestID, needs, work } = frame;
-	return typeof needs === 'string' && needs !== '' ? { requestID, needs, work } : { requestID, work };
+	const isAside = frame.isAside === true;
+	return typeof needs === 'string' && needs !== '' ? { requestID, needs, isAside, work } : { requestID, isAside, work };
 }
 
 function desktopWorkOf(value: unknown): DesktopWork | null {

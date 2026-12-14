@@ -799,6 +799,24 @@ describe('work for a person\'s own desktop', () => {
 		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-4', status: 200 });
 	}, 10_000);
 
+	test('set aside from the work reaches a desktop in the middle of something, and leaves its turn alone', async () => {
+		const object = new ConnectionObject(new TestState());
+		const desktop = await connectDesktop(object, 'sample@example.com', 'browser-station');
+		sayFree(desktop, 0);
+
+		const answered = postToTheObject(object, 'desktop-work', {
+			requestID: 'show-1',
+			desktopOwner: 'sample@example.com',
+			needs: 'browser-station',
+			isAside: true,
+			work: { kind: 'show_screen' }
+		});
+
+		expect(await untilWorkIsSent(desktop)).toMatchObject({ requestID: 'show-1', isAside: true });
+		desktop.receive(JSON.stringify({ kind: 'result', requestID: 'show-1', status: 200, body: { page: {} } }));
+		expect(await (await answered).json()).toMatchObject({ requestID: 'show-1', status: 200 });
+	});
+
 	test('names the person it is for, or is refused', async () => {
 		const object = new ConnectionObject(new TestState());
 		const desktop = await connectDesktop(object, 'sample@example.com');

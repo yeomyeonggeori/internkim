@@ -18,6 +18,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -74,11 +75,12 @@ type Service struct {
 	handedElsewhere  *handedElsewhere
 	observedWindows  *observedWindows
 
+	companyDesks             *browserstation.Desks
 	browserHandoffs          *browserHandoffs
 	desktopHandoffs          *browserHandoffs
 	browserLocations         *browserLocations
 	requesterBrowserStations browserStations
-	readPageSocketURL        func(context.Context, string, string) (string, error)
+	readShownPage            func(context.Context, string) (browserruntime.ShownPage, error)
 	readCookieJarDigest      func(context.Context, string, string) (string, error)
 }
 
@@ -132,6 +134,9 @@ func (service Service) Run(ctx context.Context) error {
 	if service.observedWindows == nil {
 		service.observedWindows = &observedWindows{}
 	}
+	if service.companyDesks == nil {
+		service.companyDesks = &browserstation.Desks{}
+	}
 	if service.browserHandoffs == nil {
 		service.browserHandoffs = &browserHandoffs{}
 	}
@@ -179,6 +184,9 @@ func (service Service) router() http.Handler {
 	multiplexer.HandleFunc("POST /v1/directory/person", service.handleDirectoryPerson)
 	multiplexer.HandleFunc("POST /v1/tools/{toolName}/invoke", service.handleToolInvoke)
 	multiplexer.HandleFunc("POST /v1/tools/{toolName}/target.resolve", service.handleToolTargetResolve)
+	multiplexer.HandleFunc("POST "+browserScreenPath+"look", answeringAboutAScreen(service.lookForABrowser))
+	multiplexer.HandleFunc("POST "+browserScreenPath+"show", answeringAboutAScreen(service.showTheBrowser))
+	multiplexer.HandleFunc("POST "+browserScreenPath+"take-over", answeringAboutAScreen(service.takeTheBrowserOver))
 	multiplexer.HandleFunc("GET /v1/capabilities", service.handleCapabilities)
 	multiplexer.HandleFunc("GET /health", service.handleHealth)
 	return multiplexer

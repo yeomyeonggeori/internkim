@@ -2,6 +2,7 @@ package browserstation
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,7 +23,9 @@ func poolShowing(t *testing.T, shownURL string, pageSocketURL string) Pool {
 		Runner: &recordedRunner{answer: func([]string) string {
 			return `{"success":true,"data":{"url":"` + shownURL + `"}}`
 		}},
-		ReadPageSocketURL: func(context.Context, string, string) (string, error) { return pageSocketURL, nil },
+		ReadShownPage: func(context.Context, string) (browser.ShownPage, error) {
+			return browser.ShownPage{URL: shownURL, SocketURL: pageSocketURL}, nil
+		},
 		ReadCookieJarDigest: func(_ context.Context, _ string, address string) (string, error) {
 			return "cookies of " + address, nil
 		},
@@ -61,7 +64,15 @@ func TestAShownScreenCarriesTheWatchersCommandsToThePageAndThePagesAnswersBack(t
 		_ = socket.Close(websocket.StatusNormalClosure, "")
 	})
 
-	answer, errorValue := poolShowing(t, "https://portal.example.com/login", page).Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindShowScreen, ScreenURL: watcher})
+	pool := poolShowing(t, "https://portal.example.com/login", page)
+	if _, errorValue := pool.Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindShowScreen, ScreenURL: watcher}); !errors.Is(errorValue, ErrNoBrowserOpen) {
+		t.Fatalf("showing a browser nobody opened answered %v", errorValue)
+	}
+	if _, errorValue := pool.RuntimeOf(context.Background(), "sample@example.com"); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	answer, errorValue := pool.Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindShowScreen, ScreenURL: watcher})
 
 	if errorValue != nil || answer.Page == nil || answer.Page.URL != "https://portal.example.com/login" {
 		t.Fatalf("answered %+v (%v)", answer, errorValue)

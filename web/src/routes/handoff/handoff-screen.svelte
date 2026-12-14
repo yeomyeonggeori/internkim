@@ -19,11 +19,13 @@
 		type MouseButton,
 		type Point,
 		type PressedPoint,
+		type ScreenBox,
 		type ScreenFrame,
 		type TouchTrack,
 		type Viewport,
 		type Zoom
 	} from '$lib/browser-handoff/handoff-input';
+	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 
 	type Props = {
@@ -32,9 +34,10 @@
 		waitingText: string;
 		onInput: (input: HandoffInput) => void;
 		onResize: (area: Viewport) => void;
+		overlay?: Snippet<[ScreenBox, Viewport]>;
 	};
 
-	let { frame, label, waitingText, onInput, onResize }: Props = $props();
+	let { frame, label, waitingText, onInput, onResize, overlay }: Props = $props();
 
 	let keyboard = $state<HTMLTextAreaElement>();
 	let area = $state<Viewport>({ width: 0, height: 0 });
@@ -227,6 +230,7 @@
 			style:width="{imageBox.width}px"
 			style:height="{imageBox.height}px"
 		/>
+		{@render overlay?.(imageBox, frame)}
 	{:else}
 		<div class="flex size-full items-center justify-center text-sm text-muted-foreground">{waitingText}</div>
 	{/if}

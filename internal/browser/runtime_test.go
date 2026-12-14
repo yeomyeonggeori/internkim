@@ -51,13 +51,15 @@ func TestAMissingProgramIsNamed(t *testing.T) {
 	}
 }
 
-func TestTheCurrentAddressIsReadFromTheEnvelope(t *testing.T) {
+func TestAValueIsReadFromTheEnvelopeAfterANotice(t *testing.T) {
 	runtime := AgentBrowserRuntime{
-		CommandPath: fakeAgentBrowser(t, "echo 'a notice first'\necho '{\"success\":true,\"data\":{\"url\":\"https://example.com/a\"}}'\n"),
+		CommandPath: fakeAgentBrowser(t, "echo 'a notice first'\necho '{\"success\":true,\"data\":{\"result\":{\"isInsideAFrame\":true}}}'\n"),
 		SessionName: "internkim-device-1",
 	}
-	address, errorValue := runtime.CurrentURL(context.Background())
-	if errorValue != nil || address != "https://example.com/a" {
-		t.Fatalf("read %q, %v", address, errorValue)
+	var read struct {
+		IsInsideAFrame bool `json:"isInsideAFrame"`
+	}
+	if errorValue := runtime.Evaluate(context.Background(), "frames", &read); errorValue != nil || !read.IsInsideAFrame {
+		t.Fatalf("read %+v, %v", read, errorValue)
 	}
 }

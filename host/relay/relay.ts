@@ -25,6 +25,7 @@ import { keepHostSession, letGoUnlessStillHolding, type HostSession } from './ho
 import {
 	answerBodyOf,
 	askAdmind,
+	browserScreenURL,
 	defaultAdmindSocketPath,
 	forwardToAdmind,
 	forwardToAdmindAPI,
@@ -64,9 +65,10 @@ import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
 import { asAHostService, carriesTheHostServiceToken } from './host-service-token';
 import { BrowserHandoffs, handoffsPath } from './browser-handoff';
+import { BrowserScreens, type AskAboutBrowser } from './browser-screens';
+import { LocalScreens, localScreensPath } from './local-screens';
+import { WatchedScreens } from './watched-screens';
 import { desktopWorkForwarder, desktopWorkPath, type DesktopWorkRoute } from './desktop-work';
-import { openRequestersScreen } from './requesters-screen';
-import { DevtoolsPage } from './devtools-page';
 
 
 const hostCredential = createHostCredentialReader();
@@ -341,6 +343,7 @@ const dispatch = {
 	},
 	serveBrowserHandoff: (capability: string, body: Record<string, unknown>, memberID: string) =>
 		browserHandoffs.serve(capability, body, memberID),
+	serveBrowserScreen: (capability: string, memberID: string) => watchedScreens.serve(capability, memberID),
 	muteSeatedOwner: seatedOwnerMuter({
 		memberIDOf,
 		muteFor: async (memberID: string, conversationID: string) => {
@@ -588,11 +591,31 @@ const postFileToConversation = agentFilePoster({
 
 const desktopWorkRoute: DesktopWorkRoute = { gatewayURL, companyID, hostAccessToken: freshHostAccessToken };
 
+const localScreens = new LocalScreens(arrivalsPort);
+
+const askAboutBrowser: AskAboutBrowser = (question, requester, asked = {}) =>
+	forwardToAdmind(admindSocketPath, {
+		method: 'POST',
+		url: browserScreenURL(question),
+		requester,
+		contentType: 'application/json',
+		body: JSON.stringify(asked)
+	});
+
+const browserScreens = new BrowserScreens({ gatewayURL, companyID, hostAccessToken: freshHostAccessToken, local: localScreens, ask: askAboutBrowser });
+
+const watchedScreens = new WatchedScreens({
+	ask: askAboutBrowser,
+	openPage: (place, requesterEmail) => browserScreens.open(place, requesterEmail),
+	deliver: (event, memberID) => gateway?.deliver(event, [memberID]),
+	emailOfMember: (memberID) => dispatch.emailOfMember(memberID),
+	report: (line) => console.log(`screen: ${line}`)
+});
+
 const browserHandoffs = new BrowserHandoffs({
 	appURL,
 	filePath: `${relayStateDirectory}/browser-handoffs.json`,
-	openPage: (screen, requesterEmail) =>
-		screen.place === 'company' ? DevtoolsPage.over(new WebSocket(screen.pageSocketURL)) : openRequestersScreen(desktopWorkRoute, requesterEmail),
+	openPage: (place, requesterEmail) => browserScreens.open(place, requesterEmail),
 	deliver: (event, memberID) => gateway?.deliver(event, [memberID]),
 	emailOfMember: (memberID) => dispatch.emailOfMember(memberID),
 	whenEnded: (ended) => void blueclawClient.reportHandoffEnded(ended),
@@ -643,8 +666,10 @@ async function keepInboundMessage(offered: unknown): Promise<Response> {
 Bun.serve({
 	hostname: '127.0.0.1',
 	port: arrivalsPort,
-	fetch: async (request) => {
+	websocket: localScreens.websocket,
+	fetch: async (request, server) => {
 		const pathname = new URL(request.url).pathname;
+		if (pathname.startsWith(localScreensPath)) return localScreens.upgrade(request, server);
 		if (pathname.startsWith(`${handoffsPath}/`) && request.method === 'GET') {
 			if (!(await carriesTheHostServiceToken(request))) return new Response('host services only', { status: 401 });
 			return servedResponse(browserHandoffs.statusOf(decodeURIComponent(pathname.slice(handoffsPath.length + 1))));

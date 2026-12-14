@@ -18,11 +18,11 @@ type relayHandoffRegistration struct {
 	HandoffID      string       `json:"handoffID"`
 	RequesterEmail string       `json:"requesterEmail"`
 	Place          browserPlace `json:"place"`
-	PageSocketURL  string       `json:"pageSocketURL,omitempty"`
 	SignInOrigin   string       `json:"signInOrigin,omitempty"`
 	Step           string       `json:"step"`
 	App            string       `json:"app,omitempty"`
 	ExpiresAt      string       `json:"expiresAt"`
+	IsTakenOver    bool         `json:"isTakenOver,omitempty"`
 }
 
 type relayHandoffStatus struct {
@@ -50,7 +50,7 @@ func (status relayHandoffStatus) endedAs() string {
 	return "expired"
 }
 
-func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff openHandoff, pageSocketURL string) error {
+func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff openHandoff) error {
 	registration := relayHandoffRegistration{
 		HandoffID:      handoff.handoffID,
 		RequesterEmail: handoff.requester,
@@ -59,9 +59,7 @@ func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff 
 		Step:           handoff.step,
 		App:            handoff.app,
 		ExpiresAt:      handoff.expiresAt.UTC().Format(time.RFC3339),
-	}
-	if handoff.place == theCompanyComputer {
-		registration.PageSocketURL = pageSocketURL
+		IsTakenOver:    handoff.takeover != nil,
 	}
 	document, errorValue := json.Marshal(registration)
 	if errorValue != nil {

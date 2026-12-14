@@ -117,6 +117,13 @@ func (browsers *DeviceBrowsers) Running() []DeviceBrowser {
 	return running
 }
 
+func (browsers *DeviceBrowsers) IsRunningFor(requesterEmail string) bool {
+	browsers.mutex.Lock()
+	defer browsers.mutex.Unlock()
+	member, isKnown := browsers.members[memberKeyOf(requesterEmail)]
+	return isKnown && member.running != nil
+}
+
 func (browsers *DeviceBrowsers) HoldUntil(requesterEmail string, until time.Time) {
 	browsers.mutex.Lock()
 	defer browsers.mutex.Unlock()

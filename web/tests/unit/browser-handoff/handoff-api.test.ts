@@ -23,7 +23,7 @@ describe('watching a browser handoff', () => {
 
 		expect(await watchHandoff('handoff-1', { width: 390, height: 700 })).toEqual({
 			state: 'watching',
-			watch: { handoffID: 'handoff-1', place: 'browser', step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z' }
+			watch: { handoffID: 'handoff-1', place: 'browser', isTakenOver: false, step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z' }
 		});
 		expect(asked.at(-1)).toEqual({
 			capability: 'person.browser.handoff.watch',

@@ -15,6 +15,9 @@ const Program = "agent-browser"
 
 type Station struct {
 	Runtime browser.AgentBrowserRuntime
+	Desk    *desk
+
+	timesTakenBefore int
 }
 
 func (station Station) Answer(ctx context.Context, request Request) Answer {
@@ -22,15 +25,25 @@ func (station Station) Answer(ctx context.Context, request Request) Answer {
 	if errorValue != nil {
 		return Answer{Refusal: errorValue.Error(), ChangesWhatItRunsOn: errors.Is(errorValue, commandline.ErrChangesWhatItRunsOn)}
 	}
+	station.timesTakenBefore = station.Desk.timesTakenSoFar()
 	return Answer{Run: commandline.Execute(ctx, station, calls)}
 }
 
 func (station Station) Run(ctx context.Context, call commandline.Call) (commandline.Step, error) {
+	endTurn, errorValue := station.Desk.takeATurn(station.timesTakenBefore)
+	if errorValue != nil {
+		return commandline.Step{}, errorValue
+	}
+	defer endTurn()
+	entered := station.cornerOfTheFrameEnteredBy(ctx, call)
+	station.showTheStep(ctx, call, false)
 	output, errorValue := station.Runtime.RunCommandLine(ctx, call.Arguments)
 	if errorValue != nil {
 		return commandline.Step{}, errorValue
 	}
 	step := commandline.Step{Call: call, Answer: commandline.Answer{Output: string(output)}}
+	station.Desk.followTheFrame(step, entered)
+	station.showTheStep(ctx, call, true)
 	if call.Observes() && step.Envelope().Succeeded() {
 		step.Note = station.framesOfThePage(ctx).note()
 	}

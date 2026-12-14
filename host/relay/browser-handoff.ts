@@ -1,7 +1,9 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { devtoolsCommandsFor, readHandoffInputs } from './browser-handoff-input';
-import { defaultViewport, HandoffStream, readViewport, type DevtoolsConnection, type Viewport } from './browser-handoff-stream';
+import { defaultViewport, HandoffStream, readViewport } from './browser-handoff-stream';
+import type { BrowserPlace } from './browser-screens';
+import type { DevtoolsConnection, Viewport } from './page-frames';
 import type { EndedHandoff, HandoffClaim } from './acp-session';
 import { writeDurably } from './durable-write';
 
@@ -19,14 +21,13 @@ export function isBrowserHandoffCapability(capability: string): boolean {
 
 export type HandoffStatus = 'waiting' | 'open' | 'done' | 'abandoned' | 'expired';
 
-export type HandoffScreen = { place: 'company'; pageSocketURL: string } | { place: 'requester' };
-
-export type HandoffSurface = HandoffScreen | { place: 'desktop' };
+export type HandoffPlace = BrowserPlace | 'desktop';
 
 export type HandoffRegistration = {
 	handoffID: string;
 	requesterEmail: string;
-	surface: HandoffSurface;
+	place: HandoffPlace;
+	isTakenOver: boolean;
 	step: string;
 	app: string;
 	signInOrigin: string;
@@ -38,7 +39,7 @@ export type HandoffRegistration = {
 export type BrowserHandoffSettings = {
 	appURL: string;
 	filePath: string;
-	openPage: (screen: HandoffScreen, requesterEmail: string) => Promise<DevtoolsConnection>;
+	openPage: (place: BrowserPlace, requesterEmail: string) => Promise<DevtoolsConnection>;
 	deliver: (event: Record<string, unknown>, memberID: string) => void;
 	emailOfMember: (memberID: string) => Promise<string | null>;
 	whenEnded?: (ended: EndedHandoff) => void;
@@ -58,6 +59,7 @@ type LiveHandoff = {
 };
 
 const defaultUnclaimedMilliseconds = 60_000;
+const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop'];
 const finishedStatuses = new Set<HandoffStatus>(['done', 'abandoned', 'expired']);
 
 export class BrowserHandoffs {
@@ -80,7 +82,7 @@ export class BrowserHandoffs {
 		if (!registration) return { status: 400, body: { error: 'a hand-over names its id, its requester, the browser and when it expires' } };
 		if (this.handoffs.has(registration.handoffID)) return { status: 409, body: { error: 'this hand-over is already registered' } };
 		this.keep(registration);
-		this.armUnclaimed(registration.handoffID);
+		if (registration.status === 'waiting') this.armUnclaimed(registration.handoffID);
 		await this.persist();
 		return { status: 201, body: { handoffID: registration.handoffID } };
 	}
@@ -88,8 +90,8 @@ export class BrowserHandoffs {
 	statusOf(handoffID: string): Served {
 		const handoff = this.handoffs.get(handoffID);
 		if (!handoff) return { status: 404, body: { error: 'no such hand-over' } };
-		const { status, surface, signInOrigin } = handoff.registration;
-		return { status: 200, body: { status, place: surface.place, signInOrigin } };
+		const { status, place, signInOrigin } = handoff.registration;
+		return { status: 200, body: { status, place, signInOrigin } };
 	}
 
 	linkOf(handoffID: string): string {
@@ -129,7 +131,7 @@ export class BrowserHandoffs {
 	close(): void {
 		for (const handoff of this.handoffs.values()) {
 			if (handoff.expiry) clearTimeout(handoff.expiry);
-			handoff.stream?.stop();
+			handoff.stream?.frames.stop();
 		}
 	}
 
@@ -156,43 +158,43 @@ export class BrowserHandoffs {
 	}
 
 	private async watch(handoff: LiveHandoff, memberID: string, offeredViewport: unknown): Promise<Served> {
-		const { handoffID, surface, step, app, signInOrigin, expiresAt } = handoff.registration;
-		const asked = { handoffID, place: surface.place, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString() };
-		if (surface.place === 'desktop') return { status: 200, body: asked };
-		const stream = await this.streamFor(handoff, surface, memberID, readViewport(offeredViewport));
-		stream.renewLease();
-		stream.captureNow();
+		const { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt } = handoff.registration;
+		const asked = { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString() };
+		if (place === 'desktop') return { status: 200, body: asked };
+		const stream = await this.streamFor(handoff, place, memberID, readViewport(offeredViewport));
+		stream.frames.renewLease();
+		stream.frames.captureNow();
 		return { status: 200, body: { ...asked, viewport: stream.viewport } };
 	}
 
 	private async takeInputs(handoff: LiveHandoff, memberID: string, offered: unknown): Promise<Served> {
 		const inputs = readHandoffInputs(offered);
-		const { surface } = handoff.registration;
-		if (!inputs || surface.place === 'desktop') return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
-		const stream = await this.streamFor(handoff, surface, memberID, null);
-		stream.renewLease();
+		const { place } = handoff.registration;
+		if (!inputs || place === 'desktop') return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
+		const stream = await this.streamFor(handoff, place, memberID, null);
+		stream.frames.renewLease();
 		stream.take(inputs.flatMap(devtoolsCommandsFor));
 		return { status: 200, body: { accepted: inputs.length } };
 	}
 
-	private async streamFor(handoff: LiveHandoff, screen: HandoffScreen, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
+	private async streamFor(handoff: LiveHandoff, place: BrowserPlace, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
 		if (handoff.stream?.isLive && handoff.stream.memberID === memberID) {
 			if (viewport) await handoff.stream.resize(viewport);
 			return handoff.stream;
 		}
 		if (handoff.opening) return handoff.opening;
-		handoff.opening = this.openStream(handoff, screen, memberID, viewport).finally(() => {
+		handoff.opening = this.openStream(handoff, place, memberID, viewport).finally(() => {
 			handoff.opening = null;
 		});
 		return handoff.opening;
 	}
 
-	private async openStream(handoff: LiveHandoff, screen: HandoffScreen, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
-		handoff.stream?.stop();
+	private async openStream(handoff: LiveHandoff, place: BrowserPlace, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
+		handoff.stream?.frames.stop();
 		const stream = new HandoffStream({
 			handoffID: handoff.registration.handoffID,
 			memberID,
-			page: await this.settings.openPage(screen, handoff.registration.requesterEmail),
+			page: await this.settings.openPage(place, handoff.registration.requesterEmail),
 			deliver: this.settings.deliver,
 			now: this.now,
 			report: this.report
@@ -216,7 +218,7 @@ export class BrowserHandoffs {
 		await this.persist();
 		if (handoff.stream) {
 			this.settings.deliver({ kind: handoffEndedEventKind, handoffID: handoff.registration.handoffID, status }, handoff.stream.memberID);
-			handoff.stream.stop();
+			handoff.stream.frames.stop();
 		}
 		this.report(`hand-over ${handoff.registration.handoffID} ended ${status}`);
 		return true;
@@ -252,12 +254,14 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 	const held = recordOf(offered);
 	const handoffID = textOf(held.handoffID);
 	const requesterEmail = textOf(held.requesterEmail).toLowerCase();
-	const surface = surfaceOf(held);
+	const place = handoffPlaces.find((candidate) => candidate === held.place);
+	const isTakenOver = held.isTakenOver === true;
 	const signInOrigin = textOf(held.signInOrigin);
 	const expiresAt = Date.parse(textOf(held.expiresAt));
-	if (!handoffID || !requesterEmail || !surface || !Number.isFinite(expiresAt)) return null;
-	if (surface.place !== 'desktop' && !signInOrigin) return null;
-	return { handoffID, requesterEmail, surface, step: textOf(held.step), app: textOf(held.app), signInOrigin, expiresAt, status: 'waiting' };
+	if (!handoffID || !requesterEmail || !place || !Number.isFinite(expiresAt)) return null;
+	if (place !== 'desktop' && !signInOrigin) return null;
+	const status = isTakenOver ? 'open' : 'waiting';
+	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, expiresAt, status };
 }
 
 function readKeptRegistration(offered: unknown): HandoffRegistration | null {
@@ -268,19 +272,6 @@ function readKeptRegistration(offered: unknown): HandoffRegistration | null {
 	if (!registration || !status) return null;
 	const sessionID = textOf(held.sessionID);
 	return { ...registration, status, ...(sessionID ? { sessionID } : {}) };
-}
-
-function surfaceOf(held: Record<string, unknown>): HandoffSurface | null {
-	if (held.place === 'requester' || held.place === 'desktop') return { place: held.place };
-	const pageSocketURL = textOf(held.pageSocketURL);
-	if (held.place !== 'company' || !isLoopbackSocketURL(pageSocketURL)) return null;
-	return { place: 'company', pageSocketURL };
-}
-
-function isLoopbackSocketURL(text: string): boolean {
-	if (!URL.canParse(text)) return false;
-	const { protocol, hostname, port } = new URL(text);
-	return protocol === 'ws:' && (hostname === '127.0.0.1' || hostname === 'localhost') && port !== '';
 }
 
 function textOf(offered: unknown): string {
