@@ -581,6 +581,42 @@
       ]
     },
     {
+      "name": "company_store_credits_bought",
+      "arguments": "target_company uuid, target_store text, target_transaction text, bought_credits bigint",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_purchase_refunded",
+      "arguments": "target_company uuid, target_store text, target_transaction text, refunded_kind text, refunded_credits bigint",
+      "returns": "bigint",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_subscription_changed",
+      "arguments": "target_company uuid, target_store text, target_subscription text, target_status text, status_at timestamp with time zone",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_subscription_paid",
+      "arguments": "target_company uuid, target_store text, target_subscription text, target_transaction text, subscribed_seats integer, granted_credits bigint, period_ends_at timestamp with time zone, paid_at timestamp with time zone",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "company_subscription_changed",
       "arguments": "target_company uuid, target_customer text, target_subscription text, target_status text, status_at timestamp with time zone",
       "returns": "void",
@@ -873,7 +909,7 @@
     },
     {
       "name": "file_copy_of",
-      "arguments": "object_digest text, reader uuid DEFAULT NULL::uuid",
+      "arguments": "object_digest text",
       "returns": "TABLE(path text, size_bytes bigint)",
       "security": "definer",
       "callableBy": [
@@ -883,8 +919,8 @@
     },
     {
       "name": "file_keep",
-      "arguments": "object_path text, object_digest text, reader uuid DEFAULT NULL::uuid",
-      "returns": "TABLE(path text, size_bytes bigint)",
+      "arguments": "object_path text, object_digest text",
+      "returns": "void",
       "security": "definer",
       "callableBy": [
         "authenticated",

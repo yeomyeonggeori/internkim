@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(22);
 
 insert into auth.users (id, email) values
   ('46000000-0000-0000-0000-000000000001', 'file-a@example.test'),
@@ -53,17 +53,14 @@ $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select pg_temp.stored(pg_temp.file_numbered(number)) from generate_series(1, 6) number;
-select pg_temp.stored(pg_temp.file_numbered(number)) from generate_series(9, 10) number;
 select pg_temp.stored(pg_temp.file_numbered(7, 'b0'));
 insert into public.file (path, digest) select pg_temp.file_numbered(number), repeat(number::text, 64) from generate_series(1, 5) number;
 insert into public.file_reader (path) values (pg_temp.file_numbered(1));
 insert into public.file_reader (path, circle_id) values (pg_temp.file_numbered(2), 'sample-circle');
 insert into public.file_reader (path, member_id) values (pg_temp.file_numbered(3), '46000000-0000-0000-0000-0000000000a1');
-insert into public.file_reader (path, member_id, expires_at) values
-  (pg_temp.file_numbered(4), '46000000-0000-0000-0000-0000000000a1', now() - interval '1 second');
 
 select is(pg_temp.names_read_by('46000000-0000-0000-0000-000000000001'), array['01', '03'],
-  'a member lists what the company reads and what names them, not a circle''s, an ended reading, a file naming nobody or an unregistered object');
+  'a member lists what the company reads and what names them, not a circle''s, a file naming nobody or an unregistered object');
 select is(pg_temp.names_read_by('46000000-0000-0000-0000-000000000002'), array['01', '02'],
   'a member of the circle lists what the circle reads');
 select is(pg_temp.names_read_by('46000000-0000-0000-0000-000000000003'), '{}'::text[],
@@ -78,12 +75,12 @@ select is(pg_temp.names_read_by('46000000-0000-0000-0000-000000000002'), '{}'::t
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"46000000-0000-0000-0000-000000000001"}', true);
 select throws_ok($$ select * from public.file_reader $$, '42501', null, 'who reads what is told to no member');
-select throws_ok($$ select public.file_copy_of(repeat('5', 64), '46000000-0000-0000-0000-0000000000a1') $$, '42501', null,
-  'a member does not let themselves read a file');
+select throws_ok($$ select public.file_copy_of(repeat('5', 64)) $$, '42501', null,
+  'a member finds no copy for themselves');
 reset role;
 
 select pg_temp.act_as_the_box('file-follower');
-select throws_ok($$ select public.file_copy_of(repeat('5', 64), '46000000-0000-0000-0000-0000000000a1') $$, '42501', null,
+select throws_ok($$ select public.file_copy_of(repeat('5', 64)) $$, '42501', null,
   'nor does a computer that does not hold the company');
 reset role;
 
@@ -93,26 +90,11 @@ select throws_ok(format('select public.file_keep(%L, repeat(%L, 64))', pg_temp.f
 select throws_ok(format('select public.file_keep(%L, repeat(%L, 64))', pg_temp.file_numbered(8), '8'), 'P0002', null,
   'nor one that was never stored');
 select lives_ok(format('select public.file_keep(%L, repeat(%L, 64))', pg_temp.file_numbered(6), '6'), 'it keeps one it stored');
-select results_eq($$ select path, size_bytes from public.file_copy_of(repeat('6', 64), '46000000-0000-0000-0000-0000000000a1') $$,
-  format('values (%L::text, 12::bigint)', pg_temp.file_numbered(6)), 'and opens it for a member, as large as storage recorded');
-select results_eq(format('select path, size_bytes from public.file_keep(%L, repeat(%L, 64), %L)', pg_temp.file_numbered(9), 'c', '46000000-0000-0000-0000-0000000000a1'),
-  format('values (%L::text, 12::bigint)', pg_temp.file_numbered(9)), 'keeping one for a member opens it for them in the same call');
-select throws_ok(format('select public.file_keep(%L, repeat(%L, 64), %L)', pg_temp.file_numbered(10), 'c', '46000000-0000-0000-0000-0000000000b1'), '42501', null,
-  'and never for a member of another company');
-select is_empty($$ select * from public.file_copy_of(repeat('9', 64), '46000000-0000-0000-0000-0000000000a1') $$,
-  'bytes it keeps no copy of are opened for nobody');
-select throws_ok($$ select public.file_copy_of(repeat('6', 64), '46000000-0000-0000-0000-0000000000b1') $$, '42501', null,
-  'and nothing is opened for a member of another company');
+select results_eq($$ select path, size_bytes from public.file_copy_of(repeat('6', 64)) $$,
+  format('values (%L::text, 12::bigint)', pg_temp.file_numbered(6)), 'and finds it by its bytes, as large as storage recorded');
+select is_empty($$ select * from public.file_copy_of(repeat('9', 64)) $$,
+  'bytes it keeps no copy of are not found');
 reset role;
-
-select is((select expires_at from public.file_reader where path = pg_temp.file_numbered(6)), now() + interval '10 minutes',
-  'a member let in by the computer reads for ten minutes');
-select pg_temp.act_as_the_box('file-holder');
-select is((select path from public.file_copy_of(repeat('3', 64), '46000000-0000-0000-0000-0000000000a1')), pg_temp.file_numbered(3),
-  'asking again for a file that names a member for good');
-reset role;
-select is((select expires_at from public.file_reader where path = pg_temp.file_numbered(3)), 'infinity'::timestamptz,
-  'does not shorten how long they read it');
 
 select is(internal.file_kept_until(pg_temp.file_numbered(6), now()), now() + interval '7 days', 'a copy stays seven days');
 select is(internal.file_kept_until('46000000-0000-0000-0000-0000000000a0/person/46000000-0000-0000-0000-0000000000a1/upload/1f0e', now()),
