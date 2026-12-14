@@ -43,6 +43,12 @@ e2e-evidence/
 __pycache__/
 supabase/.branches/
 supabase/.temp/
+supabase/.gitignore
+supabase/supabase.lock
+supabase/.link.json
+supabase/..link.json.*.tmp
+supabase/.supabase.lock.*.tmp
+supabase/.supabase.lock.lease
 /output/
 docs/private
 /internkim-maild
