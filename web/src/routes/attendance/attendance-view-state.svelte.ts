@@ -1,14 +1,13 @@
 import { getContext, setContext } from 'svelte';
 
 export type AttendanceWorkspaceView =
-	| 'tools'
 	| 'status'
 	| 'leaveHistory'
 	| 'approvals'
 	| 'leaveManagement'
 	| 'handWritten';
 
-const attendanceWorkspaceViews: readonly AttendanceWorkspaceView[] = ['tools', 'status', 'leaveHistory', 'approvals', 'leaveManagement', 'handWritten'];
+const attendanceWorkspaceViews: readonly AttendanceWorkspaceView[] = ['status', 'leaveHistory', 'approvals', 'leaveManagement', 'handWritten'];
 
 export function isAttendanceWorkspaceView(value: string): value is AttendanceWorkspaceView {
 	return attendanceWorkspaceViews.some((view) => view === value);

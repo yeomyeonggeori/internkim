@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { AttendanceLoadingFixture, LoadingResponseGate, loadingFixtureTime } from './attendance-loading-fixture';
-import { everyScreen, mediumBreakpointWidth } from '../support/screen-widths';
+import { AttendanceLoadingFixture, LoadingResponseGate, loadingFixtureTime, openAttendanceView } from './attendance-loading-fixture';
+import { everyScreen } from '../support/screen-widths';
 
 const phase = process.env.EMPTY_CAPTURE_PHASE ?? 'after';
 const output = process.env.EMPTY_CAPTURE_DIR;
@@ -70,12 +70,7 @@ const scenes: Scene[] = [
 async function openScene(page: Page, scene: Scene, width: number): Promise<Locator> {
 	await page.goto('/example-co/attendance');
 	await expect(page.getByTestId('attendance-team-card')).toHaveCount(6);
-	if (width < mediumBreakpointWidth && scene.admin) {
-		await page.getByRole('button', { name: '관리', exact: true }).click();
-		await page.getByRole('menuitem', { name: scene.label, exact: true }).click();
-	} else {
-		await page.getByRole('button', { name: scene.label, exact: true }).filter({ visible: true }).click();
-	}
+	await openAttendanceView(page, scene, width);
 	const scope = page.getByTestId(scene.testID);
 	await expect(scope).toBeVisible();
 	return scope;
@@ -144,10 +139,11 @@ for (const width of everyScreen) {
 		await fixture.install(page);
 		await page.goto('/example-co/attendance');
 		const scope = page.getByTestId('attendance-team-dashboard');
-		await expect(scope.locator('[data-attendance-skeleton="teams"]')).toBeVisible();
+		await expect(scope.getByTestId('attendance-own-strip')).toHaveAttribute('aria-busy', 'false');
+		await expect(scope.getByTestId('attendance-pending')).toBeVisible();
 		await expect(scope.locator('[data-slot="empty"]')).toHaveCount(0);
 		fixture.teams.release();
-		await expect(scope.locator('[data-attendance-skeleton="teams"]')).toHaveCount(0);
+		await expect(scope.getByTestId('attendance-pending')).toHaveCount(0);
 		await expect(scope.getByTestId('attendance-team-card')).toHaveCount(0);
 		if (phase !== 'before') await expect(scope.locator('[data-slot="empty-title"]')).toHaveText('표시할 팀이 없습니다.');
 		await capture(page, 'teams-empty', width);
@@ -165,7 +161,8 @@ for (const width of everyScreen) {
 		const search = page.getByRole('textbox', { name: '이름 또는 이메일 검색', exact: true });
 		fixture.members.block();
 		await search.fill('matching-nobody');
-		await expect(page.locator('[data-attendance-skeleton="members"]')).toBeVisible();
+		await expect(page.getByTestId('attendance-team-dashboard')).toHaveAttribute('aria-busy', 'true');
+		await expect(members.locator('[data-testid^="team-employee-"]')).toHaveCount(8);
 		await expect(members.locator('[data-slot="empty"]')).toHaveCount(0);
 		fixture.members.release();
 		await expect(members.getByText(phase === 'before' ? '표시할 구성원이 없습니다.' : '검색 조건에 맞는 구성원이 없습니다.', { exact: true })).toBeVisible();

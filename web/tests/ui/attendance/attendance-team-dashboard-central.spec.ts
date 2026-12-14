@@ -90,8 +90,10 @@ test('a day opened from a person month covers that month and steps back to it', 
 	const detail = page.getByTestId('team-status-day-detail-dialog');
 	await day.click();
 	await expect(detail).toBeVisible();
-	const personBox = await personSheet.boundingBox();
-	await expect.poll(async () => { const box = await detail.boundingBox(); return [box?.x, box?.width]; }).toEqual([personBox?.x, personBox?.width]);
+	await expect.poll(async () => {
+		const [detailBox, personBox] = await Promise.all([detail.boundingBox(), personSheet.boundingBox()]);
+		return detailBox !== null && detailBox.x === personBox?.x && detailBox.width === personBox.width;
+	}).toBe(true);
 	await detail.getByRole('button', { name: /^뒤로: / }).click();
 	await expect(detail).toHaveCount(0);
 	await expect(month).toBeVisible();

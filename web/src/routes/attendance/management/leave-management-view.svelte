@@ -21,8 +21,12 @@
 	import LeaveDaysCorrectionDialog from './leave-days-correction-dialog.svelte';
 	import LeaveTimeCorrectionDialog from './leave-time-correction-dialog.svelte';
 	import PastLeaveDialog from './past-leave-dialog.svelte';
-	import AttendanceLoadingSkeleton from '../attendance-loading-skeleton.svelte';
-	import AttendanceListLoading from '../attendance-list-loading.svelte';
+	import AttendancePending from '../attendance-pending.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import UnknownPerson from '../shared/unknown-person.svelte';
+	import type { ListedLeaveEmployee } from './leave-management-types';
+
+	const unknownRows = [0, 1, 2];
 
 	const text = createPageText(attendanceText);
 	const management = getLeaveManagementState();
@@ -30,10 +34,13 @@
 	const isMobile = new MediaQuery('(max-width: 639px)');
 	let showsEmployeeDetail = $state(false);
 	let requestedEmployeeEmail = $state('');
-	const isUnlimited = $derived(management.payload?.balanceTrackingMode === 'unlimited');
-
+	const balanceTrackingMode = $derived(management.payload?.balanceTrackingMode ?? management.arrived.balanceTrackingMode);
+	const isUnlimited = $derived(balanceTrackingMode === 'unlimited');
+	const employees = $derived<ListedLeaveEmployee[]>(management.payload?.employees ?? management.arrived.employees ?? []);
+	const areEmployeesPending = $derived(!management.payload && !management.arrived.employees);
+	const selectedEmployee = $derived(employees.find((employee) => employee.email === management.selectedEmployeeEmail));
 	const filteredEmployees = $derived(
-		(management.payload?.employees ?? []).filter((employee) => {
+		employees.filter((employee) => {
 			const query = search.trim().toLowerCase();
 			return (
 				!query ||
@@ -71,10 +78,14 @@
 	}
 </script>
 
+{#snippet dayCount(value: number | undefined)}
+	{#if value === undefined}<Skeleton class="my-0.75 ml-auto h-3.5 w-6 max-sm:ml-0" aria-hidden="true" />{:else}{dayValue(value)}{/if}
+{/snippet}
+
 {#snippet managementActions()}
 	<div class="flex flex-wrap gap-2">
 		{#if !showsEmployeeDetail || (!management.isLoading && !management.errorMessage && management.payload?.detail?.employee.email === requestedEmployeeEmail)}
-			{#if !isUnlimited}<LeaveAdjustmentDialog />{/if}
+			{#if balanceTrackingMode === 'managed'}<LeaveAdjustmentDialog />{/if}
 			<PastLeaveDialog />
 		{/if}
 		<RefreshButton variant="ghost" size="icon" label={text.management.refresh}
@@ -87,11 +98,15 @@
 	<header class="flex flex-wrap items-start justify-between gap-4">
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">{text.management.title}</h1>
-			<p class="mt-1 text-sm text-muted-foreground">
-				{isUnlimited
-					? text.management.unlimitedDescription
-					: text.management.description}
-			</p>
+			{#if balanceTrackingMode || management.errorMessage}
+				<p class="mt-1 text-sm text-muted-foreground">
+					{isUnlimited
+						? text.management.unlimitedDescription
+						: text.management.description}
+				</p>
+			{:else}
+				<div class="mt-1 flex h-5 items-center" aria-hidden="true"><Skeleton class="h-3.5 w-72 max-w-full" /></div>
+			{/if}
 		</div>
 		{#if !isMobile.current || !showsEmployeeDetail || management.errorMessage}{@render managementActions()}{/if}
 	</header>
@@ -112,14 +127,11 @@
 				<Input bind:value={search} aria-label={text.management.searchPlaceholder} placeholder={text.management.searchPlaceholder} />
 			</Card.Header>
 			<Card.Content class="min-h-0 max-h-[65dvh] overflow-auto">
-				{#if !management.payload && !management.errorMessage}
-					<AttendanceListLoading kind="leave-employees" {isUnlimited} rowCount={6} />
-				{:else if filteredEmployees.length === 0}
-					{#if management.isLoading}
-						<AttendanceListLoading kind="leave-employees" {isUnlimited} rowCount={6} />
-					{:else if !management.errorMessage}
+				{#if !management.payload}<AttendancePending />{/if}
+				{#if filteredEmployees.length === 0 && !areEmployeesPending}
+					{#if !management.errorMessage}
 						<Empty.Root>
-							<Empty.Header><Empty.Title>{search.trim() && management.payload?.employees.length ? text.management.noMatchingEmployees : text.management.noEmployees}</Empty.Title></Empty.Header>
+							<Empty.Header><Empty.Title>{search.trim() && employees.length ? text.management.noMatchingEmployees : text.management.noEmployees}</Empty.Title></Empty.Header>
 							{#if search.trim()}
 								<Empty.Content><Button variant="outline" size="sm" onclick={() => search = ''}>{text.clearFilters}</Button></Empty.Content>
 							{/if}
@@ -127,6 +139,18 @@
 					{/if}
 				{:else if isMobile.current}
 					<ul class="divide-y">
+						{#if areEmployeesPending}
+							{#each unknownRows as row (row)}
+								<li class="grid min-w-0 gap-3 py-3" aria-hidden="true">
+									<div class="flex min-h-11 items-center"><UnknownPerson class="gap-1.5" avatarClass="size-10" /></div>
+									<dl class="grid grid-cols-2 gap-2 text-sm">
+										{#each isUnlimited ? [text.management.used, text.management.pending] : [text.management.available, text.management.used, text.management.pending] as label (label)}
+											<div><dt class="text-xs text-muted-foreground">{label}</dt><dd>{@render dayCount(undefined)}</dd></div>
+										{/each}
+									</dl>
+								</li>
+							{/each}
+						{/if}
 						{#each filteredEmployees as employee (employee.email)}
 							<li class="grid min-w-0 gap-3 py-3" data-testid="leave-management-employee-row">
 								<Button variant="ghost" class="h-auto min-h-11 w-full min-w-0 justify-start whitespace-normal px-0 text-left" onclick={() => openMobileEmployee(employee.email)}>
@@ -134,9 +158,9 @@
 									<span class="min-w-0"><span class="block break-words font-medium">{displayPersonName(employee.displayName)}</span><span class="block break-all text-xs text-muted-foreground">{employee.email}</span></span>
 								</Button>
 								<dl class="grid grid-cols-2 gap-2 text-sm">
-									{#if !isUnlimited}<div><dt class="text-xs text-muted-foreground">{text.management.available}</dt><dd class="font-medium tabular-nums">{dayValue(employee.availableMilliDays)}</dd></div>{/if}
-									<div><dt class="text-xs text-muted-foreground">{text.management.used}</dt><dd class="tabular-nums">{dayValue(employee.usedMilliDays)}</dd></div>
-									<div><dt class="text-xs text-muted-foreground">{text.management.pending}</dt><dd class="tabular-nums">{dayValue(employee.reservedMilliDays)}</dd></div>
+									{#if !isUnlimited}<div><dt class="text-xs text-muted-foreground">{text.management.available}</dt><dd class="font-medium tabular-nums">{@render dayCount(employee.availableMilliDays)}</dd></div>{/if}
+									<div><dt class="text-xs text-muted-foreground">{text.management.used}</dt><dd class="tabular-nums">{@render dayCount(employee.usedMilliDays)}</dd></div>
+									<div><dt class="text-xs text-muted-foreground">{text.management.pending}</dt><dd class="tabular-nums">{@render dayCount(employee.reservedMilliDays)}</dd></div>
 
 								</dl>
 							</li>
@@ -156,6 +180,16 @@
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
+						{#if areEmployeesPending}
+							{#each unknownRows as row (row)}
+								<Table.Row aria-hidden="true">
+									<Table.Cell><UnknownPerson class="gap-2" /></Table.Cell>
+									<Table.Cell class="text-right">{@render dayCount(undefined)}</Table.Cell>
+									<Table.Cell class="text-right">{@render dayCount(undefined)}</Table.Cell>
+									{#if !isUnlimited}<Table.Cell class="text-right">{@render dayCount(undefined)}</Table.Cell>{/if}
+								</Table.Row>
+							{/each}
+						{/if}
 						{#each filteredEmployees as employee (employee.email)}
 							{@const isSelected = management.selectedEmployeeEmail === employee.email}
 								<Table.Row
@@ -185,14 +219,14 @@
 								</Table.Cell>
 
 								<Table.Cell class="text-right tabular-nums">
-									{dayValue(employee.usedMilliDays)}
+									{@render dayCount(employee.usedMilliDays)}
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{dayValue(employee.reservedMilliDays)}
+									{@render dayCount(employee.reservedMilliDays)}
 								</Table.Cell>
 								{#if !isUnlimited}
 									<Table.Cell class="text-right font-medium tabular-nums">
-										{dayValue(employee.availableMilliDays)}
+										{@render dayCount(employee.availableMilliDays)}
 									</Table.Cell>
 								{/if}
 							</Table.Row>
@@ -205,33 +239,41 @@
 
 		{#snippet employeeDetails()}
 		<div class="min-w-0 space-y-5">
-			{#if management.selectedEmployeeEmail && management.isLoading && !management.payload?.detail}
-				<AttendanceLoadingSkeleton kind="records" rowCount={3} />
-			{:else if isMobile.current && management.errorMessage && management.payload?.detail?.employee.email !== requestedEmployeeEmail}
+			{#if isMobile.current && management.errorMessage && management.payload?.detail?.employee.email !== requestedEmployeeEmail}
 				<p role="alert" class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{management.errorMessage}</p>
 				<Button variant="outline" onclick={() => void management.selectEmployee(requestedEmployeeEmail)}>{text.management.refresh}</Button>
-			{:else if isMobile.current && management.payload?.detail?.employee.email !== requestedEmployeeEmail}
+			{:else if isMobile.current && management.selectedEmployeeEmail !== requestedEmployeeEmail}
 				<Empty.Root><Empty.Header><Empty.Description>{text.management.selectEmployeePrompt}</Empty.Description></Empty.Header></Empty.Root>
-			{:else if management.payload?.detail}
-				{@const detail = management.payload.detail}
+			{:else if selectedEmployee && (management.payload?.detail || management.isLoading)}
+				{@const requests = management.payload?.detail?.requests ?? management.arrived.requests}
 				<Card.Root>
 					<Card.Header
 						class="flex-row items-center gap-3"
 						data-testid="leave-management-employee-detail-header"
 					>
 						<PersonAvatar
-											name={displayPersonName(detail.employee.displayName)}
-							email={detail.employee.email}
-							seed={detail.employee.email || detail.employee.displayName}
+											name={displayPersonName(selectedEmployee.displayName)}
+							email={selectedEmployee.email}
+							seed={selectedEmployee.email || selectedEmployee.displayName}
 							class="size-10 shrink-0"
 						/>
 						<div class="min-w-0">
-										<Card.Title>{displayPersonName(detail.employee.displayName)}</Card.Title>
-							<Card.Description>{detail.employee.email}</Card.Description>
+										<Card.Title>{displayPersonName(selectedEmployee.displayName)}</Card.Title>
+							<Card.Description>{selectedEmployee.email}</Card.Description>
 						</div>
 					</Card.Header>
 					<Card.Content class="grid gap-3 sm:grid-cols-2">
-						{#each detail.employee.balances as balance (balance.leaveTypeID)}
+						{#if !selectedEmployee.balances}
+							<div class="rounded-lg border p-4" aria-hidden="true">
+								<div class="flex items-center justify-between gap-2"><Skeleton class="my-0.75 h-3.5 w-10" /><Skeleton class="h-5 w-16" /></div>
+								<div class="mt-3 grid grid-cols-2 gap-2">
+									<Skeleton class="my-0.5 h-3 w-14" />
+									<Skeleton class="my-0.5 h-3 w-12" />
+									<Skeleton class="my-0.5 h-3 w-12" />
+								</div>
+							</div>
+						{/if}
+						{#each selectedEmployee.balances ?? [] as balance (balance.leaveTypeID)}
 							<div class="rounded-lg border p-4">
 								<div class="flex items-center justify-between gap-2">
 									<p class="font-medium">
@@ -267,7 +309,7 @@
 						<Card.Title>{text.management.requestHistory}</Card.Title>
 					</Card.Header>
 					<Card.Content class="space-y-3">
-						{#each detail.requests as request (request.id)}
+						{#each requests ?? [] as request (request.id)}
 							<div
 								class="flex flex-wrap items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
 								data-managed-leave-request={request.id}
@@ -323,8 +365,15 @@
 								</div>
 							</div>
 						{:else}
-							{#if management.isLoading}
-								<AttendanceLoadingSkeleton kind="records" rowCount={3} />
+							{#if !requests}
+								<AttendancePending />
+								<div class="flex items-start justify-between gap-3" aria-hidden="true">
+									<div class="grid gap-1">
+										<div class="flex items-center gap-2"><Skeleton class="my-0.75 h-3.5 w-10" /><Skeleton class="h-5 w-12" /></div>
+										<Skeleton class="my-0.5 h-3 w-36" />
+									</div>
+									<Skeleton class="my-0.75 h-3.5 w-6" />
+								</div>
 							{:else if !management.errorMessage}
 								<Empty.Root><Empty.Header><Empty.Title>{text.management.noRequests}</Empty.Title></Empty.Header></Empty.Root>
 							{/if}

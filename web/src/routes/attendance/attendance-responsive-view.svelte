@@ -12,11 +12,11 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { createLazyComponent, LazyComponentView } from '$lib/lazy';
-	import AttendanceLoadingSkeleton from './attendance-loading-skeleton.svelte';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import AttendanceTabOpening from './attendance-tab-opening.svelte';
 	import { getAttendanceViewState, isAttendanceWorkspaceView } from './attendance-view-state.svelte';
 	import { getLeaveApprovalState } from './approval/leave-approval-state.svelte';
 	import LeaveHistoryView from './leave/leave-history-view.svelte';
-	import PersonalToolsPanel from './personal/personal-tools-panel.svelte';
 	import TeamView from './team/team-view.svelte';
 	import { attendanceText } from './text';
 
@@ -29,7 +29,7 @@
 	const leaveApproval = getLeaveApprovalState();
 	const pendingApprovalLabel = $derived(unreadBadgeLabel({ status: 'exact', value: leaveApproval.inbox?.pendingCount ?? 0 }));
 	const isMobile = new IsMobile();
-	const isAdmin = $derived(myAttendanceToday.summary?.isAdmin ?? false);
+	const isAdmin = $derived(myAttendanceToday.summary?.isAdmin ?? appNavigation.adminRole === 'admin');
 	const ownTabs: ViewTab[] = $derived([
 		{ value: 'status', label: text.navigation.status, icon: HistoryIcon },
 		{ value: 'leaveHistory', label: text.navigation.mine, icon: PalmTreeIcon, testID: 'leave-history-navigation' }
@@ -77,7 +77,7 @@
 	$effect(() => {
 		const selected = attendanceView.selected;
 		const isAdminTab = selected === 'approvals' || selected === 'leaveManagement' || selected === 'handWritten';
-		if (!myAttendanceToday.summary?.isAdmin && isAdminTab) {
+		if (!isAdmin && isAdminTab) {
 			attendanceView.select('status');
 		}
 	});
@@ -95,40 +95,32 @@
 		isFilled={isMobile.current}
 		label={text.title}
 		select={selectView}
-		class="shrink-0"
+		class="shrink-0 max-sm:flex max-sm:w-full"
 	/>
 {#if myAttendanceToday.loadFailure && (!myAttendanceToday.summary || myAttendanceToday.isShowingStored)}
 	<p role="alert" class="mt-3 text-sm text-destructive">{myAttendanceToday.loadFailure}</p>
 	<Button variant="outline" size="sm" onclick={() => myAttendanceToday.refresh()}>{text.refresh}</Button>
 {/if}
-{#if !myAttendanceToday.summary}
-	{#if !myAttendanceToday.loadFailure}
-		<AttendanceLoadingSkeleton />
-	{/if}
-{:else}
-
+{#if myAttendanceToday.summary || !myAttendanceToday.loadFailure}
 	<Tabs.Content value="status" class="min-h-0 min-w-0">
 		<TeamView />
 	</Tabs.Content>
 	<Tabs.Content value="leaveHistory" class="min-h-0 min-w-0">
 		<LeaveHistoryView />
 	</Tabs.Content>
-	<Tabs.Content
-		value="tools"
-		class="min-h-[calc(100vh-9rem)] min-w-0 overflow-auto"
-		data-testid="mobile-attendance-tools-view"
-	>
-			<PersonalToolsPanel
-				containerClass="pb-4 [&>[data-slot=card]]:border [&>[data-slot=card]]:border-border [&>[data-slot=card]]:ring-0"
-			/>
-	</Tabs.Content>
-	{#if myAttendanceToday.summary?.isAdmin}
-		{#snippet loadingAdminTab()}
-			<AttendanceLoadingSkeleton />
+	{#if isAdmin}
+		{#snippet openingApprovals()}
+			<AttendanceTabOpening title={text.approval.title} description={text.approval.description} />
+		{/snippet}
+		{#snippet openingLeaveManagement()}
+			<AttendanceTabOpening title={text.management.title} />
+		{/snippet}
+		{#snippet openingHandWritten()}
+			<AttendanceTabOpening title={text.handWritten.title} description={text.handWritten.description} />
 		{/snippet}
 		<Tabs.Content value="approvals" class="min-h-0 min-w-0">
 			{#if attendanceView.selected === 'approvals'}
-				<LazyComponentView loader={leaveApprovalView} props={{}} fallback={loadingAdminTab}>
+				<LazyComponentView loader={leaveApprovalView} props={{}} fallback={openingApprovals}>
 					{#snippet failed(error, retry)}
 						<div class="flex flex-col items-start gap-2">
 							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.approval.loadFailed}</p>
@@ -140,7 +132,7 @@
 		</Tabs.Content>
 		<Tabs.Content value="leaveManagement" class="min-h-0 min-w-0">
 			{#if attendanceView.selected === 'leaveManagement'}
-				<LazyComponentView loader={leaveManagementView} props={{}} fallback={loadingAdminTab}>
+				<LazyComponentView loader={leaveManagementView} props={{}} fallback={openingLeaveManagement}>
 					{#snippet failed(error, retry)}
 						<div class="flex flex-col items-start gap-2">
 							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.management.loadFailed}</p>
@@ -152,7 +144,7 @@
 		</Tabs.Content>
 		<Tabs.Content value="handWritten" class="min-h-0 min-w-0">
 			{#if attendanceView.selected === 'handWritten'}
-				<LazyComponentView loader={handWrittenView} props={{}} fallback={loadingAdminTab}>
+				<LazyComponentView loader={handWrittenView} props={{}} fallback={openingHandWritten}>
 					{#snippet failed(error, retry)}
 						<div class="flex flex-col items-start gap-2">
 							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.handWritten.loadFailed}</p>

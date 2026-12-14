@@ -51,9 +51,9 @@ export function rememberedNationalHolidayDates(range: AttendanceHolidayRange): P
 
 export async function attendanceHolidayDates(
 	range: AttendanceHolidayRange,
-	companyHolidayDates: string[],
+	companyHolidayDates: string[] | Promise<string[]>,
 	readNationalHolidays: NationalHolidayReader = rememberedNationalHolidayDates
 ): Promise<Set<string>> {
-	const national = await readNationalHolidays(range);
-	return new Set([...national, ...companyHolidayDates]);
+	const [national, company] = await Promise.all([readNationalHolidays(range), companyHolidayDates]);
+	return new Set([...national, ...company]);
 }

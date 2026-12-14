@@ -108,7 +108,9 @@ export async function supabaseWorkStatusInputs(
 		directoryRequest,
 		policiesRequest,
 		(async () => {
-			const coveredDays = coveredDaysOf(requests, requesterZoneOf(await settingsRequest, await directoryRequest), requestNow);
+			const areAnchored = requests.every((request) => request.anchor);
+			const timeZone = areAnchored ? '' : requesterZoneOf(await settingsRequest, await directoryRequest);
+			const coveredDays = coveredDaysOf(requests, timeZone, requestNow);
 			const firstDay = coveredDays[0];
 			const lastDay = coveredDays[coveredDays.length - 1];
 			const isCovered = summaryRecords && firstDay >= summaryRecords.from && lastDay <= summaryRecords.to;
@@ -230,7 +232,7 @@ async function workStatusHolidays(days: string[]): Promise<ReadonlySet<string>> 
 	const range = { from: days[0], to: shiftedDay(days[days.length - 1], 1) };
 	return attendanceHolidayDates(
 		range,
-		companyHolidayDatesBetween(await supabaseCompanyHolidays(), range.from, range.to)
+		supabaseCompanyHolidays().then((holidays) => companyHolidayDatesBetween(holidays, range.from, range.to))
 	);
 }
 

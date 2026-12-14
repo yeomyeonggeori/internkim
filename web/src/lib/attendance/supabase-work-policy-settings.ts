@@ -21,7 +21,8 @@ export function answeredWorkPolicy(): Promise<AnsweredWorkPolicy> {
 }
 
 export async function supabaseAttendanceWorkPolicy(): Promise<AttendanceWorkPolicyResponse> {
-	return workPolicyResponse(await answeredWorkPolicy(), await supabaseCompanyHolidays());
+	const [answered, holidays] = await Promise.all([answeredWorkPolicy(), supabaseCompanyHolidays()]);
+	return workPolicyResponse(answered, holidays);
 }
 
 export async function saveSupabaseAttendanceWorkPolicy(

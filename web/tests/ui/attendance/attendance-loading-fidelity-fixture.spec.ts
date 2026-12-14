@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { AttendanceLoadingFixture } from './attendance-loading-fixture';
-import { desktopWidth, everyScreen, mediumBreakpointWidth } from '../support/screen-widths';
+import { AttendanceLoadingFixture, openAttendanceView } from './attendance-loading-fixture';
+import { desktopWidth, everyScreen } from '../support/screen-widths';
 
 test.use({ locale: 'ko-KR', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
 const folder = process.env.LOADING_EVIDENCE_DIR;
@@ -36,12 +36,12 @@ async function capture(page: Page, scene: string, width: number, state: string, 
 
 for (const width of everyScreen) {
 	for (const scene of [
-		{ name: 'approvals', label: '휴가 승인', panel: 'leave-approval-view', row: '[data-testid^="leave-approval-request-"]', admin: true },
-		{ name: 'leave-history', label: '내 휴가', panel: 'leave-history-view', row: '[data-testid="leave-history-row"]', admin: false },
-		{ name: 'changes', label: '수정 내역', panel: 'hand-written-view', row: '[data-testid="hand-written-row"]', admin: true },
-		{ name: 'leave-employees', label: '휴가 관리', panel: 'leave-management-view', row: '[data-testid="leave-management-employee-row"]', admin: true }
+		{ name: 'approvals', label: '휴가 승인', panel: 'leave-approval-view', list: ':scope', row: '[data-testid^="leave-approval-request-"]', admin: true },
+		{ name: 'leave-history', label: '내 휴가', panel: 'leave-history-view', list: '[data-testid="leave-history"]', row: '[data-testid="leave-history-row"]', admin: false },
+		{ name: 'changes', label: '수정 내역', panel: 'hand-written-view', list: '[data-slot="card-content"]', row: '[data-testid="hand-written-row"]', admin: true },
+		{ name: 'leave-employees', label: '휴가 관리', panel: 'leave-management-view', list: '[data-slot="card-content"]', row: '[data-testid="leave-management-employee-row"]', admin: true }
 	]) {
-		test(`attendance ${scene.name} loading matches the loaded row at ${width}px`, async ({ page }) => {
+		test(`attendance ${scene.name} waits where its first row will be at ${width}px`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
 			const fixture = new AttendanceFidelityFixture();
 			const gate = scene.name === 'changes' ? fixture.changes : fixture.leave;
@@ -49,44 +49,32 @@ for (const width of everyScreen) {
 			await fixture.install(page);
 			await page.goto('/example-co/attendance');
 			await expect(page.getByTestId('attendance-team-card')).toHaveCount(6);
-			if (width < mediumBreakpointWidth && scene.admin) {
-				await page.getByRole('button', { name: '관리', exact: true }).click();
-				await page.getByRole('menuitem', { name: scene.label, exact: true }).click();
-			} else await page.getByRole('button', { name: scene.label, exact: true }).filter({ visible: true }).click();
+			await openAttendanceView(page, scene, width);
 			const panel = page.getByTestId(scene.panel);
-			const loading = panel.getByTestId('attendance-list-loading');
-			await expect(loading).toBeVisible();
+			const list = panel.locator(scene.list).first();
+			const placeholder = list.locator('[data-slot="skeleton"]:visible').first();
+			await expect(placeholder).toBeVisible();
 			await expect.poll(() => gate.reads).toBeGreaterThan(0);
-			const pendingRow = await loading.locator('[data-loading-row]:visible').first().boundingBox();
-			expect(pendingRow).not.toBeNull();
-			const checksUnselectedDetail = scene.name === 'leave-employees' && width === desktopWidth;
+			const pending = await placeholder.boundingBox();
 			const selectionPrompt = panel.getByText('직원을 선택해 휴가 상세 내역을 확인하세요.', { exact: true });
-			if (checksUnselectedDetail) {
-				await expect(selectionPrompt).toBeVisible();
-				await expect(panel.locator('[data-attendance-skeleton="records"]')).toHaveCount(0);
-			}
+			const checksUnselectedDetail = scene.name === 'leave-employees' && width === desktopWidth;
 			const pendingPrompt = checksUnselectedDetail ? await selectionPrompt.boundingBox() : null;
-			await capture(page, scene.name, width, 'loading', pendingRow);
+			await capture(page, scene.name, width, 'loading', pending);
 			gate.release();
-			await expect(loading).toHaveCount(0);
-			const loadedRow = await panel.locator(`${scene.row}:visible`).first().boundingBox();
-			expect(loadedRow).not.toBeNull();
-			await capture(page, scene.name, width, 'loaded', loadedRow);
-			for (const key of ['x', 'y', 'width', 'height'] as const) {
-				expect(Math.abs(pendingRow![key] - loadedRow![key]), `${scene.name} ${width}px first-row ${key}`).toBeLessThanOrEqual(2);
-			}
+			await expect(list.locator('[data-slot="skeleton"]')).toHaveCount(0);
+			const row = await panel.locator(`${scene.row}:visible`).first().boundingBox();
+			await capture(page, scene.name, width, 'loaded', row);
+			if (!pending || !row) throw new Error(`${scene.name} was not measurable`);
+			expect(pending.x).toBeGreaterThanOrEqual(row.x - 1);
+			expect(pending.x + pending.width).toBeLessThanOrEqual(row.x + row.width + 1);
+			expect(pending.y).toBeGreaterThanOrEqual(row.y - 1);
+			expect(pending.y + pending.height).toBeLessThanOrEqual(row.y + row.height + 1);
 			if (checksUnselectedDetail) {
-				await expect(selectionPrompt).toBeVisible();
 				expect(await selectionPrompt.boundingBox()).toEqual(pendingPrompt);
-				const reads = gate.reads;
-				gate.block();
 				await panel.locator(`${scene.row}:visible`).first().getByRole('button').click();
-				await expect.poll(() => gate.reads).toBeGreaterThan(reads);
 				await expect(selectionPrompt).toHaveCount(0);
-				await expect(panel.locator('[data-attendance-skeleton="records"]')).toBeVisible();
-				gate.release();
 				await expect(panel.getByTestId('leave-management-employee-detail-header')).toBeVisible();
-				await expect(panel.locator('[data-attendance-skeleton="records"]')).toHaveCount(0);
+				await expect(panel.locator('[data-slot="skeleton"]')).toHaveCount(0);
 			}
 		});
 	}

@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { AttendanceLoadingFixture } from './attendance-loading-fixture';
-import { everyScreen, mediumBreakpointWidth } from '../support/screen-widths';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { AttendanceLoadingFixture, openAttendanceView } from './attendance-loading-fixture';
+import { everyScreen } from '../support/screen-widths';
 
 const phase = process.env.LOADING_EVIDENCE_PHASE || 'after';
 const screenshots = process.env.LOADING_EVIDENCE_DIR;
@@ -28,32 +28,33 @@ for (const width of everyScreen) {
 		fixture.current.block(); fixture.teams.block(); fixture.members.block(); fixture.progress.block(); fixture.month.block();
 		await fixture.install(page);
 		await page.goto('/example-co/attendance');
-		await expect(page.getByTestId('attendance-skeleton').first()).toBeVisible();
-		const initialCard = phase === 'before' ? null : await page.locator('[data-attendance-skeleton="dashboard"] [data-slot="card"]').first().boundingBox();
-		const initialMetric = phase === 'before' ? null : await page.locator('[data-attendance-skeleton="dashboard"] [data-testid="attendance-company-summary"]').boundingBox();
+		const ownStrip = page.getByTestId('attendance-own-strip');
+		const companySummary = page.getByTestId('attendance-company-summary').filter({ visible: true });
+		await expect(ownStrip).toHaveAttribute('aria-busy', 'true');
+		await expect(companySummary).toContainText('근무 중');
+		const initialCard = await ownStrip.boundingBox();
+		const initialMetric = await companySummary.boundingBox();
 		await capture(page, 'initial', width);
 		fixture.current.release();
-		await expect(page.getByTestId('attendance-own-strip')).toBeVisible();
+		await expect(ownStrip).toHaveAttribute('aria-busy', 'false');
 		await expect.poll(() => fixture.teams.reads).toBeGreaterThan(0);
-		if (phase !== 'before') await expect(page.locator('[data-attendance-skeleton="teams"]')).toBeVisible();
+		await expect(companySummary).toHaveAttribute('aria-busy', 'true');
 		await capture(page, 'teams-pending', width);
 		fixture.teams.release();
 		await expect(page.getByTestId('attendance-team-card')).toHaveCount(6);
-		if (phase !== 'before') {
-			const ownCard = await page.getByTestId('attendance-own-strip').boundingBox();
-			const metric = await page.getByTestId('attendance-team-dashboard').getByTestId('attendance-company-summary').boundingBox();
-			if (!initialCard || !initialMetric || !ownCard || !metric) throw new Error('Attendance card geometry was not measurable');
-			expect(Math.abs(initialCard.y - ownCard.y)).toBeLessThanOrEqual(1);
-			expect(Math.abs(initialCard.height - ownCard.height)).toBeLessThanOrEqual(2);
-			expect(Math.abs(initialMetric.height - metric.height)).toBeLessThanOrEqual(2);
-		}
+		const ownCard = await ownStrip.boundingBox();
+		const metric = await companySummary.boundingBox();
+		if (!initialCard || !initialMetric || !ownCard || !metric) throw new Error('Attendance card geometry was not measurable');
+		expect(Math.abs(initialCard.y - ownCard.y)).toBeLessThanOrEqual(1);
+		expect(Math.abs(initialCard.height - ownCard.height)).toBeLessThanOrEqual(2);
+		expect(Math.abs(initialMetric.height - metric.height)).toBeLessThanOrEqual(2);
 		await capture(page, 'teams-loaded', width);
 		await page.getByTestId('attendance-team-card').first().getByRole('button', { name: /모두 보기/ }).click();
 		await expect.poll(() => fixture.members.reads).toBeGreaterThan(0);
-		if (phase !== 'before') await expect(page.locator('[data-attendance-skeleton="members"]')).toBeVisible();
+		await expect(page.getByTestId('team-employee-page').getByTestId('attendance-pending')).toBeVisible();
 		await capture(page, 'members-pending', width);
 		fixture.members.release();
-		await expect(page.getByTestId('team-employee-page')).toBeVisible();
+		await expect(page.getByTestId('team-employee-page').getByTestId('attendance-pending')).toHaveCount(0);
 		await expect.poll(() => fixture.progress.reads).toBeGreaterThan(0);
 		if (phase !== 'before') {
 			await expect(page.getByTestId('employee-today-progress-loading')).toHaveCount(8);
@@ -67,14 +68,14 @@ for (const width of everyScreen) {
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await expect.poll(() => fixture.month.reads).toBeGreaterThan(0);
 		await capture(page, 'month-pending', width);
-		const monthlyPlaceholder = phase === 'before' ? null : await page.locator('[data-attendance-skeleton="month"] [data-slot="card"]').boundingBox();
+		const monthPending = page.getByRole('dialog').getByTestId('attendance-pending');
+		await expect(monthPending).toBeVisible();
+		const pendingMonth = await page.getByTestId('team-status-grid').boundingBox();
 		fixture.month.release();
-		await expect(page.getByTestId('team-status-grid')).toBeVisible();
-		if (phase !== 'before') {
-			const monthlyTable = await page.getByTestId('team-status-grid').boundingBox();
-			if (!monthlyPlaceholder || !monthlyTable) throw new Error('Monthly card geometry was not measurable');
-			expect(Math.abs(monthlyPlaceholder.y - monthlyTable.y)).toBeLessThanOrEqual(1);
-		}
+		await expect(monthPending).toHaveCount(0);
+		const readyMonth = await page.getByTestId('team-status-grid').boundingBox();
+		if (!pendingMonth || !readyMonth) throw new Error('Monthly card geometry was not measurable');
+		expect(Math.abs(pendingMonth.y - readyMonth.y)).toBeLessThanOrEqual(1);
 		await capture(page, 'month-loaded', width);
 	});
 }
@@ -86,7 +87,7 @@ test('attendance error is terminal and retry can show content', async ({ page })
 	await fixture.install(page);
 	await page.goto('/example-co/attendance');
 	await expect(page.getByRole('alert').filter({ hasText: '샘플 응답' })).toBeVisible();
-	if (phase !== 'before') await expect(page.getByTestId('attendance-skeleton')).toHaveCount(0);
+	await expect(page.getByTestId('attendance-pending')).toHaveCount(0);
 	await capture(page, 'initial-error', 1280);
 	fixture.current.fail = false;
 	await page.getByRole('button', { name: '새로고침', exact: true }).last().click();
@@ -99,7 +100,7 @@ test('successful team response without optional metrics stops its loading placeh
 	await fixture.install(page);
 	await page.goto('/example-co/attendance');
 	await expect(page.getByTestId('attendance-team-card')).toHaveCount(6);
-	await expect(page.locator('[data-attendance-skeleton="metrics"]')).toHaveCount(0);
+	await expect(page.getByTestId('attendance-pending')).toHaveCount(0);
 	await expect(page.getByTestId('attendance-company-summary')).toHaveCount(0);
 });
 
@@ -118,10 +119,7 @@ for (const width of everyScreen) {
 			await fixture.install(page);
 			await page.goto('/example-co/attendance');
 			await expect(page.getByTestId('attendance-team-card')).toHaveCount(6);
-			if (width < mediumBreakpointWidth && scene.admin) {
-				await page.getByRole('button', { name: '관리', exact: true }).click();
-				await page.getByRole('menuitem', { name: scene.label, exact: true }).click();
-			} else await page.getByRole('button', { name: scene.label, exact: true }).filter({ visible: true }).click();
+			await openAttendanceView(page, scene, width);
 			await expect.poll(() => gate.reads).toBeGreaterThan(0);
 			if (phase !== 'before') await expect(page.locator('[data-slot="skeleton"]').filter({ visible: true }).first()).toBeVisible();
 			if (phase !== 'before' && scene.name === 'leave-history') {
@@ -138,3 +136,29 @@ for (const width of everyScreen) {
 		});
 	}
 }
+
+class ApprovedLeaveFixture extends AttendanceLoadingFixture {
+	override async answer(route: Route): Promise<void> {
+		const tool = new URL(route.request().url()).pathname.split('/').at(-2);
+		if (tool !== 'leave_list') return super.answer(route);
+		const leave = [{ leaveID: 'sample-approved-leave', personID: this.identity.memberID, person: '이샘플', kindID: 'unpaid', kind: '무급휴가', days: 1, status: 'approved', isPaid: false, isDeducted: false, startDate: '2026-10-15', endDate: '2026-10-15', startsAt: '2026-10-15T00:00:00+09:00', endsAt: '2026-10-16T00:00:00+09:00', note: '개인 일정' }];
+		await route.fulfill({ json: { result: { count: leave.length, leave, registeredKinds: ['annual', 'unpaid'] } } });
+	}
+}
+
+test('an approved leave is changed only once its leave types have arrived', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	const fixture = new ApprovedLeaveFixture();
+	fixture.balance.block();
+	await fixture.install(page);
+	await page.goto('/example-co/attendance');
+	await expect(page.getByTestId('attendance-team-card')).toHaveCount(6);
+	await openAttendanceView(page, { label: '내 휴가', admin: false }, 1280);
+	const row = page.getByTestId('leave-history-row').first();
+	await expect(row).toContainText('무급휴가');
+	const change = row.getByRole('button', { name: '변경', exact: true });
+	await expect(change).toBeDisabled();
+	fixture.balance.release();
+	await change.click();
+	await expect(page.getByTestId('leave-change-dialog').locator('[data-slot="select-trigger"]').first()).toContainText('무급휴가');
+});

@@ -16,9 +16,12 @@ export type LeaveManagementBalance = {
 	nextExpiryMilliDays: number;
 };
 
-export type LeaveManagementEmployee = {
+export type LeaveManagementPerson = {
 	email: string;
 	displayName: string;
+};
+
+export type LeaveManagementEmployee = LeaveManagementPerson & {
 	grantedMilliDays: number;
 	availableMilliDays: number;
 	reservedMilliDays: number;
@@ -37,6 +40,14 @@ export type LeaveManagementPayload = {
 	leaveTypes: EmployeeLeaveType[];
 	employees: LeaveManagementEmployee[];
 	detail?: LeaveManagementDetail;
+};
+
+export type ListedLeaveEmployee = LeaveManagementPerson & Partial<LeaveManagementEmployee>;
+
+export type LeaveManagementPart = {
+	balanceTrackingMode?: EmployeeLeaveBalanceTrackingMode;
+	employees?: ListedLeaveEmployee[];
+	requests?: EmployeeLeaveRequest[];
 };
 
 export type LeaveManagementAdjustment = {

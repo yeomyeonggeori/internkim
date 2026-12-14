@@ -6,6 +6,7 @@
 	import { getEmployeeLeaveState } from './employee-leave-state.svelte';
 	import { milliDaysValue } from './leave-history-model';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import AttendancePending from '../attendance-pending.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 
 	const text = createPageText(attendanceText);
@@ -31,10 +32,10 @@
 
 
 <section data-testid="leave-type-balances" aria-label={text.leave.balanceOverviewTitle}>
- {#if (!employeeLeave.payload || (employeeLeave.isLoading && !balanceTypes.length)) && !employeeLeave.errorMessage}<div role="status" aria-busy="true" aria-label={text.loading} class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><div aria-hidden="true" class="space-y-2 rounded-lg border px-4 py-3"><Skeleton class="h-5 w-20" /><div class="flex items-baseline gap-2"><Skeleton class="h-3 w-12" /><Skeleton class="h-8 w-20" /></div></div></div>
+ {#if !employeeLeave.payload && !employeeLeave.errorMessage}<AttendancePending /><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true"><div class="grid gap-2 rounded-lg border px-4 py-3"><Skeleton class="my-0.75 h-3.5 w-10" /><div class="flex items-center gap-2"><Skeleton class="h-3 w-6" /><Skeleton class="my-1 h-6 w-14" /></div></div></div>
  {:else if balanceTypes.length}<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each balanceTypes as leaveType (leaveType.id)}
   <div class="rounded-lg border px-4 py-3"><p class="text-sm font-medium">{leaveTypeName(leaveType.id,leaveType.name)}</p><div class="mt-2 flex flex-wrap items-baseline justify-between gap-2"><p class="tabular-nums"><span class="mr-2 text-xs text-muted-foreground">{isUnlimited ? text.leave.balanceOverviewUsed : text.leave.balanceOverviewAvailable}</span><span class="text-2xl font-semibold">{days(isUnlimited ? leaveType.balance?.usedMilliDays ?? 0 : leaveType.balance?.availableMilliDays ?? 0)}</span></p>{#if (leaveType.balance?.reservedMilliDays ?? 0) > 0}<p class="text-xs text-muted-foreground">{text.leave.balanceOverviewPending} {days(leaveType.balance?.reservedMilliDays ?? 0)}</p>{/if}</div></div>
- {/each}</div>{:else if employeeLeave.payload && !employeeLeave.errorMessage && !employeeLeave.isLoading}
+ {/each}</div>{:else if employeeLeave.payload && !employeeLeave.errorMessage}
   <Empty.Root class="border"><Empty.Header><Empty.Title>{text.leave.balanceOverviewEmpty}</Empty.Title></Empty.Header></Empty.Root>
  {/if}
 </section>

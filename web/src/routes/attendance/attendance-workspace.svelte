@@ -111,7 +111,7 @@
 		if (view !== 'approvals' && view !== 'leaveManagement' && view !== 'handWritten') return;
 		if (view === 'approvals' && leaveApproval.inbox && !leaveApproval.needsRevalidation) return;
 		if (view === 'leaveManagement' && leaveManagement.payload && !leaveManagement.needsRevalidation) return;
-		if (view === 'handWritten' && handWritten.dayRange.from && !handWritten.needsRevalidation) return;
+		if (view === 'handWritten' && handWritten.hasLoadedRecords && !handWritten.needsRevalidation) return;
 		if (pendingAdminViews.has(view)) return pendingAdminViews.get(view);
 		const reading = refreshSelectedAdminView(view).finally(() => {
 			if (pendingAdminViews.get(view) === reading) pendingAdminViews.delete(view);
@@ -202,7 +202,7 @@
 		if (!isAdmin) return;
 		untrack(() => {
 			void ensureSelectedAdminView(selectedView);
-			if (selectedView === 'status' || selectedView === 'tools') void ensureSelectedAdminView('approvals');
+			if (selectedView === 'status') void ensureSelectedAdminView('approvals');
 		});
 	});
 

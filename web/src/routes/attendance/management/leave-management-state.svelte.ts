@@ -14,6 +14,7 @@ import {
 import type {
 	LeaveManagementAdjustment,
 	LeaveManagementPastLeave,
+	LeaveManagementPart,
 	LeaveManagementPayload,
 	LeaveManagementDaysCorrection,
 	LeaveManagementTimeCorrection
@@ -28,6 +29,7 @@ const leaveManagementSnapshots = createScopedCache<LeaveManagementSnapshot>({ ma
 
 export class LeaveManagementState {
 	payload = $state<LeaveManagementPayload | null>(null);
+	arrived = $state<LeaveManagementPart>({});
 	selectedEmployeeEmail = $state('');
 	isLoading = $state(false);
 	isMutating = $state(false);
@@ -54,8 +56,11 @@ export class LeaveManagementState {
 		this.selectedEmployeeEmail = employeeEmail;
 		this.isLoading = true;
 		this.errorMessage = '';
+		this.arrived = { ...this.arrived, requests: undefined };
 		try {
-			const payload = await fetchLeaveManagement(employeeEmail);
+			const payload = await fetchLeaveManagement(employeeEmail, (part) => {
+				if (loadSequence === this.loadSequence) this.arrived = { ...this.arrived, ...part };
+			});
 			if (loadSequence !== this.loadSequence) return;
 			this.payload = payload;
 			this.needsRevalidation = false;
@@ -73,6 +78,7 @@ export class LeaveManagementState {
 			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
 				if (this.cacheScope) leaveManagementSnapshots.delete(this.cacheScope);
 				this.payload = null;
+				this.arrived = {};
 				this.selectedEmployeeEmail = '';
 				this.needsRevalidation = false;
 			}
@@ -123,6 +129,7 @@ export class LeaveManagementState {
 		this.loadSequence += 1;
 		if (this.cacheScope) leaveManagementSnapshots.delete(this.cacheScope);
 		this.payload = null;
+		this.arrived = {};
 		this.selectedEmployeeEmail = '';
 		this.needsRevalidation = false;
 		this.isLoading = false;

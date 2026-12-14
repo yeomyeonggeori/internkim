@@ -44,6 +44,7 @@ import {
 type LeaveStatus = 'requested' | 'approved' | 'rejected';
 
 type MemberDirectory = {
+	requesterID: string;
 	emailOf: (memberID: string) => string;
 	nameOf: (memberID: string) => string;
 	timeZoneOf: (memberID: string) => string;
@@ -90,25 +91,22 @@ export async function leaveInFull(): Promise<LeaveRow[]> {
 	return answered.leave.map(leaveRowOf);
 }
 
-export async function supabaseEmployeeLeave(): Promise<EmployeeLeavePayload> {
-	const [directory, answeredBalance, answeredLeave, members] = await Promise.all([
-		supabaseLeaveTypeDirectory(),
-		myLeaveBalance(),
-		leaveOf({}),
-		memberDirectory()
+export async function supabaseEmployeeLeave(
+	showRequests: (requests: EmployeeLeaveRequest[]) => void = () => undefined
+): Promise<EmployeeLeavePayload> {
+	const leaveTypesRequest = supabaseLeaveTypeDirectory();
+	const balanceRequest = myLeaveBalance();
+	const ownLeaveRequest = readOwnLeave(leaveTypesRequest).then((ownLeave) => {
+		showRequests(ownLeave.requests);
+		return ownLeave;
+	});
+	const [directory, answeredBalance, { mappedLeave, requests }] = await Promise.all([
+		leaveTypesRequest,
+		balanceRequest,
+		ownLeaveRequest
 	]);
 	const balanceOfMine = answeredBalance.balances[0];
 	if (!balanceOfMine) throw new Error('the record answered no balance for the requester');
-	const memberID = balanceOfMine.personID;
-	const rows = answeredLeave.leave.map(leaveRowOf)
-		.filter((row) => row.member_id === memberID)
-		.sort((left, right) => right.starts_at.localeCompare(left.starts_at));
-	const timeZone = members.timeZoneOf(memberID);
-	const mappedLeave = rows.map((row) => ({
-		row,
-		request: employeeLeaveRequestOfRow(row, timeZone, directory.nameOf)
-	}));
-	const requests = ownLeaveRequests(mappedLeave, new Date());
 	const targetYear = answeredBalance.year;
 	const remainingDays = balanceOfMine.remainingDays;
 	const balance = summarizeSupabaseLeave(
@@ -130,6 +128,20 @@ export async function supabaseEmployeeLeave(): Promise<EmployeeLeavePayload> {
 		summary: balance.summary,
 		requests
 	};
+}
+
+async function readOwnLeave(leaveTypesRequest: Promise<LeaveTypeDirectory>) {
+	const [directory, answeredLeave, members] = await Promise.all([
+		leaveTypesRequest,
+		leaveOf({}),
+		memberDirectory()
+	]);
+	const timeZone = members.timeZoneOf(members.requesterID);
+	const mappedLeave = answeredLeave.leave.map(leaveRowOf)
+		.filter((row) => row.member_id === members.requesterID)
+		.sort((left, right) => right.starts_at.localeCompare(left.starts_at))
+		.map((row) => ({ row, request: employeeLeaveRequestOfRow(row, timeZone, directory.nameOf) }));
+	return { mappedLeave, requests: ownLeaveRequests(mappedLeave, new Date()) };
 }
 
 export async function supabaseLeavePreview(request: EmployeeLeavePreviewRequest): Promise<EmployeeLeavePreview> {
@@ -269,6 +281,7 @@ async function memberDirectory(): Promise<MemberDirectory> {
 		directory.people.map((person) => [person.personID, timeZoneOfPerson(person, companyZone)])
 	);
 	return {
+		requesterID: directory.requesterID,
 		emailOf: (memberID) => emails.get(memberID) ?? '',
 		nameOf: (memberID) => names.get(memberID) || emails.get(memberID) || '',
 		timeZoneOf: (memberID) => timeZones.get(memberID) || companyZone

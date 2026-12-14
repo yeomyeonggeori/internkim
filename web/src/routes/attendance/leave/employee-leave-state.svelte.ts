@@ -13,6 +13,7 @@ import type {
 	EmployeeLeavePayload,
 	EmployeeLeavePreview,
 	EmployeeLeavePreviewRequest,
+	EmployeeLeaveRequest,
 	EmployeeLeaveSubmission
 } from './employee-leave-types';
 
@@ -20,6 +21,7 @@ const employeeLeaveSnapshots = createScopedCache<EmployeeLeavePayload>({ maxEntr
 
 export class EmployeeLeaveState {
 	payload = $state<EmployeeLeavePayload | null>(null);
+	earlyRequests = $state<EmployeeLeaveRequest[] | null>(null);
 	isLoading = $state(false);
 	isMutating = $state(false);
 	errorMessage = $state('');
@@ -95,7 +97,9 @@ export class EmployeeLeaveState {
 		const loadSequence = ++this.loadSequence;
 		this.isLoading = true;
 		try {
-			const payload = await fetchEmployeeLeave();
+			const payload = await fetchEmployeeLeave((requests) => {
+				if (loadSequence === this.loadSequence) this.earlyRequests = requests;
+			});
 			if (loadSequence !== this.loadSequence) return;
 			this.payload = payload;
 			this.needsRevalidation = false;
@@ -105,6 +109,7 @@ export class EmployeeLeaveState {
 				if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
 					if (this.cacheScope) employeeLeaveSnapshots.delete(this.cacheScope);
 					this.payload = null;
+					this.earlyRequests = null;
 					this.needsRevalidation = false;
 					this.errorMessage = this.localizedErrorMessage(error, this.text.loadFailed);
 				}

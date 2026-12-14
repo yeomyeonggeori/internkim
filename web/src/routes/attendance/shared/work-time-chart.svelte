@@ -5,9 +5,8 @@
 	import type * as Chart from '$lib/components/ui/chart';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import type { Snippet } from 'svelte';
 	import ClockIcon from '@lucide/svelte/icons/clock';
-	import { getAttendanceState, type AttendanceSummary, type ChartMode } from '../attendance-context.svelte';
+	import { getAttendanceState, type ChartMode } from '../attendance-context.svelte';
 	import { loadedWorkTimeChartPlot, loadWorkTimeChartPlot } from './work-time-chart-plot-loader';
 	import { attendanceText } from '../text';
 	import { todayDateInTimeZone } from './attendance-date';
@@ -25,9 +24,7 @@
 		dailyValues: DailyValue[];
 		locations: WorkTimeChartLocation[];
 		formatValue: (value: number) => string;
-		summary?: AttendanceSummary | null;
 		compact?: boolean;
-		footer?: Snippet;
 	};
 
 	const fallbackLocationColor = 'var(--color-muted-foreground)';
@@ -42,13 +39,10 @@
 		dailyValues,
 		locations,
 		formatValue,
-		summary: scopedSummary,
 		compact = false,
-		footer,
 	}: Props = $props();
 
 	const attendance = getAttendanceState();
-	const chartSummary = $derived(scopedSummary ?? attendance.summary);
 	let plotComponent = $state(loadedWorkTimeChartPlot());
 
 	void loadWorkTimeChartPlot().then((plot) => {
@@ -61,10 +55,10 @@
 		{ value: 'month', label: text.month },
 	]);
 
-	const today = $derived(todayDateInTimeZone(chartSummary?.timeZone));
+	const today = $derived(todayDateInTimeZone(attendance.summary?.timeZone));
 	const series = $derived(
 		buildSeries(
-			chartSummary?.month ?? '',
+			attendance.summary?.month ?? '',
 			dailyValues,
 			attendance.chartMode,
 			{
@@ -198,9 +192,6 @@
 					<DurationText minutes={pointsSummary.maximumMinutes} size="inherit" tone="default" />
 				</div>
 			</div>
-		{/if}
-		{#if footer}
-			{@render footer()}
 		{/if}
 	</Card.Content>
 </Card.Root>
