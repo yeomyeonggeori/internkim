@@ -5,6 +5,7 @@
 		fileName?: string;
 		isDirectory?: boolean;
 		entryCount?: number;
+		isCountPending?: boolean;
 		tag?: string;
 		cells: string[];
 	};
@@ -32,6 +33,7 @@
 		entries,
 		selectedID,
 		isLoading = false,
+		loadingRows = { count: 3, hasCells: true },
 		hasLoadError = false,
 		title,
 		nameLabel,
@@ -44,6 +46,7 @@
 		entries: FileBrowserEntry[];
 		selectedID?: string;
 		isLoading?: boolean;
+		loadingRows?: { count: number; hasCells: boolean };
 		hasLoadError?: boolean;
 		title: string;
 		nameLabel: string;
@@ -54,6 +57,7 @@
 		onPrefetch?: (entry: FileBrowserEntry) => void;
 	} = $props();
 
+	const largestLoadingRowCount = 20;
 	const columnWidths = { narrow: '5rem', wide: '7rem' };
 	const gridTemplate = $derived(['minmax(0,1fr)', ...columns.map((column) => columnWidths[column.width])].join(' '));
 	const rowClass = 'grid grid-cols-(--file-columns) gap-3 max-sm:grid-cols-[minmax(0,1fr)_6rem]';
@@ -77,12 +81,14 @@
 	</div>
 	{#if isLoading && entries.length === 0}
 		<div role="status" aria-label={title} data-testid="file-list-loading-skeleton">
-			{#each [0, 1, 2, 3, 4, 5] as row (row)}
+			{#each { length: Math.min(loadingRows.count, largestLoadingRowCount) } as _, row (row)}
 				<div aria-hidden="true" class={cn('items-center border-b px-4 py-2.5 last:border-b-0 max-sm:min-h-16', rowClass)}>
-					<div class="flex min-h-5 min-w-0 items-center gap-2.5"><Skeleton class="size-4 shrink-0" /><Skeleton class="h-4 w-3/4 max-w-64" /></div>
-					{#each columns as column, index (column.label)}
-						<Skeleton class={cn('ml-auto h-3', column.width === 'narrow' ? 'w-12' : 'w-20', isHiddenOnPhone(index) && 'max-sm:hidden')} />
-					{/each}
+					<div class="flex min-h-5 min-w-0 items-center gap-2.5"><Skeleton class="size-4 shrink-0" /><Skeleton class={cn('h-4 w-2/3', loadingRows.hasCells ? 'max-w-48' : 'max-w-28')} /></div>
+					{#if loadingRows.hasCells}
+						{#each columns as column, index (column.label)}
+							<Skeleton class={cn('ml-auto h-3', column.width === 'narrow' ? 'w-12' : 'w-20', isHiddenOnPhone(index) && 'max-sm:hidden')} />
+						{/each}
+					{/if}
 				</div>
 			{/each}
 		</div>
@@ -115,7 +121,7 @@
 					{:else}<FileTypeIcon class={cn('size-4 shrink-0', visual.colorClass)} />{/if}
 					<FileName name={entry.name} class="text-sm" />
 					{#if entry.tag}<Badge variant="outline" class="shrink-0 font-mono">{entry.tag}</Badge>{/if}
-					{#if entry.entryCount}<CountBadge count={entry.entryCount} variant={countBadgeVariant} />{/if}
+					{#if entry.isCountPending}<Skeleton aria-hidden="true" class="h-4 w-5 shrink-0" />{:else if entry.entryCount}<CountBadge count={entry.entryCount} variant={countBadgeVariant} />{/if}
 				</span>
 				{#each columns as column, index (column.label)}
 					{@const cell = entry.cells[index] ?? ''}

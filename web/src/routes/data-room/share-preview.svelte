@@ -7,14 +7,16 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import GuestRoom from '$lib/data-room/guest-room.svelte';
 	import { savedDownload } from '$lib/data-room/guest';
-	import { dataRoomLinksSchema } from '$lib/data-room/links';
-	import { circleListResultSchema, previewedDataRoomSchema } from '$lib/data-room/schemas';
-	import { invokeTool, memberAccessToken } from '$lib/public-api-call';
+	import { previewedDataRoomSchema } from '$lib/data-room/schemas';
+	import { memberAccessToken } from '$lib/public-api-call';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { dataRoomSharingText } from '$lib/data-room/sharing-text';
 	import { dataRoomText } from '$lib/data-room/text';
-	import { shareableCircleItems, type CircleItem } from './circle-items';
+	import { shareableCircleItems } from './circle-items';
+	import { dataRoomCirclesRead, dataRoomLinksRead } from './data-room-sharing';
+
+	let { disabled = false }: { disabled?: boolean } = $props();
 
 	type PreviewedRoom = z.infer<typeof previewedDataRoomSchema>;
 	const text = createPageText(dataRoomSharingText);
@@ -23,11 +25,14 @@
 	let isOpen = $state(false);
 	let isBusy = $state(false);
 	let errorMessage = $state('');
-	let circleItems = $state<CircleItem[]>([]);
-	let downloadableCircleIDs = $state<string[]>([]);
 	let circleID = $state('investor');
 	let canDownload = $state(true);
 	let room = $state<PreviewedRoom | null>(null);
+	const sharing = $derived(dataRoomLinksRead.value);
+	const downloadableCircleIDs = $derived(sharing?.downloadableCircleIDs ?? []);
+	const circleItems = $derived(
+		shareableCircleItems(dataRoomCirclesRead.value ?? [], sharing?.shareableCircleIDs ?? [], currentLocale.value)
+	);
 	const circleLabel = $derived(circleItems.find((item) => item.value === circleID)?.label ?? '');
 	const endpoint = $derived(`/api/v1/data-room/preview/${encodeURIComponent(circleID)}`);
 
@@ -61,12 +66,7 @@
 		isBusy = true;
 		errorMessage = '';
 		try {
-			const [links, circleList] = await Promise.all([
-				invokeTool('dataroom_links_get', {}).then((value) => dataRoomLinksSchema.parse(value)),
-				invokeTool('circle_list', {}).then((value) => circleListResultSchema.parse(value))
-			]);
-			circleItems = shareableCircleItems(circleList.circles, links.shareableCircleIDs, currentLocale.value);
-			downloadableCircleIDs = links.downloadableCircleIDs;
+			await Promise.all([dataRoomLinksRead.refresh(), dataRoomCirclesRead.refresh()]);
 			if (!circleItems.some((item) => item.value === circleID)) circleID = circleItems[0]?.value ?? '';
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : text.failure;
@@ -95,7 +95,7 @@
 	}
 </script>
 
-<Button size="sm" variant="outline" onclick={open}>{text.preview}</Button>
+<Button size="sm" variant="outline" {disabled} onclick={open}>{text.preview}</Button>
 {#if isOpen}
 	<div role="dialog" aria-modal="true" aria-label={text.previewing} class="bg-background fixed inset-0 z-(--layer-panel) flex flex-col overflow-y-auto overscroll-contain">
 		<div class="bg-primary text-primary-foreground flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm">

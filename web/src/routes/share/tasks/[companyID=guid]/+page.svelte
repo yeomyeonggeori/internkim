@@ -56,20 +56,30 @@
 
 	async function load() {
 		failure = '';
+		isLoading = board === null;
 		viewer = await signedInEmail();
 		if (!viewer) {
 			isLoading = false;
 			return;
 		}
+		const passkeyRead = lacksPasskey();
 		try {
 			board = sharedTaskBoardSchema.parse(await sharedTasksRequest(`/api/v1/tasks/shared/${companyID}`));
+			void passkeyRead.then((hasNoPasskey) => (offersPasskey = hasNoPasskey && board !== null));
 		} catch (error) {
 			board = null;
 			failure = error instanceof SharedTasksRefused && error.status === 401 ? '' : error instanceof Error ? error.message : text.failure;
 		} finally {
 			isLoading = false;
 		}
-		if (board) offersPasskey = isPasskeySupported() && (await listPasskeys()).length === 0;
+	}
+
+	async function lacksPasskey(): Promise<boolean> {
+		if (!isPasskeySupported()) return false;
+		return listPasskeys().then(
+			(passkeys) => passkeys.length === 0,
+			() => false
+		);
 	}
 
 	async function addPasskey() {
@@ -113,8 +123,8 @@
 <main class="@container/task mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 [--task-board-gutter:1rem] md:px-6 md:[--task-board-gutter:max(1.5rem,calc((100vw-64rem)/2+1.5rem))]">
 	<header class="flex flex-wrap items-end justify-between gap-3">
 		<div class="grid gap-1">
-			{#if isLoading}<Skeleton class="h-7 w-48" />{:else}<h1 class="text-2xl font-semibold">{board?.company.name ?? text.pageTitle}</h1>{/if}
-			{#if viewer}<p class="text-sm text-muted-foreground">{text.viewer.replace('{email}', viewer)}</p>{/if}
+			{#if isLoading}<div aria-hidden="true" class="flex h-[1lh] items-center text-2xl"><Skeleton class="h-6 w-40" /></div>{:else}<h1 class="text-2xl font-semibold">{board?.company.name ?? text.pageTitle}</h1>{/if}
+			<div class="flex min-h-5 items-center text-sm text-muted-foreground">{#if viewer}{text.viewer.replace('{email}', viewer)}{:else if isLoading}<Skeleton aria-hidden="true" class="h-4 w-48" />{/if}</div>
 		</div>
 		{#if viewer}
 			<div class="flex items-center gap-2">
@@ -136,7 +146,13 @@
 			<GuestSignIn onSignedIn={load} />
 		</section>
 	{:else if isLoading}
-		<div class="grid gap-2">{#each [0, 1, 2] as row (row)}<Skeleton class="h-10 w-full" />{/each}</div>
+		<div role="status" aria-label={text.pageTitle} aria-busy="true">
+			<div aria-hidden="true" class="grid gap-2">
+				<div class="flex h-8 items-center"><Skeleton class="h-4 w-3/5" /></div>
+				<div class="flex h-8 items-center"><Skeleton class="h-4 w-1/2" /></div>
+				<div class="flex h-8 items-center"><Skeleton class="h-4 w-2/5" /></div>
+			</div>
+		</div>
 	{:else if board}
 		<Tabs.Root bind:value={view} class="grid gap-4">
 			<Tabs.List>

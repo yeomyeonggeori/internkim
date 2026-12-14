@@ -7,7 +7,10 @@
 	import * as Field from '$lib/components/ui/field';
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
+	import { page as navigationPage } from '$app/state';
 	import { onMount } from 'svelte';
+	import { clearCachedScheduleList, getCachedScheduleList, setCachedScheduleList } from './memory-cache';
+	import { isMemoryAccessDenied } from './memory-read-error';
 	import {
 		deleteSchedule as deleteMemorySchedule,
 		fetchMemorySchedules,
@@ -28,17 +31,22 @@
 	let { text }: { text: MemoryText } = $props();
 
 	const defaultPageSize = 15;
+	const cacheScope = navigationPage.data.workspaceScope ?? '';
+	const cachedList = getCachedScheduleList(cacheScope);
 
-	let schedules = $state<MemorySchedule[]>([]);
+	let schedules = $state<MemorySchedule[]>(cachedList?.schedules ?? []);
 	let currentPage = $state(1);
-	let pageSize = $state(defaultPageSize);
-	let totalCount = $state(0);
+	let pageSize = $state(cachedList?.pageSize ?? defaultPageSize);
+	let totalCount = $state(cachedList?.totalCount ?? 0);
+	let answeredIncludeExpired = $state<boolean | undefined>(cachedList ? true : undefined);
+	let hasAnsweredThisVisit = $state(false);
 	let hasLoadError = $state(false);
 	let actionErrorMessage = $state('');
 	let isLoading = $state(true);
 	let isSavingSchedule = $state(false);
 	let isEditDialogOpen = $state(false);
 	let includeExpiredSchedules = $state(true);
+	const isAwaitingSchedules = $derived(answeredIncludeExpired !== includeExpiredSchedules && !hasLoadError);
 	let scheduleDraft = $state<ScheduleEditDraft>({ ...emptyScheduleEditDraft });
 	let canSaveSchedule = $derived(canSaveScheduleDraft(scheduleDraft, isSavingSchedule));
 
@@ -49,8 +57,10 @@
 	async function loadSchedules(page: number): Promise<void> {
 		isLoading = true;
 		hasLoadError = false;
+		const includeExpired = includeExpiredSchedules;
 		try {
-			const response = await fetchMemorySchedules({ page, pageSize, includeExpired: includeExpiredSchedules });
+			const response = await fetchMemorySchedules({ page, pageSize, includeExpired });
+			if (includeExpired !== includeExpiredSchedules) return;
 			const loadedSchedules = response.schedules ?? [];
 			const loadedPageSize = response.pageSize && response.pageSize > 0 ? response.pageSize : pageSize;
 			if (response.totalCount === undefined) throw new Error('Schedule list response is missing totalCount');
@@ -64,11 +74,27 @@
 			currentPage = response.page ?? page;
 			pageSize = loadedPageSize;
 			totalCount = loadedTotalCount;
-		} catch {
+			answeredIncludeExpired = includeExpired;
+			hasAnsweredThisVisit = true;
+			rememberFirstPage();
+		} catch (error) {
+			if (isMemoryAccessDenied(error)) forgetSchedules();
 			hasLoadError = true;
 		} finally {
 			isLoading = false;
 		}
+	}
+
+	function rememberFirstPage(): void {
+		if (currentPage !== 1 || !includeExpiredSchedules) return;
+		setCachedScheduleList(cacheScope, { schedules, totalCount, pageSize });
+	}
+
+	function forgetSchedules(): void {
+		clearCachedScheduleList(cacheScope);
+		schedules = [];
+		totalCount = 0;
+		answeredIncludeExpired = undefined;
 	}
 
 	function refreshSchedules(): void {
@@ -156,7 +182,7 @@
 		{#if hasLoadError || actionErrorMessage}
 			<Field.Error class="px-4">{hasLoadError ? text.scheduleLoadFailed : actionErrorMessage}</Field.Error>
 		{/if}
-		<MemoryScheduleTable {text} {schedules} {isLoading} {hasLoadError} includeExpired={includeExpiredSchedules} {openEditDialog} {confirmDeleteSchedule} />
+		<MemoryScheduleTable {text} {schedules} isLoading={isAwaitingSchedules} {hasLoadError} includeExpired={includeExpiredSchedules} canEdit={hasAnsweredThisVisit} {openEditDialog} {confirmDeleteSchedule} />
 	</Card.Content>
 	{#if totalCount > 0 && !hasLoadError && !(isLoading && schedules.length === 0)}
 		<Card.Footer>

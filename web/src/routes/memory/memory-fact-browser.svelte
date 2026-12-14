@@ -20,6 +20,7 @@
 	import MemoryFactDetail from './memory-fact-detail.svelte';
 	import MemoryImportance from './memory-importance.svelte';
 	import MemoryLayerStack from './memory-layer-stack.svelte';
+	import { defaultCircleName } from '$lib/data-room/model';
 	import type { ListedCircle } from '$lib/data-room/schemas';
 	import { fetchCircles, fetchMemoryFacts, type MemoryLayer, type MemoryFactsResponse } from './memory-facts-api';
 	import { filterMemoryFacts, groupFactsByLayer, isCurrentMemory, memoryLayerKey, memoryScopeLabel, memoryWhen } from './memory-workbench-model';
@@ -33,18 +34,22 @@
 	const isPhone = new MediaQuery('(max-width: 639px)');
 	let detailPanel = $state<HTMLElement | null>(null);
 	let memory = $state<MemoryFactsResponse | null>(cachedMemory?.memory ?? null);
-	let circles = $state<ListedCircle[]>(cachedMemory?.circles ?? []);
+	let circles = $state<ListedCircle[] | null>(cachedMemory?.circles ?? null);
 	let selectedFactID = $state('');
 	let selectedLayerKey = $state('all');
 	let query = $state('');
 	let isLoading = $state(!cachedMemory);
+	let isAwaitingMemory = $state(!cachedMemory);
 	let includesPrevious = $state(false);
 	let hasLoadError = $state(false);
 	let requestSequence = 0;
 	const errorMessage = $derived(hasLoadError ? text.loadFailed : '');
-	const scopeLabel = (layer: MemoryLayer) => memoryScopeLabel(layer, circles, text, currentLocale.value);
+	const scopeLabel = (layer: MemoryLayer): string | undefined => {
+		if (circles || layer.scopeType !== 'circle') return memoryScopeLabel(layer, circles ?? [], text, currentLocale.value);
+		return defaultCircleName(layer.scopeID ?? '', currentLocale.value);
+	};
 	const countOf = (key: string) => (memory?.facts ?? []).filter((fact) => memoryLayerKey(fact) === key && isCurrentMemory(fact)).length;
-	const searchedFacts = $derived(filterMemoryFacts(memory?.facts ?? [], query, scopeLabel));
+	const searchedFacts = $derived(filterMemoryFacts(memory?.facts ?? [], query, (fact) => scopeLabel(fact) ?? ''));
 	const visibleFacts = $derived(searchedFacts.filter((fact) => (includesPrevious || isCurrentMemory(fact)) && (selectedLayerKey === 'all' || memoryLayerKey(fact) === selectedLayerKey)));
 	const factGroups = $derived(groupFactsByLayer(memory?.layers ?? [], visibleFacts));
 	const selectedFact = $derived(visibleFacts.find((fact) => fact.factID === selectedFactID));
@@ -55,26 +60,47 @@
 	async function loadMemory(): Promise<void> {
 		const requestID = ++requestSequence;
 		isLoading = true;
+		isAwaitingMemory = memory === null;
 		hasLoadError = false;
+		await Promise.all([readFacts(requestID), readCircles(requestID)]);
+		if (requestID !== requestSequence) return;
+		isLoading = false;
+		if (memory && circles && !hasLoadError) setCachedMemory(cacheScope, { memory, circles });
+	}
+
+	async function readFacts(requestID: number): Promise<void> {
 		try {
-			const [response, knownCircles] = await Promise.all([fetchMemoryFacts(), fetchCircles()]);
-			if (requestID !== requestSequence) return;
-			memory = response;
-			circles = knownCircles;
-			setCachedMemory(cacheScope, { memory: response, circles: knownCircles });
+			const response = await fetchMemoryFacts();
+			if (requestID === requestSequence) memory = response;
+		} catch (error) {
+			if (requestID === requestSequence) showLoadError(error);
+		} finally {
+			if (requestID === requestSequence) isAwaitingMemory = false;
+		}
+	}
+
+	async function readCircles(requestID: number): Promise<void> {
+		try {
+			const known = await fetchCircles();
+			if (requestID === requestSequence) circles = known;
 		} catch (error) {
 			if (requestID !== requestSequence) return;
-			if (isMemoryAccessDenied(error)) {
-				clearCachedMemory(cacheScope);
-				memory = null;
-				circles = [];
-				selectedFactID = '';
-				selectedLayerKey = 'all';
-			}
-			hasLoadError = true;
-		} finally {
-			if (requestID === requestSequence) isLoading = false;
+			circles ??= [];
+			showLoadError(error);
 		}
+	}
+
+	function showLoadError(error: unknown): void {
+		hasLoadError = true;
+		if (!isMemoryAccessDenied(error)) return;
+		requestSequence += 1;
+		clearCachedMemory(cacheScope);
+		memory = null;
+		circles = [];
+		selectedFactID = '';
+		selectedLayerKey = 'all';
+		isAwaitingMemory = false;
+		isLoading = false;
 	}
 
 	async function selectFact(factID: string): Promise<void> {
@@ -98,36 +124,15 @@
 	function removeForgottenFact(factID: string): void {
 		if (!memory) return;
 		memory = { ...memory, facts: memory.facts.filter((fact) => fact.factID !== factID) };
-		setCachedMemory(cacheScope, { memory, circles });
+		if (circles) setCachedMemory(cacheScope, { memory, circles });
 		if (selectedFactID === factID) selectedFactID = '';
 	}
 </script>
 
 <div class="grid min-w-0 gap-6 max-sm:gap-0 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
 <aside class={cn('flex min-w-0 flex-col gap-5', selectedFact && 'max-sm:hidden')} aria-label={text.layersTitle}>
-		{#if memory}
-			<MemoryLayerStack layers={memory.layers} selectedKey={selectedLayerKey} {countOf} labelOf={scopeLabel} onSelect={(key) => { selectedLayerKey = key; selectedFactID = ''; }} {text} />
-		{:else if isLoading}
-			<div aria-hidden="true" class="flex min-h-12 items-center gap-6 border-b px-3 sm:hidden">
-				<span class="flex items-center gap-1 text-sm font-medium">{text.allLayers}<Skeleton class="h-3 w-4" /></span>
-				{#each [0, 1] as layer (layer)}<Skeleton class="h-4 w-14" />{/each}
-			</div>
-			<section aria-hidden="true" class="flex flex-col gap-3 max-sm:hidden">
-				<div class="flex flex-col gap-1">
-					<h2 class="text-sm font-semibold">{text.layersTitle}</h2>
-					<p class="text-xs text-muted-foreground">{text.layersRule}</p>
-				</div>
-				<div class="flex flex-col gap-1.5">
-					<div class="flex w-full min-w-0 items-center gap-2.5 rounded-md border px-3 py-2">
-						<span class="min-w-0 flex-1 truncate text-sm font-medium">{text.allLayers}</span>
-						<Skeleton class="h-3 w-5 shrink-0" />
-					</div>
-					<div class="flex flex-col">{#each [0, 1, 2, 3] as layer (layer)}<div class="py-0.75"><Skeleton class="h-10 w-full" /></div>{/each}</div>
-					<div class="flex flex-col gap-0.5 rounded-md border border-dashed px-3 py-2.5 text-xs text-muted-foreground">
-						<span class="text-sm font-medium text-foreground">{text.recordFloor}</span>{text.recordFloorDescription}
-					</div>
-				</div>
-			</section>
+		{#if memory || isAwaitingMemory}
+			<MemoryLayerStack layers={memory?.layers ?? []} isPending={!memory} selectedKey={selectedLayerKey} {countOf} labelOf={scopeLabel} onSelect={(key) => { selectedLayerKey = key; selectedFactID = ''; }} {text} />
 		{/if}
 </aside>
 <div class="flex min-w-0 flex-col rounded-xl border bg-background max-sm:-mx-4 max-sm:rounded-none max-sm:border-0">
@@ -152,8 +157,8 @@
 	<div class="shrink-0 sm:hidden">{@render scheduleLink('ghost')}</div>
 	</div>
 
-	<div class={cn('flex flex-wrap items-center justify-between gap-3', !memory && 'max-sm:hidden')}>
-			<p class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground" aria-live="polite">{#if memory}{isSearching ? text.searchResults : text.currentMemories} · {text.visibleCountTemplate.replace('{count}', String(visibleFacts.length))}{:else if isLoading}{text.currentMemories} · <Skeleton aria-hidden="true" class="h-4 w-12" />{/if}</p>
+	<div class={cn('flex flex-wrap items-center justify-between gap-3', !memory && !isAwaitingMemory && 'max-sm:hidden')}>
+			<div class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground" aria-live="polite">{#if memory}{isSearching ? text.searchResults : text.currentMemories} · {text.visibleCountTemplate.replace('{count}', String(visibleFacts.length))}{:else if isAwaitingMemory}{text.currentMemories} · <Skeleton aria-hidden="true" class="h-4 w-12" />{/if}</div>
 		<div class="flex shrink-0 items-center gap-3">
 			<Field.Field orientation="horizontal" class="w-auto">
 				<Checkbox id="memory-include-previous" bind:checked={includesPrevious} />
@@ -175,9 +180,21 @@
 			</Alert.Root>
 		</div>
 	{/if}
-		{#if isLoading && !memory}
+		{#if isAwaitingMemory}
 			<div class="grid min-w-0 border-t xl:min-h-[28rem] xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]" role="status" aria-label={text.loading} aria-busy="true" data-testid="memory-loading-skeleton">
-				<div aria-hidden="true"><div class="border-b bg-muted/30 px-4 py-2"><Skeleton class="h-4 w-24" /></div>{#each [0, 1, 2, 3] as row (row)}<div class="grid gap-3 border-b px-4 py-5"><div class="flex items-start gap-3"><div class="grid flex-1 gap-2"><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-4/5" /></div><Skeleton class="h-3 w-8" /></div><Skeleton class="h-3 w-28" /></div>{/each}</div>
+				<div aria-hidden="true">
+					<div class="flex items-center border-b bg-muted/30 px-4 py-2 text-xs"><div class="flex h-[1lh] items-center"><Skeleton class="h-3 w-16" /></div></div>
+					{#each [0, 1, 2] as row (row)}
+						<div class="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b px-4 py-5">
+							<div>
+								<div class="flex h-6 items-center"><Skeleton class="h-4 w-full" /></div>
+								<div class="flex h-6 items-center"><Skeleton class="h-4 w-3/5" /></div>
+							</div>
+							<Skeleton class="mt-1.5 h-3 w-5" />
+							<div class="col-span-2 flex h-4 items-center"><Skeleton class="h-3 w-20" /></div>
+						</div>
+					{/each}
+				</div>
 				<div class="hidden min-h-[28rem] items-center justify-center border-l xl:flex"><Empty.Root class="min-h-[28rem]"><Empty.Header><Empty.Media variant="icon"><BookOpenIcon /></Empty.Media><Empty.Title>{text.memoryDetails}</Empty.Title><Empty.Description>{text.selectMemory}</Empty.Description></Empty.Header></Empty.Root></div>
 			</div>
 	{:else if memory}
@@ -187,7 +204,7 @@
 					{#each factGroups as group (memoryLayerKey(group.layer))}
 						<section aria-label={scopeLabel(group.layer)}>
 							<h3 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground">
-								<span class="text-foreground">{scopeLabel(group.layer)}</span>
+								{#if scopeLabel(group.layer)}<span class="text-foreground">{scopeLabel(group.layer)}</span>{:else}<span aria-hidden="true" class="flex h-[1lh] items-center"><Skeleton class="h-3 w-16" /></span>{/if}
 							</h3>
 							<div class="divide-y border-b">
 								{#each group.facts as fact (fact.factID)}
@@ -217,7 +234,7 @@
 					{/if}
 				</aside>
 			</div>
-		{:else if !isLoading && !hasLoadError}
+		{:else if !hasLoadError}
 			{@const hasFilters = isSearching || selectedLayerKey !== 'all' || memory.facts.length > 0}
 			<Empty.Root class="border-t">
 				<Empty.Header>

@@ -8,28 +8,24 @@
 	import * as Table from '$lib/components/ui/table';
 	import { onMount } from 'svelte';
 	import DecisionTable from './decision-table.svelte';
-	import { decisionRows, fetchInboundMessages, messageKeyOf, type InboundMessage, type InboundOutcome } from './llm-calls';
+	import { decisionRows, messageKeyOf, type InboundMessage, type InboundOutcome } from './llm-calls';
+	import { inboundMessagesRead } from './runs-cache';
 	import { glyphOfEmojiName } from '$lib/messenger/emoji-glyph';
 	import { formatTaskTimestamp } from './runs-view';
 	import type { TasksText } from './text';
 
 	let { text }: { text: TasksText } = $props();
 
-	const inboundMessageLimit = 50;
-	let inboundMessages = $state<InboundMessage[]>([]);
-	let isLoading = $state(true);
+	const inboundMessages = $derived(inboundMessagesRead.value);
 	let loadError = $state('');
 	let openMessageID = $state('');
 
 	async function loadInboundMessages() {
-		isLoading = true;
 		loadError = '';
 		try {
-			inboundMessages = await fetchInboundMessages(inboundMessageLimit);
+			await inboundMessagesRead.refresh();
 		} catch {
 			loadError = text.inboundLoadError;
-		} finally {
-			isLoading = false;
 		}
 	}
 
@@ -91,40 +87,52 @@
 	{/if}
 {/snippet}
 
+{#snippet tableHeader()}
+	<Table.Header>
+		<Table.Row>
+			<Table.Head class="w-36">{text.columnReceived}</Table.Head>
+			<Table.Head class="w-32">{text.columnSender}</Table.Head>
+			<Table.Head>{text.columnMessage}</Table.Head>
+			<Table.Head class="w-24">{text.columnOutcome}</Table.Head>
+			<Table.Head class="w-44 text-right">{text.columnReaction}</Table.Head>
+		</Table.Row>
+	</Table.Header>
+{/snippet}
+
 <p class="text-sm text-muted-foreground">{text.inboundDescription}</p>
 
 {#if loadError}
 	<Card.Root size="sm" class="border-destructive/30">
 		<Card.Content class="text-sm text-destructive">{loadError}</Card.Content>
 	</Card.Root>
-{:else if isLoading}
-	<div role="status" aria-label={text.viewInbound} aria-busy="true" class="min-w-0 overflow-hidden rounded-xl border bg-card" data-testid="inbound-loading-skeleton">
-		<div aria-hidden="true" class="divide-y md:hidden">{#each [0, 1, 2, 3, 4] as row (row)}<div class="grid gap-3 px-4 py-3"><div class="flex justify-between gap-3"><Skeleton class="h-3 w-24" /><Skeleton class="h-3 w-28" /></div><Skeleton class="h-4 w-full" /><div class="flex justify-between gap-3"><Skeleton class="h-5 w-20 rounded-full" /><Skeleton class="h-4 w-16" /></div></div>{/each}</div>
-		<div aria-hidden="true" class="hidden md:block">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<Table.Head class="w-36">{text.columnReceived}</Table.Head>
-						<Table.Head class="w-32">{text.columnSender}</Table.Head>
-						<Table.Head>{text.columnMessage}</Table.Head>
-						<Table.Head class="w-24">{text.columnOutcome}</Table.Head>
-						<Table.Head class="w-44 text-right">{text.columnReaction}</Table.Head>
-					</Table.Row>
-				</Table.Header>
+{:else if !inboundMessages}
+	<Card.Root role="status" aria-label={text.viewInbound} aria-busy="true" class="min-w-0" data-testid="inbound-loading-skeleton">
+		<Card.Content aria-hidden="true" class="px-0">
+			<div class="divide-y md:hidden">
+				{#each [0, 1, 2] as row (row)}
+					<div class="flex flex-col gap-2 px-4 py-3">
+						<div class="flex h-4 items-center justify-between gap-3"><Skeleton class="h-3 w-16" /><Skeleton class="h-3 w-12" /></div>
+						<div class="flex h-5 items-center"><Skeleton class="h-4 w-4/5" /></div>
+						<div class="flex h-11 items-center justify-between gap-3"><Skeleton class="h-4 w-12" /><Skeleton class="h-3 w-24" /></div>
+					</div>
+				{/each}
+			</div>
+			<Table.Root class="hidden md:table">
+				{@render tableHeader()}
 				<Table.Body>
-					{#each [0, 1, 2, 3, 4, 5] as row (row)}
+					{#each [0, 1, 2] as row (row)}
 						<Table.Row class="hover:bg-transparent">
-							<Table.Cell><Skeleton class="h-3 w-28" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-4/5" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-5 w-20 rounded-full" /></Table.Cell>
+							<Table.Cell><Skeleton class="h-3 w-16" /></Table.Cell>
+							<Table.Cell><Skeleton class="h-4 w-14" /></Table.Cell>
+							<Table.Cell><div class="flex h-5 items-center"><Skeleton class="h-4 w-3/5" /></div></Table.Cell>
+							<Table.Cell><Skeleton class="h-4 w-12" /></Table.Cell>
 							<Table.Cell><Skeleton class="ml-auto h-3 w-24" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		</div>
-	</div>
+		</Card.Content>
+	</Card.Root>
 {:else if inboundMessages.length === 0}
 	<Card.Root size="sm">
 		<Card.Content>
@@ -162,15 +170,7 @@
 				{/each}
 			</div>
 			<Table.Root class="hidden md:table">
-				<Table.Header>
-					<Table.Row>
-						<Table.Head class="w-36">{text.columnReceived}</Table.Head>
-						<Table.Head class="w-32">{text.columnSender}</Table.Head>
-						<Table.Head>{text.columnMessage}</Table.Head>
-						<Table.Head class="w-24">{text.columnOutcome}</Table.Head>
-						<Table.Head class="w-44 text-right">{text.columnReaction}</Table.Head>
-					</Table.Row>
-				</Table.Header>
+				{@render tableHeader()}
 				<Table.Body>
 					{#each inboundMessages as inboundMessage (inboundMessage.messageID)}
 						{@const rows = decisionRowsOf(inboundMessage)}

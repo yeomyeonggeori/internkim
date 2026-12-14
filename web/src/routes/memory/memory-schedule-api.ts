@@ -2,6 +2,7 @@ import { adminApiFetch } from '$lib/admin-api';
 import { callCompanyApp } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
 import type { MemoryChange } from './memory-change';
+import { MemoryReadError } from './memory-read-error';
 
 export type MemorySchedule = {
 	taskScheduleID: string;
@@ -101,14 +102,14 @@ export async function updateSchedule(taskScheduleID: string, fields: ScheduleUpd
 async function askTheDevice(request: MemoryScheduleListRequest): Promise<unknown> {
 	const response = await adminApiFetch(memorySchedulesURL(request));
 	if (!response.ok) {
-		throw new Error(`Memory schedules request returned ${response.status}`);
+		throw new MemoryReadError(`Memory schedules request returned ${response.status}`, response.status);
 	}
 	return response.json();
 }
 
 async function askTheCompanyApp(request: MemoryScheduleListRequest): Promise<unknown> {
 	const answer = await callCompanyApp({ capability: 'person.memory.schedules', body: memoryScheduleListBody(request) });
-	if (answer.status >= 400) throw new Error(`Memory schedules request returned ${answer.status}`);
+	if (answer.status >= 400) throw new MemoryReadError(`Memory schedules request returned ${answer.status}`, answer.status);
 	return answer.body;
 }
 

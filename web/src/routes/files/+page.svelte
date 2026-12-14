@@ -4,8 +4,8 @@
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb';
 	import * as FileDropZone from '$lib/components/ui/file-drop-zone';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
-	import { Spinner } from '$lib/components/ui/spinner';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { Spinner } from '$lib/components/ui/spinner';
 	import FileBrowserList, { type FileBrowserEntry } from '$lib/components/file-browser-list.svelte';
 	import FileBrowserPreview from '$lib/components/file-browser-preview.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -84,7 +84,7 @@
 					<Breadcrumb.Root class="min-w-0 max-w-full overflow-x-auto max-md:order-last max-md:basis-full {files.breadcrumbs.length > 1 ? '' : 'max-md:hidden'}">
 						<Breadcrumb.List class="w-max flex-nowrap">
 							{#if files.isLoading && files.breadcrumbs.length === 0}
-								<Breadcrumb.Item aria-hidden="true" class="h-5"><Skeleton class="h-4 w-24" /></Breadcrumb.Item>
+								<Breadcrumb.Item aria-hidden="true" class="h-5"><Skeleton class="h-4 w-10" /></Breadcrumb.Item>
 							{/if}
 							{#each files.breadcrumbs as crumb, index (crumb.path)}
 								{#if index > 0}<Breadcrumb.Separator />{/if}
@@ -127,8 +127,9 @@
 							]}
 							emptyLabel={text.empty}
 							selectedID={files.selectedFile?.agentPath}
-								isLoading={files.isLoading || files.isLoadingPath(files.currentPath)}
-								hasLoadError={Boolean(files.errorMessage)}
+							isLoading={files.isAwaitingEntries}
+							loadingRows={{ count: files.knownEntryCount ?? 3, hasCells: true }}
+							hasLoadError={Boolean(files.errorMessage)}
 							onSelect={openEntry}
 						/>
 						{#if isDraggingOver}<div
