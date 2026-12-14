@@ -1,19 +1,15 @@
-import { attachmentAddress, attachmentKind, sharedAssetPath } from './asset-store';
+import { newFilePath, objectAddress } from '../../web/src/lib/file-store/address';
+import { TransferFailed, type StoreAccess, type TransferProgress } from '../../web/src/lib/file-store/store';
 import { filenameAfterConversion } from './converted-filename';
-import type { MessengerCopies } from './messenger-copies';
-import { digestInURL } from './person-picture';
+import { digestInURL, type MessengerCopies } from './messenger-copies';
 import {
 	copyIntoStore,
-	copyWithinStore,
 	keptSizeOf,
 	removeFromStore,
 	signedReadURL,
 	storeRangeReader,
 	storeRangesAsStream,
-	TransferFailed,
-	type CopyProgress,
-	type RangedSource,
-	type StoreAccess
+	type RangedSource
 } from './transfer-store';
 import type { Transfers, TransferWatcher } from './transfers';
 
@@ -28,7 +24,7 @@ export type FileTransferDependencies = {
 	transfers: Transfers;
 	messengerCopies: MessengerCopies;
 	readMediaRange: (actor: ActorCredential, mediaURL: string, rangeHeader: string) => Promise<Response>;
-	uploadMedia: (actor: ActorCredential, sourceURL: string, contentType: string) => Promise<Answered>;
+	uploadMedia: (sourceURL: string, contentType: string, actor?: ActorCredential) => Promise<Answered>;
 	listWorkspaceDirectory: (requesterEmail: string, directoryPath: string) => Promise<Answered>;
 	readWorkspaceRange: (requesterEmail: string, path: string, rangeHeader: string) => Promise<Response>;
 	readMailAttachmentRange: (requesterEmail: string, attachment: MailAttachmentReference, rangeHeader: string) => Promise<Response>;
@@ -62,7 +58,6 @@ export type KeptAttachment = {
 const transferKind = 'transfer';
 const uploadReadableSeconds = 60 * 60;
 const transferIDPattern = /^[A-Za-z0-9-]{8,64}$/;
-const digestPattern = /^[0-9a-f]{64}$/;
 const messageUIDPattern = /^[1-9][0-9]{0,9}$/;
 const defaultContentType = 'application/octet-stream';
 const refusedByTheMessengerStatus = 415;
@@ -81,7 +76,7 @@ function pending(): Answered {
 }
 
 function ready(projectURL: string, path: string, sizeBytes: number): Answered {
-	return { status: 200, body: { transfer: { state: 'ready', address: attachmentAddress(projectURL, path), sizeBytes } } };
+	return { status: 200, body: { transfer: { state: 'ready', address: objectAddress(projectURL, path), sizeBytes } } };
 }
 
 function digestOfText(value: string): string {
@@ -120,9 +115,22 @@ function preparedPersonCopy(
 	return preparedCopy(dependencies, path, () =>
 		dependencies.transfers.start(path, watcher, async (progress) => {
 			const copied = await copyIntoStore(dependencies.hostAccess, path, defaultContentType, source, { onProgress: progress });
-			return { address: attachmentAddress(dependencies.hostAccess.projectURL, path), sizeBytes: copied.sizeBytes };
+			return { address: objectAddress(dependencies.hostAccess.projectURL, path), sizeBytes: copied.sizeBytes };
 		})
 	);
+}
+
+async function refusalByTheMessenger(
+	dependencies: FileTransferDependencies,
+	actor: ActorCredential,
+	mediaURL: string
+): Promise<Answered | null> {
+	const asked = await dependencies.readMediaRange(actor, mediaURL, 'bytes=0-0');
+	if (asked.ok || asked.status === 416) {
+		await asked.body?.cancel();
+		return null;
+	}
+	return refused(asked.status, reasonOf(await asked.json().catch(() => null), asked.status));
 }
 
 export async function prepareMedia(
@@ -134,13 +142,16 @@ export async function prepareMedia(
 	const watcher = watcherOf(memberID, body);
 	const mediaURL = text(body, 'mediaURL');
 	if (!watcher || !mediaURL) return refused(400, 'a media transfer names a transferID and the mediaURL it reads');
-	const claimedDigest = text(body, 'digest').toLowerCase();
-	const digest = digestInURL(mediaURL) || (digestPattern.test(claimedDigest) ? claimedDigest : '');
+	const digest = digestInURL(mediaURL);
 	if (!digest) return refused(400, `${mediaURL} names no blob by its digest`);
-	const contentType = text(body, 'contentType') || defaultContentType;
-	const source: RangedSource = (rangeHeader) => dependencies.readMediaRange(actor, mediaURL, rangeHeader);
+	const refusal = await refusalByTheMessenger(dependencies, actor, mediaURL);
+	if (refusal) return refusal;
 	const copies = dependencies.messengerCopies;
-	return preparedCopy(dependencies, copies.pathOf(digest), () => copies.fill({ digest, contentType, source }, watcher));
+	const readable = await copies.readableBy(memberID, digest);
+	if (readable) return { status: 200, body: { transfer: { state: 'ready', ...readable } } };
+	const source: RangedSource = (rangeHeader) => dependencies.readMediaRange(actor, mediaURL, rangeHeader);
+	copies.fillFor(watcher, { digest, contentType: text(body, 'contentType') || defaultContentType, source });
+	return pending();
 }
 
 type WorkspaceEntry = { name: string; isDirectory: boolean; size: number; modifiedAt: string };
@@ -203,62 +214,29 @@ export async function prepareMailAttachment(
 }
 
 async function letGoOfUpload(dependencies: FileTransferDependencies, object: string): Promise<void> {
-	await removeFromStore(dependencies.hostAccess, [object]).catch((failure: unknown) => {
+	await removeFromStore(dependencies.hostAccess, object).catch((failure: unknown) => {
 		dependencies.report(`the upload ${object} stays until its copies expire: ${failure instanceof Error ? failure.message : failure}`);
 	});
 }
 
-function startUpload(
-	dependencies: FileTransferDependencies,
-	watcher: TransferWatcher,
-	object: string,
-	work: (progress: CopyProgress) => Promise<unknown>
-): Answered {
-	dependencies.transfers.start(`upload\n${watcher.transferID}`, watcher, async (progress) => {
-		try {
-			return await work(progress);
-		} finally {
-			await letGoOfUpload(dependencies, object);
-		}
-	});
-	return pending();
-}
+type MediaKept = { address: string; digest: string; sourceDigest: string; sizeBytes: number; contentType: string };
 
 async function keptInTheMessenger(
 	dependencies: FileTransferDependencies,
-	actor: ActorCredential,
-	sourceURL: string,
-	upload: { object: string; filename: string; contentType: string }
+	upload: { object: string; sourceURL: string; filename: string; contentType: string },
+	actor?: ActorCredential
 ): Promise<KeptAttachment> {
-	const answer = await dependencies.uploadMedia(actor, sourceURL, upload.contentType);
-	if (answer.status === 200) {
-		const media = (answer.body as { media?: { address: string; digest: string; sizeBytes: number; contentType: string } } | null)?.media;
-		if (!media) throw new TransferFailed(502, 'the messenger kept the file and said nothing about where');
-		const filename = filenameAfterConversion(upload.filename, upload.contentType, media.contentType);
-		return { filename, contentType: media.contentType, address: media.address, digest: media.digest, sizeBytes: media.sizeBytes };
+	const answer = await dependencies.uploadMedia(upload.sourceURL, upload.contentType, actor);
+	if (answer.status === refusedByTheMessengerStatus) {
+		throw new TransferFailed(refusedByTheMessengerStatus, `the messenger does not take this kind of file: ${reasonOf(answer.body, answer.status)}`);
 	}
-	if (answer.status !== refusedByTheMessengerStatus) throw new TransferFailed(answer.status, reasonOf(answer.body, answer.status));
-	return keptInTheCompanyBucket(dependencies, upload, answer.body);
-}
-
-async function keptInTheCompanyBucket(
-	dependencies: FileTransferDependencies,
-	upload: { object: string; filename: string; contentType: string },
-	body: unknown
-): Promise<KeptAttachment> {
-	const refusal = (body as { refused?: { digest?: unknown; sizeBytes?: unknown } } | null)?.refused;
-	const digest = typeof refusal?.digest === 'string' ? refusal.digest : '';
-	const sizeBytes = typeof refusal?.sizeBytes === 'number' ? refusal.sizeBytes : 0;
-	if (!digestPattern.test(digest)) throw new TransferFailed(502, reasonOf(body, refusedByTheMessengerStatus));
-	const path = sharedAssetPath(dependencies.companyID, attachmentKind, digest, upload.contentType);
-	await copyWithinStore(dependencies.hostAccess, upload.object, path);
-	return {
-		filename: upload.filename,
-		contentType: upload.contentType,
-		address: attachmentAddress(dependencies.hostAccess.projectURL, path),
-		digest,
-		sizeBytes
-	};
+	if (answer.status !== 200) throw new TransferFailed(answer.status, reasonOf(answer.body, answer.status));
+	const media = (answer.body as { media?: MediaKept } | null)?.media;
+	if (!media) throw new TransferFailed(502, 'the messenger kept the file and said nothing about where');
+	if (media.digest === media.sourceDigest) await dependencies.messengerCopies.keepStored(upload.object, media.digest);
+	else await letGoOfUpload(dependencies, upload.object);
+	const filename = filenameAfterConversion(upload.filename, upload.contentType, media.contentType);
+	return { filename, contentType: media.contentType, address: media.address, digest: media.digest, sizeBytes: media.sizeBytes };
 }
 
 export async function takeUploadIntoMessenger(
@@ -280,26 +258,26 @@ export async function takeUploadIntoMessenger(
 		if (!(failure instanceof TransferFailed)) throw failure;
 		return refused(failure.status, failure.message);
 	}
-	return startUpload(dependencies, watcher, upload.object, async () => ({
-		attachment: await keptInTheMessenger(dependencies, actor, sourceURL, upload)
+	dependencies.transfers.start(`upload\n${watcher.transferID}`, watcher, async () => ({
+		attachment: await keptInTheMessenger(dependencies, { ...upload, sourceURL }, actor)
 	}));
+	return pending();
 }
 
 export async function keepWorkspaceFileInTheMessenger(
 	dependencies: FileTransferDependencies,
-	memberID: string,
-	actor: ActorCredential,
 	requesterEmail: string,
-	file: WorkspaceFile
+	{ filename, contentType, workspacePath }: WorkspaceFile
 ): Promise<KeptAttachment> {
-	const object = personTransferPath(dependencies, memberID, crypto.randomUUID());
-	const source: RangedSource = (rangeHeader) => dependencies.readWorkspaceRange(requesterEmail, file.workspacePath, rangeHeader);
+	const object = newFilePath(dependencies.companyID);
+	const source: RangedSource = (rangeHeader) => dependencies.readWorkspaceRange(requesterEmail, workspacePath, rangeHeader);
+	await copyIntoStore(dependencies.hostAccess, object, contentType, source);
 	try {
-		await copyIntoStore(dependencies.hostAccess, object, file.contentType, source);
 		const sourceURL = await signedReadURL(dependencies.hostAccess, object, uploadReadableSeconds);
-		return await keptInTheMessenger(dependencies, actor, sourceURL, { object, filename: file.filename, contentType: file.contentType });
-	} finally {
+		return await keptInTheMessenger(dependencies, { object, sourceURL, filename, contentType });
+	} catch (failure) {
 		await letGoOfUpload(dependencies, object);
+		throw failure;
 	}
 }
 
@@ -313,7 +291,7 @@ async function writtenFrom(
 	write: { requester: string; permission?: string; path: string },
 	source: RangedSource,
 	expectedBytes: number,
-	progress?: CopyProgress
+	progress?: TransferProgress
 ): Promise<{ path: string; sizeBytes: number }> {
 	const written = await dependencies.writeWorkspaceFile(write, storeRangesAsStream(source, progress));
 	if (written.status !== 200) throw new TransferFailed(written.status, reasonOf(written.body, written.status));
@@ -341,36 +319,30 @@ export async function takeUploadIntoWorkspace(
 	const sizeBytes = await keptSizeOf(memberAccess, object);
 	if (sizeBytes === null) return refused(404, `nothing this member may read was uploaded at ${object}`);
 	const write = { requester: requesterEmail, path: `${directoryPath}/${filename}` };
-	return startUpload(dependencies, watcher, object, async (progress) => ({
-		file: await writtenFrom(dependencies, write, storeRangeReader(memberAccess, object), sizeBytes, progress)
-	}));
+	dependencies.transfers.start(`upload\n${watcher.transferID}`, watcher, async (progress) => {
+		const file = await writtenFrom(dependencies, write, storeRangeReader(memberAccess, object), sizeBytes, progress);
+		await letGoOfUpload(dependencies, object);
+		return { file };
+	});
+	return pending();
 }
 
-export type KeptFileReference = {
+export type UploadedFile = {
 	requester: string;
 	permission: string;
-	digest: string;
-	contentType: string;
+	object: string;
 	filename: string;
 };
 
-export async function writeKeptFileIntoWorkspace(
+export async function writeUploadIntoWorkspace(
 	dependencies: FileTransferDependencies,
-	kept: KeptFileReference,
+	{ requester, permission, object }: UploadedFile,
 	path: string
 ): Promise<{ path: string; sizeBytes: number }> {
-	const object = sharedAssetPath(dependencies.companyID, attachmentKind, kept.digest, kept.contentType);
-	const sizeBytes = await keptSizeOf(dependencies.hostAccess, object);
-	if (sizeBytes === null) throw new TransferFailed(404, `the asset store holds nothing at ${object}`);
-	const write = { requester: kept.requester, permission: kept.permission, path };
-	return writtenFrom(dependencies, write, storeRangeReader(dependencies.hostAccess, object), sizeBytes);
-}
-
-const removedAtOnce = 100;
-
-export async function removeExpiredCopies(dependencies: FileTransferDependencies, paths: string[]): Promise<number> {
-	for (let start = 0; start < paths.length; start += removedAtOnce) {
-		await removeFromStore(dependencies.hostAccess, paths.slice(start, start + removedAtOnce));
-	}
-	return paths.length;
+	const memberAccess = dependencies.memberAccess(requester);
+	const sizeBytes = await keptSizeOf(memberAccess, object);
+	if (sizeBytes === null) throw new TransferFailed(404, `nothing this member may read was uploaded at ${object}`);
+	const written = await writtenFrom(dependencies, { requester, permission, path }, storeRangeReader(memberAccess, object), sizeBytes);
+	await letGoOfUpload(dependencies, object);
+	return written;
 }

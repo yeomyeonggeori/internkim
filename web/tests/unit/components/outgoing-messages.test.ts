@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { HostUnreachableError, ServerOfflineError } from '../../../src/lib/host-presence';
+import { TransferFailed } from '../../../src/lib/file-store/store';
 import type { OutgoingEntry } from '../../../src/lib/components/channel/outgoing-messages.svelte';
 import type { HeldDraft, HeldMessage } from '../../../src/lib/components/channel/held-messages.svelte';
 import type { ChannelKeptAttachment, ChannelOutgoingAttachment, ChannelStagedAttachment } from '../../../src/lib/components/channel/channel-api';
@@ -35,7 +36,8 @@ async function outboxAnswering(
 	answers: (() => Promise<void>)[],
 	isHoldAccepted = true,
 	stage: Staging = async (attachments) => stagedInTheStore(attachments),
-	refusedTakes: string[] = []
+	refusedTakes: string[] = [],
+	refusal: Error = new Error('the messenger would not take this file')
 ): Promise<{
 	outbox: Outbox;
 	delivered: OutgoingEntry[];
@@ -64,10 +66,10 @@ async function outboxAnswering(
 		},
 		keep: async (file) => {
 			taken.push(file.object);
-			const refusal = refusedTakes.indexOf(file.filename);
-			if (refusal >= 0) {
-				refusedTakes.splice(refusal, 1);
-				throw new Error('the messenger would not take this file');
+			const refused = refusedTakes.indexOf(file.filename);
+			if (refused >= 0) {
+				refusedTakes.splice(refused, 1);
+				throw refusal;
 			}
 			return keptByTheBox(file);
 		},
@@ -347,13 +349,25 @@ describe('a file the box failed to take', () => {
 	const first = { filename: 'first.txt', contentType: 'text/plain', content: new Blob(['first']) };
 	const second = { filename: 'second.txt', contentType: 'text/plain', content: new Blob(['second']) };
 
-	test('is staged again from the device on retry, and only it, since the box let its upload go', async () => {
+	test('is taken on retry from the upload the box still holds', async () => {
 		const { outbox, staging, taken, deliveredAttachments } = await outboxAnswering([], true, undefined, ['second.txt']);
 
 		await outbox.send({ ...draft, attachments: [first, second] }, 'channel-1');
 		const [failed] = outbox.messagesIn('channel-1');
 		expect(outbox.hasFailed(failed.id)).toBe(true);
 		await outbox.retry(failed.id);
+
+		const [firstStaged, secondStaged] = stagedInTheStore([first, second]);
+		expect(staging).toEqual([2]);
+		expect(taken).toEqual(['upload/first.txt', 'upload/second.txt', 'upload/second.txt']);
+		expect(deliveredAttachments).toEqual([[keptByTheBox(firstStaged), keptByTheBox(secondStaged)]]);
+	});
+
+	test('is staged again from the device, and only it, when the store has let its upload go', async () => {
+		const gone = new TransferFailed(404, 'nothing this member may read was uploaded there');
+		const { outbox, staging, taken, deliveredAttachments } = await outboxAnswering([], true, undefined, ['second.txt'], gone);
+
+		await outbox.send({ ...draft, attachments: [first, second] }, 'channel-1');
 
 		const [firstStaged, secondStaged] = stagedInTheStore([first, second]);
 		expect(staging).toEqual([2, 1]);
@@ -370,5 +384,18 @@ describe('a file the box failed to take', () => {
 
 		expect(kept).toHaveLength(1);
 		expect(replaced.at(-1)?.attachments.map((file) => file.kept?.filename)).toEqual(['first.txt', 'second.txt']);
+	});
+});
+
+describe('a file refused for what it is', () => {
+	test.each([
+		[413, 'size'],
+		[415, 'type']
+	] as const)('answered %d is said to be refused for its %s', async (status, refusal) => {
+		const { outbox } = await outboxAnswering([], true, undefined, ['notes.html'], new TransferFailed(status, 'refused'));
+		await outbox.send({ ...draft, attachments: [{ filename: 'notes.html', contentType: 'text/html', content: new Blob(['notes']) }] }, 'channel-1');
+
+		const [failed] = outbox.messagesIn('channel-1');
+		expect(outbox.refusalOf(failed.id)).toBe(refusal);
 	});
 });

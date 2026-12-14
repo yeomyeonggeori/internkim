@@ -11,7 +11,6 @@ import {
 	isShownInline,
 	outgoingAttachmentDirectory,
 	withoutAttachment,
-	type AttachableFile,
 	type ComposeAttachment
 } from '../../../src/routes/mail/mail-compose-attachments';
 
@@ -28,13 +27,17 @@ function identities() {
 	return () => `attachment-${++serial}`;
 }
 
-function attached(current: ComposeAttachment[], files: AttachableFile[]): ComposeAttachment[] {
+function fileOf(name: string, type: string, bytes: number): File {
+	return new File([new Uint8Array(bytes)], name, { type });
+}
+
+function attached(current: ComposeAttachment[], files: File[]): ComposeAttachment[] {
 	return attachmentsFor(current, files, identities(), (file) => `blob:${file.name}`);
 }
 
-const report: AttachableFile = { name: 'report.pdf', type: 'application/pdf', size: 10 * megabyte };
-const receipt: AttachableFile = { name: 'receipt.jpg', type: 'image/jpeg', size: 3 * megabyte };
-const recording: AttachableFile = { name: 'meeting.mp4', type: 'video/mp4', size: 20 * megabyte };
+const report = fileOf('report.pdf', 'application/pdf', 10 * megabyte);
+const receipt = fileOf('receipt.jpg', 'image/jpeg', 3 * megabyte);
+const recording = fileOf('meeting.mp4', 'video/mp4', 20 * megabyte);
 
 describe('attaching files to a mail', () => {
 	test('uploads each file that fits within what one mail may carry', () => {
@@ -47,7 +50,7 @@ describe('attaching files to a mail', () => {
 	test('keeps a file that would pass the limit as an error that is neither uploaded nor counted', () => {
 		const added = attached([], [report, recording, receipt]);
 
-		expect(added.map((attachment) => [attachment.filename, attachment.state, attachment.failure])).toEqual([
+		expect(added.map((attachment) => [attachment.file.name, attachment.state, attachment.failure])).toEqual([
 			['report.pdf', 'uploading', null],
 			['meeting.mp4', 'error', 'overLimit'],
 			['receipt.jpg', 'uploading', null]
@@ -57,14 +60,14 @@ describe('attaching files to a mail', () => {
 	});
 
 	test('counts what the draft already carries against the limit', () => {
-		const current = attached([], [{ ...report, size: largestMailAttachmentsBytes - megabyte }]);
+		const current = attached([], [fileOf('report.pdf', 'application/pdf', largestMailAttachmentsBytes - megabyte)]);
 
-		expect(attached(current, [{ ...receipt, size: megabyte }])[0].state).toBe('uploading');
-		expect(attached(current, [{ ...receipt, size: megabyte + 1 }])[0].state).toBe('error');
+		expect(attached(current, [fileOf('receipt.jpg', 'image/jpeg', megabyte)])[0].state).toBe('uploading');
+		expect(attached(current, [fileOf('receipt.jpg', 'image/jpeg', megabyte + 1)])[0].state).toBe('error');
 	});
 
 	test('shows a fitting image inline and an image past the limit as an error chip', () => {
-		const [shown, refused] = attached([], [receipt, { ...receipt, name: 'large.jpg', size: largestMailAttachmentsBytes }]);
+		const [shown, refused] = attached([], [receipt, fileOf('large.jpg', 'image/jpeg', largestMailAttachmentsBytes)]);
 
 		expect(isShownInline(shown)).toBe(true);
 		expect(isShownInline(refused)).toBe(false);
@@ -75,14 +78,14 @@ describe('attaching files to a mail', () => {
 describe('sending a mail with attachments', () => {
 	test('cannot be sent while any file is still uploading', () => {
 		const added = attached([], [report, receipt]);
-		const oneUploaded = changedAttachment(added, added[0].id, { state: 'done', workspacePath: '/home/report.pdf' });
+		const oneUploaded = changedAttachment(added, added[0].id, { state: 'done', stagedObject: 'staged/report' });
 
 		expect(isAnyUploading(added)).toBe(true);
 		expect(isAnyUploading(oneUploaded)).toBe(true);
 		expect(isAnyUploading(changedAttachment(oneUploaded, added[1].id, { state: 'done' }))).toBe(false);
 	});
 
-	test('carries the workspace path of each uploaded file and leaves out the refused and the removed', () => {
+	test('carries the path of each file taken into the workspace and leaves out the refused and the removed', () => {
 		const [first, refused, second] = attached([], [report, recording, receipt]);
 		const uploaded = [
 			{ ...first, state: 'done' as const, workspacePath: '/workspace/private/people/person-1/mail-attachments/a/report.pdf' },

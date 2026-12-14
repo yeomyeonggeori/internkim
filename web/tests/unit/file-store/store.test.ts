@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { isRefusedAsTooLarge, uploadChunkBytes, uploadToStore } from '$lib/transfer/store-upload';
+import { chunksOf, putInStore, refusalOf, uploadChunkBytes, type TransferProgress } from '$lib/file-store/store';
 
 const realFetch = globalThis.fetch;
-const session = {
-	projectURL: 'https://company.supabase.test',
-	publishableKey: 'publishable',
-	accessToken: async () => 'member-token',
-	companyID: 'company-1',
-	memberID: 'member-1'
-};
+const access = { projectURL: 'https://company.supabase.test', apiKey: 'publishable', accessToken: async () => 'member-token' };
+const path = 'company-1/person/member-1/upload/1f0e';
+
+function putting(content: Blob, onProgress?: TransferProgress) {
+	return putInStore(access, path, { contentType: 'video/mp4', totalBytes: content.size, chunks: chunksOf(content) }, onProgress);
+}
 
 afterEach(() => {
 	globalThis.fetch = realFetch;
@@ -44,15 +43,14 @@ function storeThatDropsOnce(dropAtOffset: number): Seen[] {
 	return seen;
 }
 
-describe('a file put in the store from the browser', () => {
-	test('goes up in chunks the store accepts, picks up where a dropped one left off, and lands under the member', async () => {
+describe('a file put in the store', () => {
+	test('goes up in chunks the store accepts, and picks up where a dropped one left off', async () => {
 		const seen = storeThatDropsOnce(uploadChunkBytes);
 		const file = new Blob([new Uint8Array(2 * uploadChunkBytes + 1000)]);
 		const progress: number[] = [];
 
-		const object = await uploadToStore(session, file, 'video/mp4', (sent) => progress.push(sent));
+		expect(await putting(file, (sent) => progress.push(sent))).toBe('put');
 
-		expect(object.startsWith('company-1/person/member-1/upload/')).toBe(true);
 		const patches = seen.filter((one) => one.method === 'PATCH');
 		expect(patches.map((one) => [one.offset, one.sizeBytes])).toEqual([
 			['0', uploadChunkBytes],
@@ -63,10 +61,10 @@ describe('a file put in the store from the browser', () => {
 		expect(seen.some((one) => one.method === 'HEAD')).toBe(true);
 		expect(progress).toEqual([uploadChunkBytes, 2 * uploadChunkBytes, 2 * uploadChunkBytes + 1000]);
 		expect(seen.every((one) => one.authorization === 'Bearer member-token')).toBe(true);
-		expect(atob(String(seen[0]?.metadata?.split(',')[1]?.split(' ')[1]))).toBe(object);
+		expect(atob(String(seen[0]?.metadata?.split(',')[1]?.split(' ')[1]))).toBe(path);
 	});
 
-	test('a chunk the store refuses is reported with the store\'s own reason and not sent again', async () => {
+	test('a chunk the store refuses is reported with the store\'s own reason, not sent again, and given up', async () => {
 		const methods: string[] = [];
 		globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
 			const method = init?.method ?? 'GET';
@@ -75,12 +73,12 @@ describe('a file put in the store from the browser', () => {
 			return Response.json({ message: 'new row violates row-level security policy' }, { status: 403 });
 		}) as typeof fetch;
 
-		const failure = await uploadToStore(session, new Blob([new Uint8Array(10)]), 'video/mp4').catch((thrown: unknown) => thrown);
+		const failure = await putting(new Blob([new Uint8Array(10)])).catch((thrown: unknown) => thrown);
 
 		expect(failure).toMatchObject({ status: 403 });
 		expect(String(failure)).toContain('row-level security');
-		expect(methods).toEqual(['POST', 'PATCH']);
-		expect(isRefusedAsTooLarge(failure)).toBe(false);
+		expect(methods).toEqual(['POST', 'PATCH', 'DELETE']);
+		expect(refusalOf(failure)).toBeUndefined();
 	});
 
 	test('a file over the store\'s size limit is refused as too large before any bytes are sent', async () => {
@@ -90,9 +88,9 @@ describe('a file put in the store from the browser', () => {
 			return new Response('Maximum size exceeded\n', { status: 413 });
 		}) as typeof fetch;
 
-		const failure = await uploadToStore(session, new Blob([new Uint8Array(10)]), 'video/quicktime').catch((thrown: unknown) => thrown);
+		const failure = await putting(new Blob([new Uint8Array(10)])).catch((thrown: unknown) => thrown);
 
-		expect(isRefusedAsTooLarge(failure)).toBe(true);
+		expect(refusalOf(failure)).toBe('size');
 		expect(methods).toEqual(['POST']);
 	});
 });

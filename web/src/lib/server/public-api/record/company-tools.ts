@@ -14,8 +14,8 @@ import { currentAttendanceWorkPolicy, WorkPolicyInvalid, type CurrentAttendanceW
 import { defaultLeavePolicy, systemLeaveTypeKind } from '$lib/attendance/leave-policy-defaults';
 import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '$lib/attendance/work-policy-defaults';
 import { storedWorkPolicyRevisions } from '$lib/attendance/stored-work-policy';
-import { assetBucket } from '../asset-address';
-import { companyPictureWritten, keepUploadedCompanyPicture } from '../company-picture-keep';
+import { assetBucket } from '$lib/file-store/address';
+import { companyPictureKeptFrom } from '../picture-keep';
 import {
 	companyProfileView,
 	languageAsked,
@@ -169,8 +169,9 @@ export async function companySettingsUpdate(
 }
 
 async function writeTheCompanyPicture(context: RecordContext, storagePath: string): Promise<void> {
-	if (storagePath === '') await companyPictureWritten(context.caller, null);
-	else await keepUploadedCompanyPicture(context.caller, context.companyID, storagePath);
+	const { caller, accountDirectory: record, companyID, requesterID: memberID } = context;
+	const path = storagePath === '' ? null : await companyPictureKeptFrom({ caller, record, companyID, memberID }, storagePath);
+	await writeTheCompany(context, { profile_image: path }, 'only an administrator can change the company picture');
 }
 
 async function writeTheAnnualGrant(context: RecordContext, leaveDays: number): Promise<void> {

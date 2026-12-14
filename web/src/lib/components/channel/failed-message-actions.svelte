@@ -2,18 +2,20 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import type { FileRefusal } from '$lib/file-store/store';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 
 	let {
-		isTooLarge = false,
+		refusal,
 		isUnanswered = false,
 		onRetry,
 		onDiscard
-	}: { isTooLarge?: boolean; isUnanswered?: boolean; onRetry: () => void; onDiscard: () => void } = $props();
+	}: { refusal?: FileRefusal; isUnanswered?: boolean; onRetry: () => void; onDiscard: () => void } = $props();
 
 	const text = createPageText(channelText);
 	const labelID = $props.id();
-	const label = $derived(isTooLarge ? text.sendTooLarge : isUnanswered ? text.sendUnanswered : text.sendFailed);
+	const labelOfRefusal = $derived({ size: text.sendTooLarge, type: text.sendTypeRefused });
+	const label = $derived(refusal ? labelOfRefusal[refusal] : isUnanswered ? text.sendUnanswered : text.sendFailed);
 </script>
 
 <div
@@ -23,7 +25,7 @@
 >
 	<CircleAlertIcon class="text-destructive size-4 shrink-0" aria-hidden="true" />
 	<span id={labelID} class="text-destructive">{label}</span>
-	{#if !isTooLarge}
+	{#if !refusal}
 		<Button variant="ghost" size="sm" onclick={onRetry}>{text.sendAgain}</Button>
 	{/if}
 	<Button variant="ghost" size="sm" onclick={onDiscard}>{text.discardFailedMessage}</Button>

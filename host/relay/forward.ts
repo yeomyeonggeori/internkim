@@ -1,8 +1,6 @@
-import { extensionOf } from './asset-store';
 import { isBrowserHandoffCapability } from './browser-handoff';
-import { leafNameOf, type Answered, type KeptFileReference, type MailAttachmentReference } from './file-transfer';
-import { TransferFailed } from './transfer-store';
-import { MessengerAnswered } from './person-picture';
+import { leafNameOf, type Answered, type UploadedFile, type MailAttachmentReference } from './file-transfer';
+import { TransferFailed } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
 import { chatdRestartWaitMilliseconds, fetchWhenChatdListens } from './chatd-reach';
 import { channelOwnerAddCapability, seatedOwnerOf, type SeatedOwner } from './seated-owner';
@@ -33,7 +31,6 @@ const uploadMediaCapability = 'person.media.upload';
 const downloadFileCapability = 'person.files.download';
 const uploadFileCapability = 'person.files.upload';
 const downloadMailAttachmentCapability = 'person.mail.attachment.download';
-const pictureCapability = 'person.picture';
 const registrationPrefix = 'person.credential.';
 const issueCapability = 'person.credential.issue';
 const mailPrefix = 'person.mail.';
@@ -212,7 +209,6 @@ export type Dispatch = {
 		largestBytes?: number
 	) => Promise<{ status: number; body: unknown }>;
 	transfer: FileTransfer;
-	keptPersonPicture: (request: { externalID: string; avatarURL: string; actor: ActorCredential }) => Promise<string>;
 	askAdmindAsRequester: (call: AdmindCall) => Promise<{ status: number; body: unknown }>;
 	askMaild: (operation: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
 	mailAccountOf: (memberID: string) => Promise<Record<string, unknown> | null>;
@@ -247,7 +243,7 @@ export type FileTransfer = {
 	prepareWorkspaceFile: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
 	takeUploadIntoWorkspace: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
 	prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
-	writeKeptFileIntoWorkspace: (kept: KeptFileReference, path: string) => Promise<{ path: string; sizeBytes: number }>;
+	writeUploadIntoWorkspace: (kept: UploadedFile, path: string) => Promise<{ path: string; sizeBytes: number }>;
 };
 
 export async function serveCallForMember(
@@ -353,27 +349,7 @@ async function serveAsActor(
 		if (!requesterEmail) return noAddressRefusal();
 		return dispatch.transfer.takeUploadIntoMessenger(memberID, actor, requesterEmail, body);
 	}
-	if (capability === pictureCapability) return keptPictureForReading(dispatch, body, actor);
 	return dispatch.askChatd(capability, { ...body, actor });
-}
-
-// A face is answered the way a file is: an address in the company's bucket
-// the reader signs for, never the bytes.
-async function keptPictureForReading(
-	dispatch: Dispatch,
-	body: Record<string, unknown>,
-	actor: ActorCredential
-): Promise<{ status: number; body: unknown }> {
-	const externalID = typeof body.externalID === 'string' ? body.externalID.trim() : '';
-	if (!externalID) return { status: 400, body: { error: 'externalID is required' } };
-	const avatarURL = typeof body.avatarURL === 'string' ? body.avatarURL.trim() : '';
-	try {
-		const address = await dispatch.keptPersonPicture({ externalID, avatarURL, actor });
-		return { status: 200, body: { picture: address ? { address } : null } };
-	} catch (thrown) {
-		if (!(thrown instanceof MessengerAnswered)) throw thrown;
-		return { status: thrown.status, body: { picture: null, error: thrown.message } };
-	}
 }
 
 function messageIDOf(body: unknown): string {
@@ -504,49 +480,38 @@ export async function servePublicAPIRequest(
 
 const apiInboxDirectory = 'inbox/api';
 
-export function publicAPIFileOf(body: Record<string, unknown>): KeptFileReference | null {
+export function publicAPIFileOf(body: Record<string, unknown>): UploadedFile | null {
 	const requester = oneHeaderLine(body.requester);
 	const permission = oneHeaderLine(body.permission);
-	const digest = typeof body.digest === 'string' ? body.digest.trim().toLowerCase() : '';
-	if (!requester || !permission || !/^[0-9a-f]{64}$/.test(digest)) return null;
-	const contentType = typeof body.contentType === 'string' ? body.contentType.trim() : '';
-	const filename = typeof body.filename === 'string' ? body.filename : '';
-	return {
-		requester,
-		permission,
-		digest,
-		contentType: contentType || 'application/octet-stream',
-		filename
-	};
+	const object = typeof body.object === 'string' ? body.object.trim() : '';
+	const filename = typeof body.filename === 'string' ? leafNameOf(body.filename) : '';
+	if (!requester || !permission || !object || !filename) return null;
+	return { requester, permission, object, filename };
 }
 
 export async function servePublicAPIFile(
 	dispatch: Dispatch,
 	body: Record<string, unknown>
 ): Promise<{ status: number; body: unknown }> {
-	const kept = publicAPIFileOf(body);
-	if (!kept) return { status: 400, body: { error: 'that is not a file the plane kept' } };
+	const uploaded = publicAPIFileOf(body);
+	if (!uploaded) return { status: 400, body: { error: 'a file names who asked, the object it was uploaded to and a name it can be kept under' } };
 
-	const home = await personalHomeOf(dispatch, kept);
+	const home = await personalHomeOf(dispatch, uploaded);
 	if (!home) return { status: 409, body: { error: 'this address has no home in the workspace' } };
 
-	const filename = leafNameOf(kept.filename) || kept.digest + extensionOf(kept.contentType);
-	const path = `${home}/${apiInboxDirectory}/${filename}`;
-	const written = await dispatch.transfer.writeKeptFileIntoWorkspace(kept, path).catch((failure: unknown) => {
+	const path = `${home}/${apiInboxDirectory}/${uploaded.filename}`;
+	const written = await dispatch.transfer.writeUploadIntoWorkspace(uploaded, path).catch((failure: unknown) => {
 		if (failure instanceof TransferFailed) return failure;
 		throw failure;
 	});
 	if (written instanceof TransferFailed) return { status: written.status, body: { error: written.message } };
-	return {
-		status: 200,
-		body: { file: { path: written.path, sizeBytes: written.sizeBytes, digest: kept.digest, contentType: kept.contentType } }
-	};
+	return { status: 200, body: { file: written } };
 }
 
-async function personalHomeOf(dispatch: Dispatch, kept: KeptFileReference): Promise<string | null> {
-	const call = workspaceCallOf(workspaceRootsCapability, {}, kept.requester);
+async function personalHomeOf(dispatch: Dispatch, { requester, permission }: UploadedFile): Promise<string | null> {
+	const call = workspaceCallOf(workspaceRootsCapability, {}, requester);
 	if (!call) return null;
-	const answer = await dispatch.askAdmindAsRequester({ ...call, permission: kept.permission });
+	const answer = await dispatch.askAdmindAsRequester({ ...call, permission });
 	if (answer.status !== 200) return null;
 	const roots = (answer.body as { roots?: unknown } | null)?.roots;
 	if (!Array.isArray(roots)) return null;

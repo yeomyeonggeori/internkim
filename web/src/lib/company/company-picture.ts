@@ -16,8 +16,6 @@ export const companyPictureMegabytes = 10;
 
 export const largestPictureACompanyCanHave = companyPictureMegabytes * 1024 * 1024;
 
-export const companyPicturePath = '/company/profile-image';
-
 export const companyPictureImage = 'picture';
 
 export function refusalOfCompanyPictureSize(sizeBytes: number): string {

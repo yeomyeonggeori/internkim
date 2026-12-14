@@ -118,9 +118,6 @@
    }
   },
   "storage": {
-   "src/lib/stores/person-picture.svelte.ts": {
-    "storage.from(assetBucket)": 1
-   },
    "src/lib/transfer/company-transfer.ts": {
     "storage.from(assetBucket)": 1
    }

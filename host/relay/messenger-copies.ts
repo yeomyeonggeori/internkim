@@ -1,92 +1,97 @@
-import { attachmentAddress } from './asset-store';
+import { newFilePath, objectAddress } from '../../web/src/lib/file-store/address';
+import { TransferFailed, type StoreAccess, type TransferProgress } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
-import {
-	copyIntoStore,
-	moveWithinStore,
-	signedReadURL,
-	TransferFailed,
-	type CopyProgress,
-	type RangedSource,
-	type StoreAccess
-} from './transfer-store';
+import { copyIntoStore, moveWithinStore, type RangedSource } from './transfer-store';
 import type { Transfers, TransferWatcher } from './transfers';
 
-export const copyAddressReadableSeconds = 60;
+export type KeptCopy = { path: string; sizeBytes: number };
 
-export type MediaReaderOf = (requesterKey: string, mediaURL: string) => Promise<RangedSource | null>;
+export type FileRecord = {
+	keep: (path: string, digest: string) => Promise<void>;
+	copyOf: (digest: string, readerMemberID?: string) => Promise<KeptCopy | null>;
+};
 
 export type MessengerCopySettings = {
 	companyID: string;
 	access: StoreAccess;
 	transfers: Transfers;
-	readerOf: MediaReaderOf;
+	record: FileRecord;
 	report: (line: string) => void;
 };
 
 export type MessengerCopy = { digest: string; contentType: string; source: RangedSource };
 
-export type RequestedCopy = { digest: string; contentType: string; requesterKey: string; mediaURL: string };
+export type ReadableCopy = { address: string; sizeBytes: number };
 
-export type FilledCopy = { address: string; sizeBytes: number };
+type Filling = { copied: Promise<KeptCopy>; listeners: Set<TransferProgress> };
 
 export class MessengerCopies {
+	private readonly fillings = new Map<string, Filling>();
+
 	constructor(private readonly settings: MessengerCopySettings) {}
 
-	pathOf(digest: string): string {
-		return `${this.settings.companyID}/shared/transfer/${digest}`;
+	async readableBy(memberID: string, digest: string): Promise<ReadableCopy | null> {
+		const kept = await this.settings.record.copyOf(digest, memberID);
+		return kept && { address: objectAddress(this.settings.access.projectURL, kept.path), sizeBytes: kept.sizeBytes };
 	}
 
-	async readableAddressOf(digest: string): Promise<string | null> {
+	keptCopyOf(digest: string): Promise<KeptCopy | null> {
+		return this.settings.record.copyOf(digest);
+	}
+
+	fillFor(watcher: TransferWatcher, copy: MessengerCopy): void {
+		this.settings.transfers.start(`${copy.digest}\n${watcher.memberID}`, watcher, async (progress) => {
+			await this.filled(copy, progress);
+			const readable = await this.readableBy(watcher.memberID, copy.digest);
+			if (!readable) throw new TransferFailed(502, `the copy of ${copy.digest} was made and is not there`);
+			return readable;
+		});
+	}
+
+	filled(copy: MessengerCopy, onProgress?: TransferProgress): Promise<KeptCopy> {
+		const filling = this.fillings.get(copy.digest) ?? this.startFilling(copy);
+		if (onProgress) filling.listeners.add(onProgress);
+		return filling.copied;
+	}
+
+	async keepStored(storedPath: string, digest: string): Promise<void> {
+		const { access, companyID, record, report } = this.settings;
+		const isWhereFilesSit = storedPath.startsWith(`${companyID}/file/`);
+		const path = isWhereFilesSit ? storedPath : newFilePath(companyID);
 		try {
-			return await signedReadURL(this.settings.access, this.pathOf(digest), copyAddressReadableSeconds);
+			if (!isWhereFilesSit) await moveWithinStore(access, storedPath, path);
+			await record.keep(path, digest);
 		} catch (failure) {
-			if (failure instanceof TransferFailed && failure.status === 404) return null;
+			report(`the upload at ${storedPath} did not become the copy of ${digest}: ${reasonOf(failure)}`);
+		}
+	}
+
+	private startFilling(copy: MessengerCopy): Filling {
+		const listeners = new Set<TransferProgress>();
+		const tellEachListener: TransferProgress = (copiedBytes, totalBytes) => {
+			for (const listener of listeners) listener(copiedBytes, totalBytes);
+		};
+		const copied = this.copiedIntoTheStore(copy, tellEachListener).finally(() => this.fillings.delete(copy.digest));
+		const filling = { copied, listeners };
+		this.fillings.set(copy.digest, filling);
+		return filling;
+	}
+
+	private async copiedIntoTheStore(copy: MessengerCopy, onProgress: TransferProgress): Promise<KeptCopy> {
+		const { access, companyID, record, report } = this.settings;
+		const path = newFilePath(companyID);
+		try {
+			const { sizeBytes } = await copyIntoStore(access, path, copy.contentType, copy.source, { onProgress, expectedDigest: copy.digest });
+			await record.keep(path, copy.digest);
+			return { path, sizeBytes };
+		} catch (failure) {
+			report(`messenger copy ${copy.digest} not filled: ${reasonOf(failure)}`);
 			throw failure;
 		}
 	}
+}
 
-	fill(copy: MessengerCopy, watcher: TransferWatcher | null): void {
-		this.settings.transfers.start(this.pathOf(copy.digest), watcher, (progress) => this.filled(copy.digest, () => copy, progress));
-	}
-
-	fillAsRequester(requested: RequestedCopy): void {
-		this.settings.transfers.start(this.pathOf(requested.digest), null, (progress) =>
-			this.filled(requested.digest, () => this.copyReadAsRequester(requested), progress)
-		);
-	}
-
-	async keepUpload(stagedPath: string, digest: string): Promise<boolean> {
-		try {
-			await moveWithinStore(this.settings.access, stagedPath, this.pathOf(digest));
-			return true;
-		} catch (failure) {
-			this.reportUnfilled(digest, `the upload staged at ${stagedPath} could not become it: ${reasonOf(failure)}`);
-			return false;
-		}
-	}
-
-	private async copyReadAsRequester(requested: RequestedCopy): Promise<MessengerCopy> {
-		const source = await this.settings.readerOf(requested.requesterKey, requested.mediaURL);
-		if (!source) throw new TransferFailed(403, `the company holds no messenger key for ${requested.requesterKey || 'an unsigned reader'}`);
-		return { digest: requested.digest, contentType: requested.contentType, source };
-	}
-
-	private async filled(digest: string, copyOf: () => Promise<MessengerCopy> | MessengerCopy, progress: CopyProgress): Promise<FilledCopy> {
-		try {
-			const copy = await copyOf();
-			const path = this.pathOf(digest);
-			const kept = await copyIntoStore(this.settings.access, path, copy.contentType, copy.source, {
-				onProgress: progress,
-				expectedDigest: digest
-			});
-			return { address: attachmentAddress(this.settings.access.projectURL, path), sizeBytes: kept.sizeBytes };
-		} catch (failure) {
-			this.reportUnfilled(digest, reasonOf(failure));
-			throw failure;
-		}
-	}
-
-	private reportUnfilled(digest: string, reason: string): void {
-		this.settings.report(`messenger copy ${digest} not filled: ${reason}`);
-	}
+export function digestInURL(url: string): string {
+	if (!URL.canParse(url)) return '';
+	return new URL(url).pathname.match(/^\/media\/([0-9a-f]{64})(\.[^/]*)?$/)?.[1] ?? '';
 }

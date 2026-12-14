@@ -24,6 +24,7 @@ export type CompanySettingsChange = {
 	workLocations?: { name: string; color?: string }[];
 	leaveDays?: number;
 	creditUsageLimit?: number;
+	profileImage?: string;
 };
 
 const timeZoneCacheTTLMs = 5 * 60 * 1000;

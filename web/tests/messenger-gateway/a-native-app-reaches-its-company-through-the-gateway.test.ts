@@ -1,23 +1,22 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { SQL } from 'bun';
 import { writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { AbstractRelay } from 'nostr-tools/abstract-relay';
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type EventTemplate } from 'nostr-tools/pure';
-import { controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
+import { asMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
 import { connectToGateway, type GatewayConnection } from '../../../host/relay/gateway-socket';
 import type { Dispatch } from '../../../host/relay/forward';
 import { MessengerRelay } from '../../../host/relay/messenger-calls';
 import { MessengerCopies } from '../../../host/relay/messenger-copies';
-import { messengerStoreOf } from '../../../host/relay/messenger-store';
+import { fileRecordOf } from '../../../host/relay/file-record';
 import { Transfers } from '../../../host/relay/transfers';
 import type { RangedSource } from '../../../host/relay/transfer-store';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
-import { freePort, LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
+import { startConnectionGateway } from '../support/connection-gateway';
+import { LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
-const repositoryRoot = resolve(import.meta.dir, '../../..');
-const gatewayDirectory = join(repositoryRoot, 'workers/connection-gateway');
 const startupMilliseconds = 120_000;
 const credentials = { projectURL, publishableKey, serviceRoleKey, signingKey };
 const client = controlPlane(credentials);
@@ -35,26 +34,6 @@ let messengerRelay: PinnedMessengerRelay | null = null;
 let host: GatewayConnection | null = null;
 const keysTheCompanyHolds = new Map<string, Uint8Array>();
 
-async function startTheGateway(): Promise<void> {
-	gatewayPort = freePort();
-	const configuration = {
-		...JSON.parse(await Bun.file(join(gatewayDirectory, 'wrangler.jsonc')).text()),
-		main: join(gatewayDirectory, 'src/index.ts'),
-		vars: { SUPABASE_URL: projectURL, SUPABASE_PUBLISHABLE_KEY: publishableKey }
-	};
-	const configurationPath = join(workDirectory, 'gateway.jsonc');
-	writeFileSync(configurationPath, JSON.stringify(configuration));
-	const gateway = processes.spawn(
-		'gateway',
-		[
-			'bunx', 'wrangler', 'dev', '--local', '--port', String(gatewayPort), '--inspector-port', '0',
-			'--persist-to', join(workDirectory, 'gateway-state'), '--config', configurationPath
-		],
-		{ cwd: join(repositoryRoot, 'web') }
-	);
-	await processes.untilAnswered('gateway', async () => (await fetch(`http://127.0.0.1:${gatewayPort}/missing`)).status === 404, gateway);
-}
-
 async function connectTheHost(): Promise<void> {
 	const provisioned = await provisionCompany(
 		client,
@@ -68,10 +47,15 @@ async function connectTheHost(): Promise<void> {
 		companyID,
 		access: hostAccess,
 		transfers: new Transfers(() => undefined),
-		readerOf: async (requesterKey, mediaURL) => readerAs(requesterKey, mediaURL),
+		record: fileRecordOf(asMember(credentials, session.accessToken)),
 		report: (line) => writeFileSync(join(workDirectory, 'host.log'), `${line}\n`, { flag: 'a' })
 	});
-	const messenger = new MessengerRelay(`http://127.0.0.1:${relayPort}`, messengerStoreOf(companyID, hostAccess, copies));
+	const messenger = new MessengerRelay(`http://127.0.0.1:${relayPort}`, {
+		companyID,
+		access: hostAccess,
+		copies,
+		readerOf: async (requesterKey, mediaURL) => readerAs(requesterKey, mediaURL)
+	});
 	const dispatch = { serveMessenger: (capability: string, body: Record<string, unknown>) => messenger.serve(capability, body) };
 	host = connectToGateway({
 		gatewayURL: `ws://127.0.0.1:${gatewayPort}`,
@@ -112,7 +96,7 @@ async function appConnectedAs(secretKey: Uint8Array, port: () => number): Promis
 beforeAll(async () => {
 	messengerRelay = await startPinnedMessengerRelay(processes, slug, publicHost);
 	relayPort = messengerRelay.port;
-	await startTheGateway();
+	gatewayPort = await startConnectionGateway(processes);
 	await connectTheHost();
 	for (let attempt = 0; attempt < 100; attempt += 1) {
 		const probe = await fetch(`http://127.0.0.1:${gatewayPort}/info`, { headers: { Host: publicHost } });
@@ -126,8 +110,8 @@ afterAll(async () => {
 	host?.close();
 	await processes.stop();
 	if (companyID) {
-		const kept = await client.storage.from('asset').list(`${companyID}/shared/transfer`);
-		const keptPaths = (kept.data ?? []).map((object) => `${companyID}/shared/transfer/${object.name}`);
+		const kept = await client.storage.from('asset').list(`${companyID}/file`);
+		const keptPaths = (kept.data ?? []).map((object) => `${companyID}/file/${object.name}`);
 		if (keptPaths.length > 0) await client.storage.from('asset').remove(keptPaths);
 		await client.from('company').delete().eq('id', companyID);
 	}
@@ -231,21 +215,18 @@ function readerAs(requesterKey: string, mediaURL: string): RangedSource | null {
 	};
 }
 
+async function pathKeptFor(digest: string): Promise<string> {
+	const { data } = await client.from('file').select('path').eq('company_id', companyID).eq('digest', digest).maybeSingle<{ path: string }>();
+	return data?.path ?? '';
+}
+
 async function copyKeptOf(digest: string): Promise<Uint8Array | null> {
-	const kept = await client.storage.from('asset').download(`${companyID}/shared/transfer/${digest}`);
-	return kept.data ? new Uint8Array(await kept.data.arrayBuffer()) : null;
+	const path = await pathKeptFor(digest);
+	const kept = path ? await client.storage.from('asset').download(path) : null;
+	return kept?.data ? new Uint8Array(await kept.data.arrayBuffer()) : null;
 }
 
-async function untilKept(digest: string): Promise<Uint8Array> {
-	for (let attempt = 0; attempt < 200; attempt += 1) {
-		const kept = await copyKeptOf(digest);
-		if (kept) return kept;
-		await Bun.sleep(100);
-	}
-	throw new Error(`no copy of ${digest} was ever kept; see ${workDirectory}/host.log`);
-}
-
-test('an app uploads a picture and reads it back streamed from the relay, with the range and length it asks for', async () => {
+test('an app uploads a picture and reads it back with the range and length it asks for, and no other app reads it', async () => {
 	const secretKey = generateSecretKey();
 	const digest = new Bun.CryptoHasher('sha256').update(onePixelPNG).digest('hex');
 	const uploaded = await fetch(`http://127.0.0.1:${gatewayPort}/upload`, {
@@ -289,8 +270,12 @@ test('an app uploads a picture and reads it back streamed from the relay, with t
 	expect(looked.status).toBe(200);
 	expect(looked.headers.get('content-length')).toBe(String(onePixelPNG.byteLength));
 
-	const refused = await fetch(`http://127.0.0.1:${gatewayPort}${blobPath}`, { headers: { Host: publicHost } });
-	expect(refused.status).toBeGreaterThanOrEqual(400);
+	const somebodyElse = blossomAuthorization(generateSecretKey(), [['t', 'get'], ['server', `https://${publicHost}`]], 'get');
+	for (const authorization of ['', somebodyElse]) {
+		const refused = await fetch(`http://127.0.0.1:${gatewayPort}${blobPath}`, { headers: { Host: publicHost, Authorization: authorization } });
+		expect(refused.status).toBeGreaterThanOrEqual(400);
+		expect(new Uint8Array(await refused.arrayBuffer())).not.toEqual(onePixelPNG);
+	}
 }, 60_000);
 
 test('a file larger than two transfer chunks and any answer the host may send moves both ways intact', async () => {
@@ -323,7 +308,7 @@ test('a file larger than two transfer chunks and any answer the host may send mo
 	expect(new Bun.CryptoHasher('sha256').update(readBytes).digest('hex')).toBe(digest);
 }, 120_000);
 
-test('a file the company keeps no copy of streams from the host once, and the next read is served from the copy that read filled', async () => {
+test('a file the company keeps no copy of is copied while the app waits, and the next read is served from that copy', async () => {
 	const secretKey = generateSecretKey();
 	keysTheCompanyHolds.set(getPublicKey(secretKey), secretKey);
 	const file = Uint8Array.from({ length: 3 * 1024 * 1024 + 11 }, (_, index) => (index * 17 + 3) % 251);
@@ -343,13 +328,13 @@ test('a file the company keeps no copy of streams from the host once, and the ne
 
 	const blobPath = `/media/${digest}`;
 	const readToken = blossomAuthorization(secretKey, [['t', 'get'], ['server', `https://${publicHost}`]], 'get');
-	const streamed = await fetch(`http://127.0.0.1:${gatewayPort}${blobPath}`, { headers: { Host: publicHost, Authorization: readToken } });
-	expect(streamed.status).toBe(200);
-	expect(new Uint8Array(await streamed.arrayBuffer())).toEqual(file);
-	expect(await untilKept(digest)).toEqual(file);
+	const first = await fetch(`http://127.0.0.1:${gatewayPort}${blobPath}`, { headers: { Host: publicHost, Authorization: readToken } });
+	expect(first.status).toBe(200);
+	expect(new Uint8Array(await first.arrayBuffer())).toEqual(file);
+	expect(await copyKeptOf(digest)).toEqual(file);
 
 	const marked = file.toReversed();
-	const remarked = await client.storage.from('asset').update(`${companyID}/shared/transfer/${digest}`, marked, { contentType: 'application/octet-stream' });
+	const remarked = await client.storage.from('asset').update(await pathKeptFor(digest), marked, { contentType: 'application/octet-stream' });
 	expect(remarked.error).toBeNull();
 	const fromTheCopy = await fetch(`http://127.0.0.1:${gatewayPort}${blobPath}`, {
 		headers: { Host: publicHost, Authorization: readToken, Range: 'bytes=100-199' }

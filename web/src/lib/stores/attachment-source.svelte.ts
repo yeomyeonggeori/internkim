@@ -1,7 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { isSupabaseConfigured, projectURL } from '$lib/supabase';
+import { isSupabaseConfigured } from '$lib/supabase';
 import { copyAttachmentForReading, type MessengerAttachment } from '$lib/messenger/messenger-api';
-import { keptAssetPathOf } from '$lib/messenger/kept-attachment';
 import { forgetAttachmentFile, forgetAttachmentFiles, isKeptAsFile, keepAttachmentFile, keptAttachmentFile } from '$lib/messenger/attachment-files';
 import { onMessengerCacheReset } from '$lib/messenger/cache-scope';
 import { readableForSeconds, signedForReading } from '$lib/transfer/company-transfer';
@@ -22,7 +21,6 @@ class AttachmentSourceStore {
 	private openingByURL = new SvelteMap<string, Promise<void>>();
 	private notShownURLs = new SvelteSet<string>();
 	private asked = new Map<string, MessengerAttachment>();
-	private hostCopyByURL = new Map<string, string>();
 	private reopenedAfterFailure = new Set<string>();
 	private activeNetworkLoads = 0;
 	private openWaiters: Array<() => void> = [];
@@ -37,7 +35,6 @@ class AttachmentSourceStore {
 			this.openingByURL.clear();
 			this.notShownURLs.clear();
 			this.asked.clear();
-			this.hostCopyByURL.clear();
 			this.reopenedAfterFailure.clear();
 			const waiting = this.openWaiters.splice(0);
 			for (const resume of waiting) resume();
@@ -173,10 +170,7 @@ class AttachmentSourceStore {
 		const generation = this.generation;
 		const url = attachment.url;
 		try {
-			if (withoutKeptCopies) {
-				this.hostCopyByURL.delete(url);
-				await forgetAttachmentFile(url);
-			}
+			if (withoutKeptCopies) await forgetAttachmentFile(url);
 			const kept = isKeptAsFile(attachment.contentType) ? await keptAttachmentFile(url) : '';
 			if (generation !== this.generation) return;
 			if (kept) {
@@ -202,36 +196,17 @@ class AttachmentSourceStore {
 	}
 
 	private async signedCopyOf(attachment: MessengerAttachment, generation: number): Promise<string> {
-		const url = attachment.url;
-		if (keptAssetPathOf(projectURL(), url)) return signedForReading(url);
-		const remembered = this.hostCopyByURL.get(url);
-		if (remembered) {
-			const signed = await signedForReading(remembered).catch((failure: unknown) => this.forgetHostCopy(url, failure));
-			if (signed) return signed;
-		}
-		const copy = await this.copied(attachment, generation);
+		const copy = await copyAttachmentForReading(attachment, (copiedBytes, totalBytes) => {
+			if (generation !== this.generation) return;
+			this.progressByURL.set(attachment.url, { copiedBytes, totalBytes });
+		});
 		if (generation !== this.generation) return '';
-		this.hostCopyByURL.set(url, copy);
-		return signedForReading(copy);
-	}
-
-	private forgetHostCopy(url: string, failure: unknown): string {
-		console.warn('the store would not sign the copy the company computer made, so it is asked for a new one', { url, failure });
-		this.hostCopyByURL.delete(url);
-		return '';
+		return signedForReading(copy.address);
 	}
 
 	private opened(url: string, openable: Openable): void {
 		this.openableByURL.set(url, openable);
 		this.notShownURLs.delete(url);
-	}
-
-	private async copied(attachment: MessengerAttachment, generation: number): Promise<string> {
-		const copy = await copyAttachmentForReading(attachment, (copiedBytes, totalBytes) => {
-			if (generation !== this.generation) return;
-			this.progressByURL.set(attachment.url, { copiedBytes, totalBytes });
-		});
-		return copy.address;
 	}
 }
 

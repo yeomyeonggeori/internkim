@@ -5,11 +5,9 @@ const minute = 60 * 1000;
 let clock = Date.parse('2026-10-12T09:00:00Z');
 let copies = 0;
 let signings = 0;
-const goneCopies = new Set<string>();
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com' }));
-mock.module('$lib/messenger/kept-attachment', () => ({ keptAssetPathOf: () => null }));
 mock.module('$lib/messenger/messenger-api', () => ({
 	copyAttachmentForReading: async () => {
 		copies += 1;
@@ -26,12 +24,10 @@ mock.module('$lib/messenger/attachment-files', () => ({
 mock.module('$lib/transfer/company-transfer', () => ({
 	readableForSeconds: 60 * 60,
 	signedForReading: async (address: string) => {
-		if (goneCopies.has(address)) throw new Error('Object not found');
 		signings += 1;
 		return `${address}-signed-${signings}`;
 	}
 }));
-console.warn = () => {};
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 const attachment = { url: 'messenger-file', filename: 'notes.pdf', contentType: 'application/pdf', sizeBytes: 1, digest: 'digest' };
@@ -45,9 +41,5 @@ attachmentSource.wants([attachment]);
 const first = await attachmentSource.readable(attachment.url, '');
 advance(56);
 const afterAnHour = await attachmentSource.readable(attachment.url, '');
-const copiesAfterAnHour = copies;
-goneCopies.add('copy-1');
-advance(56);
-const afterTheCopyExpired = await attachmentSource.readable(attachment.url, '');
 
-console.log(JSON.stringify({ first, afterAnHour, copiesAfterAnHour, afterTheCopyExpired, copies }));
+console.log(JSON.stringify({ first, afterAnHour }));

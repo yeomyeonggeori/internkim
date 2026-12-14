@@ -46,7 +46,6 @@
    "person.reaction.add": 1,
    "person.reaction.remove": 1,
    "person.emoji.list": 1,
-   "person.emoji.image": 1,
    "person.profile.picture.set": 1
   },
   "src/lib/organization/invite-member.ts": {
@@ -143,8 +142,7 @@
   "transfer": {
    "src/lib/messenger/messenger-api.ts": {
     "person.media.prepare": 1,
-    "person.media.upload": 1,
-    "person.picture": 1
+    "person.media.upload": 1
    },
    "src/lib/stores/person-picture.svelte.ts": {
     "fetch('/agent/api/person-pictures')": 1

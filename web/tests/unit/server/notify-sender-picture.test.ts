@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isCompanySharedPath } from '../../../../supabase/functions/_shared/company-shared-path.ts';
+import { isCompanyFilePath } from '../../../../supabase/functions/_shared/company-file-path.ts';
 import { pictureURLOfMember } from '../../../../supabase/functions/_shared/member-directory.ts';
 
 const company = '43000000-0000-0000-0000-0000000000a0';
-const kept = `${company}/shared/sender-picture/digest.png`;
+const kept = `${company}/file/6d0f1c52-5a0e-4a37-9d6b-2f0c1a7e8b34`;
 
 function aDirectoryHolding(profileImage: string | null) {
 	const signed: string[] = [];
@@ -28,11 +28,11 @@ function aDirectoryHolding(profileImage: string | null) {
 
 describe('the picture a message notification shows', () => {
 	test('is the picture kept on the sender\'s member row', async () => {
-		const directory = aDirectoryHolding(`${company}/shared/member/digest.png`);
+		const directory = aDirectoryHolding(`${company}/file/6d0f1c52-5a0e-4a37-9d6b-2f0c1a7e8b34`);
 		expect(await pictureURLOfMember(directory.client, 'member-1')).toBe(
-			`https://example.com/${company}/shared/member/digest.png`
+			`https://example.com/${company}/file/6d0f1c52-5a0e-4a37-9d6b-2f0c1a7e8b34`
 		);
-		expect(directory.signed).toEqual([`${company}/shared/member/digest.png`]);
+		expect(directory.signed).toEqual([`${company}/file/6d0f1c52-5a0e-4a37-9d6b-2f0c1a7e8b34`]);
 	});
 
 	test('is nothing for a sender whose row keeps no picture', async () => {
@@ -42,15 +42,18 @@ describe('the picture a message notification shows', () => {
 	});
 });
 
-describe('isCompanySharedPath', () => {
-	test('refuses a path that climbs out of the shared scope', () => {
-		expect(isCompanySharedPath(company, `${company}/shared/../private/x.png`)).toBe(false);
-		expect(isCompanySharedPath(company, `${company}/private/member/x.png`)).toBe(false);
-		expect(isCompanySharedPath(company, `${company}/shared`)).toBe(false);
-		expect(isCompanySharedPath(company, 42)).toBe(false);
+describe('the picture path a company computer names', () => {
+	test('is taken for a file of its own company', () => {
+		expect(isCompanyFilePath(company, kept)).toBe(true);
 	});
 
-	test('takes a path under the company\'s shared scope', () => {
-		expect(isCompanySharedPath(company, kept)).toBe(true);
+	test.each([
+		`${company}/file/../person/member/upload/x`,
+		`${company}/person/member/upload/6d0f1c52-5a0e-4a37-9d6b-2f0c1a7e8b34`,
+		`${company}/file`,
+		kept.replace('43000000', '44000000'),
+		42
+	])('is refused for %p', (path) => {
+		expect(isCompanyFilePath(company, path)).toBe(false);
 	});
 });

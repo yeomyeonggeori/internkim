@@ -12,10 +12,10 @@ export async function restoreKeptPictures(): Promise<RestoredPictures | null> {
 	const scope = messengerCacheKey() || (await adoptRememberedMessengerScope())?.key || '';
 	if (!scope) return null;
 	const kept = readKeptPictures(scope);
-	const files = await keptPictureFiles([...kept.values()].map((picture) => picture.address));
+	const files = await keptPictureFiles([...kept.values()].map((picture) => picture.avatarURL));
 	const shownOfExternal = new Map<string, string>();
 	for (const [externalID, picture] of kept) {
-		const shown = files.get(picture.address) || freshSignedURLOf(picture);
+		const shown = files.get(picture.avatarURL) || freshSignedURLOf(picture);
 		if (shown) shownOfExternal.set(externalID, shown);
 	}
 	return { kept, accounts: readKeptAccounts(scope), shownOfExternal };

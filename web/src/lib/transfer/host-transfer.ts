@@ -1,21 +1,14 @@
+import { TransferFailed, type TransferProgress } from '$lib/file-store/store';
 import type { CompanyEvent } from '$lib/company-event';
 import type { HostAnswer, HostCall } from '$lib/host-bridge';
-
-export type TransferProgress = (copiedBytes: number, totalBytes: number) => void;
 
 export type HostConnection = {
 	call: (call: HostCall) => Promise<HostAnswer>;
 	listen: (listener: (event: CompanyEvent) => void) => () => void;
 };
 
-export class TransferFailed extends Error {
-	constructor(
-		readonly status: number,
-		message: string
-	) {
-		super(message);
-		this.name = 'TransferFailed';
-	}
+export function isGoneFromTheStore(failure: unknown): boolean {
+	return failure instanceof TransferFailed && failure.status === 404;
 }
 
 export const stalledAfterMilliseconds = 90_000;

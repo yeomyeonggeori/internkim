@@ -3,29 +3,21 @@
 import { createClient } from '@supabase/supabase-js';
 import { readLinkPreview, type LinkPreview } from './link-preview';
 import {
-	assetBucket,
-	attachmentAddress,
-	keepSharedAsset,
-	personPictureKind,
-	sharedAssetKeptAs
-} from './asset-store';
-import {
 	keepWorkspaceFileInTheMessenger,
 	prepareMailAttachment,
 	prepareMedia,
 	prepareWorkspaceFile,
-	removeExpiredCopies,
 	takeUploadIntoMessenger,
 	takeUploadIntoWorkspace,
-	writeKeptFileIntoWorkspace,
+	writeUploadIntoWorkspace,
 	type ActorCredential,
 	type FileTransferDependencies,
-	type KeptFileReference,
+	type UploadedFile,
 	type WorkspaceFile
 } from './file-transfer';
-import { keptSizeOf, type RangedSource, type StoreAccess } from './transfer-store';
+import type { StoreAccess } from '../../web/src/lib/file-store/store';
+import type { RangedSource } from './transfer-store';
 import { Transfers } from './transfers';
-import { PersonPictures, type PictureRequest } from './person-picture';
 import { notificationPicturePathOf, type NotificationPictureSources } from './notification-picture';
 import { largestPictureBytes } from './answer-size';
 import { positiveNumberSetting } from './settings';
@@ -49,8 +41,8 @@ import { notifyRequestOf, readArrivedMessage, type ArrivedMessage } from './arri
 import { arrivalTeller } from './arrival-telling';
 import { connectToGateway, type GatewayConnection } from './gateway-socket';
 import { MessengerRelay } from './messenger-calls';
-import { messengerStoreOf } from './messenger-store';
 import { MessengerCopies } from './messenger-copies';
+import { fileRecordOf } from './file-record';
 import { CredentialCache } from './credential-cache';
 import { createHostCredentialReader } from './host-credential';
 import { LookupCache } from './lookup-cache';
@@ -91,7 +83,6 @@ const workspaceRootPath = process.env.WORKSPACE_ROOT_PATH ?? '/workspace';
 const relayStateDirectory = process.env.RELAY_STATE_DIR ?? '/var/lib/internkim/relay';
 const appURL = required('INTERNKIM_APP_URL');
 const messengerPlatform = required('MESSENGER_PLATFORM');
-const transferCopiesKeptDays = 7;
 
 
 function required(name: string): string {
@@ -108,7 +99,6 @@ const companyID = hostSession.current().companyID;
 console.log(`acting as the host of company ${companyID}`);
 
 setInterval(() => void keepGoing('session', keepServingWithAFreshSession), 60_000);
-setInterval(() => void keepGoing('expiring transfer copies', letExpiredCopiesGo), 60 * 60_000);
 
 
 const gatewayURL = process.env.GATEWAY_URL?.trim() || undefined;
@@ -205,7 +195,7 @@ const messengerCopies = new MessengerCopies({
 	companyID,
 	access: hostAccess,
 	transfers,
-	readerOf: mediaReaderOf,
+	record: fileRecordOf(client),
 	report: (line) => console.log(line)
 });
 
@@ -231,7 +221,10 @@ const fileTransfer: FileTransferDependencies = {
 	transfers,
 	messengerCopies,
 	readMediaRange,
-	uploadMedia: (actor, sourceURL, contentType) => dispatch.askChatd('person.media.upload', { actor, sourceURL, contentType }),
+	uploadMedia: (sourceURL, contentType, actor) =>
+		actor
+			? dispatch.askChatd('person.media.upload', { actor, sourceURL, contentType })
+			: dispatch.askChatd('agent.media.upload', { sourceURL, contentType }),
 	listWorkspaceDirectory: (requesterEmail, directoryPath) => {
 		const call = workspaceCallOf('person.files.list', { path: directoryPath }, requesterEmail);
 		if (!call) throw new Error('the relay lost its own route to a workspace listing');
@@ -260,7 +253,12 @@ function askChatdRaw(capability: string, body: Record<string, unknown>): Promise
 	return fetchWhenChatdListens(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-const messenger = new MessengerRelay(messengerRelayURL.replace(/^ws/, 'http'), messengerStoreOf(companyID, hostAccess, messengerCopies));
+const messenger = new MessengerRelay(messengerRelayURL.replace(/^ws/, 'http'), {
+	companyID,
+	access: hostAccess,
+	copies: messengerCopies,
+	readerOf: mediaReaderOf
+});
 
 const readClearing = readClearingTeller({
 	askTheProject: (request) => askTheProject('clear-read-notifications', request),
@@ -315,11 +313,7 @@ const dispatch = {
 			takeUploadIntoWorkspace(fileTransfer, memberID, requesterEmail, body),
 		prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
 			prepareMailAttachment(fileTransfer, memberID, requesterEmail, body),
-		writeKeptFileIntoWorkspace: (kept: KeptFileReference, path: string) => writeKeptFileIntoWorkspace(fileTransfer, kept, path)
-	},
-	keptPersonPicture: async (request: PictureRequest) => {
-		const path = await personPictures.keptPathOf(request);
-		return path ? attachmentAddress(projectURL, path) : '';
+		writeUploadIntoWorkspace: (uploaded: UploadedFile, path: string) => writeUploadIntoWorkspace(fileTransfer, uploaded, path)
 	},
 	askMaild: async (operation: string, body: Record<string, unknown>) => {
 		const response = await fetch(`${maildBaseURL}/v1/mail/${encodeURIComponent(operation)}`, {
@@ -444,8 +438,7 @@ const tellArrival = arrivalTeller({
 });
 
 const notificationPictureSources: NotificationPictureSources = {
-	pathOf: (digest) => messengerCopies.pathOf(digest),
-	keptSizeOf: (path) => keptSizeOf(hostAccess, path),
+	keptCopyOf: (digest) => messengerCopies.keptCopyOf(digest),
 	report: (line) => console.log(line)
 };
 
@@ -466,13 +459,6 @@ async function tellWithdrawal(offered: unknown): Promise<Response> {
 	});
 	return Response.json({ reached });
 }
-
-const personPictures = new PersonPictures({
-	keptAlready: (digest) => sharedAssetKeptAs(client.storage.from(assetBucket), companyID, personPictureKind, digest),
-	askChatd: (capability, body) => dispatch.askChatd(capability, body),
-	keep: async (bytes, contentType) =>
-		(await keepSharedAsset(client.storage.from(assetBucket), companyID, personPictureKind, bytes, contentType)).path
-});
 
 async function memberIDOf(externalID: string): Promise<string | null> {
 	const member = await client
@@ -587,25 +573,6 @@ const postToConversation = conversationPoster({
 	tellBrowsers
 });
 
-async function memberIDOfEmail(email: string): Promise<string | null> {
-	const member = await client
-		.from('member')
-		.select('id')
-		.eq('company_id', companyID)
-		.eq('email', email)
-		.maybeSingle<{ id: string }>();
-	if (member.error) throw new Error(member.error.message);
-	return member.data?.id ?? null;
-}
-
-async function keepForTheMessenger(requesterEmail: string, file: WorkspaceFile) {
-	const memberID = await memberIDOfEmail(requesterEmail);
-	if (!memberID) throw new Error(`nobody in this company signs in as ${requesterEmail}, so ${file.filename} has nobody to be handed over as`);
-	const actor = await credentials.credentialForAction(memberID);
-	if (!actor) throw new Error(`${requesterEmail} holds no messenger credential, so ${file.filename} cannot be handed to the messenger as them`);
-	return keepWorkspaceFileInTheMessenger(fileTransfer, memberID, actor, requesterEmail, file);
-}
-
 const editInConversation = conversationEditor({
 	askChatd: (capability, body) => dispatch.askChatd(capability, body)
 });
@@ -614,7 +581,10 @@ const deleteInConversation = conversationDeleter({
 	askChatd: (capability, body) => dispatch.askChatd(capability, body)
 });
 
-const postFileToConversation = agentFilePoster({ keepForTheMessenger, postToConversation });
+const postFileToConversation = agentFilePoster({
+	keepForTheMessenger: (requesterEmail, file) => keepWorkspaceFileInTheMessenger(fileTransfer, requesterEmail, file),
+	postToConversation
+});
 
 const browserHandoffs = new BrowserHandoffs({
 	appURL,
@@ -756,14 +726,6 @@ async function askForHostSession(credential: string): Promise<HostSession> {
 	});
 	if (!response.ok) throw new Error(`the central plane refused this company computer credential (${response.status})`);
 	return (await response.json()) as HostSession;
-}
-
-async function letExpiredCopiesGo(): Promise<void> {
-	const expired = await client.rpc('expired_transfer_copies', { kept_days: transferCopiesKeptDays });
-	if (expired.error) throw new Error(expired.error.message);
-	const paths = (expired.data ?? []).filter((path: unknown): path is string => typeof path === 'string');
-	const removed = await removeExpiredCopies(fileTransfer, paths);
-	if (removed > 0) console.log(`let ${removed} transfer copies older than ${transferCopiesKeptDays} days go`);
 }
 
 async function keepSessionFresh(): Promise<void> {

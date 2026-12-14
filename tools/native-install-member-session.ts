@@ -13,7 +13,8 @@
 
 import { typingEventKind } from '../web/src/lib/messenger/typing-signal';
 import { transferThroughTheHost, type HostConnection } from '../web/src/lib/transfer/host-transfer';
-import { uploadToStore, type StoreSession } from '../web/src/lib/transfer/store-upload';
+import { newUploadPath } from '../web/src/lib/file-store/address';
+import { chunksOf, putInStore, type StoreAccess } from '../web/src/lib/file-store/store';
 import { outgoingAttachmentOf, type AttachmentFile } from './native-install-member-attachment';
 
 type Frame = Record<string, unknown>;
@@ -247,27 +248,30 @@ async function memberIDOf(session: SignedIn): Promise<string> {
 	return memberID;
 }
 
-async function storeSessionOf(session: SignedIn): Promise<StoreSession> {
-	return {
-		projectURL: settings.projectURL,
-		publishableKey: settings.publishableKey,
-		accessToken: async () => session.accessToken,
-		companyID: settings.companyID,
-		memberID: await memberIDOf(session)
-	};
+type Uploader = { memberID: string; access: StoreAccess };
+
+async function uploaderOf(session: SignedIn): Promise<Uploader> {
+	const access = { projectURL: settings.projectURL, apiKey: settings.publishableKey, accessToken: async () => session.accessToken };
+	return { memberID: await memberIDOf(session), access };
 }
 
-async function keptAttachments(connection: MemberConnection, store: StoreSession): Promise<KeptAttachment[]> {
+async function uploadedBy({ memberID, access }: Uploader, content: Blob, contentType: string): Promise<string> {
+	const path = newUploadPath(settings.companyID, memberID);
+	await putInStore(access, path, { contentType, totalBytes: content.size, chunks: chunksOf(content) });
+	return path;
+}
+
+async function keptAttachments(connection: MemberConnection, uploader: Uploader): Promise<KeptAttachment[]> {
 	const kept: KeptAttachment[] = [];
 	for (const file of settings.attachmentFiles) {
-		kept.push(await keptAttachment(connection, store, file));
+		kept.push(await keptAttachment(connection, uploader, file));
 	}
 	return kept;
 }
 
-async function keptAttachment(connection: MemberConnection, store: StoreSession, file: AttachmentFile): Promise<KeptAttachment> {
+async function keptAttachment(connection: MemberConnection, uploader: Uploader, file: AttachmentFile): Promise<KeptAttachment> {
 	const outgoing = await outgoingAttachmentOf(file);
-	const object = await uploadToStore(store, outgoing.content, outgoing.contentType);
+	const object = await uploadedBy(uploader, outgoing.content, outgoing.contentType);
 	const hostConnection: HostConnection = {
 		call: (call) => connection.ask(call.capability, call.body ?? {}),
 		listen: (listener) => connection.listen((event) => listener(event as Parameters<typeof listener>[0]))
@@ -334,7 +338,7 @@ async function sayOnce(): Promise<void> {
 	const session = await signIn();
 	const connection = await MemberConnection.open(session.accessToken);
 	const presence = await connection.whetherTheHostIsConnected();
-	const store = settings.attachmentFiles.length > 0 ? await storeSessionOf(session) : undefined;
+	const store = settings.attachmentFiles.length > 0 ? await uploaderOf(session) : undefined;
 	await untilTheRigSaysSend();
 	const attachments = store ? await keptAttachments(connection, store) : [];
 

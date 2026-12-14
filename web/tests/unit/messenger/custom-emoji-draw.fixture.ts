@@ -1,6 +1,6 @@
 import { mock } from 'bun:test';
 
-type ImageReply = { dataURL: string } | null;
+type ImageReply = string | null;
 function gate() {
 	let release: (value: ImageReply) => void = () => {};
 	const promise = new Promise<ImageReply>(resolve => { release = resolve; });
@@ -15,14 +15,16 @@ let concurrentCalls = 0;
 let scopeCalls = 0;
 let reset = () => {};
 Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
+console.warn = () => {};
+URL.revokeObjectURL = () => {};
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true }));
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: (callback: () => void) => { reset = callback; return () => {}; } }));
 mock.module('$lib/messenger/messenger-api', () => ({
-	fetchCustomEmojiNames: () => Promise.resolve(['sample_retry', 'sample_concurrent', 'sample_scope']),
-	fetchCustomEmojiImage: (name: string): Promise<ImageReply> => {
+	fetchCustomEmoji: () => Promise.resolve(['sample_retry', 'sample_concurrent', 'sample_scope'].map((name) => ({ name, url: name }))),
+	messengerPictureHeldHere: (name: string): Promise<ImageReply> => {
 		if (name === 'sample_retry') {
 			retryCalls += 1;
-			return retryCalls === 1 ? Promise.reject(new Error('Temporary image failure')) : Promise.resolve({ dataURL: 'retry-image' });
+			return retryCalls === 1 ? Promise.reject(new Error('Temporary image failure')) : Promise.resolve('retry-image');
 		}
 		if (name === 'sample_concurrent') { concurrentCalls += 1; return concurrent.promise; }
 		if (name === 'sample_scope') { scopeCalls += 1; return scopeCalls === 1 ? oldScope.promise : newScope.promise; }
@@ -40,7 +42,7 @@ const retriedImage = customEmoji.nameToURL.get('sample_retry');
 const first = customEmoji.draw(['sample_concurrent']);
 const second = customEmoji.draw(['sample_concurrent']);
 const inFlightCalls = concurrentCalls;
-concurrent.release({ dataURL: 'concurrent-image' });
+concurrent.release('concurrent-image');
 await Promise.all([first, second]);
 const oldDrawing = customEmoji.draw(['sample_scope']);
 reset();
@@ -50,6 +52,6 @@ oldScope.release(null);
 await oldDrawing;
 const joinedNewDrawing = customEmoji.draw(['sample_scope']);
 const requestsAfterOldFailure = scopeCalls;
-newScope.release({ dataURL: 'new-scope-image' });
+newScope.release('new-scope-image');
 await Promise.all([newDrawing, joinedNewDrawing]);
 console.log(JSON.stringify({ failedImageWasNotStored, retriedImage, retryCalls, inFlightCalls, requestsAfterOldFailure, scopedImage: customEmoji.nameToURL.get('sample_scope') }));

@@ -29,7 +29,7 @@
 		withoutAttachment,
 		type ComposeAttachment
 	} from './mail-compose-attachments';
-	import { uploadedAttachmentPath } from './mail-compose-upload';
+	import { stageWorkspaceFile } from '../files/files-api';
 	import type { ComposeDraft } from './mail-types';
 	import type { MailComposeFocusField } from './mail-page-controller-types';
 	import type { mailText } from './text';
@@ -114,15 +114,13 @@
 		if (files.length === 0) return;
 		const added = attachmentsFor(composeDraft.attachments, files, () => crypto.randomUUID(), (file) => URL.createObjectURL(file));
 		composeDraft.attachments = [...composeDraft.attachments, ...added];
-		added.forEach((attachment, index) => {
-			if (attachment.state === 'uploading') void upload(attachment.id, files[index]);
-		});
+		for (const attachment of added) if (attachment.state === 'uploading') void stage(attachment);
 	}
 
-	async function upload(id: string, file: File) {
+	async function stage({ id, file }: ComposeAttachment) {
 		try {
-			const workspacePath = await uploadedAttachmentPath(file, id, (sentBytes) => changeAttachment(id, { sentBytes }));
-			changeAttachment(id, { state: 'done', workspacePath, sentBytes: file.size });
+			const stagedObject = await stageWorkspaceFile(file, (sentBytes) => changeAttachment(id, { sentBytes }));
+			changeAttachment(id, { state: 'done', stagedObject });
 		} catch (failure) {
 			const failureReason = failure instanceof Error ? failure.message : '';
 			changeAttachment(id, { state: 'error', failure: 'uploadFailed', failureReason });
@@ -180,13 +178,13 @@
 			variant="secondary"
 			size="icon-xs"
 			class="absolute top-1.5 right-1.5"
-			aria-label={attachmentText.remove.replace('{name}', attachment.filename)}
+			aria-label={attachmentText.remove.replace('{name}', attachment.file.name)}
 			onclick={() => removeAttachment(attachment)}
 		>
 			<XIcon />
 		</Button>
 		<figcaption class="mt-1.5 truncate text-xs text-muted-foreground tabular-nums">
-			{attachment.filename} · {attachmentDescription(attachment, descriptionLabels)}
+			{attachment.file.name} · {attachmentDescription(attachment, descriptionLabels)}
 		</figcaption>
 	</figure>
 {/snippet}
@@ -271,7 +269,7 @@
 										{#each attachedFiles as attachment (attachment.id)}
 											<li class="max-w-64 min-w-0 max-sm:max-w-full">
 												<FileAttachment
-													name={attachment.filename}
+													name={attachment.file.name}
 													size="sm"
 													state={attachment.state}
 													description={attachmentDescription(attachment, descriptionLabels)}

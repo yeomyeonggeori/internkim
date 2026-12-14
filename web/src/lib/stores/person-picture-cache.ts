@@ -1,21 +1,16 @@
-import { readableForSeconds } from '$lib/messenger/kept-attachment';
+import { readableForSeconds } from '$lib/transfer/company-transfer';
 import type { MessengerDirectory } from '$lib/messenger/messenger-directory';
 
 const storageKey = 'personPicture.signed';
 const accountsStorageKey = 'personPicture.accounts';
-const renewBeforeExpiryMilliseconds = 60 * 60 * 1000;
+const renewBeforeExpiryMilliseconds = 5 * 60 * 1000;
 
-export type KeptPicture = { address: string; signedURL: string; avatarURL: string; expiresAt: number };
+export type KeptPicture = { avatarURL: string; signedURL: string; expiresAt: number };
 
 export type KeptAccounts = Pick<MessengerDirectory, 'memberOfEmail' | 'externalsOfMember'>;
 
-export function keptPictureOf(
-	address: string,
-	signedURL: string,
-	avatarURL: string,
-	now: number = Date.now()
-): KeptPicture {
-	return { address, signedURL, avatarURL, expiresAt: now + readableForSeconds * 1000 };
+export function keptPictureOf(avatarURL: string, signedURL: string, now: number = Date.now()): KeptPicture {
+	return { avatarURL, signedURL, expiresAt: now + readableForSeconds * 1000 };
 }
 
 export function freshSignedURLOf(picture: KeptPicture, now: number = Date.now()): string {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assetBucket } from './public-api/asset-address';
+import { assetBucket } from '$lib/file-store/address';
 import { derivedPath, originalPath } from '../data-room/storage-path';
 
 type UnfiledDocument = {

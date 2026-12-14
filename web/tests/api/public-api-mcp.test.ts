@@ -18,7 +18,7 @@ const { fallback: reachTheAPI } = await import('../../src/routes/api/v1/[...path
 const { POST: reachMCP } = await import('../../src/routes/api/v1/mcp/+server');
 const { descriptorMetaKey } = await import('../../src/lib/server/public-api/mcp');
 const { isSeenByAModel } = await import('../../src/lib/server/public-api/catalog');
-const { assetBucket } = await import('../../src/lib/server/public-api/asset-address');
+const { assetBucket } = await import('../../src/lib/file-store/address');
 const { capabilityAnsweredFilesMetaKey } = await import('../../src/lib/server/public-api/catalog/protocol');
 
 const networkHookTimeout = 60_000;

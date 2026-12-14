@@ -4,7 +4,8 @@ import { FilesReadError } from './files-read-error';
 import {
 	copiedForReading,
 	signedForReading,
-	uploadedThroughTheHost,
+	stagedInTheStore,
+	takenThroughTheHost,
 	type TransferProgress
 } from '$lib/transfer/company-transfer';
 
@@ -75,18 +76,26 @@ export async function workspaceFileForReading(
 
 export type UploadProgress = (sentBytes: number, totalBytes: number) => void;
 
+function contentTypeOf(file: File): string {
+	return file.type || 'application/octet-stream';
+}
+
+export async function stageWorkspaceFile(file: File, onProgress: UploadProgress): Promise<string> {
+	if (!isSupabaseConfigured()) return '';
+	return stagedInTheStore(file, contentTypeOf(file), onProgress);
+}
+
+export async function takeStagedFile(object: string, directoryPath: string, file: File): Promise<void> {
+	await takenThroughTheHost('person.files.upload', { object, directoryPath, filename: file.name, contentType: contentTypeOf(file) });
+}
+
 async function uploadThroughTheCompanyComputer(path: string, files: File[], onProgress: UploadProgress): Promise<string[]> {
 	const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
 	let finishedBytes = 0;
 	const uploaded: string[] = [];
 	for (const file of files) {
-		await uploadedThroughTheHost(
-			'person.files.upload',
-			file,
-			file.type || 'application/octet-stream',
-			{ directoryPath: path, filename: file.name },
-			(sentBytes) => onProgress(finishedBytes + sentBytes, totalBytes)
-		);
+		const object = await stageWorkspaceFile(file, (sentBytes) => onProgress(finishedBytes + sentBytes, totalBytes));
+		await takeStagedFile(object, path, file);
 		finishedBytes += file.size;
 		uploaded.push(file.name);
 	}

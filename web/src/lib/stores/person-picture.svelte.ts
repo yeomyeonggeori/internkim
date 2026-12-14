@@ -1,8 +1,7 @@
-import { isSupabaseConfigured, projectURL, supabase } from '$lib/supabase';
-import { keepPersonPictureForReading } from '$lib/messenger/messenger-api';
+import { isSupabaseConfigured } from '$lib/supabase';
+import { signedMessengerPicture } from '$lib/messenger/messenger-api';
 import { fetchMessengerAccounts } from '$lib/messenger/messenger-accounts';
 import { accountsHeldBy, fetchMessengerDirectory, type MessengerDirectory } from '$lib/messenger/messenger-directory';
-import { assetBucket, readableAddresses } from '$lib/messenger/kept-attachment';
 import { messengerCacheKey, onMessengerCacheReset } from '$lib/messenger/cache-scope';
 import {
 	canonicalPersonSeed,
@@ -28,11 +27,8 @@ export type AccountListing = 'with-picture' | 'without-picture' | 'unlisted';
 
 type HostPicture = { email: string; pictureURL?: string };
 
-type PictureAnswer = { externalID: string; address: string; failed: boolean };
+type PictureAnswer = { externalID: string; avatarURL: string; signedURL: string; failed: boolean };
 
-// A person's picture is one object in the company's bucket, named by its
-// bytes. What is held here is the address the reader signed for, asked after
-// once: a failure leaves nothing behind to be believed on the next visit.
 class PersonPictureStore {
 	private kept: Map<string, KeptPicture> = new Map();
 	private keptAccounts = $state<KeptAccounts | null>(null);
@@ -136,37 +132,22 @@ class PersonPictureStore {
 		if (generation !== this.generation) return;
 		if (this.kept.size === 0) this.kept = readKeptPictures(messengerCacheKey());
 		this.forgetListedWithoutPicture(wanted);
-		const unshown = this.drawKeptWithUnchangedAvatar(wanted);
+		const asked = wanted.filter((externalID) => this.needsAsking(externalID));
+		asked.forEach((externalID) => this.asked.add(externalID));
+		const unshown = asked.filter((externalID) => !this.isShownAsItIs(externalID));
+		if (unshown.length === 0) return;
 
-		const stale = wanted.filter((externalID) => this.needsAsking(externalID));
-		if (stale.length === 0 && unshown.length === 0) return;
-		stale.forEach((externalID) => this.asked.add(externalID));
-
-		const answers = [...unshown, ...(await Promise.all(stale.map((externalID) => this.askAfter(externalID))))];
+		const answers = await Promise.all(unshown.map((externalID) => this.askAfter(externalID)));
 		if (generation !== this.generation) return;
-		const unsigned = answers.filter((answer) => answer.address !== '' && !this.keptSignedURLOf(answer));
-		const readable = await this.signedFor(unsigned.map((answer) => answer.address));
-		if (generation !== this.generation) return;
-		const shown = await keepPictureFiles(this.readableOfAnswers(answers, readable));
+		const readable = answers.filter((answer) => answer.signedURL !== '');
+		const shown = await keepPictureFiles(new Map(readable.map((answer) => [answer.avatarURL, answer.signedURL])));
 		if (generation !== this.generation) return;
 		const next = new Map(this.readableOfExternal);
-		for (const answer of answers) {
-			if (answer.address === '' && !answer.failed) {
-				next.delete(answer.externalID);
-				this.kept.delete(answer.externalID);
-				continue;
-			}
-			const reused = this.keptSignedURLOf(answer);
-			const signed = reused || readable.get(answer.address);
-			if (!signed) {
-				this.asked.delete(answer.externalID);
-				continue;
-			}
-			next.set(answer.externalID, shown.get(answer.address) || signed);
-			if (!reused) {
-				this.kept.set(answer.externalID, keptPictureOf(answer.address, signed, this.avatarURLOf(answer.externalID)));
-			}
+		for (const answer of readable) {
+			next.set(answer.externalID, shown.get(answer.avatarURL) || answer.signedURL);
+			this.kept.set(answer.externalID, keptPictureOf(answer.avatarURL, answer.signedURL));
 		}
+		for (const answer of answers) if (answer.failed) this.asked.delete(answer.externalID);
 		this.readableOfExternal = next;
 		writeKeptPictures(this.kept, messengerCacheKey());
 	}
@@ -186,15 +167,6 @@ class PersonPictureStore {
 		}
 	}
 
-	private readableOfAnswers(answers: PictureAnswer[], readable: Map<string, string>): Map<string, string> {
-		const readableOfAddress = new Map<string, string>();
-		for (const answer of answers) {
-			const signed = this.keptSignedURLOf(answer) || readable.get(answer.address);
-			if (signed) readableOfAddress.set(answer.address, signed);
-		}
-		return readableOfAddress;
-	}
-
 	private forgetListedWithoutPicture(externalIDs: string[]): void {
 		const gone = externalIDs.filter((externalID) => this.isListedWithoutPicture(externalID) && this.readableOfExternal.has(externalID));
 		if (gone.length === 0) return;
@@ -207,30 +179,9 @@ class PersonPictureStore {
 		writeKeptPictures(this.kept, messengerCacheKey());
 	}
 
-	private drawKeptWithUnchangedAvatar(externalIDs: string[]): PictureAnswer[] {
-		const unchanged = externalIDs.filter((externalID) => !this.asked.has(externalID) && this.keptAvatarIsCurrent(externalID));
-		const unshown: PictureAnswer[] = [];
-		for (const externalID of unchanged) {
-			const kept = this.kept.get(externalID);
-			if (!kept) continue;
-			this.asked.add(externalID);
-			if (!this.readableOfExternal.has(externalID)) unshown.push({ externalID, address: kept.address, failed: false });
-		}
-		return unshown;
-	}
-
-	private keptAvatarIsCurrent(externalID: string): boolean {
-		const avatarURL = this.avatarURLOf(externalID);
-		return avatarURL !== '' && this.kept.get(externalID)?.avatarURL === avatarURL;
-	}
-
-	private keptSignedURLOf(answer: PictureAnswer): string {
-		const kept = this.kept.get(answer.externalID);
-		return kept && kept.address === answer.address ? freshSignedURLOf(kept) : '';
-	}
-
-	private avatarURLOf(externalID: string): string {
-		return this.avatarURLOfExternal.get(externalID) ?? '';
+	private isShownAsItIs(externalID: string): boolean {
+		const avatarURL = this.avatarURLOfExternal.get(externalID);
+		return Boolean(avatarURL) && this.kept.get(externalID)?.avatarURL === avatarURL && this.readableOfExternal.has(externalID);
 	}
 
 	private needsAsking(externalID: string): boolean {
@@ -242,17 +193,16 @@ class PersonPictureStore {
 	}
 
 	private async askAfter(externalID: string): Promise<PictureAnswer> {
+		const avatarURL = this.avatarURLOfExternal.get(externalID) ?? '';
+		if (!avatarURL) return { externalID, avatarURL, signedURL: '', failed: true };
+		const kept = this.kept.get(externalID);
+		const stillSigned = kept?.avatarURL === avatarURL ? freshSignedURLOf(kept) : '';
 		try {
-			const kept = await keepPersonPictureForReading({ externalID, avatarURL: this.avatarURLOf(externalID) });
-			return { externalID, address: kept?.address ?? '', failed: false };
-		} catch {
-			return { externalID, address: '', failed: true };
+			return { externalID, avatarURL, signedURL: stillSigned || (await signedMessengerPicture(avatarURL)), failed: false };
+		} catch (failure) {
+			console.warn(`the messenger picture of ${externalID} could not be opened`, failure);
+			return { externalID, avatarURL, signedURL: '', failed: true };
 		}
-	}
-
-	private signedFor(addresses: string[]): Promise<Map<string, string>> {
-		if (addresses.length === 0) return Promise.resolve(new Map());
-		return readableAddresses(supabase().storage.from(assetBucket), projectURL(), addresses);
 	}
 
 	private knownAvatarURLs(): Promise<void> {

@@ -1,8 +1,11 @@
-import { assetBucket, attachmentKind, digestOf, sharedAssetPath } from './asset-address';
-import { callCompany, type CompanyAnswer, type CompanyCallEnvironment } from './company-call';
+import { z } from 'zod';
+import { digestOf, newUploadPath } from '$lib/file-store/address';
+import { chunksOf, putInStore, type StoreAccess } from '$lib/file-store/store';
 import type { PublicAPIPermission } from '$lib/public-api-permission';
+import type { Environment } from '$lib/server/agent-request';
 import type { ControlPlaneCredentials } from '$lib/server/control-plane';
 import type { CallingMember } from '$lib/server/member-request';
+import { callCompany, type CompanyAnswer, type CompanyCallEnvironment } from './company-call';
 
 export const materialiseCapability = 'person.api.file';
 export const filenameParameter = 'filename';
@@ -11,24 +14,6 @@ export const filenameParameter = 'filename';
 export const largestFileAnAttachmentCanBe = 25 * 1024 * 1024;
 
 const defaultContentType = 'application/octet-stream';
-const alreadyKeptStatus = 409;
-
-export type StoreAnswer = { ok: boolean; status: number; text: () => Promise<string> };
-
-export type PutDocument = (
-	url: string,
-	options: { method: string; headers: Record<string, string>; body?: Uint8Array<ArrayBuffer> }
-) => Promise<StoreAnswer>;
-
-export type KeptFile = {
-	path: string;
-	digest: string;
-	contentType: string;
-	sizeBytes: number;
-	wasAlreadyKept: boolean;
-};
-
-const putThroughTheRuntime: PutDocument = (url, options) => fetch(url, options);
 
 export function assetStoreCredentialsOf(environment: Record<string, string | undefined>): ControlPlaneCredentials {
 	return {
@@ -62,100 +47,52 @@ export function sizeTheHeaderClaims(request: Request): number | null {
 	return claimed;
 }
 
-export class AssetStoreRefused extends Error {
-	constructor(reason: string) {
-		super(reason);
-		this.name = 'AssetStoreRefused';
-	}
-}
-
-export async function keepFileInTheBucket(
-	credentials: ControlPlaneCredentials,
-	companyID: string,
-	kind: string,
-	bytes: Uint8Array<ArrayBuffer>,
-	contentType: string,
-	putDocument: PutDocument = putThroughTheRuntime
-): Promise<KeptFile> {
-	const digest = await digestOf(bytes);
-	const path = sharedAssetPath(companyID, kind, digest, contentType);
-	const response = await putDocument(objectAddress(credentials.projectURL, path), {
-		method: 'POST',
-		headers: {
-			apikey: credentials.serviceRoleKey,
-			Authorization: `Bearer ${credentials.serviceRoleKey}`,
-			'Content-Type': contentType,
-			'x-upsert': 'false'
-		},
-		body: bytes
-	});
-	const wasAlreadyKept = !response.ok;
-	if (wasAlreadyKept && !(await namesAFileAlreadyKept(response))) {
-		throw new AssetStoreRefused(`the asset store answered ${response.status} for this file`);
-	}
-	return { path, digest, contentType, sizeBytes: bytes.byteLength, wasAlreadyKept };
-}
-
-// The store answers a path it already holds with HTTP 400 and its own
-// statusCode of 409, so the HTTP status alone does not say whether the bytes
-// are there. Storage API: https://supabase.com/docs/reference/javascript/storage-from-upload
-async function namesAFileAlreadyKept(response: StoreAnswer): Promise<boolean> {
-	if (response.status === alreadyKeptStatus) return true;
-	const written = await response.text().catch(() => '');
-	if (!written.trim().startsWith('{')) return false;
-	try {
-		const said: unknown = JSON.parse(written);
-		if (typeof said !== 'object' || said === null) return false;
-		return (said as { statusCode?: unknown }).statusCode === String(alreadyKeptStatus);
-	} catch {
-		return false;
-	}
-}
-
 export type FileToMaterialise = {
 	bytes: Uint8Array<ArrayBuffer>;
 	contentType: string;
 	filename: string;
 };
 
+const materialisedSchema = z.object({ file: z.object({ path: z.string(), sizeBytes: z.number() }) });
+
 export async function materialisedInTheWorkspace(
-	environment: CompanyCallEnvironment & Record<string, unknown>,
-	member: Pick<CallingMember, 'companyID' | 'email' | 'permission'>,
+	environment: CompanyCallEnvironment & Environment,
+	member: Pick<CallingMember, 'companyID' | 'memberID' | 'email' | 'permission'>,
 	file: FileToMaterialise
 ): Promise<CompanyAnswer> {
-	const kept = await keepFileInTheBucket(
-		assetStoreCredentialsOf(environment as Record<string, string | undefined>),
-		member.companyID,
-		attachmentKind,
-		file.bytes,
-		file.contentType
-	);
-	return callCompany(environment, member.companyID, materialiseCapability, {
+	const object = newUploadPath(member.companyID, member.memberID);
+	await putInStore(serverAccessOf(environment), object, {
+		contentType: file.contentType,
+		totalBytes: file.bytes.byteLength,
+		chunks: chunksOf(file.bytes)
+	});
+	const digest = await digestOf(file.bytes);
+	const answer = await callCompany(environment, member.companyID, materialiseCapability, {
 		requester: member.email,
 		permission: member.permission,
-		digest: kept.digest,
-		contentType: kept.contentType,
-		filename: file.filename
+		object,
+		filename: file.filename || digest + extensionOf(file.contentType)
 	});
+	const materialised = materialisedSchema.safeParse(answer.body);
+	if (!materialised.success) return answer;
+	return { ...answer, body: { file: { ...materialised.data.file, digest, contentType: file.contentType } } };
 }
 
-export async function dropFileFromTheBucket(
-	credentials: ControlPlaneCredentials,
-	path: string,
-	putDocument: PutDocument = putThroughTheRuntime
-): Promise<void> {
-	const response = await putDocument(objectAddress(credentials.projectURL, path), {
-		method: 'DELETE',
-		headers: {
-			apikey: credentials.serviceRoleKey,
-			Authorization: `Bearer ${credentials.serviceRoleKey}`
-		}
-	});
-	if (!response.ok) {
-		throw new AssetStoreRefused(`the asset store answered ${response.status} taking this file back out`);
-	}
+function serverAccessOf(environment: Environment): StoreAccess {
+	const { projectURL, serviceRoleKey } = assetStoreCredentialsOf(environment);
+	return { projectURL, apiKey: serviceRoleKey, accessToken: async () => serviceRoleKey };
 }
 
-function objectAddress(projectURL: string, path: string): string {
-	return `${projectURL.replace(/\/+$/, '')}/storage/v1/object/${assetBucket}/${path}`;
+const extensions: Record<string, string> = {
+	'image/png': '.png',
+	'image/jpeg': '.jpg',
+	'image/gif': '.gif',
+	'image/webp': '.webp',
+	'image/svg+xml': '.svg',
+	'image/heic': '.heic',
+	'image/heif': '.heif'
+};
+
+function extensionOf(contentType: string): string {
+	return extensions[contentType.split(';')[0].trim().toLowerCase()] ?? '';
 }

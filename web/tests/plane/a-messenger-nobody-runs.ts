@@ -3,7 +3,7 @@
 // which is the whole question — a message sent to the wrong one arrives
 // somewhere real and looks like a success.
 
-import { MalformedRequest, parsePersonRequest, requireMediaSource } from '../../../.dependency/blueclaw/chatd/src/personal/parse';
+import { MalformedRequest, parsePersonRequest, parseMediaSource, requireMediaSource } from '../../../.dependency/blueclaw/chatd/src/personal/parse';
 import { carriesServiceToken } from '../../../.dependency/blueclaw/chatd/src/service-credential';
 import type { CredentialRequirement, KeptMedia } from '../../../.dependency/blueclaw/chatd/src/personal/gateway';
 import { messengerIdentityCredentialKind } from '../../src/lib/server/public-api/catalog/credential';
@@ -48,13 +48,18 @@ function refusalFromChatd(capability: string, body: unknown): string | null {
 	}
 }
 
-async function keepUploadedMedia(body: unknown, connectorURL: string, media: Map<string, RecordedMedia>): Promise<Response> {
+function mediaSourceNamedBy(capability: string, body: unknown): ReturnType<typeof parseMediaSource> {
+	if (capability === 'agent.media.upload') return parseMediaSource(body);
+	const request = parsePersonRequest(body);
+	if (request.actor.kind !== messengerIdentityCredentialKind) {
+		throw new Error(`buzz needs a ${messengerIdentityCredentialKind} credential, not ${request.actor.kind}`);
+	}
+	return requireMediaSource(request);
+}
+
+async function keepUploadedMedia(capability: string, body: unknown, connectorURL: string, media: Map<string, RecordedMedia>): Promise<Response> {
 	try {
-		const request = parsePersonRequest(body);
-		if (request.actor.kind !== messengerIdentityCredentialKind) {
-			throw new Error(`buzz needs a ${messengerIdentityCredentialKind} credential, not ${request.actor.kind}`);
-		}
-		const source = requireMediaSource(request);
+		const source = mediaSourceNamedBy(capability, body);
 		const response = await fetch(source.url);
 		if (!response.ok) return new Response(await response.text(), { status: response.status });
 		const bytes = await response.arrayBuffer();
@@ -62,7 +67,7 @@ async function keepUploadedMedia(body: unknown, connectorURL: string, media: Map
 		const mediaPath = `/media/${digest}`;
 		media.set(mediaPath, { bytes, contentType: source.contentType });
 		const keptMedia: KeptMedia = {
-			address: `${connectorURL}${mediaPath}`, digest,
+			address: `${connectorURL}${mediaPath}`, digest, sourceDigest: digest,
 			sizeBytes: bytes.byteLength, contentType: source.contentType
 		};
 		return Response.json({ media: keptMedia });
@@ -97,8 +102,8 @@ export function aConnectorNobodyRuns(serviceToken: string): ARecordingMessenger 
 				};
 				return Response.json(requirement);
 			}
-			if (capability === 'person.media.upload') {
-				return keepUploadedMedia(body, `http://127.0.0.1:${server.port}`, media);
+			if (capability === 'person.media.upload' || capability === 'agent.media.upload') {
+				return keepUploadedMedia(capability, body, `http://127.0.0.1:${server.port}`, media);
 			}
 			return Response.json({ channelID: 'channel-nobody-runs', messageID: `message-${calls.length}` });
 		}

@@ -311,36 +311,29 @@ The rest of what an app sends is HTTP. NIP-98 queries, invitations and the
 relay's information document travel as calls on the same connection.
 
 The relay decides who may read a blob, and the company's copy of it in the
-bucket supplies the bytes. The gateway first calls `messenger.media.head` with
-the app's headers as they arrived, token and range included, and the host asks
-its relay for a HEAD with exactly those. A refusal goes back to the app as the
-relay gave it, with no body. When the relay allows the read and the bucket
-holds the copy at `<company>/shared/transfer/<digest>`, the host answers with
-an address for it, signed for a minute. The gateway reads the copy with the
-app's range and answers with the relay's headers and the copy's length and
-range, so the bytes cross neither the Durable Object nor the host's connection.
+bucket supplies the bytes. The gateway calls `messenger.media.head` with the
+app's method and headers as they arrived, token included, and the host asks its
+relay for a HEAD with those headers. The relay runs with
+`BUZZ_MEDIA_READ_MODE=enforce`, so it allows a blob only to somebody who still
+reads a message naming it, or when everybody sees it, as a profile picture or
+custom emoji. A refusal goes back to the app as the relay gave it. When the
+relay allows the read, the host answers with an address for the copy, signed
+for a minute. The gateway reads the copy with the app's range and answers with
+the relay's headers and the copy's length and range, so the bytes cross neither
+the Durable Object nor the host's connection.
 
-When there is no copy yet, the gateway sends `media.open` and the host streams
-its relay's answer: the status and headers, the body in binary frames of at
-most 512 KiB, and `media.end`. It sends only bytes the gateway has granted, and
-the gateway grants them as the app reads, so the Durable Object holds at most
-512 KiB of any one blob and at most 32 blobs at once. Meanwhile the host fills
-the copy, once per digest however many apps ask. It reads the whole blob
-through the connector as the requester, with the key the company holds for
-them, which is how a browser's read is made too. A fill that fails logs one
-line naming the digest and the reason.
+When there is no copy yet, the host makes one before it answers, once per
+digest however many apps ask. It reads the whole blob through the connector as
+the requester, with the key the company holds for them, which is how a
+browser's read is made too. A read waits up to 50 seconds for that. After it
+the app is told `503`, the copying goes on, and asking again finds the copy. A
+fill that fails logs one line naming the digest and the reason.
 
 An upload is staged in the bucket and the host hands it to its relay from
 there. When the relay accepts it and names the digest the staged bytes hash
-to, the staged object is moved to that digest's copy, so a file sent from an
+to, the staged object becomes the copy of that digest, so a file sent from an
 app is read from the copy from the start. A redirect would be simpler than
 staging, but the desktop app refuses one when it saves or copies a file.
-
-A host names what it can do in its handshake. One that does not name
-`messenger.media.head` is never asked for a head and streams every read. One
-that does not name `messenger.media.stream` either is asked the oldest way,
-which copies the blob into the bucket before answering. A host sends a body as
-base64 in JSON to a gateway whose `media.open` does not ask for binary frames.
 
 The Durable Object accepts every socket through the WebSocket Hibernation API.
 Each socket's role sits in its attachment, the runtime answers the host's
@@ -468,7 +461,8 @@ To read one, the browser calls `person.media.prepare` for a messenger
 attachment, `person.files.download` for a workspace file or
 `person.mail.attachment.download` for a mail attachment, with a
 `transferID` it chose. The relay checks the request as the member: the
-messenger reads with the member's own key, admind lists the directory as
+messenger is asked with the member's own key, which it answers only for somebody
+still in a conversation that names the file, admind lists the directory as
 the member before anything is read, and a mail part is read from the
 member's own mail account. The relay then copies the file into the
 bucket with a resumable upload, asking the connector or admind for one 6 MiB
@@ -476,10 +470,16 @@ range at a time. A copy that already exists is answered at once with its
 address. Otherwise the call answers `pending`, and the relay delivers
 `transfer.progress` events while it copies, then `transfer.done` with the
 address or `transfer.failed` with the reason. The browser signs the address
-with its own session, so row level security decides who may open it. A
-messenger attachment is copied to the same digest-named object a native app's
-read fills, with the digest taken from its address, and both kinds of read
-share one fill, so a file read once by either is ready for the other.
+with its own session, so row level security decides who may open it.
+
+A messenger attachment has one copy however many conversations carry it, at
+`<company>/file/<id>`. Two tables on the record say the rest: `file` holds its
+digest, and `file_reader` who reads it, which is the company, a circle or a
+member. An object with no reader is read by nobody and listed for nobody. When
+the messenger lets a member open a file, the relay calls `file_copy_of`, which
+names that member a reader for ten minutes, and the next opening asks the
+messenger again. Faces and custom emoji are opened the same way. A browser's
+read and a native app's share one copy.
 
 To send one, the browser uploads it into its member's `upload/` prefix with a
 resumable upload of its own, then calls `person.media.upload` or
@@ -488,13 +488,16 @@ session. For a message, the connector fetches it from a short-lived signed
 address, spools it to disk while hashing it and puts it in the messenger's
 media store, and the message is then sent naming what came back. For the Files
 screen, the relay streams it to admind, which has Blueclaw write it as the
-member's POSIX identity. Either way the upload is deleted once it is taken.
+member's POSIX identity, and the upload is deleted. An upload the messenger kept
+unchanged becomes its copy, so whoever it was sent to opens it without waiting.
+A kind of file the messenger does not take is refused, and the sender is told.
 
 The agent sends a file the same way. Its reply names the file by its workspace
 path, and the relay reads it through admind as the person the reply answers,
-so only what that person may read is posted. The relay copies it into that
-member's `transfer/` prefix, calls `person.media.upload` with the member's key,
-and posts a message as the agent naming what came back. The reply counts as
+so only what that person may read is posted. The relay puts it in the bucket,
+calls `agent.media.upload` and posts a message naming what came back, both with
+the agent's key, because the messenger rejects a message naming a file its
+sender never uploaded. The reply counts as
 delivered only when both the upload and the post landed. A reply's files go out
 before its words, so when a file does not arrive the person gets a notice
 naming it instead of words saying it is attached.

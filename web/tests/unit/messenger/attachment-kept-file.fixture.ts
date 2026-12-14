@@ -30,7 +30,6 @@ URL.createObjectURL = (file: Blob) => `blob:${origin}/${file.size}`;
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.test' }));
-mock.module('$lib/messenger/kept-attachment', () => ({ keptAssetPathOf: () => null }));
 mock.module('$lib/messenger/messenger-api', () => ({
 	copyAttachmentForReading: async () => {
 		copies += 1;

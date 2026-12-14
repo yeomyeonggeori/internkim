@@ -4,8 +4,8 @@ Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true }));
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/messenger/messenger-api', () => ({
-	fetchCustomEmojiNames: () => Promise.resolve(['sample_drawn', 'sample_broken']),
-	fetchCustomEmojiImage: (name: string) => Promise.resolve(name === 'sample_drawn' ? { dataURL: 'drawn-image' } : null)
+	fetchCustomEmoji: () => Promise.resolve([{ name: 'sample_drawn', url: 'drawn' }, { name: 'sample_broken' }]),
+	messengerPictureHeldHere: () => Promise.resolve('drawn-image')
 }));
 
 const { customEmoji } = await import('$lib/stores/custom-emoji.svelte');

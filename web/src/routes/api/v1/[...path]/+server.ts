@@ -4,24 +4,12 @@ import { createServerTiming } from '$lib/server/server-timing';
 import { theAppAddressAnswering } from '$lib/server/company-host-redirect';
 import { baseCatalogAnswer, liveParameter, toolReachableBy } from '$lib/server/public-api/catalog';
 import { callCompany } from '$lib/server/public-api/company-call';
-import {
-	companyPictureFormats,
-	companyPictureMegabytes,
-	companyPicturePath,
-	isCompanyPictureFormat,
-	refusalOfCompanyPictureSize
-} from '$lib/company/company-picture';
-import { companyPictureKind } from '$lib/server/public-api/asset-address';
-import { companyPictureWritten } from '$lib/server/public-api/company-picture-keep';
 import { memberPicturePath } from '$lib/profile/member-picture';
-import { keepTheMemberPicture } from '$lib/server/public-api/member-picture-keep';
+import { keepMemberPicture } from '$lib/server/public-api/picture-keep';
+import { TransferFailed } from '$lib/file-store/store';
 import {
-	AssetStoreRefused,
-	assetStoreCredentialsOf,
 	contentTypeOffered,
-	dropFileFromTheBucket,
 	filenameOffered,
-	keepFileInTheBucket,
 	materialisedInTheWorkspace,
 	mayWriteAFile,
 	type FileToMaterialise,
@@ -30,9 +18,11 @@ import {
 } from '$lib/server/public-api/files';
 import { apiRequestCapability, toolCalledByMember, toolPreviewedByMember } from '$lib/server/public-api/tool-call';
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import type { RequestHandler } from './$types';
 import { Refusal } from '$lib/server/public-api/refusal';
 
+const memberPictureSchema = z.object({ storagePath: z.string().min(1) });
 const filesPath = '/files';
 const catalogHeader = 'X-INTERNKIM-CATALOG';
 
@@ -45,14 +35,8 @@ export const fallback: RequestHandler = async ({ request, url, params, platform 
 	if (request.method === 'POST' && path === filesPath) {
 		return timing.attach(await timing.measure('files', () => keepThenMaterialise(request, url, environment, member)));
 	}
-	if (path === companyPicturePath && request.method === 'POST') {
-		return timing.attach(await timing.measure('picture', () => keepTheCompanyPicture(request, environment, member)));
-	}
-	if (path === companyPicturePath && request.method === 'DELETE') {
-		return timing.attach(await timing.measure('picture', () => forgetTheCompanyPicture(member)));
-	}
 	if (path === memberPicturePath && request.method === 'POST') {
-		return timing.attach(await timing.measure('picture', () => keepTheMemberPicture(request, environment, member)));
+		return timing.attach(await timing.measure('picture', () => keepTheMemberPicture(request, member)));
 	}
 	if (request.method === 'GET' && !asksForTheLiveSet(url)) {
 		const answered = discoveryAnswer(path, member);
@@ -170,78 +154,17 @@ async function materialisedOrRefused(environment: Environment, member: CallingMe
 	try {
 		return await materialisedInTheWorkspace(environment, member, offered);
 	} catch (refusal) {
-		if (refusal instanceof AssetStoreRefused) error(502, refusal.message);
+		if (refusal instanceof TransferFailed) error(502, refusal.message);
 		throw refusal;
 	}
 }
 
-async function keptOrRefused(
-	environment: Environment,
-	companyID: string,
-	kind: string,
-	bytes: Uint8Array<ArrayBuffer>,
-	contentType: string
-) {
+async function keepTheMemberPicture(request: Request, member: CallingMember): Promise<Response> {
+	if (!mayWriteAFile(member.permission)) error(403, 'this token may only read, and keeping a picture is a write');
+	const asked = memberPictureSchema.safeParse(await payloadOf(request));
+	if (!asked.success) error(400, 'a member picture is named by the storagePath it was uploaded to');
 	try {
-		return await keepFileInTheBucket(assetStoreCredentialsOf(environment), companyID, kind, bytes, contentType);
-	} catch (refusal) {
-		if (refusal instanceof AssetStoreRefused) error(502, refusal.message);
-		throw refusal;
-	}
-}
-
-async function keepTheCompanyPicture(
-	request: Request,
-	environment: Environment,
-	member: CallingMember
-): Promise<Response> {
-	if (!mayWriteAFile(member.permission)) {
-		error(403, 'this token may only read, and a company picture is a write');
-	}
-	const picture = await pictureOffered(request);
-	const bytes = new Uint8Array(await picture.arrayBuffer());
-	if (bytes.byteLength === 0) error(400, 'this call carried no picture');
-	const tooBig = refusalOfCompanyPictureSize(bytes.byteLength);
-	if (tooBig) error(413, `this picture is ${tooBig}, over the ${companyPictureMegabytes}MB a company picture may be`);
-	const contentType = picture.type.trim();
-	if (!isCompanyPictureFormat(contentType)) {
-		error(400, `a company picture is one of ${companyPictureFormats.join(', ')}`);
-	}
-
-	const kept = await keptOrRefused(environment, member.companyID, companyPictureKind, bytes, contentType);
-	try {
-		return json({ profileImageURL: await companyPictureWrittenFor(member, kept.path) }, { status: 200 });
-	} catch (refusal) {
-		if (!kept.wasAlreadyKept) {
-			await dropFileFromTheBucket(assetStoreCredentialsOf(environment), kept.path).catch(() => undefined);
-		}
-		throw refusal;
-	}
-}
-
-async function forgetTheCompanyPicture(member: CallingMember): Promise<Response> {
-	if (member.permission === 'read') {
-		error(403, 'this token may only read, and taking the company picture down is a write');
-	}
-	return json({ profileImageURL: await companyPictureWrittenFor(member, null) }, { status: 200 });
-}
-
-async function pictureOffered(request: Request): Promise<File> {
-	const form = await request.formData().catch(() => null);
-	if (!form) error(400, 'a company picture arrives as multipart/form-data in a file field');
-	const offered = form.get('file');
-	if (!(offered instanceof File)) {
-		error(400, 'a company picture arrives as multipart/form-data in a file field');
-	}
-	return offered;
-}
-
-async function companyPictureWrittenFor(
-	member: CallingMember,
-	path: string | null
-): Promise<string | null> {
-	try {
-		return await companyPictureWritten(member.caller, path);
+		return json({ kept: await keepMemberPicture(member, asked.data.storagePath) });
 	} catch (refusal) {
 		if (refusal instanceof Refusal) error(refusal.status, refusal.message);
 		throw refusal;

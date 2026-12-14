@@ -1172,7 +1172,7 @@
 			{#if isWaitingToSend}<HeldMessageNotice canDiscard={!heldMessages.isSending(message.id)} onDiscard={() => heldMessages.discard(message.id)} />{/if}
 			{#if isUnsent}
 				<FailedMessageActions
-					isTooLarge={outgoing.isTooLarge(message.id)}
+					refusal={outgoing.refusalOf(message.id)}
 					isUnanswered={outgoing.isUnanswered(message.id)}
 					onRetry={() => void sendAgain(message.id)}
 					onDiscard={() => outgoing.discard(message.id)}

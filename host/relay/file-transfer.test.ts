@@ -9,7 +9,8 @@ import {
 	type FileTransferDependencies
 } from './file-transfer';
 import { MessengerCopies } from './messenger-copies';
-import { transferChunkBytes } from './transfer-store';
+import { fileRecordInMemory } from './file-record-in-memory';
+import { uploadChunkBytes } from '../../web/src/lib/file-store/store';
 import { Transfers, type TransferEvent } from './transfers';
 
 const realFetch = globalThis.fetch;
@@ -51,6 +52,7 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 		original(key, watcher, async () => null);
 	};
 	const access = { projectURL, apiKey: 'publishable', accessToken: async () => 'token' };
+	const record = fileRecordInMemory(() => 12);
 	const neverAsked = async (): Promise<never> => {
 		throw new Error('nothing should have been read');
 	};
@@ -59,7 +61,7 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 		hostAccess: access,
 		memberAccess: () => access,
 		transfers,
-		messengerCopies: new MessengerCopies({ companyID, access, transfers, readerOf: neverAsked, report: () => undefined }),
+		messengerCopies: new MessengerCopies({ companyID, access, transfers, record, report: () => undefined }),
 		readMediaRange: neverAsked,
 		uploadMedia: neverAsked,
 		listWorkspaceDirectory: async () => ({ status: 200, body: { entries: [] } }),
@@ -69,62 +71,85 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 		report: () => undefined,
 		...overrides
 	};
-	return { values, started };
+	return { values, started, record };
+}
+
+const filePath = `${companyID}/file/43000000-0000-4000-8000-000000000001`;
+
+function messengerAnswering(status: number, asked: string[] = []): Pick<FileTransferDependencies, 'readMediaRange'> {
+	return {
+		readMediaRange: async (_actor, mediaURL, range) => {
+			asked.push(`${mediaURL} ${range}`);
+			return status === 206 ? new Response('x', { status, headers: { 'content-range': 'bytes 0-0/12' } }) : Response.json({ error: 'not yours' }, { status });
+		}
+	};
 }
 
 describe('preparing a messenger file for reading', () => {
-	test('one already copied is answered at once, without the messenger being read', async () => {
-		storeHolding({ [`${companyID}/shared/transfer/${digest}`]: 91_000_000 });
-		const { values, started } = dependencies();
+	const asked = { transferID: 'transfer-0001', mediaURL: `https://relay.test/media/${digest}.png`, digest, contentType: 'image/png' };
 
-		const answer = await prepareMedia(values, 'member-1', actor, {
-			transferID: 'transfer-0001',
-			mediaURL: `https://relay.test/media/${digest}.png`,
-			digest,
-			contentType: 'image/png'
-		});
+	test('one already copied is opened for whoever asked, once the messenger lets them read it', async () => {
+		const asks: string[] = [];
+		const { values, started, record } = dependencies(messengerAnswering(206, asks));
+		record.kept.set(digest, { path: filePath, sizeBytes: 91_000_000 });
 
-		expect(answer).toEqual({
-			status: 200,
-			body: {
-				transfer: {
-					state: 'ready',
-					address: `${projectURL}/storage/v1/object/asset/${companyID}/shared/transfer/${digest}`,
-					sizeBytes: 91_000_000
-				}
-			}
-		});
+		const answer = await prepareMedia(values, 'member-1', actor, asked);
+
+		const address = `${projectURL}/storage/v1/object/asset/${filePath}`;
+		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'ready', address, sizeBytes: 91_000_000 } } });
+		expect(asks).toEqual([`${asked.mediaURL} bytes=0-0`]);
+		expect(record.opened).toEqual([{ digest, readerMemberID: 'member-1' }]);
+		expect(started).toEqual([]);
+	});
+
+	test.each([404, 502])('one the messenger answers %d for is opened for nobody and copied for nobody', async (status) => {
+		const { values, started, record } = dependencies(messengerAnswering(status));
+		record.kept.set(digest, { path: filePath, sizeBytes: 12 });
+
+		const answer = await prepareMedia(values, 'member-2', actor, asked);
+
+		expect(answer).toEqual({ status, body: { error: 'not yours' } });
+		expect(record.opened).toEqual([]);
 		expect(started).toEqual([]);
 	});
 
 	test('one not yet copied is answered as pending, and copied behind the answer', async () => {
-		storeHolding({});
-		const { values, started } = dependencies();
+		const { values, started } = dependencies(messengerAnswering(206));
 
-		const answer = await prepareMedia(values, 'member-1', actor, {
-			transferID: 'transfer-0001',
-			mediaURL: `https://relay.test/media/${digest}.mp4`,
-			digest,
-			contentType: 'video/mp4'
+		expect(await prepareMedia(values, 'member-1', actor, asked)).toEqual({ status: 200, body: { transfer: { state: 'pending' } } });
+		expect(started).toEqual([`${digest}\nmember-1`]);
+	});
+
+	test('two who open it at once share one copy, and each is let in on their own', async () => {
+		const calls = storeTakingUploads();
+		const bytes = new TextEncoder().encode('%PDF-1.7');
+		const named = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+		const done: string[] = [];
+		const { values, record } = dependencies({
+			transfers: new Transfers((event, memberID) => {
+				if (event.kind === 'transfer.done') done.push(memberID);
+			}),
+			readMediaRange: async () => new Response(bytes, { status: 206, headers: { 'content-range': `bytes 0-${bytes.byteLength - 1}/${bytes.byteLength}` } })
 		});
+		const copies = new MessengerCopies({ companyID, access: values.hostAccess, transfers: values.transfers, record, report: () => undefined });
 
-		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'pending' } } });
-		expect(started).toEqual([`${companyID}/shared/transfer/${digest}`]);
+		for (const memberID of ['member-1', 'member-2']) {
+			await prepareMedia({ ...values, messengerCopies: copies }, memberID, actor, { ...asked, transferID: `transfer-${memberID}`, mediaURL: `https://relay.test/media/${named}.pdf` });
+		}
+		for (let round = 0; round < 200 && done.length < 2; round += 1) await Bun.sleep(5);
+
+		expect(done).toEqual(['member-1', 'member-2']);
+		expect(calls.filter((call) => call.url.endsWith('/storage/v1/upload/resumable'))).toHaveLength(1);
+		expect(record.opened.map((one) => one.readerMemberID)).toEqual(['member-1', 'member-2']);
 	});
 
 	test('the blob is named by the digest in its address, the one the app reads it by, over the one the message claims', async () => {
-		storeHolding({});
-		const { values, started } = dependencies();
+		const { values, started } = dependencies(messengerAnswering(206));
 		const served = 'd'.repeat(64);
 
-		await prepareMedia(values, 'member-1', actor, {
-			transferID: 'transfer-0001',
-			mediaURL: `https://relay.test/media/${served}.jpg`,
-			digest,
-			contentType: 'image/jpeg'
-		});
+		await prepareMedia(values, 'member-1', actor, { ...asked, mediaURL: `https://relay.test/media/${served}.jpg` });
 
-		expect(started).toEqual([`${companyID}/shared/transfer/${served}`]);
+		expect(started).toEqual([`${served}\nmember-1`]);
 	});
 
 	test('a file whose address and message name no digest is refused', async () => {
@@ -244,6 +269,50 @@ describe('taking an upload the browser put in the store', () => {
 	});
 });
 
+describe('an upload the company computer failed to take', () => {
+	const object = `${companyID}/person/member-1/upload/1f0e`;
+	const asked = { transferID: 'transfer-0005', object, filename: 'clip.mp4', contentType: 'video/mp4' };
+	const kept = { address: 'http://127.0.0.1:3000/media/9f2c.mp4', digest: '9f2c', sourceDigest: 'mov0', sizeBytes: 12, contentType: 'video/mp4' };
+
+	test.each([
+		[
+			'the messenger',
+			(values: FileTransferDependencies) => takeUploadIntoMessenger(values, 'member-1', actor, 'sample@example.test', asked),
+			(isTaken: boolean): Partial<FileTransferDependencies> => ({
+				uploadMedia: async () => (isTaken ? { status: 200, body: { media: kept } } : { status: 502, body: { error: 'the disk is full' } })
+			})
+		],
+		[
+			'the workspace',
+			(values: FileTransferDependencies) =>
+				takeUploadIntoWorkspace(values, 'member-1', 'sample@example.test', { ...asked, directoryPath: '/workspace/private/people/person-1' }),
+			(isTaken: boolean): Partial<FileTransferDependencies> => ({
+				writeWorkspaceFile: async () => (isTaken ? { status: 200, body: { sizeBytes: 12 } } : { status: 502, body: { error: 'the disk is full' } })
+			})
+		]
+	])('by %s stays in the store for another try, and is let go once it was taken', async (_taker, take, answering) => {
+		const calls = storeTakingUploads();
+		const told: string[] = [];
+		const attempt = async (isTaken: boolean): Promise<void> => {
+			const settled = new Promise<void>((resolve) => {
+				const transfers = new Transfers((event) => {
+					if (event.kind === 'transfer.progress') return;
+					told.push(event.kind === 'transfer.failed' ? event.error : event.kind);
+					resolve();
+				});
+				void take({ ...dependencies(answering(isTaken)).values, transfers });
+			});
+			await settled;
+		};
+		const letGo = () => calls.filter((call) => call.method === 'DELETE').length;
+
+		await attempt(false);
+		expect([...told, letGo()]).toEqual(['the disk is full', 0]);
+		await attempt(true);
+		expect([...told, letGo()]).toEqual(['the disk is full', 'transfer.done', 1]);
+	});
+});
+
 type StoreCall = { method: string; url: string; body?: string };
 
 function storeTakingUploads(): StoreCall[] {
@@ -258,7 +327,8 @@ function storeTakingUploads(): StoreCall[] {
 		if (method === 'PATCH') return new Response(null, { status: 204 });
 		const signed = url.split('/storage/v1/object/sign/asset/')[1];
 		if (signed !== undefined) return Response.json({ signedURL: `/object/sign/asset/${signed}?token=t` });
-		if (method === 'DELETE') return Response.json([]);
+		if (method === 'DELETE' || url.endsWith('/object/move')) return Response.json([]);
+		if (url.includes('/storage/v1/object/info/') && url.includes('/upload/')) return Response.json({ size: 12 });
 		return new Response('unexpected', { status: 599 });
 	}) as typeof fetch;
 	return calls;
@@ -284,29 +354,69 @@ const agentDeck = {
 	contentType: 'application/pdf'
 };
 
+function mediaKept(name: string, contentType: string, sourceDigest = name.split('.')[0] ?? '') {
+	return {
+		status: 200,
+		body: { media: { address: `http://127.0.0.1:3000/media/${name}`, digest: name.split('.')[0], sourceDigest, sizeBytes: 8, contentType } }
+	};
+}
+
+describe('a file the messenger takes', () => {
+	const object = `${companyID}/person/member-1/upload/1f0e`;
+	const asked = { transferID: 'transfer-0006', object, filename: 'clip.mp4', contentType: 'video/mp4' };
+
+	async function sentWith(answer: ReturnType<typeof mediaKept> | { status: number; body: unknown }) {
+		const calls = storeTakingUploads();
+		const events: TransferEvent[] = [];
+		const { values, record } = dependencies({ uploadMedia: async () => answer });
+		const transfers = new Transfers((event) => events.push(event));
+		await takeUploadIntoMessenger({ ...values, transfers }, 'member-1', actor, 'sample@example.test', asked);
+		return { settled: await settledEventOf(events), record, calls };
+	}
+
+	test('unchanged becomes the copy its readers open, without going up again', async () => {
+		const { settled, record, calls } = await sentWith(mediaKept('9f2c.mp4', 'video/mp4'));
+
+		expect(settled.kind).toBe('transfer.done');
+		const path = record.kept.get('9f2c')?.path ?? '';
+		expect(path).toStartWith(`${companyID}/file/`);
+		expect(calls.find((call) => call.url.endsWith('/object/move'))?.body).toBe(
+			JSON.stringify({ bucketId: 'asset', sourceKey: object, destinationKey: path })
+		);
+	});
+
+	test('converted is let go of, since what was uploaded is not what the messenger keeps', async () => {
+		const { record, calls } = await sentWith(mediaKept('7a1b.mp4', 'video/mp4', 'mov0'));
+
+		expect(record.kept.size).toBe(0);
+		expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+	});
+
+	test('of a kind it does not take fails as exactly that, and is kept nowhere else', async () => {
+		const { settled, record } = await sentWith({ status: 415, body: { error: 'disallowed content type: text/html' } });
+
+		expect(settled).toMatchObject({ kind: 'transfer.failed', status: 415, error: expect.stringContaining('disallowed content type: text/html') });
+		expect(record.kept.size).toBe(0);
+	});
+});
+
 describe('handing the agent a file from the workspace to the messenger', () => {
-	test('reads it as the person answered, copies it under them, and has the messenger keep it as them', async () => {
+	test('reads it as the person answered, and has the messenger keep it as the agent that posts it', async () => {
 		const calls = storeTakingUploads();
 		const workspace = workspaceHolding('%PDF-1.7');
 		const uploads: { actor: unknown; sourceURL: string; contentType: string }[] = [];
-		const { values } = dependencies({
+		const { values, record } = dependencies({
 			readWorkspaceRange: workspace.read,
-			uploadMedia: async (asWhom, sourceURL, contentType) => {
+			uploadMedia: async (sourceURL, contentType, asWhom) => {
 				uploads.push({ actor: asWhom, sourceURL, contentType });
-				return { status: 200, body: { media: { address: 'http://127.0.0.1:3000/media/9f2c.pdf', digest: '9f2c', sizeBytes: 8, contentType: 'application/pdf' } } };
+				return mediaKept('9f2c.pdf', 'application/pdf');
 			}
 		});
 
-		const kept = await keepWorkspaceFileInTheMessenger(values, 'member-1', actor, 'sample@example.test', agentDeck);
+		const kept = await keepWorkspaceFileInTheMessenger(values, 'sample@example.test', agentDeck);
 
 		expect(workspace.asked).toEqual([{ requester: 'sample@example.test', path: agentDeck.workspacePath }]);
-		const opened = calls.find((call) => call.url.endsWith('/storage/v1/upload/resumable'));
-		expect(opened).toBeDefined();
-		const signed = calls.find((call) => call.url.includes('/storage/v1/object/sign/asset/'));
-		expect(signed?.url).toContain(`/asset/${companyID}/person/member-1/transfer/`);
-		expect(uploads).toHaveLength(1);
-		expect(uploads[0]).toMatchObject({ actor, contentType: 'application/pdf' });
-		expect(uploads[0]?.sourceURL).toContain(`${companyID}/person/member-1/transfer/`);
+		expect(uploads).toEqual([{ actor: undefined, sourceURL: expect.stringContaining(`${companyID}/file/`), contentType: 'application/pdf' }]);
 		expect(kept).toEqual({
 			filename: '분기 보고.pdf',
 			contentType: 'application/pdf',
@@ -314,20 +424,18 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 			digest: '9f2c',
 			sizeBytes: 8
 		});
-		expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+		expect(uploads[0]?.sourceURL).toContain(record.kept.get('9f2c')?.path ?? 'no copy');
+		expect(calls.filter((call) => call.method === 'DELETE')).toEqual([]);
 	});
 
 	test('a file the messenger keeps converted is named and typed as what it keeps', async () => {
 		storeTakingUploads();
 		const { values } = dependencies({
 			readWorkspaceRange: workspaceHolding('mov bytes').read,
-			uploadMedia: async () => ({
-				status: 200,
-				body: { media: { address: 'http://127.0.0.1:3000/media/7a1b.mp4', digest: '7a1b', sizeBytes: 5, contentType: 'video/mp4' } }
-			})
+			uploadMedia: async () => mediaKept('7a1b.mp4', 'video/mp4', 'mov0')
 		});
 
-		const kept = await keepWorkspaceFileInTheMessenger(values, 'member-1', actor, 'sample@example.test', {
+		const kept = await keepWorkspaceFileInTheMessenger(values, 'sample@example.test', {
 			filename: '현장 영상.mov',
 			workspacePath: '/workspace/private/people/person-1/현장 영상.mov',
 			contentType: 'video/quicktime'
@@ -343,11 +451,7 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 			uploadMedia: async () => ({ status: 502, body: { error: 'the media store is full' } })
 		});
 
-		const failure = await keepWorkspaceFileInTheMessenger(values, 'member-1', actor, 'sample@example.test', agentDeck).catch(
-			(caught: unknown) => caught
-		);
-
-		expect(String(failure)).toContain('the media store is full');
+		await expect(keepWorkspaceFileInTheMessenger(values, 'sample@example.test', agentDeck)).rejects.toThrow('the media store is full');
 		expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
 	});
 
@@ -357,11 +461,7 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 			readWorkspaceRange: async () => new Response('workspace path is not accessible', { status: 403 })
 		});
 
-		const failure = await keepWorkspaceFileInTheMessenger(values, 'member-2', actor, 'other@example.test', agentDeck).catch(
-			(caught: unknown) => caught
-		);
-
-		expect(String(failure)).toContain('workspace path is not accessible');
+		await expect(keepWorkspaceFileInTheMessenger(values, 'other@example.test', agentDeck)).rejects.toThrow('workspace path is not accessible');
 		expect(calls.some((call) => call.url.endsWith('/storage/v1/upload/resumable'))).toBe(false);
 	});
 });
@@ -453,8 +553,8 @@ describe('preparing a mail attachment for reading', () => {
 
 		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'pending' } } });
 		expect(mail.asked.map((one) => one.range)).toEqual([
-			`bytes=0-${transferChunkBytes - 1}`,
-			`bytes=${transferChunkBytes}-${2 * transferChunkBytes - 1}`
+			`bytes=0-${uploadChunkBytes - 1}`,
+			`bytes=${uploadChunkBytes}-${2 * uploadChunkBytes - 1}`
 		]);
 		expect(mail.asked.every((one) => one.requester === 'sample@example.test')).toBe(true);
 		expect(mail.asked[0]?.attachment).toEqual(quarterlyReport);

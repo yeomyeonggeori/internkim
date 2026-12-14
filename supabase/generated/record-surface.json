@@ -88,17 +88,6 @@
       ]
     },
     {
-      "name": "asset_is_transfer_copy",
-      "arguments": "object_name text",
-      "returns": "boolean",
-      "security": "invoker",
-      "callableBy": [
-        "anon",
-        "authenticated",
-        "service_role"
-      ]
-    },
-    {
       "name": "asset_reader_may_read",
       "arguments": "object_name text",
       "returns": "boolean",
@@ -864,10 +853,10 @@
       ]
     },
     {
-      "name": "expired_transfer_copies",
-      "arguments": "kept_days integer",
-      "returns": "SETOF text",
-      "security": "definer",
+      "name": "email_idempotency_claim",
+      "arguments": "claimed_key text, claimed_digest text",
+      "returns": "TABLE(held_digest text, held_response jsonb, is_claimed boolean)",
+      "security": "invoker",
       "callableBy": [
         "authenticated",
         "service_role"
@@ -877,6 +866,35 @@
       "name": "fcm_key_keep",
       "arguments": "new_project_id text, new_client_email text, new_private_key text",
       "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_copy_of",
+      "arguments": "object_digest text, reader uuid DEFAULT NULL::uuid",
+      "returns": "TABLE(path text, size_bytes bigint)",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_keep",
+      "arguments": "object_path text, object_digest text",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "files_past_their_time",
+      "arguments": "",
+      "returns": "SETOF text",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -1048,6 +1066,15 @@
       "security": "definer",
       "callableBy": [
         "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "let_files_go",
+      "arguments": "",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
         "service_role"
       ]
     },
@@ -1830,7 +1857,6 @@
     }
   ],
   "triggerFunctions": [
-    "abandon_the_profile_image",
     "announce_task_write",
     "approved_replacement_removes_its_original",
     "ask_the_subscription_to_follow_its_seats",
@@ -1885,6 +1911,10 @@
       "verifyJWT": false
     },
     {
+      "name": "let-files-go",
+      "verifyJWT": false
+    },
+    {
       "name": "model-gateway",
       "verifyJWT": false
     },
@@ -1921,6 +1951,10 @@
     {
       "schedule": "7 * * * *",
       "command": "select public.ask_about_shifts_nobody_closed()"
+    },
+    {
+      "schedule": "23 * * * *",
+      "command": "select public.let_files_go()"
     }
   ]
 }

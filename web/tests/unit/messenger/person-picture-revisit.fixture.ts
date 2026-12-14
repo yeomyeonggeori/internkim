@@ -2,22 +2,13 @@ import { mock } from 'bun:test';
 
 import { keptPictureOf } from '$lib/stores/person-picture-cache';
 
-const projectURL = 'https://company.supabase.co';
 const scope = 'company-1';
-const askedWith: { externalID: string; avatarURL: string }[] = [];
+const askedWith: string[] = [];
 
 const centralPlane = { ...(await import('$lib/supabase')) };
 const messengerAPI = { ...(await import('$lib/messenger/messenger-api')) };
 const messengerAccounts = { ...(await import('$lib/messenger/messenger-accounts')) };
 const cacheScope = { ...(await import('$lib/messenger/cache-scope')) };
-
-function addressOf(name: string): string {
-	return `${projectURL}/storage/v1/object/asset/company-1/shared/person-picture/${name}`;
-}
-
-function signedOf(name: string, token: string): string {
-	return `${projectURL}/storage/v1/object/sign/asset/company-1/shared/person-picture/${name}?token=${token}`;
-}
 
 function storageWith(entries: Map<string, string>): Storage {
 	return {
@@ -36,21 +27,7 @@ function storageWith(entries: Map<string, string>): Storage {
 	};
 }
 
-mock.module('$lib/supabase', () => ({
-	...centralPlane,
-	isSupabaseConfigured: () => true,
-	projectURL: () => projectURL,
-	supabase: () => ({
-		storage: {
-			from: () => ({
-				createSignedUrls: async (paths: string[]) => ({
-					data: paths.map((path) => ({ path, signedUrl: `${projectURL}/storage/v1/object/sign/asset/${path}?token=fresh` })),
-					error: null
-				})
-			})
-		}
-	})
-}));
+mock.module('$lib/supabase', () => ({ ...centralPlane, isSupabaseConfigured: () => true }));
 
 mock.module('$lib/messenger/cache-scope', () => ({
 	...cacheScope,
@@ -71,30 +48,17 @@ mock.module('$lib/messenger/messenger-accounts', () => ({
 
 mock.module('$lib/messenger/messenger-api', () => ({
 	...messengerAPI,
-	keepPersonPictureForReading: (person: { externalID: string; avatarURL: string }) => {
-		askedWith.push(person);
-		return Promise.resolve({ address: addressOf(`${person.externalID}-latest.png`) });
+	signedMessengerPicture: (avatarURL: string) => {
+		askedWith.push(avatarURL);
+		return Promise.resolve(`${avatarURL}?signed=now`);
 	}
 }));
 
+const avatar = (name: string) => `https://relay.example.com/media/${name}.png`;
 const keptOnEarlierVisit = [
-	[
-		'unchanged-account',
-		keptPictureOf(addressOf('unchanged-account.png'), signedOf('unchanged-account.png', 'kept'), 'https://relay.example.com/media/same.png')
-	],
-	[
-		'changed-account',
-		keptPictureOf(addressOf('changed-account.png'), signedOf('changed-account.png', 'kept'), 'https://relay.example.com/media/old.png')
-	],
-	[
-		'expired-account',
-		keptPictureOf(
-			addressOf('expired-account.png'),
-			signedOf('expired-account.png', 'expired'),
-			'https://relay.example.com/media/kept.png',
-			Date.now() - 2 * 24 * 60 * 60 * 1000
-		)
-	]
+	['unchanged-account', keptPictureOf(avatar('same'), 'signed-earlier')],
+	['changed-account', keptPictureOf(avatar('old'), 'signed-earlier')],
+	['expired-account', keptPictureOf(avatar('kept'), 'signed-earlier', Date.now() - 2 * 24 * 60 * 60 * 1000)]
 ];
 Object.defineProperty(globalThis, 'window', {
 	value: { localStorage: storageWith(new Map([[`personPicture.signed:${scope}`, JSON.stringify(keptOnEarlierVisit)]])) },

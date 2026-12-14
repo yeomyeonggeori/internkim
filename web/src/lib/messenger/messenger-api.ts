@@ -1,5 +1,6 @@
 import {
 	copiedForReading,
+	signedForReading,
 	stagedInTheStore,
 	takenThroughTheHost,
 	TransferFailed,
@@ -434,12 +435,12 @@ export async function searchPosts(channelID: string, query: string): Promise<Mes
 }
 
 export function copyAttachmentForReading(
-	attachment: MessengerAttachment,
+	attachment: { url: string; contentType?: string },
 	onProgress?: TransferProgress
 ): Promise<ReadableCopy> {
 	return copiedForReading(
 		'person.media.prepare',
-		{ mediaURL: attachment.url, filename: attachment.filename, contentType: attachment.contentType, digest: attachment.digest },
+		{ mediaURL: attachment.url, contentType: attachment.contentType },
 		onProgress
 	);
 }
@@ -538,27 +539,22 @@ export async function removeReaction(channelID: string, messageID: string, emoji
 	await ask('person.reaction.remove', { conversationID: channelID, messageID, emoji });
 }
 
-export async function fetchCustomEmojiNames(): Promise<string[]> {
-	const answer = await ask<{ emoji: { name: string }[] }>('person.emoji.list');
-	return answer.emoji.map((emoji) => emoji.name);
+export type CustomEmoji = { name: string; url?: string };
+
+export async function fetchCustomEmoji(): Promise<CustomEmoji[]> {
+	const answer = await ask<{ emoji: CustomEmoji[] }>('person.emoji.list');
+	return answer.emoji;
 }
 
-export async function fetchCustomEmojiImage(name: string): Promise<{ dataURL: string } | null> {
-	const answer = await ask<{ image: { dataURL: string } | null }>('person.emoji.image', { name });
-	return answer.image;
+export async function signedMessengerPicture(mediaURL: string): Promise<string> {
+	const copy = await copyAttachmentForReading({ url: mediaURL });
+	return signedForReading(copy.address);
 }
 
-export type KeptPicture = { address: string };
-
-// A face is answered the way a file is: as an object in the company's bucket
-// the reader signs for. The avatar URL names the bytes, so one the company has
-// kept before is answered without the messenger being read at all.
-export async function keepPersonPictureForReading(person: {
-	externalID: string;
-	avatarURL: string;
-}): Promise<KeptPicture | null> {
-	const answer = await ask<{ picture: KeptPicture | null }>('person.picture', person);
-	return answer.picture;
+export async function messengerPictureHeldHere(mediaURL: string): Promise<string> {
+	const response = await fetch(await signedMessengerPicture(mediaURL));
+	if (!response.ok) throw new Error(`the store answered ${response.status} for ${mediaURL}`);
+	return URL.createObjectURL(await response.blob());
 }
 
 export type KnownPicture = { externalID: string; avatarURL: string };

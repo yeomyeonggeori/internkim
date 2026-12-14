@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { companyImageUploadInputSchema } from '../catalog/company';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assetBucket } from '../asset-address';
+import { assetBucket } from '$lib/file-store/address';
 import { companyPictureImage, largestPictureACompanyCanHave } from '$lib/company/company-picture';
 import { dataRoomFolder } from '$lib/data-room/storage-path';
 import {
@@ -19,7 +19,7 @@ import {
 import { dayIn, isADay } from './days';
 import type { RecordContext } from './company';
 import type { CompanyImageUploadResult } from '../catalog/company';
-import { companyPictureUploadPlace } from '../company-picture-keep';
+import { pictureUploadPlace } from '../picture-keep';
 import { Refusal, InputRefused, AccessRefused, RecordMoved, refusalOfPostgresError, refusalOfServiceError, type PostgresError } from '../refusal';
 
 export type CompanyImageUploadInput = z.infer<typeof companyImageUploadInputSchema>;
@@ -60,7 +60,7 @@ export async function companyImageUpload(
 	input: CompanyImageUploadInput
 ): Promise<CompanyImageUploadResult> {
 	if (input.image?.trim() === companyPictureImage) {
-		return companyPictureUploadPlace(context.caller, context.companyID, imageExtensionOf(input.fileName));
+		return pictureUploadPlace({ caller: context.caller, companyID: context.companyID, memberID: context.requesterID });
 	}
 	const file = serviceFileOfInput(input.image);
 	const extension = imageExtensionOf(input.fileName);

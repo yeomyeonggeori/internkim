@@ -14,11 +14,10 @@ mock.module('$lib/supabase', () => ({
 
 mock.module('$lib/messenger/messenger-api', () => ({
 	...messengerAPI,
-	fetchCustomEmojiNames: () => {
+	fetchCustomEmoji: () => {
 		timesAsked += 1;
 		return Promise.resolve([]);
-	},
-	fetchCustomEmojiImage: () => Promise.resolve(null)
+	}
 }));
 
 beforeAll(async () => {
