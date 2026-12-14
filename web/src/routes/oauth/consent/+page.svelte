@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { page } from '$app/state';
 	import * as Alert from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import * as Card from '$lib/components/ui/card';
 	import * as Field from '$lib/components/ui/field';
@@ -28,6 +28,13 @@
 	let isAnswering = $state(false);
 	let failure = $state('');
 	let permission = $state<ConnectedAppPermission>(unchosenConnectedAppPermission);
+
+	const details = $derived(request?.kind === 'asking' ? request.details : null);
+	const isReading = $derived(request === null && authorizationID !== '');
+	const isDisabled = $derived(details === null || isAnswering);
+	const askingParts = $derived(text.asking.split(/(\{client\}|\{email\})/));
+	const clientName = $derived(details ? details.client.name || hostOf(details.redirect_uri) : '');
+	const signedInEmail = $derived(details?.user.email ?? data.session?.email ?? '');
 
 	const permissionLabels = $derived<Record<ConnectedAppPermission, string>>({
 		read: text.reads,
@@ -62,70 +69,72 @@
 
 <svelte:head><title>{text.title}</title></svelte:head>
 
+{#snippet inlineValue(value: string, pendingWidth: string)}
+	{#if value}{value}{:else}<Skeleton aria-hidden="true" class="inline-block h-3.5 align-middle {pendingWidth}" />{/if}
+{/snippet}
+
 <main class="flex min-h-dvh flex-1 items-center justify-center p-4 sm:p-6">
 	<WebAuthGate session={data.session} returnPath={page.url.pathname + page.url.search}>
-		<Card.Root class="mx-auto w-full max-w-sm">
-			<Card.Header>
-				<Card.Title class="text-2xl">{text.title}</Card.Title>
-				{#if !authorizationID}
-					<Card.Description>{text.missing}</Card.Description>
-				{:else if request === null}
-					<Card.Description role="status" aria-busy="true">
-						<span class="sr-only">{text.reading}</span>
-						<span aria-hidden="true" class="grid gap-1.5"><Skeleton class="h-3.5 w-full" /><Skeleton class="h-3.5 w-2/3" /></span>
-					</Card.Description>
-				{:else if request.kind === 'unreadable'}
-					<Card.Description>{text.unreadable}</Card.Description>
-				{:else if request.kind === 'decided'}
-					<Card.Description role="status" class="flex items-center gap-2"><Spinner />{text.redirecting}</Card.Description>
-				{:else}
-					<Card.Description>
-						{text.asking
-							.replace('{client}', request.details.client.name || hostOf(request.details.redirect_uri))
-							.replace('{email}', request.details.user.email)}
-					</Card.Description>
-				{/if}
-			</Card.Header>
-			{#if request?.kind === 'asking'}
-				<Card.Content class="space-y-4">
-					<p class="text-sm">{text.grants}</p>
-					<Field.Field>
-						<Field.Label for="connected-app-permission">{text.permission}</Field.Label>
-						<Select.Root type="single" bind:value={permission} disabled={isAnswering}>
-							<Select.Trigger id="connected-app-permission">{permissionLabels[permission]}</Select.Trigger>
-							<Select.Content><Select.Group>
-								{#each connectedAppPermissions as choice (choice)}
-									<Select.Item value={choice} label={permissionLabels[choice]}>{permissionLabels[choice]}</Select.Item>
-								{/each}
-							</Select.Group></Select.Content>
-						</Select.Root>
-					</Field.Field>
-					{#if returnsToThisComputer(request.details.redirect_uri)}
-						<p class="text-sm text-muted-foreground">
-							{text.returnsTo.replace('{host}', hostOf(request.details.redirect_uri))}
-						</p>
+		<div class="mx-auto min-h-120 w-full max-w-sm">
+			<Card.Root>
+				<Card.Header>
+					<Card.Title class="text-2xl">{text.title}</Card.Title>
+					{#if !authorizationID}
+						<Card.Description>{text.missing}</Card.Description>
+					{:else if request?.kind === 'unreadable'}
+						<Card.Description>{text.unreadable}</Card.Description>
+					{:else if request?.kind === 'decided'}
+						<Card.Description role="status" class="flex items-center gap-2"><Spinner />{text.redirecting}</Card.Description>
 					{:else}
-						<Alert.Root variant="destructive">
-							<TriangleAlertIcon />
-							<Alert.Description>
-								{text.leavesThisComputer.replace('{host}', hostOf(request.details.redirect_uri))}
-							</Alert.Description>
-						</Alert.Root>
+						{#if !details}<span role="status" class="sr-only">{text.reading}</span>{/if}
+						<div data-slot="card-description" class="text-muted-foreground text-sm" aria-busy={!details}>
+							{#each askingParts as part, index (index)}{#if part === '{client}'}{@render inlineValue(clientName, 'w-24')}{:else if part === '{email}'}{@render inlineValue(signedInEmail, 'w-36')}{:else}{part}{/if}{/each}
+						</div>
 					{/if}
-					<p class="text-sm text-muted-foreground">{text.notStartedByYou}</p>
-					{#if failure}
-						<p class="text-sm text-destructive">{failure}</p>
-					{/if}
-					<div class="flex gap-2">
-						<Button class="flex-1" variant="outline" disabled={isAnswering} onclick={() => answer(false)}>
-							{text.deny}
-						</Button>
-						<Button class="flex-1" disabled={isAnswering} onclick={() => answer(true)}>
-							{text.approve}
-						</Button>
-					</div>
-				</Card.Content>
-			{/if}
-		</Card.Root>
+				</Card.Header>
+				{#if details || isReading}
+					<Card.Content class="space-y-4">
+						<p class="text-sm">{text.grants}</p>
+						<Field.Field>
+							<Field.Label for="connected-app-permission">{text.permission}</Field.Label>
+							<Select.Root type="single" bind:value={permission} disabled={isDisabled}>
+								<Select.Trigger id="connected-app-permission">{permissionLabels[permission]}</Select.Trigger>
+								<Select.Content><Select.Group>
+									{#each connectedAppPermissions as choice (choice)}
+										<Select.Item value={choice} label={permissionLabels[choice]}>{permissionLabels[choice]}</Select.Item>
+									{/each}
+								</Select.Group></Select.Content>
+							</Select.Root>
+						</Field.Field>
+						{#if !details}
+							<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-52" /></div>
+						{:else if returnsToThisComputer(details.redirect_uri)}
+							<p class="text-sm text-muted-foreground">
+								{text.returnsTo.replace('{host}', hostOf(details.redirect_uri))}
+							</p>
+						{:else}
+							<Alert.Root variant="destructive">
+								<TriangleAlertIcon />
+								<Alert.Description>
+									{text.leavesThisComputer.replace('{host}', hostOf(details.redirect_uri))}
+								</Alert.Description>
+							</Alert.Root>
+						{/if}
+						<p class="text-sm text-muted-foreground">{text.notStartedByYou}</p>
+						{#if failure}
+							<p class="text-sm text-destructive">{failure}</p>
+						{/if}
+						<div class="flex gap-2">
+							<Button class="flex-1" variant="outline" disabled={isDisabled} onclick={() => answer(false)}>
+								{text.deny}
+							</Button>
+							<Button class="flex-1" disabled={isDisabled} onclick={() => answer(true)}>
+								{text.approve}
+							</Button>
+						</div>
+					</Card.Content>
+				{/if}
+			</Card.Root>
+		</div>
 	</WebAuthGate>
 </main>

@@ -9,12 +9,14 @@
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { onMount } from 'svelte';
-	import { fetchSkillInventory, skillRootsOf, type SkillInventory } from './skills-api';
+	import PendingRow from '../settings/pending-row.svelte';
+	import { skillInventoryRead } from '../settings/settings-reads';
+	import { skillRootsOf } from './skills-api';
 	import { skillsText } from './skills-text';
 	import { isSkillReadAccessDenied } from './skill-read-error';
 
 	const text = createPageText(skillsText);
-	let inventory = $state<SkillInventory | undefined>(undefined);
+	const inventory = $derived(skillInventoryRead.value);
 	let loadError = $state('');
 	let isLoading = $state(false);
 
@@ -24,9 +26,9 @@
 		isLoading = true;
 		loadError = '';
 		try {
-			inventory = await fetchSkillInventory();
+			await skillInventoryRead.refresh();
 		} catch (error) {
-			if (isSkillReadAccessDenied(error)) inventory = undefined;
+			if (isSkillReadAccessDenied(error)) skillInventoryRead.forget();
 			loadError = text.loadError;
 		} finally {
 			isLoading = false;
@@ -50,6 +52,8 @@
 					{#if inventory.unavailableSkills.length > 0}
 						<Badge variant="outline">{countLabel(text.unavailableCount, inventory.unavailableSkills.length)}</Badge>
 					{/if}
+				{:else if !loadError}
+					<Skeleton aria-hidden="true" class="h-5 w-18" />
 				{/if}
 				<Button variant="outline" size="sm" disabled={isLoading} onclick={load}>
 					<RefreshCwIcon data-icon="inline-start" />
@@ -64,11 +68,9 @@
 			<p role="alert" class="text-sm text-destructive">{loadError}</p>
 		{/if}
 		{#if !inventory && !loadError}
-			<Skeleton class="h-24 w-full" />
+			<PendingRow label={text.title} class="px-3 py-2" />
 		{:else if inventory && inventory.skills.length === 0 && inventory.unavailableSkills.length === 0}
-			{#if isLoading}
-				<Skeleton class="h-24 w-full" />
-			{:else if !loadError}
+			{#if !loadError}
 				<Empty.Root>
 					<Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header>
 				</Empty.Root>

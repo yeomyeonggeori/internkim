@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import * as Sidebar from '$lib/components/ui/sidebar';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { settingsPath, visibleSettingsGroups, type SettingsAccess, type SettingsSectionID } from './settings-sections';
 	import { companySettingsText } from './text';
@@ -36,4 +37,7 @@
 			</Sidebar.GroupContent>
 		</Sidebar.Group>
 	{/each}
+	{#if access.role === 'unknown'}
+		<div aria-hidden="true" class="flex h-8 items-center gap-2 px-4"><Skeleton class="size-4" /><Skeleton class="h-3.5 w-20" /></div>
+	{/if}
 </nav>

@@ -7,12 +7,13 @@
 	import { stepHeading } from './step-heading';
 	import { hostSetupText } from './text';
 
-	let { companySlug, errorMessage = $bindable(), step }: { companySlug: string; errorMessage: string; step?: number } = $props();
+	let { companySlug, errorMessage = $bindable(), step }: { companySlug: string | undefined; errorMessage: string; step?: number } = $props();
 
 	const text = createPageText(hostSetupText);
 	let isOpeningMessenger = $state(false);
 
 	async function openMessenger() {
+		if (!companySlug) return;
 		isOpeningMessenger = true;
 		try {
 			const channelID = await ensureAgentConversation();
@@ -29,5 +30,5 @@
 	<h2 class="text-xl font-semibold">{stepHeading(text.tryIt, step)}</h2>
 	<p class="text-sm text-muted-foreground">{text.tryItDescription}</p>
 	<blockquote class="border-l-2 pl-4 text-sm">{text.firstMessage}</blockquote>
-	<Button onclick={openMessenger} disabled={isOpeningMessenger}>{text.openMessenger}</Button>
+	<Button onclick={openMessenger} disabled={!companySlug || isOpeningMessenger}>{text.openMessenger}</Button>
 </section>

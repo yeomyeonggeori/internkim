@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { z } from 'zod';
 	import * as Card from '$lib/components/ui/card';
 	import * as Select from '$lib/components/ui/select';
 	import * as Table from '$lib/components/ui/table';
@@ -8,10 +7,8 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { invokeTool } from '$lib/public-api-call';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
-	import { dataRoomRequest } from '$lib/data-room/guest';
 	import { categoryName, circleName } from '$lib/data-room/model';
-	import { circleListResultSchema, dataRoomGetResultSchema, fieldNamesOf } from '$lib/data-room/schemas';
-	import { dataRoomCompanySchema } from '$lib/data-room/company';
+	import { fieldNamesOf } from '$lib/data-room/schemas';
 	import { dataRoomCompanyText } from '$lib/data-room/company-text';
 	import { companyFieldName } from '$lib/data-room/company-field-name';
 	import {
@@ -22,39 +19,49 @@
 		type CompanyFieldGroup,
 		type CompanyFieldRow
 	} from '$lib/data-room/company-fields';
-
-	type Room = z.infer<typeof dataRoomGetResultSchema>;
-	type Circle = z.infer<typeof circleListResultSchema>['circles'][number];
+	import { circlesRead, dataRoomCompanyRead, dataRoomRead } from './settings-reads';
 
 	const groups: CompanyFieldGroup[] = ['profile', 'metric', 'record', 'empty'];
 	const text = $derived(dataRoomCompanyText[currentLocale.value]);
-	let room = $state<Room | null>(null);
-	let circles = $state<Circle[]>([]);
-	let rows = $state<CompanyFieldRow[]>([]);
+	const room = $derived(dataRoomRead.value);
+	const circles = $derived(circlesRead.value);
+	let rows = $state<CompanyFieldRow[] | undefined>(rememberedRows());
+	let hasChangedAField = false;
+	const canManage = $derived(room?.canManage ?? false);
 	let savingField = $state('');
+	let loadError = $state('');
 	let errorMessage = $state('');
 	const categories = $derived((room?.categories ?? []).filter((category) => category.code !== unlistedCategory));
 
+	function rememberedRows(): CompanyFieldRow[] | undefined {
+		if (!dataRoomRead.value || !dataRoomCompanyRead.value) return undefined;
+		const placed = dataRoomRead.value.fields.map((field) => ({ ...field, names: fieldNamesOf(field) }));
+		return companyFieldRows(placed, dataRoomCompanyRead.value);
+	}
+
 	async function load() {
-		errorMessage = '';
 		try {
-			const [roomAnswer, circleAnswer, companyAnswer] = await Promise.all([
-				invokeTool('dataroom_get', {}),
-				invokeTool('circle_list', {}),
-				dataRoomRequest('/api/v1/data-room/company')
-			]);
-			room = dataRoomGetResultSchema.parse(roomAnswer);
-			circles = circleListResultSchema.parse(circleAnswer).circles;
-			const placed = room.fields.map((field) => ({ ...field, names: fieldNamesOf(field) }));
-			rows = companyFieldRows(placed, dataRoomCompanySchema.parse(companyAnswer));
+			await Promise.all([loadRows(), circlesRead.read()]);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
+			loadError = error instanceof Error ? error.message : text.loadFailed;
 		}
+	}
+
+	async function loadRows() {
+		await Promise.all([dataRoomRead.read(), dataRoomCompanyRead.read()]);
+		if (!hasChangedAField) rows = rememberedRows();
+	}
+
+	function rememberTheChange() {
+		dataRoomRead.refresh().catch((failure: unknown) => {
+			console.warn('the data room could not be read again after a field changed', { failure });
+		});
 	}
 
 	async function move(row: CompanyFieldRow, categoryCode: string) {
 		const previous = row.categoryCode;
 		row.categoryCode = categoryCode;
+		hasChangedAField = true;
 		savingField = companyFieldIdentity(row);
 		errorMessage = '';
 		try {
@@ -63,6 +70,7 @@
 				field: row.field,
 				...(categoryCode === unlistedCategory ? {} : { categoryCode })
 			});
+			rememberTheChange();
 		} catch (error) {
 			row.categoryCode = previous;
 			errorMessage = error instanceof Error ? error.message : text.loadFailed;
@@ -73,10 +81,12 @@
 
 	async function publish(row: CompanyFieldRow, isPublic: boolean) {
 		row.isPublic = isPublic;
+		hasChangedAField = true;
 		savingField = companyFieldIdentity(row);
 		errorMessage = '';
 		try {
 			await invokeTool('dataroom_publication_update', { kind: row.kind, field: row.field, isPublic });
+			rememberTheChange();
 		} catch (error) {
 			row.isPublic = !isPublic;
 			errorMessage = error instanceof Error ? error.message : text.loadFailed;
@@ -96,7 +106,7 @@
 	}
 
 	function readers(code: string): string {
-		const names = circlesReading(code, circles, room?.categories ?? [])
+		const names = circlesReading(code, circles ?? [], room?.categories ?? [])
 			.map((circle) => circleName(circle, currentLocale.value));
 		return names.join(', ') || text.settings.nobody;
 	}
@@ -104,7 +114,11 @@
 	onMount(load);
 </script>
 
-{#snippet categorySelect(row: CompanyFieldRow, canManage: boolean)}
+{#snippet readersOf(row: CompanyFieldRow)}
+	{#if circles}{readers(row.categoryCode)}{:else if !loadError}<Skeleton aria-hidden="true" class="h-3.5 w-32 max-w-full" />{/if}
+{/snippet}
+
+{#snippet categorySelect(row: CompanyFieldRow)}
 	<Select.Root
 		type="single"
 		value={row.categoryCode}
@@ -132,33 +146,8 @@
 		<Card.Description>{text.settings.description}</Card.Description>
 	</Card.Header>
 	<Card.Content class="grid gap-3">
-		{#if !room && !errorMessage}
-			<div role="status" aria-label={text.settings.title} aria-busy="true">
-				<Table.Root aria-hidden="true" class="table-fixed">
-					<Table.Header>
-						<Table.Row>
-							<Table.Head class="md:w-48">{text.settings.field}</Table.Head>
-							<Table.Head class="w-68 max-md:hidden">{text.settings.category}</Table.Head>
-							<Table.Head class="max-md:hidden">{text.settings.readers}</Table.Head>
-							<Table.Head class="w-24 text-right">{text.settings.publicPage}</Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each [0, 1, 2] as row (row)}
-							<Table.Row class="hover:bg-transparent">
-								<Table.Cell>
-									<div class="flex h-6 items-center"><Skeleton class="h-4 w-24" /></div>
-									<div class="flex h-4 items-center"><Skeleton class="h-3 w-32" /></div>
-								</Table.Cell>
-								<Table.Cell class="max-md:hidden"><Skeleton class="h-9 w-full" /></Table.Cell>
-								<Table.Cell class="max-md:hidden"><Skeleton class="h-4 w-40" /></Table.Cell>
-								<Table.Cell><Skeleton class="ml-auto h-5 w-9" /></Table.Cell>
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			</div>
-		{:else if room}
+		{#if !rows && !loadError}<p role="status" aria-busy="true" aria-label={text.settings.title} class="sr-only"></p>{/if}
+		{#if rows || !loadError}
 			<Table.Root class="table-fixed">
 				<Table.Header>
 					<Table.Row>
@@ -169,8 +158,21 @@
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
+					{#if !rows}
+						{#each [0, 1, 2] as row (row)}
+							<Table.Row aria-hidden="true" class="hover:bg-transparent">
+								<Table.Cell>
+									<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-20" /></div>
+									<div class="flex h-4 items-center"><Skeleton class="h-3 w-28" /></div>
+								</Table.Cell>
+								<Table.Cell class="max-md:hidden"><Skeleton class="h-3.5 w-32" /></Table.Cell>
+								<Table.Cell class="max-md:hidden"><Skeleton class="h-3.5 w-32 max-w-full" /></Table.Cell>
+								<Table.Cell></Table.Cell>
+							</Table.Row>
+						{/each}
+					{/if}
 					{#each groups as group (group)}
-						{@const groupRows = rows.filter((row) => row.group === group)}
+						{@const groupRows = (rows ?? []).filter((row) => row.group === group)}
 						{#if groupRows.length > 0}
 							<Table.Row class="hover:bg-transparent">
 								<Table.Cell colspan={4} class="text-muted-foreground pt-5 pb-1 text-xs font-medium">{text.settings.kinds[group]}</Table.Cell>
@@ -181,16 +183,16 @@
 										<p class="truncate font-medium">{fieldLabel(row)}</p>
 										<p class="text-muted-foreground truncate font-mono text-xs">{row.field}</p>
 										<div class="mt-2 grid gap-1 md:hidden">
-											{@render categorySelect(row, room.canManage)}
-											<p class="text-muted-foreground truncate text-xs">{readers(row.categoryCode)}</p>
+											{@render categorySelect(row)}
+											<div class="text-muted-foreground truncate text-xs">{@render readersOf(row)}</div>
 										</div>
 									</Table.Cell>
-									<Table.Cell class="max-md:hidden">{@render categorySelect(row, room.canManage)}</Table.Cell>
-									<Table.Cell class="text-muted-foreground text-sm whitespace-normal max-md:hidden">{readers(row.categoryCode)}</Table.Cell>
+									<Table.Cell class="max-md:hidden">{@render categorySelect(row)}</Table.Cell>
+									<Table.Cell class="text-muted-foreground text-sm whitespace-normal max-md:hidden">{@render readersOf(row)}</Table.Cell>
 									<Table.Cell class="text-right">
 										<Switch aria-label="{text.settings.publicPage} · {fieldLabel(row)}"
 											checked={row.isPublic}
-											disabled={savingField === companyFieldIdentity(row) || !room.canManage}
+											disabled={savingField === companyFieldIdentity(row) || !canManage}
 											onCheckedChange={(checked) => publish(row, checked)} />
 									</Table.Cell>
 								</Table.Row>
@@ -200,6 +202,6 @@
 				</Table.Body>
 			</Table.Root>
 		{/if}
-		{#if errorMessage}<p role="alert" class="text-destructive text-sm">{errorMessage}</p>{/if}
+		{#if errorMessage || loadError}<p role="alert" class="text-destructive text-sm">{errorMessage || loadError}</p>{/if}
 	</Card.Content>
 </Card.Root>

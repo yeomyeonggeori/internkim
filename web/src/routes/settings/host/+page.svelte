@@ -6,14 +6,13 @@
 	import SettingsSectionPage from '../settings-section-page.svelte';
 	import { settingsRole } from '../settings-role.svelte';
 	import CompanyComputerCard from '../setup/company-computer-card.svelte';
-	import CompanyComputerCardSkeleton from '../setup/company-computer-card-skeleton.svelte';
 	import FirstMessage from '../setup/first-message.svelte';
-	import { fetchHostSetupStatus } from '../setup/host-setup-client';
 	import { hostSetupText } from '../setup/text';
+	import { hostSetupStatusRead } from '../settings-reads';
 
 	const setupText = createPageText(hostSetupText);
 	const role = settingsRole();
-	let status = $state<HostSetupStatus | null>(null);
+	let status = $state<HostSetupStatus | null>(hostSetupStatusRead.value ?? null);
 	let isLoading = $state(true);
 	let errorMessage = $state('');
 
@@ -23,7 +22,7 @@
 
 	async function loadStatus() {
 		try {
-			status = await fetchHostSetupStatus();
+			status = await hostSetupStatusRead.read();
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : setupText.failed;
 		} finally {
@@ -35,15 +34,11 @@
 <SettingsSectionPage section="host">
 	{#if role.isAdmin}
 		{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
-		{#if status}
-			<CompanyComputerCard bind:status bind:errorMessage />
-		{:else if isLoading}
-			<div role="status" aria-label={setupText.loading} aria-busy="true"><CompanyComputerCardSkeleton /></div>
-		{/if}
+		{#if status || isLoading}<CompanyComputerCard bind:status bind:errorMessage />{/if}
 	{/if}
 	<CompanyHost isAdmin={role.isAdmin} />
-	{#if role.isAdmin && status}
-		<FirstMessage companySlug={status.company.slug} bind:errorMessage />
+	{#if role.isAdmin && (status || isLoading)}
+		<FirstMessage companySlug={status?.company.slug} bind:errorMessage />
 	{/if}
 	{#if role.isAdmin}<SkillsSection />{/if}
 </SettingsSectionPage>

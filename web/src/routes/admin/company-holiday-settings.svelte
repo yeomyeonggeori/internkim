@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -7,6 +6,7 @@
 	import * as Field from '$lib/components/ui/field';
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import { Input } from '$lib/components/ui/input';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { CompanyHolidaySettingsState } from './company-holiday-settings-state.svelte';
@@ -15,10 +15,9 @@
 	type Props = {
 		adminBaseURL: string;
 		text: AdminPageText;
-		onChanged?: () => void;
 	};
 
-	let { adminBaseURL, text, onChanged = () => {} }: Props = $props();
+	let { adminBaseURL, text }: Props = $props();
 	const settingsState = new CompanyHolidaySettingsState();
 	let removalConfirmationOpen = $state(false);
 
@@ -41,13 +40,6 @@
 		return `${formatted} · ${recurrence}`;
 	}
 
-	async function saveHoliday(): Promise<void> {
-		if (await settingsState.save()) onChanged();
-	}
-
-	async function removeHoliday(): Promise<void> {
-		if (await settingsState.remove()) onChanged();
-	}
 </script>
 
 <Card.Root data-testid="company-holiday-settings">
@@ -121,7 +113,7 @@
 						<Button variant="outline" onclick={() => settingsState.cancel()} disabled={settingsState.isSaving}>
 							{text.companyHolidays.cancel}
 						</Button>
-						<Button onclick={() => void saveHoliday()} disabled={settingsState.isSaving}>
+						<Button onclick={() => void settingsState.save()} disabled={settingsState.isSaving}>
 							{text.companyHolidays.save}
 						</Button>
 					</div>
@@ -132,18 +124,17 @@
 		{#if settingsState.loadError}
 			<p class="text-sm text-destructive" role="alert">{settingsState.loadError}</p>
 		{/if}
-		{#if (settingsState.isLoading || !settingsState.hasLoadedHolidays) && !settingsState.loadError && settingsState.holidays.length === 0}
-			<div role="status" aria-busy="true" class="grid gap-2">
+		{#if !settingsState.hasLoadedHolidays && !settingsState.loadError && settingsState.holidays.length === 0}
+			<div role="status" aria-busy="true" class="flex items-center gap-3 border border-transparent p-3">
 				<span class="sr-only">{text.companyHolidays.loading}</span>
-				{#each [0, 1, 2] as row (row)}
-					<div aria-hidden="true" class="flex items-center justify-between gap-4 rounded-lg border p-3">
-						<div class="flex min-w-0 items-center gap-3"><Skeleton class="size-2 shrink-0 rounded-full" /><div class="grid"><div class="flex h-6 items-center"><Skeleton class="h-4 w-28" /></div><div class="flex h-5 items-center"><Skeleton class="h-3.5 w-20" /></div></div></div>
-						<Button variant="outline" size="sm" disabled>{text.companyHolidays.edit}</Button>
-					</div>
-				{/each}
+				<Skeleton aria-hidden="true" class="size-2 shrink-0 rounded-full" />
+				<div aria-hidden="true">
+					<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-28" /></div>
+					<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-36" /></div>
+				</div>
 			</div>
 		{:else if settingsState.hasLoadedHolidays && settingsState.holidays.length === 0 && !settingsState.draft && !settingsState.loadError}
-			<Empty.Root class="border">
+			<Empty.Root class="min-h-16.5 border p-3">
 				<Empty.Header><Empty.Title>{text.companyHolidays.empty}</Empty.Title></Empty.Header>
 			</Empty.Root>
 		{:else}
@@ -192,7 +183,7 @@
 			<AlertDialog.Action
 				onclick={() => {
 					removalConfirmationOpen = false;
-					void removeHoliday();
+					void settingsState.remove();
 				}}
 			>
 				{text.companyHolidays.remove}

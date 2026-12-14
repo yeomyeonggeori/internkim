@@ -6,9 +6,11 @@
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
 	import * as Select from '$lib/components/ui/select';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import { localizedLeaveTypeName } from '$lib/i18n/leave-type-name';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
+	import PendingControl from '../settings/pending-control.svelte';
 	import LeaveDayCountInput from './leave-day-count-input.svelte';
 	import {
 		daysFromMilliDays,
@@ -34,8 +36,9 @@
 
 	type Props = {
 		draft: LeaveType;
+		isPending: boolean;
 		text: AdminPageText;
-		isSaving: boolean;
+		isLocked: boolean;
 		validationAttempted: boolean;
 		hasChanges: boolean;
 		onChange: (draft: LeaveType) => void;
@@ -46,8 +49,9 @@
 
 	let {
 		draft,
+		isPending,
 		text,
-		isSaving,
+		isLocked,
 		validationAttempted,
 		hasChanges,
 		onChange,
@@ -131,6 +135,12 @@
 		return `${balanceModeLabel(value)} · ${text.attendanceSettings.balanceModeUnavailable}`;
 	}
 
+	function shownBalanceModeLabel(): string {
+		return draft.balanceMode === 'separate'
+			? unavailableBalanceModeLabel('separate')
+			: balanceModeLabel(draft.balanceMode);
+	}
+
 	function grantCadenceLabel(value: LeaveGrantCadence): string {
 		return text.attendanceSettings.grantCadenceLabels[value];
 	}
@@ -161,7 +171,11 @@
 <Card.Root class="min-h-0 lg:h-full">
 	<Card.Header>
 		<div class="flex items-center gap-2">
-			<Card.Title>{draftName().trim() || text.attendanceSettings.newLeave}</Card.Title>
+			{#if isPending}
+				<div aria-hidden="true" class="flex h-5.5 items-center"><Skeleton class="h-4 w-24" /></div>
+			{:else}
+				<Card.Title>{draftName().trim() || text.attendanceSettings.newLeave}</Card.Title>
+			{/if}
 			{#if draft.isSystem}
 				<Badge variant="secondary">{text.attendanceSettings.systemBadge}</Badge>
 			{/if}
@@ -178,15 +192,17 @@
 				<Field.Group>
 			<Field.Field data-invalid={validationAttempted && !draft.name.trim()}>
 				<Field.Label for="leave-name">{text.attendanceSettings.name}</Field.Label>
-				<Input
-					id="leave-name"
-					value={draftName()}
-					oninput={(event) =>
-						update((current) => ({ ...current, name: event.currentTarget.value }))}
-					disabled={isSaving}
-					placeholder={text.attendanceSettings.namePlaceholder}
-					aria-invalid={validationAttempted && !draft.name.trim()}
-				/>
+				<PendingControl {isPending} line="w-20">
+					<Input
+						id="leave-name"
+						value={draftName()}
+						oninput={(event) =>
+							update((current) => ({ ...current, name: event.currentTarget.value }))}
+						disabled={isPending || isLocked}
+						placeholder={text.attendanceSettings.namePlaceholder}
+						aria-invalid={validationAttempted && !draft.name.trim()}
+					/>
+				</PendingControl>
 			</Field.Field>
 
 			<Field.Field orientation="horizontal">
@@ -194,37 +210,41 @@
 					<Field.Label for="leave-paid">{text.attendanceSettings.paid}</Field.Label>
 					<Field.Description>{text.attendanceSettings.paidDescription}</Field.Description>
 				</Field.Content>
-				<Switch
-					id="leave-paid"
-					checked={draft.paid}
-					onCheckedChange={(checked) => update((current) => ({ ...current, paid: checked }))}
-					disabled={isSaving}
-				/>
+				{#if isPending}
+					<Skeleton aria-hidden="true" class="h-[18.4px] w-8 rounded-full" />
+				{:else}
+					<Switch
+						id="leave-paid"
+						checked={draft.paid}
+						onCheckedChange={(checked) => update((current) => ({ ...current, paid: checked }))}
+						disabled={isLocked}
+					/>
+				{/if}
 			</Field.Field>
 
 			<Field.Field>
 				<Field.Label for="leave-balance-mode">{text.attendanceSettings.balanceMode}</Field.Label>
-				<Select.Root
-					type="single"
-					value={draft.balanceMode}
-					onValueChange={setBalanceMode}
-					disabled={isSaving}
-				>
-					<Select.Trigger id="leave-balance-mode">
-						{draft.balanceMode === 'separate'
-							? unavailableBalanceModeLabel('separate')
-							: balanceModeLabel(draft.balanceMode)}
-					</Select.Trigger>
-					<Select.Content>
-						<Select.Group>
-							<Select.Item value="annual">{text.attendanceSettings.balanceModeAnnual}</Select.Item>
-							<Select.Item value="separate" disabled>
-								{unavailableBalanceModeLabel('separate')}
-							</Select.Item>
-							<Select.Item value="none">{text.attendanceSettings.balanceModeNone}</Select.Item>
-						</Select.Group>
-					</Select.Content>
-				</Select.Root>
+				<PendingControl {isPending}>
+					<Select.Root
+						type="single"
+						value={draft.balanceMode}
+						onValueChange={setBalanceMode}
+						disabled={isPending || isLocked}
+					>
+						<Select.Trigger id="leave-balance-mode" class="w-full">
+							{isPending ? '' : shownBalanceModeLabel()}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Group>
+								<Select.Item value="annual">{text.attendanceSettings.balanceModeAnnual}</Select.Item>
+								<Select.Item value="separate" disabled>
+									{unavailableBalanceModeLabel('separate')}
+								</Select.Item>
+								<Select.Item value="none">{text.attendanceSettings.balanceModeNone}</Select.Item>
+							</Select.Group>
+						</Select.Content>
+					</Select.Root>
+				</PendingControl>
 			</Field.Field>
 
 			{#if draft.balanceMode === 'annual' && draft.id !== 'annual'}
@@ -246,7 +266,7 @@
 						checked={draft.includeInSummary}
 						onCheckedChange={(checked) =>
 							update((current) => ({ ...current, includeInSummary: checked }))}
-						disabled={isSaving}
+						disabled={isLocked}
 					/>
 				</Field.Field>
 
@@ -259,7 +279,7 @@
 							type="single"
 							value={draft.grantCadence}
 							onValueChange={setGrantCadence}
-							disabled={isSaving}
+							disabled={isLocked}
 						>
 							<Select.Trigger id="leave-grant-cadence">
 								{grantCadenceLabel(draft.grantCadence)}
@@ -283,7 +303,7 @@
 							value={daysFromMilliDays(draft.grantAmountMilliDays)}
 							step={0.25}
 							unit={text.attendanceSettings.dayUnit}
-							disabled={isSaving}
+							disabled={isLocked}
 							increaseLabel={text.attendanceSettings.increaseDays}
 							decreaseLabel={text.attendanceSettings.decreaseDays}
 							onChange={(days) =>
@@ -303,7 +323,7 @@
 						type="single"
 						value={draft.expiryMode}
 						onValueChange={setExpiryMode}
-						disabled={isSaving}
+						disabled={isLocked}
 					>
 						<Select.Trigger id="leave-expiry-mode">
 							{expiryModeLabel(draft.expiryMode)}
@@ -336,7 +356,7 @@
 									...current,
 									expiryMonths: Math.max(0, Math.round(Number(event.currentTarget.value)))
 								}))}
-							disabled={isSaving}
+							disabled={isLocked}
 							aria-invalid={validationAttempted &&
 								(!draft.expiryMonths || draft.expiryMonths < 1)}
 						/>
@@ -360,7 +380,7 @@
 								? current.carryoverLimitMilliDays
 								: undefined
 						}))}
-					disabled={isSaving}
+					disabled={isLocked}
 				/>
 				</Field.Field>
 
@@ -377,7 +397,7 @@
 						value={optionalDaysFromMilliDays(draft.carryoverLimitMilliDays)}
 						step={0.25}
 						unit={text.attendanceSettings.dayUnit}
-						disabled={isSaving}
+						disabled={isLocked}
 						increaseLabel={text.attendanceSettings.increaseDays}
 						decreaseLabel={text.attendanceSettings.decreaseDays}
 						onChange={(days) =>
@@ -390,7 +410,7 @@
 				{/if}
 			{/if}
 
-			{#if !draft.isSystem}
+			{#if !draft.isSystem && !isPending}
 				<Field.Field>
 					<Field.Label for="leave-usage-limit">{text.attendanceSettings.usageLimit}</Field.Label>
 					<Field.Description>{text.attendanceSettings.usageLimitDescription}</Field.Description>
@@ -399,7 +419,7 @@
 						value={optionalDaysFromMilliDays(draft.usageLimitMilliDays)}
 						step={0.25}
 						unit={text.attendanceSettings.dayUnit}
-						disabled={isSaving}
+						disabled={isLocked}
 						increaseLabel={text.attendanceSettings.increaseDays}
 						decreaseLabel={text.attendanceSettings.decreaseDays}
 						onChange={(days) =>
@@ -427,7 +447,7 @@
 								id={`leave-unit-${unit}`}
 								checked={draft.allowedUnits.includes(unit)}
 								onCheckedChange={(offered) => offerAllowedUnit(unit, offered)}
-								disabled={isSaving}
+								disabled={isLocked}
 								aria-invalid={validationAttempted && draft.allowedUnits.length === 0}
 							/>
 						</Field.Field>
@@ -448,16 +468,16 @@
 	</Card.Content>
 	<Card.Footer class="shrink-0 justify-between" data-testid="leave-policy-editor-footer">
 		<div class="flex gap-2">
-			<Button variant="outline" onclick={onCancel} disabled={isSaving || !hasChanges}>
+			<Button variant="outline" onclick={onCancel} disabled={isLocked || !hasChanges}>
 				{text.attendanceSettings.cancelChanges}
 			</Button>
 			{#if draft.id}
-				<Button variant="destructive" onclick={onRemove} disabled={isSaving}>
+				<Button variant="destructive" onclick={onRemove} disabled={isLocked}>
 					{text.attendanceSettings.remove}
 				</Button>
 			{/if}
 		</div>
-		<Button onclick={onSave} disabled={isSaving || !hasChanges}>
+		<Button onclick={onSave} disabled={isLocked || !hasChanges}>
 			{text.attendanceSettings.save}
 		</Button>
 	</Card.Footer>

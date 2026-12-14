@@ -13,9 +13,10 @@
 	import CircleChannelSwitch from './circle-channel-switch.svelte';
 	let {
 		circles,
+		areCirclesFresh,
 		categories,
 		onSaved
-	}: { circles: ListedCircle[]; categories: DataRoomCategory[]; onSaved: () => Promise<void> } = $props();
+	}: { circles: ListedCircle[]; areCirclesFresh: boolean; categories: DataRoomCategory[]; onSaved: () => Promise<void> } = $props();
 	const text = createPageText(dataRoomText);
 	const fieldID = $props.id();
 	let isOpen = $state(false);
@@ -70,6 +71,7 @@
 	>{#each circles as circle (circle.id)}<Button
 			variant="ghost"
 			size="sm"
+			disabled={!areCirclesFresh}
 			onclick={() => edit(circle)}
 			>{circleName(circle, currentLocale.value)}</Button
 		>{/each}

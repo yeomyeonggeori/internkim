@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import { connectMessengerAccount, type CredentialRequirement } from '$lib/messenger/messenger-account';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { connectMessengerAccount, type CredentialField, type CredentialRequirement } from '$lib/messenger/messenger-account';
 	import { messengerConnectionRead, messengerRequirementRead } from './settings-reads';
 	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 	import { onMount } from 'svelte';
@@ -14,17 +14,21 @@
 
 	const text = createPageText(companySettingsText);
 	const fieldID = $props.id();
+	const unansweredFields: CredentialField[] = [{ name: 'unanswered', label: '', isSecret: true }];
 
 	let requirement = $state<CredentialRequirement | null>(messengerRequirementRead.value ?? null);
 	let answers = $state<Record<string, string>>(emptyAnswersOf(messengerRequirementRead.value ?? null));
 	let connectedAs = $state('');
 	let hasConnected = $state(messengerConnectionRead.value ?? false);
-	let isLoading = $state(messengerConnectionRead.value === undefined || messengerRequirementRead.value === undefined);
+	let isConnectionPending = $state(messengerConnectionRead.value === undefined);
+	let isRequirementPending = $state(messengerRequirementRead.value === undefined);
 	let isConnecting = $state(false);
 
-	onMount(async () => {
-		await Promise.all([readWhetherIAmConnected(), readWhatIsNeeded()]);
-		isLoading = false;
+	const shownFields = $derived(requirement?.fields ?? (isRequirementPending ? unansweredFields : []));
+
+	onMount(() => {
+		void readWhetherIAmConnected();
+		void readWhatIsNeeded();
 	});
 
 	function emptyAnswersOf(needed: CredentialRequirement | null): Record<string, string> {
@@ -32,7 +36,11 @@
 	}
 
 	async function readWhetherIAmConnected() {
-		hasConnected = await messengerConnectionRead.read();
+		try {
+			hasConnected = await messengerConnectionRead.read();
+		} finally {
+			isConnectionPending = false;
+		}
 	}
 
 	async function readWhatIsNeeded() {
@@ -42,6 +50,8 @@
 			requirement = needed;
 		} catch {
 			requirement = null;
+		} finally {
+			isRequirementPending = false;
 		}
 	}
 
@@ -75,39 +85,40 @@
 		<Card.Description>{text.myMessengerDescription}</Card.Description>
 	</Card.Header>
 	<Card.Content class="grid gap-4">
-		{#if isLoading}
-			<div role="status" aria-busy="true" class="grid gap-4">
-				<span class="sr-only">{text.messengerLoading}</span>
-				<div class="flex h-5 items-center" aria-hidden="true"><Skeleton class="h-3.5 w-48 max-w-full" /></div>
-				{#each [0, 1] as field (field)}
-					<div class="grid gap-2" aria-hidden="true"><div class="flex h-3.5 items-center"><Skeleton class="h-3.5 w-20" /></div><Skeleton class="h-9 w-full" /></div>
-				{/each}
-				<div aria-hidden="true"><Button disabled>{text.messengerConnect}</Button></div>
-			</div>
-		{:else if !requirement}
+		{#if !requirement && !isRequirementPending}
 			<p class="text-sm text-muted-foreground">{text.messengerUnavailable}</p>
 		{:else}
-			{#if connectedAs}
+			{#if isConnectionPending || isRequirementPending}<p role="status" aria-busy="true" aria-label={text.messengerLoading} class="sr-only"></p>{/if}
+			{#if isConnectionPending}
+				<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-40" /></div>
+			{:else if connectedAs}
 				<p class="text-sm text-muted-foreground">
 					{text.messengerConnectedAs.replace('{name}', connectedAs)}
 				</p>
 			{:else if hasConnected}
 				<p class="text-sm text-muted-foreground">{text.messengerAlreadyConnected}</p>
 			{/if}
-			{#each requirement.fields as field (field.name)}
+			{#each shownFields as field (field.name)}
 				<div class="grid gap-2">
-					<Label for="{field.name}-{fieldID}">{field.label}</Label>
+					{#if isRequirementPending && !requirement}<Skeleton aria-hidden="true" class="h-3.5 w-32" />
+					{:else}<Label for="{field.name}-{fieldID}">{field.label}</Label>{/if}
 					<Input
 						id="{field.name}-{fieldID}"
 						type={field.isSecret ? 'password' : 'text'}
 						bind:value={answers[field.name]}
 						autocomplete={field.isSecret ? 'current-password' : 'username'}
+						disabled={!requirement}
 					/>
 				</div>
 			{/each}
 			<div>
-				<Button onclick={connect} disabled={isConnecting}>
-					{hasConnected ? text.messengerReconnect : text.messengerConnect}
+				<Button onclick={connect} disabled={!requirement || isConnectionPending || isConnecting}>
+					{#if isConnectionPending}
+						<Skeleton aria-hidden="true" class="h-3.5 w-12" />
+						<span class="sr-only">{text.messengerConnect}</span>
+					{:else}
+						{hasConnected ? text.messengerReconnect : text.messengerConnect}
+					{/if}
 				</Button>
 			</div>
 		{/if}

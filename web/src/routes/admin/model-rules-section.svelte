@@ -8,7 +8,6 @@
 	import * as Empty from '$lib/components/ui/empty';
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -24,8 +23,10 @@
 		modelRulePatternMaximumLength,
 		type ModelRulePatternFault
 	} from '$lib/model-rules/model-rule-pattern';
+	import PendingRow from '../settings/pending-row.svelte';
+	import { modelRulesRead } from '../settings/settings-reads';
 	import { apiErrorMessage } from './admin-api';
-	import { addModelRule, deleteModelRule, fetchModelRules, updateModelRule } from './model-rules-api';
+	import { addModelRule, deleteModelRule, updateModelRule } from './model-rules-api';
 
 	type Draft = {
 		ruleID?: string;
@@ -117,8 +118,8 @@
 		}
 	});
 
-	let rules = $state<ModelRule[]>([]);
-	let hasLoaded = $state(false);
+	const rules = $derived(modelRulesRead.value ?? []);
+	const hasLoaded = $derived(modelRulesRead.value !== undefined);
 	let loadError = $state('');
 	let draft = $state<Draft | null>(null);
 	let validationAttempted = $state(false);
@@ -131,8 +132,7 @@
 
 	onMount(async () => {
 		try {
-			rules = await fetchModelRules();
-			hasLoaded = true;
+			await modelRulesRead.read();
 		} catch (error) {
 			loadError = apiErrorMessage(error, text.loadFailed);
 		}
@@ -212,7 +212,7 @@
 		saveError = '';
 		try {
 			const saved = await savedRule(draft);
-			rules = [...rules.filter((rule) => rule.ruleID !== saved.ruleID), saved].toSorted(byName);
+			modelRulesRead.remember([...rules.filter((rule) => rule.ruleID !== saved.ruleID), saved].toSorted(byName));
 			draft = null;
 			toast.success(text.saved);
 		} catch (error) {
@@ -229,7 +229,7 @@
 		saveError = '';
 		try {
 			await deleteModelRule(ruleID);
-			rules = rules.filter((rule) => rule.ruleID !== ruleID);
+			modelRulesRead.remember(rules.filter((rule) => rule.ruleID !== ruleID));
 			draft = null;
 			toast.success(text.removed);
 		} catch (error) {
@@ -244,8 +244,8 @@
 	<Card.Header>
 		<Card.Title>{text.title}</Card.Title>
 		<Card.Description>{text.description}</Card.Description>
-		{#if hasLoaded && !draft}
-			<Card.Action><Button variant="outline" size="sm" onclick={startCreate}>{text.add}</Button></Card.Action>
+		{#if !draft && (hasLoaded || !loadError)}
+			<Card.Action><Button variant="outline" size="sm" disabled={!hasLoaded} onclick={startCreate}>{text.add}</Button></Card.Action>
 		{/if}
 	</Card.Header>
 	<Card.Content class="grid gap-3">
@@ -307,10 +307,11 @@
 
 		{#if loadError}
 			<p class="text-sm text-destructive" role="alert">{loadError}</p>
-		{:else if !hasLoaded}
-			<Skeleton class="h-24 w-full" />
-		{:else if rules.length === 0 && !draft}
-			<Empty.Root class="border"><Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header></Empty.Root>
+		{/if}
+		{#if !hasLoaded && !loadError}
+			<PendingRow label={text.title} class="px-3 py-2" />
+		{:else if hasLoaded && rules.length === 0 && !draft}
+			<Empty.Root class="min-h-14 border p-3"><Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header></Empty.Root>
 		{:else if rules.length > 0}
 			<ul class="divide-y rounded-lg border">
 				{#each rules as rule (rule.ruleID)}

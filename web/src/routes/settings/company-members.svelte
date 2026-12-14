@@ -20,8 +20,9 @@
 		wipeMemberMessages,
 		type MemberInvitation
 	} from '$lib/organization/invite-member';
-	import { supabaseOrganizationDirectory } from '$lib/organization/supabase-directory';
-	import { isStillWithTheCompany } from '$lib/record/person-directory';
+	import { memberRoleOf } from '$lib/member-vocabulary';
+	import { invalidateCompanyDirectoryCache, type RecordPerson } from '$lib/record/person-directory';
+	import { companyPeopleRead } from './settings-reads';
 	import { companySettingsText } from './text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { toast } from 'svelte-sonner';
@@ -37,8 +38,7 @@
 		empty: text.membersEmpty
 	});
 
-	let members = $state<TabledMember[]>([]);
-	let isLoading = $state(true);
+	const members = $derived((companyPeopleRead.value ?? []).map(tabledMemberOf));
 	let isInviteOpen = $state(false);
 	let leaving = $state<TabledMember | null>(null);
 	let isPurging = $state(false);
@@ -49,25 +49,38 @@
 	let issued = $state<MemberInvitation | null>(null);
 	let errorMessage = $state('');
 
-	onMount(readTheDirectory);
+	const isLoading = $derived(companyPeopleRead.value === undefined && errorMessage === '');
 
-	async function readTheDirectory() {
-		isLoading = true;
-		errorMessage = '';
+	onMount(async () => {
 		try {
-			const directory = await supabaseOrganizationDirectory();
-			members = (directory.records ?? []).filter((record) => isStillWithTheCompany({ employmentStatus: record.status })).map((record) => ({
-				id: record.memberID ?? record.email,
-				name: record.name ?? '',
-				email: record.email,
-				hireDate: record.hireDate,
-				role: record.role ?? 'member'
-			}));
+			await companyPeopleRead.read();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.membersUnavailable;
-		} finally {
-			isLoading = false;
+			errorMessage = unavailableMessageOf(error);
 		}
+	});
+
+	async function readTheChangedDirectory() {
+		errorMessage = '';
+		invalidateCompanyDirectoryCache();
+		try {
+			await companyPeopleRead.refresh();
+		} catch (error) {
+			errorMessage = unavailableMessageOf(error);
+		}
+	}
+
+	function unavailableMessageOf(error: unknown): string {
+		return error instanceof Error ? error.message : text.membersUnavailable;
+	}
+
+	function tabledMemberOf(person: RecordPerson): TabledMember {
+		return {
+			id: person.personID,
+			name: person.name,
+			email: person.email,
+			hireDate: person.hireDate,
+			role: memberRoleOf(person.isAdmin === true)
+		};
 	}
 
 	function memberLabel(member: TabledMember): string {
@@ -86,7 +99,7 @@
 		try {
 			await removeMemberFromCompany(leaving.id, isPurging);
 			leaving = null;
-			await readTheDirectory();
+			await readTheChangedDirectory();
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : text.removeFailed;
 		} finally {
@@ -195,7 +208,7 @@
 	</Card.Content>
 </Card.Root>
 
-<OrganizationInviteDialog bind:isOpen={isInviteOpen} onInvited={readTheDirectory} />
+<OrganizationInviteDialog bind:isOpen={isInviteOpen} onInvited={readTheChangedDirectory} />
 
 <AlertDialog.Root open={leaving !== null} onOpenChange={(open) => !open && (leaving = null)}>
 	<AlertDialog.Content>

@@ -8,7 +8,7 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
-	import type { BoxClaimIntent, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
+	import type { BoxClaimIntent, CompanyBoxes, ConnectedBox, EmptyBox, VerifiedBoxAnswer } from '$lib/company/box';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import BoxAdminPassword from './box-admin-password.svelte';
 	import BoxCompanyKey from './box-company-key.svelte';
@@ -16,12 +16,13 @@
 	import BoxWifiChange from './box-wifi-change.svelte';
 	import ModelPayer from './model-payer.svelte';
 	import SubscribeInstead from './subscribe-instead.svelte';
-	import { connectBox, disconnectBox, fetchBoxes, giveModelKey, verifyBoxCode, type Boxes } from './host-setup-client';
+	import { boxesRead } from '../settings-reads';
+	import { connectBox, disconnectBox, giveModelKey, verifyBoxCode, type Boxes } from './host-setup-client';
 	import { hostSetupText } from './text';
 
 	const text = createPageText(hostSetupText);
 	const refreshMilliseconds = 5000;
-	let boxes = $state<Boxes>({
+	const noBoxes: Boxes = {
 		boxes: [],
 		sealingKey: null,
 		hasModelKey: false,
@@ -32,7 +33,8 @@
 		isPayerChangeWaiting: false,
 		isModelKeyOnlyOnTheComputer: false,
 		empty: []
-	});
+	};
+	const boxes = $derived(boxesRead.value ?? noBoxes);
 	let modelKey = $state('');
 	let isChangingModelKey = $state(false);
 	let connectingKey = $state('');
@@ -57,10 +59,14 @@
 
 	async function refresh() {
 		try {
-			boxes = await fetchBoxes();
+			await boxesRead.read();
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : text.boxFailed;
 		}
+	}
+
+	function show(changed: CompanyBoxes, empty = boxes.empty) {
+		boxesRead.remember({ ...changed, empty });
 	}
 
 	function whereTheCodeIs(box: EmptyBox): string {
@@ -96,7 +102,7 @@
 		if (!verified) return;
 		const confirmed = verified;
 		await whileConnecting(confirmed.publicKey, async () => {
-			boxes = { ...(await connectBox(confirmed.publicKey, confirmed.ticket, intent)), empty: [] };
+			show(await connectBox(confirmed.publicKey, confirmed.ticket, intent), []);
 		});
 		verified = null;
 	}
@@ -120,7 +126,7 @@
 			confirm: { text: text.disconnect },
 			cancel: { text: text.cancel },
 			onConfirm: async () => {
-				boxes = { ...(await disconnectBox(box)), empty: boxes.empty };
+				show(await disconnectBox(box));
 			}
 		});
 	}
@@ -140,7 +146,7 @@
 		isSendingModelKey = true;
 		errorMessage = '';
 		try {
-			boxes = { ...(await giveModelKey(anyBox.companyID, boxes.sealingKey, modelKey)), empty: boxes.empty };
+			show(await giveModelKey(anyBox.companyID, boxes.sealingKey, modelKey));
 			modelKey = '';
 			isChangingModelKey = false;
 		} catch (error) {
@@ -195,14 +201,14 @@
 			</Item.Actions>
 		</Item.Root>
 		{#if step === 'connected'}
-			{#if hasSeveralBoxes}<BoxPlacement {box} onPlaced={(placed) => (boxes = { ...placed, empty: boxes.empty })} />{/if}
+			{#if hasSeveralBoxes}<BoxPlacement {box} onPlaced={(placed) => show(placed)} />{/if}
 			<BoxAdminPassword {box} />
 			<BoxWifiChange {box} />
 		{/if}
 	{/each}
 
 	{#if hasBoxes}
-		<BoxCompanyKey {boxes} onChanged={(changed) => (boxes = { ...changed, empty: boxes.empty })} />
+		<BoxCompanyKey {boxes} onChanged={(changed) => show(changed)} />
 		<p role="status" class="text-sm">{step === 'connected' ? text.boxConnected : text.boxClaimed}</p>
 		{#if hasSeveralBoxes}
 			<p class="text-sm text-muted-foreground">
@@ -214,7 +220,7 @@
 	{#if isServed}
 		<ModelPayer
 			{boxes}
-			onChanged={(changed) => (boxes = { ...changed, empty: boxes.empty })}
+			onChanged={(changed) => show(changed)}
 			onChangeModelKey={step === 'connected' && !isChangingModelKey ? () => (isChangingModelKey = true) : null}
 		/>
 	{/if}

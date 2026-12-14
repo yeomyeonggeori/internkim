@@ -4,6 +4,7 @@
 	import * as Card from '$lib/components/ui/card';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Empty from '$lib/components/ui/empty';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Table from '$lib/components/ui/table';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -14,12 +15,11 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		deleteArchivedChannel,
-		fetchArchivedChannels,
 		restoreArchivedChannel,
 		type ArchivedChannel
 	} from '$lib/messenger/messenger-api';
 	import { onMount } from 'svelte';
-	import SettingsListLoading from './settings-list-loading.svelte';
+	import { archivedChannelsRead } from './settings-reads';
 	import { settingsRole } from './settings-role.svelte';
 	import { companySettingsText } from './text';
 
@@ -27,8 +27,7 @@
 
 	const role = settingsRole();
 
-	let channels = $state<ArchivedChannel[]>([]);
-	let isLoading = $state(true);
+	const channels = $derived(archivedChannelsRead.value);
 	let hasLoadError = $state(false);
 	let workingChannelID = $state<string | null>(null);
 	let channelToDelete = $state<ArchivedChannel | null>(null);
@@ -37,13 +36,11 @@
 
 	async function load(): Promise<void> {
 		try {
-			channels = await fetchArchivedChannels();
+			await archivedChannelsRead.read();
 			hasLoadError = false;
 		} catch (failure) {
 			console.error('the archived channels were not read', { failure });
 			hasLoadError = true;
-		} finally {
-			isLoading = false;
 		}
 	}
 
@@ -55,7 +52,7 @@
 		workingChannelID = channel.id;
 		try {
 			await change(channel.id);
-			channels = channels.filter((listed) => listed.id !== channel.id);
+			archivedChannelsRead.remember((channels ?? []).filter((listed) => listed.id !== channel.id));
 			toast.success(notices.done.replace('{name}', channel.name));
 		} catch (failure) {
 			console.error('an archived channel was not changed', { channelID: channel.id, failure });
@@ -88,33 +85,52 @@
 <section class="grid gap-4">
 	<header class="grid gap-1">
 		<h2 class="text-xl font-semibold">{text.archivedChannels}</h2>
-		<p class="text-sm text-muted-foreground">{role.isAdmin ? text.allArchivedChannelsDescription : text.archivedChannelsDescription}</p>
+		{#if role.isLoading}
+			<div aria-hidden="true">
+				<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-full" /></div>
+				<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-1/4" /></div>
+			</div>
+		{:else}
+			<p class="text-sm text-muted-foreground">{role.isAdmin ? text.allArchivedChannelsDescription : text.archivedChannelsDescription}</p>
+		{/if}
 	</header>
 	<Card.Root>
 		<Card.Content>
-			{#if isLoading}
-				<SettingsListLoading label={text.archivedChannels} actionLabel={text.restoreArchivedChannel} />
-			{:else if hasLoadError}
-				<p role="alert" class="text-sm text-destructive">{text.archivedChannelsLoadFailed}</p>
-			{:else if channels.length === 0}
-				<Empty.Root>
-					<Empty.Header>
-						<Empty.Title>{text.noArchivedChannels}</Empty.Title>
-						<Empty.Description>{text.noArchivedChannelsDescription}</Empty.Description>
-					</Empty.Header>
-				</Empty.Root>
-			{:else}
+			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.archivedChannelsLoadFailed}</p>{/if}
+			{#if channels || !hasLoadError}
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>{text.archivedChannelName}</Table.Head>
-							<Table.Head class="max-sm:hidden">{text.archivedChannelBy}</Table.Head>
-							<Table.Head class="max-sm:hidden">{text.archivedChannelAt}</Table.Head>
+							<Table.Head class="sm:w-[40%]">{text.archivedChannelName}</Table.Head>
+							<Table.Head class="w-[20%] max-sm:hidden">{text.archivedChannelBy}</Table.Head>
+							<Table.Head class="w-[20%] max-sm:hidden">{text.archivedChannelAt}</Table.Head>
 							<Table.Head><span class="sr-only">{text.restoreArchivedChannel}</span></Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
-						{#each channels as channel (channel.id)}
+						{#if !channels}
+							<Table.Row class="hover:bg-transparent">
+								<Table.Cell class="h-11">
+									<p role="status" aria-busy="true" aria-label={text.archivedChannels} class="sr-only"></p>
+									<div aria-hidden="true" class="flex items-center gap-1.5"><Skeleton class="size-3.5 shrink-0" /><Skeleton class="h-3.5 w-28" /></div>
+								</Table.Cell>
+								<Table.Cell class="max-sm:hidden"><Skeleton aria-hidden="true" class="h-3.5 w-14" /></Table.Cell>
+								<Table.Cell class="max-sm:hidden"><Skeleton aria-hidden="true" class="h-3.5 w-20" /></Table.Cell>
+								<Table.Cell></Table.Cell>
+							</Table.Row>
+						{:else if channels.length === 0}
+							<Table.Row class="hover:bg-transparent">
+								<Table.Cell colspan={4} class="p-0 whitespace-normal">
+									<Empty.Root>
+										<Empty.Header>
+											<Empty.Title>{text.noArchivedChannels}</Empty.Title>
+											<Empty.Description>{text.noArchivedChannelsDescription}</Empty.Description>
+										</Empty.Header>
+									</Empty.Root>
+								</Table.Cell>
+							</Table.Row>
+						{/if}
+						{#each channels ?? [] as channel (channel.id)}
 							<Table.Row>
 								<Table.Cell>
 									<span class="flex min-w-0 items-center gap-1.5 font-medium">

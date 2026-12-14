@@ -1,5 +1,6 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { usesWebAuthGate } from '$lib/app-shell';
+import { forgetCachedReadsOfAnotherCompany } from '$lib/cached-read.svelte';
 import { hasMemberConsented } from '$lib/consent/member-consent';
 import { redirect } from '@sveltejs/kit';
 import { belongsToACompanyFast } from '$lib/company/found-company';
@@ -47,6 +48,7 @@ export const load: LayoutLoad<{ session: WebAuthSession | null; companyLocale?: 
 			redirect(307, withReturnPath('/start', pathname + url.search));
 		}
 		const member = await supabaseMember(authSession);
+		forgetCachedReadsOfAnotherCompany(member.companyID);
 		const target = _companyRedirectTarget(pathname, url.search, member.companySlug);
 		if (target) redirect(307, target);
 		const hasConsented = usesWebAuthGate(pathname) ? await hasMemberConsented(authSession.user.id) : undefined;

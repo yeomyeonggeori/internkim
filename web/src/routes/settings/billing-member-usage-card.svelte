@@ -7,6 +7,7 @@
 	import { saveCreditUsageLimit, type CompanyCredits } from '$lib/company/credits';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { billingText } from './billing-text';
 	import { creditCount, filled } from './billing-format';
@@ -17,11 +18,15 @@
 	const fieldID = $props.id();
 	const nearLimitShare = 0.8;
 
+	const savedLimit = $derived(credits.usageLimit);
 	let limit = $state(0);
+	let shownLimit = 0;
 	let isSaving = $state(false);
 
 	$effect.pre(() => {
-		limit = credits.usageLimit;
+		const isUntouched = untrack(() => limit) === shownLimit;
+		shownLimit = savedLimit;
+		if (isUntouched) limit = savedLimit;
 	});
 
 	const isValid = $derived(Number.isInteger(limit) && limit > 0);

@@ -3,8 +3,9 @@ import {
 	supabaseAttendanceLeavePolicy
 } from '$lib/attendance/supabase-leave-policy-settings';
 import {
+	answeredWorkPolicy,
 	saveSupabaseAttendanceWorkPolicy,
-	supabaseAttendanceWorkPolicy
+	workPolicyResponse
 } from '$lib/attendance/supabase-work-policy-settings';
 import type {
 	AttendanceLeavePolicy,
@@ -12,13 +13,15 @@ import type {
 	AttendanceWorkPolicyRevision
 } from './admin-types';
 
-export function fetchAttendanceWorkPolicy(): Promise<AttendanceWorkPolicyResponse> {
-	return supabaseAttendanceWorkPolicy();
+export type AttendanceWorkPolicyInUse = Pick<AttendanceWorkPolicyResponse, 'policy' | 'currentMonth'>;
+
+export async function fetchAttendanceWorkPolicy(): Promise<AttendanceWorkPolicyInUse> {
+	return workPolicyResponse(await answeredWorkPolicy(), []);
 }
 
 export function updateAttendanceWorkPolicy(
 	revision: AttendanceWorkPolicyRevision
-): Promise<AttendanceWorkPolicyResponse> {
+): Promise<AttendanceWorkPolicyInUse> {
 	return saveSupabaseAttendanceWorkPolicy(revision);
 }
 
