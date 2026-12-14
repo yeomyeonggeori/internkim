@@ -106,7 +106,7 @@ test('the iPhone app says the subscription renews monthly and links the terms an
 	await openBilling(page);
 	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Apple 계정의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
 	await expect(page.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms');
-	await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/share/privacy-policy');
+	await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/privacy');
 });
 
 test('the iPhone app subscribes the company for every member it has, and nobody picks the count', async ({ page }) => {
