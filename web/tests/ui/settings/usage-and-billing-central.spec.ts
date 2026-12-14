@@ -119,7 +119,6 @@ test('the iPhone app subscribes the company for every member it has, and nobody 
 		.eq('kind', 'human')
 		.not('status', 'in', '(departed,withdrawn)');
 	if (error) throw new Error(error.message);
-	await expect(page.getByText(`구성원 ${members}명`, { exact: true })).toBeVisible();
 	await expect(page.getByRole('spinbutton')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: '매달 ₩1 구독' })).toBeEnabled();
 	expect(await storeProductsAsked(page)).toEqual([`ai.intern.kim.seats.${members}`]);

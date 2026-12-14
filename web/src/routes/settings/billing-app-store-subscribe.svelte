@@ -58,7 +58,6 @@
 </script>
 
 <div class="grid w-full gap-3">
-	<p class="text-sm font-medium">{filled(text.appStoreCompanySeats, { seats: String(companySeats) })}</p>
 	{#if isSoldInTheApp}
 		<Button onclick={subscribe} disabled={isBuying || !chosen}>
 			{chosen ? filled(text.appStoreSubscribe, { price: chosen.displayPrice }) : text.subscribe}
