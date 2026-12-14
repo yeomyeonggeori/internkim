@@ -265,6 +265,29 @@ describe('BrowserHandoffs', () => {
 		handoffs.close();
 	});
 
+	test('a phone turned while a page loads ends at the size it was turned to', async () => {
+		const page = new FakePage();
+		const listeners: ((event: DevtoolsEvent) => void)[] = [];
+		page.onEvent = (listener) => void listeners.push(listener);
+		const sendPlain = page.send.bind(page);
+		page.send = async (method, params) => {
+			await Bun.sleep(1);
+			return sendPlain(method, params);
+		};
+		const { handoffs } = await openedHandoff({ openPage: async () => page });
+		const watchAt = (width: number, height: number) =>
+			handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-1', viewport: { width, height } }, requester.memberID);
+		await watchAt(390, 700);
+
+		for (const listener of listeners) listener({ method: 'Page.loadEventFired', params: {} });
+		await watchAt(844, 390);
+		await Bun.sleep(30);
+
+		const lastSize = page.sent.filter(({ method }) => method === 'Emulation.setDeviceMetricsOverride').at(-1)?.params;
+		expect(lastSize).toMatchObject({ width: 844, height: 390 });
+		handoffs.close();
+	});
+
 	test('a field inside a frame is named where it is on the whole page, and only as far as the frame shows it', async () => {
 		const page = new FakePage();
 		const sendPlain = page.send.bind(page);

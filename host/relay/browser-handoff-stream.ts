@@ -54,6 +54,7 @@ export class HandoffStream {
 	readonly page: DevtoolsConnection;
 	viewport: Viewport = defaultViewport;
 	private watchedAt: Viewport = defaultViewport;
+	private layingOut: Promise<void> = Promise.resolve();
 	private leaseRenewedAt = 0;
 	private leaseCheck: ReturnType<typeof setInterval> | null = null;
 	private lastImage = '';
@@ -82,18 +83,26 @@ export class HandoffStream {
 		this.page.whenClosed(() => this.stop());
 		await this.page.send('Page.enable');
 		this.url = (await whereThePageIs(this.page)).url;
-		await this.showAt(viewport);
+		this.watchedAt = viewport;
+		await this.layOut();
 		this.leaseCheck = setInterval(() => this.stopWhenNobodyWatches(), watchLeaseMilliseconds / 3);
 	}
 
 	async resize(viewport: Viewport): Promise<void> {
 		if (viewport.width === this.watchedAt.width && viewport.height === this.watchedAt.height) return;
-		await this.page.send('Page.stopScreencast');
-		await this.showAt(viewport);
+		this.watchedAt = viewport;
+		await this.layOut();
+	}
+
+	private layOut(): Promise<void> {
+		const laidOut = this.layingOut.then(() => this.showAt(this.watchedAt));
+		this.layingOut = laidOut.catch(() => undefined);
+		return laidOut;
 	}
 
 	private async showAt(viewport: Viewport): Promise<void> {
-		this.watchedAt = viewport;
+		if (!this.isLive) return;
+		await this.page.send('Page.stopScreencast');
 		await this.layOutAt(viewport);
 		const fitted = fittedTo(await widthTheContentNeeds(this.page), viewport);
 		if (fitted.width !== viewport.width) await this.layOutAt(fitted);
@@ -108,9 +117,7 @@ export class HandoffStream {
 	}
 
 	private async fitAgain(): Promise<void> {
-		if (!this.isLive) return;
-		await this.page.send('Page.stopScreencast');
-		await this.showAt(this.watchedAt);
+		await this.layOut();
 		this.captureNow();
 	}
 

@@ -80,6 +80,7 @@ const serverKeyDigestStorageKey = 'serverKeyDigest';
 const legacyServerKeyStorageKey = 'serverKey';
 const serverSeenAtStorageKey = 'serverSeenAt';
 const seenAtResolutionMilliseconds = 1_000;
+const openReadyState = 1;
 export const messengerCallsPerCompany = 256;
 export const messengerCallBoundMilliseconds = 60_000;
 
@@ -274,7 +275,7 @@ export class CompanyConnectionObject {
 	}
 
 	private forgetWorker(pool: WorkerPool, closed: WebSocket, key: string): void {
-		const isReplaced = this.state.getWebSockets(pool.tagOf(key)).some((socket) => socket !== closed);
+		const isReplaced = this.openSockets(pool.tagOf(key)).some((socket) => socket !== closed);
 		if (isReplaced) return;
 		for (const stranded of pool.queue.forget(key)) {
 			this.workerCalls.settle(noBoxTookTheWork(stranded.requestID, 'the box went away before it took the work', 'not_connected'));
@@ -297,7 +298,7 @@ export class CompanyConnectionObject {
 		if (!call) return jsonResponse({ error: 'desktop work names a request identifier, the person whose desktop it is for and what to do' }, 400);
 		if (this.workerCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
 		await this.letGoOfADeadDesktopOf(call.onlyBoxKey);
-		const desktops = this.state.getWebSockets(desktopTagOf(call.onlyBoxKey));
+		const desktops = this.openSockets(desktopTagOf(call.onlyBoxKey));
 		if (desktops.length === 0) {
 			return answerResponse(noBoxTookTheWork(call.requestID, 'this person has no desktop connected', 'not_connected'));
 		}
@@ -312,8 +313,13 @@ export class CompanyConnectionObject {
 		return answerResponse(await waited);
 	}
 
+	// A socket closed here stays among the accepted ones until its peer answers the close, which a sleeping computer never does.
+	private openSockets(tag: string): WebSocket[] {
+		return this.state.getWebSockets(tag).filter((socket) => socket.readyState === openReadyState);
+	}
+
 	private async letGoOfADeadDesktopOf(ownerEmail: string): Promise<void> {
-		const [desktop] = this.state.getWebSockets(desktopTagOf(ownerEmail));
+		const [desktop] = this.openSockets(desktopTagOf(ownerEmail));
 		if (!desktop || (await this.isListening(desktop, ownerEmail))) return;
 		this.closeQuietly(desktop, streamCloseCode.normal, 'this desktop did not answer');
 		this.forgetWorker(this.desktops, desktop, ownerEmail);
@@ -357,7 +363,7 @@ export class CompanyConnectionObject {
 
 	private rebuildWorkerSlotsIfEmpty(pool: WorkerPool): void {
 		if (pool.queue.knownBoxCount > 0) return;
-		for (const socket of this.state.getWebSockets()) {
+		for (const socket of this.openSockets(pool.poolTag)) {
 			const attachment = socketAttachmentOf(socket);
 			if (!attachment || attachment.role !== pool.role || attachment.free === undefined) continue;
 			const key = attachment.role === 'worker' ? attachment.boxKey : attachment.ownerEmail;
@@ -366,7 +372,7 @@ export class CompanyConnectionObject {
 	}
 
 	private rememberWorkerFree(pool: WorkerPool, key: string, free: number): void {
-		const worker = this.state.getWebSockets(pool.tagOf(key))[0];
+		const worker = this.openSockets(pool.tagOf(key))[0];
 		const attachment = worker ? socketAttachmentOf(worker) : null;
 		if (!worker || !attachment || attachment.role !== pool.role) return;
 		worker.serializeAttachment({ ...attachment, free: Math.max(0, Math.floor(free)) });
@@ -385,7 +391,7 @@ export class CompanyConnectionObject {
 	}
 
 	private isSentTo(pool: WorkerPool, boxKey: string, document: string): boolean {
-		const worker = this.state.getWebSockets(pool.tagOf(boxKey))[0];
+		const worker = this.openSockets(pool.tagOf(boxKey))[0];
 		if (!worker) return false;
 		try {
 			worker.send(document);

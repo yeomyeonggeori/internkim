@@ -871,6 +871,7 @@ describe('work for a person\'s own desktop', () => {
 		jest.useFakeTimers();
 		const object = new ConnectionObject(new TestState());
 		const desktop = await connectDesktopAnnouncing(object, 'sample@example.com', `?${desktopAnswersProbesParameter}=1`);
+		desktop.isPeerAsleep = true;
 		sayFree(desktop, 1);
 
 		const answered = postDesktopWork(object, 'desk-asleep', 'sample@example.com');
@@ -880,6 +881,28 @@ describe('work for a person\'s own desktop', () => {
 		expect(await (await answered).json()).toMatchObject({ requestID: 'desk-asleep', status: 503, body: { reason: 'not_connected' } });
 		expect(desktop.sent).toEqual([probeFrame]);
 		expect(desktop.closedWith).not.toBeNull();
+
+		const askedAgain = await postDesktopWork(object, 'desk-still-asleep', 'sample@example.com');
+		expect(await askedAgain.json()).toMatchObject({ status: 503, body: { reason: 'not_connected' } });
+	});
+
+	test('goes to the desktop that came back while the one that slept still holds a closing socket', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const asleep = await connectDesktopAnnouncing(object, 'sample@example.com', `?${desktopAnswersProbesParameter}=1`);
+		asleep.isPeerAsleep = true;
+		sayFree(asleep, 1);
+		const missed = postDesktopWork(object, 'desk-missed', 'sample@example.com');
+		await flushMicrotasks();
+		jest.advanceTimersByTime(desktopProbeMilliseconds);
+		expect(await (await missed).json()).toMatchObject({ status: 503 });
+		jest.useRealTimers();
+
+		const back = await connectDesktop(object, 'sample@example.com');
+		sayFree(back, 1);
+		void postDesktopWork(object, 'desk-back', 'sample@example.com');
+
+		expect((await untilWorkIsSent(back)).requestID).toBe('desk-back');
 	});
 
 	test('is refused after the hold window when the desktop never announced capacity', async () => {

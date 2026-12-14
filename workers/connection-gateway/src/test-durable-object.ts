@@ -16,10 +16,16 @@ export class TestSocket {
 		else this.sentBinary.push(document);
 	}
 
+	isPeerAsleep = false;
+
+	get readyState(): number {
+		return this.closedWith ? 2 : 1;
+	}
+
 	close(code?: number, reason?: string): void {
 		if (this.closedWith) return;
 		this.closedWith = { code, reason };
-		this.state?.forget(this);
+		if (!this.isPeerAsleep) this.state?.forget(this);
 	}
 
 	serializeAttachment(attachment: unknown): void {

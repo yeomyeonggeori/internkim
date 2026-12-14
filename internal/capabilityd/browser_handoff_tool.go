@@ -60,6 +60,7 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	}
 	placement := browserPlacement{place: place}
 	if !isWebPageAddress(page.URL) {
+		service.giveUpHandingOver(ctx, place, requester)
 		return placement.on(deviceBrowserFailedResponse(request.ToolName, "the browser shows no web page, so there is nothing to hand over; open the page that needs the requester first")), nil
 	}
 	handoff := openHandoff{
@@ -71,10 +72,17 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 		expiresAt:    expiresAt,
 	}
 	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff, page.SocketURL); errorValue != nil {
+		service.giveUpHandingOver(ctx, place, requester)
 		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; nothing was handed over"), nil
 	}
 	service.beginHandoff(handoff)
 	return placement.on(handoffRequiredResponse(request.ToolName, handoff)), nil
+}
+
+func (service Service) giveUpHandingOver(ctx context.Context, place browserPlace, requester string) {
+	if _, errorValue := service.pageAt(ctx, place, browserstation.Request{Requester: requester, Kind: browserstation.KindTakeBack}); errorValue != nil {
+		log.Printf("tool.browser.still_held: place=%s: %v; that browser is let go when its hold runs out", place, errorValue)
+	}
 }
 
 func (service Service) pageInHand(ctx context.Context, request browserstation.Request) (browserPlace, browserstation.Page, error) {
@@ -187,6 +195,7 @@ func (service Service) reportTheHandedBackBrowser(ctx context.Context, request c
 	}
 	handoff := service.endedHandoff(requesterKeyOf(request.Context), handoffID, status)
 	placement := browserPlacement{place: handoff.place}
+	service.browserLocations.record(handoff.requester, handoff.place)
 	if status.Status == relayHandoffDone {
 		service.browserLocations.pin(handoff.requester, handoff.place)
 	}

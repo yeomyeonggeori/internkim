@@ -168,6 +168,36 @@ func TestTheHandedBackBrowserReportsHowItEndedAndWhetherTheSignInChangedItsCooki
 	}
 }
 
+func TestAfterAnUnfinishedHandOverTheBrowserIsStillWhereItWasHandedOver(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	now := time.Now()
+	fixture.service.browserLocations = &browserLocations{now: func() time.Time { return now }}
+	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in"}`, askedIn("sample@example.com")))
+	now = now.Add(browserHandoffLifetime)
+	fixture.relay.setStatus(relayHandoffAbandoned)
+	onTheHold := askedIn("sample@example.com")
+	onTheHold["holdID"], onTheHold["taskRunID"] = "hold-1", "run-1"
+
+	fixture.invoke(t, "browser_handoff", `{"step":"sign in","handoff":"`+target.HandoffID+`"}`, onTheHold)
+
+	if location, _ := fixture.service.browserLocations.locationOf("sample@example.com"); location.place != theCompanyComputer || location.isPinned {
+		t.Fatalf("the browser handed over on the company computer is now looked for at %+v", location)
+	}
+}
+
+func TestABrowserThatWasNotHandedOverIsNotHeld(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	fixture.service.DeviceBrowsers = fakeDeviceBrowsers(1, time.Now())
+	fixture.service.Configuration.RelayBaseURL = "http://127.0.0.1:1"
+
+	refused := fixture.invoke(t, "browser_handoff", `{"step":"sign in"}`, askedIn("sample@example.com"))
+	response := fixture.invoke(t, "browser_read", `{"commands":[["snapshot"]]}`, askedIn("other@example.com"))
+
+	if refused.Outcome != capabilities.ToolOutcomeFailed || response.Outcome != capabilities.ToolOutcomeSucceeded {
+		t.Fatalf("after %q the only browser was kept from the next person: %+v", refused.Content, response)
+	}
+}
+
 func TestAHandoffTheModelNamesWithoutAHoldIsRefused(t *testing.T) {
 	fixture := newHandoffFixture(t)
 
