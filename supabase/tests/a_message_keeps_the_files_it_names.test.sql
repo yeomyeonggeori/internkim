@@ -7,7 +7,7 @@ insert into public.company (id, name, slug, country, locale, timezone) values
   ('48000000-0000-0000-0000-0000000000a0', 'Naming A', 'naming-a', 'KR', 'ko', 'Asia/Seoul');
 insert into public.member (id, company_id, email, user_id, status, is_admin) values
   ('48000000-0000-0000-0000-0000000000a1', '48000000-0000-0000-0000-0000000000a0', 'naming-admin@example.test', '48000000-0000-0000-0000-000000000001', 'active', true);
-select public.keep_claimed_box('48000000-0000-0000-0000-0000000000a0', 'naming-holder', repeat('4', 43), null, false);
+select public.keep_claimed_box('48000000-0000-0000-0000-0000000000a0', 'naming-holder', repeat('4', 43), false);
 select vault.create_secret('1000', 'file_included_bytes');
 update public.company set subscription_status = 'active', subscription_status_at = now() where id = '48000000-0000-0000-0000-0000000000a0';
 
@@ -41,7 +41,7 @@ insert into storage.objects (bucket_id, name, created_at, metadata)
   select 'asset', pg_temp.file_numbered(number), now(), '{"size": 10}' from generate_series(1, 5) number;
 
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), null, true)
+select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), true)
   from (values (1, 'a'), (2, 'b'), (3, 'c'), (5, 'e')) kept (number, digest);
 reset role;
 update storage.objects set created_at = now() - interval '8 days' where name like '48000000-0000-0000-0000-0000000000a0/file/%' and name <> pg_temp.file_numbered(4);
@@ -63,7 +63,7 @@ select ok(pg_temp.stays(3), 'a file another message still names stays when one o
 
 select pg_temp.name('message-4', array[repeat('d', 64), 'not-a-digest']);
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(4), repeat('d', 64), null, true);
+select public.file_keep(pg_temp.file_numbered(4), repeat('d', 64), true);
 reset role;
 select ok(pg_temp.stays(4), 'a copy made after its message was named, as when somebody opens it later, is kept');
 select is((select count(*)::integer from public.file_message_name where message_id = 'message-4'), 1, 'and what is not a digest is named by nothing');

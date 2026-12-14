@@ -102,10 +102,10 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `digest_target_keep` | `new_project_url text` | `void` | definer | service_role |
 | `email_idempotency_claim` | `claimed_key text, claimed_digest text` | `TABLE(held_digest text, held_response jsonb, is_claimed boolean)` | invoker | authenticated, service_role |
 | `fcm_key_keep` | `new_project_id text, new_client_email text, new_private_key text` | `void` | definer | service_role |
-| `file_copy_of` | `object_digest text, reader uuid DEFAULT NULL::uuid` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
+| `file_copy_of` | `object_digest text` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
 | `file_digests_to_confirm` | — | `SETOF text` | definer | authenticated, service_role |
 | `file_held` | `held_digests text[]` | `integer` | definer | authenticated, service_role |
-| `file_keep` | `object_path text, object_digest text, reader uuid DEFAULT NULL::uuid, is_messenger_attachment boolean DEFAULT false` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
+| `file_keep` | `object_path text, object_digest text, is_messenger_attachment boolean DEFAULT false` | `void` | definer | authenticated, service_role |
 | `file_message_names` | `conversation text, message text, named_digests text[]` | `void` | definer | authenticated, service_role |
 | `file_notice_failed` | `company uuid, notice_kind text, reason text` | `void` | definer | service_role |
 | `file_notice_sent` | `company uuid, ended_at timestamp with time zone, notice_kind text, notice_leaves_at timestamp with time zone, recipient text` | `void` | definer | service_role |
