@@ -114,7 +114,7 @@ describe('the credit top-up setting', () => {
 		expect((await answerOf(settingsRoute.PUT, asking('top-up/settings', 'PUT', `Bearer ${adminToken}`, setting))).status).toBe(200);
 		expect(await answerOf(settingsRoute.GET, asking('top-up/settings', 'GET', `Bearer ${adminToken}`))).toEqual({
 			status: 200,
-			body: { setting, latestTopUp: null }
+			body: { setting, currency: null, offers: [], latestTopUp: null }
 		});
 	});
 });

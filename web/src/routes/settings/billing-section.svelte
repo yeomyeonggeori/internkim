@@ -3,12 +3,16 @@
 	import { companyCredits, type CompanyCredits } from '$lib/company/credits';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { settleUnfinishedAppStorePurchases } from '$lib/company/app-store-purchase';
+	import { sellsThroughTheStore } from '$lib/native-shell/store-purchase';
 	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import BillingAppStoreCreditsCard from './billing-app-store-credits-card.svelte';
 	import BillingCreditsCard from './billing-credits-card.svelte';
 	import BillingInvoicesCard from './billing-invoices-card.svelte';
 	import BillingMemberUsageCard from './billing-member-usage-card.svelte';
 	import BillingPlanCard from './billing-plan-card.svelte';
-	import BillingTopUpCard from './billing-top-up-card.svelte';
+	import BillingTopUpRow from './billing-top-up-row.svelte';
 	import { payerChangeWaitingOf } from './billing-payer-change';
 	import { billingText } from './billing-text';
 
@@ -18,6 +22,7 @@
 	let isPayerChangeWaiting = $state<boolean | null>(null);
 	let isLoading = $state(true);
 	let hasFailed = $state(false);
+	const sellsInTheApp = sellsThroughTheStore();
 
 	async function load() {
 		try {
@@ -32,7 +37,18 @@
 		}
 	}
 
-	onMount(load);
+	async function settleUnfinishedPurchases() {
+		try {
+			if ((await settleUnfinishedAppStorePurchases()) > 0) await load();
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : text.appStorePurchaseFailed);
+		}
+	}
+
+	onMount(() => {
+		void load();
+		if (sellsInTheApp) void settleUnfinishedPurchases();
+	});
 </script>
 
 <header class="grid gap-1 pt-2 max-sm:pt-0">
@@ -44,10 +60,20 @@
 {:else if hasFailed}
 	<p class="text-sm text-muted-foreground">{text.loadFailed}</p>
 {:else if credits}
-	<BillingPlanCard {credits} {isPayerChangeWaiting} />
+	<BillingPlanCard {credits} {isPayerChangeWaiting} onchange={load} />
 	{#if credits.paidBy === 'subscription' || isSubscriptionPaying(credits.subscriptionStatus)}
-		<BillingCreditsCard {credits} />
-		<BillingTopUpCard />
+		{#if sellsInTheApp || credits.subscriptionStore === 'app_store'}
+			<BillingCreditsCard {credits} />
+		{:else}
+			<BillingCreditsCard {credits}>
+				{#snippet topUp()}<BillingTopUpRow />{/snippet}
+			</BillingCreditsCard>
+		{/if}
+		{#if sellsInTheApp}
+			<BillingAppStoreCreditsCard onbought={load} />
+		{:else if credits.subscriptionStore === 'app_store'}
+			<p class="text-sm text-muted-foreground">{text.appStoreCreditsElsewhere}</p>
+		{/if}
 		<BillingMemberUsageCard {credits} onchange={load} />
 	{/if}
 	<BillingInvoicesCard showsWhenEmpty={credits.paidBy === 'subscription' || holdsAnOpenSubscription(credits.subscriptionStatus)} />

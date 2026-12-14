@@ -9,8 +9,13 @@ export type CompanyCredits = z.infer<typeof companyCreditsResultSchema>;
 export type CreditTopUpSetting = { enabled: boolean; thresholdCredits: number; amount: number };
 
 const topUpAnswer = z.object({
-	setting: z.object({ enabled: z.boolean(), thresholdCredits: z.number(), amount: z.number() }).nullable()
+	setting: z.object({ enabled: z.boolean(), thresholdCredits: z.number(), amount: z.number() }).nullable(),
+	currency: z.string().nullable(),
+	offers: z.array(z.object({ amount: z.number(), credits: z.number() }))
 });
+
+export type CreditTopUpOffer = { amount: number; credits: number };
+export type CreditTopUp = { setting: CreditTopUpSetting | null; currency: string | null; offers: CreditTopUpOffer[] };
 
 const checkoutAnswer = z.object({ url: z.url() });
 
@@ -35,8 +40,8 @@ async function askBilling(path: string, init: RequestInit = {}): Promise<unknown
 	return body;
 }
 
-export async function creditTopUpSetting(): Promise<CreditTopUpSetting | null> {
-	return topUpAnswer.parse(await askBilling('/api/stripe/top-up/settings')).setting;
+export async function creditTopUp(): Promise<CreditTopUp> {
+	return topUpAnswer.parse(await askBilling('/api/stripe/top-up/settings'));
 }
 
 export async function saveCreditTopUpSetting(setting: CreditTopUpSetting): Promise<void> {

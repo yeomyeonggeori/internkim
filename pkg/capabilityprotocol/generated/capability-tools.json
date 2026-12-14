@@ -40222,6 +40222,19 @@
               }
             ]
           },
+          "subscriptionStore": {
+            "anyOf": [
+              {
+                "enum": [
+                  "app_store"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "usageLimit": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -40231,6 +40244,7 @@
         "required": [
           "paidBy",
           "subscriptionStatus",
+          "subscriptionStore",
           "periodEndsAt",
           "billedSeats",
           "creditsPerSeat",
@@ -40337,6 +40351,19 @@
                 }
               ]
             },
+            "subscriptionStore": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "app_store"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "usageLimit": {
               "maximum": 9007199254740991,
               "minimum": -9007199254740991,
@@ -40346,6 +40373,7 @@
           "required": [
             "paidBy",
             "subscriptionStatus",
+            "subscriptionStore",
             "periodEndsAt",
             "billedSeats",
             "creditsPerSeat",
