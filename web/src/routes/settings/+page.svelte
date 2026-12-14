@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import { isSupabaseConfigured } from '$lib/supabase-session';
+	import { servesCompanies } from '$lib/supabase';
 	import SettingsMobileList from './settings-mobile-list.svelte';
 	import { settingsRole } from './settings-role.svelte';
 	import { firstSettingsSectionID, settingsAccessOf, settingsPath } from './settings-sections';
@@ -11,7 +11,7 @@
 	const isMobile = new IsMobile();
 	const role = settingsRole();
 	const credits = myCredits();
-	const access = $derived(settingsAccessOf(role, credits, isSupabaseConfigured()));
+	const access = $derived(settingsAccessOf(role, credits, servesCompanies()));
 
 	$effect(() => {
 		if (isMobile.current) return;

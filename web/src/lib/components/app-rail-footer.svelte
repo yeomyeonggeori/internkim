@@ -11,6 +11,7 @@
 		hostUpdateLabels,
 		appUpdateLabels,
 		displayUserName,
+		isAccountPending,
 		userEmail,
 		userMemberID,
 		labels,
@@ -20,6 +21,7 @@
 		hostUpdateLabels: { label: string; updatingLabel: string };
 		appUpdateLabels: { label: string; updatingLabel: string; failedLabel: string };
 		displayUserName: string;
+		isAccountPending: boolean;
 		userEmail: string;
 		userMemberID?: string;
 		labels: AppRailProfileMenuLabels;
@@ -34,6 +36,7 @@
 		<AppRailNavItem item={contactItem} isExternal />
 		<AppRailProfileMenu
 			{displayUserName}
+			{isAccountPending}
 			{userEmail}
 			{userMemberID}
 			{labels}

@@ -11,6 +11,7 @@
 <script lang="ts">
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import PowerOffIcon from '@lucide/svelte/icons/power-off';
@@ -37,6 +38,7 @@
 
 	let {
 		displayUserName,
+		isAccountPending,
 		isActive,
 		logOut,
 		moreItems,
@@ -47,6 +49,7 @@
 		userMemberID
 	}: {
 		displayUserName: string;
+		isAccountPending: boolean;
 		isActive: (href: string) => boolean;
 		logOut: () => void | Promise<void>;
 		moreItems: AppMobileNavigationItem[];
@@ -127,11 +130,19 @@
 {#snippet mobileAccountActions()}
 	<div class="rounded-md border border-sidebar-border bg-background p-2">
 		<div class="flex items-center gap-3 px-1 py-1.5">
-			<PersonAvatar name={displayUserName} email={userEmail} memberID={userMemberID ?? ''} class="size-9 rounded-lg" />
-			<div class="grid min-w-0 flex-1 text-sm leading-tight">
-				<span class="truncate font-medium">{displayUserName}</span>
-				<span class="truncate text-xs text-muted-foreground">{userEmail || text.activeWorkspace}</span>
-			</div>
+			{#if isAccountPending}
+				<Skeleton class="size-9 shrink-0 rounded-lg" />
+				<div class="grid flex-1 gap-1">
+					<Skeleton class="h-3.5 w-20" />
+					<Skeleton class="h-3 w-28" />
+				</div>
+			{:else}
+				<PersonAvatar name={displayUserName} email={userEmail} memberID={userMemberID ?? ''} class="size-9 rounded-lg" />
+				<div class="grid min-w-0 flex-1 text-sm leading-tight">
+					<span class="truncate font-medium">{displayUserName}</span>
+					<span class="truncate text-xs text-muted-foreground">{userEmail || text.activeWorkspace}</span>
+				</div>
+			{/if}
 		</div>
 		<div class="mt-2 grid gap-1">
 			<button

@@ -19,7 +19,8 @@
 	import {
 		initialCalendarDate as createInitialCalendarDate,
 		initialCalendarEventID as createInitialCalendarEventID,
-		initialCalendarView as createInitialCalendarView
+		initialCalendarView as createInitialCalendarView,
+		requestedCalendarDate
 	} from './calendar-initial-page-state';
 	import {
 		calendarStageEventsWithDraftPopover,
@@ -213,11 +214,9 @@
 		};
 	});
 
+	const isDayKnown = browser || requestedCalendarDate(page.url.searchParams) !== null;
 	const currentMonthTitle = $derived(
-		state.toolbarDate.toLocaleDateString(localeCode, {
-			year: 'numeric',
-			month: 'long'
-		})
+		isDayKnown ? state.toolbarDate.toLocaleDateString(localeCode, { year: 'numeric', month: 'long' }) : ''
 	);
 
 	function setVisibleDate(date: Date) {
@@ -278,6 +277,7 @@
 	isLoading={state.isLoading}
 	isInitialLoading={state.isInitialLoading}
 	{currentMonthTitle}
+	showsGridFrame={!browser && !embedded}
 	toolbarDate={state.toolbarDate}
 	toolbarView={state.toolbarView}
 	changeCalendarView={pageNavigation.changeCalendarView}

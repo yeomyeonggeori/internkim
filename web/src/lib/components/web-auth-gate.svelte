@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
@@ -23,7 +22,8 @@
 
 	const text = createPageText(appShellText);
 	const fieldId = $props.id();
-	const initialServesCompanies = typeof window !== 'undefined' && isSupabaseConfigured();
+	const isRenderedByServer = typeof window === 'undefined';
+	const initialServesCompanies = !isRenderedByServer && isSupabaseConfigured();
 	let servesCompanies = $state(initialServesCompanies);
 	let buzzEnabled = $state<boolean | null>(initialServesCompanies ? true : null);
 	const passkeyAvailable = $derived(servesCompanies ? isSupabasePasskeySupported() : isBuzzPasskeySupported());
@@ -42,10 +42,12 @@
 		}
 		try {
 			const response = await fetch('/agent/api/buzz-relay-config', { credentials: 'include' });
-			if (response.ok) {
-				const document = (await response.json()) as { relayURL?: string };
-				buzzEnabled = Boolean(document.relayURL?.trim());
+			if (!response.ok) {
+				buzzEnabled = false;
+				return;
 			}
+			const document = (await response.json()) as { relayURL?: string };
+			buzzEnabled = Boolean(document.relayURL?.trim());
 		} catch {
 			buzzEnabled = false;
 		}
@@ -99,21 +101,10 @@
 	}
 </script>
 
-{#if session?.authenticated}
+{#if session?.authenticated || isRenderedByServer}
 	{@render children?.()}
 {:else if buzzEnabled === null}
-	<div class="flex min-h-0 flex-1 items-center justify-center p-6" role="status" aria-busy="true" data-testid="web-auth-loading-status">
-		{#if typeof window !== 'undefined'}
-			<Card.Root class="mx-auto w-full max-w-sm">
-				<Card.Header>
-					<Card.Title class="text-2xl">{text.signInTitle}</Card.Title>
-					<Card.Description>{text.signInDescription}</Card.Description>
-				</Card.Header>
-				<Card.Content aria-hidden="true">
-					<Skeleton class="h-10 w-full rounded-md" />
-				</Card.Content>
-			</Card.Root>
-		{/if}
+	<div class="min-h-0 flex-1 p-6" role="status" aria-busy="true" data-testid="web-auth-loading-status">
 		<span class="sr-only">{text.checkingSession}</span>
 	</div>
 {:else if buzzEnabled}

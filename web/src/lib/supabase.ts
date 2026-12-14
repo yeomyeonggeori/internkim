@@ -46,6 +46,10 @@ export function isSupabaseConfigured(): boolean {
 	return Boolean(plane.projectURL && plane.publishableKey);
 }
 
+export function servesCompanies(): boolean {
+	return typeof document === 'undefined' || isSupabaseConfigured();
+}
+
 export function supabase(): SupabaseClient {
 	const plane = centralPlane();
 	if (!plane.projectURL || !plane.publishableKey) throw new Error('this page is not served by the central plane');

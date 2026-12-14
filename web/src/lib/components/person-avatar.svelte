@@ -4,6 +4,7 @@
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { personPicture } from '$lib/stores/person-picture.svelte';
 	import * as Avatar from '$lib/components/ui/avatar';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { cn } from '$lib/utils';
 
 	let {
@@ -64,6 +65,8 @@
 				{#if initial}
 					<span aria-hidden="true" class="relative flex size-full items-center justify-center font-bold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.3)]">{initial}</span>
 				{/if}
+			{:else}
+				<Skeleton aria-hidden="true" class="size-full rounded-[inherit]" />
 			{/if}
 		</Avatar.Fallback>
 	</Avatar.Root>

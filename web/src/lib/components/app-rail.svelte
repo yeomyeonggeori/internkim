@@ -44,6 +44,8 @@
 	const hostUpdateLabels = $derived({ label: text.hostUpdate, updatingLabel: text.hostUpdating });
 	const appUpdateLabels = $derived({ label: text.appUpdate, updatingLabel: text.appUpdating, failedLabel: text.appUpdateFailed });
 
+	const isAccountPending = $derived(session === null || (session.authenticated && !appNavigation.userEmail));
+
 	let appliedSessionKey = '';
 
 	$effect(() => {
@@ -86,6 +88,7 @@
 		{hostUpdateLabels}
 		{appUpdateLabels}
 		displayUserName={appNavigation.displayUserName}
+		{isAccountPending}
 		userEmail={appNavigation.userEmail}
 		userMemberID={appNavigation.userMemberID}
 		labels={profileMenuLabels}
@@ -96,6 +99,7 @@
 <AppMobileNavigation
 	{onSearch}
 	displayUserName={appNavigation.displayUserName}
+	{isAccountPending}
 	isActive={appNavigation.isActive}
 	logOut={requestLogOut}
 	moreItems={mobileMoreItems}

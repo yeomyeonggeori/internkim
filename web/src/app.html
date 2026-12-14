@@ -21,6 +21,14 @@
 		<script>
 			if (window.self !== window.top) document.documentElement.classList.add('internkim-embedded');
 		</script>
+		<script>
+			try {
+				const isSignedIn = Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
+				document.documentElement.classList.toggle('internkim-signed-out', !isSignedIn);
+			} catch {
+				document.documentElement.classList.add('internkim-signed-out');
+			}
+		</script>
 		<script id="start-failure-recovery"></script>
 		<script id="central-plane" type="application/json">{}</script>
 		<script id="initial-mode"></script>

@@ -27,6 +27,7 @@
 	};
 
 	type CalendarPageContentProps = {
+		showsGridFrame: boolean;
 		activeMobileEditorEventID: string | null;
 		calendarOptions: CalendarOption[];
 		participantCandidates: CalendarParticipant[];
@@ -73,6 +74,7 @@
 	};
 
 	let {
+		showsGridFrame,
 		activeMobileEditorEventID,
 		calendarOptions,
 		participantCandidates,
@@ -167,6 +169,7 @@
 		</Empty.Root>
 	{/if}
 	<CalendarStage
+		{showsGridFrame}
 		loading={isInitialLoading}
 		onVisibleEventsChange={(hasEvents) => { hasVisibleEvents = hasEvents; }}
 		showEmptyState={!loadErrorMessage}

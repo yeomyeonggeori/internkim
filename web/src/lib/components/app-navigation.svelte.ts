@@ -34,7 +34,7 @@ class AppNavigation {
 	userName = $state('');
 	userMemberID = $state('');
 	adminRole = $state<UserRole>('member');
-	canViewTasks = $state(false);
+	canViewTasks = $state(true);
 	companySlug = $state('');
 	private badgeCounts = $state<{ requestedTasks: number; participatingEvents: number } | null>(null);
 	private loadGeneration = 0;

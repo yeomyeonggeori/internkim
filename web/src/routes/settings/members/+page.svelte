@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SettingsSectionPage from '../settings-section-page.svelte';
-	import { isSupabaseConfigured } from '$lib/supabase-session';
+	import { servesCompanies } from '$lib/supabase';
 	import CompanyMembers from '../company-members.svelte';
 	import Circles from '../circles.svelte';
 	import CompanyFields from '../company-fields.svelte';
@@ -8,7 +8,7 @@
 
 <SettingsSectionPage section="members">
 	<CompanyMembers />
-	{#if isSupabaseConfigured()}
+	{#if servesCompanies()}
 		<Circles />
 		<CompanyFields />
 	{/if}

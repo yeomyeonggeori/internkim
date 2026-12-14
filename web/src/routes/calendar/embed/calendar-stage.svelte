@@ -10,6 +10,7 @@
 	import type { CalendarModelEvent as DayTaskEvent } from './calendar-event-model';
 	import type { CalendarLocaleText } from '../text';
 	import type { CalendarParticipant } from './calendar-participants';
+	import CalendarGridFrame from '../grid/calendar-grid-frame.svelte';
 	import CalendarMonthView from '../grid/calendar-month-view.svelte';
 	import CalendarMonthAgenda from '../grid/calendar-month-agenda.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
@@ -44,6 +45,7 @@
 	};
 
 	type CalendarStageProps = {
+		showsGridFrame?: boolean;
 		loading?: boolean;
 		showEmptyState?: boolean;
 		onVisibleEventsChange?: (hasEvents: boolean) => void;
@@ -82,6 +84,7 @@
 	};
 
 	let {
+		showsGridFrame = false,
 		loading = false,
 		showEmptyState = true,
 		onVisibleEventsChange = () => {},
@@ -259,7 +262,9 @@
 					aria-label={text.pageTitle}
 					aria-busy={loading}
 				>
-					{#if toolbarView === ViewType.MONTH && isPhone.current}
+					{#if showsGridFrame}
+						<CalendarGridFrame {localeCode} />
+					{:else if toolbarView === ViewType.MONTH && isPhone.current}
 						<div class="absolute inset-0 overflow-y-auto overscroll-contain">
 							<CalendarMonthAgenda
 								visibleDate={toolbarDate}

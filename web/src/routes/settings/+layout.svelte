@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { routePathOf } from '$lib/company-path';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { servesCompanies } from '$lib/supabase';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
 	import { onMount, type Snippet } from 'svelte';
 	import SettingsSidebar from './settings-sidebar.svelte';
@@ -17,9 +18,12 @@
 	const text = createPageText(companySettingsText);
 	const role = provideSettingsRole();
 	const credits = provideMyCredits();
-	const access = $derived(settingsAccessOf(role, credits, isSupabaseConfigured()));
+	const access = $derived(settingsAccessOf(role, credits, servesCompanies()));
 	const sectionID = $derived(settingsSectionIDOf(routePathOf(page.url.pathname)));
 	const availability = $derived(sectionID ? settingsSectionAvailability(sectionID, access) : 'shown');
+	const isRenderedByServer = typeof window === 'undefined';
+	const isRoleSettled = $derived(isRenderedByServer || access.role !== 'unknown');
+	const showsSection = $derived(availability === 'shown' || (availability === 'unknown' && isRoleSettled));
 	const readAhead = createSettingsReadAhead();
 
 	$effect(() => readAhead(access, sectionID));
@@ -46,7 +50,7 @@
 <div class="flex h-full min-h-0 w-full flex-1">
 	<SettingsSidebar {access} currentSectionID={sectionID} />
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col max-sm:-mt-[var(--app-safe-top)]">
-		{#if availability === 'shown'}
+		{#if showsSection}
 			{@render children()}
 		{/if}
 	</div>
