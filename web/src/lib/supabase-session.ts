@@ -19,7 +19,6 @@ export function webAuthSessionFromSupabase(session: Session | null, returnPath: 
 	return {
 		authenticated: true,
 		email,
-		image: '',
 		canViewTasks: true,
 		cloudflareLoginURL: '',
 		isUnavailable: false

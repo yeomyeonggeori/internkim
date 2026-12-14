@@ -12,7 +12,6 @@
 		id: string;
 		name: string;
 		email: string;
-		image?: string;
 		hireDate?: string;
 		role: string;
 	};
@@ -63,7 +62,7 @@
 		{#each members as member (member.id)}
 			<li class="grid min-w-0 gap-3 py-3 first:pt-0">
 				<div class="flex min-w-0 items-start gap-3">
-					<PersonAvatar name={displayPersonName(member.name)} email={member.email} image={member.image ?? ''} class="size-10 shrink-0" />
+					<PersonAvatar name={displayPersonName(member.name)} email={member.email} class="size-10 shrink-0" />
 					<div class="min-w-0 flex-1">
 						<p class="break-words font-medium">{displayPersonName(member.name)}</p>
 						<p class="break-all text-sm text-muted-foreground">{member.email || '-'}</p>
@@ -97,7 +96,7 @@
 				<Table.Row>
 					<Table.Cell class="font-medium">
 						<div class="flex items-center gap-2">
-							<PersonAvatar name={displayPersonName(member.name)} email={member.email} image={member.image ?? ''} class="size-7" />
+							<PersonAvatar name={displayPersonName(member.name)} email={member.email} class="size-7" />
 							{displayPersonName(member.name)}
 						</div>
 					</Table.Cell>

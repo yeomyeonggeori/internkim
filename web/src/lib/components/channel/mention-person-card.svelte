@@ -24,7 +24,7 @@
 	});
 
 	function memberOf(person: MentionPerson, profile: PersonProfileRecord | undefined): MemberProfile {
-		const known = { memberID: person.memberID ?? '', externalID: person.externalID, name: person.name, email: '', image: person.avatarURL, roles: [] };
+		const known = { memberID: person.memberID ?? '', externalID: person.externalID, name: person.name, email: '', roles: [] };
 		if (!profile) return known;
 		const { record, groups, userRecords, representativeID } = profile;
 		const teamRecords = record.groupID ? userRecords.filter((candidate) => candidate.groupID === record.groupID) : [];
@@ -32,7 +32,6 @@
 			...known,
 			memberID: record.memberID,
 			email: record.email,
-			image: record.image || person.avatarURL,
 			jobTitle: record.jobTitle,
 			team: groups.find((group) => group.id === record.groupID)?.name,
 			phoneNumber: record.phoneNumber,

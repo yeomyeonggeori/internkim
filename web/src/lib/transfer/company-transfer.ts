@@ -49,12 +49,20 @@ export function takenThroughTheHost(capability: string, body: Record<string, unk
 	return transferThroughTheHost(hostConnection, { capability, body });
 }
 
+export async function signedPathsForReading(paths: string[]): Promise<Map<string, string>> {
+	const signed = await companyStore().createSignedUrls(paths, readableForSeconds);
+	if (signed.error) throw new TransferFailed(403, signed.error.message);
+	return new Map(signed.data.flatMap(({ path, signedUrl }) => (path && signedUrl ? [[path, signedUrl] as const] : [])));
+}
+
+function companyStore() {
+	return supabase().storage.from(assetBucket);
+}
+
 export async function signedForReading(address: string, downloadAs?: string): Promise<string> {
 	const path = pathOfAddress(projectURL(), address);
 	if (!path) throw new TransferFailed(400, 'that copy is not in the company store');
-	const signed = await supabase()
-		.storage.from(assetBucket)
-		.createSignedUrl(path, readableForSeconds, downloadAs ? { download: downloadAs } : undefined);
+	const signed = await companyStore().createSignedUrl(path, readableForSeconds, downloadAs ? { download: downloadAs } : undefined);
 	if (signed.error || !signed.data?.signedUrl) {
 		throw new TransferFailed(403, signed.error?.message ?? 'the store would not sign for this copy');
 	}

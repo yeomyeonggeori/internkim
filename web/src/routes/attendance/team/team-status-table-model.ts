@@ -70,7 +70,7 @@ export type TeamStatusPersonDay = {
 	timelineSegments: TeamStatusPersonDayTimelineSegment[];
 };
 
-export type TeamStatusPersonRow = Pick<PersonToday, 'memberID' | 'email' | 'displayName' | 'image'> & {
+export type TeamStatusPersonRow = Pick<PersonToday, 'memberID' | 'email' | 'displayName'> & {
 	currentLocationName?: string;
 	currentLocationColor?: string;
 	days: TeamStatusPersonDay[];
@@ -158,7 +158,7 @@ export function buildTeamRowsForDates(
 function buildTeamPeopleForDates(
 	summary: AttendanceSummary,
 	dates: string[]
-): Pick<PersonToday, 'memberID' | 'email' | 'displayName' | 'image'>[] {
+): Pick<PersonToday, 'memberID' | 'email' | 'displayName'>[] {
 	if ((summary.members?.length ?? 0) > 0) {
 		return summary.members.map(attendanceMemberToTeamPerson);
 	}
@@ -172,12 +172,11 @@ function buildTeamPeopleForDates(
 	return uniquePeople(events, absences);
 }
 
-function attendanceMemberToTeamPerson(member: AttendanceMember): Pick<PersonToday, 'memberID' | 'email' | 'displayName' | 'image'> {
+function attendanceMemberToTeamPerson(member: AttendanceMember): Pick<PersonToday, 'memberID' | 'email' | 'displayName'> {
 	return {
 		memberID: member.memberID,
 		email: member.email,
 		displayName: member.displayName || member.email,
-		image: member.image
 	};
 }
 

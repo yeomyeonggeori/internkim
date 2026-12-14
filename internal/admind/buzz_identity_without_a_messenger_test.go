@@ -75,24 +75,3 @@ func TestPersonBuzzSecretRefusesWhenTheRecordIsUnreachable(t *testing.T) {
 		t.Fatalf("a refusal still handed back a key: %s", secretHex)
 	}
 }
-
-func TestCompanyPeopleEmailsReadsTheRecordAndNotAMessenger(t *testing.T) {
-	service := serviceWhoseRecordAnswers(t, `{"people":[{"personID":"p-1","emails":["sample@example.com","second@example.com"]}]}`)
-
-	emails, errorValue := service.companyPeopleEmails(context.Background())
-	if errorValue != nil {
-		t.Fatalf("company people emails: %v", errorValue)
-	}
-	if len(emails) != 2 || emails[0] != "sample@example.com" || emails[1] != "second@example.com" {
-		t.Fatalf("the roster is not what the record holds: %v", emails)
-	}
-}
-
-func TestCompanyPeopleEmailsRefusesAPartialRoster(t *testing.T) {
-	service := serviceWhoseRecordIsDown(t)
-
-	emails, errorValue := service.companyPeopleEmails(context.Background())
-	if errorValue == nil {
-		t.Fatalf("an unreachable record answered with a roster: %v", emails)
-	}
-}

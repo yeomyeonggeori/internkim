@@ -10,7 +10,6 @@ async function mockReactions(page: Page, resolvedImage = imageURL) {
 		id: 'reaction-message', sender: { id: 'reaction-author', name: '이샘플' }, text: '사용자 지정 이모지 확인', sentAt: '2026-10-06T02:00:00Z',
 		reactions: [{ emoji: 'sample_custom', value: 'sample_custom', imageURL: '/image-loading-fixture/outdated.svg', count: 3, reactedByMe: false, people: [{ id: 'sample-person', name: '박예시' }] }]
 	}]);
-	await page.route('**/agent/api/person-pictures', route => route.fulfill({ json: {} }));
 	await page.route('**/agent/api/custom-emoji', route => route.fulfill({ json: { emoji: [{ name: 'sample_custom', url: resolvedImage }] } }));
 	await page.route('**/image-loading-fixture/outdated.svg', route => route.fulfill({ status: 404, body: 'Outdated image' }));
 }

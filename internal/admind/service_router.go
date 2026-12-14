@@ -73,7 +73,6 @@ func (service *Service) registerAgentRoutes(multiplexer *http.ServeMux) {
 	multiplexer.HandleFunc("/agent/api/buzz-sweep-seats", service.handleBuzzSweepSeats)
 	multiplexer.HandleFunc("/agent/api/buzz-seat-admins", service.handleBuzzSeatAdmins)
 	multiplexer.HandleFunc("/agent/api/buzz-channel-archive", service.handleBuzzChannelArchive)
-	multiplexer.HandleFunc("/agent/api/person-pictures", service.handlePersonPictures)
 	multiplexer.HandleFunc("/agent/api/company-profile-carry", localCallersOnly(service.handleCompanyProfileCarry))
 	multiplexer.HandleFunc("/agent/api/mail-account-carry", localCallersOnly(service.handleMailAccountCarry))
 	multiplexer.HandleFunc("/agent/api/buzz-channel-visibility-repair", localCallersOnly(service.handleBuzzChannelVisibilityRepair))

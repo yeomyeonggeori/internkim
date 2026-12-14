@@ -108,7 +108,6 @@ export type AttendanceMember = {
 	memberID?: string;
 	email: string;
 	displayName: string;
-	image?: string;
 };
 
 export type AttendanceActiveLeave = {

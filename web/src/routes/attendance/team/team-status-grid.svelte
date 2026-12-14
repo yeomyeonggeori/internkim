@@ -42,10 +42,10 @@
 	);
 	const filteredRows = $derived(filterRows(rows, searchText));
 	const memberOptions = $derived([
-		{ value: '', label: text.allTeamMembers, email: '', image: '' },
+		{ value: '', label: text.allTeamMembers, email: ''},
 		...rows
 			.filter((row) => row.displayName)
-			.map((row) => ({ value: row.displayName, label: row.displayName, email: row.email, image: row.image ?? '' }))
+			.map((row) => ({ value: row.displayName, label: row.displayName, email: row.email }))
 	]);
 
 	function selectMonth(month: string) {
@@ -85,7 +85,7 @@
 			>
 				{#snippet optionContent(option)}
 					{#if option.value}
-						<PersonAvatar name={option.label} email={option.email} image={option.image} class="size-6" />
+						<PersonAvatar name={option.label} email={option.email} class="size-6" />
 					{/if}
 					<span class="min-w-0 truncate">{option.label}</span>
 				{/snippet}

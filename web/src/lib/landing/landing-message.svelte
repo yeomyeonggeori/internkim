@@ -3,7 +3,7 @@
 	import SenderAvatar from '$lib/components/channel/sender-avatar.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import * as Message from '$lib/components/ui/message';
-	import { agentPicture } from './links';
+	import { agentPicture } from '$lib/agent-picture';
 
 	let { from, text, agentName }: { from: string; text: string; agentName: string } = $props();
 

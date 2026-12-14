@@ -8,7 +8,6 @@
 
 	type OwnerOption = FilterComboboxOption & {
 		email: string;
-		image: string;
 	};
 
 	type Props = {
@@ -26,7 +25,6 @@
 		label: displayPersonName(person.name || person.email),
 		keywords: [person.name ?? '', person.email, person.handle, groupName(person.groupID)],
 		email: person.email,
-		image: person.image ?? ''
 	})));
 
 	function groupName(groupID: string | undefined): string {
@@ -47,11 +45,11 @@
 >
 	{#snippet optionContent(option)}
 		<div class="flex min-w-0 items-center gap-2 text-left">
-			<PersonAvatar name={option.label} email={option.email} seed={option.value} image={option.image} class="size-4 shrink-0" /><span class="truncate">{option.label}</span>
+			<PersonAvatar name={option.label} email={option.email} seed={option.value} class="size-4 shrink-0" /><span class="truncate">{option.label}</span>
 			<span class="truncate text-xs text-muted-foreground">{option.email}</span>
 		</div>
 	{/snippet}
 	{#snippet selectedContent(option)}
-		<PersonChip name={option.label} email={option.email} seed={option.value} image={option.image} />
+		<PersonChip name={option.label} email={option.email} seed={option.value} />
 	{/snippet}
 </FilterCombobox>

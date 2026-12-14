@@ -50,7 +50,6 @@
 				name={displayPersonName(row.displayName)}
 				email={row.email}
 				seed={row.email || row.displayName}
-				image={row.image ?? ''}
 				class="size-7 shrink-0"
 			/>
 			<div class="min-w-0 flex-1 whitespace-normal break-all text-sm font-medium leading-tight text-foreground">

@@ -19,7 +19,6 @@
 		label: string;
 		keywords?: string[];
 		email?: string;
-		image?: string;
 	};
 
 	type Props = {
@@ -92,7 +91,7 @@
 	{#if option.value === 'all'}
 		<span class="min-w-0 truncate">{option.label}</span>
 	{:else}
-		<PersonAvatar name={option.label} email={option.email ?? ''} seed={option.value} image={option.image ?? ''} class="size-5" />
+		<PersonAvatar name={option.label} email={option.email ?? ''} seed={option.value} class="size-5" />
 		<span class="min-w-0 truncate">{option.label}</span>
 	{/if}
 {/snippet}

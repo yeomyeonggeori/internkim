@@ -70,7 +70,6 @@
 			handle: '',
 			name: person.name,
 			role: 'member',
-			image: person.avatarURL
 		};
 	});
 
@@ -122,7 +121,6 @@
 						email={email}
 						externalID={person.externalID}
 						memberID={person.memberID ?? profile?.record.memberID ?? ''}
-						image={profile?.record.image || person.avatarURL || ''}
 					/>
 					<p class="text-xl font-semibold break-all">{shownName}</p>
 					{#if subtitle}

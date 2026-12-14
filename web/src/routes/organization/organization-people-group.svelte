@@ -78,7 +78,6 @@
 			memberID: record.memberID,
 			name: record.name || record.email,
 			email: record.email,
-			image: record.image,
 			jobTitle: record.jobTitle || text.noTitle,
 			phoneNumber: record.phoneNumber,
 			roles: memberRolesOf(record.memberID, section.representativeID, section.responsibleUserID)

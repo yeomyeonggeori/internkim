@@ -33,7 +33,6 @@
 		seed={member.memberID}
 		memberID={member.memberID}
 		externalID={member.externalID ?? ''}
-		image={member.image ?? ''}
 		class={cn('relative', role && 'ring-2 ring-card', className)}
 	/>
 </span>

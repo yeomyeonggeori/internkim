@@ -2,7 +2,6 @@ import { channelName } from './channel-name';
 import { currentPersonNameLocale } from '$lib/person-name.svelte';
 import { supabaseMember } from '$lib/supabase-session';
 import { customEmoji } from '$lib/stores/custom-emoji.svelte';
-import { personPicture } from '$lib/stores/person-picture.svelte';
 import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 import { emojifyText, glyphOfEmojiName } from './emoji-glyph';
 import type { FailureCause } from './failure-cause';
@@ -56,10 +55,10 @@ type ChannelSummary = {
 	platform?: string;
 	webURL?: string;
 };
-type Person = { id: string; name: string; avatarURL?: string };
+type Person = { id: string; name: string };
 type ChannelRole = 'owner' | 'admin' | 'member';
 type ChannelMember = MessengerPerson & { name: string; role: ChannelRole };
-type Participant = { id: string; name: string; avatarURL?: string; memberID?: string; externalID?: string };
+type Participant = { id: string; name: string; memberID?: string; externalID?: string };
 type Reaction = { emoji: string; value: string; count: number; reactedByMe: boolean; imageURL?: string; people: Participant[] };
 // url is where the message says the file is, which names it and is what the
 // body's own link is stripped against; source is where this browser can
@@ -171,7 +170,6 @@ export async function bridgeConversations(conversationIDs?: readonly string[]): 
 	const [channels, people] = await Promise.all([fetchChannels(conversationIDs), fetchMessengerPeople()]);
 	const viewer = await whoIsReading(people);
 	await requireCurrentMessengerScope(scope);
-	void personPicture.rememberExternals(channels.flatMap((channel) => channel.participants.map((person) => externalIDOf(person, people))));
 	return [...channels]
 		.sort((left, right) => left.position - right.position)
 		.map((channel) => ({
@@ -236,7 +234,6 @@ function membersOf(channel: MessengerChannel, people: MessengerPeople): ChannelM
 
 export async function bridgePeople(): Promise<Person[]> {
 	const people = await fetchMessengerPeople();
-	void personPicture.rememberEveryone();
 	return [...people.nameOfMember]
 		.map(([memberID, name]) => ({ id: memberID, name }))
 
@@ -289,7 +286,6 @@ function prepareToShow(posts: MessengerPost[], people: MessengerPeople): void {
 	void customEmoji.load().then(() => customEmoji.draw(customEmojiNamesIn(posts))).catch((failure: unknown) =>
 		console.warn('custom emoji did not load', failure)
 	);
-	void personPicture.rememberExternals(posts.map((post) => externalIDOf(post.author, people)));
 	void attachmentSource.wants(posts.flatMap((post) => post.attachments));
 }
 
@@ -376,7 +372,6 @@ export type ConversationSearchMatch = {
 export async function bridgeSearchConversation(channelID: string, query: string): Promise<ConversationSearchMatch[]> {
 	const [people, matches] = await Promise.all([fetchMessengerPeople(), searchPosts(channelID, query)]);
 	const viewer = await whoIsReading(people);
-	void personPicture.rememberExternals(matches.map((match) => externalIDOf(match.author, people)));
 	return matches.map((match) => searchMatchOf(match, people, viewer));
 }
 
@@ -410,7 +405,6 @@ export async function bridgeInbox(
 	excludeConversationIDs?: ReadonlySet<string> | readonly string[]
 ): Promise<BridgedInbox> {
 	const [people, inbox] = await Promise.all([fetchMessengerPeople(), fetchInbox(until, excludeConversationIDs)]);
-	void personPicture.rememberExternals(inbox.items.map((item) => externalIDOf(item.message.author, people)));
 	const entries = inbox.items.map(({ reason, isUnread, message }) => ({
 		id: message.id,
 		conversationID: message.channelID,

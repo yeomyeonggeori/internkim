@@ -1,6 +1,6 @@
 export type AvatarIdentityDirectory = {
 	memberOfEmail: Map<string, string>;
-	externalsOfMember: Map<string, string[]>;
+	memberOfExternal: Map<string, string>;
 };
 
 export type AvatarIdentityIndex = {
@@ -16,15 +16,7 @@ export function createAvatarIdentityIndex(directory: AvatarIdentityDirectory | n
 			emailOfMember.set(memberID, email.trim().toLowerCase());
 		}
 	}
-	const memberOfExternal = new Map<string, string>();
-	for (const [memberID, externals] of directory.externalsOfMember) {
-		for (const externalID of externals) {
-			if (externalID && !memberOfExternal.has(externalID)) {
-				memberOfExternal.set(externalID, memberID);
-			}
-		}
-	}
-	return { emailOfMember, memberOfExternal };
+	return { emailOfMember, memberOfExternal: directory.memberOfExternal };
 }
 
 export function canonicalPersonSeed(

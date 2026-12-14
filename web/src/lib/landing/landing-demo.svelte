@@ -17,7 +17,7 @@
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { ShownStep } from '$lib/messenger/agent-work';
-	import { agentPicture } from './links';
+	import { agentPicture } from '$lib/agent-picture';
 	import { landingText } from './text';
 
 	const text = createPageText(landingText);

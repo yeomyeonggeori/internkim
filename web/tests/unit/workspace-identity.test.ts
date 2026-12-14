@@ -3,12 +3,12 @@ import { workspaceIdentityKey } from '../../src/lib/workspace-identity';
 import type { SignedInMember } from '../../src/lib/supabase-session';
 import type { WebAuthSession } from '../../src/lib/web-auth-session';
 
-const session: WebAuthSession = { authenticated: true, email: 'sample@example.com', image: '', canViewTasks: true, cloudflareLoginURL: '', isUnavailable: false };
+const session: WebAuthSession = { authenticated: true, email: 'sample@example.com', canViewTasks: true, cloudflareLoginURL: '', isUnavailable: false };
 const member: SignedInMember = { memberID: 'member-a', companyID: 'company-a', role: 'admin', name: '이샘플', companySlug: 'example-co', companyLocale: 'ko' };
 const scope = workspaceIdentityKey(session, member, 'https://project.example.com');
 
-test('stable authority keeps content through locale, name, picture and ordinary revalidation changes', () => {
-	expect(workspaceIdentityKey({ ...session, image: 'new-picture' }, { ...member, name: '박예시', companyLocale: 'en' }, 'https://project.example.com')).toBe(scope);
+test('stable authority keeps content through locale, name and ordinary revalidation changes', () => {
+	expect(workspaceIdentityKey({ ...session }, { ...member, name: '박예시', companyLocale: 'en' }, 'https://project.example.com')).toBe(scope);
 	expect(workspaceIdentityKey({ ...session }, { ...member }, 'https://project.example.com')).toBe(scope);
 });
 

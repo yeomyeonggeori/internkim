@@ -15,7 +15,6 @@ export type TaskMember = {
 	id: string;
 	name: string;
 	email: string;
-	image?: string;
 	hireDate?: string;
 	role: string;
 	distance?: number;

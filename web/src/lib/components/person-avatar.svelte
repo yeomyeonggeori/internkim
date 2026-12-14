@@ -33,14 +33,15 @@
 	const identity = $derived({ memberID, email, externalID });
 	const avatarSeed = $derived(personAvatarSeed(email, personPicture.seedOf(identity) || seed, name));
 	const avatarLabel = $derived(displayPersonName(name) || email || 'Person');
-	const drawn = $derived(personPicture.pictureOf(identity) || image);
+	const hasIdentity = $derived(Boolean(memberID || email || externalID));
+	const drawn = $derived(image || personPicture.pictureOf(identity));
 	let failedPicture = $state('');
-	const showsGradient = $derived(!personPicture.isRestoring && (!drawn || failedPicture === drawn));
+	const isAwaited = $derived(!drawn && hasIdentity && personPicture.isAwaited(identity));
+	const showsGradient = $derived(drawn ? failedPicture === drawn : !isAwaited);
 
 	$effect(() => {
-		if (memberID || email || externalID) void personPicture.remember([identity]);
+		if (hasIdentity) personPicture.start();
 	});
-
 </script>
 
 {#snippet avatar(hasPresenceCutout: boolean)}

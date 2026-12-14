@@ -25,12 +25,10 @@
 				externalID: directMessage.counterpart?.externalID ?? '',
 				memberID: directMessage.counterpart?.memberID,
 				name: directMessage.name,
-				avatarURL: directMessage.avatarURL
 			})}
 	>
 		<PersonAvatar
 			name={directMessage.name}
-			image={directMessage.avatarURL ?? ''}
 			memberID={directMessage.counterpart?.memberID ?? ''}
 			externalID={directMessage.counterpart?.externalID ?? ''}
 			class="size-6"

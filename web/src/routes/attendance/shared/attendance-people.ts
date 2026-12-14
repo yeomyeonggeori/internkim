@@ -10,7 +10,6 @@ export type PersonToday = {
 	memberID?: string;
 	email: string;
 	displayName: string;
-	image?: string;
 	status: PersonStatus;
 	clockIn?: AttendanceEvent;
 	clockOut?: AttendanceEvent;
@@ -26,8 +25,8 @@ export type PersonToday = {
 export function uniquePeople(
 	events: AttendanceEvent[],
 	absences: AttendanceAbsence[] = []
-): Pick<PersonToday, 'memberID' | 'email' | 'displayName' | 'image'>[] {
-	const map = new Map<string, Pick<PersonToday, 'memberID' | 'email' | 'displayName' | 'image'>>();
+): Pick<PersonToday, 'memberID' | 'email' | 'displayName'>[] {
+	const map = new Map<string, Pick<PersonToday, 'memberID' | 'email' | 'displayName'>>();
 	for (const event of events) {
 		if (!map.has(event.email)) {
 			map.set(event.email, {

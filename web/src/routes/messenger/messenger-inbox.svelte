@@ -125,7 +125,6 @@
 					<Item.Media class="pointer-events-none relative">
 						<PersonAvatar
 							name={entry.sender.name}
-							image={entry.sender.avatarURL ?? ''}
 							memberID={entry.sender.memberID ?? ''}
 							externalID={entry.sender.externalID ?? ''}
 							class="size-8"

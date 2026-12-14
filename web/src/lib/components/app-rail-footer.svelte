@@ -12,7 +12,6 @@
 		appUpdateLabels,
 		displayUserName,
 		userEmail,
-		userImage,
 		userMemberID,
 		labels,
 		logOut
@@ -22,7 +21,6 @@
 		appUpdateLabels: { label: string; updatingLabel: string; failedLabel: string };
 		displayUserName: string;
 		userEmail: string;
-		userImage?: string;
 		userMemberID?: string;
 		labels: AppRailProfileMenuLabels;
 		logOut: () => void | Promise<void>;
@@ -37,7 +35,6 @@
 		<AppRailProfileMenu
 			{displayUserName}
 			{userEmail}
-			{userImage}
 			{userMemberID}
 			{labels}
 			{logOut}

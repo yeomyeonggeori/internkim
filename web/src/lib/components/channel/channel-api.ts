@@ -37,7 +37,6 @@ export type ChannelParticipant = {
 	id: string;
 	name: string;
 	email?: string;
-	avatarURL?: string;
 	memberID?: string;
 	externalID?: string;
 };
@@ -146,7 +145,6 @@ export type ChannelSummary = {
 	kind: 'dm' | 'group';
 	isHidden?: boolean;
 	isPrivate?: boolean;
-	avatarURL?: string;
 	counterpart?: { memberID?: string; externalID?: string; isAgent?: boolean };
 	members?: ChannelMember[];
 	myRole?: ChannelRole;
@@ -171,7 +169,6 @@ export async function fetchConversations(conversationIDs?: readonly string[]): P
 export type Person = {
 	id: string;
 	name: string;
-	avatarURL?: string;
 };
 
 export async function fetchPeople(): Promise<Person[]> {

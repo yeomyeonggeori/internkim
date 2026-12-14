@@ -15,7 +15,6 @@ async function mockReactions(page: Page) {
 		},
 		{ id: 'vote-reply', sender: { id: 'voter-two', name: '한견본' }, text: '저는 2번이요', sentAt: '2026-10-06T02:05:00Z', threadRootId: 'vote-message' }
 	]);
-	await page.route('**/agent/api/person-pictures', route => route.fulfill({ json: {} }));
 }
 
 async function holdWithFinger(chip: Locator) {

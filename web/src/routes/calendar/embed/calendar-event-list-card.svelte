@@ -71,7 +71,6 @@
 								name={displayPersonName(participant.name)}
 								email={participant.email ?? ''}
 								seed={calendarParticipantKey(participant)}
-								image={participant.image ?? ''}
 								class="ring-background size-4 ring-2"
 							/>
 						{/each}

@@ -55,7 +55,6 @@
 					name={row.label}
 					memberID={row.person?.memberID ?? ''}
 					externalID={row.person?.externalID ?? ''}
-					image={row.person?.avatarURL ?? ''}
 				/>
 				<span class="truncate">{row.label}</span>
 			{/if}

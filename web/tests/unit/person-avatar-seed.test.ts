@@ -18,7 +18,7 @@ describe('personAvatarSeed', () => {
 describe('canonicalPersonSeed', () => {
 	const index = createAvatarIdentityIndex({
 		memberOfEmail: new Map([['sample@example.com', 'member-1']]),
-		externalsOfMember: new Map([['member-1', ['ext-1', 'ext-legacy']]])
+		memberOfExternal: new Map([['ext-1', 'member-1'], ['ext-legacy', 'member-1']])
 	});
 
 	test('resolves email, memberID, and externalID to the same canonical email seed', () => {

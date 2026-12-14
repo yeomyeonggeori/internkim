@@ -5,7 +5,7 @@
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { cn } from '$lib/utils';
 
-	type StackPerson = { name: string; seed?: string; email?: string; image?: string; memberID?: string; externalID?: string };
+	type StackPerson = { name: string; seed?: string; email?: string; memberID?: string; externalID?: string };
 
 	let {
 		people,
@@ -36,7 +36,6 @@
 			name={displayPersonName(person.name)}
 			email={person.email ?? ''}
 			seed={person.seed ?? ''}
-			image={person.image ?? ''}
 			memberID={person.memberID ?? ''}
 			externalID={person.externalID ?? ''}
 			class={avatarClass}

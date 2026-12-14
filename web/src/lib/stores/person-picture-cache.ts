@@ -1,71 +1,56 @@
-import { readableForSeconds } from '$lib/transfer/company-transfer';
 import type { MessengerDirectory } from '$lib/messenger/messenger-directory';
 
-const storageKey = 'personPicture.opened';
-const accountsStorageKey = 'personPicture.accounts';
-const renewBeforeExpiryMilliseconds = 5 * 60 * 1000;
+const storagePrefix = 'personPicture.';
+const peopleStorageKey = `${storagePrefix}people`;
+const agentStorageKey = `${storagePrefix}agent`;
 
-export type KeptPicture = { avatarURL: string; signedURL: string; expiresAt: number };
+export type KnownPeople = Pick<MessengerDirectory, 'memberOfEmail' | 'memberOfExternal' | 'pictureOfMember'>;
 
-export type KeptAccounts = Pick<MessengerDirectory, 'memberOfEmail' | 'externalsOfMember'>;
-
-export function keptPictureOf(avatarURL: string, signedURL: string, now: number = Date.now()): KeptPicture {
-	return { avatarURL, signedURL, expiresAt: now + readableForSeconds * 1000 };
-}
-
-export function freshSignedURLOf(picture: KeptPicture, now: number = Date.now()): string {
-	return picture.expiresAt - renewBeforeExpiryMilliseconds > now ? picture.signedURL : '';
-}
-
-export function readKeptPictures(scope = 'device'): Map<string, KeptPicture> {
-	const stored = readStored(`${storageKey}:${scope}`, scope);
-	return new Map<string, KeptPicture>(Array.isArray(stored) ? stored : []);
-}
-
-export function writeKeptPictures(pictures: Map<string, KeptPicture>, scope = 'device'): void {
-	writeStored(`${storageKey}:${scope}`, scope, [...pictures]);
-}
-
-export function readKeptAccounts(scope = 'device'): KeptAccounts | null {
-	const stored = readStored(`${accountsStorageKey}:${scope}`, scope);
+export function readKeptPeople(scope: string): KnownPeople | null {
+	const stored = readStored(peopleStorageKey, scope);
 	if (typeof stored !== 'object' || stored === null) return null;
 	if (!('memberOfEmail' in stored) || !Array.isArray(stored.memberOfEmail)) return null;
-	if (!('externalsOfMember' in stored) || !Array.isArray(stored.externalsOfMember)) return null;
+	if (!('memberOfExternal' in stored) || !Array.isArray(stored.memberOfExternal)) return null;
+	if (!('pictureOfMember' in stored) || !Array.isArray(stored.pictureOfMember)) return null;
 	return {
 		memberOfEmail: new Map<string, string>(stored.memberOfEmail),
-		externalsOfMember: new Map<string, string[]>(stored.externalsOfMember)
+		memberOfExternal: new Map<string, string>(stored.memberOfExternal),
+		pictureOfMember: new Map<string, string>(stored.pictureOfMember)
 	};
 }
 
-export function writeKeptAccounts(accounts: KeptAccounts, scope = 'device'): void {
-	writeStored(`${accountsStorageKey}:${scope}`, scope, {
-		memberOfEmail: [...accounts.memberOfEmail],
-		externalsOfMember: [...accounts.externalsOfMember]
+export function writeKeptPeople(people: KnownPeople, scope: string): void {
+	writeStored(peopleStorageKey, scope, {
+		memberOfEmail: [...people.memberOfEmail],
+		memberOfExternal: [...people.memberOfExternal],
+		pictureOfMember: [...people.pictureOfMember]
 	});
+}
+
+export function readKeptAgent(scope: string): string {
+	const stored = readStored(agentStorageKey, scope);
+	return typeof stored === 'string' ? stored : '';
+}
+
+export function writeKeptAgent(externalID: string, scope: string): void {
+	writeStored(agentStorageKey, scope, externalID);
 }
 
 export function forgetKeptPictures(): void {
 	if (typeof window === 'undefined') return;
 	try {
-		for (const key of Object.keys(window.localStorage)) {
-			if (isKeptPictureKey(key)) window.localStorage.removeItem(key);
-		}
-		window.localStorage.removeItem(`${storageKey}:device`);
-		window.localStorage.removeItem(`${accountsStorageKey}:device`);
+		const { localStorage } = window;
+		const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '');
+		for (const key of keys.filter((stored) => stored.startsWith(storagePrefix))) localStorage.removeItem(key);
 	} catch {
 		return;
 	}
 }
 
-function isKeptPictureKey(key: string): boolean {
-	return [storageKey, accountsStorageKey].some((prefix) => key === prefix || key.startsWith(`${prefix}:`));
-}
-
 function readStored(key: string, scope: string): unknown {
-	if (!scope) return null;
-	if (typeof window === 'undefined') return null;
+	if (!scope || typeof window === 'undefined') return null;
 	try {
-		const raw = window.localStorage.getItem(key);
+		const raw = window.localStorage.getItem(`${key}:${scope}`);
 		const parsed: unknown = raw ? JSON.parse(raw) : null;
 		return parsed;
 	} catch {
@@ -74,10 +59,9 @@ function readStored(key: string, scope: string): unknown {
 }
 
 function writeStored(key: string, scope: string, value: unknown): void {
-	if (!scope) return;
-	if (typeof window === 'undefined') return;
+	if (!scope || typeof window === 'undefined') return;
 	try {
-		window.localStorage.setItem(key, JSON.stringify(value));
+		window.localStorage.setItem(`${key}:${scope}`, JSON.stringify(value));
 	} catch {
 		return;
 	}

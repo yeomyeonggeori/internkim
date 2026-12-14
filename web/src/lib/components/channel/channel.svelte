@@ -80,6 +80,8 @@
 	import ChannelAttachmentGroup from './channel-attachment-group.svelte';
 	import DownloadBadge from './download-badge.svelte';
 	import { messageActionsFor } from './channel-message-actions';
+	import { agentPicture } from '$lib/agent-picture';
+	import { agentName } from '$lib/messenger/messenger-people';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
 	import type { DraftMentions } from '$lib/messenger/mention-draft';
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
@@ -154,7 +156,6 @@
 		isThreadOpen = $bindable(false),
 		isOfflineNoticeShown = false,
 		currentUserEmail: providedUserEmail = '',
-		currentUserImage: providedUserImage = '',
 		threadSwipe = new ThreadSwipeBack(),
 		hearsEveryChange = false,
 		onReadThrough
@@ -170,7 +171,6 @@
 		isThreadOpen?: boolean;
 		isOfflineNoticeShown?: boolean;
 		currentUserEmail?: string;
-		currentUserImage?: string;
 		threadSwipe?: ThreadSwipeBack;
 		hearsEveryChange?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
@@ -183,9 +183,7 @@
 	let messagesChannelID = $state<string | undefined>(undefined);
 	let currentUserID = $state(getCachedReaderID());
 	let fetchedUserEmail = $state('');
-	let fetchedUserImage = $state('');
 	const currentUserEmail = $derived(providedUserEmail || fetchedUserEmail);
-	const currentUserImage = $derived(providedUserImage || fetchedUserImage);
 	let agentWorkingSince = $state<number | null>(null);
 	const isAgentWorking = $derived(agentWorkingSince !== null);
 	let pressedChoices = $state<ReadonlyMap<string, PressedChoice>>(new Map());
@@ -264,9 +262,13 @@
 		...personOfKey(currentUserID),
 		id: currentUserID,
 		name: text.you,
-		email: currentUserEmail,
-		avatarURL: currentUserImage
+		email: currentUserEmail
 	});
+
+	function profileOf(person: ChannelParticipant | undefined): MentionPerson | undefined {
+		if (!person?.externalID && !person?.memberID) return undefined;
+		return { externalID: person.externalID ?? '', memberID: person.memberID, name: person.name };
+	}
 
 	function isMine(message: ChannelMessage): boolean {
 		return currentUserID !== '' && message.sender.id === currentUserID;
@@ -667,15 +669,13 @@
 		try {
 			const response = await fetch('/auth/session', { credentials: 'include', cache: 'no-store' });
 			if (!response.ok) return;
-			const session: { authenticated?: boolean; email?: string; image?: string } = await response.json();
+			const session: { authenticated?: boolean; email?: string } = await response.json();
 			if (!isDestroyed && cacheGeneration === channelMessageCacheGeneration() && session.authenticated) {
 				fetchedUserEmail = session.email ?? '';
-				fetchedUserImage = session.image ?? '';
 			}
 		} catch {
 			if (!isDestroyed && cacheGeneration === channelMessageCacheGeneration()) {
 				fetchedUserEmail = '';
-				fetchedUserImage = '';
 			}
 		}
 	}
@@ -913,7 +913,6 @@
 			olderMessages = [];
 			currentUserID = '';
 			fetchedUserEmail = '';
-			fetchedUserImage = '';
 			hasLoadedOnce = false;
 			if (openThreadRoot !== null) forgetOpenedThreadInHistory();
 			openThreadRoot = null;
@@ -1094,7 +1093,6 @@
 				people={thread.participants.map((participant) => ({
 					name: participant.name,
 					email: participant.email,
-					image: participant.avatarURL,
 					memberID: participant.memberID,
 					externalID: participant.externalID
 				}))}
@@ -1109,18 +1107,14 @@
 
 {#snippet senderAvatar(sender: ChannelParticipant)}
 	<SenderAvatar
-		person={sender.externalID || sender.memberID
-			? { externalID: sender.externalID ?? '', memberID: sender.memberID, name: sender.name, avatarURL: sender.avatarURL }
-			: undefined}
+		person={profileOf(sender)}
 	>
 		<PersonAvatar
 			name={sender.name}
 			email={sender.email ?? ''}
-			image={sender.avatarURL ?? ''}
 			memberID={sender.memberID ?? ''}
 			externalID={sender.externalID ?? ''}
 		/>
-
 	</SenderAvatar>
 {/snippet}
 
@@ -1186,11 +1180,9 @@
 	{#each works.toReversed() as work (work.key)}
 		<div class="py-1">
 			<Message.Root align="start">
-				{#if agent}
-					{@render senderAvatar(agent)}
-				{:else}
-					<Message.Avatar />
-				{/if}
+				<SenderAvatar person={profileOf(agent)}>
+					<PersonAvatar name={agentName()} image={agentPicture} />
+				</SenderAvatar>
 				<Message.Content>
 					<LiveWorkBubble steps={work.steps} label={text.working} />
 				</Message.Content>

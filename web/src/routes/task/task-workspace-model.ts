@@ -14,7 +14,6 @@ export type TaskOption = {
 	value: string;
 	label: string;
 	email?: string;
-	image?: string;
 };
 
 const taskListStatusOrder = ['requested', 'planned', 'in_progress', 'paused', 'stopped', 'rejected', 'completed'];
@@ -54,7 +53,6 @@ export function buildMemberFilterOptions(members: TaskMember[], allLabel: string
 			value: member.id,
 			label: member.name,
 			email: member.email,
-			image: member.image
 		}))
 	];
 }

@@ -25,7 +25,7 @@ export function _companyRedirectTarget(pathname: string, search: string, memberC
 }
 
 export const load: LayoutLoad<{ session: WebAuthSession | null; companyLocale?: string; workspaceScope?: string }> = async ({ fetch, url }) => {
-	if (attendancePreviewEnabled()) return { session: { authenticated: true, email: 'sample001@example.com', image: '', canViewTasks: true, cloudflareLoginURL: '', isUnavailable: false }, companyLocale: 'ko' };
+	if (attendancePreviewEnabled()) return { session: { authenticated: true, email: 'sample001@example.com', canViewTasks: true, cloudflareLoginURL: '', isUnavailable: false }, companyLocale: 'ko' };
 	if (typeof window === 'undefined' || isEmbeddedFrame()) return { session: null };
 	if (isSupabaseConfigured()) {
 		const authSession = await supabaseAuthSession();

@@ -32,7 +32,6 @@ async function mockChannel(page: Page, source = pictureURL, dimensions: { widthP
 		},
 		{ id: 'image-reply', threadRootId: 'image-message', sender: reader, text: '사진 확인했어요', sentAt: '2026-10-06T02:01:00Z' }
 	]);
-	await page.route('**/agent/api/person-pictures', route => route.fulfill({ json: {} }));
 	await page.route('**/agent/api/custom-emoji', route => route.fulfill({ json: { emojis: [] } }));
 }
 

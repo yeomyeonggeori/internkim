@@ -10,7 +10,6 @@ test('keeps duplicate participant names when identities differ', () => {
 
 	expect(participants.length).toBe(2);
 	expect(participants.map(calendarParticipantKey)).toEqual(['id:person-left', 'id:person-right']);
-	expect(participants[0].image).toBe('/calendar/api/participants/person-left/image');
 	expect(calendarParticipantOptionLabel(participants[0], participants)).toBe('김예시 · left@example.com');
 });
 
@@ -24,7 +23,7 @@ test('keeps duplicate people distinguishable when their displayed name is locali
 	expect(participants[0].name).toBe('예시 박');
 });
 
-test('builds participant payloads without response-only images', () => {
+test('builds participant payloads without response-only fields', () => {
 	const participants = calendarParticipantsFromUnknown([
 		{ personID: 'person-left', name: '김예시', email: 'left@example.com', image: '/calendar/api/participants/person-left/image' }
 	]);

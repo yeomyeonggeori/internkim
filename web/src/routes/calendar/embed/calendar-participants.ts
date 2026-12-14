@@ -7,7 +7,6 @@ export type CalendarParticipantInput = {
 };
 
 export type CalendarParticipant = CalendarParticipantInput & {
-	image?: string;
 };
 
 export async function fetchCalendarParticipants(): Promise<CalendarParticipant[]> {
@@ -94,21 +93,18 @@ function calendarParticipantFromUnknown(value: unknown): CalendarParticipant | n
 	const personID = stringProperty(value, 'personID');
 	const name = stringProperty(value, 'name');
 	const email = stringProperty(value, 'email');
-	const image = stringProperty(value, 'image');
 	if (name === '') return null;
-	return { personID, name, email, image };
+	return { personID, name, email };
 }
 
 function normalizeCalendarParticipants(values: CalendarParticipant[]): CalendarParticipant[] {
 	const participants: CalendarParticipant[] = [];
 	const seenKeys = new Set<string>();
 	for (const value of values) {
-		const image = value.image?.trim();
 		const participant = {
 			personID: value.personID.trim(),
 			name: value.name.trim(),
-			email: value.email?.trim().toLowerCase(),
-			image: image === '' ? undefined : image
+			email: value.email?.trim().toLowerCase()
 		};
 		const key = calendarParticipantKey(participant);
 		if (key === '' || seenKeys.has(key)) continue;

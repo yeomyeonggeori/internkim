@@ -5,7 +5,6 @@ export type TeamStatusDayDetail = {
 	memberID?: string;
 	displayName: string;
 	email: string;
-	image?: string;
 	day: TeamStatusPersonDay;
 	context: TeamStatusDayContext;
 };

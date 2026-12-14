@@ -1,14 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
-import {
-	forgetKeptPictures,
-	freshSignedURLOf,
-	keptPictureOf,
-	readKeptAccounts,
-	readKeptPictures,
-	writeKeptAccounts,
-	writeKeptPictures
-} from '$lib/stores/person-picture-cache';
+import { forgetKeptPictures, readKeptAgent, readKeptPeople, writeKeptAgent, writeKeptPeople } from '$lib/stores/person-picture-cache';
 
 function createMemoryStorage(): Storage {
 	const entries = new Map<string, string>();
@@ -28,10 +20,7 @@ function createMemoryStorage(): Storage {
 	};
 }
 
-const minute = 60 * 1000;
-const keptAt = Date.parse('2026-07-01T00:00:00Z');
-const signedURL = 'https://company.supabase.co/storage/v1/object/sign/asset/company-1/file/a?token=t';
-const avatarURL = 'https://relay.example.com/media/aaa.png';
+const scope = 'company-1';
 
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
@@ -51,51 +40,38 @@ afterAll(() => {
 	delete (globalThis as { window?: Window }).window;
 });
 
-describe('kept picture signatures', () => {
+describe('what is kept to draw people before the record answers', () => {
 	beforeEach(() => {
 		window.localStorage.clear();
-		writeKeptPictures(new Map([['account-1', keptPictureOf(avatarURL, signedURL, keptAt)]]));
+		writeKeptPeople(
+			{
+				memberOfEmail: new Map([['sample@example.com', 'member-1']]),
+				memberOfExternal: new Map([['account-1', 'member-1']]),
+				pictureOfMember: new Map([['member-1', 'company-1/file/one']])
+			},
+			scope
+		);
+		writeKeptAgent('agent-account', scope);
 	});
 
-	test('are read back on a later visit while the signature has time left', () => {
-		const kept = readKeptPictures().get('account-1');
+	test('is read back on a later visit', () => {
+		const people = readKeptPeople(scope);
 
-		expect(kept && freshSignedURLOf(kept, keptAt + 54 * minute)).toBe(signedURL);
+		expect(people?.memberOfEmail.get('sample@example.com')).toBe('member-1');
+		expect(people?.memberOfExternal.get('account-1')).toBe('member-1');
+		expect(people?.pictureOfMember.get('member-1')).toBe('company-1/file/one');
+		expect(readKeptAgent(scope)).toBe('agent-account');
 	});
 
-	test('keep which avatar they are of once the signature is within five minutes of expiring', () => {
-		const kept = readKeptPictures().get('account-1');
-
-		expect(kept?.avatarURL).toBe(avatarURL);
-		expect(kept && freshSignedURLOf(kept, keptAt + 56 * minute)).toBe('');
+	test('belongs to one company', () => {
+		expect(readKeptPeople('company-2')).toBeNull();
+		expect(readKeptAgent('company-2')).toBe('');
 	});
 
-	test('are gone after being forgotten', () => {
+	test('is gone after being forgotten', () => {
 		forgetKeptPictures();
 
-		expect(readKeptPictures().size).toBe(0);
-	});
-});
-
-describe('kept accounts', () => {
-	beforeEach(() => {
-		window.localStorage.clear();
-		writeKeptAccounts({
-			memberOfEmail: new Map([['sample@example.com', 'member-1']]),
-			externalsOfMember: new Map([['member-1', ['account-1']]])
-		});
-	});
-
-	test('are read back on a later visit, before the directory answers', () => {
-		const accounts = readKeptAccounts();
-
-		expect(accounts?.memberOfEmail.get('sample@example.com')).toBe('member-1');
-		expect(accounts?.externalsOfMember.get('member-1')).toEqual(['account-1']);
-	});
-
-	test('are gone after being forgotten', () => {
-		forgetKeptPictures();
-
-		expect(readKeptAccounts()).toBeNull();
+		expect(readKeptPeople(scope)).toBeNull();
+		expect(readKeptAgent(scope)).toBe('');
 	});
 });
