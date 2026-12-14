@@ -145,6 +145,7 @@ class PersonPictureStore {
 		const next = new Map(this.readableOfExternal);
 		for (const answer of readable) {
 			next.set(answer.externalID, shown.get(answer.avatarURL) || answer.signedURL);
+			if (this.kept.get(answer.externalID)?.signedURL === answer.signedURL) continue;
 			this.kept.set(answer.externalID, keptPictureOf(answer.avatarURL, answer.signedURL));
 		}
 		for (const answer of answers) if (answer.failed) this.asked.delete(answer.externalID);
