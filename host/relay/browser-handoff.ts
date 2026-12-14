@@ -203,7 +203,7 @@ export class BrowserHandoffs {
 		if (!(await this.finish(handoff, status))) return;
 		const sessionID = handoff.registration.sessionID;
 		if (!sessionID) return;
-		this.settings.whenEnded?.({ handoffID: handoff.registration.handoffID, sessionID, isHandedBack: status === 'done' });
+		this.settings.whenEnded?.({ handoffID: handoff.registration.handoffID, sessionID });
 	}
 
 	private async finish(handoff: LiveHandoff, status: HandoffStatus): Promise<boolean> {

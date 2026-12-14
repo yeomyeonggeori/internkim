@@ -76,7 +76,7 @@ export const browserToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Local,
     privacyClass: "device_browser",
     policyResource: "tool:browser_handoff",
-    description: "Hand the browser to the requester so they do one step in it themselves, such as signing in or entering a one-time code. Open the page that needs them first. Never type a password or code yourself and never ask for one in the conversation. The call waits while they work and answers how it ended and where the browser is; nothing they see or type there reaches you.",
+    description: "Hand the browser to the requester so they do one step in it themselves, such as signing in or entering a one-time code. Open the page that needs them first. Never type a password or code yourself and never ask for one in the conversation. The call waits while they work and answers how it ended and where the browser is; nothing they see or type there reaches you. An end of abandoned or expired leaves that one step undone and nothing else: another site or step can still be handed over.",
     version: "1",
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     inputSchema: browserHandoffInputSchema,
