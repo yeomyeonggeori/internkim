@@ -1,7 +1,6 @@
 <script lang="ts">
 	import {
 		beginTouch,
-		containedBox,
 		isOnAField,
 		keyInputOf,
 		keyInputsOfEdit,
@@ -9,16 +8,21 @@
 		mouseButtonOf,
 		moveTouch,
 		nextPress,
+		pannedZoom,
+		pinchedZoom,
 		pointOnViewport,
 		viewportOfArea,
 		wheelPixelsOf,
+		zoomOntoField,
+		zoomedBox,
 		type HandoffInput,
 		type MouseButton,
 		type Point,
 		type PressedPoint,
 		type ScreenFrame,
 		type TouchTrack,
-		type Viewport
+		type Viewport,
+		type Zoom
 	} from '$lib/browser-handoff/handoff-input';
 	import type { Attachment } from 'svelte/attachments';
 
@@ -37,8 +41,10 @@
 	let lastPress: PressedPoint | null = null;
 	let pressedButton: MouseButton = 'none';
 	let touch: TouchTrack | null = null;
+	let zoom = $state<Zoom | null>(null);
+	let fingers = new Map<number, Point>();
 
-	const imageBox = $derived(frame ? containedBox({ left: 0, top: 0, ...area }, frame) : null);
+	const imageBox = $derived(frame ? zoomedBox(area, frame, zoom) : null);
 
 	export function focusKeyboard(): void {
 		keyboard?.focus();
@@ -49,9 +55,9 @@
 	}
 
 	function pointAt(clientX: number, clientY: number, screen: HTMLElement): Point | null {
-		if (!frame) return null;
-		const box = containedBox(screen.getBoundingClientRect(), frame);
-		return pointOnViewport(clientX, clientY, box, frame);
+		if (!frame || !imageBox) return null;
+		const { left, top } = screen.getBoundingClientRect();
+		return pointOnViewport(clientX - left, clientY - top, imageBox, frame);
 	}
 
 	function press(point: Point, button: MouseButton, at: number, modifiers: MouseEvent): void {
@@ -66,7 +72,8 @@
 	function onPointerDown(event: PointerEvent & { currentTarget: HTMLDivElement }): void {
 		event.preventDefault();
 		if (event.pointerType === 'touch') {
-			touch = beginTouch(event.clientX, event.clientY, event.timeStamp);
+			fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+			touch = fingers.size === 1 ? beginTouch(event.clientX, event.clientY, event.timeStamp) : null;
 			return;
 		}
 		focusKeyboard();
@@ -84,12 +91,37 @@
 			onInput({ type: 'mouse', action: 'move', ...point, button: pressedButton, clickCount: 0, modifiers: modifiersOf(event) });
 			return;
 		}
+		if (fingers.size === 2) return pinch(event);
 		if (!touch || !imageBox) return;
 		const moved = moveTouch(touch, event.clientX, event.clientY, event.timeStamp, frame.width / imageBox.width);
 		touch = moved.track;
-		if (moved.scroll) onInput({ type: 'wheel', ...point, ...moved.scroll });
+		if (moved.scroll) scrollOrPan(point, moved.scroll);
 		if (moved.startsDrag) startTouchDrag(moved.track, event);
 		if (moved.track.gesture === 'drag') onInput({ type: 'mouse', action: 'move', ...point, button: 'left', clickCount: 0, modifiers: modifiersOf(event) });
+	}
+
+	function scrollOrPan(point: Point, scroll: { deltaX: number; deltaY: number }): void {
+		if (!frame) return;
+		const panned = pannedZoom(area, frame, zoom, scroll);
+		zoom = panned.zoom;
+		if (panned.scroll) onInput({ type: 'wheel', ...point, ...panned.scroll });
+	}
+
+	function pinch(event: PointerEvent & { currentTarget: HTMLDivElement }): void {
+		const other = [...fingers].find(([pointerID]) => pointerID !== event.pointerId)?.[1];
+		const earlier = fingers.get(event.pointerId);
+		if (!frame || !other || !earlier) return;
+		const spread = (finger: Point) => Math.hypot(finger.x - other.x, finger.y - other.y);
+		const now = { x: event.clientX, y: event.clientY };
+		const { left, top } = event.currentTarget.getBoundingClientRect();
+		const focus = { x: (now.x + other.x) / 2 - left, y: (now.y + other.y) / 2 - top };
+		if (spread(earlier) > 0) zoom = pinchedZoom(area, frame, zoom, focus, spread(now) / spread(earlier));
+		fingers.set(event.pointerId, now);
+	}
+
+	function onPointerCancel(event: PointerEvent): void {
+		fingers.delete(event.pointerId);
+		touch = null;
 	}
 
 	function startTouchDrag(track: TouchTrack, event: PointerEvent & { currentTarget: HTMLDivElement }): void {
@@ -105,6 +137,7 @@
 			pressedButton = 'none';
 			return;
 		}
+		fingers.delete(event.pointerId);
 		const gesture = touch?.gesture;
 		touch = null;
 		if (gesture === 'drag') release(point, 'left', event);
@@ -115,8 +148,12 @@
 	}
 
 	function followTappedField(point: Point): void {
-		if (frame && isOnAField(point, frame.fields)) focusKeyboard();
-		else keyboard?.blur();
+		if (!frame || !isOnAField(point, frame.fields)) {
+			keyboard?.blur();
+			return;
+		}
+		zoom = zoomOntoField(area, frame, point) ?? zoom;
+		focusKeyboard();
 	}
 
 	function onEdit(event: InputEvent): void {
@@ -176,6 +213,7 @@
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
 	onpointerup={onPointerUp}
+	onpointercancel={onPointerCancel}
 	oncontextmenu={(event) => event.preventDefault()}
 >
 	{#if frame && imageBox}

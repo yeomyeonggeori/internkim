@@ -7,10 +7,14 @@ import {
 	keyInputsOfEdit,
 	moveTouch,
 	nextPress,
+	pannedZoom,
+	pinchedZoom,
 	pointOnViewport,
 	viewportOfArea,
 	wheelPixelsOf,
 	withQueuedInput,
+	zoomOntoField,
+	zoomedBox,
 	type HandoffInput,
 	type KeyPress
 } from '../../../src/lib/browser-handoff/handoff-input';
@@ -176,6 +180,48 @@ describe('containedBox', () => {
 
 	test('a frame from before a resize is centred inside the new area', () => {
 		expect(containedBox({ left: 0, top: 0, width: 400, height: 700 }, { width: 1280, height: 800 })).toEqual({ left: 0, top: 225, width: 400, height: 250 });
+	});
+});
+
+describe('zooming a page laid out wider than the phone', () => {
+	const phone = { width: 400, height: 800 };
+	const frame = { width: 1000, height: 2000, image: '', fields: [{ x: 300, y: 400, width: 460, height: 50 }] };
+
+	test('tapping a field brings all of it near its real size, above the keyboard', () => {
+		const zoom = zoomOntoField(phone, frame, { x: 500, y: 420 });
+		const box = zoomedBox(phone, frame, zoom);
+		const pixelsPerPoint = box.width / frame.width;
+		const left = box.left + 300 * pixelsPerPoint;
+
+		expect(pixelsPerPoint).toBeCloseTo((400 * 0.9) / 460);
+		expect(left).toBeCloseTo(20);
+		expect(left + 460 * pixelsPerPoint).toBeCloseTo(380);
+		expect(box.top + 425 * pixelsPerPoint).toBeCloseTo(240);
+	});
+
+	test('tapping a field already at its real size, or no field, changes nothing', () => {
+		expect(zoomOntoField({ width: 1000, height: 2000 }, frame, { x: 500, y: 420 })).toBeNull();
+		expect(zoomOntoField(phone, frame, { x: 10, y: 10 })).toBeNull();
+	});
+
+	test('pinching keeps the point between the fingers where it is, and pinching back shows the whole page', () => {
+		const focus = { x: 100, y: 300 };
+		const zoomed = pinchedZoom(phone, frame, null, focus, 2);
+		const before = pointOnViewport(focus.x, focus.y, zoomedBox(phone, frame, null), frame);
+
+		expect(pointOnViewport(focus.x, focus.y, zoomedBox(phone, frame, zoomed), frame)).toEqual(before);
+		expect(pinchedZoom(phone, frame, zoomed, focus, 0.3)).toBeNull();
+	});
+
+	test('dragging a zoomed page moves it to its edge and only then scrolls the page itself', () => {
+		const zoomed = { scale: 2, x: 500, y: 600 };
+
+		const within = pannedZoom(phone, frame, zoomed, { deltaX: 0, deltaY: 100 });
+		expect(within).toEqual({ zoom: { scale: 2, x: 500, y: 700 }, scroll: null });
+
+		const past = pannedZoom(phone, frame, zoomed, { deltaX: 0, deltaY: -300 });
+		expect(past).toEqual({ zoom: { scale: 2, x: 500, y: 500 }, scroll: { deltaX: 0, deltaY: -200 } });
+		expect(pannedZoom(phone, frame, null, { deltaX: 0, deltaY: 5 })).toEqual({ zoom: null, scroll: { deltaX: 0, deltaY: 5 } });
 	});
 });
 

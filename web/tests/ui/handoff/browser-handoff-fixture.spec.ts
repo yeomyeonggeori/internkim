@@ -94,3 +94,29 @@ test('someone other than the requester is told the browser is not theirs', async
 	await expect(page.getByText('요청한 사람만 열 수 있어요')).toBeVisible();
 	expect(calls.map((call) => call.capability)).not.toContain('person.browser.handoff.input');
 });
+
+test.describe('on a phone', () => {
+	test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+
+	test('tapping a field brings it up to a readable size and still clicks it', async ({ page }) => {
+		const calls: Call[] = [];
+		await signIn(page);
+		await answerTheCompanyComputer(page, calls, (call, socket) => {
+			if (call.capability !== 'person.browser.handoff.watch') return { status: 200, body: {} };
+			setTimeout(() => socket.send(frameEvent()), 50);
+			const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+			return { status: 200, body: { handoffID, signInOrigin: 'https://portal.example.com', expiresAt, viewport: { width: 1280, height: 800 } } };
+		});
+		await page.goto(`/example-co/handoff/${handoffID}`);
+		const shown = page.getByRole('application', { name: '브라우저를 넘겨받았어요' }).locator('img');
+		await expect(shown).toBeVisible();
+		const whole = await shown.boundingBox();
+		if (!whole) throw new Error('the screen has no size');
+
+		const fieldCentre = { x: whole.x + (170 / 1280) * whole.width, y: whole.y + (35 / 800) * whole.height };
+		await page.touchscreen.tap(fieldCentre.x, fieldCentre.y);
+
+		await expect.poll(async () => (await shown.boundingBox())?.width ?? 0).toBeGreaterThan(whole.width * 2);
+		await expect.poll(() => inputsSent(calls).find((input) => input.type === 'mouse' && input.action === 'down')).toMatchObject({ x: 170, y: 35 });
+	});
+});
