@@ -232,7 +232,7 @@
 		/>
 		{@render overlay?.(imageBox, frame)}
 	{:else}
-		<div class="flex size-full items-center justify-center text-sm text-muted-foreground">{waitingText}</div>
+		<div role="status" aria-busy="true" class="flex size-full items-center justify-center text-sm text-muted-foreground">{waitingText}</div>
 	{/if}
 	<textarea
 		bind:this={keyboard}

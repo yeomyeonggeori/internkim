@@ -2,7 +2,7 @@
 	import type { AdminPageText, AttendanceWorkMode } from './admin-types';
 
 	type Props = {
-		value: AttendanceWorkMode;
+		value: AttendanceWorkMode | undefined;
 		text: AdminPageText;
 		disabled: boolean;
 		onChange: (mode: AttendanceWorkMode) => void;

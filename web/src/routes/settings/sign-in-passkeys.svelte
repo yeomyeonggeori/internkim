@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SettingsListLoading from './settings-list-loading.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
@@ -14,6 +13,7 @@
 	import FingerprintIcon from '@lucide/svelte/icons/fingerprint';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import PendingRow from './pending-row.svelte';
 	import { passkeysRead } from './settings-reads';
 	import { companySettingsText } from './text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -22,7 +22,6 @@
 	const isKnownUnsupported = typeof window !== 'undefined' && !isPasskeySupported();
 
 	const passkeys = $derived(passkeysRead.value ?? []);
-	let isLoading = $state(passkeysRead.value === undefined);
 	let hasLoadError = $state(false);
 	let removingID = $state('');
 	let isRegistering = $state(false);
@@ -41,15 +40,12 @@
 	}
 
 	async function load(isAfterChange = false) {
-		isLoading = true;
 		hasLoadError = false;
 		try {
 			await (isAfterChange ? passkeysRead.refresh() : passkeysRead.read());
 		} catch {
 			hasLoadError = true;
 			toast.error(text.passkeysLoadFailed);
-		} finally {
-			isLoading = false;
 		}
 	}
 
@@ -92,12 +88,12 @@
 	<Card.Content class="grid gap-4">
 		{#if isKnownUnsupported}
 			<p class="text-sm text-muted-foreground">{text.passkeysUnsupported}</p>
-		{:else if isLoading && passkeysRead.value === undefined}
-			<SettingsListLoading label={text.passkeys} actionLabel={text.removePasskey} />
 		{:else}
 			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.passkeysLoadFailed}</p>{/if}
-			{#if passkeys.length === 0 && !hasLoadError}
-				<Empty.Root class="p-3"><Empty.Header><Empty.Title>{text.noPasskeys}</Empty.Title></Empty.Header></Empty.Root>
+			{#if passkeysRead.value === undefined && !hasLoadError}
+				<PendingRow label={text.passkeys} />
+			{:else if passkeys.length === 0 && !hasLoadError}
+				<Empty.Root class="min-h-16 p-3"><Empty.Header><Empty.Title>{text.noPasskeys}</Empty.Title></Empty.Header></Empty.Root>
 			{:else}
 				<ul class="grid gap-2">
 					{#each passkeys as passkey (passkey.id)}

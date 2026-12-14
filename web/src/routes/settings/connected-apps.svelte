@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
-	import SettingsListLoading from './settings-list-loading.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
 	import { disconnectApp, type ConnectedApp } from '$lib/connected-apps';
+	import PendingRow from './pending-row.svelte';
 	import { connectedAppsRead } from './settings-reads';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { onMount } from 'svelte';
@@ -13,20 +13,16 @@
 	const text = createPageText(companySettingsText);
 
 	const apps = $derived(connectedAppsRead.value ?? []);
-	let isLoading = $state(connectedAppsRead.value === undefined);
 	let hasLoadError = $state(false);
 	let disconnectingID = $state('');
 
 	async function load(isAfterChange = false) {
-		isLoading = true;
 		hasLoadError = false;
 		try {
 			await (isAfterChange ? connectedAppsRead.refresh() : connectedAppsRead.read());
 		} catch {
 			hasLoadError = true;
 			toast.error(text.connectedAppsLoadFailed);
-		} finally {
-			isLoading = false;
 		}
 	}
 
@@ -51,13 +47,13 @@
 		<Card.Title>{text.connectedApps}</Card.Title>
 		<Card.Description>{text.connectedAppsDescription}</Card.Description>
 	</Card.Header>
-	{#if isLoading && connectedAppsRead.value === undefined}
-		<Card.Content><SettingsListLoading label={text.connectedApps} actionLabel={text.disconnectApp} /></Card.Content>
+	{#if connectedAppsRead.value === undefined && !hasLoadError}
+		<Card.Content><PendingRow label={text.connectedApps} /></Card.Content>
 	{:else}
 		<Card.Content>
 			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.connectedAppsLoadFailed}</p>{/if}
 			{#if apps.length === 0 && !hasLoadError}
-				<Empty.Root>
+				<Empty.Root class="min-h-16 p-3">
 					<Empty.Header><Empty.Title>{text.noConnectedApps}</Empty.Title></Empty.Header>
 				</Empty.Root>
 			{:else}

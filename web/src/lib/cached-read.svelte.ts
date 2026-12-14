@@ -6,6 +6,7 @@ const everyCachedRead = new Set<Forgettable>();
 let accountGeneration = 0;
 let isWatchingTheAccount = false;
 let watchedAccountID: string | null = null;
+let watchedCompanyID = '';
 
 function watchTheSignedInAccount(): void {
 	if (isWatchingTheAccount || !isSupabaseConfigured()) return;
@@ -49,12 +50,19 @@ export class CachedRead<Value> {
 
 	remember(value: Value): void {
 		this.value = value;
+		this.#reading = null;
 	}
 
 	forget(): void {
 		this.value = undefined;
 		this.#reading = null;
 	}
+}
+
+export function forgetCachedReadsOfAnotherCompany(companyID: string): void {
+	if (!companyID || companyID === watchedCompanyID) return;
+	if (watchedCompanyID) forgetEveryCachedRead();
+	watchedCompanyID = companyID;
 }
 
 export function forgetEveryCachedRead(): void {

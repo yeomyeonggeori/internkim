@@ -2,6 +2,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import type { CompanyCredits } from '$lib/company/credits';
 	import { billingPortalURL, subscriptionCheckoutURL } from '$lib/company/credits';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
@@ -13,12 +14,13 @@
 	import BillingAppStoreSubscribe from './billing-app-store-subscribe.svelte';
 	import { billingText } from './billing-text';
 	import { billingDay, creditCount, filled } from './billing-format';
+	import { isTheKeyPayingDuringASubscription } from './billing-payer-change';
 
 	let {
 		credits,
 		isPayerChangeWaiting,
 		onchange
-	}: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null; onchange: () => void } = $props();
+	}: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null | undefined; onchange: () => void } = $props();
 
 	const text = createPageText(billingText);
 	let isOpeningCheckout = $state(false);
@@ -100,11 +102,15 @@
 				{filled(text.subscriptionSeats, { seats: String(credits.billedSeats ?? 0), credits: perSeat })}
 			</Card.Description>
 		</Card.Header>
-		{#if credits.paidBy === 'company_key' && isPayerChangeWaiting !== null}
+		{#if isTheKeyPayingDuringASubscription(credits) && isPayerChangeWaiting !== null}
 			<Card.Content>
-				<p class="text-sm text-muted-foreground">
-					{isPayerChangeWaiting ? text.companyKeyPaysUntilNextStart : text.companyKeyPaysNow}
-				</p>
+				{#if isPayerChangeWaiting === undefined}
+					<div class="flex h-5 items-center"><Skeleton aria-hidden="true" class="h-3.5 w-72 max-w-full" /></div>
+				{:else}
+					<p class="text-sm text-muted-foreground">
+						{isPayerChangeWaiting ? text.companyKeyPaysUntilNextStart : text.companyKeyPaysNow}
+					</p>
+				{/if}
 			</Card.Content>
 		{/if}
 		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">

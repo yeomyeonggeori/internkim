@@ -13,7 +13,9 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
-	import { fetchLearnedSkills, fetchLearningSettings, fetchLearnedSkillHistory, updateLearningSettings, updateLearnedSkill, type LearnedSkill, type LearnedSkillInventory } from './learned-skills-api';
+	import PendingRow from '../settings/pending-row.svelte';
+	import { learnedSkillsRead, learningSettingsRead } from '../settings/settings-reads';
+	import { fetchLearnedSkillHistory, updateLearningSettings, updateLearnedSkill, type LearnedSkill, type LearnedSkillInventory } from './learned-skills-api';
 	import type { LearnedSkillTrial } from '$lib/persona/learned-skill';
 	import { isSkillReadAccessDenied } from './skill-read-error';
 
@@ -21,12 +23,14 @@
 		ko: { title: '스스로 배우기', description: '켜 두면 김인턴이 한 일을 고쳐 달라고 할 때 배웁니다.', effectCorrection: '같은 대화에서 결과를 고쳐 달라고 하면, 다음에는 처음부터 그렇게 하도록 그 사람에게 맞는 절차를 만듭니다.', effectRehearsal: '새 절차는 그 사람의 지난 요청을 절차 없이 한 번, 절차대로 한 번 다시 해 보고, 나아진 것이 있고 나빠진 것이 없을 때만 씁니다. 다시 해 볼 때는 아무것도 실제로 보내거나 바꾸지 않습니다.', effectCost: "다시 해 보는 데 든 비용은 그 작업 기록의 '그중 학습'에서 볼 수 있습니다.", offNote: '꺼져 있어도 배운 절차는 그대로 쓰고, 새로 배우지는 않습니다.', rehearsed: '지난 요청 {count}건으로 다시 해 봄', helped: '{count}건 나아짐', noneWorse: '나빠진 것 없음', worse: '{count}건 나빠짐', whyAdopted: '쓰기로 한 근거', roleEvidence: '고쳐 달라고 한 요청', roleRegression: '그 밖의 최근 요청', verdictHelped: '나아짐', verdictSame: '차이 없음', verdictHurt: '나빠짐', verdictUnrehearsed: '다시 해 보지 못함', openTask: '작업 기록 보기', unverified: '다시 해 보는 확인을 거치지 않은 예전 절차라 쓰지 않습니다.', enabledSaved: '스스로 배우기를 켰습니다.', disabledSaved: '스스로 배우기를 껐습니다.', procedures: '배운 절차', activeCount: '쓰는 중 {count}개', limit: '최대 {count}개까지 씁니다', changeLimit: '바꾸기', limitLabel: '최대 개수', limitSaved: '배운 절차를 최대 {count}개까지 씁니다.', save: '저장', cancel: '취소', refresh: '새로고침', empty: '아직 배운 절차가 없습니다.', failed: '배운 절차를 불러오지 못했습니다.', saveFailed: '설정을 저장하지 못했습니다.', actionFailed: '절차를 바꾸지 못했습니다.', malformed: '응답에 표시할 수 없는 절차가 포함되어 있습니다.', details: '내용과 이력', hideDetails: '접기', lock: '더 고치지 않게', unlock: '다시 고칠 수 있게', locked: '김인턴이 더 고치지 않음', retire: '그만 쓰기', restore: '다시 쓰기', retiredGroup: '쓰지 않는 절차 {count}개', reason: '배운 이유', history: '변경 이력', version: '버전', active: '쓰는 중', retired: '쓰지 않음', companyAudience: '회사 전체', personalAudience: '나에게만', scopedAudience: '지정 범위' },
 		en: { title: 'Learning on its own', description: 'When on, the agent learns when someone corrects its work.', effectCorrection: 'When someone corrects a result in the same conversation, it writes a procedure for that person so the next one is right the first time.', effectRehearsal: "A new procedure is used only after the agent re-runs that person's past requests once without it and once with it, and something went better while nothing went worse. A re-run sends and changes nothing.", effectCost: 'What re-runs cost appears on that task\'s record as "Of which learning".', offNote: 'While off, it keeps using learned procedures and learns nothing new.', rehearsed: 'Re-ran on {count} past requests', helped: '{count} better', noneWorse: 'none worse', worse: '{count} worse', whyAdopted: 'Why it is used', roleEvidence: 'Corrected request', roleRegression: 'Another recent request', verdictHelped: 'Better', verdictSame: 'No difference', verdictHurt: 'Worse', verdictUnrehearsed: 'Could not re-run', openTask: 'Open task record', unverified: 'An older procedure that never went through a re-run, so it is not used.', enabledSaved: 'Learning is on.', disabledSaved: 'Learning is off.', procedures: 'Learned procedures', activeCount: '{count} in use', limit: 'Up to {count} in use', changeLimit: 'Change', limitLabel: 'Most in use', limitSaved: 'Up to {count} learned procedures are used.', save: 'Save', cancel: 'Cancel', refresh: 'Refresh', empty: 'No learned procedures yet.', failed: 'Could not load learned procedures.', saveFailed: 'Could not save the setting.', actionFailed: 'Could not change the procedure.', malformed: 'Some returned procedures could not be displayed.', details: 'Steps and history', hideDetails: 'Hide', lock: 'Stop changing it', unlock: 'Allow changes', locked: 'The agent leaves it as is', retire: 'Stop using', restore: 'Use again', retiredGroup: '{count} not in use', reason: 'Why it was learned', history: 'History', version: 'Version', active: 'In use', retired: 'Not in use', companyAudience: 'Company-wide', personalAudience: 'Only for you', scopedAudience: 'Specific scope' }
 	});
-	let inventory = $state<LearnedSkillInventory | undefined>();
+	let inventory = $state<LearnedSkillInventory | undefined>(learnedSkillsRead.value);
 	let errorMessage = $state('');
 	let isLoading = $state(true);
 	let pendingID = $state('');
 	let selectedID = $state('');
-	let learningSettings = $state<{ enabled: boolean; activeLimit: number }>();
+	let learningSettings = $state<{ enabled: boolean; activeLimit: number } | undefined>(learningSettingsRead.value);
+	let areSettingsFresh = $state(false);
+	let hasReadFailed = $state(false);
 	let isSavingSettings = $state(false);
 	let isEditingLimit = $state(false);
 	let limitDraft = $state(20);
@@ -59,12 +63,15 @@
 			mutationSequence += 1;
 			isLoading = false;
 			pendingID = '';
+			learnedSkillsRead.forget();
+			learningSettingsRead.forget();
 			inventory = undefined;
 			learningSettings = undefined;
+			areSettingsFresh = false;
 			history = [];
 			selectedID = '';
 		}
-		errorMessage = text.failed;
+		hasReadFailed = true;
 	}
 	async function load(): Promise<void> {
 		const sequence = ++loadSequence;
@@ -75,15 +82,21 @@
 			throw error;
 		}
 		isLoading = true;
+		hasReadFailed = false;
 		errorMessage = '';
-		try {
-			const [nextInventory, nextSettings] = await Promise.all([
-				fetchLearnedSkills().catch(guardReadFailure),
-				fetchLearningSettings().catch(guardReadFailure)
-			]);
+		const shownSettings = learningSettings;
+		async function loadInventory(): Promise<void> {
+			const nextInventory = await learnedSkillsRead.refresh().catch(guardReadFailure);
+			if (isCurrent()) inventory = nextInventory;
+		}
+		async function loadSettings(): Promise<void> {
+			const nextSettings = await learningSettingsRead.refresh().catch(guardReadFailure);
 			if (!isCurrent()) return;
-			inventory = nextInventory;
-			learningSettings = nextSettings;
+			areSettingsFresh = true;
+			if (learningSettings === shownSettings) learningSettings = nextSettings;
+		}
+		try {
+			await Promise.all([loadInventory(), loadSettings()]);
 		} catch (error) {
 			if (isCurrent()) reportReadFailure(error);
 		} finally {
@@ -111,6 +124,7 @@
 		errorMessage = '';
 		try {
 			await updateLearningSettings(next);
+			learningSettingsRead.remember(next);
 			toast.success(savedMessage);
 			return true;
 		} catch {
@@ -206,7 +220,8 @@
 			<Card.Title id="learning-title">{text.title}</Card.Title>
 			<div class="flex items-center gap-1">
 				<Button variant="ghost" size="icon-sm" aria-label={text.refresh} title={text.refresh} onclick={load} disabled={isLoading}><RefreshIcon /></Button>
-				{#if learningSettings}<Switch aria-labelledby="learning-title" checked={learningSettings.enabled} disabled={isSavingSettings} onCheckedChange={setEnabled} />{/if}
+				{#if learningSettings}<Switch aria-labelledby="learning-title" checked={learningSettings.enabled} disabled={!areSettingsFresh || isSavingSettings} onCheckedChange={setEnabled} />
+				{:else if !hasReadFailed}<Skeleton aria-hidden="true" class="h-[18.4px] w-8 rounded-full" />{/if}
 			</div>
 		</div>
 		<Card.Description>{text.description}</Card.Description>
@@ -218,11 +233,11 @@
 			<li>{text.effectCost}</li>
 		</ul>
 		{#if learningSettings && !learningSettings.enabled}<p class="text-sm text-muted-foreground">{text.offNote}</p>{/if}
-		{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
+		{#if errorMessage || hasReadFailed}<p role="alert" class="text-sm text-destructive">{errorMessage || text.failed}</p>{/if}
 		<section class="grid gap-2" aria-label={text.procedures}>
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h3 class="text-sm font-medium">{text.procedures} {#if inventory}<span class="font-normal text-muted-foreground">· {countText(text.activeCount, activeSkills.length)}</span>{/if}</h3>
-				{#if learningSettings}
+			<div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
+				<h3 class="flex items-center gap-1 text-sm font-medium">{text.procedures} {#if inventory}<span class="font-normal text-muted-foreground">· {countText(text.activeCount, activeSkills.length)}</span>{:else if !hasReadFailed}<Skeleton aria-hidden="true" class="h-3.5 w-16" />{/if}</h3>
+				{#if learningSettings || !hasReadFailed}
 					{#if isEditingLimit}
 						<form class="flex items-center gap-2" onsubmit={saveLimit}>
 							<label for="learned-limit" class="text-sm text-muted-foreground">{text.limitLabel}</label>
@@ -231,15 +246,14 @@
 							<Button size="sm" variant="ghost" type="button" onclick={() => (isEditingLimit = false)}>{text.cancel}</Button>
 						</form>
 					{:else}
-						<div class="flex items-center gap-1 text-sm text-muted-foreground"><span>{countText(text.limit, learningSettings.activeLimit)}</span><Button size="sm" variant="ghost" onclick={startEditingLimit}>{text.changeLimit}</Button></div>
+						<div class="flex items-center gap-1 text-sm text-muted-foreground">{#if learningSettings}<span>{countText(text.limit, learningSettings.activeLimit)}</span>{:else}<Skeleton aria-hidden="true" class="h-3.5 w-28" />{/if}<Button size="sm" variant="ghost" disabled={!areSettingsFresh} onclick={startEditingLimit}>{text.changeLimit}</Button></div>
 					{/if}
 				{/if}
 			</div>
-			{#if !inventory && !errorMessage}<Skeleton class="h-28 w-full" />
+			{#if !inventory && !hasReadFailed}<PendingRow label={text.procedures} class="py-3.75" />
 			{:else if inventory && inventory.skills.length === 0}
-				{#if isLoading}<Skeleton class="h-28 w-full" />
-				{:else if inventory.invalidSkillCount > 0}<p role="alert" class="text-sm text-destructive">{text.malformed}</p>
-				{:else if !errorMessage}<Empty.Root class="border"><Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header></Empty.Root>{/if}
+				{#if inventory.invalidSkillCount > 0}<p role="alert" class="text-sm text-destructive">{text.malformed}</p>
+				{:else if !hasReadFailed}<Empty.Root class="border"><Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header></Empty.Root>{/if}
 			{:else if inventory}
 				{#if inventory.invalidSkillCount > 0}<p role="alert" class="text-sm text-destructive">{text.malformed}</p>{/if}
 				{#if activeSkills.length > 0}

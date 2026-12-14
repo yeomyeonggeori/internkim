@@ -9,11 +9,12 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import BoxConnection from './box-connection.svelte';
-	import { downloadHostConfiguration, fetchHostSetupStatus, requestHostConfiguration } from './host-setup-client';
+	import { hostSetupStatusRead } from '../settings-reads';
+	import { downloadHostConfiguration, requestHostConfiguration } from './host-setup-client';
 	import { stepHeading } from './step-heading';
 	import { hostSetupText } from './text';
 
-	let { status = $bindable(), errorMessage = $bindable(), step }: { status: HostSetupStatus; errorMessage: string; step?: number } = $props();
+	let { status = $bindable(), errorMessage = $bindable(), step }: { status: HostSetupStatus | null; errorMessage: string; step?: number } = $props();
 
 	const text = createPageText(hostSetupText);
 	let configuration = $state<HostConfiguration | null>(null);
@@ -24,7 +25,7 @@
 
 	function askForDownload() {
 		if (configuration) return downloadHostConfiguration(configuration);
-		if (status.hasConfiguration) { isReplacing = true; return; }
+		if (status?.hasConfiguration) { isReplacing = true; return; }
 		void download(false);
 	}
 
@@ -34,7 +35,7 @@
 		try {
 			configuration = await requestHostConfiguration(replaceExisting);
 			downloadHostConfiguration(configuration);
-			status = await fetchHostSetupStatus();
+			status = await hostSetupStatusRead.refresh();
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : text.failed;
 		} finally {
@@ -66,7 +67,7 @@
 			<Collapsible.Content class="grid min-w-0 gap-4">
 				<p class="text-sm text-muted-foreground">{text.otherComputerDescription}</p>
 				<div class="grid justify-items-start gap-2">
-					<Button variant="outline" onclick={askForDownload} disabled={isDownloading}>
+					<Button variant="outline" onclick={askForDownload} disabled={!status || isDownloading}>
 						{isDownloading ? text.downloading : configuration ? text.downloadAgain : text.download}
 					</Button>
 					<p class="text-sm text-muted-foreground">{text.fileHint}</p>

@@ -50,13 +50,37 @@
 		extraColumnCount = 0
 	}: Props = $props();
 
+	const pendingRows = [0, 1, 2];
 	const headClass = 'h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground';
 	const isMobile = new MediaQuery('(max-width: 639px)');
+	const isNobodyKnown = $derived(isLoading && members.length === 0);
 </script>
 
+{#snippet pendingListItem()}
+	<li aria-hidden="true" class="flex items-start gap-3 py-3 first:pt-0">
+		<Skeleton class="size-10 shrink-0 rounded-full" />
+		<div class="min-w-0 flex-1">
+			<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-20" /></div>
+			<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-44 max-w-full" /></div>
+			<div class="mt-2 flex h-5 items-center gap-2"><Skeleton class="h-5 w-14" /><Skeleton class="h-3 w-28" /></div>
+		</div>
+	</li>
+{/snippet}
+
+{#snippet pendingTableRow()}
+	<Table.Row aria-hidden="true" class="hover:bg-transparent">
+		<Table.Cell class="h-12"><div class="flex items-center gap-2"><Skeleton class="size-7 shrink-0 rounded-full" /><Skeleton class="h-3.5 w-16" /></div></Table.Cell>
+		<Table.Cell><Skeleton class="h-3.5 w-40" /></Table.Cell>
+		<Table.Cell><Skeleton class="h-3.5 w-20" /></Table.Cell>
+		<Table.Cell><Skeleton class="h-5 w-14" /></Table.Cell>
+		{#if extraColumnCount > 0}<Table.Cell colspan={extraColumnCount}></Table.Cell>{/if}
+	</Table.Row>
+{/snippet}
+
 {#if !hasLoadError || members.length > 0 || isLoading}
-{#if isLoading && members.length === 0}
-	<div role="status" aria-label={text.name} aria-busy="true" class="overflow-hidden rounded-lg border" data-testid="member-list-loading-skeleton"><div aria-hidden="true" class="divide-y">{#each [0, 1, 2, 3] as row (row)}<div class="flex items-center gap-3 p-3"><Skeleton class="size-10 shrink-0 rounded-full sm:size-7" /><div class="grid flex-1 gap-2 sm:grid-cols-[1fr_1.5fr_1fr_5rem]"><Skeleton class="h-4 w-24" /><Skeleton class="h-4 w-4/5" /><Skeleton class="hidden h-4 w-20 sm:block" /><Skeleton class="h-5 w-16 rounded-full" /></div>{#if extraColumnCount > 0}<Skeleton class="hidden h-8 w-12 sm:block" />{/if}</div>{/each}</div></div>
+{#if isLoading}<p role="status" aria-busy="true" class="sr-only">{text.name}</p>{/if}
+{#if isNobodyKnown}
+	<ul class="divide-y sm:hidden">{#each pendingRows as row (row)}{@render pendingListItem()}{/each}</ul>
 {:else if isMobile.current}
 	<ul class="divide-y" aria-label={text.name}>
 		{#each members as member (member.id)}
@@ -79,15 +103,16 @@
 			<li><Empty.Root><Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header></Empty.Root></li>
 		{/each}
 	</ul>
-{:else}
-<div class="overflow-x-auto rounded-lg border">
+{/if}
+{#if isNobodyKnown || !isMobile.current}
+<div class={['overflow-x-auto rounded-lg border', isNobodyKnown && 'max-sm:hidden']}>
 	<Table.Root class={minimumWidth}>
 		<Table.Header class="bg-muted/40">
 			<Table.Row class="hover:bg-transparent">
-				<Table.Head class={headClass}>{text.name}</Table.Head>
-				<Table.Head class={headClass}>{text.email}</Table.Head>
-				<Table.Head class={headClass}>{text.hireDate}</Table.Head>
-				<Table.Head class={headClass}>{text.role}</Table.Head>
+				<Table.Head class="{headClass} w-[28%]">{text.name}</Table.Head>
+				<Table.Head class="{headClass} w-[34%]">{text.email}</Table.Head>
+				<Table.Head class="{headClass} w-[16%]">{text.hireDate}</Table.Head>
+				<Table.Head class="{headClass} w-[12%]">{text.role}</Table.Head>
 				{@render extraHeaders?.()}
 			</Table.Row>
 		</Table.Header>
@@ -108,7 +133,9 @@
 					{@render extraCells?.(member)}
 				</Table.Row>
 			{/each}
-			{#if members.length === 0}
+			{#if isNobodyKnown}
+				{#each pendingRows as row (row)}{@render pendingTableRow()}{/each}
+			{:else if members.length === 0}
 				<Table.Row class="hover:bg-transparent">
 					<Table.Cell colspan={4 + extraColumnCount} class="whitespace-normal p-0">
 						<Empty.Root><Empty.Header><Empty.Title>{text.empty}</Empty.Title></Empty.Header></Empty.Root>

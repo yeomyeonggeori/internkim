@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SettingsListLoading from './settings-list-loading.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
@@ -13,6 +12,7 @@
 		issuePersonalAccessToken,
 		type PersonalAccessToken
 	} from '$lib/member/personal-access-tokens';
+	import PendingRow from './pending-row.svelte';
 	import { personalAccessTokensRead } from './settings-reads';
 	import {
 		fullPublicAPIPermission,
@@ -28,7 +28,6 @@
 	const text = createPageText(companySettingsText);
 
 	const keys = $derived(personalAccessTokensRead.value ?? []);
-	let isLoading = $state(personalAccessTokensRead.value === undefined);
 	let hasLoadError = $state(false);
 	let keyName = $state('');
 	let keyPermission = $state<PublicAPIPermission>(fullPublicAPIPermission);
@@ -55,15 +54,12 @@
 	}
 
 	async function load(isAfterChange = false) {
-		isLoading = true;
 		hasLoadError = false;
 		try {
 			await (isAfterChange ? personalAccessTokensRead.refresh() : personalAccessTokensRead.read());
 		} catch {
 			hasLoadError = true;
 			toast.error(text.personalAccessTokensLoadFailed);
-		} finally {
-			isLoading = false;
 		}
 	}
 
@@ -159,12 +155,12 @@
 			</div>
 		</Field.Field>
 
-		{#if isLoading && personalAccessTokensRead.value === undefined}
-			<SettingsListLoading label={text.personalAccessTokens} actionLabel={text.revokePersonalAccessToken} />
+		{#if personalAccessTokensRead.value === undefined && !hasLoadError}
+			<PendingRow label={text.personalAccessTokens} />
 		{:else}
 			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.personalAccessTokensLoadFailed}</p>{/if}
 			{#if keys.length === 0 && !hasLoadError}
-				<Empty.Root>
+				<Empty.Root class="min-h-16 p-3">
 					<Empty.Header><Empty.Title>{text.noPersonalAccessTokens}</Empty.Title></Empty.Header>
 				</Empty.Root>
 			{:else}

@@ -1,6 +1,6 @@
 <script lang="ts">
+	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { companyCredits, type CompanyCredits } from '$lib/company/credits';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { settleUnfinishedAppStorePurchases } from '$lib/company/app-store-purchase';
@@ -13,40 +13,61 @@
 	import BillingMemberUsageCard from './billing-member-usage-card.svelte';
 	import BillingPlanCard from './billing-plan-card.svelte';
 	import BillingTopUpRow from './billing-top-up-row.svelte';
-	import { payerChangeWaitingOf } from './billing-payer-change';
+	import { isTheKeyPayingDuringASubscription } from './billing-payer-change';
 	import { billingText } from './billing-text';
+	import { boxesRead, companyCreditsRead, companyInvoicesRead } from './settings-reads';
 
 	const text = createPageText(billingText);
 
-	let credits = $state<CompanyCredits | null>(null);
-	let isPayerChangeWaiting = $state<boolean | null>(null);
-	let isLoading = $state(true);
+	const credits = $derived(companyCreditsRead.value);
 	let hasFailed = $state(false);
 	const sellsInTheApp = sellsThroughTheStore();
+	let hasPayerChangeFailed = $state(false);
+	const isPayerChangeWaiting = $derived(boxesRead.value?.isPayerChangeWaiting ?? (hasPayerChangeFailed ? null : undefined));
+	let haveInvoicesFailed = $state(false);
 
-	async function load() {
+	async function load(isAfterChange = false) {
 		try {
-			const loaded = await companyCredits();
-			isPayerChangeWaiting = await payerChangeWaitingOf(loaded);
-			credits = loaded;
+			const loaded = await (isAfterChange ? companyCreditsRead.refresh() : companyCreditsRead.read());
 			hasFailed = false;
+			if (isTheKeyPayingDuringASubscription(loaded)) void loadPayerChange();
 		} catch {
 			hasFailed = true;
-		} finally {
-			isLoading = false;
 		}
+	}
+
+	async function reload(): Promise<void> {
+		await load(true);
 	}
 
 	async function settleUnfinishedPurchases() {
 		try {
-			if ((await settleUnfinishedAppStorePurchases()) > 0) await load();
+			if ((await settleUnfinishedAppStorePurchases()) > 0) await reload();
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : text.appStorePurchaseFailed);
 		}
 	}
 
+	async function loadPayerChange() {
+		try {
+			await boxesRead.read();
+		} catch (failure) {
+			console.warn('whether the company computer waits to change what pays for AI could not be read', failure);
+			hasPayerChangeFailed = true;
+		}
+	}
+
+	async function loadInvoices() {
+		try {
+			await companyInvoicesRead.read();
+		} catch {
+			haveInvoicesFailed = true;
+		}
+	}
+
 	onMount(() => {
 		void load();
+		void loadInvoices();
 		if (sellsInTheApp) void settleUnfinishedPurchases();
 	});
 </script>
@@ -55,12 +76,22 @@
 	<h2 class="text-xl font-semibold max-sm:sr-only">{text.title}</h2>
 	<p class="text-sm text-muted-foreground">{text.description}</p>
 </header>
-{#if isLoading}
-	<div role="status" aria-label={text.title} aria-busy="true"><Skeleton class="h-32 w-full rounded-xl" /></div>
-{:else if hasFailed}
+{#if hasFailed}
 	<p class="text-sm text-muted-foreground">{text.loadFailed}</p>
-{:else if credits}
-	<BillingPlanCard {credits} {isPayerChangeWaiting} onchange={load} />
+{:else if !credits}
+	<Card.Root>
+		<Card.Header>
+			<p role="status" aria-busy="true" aria-label={text.title} class="sr-only"></p>
+			<div aria-hidden="true" class="flex h-5.5 items-center"><Skeleton class="h-4 w-32" /></div>
+			<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-56 max-w-full" /></div>
+		</Card.Header>
+		<Card.Footer aria-hidden="true">
+			<div class="flex h-8 items-center"><Skeleton class="h-3.5 w-36" /></div>
+		</Card.Footer>
+	</Card.Root>
+{/if}
+{#if credits}
+	<BillingPlanCard {credits} {isPayerChangeWaiting} onchange={reload} />
 	{#if credits.paidBy === 'subscription' || isSubscriptionPaying(credits.subscriptionStatus)}
 		{#if sellsInTheApp || credits.subscriptionStore === 'app_store'}
 			<BillingCreditsCard {credits} />
@@ -70,11 +101,15 @@
 			</BillingCreditsCard>
 		{/if}
 		{#if sellsInTheApp}
-			<BillingAppStoreCreditsCard onbought={load} />
+			<BillingAppStoreCreditsCard onbought={reload} />
 		{:else if credits.subscriptionStore === 'app_store'}
 			<p class="text-sm text-muted-foreground">{text.appStoreCreditsElsewhere}</p>
 		{/if}
-		<BillingMemberUsageCard {credits} onchange={load} />
+		<BillingMemberUsageCard {credits} onchange={reload} />
 	{/if}
-	<BillingInvoicesCard showsWhenEmpty={credits.paidBy === 'subscription' || holdsAnOpenSubscription(credits.subscriptionStatus)} />
+	<BillingInvoicesCard
+		invoices={companyInvoicesRead.value}
+		hasFailed={haveInvoicesFailed}
+		showsWhenEmpty={credits.paidBy === 'subscription' || holdsAnOpenSubscription(credits.subscriptionStatus)}
+	/>
 {/if}

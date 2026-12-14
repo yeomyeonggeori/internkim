@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { localizedLeaveTypeName } from '$lib/i18n/leave-type-name';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
@@ -12,10 +13,8 @@
 		leaveTypeIsValid
 	} from './attendance-leave-policy-model';
 	import { apiErrorMessage } from './admin-api';
-	import {
-		fetchAttendanceLeavePolicy,
-		updateAttendanceLeavePolicy
-	} from './attendance-settings-api';
+	import { attendanceLeavePolicyRead } from '../settings/settings-reads';
+	import { updateAttendanceLeavePolicy } from './attendance-settings-api';
 	import {
 		leaveYearStartWithin,
 		sameLeaveYearStart,
@@ -36,9 +35,9 @@
 	let { adminBaseURL, text }: LeavePolicySettingsProps = $props();
 	let policy = $state<AttendanceLeavePolicy | null>(null);
 	let draft = $state<LeaveType | null>(null);
-	let hasLoaded = $state(false);
 	let message = $state('');
-	let isLoading = $state(false);
+	let loadError = $state('');
+	let isFresh = $state(false);
 	let isSaving = $state(false);
 	let validationAttempted = $state(false);
 	let previousSelectedID = $state('');
@@ -47,27 +46,27 @@
 	let removalConfirmationOpen = $state(false);
 	let balanceTrackingMode = $state<LeaveBalanceTrackingMode>('managed');
 	let leaveYearStart = $state<LeaveYearStart>({ month: 1, day: 1 });
+	const isLoading = $derived(!policy && !loadError);
+	const isLocked = $derived(!isFresh || isSaving);
 
-	$effect(() => {
-		if (hasLoaded) return;
-		hasLoaded = true;
-		void loadPolicy();
+	if (attendanceLeavePolicyRead.value) show(attendanceLeavePolicyRead.value);
+
+	onMount(async () => {
+		try {
+			show(await attendanceLeavePolicyRead.read());
+			isFresh = true;
+		} catch (error) {
+			loadError = apiErrorMessage(error, text.attendanceSettings.loadError);
+		}
 	});
 
-	async function loadPolicy(): Promise<void> {
-		isLoading = true;
-		message = '';
-		try {
-			policy = await fetchAttendanceLeavePolicy();
-			balanceTrackingMode = policy.balanceTrackingMode;
-			leaveYearStart = savedLeaveYearStart(policy);
-			draft = policy.leaveTypes[0] ? copyLeaveType(policy.leaveTypes[0]) : null;
-			previousSelectedID = draft?.id ?? '';
-		} catch (error) {
-			message = apiErrorMessage(error, text.attendanceSettings.loadError);
-		} finally {
-			isLoading = false;
-		}
+	function show(loaded: AttendanceLeavePolicy): void {
+		const selected = loaded.leaveTypes.find((leaveType) => leaveType.id === draft?.id) ?? loaded.leaveTypes[0];
+		policy = loaded;
+		balanceTrackingMode = loaded.balanceTrackingMode;
+		leaveYearStart = savedLeaveYearStart(loaded);
+		draft = selected ? copyLeaveType(selected) : null;
+		previousSelectedID = draft?.id ?? '';
 	}
 
 	function savedLeaveYearStart(saved: AttendanceLeavePolicy): LeaveYearStart {
@@ -93,6 +92,7 @@
 				fiscalYearStartMonth: leaveYearStart.month,
 				fiscalYearStartDay: leaveYearStart.day
 			});
+			attendanceLeavePolicyRead.remember(policy);
 			balanceTrackingMode = policy.balanceTrackingMode;
 			leaveYearStart = savedLeaveYearStart(policy);
 			message = text.attendanceSettings.saveSuccess;
@@ -187,6 +187,7 @@
 			policy = await updateAttendanceLeavePolicy(
 				{ ...policy, leaveTypes },
 			);
+			attendanceLeavePolicyRead.remember(policy);
 			const savedLeaveType = draftToSave.id
 				? policy.leaveTypes.find((leaveType) => leaveType.id === draftToSave.id)
 				: policy.leaveTypes.find((leaveType) => leaveType.name === draftToSave.name);
@@ -213,6 +214,7 @@
 					leaveTypes: policy.leaveTypes.filter((leaveType) => leaveType.id !== removedID)
 				},
 			);
+			attendanceLeavePolicyRead.remember(policy);
 			const nextLeaveType = policy.leaveTypes.find((leaveType) => leaveType.isActive);
 			draft = nextLeaveType ? copyLeaveType(nextLeaveType) : null;
 			previousSelectedID = draft?.id ?? '';
@@ -228,13 +230,12 @@
 </script>
 
 <div data-testid="attendance-leave-policy-settings" class="@container/leave space-y-5">
-	{#if policy}
+	{#if policy || isLoading}
 		<AttendanceLeaveBalanceTracking
 			mode={balanceTrackingMode}
-			savedMode={policy.balanceTrackingMode}
 			yearStart={leaveYearStart}
-			savedYearStart={savedLeaveYearStart(policy)}
-			{isSaving}
+			saved={policy ? { mode: policy.balanceTrackingMode, yearStart: savedLeaveYearStart(policy) } : null}
+			{isLocked}
 			{text}
 			onChange={(mode) => (balanceTrackingMode = mode)}
 			onYearStartChange={(yearStart) => (leaveYearStart = yearStart)}
@@ -250,19 +251,20 @@
 			{policy}
 			pendingDraft={draft && !draft.id ? draft : null}
 			selectedID={draft?.id ?? ''}
-			{message}
+			message={message || loadError}
 			{isLoading}
-			{isSaving}
+			{isLocked}
 			{text}
 			onAdd={addLeaveType}
 			onSelect={selectLeaveType}
 		/>
 
-		{#if draft}
+		{#if draft || isLoading}
 			<AttendanceLeavePolicyEditor
-				{draft}
+				draft={draft ?? createLeaveType(0)}
+				isPending={!draft}
 				{text}
-				{isSaving}
+				{isLocked}
 				{validationAttempted}
 				hasChanges={draftHasChanges()}
 				onChange={(nextDraft) => (draft = nextDraft)}

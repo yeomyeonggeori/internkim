@@ -4,6 +4,7 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import * as Field from '$lib/components/ui/field';
 	import * as Select from '$lib/components/ui/select';
+	import PendingControl from '../settings/pending-control.svelte';
 	import {
 		daysInLeaveYearStartMonth,
 		leaveYearStartWithin,
@@ -15,12 +16,13 @@
 		LeaveBalanceTrackingMode
 	} from './admin-types';
 
+	type SavedLeaveOperation = { mode: LeaveBalanceTrackingMode; yearStart: LeaveYearStart };
+
 	type BalanceTrackingProps = {
 		mode: LeaveBalanceTrackingMode;
-		savedMode: LeaveBalanceTrackingMode;
 		yearStart: LeaveYearStart;
-		savedYearStart: LeaveYearStart;
-		isSaving: boolean;
+		saved: SavedLeaveOperation | null;
+		isLocked: boolean;
 		text: AdminPageText;
 		onChange: (mode: LeaveBalanceTrackingMode) => void;
 		onYearStartChange: (yearStart: LeaveYearStart) => void;
@@ -30,10 +32,9 @@
 
 	let {
 		mode,
-		savedMode,
 		yearStart,
-		savedYearStart,
-		isSaving,
+		saved,
+		isLocked,
 		text,
 		onChange,
 		onYearStartChange,
@@ -41,8 +42,10 @@
 		onSave
 	}: BalanceTrackingProps = $props();
 
+	const isDisabled = $derived(!saved || isLocked);
+	const shownMode = $derived(saved ? mode : undefined);
 	const hasChanges = $derived(
-		mode !== savedMode || !sameLeaveYearStart(yearStart, savedYearStart)
+		saved !== null && (mode !== saved.mode || !sameLeaveYearStart(yearStart, saved.yearStart))
 	);
 	const dayCount = $derived(daysInLeaveYearStartMonth(yearStart.month));
 	const copy = $derived(
@@ -87,17 +90,18 @@
 		<Card.Description>{copy.description}</Card.Description>
 	</Card.Header>
 	<Card.Content class="grid gap-3 sm:grid-cols-2">
+		{#if !saved}<p role="status" aria-busy="true" aria-label={text.attendanceSettings.loading} class="sr-only"></p>{/if}
 		<button
 			type="button"
 			class={[
 				'rounded-lg border p-4 text-left transition-colors',
-				mode === 'managed'
+				shownMode === 'managed'
 					? 'border-foreground bg-muted'
 					: 'border-border hover:bg-muted/50'
 			]}
-			aria-pressed={mode === 'managed'}
+			aria-pressed={shownMode === 'managed'}
 			onclick={() => onChange('managed')}
-			disabled={isSaving}
+			disabled={isDisabled}
 			data-testid="leave-balance-tracking-managed"
 		>
 			<span class="block font-medium">{copy.managed}</span>
@@ -109,13 +113,13 @@
 			type="button"
 			class={[
 				'rounded-lg border p-4 text-left transition-colors',
-				mode === 'unlimited'
+				shownMode === 'unlimited'
 					? 'border-foreground bg-muted'
 					: 'border-border hover:bg-muted/50'
 			]}
-			aria-pressed={mode === 'unlimited'}
+			aria-pressed={shownMode === 'unlimited'}
 			onclick={() => onChange('unlimited')}
-			disabled={isSaving}
+			disabled={isDisabled}
 			data-testid="leave-balance-tracking-unlimited"
 		>
 			<span class="block font-medium">{copy.unlimited}</span>
@@ -130,55 +134,59 @@
 				<div class="grid gap-3 sm:grid-cols-2">
 					<Field.Field>
 						<Field.Label for="leave-year-start-month">{copy.month}</Field.Label>
-						<Select.Root
-							type="single"
-							value={String(yearStart.month)}
-							onValueChange={(value) =>
-								onYearStartChange(leaveYearStartWithin(Number(value), yearStart.day))}
-							disabled={isSaving}
-						>
-							<Select.Trigger id="leave-year-start-month" class="w-full">
-								{copy.monthNamed(yearStart.month)}
-							</Select.Trigger>
-							<Select.Content class="max-h-72">
-								<Select.Group>
-									{#each Array.from({ length: 12 }, (_, index) => index + 1) as month (month)}
-										<Select.Item value={String(month)}>{copy.monthNamed(month)}</Select.Item>
-									{/each}
-								</Select.Group>
-							</Select.Content>
-						</Select.Root>
+						<PendingControl isPending={!saved} line="w-10">
+							<Select.Root
+								type="single"
+								value={String(yearStart.month)}
+								onValueChange={(value) =>
+									onYearStartChange(leaveYearStartWithin(Number(value), yearStart.day))}
+								disabled={isDisabled}
+							>
+								<Select.Trigger id="leave-year-start-month" class="w-full">
+									{saved ? copy.monthNamed(yearStart.month) : ''}
+								</Select.Trigger>
+								<Select.Content class="max-h-72">
+									<Select.Group>
+										{#each Array.from({ length: 12 }, (_, index) => index + 1) as month (month)}
+											<Select.Item value={String(month)}>{copy.monthNamed(month)}</Select.Item>
+										{/each}
+									</Select.Group>
+								</Select.Content>
+							</Select.Root>
+						</PendingControl>
 					</Field.Field>
 					<Field.Field>
 						<Field.Label for="leave-year-start-day">{copy.day}</Field.Label>
-						<Select.Root
-							type="single"
-							value={String(yearStart.day)}
-							onValueChange={(value) =>
-								onYearStartChange(leaveYearStartWithin(yearStart.month, Number(value)))}
-							disabled={isSaving}
-						>
-							<Select.Trigger id="leave-year-start-day" class="w-full">
-								{copy.dayNamed(yearStart.day)}
-							</Select.Trigger>
-							<Select.Content class="max-h-72">
-								<Select.Group>
-									{#each Array.from({ length: dayCount }, (_, index) => index + 1) as day (day)}
-										<Select.Item value={String(day)}>{copy.dayNamed(day)}</Select.Item>
-									{/each}
-								</Select.Group>
-							</Select.Content>
-						</Select.Root>
+						<PendingControl isPending={!saved} line="w-10">
+							<Select.Root
+								type="single"
+								value={String(yearStart.day)}
+								onValueChange={(value) =>
+									onYearStartChange(leaveYearStartWithin(yearStart.month, Number(value)))}
+								disabled={isDisabled}
+							>
+								<Select.Trigger id="leave-year-start-day" class="w-full">
+									{saved ? copy.dayNamed(yearStart.day) : ''}
+								</Select.Trigger>
+								<Select.Content class="max-h-72">
+									<Select.Group>
+										{#each Array.from({ length: dayCount }, (_, index) => index + 1) as day (day)}
+											<Select.Item value={String(day)}>{copy.dayNamed(day)}</Select.Item>
+										{/each}
+									</Select.Group>
+								</Select.Content>
+							</Select.Root>
+						</PendingControl>
 					</Field.Field>
 				</div>
 			</Field.Set>
 		</div>
 	</Card.Content>
 	<Card.Footer class="justify-between border-t">
-		<Button variant="outline" onclick={onCancel} disabled={isSaving || !hasChanges}>
+		<Button variant="outline" onclick={onCancel} disabled={isLocked || !hasChanges}>
 			{text.attendanceSettings.cancelChanges}
 		</Button>
-		<Button onclick={onSave} disabled={isSaving || !hasChanges}>
+		<Button onclick={onSave} disabled={isLocked || !hasChanges}>
 			{copy.save}
 		</Button>
 	</Card.Footer>

@@ -1,66 +1,64 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { z } from 'zod';
 	import * as Card from '$lib/components/ui/card';
 	import * as Table from '$lib/components/ui/table';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
-	import { Spinner } from '$lib/components/ui/spinner';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { Spinner } from '$lib/components/ui/spinner';
 	import { invokeTool } from '$lib/public-api-call';
-	import { supabaseOrganizationDirectory } from '$lib/organization/supabase-directory';
-	import { isStillWithTheCompany } from '$lib/record/person-directory';
-	import { circleListResultSchema, dataRoomGetResultSchema } from '$lib/data-room/schemas';
+	import type { ListedCircle } from '$lib/data-room/schemas';
 	import { circleName } from '$lib/data-room/model';
 	import { dataRoomText } from '$lib/data-room/text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import CircleEditor from './circle-editor.svelte';
+	import { circlesRead, companyPeopleRead, dataRoomRead } from './settings-reads';
 
 	type Employee = { id: string; name: string; email: string };
 	const text = createPageText(dataRoomText);
-	let room = $state<z.infer<typeof dataRoomGetResultSchema> | null>(null);
-	let employees = $state<Employee[]>([]);
+	const room = $derived(dataRoomRead.value);
+	const employees = $derived<Employee[] | undefined>(
+		companyPeopleRead.value?.map((person) => ({ id: person.personID, name: person.name || person.email, email: person.email }))
+	);
+	const circles = $derived(circlesRead.value ?? []);
+	const hasCircles = $derived(circlesRead.value !== undefined);
 	let selectedEmployee = $state<Employee | null>(null);
-	let circles = $state<z.infer<typeof circleListResultSchema>['circles']>([]);
 	let selectedCircles = $state<string[]>([]);
-	let isLoading = $state(true);
+	let areCirclesFresh = $state(false);
 	let isSaving = $state(false);
+	let loadError = $state('');
 	let errorMessage = $state('');
 	const fieldID = $props.id();
 
-	function circleNameShown(circle: (typeof circles)[number]): string {
+	function circleNameShown(circle: ListedCircle): string {
 		return circleName(circle, currentLocale.value);
 	}
 
-	function circlesOf(employeeID: string): typeof circles {
+	function circlesOf(employeeID: string): ListedCircle[] {
 		return circles.filter((circle) => circle.memberIDs.includes(employeeID));
 	}
 
-	async function loadCircles() {
-		circles = circleListResultSchema.parse(await invokeTool('circle_list', {})).circles;
+	function circleNamesOf(employeeID: string): string {
+		return circlesOf(employeeID).map(circleNameShown).join(', ') || text.noCircles;
+	}
+
+	async function readCircles() {
+		await circlesRead.read();
+		areCirclesFresh = true;
+	}
+
+	async function reloadCircles() {
+		await circlesRead.refresh();
+		areCirclesFresh = true;
 	}
 
 	async function load() {
-		isLoading = true;
-		errorMessage = '';
 		try {
-			const [answer, directory] = await Promise.all([
-				invokeTool('dataroom_get', {}),
-				supabaseOrganizationDirectory(),
-				loadCircles()
-			]);
-			room = dataRoomGetResultSchema.parse(answer);
-			employees = (directory.records ?? []).flatMap((record) =>
-				record.memberID && isStillWithTheCompany({ employmentStatus: record.status })
-					? [{ id: record.memberID, name: record.name || record.email, email: record.email }]
-					: []
-			);
+			await Promise.all([companyPeopleRead.read(), readCircles(), dataRoomRead.read()]);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
-		} finally {
-			isLoading = false;
+			loadError = error instanceof Error ? error.message : text.loadFailed;
 		}
 	}
 
@@ -84,7 +82,7 @@
 				memberID: selectedEmployee.id,
 				circleIDs: selectedCircles
 			});
-			await loadCircles();
+			await reloadCircles();
 			selectedEmployee = null;
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : text.loadFailed;
@@ -100,36 +98,56 @@
 		<h2 class="text-xl font-semibold">{text.circles}</h2>
 		<p class="text-sm text-muted-foreground">{text.circlesDescription}</p>
 	</header>
-	<Card.Root
-		><Card.Content>
-			{#if isLoading && employees.length === 0}<div role="status" aria-label={text.circles} aria-busy="true"><div aria-hidden="true" class="divide-y">{#each [0, 1, 2] as row (row)}<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] items-center gap-4 py-3"><div class="grid gap-2"><Skeleton class="h-4 w-3/4" /><Skeleton class="h-3 w-full" /></div><Skeleton class="h-4 w-3/4" /><Button variant="outline" size="sm" disabled>{text.chooseCircles}</Button></div>{/each}</div></div>
-			{:else}<Table.Root
-					><Table.Header
-						><Table.Row
-							><Table.Head>{text.name}</Table.Head><Table.Head>{text.circles}</Table.Head><Table.Head
-								><span class="sr-only">{text.chooseCircles}</span></Table.Head
-							></Table.Row
-						></Table.Header
-					>
-					<Table.Body
-						>{#each employees as employee (employee.id)}<Table.Row
-								><Table.Cell
-									><p class="font-medium">{employee.name}</p>
-									<p class="text-xs text-muted-foreground">{employee.email}</p></Table.Cell
-								><Table.Cell
-									>{circlesOf(employee.id).map(circleNameShown).join(', ') || text.noCircles}</Table.Cell
-								><Table.Cell class="text-right"
-									><Button variant="outline" size="sm" onclick={() => edit(employee)}
-										>{text.chooseCircles}</Button
-									></Table.Cell
-								></Table.Row
-							>{/each}</Table.Body
-					></Table.Root
-				>{/if}
-		</Card.Content></Card.Root
-	>
-	{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
-	{#if room?.canManage}<CircleEditor {circles} categories={room.categories} onSaved={loadCircles} />{/if}
+	{#if (!employees || !hasCircles) && !loadError}<p role="status" aria-busy="true" aria-label={text.circles} class="sr-only"></p>{/if}
+	<Card.Root>
+		<Card.Content>
+			<Table.Root>
+				<Table.Header>
+					<Table.Row>
+						<Table.Head class="w-[45%]">{text.name}</Table.Head>
+						<Table.Head class="w-[40%]">{text.circles}</Table.Head>
+						<Table.Head><span class="sr-only">{text.chooseCircles}</span></Table.Head>
+					</Table.Row>
+				</Table.Header>
+				<Table.Body>
+					{#if !employees && !loadError}
+						{#each [0, 1, 2] as row (row)}
+							<Table.Row aria-hidden="true" class="hover:bg-transparent">
+								<Table.Cell>
+									<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-16" /></div>
+									<div class="flex h-4 items-center"><Skeleton class="h-3 w-36" /></div>
+								</Table.Cell>
+								<Table.Cell><Skeleton class="h-3.5 w-24" /></Table.Cell>
+								<Table.Cell></Table.Cell>
+							</Table.Row>
+						{/each}
+					{/if}
+					{#each employees ?? [] as employee (employee.id)}
+						<Table.Row>
+							<Table.Cell>
+								<p class="font-medium">{employee.name}</p>
+								<p class="text-xs text-muted-foreground">{employee.email}</p>
+							</Table.Cell>
+							<Table.Cell>
+								{#if hasCircles}{circleNamesOf(employee.id)}{:else if !loadError}<Skeleton aria-hidden="true" class="h-3.5 w-24" />{/if}
+							</Table.Cell>
+							<Table.Cell class="text-right">
+								<Button variant="outline" size="sm" disabled={!areCirclesFresh} onclick={() => edit(employee)}>{text.chooseCircles}</Button>
+							</Table.Cell>
+						</Table.Row>
+					{/each}
+				</Table.Body>
+			</Table.Root>
+		</Card.Content>
+	</Card.Root>
+	{#if errorMessage || loadError}<p role="alert" class="text-sm text-destructive">{errorMessage || loadError}</p>{/if}
+	{#if room?.canManage && hasCircles}
+		<CircleEditor {circles} {areCirclesFresh} categories={room.categories} onSaved={reloadCircles} />
+	{:else if (!room || !hasCircles) && !loadError}
+		<div aria-hidden="true" class="flex h-8 items-center gap-5">
+			{#each [0, 1, 2] as circle (circle)}<Skeleton class="h-3.5 w-16" />{/each}
+		</div>
+	{/if}
 </section>
 
 <Dialog.Root

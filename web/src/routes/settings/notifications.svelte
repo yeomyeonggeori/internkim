@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import * as Select from '$lib/components/ui/select';
 	import { Label } from '$lib/components/ui/label';
@@ -9,6 +9,7 @@
 		attendanceReaches,
 		isAttendanceReach,
 		isTaskReach,
+		notificationCategories,
 		taskReaches,
 		type NotificationCategory,
 		type TaskReach
@@ -17,6 +18,7 @@
 		chooseAttendanceReach,
 		chooseNotificationCategory,
 		chooseTaskReach,
+		type NotificationChoice,
 		type NotificationSettings
 	} from '$lib/notifications/settings';
 	import {
@@ -30,17 +32,19 @@
 	import SendIcon from '@lucide/svelte/icons/send';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import PendingControl from './pending-control.svelte';
 	import { notificationReachabilityRead, notificationSettingsRead } from './settings-reads';
 	import { companySettingsText } from './text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 
+	let { isAdmin = false }: { isAdmin?: boolean } = $props();
+
 	const text = createPageText(companySettingsText);
 	const fieldID = $props.id();
+	const toldOnlyToAdministrators: NotificationCategory = 'leave';
 
 	let reach = $state<Reachability>(notificationReachabilityRead.value ?? 'off');
-	let settings = $state<NotificationSettings>(
-		notificationSettingsRead.value ?? { categories: [], attendanceReach: 'everyone', taskReach: 'team', mutedConversationIDs: [] }
-	);
+	let settings = $state<NotificationSettings | undefined>(notificationSettingsRead.value);
 	let isLoadingReachability = $state(notificationReachabilityRead.value === undefined);
 	let isLoadingSettings = $state(notificationSettingsRead.value === undefined);
 	let reachabilityFailed = $state(false);
@@ -85,16 +89,27 @@
 		return category === 'attendance' || category === 'task';
 	}
 
+	const unansweredChoices = $derived<NotificationChoice[]>(
+		notificationCategories.map((category) => ({
+			category,
+			isOn: false,
+			isChoosable: isAdmin || category !== toldOnlyToAdministrators
+		}))
+	);
+
+	const areChoicesDisabled = $derived(isLoadingReachability || reachabilityFailed || reach !== 'on' || !settings);
+
 	const shownCategories = $derived(
-		settings.categories
+		(settings?.categories ?? (isLoadingSettings ? unansweredChoices : []))
 			.filter((choice) => choice.isChoosable)
 			.toSorted((left, right) => reachRank(left.category) - reachRank(right.category))
 	);
 
 	async function loadReachability() {
+		const shown = reach;
 		try {
 			const next = await notificationReachabilityRead.read();
-			if (!isDisposed) reach = next;
+			if (!isDisposed && !isSwitching && reach === shown) reach = next;
 		} catch {
 			if (!isDisposed) {
 				reachabilityFailed = true;
@@ -106,9 +121,10 @@
 	}
 
 	async function loadSettings() {
+		const shown = settings;
 		try {
 			const next = await notificationSettingsRead.read();
-			if (!isDisposed) settings = next;
+			if (!isDisposed && settings === shown) settings = next;
 		} catch {
 			if (!isDisposed) toast.error(text.notifyLoadFailed);
 		} finally {
@@ -148,10 +164,11 @@
 	}
 
 	async function choose(category: NotificationCategory, wanted: boolean) {
+		if (!settings) return;
 		const previous = settings;
 		settings = {
-			...settings,
-			categories: settings.categories.map((choice) =>
+			...previous,
+			categories: previous.categories.map((choice) =>
 				choice.category === category ? { ...choice, isOn: wanted } : choice
 			)
 		};
@@ -164,14 +181,20 @@
 		}
 	}
 
-	function reachChosen(category: ReachCategory, isOn: boolean): ReachOption {
+	function reachChosen(category: ReachCategory, isOn: boolean): ReachOption | undefined {
+		if (!settings) return undefined;
 		if (!isOn) return reachOff;
 		return category === 'attendance' ? settings.attendanceReach : settings.taskReach;
 	}
 
-	function withReach(category: ReachCategory, chosen: string): NotificationSettings | undefined {
-		if (category === 'attendance' && isAttendanceReach(chosen)) return { ...settings, attendanceReach: chosen };
-		if (category === 'task' && isTaskReach(chosen)) return { ...settings, taskReach: chosen };
+	function reachLabelOf(category: ReachCategory, isOn: boolean): string {
+		const chosen = reachChosen(category, isOn);
+		return chosen ? reachLabels[chosen] : '';
+	}
+
+	function withReach(held: NotificationSettings, category: ReachCategory, chosen: string): NotificationSettings | undefined {
+		if (category === 'attendance' && isAttendanceReach(chosen)) return { ...held, attendanceReach: chosen };
+		if (category === 'task' && isTaskReach(chosen)) return { ...held, taskReach: chosen };
 		return undefined;
 	}
 
@@ -181,12 +204,13 @@
 
 	async function chooseReach(category: ReachCategory, chosen: string) {
 		if (chosen === reachOff) return choose(category, false);
-		const narrowed = withReach(category, chosen);
-		if (!narrowed) return;
+		if (!settings) return;
 		const previous = settings;
+		const narrowed = withReach(previous, category, chosen);
+		if (!narrowed) return;
 		settings = {
 			...narrowed,
-			categories: settings.categories.map((choice) =>
+			categories: previous.categories.map((choice) =>
 				choice.category === category ? { ...choice, isOn: true } : choice
 			)
 		};
@@ -206,15 +230,19 @@
 		<Card.Description>{text.notificationsDescription}</Card.Description>
 	</Card.Header>
 	<Card.Content class="grid gap-4">
-		{#if isLoadingReachability}<div role="status" aria-label={text.notifications} aria-busy="true"><Skeleton aria-hidden="true" class="h-9 w-full" /></div>{/if}
 		{#if reach === 'unsupported'}
 			<p class="text-sm text-muted-foreground">{text.notifyUnsupported}</p>
 		{:else if reach === 'unconfigured'}
 			<p class="text-sm text-muted-foreground">{text.notifyUnconfigured}</p>
-		{:else if !isLoadingReachability && !reachabilityFailed}
-			<Button class="w-full gap-2" onclick={switchReach} disabled={isSwitching}>
+		{:else if !reachabilityFailed}
+			<Button class="w-full gap-2" onclick={switchReach} disabled={isLoadingReachability || isSwitching}>
 				<BellIcon class="size-4" />
-				{reach === 'on' ? text.notifyStop : text.notifyStart}
+				{#if isLoadingReachability}
+					<Skeleton aria-hidden="true" class="h-3.5 w-28" />
+					<span class="sr-only">{text.notifications}</span>
+				{:else}
+					{reach === 'on' ? text.notifyStop : text.notifyStart}
+				{/if}
 			</Button>
 			{#if reach === 'on'}
 				<Button variant="outline" class="w-full gap-2" onclick={sendTest} disabled={isTesting}>
@@ -228,26 +256,25 @@
 				</p>
 			{/if}
 		{/if}
-		{#if isLoadingSettings}
-			<div role="status" aria-label={text.notifications} aria-busy="true" class="grid gap-3">{#each [0, 1, 2] as row (row)}<div aria-hidden="true" class="flex items-center justify-between gap-4"><Skeleton class="h-4 w-40 max-w-[70%]" /><Skeleton class="h-5 w-9 rounded-full" /></div>{/each}</div>
-		{:else}
-			<div class="grid gap-3" class:opacity-50={isLoadingReachability || reach !== 'on'}>
-				{#each shownCategories as choice (choice.category)}
-					<div class="flex items-center justify-between gap-4">
-						<Label for="{fieldID}-{choice.category}" class="text-sm font-normal">
-							{categoryLabels[choice.category]}
-						</Label>
-						<div class="flex items-center gap-2">
-							{#if hasReach(choice.category)}
-								{@const category = choice.category}
+		{#if isLoadingSettings}<p role="status" aria-busy="true" aria-label={text.notifications} class="sr-only"></p>{/if}
+		<div class="grid gap-3" class:opacity-50={!isLoadingReachability && !isLoadingSettings && reach !== 'on'}>
+			{#each shownCategories as choice (choice.category)}
+				<div class="flex items-center justify-between gap-4">
+					<Label for="{fieldID}-{choice.category}" class="text-sm font-normal">
+						{categoryLabels[choice.category]}
+					</Label>
+					<div class="flex items-center gap-2">
+						{#if hasReach(choice.category)}
+							{@const category = choice.category}
+							<PendingControl isPending={isLoadingSettings}>
 								<Select.Root
 									type="single"
 									value={reachChosen(category, choice.isOn)}
 									onValueChange={(chosen) => chooseReach(category, chosen)}
-									disabled={isLoadingReachability || reachabilityFailed || reach !== 'on'}
+									disabled={areChoicesDisabled}
 								>
 									<Select.Trigger id="{fieldID}-{choice.category}" class="w-44">
-										{reachLabels[reachChosen(category, choice.isOn)]}
+										{reachLabelOf(category, choice.isOn)}
 									</Select.Trigger>
 									<Select.Content><Select.Group>
 										{#each reachOptions[category] as option (option)}
@@ -255,18 +282,20 @@
 										{/each}
 									</Select.Group></Select.Content>
 								</Select.Root>
-							{:else}
-								<Switch
-									id="{fieldID}-{choice.category}"
-									checked={choice.isOn}
-									disabled={isLoadingReachability || reachabilityFailed || reach !== 'on'}
-									onCheckedChange={(wanted) => choose(choice.category, wanted)}
-								/>
-							{/if}
-						</div>
+							</PendingControl>
+						{:else if isLoadingSettings}
+							<Skeleton aria-hidden="true" class="h-[18.4px] w-8 rounded-full" />
+						{:else}
+							<Switch
+								id="{fieldID}-{choice.category}"
+								checked={choice.isOn}
+								disabled={areChoicesDisabled}
+								onCheckedChange={(wanted) => choose(choice.category, wanted)}
+							/>
+						{/if}
 					</div>
-				{/each}
-			</div>
-		{/if}
+				</div>
+			{/each}
+		</div>
 	</Card.Content>
 </Card.Root>

@@ -18,8 +18,9 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import soulSchema from '../../../../internal/admind/persona-schema/soul.schema.json';
+	import { learningSoulHistoryRead, learningSoulRead } from '../settings/settings-reads';
 	import { companySettingsText } from '../settings/text';
-	import { fetchLearningSoul, reviseLearningSoul, SoulRevisionError, type SoulHistory, type SoulRevision } from './learning-soul-api';
+	import { reviseLearningSoul, SoulRevisionError, type SoulRevision } from './learning-soul-api';
 	import { soulChangesBetween, soulDocumentOf, soulOf, type Soul, type SoulChange } from './soul-document';
 
 	const text = createPageText({
@@ -30,30 +31,53 @@
 	const columns = ['values', 'boundaries', 'workingStyle'] as const;
 	const lineLimit = soulSchema.properties.values.maxItems;
 	const traitLimit = soulSchema.properties.tone.properties.traits.maxItems;
-	let soul = $state<SoulHistory>();
+	let soul = $state<SoulRevision | undefined>(learningSoulRead.value);
+	let history = $state<SoulRevision[] | undefined>(learningSoulHistoryRead.value);
 	let errorMessage = $state('');
 	let saveError = $state('');
-	let openVersion = $state<number>();
+	let openVersion = $state<number | undefined>(learningSoulRead.value?.version);
 	let draft = $state<Soul>();
 	let reason = $state('');
 	let isSaving = $state(false);
 	let isConfirmingRevert = $state(false);
-	const current = $derived(soul ? soulOf(soul.current.document) : undefined);
-	const revisions = $derived(soul ? [...soul.history].sort((first, second) => second.version - first.version) : []);
+	const current = $derived(soul ? soulOf(soul.document) : undefined);
+	const revisions = $derived(history ? [...history].sort((first, second) => second.version - first.version) : []);
 	const previousRevision = $derived(revisions[1]);
 	const selectedRegister = $derived(draft ? speechRegisterOf(draft.register) : undefined);
 	const languageOptions = $derived(replyLanguageOptions(draft?.languageDefault ?? ''));
 	const selectableTraits = $derived(draft ? [...toneTraits, ...draft.traits.filter((trait) => !toneTraits.includes(trait))] : toneTraits);
 
-	onMount(load);
-	async function load(): Promise<void> {
+	onMount(async () => {
 		try {
-			soul = await fetchLearningSoul();
-			openVersion = soul.current.version;
+			await Promise.all([loadSoul(), loadHistory()]);
+		} catch {
+			errorMessage = text.failed;
+		}
+	});
+	async function loadSoul(): Promise<void> {
+		const shown = soul;
+		const loaded = await learningSoulRead.read();
+		if (soul === shown && isSafeToReplace()) showSoul(loaded);
+	}
+	async function loadHistory(): Promise<void> {
+		const shown = history;
+		const loaded = await learningSoulHistoryRead.read();
+		if (!history || (history === shown && isSafeToReplace())) history = loaded;
+	}
+	function isSafeToReplace(): boolean { return !draft && !isSaving && !isConfirmingRevert; }
+	async function reload(): Promise<void> {
+		try {
+			const [loadedSoul, loadedHistory] = await Promise.all([learningSoulRead.refresh(), learningSoulHistoryRead.refresh()]);
+			showSoul(loadedSoul);
+			history = loadedHistory;
 			errorMessage = '';
 		} catch {
 			errorMessage = text.failed;
 		}
+	}
+	function showSoul(loaded: SoulRevision): void {
+		if (loaded.version !== soul?.version) openVersion = loaded.version;
+		soul = loaded;
 	}
 	function fill(template: string, name: string, value: number | string): string { return template.replace(`{${name}}`, String(value)); }
 	function traitName(trait: string): string { const labels: Record<string, string> = settingsText.persona.toneTraits; return labels[trait] || trait; }
@@ -72,7 +96,7 @@
 		return new Intl.DateTimeFormat(currentLocale.value, { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
 	}
 	function changesOf(revision: SoulRevision): SoulChange[] {
-		const previous = soul?.history.filter((candidate) => candidate.version < revision.version).sort((first, second) => second.version - first.version)[0];
+		const previous = history?.filter((candidate) => candidate.version < revision.version).sort((first, second) => second.version - first.version)[0];
 		return previous ? soulChangesBetween(soulOf(previous.document), soulOf(revision.document)) : [];
 	}
 	function changeLabel(change: SoulChange): string {
@@ -112,13 +136,13 @@
 		isSaving = true;
 		saveError = '';
 		try {
-			await reviseLearningSoul(soul.current.version, document, revisionReason);
-			await load();
+			await reviseLearningSoul(soul.version, document, revisionReason);
+			await reload();
 			toast.success(successMessage);
 			return true;
 		} catch (error) {
 			saveError = failureMessage(error);
-			if (error instanceof SoulRevisionError && error.status === 409) await load();
+			if (error instanceof SoulRevisionError && error.status === 409) await reload();
 			return false;
 		} finally {
 			isSaving = false;
@@ -139,12 +163,11 @@
 	<Card.Header>
 		<Card.Title>{text.title}</Card.Title>
 		<Card.Description>{text.description}</Card.Description>
-		{#if current && !draft}<Card.Action><Button variant="outline" size="sm" onclick={startEditing}>{text.edit}</Button></Card.Action>{/if}
+		{#if !draft && (current || !errorMessage)}<Card.Action><Button variant="outline" size="sm" disabled={!current} onclick={startEditing}>{text.edit}</Button></Card.Action>{/if}
 	</Card.Header>
-	<Card.Content>
-		{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>
-		{:else if !soul || !current}<Skeleton class="h-36 w-full" />
-		{:else if draft}
+	<Card.Content class="grid gap-4">
+		{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
+		{#if draft}
 			<Field.Group>
 				<div class="grid gap-5">
 					{#each columns as column (column)}
@@ -201,63 +224,73 @@
 					<Button disabled={isSaving} onclick={saveDraft}>{text.save}</Button>
 				</div>
 			</Field.Group>
-		{:else}
+		{:else if current || !errorMessage}
 			<div class="grid gap-5">
+				{#if (!current || !history) && !errorMessage}<p role="status" aria-busy="true" aria-label={text.title} class="sr-only"></p>{/if}
 				<div class="grid gap-5 sm:grid-cols-3">
 					{#each columns as column (column)}
 						<section class="grid content-start gap-2">
 							<h3 class="text-sm font-medium">{text[column]}</h3>
-							{#if current[column].length}<ul class="grid list-disc gap-1.5 pl-4 text-sm">{#each current[column] as line (line)}<li>{line}</li>{/each}</ul>
+							{#if !current}
+								<div aria-hidden="true" class="grid gap-1.5 pl-4">
+									<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-full" /></div>
+									<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-2/3" /></div>
+								</div>
+							{:else if current[column].length}<ul class="grid list-disc gap-1.5 pl-4 text-sm">{#each current[column] as line (line)}<li>{line}</li>{/each}</ul>
 							{:else}<p class="text-sm text-muted-foreground">{text.none}</p>{/if}
 						</section>
 					{/each}
 				</div>
 				<div class="flex flex-wrap gap-x-5 gap-y-1 border-t pt-4 text-sm text-muted-foreground">
-					{#if current.register}<span>{text.register} <span class="font-medium text-foreground">{speechRegisterName(current.register, currentLocale.value)}</span></span>{/if}
-					{#if current.traits.length}<span>{text.traits} <span class="font-medium text-foreground">{current.traits.map(traitName).join(' · ')}</span></span>{/if}
-					{#if languageName(current)}<span>{text.language} <span class="font-medium text-foreground">{languageName(current)}</span></span>{/if}
+					{#if !current}<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-56" /></div>{/if}
+					{#if current?.register}<span>{text.register} <span class="font-medium text-foreground">{speechRegisterName(current.register, currentLocale.value)}</span></span>{/if}
+					{#if current?.traits.length}<span>{text.traits} <span class="font-medium text-foreground">{current.traits.map(traitName).join(' · ')}</span></span>{/if}
+					{#if current && languageName(current)}<span>{text.language} <span class="font-medium text-foreground">{languageName(current)}</span></span>{/if}
 				</div>
 				{#if saveError}<p class="text-sm text-destructive">{saveError}</p>{/if}
-				<section class="grid gap-2" aria-label={text.history}>
-					<div class="flex items-center justify-between gap-2 text-sm"><h3 class="font-medium">{text.history}</h3><span class="text-muted-foreground">{fill(text.versionCount, 'count', revisions.length)}</span></div>
-					<div class="rounded-lg border">
-						{#each revisions as revision (revision.version)}
-							{@const isOpen = openVersion === revision.version}
-							{@const isLatest = revision.version === soul.current.version}
-							<div class="border-t first:border-t-0">
-								<button type="button" class="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3.5 py-3 text-left text-sm hover:bg-muted/50" aria-expanded={isOpen} onclick={() => (openVersion = isOpen ? undefined : revision.version)}>
-									<span class="font-medium">{text.version} {revision.version} · {authorOf(revision)}{#if isLatest}<span class="ml-1.5 text-xs font-normal text-muted-foreground">{text.current}</span>{/if}</span>
-									<span class="text-xs text-muted-foreground tabular-nums">{dateOf(revision)}</span>
-									{#if revision.reason}<span class="col-span-2 text-muted-foreground">{revision.reason}</span>{/if}
-								</button>
-								{#if isOpen && revision.origin !== 'initial'}
-									{@const changes = changesOf(revision)}
-									<div class="grid gap-2.5 px-3.5 pb-3.5">
-										{#if changes.length}
-											<div class="grid gap-0.5 rounded-md bg-muted/50 px-3 py-2.5 text-sm">
-												{#each changes as change, index (index)}
-													{#if index === 0 || changes[index - 1].field !== change.field}<span class="mt-1.5 text-xs text-muted-foreground first:mt-0">{changeLabel(change)}</span>{/if}
-													{#if change.removed !== undefined}<span class="text-destructive line-through">− {changeValue(change, change.removed)}</span>{/if}
-													{#if change.added !== undefined}<span class="text-success">+ {changeValue(change, change.added)}</span>{/if}
-												{/each}
-											</div>
-										{:else}<p class="text-sm text-muted-foreground">{text.noChange}</p>{/if}
-										{#if isLatest && previousRevision}
-											<div class="flex flex-wrap justify-end gap-2">
-												{#if isConfirmingRevert}
-													<Button variant="outline" size="sm" disabled={isSaving} onclick={() => (isConfirmingRevert = false)}>{text.cancel}</Button>
-													<Button variant="destructive" size="sm" disabled={isSaving} onclick={revertLatest}>{fill(text.revertConfirm, 'version', previousRevision.version)}</Button>
-												{:else}
-													<Button variant="outline" size="sm" onclick={() => (isConfirmingRevert = true)}>{text.revert}</Button>
-												{/if}
-											</div>
-										{/if}
-									</div>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				</section>
+				{#if history || !errorMessage}
+					<section class="grid gap-2" aria-label={text.history}>
+						<div class="flex items-center justify-between gap-2 text-sm"><h3 class="font-medium">{text.history}</h3>{#if history}<span class="text-muted-foreground">{fill(text.versionCount, 'count', revisions.length)}</span>{:else}<Skeleton aria-hidden="true" class="h-3.5 w-14" />{/if}</div>
+						<div class="rounded-lg border">
+							{#if !history}<div aria-hidden="true" class="flex h-11 items-center justify-between gap-3 px-3.5"><Skeleton class="h-3.5 w-40" /><Skeleton class="h-3 w-20" /></div>{/if}
+							{#each revisions as revision (revision.version)}
+								{@const isOpen = openVersion === revision.version}
+								{@const isLatest = revision.version === soul?.version}
+								<div class="border-t first:border-t-0">
+									<button type="button" class="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3.5 py-3 text-left text-sm hover:bg-muted/50" aria-expanded={isOpen} onclick={() => (openVersion = isOpen ? undefined : revision.version)}>
+										<span class="font-medium">{text.version} {revision.version} · {authorOf(revision)}{#if isLatest}<span class="ml-1.5 text-xs font-normal text-muted-foreground">{text.current}</span>{/if}</span>
+										<span class="text-xs text-muted-foreground tabular-nums">{dateOf(revision)}</span>
+										{#if revision.reason}<span class="col-span-2 text-muted-foreground">{revision.reason}</span>{/if}
+									</button>
+									{#if isOpen && revision.origin !== 'initial'}
+										{@const changes = changesOf(revision)}
+										<div class="grid gap-2.5 px-3.5 pb-3.5">
+											{#if changes.length}
+												<div class="grid gap-0.5 rounded-md bg-muted/50 px-3 py-2.5 text-sm">
+													{#each changes as change, index (index)}
+														{#if index === 0 || changes[index - 1].field !== change.field}<span class="mt-1.5 text-xs text-muted-foreground first:mt-0">{changeLabel(change)}</span>{/if}
+														{#if change.removed !== undefined}<span class="text-destructive line-through">− {changeValue(change, change.removed)}</span>{/if}
+														{#if change.added !== undefined}<span class="text-success">+ {changeValue(change, change.added)}</span>{/if}
+													{/each}
+												</div>
+											{:else}<p class="text-sm text-muted-foreground">{text.noChange}</p>{/if}
+											{#if isLatest && previousRevision}
+												<div class="flex flex-wrap justify-end gap-2">
+													{#if isConfirmingRevert}
+														<Button variant="outline" size="sm" disabled={isSaving} onclick={() => (isConfirmingRevert = false)}>{text.cancel}</Button>
+														<Button variant="destructive" size="sm" disabled={isSaving} onclick={revertLatest}>{fill(text.revertConfirm, 'version', previousRevision.version)}</Button>
+													{:else}
+														<Button variant="outline" size="sm" onclick={() => (isConfirmingRevert = true)}>{text.revert}</Button>
+													{/if}
+												</div>
+											{/if}
+										</div>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					</section>
+				{/if}
 			</div>
 		{/if}
 	</Card.Content>

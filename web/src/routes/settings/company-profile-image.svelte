@@ -2,6 +2,7 @@
 	import CompanyAvatar from '$lib/components/company-avatar.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import {
 		companyPictureFormats,
 		companyPictureFormatsAsNamed,
@@ -9,7 +10,6 @@
 	} from '$lib/company/company-picture';
 	import {
 		forgetCompanyProfileImage,
-		loadCompanyProfileImage,
 		refusalOfCompanyPicture,
 		saveCompanyProfileImage
 	} from '$lib/company/profile-image';
@@ -17,28 +17,46 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { companyProfileImageRead } from './settings-reads';
 	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 	const pressable =
 		'rounded-md ring-offset-background transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50';
 
-	let name = $state('');
-	let readableURL = $state('');
-	let isBusy = $state(true);
+	const pictureReusableForMilliseconds = 50 * 60 * 1000;
+
+	const remembered = companyProfileImageRead.value;
+	const rememberedURL = remembered && Date.now() - remembered.readAt < pictureReusableForMilliseconds ? remembered.readableURL : undefined;
+
+	const name = $derived(companyProfileImageRead.value?.name ?? '');
+	let readableURL = $state(rememberedURL ?? '');
+	let isBusy = $state(false);
+	let isNamePending = $state(remembered === undefined);
+	let isPicturePending = $state(rememberedURL === undefined);
 	let chooser = $state<HTMLInputElement | null>(null);
 
 	onMount(async () => {
+		const shown = readableURL;
 		try {
-			const picture = await loadCompanyProfileImage();
-			name = picture.name;
-			readableURL = picture.readableURL;
+			const loaded = await companyProfileImageRead.read();
+			if (readableURL === shown && addressOf(loaded.readableURL) !== addressOf(shown)) readableURL = loaded.readableURL;
 		} catch (failure) {
 			toast.error(text.companyPictureLoadFailed, { description: (failure as Error).message });
 		} finally {
-			isBusy = false;
+			isNamePending = false;
+			isPicturePending = false;
 		}
 	});
+
+	function addressOf(signedURL: string): string {
+		return signedURL.split('?')[0];
+	}
+
+	function show(changedURL: string) {
+		readableURL = changedURL;
+		companyProfileImageRead.remember({ name, readableURL: changedURL, readAt: Date.now() });
+	}
 
 	async function choose(event: Event) {
 		const chosen = (event.target as HTMLInputElement).files?.[0];
@@ -56,7 +74,7 @@
 				);
 				return;
 			}
-			readableURL = await saveCompanyProfileImage(picture);
+			show(await saveCompanyProfileImage(picture));
 			toast.success(text.companyPictureSaved);
 		} catch (failure) {
 			toast.error(text.companyPictureFailed, { description: (failure as Error).message });
@@ -69,7 +87,7 @@
 		isBusy = true;
 		try {
 			await forgetCompanyProfileImage();
-			readableURL = '';
+			show('');
 			toast.success(text.companyPictureRemoved);
 		} catch (failure) {
 			toast.error(text.companyPictureFailed, { description: (failure as Error).message });
@@ -88,7 +106,9 @@
 			class="hidden"
 			onchange={choose}
 		/>
-		{#if readableURL}
+		{#if isPicturePending}
+			<Skeleton aria-hidden="true" class="size-14 shrink-0" />
+		{:else if readableURL}
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					disabled={isBusy}
@@ -114,7 +134,12 @@
 			</button>
 		{/if}
 		<div class="grid gap-0.5">
-			<p class="text-sm font-medium">{name}</p>
+			{#if isNamePending}
+				<p role="status" aria-busy="true" aria-label={text.companyPicture} class="sr-only"></p>
+				<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-28" /></div>
+			{:else}
+				<p class="text-sm font-medium">{name}</p>
+			{/if}
 			<p class="text-xs text-muted-foreground">{text.companyPictureHintTemplate
 					.replace('{formats}', companyPictureFormatsAsNamed)
 					.replace('{megabytes}', String(companyPictureMegabytes))}</p>

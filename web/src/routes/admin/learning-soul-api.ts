@@ -11,14 +11,16 @@ export type SoulRevision = {
 	author: string;
 };
 
-export type SoulHistory = { current: SoulRevision; history: SoulRevision[] };
+export async function fetchLearningSoul(): Promise<SoulRevision> {
+	const current = await readCurrent();
+	if (!current) throw new Error('Learning soul response is incomplete');
+	return current;
+}
 
-export async function fetchLearningSoul(): Promise<SoulHistory> {
-	const [current, historyRecord] = await Promise.all([readCurrent(), readHistory()]);
-	if (!current || !historyRecord) throw new Error('Learning soul response is incomplete');
-	const history = readArray(historyRecord.history);
-	if (history.length === 0) throw new Error('Learning soul response is incomplete');
-	return { current, history };
+export async function fetchLearningSoulHistory(): Promise<SoulRevision[]> {
+	const history = readArray((await readHistory())?.history);
+	if (history.length === 0) throw new Error('Learning soul history response is incomplete');
+	return history;
 }
 
 async function readCurrent(): Promise<SoulRevision | undefined> {

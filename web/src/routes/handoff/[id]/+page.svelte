@@ -63,6 +63,7 @@
 	let screen = $state<HandoffScreen>();
 	let wantedViewport: Viewport | null = null;
 	let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+	const isScreenShown = $derived(phase.name === 'connecting' || phase.name === 'watching');
 
 	onMount(() => {
 		const stopListening = onHandoffEvent(receive);
@@ -102,7 +103,9 @@
 	function followScreenSize(area: Viewport): void {
 		wantedViewport = area;
 		clearTimeout(resizeTimer);
-		resizeTimer = setTimeout(() => void keepWatching(), resizeSettleMilliseconds);
+		resizeTimer = setTimeout(() => {
+			if (isScreenShown) void keepWatching();
+		}, resizeSettleMilliseconds);
 	}
 
 	function receive(event: HandoffEvent): void {
@@ -204,43 +207,50 @@
 			</Empty.Content>
 		</Empty.Root>
 	</main>
-{:else if phase.name === 'watching'}
+{:else if isScreenShown}
+	{@const watch = phase.name === 'watching' ? phase.watch : null}
 	<main class="flex min-h-0 w-full flex-1 flex-col bg-background" aria-label={text.title}>
 		<header class="flex h-12 shrink-0 items-center gap-1 border-b px-2">
-			<Button variant="ghost" size="icon-sm" aria-label={text.back} onclick={() => send({ type: 'history', direction: 'back' })}>
+			<Button variant="ghost" size="icon-sm" aria-label={text.back} disabled={!watch} onclick={() => send({ type: 'history', direction: 'back' })}>
 				<ArrowLeftIcon />
 			</Button>
-			<Button variant="ghost" size="icon-sm" aria-label={text.reload} onclick={() => send({ type: 'reload' })}>
+			<Button variant="ghost" size="icon-sm" aria-label={text.reload} disabled={!watch} onclick={() => send({ type: 'reload' })}>
 				<RotateCwIcon />
 			</Button>
 			<div class="flex min-w-0 flex-1 flex-col px-1">
-				<p class="truncate text-sm" title={text.description}>
-					{phase.watch.isTakenOver ? text.takenOverDescription : phase.watch.step || phase.watch.signInOrigin || text.description}
-				</p>
-				<p class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+				{#if watch}
+					<p class="truncate text-sm" title={text.description}>{watch.isTakenOver ? text.takenOverDescription : watch.step || watch.signInOrigin || text.description}</p>
+				{:else}
+					<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-44 max-w-full" /></div>
+				{/if}
+				<div class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
 					<ClockIcon class="size-3 shrink-0" />
-					<span class="shrink-0">{expiryTimeOf(phase.watch)}</span>
-					{#if trouble}
+					{#if watch}
+						<span class="shrink-0">{expiryTimeOf(watch)}</span>
+					{:else}
+						<div aria-hidden="true" class="flex h-4 items-center"><Skeleton class="h-3 w-14" /></div>
+					{/if}
+					{#if watch && trouble}
 						<TriangleAlertIcon class="ml-1.5 size-3 shrink-0 text-destructive" />
 						<span class="truncate text-destructive" title={trouble}>{text.slowBrowser}</span>
 					{:else if pageAddress}
 						<GlobeIcon class="ml-1.5 size-3 shrink-0" />
 						<span class="truncate" title={pageAddress}>{pageAddress}</span>
 					{/if}
-				</p>
+				</div>
 			</div>
-			<Button variant="ghost" size="icon-sm" aria-label={text.keyboard} onclick={() => screen?.focusKeyboard()}>
+			<Button variant="ghost" size="icon-sm" aria-label={text.keyboard} disabled={!watch} onclick={() => screen?.focusKeyboard()}>
 				<KeyboardIcon />
 			</Button>
-			{#if !phase.watch.isTakenOver}
-				<Button variant="ghost" size="sm" disabled={isFinishing} onclick={() => finish('abandoned')}>
+			{#if !watch?.isTakenOver}
+				<Button variant="ghost" size="sm" disabled={!watch || isFinishing} onclick={() => finish('abandoned')}>
 					<XIcon data-icon="inline-start" />
 					{text.abandon}
 				</Button>
 			{/if}
-			<Button size="sm" disabled={isFinishing} onclick={() => finish('done')}>
+			<Button size="sm" disabled={!watch || isFinishing} onclick={() => finish('done')}>
 				<CheckIcon data-icon="inline-start" />
-				{phase.watch.isTakenOver ? text.handBack : text.complete}
+				{watch?.isTakenOver ? text.handBack : text.complete}
 			</Button>
 		</header>
 		<div class="min-h-0 flex-1">
@@ -253,11 +263,6 @@
 				onResize={followScreenSize}
 			/>
 		</div>
-	</main>
-{:else if phase.name === 'connecting'}
-	<main class="flex min-h-0 w-full flex-1 flex-col" aria-label={text.connecting}>
-		<div class="flex h-12 shrink-0 items-center border-b px-2"><Skeleton class="h-8 w-full" /></div>
-		<Skeleton class="min-h-0 w-full flex-1 rounded-none" />
 	</main>
 {:else}
 	<main class="flex w-full flex-1 items-center justify-center px-4 py-4">
