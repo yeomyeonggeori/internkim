@@ -31,6 +31,7 @@ const reserved = new Set(reservedFirstSegments);
 export const slugShape = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export const privacyPolicyAlias = '/privacy';
 export const privacyPolicyPath = '/share/privacy-policy';
+export const termsOfServicePath = '/terms';
 export const kimMiniPath = '/mini';
 export const formerKimMiniPath = '/kimmini';
 

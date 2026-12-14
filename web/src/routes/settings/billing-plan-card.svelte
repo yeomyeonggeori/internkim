@@ -80,7 +80,7 @@
 		</Card.Header>
 		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">
 			{#if sellsInTheApp}
-				<BillingAppStoreSubscribe initialSeats={credits.billedSeats ?? 1} onsubscribed={onchange} />
+				<BillingAppStoreSubscribe seats={credits.billedSeats ?? 1} onsubscribed={onchange} />
 			{:else}
 				<span class="text-sm text-muted-foreground">{isOpeningCheckout ? text.subscribing : ''}</span>
 				<Button {variant} onclick={subscribe} disabled={isOpeningCheckout}>{text.subscribe}</Button>
