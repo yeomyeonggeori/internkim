@@ -204,8 +204,6 @@ export type Served = { status: number; body: unknown; replyTo: string | null };
 
 export type Dispatch = {
 	messageArrived: (conversationID: string, messageID: string) => void;
-	tellMember: (memberID: string, event: Record<string, unknown>) => void;
-	letMemberSign: (memberID: string, digest: string) => Promise<string>;
 	conversationRead: (memberID: string, body: Record<string, unknown>) => void;
 	serveAsset: (capability: string, body: Record<string, unknown>) => Promise<unknown>;
 	serveMessenger: (capability: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;

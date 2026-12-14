@@ -12,8 +12,8 @@ export function fileRecordOf(client: RecordCaller): FileRecord {
 			const { error } = await client.rpc('file_keep', { object_path: path, object_digest: digest });
 			if (error) throw new Error(`the record would not keep ${path}: ${error.message}`);
 		},
-		copyOf: async (digest, readerMemberID) => {
-			const { data, error } = await client.rpc('file_copy_of', { object_digest: digest, reader: readerMemberID });
+		copyOf: async (digest) => {
+			const { data, error } = await client.rpc('file_copy_of', { object_digest: digest });
 			if (error) throw new Error(`the record would not open the copy of ${digest}: ${error.message}`);
 			const [row] = (data ?? []) as CopyRow[];
 			return row ? { path: row.path, sizeBytes: row.size_bytes } : null;

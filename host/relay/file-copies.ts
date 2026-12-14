@@ -7,7 +7,7 @@ export type KeptCopy = { path: string; sizeBytes: number };
 
 export type FileRecord = {
 	keep: (path: string, digest: string) => Promise<void>;
-	copyOf: (digest: string, readerMemberID?: string) => Promise<KeptCopy | null>;
+	copyOf: (digest: string) => Promise<KeptCopy | null>;
 };
 
 export type FileCopySettings = {
@@ -21,7 +21,7 @@ export type OriginalContent = { contentType: string; source: RangedSource };
 
 export type FileOriginal = { digest: string; read: () => Promise<OriginalContent>; isCheaperToCopyThanToLookFor?: boolean };
 
-export type OpenedCopy = { address: string; digest: string; sizeBytes: number };
+export type OpenedCopy = { address: string; sizeBytes: number };
 
 type Opening = { opened: Promise<OpenedCopy>; listeners: Set<TransferProgress>; isAnsweredUntil: number };
 
@@ -80,7 +80,7 @@ export class FileCopies {
 	private async foundOrCopied(original: FileOriginal, onProgress: TransferProgress): Promise<OpenedCopy> {
 		const { digest } = original;
 		const kept = original.isCheaperToCopyThanToLookFor ? null : await this.keptCopyOf(digest);
-		if (kept) return { address: await this.addressOf(kept.path), digest, sizeBytes: kept.sizeBytes };
+		if (kept) return { address: await this.addressOf(kept.path), sizeBytes: kept.sizeBytes };
 		try {
 			return await this.copiedIntoTheStore(original, onProgress);
 		} catch (failure) {
@@ -95,7 +95,7 @@ export class FileCopies {
 		const { contentType, source } = await read();
 		const { sizeBytes } = await copyIntoStore(access, path, contentType, source, { onProgress, expectedDigest: digest });
 		const [address] = await Promise.all([this.addressOf(path), record.keep(path, digest)]);
-		return { address, digest, sizeBytes };
+		return { address, sizeBytes };
 	}
 
 	private addressOf(path: string): Promise<string> {
