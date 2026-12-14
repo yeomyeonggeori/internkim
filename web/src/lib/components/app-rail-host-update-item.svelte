@@ -22,8 +22,8 @@
 			onclick={() => release && !watch && hostUpdate.confirm(release, false)}
 		>
 			{#if watch}<Spinner />{:else}<CircleArrowUpIcon class="text-brand" />{/if}
-			<span>{shownLabel}</span>
+			<span class="min-w-0 truncate">{shownLabel}</span>
+			<span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{version}</span>
 		</Sidebar.MenuButton>
-		<Sidebar.MenuBadge class="font-normal text-muted-foreground">{version}</Sidebar.MenuBadge>
 	</Sidebar.MenuItem>
 {/if}
