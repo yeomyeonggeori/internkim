@@ -16,7 +16,7 @@ export type AppUpdateNotice = {
 export type AppUpdateState = { available: AvailableAppUpdate | null; isInstalling: boolean };
 
 export type AppUpdater = {
-	watch: (platform: string, loadPlugin: () => Promise<AppUpdatePlugin>) => () => void;
+	watch: (platform: string, loadPlugin: () => Promise<AppUpdatePlugin>, shownOn: EventTarget) => () => void;
 	check: (loadPlugin: () => Promise<AppUpdatePlugin>) => Promise<AppUpdateCheckOutcome>;
 	install: () => Promise<AppUpdateOutcome>;
 	updateWhenAsked: (loadPlugin: () => Promise<AppUpdatePlugin>, notice: AppUpdateNotice) => Promise<void>;
@@ -25,6 +25,8 @@ export type AppUpdater = {
 export const appUpdatePlatform = 'macos';
 
 export const appUpdateCheckMilliseconds = 6 * 60 * 60 * 1000;
+
+export const appUpdateRecheckWhenShownMilliseconds = 60 * 1000;
 
 export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 	let plugin: AppUpdatePlugin | null = null;
@@ -50,14 +52,38 @@ export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 		return ask(plugin);
 	}
 
-	function watch(platform: string, loadPlugin: () => Promise<AppUpdatePlugin>): () => void {
+	function watch(platform: string, loadPlugin: () => Promise<AppUpdatePlugin>, shownOn: EventTarget): () => void {
 		if (platform !== appUpdatePlatform) return () => {};
-		void check(loadPlugin);
-		const timer = setInterval(() => void check(loadPlugin), appUpdateCheckMilliseconds);
-		return () => clearInterval(timer);
+		let lastAsked = 0;
+		const askNow = () => {
+			lastAsked = Date.now();
+			void check(loadPlugin);
+		};
+		const askWhenShown = () => {
+			if (Date.now() - lastAsked >= appUpdateRecheckWhenShownMilliseconds) askNow();
+		};
+		askNow();
+		const timer = setInterval(askNow, appUpdateCheckMilliseconds);
+		shownOn.addEventListener('focus', askWhenShown);
+		return () => {
+			clearInterval(timer);
+			shownOn.removeEventListener('focus', askWhenShown);
+		};
 	}
 
 	async function install(): Promise<AppUpdateOutcome> {
+		const installer = plugin;
+		if (!installer || state.isInstalling) return 'nothing-to-install';
+		state.isInstalling = true;
+		try {
+			await ask(installer);
+		} finally {
+			state.isInstalling = false;
+		}
+		return installAvailable();
+	}
+
+	async function installAvailable(): Promise<AppUpdateOutcome> {
 		const update = state.available;
 		const installer = plugin;
 		if (!update || !installer || state.isInstalling) return 'nothing-to-install';
@@ -82,7 +108,7 @@ export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 		if (found === 'current' || !update) return notice.current();
 		notice.installing(update.version);
 		if (found === 'installing') return;
-		if ((await install()) === 'failed') notice.failed();
+		if ((await installAvailable()) === 'failed') notice.failed();
 	}
 
 	return { watch, check, install, updateWhenAsked };
