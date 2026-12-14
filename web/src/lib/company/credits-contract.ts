@@ -43,6 +43,7 @@ function payerOfCredits(creditsCanPay: boolean): CompanyModelPayer {
 export const companyCreditsResultSchema = z.strictObject({
   paidBy: z.enum(companyModelPayers),
   subscriptionStatus: z.string().nullable(),
+  subscriptionStore: z.enum(['app_store']).nullable(),
   periodEndsAt: z.string().nullable(),
   billedSeats: z.number().int().nullable(),
   creditsPerSeat: z.number().int(),

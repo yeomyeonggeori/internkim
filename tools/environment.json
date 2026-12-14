@@ -23,6 +23,21 @@
     "process": "web",
     "description": "the Workers AI binding the web app asks Clef through for personal data a model call still carries; without it the check answers 503"
   },
+  "APP_STORE_ISSUER_ID": {
+    "process": "web",
+    "description": "the issuer ID of the App Store Connect In-App Purchase key the server signs App Store Server API requests with; the App Store endpoints answer 503 while it is unset",
+    "isInVault": true
+  },
+  "APP_STORE_KEY_ID": {
+    "process": "web",
+    "description": "the key ID of that In-App Purchase key; the App Store endpoints answer 503 while it is unset",
+    "isInVault": true
+  },
+  "APP_STORE_PRIVATE_KEY": {
+    "process": "web",
+    "description": "the PEM contents of that In-App Purchase key (.p8), which signs every App Store Server API request; the App Store endpoints answer 503 while it is unset",
+    "isInVault": true
+  },
   "ARRIVALS_PORT": {
     "process": "relay",
     "description": "the loopback port the relay listens on for the messenger connector's arrival notifications; defaults to 18091"

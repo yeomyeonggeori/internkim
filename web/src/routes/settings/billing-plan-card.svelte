@@ -8,15 +8,23 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { goToPageOutsideTheApp, openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { sellsThroughTheStore, showStoreSubscriptions } from '$lib/native-shell/store-purchase';
 	import { toast } from 'svelte-sonner';
+	import BillingAppStoreSubscribe from './billing-app-store-subscribe.svelte';
 	import { billingText } from './billing-text';
 	import { billingDay, creditCount, filled } from './billing-format';
 
-	let { credits, isPayerChangeWaiting }: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null } = $props();
+	let {
+		credits,
+		isPayerChangeWaiting,
+		onchange
+	}: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null; onchange: () => void } = $props();
 
 	const text = createPageText(billingText);
 	let isOpeningCheckout = $state(false);
 	let isOpeningPortal = $state(false);
+	const sellsInTheApp = sellsThroughTheStore();
+	const paysThroughTheAppStore = $derived(credits.subscriptionStore === 'app_store');
 
 	const perSeat = $derived(creditCount(credits.creditsPerSeat, currentLocale.value));
 
@@ -28,6 +36,14 @@
 			toast.error(error instanceof Error ? error.message : text.subscribeFailed);
 		} finally {
 			isOpeningCheckout = false;
+		}
+	}
+
+	async function manageAppStoreSubscription() {
+		try {
+			await showStoreSubscriptions();
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : text.managePaymentFailed);
 		}
 	}
 
@@ -43,7 +59,34 @@
 </script>
 
 {#snippet managePaymentButton(variant: 'default' | 'outline')}
-	<Button {variant} onclick={managePayment} disabled={isOpeningPortal}>{text.managePayment}</Button>
+	{#if paysThroughTheAppStore && sellsInTheApp}
+		<Button {variant} onclick={manageAppStoreSubscription}>{text.appStoreManage}</Button>
+	{:else if paysThroughTheAppStore}
+		<span class="text-sm text-muted-foreground">{text.appStoreSubscribedHere}</span>
+	{:else if sellsInTheApp}
+		<span class="text-sm text-muted-foreground">{text.webSubscribedHere}</span>
+	{:else}
+		<Button {variant} onclick={managePayment} disabled={isOpeningPortal}>{text.managePayment}</Button>
+	{/if}
+{/snippet}
+
+{#snippet subscriptionOffer(variant: 'default' | 'outline')}
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>{text.subscription}</Card.Title>
+			<Card.Description>
+				{filled(sellsInTheApp ? text.appStoreSubscriptionOffer : text.subscriptionOffer, { credits: perSeat })}
+			</Card.Description>
+		</Card.Header>
+		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">
+			{#if sellsInTheApp}
+				<BillingAppStoreSubscribe initialSeats={credits.billedSeats ?? 1} onsubscribed={onchange} />
+			{:else}
+				<span class="text-sm text-muted-foreground">{isOpeningCheckout ? text.subscribing : ''}</span>
+				<Button {variant} onclick={subscribe} disabled={isOpeningCheckout}>{text.subscribe}</Button>
+			{/if}
+		</Card.Footer>
+	</Card.Root>
 {/snippet}
 
 {#if isSubscriptionPaying(credits.subscriptionStatus)}
@@ -98,26 +141,9 @@
 			<a href="/settings/setup" class={buttonVariants({ variant: 'outline' })}>{text.companyKeyChange}</a>
 		</Card.Footer>
 	</Card.Root>
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{text.subscription}</Card.Title>
-			<Card.Description>{filled(text.subscriptionOffer, { credits: perSeat })}</Card.Description>
-		</Card.Header>
-		<Card.Footer class="justify-end">
-			<Button variant="outline" onclick={subscribe} disabled={isOpeningCheckout}>{text.subscribe}</Button>
-		</Card.Footer>
-	</Card.Root>
+	{@render subscriptionOffer('outline')}
 {:else}
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{text.subscription}</Card.Title>
-			<Card.Description>{filled(text.subscriptionOffer, { credits: perSeat })}</Card.Description>
-		</Card.Header>
-		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">
-			<span class="text-sm text-muted-foreground">{isOpeningCheckout ? text.subscribing : ''}</span>
-			<Button onclick={subscribe} disabled={isOpeningCheckout}>{text.subscribe}</Button>
-		</Card.Footer>
-	</Card.Root>
+	{@render subscriptionOffer('default')}
 	<p class="text-sm text-muted-foreground">
 		{text.companyKeyOffer}
 		<a href="/settings/setup" class="underline">{text.companyKeyChange}</a>

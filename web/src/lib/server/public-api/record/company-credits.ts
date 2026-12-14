@@ -10,6 +10,8 @@ type CompanyCreditsResult = z.infer<typeof companyCreditsResultSchema>;
 
 const creditColumns = z.object({
 	subscription_status: z.string().nullable(),
+	subscription_store: z.enum(['app_store']).nullable(),
+	store_subscribed_seats: z.number().int().nullable(),
 	subscription_ends_at: z.string().nullable(),
 	subscription_credits: z.number(),
 	permanent_credits: z.number(),
@@ -21,7 +23,7 @@ const usageRows = z.array(z.object({ member_id: z.string(), credits_used: z.numb
 async function creditsOfTheCompany(context: RecordContext): Promise<z.infer<typeof creditColumns>> {
 	const { data, error } = await context.caller
 		.from('company')
-		.select('subscription_status, subscription_ends_at, subscription_credits, permanent_credits, rules')
+		.select('subscription_status, subscription_store, store_subscribed_seats, subscription_ends_at, subscription_credits, permanent_credits, rules')
 		.eq('id', context.companyID)
 		.single();
 	if (error) throw refusalOfPostgresError({ code: error.code, message: `reading the credits of company ${context.companyID}: ${error.message}` });
@@ -54,8 +56,9 @@ export async function companyCreditsGet(context: RecordContext): Promise<Company
 	return {
 		paidBy,
 		subscriptionStatus: company.subscription_status,
+		subscriptionStore: company.subscription_store,
 		periodEndsAt: company.subscription_ends_at,
-		billedSeats: isAdmin ? seated.length : null,
+		billedSeats: isAdmin ? (company.store_subscribed_seats ?? seated.length) : null,
 		creditsPerSeat: subscriptionCreditsPerMember,
 		subscriptionCredits: company.subscription_credits,
 		permanentCredits: company.permanent_credits,

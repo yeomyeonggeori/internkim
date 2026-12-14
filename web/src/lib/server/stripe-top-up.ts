@@ -33,6 +33,10 @@ export function creditsBoughtWith(rates: TopUpRates, amount: number, currency: s
 	return Math.floor(amount * creditsPerSmallestUnit);
 }
 
+export async function subscriptionCurrencyOf(secretKey: string, subscriptionID: string): Promise<string> {
+	return subscription.parse(await askStripe(secretKey, 'GET', `/subscriptions/${subscriptionID}`)).currency;
+}
+
 export async function chargeTopUp(client: SupabaseClient, secretKey: string, rates: TopUpRates, topUpID: string): Promise<TopUpOutcome> {
 	const topUp = await topUpOf(client, topUpID);
 	if (topUp.status !== 'pending') return 'settled';
