@@ -95,6 +95,7 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 				memberID === 'member-1' ? 'sample@example.test' : null,
 			messengerCredentialOf: async () => ({ kind: 'buzz-secret', secret: 'a-held-secret' }),
 			forgetRefusedMessengerCredential: () => {},
+			tellMember: () => undefined,
 			messageArrived: (conversationID: string, messageID: string) => {
 				arrivals.push({ conversationID, messageID });
 			},
@@ -562,7 +563,7 @@ describe('a file moving between a browser and this machine', () => {
 
 		const served = await serveCallForMember(
 			dispatch,
-			{ capability: 'person.media.prepare', body: { transferID: 'transfer-1', mediaURL: 'https://relay.test/media/a.png' } },
+			{ capability: 'person.media.prepare', body: { mediaURL: 'https://relay.test/media/a.png' } },
 			'member-1'
 		);
 
@@ -572,7 +573,7 @@ describe('a file moving between a browser and this machine', () => {
 				operation: 'prepareMedia',
 				memberID: 'member-1',
 				actor: { kind: 'buzz-secret', secret: 'a-held-secret' },
-				body: { transferID: 'transfer-1', mediaURL: 'https://relay.test/media/a.png' }
+				body: { mediaURL: 'https://relay.test/media/a.png' }
 			}
 		]);
 	});
@@ -580,7 +581,7 @@ describe('a file moving between a browser and this machine', () => {
 	test('an upload for the messenger is taken as the member, under their own address', async () => {
 		const { dispatch, transfers } = dispatchThatKnows({});
 
-		await serveCallForMember(dispatch, { capability: 'person.media.upload', body: { transferID: 'transfer-2' } }, 'member-1');
+		await serveCallForMember(dispatch, { capability: 'person.media.upload', body: {} }, 'member-1');
 
 		expect(transfers[0]).toMatchObject({ operation: 'takeUploadIntoMessenger', memberID: 'member-1', requester: 'sample@example.test' });
 	});
@@ -588,8 +589,8 @@ describe('a file moving between a browser and this machine', () => {
 	test('a workspace file is read and written as the member, never through a workspace route', async () => {
 		const { dispatch, transfers, admindCalls } = dispatchThatKnows({});
 
-		await serveCallForMember(dispatch, { capability: 'person.files.download', body: { transferID: 'transfer-3', path: '/workspace/a' } }, 'member-1');
-		await serveCallForMember(dispatch, { capability: 'person.files.upload', body: { transferID: 'transfer-4' } }, 'member-1');
+		await serveCallForMember(dispatch, { capability: 'person.files.download', body: { path: '/workspace/a' } }, 'member-1');
+		await serveCallForMember(dispatch, { capability: 'person.files.upload', body: {} }, 'member-1');
 
 		expect(transfers.map((one) => [one.operation, one.requester])).toEqual([
 			['prepareWorkspaceFile', 'sample@example.test'],
@@ -600,7 +601,7 @@ describe('a file moving between a browser and this machine', () => {
 
 	test('a mail attachment is copied as the member, never answered by the mail daemon', async () => {
 		const { dispatch, transfers, asked } = dispatchThatKnows({});
-		const body = { transferID: 'transfer-5', mailbox: 'INBOX', messageUID: '42', partID: '2' };
+		const body = { mailbox: 'INBOX', messageUID: '42', partID: '2' };
 
 		const served = await serveCallForMember(dispatch, { capability: 'person.mail.attachment.download', body }, 'member-1');
 		const withoutAddress = await serveCallForMember(dispatch, { capability: 'person.mail.attachment.download', body }, 'member-2');
@@ -631,7 +632,7 @@ describe('a file moving between a browser and this machine', () => {
 
 		const served = await serveCallForMember(
 			{ ...dispatch, messengerCredentialOf: async () => null },
-			{ capability: 'person.media.prepare', body: { transferID: 'transfer-5' } },
+			{ capability: 'person.media.prepare', body: {} },
 			'member-1'
 		);
 

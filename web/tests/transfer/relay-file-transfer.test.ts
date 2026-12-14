@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, open, rm, stat } from 'node:fs/promises';
+import { mkdtemp, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
@@ -39,7 +39,7 @@ let colleague: Member;
 let directory = '';
 let sourcePath = '';
 let sourceDigest = '';
-let sourceModifiedAt = '';
+const mailPart = crypto.getRandomValues(new Uint8Array(50_000));
 let relay: Subprocess | null = null;
 const peakResidentBytes = { baseline: 0, peak: 0 };
 let residentSampler: ReturnType<typeof setInterval> | undefined;
@@ -75,14 +75,18 @@ async function writeSourceFile(path: string): Promise<string> {
 }
 
 function rangeOf(request: Request, sizeBytes: number, source: string): Response {
-	const asked = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get('range') ?? '');
+	const asked = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') ?? '');
 	if (!asked) return new Response('this fake serves ranges only, as the real one is asked for', { status: 400 });
 	const start = Number(asked[1]);
-	const end = Math.min(Number(asked[2]), sizeBytes - 1);
+	const end = Math.min(Number(asked[2] || sizeBytes), sizeBytes - 1);
 	if (start >= sizeBytes) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${sizeBytes}` } });
 	return new Response(Bun.file(source).slice(start, end + 1), {
 		status: 206,
-		headers: { 'content-range': `bytes ${start}-${end}/${sizeBytes}`, 'content-type': 'video/mp4' }
+		headers: {
+			'content-range': `bytes ${start}-${end}/${sizeBytes}`,
+			'content-type': 'video/mp4',
+			'last-modified': new Date(Bun.file(source).lastModified).toUTCString()
+		}
 	});
 }
 
@@ -175,13 +179,17 @@ function serveAdmind(socketPath: string): ReturnType<typeof Bun.serve> {
 			const requester = request.headers.get('x-internkim-requester-email') ?? '';
 			const path = url.searchParams.get('path') ?? '';
 			admindAsked.push({ method: request.method, path: url.pathname, requester, range: request.headers.get('range') ?? '' });
-			if (workspaceOwnerOf(path)?.email !== requester) {
+			if (path && workspaceOwnerOf(path)?.email !== requester) {
 				return Response.json({ error: 'workspace path is not accessible' }, { status: 403 });
 			}
 			if (url.pathname === '/files/api/list') {
-				return Response.json({ entries: [{ name: 'film.mov', isDirectory: false, size: fileBytes, modifiedAt: sourceModifiedAt }] });
+				return Response.json({ entries: [{ name: 'film.mov' }] });
 			}
-			if (url.pathname === '/files/api/download') return rangeOf(request, fileBytes, sourcePath);
+			if (url.pathname === '/files/api/download') {
+				const source = join(directory, path.slice(path.lastIndexOf('/') + 1));
+				return rangeOf(request, Bun.file(source).size, source);
+			}
+			if (url.pathname.startsWith('/mail/api/messages/')) return new Response(mailPart, { headers: { 'content-type': 'image/png' } });
 			if (url.pathname === '/files/api/file' && request.method === 'PUT' && request.body) {
 				const hasher = new Bun.CryptoHasher('sha256');
 				let sizeBytes = 0;
@@ -256,7 +264,6 @@ beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), 'relay-file-transfer-'));
 	sourcePath = join(directory, 'film.mov');
 	sourceDigest = await writeSourceFile(sourcePath);
-	sourceModifiedAt = (await stat(sourcePath)).mtime.toISOString();
 
 	const company = await provisionCompany(
 		client,
@@ -298,10 +305,8 @@ afterAll(async () => {
 		const { data: objects } = await client.storage.from('asset').list(`${companyID}/file`);
 		const kept = (objects ?? []).map((one) => `${companyID}/file/${one.name}`);
 		for (const member of [owner, colleague].filter(Boolean)) {
-			for (const kind of ['transfer', 'upload']) {
-				const { data } = await client.storage.from('asset').list(`${companyID}/person/${member.id}/${kind}`);
-				kept.push(...(data ?? []).map((one) => `${companyID}/person/${member.id}/${kind}/${one.name}`));
-			}
+			const { data } = await client.storage.from('asset').list(`${companyID}/person/${member.id}/upload`);
+			kept.push(...(data ?? []).map((one) => `${companyID}/person/${member.id}/upload/${one.name}`));
 		}
 		if (kept.length > 0) await client.storage.from('asset').remove(kept);
 		const { data: members } = await client.from('member').select('user_id').eq('company_id', companyID);
@@ -394,7 +399,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		expect(await pathsListedTo(colleague, companyID)).toEqual([]);
 	}, transferTimeout);
 
-	test('the same attachment again is answered at once from the copy, the messenger only being asked whether they may', async () => {
+	test('the same attachment again is answered from the copy, the messenger only being asked whether they may', async () => {
 		chatdRangesAsked.length = 0;
 		const copy = readableCopy(
 			await transferThroughTheHost(gateway.connectionOf(colleague), {
@@ -420,28 +425,60 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		expect(data).toEqual([]);
 	}, transferTimeout);
 
-	test('a workspace file is read as its owner, copied where only the owner reads, and opens unchanged', async () => {
-		admindAsked.length = 0;
-		const path = `${owner.workspaceHome}/film.mov`;
-		const copy = readableCopy(
-			await transferThroughTheHost(gateway.connectionOf(owner), { capability: 'person.files.download', body: { path } })
-		);
+	async function notesKept(sizeBytes: number, seed: number): Promise<string> {
+		const bytes = new Uint8Array(sizeBytes).map((_, index) => (index * 7 + seed + stamp) % 253);
+		await Bun.write(join(directory, 'notes.bin'), bytes);
+		return new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+	}
 
-		expect(await readAsMember(owner, copy.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
+	async function notesOpenedBy(member: Member): Promise<{ address: string; sizeBytes: number }> {
+		const call = { capability: 'person.files.download', body: { path: `${owner.workspaceHome}/notes.bin` } };
+		return readableCopy(await transferThroughTheHost(gateway.connectionOf(member), call));
+	}
+
+	test.each([50_000, 13 * mebibyte])('a workspace file of %d bytes is read as its owner, opens unchanged, and is refused to anybody else by path and by listing', async (sizeBytes) => {
+		const digest = await notesKept(sizeBytes, 1);
+		admindAsked.length = 0;
+
+		const copy = await notesOpenedBy(owner);
+
+		const path = pathOfAddress(copy.address);
+		expect(await readAsMember(owner, copy.address)).toEqual({ digest, sizeBytes });
 		expect(admindAsked.every((asked) => asked.requester === owner.email)).toBe(true);
-		expect(admindAsked.filter((asked) => asked.path === '/files/api/download').every((asked) => /^bytes=\d+-\d+$/.test(asked.range))).toBe(true);
-		await expect(readAsMember(colleague, copy.address)).rejects.toThrow('would not sign');
+		expect(await pathsListedTo(owner, companyID)).toContain(path);
+		expect(await pathsListedTo(colleague, companyID)).not.toContain(path);
+		expect(await isOpenedByExactPath(owner, path)).toBe(true);
+		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
+	}, transferTimeout);
+
+	test.each([50_000, 13 * mebibyte])('a workspace file of %d bytes that changed is never answered from the copy of what it was', async (sizeBytes) => {
+		await notesKept(sizeBytes, 2);
+		const before = await notesOpenedBy(owner);
+		const digest = await notesKept(sizeBytes, 3);
+
+		const after = await notesOpenedBy(owner);
+
+		expect(after.address).not.toBe(before.address);
+		expect((await readAsMember(owner, after.address)).digest).toBe(digest);
 	}, transferTimeout);
 
 	test('another member cannot have somebody else\'s private file copied for them', async () => {
+		await notesKept(50_000, 1);
 		admindAsked.length = 0;
-		const failure = await transferThroughTheHost(gateway.connectionOf(colleague), {
-			capability: 'person.files.download',
-			body: { path: `${owner.workspaceHome}/film.mov` }
-		}).catch((thrown: unknown) => thrown);
 
-		expect(failure).toMatchObject({ status: 403 });
-		expect(admindAsked.map((asked) => [asked.path, asked.requester])).toEqual([['/files/api/list', colleague.email]]);
+		await expect(notesOpenedBy(colleague)).rejects.toMatchObject({ status: 403 });
+		expect(admindAsked.map((asked) => [asked.path, asked.requester])).toEqual([['/files/api/download', colleague.email]]);
+	}, transferTimeout);
+
+	test('a mail attachment is opened by whose mail it is, and by nobody else by path or by listing', async () => {
+		const call = { capability: 'person.mail.attachment.download', body: { mailbox: 'INBOX', messageUID: '42', partID: '2' } };
+
+		const copy = readableCopy(await transferThroughTheHost(gateway.connectionOf(owner), call));
+
+		const path = pathOfAddress(copy.address);
+		expect((await readAsMember(owner, copy.address)).digest).toBe(new Bun.CryptoHasher('sha256').update(mailPart).digest('hex'));
+		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
+		expect(await pathsListedTo(colleague, companyID)).not.toContain(path);
 	}, transferTimeout);
 
 	test('a file sent with a message goes from the browser to the store, then on to the messenger, unchanged', async () => {
@@ -471,9 +508,9 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 			body: { object, directoryPath: owner.workspaceHome, filename: '../film.mov' }
 		})) as { file: { path: string; sizeBytes: number } };
 
-		expect(result.file).toEqual({ path: `${owner.workspaceHome}/film.mov`, sizeBytes: fileBytes });
+		expect(result.file).toEqual({ path: `${owner.workspaceHome}/film (2).mov`, sizeBytes: fileBytes });
 		expect(workspaceWrites).toEqual([
-			{ path: `${owner.workspaceHome}/film.mov`, requester: owner.email, digest: sourceDigest, sizeBytes: fileBytes }
+			{ path: `${owner.workspaceHome}/film (2).mov`, requester: owner.email, digest: sourceDigest, sizeBytes: fileBytes }
 		]);
 	}, transferTimeout);
 

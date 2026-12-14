@@ -7,7 +7,7 @@ import {
 import { base64Of, bytesOfBase64 } from '../../workers/connection-gateway/src/base64';
 import { digestPattern, newFilePath } from '../../web/src/lib/file-store/address';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
-import { digestInURL, type MessengerCopies } from './messenger-copies';
+import { digestInURL, type FileCopies } from './file-copies';
 import {
 	keptSizeOf,
 	removeFromStore,
@@ -33,7 +33,7 @@ export type MediaReaderOf = (requesterKey: string, mediaURL: string) => Promise<
 export type MessengerStore = {
 	companyID: string;
 	access: StoreAccess;
-	copies: MessengerCopies;
+	copies: FileCopies;
 	readerOf: MediaReaderOf;
 	copyWaitMilliseconds?: number;
 };

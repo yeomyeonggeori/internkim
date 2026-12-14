@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { MessengerRelay } from './messenger-calls';
 import { fileRecordInMemory, type RecordInMemory } from './file-record-in-memory';
-import { MessengerCopies } from './messenger-copies';
-import { Transfers } from './transfers';
+import { FileCopies } from './file-copies';
 import type { RangedSource } from './transfer-store';
 
 type Heard = { method: string; path: string; host: string | null; authorization: string | null; range: string | null; body: string };
@@ -61,6 +60,11 @@ async function servedByTheStore(request: Request, url: URL): Promise<Response> {
 	if (informed !== null) {
 		const bytes = kept.get(informed);
 		return bytes ? Response.json({ size: bytes.byteLength }) : Response.json({ statusCode: '404' }, { status: 400 });
+	}
+	const put = after('/object/asset/');
+	if (put !== null && request.method === 'POST') {
+		kept.set(put, new Uint8Array(await request.arrayBuffer()));
+		return Response.json({});
 	}
 	const read = after('/object/authenticated/asset/');
 	if (read !== null) {
@@ -156,10 +160,9 @@ function messengerRelay(readsAs: () => RangedSource | null = readsAsTheApp, copy
 	const access = { projectURL: `http://127.0.0.1:${storage.port}`, apiKey: 'publishable', accessToken: async () => 'host-token' };
 	const record = fileRecordInMemory((path) => kept.get(path)?.byteLength ?? 0);
 	const copying: Copying = { readersAsked: [], reported: [], record };
-	const copies = new MessengerCopies({
+	const copies = new FileCopies({
 		companyID,
 		access,
-		transfers: new Transfers(() => undefined),
 		record,
 		report: (line) => copying.reported.push(line)
 	});
@@ -311,7 +314,7 @@ describe('MessengerRelay', () => {
 		expect(answers.map((answer) => answer.body)).toEqual(
 			Array.from({ length: 5 }, () => expect.objectContaining({ objectURL: storeAddress(`/object/sign/asset/${path}?signature=r`) }))
 		);
-		expect(resumableUploads.size).toBe(1);
+		expect(kept.size).toBe(1);
 		expect(messenger.readersAsked).toEqual([{ requesterKey, mediaURL: `https://${host}/media/${sha}` }]);
 	});
 
@@ -328,7 +331,7 @@ describe('MessengerRelay', () => {
 	test('fails, logging one line that names the digest, when the company holds no key to fill a copy with', async () => {
 		const messenger = messengerRelay(() => null);
 		await expect(askedByTheApp(messenger)).rejects.toThrow('the company holds no messenger key');
-		expect(messenger.reported).toEqual([expect.stringContaining(`messenger copy ${sha} not filled`)]);
+		expect(messenger.reported).toEqual([expect.stringContaining(`copy ${sha} not filled`)]);
 		expect(kept.size).toBe(0);
 	});
 

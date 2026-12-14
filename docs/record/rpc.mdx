@@ -98,7 +98,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `email_idempotency_claim` | `claimed_key text, claimed_digest text` | `TABLE(held_digest text, held_response jsonb, is_claimed boolean)` | invoker | authenticated, service_role |
 | `fcm_key_keep` | `new_project_id text, new_client_email text, new_private_key text` | `void` | definer | service_role |
 | `file_copy_of` | `object_digest text, reader uuid DEFAULT NULL::uuid` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
-| `file_keep` | `object_path text, object_digest text` | `void` | definer | authenticated, service_role |
+| `file_keep` | `object_path text, object_digest text, reader uuid DEFAULT NULL::uuid` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
 | `files_past_their_time` | — | `SETOF text` | definer | service_role |
 | `followers_digest_of` | `followed_company uuid` | `text` | definer | service_role |
 | `forget_a_request_of_oneself` | `target_task_id uuid` | `void` | definer | nobody |

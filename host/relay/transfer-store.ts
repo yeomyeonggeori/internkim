@@ -13,24 +13,68 @@ const contentRangePattern = /^bytes (?:\d+-\d+|\*)\/(\d+)$/;
 
 export type RangedSource = (rangeHeader: string) => Promise<Response>;
 
-type Range = { bytes: Uint8Array<ArrayBuffer>; totalBytes: number };
+export type Range = { bytes: Uint8Array<ArrayBuffer>; totalBytes: number; lastModified: string };
 
 export async function* rangesOf(source: RangedSource): AsyncGenerator<Range> {
+	const first = await rangeFrom(source, 0);
 	let firstByte = 0;
-	for (;;) {
-		const response = await source(`bytes=${firstByte}-${firstByte + uploadChunkBytes - 1}`);
-		if (response.status === 416) return;
-		if (response.status === 200) {
-			yield await wholeBodyWithinOneRange(response);
-			return;
-		}
-		if (response.status !== 206) throw new TransferFailed(response.status, await refusalOf(response, firstByte));
-		const totalBytes = totalBytesOf(response);
-		const bytes = new Uint8Array(await response.arrayBuffer());
-		yield { bytes, totalBytes };
-		firstByte += bytes.byteLength;
-		if (bytes.byteLength === 0 || firstByte >= totalBytes) return;
+	let reading: Promise<Range> | null = Promise.resolve(first);
+	while (reading) {
+		const range: Range = await reading;
+		if (range.totalBytes !== first.totalBytes || range.lastModified !== first.lastModified) throw changedWhileItWasRead();
+		firstByte += range.bytes.byteLength;
+		reading = firstByte < first.totalBytes ? rangeFrom(source, firstByte) : null;
+		reading?.catch(() => undefined);
+		if (range.bytes.byteLength > 0) yield range;
 	}
+}
+
+export async function rangeFrom(source: RangedSource, firstByte: number): Promise<Range> {
+	const response = await source(`bytes=${firstByte}-${firstByte + uploadChunkBytes - 1}`);
+	if (response.status === 416 && firstByte === 0) return { bytes: new Uint8Array(0), totalBytes: 0, lastModified: '' };
+	if (response.status === 416) throw changedWhileItWasRead();
+	if (response.status === 200) return wholeBodyWithinOneRange(response);
+	if (response.status !== 206) throw await refusalOf(response);
+	const totalBytes = totalBytesOf(response);
+	const bytes = new Uint8Array(await response.arrayBuffer());
+	if (bytes.byteLength === 0) throw new TransferFailed(502, `the source stopped at byte ${firstByte} of ${totalBytes}`);
+	return { bytes, totalBytes, lastModified: lastModifiedOf(response) };
+}
+
+function changedWhileItWasRead(): TransferFailed {
+	return new TransferFailed(409, 'the file changed while it was being read; open it again');
+}
+
+export async function digestOfWhole(first: Range, source: RangedSource): Promise<string> {
+	const hasher = new Bun.CryptoHasher('sha256').update(first.bytes);
+	const rest = await source(`bytes=${first.bytes.byteLength}-`);
+	if (rest.status !== 206 && rest.status !== 416) throw await refusalOf(rest);
+	let readBytes = first.bytes.byteLength;
+	for await (const piece of rest.body ?? []) {
+		hasher.update(piece);
+		readBytes += piece.byteLength;
+	}
+	if (readBytes !== first.totalBytes || lastModifiedOf(rest) !== first.lastModified) throw changedWhileItWasRead();
+	return hasher.digest('hex');
+}
+
+function lastModifiedOf(response: Response): string {
+	return response.headers.get('last-modified') ?? '';
+}
+
+export function digestOfBytes(bytes: Uint8Array): string {
+	return new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+}
+
+export function sourceOfBytes(bytes: Uint8Array<ArrayBuffer>): RangedSource {
+	return async (rangeHeader) => {
+		const [firstByte = 0, lastByte = 0] = rangeHeader.replace('bytes=', '').split('-').map(Number);
+		if (firstByte >= bytes.byteLength) return new Response(null, { status: 416 });
+		return new Response(bytes.slice(firstByte, lastByte + 1), {
+			status: 206,
+			headers: { 'content-range': `bytes ${firstByte}-${Math.min(lastByte, bytes.byteLength - 1)}/${bytes.byteLength}` }
+		});
+	};
 }
 
 async function wholeBodyWithinOneRange(response: Response): Promise<Range> {
@@ -39,7 +83,7 @@ async function wholeBodyWithinOneRange(response: Response): Promise<Range> {
 		throw new TransferFailed(502, `the source ignored the range asked of it and offered ${declared} bytes at once`);
 	}
 	const bytes = new Uint8Array(await response.arrayBuffer());
-	return { bytes, totalBytes: bytes.byteLength };
+	return { bytes, totalBytes: bytes.byteLength, lastModified: lastModifiedOf(response) };
 }
 
 function totalBytesOf(response: Response): number {
@@ -48,9 +92,18 @@ function totalBytesOf(response: Response): number {
 	return Number(matched[1]);
 }
 
-async function refusalOf(response: Response, firstByte: number): Promise<string> {
-	const said = (await response.text().catch(() => '')).trim().slice(0, 300);
-	return `the source answered ${response.status} for the bytes from ${firstByte}${said ? `: ${said}` : ''}`;
+export async function refusalOf(response: Response): Promise<TransferFailed> {
+	const said = (await response.text().catch(() => '')).trim();
+	return new TransferFailed(response.status, errorNamedIn(said) || said.slice(0, 300) || `the source answered ${response.status}`);
+}
+
+function errorNamedIn(said: string): string {
+	try {
+		const answer: unknown = JSON.parse(said);
+		return typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
+	} catch {
+		return '';
+	}
 }
 
 export async function copyIntoStore(
@@ -64,24 +117,24 @@ export async function copyIntoStore(
 	const first = await ranges.next();
 	const totalBytes = first.done ? 0 : first.value.totalBytes;
 	const firstBytes = first.done ? new Uint8Array(0) : first.value.bytes;
-	const chunks = withItsDigestRead(exactChunksOf(firstBytes, ranges), totalBytes, options.expectedDigest);
+	const chunks = withItsDigestRead(exactChunksOf(firstBytes, ranges), options.expectedDigest);
 	await putInStore(access, path, { contentType, totalBytes, chunks }, options.onProgress);
 	return { sizeBytes: totalBytes };
 }
 
 async function* withItsDigestRead(
 	chunks: AsyncGenerator<Uint8Array<ArrayBuffer>>,
-	totalBytes: number,
 	expectedDigest: string | undefined
 ): AsyncGenerator<Uint8Array<ArrayBuffer>> {
 	const hasher = new Bun.CryptoHasher('sha256');
-	let readBytes = 0;
+	let held: Uint8Array<ArrayBuffer> | null = null;
 	for await (const chunk of chunks) {
+		if (held) yield held;
 		hasher.update(chunk);
-		readBytes += chunk.byteLength;
-		if (expectedDigest && readBytes >= totalBytes) refuseUnlessTheDigestIs(expectedDigest, hasher.digest('hex'));
-		yield chunk;
+		held = chunk;
 	}
+	if (expectedDigest) refuseUnlessTheDigestIs(expectedDigest, hasher.digest('hex'));
+	if (held) yield held;
 }
 
 function refuseUnlessTheDigestIs(expectedDigest: string, digest: string): void {

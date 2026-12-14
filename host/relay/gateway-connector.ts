@@ -11,6 +11,7 @@ import {
 } from './forward';
 import { oversizeNotice } from './answer-size';
 import { messengerCapabilities } from './messenger-calls';
+import { answerToTabAwaitingEvents } from './tabs-awaiting-events';
 
 export type RoutedCall = {
 	kind: 'call';
@@ -86,9 +87,9 @@ async function servedCall(
 	if (!call.memberID) {
 		return { status: 400, body: { error: `${call.capability} is asked for by a member, and none was named` } };
 	}
-	return serveCallForMember(
-		dispatch,
-		{ callID: call.requestID, capability: call.capability, body: call.body },
-		call.memberID
-	);
+	const { memberID, capability } = call;
+	const { transferID, ...body } = call.body;
+	const ask = () => serveCallForMember(dispatch, { callID: call.requestID, capability, body }, memberID);
+	if (typeof transferID !== 'string') return ask();
+	return answerToTabAwaitingEvents(transferID, ask, (event) => dispatch.tellMember(memberID, event));
 }

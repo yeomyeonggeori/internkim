@@ -1,6 +1,6 @@
 import { digestPattern } from '../../web/src/lib/file-store/address';
 import { reasonOf } from './failure';
-import type { KeptCopy } from './messenger-copies';
+import type { KeptCopy } from './file-copies';
 import { readTimeLimitMilliseconds, withinTimeLimit } from './time-limit';
 
 export const largestNotificationPictureBytes = 5 * 1024 * 1024;

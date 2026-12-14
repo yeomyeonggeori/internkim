@@ -17,7 +17,7 @@ import {
 } from './file-transfer';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
-import { Transfers } from './transfers';
+import { HeldAsks } from './held-asks';
 import { notificationPicturePathOf, type NotificationPictureSources } from './notification-picture';
 import { largestPictureBytes } from './answer-size';
 import { positiveNumberSetting } from './settings';
@@ -41,7 +41,7 @@ import { notifyRequestOf, readArrivedMessage, type ArrivedMessage } from './arri
 import { arrivalTeller } from './arrival-telling';
 import { connectToGateway, type GatewayConnection } from './gateway-socket';
 import { MessengerRelay } from './messenger-calls';
-import { MessengerCopies } from './messenger-copies';
+import { FileCopies } from './file-copies';
 import { fileRecordOf } from './file-record';
 import { CredentialCache } from './credential-cache';
 import { createHostCredentialReader } from './host-credential';
@@ -190,12 +190,9 @@ async function memberAccessToken(requesterEmail: string): Promise<string> {
 	return (await asking).accessToken;
 }
 
-const transfers = new Transfers((event, memberID) => gateway?.deliver(event, [memberID]));
-
-const messengerCopies = new MessengerCopies({
+const copies = new FileCopies({
 	companyID,
 	access: hostAccess,
-	transfers,
 	record: fileRecordOf(client),
 	report: (line) => console.log(line)
 });
@@ -219,8 +216,9 @@ const fileTransfer: FileTransferDependencies = {
 		apiKey: publishableKey,
 		accessToken: () => memberAccessToken(requesterEmail)
 	}),
-	transfers,
-	messengerCopies,
+	asks: new HeldAsks(),
+	copies,
+	digestsRead: new Map(),
 	readMediaRange,
 	uploadMedia: (sourceURL, contentType, actor) =>
 		actor
@@ -233,8 +231,8 @@ const fileTransfer: FileTransferDependencies = {
 	},
 	readWorkspaceRange: (requesterEmail, path, rangeHeader) =>
 		askAdmind(admindSocketPath, { method: 'GET', url: workspaceDownloadURL(path), requester: requesterEmail, range: rangeHeader }),
-	readMailAttachmentRange: (requesterEmail, attachment, rangeHeader) =>
-		askAdmind(admindSocketPath, { method: 'GET', url: mailAttachmentFileURL(attachment), requester: requesterEmail, range: rangeHeader }),
+	readMailAttachment: (requesterEmail, attachment) =>
+		askAdmind(admindSocketPath, { method: 'GET', url: mailAttachmentFileURL(attachment), requester: requesterEmail }),
 	writeWorkspaceFile: async (write, body) => {
 		const response = await askAdmind(admindSocketPath, {
 			method: 'PUT',
@@ -257,7 +255,7 @@ function askChatdRaw(capability: string, body: Record<string, unknown>): Promise
 const messenger = new MessengerRelay(messengerRelayURL.replace(/^ws/, 'http'), {
 	companyID,
 	access: hostAccess,
-	copies: messengerCopies,
+	copies,
 	readerOf: mediaReaderOf
 });
 
@@ -298,6 +296,7 @@ const mailAccounts = new LookupCache<Record<string, unknown> | null>(
 
 const dispatch = {
 	messageArrived: tellBrowsers,
+	tellMember: (memberID: string, event: Record<string, unknown>) => gateway?.deliver(event, [memberID]),
 	conversationRead: (memberID: string, body: Record<string, unknown>) => readClearing.read(memberID, body),
 	serveAsset: asset,
 	serveMessenger: (capability: string, body: Record<string, unknown>) => messenger.serve(capability, body),
@@ -439,7 +438,7 @@ const tellArrival = arrivalTeller({
 });
 
 const notificationPictureSources: NotificationPictureSources = {
-	keptCopyOf: (digest) => messengerCopies.keptCopyOf(digest),
+	keptCopyOf: (digest) => copies.keptCopyOf(digest),
 	report: (line) => console.log(line)
 };
 
