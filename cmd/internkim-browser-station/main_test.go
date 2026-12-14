@@ -51,6 +51,16 @@ func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.
 	if answer.RequestID != "request-1" || answer.Error != "" || len(answer.Run.Steps) != 3 || !strings.Contains(answer.Run.Output(), "hello from the station") {
 		t.Fatalf("answered %+v\n%s", answer, station.logs)
 	}
+	framed := station.ask(t, browserstation.Request{RequestID: "request-2", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{
+		{"eval", "document.body.innerHTML = '<iframe id=\"sign-in\" role=\"none\" width=\"300\" height=\"100\" srcdoc=\"<label>Email <input></label>\"></iframe>'; 'written'"},
+		{"wait", "500"},
+		{"snapshot"},
+		{"frame", "#sign-in"},
+		{"snapshot"},
+	}})
+	if steps := framed.Run.Steps; len(steps) != 5 || !strings.Contains(steps[2].Note, `["frame","#sign-in"]`) || !strings.Contains(steps[4].Answer.Output, "Email") || !strings.Contains(steps[4].Note, `["frame", "main"]`) {
+		t.Fatalf("the sign-in frame was read as %s\n%s", framed.Run.Output(), station.logs)
+	}
 	if !devtoolsAnswers(port) {
 		t.Fatalf("no browser answers on port %d while the station runs", port)
 	}

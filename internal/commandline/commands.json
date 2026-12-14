@@ -57,7 +57,7 @@
         "regionOptions": ["-s", "--selector"],
         "narrowedBy": "[\"snapshot\", \"-s\", cssSelector] reads one region of the page in full"
       },
-      "read": ["snapshot", "get", "is", "wait", "screenshot", "console", "errors", "skills"],
+      "read": ["snapshot", "frame", "get", "is", "wait", "screenshot", "console", "errors", "skills"],
       "act": [
         "close", "open", "back", "forward", "reload", "tab",
         "click", "dblclick", "type", "fill", "press", "keyboard", "hover", "focus",

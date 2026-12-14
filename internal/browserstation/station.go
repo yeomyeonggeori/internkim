@@ -31,6 +31,9 @@ func (station Station) Run(ctx context.Context, call commandline.Call) (commandl
 		return commandline.Step{}, errorValue
 	}
 	step := commandline.Step{Call: call, Answer: commandline.Answer{Output: string(output)}}
+	if call.Observes() && step.Envelope().Succeeded() {
+		step.Note = station.framesOfThePage(ctx).note()
+	}
 	return stepWithTheSavedPicture(step), nil
 }
 

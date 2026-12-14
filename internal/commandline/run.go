@@ -74,10 +74,14 @@ func readShallower(ctx context.Context, runner Runner, full Call, fullLength int
 		if IsTooLong(step.Answer.Output) {
 			continue
 		}
-		step.Note = fmt.Sprintf("the snapshot asked for is %d characters and one answer carries %d, so this one stops %d levels down; %s", fullLength, LongestObservation, depth, narrowedBy)
-		return step, nil
+		return step.withNote(fmt.Sprintf("the snapshot asked for is %d characters and one answer carries %d, so this one stops %d levels down; %s", fullLength, LongestObservation, depth, narrowedBy)), nil
 	}
 	return Step{}, fmt.Errorf("%w: the snapshot asked for is %d characters, one answer carries %d, and it is still longer one level down; %s", ErrSnapshotTooLongAtEveryDepth, fullLength, LongestObservation, narrowedBy)
+}
+
+func (step Step) withNote(note string) Step {
+	step.Note = strings.TrimSpace(step.Note + "\n" + note)
+	return step
 }
 
 func (step Step) Failure() string {

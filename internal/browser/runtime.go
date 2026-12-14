@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -56,6 +57,28 @@ func (runtime AgentBrowserRuntime) CurrentURL(ctx context.Context) (string, erro
 		return "", errors.New("the browser shows no page")
 	}
 	return currentURL, nil
+}
+
+func (runtime AgentBrowserRuntime) Evaluate(ctx context.Context, script string, result any) error {
+	output, errorValue := runtime.RunCommandLine(ctx, []string{"eval", script, "--json"})
+	if errorValue != nil {
+		return errorValue
+	}
+	answer := struct {
+		Success bool   `json:"success"`
+		Error   string `json:"error"`
+		Data    struct {
+			Result any `json:"result"`
+		} `json:"data"`
+	}{}
+	answer.Data.Result = result
+	if errorValue := json.Unmarshal(lastJSONLineOf(output), &answer); errorValue != nil {
+		return fmt.Errorf("agent-browser answered eval in a shape it never uses: %w", errorValue)
+	}
+	if !answer.Success {
+		return errors.New("the page did not run the script: " + answer.Error)
+	}
+	return nil
 }
 
 func (runtime AgentBrowserRuntime) CloseSession(ctx context.Context) error {
