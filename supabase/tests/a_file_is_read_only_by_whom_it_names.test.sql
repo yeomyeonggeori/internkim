@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('46000000-0000-0000-0000-000000000001', 'file-a@example.test'),
@@ -53,6 +53,7 @@ $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select pg_temp.stored(pg_temp.file_numbered(number)) from generate_series(1, 6) number;
+select pg_temp.stored(pg_temp.file_numbered(number)) from generate_series(9, 10) number;
 select pg_temp.stored(pg_temp.file_numbered(7, 'b0'));
 insert into public.file (path, digest) select pg_temp.file_numbered(number), repeat(number::text, 64) from generate_series(1, 5) number;
 insert into public.file_reader (path) values (pg_temp.file_numbered(1));
@@ -94,6 +95,10 @@ select throws_ok(format('select public.file_keep(%L, repeat(%L, 64))', pg_temp.f
 select lives_ok(format('select public.file_keep(%L, repeat(%L, 64))', pg_temp.file_numbered(6), '6'), 'it keeps one it stored');
 select results_eq($$ select path, size_bytes from public.file_copy_of(repeat('6', 64), '46000000-0000-0000-0000-0000000000a1') $$,
   format('values (%L::text, 12::bigint)', pg_temp.file_numbered(6)), 'and opens it for a member, as large as storage recorded');
+select results_eq(format('select path, size_bytes from public.file_keep(%L, repeat(%L, 64), %L)', pg_temp.file_numbered(9), 'c', '46000000-0000-0000-0000-0000000000a1'),
+  format('values (%L::text, 12::bigint)', pg_temp.file_numbered(9)), 'keeping one for a member opens it for them in the same call');
+select throws_ok(format('select public.file_keep(%L, repeat(%L, 64), %L)', pg_temp.file_numbered(10), 'c', '46000000-0000-0000-0000-0000000000b1'), '42501', null,
+  'and never for a member of another company');
 select is_empty($$ select * from public.file_copy_of(repeat('9', 64), '46000000-0000-0000-0000-0000000000a1') $$,
   'bytes it keeps no copy of are opened for nobody');
 select throws_ok($$ select public.file_copy_of(repeat('6', 64), '46000000-0000-0000-0000-0000000000b1') $$, '42501', null,

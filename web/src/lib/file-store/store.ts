@@ -5,6 +5,7 @@ import { assetBucket, objectAddress } from './address';
 export const uploadChunkBytes = 6 * 1024 * 1024;
 
 const tusVersion = '1.0.0';
+const chunkContentType = 'application/offset+octet-stream';
 const attemptsPerChunk = 3;
 const refusalByStatus: Record<number, FileRefusal | undefined> = { 413: 'size', 415: 'type' };
 
@@ -47,18 +48,19 @@ export async function putInStore(
 	upload: StoredUpload,
 	onProgress: TransferProgress = () => undefined
 ): Promise<'put' | 'already there'> {
-	if (upload.totalBytes === 0) return putEmptyObject(access, path, upload.contentType);
-	const location = await openUpload(access, path, upload.contentType, upload.totalBytes);
-	if (!location) return 'already there';
+	if (upload.totalBytes <= uploadChunkBytes) return putInOneRequest(access, path, upload, onProgress);
+	let location: string | null = '';
 	let offset = 0;
 	try {
 		for await (const chunk of upload.chunks) {
-			await sendChunkRetrying(access, location, chunk, offset);
+			if (location) await sendChunkRetrying(access, location, chunk, offset);
+			else location = await openUpload(access, path, upload, chunk);
+			if (!location) return 'already there';
 			offset += sizeOf(chunk);
 			onProgress(offset, upload.totalBytes);
 		}
 	} catch (failure) {
-		await fetch(location, { method: 'DELETE', headers: await tusHeaders(access) }).catch(() => undefined);
+		if (location) await fetch(location, { method: 'DELETE', headers: await tusHeaders(access) }).catch(() => undefined);
 		throw failure;
 	}
 	return 'put';
@@ -89,21 +91,39 @@ function uploadMetadata(path: string, contentType: string): string {
 	return `bucketName ${encoded(assetBucket)},objectName ${encoded(path)},contentType ${encoded(contentType)}`;
 }
 
-async function openUpload(access: StoreAccess, path: string, contentType: string, totalBytes: number): Promise<string | null> {
-	const response = await fetch(storeURL(access, 'upload/resumable'), {
-		method: 'POST',
-		headers: {
-			...(await tusHeaders(access)),
-			'Upload-Length': String(totalBytes),
-			'Upload-Metadata': uploadMetadata(path, contentType),
-			'x-upsert': 'false'
-		}
-	});
+async function openUpload(access: StoreAccess, path: string, upload: StoredUpload, firstChunk: UploadChunk): Promise<string | null> {
+	const response = await answeredByTheStore(async () =>
+		fetch(storeURL(access, 'upload/resumable'), {
+			method: 'POST',
+			headers: {
+				...(await tusHeaders(access)),
+				'Upload-Length': String(upload.totalBytes),
+				'Upload-Metadata': uploadMetadata(path, upload.contentType),
+				'Content-Type': chunkContentType,
+				'x-upsert': 'false'
+			},
+			body: firstChunk
+		})
+	);
 	const location = response.headers.get('location');
 	if (response.status === 201 && location) return new URL(location, access.projectURL).toString();
+	return nullWhenAlreadyThere(response, path, upload);
+}
+
+async function nullWhenAlreadyThere(response: Response, path: string, { totalBytes }: StoredUpload): Promise<null> {
 	const said = await response.text();
 	if (saysAlreadyThere(response.status, said)) return null;
 	throw new TransferFailed(response.status, `the store would not take ${path} (${totalBytes} bytes): ${said.slice(0, 300)}`);
+}
+
+async function answeredByTheStore(ask: () => Promise<Response>): Promise<Response> {
+	for (let attempt = 1; ; attempt += 1) {
+		const response = await ask().catch((unreachable: unknown) => {
+			if (attempt >= attemptsPerChunk) throw unreachable;
+			return null;
+		});
+		if (response && (response.status < 500 || attempt >= attemptsPerChunk)) return response;
+	}
 }
 
 async function sendChunkRetrying(access: StoreAccess, location: string, chunk: UploadChunk, offset: number): Promise<void> {
@@ -126,7 +146,7 @@ async function sendChunkRetrying(access: StoreAccess, location: string, chunk: U
 async function sendChunk(access: StoreAccess, location: string, chunk: UploadChunk, offset: number): Promise<void> {
 	const response = await fetch(location, {
 		method: 'PATCH',
-		headers: { ...(await tusHeaders(access)), 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' },
+		headers: { ...(await tusHeaders(access)), 'Upload-Offset': String(offset), 'Content-Type': chunkContentType },
 		body: chunk
 	});
 	if (response.status === 204) return;
@@ -145,13 +165,23 @@ function isWorthRetrying(failure: unknown): boolean {
 	return !(failure instanceof TransferFailed) || failure.status >= 500;
 }
 
-async function putEmptyObject(access: StoreAccess, path: string, contentType: string): Promise<'put' | 'already there'> {
-	const response = await fetch(objectAddress(access.projectURL, path), {
-		method: 'POST',
-		headers: { ...(await storeHeaders(access)), 'Content-Type': contentType, 'x-upsert': 'false' },
-		body: new Uint8Array(0)
-	});
-	if (response.ok) return 'put';
-	if (saysAlreadyThere(response.status, await response.text())) return 'already there';
-	throw new TransferFailed(response.status, `the store would not keep ${path}`);
+async function putInOneRequest(
+	access: StoreAccess,
+	path: string,
+	upload: StoredUpload,
+	onProgress: TransferProgress
+): Promise<'put' | 'already there'> {
+	const parts: UploadChunk[] = [];
+	for await (const chunk of upload.chunks) parts.push(chunk);
+	const body = new Blob(parts);
+	const response = await answeredByTheStore(async () =>
+		fetch(objectAddress(access.projectURL, path), {
+			method: 'POST',
+			headers: { ...(await storeHeaders(access)), 'Content-Type': upload.contentType, 'x-upsert': 'false' },
+			body
+		})
+	);
+	if (!response.ok) return (await nullWhenAlreadyThere(response, path, upload)) ?? 'already there';
+	onProgress(upload.totalBytes, upload.totalBytes);
+	return 'put';
 }

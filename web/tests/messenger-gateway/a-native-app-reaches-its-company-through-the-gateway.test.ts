@@ -8,9 +8,8 @@ import { asMember, controlPlane, provisionCompany } from '../../src/lib/server/c
 import { connectToGateway, type GatewayConnection } from '../../../host/relay/gateway-socket';
 import type { Dispatch } from '../../../host/relay/forward';
 import { MessengerRelay } from '../../../host/relay/messenger-calls';
-import { MessengerCopies } from '../../../host/relay/messenger-copies';
+import { FileCopies } from '../../../host/relay/file-copies';
 import { fileRecordOf } from '../../../host/relay/file-record';
-import { Transfers } from '../../../host/relay/transfers';
 import type { RangedSource } from '../../../host/relay/transfer-store';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { startConnectionGateway } from '../support/connection-gateway';
@@ -43,10 +42,9 @@ async function connectTheHost(): Promise<void> {
 	companyID = provisioned.companyID;
 	const { session } = await claimABoxWithItsSession(credentials, companyID);
 	const hostAccess = { projectURL, apiKey: publishableKey, accessToken: async () => session.accessToken };
-	const copies = new MessengerCopies({
+	const copies = new FileCopies({
 		companyID,
 		access: hostAccess,
-		transfers: new Transfers(() => undefined),
 		record: fileRecordOf(asMember(credentials, session.accessToken)),
 		report: (line) => writeFileSync(join(workDirectory, 'host.log'), `${line}\n`, { flag: 'a' })
 	});

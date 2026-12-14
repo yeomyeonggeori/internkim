@@ -1,4 +1,4 @@
-import type { FileRecord } from './messenger-copies';
+import type { FileRecord } from './file-copies';
 
 type RecordAnswer = { data: unknown; error: { message: string } | null };
 
@@ -8,8 +8,8 @@ type CopyRow = { path: string; size_bytes: number };
 
 export function fileRecordOf(client: RecordCaller): FileRecord {
 	return {
-		keep: async (path, digest) => {
-			const { error } = await client.rpc('file_keep', { object_path: path, object_digest: digest });
+		keep: async (path, digest, readerMemberID) => {
+			const { error } = await client.rpc('file_keep', { object_path: path, object_digest: digest, reader: readerMemberID });
 			if (error) throw new Error(`the record would not keep ${path}: ${error.message}`);
 		},
 		copyOf: async (digest, readerMemberID) => {

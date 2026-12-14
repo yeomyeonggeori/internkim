@@ -1,5 +1,6 @@
 import { isBrowserHandoffCapability } from './browser-handoff';
-import { leafNameOf, type Answered, type UploadedFile, type MailAttachmentReference } from './file-transfer';
+import type { Answered } from './held-asks';
+import { leafNameOf, type UploadedFile, type MailAttachmentReference } from './file-transfer';
 import { TransferFailed } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
 import { chatdRestartWaitMilliseconds, fetchWhenChatdListens } from './chatd-reach';
@@ -197,6 +198,7 @@ export type Served = { status: number; body: unknown; replyTo: string | null };
 
 export type Dispatch = {
 	messageArrived: (conversationID: string, messageID: string) => void;
+	tellMember: (memberID: string, event: Record<string, unknown>) => void;
 	conversationRead: (memberID: string, body: Record<string, unknown>) => void;
 	serveAsset: (capability: string, body: Record<string, unknown>) => Promise<unknown>;
 	serveMessenger: (capability: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;

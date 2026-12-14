@@ -30,7 +30,10 @@ function storeThatDropsOnce(dropAtOffset: number): Seen[] {
 			authorization: headers.get('authorization'),
 			metadata: headers.get('upload-metadata')
 		});
-		if (method === 'POST') return new Response(null, { status: 201, headers: { location: '/storage/v1/upload/resumable/abc' } });
+		if (method === 'POST') {
+			storedBytes = body?.size ?? 0;
+			return new Response(null, { status: 201, headers: { location: '/storage/v1/upload/resumable/abc' } });
+		}
 		if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'upload-offset': String(storedBytes) } });
 		if (!hasDropped && Number(headers.get('upload-offset')) === dropAtOffset) {
 			hasDropped = true;
@@ -51,9 +54,9 @@ describe('a file put in the store', () => {
 
 		expect(await putting(file, (sent) => progress.push(sent))).toBe('put');
 
-		const patches = seen.filter((one) => one.method === 'PATCH');
-		expect(patches.map((one) => [one.offset, one.sizeBytes])).toEqual([
-			['0', uploadChunkBytes],
+		const sent = seen.filter((one) => one.method !== 'HEAD');
+		expect(sent.map((one) => [one.offset, one.sizeBytes])).toEqual([
+			[null, uploadChunkBytes],
 			[String(uploadChunkBytes), uploadChunkBytes],
 			[String(uploadChunkBytes), uploadChunkBytes],
 			[String(2 * uploadChunkBytes), 1000]
@@ -73,12 +76,28 @@ describe('a file put in the store', () => {
 			return Response.json({ message: 'new row violates row-level security policy' }, { status: 403 });
 		}) as typeof fetch;
 
-		const failure = await putting(new Blob([new Uint8Array(10)])).catch((thrown: unknown) => thrown);
+		const failure = await putting(new Blob([new Uint8Array(uploadChunkBytes + 1)])).catch((thrown: unknown) => thrown);
 
 		expect(failure).toMatchObject({ status: 403 });
 		expect(String(failure)).toContain('row-level security');
 		expect(methods).toEqual(['POST', 'PATCH', 'DELETE']);
 		expect(refusalOf(failure)).toBeUndefined();
+	});
+
+	test('one that fits a single chunk goes up in one request, sent again when the connection drops', async () => {
+		const sent: { url: string; contentType: string | null; text: string }[] = [];
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			sent.push({ url: String(input), contentType: new Headers(init?.headers).get('content-type'), text: await new Response(init?.body).text() });
+			if (sent.length === 1) throw new TypeError('network connection was lost');
+			return Response.json({});
+		}) as typeof fetch;
+		const progress: number[] = [];
+
+		expect(await putting(new Blob(['a short film']), (bytes) => progress.push(bytes))).toBe('put');
+
+		const asked = { url: `https://company.supabase.test/storage/v1/object/asset/${path}`, contentType: 'video/mp4', text: 'a short film' };
+		expect(sent).toEqual([asked, asked]);
+		expect(progress).toEqual([12]);
 	});
 
 	test('a file over the store\'s size limit is refused as too large before any bytes are sent', async () => {

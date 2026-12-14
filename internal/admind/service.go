@@ -50,7 +50,6 @@ type Service struct {
 	mailPasswords           mail.PasswordOpener
 	mailAccountCacheMutex   sync.Mutex
 	mailAccountCache        map[string]cachedMailAccount
-	mailParts               mailPartCache
 	companyShareMutex       sync.Mutex
 	companyShareAccessMutex sync.Mutex
 	companyShareAttempts    map[string]companyShareAttempt

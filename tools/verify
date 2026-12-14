@@ -587,6 +587,7 @@ GROUPS = [
             "host/relay/gateway-connector.ts",
             "host/relay/fair-outbox.ts",
             "host/relay/messenger-*.ts",
+            "host/relay/file-copies.ts",
             "host/relay/file-record*.ts",
             "host/relay/transfer-store.ts",
             "web/src/lib/file-store/*",

@@ -883,8 +883,8 @@
     },
     {
       "name": "file_keep",
-      "arguments": "object_path text, object_digest text",
-      "returns": "void",
+      "arguments": "object_path text, object_digest text, reader uuid DEFAULT NULL::uuid",
+      "returns": "TABLE(path text, size_bytes bigint)",
       "security": "definer",
       "callableBy": [
         "authenticated",
