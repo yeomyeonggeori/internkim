@@ -63,7 +63,7 @@
 		'code'
 	];
 	const hardBreakCharacter = '\n';
-	const editorClass = 'markdown min-h-16 w-full px-2.5 py-2 text-base outline-none md:text-sm';
+	const editorClass = 'markdown min-h-16 w-full px-2.5 py-2 text-base outline-none md:text-sm **:first:mt-0';
 
 	const extensions = [
 		StarterKit.configure({ heading: false, horizontalRule: false, underline: false, link: false }),
