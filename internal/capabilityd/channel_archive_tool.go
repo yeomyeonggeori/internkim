@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -106,7 +107,10 @@ func (service Service) askAdmindAboutChannelArchive(ctx context.Context, method 
 	defer response.Body.Close()
 	if response.StatusCode >= http.StatusMultipleChoices {
 		refusal, _ := io.ReadAll(io.LimitReader(response.Body, channelArchiveRefusalLimit))
-		return nil, errors.New(strings.TrimSpace(string(refusal)))
+		if reason := strings.TrimSpace(string(refusal)); reason != "" {
+			return nil, errors.New(reason)
+		}
+		return nil, fmt.Errorf("admind refused %s %s with status %d and gave no reason", method, channelArchiveAdmindPath, response.StatusCode)
 	}
 	return io.ReadAll(response.Body)
 }
