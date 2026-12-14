@@ -1,5 +1,5 @@
 import { calendarFirstWeekday, calendarGridWeek, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
-import type { CalendarGridEvent } from './calendar-grid-layout';
+import { compareEventPriority, type CalendarGridEvent } from './calendar-grid-layout';
 import { addLocalDays, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 
 export function calendarGridMonthWeeks(date: Date): CalendarGridWeek[] {
@@ -28,7 +28,7 @@ export function shiftedCalendarGridMonthDay(date: Date, direction: -1 | 1): Date
 
 function compareAgendaEvents(first: CalendarGridEvent, second: CalendarGridEvent): number {
 	return (
-		(first.displayPriority ?? 1) - (second.displayPriority ?? 1) ||
+		compareEventPriority(first, second) ||
 		Number(second.isAllDay) - Number(first.isAllDay) ||
 		first.start.getTime() - second.start.getTime()
 	);

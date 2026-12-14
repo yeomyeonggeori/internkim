@@ -46,15 +46,14 @@ describe('calendar grid week layout', () => {
 				id: 'regular',
 				start: new Date(2026, 7, 14),
 				end: new Date(2026, 7, 17),
-				isAllDay: true,
-				displayPriority: 1
+				isAllDay: true
 			}),
 			event({
 				id: 'holiday',
 				start: new Date(2026, 7, 15),
 				end: new Date(2026, 7, 16),
 				isAllDay: true,
-				displayPriority: 0
+				isHoliday: true
 			})
 		]);
 

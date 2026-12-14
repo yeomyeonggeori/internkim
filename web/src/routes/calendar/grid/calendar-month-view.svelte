@@ -6,7 +6,7 @@
 	import CalendarDayCell from './calendar-day-cell.svelte';
 	import CalendarEventChip from './calendar-event-chip.svelte';
 	import { calendarFirstWeekday, calendarGridDateFromKey, calendarGridMonthAnchorWeekStart, calendarGridWeeks, isSameCalendarGridDay, startOfCalendarGridMonth, type CalendarGridWeek } from './calendar-grid-dates';
-	import { defaultCalendarEventColor } from './calendar-grid-events';
+	import { calendarGridHolidayDateKeys, defaultCalendarEventColor } from './calendar-grid-events';
 	import { calendarGridWeekLayout, type CalendarGridEvent, type CalendarGridWeekLayout } from './calendar-grid-layout';
 	import {
 		calendarMonthDayRowCountForHeight,
@@ -104,19 +104,7 @@
 	const weekDaysByStartKey = $derived(
 		new Map<string, readonly Date[]>(weeks.map((week) => [week.startDateKey, week.days]))
 	);
-	const holidayDateKeys = $derived.by(() => {
-		const keys = new Set<string>();
-		for (const event of events) {
-			if (!event.readOnly) continue;
-			let cursor = new Date(event.start.getFullYear(), event.start.getMonth(), event.start.getDate());
-			const endMs = event.end.getTime();
-			while (cursor.getTime() < endMs) {
-				keys.add(localDateKey(cursor));
-				cursor = addLocalDays(cursor, 1);
-			}
-		}
-		return keys;
-	});
+	const holidayDateKeys = $derived(calendarGridHolidayDateKeys(events));
 	const weekdayLabels = $derived(
 		Array.from({ length: 7 }, (_, weekdayIndex) =>
 			new Date(2026, 2, 1 + weekdayIndex).toLocaleDateString(localeCode, { weekday: 'short' })

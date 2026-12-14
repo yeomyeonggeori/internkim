@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	calendarEmbedPath,
 	cleanupCalendarEvents,
@@ -117,6 +117,35 @@ test.describe('calendar route shell', () => {
 			await cleanupLeave(leaveIDs);
 		}
 	});
+
+	for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+		test(`keeps the date of a leave day in the ordinary colour at ${viewport.width}px`, async ({ page }) => {
+			await page.route('**/api/calendar/holidays?**', async (route) => {
+				await route.fulfill({
+					json: {
+						holidays: [{ id: 'holiday-2026-06-18', title: '공휴일', date: '2026-06-18', source: 'holiday_api', countryCode: 'KR', readOnly: true, color: '#dc2626' }],
+						degraded: false
+					}
+				});
+			});
+			await page.setViewportSize(viewport);
+			await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
+			const leaveIDs = await seedLeave([
+				{ memberID: member1ID, kind: 'annual', days: 1, status: 'approved', startISO: '2026-06-16T00:00:00+09:00', endISO: '2026-06-17T00:00:00+09:00' }
+			]);
+			try {
+				await signInToCalendar(page);
+				await dateNumber(page, '2026-06-16').click();
+				await expect(page.getByText('이샘플 · 휴가').filter({ visible: true }).first()).toBeVisible();
+
+				const ordinaryColor = await dateNumberColor(page, '2026-06-17');
+				await expect.poll(() => dateNumberColor(page, '2026-06-18')).not.toBe(ordinaryColor);
+				expect(await dateNumberColor(page, '2026-06-16')).toBe(ordinaryColor);
+			} finally {
+				await cleanupLeave(leaveIDs);
+			}
+		});
+	}
 
 	test('keeps calendar events visible and warns when holidays fail to load', async ({ page }) => {
 		await page.route('**/api/calendar/holidays?**', async (route) => {
@@ -238,6 +267,14 @@ async function expectRouteCalendarToFillContent(page: Page): Promise<void> {
 			})
 		)
 		.toBe(true);
+}
+
+function dateNumber(page: Page, dateKey: string): Locator {
+	return page.locator(`[data-calendar-date="${dateKey}"]`).getByText(String(Number(dateKey.slice(-2))), { exact: true });
+}
+
+async function dateNumberColor(page: Page, dateKey: string): Promise<string> {
+	return dateNumber(page, dateKey).evaluate((element) => getComputedStyle(element).color);
 }
 
 async function openCalendarSettings(page: Page): Promise<void> {

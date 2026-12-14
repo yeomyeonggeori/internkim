@@ -11,7 +11,7 @@ export type CalendarGridEvent = {
 	color: string;
 	participants: CalendarParticipant[];
 	readOnly?: boolean;
-	displayPriority?: number;
+	isHoliday?: boolean;
 };
 
 export type CalendarGridSpan = {
@@ -166,8 +166,8 @@ function compareSpanEvents(first: CalendarGridEvent, second: CalendarGridEvent):
 	);
 }
 
-function compareEventPriority(first: CalendarGridEvent, second: CalendarGridEvent): number {
-	return (first.displayPriority ?? 1) - (second.displayPriority ?? 1);
+export function compareEventPriority(first: CalendarGridEvent, second: CalendarGridEvent): number {
+	return Number(second.isHoliday ?? false) - Number(first.isHoliday ?? false);
 }
 
 function firstFreeLane(laneEnds: number[], startColumn: number): number {
