@@ -115,8 +115,10 @@ function currentScoresFromDetails(details: Record<string, TaskReportMemberScoreD
 
 function labelMemberScores(scores: Record<string, number>, members: TaskReportMember[]): Record<string, number> {
 	const labels = memberScoreLabels(members);
-	const values = Object.fromEntries(members.map((member) => [labels.get(member.id) ?? member.name, scores[member.id] ?? scores[member.name] ?? 0]));
+	const departed = departedMemberIDs(members);
+	const values = Object.fromEntries(currentMembers(members).map((member) => [labels.get(member.id) ?? member.name, scores[member.id] ?? scores[member.name] ?? 0]));
 	for (const [key, score] of Object.entries(scores)) {
+		if (departed.has(key)) continue;
 		values[labels.get(key) ?? key] = score;
 	}
 	return values;
@@ -124,16 +126,26 @@ function labelMemberScores(scores: Record<string, number>, members: TaskReportMe
 
 function labelMemberScoreDetails(details: Record<string, TaskReportMemberScoreDetail>, members: TaskReportMember[]): Record<string, TaskReportMemberScoreDetail> {
 	const labels = memberScoreLabels(members);
+	const departed = departedMemberIDs(members);
 	const values = Object.fromEntries(
-		members.map((member) => [
+		currentMembers(members).map((member) => [
 			labels.get(member.id) ?? member.name,
 			details[member.id] ?? details[member.name] ?? { weeklyScore: 0, monthlyScore: 0, currentScore: 0 }
 		])
 	);
 	for (const [key, detail] of Object.entries(details)) {
+		if (departed.has(key)) continue;
 		values[labels.get(key) ?? key] = detail;
 	}
 	return values;
+}
+
+function currentMembers(members: TaskReportMember[]): TaskReportMember[] {
+	return members.filter((member) => !member.hasLeft);
+}
+
+function departedMemberIDs(members: TaskReportMember[]): Set<string> {
+	return new Set(members.filter((member) => member.hasLeft).map((member) => member.id));
 }
 
 function memberScoreLabels(members: TaskReportMember[]): Map<string, string> {

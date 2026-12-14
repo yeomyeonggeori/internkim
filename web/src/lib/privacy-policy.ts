@@ -50,7 +50,7 @@ export const privacyPolicy = {
 			{
 				title: '계정과 업무 정보',
 				paragraphs: [
-					'이메일 주소와 로그인 인증 정보는 본인 확인, 계정 보호, 회사 소속 확인에 사용합니다. 회사명, 구성원 정보와 역할은 사용자가 어느 워크스페이스에서 어떤 업무를 수행할 수 있는지 판단하는 데 사용합니다.',
+					'이메일 주소와 로그인 인증 정보는 본인 확인, 계정 보호, 회사 소속 확인에 사용합니다. 이름, 프로필 사진, 직함과 소속 팀, 그리고 입력한 경우의 전화번호는 동료가 서로를 알아보고 연락하는 데 사용합니다. 회사명, 구성원 정보와 역할은 사용자가 어느 워크스페이스에서 어떤 업무를 수행할 수 있는지 판단하는 데 사용합니다.',
 					'업무, 일정, 근태, 고객 정보, 회사 지표 등 조직 기록은 회사 워크스페이스에 저장됩니다. 에이전트의 대화 이력, 실행 기록, 메모리, 작업 파일과 메신저 첨부의 원본은 회사 컴퓨터에, 메일 첨부의 원본은 메일 서버에 있습니다. 파일을 열거나 보내면 사본이 파일 저장소에 최대 7일 보관됩니다. 자료실 문서와 프로필 이미지는 파일 저장소에 원본으로 보관됩니다. 파일은 회사, 지정된 서클 또는 지정된 사람만 열 수 있고, 회사가 공개하거나 링크로 공유한 자료실 문서는 그 대상도 열 수 있습니다.',
 					'공식 서비스는 로그인과 앱 연결을 처리하고 오류를 진단하기 위해 인증·권한 정보와 요청 시각, 처리 결과 등 운영 기록을 처리합니다.'
 				]
@@ -81,7 +81,7 @@ export const privacyPolicy = {
 					'로그아웃하면 해당 브라우저나 앱의 세션이 종료됩니다. 외부 앱을 연결하면 김인턴은 회원 식별자, 연결한 앱의 식별자, 허용한 권한을 저장합니다. 이 연결 기록은 사용자가 앱 연결을 해제하거나 해당 회원 레코드가 삭제될 때까지 보관되므로 30일을 넘을 수 있습니다. 앱 연결을 해제하면 해당 앱의 접근 권한을 회수합니다. 회사 워크스페이스의 업무 기록은 로그아웃하거나 앱 연결을 해제한 뒤에도 남습니다.',
 					'직원의 퇴사 처리는 계정 접근을 차단합니다. 공동으로 작성한 업무 기록과 문서는 워크스페이스의 자료로 남으며, 권한 있는 회사 관리자가 관리합니다. 직접 운영하는 회사의 데이터베이스, 파일, 로그와 백업의 보관·파기 기준은 그 회사의 정책에 따릅니다.',
 					'파일 사본은 만든 날부터 7일이 지나면 삭제합니다. 자료실 문서와 프로필 이미지는 회사나 본인이 삭제하거나 바꿀 때까지 보관합니다. 메시지를 삭제하면 그 메시지로는 첨부를 더는 열 수 없지만, 파일은 회사 컴퓨터에 남을 수 있습니다. 접근 권한이 없어져도 이미 발급된 파일 주소는 최대 1시간, 프로필 이미지와 알림에 실린 사진의 주소는 최대 24시간 동안 열릴 수 있습니다.',
-					'여명거리의 기본 호스팅은 개인정보를 이용 목적을 이룰 때까지 보관합니다. 계정 정보는 계정이 삭제될 때까지, 회사 워크스페이스의 업무 기록은 회사가 이용을 끝내고 삭제를 요청할 때까지 보관합니다. 계정이 삭제되거나 퇴사 처리되어도 그 사람의 이름과 이메일 주소는 그 사람이 남긴 업무 기록과 함께 회사 워크스페이스에 남습니다.',
+					'여명거리의 기본 호스팅은 개인정보를 이용 목적을 이룰 때까지 보관합니다. 계정 정보는 계정이 삭제될 때까지, 회사 워크스페이스의 업무 기록은 회사가 이용을 끝내고 삭제를 요청할 때까지 보관합니다. 구성원은 설정의 내 프로필에서 직접 계정을 삭제할 수 있습니다. 삭제하면 로그인 계정과 이메일 주소, 프로필 사진, 전화번호, 설정, 알림 기기가 지워지고, 이름만 그 사람이 남긴 업무 기록과 함께 회사 워크스페이스에 남습니다. 관리자가 퇴사 처리한 구성원은 접근만 차단되며, 계정 삭제는 개인정보보호책임자에게 요청할 수 있습니다.',
 					'법령이 보관을 요구하는 정보는 그 기간 동안 따로 보관합니다. 계약, 청약철회, 대금 결제와 재화 공급에 관한 기록은 5년, 소비자 불만과 분쟁 처리에 관한 기록은 3년입니다(전자상거래 등에서의 소비자보호에 관한 법률).',
 					'보관 기간이 끝나거나 목적을 이룬 개인정보는 지체 없이 파기합니다. 전자 파일은 복구할 수 없는 방법으로 지우고, 종이로 출력한 기록은 분쇄하거나 소각합니다. 특정 정보의 보유 여부나 보관 기준은 개인정보보호책임자에게 문의할 수 있습니다.'
 				]
@@ -97,12 +97,12 @@ export const privacyPolicy = {
 					'Stripe(미국): 웹 결제. 회사·고객 식별자와 구독·결제 정보.',
 					'Apple(미국): App Store 결제와 아이폰 알림. 거래 정보, 기기 알림 토큰과 알림 내용.',
 					'Google(미국): 안드로이드 알림. 기기 알림 토큰과 알림 내용.',
-					'국외 이전을 원하지 않으면 서비스 이용을 멈추고 계정 삭제를 요청할 수 있습니다. 위 이전은 서비스를 제공하는 데 꼭 필요하므로, 거부하면 서비스를 이용할 수 없습니다.'
+					'기기 알림을 위한 Apple과 Google로의 이전은 기기나 앱 설정에서 알림을 끄면 멈추며, 알림을 꺼도 다른 기능은 그대로 쓸 수 있습니다. Stripe와 Apple로의 결제 정보 이전은 결제할 때만 일어납니다. 나머지 이전은 서비스를 제공하는 데 꼭 필요하므로, 원하지 않으면 서비스 이용을 멈추고 계정을 삭제할 수 있습니다.'
 				]
 			}
 		],
 		contactHeading: '열람·정정·삭제 및 처리정지 요청',
-		contact: '프로필 설정에서 내 정보를 수정하고 연결한 앱을 해제할 수 있습니다. 개인정보에 대한 열람, 정정, 삭제 또는 처리정지는 여명거리에 요청할 수 있습니다.',
+		contact: '프로필 설정에서 내 정보를 수정하고, 연결한 앱을 해제하고, 계정을 삭제할 수 있습니다. 개인정보에 대한 열람, 정정, 삭제 또는 처리정지는 여명거리에 요청할 수 있습니다.',
 		contactName: '개인정보보호책임자 김여명',
 		effective: '시행일'
 	},
@@ -121,7 +121,7 @@ export const privacyPolicy = {
 			{
 				title: 'Account and workspace information',
 				paragraphs: [
-					'We use your email address and authentication information to verify your identity, protect your account and establish company membership. Your company name, membership and role determine which workspace and operations you can access.',
+					'We use your email address and authentication information to verify your identity, protect your account and establish company membership. Your name, profile picture, job title and team, and your phone number if you enter one, let colleagues recognize and reach you. Your company name, membership and role determine which workspace and operations you can access.',
 					'Tasks, calendar entries, attendance records, customer information and company metrics are stored in the company workspace. The originals of the agent’s conversations, run history, memory, working files and messenger attachments are on the company computer, and those of mail attachments are on the mail server. When you open or send a file, a copy is kept in file storage for up to seven days. Data room documents and profile images are kept in file storage as originals. A file can be opened only by the company, a designated circle or designated people, and a data room document the company publishes or shares by link can also be opened by its audience.',
 					'To handle sign-in, connect apps and diagnose errors, the hosted service processes authentication, authorization and operational records, such as request times and results.'
 				]
@@ -152,7 +152,7 @@ export const privacyPolicy = {
 					'Signing out ends the session in that browser or app. When you connect an external app, Intern Kim stores your member identifier, the app’s client identifier and the permission you granted. This connection record is kept until you disconnect the app or your workspace membership record is deleted, which can be longer than 30 days. Disconnecting the app revokes its access. Workspace records remain available to the company after signing out or disconnecting an app.',
 					'Offboarding an employee blocks their account access. Shared work records and documents remain in the workspace under the control of authorized company administrators. Operators of self-hosted installations set their policies for keeping or deleting databases, files, logs and backups.',
 					'File copies are deleted seven days after they are made. Data room documents and profile images are kept until the company or the person deletes or replaces them. Once a message is deleted its attachment can no longer be opened through it, but the file may remain on the company computer. After access is removed, a file address already issued may still open for up to one hour, and the address of a profile image or of a picture in a notification for up to 24 hours.',
-					'Yeomyeonggeori’s hosted service keeps personal information until the purpose it was collected for is met. Account information is kept until the account is deleted, and workspace records until the company stops using the service and asks for their deletion. When an account is deleted or offboarded, the person’s name and email address stay in the company workspace with the work records they left.',
+					'Yeomyeonggeori’s hosted service keeps personal information until the purpose it was collected for is met. Account information is kept until the account is deleted, and workspace records until the company stops using the service and asks for their deletion. Members can delete their own account in Settings › My profile. Deleting it erases the sign-in account, email address, profile picture, phone number, settings and notification devices, and only the name stays in the company workspace with the work records the person left. A member an administrator offboards only loses access, and can ask the privacy contact to have the account deleted.',
 					'Information the law requires us to keep is stored separately for that period: records of contracts, withdrawals of orders, payments and supply for 5 years, and records of consumer complaints and disputes for 3 years, under the Korean Act on the Consumer Protection in Electronic Commerce.',
 					'Personal information is destroyed without delay once its retention period ends or its purpose is met. Electronic files are deleted so they cannot be recovered, and printed records are shredded or incinerated. You can ask the privacy contact whether particular information is held and how long it is kept.'
 				]
@@ -168,12 +168,12 @@ export const privacyPolicy = {
 					'Stripe (United States): web payments. Company and customer identifiers and subscription or payment information.',
 					'Apple (United States): App Store payments and iPhone notifications. Transaction details, device notification tokens and notification content.',
 					'Google (United States): Android notifications. Device notification tokens and notification content.',
-					'If you do not want your information transferred, you can stop using the service and ask for your account to be deleted. These transfers are needed to provide the service, so refusing them means the service cannot be used.'
+					'Transfers to Apple and Google for device notifications stop when you turn notifications off in your device or app settings, and every other feature keeps working. Payment details go to Stripe and Apple only when you pay. The other transfers are needed to provide the service, so if you do not want them, you can stop using the service and delete your account.'
 				]
 			}
 		],
 		contactHeading: 'Access, correction, deletion and restriction requests',
-		contact: 'In profile settings you can update your details and revoke connected apps. You may also contact Yeomyeonggeori to request access to, correction or deletion of, or restrictions on processing of your personal information.',
+		contact: 'In profile settings you can update your details, revoke connected apps and delete your account. You may also contact Yeomyeonggeori to request access to, correction or deletion of, or restrictions on processing of your personal information.',
 		contactName: 'Privacy officer: Dawn Kim',
 		effective: 'Effective date'
 	}

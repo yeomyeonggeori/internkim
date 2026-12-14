@@ -25,6 +25,7 @@ import { hostToolDefinitions } from './host';
 import { channelToolDefinitions } from './channel';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
+import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
 import {
   taskLabelGetInputSchema,
@@ -2129,6 +2130,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...channelToolDefinitions,
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,
+  ...personAccountToolDefinitions,
   ...webToolDefinitions,
   ...fileToolDefinitions,
   ...browserToolDefinitions,

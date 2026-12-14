@@ -60,6 +60,7 @@ export type TaskReportOptions = {
 export type TaskReportMember = {
 	id: string;
 	name: string;
+	hasLeft?: boolean;
 };
 
 export type TaskReportItem = {

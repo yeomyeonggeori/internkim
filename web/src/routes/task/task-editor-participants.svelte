@@ -37,6 +37,7 @@
 	let isPickerOpen = $state(false);
 	let searchQuery = $state('');
 	let selectedParticipantIDs = $derived(new Set(taskDraft.participantIDs));
+	let pickableMembers = $derived(members.filter((member) => !member.hasLeft));
 	$effect(() => {
 		if (!isPickerOpen) searchQuery = '';
 	});
@@ -87,7 +88,7 @@
 						<Command.Empty class="p-0"><Empty.Root class="p-3"><Empty.Header><Empty.Title>{searchQuery.trim() ? text.noMatchingParticipants : text.noParticipants}</Empty.Title></Empty.Header></Empty.Root></Command.Empty>
 					{/if}
 					<Command.Group value="participants">
-						{#each members as member (member.id)}
+						{#each pickableMembers as member (member.id)}
 							<Command.Item
 								value={member.id}
 								keywords={[member.name, displayPersonName(member.name), member.email]}

@@ -2,7 +2,7 @@ import { companyTimeZone } from '$lib/company/company-settings';
 import { eventReminderLeadOf } from './event-reminder-lead';
 import { normalizedEventSpan } from './whole-day-span';
 import { invokeTool } from '$lib/public-api-call';
-import { companyDirectory } from '$lib/record/person-directory';
+import { companyDirectory, isStillWithTheCompany } from '$lib/record/person-directory';
 import type { CalendarEvent, CalendarEventPayload } from '../../routes/calendar/embed/calendar-event-persistence';
 import type { CalendarParticipant } from '../../routes/calendar/embed/calendar-participants';
 import { companyCalendarEntries, type AnsweredEvent } from './company-calendar';
@@ -55,7 +55,7 @@ export async function deleteSupabaseCalendarEvent(
 
 export async function supabaseCalendarParticipants(): Promise<CalendarParticipant[]> {
 	const answered = await companyDirectory();
-	return answered.people.map((person) => ({
+	return answered.people.filter(isStillWithTheCompany).map((person) => ({
 		personID: person.personID,
 		name: person.name || person.email.split('@')[0],
 		email: person.email || undefined
