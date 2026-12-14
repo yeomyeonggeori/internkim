@@ -16,13 +16,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-	abandonedOptionKey,
 	AgentUnreachable,
 	BlueclawACPClient,
 	deliveredExtensionMethod,
 	deliveryEndedExtensionMethod,
 	deliveryMetaKey,
-	handedBackOptionKey,
 	handoffClosedExtensionMethod,
 	handoffEndedExtensionMethod,
 	messageMetaKey,
@@ -1096,17 +1094,15 @@ test('a hand-over that had already ended is asked about in words, with no link t
 	expect(conversation.posted.map((posted) => posted.message)).toEqual(['로그인해 주세요.']);
 });
 
-test('a hand-over that ends is reported to blueclaw by its id and the option it ended on', async () => {
+test('a hand-over that ends is reported to blueclaw by its id', async () => {
 	const agent = anAgentOnASocket({});
 	const client = aClientFor(agent.socketPath, aConversation());
 	await aSessionOpenedBy(client);
 
-	await client.reportHandoffEnded({ handoffID: 'handoff-1', sessionID: 'session-1', isHandedBack: true });
-	await client.reportHandoffEnded({ handoffID: 'handoff-2', sessionID: 'session-1', isHandedBack: false });
+	await client.reportHandoffEnded({ handoffID: 'handoff-1', sessionID: 'session-1' });
 
 	expect(agent.deliveryReports).toEqual([
-		{ method: handoffEndedExtensionMethod, params: { sessionId: 'session-1', handoffID: 'handoff-1', optionKey: handedBackOptionKey } },
-		{ method: handoffEndedExtensionMethod, params: { sessionId: 'session-1', handoffID: 'handoff-2', optionKey: abandonedOptionKey } }
+		{ method: handoffEndedExtensionMethod, params: { sessionId: 'session-1', handoffID: 'handoff-1' } }
 	]);
 });
 
@@ -1116,7 +1112,7 @@ test('a hand-over end blueclaw refuses is said once and not sent again', async (
 	const client = aClientFor(agent.socketPath, aConversation(), { report: (line) => reported.push(line) });
 	await aSessionOpenedBy(client);
 
-	await client.reportHandoffEnded({ handoffID: 'handoff-1', sessionID: 'session-1', isHandedBack: true });
+	await client.reportHandoffEnded({ handoffID: 'handoff-1', sessionID: 'session-1' });
 
 	expect(agent.deliveryReports).toHaveLength(1);
 	expect(reported.some((line) => line.includes('handoff-1'))).toBe(true);

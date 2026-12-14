@@ -148,7 +148,7 @@ describe('BrowserHandoffs', () => {
 
 		expect(finished).toEqual({ status: 200, body: { status: 'done' } });
 		expect(again.status).toBe(404);
-		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID, isHandedBack: true }]);
+		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
 		expect(delivered).toContainEqual({ event: { kind: handoffEndedEventKind, handoffID: 'handoff-1', status: 'done' }, memberID: requester.memberID });
 		await Bun.sleep(10);
 		expect(page.methods()).toContain('Emulation.clearDeviceMetricsOverride');
@@ -161,10 +161,10 @@ describe('BrowserHandoffs', () => {
 		await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-1', outcome: 'abandoned' }, requester.memberID);
 
 		expect(handoffs.statusOf('handoff-1').body).toEqual({ status: 'abandoned', signInOrigin: 'https://portal.example.com' });
-		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID, isHandedBack: false }]);
+		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
 	});
 
-	test('a hand-over nobody finishes expires and still reports its end as not handed back', async () => {
+	test('a hand-over nobody finishes expires and still reports its end', async () => {
 		const ended: EndedHandoff[] = [];
 		const fixture = handoffsFixture({ whenEnded: (handoff) => ended.push(handoff) });
 		const registering = fixture.handoffs.register(registration(30));
@@ -175,7 +175,7 @@ describe('BrowserHandoffs', () => {
 		await eventually(() => ended.length > 0);
 
 		expect(fixture.handoffs.statusOf('handoff-1').body).toEqual({ status: 'expired', signInOrigin: 'https://portal.example.com' });
-		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID, isHandedBack: false }]);
+		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
 	});
 
 	test('a hand-over no question ever claims expires so the browser is not left locked', async () => {
@@ -205,7 +205,7 @@ describe('BrowserHandoffs', () => {
 
 		await restarted.serve(handoffFinishCapability, { handoffID: 'handoff-1', outcome: 'done' }, requester.memberID);
 
-		expect(endedAfterTheRestart).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID, isHandedBack: true }]);
+		expect(endedAfterTheRestart).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
 		expect(first.ended).toEqual([]);
 		first.handoffs.close();
 		restarted.close();

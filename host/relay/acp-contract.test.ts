@@ -10,14 +10,12 @@ import {
 	type UpdatedToolCall
 } from './tool-progress';
 import {
-	abandonedOptionKey,
 	deliveredExtensionMethod,
 	deliveredReport,
 	deliveryEndedExtensionMethod,
 	deliveryEndedOf,
 	deliveryMetaKey,
 	deliveryOf,
-	handedBackOptionKey,
 	handoffClosedExtensionMethod,
 	handoffClosedOf,
 	handoffEndedExtensionMethod,
@@ -37,7 +35,6 @@ type ClientContract = {
 	metaKeys: Record<string, string>;
 	extensionMethods: Record<string, string>;
 	fields: Record<string, string[]>;
-	handoffOptions: Record<string, string>;
 	toolCalls: {
 		startKind: string;
 		startFields: string[];
@@ -121,14 +118,9 @@ describe('the relay speaks the ACP extension blueclaw declares', () => {
 			undelivered: Object.keys(undeliveredReport('delivery', 'reason')),
 			deliveryEnded: fieldsReadFromANotice(deliveryEndedOf),
 			handoffClosed: fieldsReadFromANotice(handoffClosedOf),
-			handoffEnded: Object.keys(handoffEndedReport('session', 'handoff', handedBackOptionKey))
+			handoffEnded: Object.keys(handoffEndedReport('session', 'handoff'))
 		};
 		expect(sortedFields(relayFields)).toEqual(sortedFields(contract.fields));
-	});
-
-	test('ending a hand-over on the option keys the gate offers', () => {
-		const relayOptions: Record<string, string> = { handedBack: handedBackOptionKey, abandoned: abandonedOptionKey };
-		expect(relayOptions).toEqual(contract.handoffOptions);
 	});
 
 	test('with the same tool call shapes', () => {

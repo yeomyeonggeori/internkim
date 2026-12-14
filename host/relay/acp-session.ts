@@ -51,8 +51,6 @@ export const undeliveredExtensionMethod = '_kim.intern/undelivered';
 export const deliveryEndedExtensionMethod = '_kim.intern/deliveryEnded';
 export const handoffEndedExtensionMethod = '_kim.intern/handoffEnded';
 export const handoffClosedExtensionMethod = '_kim.intern/handoffClosed';
-export const handedBackOptionKey = 'approve';
-export const abandonedOptionKey = 'reject';
 
 export type Delivery = {
 	deliveryID?: string;
@@ -69,7 +67,7 @@ export type HandoffsForQuestions = {
 	closeUnfinished: (handoffID: string) => Promise<void>;
 };
 
-export type EndedHandoff = { handoffID: string; sessionID: string; isHandedBack: boolean };
+export type EndedHandoff = { handoffID: string; sessionID: string };
 
 export class AgentUnreachable extends Error {
 	constructor(cause: unknown) {
@@ -402,7 +400,7 @@ export class BlueclawACPClient {
 	}
 
 	async reportHandoffEnded(ended: EndedHandoff): Promise<void> {
-		const report = handoffEndedReport(ended.sessionID, ended.handoffID, ended.isHandedBack ? handedBackOptionKey : abandonedOptionKey);
+		const report = handoffEndedReport(ended.sessionID, ended.handoffID);
 		for (let failures = 1; !this.isClosed; failures++) {
 			try {
 				const agent = await this.agent();
@@ -484,8 +482,8 @@ export function handoffClosedOf(notice: Record<string, unknown>): string | undef
 	return nonEmptyStringIn(notice, 'handoffID');
 }
 
-export function handoffEndedReport(sessionID: string, handoffID: string, optionKey: string): Record<string, string> {
-	return { sessionId: sessionID, handoffID, optionKey };
+export function handoffEndedReport(sessionID: string, handoffID: string): Record<string, string> {
+	return { sessionId: sessionID, handoffID };
 }
 
 function addressedBy(binding: SessionBinding, delivery: Delivery): Addressing {
