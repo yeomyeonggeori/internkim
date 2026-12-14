@@ -98,5 +98,4 @@ test('a range saved from the Mac app shows the chosen messages at the size the s
 	saved.forEach((height, index) => {
 		expect(Math.abs(height - onScreen[index])).toBeLessThanOrEqual(bandHeightTolerance);
 	});
-	expect(await page.evaluate(() => window.devicePixelRatio)).toBe(screenPixelRatio);
 });

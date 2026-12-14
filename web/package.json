@@ -73,7 +73,7 @@
 		"@tiptap/markdown": "3.31.4",
 		"@tiptap/pm": "3.31.4",
 		"@tiptap/starter-kit": "3.31.4",
-		"@zumer/snapdom": "3.3.0",
+		"@zumer/snapdom": "3.10.1",
 		"bits-ui": "^2.19.3",
 		"clsx": "^2.1.1",
 		"docx-preview": "0.4.1",
