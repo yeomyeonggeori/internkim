@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('54000000-0000-0000-0000-000000000001', 'withdraw-admin-one@example.test'),
@@ -28,6 +28,10 @@ insert into public.member (id, company_id, email, user_id, name, status, is_admi
    'withdraw-sole-admin@example.test', '54000000-0000-0000-0000-000000000005', '정예시', 'active', true, null, null),
   ('54000000-0000-0000-0000-0000000000d2', '54000000-0000-0000-0000-0000000000a3',
    'withdraw-colleague@example.test', '54000000-0000-0000-0000-000000000006', '한견본', 'active', false, null, null);
+
+update public.member
+set profile_image = '54000000-0000-0000-0000-0000000000a1/shared/member/withdraw-member.png'
+where id = '54000000-0000-0000-0000-0000000000b3';
 
 insert into public.credential (member_id, kind, external_id, settings) values
   ('54000000-0000-0000-0000-0000000000b3', 'buzz-secret', 'withdraw-member-on-the-messenger', '{}'),
@@ -84,9 +88,12 @@ end $$;
 reset role;
 
 select is(
-  current_setting('withdrawal.account'),
-  '54000000-0000-0000-0000-000000000003',
-  'a withdrawal answers the account the server then deletes'
+  current_setting('withdrawal.account')::jsonb,
+  jsonb_build_object(
+    'account', '54000000-0000-0000-0000-000000000003',
+    'picture', '54000000-0000-0000-0000-0000000000a1/shared/member/withdraw-member.png'
+  ),
+  'a withdrawal answers the account the server then deletes and the picture it then removes'
 );
 
 select is(
@@ -109,9 +116,29 @@ select is(
 
 select is(
   (select name || ' ' || email from public.member where id = '54000000-0000-0000-0000-0000000000b3'),
-  '최견본 withdraw-member@example.test',
-  'their name stays on what they did and their address stays for an invitation back'
+  '최견본 withdrawn-54000000-0000-0000-0000-0000000000b3@member.invalid',
+  'their name stays on what they did and their address is replaced by one no mail reaches'
 );
+
+select is(
+  (select profile_image from public.member where id = '54000000-0000-0000-0000-0000000000b3'),
+  null,
+  'their picture is erased'
+);
+
+select ok(
+  exists (select 1 from public.abandoned_asset
+          where path = '54000000-0000-0000-0000-0000000000a1/shared/member/withdraw-member.png'),
+  'their picture file is owed a removal even if the server never removes it'
+);
+
+select lives_ok(
+  $$insert into public.member (company_id, email, name, status)
+    values ('54000000-0000-0000-0000-0000000000a1', 'withdraw-member@example.test', '최견본', 'pending')$$,
+  'their real address can be invited again, as a new member'
+);
+
+delete from public.member where email = 'withdraw-member@example.test';
 
 select ok(
   (select phone_number is null and consented_at is null

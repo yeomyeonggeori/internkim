@@ -1250,7 +1250,7 @@
     {
       "name": "member_withdraw_self",
       "arguments": "",
-      "returns": "uuid",
+      "returns": "jsonb",
       "security": "definer",
       "callableBy": [
         "authenticated",

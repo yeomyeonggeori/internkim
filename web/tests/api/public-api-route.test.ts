@@ -613,19 +613,26 @@ describe('a tool whose rows live in the record', () => {
 		expect(resultOf(administrators)).toEqual({ hasConsented: false, consentedAt: '' });
 	});
 
-	test('deletes only the requester\'s own account, keeps them on the record as departed, and refuses the last administrator', async () => {
+	test('deletes only the requester\'s own account, keeps them on the record as departed without their address or picture, and refuses the last administrator', async () => {
 		const leaver = await memberWhoMayLeave('leaver');
 		const leaverID = leaver.memberID;
-		const leaverEmail = leaver.email;
 		const leaverAccountID = leaver.accountID;
 		const leaversToken = leaver.token;
+		const picturePath = `${companyID}/shared/member/${leaverID}.png`;
+		const uploaded = await client.storage.from('asset').upload(picturePath, new Blob(['picture'], { type: 'image/png' }), { upsert: true });
+		expect(uploaded.error).toBeNull();
+		await client.from('member').update({ profile_image: picturePath }).eq('id', leaverID);
 
 		const deleted = await invoke('person_account_delete', leaversToken, {});
 		expect(deleted.status).toBe(200);
 		expect(resultOf(deleted)).toEqual({ personID: leaverID });
 
-		const { data: departed } = await client.from('member').select('status, email, phone_number, user_id').eq('id', leaverID).single();
-		expect(departed).toEqual({ status: 'departed', email: leaverEmail, phone_number: null, user_id: null });
+		const { data: departed } = await client.from('member').select('status, email, profile_image, phone_number, user_id').eq('id', leaverID).single();
+		expect(departed).toEqual({ status: 'departed', email: `withdrawn-${leaverID}@member.invalid`, profile_image: null, phone_number: null, user_id: null });
+		const picture = await client.storage.from('asset').download(picturePath);
+		expect(picture.data).toBeNull();
+		const { data: owed } = await client.from('abandoned_asset').select('path').eq('path', picturePath);
+		expect(owed).toEqual([]);
 		const account = await client.auth.admin.getUserById(leaverAccountID);
 		expect(account.data.user).toBeNull();
 
