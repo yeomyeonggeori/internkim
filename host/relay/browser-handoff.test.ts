@@ -69,6 +69,7 @@ function registration(expiresInMilliseconds = 15 * 60_000) {
 		place: 'company',
 		pageSocketURL: 'ws://127.0.0.1:9230/devtools/page/1',
 		signInOrigin: 'https://portal.example.com',
+		step: 'sign in to the vendor portal',
 		expiresAt: new Date(Date.now() + expiresInMilliseconds).toISOString()
 	};
 }
@@ -224,6 +225,24 @@ describe('BrowserHandoffs', () => {
 		expect(ended).toEqual([]);
 		await Bun.sleep(10);
 		expect(page.isOpen).toBe(false);
+	});
+
+	test('a step on the requester’s desktop is shown as what to do, with no screen, and ends as any other', async () => {
+		const { handoffs, ended } = await openedHandoff();
+		const offered = { ...registration(), handoffID: 'handoff-2', place: 'desktop', app: '키체인 접근', pageSocketURL: undefined, signInOrigin: undefined };
+		expect((await handoffs.register(offered)).status).toBe(201);
+		await handoffs.claim('handoff-2', requester.email, claimingSessionID);
+
+		const watched = await handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-2' }, requester.memberID);
+		const typed = await handoffs.serve(handoffInputCapability, { handoffID: 'handoff-2', inputs: [{ type: 'text', text: 'x' }] }, requester.memberID);
+		await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-2', outcome: 'done' }, requester.memberID);
+
+		expect(watched.body).toMatchObject({ place: 'desktop', step: 'sign in to the vendor portal', app: '키체인 접근' });
+		expect(watched.body).not.toHaveProperty('viewport');
+		expect(typed.status).toBe(400);
+		expect(handoffs.statusOf('handoff-2').body).toMatchObject({ status: 'done', place: 'desktop' });
+		expect(ended.map(({ handoffID }) => handoffID)).toEqual(['handoff-2']);
+		handoffs.close();
 	});
 
 	test('a page on the requester’s own computer is opened there, also after a relay restart', async () => {

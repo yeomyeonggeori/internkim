@@ -146,6 +146,11 @@ it off. The operating system's accessibility permission must also be granted to
 the app. Scheduled runs never get these tools, because no one is there to
 watch.
 
+A password or a permission only a person may grant is handed over with
+`desktop_handoff`. It brings the app to the front on that computer and posts a
+link, as `browser_handoff` does, whose page says what to do and takes Done or
+Stop. Until it ends, the agent's desktop calls are refused.
+
 A web page is the work of `browser_read` and `browser_act`, so the desktop
 tools take no program and run agent-desktop alone.
 

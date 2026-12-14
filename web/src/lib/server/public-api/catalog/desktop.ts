@@ -21,6 +21,23 @@ const desktopActInputSchema = z.strictObject({
 
 const desktopActInputIntentSchema = desktopActInputSchema.partial();
 
+const desktopHandoffInputSchema = z.strictObject({
+  step: z.string()
+    .min(1)
+    .describe('What the requester does on their computer themselves, in a few plain words of their language, because they read it: "type the password of the disk image", "allow the screen recording permission".'),
+  app: z.string()
+    .describe('The app they do it in, by the name list-apps gives it. It is opened and brought to the front on that computer.')
+    .optional(),
+  handoff: z.string()
+    .describe('Leave unset. The runtime sets it when the requester takes the step.')
+    .optional(),
+});
+
+const desktopHandoffResultSchema = z.strictObject({
+  ended: z.enum(['done', 'abandoned', 'expired'])
+    .describe('done: the requester says they finished the step. abandoned: they stopped without finishing. expired: nobody answered in time.'),
+});
+
 export const desktopToolDefinitions: CapabilityToolDefinition[] = [
   {
     name: 'desktop_read',
@@ -43,7 +60,7 @@ export const desktopToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Local,
     privacyClass: 'requester_desktop',
     policyResource: 'tool:desktop_act',
-    description: "Operate the requester's own computer through agent-desktop, several commands in one call, in order: click, type into or set a ref, press keys, launch or close an app, move a window, write the clipboard. It also runs every desktop_read command, snapshot included. The work stays out of the requester's way: agent-desktop acts through the accessibility tree without moving the pointer or bringing a window forward. Add --headed to a command line only when the requester needs to watch or take part. The call stops at the first command that fails and runs none after it. When the last command that ran acted, the answer carries a new snapshot of the window it left, and the next ref comes from that snapshot, because refs belong to the snapshot that printed them. A command whose arguments the program refuses comes back with that command's usage. Never type a password or a one-time code; ask the requester to enter it themselves.",
+    description: "Operate the requester's own computer through agent-desktop, several commands in one call, in order: click, type into or set a ref, press keys, launch or close an app, move a window, write the clipboard. It also runs every desktop_read command, snapshot included. The work stays out of the requester's way: agent-desktop acts through the accessibility tree without moving the pointer or bringing a window forward. Add --headed to a command line only when the requester needs to watch or take part. The call stops at the first command that fails and runs none after it. When the last command that ran acted, the answer carries a new snapshot of the window it left, and the next ref comes from that snapshot, because refs belong to the snapshot that printed them. A command whose arguments the program refuses comes back with that command's usage. A password, a one-time code or a permission only a person may grant goes to desktop_handoff.",
     version: '3',
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     timeoutSecond: desktopWorkTimeoutSecond,
@@ -52,5 +69,19 @@ export const desktopToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: desktopActInputIntentSchema,
     result: { schema: commandLinesResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.ExternalWrite,
+  },
+  {
+    name: 'desktop_handoff',
+    namespace: 'desktop',
+    answeredBy: CapabilityAnsweredBy.Local,
+    privacyClass: 'requester_desktop',
+    policyResource: 'tool:desktop_handoff',
+    description: "Hand one step on the requester's desktop, their own computer, to them, such as typing a password or granting a permission, which you never do or ask for in the conversation. The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Interactive,
+    requiresUserPresence: true,
+    inputSchema: desktopHandoffInputSchema,
+    result: { schema: desktopHandoffResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
   },
 ];

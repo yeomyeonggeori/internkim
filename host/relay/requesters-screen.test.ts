@@ -61,5 +61,5 @@ test('the words this relay and capabilityd use for a screen are the same', () =>
 
 	expect(goSource('browserstation/request.go')).toContain(`= "${showScreenKind}"`);
 	expect(goSource('capabilityd/requester_browser_stations.go')).toContain(`const browserStationCapability = "${browserStationCapability}"`);
-	for (const place of ['company', 'requester']) expect(locations).toContain(`browserPlace = "${place}"`);
+	for (const place of ['company', 'requester', 'desktop']) expect(locations).toContain(`browserPlace = "${place}"`);
 });

@@ -15,15 +15,15 @@ mock.module('../../../src/lib/host-bridge', () => ({
 const { finishHandoff, sendHandoffInputs, watchHandoff } = await import('../../../src/lib/browser-handoff/handoff-api');
 
 describe('watching a browser handoff', () => {
-	test('a waiting handoff is watched with the site it opened on and its viewport', async () => {
+	test('a waiting handoff is watched with the step it asks for and the site it opened on', async () => {
 		answer = async () => ({
 			status: 200,
-			body: { handoffID: 'handoff-1', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z', viewport: { width: 1280, height: 800 } }
+			body: { handoffID: 'handoff-1', place: 'requester', step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z', viewport: { width: 1280, height: 800 } }
 		});
 
 		expect(await watchHandoff('handoff-1', { width: 390, height: 700 })).toEqual({
 			state: 'watching',
-			watch: { handoffID: 'handoff-1', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z', viewport: { width: 1280, height: 800 } }
+			watch: { handoffID: 'handoff-1', place: 'browser', step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z' }
 		});
 		expect(asked.at(-1)).toEqual({
 			capability: 'person.browser.handoff.watch',

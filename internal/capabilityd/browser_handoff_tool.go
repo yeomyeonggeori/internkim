@@ -19,6 +19,8 @@ const handoffInputField = "handoff"
 const browserHandoffLifetime = 15 * time.Minute
 const handoffWatchInterval = 2 * time.Second
 
+const nobodyToHandOverToMessage = "a step is handed only to a person who asked in a conversation, and this call came from none, so nothing was handed over"
+
 const appTooOldToHandOverMessage = "the internkim app on the requester's computer is too old to hand its browser over, so nothing was handed over. " +
 	"The browser is on the company computer from here on: open the address again and hand it over there."
 
@@ -42,13 +44,13 @@ func (service Service) invokeBrowserHandoffTool(ctx context.Context, request cap
 	if handoffID := strings.TrimSpace(input.Handoff); handoffID != "" {
 		return service.reportTheHandedBackBrowser(ctx, request, handoffID)
 	}
-	return service.handTheBrowserOver(ctx, request)
+	return service.handTheBrowserOver(ctx, request, input.Step)
 }
 
-func (service Service) handTheBrowserOver(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+func (service Service) handTheBrowserOver(ctx context.Context, request capabilities.ToolInvokeRequest, step string) (capabilities.ToolInvokeResponse, error) {
 	requester := requesterKeyOf(request.Context)
 	if requester == "" || strings.TrimSpace(request.Context.ConversationID) == "" {
-		return deviceBrowserFailedResponse(request.ToolName, "a browser is handed only to a person who asked in a conversation, and this call came from none, so nothing was handed over"), nil
+		return deviceBrowserFailedResponse(request.ToolName, nobodyToHandOverToMessage), nil
 	}
 	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen {
 		return handedOverResponse(request.ToolName, open), nil
@@ -68,6 +70,7 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 		requester:    requester,
 		place:        place,
 		signInOrigin: browserruntime.OriginOf(page.URL),
+		step:         step,
 		cookieDigest: page.CookieDigest,
 		expiresAt:    expiresAt,
 	}
@@ -141,18 +144,18 @@ func (service Service) beginHandoff(handoff openHandoff) {
 	service.browserLocations.record(handoff.requester, handoff.place)
 	service.browserHandoffs.open(handoff)
 	log.Printf("tool.browser.handed_over: handoff=%s place=%s origin=%s expiresAt=%s", handoff.handoffID, handoff.place, handoff.signInOrigin, handoff.expiresAt.UTC().Format(time.RFC3339))
-	go service.watchUntilTheHandoffEnds(handoff)
+	go service.watchUntilItEnds(service.browserHandoffs, handoff, service.letGoOfTheBrowser)
 }
 
-func (service Service) watchUntilTheHandoffEnds(handoff openHandoff) {
+func (service Service) watchUntilItEnds(handoffs *browserHandoffs, handoff openHandoff, letGo func(openHandoff)) {
 	ticker := time.NewTicker(handoffWatchInterval)
 	defer ticker.Stop()
 	for range ticker.C {
-		if open, isOpen := service.browserHandoffs.openFor(handoff.requester); !isOpen || open.handoffID != handoff.handoffID {
+		if open, isOpen := handoffs.openFor(handoff.requester); !isOpen || open.handoffID != handoff.handoffID {
 			return
 		}
 		if service.hasTheHandoffEnded(handoff) {
-			service.letGoOfTheBrowser(handoff)
+			letGo(handoff)
 			return
 		}
 	}
@@ -241,7 +244,8 @@ func handedOverResponse(toolName string, handoff openHandoff) capabilities.ToolI
 }
 
 func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
-	message := "The browser at " + handoff.signInOrigin + " is ready for the requester to take. It is handed to them when they are asked, and the call answers once they hand it back."
+	title := firstNonEmpty(handoff.signInOrigin, handoff.app, "the requester's computer")
+	message := title + " is ready for the requester to take. It is handed to them when they are asked, and the call answers once they hand it back."
 	result, _ := json.Marshal(struct {
 		ErrorCode      string                      `json:"errorCode"`
 		FailureStage   string                      `json:"failureStage"`
@@ -250,7 +254,7 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 	}{ErrorCode: "approval_required", FailureStage: "authorization", Message: message, ApprovalTarget: capabilities.ApprovalTarget{
 		InputField: handoffInputField,
 		ID:         handoff.handoffID,
-		Title:      handoff.signInOrigin,
+		Title:      title,
 		HandoffID:  handoff.handoffID,
 	}})
 	return capabilities.ToolInvokeResponse{

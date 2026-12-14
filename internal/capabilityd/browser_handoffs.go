@@ -10,6 +10,8 @@ type openHandoff struct {
 	requester    string
 	place        browserPlace
 	signInOrigin string
+	step         string
+	app          string
 	cookieDigest string
 	expiresAt    time.Time
 }

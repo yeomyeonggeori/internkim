@@ -13,6 +13,7 @@ type browserPlace string
 const (
 	theCompanyComputer    browserPlace = "company"
 	theRequestersComputer browserPlace = "requester"
+	theRequestersDesktop  browserPlace = "desktop"
 )
 
 var browserPlaceNames = map[browserPlace]string{

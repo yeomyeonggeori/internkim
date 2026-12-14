@@ -120,3 +120,21 @@ test.describe('on a phone', () => {
 		await expect.poll(() => inputsSent(calls).find((input) => input.type === 'mouse' && input.action === 'down')).toMatchObject({ x: 170, y: 35 });
 	});
 });
+
+test('a step on the requester’s own computer says what to do there and is marked done', async ({ page }) => {
+	const calls: Call[] = [];
+	await signIn(page);
+	await answerTheCompanyComputer(page, calls, (call) => {
+		if (call.capability !== 'person.browser.handoff.watch') return { status: 200, body: { status: 'done' } };
+		const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+		return { status: 200, body: { handoffID, place: 'desktop', step: '디스크 암호를 입력해 주세요', app: '디스크 유틸리티', expiresAt } };
+	});
+
+	await page.goto(`/example-co/handoff/${handoffID}`);
+
+	await expect(page.getByText('디스크 암호를 입력해 주세요')).toBeVisible();
+	await expect(page.getByText('디스크 유틸리티 창을 띄워 뒀어요', { exact: false })).toBeVisible();
+	await page.getByRole('button', { name: '완료' }).click();
+	await expect(page.getByText('완료했어요')).toBeVisible();
+	expect(calls.find((call) => call.capability === 'person.browser.handoff.finish')?.body).toEqual({ handoffID, outcome: 'done' });
+});
