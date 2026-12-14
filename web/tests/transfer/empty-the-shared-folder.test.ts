@@ -18,6 +18,7 @@ let shown = '';
 let copies: string[] = [];
 let unnamedAttachment = '';
 let namedAttachment = '';
+let putThereByHand = '';
 let documentInTheDataRoom = '';
 
 async function showAsBeforeTheMigration(path: string): Promise<void> {
@@ -53,8 +54,9 @@ beforeAll(async () => {
 	copies = [`${shared}/transfer/${'b'.repeat(64)}`, `${shared}/person-picture/${'c'.repeat(64)}.png`, `${shared}/member/${'d'.repeat(64)}.png`];
 	unnamedAttachment = `${shared}/attachment/${'e'.repeat(64)}.png`;
 	namedAttachment = `${shared}/attachment/${'f'.repeat(64)}.png`;
+	putThereByHand = `${shared}/downloads/sample.png`;
 	documentInTheDataRoom = `${companyID}/dataroom/X/sample.png`;
-	for (const path of [shown, ...copies, unnamedAttachment, namedAttachment, documentInTheDataRoom]) {
+	for (const path of [shown, ...copies, unnamedAttachment, namedAttachment, putThereByHand, documentInTheDataRoom]) {
 		const { error } = await store.upload(path, picture);
 		if (error) throw new Error(error.message);
 	}
@@ -63,7 +65,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	if (!companyID) return;
-	await store.remove([shown, await pathShown(), ...copies, unnamedAttachment, namedAttachment, documentInTheDataRoom]);
+	await store.remove([shown, await pathShown(), ...copies, unnamedAttachment, namedAttachment, putThereByHand, documentInTheDataRoom]);
 	await client.from('company').delete().eq('id', companyID);
 }, networkHookTimeout);
 
@@ -76,7 +78,7 @@ test('a dry run counts what it would move and remove, and touches nothing', asyn
 
 	expect(ofThisCompany(report.moved)).toEqual([shown]);
 	expect(ofThisCompany([...report.removed.values()].flat()).toSorted()).toEqual([shown, ...copies].toSorted());
-	expect(ofThisCompany(report.left)).toEqual([unnamedAttachment, namedAttachment]);
+	expect(ofThisCompany(report.left)).toEqual([unnamedAttachment, namedAttachment, putThereByHand]);
 	expect(await pathShown()).toBe(shown);
 	expect(await areStored([shown, ...copies])).toEqual([true, true, true, true]);
 });
@@ -90,7 +92,7 @@ test('the picture shown becomes a file the company reads, the copies go, and no 
 	expect(data).toEqual({ is_only_copy: true, file_reader: [{ circle_id: null, member_id: null }] });
 	expect(await (await store.download(path)).data?.bytes()).toEqual(await picture.bytes());
 	expect(await areStored([shown, ...copies])).toEqual([false, false, false, false]);
-	expect(await areStored([unnamedAttachment, namedAttachment, documentInTheDataRoom])).toEqual([true, true, true]);
+	expect(await areStored([unnamedAttachment, namedAttachment, putThereByHand, documentInTheDataRoom])).toEqual([true, true, true, true]);
 });
 
 test('run again, it moves nothing, and removes only the attachment no message names', async () => {
@@ -100,5 +102,5 @@ test('run again, it moves nothing, and removes only the attachment no message na
 
 	expect(ofThisCompany(report.moved)).toEqual([]);
 	expect(await pathShown()).toBe(path);
-	expect(await areStored([path, unnamedAttachment, namedAttachment])).toEqual([true, false, true]);
+	expect(await areStored([path, unnamedAttachment, namedAttachment, putThereByHand])).toEqual([true, false, true, true]);
 });

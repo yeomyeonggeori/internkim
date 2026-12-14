@@ -5,6 +5,8 @@ import { readAllRows } from './read-all-rows';
 
 const pictureTables = ['company', 'member', 'contact'] as const;
 
+const foldersOurCodeFilled = new Set(['transfer', 'attachment', 'company', 'member', 'person-picture', 'sender-picture']);
+
 const messagesNamingAnAttachment =
 	"select tags::text || content from events where tags::text || content like '%/shared/attachment/%'";
 
@@ -46,6 +48,7 @@ function kindOf(path: string): string {
 
 function reasonToLeave(path: string, named: Set<string>, attachmentsNamedByMessages: string | undefined): string {
 	if (named.has(path)) return 'the record names it';
+	if (!foldersOurCodeFilled.has(kindOf(path))) return 'no code of ours put it there';
 	if (kindOf(path) !== 'attachment') return '';
 	if (attachmentsNamedByMessages === undefined) return 'nobody has said which attachments messages name';
 	return attachmentsNamedByMessages.includes(path) ? 'a message names it' : '';
