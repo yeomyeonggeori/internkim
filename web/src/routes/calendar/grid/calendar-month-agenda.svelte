@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { addLocalDays, localDateKey } from '$lib/local-day';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { cn } from '$lib/utils';
 	import { calendarParticipantKey } from '../embed/calendar-participants';
@@ -199,14 +198,8 @@
 	<section class="border-border/50 border-t" aria-label={dayLabelFormatter.format(visibleDate)}>
 		<h2 class="px-4 pt-3 pb-1 text-sm font-semibold">{dayLabelFormatter.format(visibleDate)}</h2>
 		<div class="pb-24">
-			{#if loading}
-				<div class="grid gap-1 px-4 py-2" aria-hidden="true" data-calendar-agenda-loading>
-					{#each [0, 1] as row (row)}
-						<div class="flex items-center gap-3 py-2"><Skeleton class="h-3 w-11" /><Skeleton class="h-4 flex-1" /></div>
-					{/each}
-				</div>
-			{:else if selectedDayEvents.length === 0}
-				<p class="text-muted-foreground px-4 py-2 text-sm">{noEventsText}</p>
+			{#if selectedDayEvents.length === 0}
+				{#if !loading}<p class="text-muted-foreground px-4 py-2 text-sm">{noEventsText}</p>{/if}
 			{:else}
 				<ul class="grid">
 					{#each selectedDayEvents as event (event.id)}

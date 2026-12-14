@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CountBadge from '$lib/components/count-badge.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
 	import { MediaQuery } from 'svelte/reactivity';
 	import Building2Icon from '@lucide/svelte/icons/building-2';
@@ -29,6 +30,7 @@
 		canManage,
 		isEditing,
 		isSaving,
+		isAwaitingTeams,
 		text,
 		onSelect,
 		onAddOrganization,
@@ -42,6 +44,7 @@
 		canManage: boolean;
 		isEditing: boolean;
 		isSaving: boolean;
+		isAwaitingTeams: boolean;
 		text: PageText<typeof organizationDirectoryText>;
 		onSelect: (organizationID: string) => void;
 		onAddOrganization: () => void;
@@ -182,6 +185,16 @@
 				<Button type="button" size="sm" disabled={isSaving} onclick={() => void onSaveEdit()}>{text.saveOrganizations}</Button>
 			{/if}
 		</div>
+
+		{#if isAwaitingTeams}
+			{#each ['w-24', 'w-32'] as widthClass (widthClass)}
+				<div class="relative flex min-h-11 items-center gap-1 pr-2 pl-6 sm:min-h-9" aria-hidden="true">
+					<span class="bg-border absolute inset-y-0 left-5 w-px"></span>
+					<span class="grid size-6 shrink-0 place-items-center"><Skeleton class="size-4" /></span>
+					<Skeleton class={`h-4 ${widthClass}`} />
+				</div>
+			{/each}
+		{/if}
 
 		{#each visibleNodes as node (node.id)}
 			{@const displayDepth = isMobile.current && !isEditing ? Math.min(node.depth, 2) : node.depth}

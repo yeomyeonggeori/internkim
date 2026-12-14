@@ -54,8 +54,9 @@ test('cold pending base currency never labels unconverted amounts as the request
 	fixture.baseCurrency = 'USD';
 	fixture.hold('KRW:USD');
 	const { panel, currency, amount } = await openDeals(page, fixture);
-	await expect(currency).toHaveText('원래 통화');
 	await expect(currency).toHaveAttribute('aria-busy', 'true');
+	await expect(currency).toBeDisabled();
+	await expect(currency).not.toContainText('USD');
 	await expect(panel.getByRole('status')).toHaveText('USD 환율 불러오는 중…');
 	await expect(amount).toHaveText('₩150만');
 	fixture.release('KRW:USD');

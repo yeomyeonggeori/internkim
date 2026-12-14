@@ -54,6 +54,8 @@ export class OrganizationDirectoryController {
 	isFilterOpen = $state(false);
 	isAddingGroup = $state(false);
 	isLoading = $state(true);
+	hasTeams = $state(false);
+	private areTeamsCurrent = $state(false);
 	isSavingGroups = $state(false);
 	canManage = $state(false);
 	sessionEmail = $state('');
@@ -92,6 +94,7 @@ export class OrganizationDirectoryController {
 		this.groups = cached?.groups ?? [];
 		this.representativeID = cached?.representativeID ?? '';
 		this.isLoading = !cached;
+		this.hasTeams = Boolean(cached);
 	}
 
 	dispose(): void {
@@ -103,6 +106,10 @@ export class OrganizationDirectoryController {
 		const records = filterOrganizationRecords(this.records, { query: this.query, groupID: this.groupID === unassignedGroupID ? unassignedGroupID : '' });
 		if (this.groupID === unassignedGroupID) return organizationOrganizationSections(records, [], this.text.unassignedTeam, '', records, this.resolveLocale(), this.representativeID);
 		return organizationOrganizationSections(records, this.activeGroups, this.text.allOrganizations, this.groupID, this.records, this.resolveLocale(), this.representativeID);
+	}
+
+	get canManageTeams(): boolean {
+		return this.canManage && this.areTeamsCurrent;
 	}
 
 	get activeGroups(): OrgGroup[] {
@@ -123,16 +130,25 @@ export class OrganizationDirectoryController {
 		await Promise.all([this.loadDirectory(), this.loadAdminAccess()]);
 	}
 
+	async showPeopleBeforeTeams(peopleRead: Promise<UserRecord[]>): Promise<void> {
+		const people = await peopleRead;
+		if (this.isDisposed || !this.isLoading || people.length === 0) return;
+		this.records = people;
+		this.isLoading = false;
+	}
+
 	async loadDirectory(): Promise<void> {
 		if (this.isDisposed) return;
 		const generation = ++this.loadGeneration;
 		this.isDirectoryDenied = false;
-		this.isLoading = this.records.length === 0;
+		this.isLoading = !this.hasTeams && this.records.length === 0;
 		this.errorMessage = '';
 		try {
 			const response = await fetchOrganizationDirectory();
 			if (this.isDisposed || generation !== this.loadGeneration) return;
 			this.applyUsersResponse(response);
+			this.hasTeams = true;
+			this.areTeamsCurrent = true;
 			this.representativeID = response.representativeID ?? '';
 			rememberDirectory(this.workspaceScope, { records: this.records, groups: this.groups, representativeID: this.representativeID });
 			this.clearSelection();
@@ -143,6 +159,8 @@ export class OrganizationDirectoryController {
 				forgetLastSeenDirectory();
 				this.records = [];
 				this.groups = [];
+				this.hasTeams = false;
+				this.areTeamsCurrent = false;
 				this.selectedUserID = '';
 				this.editingUserID = '';
 				this.isConfirmingDiscard = false;
@@ -300,7 +318,7 @@ export class OrganizationDirectoryController {
 	}
 
 	beginOrganizationEdit(): void {
-		if (!this.canManage || this.organizationEdit.isEditing) return;
+		if (!this.canManageTeams || this.organizationEdit.isEditing) return;
 		if (this.hasUnsavedProfileEdits()) {
 			this.errorMessage = this.adminPageText.organization.unsavedChanges;
 			return;
@@ -379,6 +397,7 @@ export class OrganizationDirectoryController {
 	}
 
 	private async addGroup(name: string, parentID: string): Promise<string> {
+		if (!this.canManageTeams) return '';
 		const plan = organizationGroupSavePlan(this.groups, name, parentID, () => crypto.randomUUID());
 		if (!plan.groupID || !plan.shouldPersist) return plan.groupID;
 		const isPersisted = await this.persistGroups(plan.groups);

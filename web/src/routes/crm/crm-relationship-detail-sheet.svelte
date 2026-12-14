@@ -15,6 +15,7 @@
 		open: boolean;
 		organization: CRMOrganization | undefined;
 		contacts: CRMContact[];
+		areContactsUnread?: boolean;
 		opportunities: CRMOpportunity[];
 		activities: CRMActivity[];
 		stages: CRMPipelineStage[];
@@ -23,7 +24,7 @@
 		text: CRMText;
 		onEdit: (organizationID: string) => void;
 	};
-	let { open = $bindable(false), organization, contacts, opportunities, activities, stages, organizationTypeDefinitions, currencyCatalogue, text, onEdit }: Props = $props();
+	let { open = $bindable(false), organization, contacts, areContactsUnread = false, opportunities, activities, stages, organizationTypeDefinitions, currencyCatalogue, text, onEdit }: Props = $props();
 </script>
 
 <Sheet.Root bind:open>
@@ -37,7 +38,7 @@
 				<Sheet.Title>{organization.name}</Sheet.Title>
 				<Sheet.Description>{organization.description}</Sheet.Description>
 			</Sheet.Header>
-				<div class="min-h-0 flex-1 overflow-y-auto scroll-pb-24 px-4 pb-24 pt-4"><CRMRelationshipDetailView {organization} {contacts} {opportunities} {activities} {stages} {organizationTypeDefinitions} {currencyCatalogue} {text} /></div>
+				<div class="min-h-0 flex-1 overflow-y-auto scroll-pb-24 px-4 pb-24 pt-4"><CRMRelationshipDetailView {organization} {contacts} {areContactsUnread} {opportunities} {activities} {stages} {organizationTypeDefinitions} {currencyCatalogue} {text} /></div>
 		{/if}
 	</Sheet.Content>
 </Sheet.Root>

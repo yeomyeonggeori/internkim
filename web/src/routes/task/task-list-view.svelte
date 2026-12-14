@@ -21,6 +21,8 @@
 		tasks: Task[];
 		emptyLabel: string;
 		showEmpty: boolean;
+		isPending?: boolean;
+		skeletonRowCount?: number;
 		text: TaskPageText;
 		statusOptionsForTask: (task: Task) => TaskListStatusOption[];
 		pendingStatusTaskID: string;
@@ -39,6 +41,8 @@
 		tasks,
 		emptyLabel,
 		showEmpty,
+		isPending = false,
+		skeletonRowCount = 0,
 		text,
 		statusOptionsForTask,
 		pendingStatusTaskID,
@@ -115,6 +119,8 @@
 	pageSize={taskPagination.pageSize}
 	{emptyLabel}
 	{showEmpty}
+	{isPending}
+	{skeletonRowCount}
 	pagination={text.table.pagination}
 	{openTask}
 	{focusedTaskID}

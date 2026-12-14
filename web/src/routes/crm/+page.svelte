@@ -12,7 +12,6 @@
 	import { isSupabaseConfigured, supabaseMemberRole } from '$lib/supabase-session';
 	import AlertCircleIcon from '@lucide/svelte/icons/alert-circle';
 	import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
-	import CRMLoadingSkeleton from './crm-loading-skeleton.svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import FilterIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
@@ -51,6 +50,7 @@
 	import { dealStageIcon } from './crm-status-icons';
 	import CRMViewCurrencySelect from './crm-view-currency-select.svelte';
 	import type {
+		CRMMoneyTotals,
 		CRMOrganization,
 		CRMOrganizationStatus,
 		CRMActivity,
@@ -261,7 +261,7 @@
 	});
 
 	$effect(() => {
-		if (!controller.hasData) return;
+		if (!controller.isAnswered('opportunities') || !controller.isAnswered('companyBaseCurrency')) return;
 		if (!isViewCurrencyAvailable()) return;
 		void crmViewCurrency.follow(companyBaseCurrency, opportunityCurrencies);
 	});
@@ -306,7 +306,14 @@
 		sizes: []
 	});
 
-	let kpiCards = $derived(buildCRMKPICards(currencyCatalogue, controller.organizations, controller.opportunities, controller.nextActions, controller.pipelines, controller.stages, text, undefined, currentLocale.value, crmViewCurrency));
+	let kpiCards = $derived(buildCRMKPICards(currencyCatalogue, controller.organizations, controller.opportunities, controller.nextActions, controller.pipelines, controller.stages, text, undefined, currentLocale.value, crmViewCurrency, { isAnswered: controller.isAnswered, isAmountPending }));
+	const canCreate = $derived(controller.hasData && controller.isDirectoryReady);
+
+	function isAmountPending(totals: CRMMoneyTotals): boolean {
+		if (!controller.isAnswered('opportunities') || !controller.isAnswered('currencyCatalogue') || !controller.isAnswered('companyBaseCurrency')) return true;
+		if (!isViewCurrencyAvailable() || !crmViewCurrency.isAwaitingFirstRates) return false;
+		return Object.keys(totals).some((currency) => currency !== companyBaseCurrency);
+	}
 
 	function openOrganization(organizationID: string): void {
 		selectedOrganizationID = organizationID;
@@ -415,6 +422,14 @@
 
 <svelte:head><title>{text.pageTitle}</title></svelte:head>
 
+{#snippet pendingLines()}
+	<div class="grid gap-3 py-2" aria-hidden="true">
+		<Skeleton class="h-4 w-1/2" />
+		<Skeleton class="h-4 w-2/3" />
+		<Skeleton class="h-4 w-1/3" />
+	</div>
+{/snippet}
+
 <main data-crm-ready={controller.hasData && !controller.permissionDenied} class="grid min-h-full w-full content-start gap-2 px-4 pt-2 pb-6 sm:gap-4 sm:pt-6 md:px-8">
 	{#if feedbackMessage}
 		<div role="status" class="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm"><CheckCircle2Icon class="size-4 text-primary" /><span>{feedbackMessage}</span><Button type="button" variant="ghost" size="icon-sm" class="ml-auto" aria-label={text.cancel} onclick={() => (feedbackMessage = '')}><XIcon /></Button></div>
@@ -426,15 +441,14 @@
 		</div>
 	{/if}
 
-	{#if controller.isLoading}
-			<CRMLoadingSkeleton {text} tabs={tabItems} />
-	{:else if controller.hasData && !controller.permissionDenied}
+	{#if (controller.isLoading || controller.hasData) && !controller.permissionDenied}
+		{#if controller.isLoading}<span role="status" aria-busy="true" class="sr-only" data-testid="crm-loading-skeleton">{text.loading}</span>{/if}
 		{#if controller.directoryErrorMessage}
 			<div role="alert" class="flex items-center gap-2 text-sm text-destructive"><AlertCircleIcon class="size-4" />{controller.directoryErrorMessage}<Button variant="outline" size="sm" onclick={() => controller.retryDirectory()}>{text.retry}</Button></div>
 		{/if}
 		<Collapsible.Root class="min-w-0" data-crm-metrics open={!isMobile.current || showsMetrics} onOpenChange={(open) => showsMetrics = open}>
 			<Collapsible.Trigger class="flex min-h-11 w-full items-center gap-1 text-sm font-medium sm:hidden">{text.metricsOverview}<ChevronDownIcon class="size-4 text-muted-foreground transition-transform {showsMetrics ? 'rotate-180' : ''}" aria-hidden="true" /></Collapsible.Trigger>
-			<Collapsible.Content>
+			<Collapsible.Content class={showsMetrics ? undefined : 'max-sm:hidden'}>
 			<Card.Root class="grid min-w-0 grid-cols-2 gap-px bg-border py-0 lg:grid-cols-4">
 				{#each kpiCards as card (card.id)}<CRMKPICell {card} />{/each}
 			</Card.Root>
@@ -448,15 +462,15 @@
 			<UnderlineTabs.Content value="relationships" class="grid min-w-0 gap-3 pb-24">
 				<div class="flex min-w-0 flex-wrap items-center gap-2">
 					<Tabs.Root value={relationshipView} onValueChange={(value) => (relationshipView = value as RelationshipView)} aria-label={text.relationships}><Tabs.List><Tabs.Trigger value="all">{text.allRelationships}</Tabs.Trigger><Tabs.Trigger value="mine" disabled={!controller.isDirectoryReady}>{text.myRelationships}</Tabs.Trigger></Tabs.List></Tabs.Root>
-					<CRMMoreMenu {text} class="ml-auto max-sm:order-1 sm:order-last" onExport={() => openExport('relationships')} onImport={() => openImport('organization')} />
-					<Button type="button" class="max-sm:order-1 sm:order-last" disabled={!controller.isDirectoryReady} onclick={() => openCreateSheet('relationship')}><PlusIcon data-icon="inline-start" />{text.newRelationship}</Button>
+					<CRMMoreMenu {text} class="ml-auto max-sm:order-1 sm:order-last" disabled={!controller.hasData} onExport={() => openExport('relationships')} onImport={() => openImport('organization')} />
+					<Button type="button" class="max-sm:order-1 sm:order-last" disabled={!canCreate} onclick={() => openCreateSheet('relationship')}><PlusIcon data-icon="inline-start" />{text.newRelationship}</Button>
 					<Collapsible.Root class="contents" open={!isMobile.current || showsRelationshipFilters} onOpenChange={(open) => showsRelationshipFilters = open}>
 						<Collapsible.Trigger class="sm:hidden">{#snippet child({ props })}<Button {...props} variant="outline" class="gap-1" aria-label={relationshipFilterLabel}><FilterIcon class="size-4" />{#if relationshipFacetCount > 0}<span class="tabular-nums" aria-hidden="true">{relationshipFacetCount}</span>{/if}</Button>{/snippet}</Collapsible.Trigger>
-						<Collapsible.Content class="flex w-full min-w-0 flex-wrap gap-2 max-sm:order-2 sm:contents">
+						<Collapsible.Content class={['flex w-full min-w-0 flex-wrap gap-2 max-sm:order-2 sm:contents', !showsRelationshipFilters && 'max-sm:hidden']}>
 					<FilterCombobox bind:value={selectedStatus} options={statusFilterOptions} label={text.status} clearValue="all" searchable={false} class="w-auto" />
-					<FilterCombobox bind:value={selectedType} options={typeFilterOptions} label={text.type} clearValue="all" searchable={false} class="w-auto" />
+					<FilterCombobox bind:value={selectedType} options={typeFilterOptions} label={text.type} clearValue="all" searchable={false} disabled={!controller.isAnswered('vocabulary')} class="w-auto" />
 					<FilterCombobox bind:value={selectedImportance} options={importanceFilterOptions} label={text.importance} clearValue="all" searchable={false} class="w-auto" />
-					<FilterCombobox bind:value={selectedLastContact} options={lastContactFilterOptions} label={text.lastContact} clearValue="all" searchable={false} class="w-auto" />
+					<FilterCombobox bind:value={selectedLastContact} options={lastContactFilterOptions} label={text.lastContact} clearValue="all" searchable={false} disabled={!controller.isAnswered('activities')} class="w-auto" />
 					<CRMViewCurrencySelect {text} {currencyCatalogue} {companyBaseCurrency} sourceCurrencies={opportunityCurrencies} />
 					{#if hasRelationshipFacets}
 						<Button type="button" variant="ghost" onclick={resetRelationshipFacets}>{text.resetFilters}</Button>
@@ -464,18 +478,19 @@
 						</Collapsible.Content>
 					</Collapsible.Root>
 				</div>
-				<CRMRelationshipTable organizations={filteredOrganizations} contacts={controller.contacts} {organizationTypeDefinitions} {currencyCatalogue} {text} emptyLabel={hasRelationshipFacets || relationshipView !== 'all' ? text.noOrganizations : text.organizationsEmpty} isContactsPending={controller.isHydratingContacts} {openOrganization} />
+				<CRMRelationshipTable organizations={filteredOrganizations} contacts={controller.contacts} {organizationTypeDefinitions} {currencyCatalogue} {text} emptyLabel={hasRelationshipFacets || relationshipView !== 'all' ? text.noOrganizations : text.organizationsEmpty} isAnswered={controller.isAnswered} areContactsUnread={controller.areContactsUnread} {isAmountPending} openOrganization={controller.hasData ? openOrganization : undefined} />
 			</UnderlineTabs.Content>
 
 			<UnderlineTabs.Content value="contacts" class="grid min-w-0 gap-3 pb-24">
 				<div class="flex min-w-0 flex-wrap items-center gap-2">
-					<CRMMoreMenu {text} class="ml-auto" onExport={() => openExport('contacts')} onImport={() => openImport('contact')} />
-					<Button type="button" disabled={!controller.isDirectoryReady} onclick={() => openCreateSheet('contact')}><PlusIcon data-icon="inline-start" />{text.newContact}</Button>
+					<CRMMoreMenu {text} class="ml-auto" disabled={!controller.hasData} onExport={() => openExport('contacts')} onImport={() => openImport('contact')} />
+					<Button type="button" disabled={!canCreate} onclick={() => openCreateSheet('contact')}><PlusIcon data-icon="inline-start" />{text.newContact}</Button>
 				</div>
-				<CRMContactTable contacts={controller.contacts} organizations={controller.organizations} people={controller.people} {text} isLoading={controller.isHydratingContacts} onEdit={openContactEdit} />
+				<CRMContactTable contacts={controller.contacts} organizations={controller.organizations} people={controller.people} {text} isAnswered={controller.isAnswered} areContactsUnread={controller.areContactsUnread} onEdit={controller.hasData ? openContactEdit : undefined} />
 			</UnderlineTabs.Content>
 
 			<UnderlineTabs.Content value="pipeline" class="grid min-w-0 gap-3 pb-24">
+				{#if controller.hasData}
 				<div class="flex min-w-0 flex-wrap items-center gap-2">
 					<Tabs.Root bind:value={pipelineView} aria-label={text.pipeline}><Tabs.List><Tabs.Trigger value="table">{text.tableView}</Tabs.Trigger><Tabs.Trigger value="board">{text.boardView}</Tabs.Trigger></Tabs.List></Tabs.Root>
 					<div class="flex w-full min-w-0 flex-wrap items-center gap-2 max-sm:order-last sm:contents">
@@ -505,9 +520,11 @@
 				{:else}
 					<CRMPipelineBoard opportunities={pipelineOpportunities} organizations={controller.organizations} pipelines={controller.pipelines} nextActions={controller.nextActions} stages={controller.stages} {text} onMove={moveOpportunity} onEdit={openOpportunityEdit} />
 				{/if}
+				{:else}{@render pendingLines()}{/if}
 			</UnderlineTabs.Content>
 
 			<UnderlineTabs.Content value="activities" class="grid min-w-0 gap-3 pb-24">
+				{#if controller.hasData}
 				<div class="flex min-w-0 flex-wrap items-center gap-2">
 					<FilterCombobox bind:value={activityView} options={activityKindFilterOptions} label={text.activityKind} clearValue="all" searchable={false} class="w-auto" />
 					{#if activityView !== 'all'}
@@ -517,10 +534,12 @@
 					<Button type="button" disabled={!controller.isDirectoryReady} onclick={() => openCreateSheet('activity')}><PlusIcon data-icon="inline-start" />{text.logActivity}</Button>
 				</div>
 				<CRMActivityTable activities={filteredActivities} organizations={controller.organizations} opportunities={controller.opportunities} people={controller.people} taskDefinitions={activityTaskDefinitions} {text} emptyLabel={activityView !== 'all' ? text.noActivities : text.activitiesEmpty} onEdit={openActivityEdit} />
+				{:else}{@render pendingLines()}{/if}
 			</UnderlineTabs.Content>
 
 			<UnderlineTabs.Content value="reports" class="min-w-0 pb-24">
-				{#if selectedTab === 'reports'}
+				{#if !controller.hasData}{@render pendingLines()}
+				{:else if selectedTab === 'reports'}
 					<LazyComponentView
 						loader={crmReportDashboard}
 						props={{
@@ -536,29 +555,13 @@
 							onOpenOrganization: openOrganization
 						}}
 					>
-						{#snippet fallback()}
-							<div role="status" aria-busy="true" aria-label={text.reports} class="grid gap-4 pt-1">
-								<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-									{#each [0, 1] as card (card)}
-										<Card.Root class="p-4" aria-hidden="true">
-											<Skeleton class="h-5 w-36" />
-											<Skeleton class="mt-3 h-44 w-full rounded-lg" />
-										</Card.Root>
-									{/each}
-								</div>
-								<Card.Root class="p-4" aria-hidden="true">
-									<Skeleton class="h-5 w-44" />
-									<div class="mt-3 grid gap-2.5">
-										{#each [0, 1, 2] as row (row)}<Skeleton class="h-9 w-full rounded-md" />{/each}
-									</div>
-								</Card.Root>
-							</div>
-						{/snippet}
+						{#snippet fallback()}<span role="status" aria-busy="true" class="sr-only">{text.loading}</span>{@render pendingLines()}{/snippet}
 					</LazyComponentView>
 				{/if}
 			</UnderlineTabs.Content>
 			<UnderlineTabs.Content value="definitions" class="min-w-0 pb-24">
-				{#if selectedTab === 'definitions'}
+				{#if !controller.hasData}{@render pendingLines()}
+				{:else if selectedTab === 'definitions'}
 					<LazyComponentView
 						loader={crmDefinitionsEditor}
 						props={{
@@ -568,19 +571,7 @@
 							onSave: (vocabulary) => controller.saveVocabulary(vocabulary)
 						}}
 					>
-						{#snippet fallback()}
-							<div role="status" aria-busy="true" aria-label={text.definitions.title} class="grid gap-4 pt-1">
-								{#each [0, 1] as section (section)}
-									<Card.Root class="p-4" aria-hidden="true">
-										<Skeleton class="h-5 w-32" />
-										<Skeleton class="mt-1.5 h-3.5 w-64" />
-										<div class="mt-4 grid gap-2">
-											{#each [0, 1, 2] as row (row)}<Skeleton class="h-10 w-full rounded-md" />{/each}
-										</div>
-									</Card.Root>
-								{/each}
-							</div>
-						{/snippet}
+						{#snippet fallback()}<span role="status" aria-busy="true" class="sr-only">{text.loading}</span>{@render pendingLines()}{/snippet}
 					</LazyComponentView>
 				{/if}
 			</UnderlineTabs.Content>
@@ -589,7 +580,7 @@
 </main>
 
 {#if controller.hasData && !controller.permissionDenied}
-<CRMRelationshipDetailSheet bind:open={isOrganizationSheetOpen} organization={selectedOrganization} contacts={controller.contacts} opportunities={controller.opportunities} activities={controller.activities} stages={controller.stages} {organizationTypeDefinitions} {currencyCatalogue} {text} onEdit={openOrganizationEdit} />
+<CRMRelationshipDetailSheet bind:open={isOrganizationSheetOpen} organization={selectedOrganization} contacts={controller.contacts} areContactsUnread={controller.areContactsUnread} opportunities={controller.opportunities} activities={controller.activities} stages={controller.stages} {organizationTypeDefinitions} {currencyCatalogue} {text} onEdit={openOrganizationEdit} />
 <CRMExportDialog bind:open={isExportOpen} initialTab={exportTab} source={exportSource} />
 <CRMImportDialog bind:open={isImportOpen} kind={importKind} onImported={() => controller.reload(['organizations', 'contacts'])} />
 <CRMContactEditSheet bind:open={isContactEditOpen} contact={selectedContact} organizations={controller.organizations} opportunities={controller.opportunities} {text} onSave={saveContact} />

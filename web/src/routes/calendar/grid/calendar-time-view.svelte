@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { addLocalDays, localDateKey, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import { Calendar as MiniCalendar, Day as MiniCalendarDay } from '$lib/components/ui/calendar';
 	import * as Empty from '$lib/components/ui/empty';
@@ -682,13 +681,7 @@
 				{/snippet}
 			</MiniCalendar>
 			<Separator class="my-3" />
-			{#if loading}
-				<div class="space-y-2" aria-hidden="true" data-calendar-agenda-loading>
-					{#each [0, 1] as row (row)}
-						<div class="space-y-2 rounded-md border px-3 py-2"><Skeleton class="h-2.5 w-16" /><Skeleton class="h-4 w-3/4" /></div>
-					{/each}
-				</div>
-			{:else if selectedDayEvents.length > 0}
+			{#if selectedDayEvents.length > 0}
 				<div class="grid gap-2">
 					{#each selectedDayEvents as event (event.id)}
 						<CalendarEventListCard
@@ -702,7 +695,7 @@
 						/>
 					{/each}
 				</div>
-			{:else if showEmptyState}
+			{:else if showEmptyState && !loading}
 				<Empty.Root class="border-border/50 bg-muted/10 min-h-24 border border-dashed p-4">
 					<Empty.Header class="gap-1.5">
 						<Empty.Media class="text-muted-foreground mb-0">

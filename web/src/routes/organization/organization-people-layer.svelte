@@ -17,7 +17,7 @@
 		selectedUserID: string;
 		hidesEmptySections?: boolean;
 		text: PageText<typeof organizationDirectoryText>;
-		selectRecord: (record: UserRecord) => void;
+		selectRecord?: (record: UserRecord) => void;
 	} = $props();
 
 	const tree = $derived(organizationSectionTree(sections));

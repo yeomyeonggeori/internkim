@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import * as Select from '$lib/components/ui/select';
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { currencyDisplayNamesFor, currencyNameOf } from '$lib/currency/currency-name';
@@ -20,6 +22,8 @@
 
 	const currencyDisplayNames = $derived(currencyDisplayNamesFor(currentLocale.value));
 
+	const isAwaitingFirstRates = $derived(crmViewCurrency.isAwaitingFirstRates);
+
 	const rateHint = $derived(
 		formatViewRateHint(crmViewCurrency.selected, crmViewCurrency.ratesBySource)
 	);
@@ -29,14 +33,15 @@
 	}
 </script>
 
-{#if isViewCurrencyAvailable()}
+{#if isViewCurrencyAvailable() || !browser}
 	<div class="flex flex-wrap items-center gap-2" data-crm-view-currency>
 	<Select.Root
 		type="single"
+		disabled={isAwaitingFirstRates}
 		bind:value={() => crmViewCurrency.selected, (value) => { void handleChange(value); }}
 	>
 		<Select.Trigger class="shrink-0" aria-label={text.viewCurrency} aria-busy={crmViewCurrency.isLoading}>
-			{crmViewCurrency.selected || text.viewCurrencyOriginal}
+			{#if isAwaitingFirstRates}<Skeleton class="h-4 w-8" aria-hidden="true" />{:else}{crmViewCurrency.selected || text.viewCurrencyOriginal}{/if}
 		</Select.Trigger>
 		<Select.Content class="max-h-72"><Select.Group>
 			{#each currencyCatalogue as option (option.code)}
@@ -51,7 +56,7 @@
 		</Select.Group></Select.Content>
 	</Select.Root>
 	{#if crmViewCurrency.isLoading}
-		<span role="status" class="flex items-center gap-1 text-xs text-muted-foreground">
+		<span role="status" class={isAwaitingFirstRates ? 'sr-only' : 'flex items-center gap-1 text-xs text-muted-foreground'}>
 			<LoaderCircle class="size-3 motion-safe:animate-spin" aria-hidden="true" />
 			{text.viewCurrencyLoading.replace('{currency}', crmViewCurrency.pending)}
 		</span>

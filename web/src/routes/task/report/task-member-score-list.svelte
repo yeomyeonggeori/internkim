@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import type { TaskMember } from '../task-types';
 	import type { TaskMemberScoreSection } from './task-report-data';
@@ -9,16 +10,17 @@
 	type Props = {
 		section: TaskMemberScoreSection;
 		members?: TaskMember[];
+		isAwaitingPeople?: boolean;
 	};
 
-	let { section, members = [] }: Props = $props();
+	let { section, members = [], isAwaitingPeople = false }: Props = $props();
 	let rowScrollViewport = $state<HTMLElement | null>(null);
 	let hasRowScrollOverflow = $state(false);
 	let isRowScrollAtEnd = $state(true);
 
 	const rowScrollFadeThreshold = 16;
 	const scale = $derived(memberScoreScale(section.rows.map((row) => row.total)));
-	const averageWidth = $derived(memberScoreWidth(section.averageValue, scale));
+	const averageWidth = $derived(memberScoreWidth(section.averageValue ?? 0, scale));
 
 	$effect(() => {
 		section.rows.length;
@@ -93,7 +95,7 @@
 								style={`width: ${memberScoreWidth(row.total, scale)}%`}
 								aria-label={`${displayPersonName(row.label)} ${formatValue(row.total, section.unit)}`}
 							></div>
-							{#if section.averageValue > 0}
+							{#if section.averageValue}
 								<span
 									aria-hidden="true"
 									class="bg-foreground/40 absolute inset-y-0 w-px"
@@ -107,6 +109,12 @@
 					</div>
 				</div>
 			{/each}
+			{#if isAwaitingPeople}
+				<div class="animate-skeleton-still flex items-center gap-3 py-2" aria-hidden="true">
+					<Skeleton class="size-7 shrink-0 rounded-full" />
+					<Skeleton class="h-4 w-20" />
+				</div>
+			{/if}
 		</div>
 		{#if shouldShowRowScrollFade()}
 			<div class="from-card via-card/75 pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-md bg-gradient-to-t to-transparent"></div>

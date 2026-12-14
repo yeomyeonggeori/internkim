@@ -5,13 +5,14 @@ import type { UserRecord } from '../../../src/lib/organization/types';
 import { crmText } from '../../../src/routes/crm/text';
 import * as currency from '../../../src/lib/currency/currency-catalogue';
 import { CRMApiError } from '../../../src/routes/crm/crm-error';
+import type { CRMAnswerListener } from '../../../src/routes/crm/crm-answers';
 
 Object.assign(globalThis, { $state: <Value>(value: Value): Value => value });
 
 type Directory = { records: UserRecord[]; availableGroups: [] };
 const owner = { memberID: 'owner', handle: 'sample', email: 'owner@example.com', name: 'Sample Owner' };
 let directory: () => Promise<Directory>;
-let read: (previous?: CRMDataResponse, changed?: readonly CRMReadPart[]) => Promise<CRMDataResponse>;
+let read: (previous?: CRMDataResponse, changed?: readonly CRMReadPart[], listen?: CRMAnswerListener) => Promise<CRMDataResponse>;
 let write: (name: string) => Promise<unknown>;
 let catalogue: () => Promise<currency.CurrencyCatalogue>;
 let baseCurrency: () => Promise<string>;
@@ -24,7 +25,7 @@ mock.module('../../../src/routes/crm/dev-crm-fixture', () => ({
 }));
 mock.module('../../../src/routes/crm/crm-data-source', () => ({
 	CRMApiError, loadCRMOrganizationDirectory: () => directory(),
-	loadCRMData: (previous?: CRMDataResponse, changed?: readonly CRMReadPart[]) => read(previous, changed),
+	loadCRMData: (previous?: CRMDataResponse, changed?: readonly CRMReadPart[], listen?: CRMAnswerListener) => read(previous, changed, listen),
 	createCRMOrganization: () => write('organization'), createCRMContact: () => write('contact'),
 	createCRMOpportunity: () => write('opportunity'), createCRMActivity: () => write('activity'),
 	updateCRMOrganization: () => write('organization'), updateCRMContact: () => write('contact'),
@@ -35,7 +36,7 @@ mock.module('../../../src/routes/crm/crm-data-source', () => ({
 }));
 
 const { CRMPageController } = await import('../../../src/routes/crm/crm-page-controller.svelte');
-const { forgetCRMData } = await import('../../../src/routes/crm/crm-data-cache');
+const { forgetCRMData, rememberedCRMData } = await import('../../../src/routes/crm/crm-data-cache');
 
 function snapshot(name = 'Sample Account'): CRMDataResponse {
 	const audit = { createdAt: '2026-10-01', createdByPersonID: 'owner', updatedAt: '2026-10-01', updatedByPersonID: 'owner' };
@@ -248,7 +249,6 @@ test('a refused move on the board has no form, so the page shows it', async () =
 
 test('revisit mutations run without waiting for background refresh and sign-out clears remembered CRM data', async () => {
 	const { runSignOutCleanups } = await import('../../../src/lib/sign-out-cleanup');
-	const { rememberedCRMData } = await import('../../../src/routes/crm/crm-data-cache');
 	const first = new CRMPageController(crmText.en);
 	await first.load(owner.email);
 	expect(rememberedCRMData(owner.email)).toBeDefined();
@@ -278,4 +278,58 @@ test('revisit mutations run without waiting for background refresh and sign-out 
 
 	await runSignOutCleanups();
 	expect(rememberedCRMData(owner.email)).toBeUndefined();
+});
+
+test('a fast failure keeps the page loading until the answers still on their way are shown', async () => {
+	const pending = Promise.withResolvers<void>();
+	baseCurrency = async () => { throw new Error('base currency unavailable'); };
+	read = async (_previous, _changed, listen) => {
+		await pending.promise;
+		const whole = snapshot();
+		listen?.(whole);
+		return whole;
+	};
+	const controller = new CRMPageController(crmText.en);
+	const loading = controller.load(owner.email);
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(controller.isLoading).toBe(true);
+	pending.resolve();
+	await loading;
+	expect(controller.hasData).toBe(true);
+	expect(controller.organizations[0].name).toBe('Sample Account');
+	expect(controller.errorMessage).toBe('base currency unavailable');
+	expect(controller.areContactsUnread).toBe(false);
+});
+
+test('failed contacts are never called empty or remembered, and a late directory still names the owners', async () => {
+	const lateDirectory = Promise.withResolvers<Directory>();
+	directory = () => lateDirectory.promise;
+	read = async (_previous, _changed, listen) => {
+		const { contacts: _contacts, ...answered } = snapshot();
+		listen?.(answered);
+		throw new Error('contacts unavailable');
+	};
+	const controller = new CRMPageController(crmText.en);
+	await controller.load(owner.email);
+	expect(controller.hasData).toBe(true);
+	expect(controller.errorMessage).toBe('contacts unavailable');
+	expect(controller.areContactsUnread).toBe(true);
+	lateDirectory.resolve({ records: [owner], availableGroups: [] });
+	await lateDirectory.promise;
+	expect(controller.organizations[0].ownerName).toBe(owner.name);
+	expect(rememberedCRMData(owner.email)).toBeUndefined();
+
+	read = async () => snapshot();
+	await controller.saveOrganization(controller.organizations[0]);
+	expect(controller.areContactsUnread).toBe(false);
+	expect(controller.contacts[0].name).toBe('Sample Contact');
+});
+
+test('a denial ends loading without waiting for the other reads', async () => {
+	baseCurrency = () => new Promise(() => {});
+	read = async () => { throw new CRMApiError('denied', 403, 'denied'); };
+	const controller = new CRMPageController(crmText.en);
+	await controller.load(owner.email);
+	expect(controller.isLoading).toBe(false);
+	expect(controller.permissionDenied).toBe(true);
 });

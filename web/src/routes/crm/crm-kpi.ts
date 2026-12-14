@@ -1,4 +1,4 @@
-import type { CRMOrganization, CRMCurrency, CRMNextAction, CRMOpportunity, CRMPipeline, CRMPipelineStage } from './crm-types';
+import type { CRMOrganization, CRMCurrency, CRMMoneyTotals, CRMNextAction, CRMOpportunity, CRMPipeline, CRMPipelineStage } from './crm-types';
 import { currentCRMDate, shiftCRMDate } from './crm-date';
 import { isTaskStatusFinished } from '../task/task-status';
 import { collapsedViewMoneyTotal, formatOptionalMoney, formatMoneyTotals, sumOpportunityMoney } from './crm-money';
@@ -8,6 +8,7 @@ import { crmLabel } from './crm-labels';
 import { findOrganizationByID, getActionUrgency, getProgressKind } from './crm-view-model';
 import type { CRMText } from './text';
 import type { CRMViewCurrencyReader } from './crm-view-currency.svelte';
+import type { CRMAnswerCheck } from './crm-answers';
 
 export type CRMKPIMoneyDetail = {
 	currency: CRMCurrency;
@@ -16,6 +17,10 @@ export type CRMKPIMoneyDetail = {
 
 export type CRMKPITone = 'neutral' | 'attention';
 
+export type CRMAmountWait = (totals: CRMMoneyTotals) => boolean;
+
+export type CRMKPIKnowledge = { isAnswered: CRMAnswerCheck; isAmountPending: CRMAmountWait };
+
 export type CRMKPISegment = {
 	label: string;
 	value: number;
@@ -23,6 +28,7 @@ export type CRMKPISegment = {
 	tone: CRMKPITone;
 	color?: string;
 	moneyDetails?: CRMKPIMoneyDetail[];
+	isPending?: boolean;
 };
 
 export type CRMKPICardData = {
@@ -30,14 +36,21 @@ export type CRMKPICardData = {
 	totalValue: string;
 	totalLabel: string;
 	totalMoneyDetails?: CRMKPIMoneyDetail[];
+	isTotalPending?: boolean;
+	isChartPending?: boolean;
 	segments: CRMKPISegment[];
 };
 
 const recentContactWindowDays = 30;
 const namedCompositionSegments = 3;
+const everythingKnown: CRMKPIKnowledge = { isAnswered: () => true, isAmountPending: () => false };
 
 function countSegment(label: string, value: number, tone: CRMKPITone, suffix: string): CRMKPISegment {
 	return { label, value, displayValue: `${value}${suffix}`, tone };
+}
+
+function segmentsKnownWhen(isKnown: boolean, segments: CRMKPISegment[]): CRMKPISegment[] {
+	return isKnown ? segments : segments.map((segment) => ({ ...segment, isPending: true }));
 }
 
 function buildMoneySummary(
@@ -45,9 +58,11 @@ function buildMoneySummary(
 	opportunities: CRMOpportunity[],
 	text: CRMText,
 	locale: Locale,
+	isAmountPending: CRMAmountWait,
 	view?: CRMViewCurrencyReader
-): { displayValue: string; moneyDetails?: CRMKPIMoneyDetail[] } {
+): { displayValue: string; moneyDetails?: CRMKPIMoneyDetail[]; isPending?: boolean } {
 	const totals = sumOpportunityMoney(opportunities);
+	if (isAmountPending(totals)) return { displayValue: '', isPending: true };
 	const collapsedTotal = view ? collapsedViewMoneyTotal(totals, view) : undefined;
 	if (collapsedTotal !== undefined) {
 		return { displayValue: formatOptionalMoney(collapsedTotal, text.nothingToTotal, locale) };
@@ -65,8 +80,8 @@ function buildMoneySummary(
 	return { displayValue: primary.displayValue, moneyDetails };
 }
 
-function amountSegment(catalogue: CurrencyCatalogue, label: string, opportunities: CRMOpportunity[], tone: CRMKPITone, text: CRMText, locale: Locale, view?: CRMViewCurrencyReader): CRMKPISegment {
-	const moneySummary = buildMoneySummary(catalogue, opportunities, text, locale, view);
+function amountSegment(catalogue: CurrencyCatalogue, label: string, opportunities: CRMOpportunity[], tone: CRMKPITone, text: CRMText, locale: Locale, isAmountPending: CRMAmountWait, view?: CRMViewCurrencyReader): CRMKPISegment {
+	const moneySummary = buildMoneySummary(catalogue, opportunities, text, locale, isAmountPending, view);
 	return {
 		label,
 		value: opportunities.length,
@@ -74,7 +89,8 @@ function amountSegment(catalogue: CurrencyCatalogue, label: string, opportunitie
 			? `${opportunities.length}${text.kpiCountSuffix}`
 			: moneySummary.displayValue,
 		tone,
-		moneyDetails: moneySummary.moneyDetails
+		moneyDetails: moneySummary.moneyDetails,
+		isPending: moneySummary.isPending
 	};
 }
 
@@ -82,27 +98,30 @@ function opportunityOutcome(stages: CRMPipelineStage[], opportunity: CRMOpportun
 	return stages.find((stage) => stage.stage === opportunity.stage)?.outcome;
 }
 
-function buildPipelineHealth(catalogue: CurrencyCatalogue, opportunities: CRMOpportunity[], stages: CRMPipelineStage[], text: CRMText, locale: Locale, view?: CRMViewCurrencyReader): CRMKPICardData {
+function buildPipelineHealth(catalogue: CurrencyCatalogue, opportunities: CRMOpportunity[], stages: CRMPipelineStage[], text: CRMText, locale: Locale, { isAnswered, isAmountPending }: CRMKPIKnowledge, view?: CRMViewCurrencyReader): CRMKPICardData {
 	const openOpportunities = opportunities.filter((opportunity) => opportunityOutcome(stages, opportunity) === 'open');
 	const onHold = opportunities.filter((opportunity) => opportunityOutcome(stages, opportunity) === 'on_hold');
 	const stalled = openOpportunities.filter((opportunity) => opportunity.staleDays >= 14);
 	const moving = openOpportunities.filter((opportunity) => opportunity.staleDays < 14);
-	const totalMoneySummary = buildMoneySummary(catalogue, [...openOpportunities, ...onHold], text, locale, view);
+	const totalMoneySummary = buildMoneySummary(catalogue, [...openOpportunities, ...onHold], text, locale, isAmountPending, view);
 
 	return {
 		id: 'pipeline-health',
 		totalValue: totalMoneySummary.displayValue,
 		totalLabel: text.kpiOpenValue,
 		totalMoneyDetails: totalMoneySummary.moneyDetails,
+		isTotalPending: totalMoneySummary.isPending,
+		isChartPending: !isAnswered('opportunities'),
 		segments: [
-			amountSegment(catalogue, text.kpiMoving, moving, 'neutral', text, locale, view),
-			amountSegment(catalogue, text.kpiStalled, stalled, 'neutral', text, locale, view),
-			amountSegment(catalogue, text.kpiOnHold, onHold, 'attention', text, locale, view)
+			amountSegment(catalogue, text.kpiMoving, moving, 'neutral', text, locale, isAmountPending, view),
+			amountSegment(catalogue, text.kpiStalled, stalled, 'neutral', text, locale, isAmountPending, view),
+			amountSegment(catalogue, text.kpiOnHold, onHold, 'attention', text, locale, isAmountPending, view)
 		]
 	};
 }
 
-function buildRelationshipHealth(organizations: CRMOrganization[], text: CRMText, today: string): CRMKPICardData {
+function buildRelationshipHealth(organizations: CRMOrganization[], text: CRMText, today: string, isAnswered: CRMAnswerCheck): CRMKPICardData {
+	const isContactKnown = isAnswered('organizations') && isAnswered('activities');
 	const activeOrganizations = organizations.filter((organization) => organization.status !== 'paused');
 	const needsAttention = organizations.filter((organization) => organization.status === 'paused' || organization.importance === 'low');
 	const attentionIDs = new Set(needsAttention.map((organization) => organization.id));
@@ -115,15 +134,17 @@ function buildRelationshipHealth(organizations: CRMOrganization[], text: CRMText
 		id: 'relationship-health',
 		totalValue: String(organizations.length),
 		totalLabel: text.kpiRelationships,
-		segments: [
+		isTotalPending: !isAnswered('organizations'),
+		isChartPending: !isContactKnown,
+		segments: segmentsKnownWhen(isContactKnown, [
 			countSegment(text.kpiRecentlyContacted, recentlyContacted.length, 'neutral', text.kpiCountSuffix),
 			countSegment(text.kpiStable, stable.length, 'neutral', text.kpiCountSuffix),
 			countSegment(text.kpiNeedsAttention, needsAttention.length, 'attention', text.kpiCountSuffix)
-		]
+		])
 	};
 }
 
-function buildFollowUpHealth(nextActions: CRMNextAction[], text: CRMText, today: string): CRMKPICardData {
+function buildFollowUpHealth(nextActions: CRMNextAction[], text: CRMText, today: string, isKnown: boolean): CRMKPICardData {
 	const openActions = nextActions.filter((action) => !isTaskStatusFinished(action.status));
 	const overdue = openActions.filter((action) => getActionUrgency(action, today) === 'overdue');
 	const dueSoon = openActions.filter((action) => ['today', 'due_soon'].includes(getActionUrgency(action, today)));
@@ -133,11 +154,13 @@ function buildFollowUpHealth(nextActions: CRMNextAction[], text: CRMText, today:
 		id: 'follow-up-health',
 		totalValue: String(openActions.length),
 		totalLabel: text.kpiOpenActions,
-		segments: [
+		isTotalPending: !isKnown,
+		isChartPending: !isKnown,
+		segments: segmentsKnownWhen(isKnown, [
 			countSegment(text.kpiScheduled, scheduled.length, 'neutral', text.kpiCountSuffix),
 			countSegment(text.kpiDueSoon, dueSoon.length, 'neutral', text.kpiCountSuffix),
 			countSegment(text.kpiOverdue, overdue.length, 'attention', text.kpiCountSuffix)
-		]
+		])
 	};
 }
 
@@ -157,8 +180,10 @@ function buildPipelineComposition(
 	opportunities: CRMOpportunity[],
 	pipelines: CRMPipeline[],
 	stages: CRMPipelineStage[],
-	text: CRMText
+	text: CRMText,
+	isAnswered: CRMAnswerCheck
 ): CRMKPICardData {
+	const areKindsKnown = isAnswered('opportunities') && isAnswered('vocabulary');
 	const openOpportunities = opportunities.filter((opportunity) => opportunityOutcome(stages, opportunity) === 'open');
 	const countsByKind = new Map<string, number>();
 	for (const opportunity of openOpportunities) {
@@ -175,7 +200,9 @@ function buildPipelineComposition(
 		id: 'pipeline-composition',
 		totalValue: String(openOpportunities.length),
 		totalLabel: text.kpiOpenProgress,
-		segments
+		isTotalPending: !isAnswered('opportunities'),
+		isChartPending: !areKindsKnown,
+		segments: areKindsKnown ? segments : segmentsKnownWhen(false, [countSegment('', 0, 'neutral', '')])
 	};
 }
 
@@ -189,12 +216,13 @@ export function buildCRMKPICards(
 	text: CRMText,
 	today = currentCRMDate(),
 	locale: Locale = 'ko',
-	view?: CRMViewCurrencyReader
+	view?: CRMViewCurrencyReader,
+	knowledge: CRMKPIKnowledge = everythingKnown
 ): CRMKPICardData[] {
 	return [
-		buildPipelineHealth(catalogue, opportunities, stages, text, locale, view),
-		buildRelationshipHealth(organizations, text, today),
-		buildFollowUpHealth(nextActions, text, today),
-		buildPipelineComposition(organizations, opportunities, pipelines, stages, text)
+		buildPipelineHealth(catalogue, opportunities, stages, text, locale, knowledge, view),
+		buildRelationshipHealth(organizations, text, today, knowledge.isAnswered),
+		buildFollowUpHealth(nextActions, text, today, knowledge.isAnswered('activities')),
+		buildPipelineComposition(organizations, opportunities, pipelines, stages, text, knowledge.isAnswered)
 	];
 }

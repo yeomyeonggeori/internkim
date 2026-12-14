@@ -57,6 +57,7 @@ export function createTaskReportSections(input: TaskReportSectionsInput) {
 		report: input.summary?.report,
 		tasks: input.tasks,
 		members: input.members,
+		arePeopleKnown: input.summary?.peopleReady,
 		definitions: input.definitions,
 		weekStartISO: input.summary?.week.startISO
 	});

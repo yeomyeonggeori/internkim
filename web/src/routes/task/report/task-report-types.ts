@@ -53,6 +53,7 @@ export type TaskReportOptions = {
 	report?: TaskReportSnapshot;
 	tasks?: TaskReportTask[];
 	members?: TaskReportMember[];
+	arePeopleKnown?: boolean;
 	definitions?: TaskReportDefinitions;
 	weekStartISO?: string;
 };
@@ -130,7 +131,7 @@ type TaskReportSectionWith<SectionID extends TaskReportSectionID, ChartKind exte
 
 export type TaskDailyTypeDistanceSection = TaskReportSectionWith<'weeklyStatus', 'dailyTypeStacked'>;
 export type TaskBusinessDistanceSection = TaskReportSectionWith<'businessDistance', 'donut'>;
-export type TaskMemberScoreSection = TaskReportSectionWith<'memberDistance', 'memberScoreList'>;
+export type TaskMemberScoreSection = Omit<TaskReportSectionWith<'memberDistance', 'memberScoreList'>, 'averageValue'> & { averageValue?: number };
 export type TaskTrendSection = TaskReportSectionWith<'weeklyDistanceTrend' | 'monthlyDistanceTrend', 'lineComparison'>;
 export type TaskChartSection = TaskDailyTypeDistanceSection | TaskBusinessDistanceSection | TaskTrendSection;
 export type TaskReportSection = TaskChartSection | TaskMemberScoreSection;

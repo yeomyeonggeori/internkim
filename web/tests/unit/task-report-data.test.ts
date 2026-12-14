@@ -247,6 +247,29 @@ describe('buildTaskReportSections', () => {
 		expect(sections.memberDistance.rows.map((row) => row.label)).toEqual(['김예시', '박예시', '장샘플', '정의', '최견본']);
 	});
 
+	test('claims no team average until everyone in the company is known', () => {
+		const viewer = taskReportFixtureMembers[0];
+		const sections = buildTaskReportSections(
+			{ ...taskReportFixtureMetrics, memberScores: { [viewer.id]: 40 }, memberScoreDetails: { [viewer.id]: { weeklyScore: 40, monthlyScore: 40, currentScore: 40 } } },
+			{
+				emptyLabel: '이번 주 데이터 없음',
+				sectionLabels: {
+					weeklyStatus: { title: '주간 상태', description: '' },
+					memberDistance: { title: '구성원 점수', description: '' },
+					weeklyDistanceTrend: { title: '주간 통계', description: '' },
+					monthlyDistanceTrend: { title: '월간 통계', description: '' },
+					businessDistance: { title: '사업별 업무', description: '' }
+				},
+				copy: koreanReportCopy,
+				members: [viewer],
+				arePeopleKnown: false
+			}
+		);
+
+		expect(sections.memberDistance.averageValue).toBeUndefined();
+		expect(sections.memberDistance.rows.map((row) => row.total)).toEqual([40]);
+	});
+
 	test('localizes report system labels without translating user definitions', () => {
 		const englishOptions = {
 			emptyLabel: 'No data for this week',

@@ -1,13 +1,15 @@
 <script lang="ts">
 	import * as Empty from '$lib/components/ui/empty';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
+	import { cn } from '$lib/utils';
 	import { onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { taskBoardViewportHeight } from './task-board-viewport-height';
 	import { hasRelatedTasks, relatedTaskIDs } from './task-roadmap-focus';
 	import TaskRoadmapHeader from './task-roadmap-header.svelte';
 	import { loadTaskRoadmapHolidays, noTaskRoadmapHolidays } from './task-roadmap-holidays';
-	import { taskRoadmapRedDayBackground, type TaskRoadmapDaySpan } from './task-roadmap-layout';
+	import { taskRoadmapColumnsClass, taskRoadmapRedDayBackground, type TaskRoadmapDaySpan } from './task-roadmap-layout';
 	import {
 		buildTaskRoadmapRows,
 		clampTaskRoadmapMove,
@@ -58,9 +60,11 @@
 		selectStart: (startISO: string) => void;
 		emptyLabel?: string;
 		showEmpty?: boolean;
+		isPending?: boolean;
+		isAwaitingMore?: boolean;
 	};
 
-	let { tasks, allTasks, serverChildProgress, startISO, todayISO, dayCount: requestedDayCount, text, statusLabel, businessColor, taskTypeColor, openTask, canUpdateTask, updateTaskDates, selectStart, emptyLabel, showEmpty = true }: Props = $props();
+	let { tasks, allTasks, serverChildProgress, startISO, todayISO, dayCount: requestedDayCount, text, statusLabel, businessColor, taskTypeColor, openTask, canUpdateTask, updateTaskDates, selectStart, emptyLabel, showEmpty = true, isPending = false, isAwaitingMore = false }: Props = $props();
 
 	const isNarrow = new IsMobile();
 	const prefersReducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
@@ -192,7 +196,7 @@
 	class="no-scrollbar max-h-[var(--task-board-height,32rem)] touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border"
 	data-task-roadmap
 	use:taskBoardViewportHeight
-	use:rememberTaskRoadmapScroll={{ onFirstOpen: () => { followsShownWindow = true; } }}
+	use:rememberTaskRoadmapScroll={{ isPending, onFirstOpen: () => { followsShownWindow = true; } }}
 	use:onUserScrollIntent={() => { followsShownWindow = false; }}
 	use:taskRoadmapSwipe={{ onSwipe: moveWeek }}
 >
@@ -236,5 +240,16 @@
 				cancelMove={() => setMovedRange(row.task.id, undefined)}
 			/>
 		{/each}
+	{/if}
+	{#if isAwaitingMore}
+		<div class={cn(taskRoadmapColumnsClass, 'animate-skeleton-still border-b')} aria-hidden="true">
+			<div class="flex h-12 min-w-0 items-center gap-2.5 border-r px-3 @max-[639px]/task:col-span-3 @max-[639px]/task:h-10 @max-[639px]/task:border-r-0">
+				<Skeleton class="size-6 shrink-0 rounded-full" />
+				<Skeleton class="h-4 w-2/3" />
+			</div>
+			<div></div>
+			<div class="h-12 @max-[639px]/task:h-9 @[640px]/task:[background-image:var(--roadmap-red-days)]" style={`--roadmap-red-days: ${redDayBackground}`}></div>
+			<div></div>
+		</div>
 	{/if}
 </div>

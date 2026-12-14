@@ -2,6 +2,7 @@ import { createInFlightPreload, createPersistentCache } from '$lib/cache/persist
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 import type { OrgGroup, UserRecord } from '$lib/organization/types';
 import type { CurrencyCatalogue } from '$lib/currency/currency-catalogue';
+import { CRMAnswers } from './crm-answers';
 import type { CRMDataResponse } from './crm-api-types';
 
 export type CRMDataSnapshot = {
@@ -43,7 +44,24 @@ const roles = createPersistentCache<boolean>({
 	validate: (raw) => (typeof raw === 'boolean' ? raw : null)
 });
 
-export const crmInFlightPreload = createInFlightPreload<CRMDataSnapshot | null>({ clearOnSignOut: false });
+type CRMPreload = { answers: CRMAnswers; snapshot: Promise<CRMDataSnapshot | null> };
+
+const inFlightPreload = createInFlightPreload<CRMDataSnapshot | null>({ clearOnSignOut: false });
+const preloadAnswers = new Map<string, CRMAnswers>();
+
+export function startCRMPreload(email: string, read: (answers: CRMAnswers) => Promise<CRMDataSnapshot | null>): void {
+	void inFlightPreload.start(email, () => {
+		const answers = new CRMAnswers();
+		preloadAnswers.set(email, answers);
+		return read(answers).finally(() => preloadAnswers.delete(email));
+	});
+}
+
+export function currentCRMPreload(email: string): CRMPreload | undefined {
+	const snapshot = inFlightPreload.current(email);
+	const answers = preloadAnswers.get(email);
+	return snapshot && answers ? { answers, snapshot } : undefined;
+}
 
 export function rememberedCRMData(email: string): CRMDataSnapshot | undefined {
 	return snapshots.get(email);
@@ -64,7 +82,8 @@ export function rememberCRMRole(email: string, isAdmin: boolean): void {
 export function forgetCRMData(): void {
 	snapshots.clear();
 	roles.clear();
-	crmInFlightPreload.invalidate();
+	inFlightPreload.invalidate();
+	preloadAnswers.clear();
 }
 
 registerSignOutCleanup(forgetCRMData);

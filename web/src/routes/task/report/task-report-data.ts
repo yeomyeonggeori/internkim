@@ -73,7 +73,7 @@ export function buildTaskReportSections(metrics: TaskReportMetrics, options: Tas
 			copy,
 			memberScores: metricScores.memberScores,
 			memberScoreDetails: metricScores.memberScoreDetails,
-			averageValue: averagePositiveValue(metricScores.memberScores)
+			averageValue: options.arePeopleKnown === false ? undefined : averagePositiveValue(metricScores.memberScores)
 		}),
 		weeklyDistanceTrend: buildTrendSection({
 			id: 'weeklyDistanceTrend',

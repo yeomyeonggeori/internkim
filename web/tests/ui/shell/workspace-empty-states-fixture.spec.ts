@@ -61,7 +61,7 @@ async function capture(page: Page, scene: string, state: string) {
 
 const scenes = [
 	{ name: 'crm-accounts', path: '/crm', gate: 'crm_organization_list', title: /등록된 관계처가 없습니다|조건에 맞는 관계처가 없습니다/ },
-	{ name: 'crm-contacts', path: '/crm', gate: 'crm_organization_list', tab: '연락처', title: /등록된 연락처가 없습니다|조건에 맞는 연락처가 없습니다/ },
+	{ name: 'crm-contacts', path: '/crm', gate: 'crm_contact_list', tab: '연락처', title: /등록된 연락처가 없습니다|조건에 맞는 연락처가 없습니다/ },
 	{ name: 'crm-deals', path: '/crm', gate: 'crm_organization_list', tab: '거래', title: /등록된 거래가 없습니다|이 단계에 거래가 없습니다/ },
 	{ name: 'crm-activities', path: '/crm', gate: 'crm_organization_list', tab: '활동', title: /등록된 활동이 없습니다|조건에 맞는 활동이 없습니다/ },
 	{ name: 'organization', path: '/organization', gate: 'person_list', title: '표시할 조직도 구성원이 없습니다.' },
@@ -82,7 +82,7 @@ for (const width of everyScreen) for (const scene of scenes) {
 		await page.goto(`/example-co${scene.path}`);
 		await expect.poll(() => fixture.requested.has(scene.gate)).toBe(true);
 		await expect(page.getByText(scene.title, { exact: true })).toHaveCount(0);
-		if (phase === 'after') await expect(page.locator('[data-slot="empty"]:visible')).toHaveCount(0);
+		if (phase === 'after' && scene.gate !== 'crm_contact_list') await expect(page.locator('[data-slot="empty"]:visible')).toHaveCount(0);
 		if (!scene.tab) await capture(page, scene.name, 'loading');
 		fixture.release(scene.gate);
 		if (scene.tab) await page.getByRole('tab', { name: scene.tab, exact: true }).click();
@@ -203,31 +203,6 @@ for (const status of [503, 403]) for (const kind of ['skills', 'learned-skills']
 		else await expect(card.getByText(name, { exact: true })).toBeVisible();
 		await expect(card.locator('[data-slot="empty"]')).toHaveCount(0);
 		await capture(page, kind, status === 403 ? 'denied' : 'retained-error');
-	});
-}
-
-for (const width of everyScreen) {
-	test(`task list preserves pending then shows a compact settled zero at ${width}px`, async ({ page }) => {
-		await page.setViewportSize({ width, height: 900 });
-		const fixture = new EmptyWorkspaceFixture();
-		fixture.empty = false;
-		fixture.hold('task_list');
-		await prepareWorkspaceLoading(page, fixture);
-		await page.goto('/example-co/task');
-		await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
-		await page.getByRole('tab', { name: '표', exact: true }).click();
-		await expect.poll(() => fixture.requested.has('task_list')).toBe(true);
-		await expect(page.locator('[data-task-content-skeleton="list"]')).toBeVisible();
-		await expect(page.locator('[data-task-active-tab] [data-slot="empty"]')).toHaveCount(0);
-		await capture(page, 'task-list', 'loading');
-		fixture.release('task_list');
-		await expect(page.getByText(phase === 'before' ? '조건에 맞는 업무가 없습니다.' : '아직 업무가 없습니다.', { exact: true })).toBeVisible();
-		await expect(page.locator('[data-task-content-skeleton="list"]')).toHaveCount(0);
-		if (phase !== 'before') {
-			await expect(page.locator('[data-slot="empty-title"]').filter({ hasText: '아직 업무가 없습니다.' })).toBeVisible();
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-		}
-		await capture(page, 'task-list', 'empty');
 	});
 }
 

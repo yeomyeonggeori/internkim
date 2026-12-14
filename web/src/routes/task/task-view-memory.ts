@@ -33,22 +33,32 @@ export function rememberTaskView(change: Partial<TaskViewMemory>): void {
 	writeStoredRecord({ ...readStoredRecord(), ...change });
 }
 
-export const rememberTaskRoadmapScroll: Action<HTMLElement, { onFirstOpen: () => void }> = (node, { onFirstOpen }) => {
-	let animationFrameID = requestAnimationFrame(() => {
-		const storedScrollTop = readStoredRecord().roadmapScrollTop;
-		if (storedScrollTop === undefined) onFirstOpen();
-		else node.scrollTop = rememberedScrollTop(storedScrollTop);
-		animationFrameID = 0;
-	});
+type TaskRoadmapScrollMemory = { isPending: boolean; onFirstOpen: () => void };
+
+export const rememberTaskRoadmapScroll: Action<HTMLElement, TaskRoadmapScrollMemory> = (node, memory) => {
+	let animationFrameID = 0;
+	let isRestored = false;
+	const restoreScrollTop = ({ isPending, onFirstOpen }: TaskRoadmapScrollMemory) => {
+		if (isPending || isRestored) return;
+		isRestored = true;
+		animationFrameID = requestAnimationFrame(() => {
+			const storedScrollTop = readStoredRecord().roadmapScrollTop;
+			if (storedScrollTop === undefined) onFirstOpen();
+			else node.scrollTop = rememberedScrollTop(storedScrollTop);
+			animationFrameID = 0;
+		});
+	};
 	const saveScrollTop = () => {
-		if (animationFrameID) return;
+		if (!isRestored || animationFrameID) return;
 		animationFrameID = requestAnimationFrame(() => {
 			rememberTaskView({ roadmapScrollTop: node.scrollTop });
 			animationFrameID = 0;
 		});
 	};
+	restoreScrollTop(memory);
 	node.addEventListener('scroll', saveScrollTop, { passive: true });
 	return {
+		update: restoreScrollTop,
 		destroy() {
 			if (animationFrameID) cancelAnimationFrame(animationFrameID);
 			node.removeEventListener('scroll', saveScrollTop);

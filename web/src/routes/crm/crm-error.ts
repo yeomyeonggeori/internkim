@@ -8,3 +8,7 @@ export class CRMApiError extends Error {
 		this.name = 'CRMApiError';
 	}
 }
+
+export function isPermissionDenial(error: unknown): boolean {
+	return error instanceof CRMApiError && (error.status === 401 || error.status === 403);
+}

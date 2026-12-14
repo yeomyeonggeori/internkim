@@ -30,7 +30,7 @@
 		node: OrganizationSectionNode;
 		selectedUserID: string;
 		text: PageText<typeof organizationDirectoryText>;
-		selectRecord: (record: UserRecord) => void;
+		selectRecord?: (record: UserRecord) => void;
 	} = $props();
 
 	const section = $derived(node.section);
@@ -82,6 +82,11 @@
 			phoneNumber: record.phoneNumber,
 			roles: memberRolesOf(record.memberID, section.representativeID, section.responsibleUserID)
 		};
+	}
+
+	function selectionOf(record: UserRecord): (() => void) | undefined {
+		const select = selectRecord;
+		return select && (() => select(record));
 	}
 
 	async function messageMember(member: MemberProfile) {
@@ -146,7 +151,7 @@
 				<MemberCell
 					{member}
 					isSelected={selectedUserID === record.memberID}
-					onSelect={() => selectRecord(record)}
+					onSelect={selectionOf(record)}
 					onMessage={() => void messageMember(member)}
 					testID={`organization-person-card-${record.memberID}`}
 					selectTestID={`organization-person-node-${record.memberID}`}
@@ -156,7 +161,7 @@
 					{member}
 					tenure={tenureOf(record.hireDate)}
 					isSelected={selectedUserID === record.memberID}
-					onSelect={() => selectRecord(record)}
+					onSelect={selectionOf(record)}
 					onMessage={() => void messageMember(member)}
 					testID={`organization-person-card-${record.memberID}`}
 					selectTestID={`organization-person-node-${record.memberID}`}
