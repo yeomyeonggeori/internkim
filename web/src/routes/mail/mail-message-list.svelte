@@ -13,15 +13,15 @@
 	import MailOpenIcon from '@lucide/svelte/icons/mail-open';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
-	import type { MailAccount, MailMessage } from './mail-types';
+	import type { MailMessage } from './mail-types';
 	import type { mailText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
 
 	type Props = {
-		account: MailAccount;
+		isAccountConfigured: boolean | undefined;
 		selectedMailboxLabel: string;
 		unreadCount: number;
-		isLoading: boolean;
+		expectedMessageCount: number | undefined;
 		isSyncing: boolean;
 		hasLoadedAccount: boolean;
 		isLoadingMessages: boolean;
@@ -30,7 +30,6 @@
 		errorMessage: string;
 		messages: MailMessage[];
 		selectedMessage: MailMessage | null;
-		isNarrow: boolean;
 		searchText: string;
 		activeSearchText?: string;
 		text: PageText<typeof mailText>;
@@ -43,10 +42,10 @@
 	};
 
 	let {
-		account,
+		isAccountConfigured,
 		selectedMailboxLabel,
 		unreadCount,
-		isLoading,
+		expectedMessageCount,
 		isSyncing,
 		hasLoadedAccount,
 		isLoadingMessages,
@@ -55,7 +54,6 @@
 		errorMessage,
 		messages,
 		selectedMessage,
-		isNarrow,
 		searchText = $bindable(''),
 		activeSearchText = '',
 		text,
@@ -97,6 +95,11 @@
 		{ value: 'all', label: text.allMail, icon: InboxIcon },
 		{ value: 'unread', label: text.unread, icon: MailIcon, count: unreadCount > 0 ? String(unreadCount) : undefined }
 	]);
+	const maximumPendingRows = 3;
+	const isAwaitingMessages = $derived(!messages.length && isAccountConfigured !== false && (!hasLoadedAccount || isLoadingMessages));
+	const pendingRowCount = $derived(
+		activeSearchText ? 1 : Math.min(Math.max(expectedMessageCount ?? maximumPendingRows, 1), maximumPendingRows)
+	);
 	const messageGroups = $derived(groupMailMessagesByDate(messages, text.dateGroups, new Date(), text.dateLocale));
 
 	function messageKey(message: MailMessage | null) {
@@ -123,7 +126,7 @@
 <section class="flex min-h-0 flex-col border-r bg-background max-md:border-r-0">
 	<div class="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2 sm:px-4">
 		<div class="flex min-h-9 items-center gap-2">
-			{#if isNarrow}<Sidebar.Trigger class="-ml-1 shrink-0" />{/if}
+			<Sidebar.Trigger class="-ml-1 shrink-0 sm:hidden" />
 			<h1 class="min-w-0 flex-1 truncate text-base font-semibold">{selectedMailboxLabel}</h1>
 			{@render readFilter()}
 		</div>
@@ -138,19 +141,19 @@
 			</div>
 		{/if}
 
-			{#if !messages.length && (isLoading || !hasLoadedAccount || (isLoadingMessages && account.isConfigured))}
-				<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col">
-					<div class="flex h-7 items-center pr-4 pl-7"><Skeleton class="h-3 w-8" /></div>
-					{#each [0, 1, 2, 3, 4, 5, 6, 7] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
-				</div>
-			{:else if !messages.length && !errorMessage}
+		{#if isAwaitingMessages}
+			<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col">
+				<div class="flex h-7 items-center pr-4 pl-7"><Skeleton class="h-3 w-8" /></div>
+				{#each { length: pendingRowCount } as _, row (row)}<MailMessageRow isPlaceholder {text} />{/each}
+			</div>
+		{:else if !messages.length && !errorMessage}
 			<Empty.Root>
 				<Empty.Header>
 					<Empty.Media variant="icon"><MailOpenIcon /></Empty.Media>
-					<Empty.Title>{!account.isConfigured ? text.connectMail : activeSearchText ? text.noSearchResults : isUnreadOnly ? text.noUnreadMessages : text.noMessages}</Empty.Title>
-					<Empty.Description>{!account.isConfigured ? text.emptyUnconfigured : activeSearchText || isUnreadOnly ? text.emptySearch : text.emptyMailbox}</Empty.Description>
+					<Empty.Title>{!isAccountConfigured ? text.connectMail : activeSearchText ? text.noSearchResults : isUnreadOnly ? text.noUnreadMessages : text.noMessages}</Empty.Title>
+					<Empty.Description>{!isAccountConfigured ? text.emptyUnconfigured : activeSearchText || isUnreadOnly ? text.emptySearch : text.emptyMailbox}</Empty.Description>
 				</Empty.Header>
-				{#if !account.isConfigured}
+				{#if !isAccountConfigured}
 					<Empty.Content><Button variant="secondary" onclick={openSettings}><SettingsIcon />{text.connectAccount}</Button></Empty.Content>
 				{:else if activeSearchText || isUnreadOnly}
 					<Empty.Content><Button variant="outline" size="sm" onclick={clearFilters}>{text.resetFilters}</Button></Empty.Content>

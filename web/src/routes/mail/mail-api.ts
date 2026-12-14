@@ -3,6 +3,7 @@ import { ToolRefused } from '$lib/tool-answer';
 import { MailReadError } from './mail-read-error';
 import { isSupabaseConfigured } from '$lib/supabase';
 import { keepRecordMailAccount, recordMailAccount, testRecordMailAccount } from './mail-account-api';
+import { lastKnownMailConfigured } from './mail-account-memory';
 import {
 	normalizeMailBootstrapResponse,
 	normalizeMailAccountResponse,
@@ -33,6 +34,12 @@ export async function fetchMailBootstrap(query: URLSearchParams, errors: MailErr
 }
 
 export async function fetchMailAccount(errors: MailErrorMessages) {
+	const account = await readMailAccount(errors);
+	lastKnownMailConfigured.set(account.isConfigured === true);
+	return account;
+}
+
+async function readMailAccount(errors: MailErrorMessages) {
 	if (isSupabaseConfigured()) return recordMailAccount();
 	const response = await fetchMailResponse('/mail/api/account', {
 		credentials: 'include'

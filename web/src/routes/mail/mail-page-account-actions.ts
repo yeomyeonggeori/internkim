@@ -1,17 +1,25 @@
 import { fetchMailAccount, fetchMailBootstrap, saveMailAccount, testMailAccount } from './mail-api';
-import { createMailAccountDraft, emptyMailAccount, isPasswordNeededAgain, mailAccountDraftPayload } from './mail-account-draft';
+import { createMailAccountDraft, emptyMailAccount, isPasswordNeededAgain, isSameMailAccount, mailAccountDraftPayload } from './mail-account-draft';
 import { mailMessageListQuery } from './mail-message-page-cache';
 import { requestedMessageListFilter } from './mail-page-message-list-actions';
 import { showVisibleMessage } from './mail-page-message-detail-actions';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
+import type { MailAccount } from './mail-types';
+
+type MailAccountHolder = Pick<MailPageControllerState, 'account' | 'accountDraft' | 'isSettingsOpen'>;
+
+export function showMailAccount(controller: MailAccountHolder, account: MailAccount) {
+	const isDraftBeingTyped = controller.isSettingsOpen && isSameMailAccount(controller.account, account);
+	controller.account = account;
+	if (!isDraftBeingTyped) controller.accountDraft = createMailAccountDraft(account);
+}
 
 export async function loadMailBootstrap(controller: MailPageControllerState, text: MailPageText) {
 	const filter = requestedMessageListFilter(controller);
 	const query = mailMessageListQuery(controller.selectedMailbox || 'INBOX', filter);
 	const bootstrap = await fetchMailBootstrap(query, controller.mailErrors(text.errors.connectAccount));
-	controller.account = { ...emptyMailAccount, ...bootstrap.account };
+	showMailAccount(controller, { ...emptyMailAccount, ...bootstrap.account });
 	controller.selectedMailbox = controller.selectedMailbox || controller.account.defaultMailbox || 'INBOX';
-	controller.accountDraft = createMailAccountDraft(controller.account);
 	if (bootstrap.hasCachedMailboxes) controller.mailboxes = bootstrap.mailboxes;
 	if (bootstrap.hasCachedMessages) {
 		controller.activeSearchText = filter.searchText;
@@ -29,9 +37,8 @@ export async function loadMailBootstrap(controller: MailPageControllerState, tex
 }
 
 export async function loadMailAccount(controller: MailPageControllerState, text: MailPageText) {
-	controller.account = { ...emptyMailAccount, ...(await fetchMailAccount(controller.mailErrors(text.errors.connectAccount))) };
+	showMailAccount(controller, { ...emptyMailAccount, ...(await fetchMailAccount(controller.mailErrors(text.errors.connectAccount))) });
 	controller.selectedMailbox = controller.selectedMailbox || controller.account.defaultMailbox || 'INBOX';
-	controller.accountDraft = createMailAccountDraft(controller.account);
 }
 
 export function openMailSettings(controller: MailPageControllerState) {

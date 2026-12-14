@@ -13,6 +13,7 @@
 	import ShieldAlertIcon from '@lucide/svelte/icons/shield-alert';
 	import StarIcon from '@lucide/svelte/icons/star';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import SidebarUnreadMark from '$lib/components/sidebar-unread-mark.svelte';
 	import { useSidebar } from '$lib/components/ui/sidebar';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
@@ -27,6 +28,8 @@
 		mailboxes: Mailbox[];
 		selectedMailbox: string;
 		hasLoadedAccount: boolean;
+		isAccountConfigured: boolean | undefined;
+		isMailboxListPending: boolean;
 		text: PageText<typeof mailText>;
 		openSettings: () => void;
 		openCompose: () => void;
@@ -39,6 +42,8 @@
 		mailboxes,
 		selectedMailbox,
 		hasLoadedAccount,
+		isAccountConfigured,
+		isMailboxListPending,
 		text,
 		openSettings,
 		openCompose,
@@ -53,11 +58,11 @@
 		prefetchMailbox?.(mailboxName);
 	});
 
-	function accountText() {
-		if (!hasLoadedAccount) return text.checkingMail;
-		if (!account.isConfigured) return text.accountDisconnected;
+	const accountLabel = $derived.by(() => {
+		if (isAccountConfigured === false) return text.accountDisconnected;
+		if (!account.isConfigured) return '';
 		return account.displayName || account.email || text.transportLabel;
-	}
+	});
 
 	const MAILBOX_ROLE_ICONS: Record<MailMailboxRole, typeof InboxIcon> = {
 		inbox: InboxIcon,
@@ -76,6 +81,10 @@
 	const folderMailboxes = $derived(mailboxes.filter((mailbox) => mailboxRoleOf(mailbox) === 'other'));
 	const canUseMail = $derived(hasLoadedAccount && account.isConfigured);
 
+	function openMailbox(mailbox: Mailbox) {
+		if (canUseMail) selectMailbox(mailbox.name);
+	}
+
 	function mailboxIcon(mailbox: Mailbox) {
 		return MAILBOX_ROLE_ICONS[mailboxRoleOf(mailbox)];
 	}
@@ -90,16 +99,23 @@
 			isActive={mailbox.name === selectedMailbox}
 			tooltipContent={label}
 			aria-disabled={!canUseMail}
+			class={isAccountConfigured === false ? undefined : 'aria-disabled:opacity-100'}
 			onpointerenter={() => mailboxPrefetcher.schedule(mailbox.name)}
 			onpointerleave={() => mailboxPrefetcher.cancel()}
 			onfocusin={() => mailboxPrefetcher.immediate(mailbox.name)}
 			ontouchstart={() => mailboxPrefetcher.immediate(mailbox.name)}
-			onclick={() => selectMailbox(mailbox.name)}
+			onclick={() => openMailbox(mailbox)}
 		>
 			<Icon />
 			<span>{label}</span>
 		</Sidebar.MenuButton>
-		<SidebarUnreadMark label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} isCollapsed={sidebar.state === 'collapsed'} />
+		{#if isMailboxListPending && mailboxRoleOf(mailbox) === 'inbox'}
+			<span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 group-data-[collapsible=icon]:hidden">
+				<Skeleton class="bg-foreground/8 h-[18px] w-5 rounded-[6px]" />
+			</span>
+		{:else}
+			<SidebarUnreadMark label={unreadLabel} srLabel={mailboxUnreadCountText(mailbox, text)} isCollapsed={sidebar.state === 'collapsed'} />
+		{/if}
 	</Sidebar.MenuItem>
 {/snippet}
 
@@ -119,15 +135,9 @@
 		<Sidebar.Group>
 			<Sidebar.GroupContent>
 				<Sidebar.Menu aria-label={text.mailboxes}>
-					{#if hasLoadedAccount}
-						{#each roleMailboxes as mailbox (mailbox.name)}
-							{@render mailboxItem(mailbox)}
-						{/each}
-					{:else}
-						{#each roleMailboxes as mailbox (mailbox.name)}
-							<Sidebar.MenuItem><Sidebar.MenuSkeleton showIcon /></Sidebar.MenuItem>
-						{/each}
-					{/if}
+					{#each roleMailboxes as mailbox (mailbox.name)}
+						{@render mailboxItem(mailbox)}
+					{/each}
 				</Sidebar.Menu>
 			</Sidebar.GroupContent>
 		</Sidebar.Group>
@@ -150,7 +160,12 @@
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton size="sm" tooltipContent={text.settings} onclick={() => openSettings()}>
 					<SettingsIcon />
-					<span>{accountText()}</span>
+					{#if accountLabel}
+						<span>{accountLabel}</span>
+					{:else}
+						<span class="sr-only">{text.checkingMail}</span>
+						<Skeleton aria-hidden="true" class="bg-foreground/8 h-3 w-28" />
+					{/if}
 				</Sidebar.MenuButton>
 			</Sidebar.MenuItem>
 		</Sidebar.Menu>
