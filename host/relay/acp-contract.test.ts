@@ -13,6 +13,8 @@ import {
 	abandonedOptionKey,
 	deliveredExtensionMethod,
 	deliveredReport,
+	deliveryEndedExtensionMethod,
+	deliveryEndedOf,
 	deliveryMetaKey,
 	deliveryOf,
 	handedBackOptionKey,
@@ -53,11 +55,11 @@ function valueOfDeliveryField(name: string): string | boolean {
 	return name === 'isFinal' ? true : `a ${name}`;
 }
 
-function fieldsReadFromAHandoffClosedNotice(): string[] {
+function fieldsReadFromANotice(readNotice: (notice: Record<string, unknown>) => unknown): string[] {
 	const read = new Set<string>();
-	handoffClosedOf(
+	readNotice(
 		new Proxy<Record<string, unknown>>(
-			{ handoffID: 'handoff' },
+			{},
 			{
 				get: (target, name) => {
 					read.add(String(name));
@@ -101,6 +103,7 @@ describe('the relay speaks the ACP extension blueclaw declares', () => {
 	test('under the same extension method names', () => {
 		const relayMethods: Record<string, string> = {
 			delivered: deliveredExtensionMethod,
+			deliveryEnded: deliveryEndedExtensionMethod,
 			handoffClosed: handoffClosedExtensionMethod,
 			handoffEnded: handoffEndedExtensionMethod,
 			undelivered: undeliveredExtensionMethod
@@ -116,7 +119,8 @@ describe('the relay speaks the ACP extension blueclaw declares', () => {
 			delivery: Object.keys(everyDeliveryField),
 			delivered: Object.keys(deliveredReport('delivery', 'message')),
 			undelivered: Object.keys(undeliveredReport('delivery', 'reason')),
-			handoffClosed: fieldsReadFromAHandoffClosedNotice(),
+			deliveryEnded: fieldsReadFromANotice(deliveryEndedOf),
+			handoffClosed: fieldsReadFromANotice(handoffClosedOf),
 			handoffEnded: Object.keys(handoffEndedReport('session', 'handoff', handedBackOptionKey))
 		};
 		expect(sortedFields(relayFields)).toEqual(sortedFields(contract.fields));

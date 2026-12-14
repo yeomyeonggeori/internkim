@@ -106,6 +106,14 @@ describe('liveWorkShownIn', () => {
 		expect(liveWorkShownIn(works, conversationID, new Set(['answer-A']))).toEqual([]);
 	});
 
+	test('a message sent while work goes on adds no second bubble, and gets its own once that work has answered', () => {
+		const works = heard([working({ deliveryID: 'turn-A' }), working({ promptID: 'message-2' })]);
+		expect(liveWorkShownIn(works, conversationID, nothingLoaded).map((work) => work.key)).toEqual(['turn-A']);
+
+		const answered = liveWorkAfterEvent(works, said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }), conversationID, heardAt);
+		expect(liveWorkShownIn(answered, conversationID, new Set(['answer-A'])).map((work) => work.key)).toEqual(['prompt:message-2']);
+	});
+
 	test('work that stops without saying anything ends its bubble at once', () => {
 		const works = heard([working({ deliveryID: 'turn-A' }), said({ deliveryID: 'turn-A', isStillWorking: false })]);
 

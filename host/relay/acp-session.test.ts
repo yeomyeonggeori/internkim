@@ -20,6 +20,7 @@ import {
 	AgentUnreachable,
 	BlueclawACPClient,
 	deliveredExtensionMethod,
+	deliveryEndedExtensionMethod,
 	deliveryMetaKey,
 	handedBackOptionKey,
 	handoffClosedExtensionMethod,
@@ -529,6 +530,30 @@ test('a direct question shows work from the moment it is asked, and the turn end
 		{ event: 'working', threadID: 'conversation-1', promptID: 'message-1', steps: [] },
 		{ event: 'said', threadID: 'conversation-1', promptID: 'message-1', isStillWorking: false }
 	]);
+});
+
+test('work resumed by a hand-over stays shown when a message sent meanwhile is answered, until blueclaw says it ended', async () => {
+	const agent = anAgentOnASocket({ reply: '확인하고 있습니다' });
+	const recorder = aWorkRecorder();
+	const client = aClientFor(agent.socketPath, aConversation(), { work: recorder.work, postsProgressMessages: false });
+	await aSessionOpenedBy(client);
+	const callOfTheResumedRun = (toolCallId: string): SessionUpdate => ({
+		sessionUpdate: 'tool_call',
+		toolCallId,
+		title: 'web_search',
+		status: 'in_progress'
+	});
+
+	await agent.updateWithNoTurnOpen('session-1', callOfTheResumedRun('call-1'), progressDelivery);
+	await client.ask(sampleRequester, sampleAddressing, '확인해 그럼', { messageID: 'message-2', context: {} });
+	await agent.updateWithNoTurnOpen('session-1', callOfTheResumedRun('call-2'), progressDelivery);
+	const heardOfTheResumedRun = () => recorder.heard.filter((heard) => heard.deliveryID === 'turn-1').map((heard) => heard.event);
+	await waitUntil(() => heardOfTheResumedRun().length === 2, 'the resumed run to show its second call');
+	expect(heardOfTheResumedRun()).toEqual(['working', 'working']);
+
+	await agent.notifyWithNoTurnOpen(deliveryEndedExtensionMethod, { deliveryID: 'turn-1' });
+	await waitUntil(() => heardOfTheResumedRun().length === 3, 'the work to be taken down');
+	expect(recorder.heard.at(-1)).toEqual({ event: 'said', threadID: progressThread, deliveryID: 'turn-1', isStillWorking: false });
 });
 
 test('tool progress is posted once, edited on each update, and taken down once the reply is posted after it', async () => {
