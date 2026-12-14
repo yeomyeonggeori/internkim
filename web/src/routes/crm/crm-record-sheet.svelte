@@ -113,7 +113,6 @@
 			memberID: person.memberID,
 			name: person.name ?? person.email,
 			email: person.email,
-			image: person.image ?? ''
 		}))
 	);
 

@@ -20,7 +20,7 @@ export async function changeOwnPicture(chosen: File): Promise<void> {
 	if (!formatsEveryBrowserShows.includes(shown.type)) throw new PictureFormatRefused(shown.type);
 	const picture = await fileToAttachment(shown, { maxDimension: 512, quality: 0.85 });
 	const kept = await keepAttachmentForSending(picture);
-	const known = await setOwnMessengerPicture(kept.address);
-	await personPicture.showChangedPicture(known.externalID, known.avatarURL);
+	await setOwnMessengerPicture(kept.address);
 	await sendMemberPicture(picture.content);
+	await personPicture.readAgain();
 }

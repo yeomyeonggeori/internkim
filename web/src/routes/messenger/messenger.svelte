@@ -860,7 +860,6 @@
 						{threadSwipe}
 						channelId={activeID}
 						currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
-						currentUserImage={page.data.session?.authenticated ? page.data.session.image : ''}
 						participants={mentionPeopleOf(activeConversation)}
 						isGroup={activeConversation?.kind === 'group'}
 						isOfflineNoticeShown={isCompanyComputerOffline}
@@ -946,7 +945,6 @@
 					<PersonAvatar
 						name={person.name}
 						memberID={person.id}
-						image={person.avatarURL ?? ''}
 						class="size-8"
 					/>
 					<span class="truncate text-sm font-medium">{displayPersonName(person.name)}</span>

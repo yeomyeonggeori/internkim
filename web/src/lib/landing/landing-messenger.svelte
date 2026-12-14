@@ -5,7 +5,7 @@
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import * as Message from '$lib/components/ui/message';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { agentPicture } from './links';
+	import { agentPicture } from '$lib/agent-picture';
 	import { landingText } from './text';
 
 	const text = createPageText(landingText);

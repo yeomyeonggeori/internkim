@@ -123,7 +123,6 @@
 			memberID: member.memberID,
 			name: member.name,
 			email: member.email,
-			image: record?.image,
 			jobTitle: record?.jobTitle,
 			team: groupNameByID.get(groupID),
 			phoneNumber: record?.phoneNumber,

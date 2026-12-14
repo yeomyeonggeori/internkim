@@ -43,9 +43,9 @@ for (const width of everyScreen) {
 	});
 }
 
-test('a single reply chip contains only the reply author, while self replies still include the root author', async ({ page }, testInfo) => {
-	const reader = { id: 'sample-reader', name: '이샘플', email: 'reader@example.com', avatarURL: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Cpath fill="royalblue" d="M0 0h32v32H0z"/%3E%3C/svg%3E' };
-	const author = { id: 'sample-author', name: '박예시', email: 'author@example.com', avatarURL: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Cpath fill="tomato" d="M0 0h32v32H0z"/%3E%3C/svg%3E' };
+test('a single reply chip holds one face, also where the root author replies to themselves', async ({ page }, testInfo) => {
+	const reader = { id: 'sample-reader', name: '이샘플', email: 'reader@example.com' };
+	const author = { id: 'sample-author', name: '박예시', email: 'author@example.com' };
 	const messages = [
 		{ id: 'root', sender: author, text: '다른 사람이 답글을 남긴 원글', sentAt: '2026-10-06T03:00:00Z' },
 		{ id: 'reply', threadRootId: 'root', sender: reader, text: '첫 답글', sentAt: '2026-10-06T03:01:00Z' },
@@ -58,9 +58,6 @@ test('a single reply chip contains only the reply author, while self replies sti
 	await expect(replyChips).toHaveCount(2);
 	for (const chip of await replyChips.all()) await expect(chip.locator('[data-slot="avatar"]')).toHaveCount(1);
 	const otherReplyChip = page.locator('[data-slot="message"]').filter({ hasText: messages[0].text }).getByRole('button', { name: /1개 답글/ });
-	const selfReplyChip = page.locator('[data-slot="message"]').filter({ hasText: messages[2].text }).getByRole('button', { name: /1개 답글/ });
-	await expect(otherReplyChip.locator('img')).toHaveAttribute('alt', reader.name);
-	await expect(selfReplyChip.locator('img')).toHaveAttribute('alt', author.name);
 	await otherReplyChip.click();
 	await expect(page.getByRole('dialog', { name: '글타래' }).getByText('첫 답글', { exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');

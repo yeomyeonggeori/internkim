@@ -135,7 +135,6 @@
 							<Item.Media>
 								<PersonAvatar
 									name={match.sender.name}
-									image={match.sender.avatarURL ?? ''}
 									memberID={match.sender.memberID ?? ''}
 									externalID={match.sender.externalID ?? ''}
 									class="size-8"

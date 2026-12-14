@@ -39,14 +39,13 @@
 		...controller.records.filter((record) => !controller.isOwnRecord(record))
 	]);
 	const personOptions = $derived([
-		{ value: '', label: text.allEmployees, keywords: [], jobTitle: '', email: '', image: '', seed: '' },
+		{ value: '', label: text.allEmployees, keywords: [], jobTitle: '', email: '', seed: '' },
 		...orderedRecords.map((record) => ({
 			value: record.name || record.email,
 			label: displayPersonName(record.name || record.email),
 			keywords: [record.name || '', displayPersonName(record.name || ''), record.jobTitle ?? ''].filter(Boolean),
 			jobTitle: record.jobTitle ?? '',
 			email: record.email,
-			image: record.image ?? '',
 			seed: record.memberID
 		}))
 	]);
@@ -150,7 +149,6 @@
 											name={option.label}
 											email={option.email}
 											seed={option.seed}
-											image={option.image}
 											class="size-5 shrink-0"
 										/>
 										<span class="truncate">{option.label}</span>
@@ -161,7 +159,6 @@
 												name={option.label}
 												email={option.email}
 												seed={option.seed}
-												image={option.image}
 												class="size-6"
 											/>
 										{/if}

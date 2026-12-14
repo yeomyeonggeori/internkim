@@ -25,7 +25,6 @@ type AdminSession = {
 	isAdmin?: boolean;
 	role?: UserRole;
 	canViewTasks?: boolean;
-	image?: string;
 };
 
 const text = createPageText(appShellText);
@@ -33,7 +32,6 @@ const text = createPageText(appShellText);
 class AppNavigation {
 	userEmail = $state('');
 	userName = $state('');
-	userImage = $state('');
 	userMemberID = $state('');
 	adminRole = $state<UserRole>('member');
 	canViewTasks = $state(false);
@@ -97,7 +95,6 @@ class AppNavigation {
 		if (attendancePreviewEnabled()) { this.userEmail = session.email; this.userName = '이샘플'; this.adminRole = 'admin'; return; }
 		this.userEmail = session.email;
 		this.userName = session.email ? session.email.split('@')[0] : '';
-		this.userImage = session.image;
 		this.canViewTasks = session.canViewTasks;
 		messengerUnread.follow();
 		mailUnread.follow(session.email);
@@ -136,7 +133,6 @@ class AppNavigation {
 			}
 			this.userEmail = adminEmail;
 			this.userName = adminEmail.split('@')[0];
-			this.userImage = adminSession.image || '';
 		} catch {
 			if (generation !== this.loadGeneration) return;
 			this.adminRole = 'member';
@@ -171,7 +167,6 @@ class AppNavigation {
 		mailUnread.forget();
 		this.userEmail = '';
 		this.userName = '';
-		this.userImage = '';
 		this.userMemberID = '';
 		this.adminRole = 'member';
 		this.canViewTasks = false;

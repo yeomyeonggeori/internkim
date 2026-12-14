@@ -1,56 +1,41 @@
 const cacheName = 'person-picture-files';
 
-const shownURLOfAvatar = new Map<string, string>();
+const shownURLOfPath = new Map<string, string>();
 
-export async function keptPictureFiles(avatarURLs: string[]): Promise<Map<string, string>> {
-	const cache = await openPictureFiles();
+export async function keptPictureFiles(paths: string[]): Promise<Map<string, string>> {
 	const shown = new Map<string, string>();
+	const cache = await openPictureFiles();
 	if (!cache) return shown;
 	await Promise.all(
-		avatarURLs.map(async (avatarURL) => {
-			const known = shownURLOfAvatar.get(avatarURL);
-			if (known) return shown.set(avatarURL, known);
-			const kept = await cache.match(fileKeyOf(avatarURL));
-			if (!kept) return;
-			shown.set(avatarURL, shownURLOf(avatarURL, await kept.blob()));
+		paths.map(async (path) => {
+			const kept = shownURLOfPath.get(path) ?? (await keptPictureFile(cache, path));
+			if (kept) shown.set(path, kept);
 		})
 	);
 	return shown;
 }
 
-export async function keepPictureFiles(signedURLOfAvatar: Map<string, string>): Promise<Map<string, string>> {
-	const shown = new Map<string, string>();
-	await Promise.all(
-		[...signedURLOfAvatar].map(async ([avatarURL, signedURL]) => {
-			try {
-				const file = await keepPictureFile(avatarURL, signedURL);
-				if (file) shown.set(avatarURL, file);
-			} catch (failure) {
-				console.warn('a person picture could not be kept on this device', { avatarURL, failure });
-			}
-		})
-	);
-	return shown;
-}
-
-async function keepPictureFile(avatarURL: string, signedURL: string): Promise<string> {
-	const known = shownURLOfAvatar.get(avatarURL);
-	if (known) return known;
+export async function keepPictureFile(path: string, signedURL: string): Promise<string> {
 	const cache = await openPictureFiles();
-	if (!cache) return '';
+	if (!cache) return signedURL;
 	const response = await fetch(signedURL);
-	if (!response.ok) throw new Error(`the picture at ${avatarURL} answered ${response.status}`);
+	if (!response.ok) throw new Error(`the picture at ${path} answered ${response.status}`);
 	const picture = await response.blob();
-	if (!picture.type.startsWith('image/')) throw new Error(`the picture at ${avatarURL} is ${picture.type}, not an image`);
-	await cache.put(fileKeyOf(avatarURL), new Response(picture, { headers: { 'Content-Type': picture.type } }));
-	return shownURLOf(avatarURL, picture);
+	if (!picture.type.startsWith('image/')) throw new Error(`the picture at ${path} is ${picture.type}, not an image`);
+	await cache.put(fileKeyOf(path), new Response(picture, { headers: { 'Content-Type': picture.type } }));
+	return shownURLOf(path, picture);
 }
 
 export async function forgetPictureFiles(): Promise<void> {
-	for (const shown of shownURLOfAvatar.values()) URL.revokeObjectURL(shown);
-	shownURLOfAvatar.clear();
+	for (const shown of shownURLOfPath.values()) URL.revokeObjectURL(shown);
+	shownURLOfPath.clear();
 	if (typeof caches === 'undefined') return;
 	await caches.delete(cacheName);
+}
+
+async function keptPictureFile(cache: Cache, path: string): Promise<string> {
+	const kept = await cache.match(fileKeyOf(path));
+	return kept ? shownURLOf(path, await kept.blob()) : '';
 }
 
 async function openPictureFiles(): Promise<Cache | null> {
@@ -58,12 +43,12 @@ async function openPictureFiles(): Promise<Cache | null> {
 	return caches.open(cacheName);
 }
 
-function fileKeyOf(avatarURL: string): string {
-	return new URL(`/person-picture-file/${encodeURIComponent(avatarURL)}`, location.origin).href;
+function fileKeyOf(path: string): string {
+	return new URL(`/person-picture-file/${encodeURIComponent(path)}`, location.origin).href;
 }
 
-function shownURLOf(avatarURL: string, picture: Blob): string {
+function shownURLOf(path: string, picture: Blob): string {
 	const shown = URL.createObjectURL(picture);
-	shownURLOfAvatar.set(avatarURL, shown);
+	shownURLOfPath.set(path, shown);
 	return shown;
 }

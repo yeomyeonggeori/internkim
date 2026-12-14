@@ -213,10 +213,7 @@ describe('team status table model', () => {
 			],
 			[
 				attendanceMember('kim@example.com', '김철수'),
-				{
-					...attendanceMember('park@example.com', '박지민'),
-					image: '/calendar/api/participants/park/image',
-				},
+				attendanceMember('park@example.com', '박지민'),
 			]
 		);
 
@@ -224,7 +221,6 @@ describe('team status table model', () => {
 		const park = rows.find((row) => row.email === 'park@example.com');
 
 		expect(rows.map((row) => row.email)).toEqual(['kim@example.com', 'park@example.com']);
-		expect(park?.image).toBe('/calendar/api/participants/park/image');
 		expect(park?.days.find((day) => day.date === '2026-06-16')).toMatchObject({
 			label: '-',
 			tone: 'absent',
@@ -362,8 +358,8 @@ function attendanceSummaryForMonth(month: string, events: AttendanceEvent[], abs
 	};
 }
 
-function attendanceMember(email: string, displayName: string, image?: string): AttendanceMember {
-	return { email, displayName, image };
+function attendanceMember(email: string, displayName: string): AttendanceMember {
+	return { email, displayName };
 }
 
 function attendanceMembersFromRecords(events: AttendanceEvent[], absences: AttendanceAbsence[]): AttendanceMember[] {

@@ -29,7 +29,6 @@ export function channelCandidatesOf(
 					externalID: person.externalID,
 					name: directory.nameOfMember.get(memberID) || person.name,
 					email: emailOfMember.get(memberID) ?? '',
-					image: person.avatarURL
 				}
 			];
 		})

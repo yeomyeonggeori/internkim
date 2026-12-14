@@ -26,7 +26,6 @@ test.beforeEach(async ({ page }) => {
 	expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
 	await page.clock.setFixedTime(new Date('2026-10-06T03:00:00Z'));
 	await mockDeviceMessenger(page, reader, conversations, [message]);
-	await page.route('**/agent/api/person-pictures', route => route.fulfill({ json: {} }));
 	await page.route('**/agent/api/custom-emoji', route => route.fulfill({ json: { emojis: [] } }));
 });
 

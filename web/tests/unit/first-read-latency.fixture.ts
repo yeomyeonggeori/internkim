@@ -133,7 +133,6 @@ if (scenario === 'mail') {
 	mock.module('$lib/person-name.svelte', () => ({ currentPersonNameLocale: () => 'en' }));
 	mock.module('$lib/supabase-session', () => ({ supabaseMember: async () => ({ memberID: 'member' }) }));
 	mock.module('$lib/stores/custom-emoji.svelte', () => ({ customEmoji: { load: () => emoji, draw: async () => { drawn += 1; }, nameToURL: new Map() } }));
-	mock.module('$lib/stores/person-picture.svelte', () => ({ personPicture: { rememberExternals: async () => {}, rememberEveryone: async () => {} } }));
 	mock.module('$lib/stores/attachment-source.svelte', () => ({ attachmentSource: { wants: async () => {}, openable: () => '' } }));
 	mock.module('$lib/messenger/messenger-directory', () => ({
 		fetchMessengerDirectory: () => people,
@@ -175,33 +174,36 @@ if (scenario === 'mail') {
 	let signedOldAssets = 0;
 	let useNewEmoji = false;
 	const emoji = new Promise<string>((resolve) => { releaseEmoji = () => resolve('old-image'); });
-	const avatar = new Promise<string>((resolve) => { releaseAvatar = () => resolve('signed-old-avatar'); });
+	const people = new Promise<{ memberOfEmail: Map<string, string>; memberOfExternal: Map<string, string>; pictureOfMember: Map<string, string> }>((resolve) => {
+		releaseAvatar = () => resolve({ memberOfEmail: new Map(), memberOfExternal: new Map([['same-person', 'member']]), pictureOfMember: new Map([['member', 'old-avatar']]) });
+	});
 	const attachment = new Promise<{ address: string }>((resolve) => { releaseAttachment = () => resolve({ address: 'old-address' }); });
 	mock.module('$lib/messenger/cache-scope', () => ({ adoptRememberedMessengerScope: async () => null, messengerCacheKey: () => 'scope', messengerCacheScope: async () => ({ key: 'scope', generation: 0 }), requireCurrentMessengerScope: async () => {}, onMessengerCacheReset: (reset: () => void) => { resets.push(reset); return () => {}; } }));
 	mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com', supabase: () => ({ storage: { from: () => ({}) } }) }));
 	mock.module('$lib/messenger/messenger-api', () => ({
 		fetchCustomEmoji: async () => [{ name: 'logo', url: 'logo' }], messengerPictureHeldHere: () => useNewEmoji ? Promise.resolve('new-image') : emoji,
-		fetchPeople: async () => [{ externalID: 'same-person', avatarURL: 'source' }],
-		signedMessengerPicture: () => avatar, copyAttachmentForReading: () => attachment
+		fetchPeople: async () => ({ people: [], agentExternalID: '' }),
+		copyAttachmentForReading: () => attachment
 	}));
-	mock.module('$lib/messenger/messenger-directory', () => ({ accountsHeldBy: () => [], fetchMessengerDirectory: async () => null }));
-	mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 3600, signedForReading: async () => { signedOldAssets += 1; return 'signed-old-file'; } }));
+	mock.module('$lib/messenger/messenger-directory', () => ({ fetchMessengerDirectory: () => people, forgetMessengerDirectory: () => {} }));
+	mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 3600, signedForReading: async () => { signedOldAssets += 1; return 'signed-old-file'; }, signedPathsForReading: async () => { signedOldAssets += 1; return new Map([['old-avatar', 'signed-old-avatar']]); } }));
 	const { customEmoji } = await import('../../src/lib/stores/custom-emoji.svelte');
 	const { personPicture } = await import('../../src/lib/stores/person-picture.svelte');
 	const { attachmentSource } = await import('../../src/lib/stores/attachment-source.svelte');
 	await customEmoji.load();
 	const drawing = customEmoji.draw(['logo']);
-	const picturing = personPicture.rememberExternals(['same-person']);
+	personPicture.start();
 	const signing = attachmentSource.wants([{ url: 'old-url', filename: 'old.png', contentType: 'image/png', sizeBytes: 1, digest: 'digest' }]);
 	await nextTurn();
 	for (const reset of resets) reset();
 	releaseEmoji(); releaseAvatar(); releaseAttachment();
-	await Promise.all([drawing, picturing, signing]);
+	await Promise.all([drawing, signing]);
+	await nextTurn();
 	const oldEmoji = customEmoji.nameToURL.get('logo') ?? null;
 	useNewEmoji = true;
 	await customEmoji.load();
 	await customEmoji.draw(['logo']);
-	console.log(JSON.stringify({ emoji: oldEmoji, avatar: personPicture.pictureOfExternal('same-person'), attachment: attachmentSource.openable('old-url'), attachmentStatus: attachmentSource.status('old-url'), signedOldAssets, newEmoji: customEmoji.nameToURL.get('logo') }));
+	console.log(JSON.stringify({ emoji: oldEmoji, avatar: personPicture.pictureOf({ externalID: 'same-person' }), attachment: attachmentSource.openable('old-url'), attachmentStatus: attachmentSource.status('old-url'), signedOldAssets, newEmoji: customEmoji.nameToURL.get('logo') }));
 } else if (scenario === 'cache-scope') {
 	const { Window } = await import('happy-dom');
 	const browser = new Window();

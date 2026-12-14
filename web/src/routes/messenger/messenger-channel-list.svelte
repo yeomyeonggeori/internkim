@@ -292,7 +292,6 @@
 							>
 								<PersonAvatar
 									name={conversation.name}
-									image={conversation.avatarURL ?? ''}
 									memberID={conversation.counterpart?.memberID ?? ''}
 									externalID={conversation.counterpart?.externalID ?? ''}
 									{...avatarPresenceOf(conversation.counterpart, text)}

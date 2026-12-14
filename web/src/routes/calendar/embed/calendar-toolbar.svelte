@@ -37,7 +37,6 @@
 		value: string;
 		label: string;
 		email: string;
-		image: string;
 	};
 
 	let {
@@ -108,7 +107,6 @@
 					name={option.label}
 					email={option.email}
 					seed={option.value}
-					image={option.image}
 					class="size-5 shrink-0"
 				/>
 				<span class="truncate">{option.label}</span>
@@ -119,7 +117,6 @@
 						name={option.label}
 						email={option.email}
 						seed={option.value}
-						image={option.image}
 						class="size-6"
 					/>
 				{/if}
@@ -168,7 +165,6 @@
 							name={selectedParticipant.label}
 							email={selectedParticipant.email}
 							seed={selectedParticipant.value}
-							image={selectedParticipant.image}
 							class="size-5 shrink-0"
 						/>
 					{/if}

@@ -56,7 +56,6 @@
 						name={displayPersonName(detail.displayName)}
 						email={detail.email}
 						seed={detail.email || detail.displayName}
-						image={detail.image ?? ''}
 						class="size-9 ring-1 ring-border"
 					/>
 					<div class="min-w-0">

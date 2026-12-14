@@ -63,21 +63,19 @@ describe('flow task workspace model', () => {
 		expect(taskDefinitionValueFromOption('기능')).toBe('기능');
 	});
 
-	test('keeps member profile images in participant filter options', () => {
+	test('offers each member as a participant filter option', () => {
 		expect(buildMemberFilterOptions([
 			taskMember({
 				id: 'owner',
 				name: '담당자',
-				email: 'owner@example.com',
-				image: '/calendar/api/participants/owner/image'
+				email: 'owner@example.com'
 			})
 		], '전체')).toEqual([
 			{ value: 'all', label: '전체' },
 			{
 				value: 'owner',
 				label: '담당자',
-				email: 'owner@example.com',
-				image: '/calendar/api/participants/owner/image'
+				email: 'owner@example.com'
 			}
 		]);
 	});

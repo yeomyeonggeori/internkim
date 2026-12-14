@@ -12,7 +12,6 @@ export type AdminPageText = PageText<typeof adminText>;
 
 export type AdminSession = {
 	email: string;
-	image?: string;
 	claimedAdminEmail: string;
 	isAdmin: boolean;
 	role?: UserRole;

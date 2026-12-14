@@ -59,7 +59,6 @@
 				id: record.memberID ?? record.email,
 				name: record.name ?? '',
 				email: record.email,
-				image: record.image,
 				hireDate: record.hireDate,
 				role: record.role ?? 'member'
 			}));

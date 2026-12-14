@@ -3,7 +3,6 @@
 		memberID: string;
 		name: string;
 		email: string;
-		image?: string;
 	};
 </script>
 
@@ -99,7 +98,6 @@
 									name={displayPersonName(person.name)}
 									email={person.email}
 									seed={person.memberID}
-									image={person.image ?? ''}
 									class="size-5"
 								/>
 								<span class="min-w-0 flex-1">
@@ -118,7 +116,7 @@
 			{@const person = personOf(memberID)}
 			{@const name = nameOf(memberID, index)}
 			{@const email = person?.email ?? ''}
-			<PersonChip name={displayPersonName(name)} {email} seed={memberID || name} image={person?.image ?? ''}>
+			<PersonChip name={displayPersonName(name)} {email} seed={memberID || name}>
 				{#if email}
 					<span class="text-[10px] text-muted-foreground">{email}</span>
 				{/if}

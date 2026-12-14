@@ -120,12 +120,11 @@
 	let hasVisibleEvents = $state(true);
 
 	const participantFilterOptions = $derived([
-		{ value: '', label: text.allParticipants, email: '', image: '' },
+		{ value: '', label: text.allParticipants, email: ''},
 		...participantCandidates.map((participant) => ({
 			value: calendarParticipantKey(participant),
 			label: participant.name,
 			email: participant.email ?? '',
-			image: participant.image ?? ''
 		}))
 	]);
 

@@ -1,27 +1,56 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { ownProcessTimeoutMilliseconds, runInItsOwnProcess } from '../../support/in-its-own-process';
 
-let initialPictures: { member: string; email: string; external: string };
+async function visit(scenario: 'first' | 'recovers' | 'kept' | 'moves') {
+	return JSON.parse(await runInItsOwnProcess(new URL('./person-picture-store.fixture.ts', import.meta.url), 'script', scenario));
+}
 
-beforeAll(async () => {
-	// The exported store is a singleton. Read its initial state in a fresh
-	// process so directory-loading tests cannot prime it for this assertion.
-	const output = await runInItsOwnProcess(new URL('./person-picture-store.fixture.ts', import.meta.url), 'script');
-	initialPictures = JSON.parse(output);
-}, ownProcessTimeoutMilliseconds);
+const shown = 'blob:4';
+const keptOnTheDevice = 'blob:9';
+const agentPicture = '/agent-avatar.webp';
 
-// pictureOf answers from the directory the store loads for itself, and it is
-// loaded by remember(), not by rememberExternals(). A caller that primes the
-// pictures and then reads by member without going through remember() gets
-// nothing — which is how the messenger's people list lost its avatars once.
-// A caller holding a directory of its own reads by account instead.
-describe('personPicture.pictureOf', () => {
-	test('answers with nothing until the store has loaded a directory', () => {
-		expect(initialPictures.member).toBe('');
-		expect(initialPictures.email).toBe('');
-	});
+describe('the pictures of people', () => {
+	test('come from one read of the record, whichever way a screen names the person', async () => {
+		const first = await visit('first');
 
-	test('answers with nothing for an account it has not been told about', () => {
-		expect(initialPictures.external).toBe('');
-	});
+		expect(first.after).toMatchObject({ byMember: shown, byEmail: shown, byAccount: shown, withoutPicture: '', agent: agentPicture });
+		expect(first.directoryReads).toBe(1);
+		expect(first.signedPaths).toEqual([['company-1/file/one']]);
+		expect(first.fileReads).toBe(1);
+	}, ownProcessTimeoutMilliseconds);
+
+	test('are never drawn from an address an earlier release kept, whose copy may be gone', async () => {
+		const recovers = await visit('recovers');
+
+		expect(recovers.after.byAccount).toBe('');
+		expect(recovers.later.byAccount).toBe(shown);
+	}, ownProcessTimeoutMilliseconds);
+
+	test('are awaited until the record answers, so no stand-in is drawn first', async () => {
+		const first = await visit('first');
+
+		expect(first.before).toMatchObject({ byMember: '', isAwaited: true, isAwaitedWithoutPicture: true });
+		expect(first.after).toMatchObject({ isAwaited: false, isAwaitedWithoutPicture: false });
+	}, ownProcessTimeoutMilliseconds);
+
+	test('arrive by themselves after a read that failed, with no screen opened again', async () => {
+		const recovers = await visit('recovers');
+
+		expect(recovers.after).toMatchObject({ byMember: '', isAwaited: false });
+		expect(recovers.later.byMember).toBe(shown);
+	}, ownProcessTimeoutMilliseconds);
+
+	test('kept on the device are shown while the record cannot be reached', async () => {
+		const kept = await visit('kept');
+
+		expect(kept.after).toMatchObject({ byMember: keptOnTheDevice, byAccount: keptOnTheDevice, agent: agentPicture });
+		expect(kept.fileReads).toBe(0);
+	}, ownProcessTimeoutMilliseconds);
+
+	test('are forgotten when another account signs in', async () => {
+		const moves = await visit('moves');
+
+		expect(moves.later.byMember).toBe(shown);
+		expect(moves.afterReset).toMatchObject({ byMember: '', agent: '', isAwaited: true });
+	}, ownProcessTimeoutMilliseconds);
 });

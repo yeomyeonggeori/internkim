@@ -89,7 +89,6 @@
 			memberID: selectedRow.memberID,
 			displayName: selectedRow.displayName,
 			email: selectedRow.email,
-			image: selectedRow.image,
 			day: selectedDay
 		};
 	});

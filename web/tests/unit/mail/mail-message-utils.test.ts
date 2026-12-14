@@ -102,7 +102,8 @@ describe('mail message utils', () => {
 			nameOfExternal: new Map(),
 			memberOfExternal: new Map(),
 			externalsOfMember: new Map(),
-			memberOfEmail: new Map([['sample@example.com', 'member-1'], ['gone@example.com', 'member-2']])
+			memberOfEmail: new Map([['sample@example.com', 'member-1'], ['gone@example.com', 'member-2']]),
+			pictureOfMember: new Map()
 		});
 
 		expect(mailPersonName('Sample Lee <Sample@Example.com>', memberNames)).toBe('이샘플');

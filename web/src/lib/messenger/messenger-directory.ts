@@ -10,6 +10,7 @@ export type MessengerDirectory = {
 	memberOfExternal: Map<string, string>;
 	externalsOfMember: Map<string, string[]>;
 	memberOfEmail: Map<string, string>;
+	pictureOfMember: Map<string, string>;
 };
 
 type ContactRow = { name: string; messenger: Record<string, string> | null };
@@ -17,6 +18,7 @@ type MemberRow = {
 	id: string;
 	name: string | null;
 	email: string | null;
+	profile_image: string | null;
 	messenger: Record<string, string> | null;
 };
 
@@ -52,7 +54,7 @@ async function readMessengerDirectory(): Promise<MessengerDirectory> {
 	const client = supabase();
 
 	const [members, people] = await Promise.all([
-		client.from('member').select('id, name, email, messenger').eq('is_in_the_record', true).returns<MemberRow[]>(),
+		client.from('member').select('id, name, email, profile_image, messenger').eq('is_in_the_record', true).returns<MemberRow[]>(),
 		client.from('contact').select('name, messenger').returns<ContactRow[]>()
 	]);
 	if (members.error) throw new Error(members.error.message);
@@ -77,6 +79,9 @@ async function readMessengerDirectory(): Promise<MessengerDirectory> {
 		externalsOfMember: externalsByMember(accounts),
 		memberOfEmail: new Map(
 			members.data.filter((member) => member.email).map((member) => [(member.email as string).toLowerCase(), member.id])
+		),
+		pictureOfMember: new Map(
+			members.data.flatMap((member) => (member.profile_image ? [[member.id, member.profile_image] as const] : []))
 		)
 	};
 }

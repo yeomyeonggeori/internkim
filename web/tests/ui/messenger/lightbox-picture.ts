@@ -24,7 +24,6 @@ export async function openLightboxPicture(page: Page): Promise<Locator> {
 			attachments: [{ kind: 'image', url: pictureSource, source: pictureSource, filename: 'sample-photo.svg', widthPixels: 540, heightPixels: 960 }]
 		}
 	]);
-	await page.route('**/agent/api/person-pictures', route => route.fulfill({ json: {} }));
 	await page.route('**/agent/api/custom-emoji', route => route.fulfill({ json: { emojis: [] } }));
 	await page.goto(`/messenger?channel=${channelID}`);
 	await page.getByRole('button', { name: 'sample-photo.svg', exact: true }).click();

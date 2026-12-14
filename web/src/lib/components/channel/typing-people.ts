@@ -21,7 +21,6 @@ function participantOf(externalID: string, participants: MentionPerson[]): Chann
 	return {
 		id: externalID,
 		name: person?.name ?? '',
-		avatarURL: person?.avatarURL,
 		memberID: person?.memberID,
 		externalID
 	};

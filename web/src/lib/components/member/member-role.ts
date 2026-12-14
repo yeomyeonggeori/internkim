@@ -9,7 +9,6 @@ export type MemberProfile = {
 	externalID?: string;
 	name: string;
 	email: string;
-	image?: string;
 	jobTitle?: string;
 	team?: string;
 	phoneNumber?: string;

@@ -22,7 +22,8 @@ function directory(): MessengerDirectory {
 		memberOfEmail: new Map([
 			['sample@example.com', 'member1'],
 			['example@example.com', 'member2']
-		])
+		]),
+		pictureOfMember: new Map()
 	};
 }
 

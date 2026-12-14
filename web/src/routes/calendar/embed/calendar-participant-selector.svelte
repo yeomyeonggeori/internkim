@@ -83,7 +83,6 @@
 									name={displayPersonName(participant.name)}
 									email={participant.email ?? ''}
 									seed={calendarParticipantKey(participant)}
-									image={participant.image ?? ''}
 									class="ring-background size-4 ring-2"
 								/>
 							{/each}
@@ -112,7 +111,6 @@
 							name={displayPersonName(candidate.name)}
 							email={candidate.email ?? ''}
 							seed={calendarParticipantKey(candidate)}
-							image={candidate.image ?? ''}
 							class="size-5"
 						/>
 						<span class="truncate">{calendarParticipantOptionLabel(candidate, candidates, displayPersonName(candidate.name))}</span>
