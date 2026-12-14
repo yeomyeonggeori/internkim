@@ -9,8 +9,8 @@ const pagesOnlyPreviewBuildsDraw = ['/attendance/stack-preview'];
 const applicationScripts = '**/_app/immutable/**/*.js';
 
 class UnansweredFixture extends WorkspaceLoadingFixture {
-	override async waitFor(name: string): Promise<void> {
-		if (name !== 'person_consent_get') await new Promise(() => {});
+	override waitFor(): Promise<void> {
+		return new Promise(() => {});
 	}
 }
 
