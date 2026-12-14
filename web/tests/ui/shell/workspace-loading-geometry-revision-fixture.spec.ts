@@ -74,55 +74,37 @@ for (const width of everyScreen) {
 		await recordGeometry('runs', width, { pendingCard, pendingRow, readyCard, readyRow });
 	});
 
-	test(`run detail reserves result, facts and divider stages at ${width}px`, async ({ page }) => {
+	test(`run detail keeps its tabs and first steps in place at ${width}px`, async ({ page }) => {
 		const fixture = await begin(page, width, '/runs/dev-task-run-001', 'person.runs.detail');
-		const skeleton = page.getByTestId('run-detail-loading-skeleton');
-		const pendingFacts = await bounds(skeleton.locator('.grid.grid-cols-2'));
-		const pendingTabList = skeleton.locator('[data-slot="underline-tabs-list"]');
-		const pendingTabs = await bounds(pendingTabList);
-		await expect(pendingTabList.locator('[data-slot="underline-tabs-trigger"]')).toHaveText(['진행', '전체 기록', '로그']);
-		for (const tab of await pendingTabList.locator('[data-slot="underline-tabs-trigger"]').all()) await expect(tab).toBeDisabled();
-		const pendingStep = await bounds(skeleton.locator('.divide-y > div').first());
-		const pendingSecondStep = await bounds(skeleton.locator('.divide-y > div').nth(1));
-		const pendingDivider = await skeleton.locator('.divide-y > div').first().evaluate(element => {
-			const style = getComputedStyle(element);
-			return { width: style.borderBottomWidth, color: style.borderBottomColor };
-		});
+		const tabList = page.locator('main [data-slot="underline-tabs-list"]');
+		const pendingTabs = await bounds(tabList);
+		await expect(tabList.locator('[data-slot="underline-tabs-trigger"]')).toHaveText(['진행', '전체 기록', '로그']);
+		const pendingSteps = page.getByTestId('run-detail-loading-skeleton').locator('.divide-y > div');
+		const pendingStep = await bounds(pendingSteps.first());
+		const pendingSecondStep = await bounds(pendingSteps.nth(1));
 		fixture.release('person.runs.detail');
-		const readyFacts = await bounds(page.locator('main dl'));
-		const readyTabs = await bounds(page.locator('main [data-slot="underline-tabs-list"]'));
-		const readyStep = await bounds(page.locator('main [data-slot="accordion-item"]').first());
-		const readySecondStep = await bounds(page.locator('main [data-slot="accordion-item"]').nth(1));
-		const readyDivider = await page.locator('main [data-slot="accordion-item"]').first().evaluate(element => {
-			const style = getComputedStyle(element);
-			return { width: style.borderBottomWidth, color: style.borderBottomColor };
-		});
-		expectAligned(pendingFacts.y, readyFacts.y);
-		expectAligned(pendingFacts.height, readyFacts.height);
+		const readySteps = page.locator('main [data-slot="accordion-item"]');
+		const readyStep = await bounds(readySteps.first());
+		const readySecondStep = await bounds(readySteps.nth(1));
+		const readyTabs = await bounds(tabList);
 		expectAligned(pendingTabs.y, readyTabs.y);
 		expectAligned(pendingTabs.height, readyTabs.height);
 		expectAligned(pendingStep.y, readyStep.y);
 		expectAligned(pendingStep.height, readyStep.height);
 		expectAligned(pendingSecondStep.y, readySecondStep.y);
-		expect(pendingDivider).toEqual(readyDivider);
-		expect(pendingDivider.width).toBe('1px');
-		expect(pendingDivider.color).not.toBe('rgba(0, 0, 0, 0)');
-		await recordGeometry('run-detail', width, { pendingFacts, pendingTabs, pendingStep, pendingSecondStep, pendingDivider, readyFacts, readyTabs, readyStep, readySecondStep, readyDivider });
+		await recordGeometry('run-detail', width, { pendingTabs, pendingStep, pendingSecondStep, readyTabs, readyStep, readySecondStep });
 	});
 
-	test(`approval skeleton keeps the separated action footer at ${width}px`, async ({ page }) => {
+	test(`an approval waits where its card will be at ${width}px`, async ({ page }) => {
 		const fixture = await begin(page, width, '/runs/approvals', 'person.runs.list');
-		const pendingCard = await bounds(page.getByTestId('approvals-loading-skeleton').locator('[data-slot="card"]').first());
-		const pendingFooter = await bounds(page.getByTestId('approvals-loading-skeleton').locator('[data-slot="card-footer"]').first());
+		const pendingCard = await bounds(page.getByTestId('approvals-loading-skeleton'));
 		fixture.release('person.runs.list');
 		await expect(page.getByRole('button', { name: '이번만 승인', exact: true }).first()).toBeVisible();
 		const readyCard = await bounds(page.locator('main section [data-slot="card"]').first());
-		const readyFooter = await bounds(page.locator('main section [data-slot="card-footer"]').first());
+		expectAligned(pendingCard.x, readyCard.x);
 		expectAligned(pendingCard.y, readyCard.y);
-		expectAligned(pendingCard.height, readyCard.height);
-		expectAligned(pendingFooter.y, readyFooter.y);
-		expectAligned(pendingFooter.height, readyFooter.height);
-		await recordGeometry('run-approvals', width, { pendingCard, pendingFooter, readyCard, readyFooter });
+		expectAligned(pendingCard.width, readyCard.width);
+		await recordGeometry('run-approvals', width, { pendingCard, readyCard });
 	});
 }
 

@@ -78,6 +78,17 @@ export class FilesState {
 		return this.childrenCache[this.currentPath] ?? [];
 	}
 
+	get isAwaitingEntries(): boolean {
+		if (this.currentPath in this.childrenCache) return false;
+		return this.isLoading || this.isLoadingPath(this.currentPath);
+	}
+
+	get knownEntryCount(): number | undefined {
+		return Object.values(this.childrenCache)
+			.flat()
+			.find((entry) => entry.agentPath === this.currentPath)?.entryCount;
+	}
+
 	get breadcrumbs(): WorkspaceBreadcrumb[] {
 		if (!this.currentRoot) return [];
 		return workspaceBreadcrumbs(this.currentRoot, this.currentPath);
@@ -238,9 +249,7 @@ export class FilesState {
 			await uploadWorkspaceFiles(this.currentPath, files, (sentBytes, totalBytes) => {
 				this.uploadedFraction = totalBytes > 0 ? sentBytes / totalBytes : 0;
 			});
-			delete this.childrenCache[this.currentPath];
-			if (this.currentRoot) delete this.cacheForRoot(this.currentRoot.agentPath)[this.currentPath];
-			await this.loadChildren(this.currentPath);
+			await this.loadChildren(this.currentPath, true);
 		} catch (error) {
 			this.errorMessage = this.errorText(error);
 		} finally {

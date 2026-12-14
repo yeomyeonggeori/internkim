@@ -5,7 +5,6 @@
 	import { formatCompactMoney } from '$lib/money';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { cn } from '$lib/utils';
-	import ChannelLinkCard from '$lib/components/channel/channel-link-card.svelte';
 	import type { LinkPreview } from '$lib/messenger/messenger-api';
 	import CompanyActivity from './company-activity.svelte';
 	import CompanyMetricCard from './company-metric-card.svelte';
@@ -17,6 +16,7 @@
 	import { companyIn, loadExchangeRates, recordedCurrencies, type ExchangeRates } from './company-currency';
 	import { dataRoomCompanyText } from './company-text';
 	import { fieldNamer } from './company-field-name';
+	import WebsitePreviewSlot from './website-preview-slot.svelte';
 	import {
 		changeFromPrevious,
 		projectedChange,
@@ -49,13 +49,15 @@
 		sharedWith,
 		asRecorded = false,
 		isPublished = false,
-		websitePreview = null
+		websitePreview = null,
+		isWebsitePreviewPending = false
 	}: {
 		company: DataRoomCompany;
 		sharedWith?: string | null;
 		asRecorded?: boolean;
 		isPublished?: boolean;
 		websitePreview?: LinkPreview | null;
+		isWebsitePreviewPending?: boolean;
 	} = $props();
 
 	let exchangeRates = $state<ExchangeRates>(new Map());
@@ -76,7 +78,8 @@
 		});
 	});
 	const profile = $derived(company.profile);
-	const websiteAsLink = $derived(websitePreview ? '' : (profile.website ?? ''));
+	const showsWebsitePreview = $derived(Boolean(websitePreview) || (isWebsitePreviewPending && Boolean(profile.website)));
+	const websiteAsLink = $derived(showsWebsitePreview ? '' : (profile.website ?? ''));
 	const slogan = $derived(localized(profile.slogan, locale));
 	const description = $derived(localized(profile.description, locale));
 	const factGroups = $derived(companyFactGroups(profile, locale));
@@ -141,7 +144,7 @@
 						{#if description}<p class="text-muted-foreground leading-relaxed text-pretty">{description}</p>{/if}
 					</div>
 				{/if}
-				{#if websitePreview}<ChannelLinkCard preview={websitePreview} />{/if}
+				{#if showsWebsitePreview}<WebsitePreviewSlot preview={websitePreview} />{/if}
 				{#if websiteAsLink || profile.email || profile.phone}
 					<div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
 						{#if websiteAsLink}<a class="inline-flex items-center gap-1.5 hover:underline" href={websiteAsLink} target="_blank" rel="noreferrer"><GlobeIcon class="text-muted-foreground size-4" />{websiteAsLink.replace(/^https?:\/\//, '')}</a>{/if}

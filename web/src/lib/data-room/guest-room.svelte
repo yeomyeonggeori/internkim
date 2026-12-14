@@ -1,20 +1,17 @@
 <script lang="ts">
-	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import AnimatedHeight from '$lib/components/animated-height.svelte';
 	import FileBrowserList, { type FileBrowserEntry } from '$lib/components/file-browser-list.svelte';
 	import CurrencySwitcher from '$lib/components/currency-switcher.svelte';
-	import { LanguageSwitcher } from '$lib/components/ui/language-switcher';
-	import { appShellText } from '$lib/i18n/app-shell-text';
-	import { currentLocale, localeOptions, setLocale } from '$lib/i18n/locale.svelte';
+	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { cn } from '$lib/utils';
 	import CompanyOverview from './company-overview.svelte';
 	import { isEmptyCompany, localized } from './company';
 	import { dataRoomCompanyText } from './company-text';
 	import DocumentViewer from './document-viewer.svelte';
 	import FolderBreadcrumb from './folder-breadcrumb.svelte';
+	import GuestRoomFrame from './guest-room-frame.svelte';
 	import {
 		listedDocuments,
 		sharedCategoryName,
@@ -37,7 +34,8 @@
 		onRefresh,
 		fillsViewport = true,
 		isPublished = false,
-		websitePreview = null
+		websitePreview = null,
+		isWebsitePreviewPending = false
 	}: {
 		room: SharedRoom;
 		canDownload?: boolean;
@@ -48,11 +46,11 @@
 		fillsViewport?: boolean;
 		isPublished?: boolean;
 		websitePreview?: LinkPreview | null;
+		isWebsitePreviewPending?: boolean;
 		onRefresh: () => void;
 	} = $props();
 
 	const text = createPageText(dataRoomText);
-	const shellText = createPageText(appShellText);
 	let selectedCode = $state('');
 	let query = $state('');
 	let openID = $state<string | null>(null);
@@ -145,25 +143,7 @@
 		openID = entry.id;
 	}
 </script>
-<div class={cn('bg-muted/40 flex flex-1 flex-col', fillsViewport && 'min-h-dvh')}>
-	<header class="bg-background sticky top-0 z-10 border-b">
-		<div class="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3">
-			<img src={room.company.logo ?? '/favicon.svg'} alt="" class="size-8 shrink-0 object-contain" />
-			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base leading-tight font-semibold">{roomTitle}</h1>
-				{#if accessLine}<p class="text-muted-foreground mt-0.5 truncate text-xs">{accessLine}</p>{/if}
-			</div>
-			<RefreshButton label={text.refresh} variant="ghost" size="icon-sm" refresh={onRefresh} />
-			<LanguageSwitcher
-				variant="ghost"
-				languages={localeOptions.map((option) => ({ code: option.value, label: option.label }))}
-				value={currentLocale.value}
-				ariaLabel={shellText.changeLanguage}
-				onChange={(code) => (code === 'ko' || code === 'en') && setLocale(code)}
-			/>
-		</div>
-	</header>
-
+<GuestRoomFrame title={roomTitle} logo={room.company.logo ?? '/favicon.svg'} {accessLine} {fillsViewport} {onRefresh}>
 	<div class="mx-auto grid w-full max-w-5xl flex-1 content-start gap-12 px-4 py-6">
 		{#if hasDocumentsToShow}
 		<div class="grid min-w-0 gap-4">
@@ -198,11 +178,11 @@
 					<h2 id="guest-room-company" class="text-xl font-semibold">{companyText.company}</h2>
 					<CurrencySwitcher label={companyText.currency.label} asRecorded={companyText.currency.asRecorded} />
 				</div>
-				<CompanyOverview company={room.company} sharedWith={room.viewer} {isPublished} {websitePreview} />
+				<CompanyOverview company={room.company} sharedWith={room.viewer} {isPublished} {websitePreview} {isWebsitePreviewPending} />
 			</section>
 		{/if}
 	</div>
-</div>
+</GuestRoomFrame>
 
 <DocumentViewer
 	documents={viewerDocuments}

@@ -24,11 +24,12 @@
 		isLoading: boolean;
 		hasLoadError: boolean;
 		includeExpired?: boolean;
+		canEdit: boolean;
 		openEditDialog: (schedule: MemorySchedule) => void;
 		confirmDeleteSchedule: (schedule: MemorySchedule) => void;
 	};
 
-	let { text, schedules, isLoading, hasLoadError, includeExpired = true, openEditDialog, confirmDeleteSchedule }: Props = $props();
+	let { text, schedules, isLoading, hasLoadError, includeExpired = true, canEdit, openEditDialog, confirmDeleteSchedule }: Props = $props();
 	const isMobile = new MediaQuery('(max-width: 639px)');
 
 	function scheduleTitle(schedule: MemorySchedule): string {
@@ -117,13 +118,9 @@
 			{#each [0, 1, 2] as row (row)}
 				<div class="grid min-w-0 gap-3 p-4">
 					<div class="flex h-5 items-center"><Skeleton class="h-4 w-4/5" /></div>
-					<div class="flex flex-wrap items-center gap-2"><Skeleton class="h-5 w-16" /><Skeleton class="h-4 w-24" /></div>
-					<p class="flex h-5 items-center gap-1 text-sm">{text.scheduleNextRun}: <Skeleton class="h-4 w-32" /></p>
-					<div class="flex flex-wrap items-center gap-2">
-						<Button variant="outline" disabled><PencilIcon />{text.scheduleEdit}</Button>
-						<Button variant="ghost" class="text-destructive" disabled><Trash2Icon />{text.scheduleDelete}</Button>
-					</div>
-					<div><Button variant="ghost" class="px-0 text-muted-foreground" disabled>{text.scheduleDetails}</Button></div>
+					<div class="flex h-5 items-center gap-2"><Skeleton class="h-4 w-12" /><Skeleton class="h-4 w-24" /></div>
+					<div class="flex h-5 items-center gap-1 text-sm">{text.scheduleNextRun}: <Skeleton class="h-4 w-32" /></div>
+					<div class="h-21"></div>
 				</div>
 			{/each}
 		</div>
@@ -131,23 +128,20 @@
 			<Table.Root>
 				{@render tableHeader()}
 				<Table.Body>
-					{#each [0, 1, 2, 3, 4] as row (row)}
+					{#each [0, 1, 2] as row (row)}
 						<Table.Row class="hover:bg-transparent">
 							<Table.Cell class="max-w-96 px-4 py-3">
 								<div class="flex h-5 items-center"><Skeleton class="h-4 w-4/5" /></div>
 								<div class="mt-0.5 flex h-4 items-center"><Skeleton class="h-3 w-1/2" /></div>
 							</Table.Cell>
-							<Table.Cell class="px-3 py-3"><Skeleton class="h-5 w-12" /></Table.Cell>
-							<Table.Cell class="px-3 py-3"><Skeleton class="h-5 w-14" /></Table.Cell>
+							<Table.Cell class="px-3 py-3"><Skeleton class="h-4 w-10" /></Table.Cell>
+							<Table.Cell class="px-3 py-3"><Skeleton class="h-4 w-12" /></Table.Cell>
 							<Table.Cell class="max-w-72 px-3 py-3"><Skeleton class="h-4 w-28" /></Table.Cell>
 							<Table.Cell class="px-3 py-3"><Skeleton class="h-4 w-28" /></Table.Cell>
 							<Table.Cell class="px-3 py-3"><Skeleton class="h-4 w-28" /></Table.Cell>
 							<Table.Cell class="px-3 py-3"><Skeleton class="h-4 w-10" /></Table.Cell>
-							<Table.Cell class="px-3 py-3"><Skeleton class="h-5 w-10" /></Table.Cell>
-							<Table.Cell class="px-4 py-3"><div class="flex justify-end gap-1">
-									<Button type="button" variant="ghost" size="icon-sm" disabled aria-label={text.scheduleEdit}><PencilIcon class="size-4" /></Button>
-									<Button type="button" variant="ghost" size="icon-sm" disabled aria-label={text.scheduleDelete} class="text-destructive"><Trash2Icon class="size-4" /></Button>
-								</div></Table.Cell>
+							<Table.Cell class="px-3 py-3"><Skeleton class="h-4 w-8" /></Table.Cell>
+							<Table.Cell class="px-4 py-3"></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -165,7 +159,7 @@
 					<div class="flex flex-wrap items-center gap-2"><Badge variant={scheduleStatusVariant(schedule)}>{scheduleStatusLabel(schedule)}</Badge><span class="text-sm text-muted-foreground">{scheduleTiming(schedule)}</span></div>
 					<p class="text-sm">{text.scheduleNextRun}: {dateTimeText(schedule.nextRunAt, schedule.timeZone)}</p>
 					<div class="flex flex-wrap items-center gap-2">
-						<Button variant="outline" onclick={() => openEditDialog(schedule)}><PencilIcon />{text.scheduleEdit}</Button>
+						<Button variant="outline" disabled={!canEdit} onclick={() => openEditDialog(schedule)}><PencilIcon />{text.scheduleEdit}</Button>
 						<Button variant="ghost" class="text-destructive" onclick={() => confirmDeleteSchedule(schedule)}><Trash2Icon />{text.scheduleDelete}</Button>
 					</div>
 					<Collapsible.Root>
@@ -207,7 +201,7 @@
 						</Table.Cell>
 						<Table.Cell class="px-4 py-3">
 							<div class="flex justify-end gap-1">
-								<Button type="button" variant="ghost" size="icon-sm" onclick={() => openEditDialog(schedule)} aria-label={text.scheduleEdit} title={text.scheduleEdit}>
+								<Button type="button" variant="ghost" size="icon-sm" disabled={!canEdit} onclick={() => openEditDialog(schedule)} aria-label={text.scheduleEdit} title={text.scheduleEdit}>
 									<PencilIcon class="size-4" />
 									<span class="sr-only">{text.scheduleEdit}</span>
 								</Button>

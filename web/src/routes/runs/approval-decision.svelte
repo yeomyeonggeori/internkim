@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import { Separator } from '$lib/components/ui/separator';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { decideApproval, type ApprovalDecision, type ApprovalOutcome, type PendingApproval } from './runs-api';
@@ -10,10 +11,12 @@
 	type Props = {
 		approval: PendingApproval;
 		text: TasksText;
+		canDecide: boolean;
+		isAwaitingQuestion?: boolean;
 		onDecided: (outcome: ApprovalOutcome) => void;
 	};
 
-	let { approval, text, onDecided }: Props = $props();
+	let { approval, text, canDecide, isAwaitingQuestion = false, onDecided }: Props = $props();
 
 	let decidingWith = $state<ApprovalDecision | undefined>(undefined);
 	let decisionError = $state('');
@@ -41,7 +44,11 @@
 
 <div class="flex flex-col gap-3">
 	<span class="text-xs text-muted-foreground">{text.approvalQuestionLabel}</span>
-	<p class="text-sm whitespace-pre-wrap">{approval.question || text.approvalQuestionMissing}</p>
+	{#if isAwaitingQuestion}
+		<div role="status" aria-label={text.approvalQuestionLabel} aria-busy="true" class="flex h-[1lh] items-center text-sm"><Skeleton aria-hidden="true" class="h-4 w-1/2" /></div>
+	{:else}
+		<p class="min-h-[1lh] text-sm whitespace-pre-wrap">{approval.question === undefined ? '' : approval.question || text.approvalQuestionMissing}</p>
+	{/if}
 	<Separator />
 	<div class="flex flex-wrap gap-2">
 		{#each decisionButtons as decisionButton (decisionButton.decision)}
@@ -49,7 +56,7 @@
 			<Button
 				variant={decisionButton.variant}
 				size="sm"
-				disabled={decidingWith !== undefined}
+				disabled={!canDecide || decidingWith !== undefined}
 				onclick={() => decide(decisionButton.decision)}
 			>
 				<DecisionIcon data-icon="inline-start" />

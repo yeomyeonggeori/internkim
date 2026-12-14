@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { withReturnPath } from '$lib/return-path';
 	import ListPaginationFooter from '$lib/components/list-pagination-footer.svelte';
 	import { page } from '$app/state';
 	import { pendingApprovalsPathOf, taskRunDetailPathOf } from '$lib/app-shell';
@@ -29,8 +28,9 @@
 	import { tasksText } from './text';
 	import RetryTaskButton from './retry-task-button.svelte';
 	import InboundMessages from './inbound-messages.svelte';
-	import { clearCachedRuns, getCachedRuns, setCachedRuns } from './runs-cache';
+	import { clearCachedRun, clearCachedRuns, getCachedRuns, setCachedRuns, setOpenedRun } from './runs-cache';
 
+	let { data } = $props();
 	const text = createPageText(tasksText);
 	const cacheScope = page.data.workspaceScope ?? '';
 	const cachedRuns = getCachedRuns(cacheScope);
@@ -43,14 +43,17 @@
 	let taskPageIndex = $state(0);
 	let totalTaskRunCount = $state(cachedRuns?.totalTaskRunCount ?? 0);
 	let statusFilter = $state('');
+	let answeredStatusFilter = $state<string | undefined>(cachedRuns ? '' : undefined);
 	let loadError = $state('');
 	let actionError = $state('');
 	let isLoading = $state(!cachedRuns);
-	let isCostLoading = $state(!cachedRuns || cachedRuns.dailyCostSummaries.length === 0);
+	let isCostPending = $state(true);
+	let costedTaskRunIDs = $state.raw(new Set(cachedRuns?.taskRuns.filter((taskRun) => taskRun.llmCostUSD !== undefined).map((taskRun) => taskRun.taskRunID)));
 	let loadGeneration = 0;
 	let costGeneration = -1;
 	let costByIDForGeneration = new Map<string, Pick<TaskRunSummary, 'llmCostUSD' | 'llmCallCount'>>();
-	let isAdmin = $state(cachedRuns?.isAdmin ?? false);
+	const isAdmin = $derived(data.isAdmin);
+	const isAwaitingRuns = $derived(answeredStatusFilter !== statusFilter && !loadError);
 	let selectedView = $state('tasks');
 	let deletingTaskRunIDs = $state<Set<string>>(new Set());
 	let taskPageCount = $derived(Math.max(1, Math.ceil(totalTaskRunCount / taskPageSize)));
@@ -70,8 +73,7 @@
 			taskRuns,
 			totalTaskRunCount,
 			dailyCostSummaries,
-			dailyCostScope,
-			isAdmin
+			dailyCostScope
 		});
 	}
 
@@ -97,7 +99,7 @@
 	}
 
 	async function loadDailyCosts(generation: number, activeStatus: string, pageIndex: number): Promise<void> {
-		isCostLoading = true;
+		isCostPending = true;
 		try {
 			const costResponse = await fetchTaskRuns({
 				status: activeStatus || undefined,
@@ -119,6 +121,7 @@
 			}
 			costGeneration = generation;
 			costByIDForGeneration = nextCostByID;
+			costedTaskRunIDs = new Set([...costedTaskRunIDs, ...nextCostByID.keys()]);
 			if (nextCostByID.size > 0 && taskRuns.length > 0) {
 				taskRuns = mergeRunCosts(taskRuns, nextCostByID);
 			}
@@ -132,7 +135,7 @@
 				costByIDForGeneration = new Map();
 			}
 		} finally {
-			if (generation === loadGeneration) isCostLoading = false;
+			if (generation === loadGeneration) isCostPending = false;
 		}
 	}
 
@@ -166,6 +169,7 @@
 			taskRuns = mergeRunCosts(response.taskRuns, genCostByID, knownCostByID);
 			totalTaskRunCount = loadedTotalCount;
 			taskPageIndex = pageIndex;
+			answeredStatusFilter = activeStatus;
 			persistRunsCache(pageIndex);
 		} catch (error) {
 			if (generation !== loadGeneration) return;
@@ -175,6 +179,7 @@
 				dailyCostSummaries = [];
 				dailyCostScope = undefined;
 				totalTaskRunCount = 0;
+				answeredStatusFilter = undefined;
 				costByIDForGeneration = new Map();
 			}
 			loadError = text.loadError;
@@ -231,6 +236,7 @@
 		actionError = '';
 		try {
 			await deleteTaskRun(taskRunID);
+			clearCachedRun(cacheScope, taskRunID);
 			const nextPageIndex = taskRuns.length === 1 && taskPageIndex > 0 ? taskPageIndex - 1 : taskPageIndex;
 			await loadTaskRuns(nextPageIndex);
 		} catch {
@@ -262,36 +268,23 @@
 		return taskRun.llmCostUSD && taskRun.llmCostUSD > 0 ? formatCostUSD(taskRun.llmCostUSD) : '—';
 	}
 
-	function openTaskRun(taskRunID: string) {
-		void goto(taskRunDetailPathOf(page.url.pathname, taskRunID));
+	function openTaskRun(taskRun: TaskRunSummary) {
+		setOpenedRun(cacheScope, taskRun);
+		void goto(taskRunDetailPathOf(page.url.pathname, taskRun.taskRunID));
 	}
 
-	function handleTaskRunKeydown(event: KeyboardEvent, taskRunID: string) {
+	function handleTaskRunKeydown(event: KeyboardEvent, taskRun: TaskRunSummary) {
 		if (event.target !== event.currentTarget) return;
 		if (event.key !== 'Enter' && event.key !== ' ') return;
 		event.preventDefault();
-		openTaskRun(taskRunID);
+		openTaskRun(taskRun);
 	}
 
 	function stopRowActionClick(event: MouseEvent) {
 		event.stopPropagation();
 	}
 
-	async function loadViewerRole() {
-		try {
-			const returnPath = `${location.pathname}${location.search}`;
-			const response = await fetch(withReturnPath('/auth/session', returnPath), { credentials: 'include' });
-			if (!response.ok) return;
-			const session = (await response.json()) as { isAdmin?: boolean };
-			isAdmin = session.isAdmin === true;
-			persistRunsCache(taskPageIndex);
-		} catch {
-			isAdmin = false;
-		}
-	}
-
 	onMount(() => {
-		void loadViewerRole();
 		void loadTaskRuns(0);
 		return pageActions.setRefresh(() => loadTaskRuns(taskPageIndex));
 	});
@@ -301,8 +294,14 @@
 	<title>{text.pageTitle}</title>
 </svelte:head>
 
+{#snippet runCost(taskRun: TaskRunSummary)}
+	{#if isCostPending && !costedTaskRunIDs.has(taskRun.taskRunID)}<span aria-hidden="true" class="flex h-[1lh] items-center justify-end"><Skeleton class="h-3 w-10" /></span>{:else}{taskRunCostLabel(taskRun)}{/if}
+{/snippet}
+
 <main class="grid min-h-full w-full self-start content-start gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-	{#if isAdmin}
+	{#if isAdmin === undefined}
+		<div aria-hidden="true" class="flex h-8 items-center"><Skeleton class="h-4 w-28" /></div>
+	{:else if isAdmin}
 		<Tabs.Root bind:value={selectedView}>
 			<Tabs.List class="max-sm:w-full">
 				<Tabs.Trigger value="tasks">{text.viewTasks}</Tabs.Trigger>
@@ -313,33 +312,20 @@
 	{#if isAdmin && selectedView === 'inbound'}
 		<InboundMessages {text} />
 	{:else}
-	{#if dailyCostRows.length > 0 || (taskRuns.length === 0 && dailyCostRows.length === 0 && isCostLoading && !loadError)}
-	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3" aria-busy={isCostLoading && dailyCostRows.length === 0}>
-		{#if dailyCostRows.length > 0}
-			<p class="text-xs text-muted-foreground">{text.dailyCostTitle} · {dailyCostScopeLabel(dailyCostScope)}</p>
-		{:else}
-			<p aria-hidden="true" class="flex h-4 items-center gap-1 text-xs text-muted-foreground">{text.dailyCostTitle} · <Skeleton class="h-3 w-20" /></p>
-		{/if}
+	{#if dailyCostRows.length > 0}
+	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3">
+		<p class="text-xs text-muted-foreground">{text.dailyCostTitle} · {dailyCostScopeLabel(dailyCostScope)}</p>
 		<div class="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-2 gap-y-2 text-sm tabular-nums sm:w-fit sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-8 sm:gap-y-1">
 			<span class="text-xs text-muted-foreground">{text.dailyCostDateColumn}</span>
 			<span class="text-right text-xs text-muted-foreground">{text.columnCost}</span>
 			<span class="text-right text-xs text-muted-foreground">{text.dailyCostTasksColumn}</span>
 			<span class="text-right text-xs text-muted-foreground">{text.dailyCostCallsColumn}</span>
-			{#if dailyCostRows.length === 0}
-				{#each [0, 1] as row (row)}
-					<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-4 w-20" /></div>
-					<div aria-hidden="true" class="flex h-5 items-center justify-end"><Skeleton class="h-4 w-14" /></div>
-					<div aria-hidden="true" class="flex h-5 items-center justify-end"><Skeleton class="h-4 w-6" /></div>
-					<div aria-hidden="true" class="flex h-5 items-center justify-end"><Skeleton class="h-4 w-8" /></div>
-				{/each}
-			{:else}
 			{#each dailyCostRows as summary (summary.date)}
 				<span class="text-muted-foreground">{formatCostDate(summary.date)}</span>
 				<span class="text-right font-medium">{formatCostUSD(summary.costUSD)}</span>
 				<span class="text-right">{summary.taskRunCount.toLocaleString()}</span>
 				<span class="text-right">{summary.llmCallCount.toLocaleString()}</span>
 			{/each}
-			{/if}
 		</div>
 	</section>
 	{/if}
@@ -372,9 +358,9 @@
 			</Card.Content>
 		</Card.Root>
 		{/if}
-		{#if isLoading && taskRuns.length === 0}
+		{#if isAwaitingRuns && taskRuns.length === 0}
 			<RunListLoadingSkeleton label={text.title} {isAdmin} {text} />
-		{:else if taskRuns.length === 0 && !isLoading && !loadError}
+		{:else if taskRuns.length === 0 && !loadError}
 		<Card.Root size="sm">
 			<Card.Content>
 				<Empty.Root>
@@ -394,8 +380,8 @@
 							role="button"
 							tabindex="0"
 							class="flex cursor-pointer flex-col gap-2 px-4 py-3 hover:bg-muted/50"
-							onclick={() => openTaskRun(taskRun.taskRunID)}
-							onkeydown={(event) => handleTaskRunKeydown(event, taskRun.taskRunID)}
+							onclick={() => openTaskRun(taskRun)}
+							onkeydown={(event) => handleTaskRunKeydown(event, taskRun)}
 						>
 							<div class="flex min-w-0 items-start justify-between gap-3">
 								<div class="min-w-0">
@@ -418,7 +404,7 @@
 							<div class="flex items-center justify-between gap-3 text-xs text-muted-foreground">
 								<span class="truncate">{formatTaskTimestamp(taskRun.updatedAt)}</span>
 								<div class="flex shrink-0 items-center gap-2">
-									<span class="font-medium text-foreground tabular-nums">{taskRunCostLabel(taskRun)}</span>
+									<span class="font-medium text-foreground tabular-nums">{@render runCost(taskRun)}</span>
 									{#if taskRun.status === 'failed'}
 										<RetryTaskButton taskRunID={taskRun.taskRunID} label={text.retryTask} pendingLabel={text.retryingTask} successMessage={text.retrySuccess} errorMessage={text.retryError} />
 									{/if}
@@ -471,7 +457,7 @@
 							{#each taskRuns as taskRun (taskRun.taskRunID)}
 								<Table.Row
 									class="cursor-pointer hover:bg-muted/50"
-									onclick={() => openTaskRun(taskRun.taskRunID)}
+									onclick={() => openTaskRun(taskRun)}
 								>
 									<Table.Cell class="max-w-0">
 										<div class="flex min-w-0 flex-col gap-1">
@@ -492,7 +478,7 @@
 										<TaskRunStatus status={taskRun.status} label={taskStatusLabel(taskRun.status, text)} />
 									</Table.Cell>
 									<Table.Cell class="text-right text-xs whitespace-nowrap">
-										{taskRunCostLabel(taskRun)}
+										{@render runCost(taskRun)}
 									</Table.Cell>
 									<Table.Cell class="text-right text-xs whitespace-nowrap text-muted-foreground">
 										{formatTaskTimestamp(taskRun.updatedAt)}

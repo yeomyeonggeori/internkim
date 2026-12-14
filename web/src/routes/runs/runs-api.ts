@@ -136,7 +136,7 @@ export type ApprovalOutcome = {
 
 export type PendingApproval = {
 	taskRun: TaskRunSummary;
-	question: string;
+	question?: string;
 };
 
 export function approvalDecisionRequestOf(taskRunID: string, decision: ApprovalDecision): ApprovalDecisionRequest {
@@ -161,13 +161,9 @@ function lastEventField(taskEvents: TaskEvent[], eventName: string, fieldName: s
 	return '';
 }
 
-export async function fetchPendingApprovals(limit = 20): Promise<PendingApproval[]> {
+export async function fetchRunsWaitingForApproval(limit = 20): Promise<TaskRunSummary[]> {
 	const response = await fetchTaskRuns({ status: waitingApprovalStatus, limit });
-	const details = await Promise.all(response.taskRuns.map((taskRun) => fetchTaskDetail(taskRun.taskRunID)));
-	return details.flatMap((detail) => {
-		const approval = pendingApprovalOf(detail);
-		return approval ? [approval] : [];
-	});
+	return response.taskRuns;
 }
 
 export async function decideApproval(taskRunID: string, decision: ApprovalDecision): Promise<ApprovalOutcome> {

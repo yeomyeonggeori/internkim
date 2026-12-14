@@ -47,17 +47,31 @@
 	{/each}
 {/snippet}
 
-{#if !llmCallID}
+{#snippet knownCall()}
 	<FactList {facts} />
 	{@render decisionTables()}
+{/snippet}
+
+{#if !llmCallID}
+	{@render knownCall()}
 {:else}
 	{#await exchangeOnce(llmCallID)}
-		<div role="status" aria-label={text.requestAsSent} aria-busy="true" class="grid gap-3" data-testid="exchange-loading-skeleton"><div aria-hidden="true" class="grid gap-3"><div class="flex flex-wrap gap-4"><Skeleton class="h-3 w-28" /><Skeleton class="h-3 w-24" /></div>{#each [0, 1] as message (message)}<div class="grid gap-3 border-t pt-3 sm:grid-cols-[5rem_minmax(0,1fr)]"><Skeleton class="h-3 w-16" /><div class="grid gap-2"><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-4/5" /><Skeleton class="h-4 w-2/3" /></div></div>{/each}</div></div>
+		<div class="flex min-w-0 flex-col gap-3" data-testid="exchange-loading-skeleton">
+			{@render knownCall()}
+			<div role="status" aria-label={text.requestAsSent} aria-busy="true" class="border-t pt-3 text-sm leading-relaxed">
+				<div aria-hidden="true">
+					<div class="flex h-[1lh] items-center"><Skeleton class="h-4 w-4/5" /></div>
+					<div class="flex h-[1lh] items-center"><Skeleton class="h-4 w-3/5" /></div>
+					<div class="flex h-[1lh] items-center"><Skeleton class="h-4 w-2/3" /></div>
+				</div>
+			</div>
+		</div>
 	{:then exchange}
 		<ExchangeView {exchange} callFacts={facts} {text}>
 			{@render decisionTables()}
 		</ExchangeView>
 	{:catch error}
+		{@render knownCall()}
 		<p class="text-xs text-destructive">{loadErrorOf(error)}</p>
 	{/await}
 {/if}

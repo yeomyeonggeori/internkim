@@ -6,6 +6,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Separator } from '$lib/components/ui/separator';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import * as Field from '$lib/components/ui/field';
 	import { forgetMemoryFact, type MemoryFact } from './memory-facts-api';
@@ -13,7 +14,7 @@
 	import { isCurrentMemory, memoryDate, memoryWhen } from './memory-workbench-model';
 	import type { MemoryText } from './text';
 
-	let { fact, scope, text, onForgotten }: { fact: MemoryFact; scope: string; text: MemoryText; onForgotten: (factID: string) => void } = $props();
+	let { fact, scope, text, onForgotten }: { fact: MemoryFact; scope: string | undefined; text: MemoryText; onForgotten: (factID: string) => void } = $props();
 	let isForgetting = $state(false);
 	let isConfirmingForget = $state(false);
 	let reason = $state('');
@@ -43,7 +44,7 @@
 	<header class="flex flex-col gap-3">
 		<h2 class="text-sm font-semibold">{text.memoryDetails}</h2>
 		<div class="flex items-center gap-2 text-sm">
-			<span class="font-medium">{scope}</span>
+			{#if scope === undefined}<div aria-hidden="true" class="flex h-[1lh] items-center"><Skeleton class="h-4 w-16" /></div>{:else}<span class="font-medium">{scope}</span>{/if}
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
 			<Badge variant="secondary">{fact.isStatic ? text.always : text.happened}</Badge>

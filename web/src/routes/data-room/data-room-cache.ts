@@ -40,7 +40,15 @@ const snapshotsByScope = createPersistentCache<DataRoomSnapshot>({
 	}
 });
 const signedURLs = new BoundedLRUCache<CachedSignedURL>(MAX_SIGNED_URLS);
-export const dataRoomInFlightPreload = createInFlightPreload<DataRoomSnapshot | null>({ clearOnSignOut: false });
+export const dataRoomReads = {
+	room: createInFlightPreload<DataRoomRoom>({ clearOnSignOut: false }),
+	documents: createInFlightPreload<DataRoomDocument[]>({ clearOnSignOut: false }),
+	company: createInFlightPreload<DataRoomCompany>({ clearOnSignOut: false })
+};
+
+function forgetReads(scope?: string): void {
+	for (const reads of Object.values(dataRoomReads)) reads.invalidate(scope);
+}
 
 function signedURLKey(scope: string, documentID: string, derivedFileName?: string): string {
 	return `${scope}\0${documentID}\0${derivedFileName ?? ''}`;
@@ -57,7 +65,7 @@ export function setDataRoomSnapshot(scope: string, snapshot: DataRoomSnapshot): 
 export function clearDataRoomSnapshot(scope: string): void {
 	if (!scope) return;
 	snapshotsByScope.delete(scope);
-	dataRoomInFlightPreload.invalidate(scope);
+	forgetReads(scope);
 	const prefix = `${scope}\0`;
 	for (const key of [...signedURLs.keys()]) {
 		if (key.startsWith(prefix)) signedURLs.delete(key);
@@ -88,7 +96,7 @@ export function setCachedSignedURL(
 export function clearDataRoomCache(): void {
 	snapshotsByScope.clear();
 	signedURLs.clear();
-	dataRoomInFlightPreload.invalidate();
+	forgetReads();
 }
 
 registerSignOutCleanup(clearDataRoomCache);
