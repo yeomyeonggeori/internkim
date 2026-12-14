@@ -44,6 +44,29 @@ async function openBilling(page: Page): Promise<void> {
 	await expect(page.getByRole('heading', { name: '사용량 및 결제' })).toBeVisible({ timeout: 20000 });
 }
 
+async function openInsideTheIPhoneApp(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const askedCommands: string[] = [];
+		Object.assign(window, {
+			__INTERNKIM_STORE_PURCHASE__: true,
+			askedStoreCommands: askedCommands,
+			__TAURI_INTERNALS__: {
+				transformCallback: () => 0,
+				invoke: async (command: string) => {
+					askedCommands.push(command);
+					if (command === 'plugin:store-purchase|products') return { products: [] };
+					if (command === 'plugin:store-purchase|unfinished') return { transactionIDs: [] };
+					throw new Error(`no fake answer for ${command}`);
+				}
+			}
+		});
+	});
+}
+
+async function storeCommandsAsked(page: Page): Promise<string[]> {
+	return page.evaluate(() => (window as unknown as { askedStoreCommands: string[] }).askedStoreCommands);
+}
+
 async function subscribeTheCompanyWithUsage(): Promise<void> {
 	await subscribeTheCompany();
 	const used = await centralPlaneAdminClient().from('company_credit_entry').insert({
@@ -66,6 +89,20 @@ test('an administrator of an unsubscribed company is offered the subscription', 
 	await expect(page.getByRole('button', { name: '구독 시작' })).toBeVisible();
 	await expect(page.getByText('회사 크레딧', { exact: true })).toHaveCount(0);
 	await expect(page.getByText('청구서', { exact: true })).toHaveCount(0);
+});
+
+test('the iPhone app says the subscription renews monthly and links the terms and privacy policy before subscribing', async ({ page }) => {
+	await openInsideTheIPhoneApp(page);
+	await openBilling(page);
+	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Apple 계정의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
+	await expect(page.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms');
+	await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/share/privacy-policy');
+});
+
+test('the iPhone app settles unfinished App Store purchases when it opens signed in, before billing is visited', async ({ page }) => {
+	await openInsideTheIPhoneApp(page);
+	await signInToTheCentralPlane(page, `${settingsPath}/profile`);
+	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
 });
 
 test('an administrator of a company that no longer subscribes still sees what it was billed', async ({ page }) => {
