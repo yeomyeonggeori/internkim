@@ -1,5 +1,5 @@
 create function public.member_withdraw_self()
-returns jsonb
+returns uuid
 language plpgsql
 security definer
 set search_path = ''
@@ -65,12 +65,12 @@ begin
   delete from public.push_device
   where push_device.member_id = withdrawing.id;
 
-  return jsonb_build_object('account', withdrawing.user_id, 'picture', withdrawing.profile_image);
+  return withdrawing.user_id;
 end;
 $$;
 
 comment on function public.member_withdraw_self() is
-  'The requester leaves their company for good. They become departed, so their name stays on what they did while every list of current people drops them. Their address becomes withdrawn-<member id>@member.invalid, a reserved domain no mail reaches, which frees the real address for a later invitation as a new member. Their picture, phone number, consent, preferences, devices and private credentials are erased. Answers the account the caller then deletes and the picture it then removes from storage. The last member of a company, and its last administrator, are refused.';
+  'The requester leaves their company for good. They become departed, so their name stays on what they did while every list of current people drops them. Their address becomes withdrawn-<member id>@member.invalid, a reserved domain no mail reaches, which frees the real address for a later invitation as a new member. Their picture is no longer anybody''s to read and goes with the other files past their time; their phone number, consent, preferences, devices and private credentials are erased. Answers the account the caller then deletes. The last member of a company, and its last administrator, are refused.';
 
 revoke execute on function public.member_withdraw_self() from public, anon;
 

@@ -618,10 +618,13 @@ describe('a tool whose rows live in the record', () => {
 		const leaverID = leaver.memberID;
 		const leaverAccountID = leaver.accountID;
 		const leaversToken = leaver.token;
-		const picturePath = `${companyID}/shared/member/${leaverID}.png`;
-		const uploaded = await client.storage.from('asset').upload(picturePath, new Blob(['picture'], { type: 'image/png' }), { upsert: true });
+		const picturePath = `${companyID}/file/${crypto.randomUUID()}`;
+		const uploaded = await client.storage.from('asset').upload(picturePath, new Blob(['picture'], { type: 'image/png' }));
 		expect(uploaded.error).toBeNull();
-		await client.from('member').update({ profile_image: picturePath }).eq('id', leaverID);
+		const kept = await client.from('file').insert({ path: picturePath, digest: 'a'.repeat(64) });
+		expect(kept.error).toBeNull();
+		const pictured = await client.from('member').update({ profile_image: picturePath }).eq('id', leaverID);
+		expect(pictured.error).toBeNull();
 
 		const deleted = await invoke('person_account_delete', leaversToken, {});
 		expect(deleted.status).toBe(200);
@@ -629,10 +632,8 @@ describe('a tool whose rows live in the record', () => {
 
 		const { data: departed } = await client.from('member').select('status, email, profile_image, phone_number, user_id').eq('id', leaverID).single();
 		expect(departed).toEqual({ status: 'departed', email: `withdrawn-${leaverID}@member.invalid`, profile_image: null, phone_number: null, user_id: null });
-		const picture = await client.storage.from('asset').download(picturePath);
-		expect(picture.data).toBeNull();
-		const { data: owed } = await client.from('abandoned_asset').select('path').eq('path', picturePath);
-		expect(owed).toEqual([]);
+		const { data: picture } = await client.from('file').select('is_only_copy, file_reader(path)').eq('path', picturePath).single();
+		expect(picture).toEqual({ is_only_copy: false, file_reader: [] });
 		const account = await client.auth.admin.getUserById(leaverAccountID);
 		expect(account.data.user).toBeNull();
 

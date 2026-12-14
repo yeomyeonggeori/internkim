@@ -29,8 +29,11 @@ insert into public.member (id, company_id, email, user_id, name, status, is_admi
   ('54000000-0000-0000-0000-0000000000d2', '54000000-0000-0000-0000-0000000000a3',
    'withdraw-colleague@example.test', '54000000-0000-0000-0000-000000000006', '한견본', 'active', false, null, null);
 
+insert into storage.objects (bucket_id, name) values ('asset', '54000000-0000-0000-0000-0000000000a1/file/54000000-0000-0000-0000-0000000000f1');
+insert into public.file (path, digest) values ('54000000-0000-0000-0000-0000000000a1/file/54000000-0000-0000-0000-0000000000f1', repeat('a', 64));
+
 update public.member
-set profile_image = '54000000-0000-0000-0000-0000000000a1/shared/member/withdraw-member.png'
+set profile_image = '54000000-0000-0000-0000-0000000000a1/file/54000000-0000-0000-0000-0000000000f1'
 where id = '54000000-0000-0000-0000-0000000000b3';
 
 insert into public.credential (member_id, kind, external_id, settings) values
@@ -88,12 +91,9 @@ end $$;
 reset role;
 
 select is(
-  current_setting('withdrawal.account')::jsonb,
-  jsonb_build_object(
-    'account', '54000000-0000-0000-0000-000000000003',
-    'picture', '54000000-0000-0000-0000-0000000000a1/shared/member/withdraw-member.png'
-  ),
-  'a withdrawal answers the account the server then deletes and the picture it then removes'
+  current_setting('withdrawal.account'),
+  '54000000-0000-0000-0000-000000000003',
+  'a withdrawal answers the account the server then deletes'
 );
 
 select is(
@@ -127,9 +127,9 @@ select is(
 );
 
 select ok(
-  exists (select 1 from public.abandoned_asset
-          where path = '54000000-0000-0000-0000-0000000000a1/shared/member/withdraw-member.png'),
-  'their picture file is owed a removal even if the server never removes it'
+  (select not is_only_copy from public.file where path = '54000000-0000-0000-0000-0000000000a1/file/54000000-0000-0000-0000-0000000000f1')
+    and not exists (select 1 from public.file_reader where path = '54000000-0000-0000-0000-0000000000a1/file/54000000-0000-0000-0000-0000000000f1'),
+  'nobody reads their picture any more, so it goes with the files past their time'
 );
 
 select lives_ok(
