@@ -29,14 +29,14 @@ seven days. For data room documents and pictures the bucket holds the original.
 
 | Prefix | What it holds | Who reads it | How long |
 |---|---|---|---|
-| `<company>/file/` | a messenger attachment's copy, or the picture of the company, a member or a contact | whoever the `file_reader` table names: the company, a circle or a member | seven days, or for a picture until it is replaced |
-| `<company>/person/<member>/transfer/` | a workspace file copied for its owner, named by its path, size and modification time, or a mail attachment, named by its mailbox, message and part | that member | seven days |
+| `<company>/file/` | the copy of an opened messenger attachment, workspace file or mail attachment, or the picture of the company, a member or a contact | a copy: whoever the company's computer lets open that file. A picture: the company, as the `file_reader` table names | seven days, or for a picture until it is replaced |
 | `<company>/person/<member>/upload/` | a file put there to send, to save or to hand to a tool | that member | until it is taken, seven days at most |
 | `<company>/dataroom/` | a data room document | whoever [the data room](/docs/data-room) lets read it | until it is deleted |
 
-A member opening a messenger attachment is named its reader for ten minutes,
-after the messenger has said that they may read it. A list of the bucket shows a
-person only what they may open.
+A member opening a file gets an address that opens its copy for an hour, after the
+computer has read the file as that member: through the messenger for an
+attachment, with their Linux user for a workspace file, from their own account
+for mail. A list of the bucket shows nobody a copy.
 
 The database function `file_kept_until` says how long an object stays, and a
 scheduled job removes what is past its time once an hour, whether or not the
