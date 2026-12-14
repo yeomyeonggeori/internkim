@@ -15,6 +15,7 @@ import {
 	type UploadedFile,
 	type WorkspaceFile
 } from './file-transfer';
+import { objectAddress } from '../../web/src/lib/file-store/address';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
 import { HeldAsks } from './held-asks';
@@ -192,10 +193,12 @@ async function memberAccessToken(requesterEmail: string): Promise<string> {
 	return (await asking).accessToken;
 }
 
+const fileRecord = fileRecordOf(client);
+
 const copies = new FileCopies({
 	companyID,
 	access: hostAccess,
-	record: fileRecordOf(client),
+	record: fileRecord,
 	report: (line) => console.log(line)
 });
 
@@ -299,6 +302,11 @@ const mailAccounts = new LookupCache<Record<string, unknown> | null>(
 const dispatch = {
 	messageArrived: tellBrowsers,
 	tellMember: (memberID: string, event: Record<string, unknown>) => gateway?.deliver(event, [memberID]),
+	letMemberSign: async (memberID: string, digest: string) => {
+		const copy = await fileRecord.copyOf(digest, memberID);
+		if (!copy) throw new Error(`the copy of ${digest} is not there`);
+		return objectAddress(projectURL, copy.path);
+	},
 	conversationRead: (memberID: string, body: Record<string, unknown>) => readClearing.read(memberID, body),
 	serveAsset: asset,
 	serveMessenger: (capability: string, body: Record<string, unknown>) => messenger.serve(capability, body),

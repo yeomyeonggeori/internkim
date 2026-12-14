@@ -1,7 +1,7 @@
 import { newFilePath } from '../../web/src/lib/file-store/address';
-import { TransferFailed, type StoreAccess, type TransferProgress } from '../../web/src/lib/file-store/store';
+import { TransferFailed, uploadChunkBytes, type StoreAccess, type TransferProgress } from '../../web/src/lib/file-store/store';
 import { filenameAfterConversion } from './converted-filename';
-import { digestInURL, type FileCopies, type FileOriginal, type ReadableCopy } from './file-copies';
+import { digestInURL, type FileCopies, type FileOriginal, type OpenedCopy } from './file-copies';
 import type { Answered, HeldAsks } from './held-asks';
 import {
 	copyIntoStore,
@@ -45,6 +45,8 @@ export type WorkspaceFile = {
 	contentType: string;
 };
 
+type FileToDigest = { digested: () => Promise<Omit<FileOriginal, 'read'>>; read: FileOriginal['read'] };
+
 export type MailAttachmentReference = {
 	mailbox: string;
 	messageUID: string;
@@ -85,21 +87,18 @@ function keyOf(...parts: string[]): string {
 	return JSON.stringify(parts);
 }
 
-async function openedUnlessReadBefore(
-	dependencies: FileTransferDependencies,
-	memberID: string,
+async function openedUnlessKnown(
+	{ copies, digestsRead }: FileTransferDependencies,
 	key: string,
-	read: () => Promise<FileOriginal>,
+	file: FileToDigest,
 	progress: TransferProgress
-): Promise<ReadableCopy> {
-	const { copies, digestsRead } = dependencies;
-	const digest = digestsRead.get(key);
-	const readable = digest && (await copies.readableBy(memberID, digest));
-	if (readable) return readable;
-	const original = await read();
-	const opened = await copies.openedFor(memberID, original, progress);
+): Promise<OpenedCopy> {
+	const known = digestsRead.get(key);
+	const identity = known ? { digest: known } : await file.digested();
+	digestsRead.delete(key);
+	const opened = await copies.opened({ ...identity, read: file.read }, progress);
 	if (digestsRead.size >= mostDigestsRemembered) digestsRead.clear();
-	digestsRead.set(key, original.digest);
+	digestsRead.set(key, identity.digest);
 	return opened;
 }
 
@@ -117,7 +116,8 @@ export async function prepareMedia(
 		const permitted = await source('bytes=0-0');
 		if (!permitted.ok && permitted.status !== 416) throw await refusalOf(permitted);
 		await permitted.body?.cancel();
-		return dependencies.copies.openedFor(memberID, { digest, contentType: text(body, 'contentType') || defaultContentType, source }, progress);
+		const contentType = text(body, 'contentType') || defaultContentType;
+		return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }) }, progress);
 	});
 }
 
@@ -134,14 +134,14 @@ export async function prepareWorkspaceFile(
 		const first = await rangeFrom(source, 0);
 		const firstDigest = digestOfBytes(first.bytes);
 		if (first.bytes.byteLength === first.totalBytes) {
-			const whole = { digest: firstDigest, contentType: defaultContentType, source: sourceOfBytes(first.bytes) };
-			return dependencies.copies.openedFor(memberID, whole, progress);
+			const read = async () => ({ contentType: defaultContentType, source: sourceOfBytes(first.bytes) });
+			return dependencies.copies.opened({ digest: firstDigest, read }, progress);
 		}
-		const read = async () => ({ digest: await digestOfWhole(first, source), contentType: defaultContentType, source });
+		const file = { digested: async () => ({ digest: await digestOfWhole(first, source) }), read: async () => ({ contentType: defaultContentType, source }) };
 		const wouldShowAChange = Date.now() - Date.parse(first.lastModified) > changesShowAfterMilliseconds;
-		if (!wouldShowAChange) return dependencies.copies.openedFor(memberID, await read(), progress);
+		if (!wouldShowAChange) return dependencies.copies.opened({ ...(await file.digested()), read: file.read }, progress);
 		const key = keyOf('workspace', memberID, path, String(first.totalBytes), first.lastModified, firstDigest);
-		return openedUnlessReadBefore(dependencies, memberID, key, read, progress);
+		return openedUnlessKnown(dependencies, key, file, progress);
 	});
 }
 
@@ -156,13 +156,28 @@ export async function prepareMailAttachment(
 		return refused(400, 'a mail attachment is named by its mailbox, messageUID and partID');
 	}
 	const key = keyOf('mail', memberID, ...Object.values(attachment), String(body.sizeBytes));
-	const read = async () => {
-		const part = await dependencies.readMailAttachment(requesterEmail, attachment);
-		if (!part.ok) throw await refusalOf(part);
-		const bytes = new Uint8Array(await part.arrayBuffer());
-		return { digest: digestOfBytes(bytes), contentType: part.headers.get('content-type') || defaultContentType, source: sourceOfBytes(bytes) };
+	return dependencies.asks.ask(key, (progress) => openedUnlessKnown(dependencies, key, mailPartOf(dependencies, requesterEmail, attachment), progress));
+}
+
+function mailPartOf(dependencies: FileTransferDependencies, requesterEmail: string, attachment: MailAttachmentReference): FileToDigest {
+	let reading: Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string }> | undefined;
+	const readOnce = () => (reading ??= mailPartRead(dependencies, requesterEmail, attachment));
+	return {
+		digested: async () => {
+			const { bytes } = await readOnce();
+			return { digest: digestOfBytes(bytes), isCheaperToCopyThanToLookFor: bytes.byteLength <= uploadChunkBytes };
+		},
+		read: async () => {
+			const { bytes, contentType } = await readOnce();
+			return { contentType, source: sourceOfBytes(bytes) };
+		}
 	};
-	return dependencies.asks.ask(key, (progress) => openedUnlessReadBefore(dependencies, memberID, key, read, progress));
+}
+
+async function mailPartRead(dependencies: FileTransferDependencies, requesterEmail: string, attachment: MailAttachmentReference) {
+	const part = await dependencies.readMailAttachment(requesterEmail, attachment);
+	if (!part.ok) throw await refusalOf(part);
+	return { bytes: new Uint8Array(await part.arrayBuffer()), contentType: part.headers.get('content-type') || defaultContentType };
 }
 
 async function letGoOfUpload(dependencies: FileTransferDependencies, object: string): Promise<void> {

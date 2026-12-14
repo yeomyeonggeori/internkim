@@ -11,7 +11,6 @@ import { digestInURL, type FileCopies } from './file-copies';
 import {
 	keptSizeOf,
 	removeFromStore,
-	signedReadURL,
 	signedUploadURL,
 	storeRangeReader,
 	storeRangesAsStream,
@@ -25,7 +24,6 @@ export const messengerCapabilities = new Set([
 	messengerMediaWriteCapability
 ]);
 
-const copyAddressReadableSeconds = 60;
 const copyWaitMilliseconds = 50_000;
 
 export type MediaReaderOf = (requesterKey: string, mediaURL: string) => Promise<RangedSource | null>;
@@ -89,22 +87,20 @@ export class MessengerRelay {
 		if (!response.ok) return answer;
 		const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
 		const mediaURL = `https://${request.host}${path}`;
-		const copyPath = await this.pathOfTheCopy({ digest, contentType, mediaURL, requesterKey: requesterKeyOf(request.headers) });
-		if (!copyPath) return refused(503, 'the company computer is still copying this file; ask for it again in a moment');
-		const objectURL = await signedReadURL(this.store.access, copyPath, copyAddressReadableSeconds);
+		const objectURL = await this.addressOfTheCopy({ digest, contentType, mediaURL, requesterKey: requesterKeyOf(request.headers) });
+		if (!objectURL) return refused(503, 'the company computer is still copying this file; ask for it again in a moment');
 		return { ...answer, body: { ...answer.body, objectURL } };
 	}
 
-	private async pathOfTheCopy(asked: { digest: string; contentType: string; mediaURL: string; requesterKey: string }): Promise<string | null> {
+	private addressOfTheCopy(asked: { digest: string; contentType: string; mediaURL: string; requesterKey: string }): Promise<string | null> {
 		const { copies, readerOf } = this.store;
-		const kept = await copies.keptCopyOf(asked.digest);
-		if (kept) return kept.path;
 		const source: RangedSource = async (rangeHeader) => {
 			const reader = await readerOf(asked.requesterKey, asked.mediaURL);
 			return reader ? reader(rangeHeader) : new Response('the company holds no messenger key for whoever asked', { status: 403 });
 		};
-		const filled = copies.filled({ digest: asked.digest, contentType: asked.contentType, source }).then((copy) => copy.path);
-		return Promise.race([filled, waited(this.store.copyWaitMilliseconds ?? copyWaitMilliseconds)]);
+		const read = async () => ({ contentType: asked.contentType, source });
+		const address = copies.opened({ digest: asked.digest, read }).then((copy) => copy.address);
+		return Promise.race([address, waited(this.store.copyWaitMilliseconds ?? copyWaitMilliseconds)]);
 	}
 
 	private async writeMedia(request: RelayRequest): Promise<MessengerAnswer> {
