@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { StripeEventRefused, type StripeEventOutcome, type StripeLookups, type UnitAmountOfPrice } from './stripe-event-contract';
+import { failureOfBillingWrite } from './stripe-billing-refusals';
 import { applyRefundedCharge } from './stripe-refund-events';
 import { companyMetadata, creditsPaidFor, paidInvoice } from './stripe-subscription-invoice';
 import { applyFailedTopUp, applyPaidTopUp, isTopUpInvoice } from './stripe-top-up-events';
@@ -82,7 +83,13 @@ async function applyPaidInvoice(
 		opens_period: periodOpeningReasons.has(invoice.data.billing_reason ?? ''),
 		period_ends_at: new Date(latestPeriodEnd(invoice.data.lines.data) * 1000).toISOString()
 	});
-	if (error) throw new Error(`paid invoice ${eventID}: ${error.message}`);
+	if (error) {
+		throw await failureOfBillingWrite(
+			client,
+			{ subject: `paid invoice ${eventID}`, company: details.metadata.company_id, customer: invoice.data.customer, subscription: details.subscription },
+			error
+		);
+	}
 	return 'applied';
 }
 
@@ -101,7 +108,13 @@ async function applySubscriptionChange(
 		target_status: changed.data.status,
 		status_at: new Date(event.created * 1000).toISOString()
 	});
-	if (error) throw new Error(`subscription ${changed.data.id}: ${error.message}`);
+	if (error) {
+		throw await failureOfBillingWrite(
+			client,
+			{ subject: `subscription ${changed.data.id}`, company: changed.data.metadata.company_id, customer: changed.data.customer, subscription: changed.data.id },
+			error
+		);
+	}
 	return 'applied';
 }
 
