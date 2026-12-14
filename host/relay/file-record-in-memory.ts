@@ -3,13 +3,13 @@ import type { FileRecord, KeptCopy } from './file-copies';
 export type RecordInMemory = FileRecord & {
 	kept: Map<string, KeptCopy>;
 	keptAttachments: Set<string>;
-	lookedFor: { digest: string; readerMemberID?: string }[];
+	lookedFor: string[];
 };
 
 export function fileRecordInMemory(sizeOf: (path: string) => number): RecordInMemory {
 	const kept = new Map<string, KeptCopy>();
 	const keptAttachments = new Set<string>();
-	const lookedFor: RecordInMemory['lookedFor'] = [];
+	const lookedFor: string[] = [];
 	return {
 		kept,
 		keptAttachments,
@@ -18,9 +18,9 @@ export function fileRecordInMemory(sizeOf: (path: string) => number): RecordInMe
 			kept.set(digest, { path, sizeBytes: sizeOf(path) });
 			if (isMessengerAttachment) keptAttachments.add(digest);
 		},
-		copyOf: async (digest, readerMemberID) => {
+		copyOf: async (digest) => {
 			const copy = kept.get(digest);
-			if (copy) lookedFor.push({ digest, readerMemberID });
+			if (copy) lookedFor.push(digest);
 			return copy ?? null;
 		}
 	};

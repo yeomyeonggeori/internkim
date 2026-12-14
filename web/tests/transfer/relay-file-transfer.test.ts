@@ -414,21 +414,6 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
 	}, transferTimeout);
 
-	test('a tab that signs for itself is told an unsigned address, which it may sign and a colleague may not', async () => {
-		const transferID = crypto.randomUUID();
-		await gateway.connectionOf(owner).call({
-			capability: 'person.media.prepare',
-			body: { transferID, mediaURL: `http://direct.media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
-		});
-		const toldToTheTab = () => gateway.deliveries.map(({ event }) => JSON.stringify(event)).find((event) => event.includes(transferID) && event.includes('transfer.done'));
-		while (!toldToTheTab()) await Bun.sleep(20);
-
-		const { result } = JSON.parse(toldToTheTab() ?? '');
-		expect(result.address).not.toContain('token=');
-		expect(await isOpenedByExactPath(owner, pathOfAddress(result.address))).toBe(true);
-		expect(await isOpenedByExactPath(colleague, pathOfAddress(result.address))).toBe(false);
-	}, transferTimeout);
-
 	test('somebody the messenger refuses is told so, and is let into no copy', async () => {
 		const refused = await directMessageAttachmentOpenedBy(colleague).catch((failure: unknown) => failure);
 

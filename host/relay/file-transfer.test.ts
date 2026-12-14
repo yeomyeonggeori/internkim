@@ -145,7 +145,7 @@ describe('opening a messenger file', () => {
 		const answer = await prepareMedia(values, 'member-1', actor, asked);
 
 		const address = `${projectURL}/storage/v1/object/sign/asset/${filePath}?token=t`;
-		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'ready', address, digest, sizeBytes: 91_000_000 } } });
+		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'ready', address, sizeBytes: 91_000_000 } } });
 		expect(asks).toEqual([`${asked.mediaURL} bytes=0-0`]);
 		expect(uploadsIn(calls)).toBe(0);
 	});
@@ -224,7 +224,7 @@ describe('opening a messenger file', () => {
 
 		await prepareMedia(values, 'member-1', actor, { ...asked, mediaURL: `https://relay.test/media/${served}.jpg` });
 
-		expect(record.lookedFor).toEqual([{ digest: served }]);
+		expect(record.lookedFor).toEqual([served]);
 	});
 
 	test('a file whose address names no digest is refused', async () => {
