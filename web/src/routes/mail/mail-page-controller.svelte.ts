@@ -1,3 +1,4 @@
+import { writable } from 'svelte/store';
 import { createScopedCache } from '$lib/cache/scoped-cache';
 import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
@@ -16,6 +17,7 @@ import {
 	loadMailBootstrap,
 	openMailSettings,
 	saveMailAccountDraft,
+	showMailAccount,
 	testMailAccountDraft
 } from './mail-page-account-actions';
 import { openMailCompose, openMailForward, openMailReply, sendMailComposeDraft } from './mail-page-compose-actions';
@@ -219,6 +221,7 @@ export function clearMailScopeCache(scope?: string): void {
 		mailCacheByScope.clear();
 		persistedMailSnapshots.clear();
 		mailInFlightPreload.invalidate();
+		arrivedPreload.set(nothingPreloaded);
 		resetInFlightMailListRequests();
 		resetInFlightMailDetailRequests();
 		resetPendingReadStates();
@@ -232,6 +235,13 @@ export function clearMailScopeCache(scope?: string): void {
 type MailFirstPage = MailMessageListFetchResult & { isFresh: boolean };
 
 type PreloadedMailScope = { cache: MailScopeCache; isMailboxListPending: boolean };
+
+type ArrivedPreload = { scope: string; account?: MailAccount; mailboxes?: Mailbox[] };
+
+type ShareArrival = (arrival: Omit<ArrivedPreload, 'scope'>) => void;
+
+const nothingPreloaded: ArrivedPreload = { scope: '' };
+const arrivedPreload = writable(nothingPreloaded);
 
 type EarlyMailRequests = {
 	actorEmail: string;
@@ -249,8 +259,11 @@ export function preloadMailScope(scope: string): Promise<void> {
 	const generation = mailCacheGeneration;
 	return mailInFlightPreload
 		.start(scope, async (): Promise<PreloadedMailScope | null> => {
+			arrivedPreload.set({ scope });
+			const shareArrival: ShareArrival = (arrival) =>
+				arrivedPreload.update((arrived) => (arrived.scope === scope ? { ...arrived, ...arrival } : arrived));
 			try {
-				const preloaded = await fetchMailScope(persistedMailSnapshots.get(scope));
+				const preloaded = await fetchMailScope(persistedMailSnapshots.get(scope), shareArrival);
 				const current = mailCacheByScope.get(scope);
 				if (generation !== mailCacheGeneration || current) return current ? { cache: current, isMailboxListPending: false } : null;
 				mailCacheByScope.set(scope, preloaded.cache);
@@ -258,20 +271,23 @@ export function preloadMailScope(scope: string): Promise<void> {
 				return preloaded;
 			} catch {
 				return null;
+			} finally {
+				arrivedPreload.set(nothingPreloaded);
 			}
 		})
 		.then(() => undefined);
 }
 
-async function fetchMailScope(persisted: PersistedMailSnapshot | undefined): Promise<PreloadedMailScope> {
+async function fetchMailScope(persisted: PersistedMailSnapshot | undefined, shareArrival: ShareArrival): Promise<PreloadedMailScope> {
 	const early = startEarlyMailRequests(persisted);
 	const bootstrap = await fetchMailBootstrap(mailMessageListQuery(early.mailbox, wholeMailboxFilter), preloadErrors);
 	const account = { ...emptyMailAccount, ...bootstrap.account };
+	shareArrival({ account });
 	const selectedMailbox = persisted?.selectedMailbox || account.defaultMailbox || 'INBOX';
 	if (!account.isConfigured) return { cache: createMailScopeCache(account, selectedMailbox, [], new Map(), new Map()), isMailboxListPending: false };
 	const actorEmail = resolveMailActorEmail(account.email, '');
 	const persistedForActor = early.actorEmail === actorEmail ? persisted : undefined;
-	const mailboxArrival = followMailboxList(early, bootstrap, actorEmail, persistedForActor);
+	const mailboxArrival = followMailboxList(early, bootstrap, actorEmail, persistedForActor, shareArrival);
 	const firstPage = await resolveFirstPage(early, bootstrap, actorEmail, selectedMailbox);
 	const messageListCache = restoredMessagePages(actorEmail, persistedForActor);
 	if (firstPage) messageListCache.set(mailMessagePageCacheKey(actorEmail, selectedMailbox, wholeMailboxFilter, 0), firstPageCacheEntry(actorEmail, selectedMailbox, firstPage));
@@ -302,14 +318,19 @@ function followMailboxList(
 	early: EarlyMailRequests,
 	bootstrap: MailBootstrap,
 	actorEmail: string,
-	persistedForActor: PersistedMailSnapshot | undefined
+	persistedForActor: PersistedMailSnapshot | undefined,
+	shareArrival: ShareArrival
 ): MailboxListArrival {
-	if (bootstrap.hasCachedMailboxes) return { mailboxes: bootstrap.mailboxes };
+	if (bootstrap.hasCachedMailboxes) {
+		shareArrival({ mailboxes: bootstrap.mailboxes });
+		return { mailboxes: bootstrap.mailboxes };
+	}
 	const request = early.mailboxes && early.actorEmail === actorEmail ? early.mailboxes : fetchMailboxesDeduped(actorEmail, preloadErrors);
 	const arrival: MailboxListArrival = { mailboxes: null };
 	void request.then(
 		(mailboxes) => {
 			arrival.mailboxes = mailboxes;
+			shareArrival({ mailboxes });
 		},
 		() => {
 			arrival.mailboxes = persistedForActor?.mailboxes ?? [];
@@ -448,8 +469,7 @@ class MailPageController {
 	}
 
 	private applyScopeCache(cached: MailScopeCache): void {
-		this.account = cached.account;
-		this.accountDraft = createMailAccountDraft(cached.account);
+		showMailAccount(this, cached.account);
 		this.hasLoadedAccount = cached.hasLoadedAccount;
 		this.mailboxes = cached.mailboxes;
 		this.selectedMailbox = cached.selectedMailbox;
@@ -539,6 +559,20 @@ class MailPageController {
 		}
 	}
 
+	private applyPreloadedCache(cached: MailScopeCache, hasAskedForAnotherList: boolean): void {
+		const { selectedMailbox, isUnreadOnly } = this;
+		this.applyScopeCache(cached);
+		if (!hasAskedForAnotherList) return;
+		this.selectedMailbox = selectedMailbox;
+		this.isUnreadOnly = isUnreadOnly;
+	}
+
+	private showArrivedPreload = (arrived: ArrivedPreload): void => {
+		if (this.hasLoadedAccount || arrived.scope !== this.cacheScope) return;
+		if (arrived.account) showMailAccount(this, arrived.account);
+		if (arrived.mailboxes) this.mailboxes = arrived.mailboxes;
+	};
+
 	loadMail = async () => {
 		const actorEmail = this.mailActorEmail();
 		this.isLoading = !this.hasLoadedAccount && this.messages.length === 0;
@@ -552,11 +586,15 @@ class MailPageController {
 				!this.isUnreadOnly &&
 				(this.selectedMailbox === '' || this.selectedMailbox === 'INBOX');
 			const inFlight = canReuseInFlightPreload ? mailInFlightPreload.current(this.cacheScope) : undefined;
+			const stopShowingArrivals = inFlight && arrivedPreload.subscribe(this.showArrivedPreload);
+			const messageListRequestIDBeforePreload = this.messageListRequestID;
 			const preloaded = inFlight ? await inFlight : null;
+			stopShowingArrivals?.();
+			const hasAskedForAnotherList = this.messageListRequestID !== messageListRequestIDBeforePreload;
 			const isDeepLink = this.requestedMessage !== null;
 
 			if (preloaded) {
-				this.applyScopeCache(preloaded.cache);
+				this.applyPreloadedCache(preloaded.cache, hasAskedForAnotherList);
 				if (!this.account.isConfigured) {
 					this.mailboxes = [];
 					this.resetMessageList();
@@ -567,7 +605,7 @@ class MailPageController {
 				const preloadedPage = this.messageListCache.get(
 					mailMessagePageCacheKey(this.mailActorEmail(), this.selectedMailbox, wholeMailboxFilter, 0)
 				);
-				if (preloadedPage && preloadedPage.fetchedAt > 0) {
+				if (!hasAskedForAnotherList && preloadedPage && preloadedPage.fetchedAt > 0) {
 					showVisibleMessage(this, this.text);
 					this.persistCache();
 					this.prefetchInitialMessages();

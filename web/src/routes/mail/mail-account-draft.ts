@@ -34,6 +34,11 @@ export function createMailAccountDraft(account: MailAccount): MailAccountDraft {
 	return { ...emptyMailAccount, ...account, imapPassword: '', smtpPassword: '' };
 }
 
+export function isSameMailAccount(first: MailAccount, second: MailAccount): boolean {
+	if (!first.isConfigured && !second.isConfigured) return true;
+	return JSON.stringify(createMailAccountDraft(first)) === JSON.stringify(createMailAccountDraft(second));
+}
+
 type MailServer = { host: string; port: number; security: string; username: string };
 
 function imapServerOf(account: MailAccount): MailServer {

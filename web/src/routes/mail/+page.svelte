@@ -13,6 +13,7 @@
 	import MailMessageList from './mail-message-list.svelte';
 	import { countUnreadFromOpenMail } from '$lib/mail/unread-total.svelte';
 	import { followMailChanges } from '$lib/mail/follow-mail-changes';
+	import { lastKnownMailConfigured } from './mail-account-memory';
 	import { createMailPageController } from './mail-page-controller.svelte';
 	import MailSettingsSheet from './mail-settings-sheet.svelte';
 	import MailSidebar from './mail-sidebar.svelte';
@@ -28,6 +29,10 @@
 		account: () => page.account,
 		mailboxes: () => page.mailboxes
 	});
+	const isAccountConfigured = $derived(page.hasLoadedAccount || page.account.isConfigured ? page.account.isConfigured : $lastKnownMailConfigured);
+	const isMailboxListPending = $derived(
+		isAccountConfigured !== false && page.mailboxes.length === 0 && (!page.hasLoadedAccount || page.isLoadingMailboxes)
+	);
 	const requestedMessage = $derived(requestedMailboxMessage(navigationPage.url.searchParams));
 	let appliedMessageKey = '';
 
@@ -38,19 +43,25 @@
 		return { mailbox, uid };
 	}
 
-	const fitsWideSidebar = new MediaQuery('min-width: 1280px');
-	const fitsTwoPanes = new MediaQuery('min-width: 1024px');
-	const fitsSidebarRail = new MediaQuery('min-width: 640px');
+	const fitsWideSidebar = new MediaQuery('min-width: 1280px', true);
+	const fitsTwoPanes = new MediaQuery('min-width: 1024px', true);
+	const fitsSidebarRail = new MediaQuery('min-width: 640px', true);
 	const isDetailInline = $derived(fitsTwoPanes.current);
 	const isStackedDetail = $derived(!isDetailInline && page.selectedMessage !== null);
-	const paneColumns = $derived(isDetailInline ? 'grid-cols-[minmax(300px,380px)_minmax(0,1fr)]' : 'grid-cols-1');
 
 	let isMailboxSidebarOpen = $state(true);
 	const selectedMailboxUnreadCount = $derived(selectedMailboxUnread(page.pageMailboxes(), page.selectedMailbox));
+	const expectedMessageCount = $derived(expectedMessages(page.mailboxes, page.selectedMailbox, page.isUnreadOnly));
 
 	function selectedMailboxUnread(mailboxes: Mailbox[], selectedMailbox: string) {
 		const mailbox = mailboxes.find((candidate) => candidate.name === selectedMailbox);
 		return mailbox ? mailboxUnreadCount(mailbox) : 0;
+	}
+
+	function expectedMessages(mailboxes: Mailbox[], selectedMailbox: string, isUnreadOnly: boolean) {
+		const mailbox = mailboxes.find((candidate) => candidate.name === selectedMailbox);
+		if (!mailbox) return undefined;
+		return isUnreadOnly ? mailboxUnreadCount(mailbox) : mailbox.total;
 	}
 
 	$effect(() => {
@@ -107,15 +118,15 @@
 >
 	{@render mailboxSidebar()}
 
-	<main class="grid min-w-0 flex-1 overflow-hidden {paneColumns}">
+	<main class="grid min-w-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
 		{#if !isStackedDetail}
 			<MailMessageList
-				account={page.account}
+				{isAccountConfigured}
 				selectedMailboxLabel={page.selectedMailboxLabel()}
 				unreadCount={selectedMailboxUnreadCount}
+				{expectedMessageCount}
 				bind:searchText={page.searchText}
 				activeSearchText={page.activeSearchText}
-				isLoading={page.isLoading}
 				isSyncing={page.isSyncing}
 				hasLoadedAccount={page.hasLoadedAccount}
 				isLoadingMessages={page.isLoadingMessages}
@@ -124,7 +135,6 @@
 				errorMessage={page.errorMessage}
 				messages={page.visibleMessages()}
 				selectedMessage={page.selectedMessage}
-				isNarrow={!fitsSidebarRail.current}
 				{text}
 				openSettings={page.openSettings}
 				loadMoreMessages={page.loadMoreMessages}
@@ -136,7 +146,7 @@
 		{/if}
 
 		{#if isDetailInline}
-			{@render messageDetail()}
+			<div class="flex min-h-0 min-w-0 flex-col max-lg:hidden">{@render messageDetail()}</div>
 		{:else if isStackedDetail}
 			{@render messageDetail(page.clearSelectedMessage)}
 		{/if}
@@ -159,6 +169,8 @@
 		mailboxes={page.pageMailboxes()}
 		selectedMailbox={page.selectedMailbox}
 		hasLoadedAccount={page.hasLoadedAccount}
+		{isAccountConfigured}
+		{isMailboxListPending}
 		{text}
 		openSettings={page.openSettings}
 		openCompose={page.openCompose}
