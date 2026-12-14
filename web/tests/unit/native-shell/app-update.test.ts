@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, jest, test } from 'bun:test';
+import { afterEach, describe, expect, jest, setSystemTime, test } from 'bun:test';
 import {
 	appUpdateCheckMilliseconds,
+	appUpdateRecheckWhenShownMilliseconds,
 	appUpdaterOf,
 	type AppUpdateNotice,
 	type AppUpdatePlugin,
@@ -46,6 +47,7 @@ async function settled(): Promise<void> {
 
 afterEach(() => {
 	jest.useRealTimers();
+	setSystemTime();
 });
 
 describe('the Mac app updating itself', () => {
@@ -53,7 +55,7 @@ describe('the Mac app updating itself', () => {
 		for (const platform of ['web', 'ios', 'android', 'windows', 'linux']) {
 			const recorded = nothingRecorded();
 			const { state, updater } = freshUpdate();
-			updater.watch(platform, pluginOffering('1.2.0', recorded))();
+			updater.watch(platform, pluginOffering('1.2.0', recorded), new EventTarget())();
 			await settled();
 			expect(recorded.checks).toBe(0);
 			expect(state.available).toBeNull();
@@ -64,7 +66,7 @@ describe('the Mac app updating itself', () => {
 		jest.useFakeTimers();
 		const recorded = nothingRecorded();
 		const { state, updater } = freshUpdate();
-		const stop = updater.watch('macos', pluginOffering('1.2.0', recorded));
+		const stop = updater.watch('macos', pluginOffering('1.2.0', recorded), new EventTarget());
 		await settled();
 		expect(state.available?.version).toBe('1.2.0');
 		expect(recorded.checks).toBe(1);
@@ -73,6 +75,27 @@ describe('the Mac app updating itself', () => {
 		expect(recorded.checks).toBe(2);
 		stop();
 		jest.advanceTimersByTime(appUpdateCheckMilliseconds);
+		await settled();
+		expect(recorded.checks).toBe(2);
+	});
+
+	test('asks again when its window is shown, but not twice within a minute', async () => {
+		const recorded = nothingRecorded();
+		const window = new EventTarget();
+		const startedAt = new Date('2026-12-14T09:00:00Z').getTime();
+		setSystemTime(startedAt);
+		const stop = freshUpdate().updater.watch('macos', pluginOffering('1.2.0', recorded), window);
+		await settled();
+		window.dispatchEvent(new Event('focus'));
+		await settled();
+		expect(recorded.checks).toBe(1);
+		setSystemTime(startedAt + appUpdateRecheckWhenShownMilliseconds);
+		window.dispatchEvent(new Event('focus'));
+		await settled();
+		expect(recorded.checks).toBe(2);
+		stop();
+		setSystemTime(startedAt + 3 * appUpdateRecheckWhenShownMilliseconds);
+		window.dispatchEvent(new Event('focus'));
 		await settled();
 		expect(recorded.checks).toBe(2);
 	});
@@ -99,7 +122,39 @@ describe('the Mac app updating itself', () => {
 		expect(recorded.relaunches).toBe(0);
 		finishInstalling();
 		expect(await outcome).toBe('relaunching');
-		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 1 });
+		expect(recorded).toEqual({ checks: 2, installs: 1, relaunches: 1 });
+	});
+
+	test('installs the newest version even when a newer one came out after the last check', async () => {
+		const offered = ['1.2.0', '1.3.0'];
+		const installed: string[] = [];
+		const { state, updater } = freshUpdate();
+		await updater.check(async () => ({
+			check: async () => {
+				const version = offered.shift() ?? '1.3.0';
+				return { version, install: async () => void installed.push(version) };
+			},
+			relaunch: async () => {}
+		}));
+		expect(state.available?.version).toBe('1.2.0');
+		expect(await updater.install()).toBe('relaunching');
+		expect(installed).toEqual(['1.3.0']);
+	});
+
+	test('installs nothing when the update it offered is no longer there', async () => {
+		const offered: (string | null)[] = ['1.2.0', null];
+		const recorded = nothingRecorded();
+		const { state, updater } = freshUpdate();
+		await updater.check(async () => ({
+			check: async () => {
+				const version = offered.shift() ?? null;
+				return version === null ? null : { version, install: async () => void (recorded.installs += 1) };
+			},
+			relaunch: async () => {}
+		}));
+		expect(await updater.install()).toBe('nothing-to-install');
+		expect(state.available).toBeNull();
+		expect(recorded.installs).toBe(0);
 	});
 
 	test('asks again and keeps offering the update when installing it fails', async () => {
@@ -115,7 +170,7 @@ describe('the Mac app updating itself', () => {
 		}
 		expect(state.isInstalling).toBe(false);
 		expect(state.available?.version).toBe('1.2.0');
-		expect(recorded).toEqual({ checks: 2, installs: 1, relaunches: 0 });
+		expect(recorded).toEqual({ checks: 3, installs: 1, relaunches: 0 });
 	});
 
 	test('keeps what it last knew when asking fails', async () => {

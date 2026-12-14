@@ -15,7 +15,7 @@
 	const isInstalling = $derived(appUpdate.state.isInstalling);
 	const shownLabel = $derived(isInstalling ? updatingLabel : label);
 
-	onMount(() => appUpdate.watch(shellPlatform(), tauriAppUpdate));
+	onMount(() => appUpdate.watch(shellPlatform(), tauriAppUpdate, window));
 
 	async function install() {
 		if ((await appUpdate.install()) === 'failed') toast.error(failedLabel);
