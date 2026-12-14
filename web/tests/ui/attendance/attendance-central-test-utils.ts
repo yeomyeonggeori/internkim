@@ -37,7 +37,7 @@ const seoulOffset = '+09:00';
 export async function signInToAttendance(page: Page, path = `/${exampleCompanySlug}/attendance`): Promise<void> {
 	await signInToTheCentralPlane(page, path);
 	await page
-		.locator('[data-testid="attendance-own-strip"]:visible')
+		.locator('[data-testid="attendance-own-strip"][aria-busy="false"]:visible')
 		.first()
 		.waitFor({ state: 'visible', timeout: 30000 });
 }

@@ -12,11 +12,12 @@
 		item: LeaveHistoryItem;
 		text: AttendanceText['leave'];
 		isMutating: boolean;
+		areLeaveTypesKnown: boolean;
 		onCancel: (request: EmployeeLeaveRequest) => void;
 		onChange: (request: EmployeeLeaveRequest) => void;
 	};
 
-	let { item, text, isMutating, onCancel, onChange }: Props = $props();
+	let { item, text, isMutating, areLeaveTypesKnown, onCancel, onChange }: Props = $props();
 	const cancelsApproved = $derived(item.request.status === 'approved');
 
 	function statusLabel(status: EmployeeLeaveStatus): string {
@@ -52,7 +53,7 @@
 	{#if item.request.canCancel}
 		<div class="flex shrink-0 items-start gap-1">
 			{#if item.request.canChange}
-				<Button variant="ghost" size="sm" disabled={isMutating} onclick={() => onChange(item.request)}>
+				<Button variant="ghost" size="sm" disabled={isMutating || !areLeaveTypesKnown} onclick={() => onChange(item.request)}>
 					{text.changeRequest}
 				</Button>
 			{/if}

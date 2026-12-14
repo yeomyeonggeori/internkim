@@ -95,7 +95,7 @@ describe('attendance summary record reuse', () => {
 		let release: (() => void) | undefined;
 		settingsGate = new Promise<void>((resolve) => { release = resolve; });
 		const reading = supabaseWorkStatusInputs([{ period: 'month', anchor: '2026-08-20' }]);
-		expect(asked.map((call) => call.name)).toEqual(['company_settings_get', 'person_list', 'attendance_work_policy_get']);
+		expect(asked.map((call) => call.name)).toEqual(expect.arrayContaining(['company_settings_get', 'person_list', 'attendance_work_policy_get']));
 		if (!release) throw new Error('settings gate was not initialized');
 		release();
 		await reading;

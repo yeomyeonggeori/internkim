@@ -2,6 +2,7 @@ import type {
 	LeaveManagementAdjustment,
 	LeaveManagementDaysCorrection,
 	LeaveManagementPastLeave,
+	LeaveManagementPart,
 	LeaveManagementPayload,
 	LeaveManagementTimeCorrection
 } from './leave-management-types';
@@ -14,8 +15,11 @@ import {
 	supabaseLeaveManagement
 } from '$lib/attendance/supabase-leave-management';
 
-export function fetchLeaveManagement(employeeEmail = ''): Promise<LeaveManagementPayload> {
-	return supabaseLeaveManagement(employeeEmail);
+export function fetchLeaveManagement(
+	employeeEmail = '',
+	showPart?: (part: LeaveManagementPart) => void
+): Promise<LeaveManagementPayload> {
+	return supabaseLeaveManagement(employeeEmail, showPart);
 }
 
 export function adjustManagedLeave(input: LeaveManagementAdjustment): Promise<void> {

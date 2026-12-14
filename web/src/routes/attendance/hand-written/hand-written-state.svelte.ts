@@ -21,6 +21,7 @@ const handWrittenSnapshots = createScopedCache<HandWrittenSnapshot>({ maxEntries
 
 export class HandWrittenState {
 	records = $state<HandWrittenRecord[]>([]);
+	hasLoadedRecords = $state(false);
 	dayRange = $state<HandWrittenDayRange>({ from: '', to: '' });
 	isLoading = $state(false);
 	undoingEventID = $state('');
@@ -51,6 +52,7 @@ export class HandWrittenState {
 		const cached = cacheScope ? handWrittenSnapshots.get(cacheScope) : undefined;
 		if (cached) {
 			this.records = cached.records;
+			this.hasLoadedRecords = true;
 			this.dayRange = { ...cached.dayRange };
 			this.appliedDayRange = { ...cached.dayRange };
 			this.totalCount = cached.totalCount;
@@ -65,13 +67,14 @@ export class HandWrittenState {
 		const loadSequence = ++this.loadSequence;
 		this.isLoading = true;
 		this.errorMessage = '';
+		const dayRange = this.appliedDayRange.from ? this.appliedDayRange : currentAndPreviousMonth(today);
+		if (!this.dayRange.from) this.dayRange = dayRange;
+		this.appliedDayRange = dayRange;
 		try {
-			const dayRange = this.appliedDayRange.from ? this.appliedDayRange : currentAndPreviousMonth(today);
 			const result = await fetchHandWrittenRecords(dayRange, this.pageOffset, this.appliedTeamKey, this.appliedChangedByID);
 			if (loadSequence !== this.loadSequence) return;
-			if(!this.dayRange.from) this.dayRange = dayRange;
-			this.appliedDayRange = dayRange;
 			this.records = result.attendance;
+			this.hasLoadedRecords = true;
 			this.totalCount = result.totalCount;
 			this.needsRevalidation = false;
 			if (this.cacheScope && !this.hasAppliedFilters && this.pageOffset === 0) {
@@ -86,7 +89,7 @@ export class HandWrittenState {
 			if (loadSequence !== this.loadSequence) return;
 			if (error instanceof ToolRefused && [401, 403].includes(error.status)) {
 				if (this.cacheScope) handWrittenSnapshots.delete(this.cacheScope);
-				this.records = [];
+				this.forgetRecords();
 				this.totalCount = 0;
 				this.needsRevalidation = false;
 			}
@@ -97,7 +100,7 @@ export class HandWrittenState {
 	}
 
 	async filter(): Promise<void> {
-		if (this.appliedDayRange.from !== this.dayRange.from || this.appliedDayRange.to !== this.dayRange.to || this.appliedTeamKey !== this.selectedTeamKey || this.appliedChangedByID !== this.selectedChangedByID || this.pageOffset !== 0) this.records = [];
+		if (this.appliedDayRange.from !== this.dayRange.from || this.appliedDayRange.to !== this.dayRange.to || this.appliedTeamKey !== this.selectedTeamKey || this.appliedChangedByID !== this.selectedChangedByID || this.pageOffset !== 0) this.forgetRecords();
 		this.appliedDayRange = { ...this.dayRange };
 		this.appliedTeamKey = this.selectedTeamKey;
 		this.appliedChangedByID = this.selectedChangedByID;
@@ -106,7 +109,7 @@ export class HandWrittenState {
 	}
 	async page(offset: number): Promise<void> {
 		const nextOffset = Math.max(0, offset);
-		if (this.pageOffset !== nextOffset) this.records = [];
+		if (this.pageOffset !== nextOffset) this.forgetRecords();
 		this.pageOffset = nextOffset;
 		await this.load();
 	}
@@ -125,10 +128,15 @@ export class HandWrittenState {
 		}
 	}
 
+	private forgetRecords(): void {
+		this.records = [];
+		this.hasLoadedRecords = false;
+	}
+
 	clear(): void {
 		this.loadSequence += 1;
 		if (this.cacheScope) handWrittenSnapshots.delete(this.cacheScope);
-		this.records = [];
+		this.forgetRecords();
 		this.dayRange = { from: '', to: '' };
 		this.appliedDayRange = {from:'',to:''};
 		this.appliedTeamKey = '';

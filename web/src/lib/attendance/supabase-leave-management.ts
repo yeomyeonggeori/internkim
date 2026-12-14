@@ -1,13 +1,15 @@
 import type {
-	EmployeeLeaveBalanceTrackingMode,
 	EmployeeLeavePreviewRequest,
+	EmployeeLeaveRequest
 } from '../../routes/attendance/leave/employee-leave-types';
 import type {
 	LeaveManagementAdjustment,
 	LeaveManagementDaysCorrection,
 	LeaveManagementEmployee,
+	LeaveManagementPart,
 	LeaveManagementPastLeave,
 	LeaveManagementPayload,
+	LeaveManagementPerson,
 	LeaveManagementTimeCorrection
 } from '../../routes/attendance/management/leave-management-types';
 import { EmployeeLeaveAPIError } from '../../routes/attendance/leave/employee-leave-api-error';
@@ -44,46 +46,61 @@ type DirectoryMember = {
 	timezone: string | null;
 };
 
-type MemberRow = DirectoryMember & { grantedDays: number | null };
-
-type LeaveManagementSource = {
+type LeaveUsageSource = {
 	company: CompanyRow;
-	members: MemberRow[];
+	members: DirectoryMember[];
 	leaves: LeaveRow[];
 	targetYear: number;
 	leaveTypes: LeaveTypeDirectory;
 };
 
-type LeaveManagementRows = { members: MemberRow[]; leaves: LeaveRow[] };
+type LeaveUsage = Pick<LeaveManagementEmployee, 'usedMilliDays' | 'reservedMilliDays'>;
 
-function timeZoneOf(member: MemberRow, source: LeaveManagementSource): string {
+function timeZoneOf(member: DirectoryMember, source: LeaveUsageSource): string {
 	return member.timezone || source.company.timezone;
 }
 
-export async function supabaseLeaveManagement(employeeEmail = ''): Promise<LeaveManagementPayload> {
-	const source = await readLeaveManagementSource();
-	const trackingMode = trackingModeOf(source);
-	const employees = source.members.map((member) => employeeOf(member, source, trackingMode));
+export async function supabaseLeaveManagement(
+	employeeEmail = '',
+	showPart: (part: LeaveManagementPart) => void = () => undefined
+): Promise<LeaveManagementPayload> {
+	const membersRequest = leaveManagementMembers().then((members) => {
+		showPart({ employees: members.map(personOf) });
+		return members;
+	});
+	const leaveTypesRequest = supabaseLeaveTypeDirectory().then((leaveTypes) => {
+		showPart({ balanceTrackingMode: leaveTypes.trackingMode });
+		return leaveTypes;
+	});
+	const usageRequest = readLeaveUsageSource(membersRequest, leaveTypesRequest).then((source) => {
+		showPart({
+			employees: source.members.map((member) => ({ ...personOf(member), ...usageOf(member, source) })),
+			requests: requestsOf(employeeEmail, source)
+		});
+		return source;
+	});
+	const [source, answeredBalances] = await Promise.all([usageRequest, everyLeaveBalance()]);
+	const grantedTo = new Map(answeredBalances.balances.map((balance) => [balance.personID, balance.grantedDays]));
+	const employees = source.members.map((member) => employeeOf(member, source, grantedTo.get(member.id) ?? null));
 	const payload: LeaveManagementPayload = {
-		balanceTrackingMode: trackingMode,
+		balanceTrackingMode: source.leaveTypes.trackingMode,
 		leaveTypes: source.leaveTypes.offered,
 		employees
 	};
+	const employee = employees.find((candidate) => candidate.email === employeeEmail);
+	const requests = requestsOf(employeeEmail, source);
+	return employee && requests ? { ...payload, detail: { employee, requests } } : payload;
+}
 
+function requestsOf(employeeEmail: string, source: LeaveUsageSource): EmployeeLeaveRequest[] | undefined {
 	const selected = source.members.find((member) => member.email === employeeEmail);
-	if (!employeeEmail || !selected) return payload;
-	return {
-		...payload,
-		detail: {
-			employee: employeeOf(selected, source, trackingMode),
-			requests: source.leaves
-				.filter((leave) => leave.member_id === selected.id)
-				.sort((left, right) => right.starts_at.localeCompare(left.starts_at))
-				.map((leave) =>
-					employeeLeaveRequestOfRow(leave, timeZoneOf(selected, source), source.leaveTypes.nameOf)
-				)
-		}
-	};
+	if (!employeeEmail || !selected) return undefined;
+	return source.leaves
+		.filter((leave) => leave.member_id === selected.id)
+		.sort((left, right) => right.starts_at.localeCompare(left.starts_at))
+		.map((leave) =>
+			employeeLeaveRequestOfRow(leave, timeZoneOf(selected, source), source.leaveTypes.nameOf)
+		);
 }
 
 export async function adjustSupabaseManagedLeave(input: LeaveManagementAdjustment): Promise<void> {
@@ -155,10 +172,16 @@ export async function correctSupabaseManagedLeaveTime(
 	});
 }
 
-async function readLeaveManagementSource(): Promise<LeaveManagementSource> {
-	const company = await readCompany();
-	const rows = await leaveManagementRows();
-	const leaveTypes = await supabaseLeaveTypeDirectory();
+async function readLeaveUsageSource(
+	membersRequest: Promise<DirectoryMember[]>,
+	leaveTypesRequest: Promise<LeaveTypeDirectory>
+): Promise<LeaveUsageSource> {
+	const [company, members, leaves, leaveTypes] = await Promise.all([
+		readCompany(),
+		membersRequest,
+		leaveInFull(),
+		leaveTypesRequest
+	]);
 	const targetYear = leaveYearOf(
 		companyDateOfTimestamp(new Date().toISOString(), company.timezone),
 		leaveTypes.yearStart.month,
@@ -166,8 +189,8 @@ async function readLeaveManagementSource(): Promise<LeaveManagementSource> {
 	);
 	return {
 		company,
-		members: rows.members,
-		leaves: rows.leaves,
+		members,
+		leaves,
 		targetYear,
 		leaveTypes
 	};
@@ -190,56 +213,42 @@ async function leaveManagementMembers(): Promise<DirectoryMember[]> {
 		.sort((left, right) => (left.email ?? '').localeCompare(right.email ?? ''));
 }
 
-async function leaveManagementRows(): Promise<LeaveManagementRows> {
-	const [members, balances, leaves] = await Promise.all([
-		leaveManagementMembers(),
-		everyLeaveBalance(),
-		leaveInFull()
-	]);
-	const grantedTo = new Map(
-		balances.balances.map((balance) => [balance.personID, balance.grantedDays])
-	);
-	return {
-		members: members.map((member) => ({ ...member, grantedDays: grantedTo.get(member.id) ?? null })),
-		leaves
-	};
-}
-
 async function readMemberByEmail(email: string): Promise<DirectoryMember> {
 	const member = (await leaveManagementMembers()).find((row) => row.email === email);
 	if (!member) throw new EmployeeLeaveAPIError('requestNotFound', 404);
 	return member;
 }
 
-function trackingModeOf(source: LeaveManagementSource): EmployeeLeaveBalanceTrackingMode {
-	return source.leaveTypes.trackingMode;
+function personOf(member: DirectoryMember): LeaveManagementPerson {
+	return { email: member.email ?? '', displayName: member.name ?? member.email ?? '' };
 }
 
-function employeeOf(
-	member: MemberRow,
-	source: LeaveManagementSource,
-	trackingMode: EmployeeLeaveBalanceTrackingMode
-): LeaveManagementEmployee {
-	const granted = member.grantedDays;
-	const grantedMilliDays =
-		trackingMode === 'unlimited' || granted === null ? 0 : Math.round(granted * 1000);
-
+function usageOf(member: DirectoryMember, source: LeaveUsageSource): LeaveUsage {
 	let usedMilliDays = 0;
 	let reservedMilliDays = 0;
 	for (const leave of source.leaves) {
 		if (leave.member_id !== member.id) continue;
-		if (!leaveCountsAsUsage(trackingMode, leave.is_deducted)) continue;
+		if (!leaveCountsAsUsage(source.leaveTypes.trackingMode, leave.is_deducted)) continue;
 		const days = daysFallingInTargetYear(leave, source, timeZoneOf(member, source));
 		if (days === 0) continue;
 		const milliDays = Math.round(days * 1000);
 		if (leave.status === 'approved') usedMilliDays += milliDays;
 		if (leave.status === 'requested') reservedMilliDays += milliDays;
 	}
+	return { usedMilliDays, reservedMilliDays };
+}
 
-	const availableMilliDays = trackingMode === 'unlimited' ? 0 : grantedMilliDays - usedMilliDays;
+function employeeOf(
+	member: DirectoryMember,
+	source: LeaveUsageSource,
+	grantedDays: number | null
+): LeaveManagementEmployee {
+	const isUnlimited = source.leaveTypes.trackingMode === 'unlimited';
+	const grantedMilliDays = isUnlimited || grantedDays === null ? 0 : Math.round(grantedDays * 1000);
+	const { usedMilliDays, reservedMilliDays } = usageOf(member, source);
+	const availableMilliDays = isUnlimited ? 0 : grantedMilliDays - usedMilliDays;
 	return {
-		email: member.email ?? '',
-		displayName: member.name ?? member.email ?? '',
+		...personOf(member),
 		grantedMilliDays,
 		availableMilliDays,
 		reservedMilliDays,
@@ -262,7 +271,7 @@ function employeeOf(
 
 function daysFallingInTargetYear(
 	leave: LeaveRow,
-	source: LeaveManagementSource,
+	source: LeaveUsageSource,
 	timeZone: string
 ): number {
 	const range = leaveDisplayRange(leave.starts_at, leave.ends_at, leave.days, timeZone);

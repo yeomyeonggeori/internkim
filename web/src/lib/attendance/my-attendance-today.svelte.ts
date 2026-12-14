@@ -72,7 +72,6 @@ class MyAttendanceToday {
 	status = $derived(statusForDay(this.today, this.myEvents, this.myAbsences, this.today));
 	activeLeave = $derived(this.summary?.activeLeave);
 	locations = $derived(this.summary?.locations ?? []);
-	defaultLocation = $derived(this.locations.find((location) => location.isDefault) ?? this.locations[0]);
 	activeSegment = $derived(this.day.activeSegment);
 	currentLocationID = $derived(this.activeSegment?.locationID ?? '');
 	nextKind = $derived<AttendanceKind>(

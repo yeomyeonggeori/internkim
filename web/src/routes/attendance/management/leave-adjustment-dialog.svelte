@@ -55,7 +55,7 @@
 <Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
 	<Dialog.Trigger
 		class={buttonVariants({ variant: 'outline' })}
-		disabled={!management.selectedEmployeeEmail}
+		disabled={management.payload?.detail?.employee.email !== management.selectedEmployeeEmail}
 	>
 		{text.management.adjustAction}
 	</Dialog.Trigger>

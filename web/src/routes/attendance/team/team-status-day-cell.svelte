@@ -18,6 +18,8 @@
 		columnIndex: number;
 		isLastColumn: boolean;
 		personEmail: string;
+		isPending: boolean;
+		isProgressUnknown: boolean;
 		isWorkTooltipOpen: boolean;
 		onWorkTooltipOpenChange: (isOpen: boolean) => void;
 		onOpenDayDetail: (day: TeamStatusPersonDay) => void;
@@ -28,6 +30,8 @@
 		columnIndex,
 		isLastColumn,
 		personEmail,
+		isPending,
+		isProgressUnknown,
 		isWorkTooltipOpen,
 		onWorkTooltipOpenChange,
 		onOpenDayDetail
@@ -67,6 +71,7 @@
 		class: cellButtonClass(day),
 		'aria-label': hasVisibleLabel ? undefined : day.label,
 		'data-testid': `team-status-cell-${personEmail}-${day.date}`,
+		disabled: isPending,
 		onclick: () => onOpenDayDetail(day),
 	});
 </script>
@@ -97,7 +102,7 @@
 				{day.detailLabel}
 			</span>
 		{/if}
-        <span class="absolute inset-x-1.5 bottom-1"><TeamStatusDayProgress {day} /></span>
+        <span class="absolute inset-x-1.5 bottom-1"><TeamStatusDayProgress day={isProgressUnknown ? undefined : day} /></span>
 	</button>
 {/snippet}
 

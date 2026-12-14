@@ -8,14 +8,18 @@
 	import { deviceTimeZone } from '$lib/time-zone/viewer-time-zone';
 	import OwnAttendanceStrip from './own-attendance-strip.svelte';
 	import TeamStatusDayProgress from './team-status-day-progress.svelte';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import TeamPersonMonth from './team-person-month.svelte';
 	import { ToolRefused } from '$lib/public-api-call';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { getAttendanceViewState } from '../attendance-view-state.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { leaveOpenedTeamThroughHistory, rememberOpenedTeam, teamKeyInHistory } from './attendance-team-history';
-	import AttendanceLoadingSkeleton from '../attendance-loading-skeleton.svelte';
+	import AttendancePending from '../attendance-pending.svelte';
+	import { cn } from '$lib/utils';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import UnknownProgress from '../shared/unknown-progress.svelte';
+	import { memberPageSize, type TeamMember } from './expected-team-members';
+	import UnknownMemberRow from './unknown-member-row.svelte';
 	import AttendanceCompanyMetrics from './attendance-company-metrics.svelte';
 	import AttendanceTeamCard from './attendance-team-card.svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
@@ -36,7 +40,7 @@
 	import type { AttendanceTeamPage } from '$lib/attendance/team-page';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { attendanceText } from '../text';
-	import { companyScopeKey, getAttendanceTeamState, type MemberStatusFilter } from './attendance-team-state.svelte';
+	import { companyScopeKey, getAttendanceTeamState, teamPageSize, type MemberStatusFilter } from './attendance-team-state.svelte';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import MemberCell from '$lib/components/member/member-cell.svelte';
@@ -53,12 +57,18 @@
 	const text = createPageText(attendanceText);
 	const teamState = getAttendanceTeamState();
 	const attendanceView = getAttendanceViewState();
-	const ownEmail = $derived(myAttendanceToday.summary?.currentUserEmail ?? '');
+	const isOwnDayPending = $derived(!myAttendanceToday.summary);
+	const ownEmail = $derived(myAttendanceToday.summary?.currentUserEmail ?? appNavigation.userEmail);
 	const ownName = $derived(appNavigation.displayUserName);
 	const ownStatusKind = $derived(myAttendanceToday.activeLeave ? 'away' : myAttendanceToday.status === 'working' ? 'working' : myAttendanceToday.status === 'finished' ? 'done' : 'not_started');
 	const ownStatus = $derived(statusName(ownStatusKind));
 	const ownLocation = $derived(myAttendanceToday.day.activeSegment?.locationName ?? '—');
 	const companyTotals = $derived(teamState.companySummary);
+	const teamError = $derived(myAttendanceToday.summary ? teamState.error : '');
+	const areTeamsPending = $derived(!teamState.hasLoadedTeams && !teamError);
+	const areMembersPending = $derived(!teamState.hasLoadedMembers && !teamState.memberError);
+	const shownMembers = $derived(areMembersPending ? expectedMembersOrOne() : teamState.members);
+	const expectedTeamCount = $derived(teamState.teamTotal > teamState.teamOffset ? Math.min(teamPageSize, teamState.teamTotal - teamState.teamOffset) : 3);
 	const words = createPageText(memberText);
 	let searchDraft = $state('');
 	let locationDraft = $state('');
@@ -76,6 +86,9 @@
 	]);
 	let selectedMember = $state<AttendanceTeamPage['members'][number] | null>(null);
 	let sheetOpen = $state(false);
+	const listedMember = $derived(teamState.members.find((member) => member.memberID === selectedMember?.memberID));
+	const openedMember = $derived(listedMember ?? selectedMember);
+	const isOpenedLocationPending = $derived(areMembersPending && teamState.expectedMembers.some((member) => member?.memberID === selectedMember?.memberID));
 	const selectedTeam = $derived(teamState.teams.find((team) => team.teamKey === teamState.selectedTeamKey));
 	const scopeTitle = $derived(selectedTeam ? teamName(selectedTeam) : isCompanyScope ? text.teamWholeCompany : text.teamTodayTitle);
 	const knownLocations = $derived(myAttendanceToday.summary?.locations ?? []);
@@ -104,6 +117,10 @@
     });
 
 	onMount(() => { teamState.start(); });
+
+	function expectedMembersOrOne(): (TeamMember | undefined)[] {
+		return teamState.expectedMembers.length ? teamState.expectedMembers : [undefined];
+	}
 
 	function teamName(team: AttendanceTeamPage['teams'][number]): string {
 		return team.teamKey === 'unassigned' ? teamState.companyName || team.name : team.name;
@@ -200,17 +217,16 @@
 		};
 	});
 </script>
-	<div class="mx-auto flex w-full max-w-7xl flex-col gap-6 max-sm:gap-4" data-testid="attendance-team-dashboard" aria-busy={teamState.isLoadingTeams || teamState.isLoadingMembers}>
+	<div class="mx-auto flex w-full max-w-7xl flex-col gap-6 max-sm:gap-4" data-testid="attendance-team-dashboard" aria-busy={areTeamsPending || teamState.isLoadingTeams || teamState.isLoadingMembers}>
 
         {#if myAttendanceToday.loadFailure && !myAttendanceToday.isShowingStored}<p role="alert" class="text-sm text-destructive">{myAttendanceToday.loadFailure}</p>{/if}
-        <Card.Root class="gap-0 py-0" data-testid="attendance-own-strip" aria-busy={myAttendanceToday.isLoading}>
-            <OwnAttendanceStrip name={ownName} email={ownEmail} status={ownStatusKind} statusLabel={ownStatus} day={ownDay} location={ownLocation === '—' ? null : ownLocation} now={progressNow} onclick={openOwnRecord}>
+        <Card.Root class="gap-0 py-0" data-testid="attendance-own-strip" aria-busy={isOwnDayPending || myAttendanceToday.isLoading}>
+            {#if isOwnDayPending}<AttendancePending />{/if}
+            <OwnAttendanceStrip name={ownName} email={ownEmail} status={ownStatusKind} statusLabel={ownStatus} day={ownDay} location={ownLocation === '—' ? null : ownLocation} now={progressNow} isPending={isOwnDayPending} onclick={openOwnRecord}>
                 {#snippet action()}<OwnClockAction />{/snippet}
             </OwnAttendanceStrip>
         </Card.Root>
-        {#if !teamState.selectedTeamKey && teamState.isLoadingTeams && !companyTotals && !teamState.error}
-            <AttendanceLoadingSkeleton kind="metrics" />
-        {:else if !teamState.selectedTeamKey && companyTotals}
+        {#if !teamState.selectedTeamKey && (companyTotals || areTeamsPending)}
 			<AttendanceCompanyMetrics summary={companyTotals} onSelect={(status) => selectTeam(companyScopeKey, status)} />
         {/if}
 		<div class="flex flex-wrap items-end justify-between gap-3">
@@ -222,22 +238,35 @@
 				{/if}
 				<h2 class="text-xl font-semibold tracking-tight max-sm:text-lg">{scopeTitle}</h2>
 			</div>
-			<div class="flex items-center gap-3"><span class="text-xs text-muted-foreground">{text.asOfTemplate.replace('{time}', teamState.serverTime ? timeOf(teamState.serverTime) : '—')}</span></div>
+			<div class="flex items-center gap-3">{#if teamState.serverTime}<span class="text-xs text-muted-foreground">{text.asOfTemplate.replace('{time}', timeOf(teamState.serverTime))}</span>{:else if areTeamsPending}<Skeleton class="my-0.5 h-3 w-14" aria-hidden="true" />{/if}</div>
 		</div>
 
 		{#if !teamState.selectedTeamKey}
-			{#if teamState.error}
-				<p role="alert" class="text-sm text-destructive">{text.teamLoadFailed} {teamState.error}</p>
+			{#if teamError}
+				<p role="alert" class="text-sm text-destructive">{text.teamLoadFailed} {teamError}</p>
 				<Button variant="outline" size="sm" onclick={() => teamState.loadTeams()}>{text.refresh}</Button>
 			{/if}
-			{#if (teamState.isLoadingTeams || !teamState.hasLoadedTeams) && !teamState.teams.length && !teamState.error}
-				<AttendanceLoadingSkeleton kind="teams" />
-			{:else if !teamState.teams.length && !teamState.error}
+			{#if areTeamsPending}
+				<AttendancePending />
+				<div class="grid gap-4 max-sm:gap-3 min-[761px]:grid-cols-2 min-[1101px]:grid-cols-3" aria-hidden="true">
+					{#each Array.from({ length: expectedTeamCount }) as _, index (index)}
+						<Card.Root class="gap-0 overflow-hidden rounded-xl py-0">
+							<Card.Header class="gap-3 px-4 pt-4 pb-3">
+								<div class="flex min-h-11 items-start justify-between gap-3">
+									<Skeleton class="my-1 h-4 w-24" />
+									<Skeleton class="h-6 w-14" />
+								</div>
+								<UnknownProgress class="h-3 max-sm:h-1.5" />
+							</Card.Header>
+						</Card.Root>
+					{/each}
+				</div>
+			{:else if !teamState.teams.length && !teamError}
 				<Empty.Root class="border">
 					<Empty.Header><Empty.Title>{text.noTeams}</Empty.Title></Empty.Header>
 				</Empty.Root>
-			{:else if teamState.teams.length || !teamState.error}
-				<div class="grid gap-4 max-sm:gap-3 min-[761px]:grid-cols-2 min-[1101px]:grid-cols-3" data-testid="team-card-page">
+			{:else if teamState.teams.length}
+				<div class={cn('grid gap-4 max-sm:gap-3 min-[761px]:grid-cols-2 min-[1101px]:grid-cols-3', teamState.isShowingEarlierTeams && 'opacity-60')} data-testid="team-card-page">
 					{#each teamState.teams as team (team.teamKey)}
 						<AttendanceTeamCard {team} name={teamName(team)} isCallerTeam={team.isCallerTeam} onStatus={(status) => selectTeam(team.teamKey, memberStatusOf(status))}>
 							{#snippet face(person)}<PersonAvatar name={person.name} email={person.email} memberID={person.memberID} class="size-6" />{/snippet}
@@ -249,7 +278,7 @@
 						</AttendanceTeamCard>
 					{/each}
 				</div>
-				<ListPaginationFooter totalItems={teamState.teamTotal} pageIndex={teamState.teamOffset / 6} pageSize={6} pageCount={Math.ceil(teamState.teamTotal / 6)} canPreviousPage={teamState.teamOffset > 0} canNextPage={teamState.teamOffset + 6 < teamState.teamTotal} previousPage={() => void teamState.loadTeams(teamState.teamOffset - 6)} nextPage={() => void teamState.loadTeams(teamState.teamOffset + 6)} onPageChange={(page) => void teamState.loadTeams(page * 6)} disabled={teamState.isLoadingTeams} summary={'{from}–{to} / {total}'} previousLabel={text.teamPagePrevious} nextLabel={text.teamPageNext} showSummary={true} />
+				<ListPaginationFooter totalItems={teamState.teamTotal} pageIndex={teamState.teamOffset / teamPageSize} pageSize={teamPageSize} pageCount={Math.ceil(teamState.teamTotal / teamPageSize)} canPreviousPage={teamState.teamOffset > 0} canNextPage={teamState.teamOffset + teamPageSize < teamState.teamTotal} previousPage={() => void teamState.loadTeams(teamState.teamOffset - teamPageSize)} nextPage={() => void teamState.loadTeams(teamState.teamOffset + teamPageSize)} onPageChange={(page) => void teamState.loadTeams(page * teamPageSize)} disabled={teamState.isLoadingTeams} summary={'{from}–{to} / {total}'} previousLabel={text.teamPagePrevious} nextLabel={text.teamPageNext} showSummary={true} />
 			{/if}
 		{:else}
 			<div class="flex flex-col gap-3 sm:flex-row">
@@ -280,27 +309,33 @@
 				<p role="alert" class="text-sm text-destructive">{teamState.memberError}</p>
 				<Button variant="outline" size="sm" onclick={() => teamState.loadMembers()}>{text.refresh}</Button>
 			{/if}
-			{#if (teamState.isLoadingMembers || !teamState.hasLoadedMembers) && !teamState.members.length && !teamState.memberError}
-				<AttendanceLoadingSkeleton kind="members" />
-			{:else if teamState.members.length || !teamState.memberError}
+			{#if areMembersPending || teamState.members.length || !teamState.memberError}
 				{#if todayError}<p role="alert" class="text-sm text-destructive">{todayError}</p>{/if}
-				<Card.Root class="gap-0 py-0" data-testid="team-employee-page">
+				<Card.Root class={cn('gap-0 py-0', teamState.isShowingEarlierMembers && 'opacity-60')} data-testid="team-employee-page">
 					<Card.Content class="flex flex-col gap-0.5 p-2">
-						{#each teamState.members as member (member.memberID)}
-							{@const profile = memberProfileOf(member)}
-							{@const day = todayDays.get(member.memberID)}
-							<MemberCell
-								member={profile}
-								showsTeam={isCompanyScope}
-								onSelect={() => { selectedMember = member; sheetOpen = true; }}
-								onMessage={() => void messageMember(profile)}
-								testID={`team-employee-${member.memberID}`}
-							>
-								{#snippet detail()}
-									<AttendanceMoment status={member.status} latestAt={member.latestAt} location={member.location} />
-									{#if day || todayLoading}<span class="mt-1 block w-full" aria-busy={todayLoading}>{#if day}<TeamStatusDayProgress {day} />{:else}<Skeleton class="h-1.5 w-full rounded-full" data-testid="employee-today-progress-loading" aria-hidden="true" />{/if}</span>{/if}
-								{/snippet}
-							</MemberCell>
+						{#if areMembersPending}<AttendancePending />{/if}
+						{#each shownMembers as member, index (member?.memberID ?? index)}
+							{#if member}
+								{@const profile = memberProfileOf(member)}
+								{@const day = todayDays.get(member.memberID)}
+								<MemberCell
+									member={profile}
+									showsTeam={isCompanyScope}
+									onSelect={() => { selectedMember = member; sheetOpen = true; }}
+									onMessage={() => void messageMember(profile)}
+									testID={`team-employee-${member.memberID}`}
+								>
+									{#snippet detail()}
+										<span class="flex min-w-0 items-center gap-1.5">
+											{#if areMembersPending && member.status === 'working'}<Skeleton class="h-5 w-12" aria-hidden="true" />{/if}
+											<AttendanceMoment status={member.status} latestAt={member.latestAt} location={member.location} />
+										</span>
+										{#if day || !todayError}<span class="mt-1 block w-full" aria-busy={todayLoading}><TeamStatusDayProgress {day} /></span>{/if}
+									{/snippet}
+								</MemberCell>
+							{:else}
+								<UnknownMemberRow />
+							{/if}
 						{:else}
 							<Empty.Root>
 								<Empty.Header><Empty.Title>{teamState.searchText.trim() || teamState.locationFilter || teamState.statusFilter ? text.noMatchingMembers : text.noMembers}</Empty.Title></Empty.Header>
@@ -311,23 +346,27 @@
 						{/each}
 					</Card.Content>
 				</Card.Root>
-				<ListPaginationFooter totalItems={teamState.memberTotal} pageIndex={teamState.memberOffset / 24} pageSize={24} pageCount={Math.ceil(teamState.memberTotal / 24)} canPreviousPage={teamState.memberOffset > 0} canNextPage={teamState.memberOffset + 24 < teamState.memberTotal} previousPage={() => void teamState.loadMembers(teamState.memberOffset - 24)} nextPage={() => void teamState.loadMembers(teamState.memberOffset + 24)} onPageChange={(page) => void teamState.loadMembers(page * 24)} disabled={teamState.isLoadingMembers} summary={'{from}–{to} / {total}'} previousLabel={text.teamPagePrevious} nextLabel={text.teamPageNext} showSummary={true} />
+				<ListPaginationFooter totalItems={teamState.memberTotal} pageIndex={teamState.memberOffset / memberPageSize} pageSize={memberPageSize} pageCount={Math.ceil(teamState.memberTotal / memberPageSize)} canPreviousPage={teamState.memberOffset > 0} canNextPage={teamState.memberOffset + memberPageSize < teamState.memberTotal} previousPage={() => void teamState.loadMembers(teamState.memberOffset - memberPageSize)} nextPage={() => void teamState.loadMembers(teamState.memberOffset + memberPageSize)} onPageChange={(page) => void teamState.loadMembers(page * memberPageSize)} disabled={teamState.isLoadingMembers} summary={'{from}–{to} / {total}'} previousLabel={text.teamPagePrevious} nextLabel={text.teamPageNext} showSummary={true} />
 			{/if}
 		{/if}
 	</div>
 
 	<Sheet.Root bind:open={sheetOpen}>
 		<Sheet.Content side="right" class="flex w-full flex-col overflow-y-auto sm:max-w-2xl">
-			{#if sheetOpen && selectedMember}
+			{#if sheetOpen && openedMember}
 				<Sheet.Header>
-					<Sheet.Title class="flex items-center gap-3"><PersonAvatar name={selectedMember.name} email={selectedMember.email} class="size-10" />{selectedMember.name}</Sheet.Title>
-					<Sheet.Description>{selectedMember.email}{selectedMember.teamKey ? ' · ' + (teamState.teams.find(team => team.teamKey === selectedMember?.teamKey) ? teamName(teamState.teams.find(team => team.teamKey === selectedMember?.teamKey)!) : '') : ''}</Sheet.Description>
+					<Sheet.Title class="flex items-center gap-3"><PersonAvatar name={openedMember.name} email={openedMember.email} class="size-10" />{openedMember.name}</Sheet.Title>
+					<Sheet.Description>{openedMember.email}{openedMember.teamKey ? ' · ' + (teamState.teams.find(team => team.teamKey === openedMember?.teamKey) ? teamName(teamState.teams.find(team => team.teamKey === openedMember?.teamKey)!) : '') : ''}</Sheet.Description>
 				</Sheet.Header>
 				<div class="space-y-4 px-4">
-					{#if selectedMember.status !== 'not_started'}<Badge>{statusName(selectedMember.status)}</Badge>{/if}
-					<p class="flex items-center gap-2 text-sm"><Clock3Icon class="size-4" />{selectedMember.latestAt ? timeOf(selectedMember.latestAt) : '—'}</p>
-					{#if selectedMember.status === 'working' || selectedMember.status === 'needs_checkout'}<LocationLabel name={selectedMember.location ?? text.teamUnknownLocation} />{/if}
-					{#key selectedMember.memberID}<TeamPersonMonth member={selectedMember} />{/key}
+					{#if openedMember.status !== 'not_started'}<Badge>{statusName(openedMember.status)}</Badge>{/if}
+					<p class="flex items-center gap-2 text-sm"><Clock3Icon class="size-4" />{openedMember.latestAt ? timeOf(openedMember.latestAt) : '—'}</p>
+					{#if isOpenedLocationPending && openedMember.status === 'working'}
+						<Skeleton class="h-5 w-12" aria-hidden="true" />
+					{:else if openedMember.status === 'working' || openedMember.status === 'needs_checkout'}
+						<LocationLabel name={openedMember.location ?? text.teamUnknownLocation} />
+					{/if}
+					{#key openedMember.memberID}<TeamPersonMonth member={openedMember} />{/key}
 				</div>
 			{/if}
 		</Sheet.Content>

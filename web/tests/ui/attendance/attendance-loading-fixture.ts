@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { defaultLeavePolicy } from '../../../src/lib/attendance/leave-policy-defaults';
 import { answerThatTheMemberConsented } from '../support/member-consent';
+import { mediumBreakpointWidth } from '../support/screen-widths';
 
 export const loadingFixtureTime = '2026-10-06T03:00:00.000Z';
 const memberID = '10000000-0000-4000-8000-000000000001';
@@ -22,6 +23,15 @@ const teams = ['제품개발팀', '디자인팀', '사업운영팀', '고객경�
 	},
 	recordedLocations: [{ name: '사무실', count: 3 }, { name: '재택', count: 2 }], unknownLocationCount: 0
 }));
+
+export async function openAttendanceView(page: Page, view: { label: string; admin: boolean }, width: number): Promise<void> {
+	if (view.admin && width < mediumBreakpointWidth) {
+		await page.getByRole('button', { name: /^관리/ }).click();
+		await page.getByRole('menuitem', { name: view.label }).click();
+		return;
+	}
+	await page.getByRole('tab', { name: view.label }).click();
+}
 
 export class LoadingResponseGate {
 	private resolve: () => void = () => {};
@@ -49,6 +59,7 @@ export class AttendanceLoadingFixture {
 	month = new LoadingResponseGate();
 	calendar = new LoadingResponseGate();
 	leave = new LoadingResponseGate();
+	balance = new LoadingResponseGate();
 	changes = new LoadingResponseGate();
 	async answer(route: Route): Promise<void> {
 		const tool = new URL(route.request().url()).pathname.split('/').at(-2);
@@ -73,7 +84,7 @@ export class AttendanceLoadingFixture {
 			const leave = input.to && String(input.to) < '2026-10-15' ? [] : people.slice(0, input.scope === 'all' ? 3 : 1).map((person, index) => ({ leaveID: `sample-leave-${index}`, personID: person.personID, person: person.name, kindID: 'annual', kind: '연차', days: 1, status: 'requested', isPaid: true, isDeducted: true, startDate: '2026-10-15', endDate: '2026-10-15', startsAt: '2026-10-15T00:00:00+09:00', endsAt: '2026-10-16T00:00:00+09:00', note: '개인 일정' }));
 			answer = { count: leave.length, leave, registeredKinds: ['annual'] };
 		} else if (tool === 'attendance_leave_policy_get') answer = defaultLeavePolicy();
-		else if (tool === 'leave_balance') answer = { scope: input.scope || 'mine', year: 2026, count: 8, balances: people.map(person => ({ personID: person.personID, personName: person.name, grantedDays: 15, remainingDays: 12, usedDays: 3, tracking: 'tracked' })) };
+		else if (tool === 'leave_balance') { gate = this.balance; answer = { scope: input.scope || 'mine', year: 2026, count: 8, balances: people.map(person => ({ personID: person.personID, personName: person.name, grantedDays: 15, remainingDays: 12, usedDays: 3, tracking: 'tracked' })) }; }
 		else if (tool === 'attendance_changes_page_get') {
 			gate = this.changes;
 			const attendance = people.slice(0, 3).map((person, index) => ({ eventID: `sample-change-${index}`, personID: person.personID, person: person.name, personEmail: person.email, kind: 'clock_in', date: '2026-10-06', time: '08:00', originalDate: '2026-10-06', originalTime: '07:30', originalLocation: '사무실', location: '사무실', previousRecorded: true, reason: '시간 정정', teamName: '제품개발팀', changedBySource: 'observed', changedByName: person.name, changedByEmail: person.email }));

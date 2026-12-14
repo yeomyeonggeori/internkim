@@ -6,6 +6,7 @@
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { formatDisplayTime } from '$lib/components/time-text';
 	import * as Card from '$lib/components/ui/card';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { minutesWorkedSinceFirstShiftBegan, shiftMinutes } from '../shared/attendance-day-events';
@@ -26,6 +27,7 @@
 		location,
 		day,
 		now,
+		isPending,
 		onclick,
 		action
 	}: {
@@ -36,6 +38,7 @@
 		location: string | null;
 		day?: TeamStatusPersonDay;
 		now: Date;
+		isPending: boolean;
 		onclick: () => void;
 		action: Snippet;
 	} = $props();
@@ -56,15 +59,23 @@
 </script>
 
 {#snippet identity()}
-	<button type="button" class="flex min-w-0 items-center gap-3 text-left" {onclick}>
-		<PersonAvatar {name} {email} class="size-9" />
+	<button type="button" class="flex min-w-0 items-center gap-3 text-left" disabled={isPending} {onclick}>
+		{#if email}<PersonAvatar {name} {email} class="size-9" />{:else}<Skeleton class="size-9 shrink-0 rounded-full" aria-hidden="true" />{/if}
 		<span class="min-w-0">
-			<span class="block truncate font-medium">{displayPersonName(name)}</span>
-			<span class="mt-1 flex flex-wrap items-center gap-2">
-				{#if workLocation}<LocationLabel name={workLocation} />{/if}
-				{#if status === 'not_started'}<span class="text-muted-foreground text-xs">{statusLabel}</span>
-				{:else}<ColoredOutlineBadge>{statusLabel}</ColoredOutlineBadge>{/if}
-			</span>
+			{#if email}
+				<span class="block truncate font-medium">{displayPersonName(name)}</span>
+			{:else}
+				<span class="flex h-5 items-center" aria-hidden="true"><Skeleton class="h-3.5 w-16" /></span>
+			{/if}
+			{#if isPending}
+				<span class="mt-1 flex items-center gap-2" aria-hidden="true"><Skeleton class="h-5 w-12" /><Skeleton class="h-5 w-14" /></span>
+			{:else}
+				<span class="mt-1 flex flex-wrap items-center gap-2">
+					{#if workLocation}<LocationLabel name={workLocation} />{/if}
+					{#if status === 'not_started'}<span class="text-muted-foreground text-xs">{statusLabel}</span>
+					{:else}<ColoredOutlineBadge>{statusLabel}</ColoredOutlineBadge>{/if}
+				</span>
+			{/if}
 		</span>
 	</button>
 {/snippet}
@@ -79,15 +90,28 @@
 {/snippet}
 
 {#snippet workedTime()}
-	<span class="text-2xl leading-none font-semibold"><DurationText minutes={workedMinutes} size="inherit" tone="default" /></span>
+	{#if isPending}
+		<Skeleton class="my-0.75 ml-auto h-5 w-28" aria-hidden="true" />
+	{:else}
+		<span class="text-2xl leading-none font-semibold"><DurationText minutes={workedMinutes} size="inherit" tone="default" /></span>
+	{/if}
 	<span class="text-muted-foreground block pt-1 text-xs">{text.workTime}</span>
 {/snippet}
 
 {#snippet progress(className: string)}
-	{#if day}<TeamStatusDayProgress {day} class={className} />{/if}
+	{#if day || isPending}<TeamStatusDayProgress {day} class={className} />{/if}
+{/snippet}
+
+{#snippet actionOnceKnown()}
+	{#if isPending}<Skeleton class="h-9 w-full rounded-lg sm:h-8 sm:w-16" aria-hidden="true" />{:else}{@render action()}{/if}
 {/snippet}
 
 {#snippet shiftRows()}
+	{#if isPending}
+		<dt aria-hidden="true"><Skeleton class="my-0.5 h-3 w-14" /></dt>
+		<dd aria-hidden="true"><Skeleton class="my-0.5 h-3 w-20" /></dd>
+		<dd aria-hidden="true"><Skeleton class="my-0.5 ml-auto h-3 w-12" /></dd>
+	{/if}
 	{#each shifts as shift (shift.id)}
 		<dt class="flex min-w-0 items-center gap-2"><ColorMarker color={locationColorOf(shift)} /><span class="truncate">{shift.locationName || text.location}</span></dt>
 		<dd class="text-muted-foreground">{@render shiftRange(shift)}</dd>
@@ -95,8 +119,8 @@
 	{/each}
 {/snippet}
 
-{#if shifts.length}
-	<OwnAttendanceCardFrame {identity} {workedTime} {progress} shifts={shiftRows} {action} />
+{#if shifts.length || isPending}
+	<OwnAttendanceCardFrame {identity} {workedTime} {progress} shifts={shiftRows} action={actionOnceKnown} />
 {:else}
 	<Card.Content class="py-3 sm:py-4">
 		<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">

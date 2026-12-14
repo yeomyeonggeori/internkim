@@ -8,7 +8,11 @@
 	import WorkStandardCapacityBar from './work-standard-capacity-bar.svelte';
 	import { calculateCalendarCapacitySeconds } from './work-standard-capacity';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import UnknownProgress from '../shared/unknown-progress.svelte';
+	import { eachDayOfMonth } from '../shared/attendance-date';
+	import AttendancePending from '../attendance-pending.svelte';
 
+	let { month }: { month: string } = $props();
 	const text = createPageText(attendanceText);
 	const workStatus = getWorkStatusState();
 	const status = $derived(workStatus.payload?.personal);
@@ -27,6 +31,13 @@
 		status?.workingCapacitySeconds ?? calendarCapacitySeconds
 	);
 	const compliance = $derived(workStatusCompliance(status?.days ?? []));
+	const monthDays = $derived(eachDayOfMonth(month));
+	const isPending = $derived(!workStatus.payload && !workStatus.errorMessage);
+	const durations = $derived([
+		{ label: text.workStatus.nightDuration, minutes: status?.nightMinutes },
+		{ label: text.workStatus.overtimeDuration, minutes: status?.overtimeMinutes },
+		{ label: text.workStatus.shortfallDuration, minutes: status?.remainingMinutes }
+	]);
 </script>
 
 <div class="mt-3 border-t pt-3" data-testid="personal-work-standard" aria-busy={workStatus.isLoading}>
@@ -34,58 +45,58 @@
 		<p class="text-[11px] font-medium">{text.workStatus.standard}</p>
 		{#if status}
 			<span class="text-xs font-medium">{text.workStatus[status.workMode]}</span>
-		{:else if workStatus.isLoading}
-			<Skeleton aria-hidden="true" class="h-4 w-12" />
+		{:else if isPending}
+			<Skeleton class="my-0.5 h-3 w-14" aria-hidden="true" />
 		{/if}
 	</div>
 
 	{#if workStatus.errorMessage}
 		<p class="text-[10px] text-destructive">{text.workStatus.loadFailed}</p>
 	{/if}
-	{#if !status && workStatus.isLoading}
-		<div aria-hidden="true" class="space-y-3"><Skeleton class="h-3 w-36" /><Skeleton class="h-6 w-24" /><Skeleton class="h-2 w-full rounded-full" /><div class="space-y-2 border-t pt-3">{#each [0, 1, 2] as row (row)}<div class="flex justify-between"><Skeleton class="h-3 w-20" /><Skeleton class="h-3 w-12" /></div>{/each}</div></div>
-	{:else if status}
+	{#if status || isPending}
+		{#if isPending}<AttendancePending />{/if}
 		<div class="mb-1">
-			<p class="text-[10px] text-muted-foreground">
-				{status.periodStart === status.periodEnd
-					? status.periodStart
-					: `${status.periodStart}–${status.periodEnd}`}
-			</p>
+			<p class="text-[10px] text-muted-foreground">{monthDays[0]}–{monthDays.at(-1)}</p>
 			<div class="mt-1 tabular-nums">
-				<p class="whitespace-nowrap" data-testid="work-standard-total-row">
-					<span class="text-base font-semibold" data-testid="work-standard-total">
-						{formatWorkStatusDuration(totalMinutes, text)}
-					</span>
-				</p>
+				{#if status}
+					<p class="whitespace-nowrap" data-testid="work-standard-total-row">
+						<span class="text-base font-semibold" data-testid="work-standard-total">
+							{formatWorkStatusDuration(totalMinutes, text)}
+						</span>
+					</p>
+				{:else}
+					<div class="flex h-6 items-center" aria-hidden="true"><Skeleton class="h-4 w-24" /></div>
+				{/if}
 			</div>
 		</div>
 
-		<WorkStandardCapacityBar
-			actualMinutes={status.actualMinutes}
-			provisionalMinutes={status.provisionalMinutes}
-			targetMinutes={status.targetMinutes}
-			{actualSeconds}
-			{provisionalSeconds}
-			{workingCapacitySeconds}
-			{calendarCapacitySeconds}
-			referenceDailyMinutes={status.referenceDailyMinutes}
-			hasBaseline={status.hasBaseline}
-		/>
+		{#if status}
+			<WorkStandardCapacityBar
+				actualMinutes={status.actualMinutes}
+				provisionalMinutes={status.provisionalMinutes}
+				targetMinutes={status.targetMinutes}
+				{actualSeconds}
+				{provisionalSeconds}
+				{workingCapacitySeconds}
+				{calendarCapacitySeconds}
+				referenceDailyMinutes={status.referenceDailyMinutes}
+				hasBaseline={status.hasBaseline}
+			/>
+		{:else}
+			<div class="pt-5"><UnknownProgress /></div>
+		{/if}
+		<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+			<span><i class="mr-1 inline-block size-2 rounded-full bg-yellow-400"></i>{text.workStatus.actual}</span>
+		</div>
 
-		{#if status.hasBaseline}
+		{#if isPending || status?.hasBaseline}
 			<div class="mt-3 grid gap-1 border-t pt-2 text-[11px]">
-				<div class="flex items-baseline justify-between gap-2">
-					<span class="whitespace-nowrap text-muted-foreground">{text.workStatus.nightDuration}</span>
-					<DurationText minutes={status.nightMinutes} showZero size="inherit" tone="default" />
-				</div>
-				<div class="flex items-baseline justify-between gap-2">
-					<span class="whitespace-nowrap text-muted-foreground">{text.workStatus.overtimeDuration}</span>
-					<DurationText minutes={status.overtimeMinutes} showZero size="inherit" tone="default" />
-				</div>
-				<div class="flex items-baseline justify-between gap-2">
-					<span class="whitespace-nowrap text-muted-foreground">{text.workStatus.shortfallDuration}</span>
-					<DurationText minutes={status.remainingMinutes} showZero size="inherit" tone="default" />
-				</div>
+				{#each durations as duration (duration.label)}
+					<div class="flex items-baseline justify-between gap-2">
+						<span class="whitespace-nowrap text-muted-foreground">{duration.label}</span>
+						{#if duration.minutes === undefined}<Skeleton class="h-2.5 w-14" aria-hidden="true" />{:else}<DurationText minutes={duration.minutes} showZero size="inherit" tone="default" />{/if}
+					</div>
+				{/each}
 				{#each compliance as entry (entry.kind)}
 					<div class="flex items-baseline justify-between gap-2" data-testid="work-standard-compliance-{entry.kind}">
 						<span class="whitespace-nowrap text-muted-foreground">{text.workStatus[entry.kind]}</span>

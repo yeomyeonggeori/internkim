@@ -13,6 +13,7 @@
 	import type { AttendanceText } from '../text';
 	import type { TeamStatusDayDetail } from './team-status-day-detail';
 	import TeamStatusWorkRecordSection from './team-status-work-record-section.svelte';
+	import AttendancePending from '../attendance-pending.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 
 	type Props = {
@@ -46,7 +47,9 @@
 				<CalendarDaysIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 				<h3 class="text-sm font-semibold">{text.calendarEvents}</h3>
 			</div>
-			{#if !detail.context.isCalendarEventsLoading && !detail.context.hasCalendarEventsLoadFailed}
+			{#if detail.context.isCalendarEventsLoading}
+				<Skeleton class="size-4.5" aria-hidden="true" />
+			{:else if !detail.context.hasCalendarEventsLoadFailed}
 				<UnreadBadge
 					label={String(detail.context.calendarEvents.length)}
 					tone="muted"
@@ -59,16 +62,13 @@
 
 		<div class="mt-4" data-testid="team-status-calendar-event-list">
 			{#if detail.context.isCalendarEventsLoading}
-				<div class="grid gap-4" role="status" aria-busy="true" aria-label={text.loading}>
-					{#each [0, 1] as loadingRow (loadingRow)}
-						<div class="flex gap-3" aria-hidden="true">
-							<Skeleton class="size-8 shrink-0" />
-							<div class="flex-1 space-y-2 py-0.5">
-								<Skeleton class="h-3 w-2/3" />
-								<Skeleton class="h-2.5 w-1/3" />
-							</div>
-						</div>
-					{/each}
+				<AttendancePending />
+				<div class="flex min-h-11 gap-2 rounded-md px-2 py-2 ring-1 ring-foreground/10" aria-hidden="true">
+					<Skeleton class="w-1 self-stretch rounded-full" />
+					<div class="grid gap-0.5">
+						<Skeleton class="my-0.75 h-3.5 w-32" />
+						<Skeleton class="my-0.5 h-2.5 w-16" />
+					</div>
 				</div>
 			{:else if detail.context.hasCalendarEventsLoadFailed}
 				<div class="flex items-center gap-3 rounded-lg bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -111,7 +111,9 @@
 				<CheckCircle2Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" data-slot="completed-work-section-icon" />
 				<h3 class="text-sm font-semibold">{text.completedWork}</h3>
 			</div>
-			{#if !detail.context.isCompletedWorkLoading && !detail.context.hasCompletedWorkLoadFailed}
+			{#if detail.context.isCompletedWorkLoading}
+				<Skeleton class="size-4.5" aria-hidden="true" />
+			{:else if !detail.context.hasCompletedWorkLoadFailed}
 				<UnreadBadge
 					label={String(detail.context.completedTasks.length)}
 					tone="muted"
@@ -124,16 +126,11 @@
 
 		<div class="mt-4" data-testid="team-status-completed-task-list">
 			{#if detail.context.isCompletedWorkLoading}
-				<div class="grid gap-4" role="status" aria-busy="true" aria-label={text.loading}>
-					{#each [0, 1] as loadingRow (loadingRow)}
-						<div class="flex gap-3" aria-hidden="true">
-							<Skeleton class="size-8 shrink-0" />
-							<div class="flex-1 space-y-2 py-0.5">
-								<Skeleton class="h-3 w-3/4" />
-								<Skeleton class="h-2.5 w-1/2" />
-							</div>
-						</div>
-					{/each}
+				<AttendancePending />
+				<div class="grid gap-1 rounded-md border border-border/80 px-3 py-2" aria-hidden="true">
+					<div class="flex items-center gap-1.5"><Skeleton class="size-4 rounded-full" /><Skeleton class="my-0.75 h-3.5 w-12" /></div>
+					<Skeleton class="my-0.75 h-3.5 w-40" />
+					<Skeleton class="h-5 w-20" />
 				</div>
 			{:else if detail.context.hasCompletedWorkLoadFailed}
 				<div class="flex items-center gap-3 rounded-lg bg-destructive/5 px-4 py-3 text-sm text-destructive">

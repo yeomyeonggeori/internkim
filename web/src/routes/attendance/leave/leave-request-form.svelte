@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import * as Select from '$lib/components/ui/select';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -38,6 +39,7 @@
 	const selectedLeaveType = $derived(
 		selectableLeaveTypes.find((leaveType) => leaveType.id === draft.leaveTypeID)
 	);
+	const areLeaveTypesPending = $derived(!employeeLeave.payload && !employeeLeave.errorMessage);
 	let preview = $state<EmployeeLeavePreview | null>(null);
 	let isPreviewLoading = $state(false);
 	let previewErrorMessage = $state('');
@@ -140,9 +142,9 @@
 		<div class="grid gap-4 lg:grid-cols-2">
 			<label class="grid gap-1.5 text-sm font-medium">
 				<span>{text.leave.leaveTypeLabel}</span>
-				<Select.Root type="single" bind:value={draft.leaveTypeID} disabled={employeeLeave.isMutating}>
+				<Select.Root type="single" bind:value={draft.leaveTypeID} disabled={employeeLeave.isMutating || areLeaveTypesPending}>
 					<Select.Trigger class="w-full" data-testid="leave-request-type-trigger">
-						{selectedLeaveType ? leaveTypeName(selectedLeaveType) : text.leave.selectLeaveType}
+						{#if areLeaveTypesPending}<Skeleton class="h-3.5 w-12" aria-hidden="true" />{:else}{selectedLeaveType ? leaveTypeName(selectedLeaveType) : text.leave.selectLeaveType}{/if}
 					</Select.Trigger>
 					<Select.Content><Select.Group>
 						{#each selectableLeaveTypes as leaveType (leaveType.id)}

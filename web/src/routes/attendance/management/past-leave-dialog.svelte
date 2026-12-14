@@ -82,7 +82,7 @@
 </script>
 
 <Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
-	<Dialog.Trigger class={buttonVariants()} disabled={!management.selectedEmployeeEmail}>
+	<Dialog.Trigger class={buttonVariants()} disabled={management.payload?.detail?.employee.email !== management.selectedEmployeeEmail}>
 		{text.management.addPastLeaveAction}
 	</Dialog.Trigger>
 	<Dialog.Content class="sm:max-w-lg" data-testid="past-leave-dialog">

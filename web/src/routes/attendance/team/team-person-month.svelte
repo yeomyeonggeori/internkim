@@ -2,16 +2,16 @@
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import PersonWorkStandard from './person-work-standard.svelte';
 	import { ToolRefused } from '$lib/public-api-call';
-	import { Button } from '$lib/components/ui/button';
-	import { onMount } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { companyDateOf } from '$lib/company-time';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { supabaseAttendancePersonSummary } from '$lib/attendance/supabase-attendance';
 	import type { AttendanceTeamPage } from '$lib/attendance/team-page';
-	import { AttendanceState, setAttendanceState, type AttendanceSummary } from '../attendance-context.svelte';
+	import { AttendanceState, setAttendanceState, type AttendanceMember, type AttendanceSummary } from '../attendance-context.svelte';
 	import { createAttendanceServerClock } from '../shared/attendance-server-clock';
-	import AttendanceLoadingSkeleton from '../attendance-loading-skeleton.svelte';
 	import { getAttendanceTeamState } from './attendance-team-state.svelte';
+	import { rememberedPersonMonths, type PersonMonth } from './remembered-person-months';
+	import AttendancePending from '../attendance-pending.svelte';
 	import TeamStatusGrid from './team-status-grid.svelte';
 	import { WorkStatusState, setWorkStatusState } from '../work-status/work-status-state.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -34,38 +34,57 @@
 	let disposed = false;
 	let sequence = 0;
 	let seenRevision = teamState.revision;
+	const person = $derived<AttendanceMember>({ memberID: member.memberID, email: member.email, displayName: member.name });
+	const shownSummary = $derived(summary ?? (error ? null : monthWithoutRecords(myAttendanceToday.summary)));
+	const expectedLocationName = $derived(isWorkingInShownMonth(myAttendanceToday.summary) ? member.location : null);
+
+	function monthWithoutRecords(requester: AttendanceSummary | null): AttendanceSummary | null {
+		if (!requester || !month) return null;
+		return { ...requester, readScope: 'person', month, members: [person], events: [], absences: [] };
+	}
+
+	function isWorkingInShownMonth(requester: AttendanceSummary | null): boolean {
+		return requester !== null && member.status === 'working' && month === currentMonthOf(requester);
+	}
+
+	function currentMonthOf(requester: AttendanceSummary): string {
+		return companyDateOf(new Date(requester.serverTime ?? Date.now()), requester.timeZone).slice(0, 7);
+	}
+
+	function scopeOf(requester: AttendanceSummary | null): string {
+		if (!requester) return '';
+		return [requester.currentMemberID, requester.currentUserEmail, requester.isAdmin, requester.teamViewVisibleToAll].join('|');
+	}
+
+	function show(personMonth: PersonMonth | undefined): void {
+		summary = personMonth?.summary ?? null;
+		recordState.summary = personMonth?.summary ?? null;
+		recordState.serverClock = personMonth?.serverClock ?? null;
+		if (personMonth) recordState.selectedMonth = personMonth.summary.month;
+	}
 
 	async function load(nextMonth = month): Promise<void> {
 		const requester = myAttendanceToday.summary;
 		if (disposed || !requester || !nextMonth) return;
 		const request = ++sequence;
-        const requesterScope = [requester.currentMemberID, requester.currentUserEmail, requester.isAdmin, requester.teamViewVisibleToAll].join("|");
-        const currentScope = () => { const current = myAttendanceToday.summary; return current ? [current.currentMemberID, current.currentUserEmail, current.isAdmin, current.teamViewVisibleToAll].join("|") : ""; };
+		const requesterScope = scopeOf(requester);
+		const isOutdated = () => disposed || request !== sequence || requesterScope !== scopeOf(myAttendanceToday.summary);
+		const memoryKey = JSON.stringify([requesterScope, member.memberID, nextMonth]);
 		month = nextMonth;
-		if (summary?.month !== nextMonth) {
-			summary = null;
-			recordState.summary = null;
-			recordState.serverClock = null;
-		}
+		if (summary?.month !== nextMonth) show(rememberedPersonMonths.get(memoryKey));
 		loading = true;
 		error = '';
 		try {
-			const answer = await supabaseAttendancePersonSummary(nextMonth, {
-				memberID: member.memberID, email: member.email, displayName: member.name
-			}, requester);
-			if (disposed || request !== sequence || requesterScope !== currentScope()) return;
-			summary = answer;
-			standardState.payload = null;
-			standardState.monthPayload = null;
-			recordState.summary = answer;
-			recordState.selectedMonth = answer.month;
-			recordState.serverClock = createAttendanceServerClock(answer.serverTime, performance.now());
+			const answer = await supabaseAttendancePersonSummary(nextMonth, person, requester);
+			if (isOutdated()) return;
+			const personMonth = { summary: answer, serverClock: createAttendanceServerClock(answer.serverTime, performance.now()) };
+			rememberedPersonMonths.set(memoryKey, personMonth);
+			show(personMonth);
 		} catch (reason) {
-			if (disposed || request !== sequence || requesterScope !== currentScope()) return;
+			if (isOutdated()) return;
 			if (reason instanceof ToolRefused && [401, 403].includes(reason.status)) {
-				summary = null;
-				recordState.summary = null;
-				recordState.serverClock = null;
+				rememberedPersonMonths.delete(memoryKey);
+				show(undefined);
 			}
 			error = reason instanceof Error ? reason.message : String(reason);
 		} finally {
@@ -73,20 +92,24 @@
 		}
 	}
 
-	onMount(() => {
+	onDestroy(() => {
+		disposed = true;
+		sequence += 1;
+		recordState.dispose();
+		standardState.dispose();
+	});
+
+	$effect(() => {
 		const requester = myAttendanceToday.summary;
-		if (requester) {
-			month = companyDateOf(new Date(requester.serverTime ?? Date.now()), requester.timeZone).slice(0, 7);
-			void load();
-		}
-		return () => { disposed = true; sequence += 1; recordState.dispose(); standardState.dispose(); };
+		if (!requester || month) return;
+		untrack(() => void load(currentMonthOf(requester)));
 	});
 
 	$effect(() => {
 		const revision = teamState.revision;
 		if (revision === seenRevision) return;
 		seenRevision = revision;
-		void load();
+		untrack(() => void load());
 	});
 </script>
 
@@ -94,14 +117,10 @@
 	<p role="alert" class="text-sm text-destructive">{error}</p>
 	<button type="button" class="text-sm underline" onclick={() => load()}>Retry</button>
 {/if}
-{#if summary}
-	<div class:opacity-60={loading} aria-busy={loading}>
-		{#if member.memberID === summary.currentMemberID}{#key summary.month}<PersonWorkStandard {summary} />{/key}{/if}
-		<TeamStatusGrid {summary} onSelectMonth={(nextMonth) => load(nextMonth)} initialMemberName={member.name} backLabel={displayPersonName(member.name)} />
-	</div>
-{:else if !error}
-	<div aria-busy="true">
-		{#if member.memberID === myAttendanceToday.summary?.currentMemberID}<Button variant="ghost" size="sm" disabled>{text.workStatus.standard}</Button>{/if}
-		<AttendanceLoadingSkeleton kind="month" rowCount={8} />
+{#if shownSummary}
+	<div aria-busy={loading}>
+		{#if !summary}<AttendancePending />{/if}
+		{#if member.memberID === shownSummary.currentMemberID}{#key shownSummary.month}<PersonWorkStandard summary={shownSummary} isPending={!summary} />{/key}{/if}
+		<TeamStatusGrid summary={shownSummary} isPending={!summary} {expectedLocationName} onSelectMonth={(nextMonth) => load(nextMonth)} initialMemberName={member.name} backLabel={displayPersonName(member.name)} />
 	</div>
 {/if}

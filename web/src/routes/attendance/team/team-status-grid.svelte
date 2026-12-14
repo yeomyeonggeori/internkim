@@ -13,10 +13,12 @@
 
 	const attendance = getAttendanceState();
 	const text = createPageText(attendanceText);
-	let { initialMemberName = '', backLabel, summary: scopedSummary, onSelectMonth: onScopedMonth }: {
+	let { initialMemberName = '', backLabel, summary: scopedSummary, isPending = false, expectedLocationName = null, onSelectMonth: onScopedMonth }: {
 		initialMemberName?: string;
 		backLabel?: string;
 		summary?: AttendanceSummary | null;
+		isPending?: boolean;
+		expectedLocationName?: string | null;
 		onSelectMonth?: (month: string) => void;
 	} = $props();
 	let searchText = $state('');
@@ -29,7 +31,7 @@
 		summary ? resolveDefaultDate(summary.month, summary.events, today) : today
 	);
 	const statusDates = $derived(summary ? eachDayOfMonth(summary.month) : []);
-	const rows = $derived(
+	const recordedRows = $derived(
 		summary
 			? buildTeamStatusRows(
 					summary.month,
@@ -39,6 +41,9 @@
 					scopedSummary ? summary : attendance.currentMonthSummary ?? summary
 				)
 			: []
+	);
+	const rows = $derived(
+		isPending ? recordedRows.map((row) => ({ ...row, currentLocationName: expectedLocationName ?? undefined })) : recordedRows
 	);
 	const filteredRows = $derived(filterRows(rows, searchText));
 	const memberOptions = $derived([
@@ -97,6 +102,7 @@
 			rows={filteredRows}
 			emptyMessage={searchText.trim() && rows.length > 0 ? text.noMatchingMembers : text.noMembers}
 			{summary}
+			{isPending}
 			{statusDates}
 			selectedDate={attendance.selectedDate || defaultAnchorDate}
 			{today}

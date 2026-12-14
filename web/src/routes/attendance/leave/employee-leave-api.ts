@@ -2,6 +2,7 @@ import type {
 	EmployeeLeavePayload,
 	EmployeeLeavePreview,
 	EmployeeLeavePreviewRequest,
+	EmployeeLeaveRequest,
 	EmployeeLeaveSubmission
 } from './employee-leave-types';
 import {
@@ -15,8 +16,10 @@ import { EmployeeLeaveAPIError } from './employee-leave-api-error';
 
 export { EmployeeLeaveAPIError };
 
-export function fetchEmployeeLeave(): Promise<EmployeeLeavePayload> {
-	return supabaseEmployeeLeave();
+export function fetchEmployeeLeave(
+	showRequests?: (requests: EmployeeLeaveRequest[]) => void
+): Promise<EmployeeLeavePayload> {
+	return supabaseEmployeeLeave(showRequests);
 }
 
 export function previewEmployeeLeave(

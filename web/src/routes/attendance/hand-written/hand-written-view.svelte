@@ -2,7 +2,9 @@
 	import RefreshButton from '$lib/components/refresh-button.svelte';
  import ListPaginationFooter from "$lib/components/list-pagination-footer.svelte";
 	import { onMount } from 'svelte';
-	import AttendanceListLoading from '../attendance-list-loading.svelte';
+	import AttendancePending from '../attendance-pending.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import UnknownPerson from '../shared/unknown-person.svelte';
 	import { invokeTool } from '$lib/public-api-call';
 	import FilterCombobox from '$lib/components/filter-combobox.svelte';
 	import * as Select from '$lib/components/ui/select';
@@ -34,6 +36,7 @@
 	const text = createPageText(attendanceText);
 	const handWritten = getHandWrittenState();
 	const isMobile = new MediaQuery('(max-width: 639px)');
+	const areRecordsPending = $derived(!handWritten.hasLoadedRecords && !handWritten.errorMessage);
 
  const teamState = getAttendanceTeamState();
  let teamOptions = $state<AttendanceTeamPage['teams']>(teamState.teams);
@@ -160,6 +163,13 @@
  </div>
 {/snippet}
 
+{#snippet unknownChange()}
+	<div class="grid gap-1.5">
+		<div class="grid gap-0.5"><Skeleton class="my-0.5 h-3 w-16" /><Skeleton class="my-0.75 h-3.5 w-10" /></div>
+		<Skeleton class="h-5 w-12" />
+	</div>
+{/snippet}
+
 {#snippet distinctActor(record: HandWrittenRecord)}
  {#if record.changedByID && record.personID && record.changedByID !== record.personID}
   <div class="mt-1 ml-9 flex items-center gap-1.5 text-xs text-muted-foreground"><PersonAvatar name={record.changedByName ?? ''} email={record.changedByEmail ?? ''} memberID={record.changedByID} class="size-4" /><span aria-label={`${text.handWritten.actor}: ${record.changedByName || '—'}`}>{record.changedByName || '—'}</span></div>
@@ -171,9 +181,13 @@
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">{text.handWritten.title}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">{text.handWritten.description}</p>
-			<p class="mt-1 text-xs text-muted-foreground" data-testid="hand-written-day-range">
-				{handWritten.appliedDayRange.from} — {handWritten.appliedDayRange.to}
-			</p>
+			{#if handWritten.appliedDayRange.from}
+				<p class="mt-1 text-xs text-muted-foreground" data-testid="hand-written-day-range">
+					{handWritten.appliedDayRange.from} — {handWritten.appliedDayRange.to}
+				</p>
+			{:else if !handWritten.errorMessage}
+				<div class="mt-1 flex h-4 items-center" aria-hidden="true"><Skeleton class="h-3 w-40" /></div>
+			{/if}
 		</div>
 		<RefreshButton variant="ghost" size="icon" label={text.handWritten.refresh} refresh={() => handWritten.load()} disabled={handWritten.isLoading} data-testid="hand-written-refresh" />
 	</header>
@@ -192,7 +206,7 @@
    {#snippet selectedContent(person)}<PersonAvatar name={person.label} email={person.email} memberID={person.value} class="size-4" /><span class="truncate">{person.label}</span>{/snippet}
   </FilterCombobox></div>
   <div class="order-2 w-28 sm:order-1 sm:w-40"><Select.Root type="single" value={handWritten.selectedTeamKey || 'all'} onValueChange={(value)=>handWritten.selectedTeamKey=value === 'all' ? '' : value}><Select.Trigger class="h-9 w-full" aria-label={text.handWritten.team}>{teamOptions.find(team=>team.teamKey===handWritten.selectedTeamKey)?.name || (handWritten.selectedTeamKey ? teamState.teams.find(team=>team.teamKey===handWritten.selectedTeamKey)?.name : text.handWritten.team) || text.handWritten.team}</Select.Trigger><Select.Content><Select.Group><Select.Item value="all" label={text.handWritten.allTeams}>{text.handWritten.allTeams}</Select.Item>{#each teamOptions as team (team.teamKey)}<Select.Item value={team.teamKey} label={team.name}>{team.name}</Select.Item>{/each}</Select.Group>{#if teamOptionTotal > 24}<div class="border-t p-2"><ListPaginationFooter totalItems={teamOptionTotal} pageIndex={teamOptionOffset / 24} pageSize={24} pageCount={Math.ceil(teamOptionTotal / 24)} canPreviousPage={teamOptionOffset > 0} canNextPage={teamOptionOffset + 24 < teamOptionTotal} previousPage={() => void loadTeamOptions(teamOptionOffset - 24)} nextPage={() => void loadTeamOptions(teamOptionOffset + 24)} onPageChange={(page) => void loadTeamOptions(page * 24)} disabled={false} summary={'{from}–{to} / {total}'} previousLabel={text.handWritten.previousPage} nextLabel={text.handWritten.nextPage} showSummary={false} /></div>{/if}</Select.Content></Select.Root></div>
-  <div class="order-3 min-w-0 flex-1 sm:flex-none"><Popover.Root bind:open={periodOpen}><Popover.Trigger class={buttonVariants({variant:'outline',class:'h-9 w-full justify-start gap-2 sm:w-52'})} aria-label={`${text.handWritten.period}: ${handWritten.dayRange.from} – ${handWritten.dayRange.to}`}><CalendarDaysIcon class="size-4 shrink-0" /><span class="truncate">{periodLabel()}</span></Popover.Trigger><Popover.Content class="w-auto p-0" align="start"><RangeCalendar value={pickedRange} locale={currentLocale.value === 'ko' ? 'ko-KR' : 'en-US'} onValueChange={(range) => {pickedRange = range; if(range.start && range.end){handWritten.dayRange = {from:range.start.toString(),to:range.end.toString()}; periodOpen = false;}}} /></Popover.Content></Popover.Root></div>
+  <div class="order-3 min-w-0 flex-1 sm:flex-none"><Popover.Root bind:open={periodOpen}><Popover.Trigger class={buttonVariants({variant:'outline',class:'h-9 w-full justify-start gap-2 sm:w-52'})} aria-label={`${text.handWritten.period}: ${handWritten.dayRange.from} – ${handWritten.dayRange.to}`}><CalendarDaysIcon class="size-4 shrink-0" />{#if handWritten.dayRange.from || handWritten.errorMessage}<span class="truncate">{periodLabel()}</span>{:else}<Skeleton class="h-3.5 w-28" aria-hidden="true" />{/if}</Popover.Trigger><Popover.Content class="w-auto p-0" align="start"><RangeCalendar value={pickedRange} locale={currentLocale.value === 'ko' ? 'ko-KR' : 'en-US'} onValueChange={(range) => {pickedRange = range; if(range.start && range.end){handWritten.dayRange = {from:range.start.toString(),to:range.end.toString()}; periodOpen = false;}}} /></Popover.Content></Popover.Root></div>
   <Button type="submit" class="order-4 h-9" variant="outline" disabled={handWritten.isLoading}>{text.handWritten.filter}</Button>
  </form>
 
@@ -201,14 +215,25 @@
 		<Card.Content class="overflow-x-auto pt-6" aria-busy={handWritten.isLoading}>
 			{#if handWritten.errorMessage && !handWritten.records.length}
 				<p role="status" class="sr-only">{handWritten.errorMessage}</p>
-			{:else if (handWritten.isLoading || !handWritten.appliedDayRange.from) && !handWritten.records.length}
-				<AttendanceListLoading kind="changes" />
-			{:else if handWritten.records.length === 0}
+			{:else if handWritten.hasLoadedRecords && handWritten.records.length === 0}
 				<Empty.Root data-testid="hand-written-empty">
 					<Empty.Header><Empty.Title>{handWritten.hasAppliedFilters ? text.handWritten.filteredEmpty : text.handWritten.empty}</Empty.Title></Empty.Header>
 				</Empty.Root>
 			{:else if isMobile.current}
 				<ul class="divide-y">
+					{#if areRecordsPending}
+						<li class="grid min-w-0 gap-3 py-4" aria-hidden="true">
+							<div>
+								<div class="flex items-center gap-2"><Skeleton class="size-7 rounded-full" /><Skeleton class="h-3.5 w-16" /></div>
+								<div class="ml-9 flex h-4 items-center"><Skeleton class="h-3 w-14" /></div>
+							</div>
+							<div class="grid grid-cols-2 gap-3 text-sm">
+								<div><div class="text-xs text-muted-foreground">{text.handWritten.before}</div>{@render unknownChange()}</div>
+								<div><div class="text-xs text-muted-foreground">{text.handWritten.now}</div>{@render unknownChange()}</div>
+								<div class="col-span-2"><div class="text-xs text-muted-foreground">{text.handWritten.reason}</div><div class="flex h-5 items-center"><Skeleton class="h-3.5 w-28" /></div></div>
+							</div>
+						</li>
+					{/if}
 					{#each handWritten.records as record (record.eventID)}
 						<li class="grid min-w-0 gap-3 py-4" data-testid="hand-written-row" data-event-id={record.eventID}>
 							<div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="flex items-center gap-2"><PersonAvatar name={record.person} email={record.personEmail ?? ''} memberID={record.personID} class="size-7" /><p class="break-words font-medium">{record.person}</p></div><p class="ml-9 text-xs text-muted-foreground">{record.teamName || "—"}</p></div>{@render undoControl(record)}</div>
@@ -233,6 +258,15 @@
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
+						{#if areRecordsPending}
+							<Table.Row aria-hidden="true">
+								<Table.Cell class="px-4 py-4 align-top"><UnknownPerson class="gap-2" avatarClass="size-7" /></Table.Cell>
+								<Table.Cell class="px-4 py-4 align-top">{@render unknownChange()}</Table.Cell>
+								<Table.Cell class="px-4 py-4 align-top">{@render unknownChange()}</Table.Cell>
+								<Table.Cell class="px-4 py-4 align-top"><Skeleton class="my-0.75 h-3.5 w-28 max-w-full" /></Table.Cell>
+								<Table.Cell />
+							</Table.Row>
+						{/if}
 						{#each handWritten.records as record (record.eventID)}
 							<Table.Row data-testid="hand-written-row" data-event-id={record.eventID}>
 								<Table.Cell class="px-4 py-4 align-top"><div class="flex items-center gap-2"><PersonAvatar name={record.person} email={record.personEmail ?? ''} memberID={record.personID} class="size-7" /><div><p class="font-medium">{record.person}</p><p class="text-xs text-muted-foreground">{record.teamName || '—'}</p></div></div>{@render distinctActor(record)}</Table.Cell>
@@ -249,6 +283,7 @@
 					</Table.Body>
 				</Table.Root>
 			{/if}
+			{#if areRecordsPending}<AttendancePending />{/if}
 		</Card.Content>
 	</Card.Root>
  <ListPaginationFooter totalItems={handWritten.totalCount} pageIndex={handWritten.pageOffset / 24} pageSize={24} pageCount={Math.ceil(handWritten.totalCount / 24)} canPreviousPage={handWritten.pageOffset > 0} canNextPage={handWritten.pageOffset + 24 < handWritten.totalCount} previousPage={() => void handWritten.page(handWritten.pageOffset - 24)} nextPage={() => void handWritten.page(handWritten.pageOffset + 24)} onPageChange={(page) => void handWritten.page(page * 24)} disabled={handWritten.isLoading} summary={'{from}–{to} / {total}'} previousLabel={text.handWritten.previousPage} nextLabel={text.handWritten.nextPage} showSummary={true} />
