@@ -11,8 +11,9 @@ import {
 	type BrowserHandoffSettings
 } from './browser-handoff';
 import type { EndedHandoff } from './acp-session';
-import { handoffFrameEventKind, type DevtoolsConnection } from './browser-handoff-stream';
+import { handoffFrameEventKind } from './browser-handoff-stream';
 import type { DevtoolsEvent } from './devtools-page';
+import type { DevtoolsConnection } from './page-frames';
 
 type SentCommand = { method: string; params: Record<string, unknown> };
 
@@ -24,7 +25,7 @@ class FakePage implements DevtoolsConnection {
 		this.sent.push({ method, params });
 		if (method === 'Page.captureScreenshot') return { data: 'first-frame' };
 		if (method === 'Runtime.evaluate' && String(params.expression).includes('getBoundingClientRect')) return { result: { value: '[]' } };
-		if (method === 'Runtime.evaluate') return { result: { value: JSON.stringify({ url: 'https://portal.example.com/login', title: 'Sign in' }) } };
+		if (method === 'Runtime.evaluate') return { result: { value: 'https://portal.example.com/login' } };
 		return {};
 	}
 
@@ -67,7 +68,6 @@ function registration(expiresInMilliseconds = 15 * 60_000) {
 		handoffID: 'handoff-1',
 		requesterEmail: 'Sample@example.com',
 		place: 'company',
-		pageSocketURL: 'ws://127.0.0.1:9230/devtools/page/1',
 		signInOrigin: 'https://portal.example.com',
 		step: 'sign in to the vendor portal',
 		expiresAt: new Date(Date.now() + expiresInMilliseconds).toISOString()
@@ -229,7 +229,7 @@ describe('BrowserHandoffs', () => {
 
 	test('a step on the requester’s desktop is shown as what to do, with no screen, and ends as any other', async () => {
 		const { handoffs, ended } = await openedHandoff();
-		const offered = { ...registration(), handoffID: 'handoff-2', place: 'desktop', app: '키체인 접근', pageSocketURL: undefined, signInOrigin: undefined };
+		const offered = { ...registration(), handoffID: 'handoff-2', place: 'desktop', app: '키체인 접근', signInOrigin: undefined };
 		expect((await handoffs.register(offered)).status).toBe(201);
 		await handoffs.claim('handoff-2', requester.email, claimingSessionID);
 
@@ -254,15 +254,14 @@ describe('BrowserHandoffs', () => {
 				return page;
 			}
 		});
-		const { pageSocketURL: _, ...elsewhere } = registration();
-		expect((await handoffs.register({ ...elsewhere, place: 'requester' })).status).toBe(201);
+		expect((await handoffs.register({ ...registration(), place: 'requester' })).status).toBe(201);
 		await handoffs.claim('handoff-1', requester.email, claimingSessionID);
 		const restarted = new BrowserHandoffs(settings);
 		await restarted.restore();
 
 		await restarted.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, requester.memberID);
 
-		expect(opened).toEqual([[{ place: 'requester' }, requester.email]]);
+		expect(opened).toEqual([['requester', requester.email]]);
 		expect(restarted.statusOf('handoff-1').body).toMatchObject({ place: 'requester' });
 		handoffs.close();
 		restarted.close();
@@ -347,11 +346,15 @@ describe('BrowserHandoffs', () => {
 		expect(await handoffs.claim('handoff-unknown', requester.email, claimingSessionID)).toBe('ended');
 	});
 
-	test('a registration naming a browser off this computer is refused', async () => {
-		const { handoffs } = handoffsFixture();
+	test('a browser the requester took themselves is open at once and is not let go for want of a question', async () => {
+		const { handoffs, page } = handoffsFixture({ unclaimedMilliseconds: 5 });
 
-		const refused = await handoffs.register({ ...registration(), pageSocketURL: 'ws://browser.example.com:9230/devtools/page/1' });
+		await handoffs.register({ ...registration(), isTakenOver: true });
+		await Bun.sleep(20);
+		const watched = await handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, requester.memberID);
 
-		expect(refused.status).toBe(400);
+		expect(watched.body).toMatchObject({ isTakenOver: true });
+		expect(page.methods()).toContain('Page.startScreencast');
+		handoffs.close();
 	});
 });

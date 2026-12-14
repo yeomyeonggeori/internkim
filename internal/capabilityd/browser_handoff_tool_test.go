@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -87,18 +87,15 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		DeviceBrowsers:  fakeDeviceBrowsers(4, time.Now()),
 		browserHandoffs: &browserHandoffs{},
 		desktopHandoffs: &browserHandoffs{},
-		readPageSocketURL: func(context.Context, string, string) (string, error) {
-			return "ws://127.0.0.1:9230/devtools/page/1", nil
+		readShownPage: func(context.Context, string) (browserruntime.ShownPage, error) {
+			return browserruntime.ShownPage{URL: "https://portal.example.com/login?next=%2Finvoices", SocketURL: "ws://127.0.0.1:9230/devtools/page/1"}, nil
 		},
 		readCookieJarDigest: func(context.Context, string, string) (string, error) {
 			digest := digests[0]
 			digests = digests[1:]
 			return digest, nil
 		},
-		RunCommand: func(_ context.Context, _ string, commandArguments []string, _ []byte) ([]byte, error) {
-			if slices.Contains(commandArguments, "get") && slices.Contains(commandArguments, "url") {
-				return []byte(`{"success":true,"data":{"url":"https://portal.example.com/login?next=%2Finvoices"}}`), nil
-			}
+		RunCommand: func(context.Context, string, []string, []byte) ([]byte, error) {
 			return []byte(`{"success":true,"data":{"snapshot":"","refs":{}}}`), nil
 		},
 	}
@@ -139,8 +136,8 @@ func TestAHandOverWaitsOnTheRequesterAndKeepsTheModelOutOfTheirBrowser(t *testin
 	if target.HandoffID == "" || target.HandoffID != registration.HandoffID || target.ID != target.HandoffID || target.InputField != "handoff" {
 		t.Fatalf("the hold must name the hand-over the relay opens, got target %+v and registration %+v", target, registration)
 	}
-	if registration.Place != theCompanyComputer || registration.PageSocketURL != "ws://127.0.0.1:9230/devtools/page/1" {
-		t.Fatalf("the relay must learn where the page is and how to reach it, got %+v", registration)
+	if registration.Place != theCompanyComputer || registration.IsTakenOver {
+		t.Fatalf("the relay must learn where the page is and that it waits to be taken, got %+v", registration)
 	}
 	if target.Title != "https://portal.example.com" || registration.SignInOrigin != "https://portal.example.com" || registration.RequesterEmail != "sample@example.com" {
 		t.Fatalf("the hand-over names the origin and the requester only, got %+v %+v", target, registration)

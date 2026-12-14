@@ -3,10 +3,14 @@
 	import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import XIcon from '@lucide/svelte/icons/x';
+	import MonitorIcon from '@lucide/svelte/icons/monitor';
+	import { Button } from '$lib/components/ui/button';
 	import type { ShownStep } from '$lib/messenger/agent-work';
 	import TypingDots from './typing-dots.svelte';
 
-	let { steps, label }: { steps: ShownStep[]; label: string } = $props();
+	type Screen = { href: string; label: string };
+
+	let { steps, label, screen }: { steps: ShownStep[]; label: string; screen?: Screen } = $props();
 </script>
 
 <Bubble.Root variant="muted" class="max-w-[min(80%,32rem)]">
@@ -29,6 +33,12 @@
 					</div>
 				{/each}
 			</div>
+		{/if}
+		{#if screen}
+			<Button variant="outline" size="xs" href={screen.href} class="justify-self-start">
+				<MonitorIcon data-icon="inline-start" />
+				{screen.label}
+			</Button>
 		{/if}
 		<TypingDots />
 	</Bubble.Content>

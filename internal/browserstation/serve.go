@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sync"
 	"time"
 )
 
@@ -24,13 +25,18 @@ type Answerer interface {
 func Serve(ctx context.Context, requests io.Reader, answers io.Writer, stations Answerer) error {
 	input := readInput(requests)
 	encoder := json.NewEncoder(answers)
+	answering, abandon := context.WithCancel(ctx)
+	answered := make(chan Answer)
+	var underWay sync.WaitGroup
+	defer func() {
+		abandon()
+		waitAtMost(longestAbandon, &underWay)
+	}()
 	for {
 		select {
 		case line := <-input.lines:
-			answer, isAnswered := answerUnlessStopped(ctx, input, line, stations)
-			if !isAnswered {
-				return input.failure()
-			}
+			underWay.Go(func() { handIn(answering, answered, answerTo(answering, line, stations)) })
+		case answer := <-answered:
 			if errorValue := encoder.Encode(answer); errorValue != nil {
 				return errorValue
 			}
@@ -42,23 +48,23 @@ func Serve(ctx context.Context, requests io.Reader, answers io.Writer, stations 
 	}
 }
 
-func answerUnlessStopped(ctx context.Context, input *input, line []byte, stations Answerer) (Answer, bool) {
-	answering, abandon := context.WithCancel(ctx)
-	defer abandon()
-	answered := make(chan Answer, 1)
-	go func() { answered <- answerTo(answering, line, stations) }()
+func handIn(ctx context.Context, answered chan<- Answer, answer Answer) {
 	select {
-	case answer := <-answered:
-		return answer, true
-	case <-input.ended:
+	case answered <- answer:
 	case <-ctx.Done():
 	}
-	abandon()
+}
+
+func waitAtMost(limit time.Duration, underWay *sync.WaitGroup) {
+	finished := make(chan struct{})
+	go func() {
+		underWay.Wait()
+		close(finished)
+	}()
 	select {
-	case <-answered:
-	case <-time.After(longestAbandon):
+	case <-finished:
+	case <-time.After(limit):
 	}
-	return Answer{}, false
 }
 
 func answerTo(ctx context.Context, line []byte, stations Answerer) Answer {

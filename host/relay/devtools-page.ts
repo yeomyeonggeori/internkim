@@ -1,3 +1,5 @@
+import type { PageSocket } from './page-socket';
+
 export type DevtoolsEvent = {
 	method: string;
 	params: Record<string, unknown>;
@@ -16,21 +18,13 @@ export class DevtoolsPage {
 	private readonly listeners = new Set<(event: DevtoolsEvent) => void>();
 	private readonly closeListeners = new Set<() => void>();
 
-	private constructor(private readonly socket: WebSocket) {
-		socket.addEventListener('message', (message) => this.receive(message.data));
-		socket.addEventListener('close', () => this.forgetEverythingWaiting());
-	}
-
-	static async over(socket: WebSocket): Promise<DevtoolsPage> {
-		await new Promise<void>((resolve, reject) => {
-			socket.addEventListener('open', () => resolve(), { once: true });
-			socket.addEventListener('error', () => reject(new Error('the connection to the browser page was refused')), { once: true });
-		});
-		return new DevtoolsPage(socket);
+	constructor(private readonly socket: PageSocket) {
+		socket.whenMessage((data) => this.receive(data));
+		socket.whenClosed(() => this.forgetEverythingWaiting());
 	}
 
 	get isOpen(): boolean {
-		return this.socket.readyState === WebSocket.OPEN;
+		return this.socket.isOpen;
 	}
 
 	send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {

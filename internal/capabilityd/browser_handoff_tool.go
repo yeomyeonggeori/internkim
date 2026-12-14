@@ -18,11 +18,14 @@ const browserHandoffToolName = "browser_handoff"
 const handoffInputField = "handoff"
 const browserHandoffLifetime = 15 * time.Minute
 const handoffWatchInterval = 2 * time.Second
+const longestLettingGo = 15 * time.Second
 
 const nobodyToHandOverToMessage = "a step is handed only to a person who asked in a conversation, and this call came from none, so nothing was handed over"
 
 const appTooOldToHandOverMessage = "the internkim app on the requester's computer is too old to hand its browser over, so nothing was handed over. " +
 	"The browser is on the company computer from here on: open the address again and hand it over there."
+
+var errNoWebPageToHandOver = errors.New("the browser shows no web page, so there is nothing to hand over; open the page that needs the requester first")
 
 type browserHandoffInput struct {
 	Step    string `json:"step"`
@@ -52,39 +55,48 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	if requester == "" || strings.TrimSpace(request.Context.ConversationID) == "" {
 		return deviceBrowserFailedResponse(request.ToolName, nobodyToHandOverToMessage), nil
 	}
+	if taken, isUntold := service.browserHandoffs.untoldTakeover(requester); isUntold {
+		return service.answerOnceHandedBack(ctx, request, taken, ""), nil
+	}
+	defer service.browserHandoffs.openOneAtATime(requester)()
 	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen {
 		return handedOverResponse(request.ToolName, open), nil
 	}
-	expiresAt := time.Now().Add(browserHandoffLifetime)
-	place, page, errorValue := service.pageInHand(ctx, browserstation.Request{Requester: requester, Kind: browserstation.KindHandOver, HeldUntil: expiresAt})
+	handoff, place, errorValue := service.openAHandoff(ctx, openHandoff{requester: requester, step: step})
 	if errorValue != nil {
 		return service.notHandedOverResponse(request.ToolName, requester, place, errorValue), nil
 	}
-	placement := browserPlacement{place: place}
-	if !isWebPageAddress(page.URL) {
-		service.giveUpHandingOver(ctx, place, requester)
-		return placement.on(deviceBrowserFailedResponse(request.ToolName, "the browser shows no web page, so there is nothing to hand over; open the page that needs the requester first")), nil
-	}
-	handoff := openHandoff{
-		handoffID:    newWorkID(),
-		requester:    requester,
-		place:        place,
-		signInOrigin: browserruntime.OriginOf(page.URL),
-		step:         step,
-		cookieDigest: page.CookieDigest,
-		expiresAt:    expiresAt,
-	}
-	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff, page.SocketURL); errorValue != nil {
-		service.giveUpHandingOver(ctx, place, requester)
-		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; nothing was handed over"), nil
-	}
-	service.beginHandoff(handoff)
-	return placement.on(handoffRequiredResponse(request.ToolName, handoff)), nil
+	return browserPlacement{place: place}.on(handoffRequiredResponse(request.ToolName, handoff)), nil
 }
 
-func (service Service) giveUpHandingOver(ctx context.Context, place browserPlace, requester string) {
-	if _, errorValue := service.pageAt(ctx, place, browserstation.Request{Requester: requester, Kind: browserstation.KindTakeBack}); errorValue != nil {
-		log.Printf("tool.browser.still_held: place=%s: %v; that browser is let go when its hold runs out", place, errorValue)
+func (service Service) openAHandoff(ctx context.Context, handoff openHandoff) (openHandoff, browserPlace, error) {
+	handoff.handoffID = newWorkID()
+	handoff.expiresAt = time.Now().Add(browserHandoffLifetime)
+	place, page, errorValue := service.pageInHand(ctx, browserstation.Request{Requester: handoff.requester, Kind: browserstation.KindHandOver, HeldUntil: handoff.expiresAt})
+	if errorValue != nil {
+		return openHandoff{}, place, errorValue
+	}
+	handoff.place = place
+	handoff.signInOrigin = browserruntime.OriginOf(page.URL)
+	handoff.cookieDigest = page.CookieDigest
+	if !isWebPageAddress(page.URL) {
+		errorValue = errNoWebPageToHandOver
+	} else {
+		errorValue = service.registerHandoffWithTheRelay(ctx, handoff)
+	}
+	if errorValue != nil {
+		service.tellTheStationToLetGo(handoff)
+		return openHandoff{}, place, errorValue
+	}
+	service.beginHandoff(handoff)
+	return handoff, place, nil
+}
+
+func (service Service) tellTheStationToLetGo(handoff openHandoff) {
+	ctx, cancel := context.WithTimeout(context.Background(), longestLettingGo)
+	defer cancel()
+	if _, errorValue := service.stationsAt(handoff.place).Answer(ctx, browserstation.Request{Requester: handoff.requester, Kind: browserstation.KindLetGo}); errorValue != nil {
+		log.Printf("tool.browser.still_held: place=%s: %v; that browser is let go when its hold runs out", handoff.place, errorValue)
 	}
 }
 
@@ -135,6 +147,8 @@ func (service Service) notHandedOverResponse(toolName string, requester string, 
 		return placement.on(deviceBrowserFailedResponse(toolName, appTooOldToHandOverMessage))
 	case isTheRequestersComputerAway(errorValue):
 		return placement.on(deviceBrowserFailedResponse(toolName, pageOutOfReachMessage))
+	case errors.Is(errorValue, errNoWebPageToHandOver):
+		return placement.on(deviceBrowserFailedResponse(toolName, errorValue.Error()))
 	}
 	return placement.on(deviceBrowserFailedResponse(toolName, errorValue.Error()+"; nothing was handed over"))
 }
@@ -162,27 +176,35 @@ func (service Service) watchUntilItEnds(handoffs *browserHandoffs, handoff openH
 }
 
 func (service Service) hasTheHandoffEnded(handoff openHandoff) bool {
+	return service.handoffStatusNow(handoff).hasEnded()
+}
+
+func (service Service) handoffStatusNow(handoff openHandoff) relayHandoffStatus {
 	if time.Now().After(handoff.expiresAt.Add(handoffWatchInterval)) {
-		return true
+		return relayHandoffStatus{Status: "expired"}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), handoffWatchInterval)
 	defer cancel()
 	status, errorValue := service.handoffStatusAtTheRelay(ctx, handoff.handoffID)
 	if errorValue != nil {
 		log.Printf("tool.browser.handoff_status_unread: handoff=%s: %v", handoff.handoffID, errorValue)
-		return false
+		return relayHandoffStatus{Status: relayHandoffOpen}
 	}
-	return status.hasEnded()
+	return status
 }
 
 func (service Service) letGoOfTheBrowser(handoff openHandoff) {
-	if _, isEnded := service.browserHandoffs.end(handoff.requester, handoff.handoffID); !isEnded {
-		return
+	service.tellTheStationToLetGo(handoff)
+	service.endTheHandoff(handoff)
+}
+
+func (service Service) endTheHandoff(handoff openHandoff) {
+	if handoff.takeover != nil {
+		service.browserLocations.pin(handoff.requester, handoff.place)
 	}
-	if handoff.place == theCompanyComputer && service.DeviceBrowsers != nil {
-		service.DeviceBrowsers.Release(handoff.requester)
+	if _, isEnded := service.browserHandoffs.end(handoff.requester, handoff.handoffID); isEnded {
+		log.Printf("tool.browser.handed_back: handoff=%s", handoff.handoffID)
 	}
-	log.Printf("tool.browser.handed_back: handoff=%s", handoff.handoffID)
 }
 
 func (service Service) reportTheHandedBackBrowser(ctx context.Context, request capabilities.ToolInvokeRequest, handoffID string) (capabilities.ToolInvokeResponse, error) {
@@ -219,7 +241,7 @@ func (service Service) reportTheHandedBackBrowser(ctx context.Context, request c
 
 func (service Service) endedHandoff(requester string, handoffID string, status relayHandoffStatus) openHandoff {
 	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen && open.handoffID == handoffID {
-		service.letGoOfTheBrowser(open)
+		service.endTheHandoff(open)
 	}
 	if handoff, isKnown := service.browserHandoffs.takeEnded(requester, handoffID); isKnown {
 		return handoff

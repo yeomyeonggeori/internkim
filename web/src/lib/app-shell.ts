@@ -53,6 +53,14 @@ export function taskRunDetailPathOf(pathname: string, taskRunID: string): string
 	return companyPathOf(companySlugOf(pathname), `/runs/${encodeURIComponent(taskRunID)}`);
 }
 
+export function screenPathOf(pathname: string): string {
+	return companyPathOf(companySlugOf(pathname), '/handoff/screen');
+}
+
+export function handoffPathOf(pathname: string, handoffID: string): string {
+	return companyPathOf(companySlugOf(pathname), `/handoff/${encodeURIComponent(handoffID)}`);
+}
+
 export function mailComposePathOf(pathname: string, address: string): string {
 	return `${companyPathOf(companySlugOf(pathname), '/mail')}?to=${encodeURIComponent(address)}`;
 }

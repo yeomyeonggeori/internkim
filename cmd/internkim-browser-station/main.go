@@ -36,7 +36,7 @@ func run(arguments []string) error {
 	tidying, stopTidying := context.WithCancel(context.Background())
 	defer stopTidying()
 	go browsers.KeepTidy(tidying)
-	stations := browserstation.Pool{Browsers: browsers, AgentBrowserPath: settings.agentBrowserPath}
+	stations := browserstation.Pool{Browsers: browsers, AgentBrowserPath: settings.agentBrowserPath, Desks: &browserstation.Desks{}}
 	defer stations.Stop()
 	return browserstation.Serve(signalled, os.Stdin, os.Stdout, stations)
 }

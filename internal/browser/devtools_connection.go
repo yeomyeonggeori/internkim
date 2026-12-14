@@ -79,26 +79,31 @@ func devtoolsBrowserSocketURL(ctx context.Context, devtoolsURL string) (string, 
 	return version.WebSocketDebuggerURL, nil
 }
 
-func PageSocketURL(ctx context.Context, devtoolsURL string, shownURL string) (string, error) {
+type ShownPage struct {
+	URL       string
+	SocketURL string
+}
+
+// DevTools lists the page shown now first, in Chrome as in Moli 1.1.31.
+func ReadShownPage(ctx context.Context, devtoolsURL string) (ShownPage, error) {
 	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(devtoolsURL, "/")+"/json/list", nil)
 	if errorValue != nil {
-		return "", errorValue
+		return ShownPage{}, errorValue
 	}
 	response, errorValue := deviceBrowserHTTPClient.Do(request)
 	if errorValue != nil {
-		return "", fmt.Errorf("the device browser's page list did not answer: %w", errorValue)
+		return ShownPage{}, fmt.Errorf("the device browser's page list did not answer: %w", errorValue)
 	}
 	defer response.Body.Close()
 	var targets []devtoolsTarget
 	if errorValue := json.NewDecoder(response.Body).Decode(&targets); errorValue != nil {
-		return "", errors.New("the device browser listed its pages in a shape it never uses")
+		return ShownPage{}, errors.New("the device browser listed its pages in a shape it never uses")
 	}
-	pages := slices.DeleteFunc(targets, func(target devtoolsTarget) bool { return target.Type != "page" || target.SocketURL == "" })
-	if len(pages) == 0 {
-		return "", errors.New("the device browser has no page")
+	shown := slices.IndexFunc(targets, func(target devtoolsTarget) bool { return target.Type == "page" && target.SocketURL != "" })
+	if shown < 0 {
+		return ShownPage{}, errors.New("the device browser has no page")
 	}
-	shown := max(0, slices.IndexFunc(pages, func(page devtoolsTarget) bool { return page.URL == shownURL }))
-	return pages[shown].SocketURL, nil
+	return ShownPage{URL: targets[shown].URL, SocketURL: targets[shown].SocketURL}, nil
 }
 
 type devtoolsTarget struct {

@@ -33,6 +33,7 @@ type desktopWork struct {
 	RequestID    string          `json:"requestID"`
 	DesktopOwner string          `json:"desktopOwner"`
 	Needs        string          `json:"needs,omitempty"`
+	IsAside      bool            `json:"isAside,omitempty"`
 	Work         json.RawMessage `json:"work"`
 }
 

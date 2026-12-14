@@ -159,6 +159,10 @@
     "person.browser.handoff.input": 1,
     "person.browser.handoff.finish": 1
    },
+   "src/lib/browser-handoff/screen-api.ts": {
+    "person.browser.screen.watch": 1,
+    "person.browser.screen.take_over": 1
+   },
    "src/lib/messenger/messenger-api.ts": {
     "person.typing.send": 1
    }

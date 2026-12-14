@@ -2,12 +2,15 @@ package browserstation
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,16 +18,21 @@ import (
 )
 
 type answeringByTheBook struct {
+	mutex sync.Mutex
 	asked []Request
 }
 
 func (stations *answeringByTheBook) Answer(_ context.Context, request Request) (Answer, error) {
+	stations.mutex.Lock()
+	defer stations.mutex.Unlock()
 	stations.asked = append(stations.asked, request)
 	if request.Requester == "nobody@example.com" {
 		return Answer{}, errors.New("every device browser is in use by someone else")
 	}
 	return ranAnswer(), nil
 }
+
+var answerOrder = map[string]int{"request-1": 0, "": 1, "request-3": 2}
 
 func ranAnswer() Answer {
 	click, _ := commandline.NewCall(commandline.KindAct, Program, []string{"click", "@e2"})
@@ -41,9 +49,12 @@ func TestEachRequestLineIsAnsweredByOneAnswerLineCarryingItsIdentifier(t *testin
 
 	read := servedOverOpenInput(t, stations, lines)
 
-	if len(stations.asked) != 2 || !reflect.DeepEqual(stations.asked[0], request) {
+	if len(stations.asked) != 2 || !slices.ContainsFunc(stations.asked, func(asked Request) bool { return reflect.DeepEqual(asked, request) }) {
 		t.Fatalf("the station was asked %+v", stations.asked)
 	}
+	slices.SortStableFunc(read, func(first Answer, second Answer) int {
+		return cmp.Compare(answerOrder[first.RequestID], answerOrder[second.RequestID])
+	})
 	expected := ranAnswer()
 	expected.RequestID = "request-1"
 	if len(read) != 3 || !reflect.DeepEqual(read[0], expected) {
@@ -93,6 +104,36 @@ func TestAStationWhoseInputEndsAbandonsTheRequestInHandAndAnswersNothingMore(t *
 	}
 	if answers.Len() != 0 {
 		t.Fatalf("an abandoned request was answered %q", answers.String())
+	}
+}
+
+type answeringAScreenWhileACallRuns struct {
+	screenShown chan struct{}
+}
+
+func (stations answeringAScreenWhileACallRuns) Answer(ctx context.Context, request Request) (Answer, error) {
+	if request.Kind == KindShowScreen {
+		close(stations.screenShown)
+		return Answer{}, nil
+	}
+	select {
+	case <-stations.screenShown:
+		return Answer{}, nil
+	case <-ctx.Done():
+		return Answer{}, ctx.Err()
+	}
+}
+
+func TestAScreenIsShownWhileACallIsStillRunning(t *testing.T) {
+	lines := []string{
+		`{"requestID":"call","requester":"sample@example.com","kind":"act","commands":[["wait","60000"]]}`,
+		`{"requestID":"screen","requester":"sample@example.com","kind":"show_screen"}`,
+	}
+
+	read := servedOverOpenInput(t, answeringAScreenWhileACallRuns{screenShown: make(chan struct{})}, lines)
+
+	if len(read) != 2 || read[0].RequestID != "screen" && read[1].RequestID != "screen" {
+		t.Fatalf("answered %+v", read)
 	}
 }
 

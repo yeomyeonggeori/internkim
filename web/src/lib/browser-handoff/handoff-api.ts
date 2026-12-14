@@ -4,6 +4,7 @@ import type { HandoffInput, Viewport } from './handoff-input';
 export type HandoffWatch = {
 	handoffID: string;
 	place: 'browser' | 'desktop';
+	isTakenOver: boolean;
 	step: string;
 	app: string;
 	signInOrigin: string;
@@ -47,6 +48,7 @@ export function readHandoffWatch(offered: unknown): HandoffWatch | null {
 	return {
 		handoffID: held.handoffID,
 		place: held.place === 'desktop' ? 'desktop' : 'browser',
+		isTakenOver: held.isTakenOver === true,
 		step: textOf(held.step),
 		app: textOf(held.app),
 		signInOrigin: textOf(held.signInOrigin),

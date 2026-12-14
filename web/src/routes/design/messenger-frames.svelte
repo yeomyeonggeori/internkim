@@ -155,6 +155,7 @@
 				<Message.Content>
 					<LiveWorkBubble
 						label={channel.working}
+						screen={{ href: '#messenger-agent-steps', label: channel.showScreen }}
 						steps={[
 							{ title: text.sampleStepRead, status: 'completed' },
 							{ title: text.sampleStepRoom, status: 'failed' },

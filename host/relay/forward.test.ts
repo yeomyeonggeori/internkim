@@ -137,7 +137,8 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 			serveBrowserHandoff: async (capability: string, body: Record<string, unknown>, memberID: string) => {
 				asked.push({ capability, body: { ...body, memberID } });
 				return { status: 200, body: { handedTo: memberID } };
-			}
+			},
+			serveBrowserScreen: async (capability: string, memberID: string) => ({ status: 200, body: { [capability]: memberID } })
 		}
 	};
 }
@@ -176,6 +177,14 @@ describe('serveCallForMember', () => {
 		const served = await serveCallForMember(dispatch, { callID: 'c1', capability: 'person.browser.handoff.watch', body: { handoffID: 'handoff-1' } }, 'member-without-messenger');
 
 		expect(served).toEqual({ status: 200, body: { handedTo: 'member-without-messenger' }, replyTo: 'member-without-messenger' });
+	});
+
+	test('a browser is watched as the member the gateway named, whoever the body names', async () => {
+		const { dispatch } = dispatchThatKnows({});
+
+		const served = await serveCallForMember(dispatch, { callID: 'c1', capability: 'person.browser.screen.watch', body: { memberID: 'member-other' } }, 'member-without-messenger');
+
+		expect(served.body).toEqual({ 'person.browser.screen.watch': 'member-without-messenger' });
 	});
 
 	const callFromTheBrowser = {

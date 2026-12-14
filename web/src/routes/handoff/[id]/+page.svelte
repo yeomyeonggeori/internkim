@@ -32,7 +32,9 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { screenPathOf } from '$lib/app-shell';
 	import HandoffScreen from '../handoff-screen.svelte';
+	import { shownAddressOf } from '../shown-address';
 	import { handoffText } from '../text';
 
 	type Phase =
@@ -105,22 +107,13 @@
 
 	function receive(event: HandoffEvent): void {
 		if (event.handoffID !== handoffID) return;
-		if (event.kind === 'ended') {
-			phase = { name: 'ended', outcome: event.outcome };
-			return;
-		}
+		if (event.kind === 'ended') return endAs(event.outcome);
 		if (event.kind === 'trouble') {
 			showTrouble(event.reason);
 			return;
 		}
 		frame = { image: `data:image/jpeg;base64,${event.image}`, width: event.width, height: event.height, fields: event.fields };
 		if (event.url) pageAddress = shownAddressOf(event.url);
-	}
-
-	function shownAddressOf(url: string): string {
-		if (!URL.canParse(url)) return url;
-		const address = new URL(url);
-		return `${address.host}${address.pathname === '/' ? '' : address.pathname}`;
 	}
 
 	function send(input: HandoffInput): void {
@@ -144,13 +137,19 @@
 		isFinishing = true;
 		try {
 			await finishHandoff(handoffID, outcome);
-			phase = { name: 'ended', outcome };
+			endAs(outcome);
 		} catch (failure) {
 			console.warn('the browser handoff could not be finished', failure);
 			toast.error(text.finishFailed);
 		} finally {
 			isFinishing = false;
 		}
+	}
+
+	function endAs(outcome: HandoffOutcome): void {
+		const wasTakenOver = phase.name === 'watching' && phase.watch.isTakenOver;
+		phase = { name: 'ended', outcome };
+		if (wasTakenOver) void goto(screenPathOf(page.url.pathname), { replaceState: true });
 	}
 
 	function leave(): void {
@@ -215,7 +214,9 @@
 				<RotateCwIcon />
 			</Button>
 			<div class="flex min-w-0 flex-1 flex-col px-1">
-				<p class="truncate text-sm" title={text.description}>{phase.watch.step || phase.watch.signInOrigin || text.description}</p>
+				<p class="truncate text-sm" title={text.description}>
+					{phase.watch.isTakenOver ? text.takenOverDescription : phase.watch.step || phase.watch.signInOrigin || text.description}
+				</p>
 				<p class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
 					<ClockIcon class="size-3 shrink-0" />
 					<span class="shrink-0">{expiryTimeOf(phase.watch)}</span>
@@ -231,13 +232,15 @@
 			<Button variant="ghost" size="icon-sm" aria-label={text.keyboard} onclick={() => screen?.focusKeyboard()}>
 				<KeyboardIcon />
 			</Button>
-			<Button variant="ghost" size="sm" disabled={isFinishing} onclick={() => finish('abandoned')}>
-				<XIcon data-icon="inline-start" />
-				{text.abandon}
-			</Button>
+			{#if !phase.watch.isTakenOver}
+				<Button variant="ghost" size="sm" disabled={isFinishing} onclick={() => finish('abandoned')}>
+					<XIcon data-icon="inline-start" />
+					{text.abandon}
+				</Button>
+			{/if}
 			<Button size="sm" disabled={isFinishing} onclick={() => finish('done')}>
 				<CheckIcon data-icon="inline-start" />
-				{text.complete}
+				{phase.watch.isTakenOver ? text.handBack : text.complete}
 			</Button>
 		</header>
 		<div class="min-h-0 flex-1">

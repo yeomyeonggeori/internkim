@@ -32,7 +32,7 @@ func (runner *recordedRunner) Run(_ context.Context, _ string, arguments []strin
 }
 
 func stationOf(runner *recordedRunner) Station {
-	return Station{Runtime: browser.AgentBrowserRuntime{CDPURL: "http://127.0.0.1:9230", SessionName: "test", Runner: runner}}
+	return Station{Runtime: browser.AgentBrowserRuntime{CDPURL: "http://127.0.0.1:9230", SessionName: "test", Runner: runner}, Desk: newDesk()}
 }
 
 func TestAStationRunsEachLineAndAnswersEveryStep(t *testing.T) {

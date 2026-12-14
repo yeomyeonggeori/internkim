@@ -54,7 +54,7 @@ func (service Service) handTheDesktopOver(ctx context.Context, request capabilit
 		app:       strings.TrimSpace(input.App),
 		expiresAt: time.Now().Add(browserHandoffLifetime),
 	}
-	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff, ""); errorValue != nil {
+	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff); errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, errorValue.Error()+"; nothing was handed over")
 	}
 	service.desktopHandoffs.open(handoff)

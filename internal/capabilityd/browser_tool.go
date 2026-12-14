@@ -19,9 +19,17 @@ import (
 )
 
 func (service Service) invokeDeviceBrowserTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	requester := requesterKeyOf(request.Context)
+	if taken, isUntold := service.browserHandoffs.untoldTakeover(requester); isUntold {
+		return service.answerOnceHandedBack(ctx, request, taken, ""), nil
+	}
 	response, placement, errorValue := service.answerBrowserCall(ctx, request)
 	if errorValue != nil {
 		return response, errorValue
+	}
+	taken, isUntold := service.browserHandoffs.untoldTakeover(requester)
+	if isUntold && response.Outcome == capabilities.ToolOutcomeFailed {
+		return service.answerOnceHandedBack(ctx, request, taken, response.Content), nil
 	}
 	return placement.on(response), nil
 }
@@ -163,7 +171,9 @@ func (service Service) runBrowserToolHere(ctx context.Context, request capabilit
 }
 
 func (service Service) answerHere(ctx context.Context, toolName string, call browserstation.Request) (capabilities.ToolInvokeResponse, error) {
-	answer, errorValue := service.companyStations().Answer(ctx, call)
+	answering, stopAnswering := context.WithTimeout(ctx, browserstation.LongestAnswer)
+	defer stopAnswering()
+	answer, errorValue := service.companyStations().Answer(answering, call)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}

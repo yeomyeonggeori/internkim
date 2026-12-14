@@ -1,44 +1,15 @@
 import type { DevtoolsCommand } from './browser-handoff-input';
 import type { DevtoolsEvent } from './devtools-page';
+import { jpegQuality, PageFrames, recordOf, textOf, type DevtoolsConnection, type PageFrame, type Viewport } from './page-frames';
 
 export const handoffFrameEventKind = 'browser.handoff.frame';
 export const handoffTroubleEventKind = 'browser.handoff.trouble';
 
-export type DevtoolsConnection = {
-	readonly isOpen: boolean;
-	send: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
-	onEvent: (listener: (event: DevtoolsEvent) => void) => void;
-	whenClosed: (listener: () => void) => void;
-	close: () => void;
-};
-
-export type Viewport = { width: number; height: number };
-
 export const defaultViewport: Viewport = { width: 1280, height: 800 };
 const smallestViewportSide = 240;
 const largestViewportSide = 2560;
-const watchLeaseMilliseconds = 45_000;
-const captureDelaysAfterInputMilliseconds = [80, 500];
 const fieldReadingGapMilliseconds = 1_000;
 const troubleReportGapMilliseconds = 5_000;
-const jpegQuality = 60;
-
-export type PageWhereabouts = { url: string; title: string };
-
-export async function whereThePageIs(page: DevtoolsConnection): Promise<PageWhereabouts> {
-	const evaluated = await page.send('Runtime.evaluate', {
-		expression: 'JSON.stringify({ url: location.href, title: document.title })',
-		returnByValue: true
-	});
-	return whereaboutsOf(evaluated);
-}
-
-function whereaboutsOf(evaluated: Record<string, unknown>): PageWhereabouts {
-	const value = recordOf(evaluated.result).value;
-	if (typeof value !== 'string') return { url: '', title: '' };
-	const parsed = recordOf(JSON.parse(value));
-	return { url: textOf(parsed.url), title: textOf(parsed.title) };
-}
 
 export type HandoffStreamSettings = {
 	handoffID: string;
@@ -52,15 +23,11 @@ export type HandoffStreamSettings = {
 export class HandoffStream {
 	readonly memberID: string;
 	readonly page: DevtoolsConnection;
+	readonly frames: PageFrames;
 	viewport: Viewport = defaultViewport;
 	private watchedAt: Viewport = defaultViewport;
 	private layingOut: Promise<void> = Promise.resolve();
-	private leaseRenewedAt = 0;
-	private leaseCheck: ReturnType<typeof setInterval> | null = null;
-	private lastImage = '';
-	private url = '';
-	private isStopped = false;
-	private isCapturing = false;
+	private shown: PageFrame = { image: '', url: '' };
 	private fields: FieldBox[] = [];
 	private isReadingFields = false;
 	private fieldsReadAt = 0;
@@ -72,20 +39,26 @@ export class HandoffStream {
 	constructor(private readonly settings: HandoffStreamSettings) {
 		this.memberID = settings.memberID;
 		this.page = settings.page;
+		this.frames = new PageFrames({
+			name: `browser handoff ${settings.handoffID}`,
+			page: settings.page,
+			onFrame: (frame) => this.show(frame),
+			whenStopped: () => this.forgetWhatWaits(),
+			lastCommands: ['Page.stopScreencast', 'Emulation.clearDeviceMetricsOverride'],
+			now: settings.now,
+			report: settings.report
+		});
 	}
 
 	get isLive(): boolean {
-		return !this.isStopped && this.page.isOpen;
+		return this.frames.isLive;
 	}
 
 	async start(viewport: Viewport): Promise<void> {
 		this.page.onEvent((event) => this.onPageEvent(event));
-		this.page.whenClosed(() => this.stop());
-		await this.page.send('Page.enable');
-		this.url = (await whereThePageIs(this.page)).url;
+		await this.frames.start();
 		this.watchedAt = viewport;
 		await this.layOut();
-		this.leaseCheck = setInterval(() => this.stopWhenNobodyWatches(), watchLeaseMilliseconds / 3);
 	}
 
 	async resize(viewport: Viewport): Promise<void> {
@@ -118,11 +91,7 @@ export class HandoffStream {
 
 	private async fitAgain(): Promise<void> {
 		await this.layOut();
-		this.captureNow();
-	}
-
-	renewLease(): void {
-		this.leaseRenewedAt = this.settings.now();
+		this.frames.captureNow();
 	}
 
 	take(commands: DevtoolsCommand[]): void {
@@ -139,7 +108,7 @@ export class HandoffStream {
 			await this.page.send(command.method, command.params).catch((refusal) => this.tellOfTrouble(command, refusal));
 		}
 		this.isDispatching = false;
-		for (const delay of captureDelaysAfterInputMilliseconds) setTimeout(() => this.captureNow(), delay);
+		this.frames.captureSoon();
 	}
 
 	private tellOfTrouble(command: DevtoolsCommand, refusal: unknown): void {
@@ -150,60 +119,25 @@ export class HandoffStream {
 		this.settings.deliver({ kind: handoffTroubleEventKind, handoffID: this.settings.handoffID, reason }, this.memberID);
 	}
 
-	captureNow(): void {
-		if (this.isCapturing || !this.isLive) return;
-		this.isCapturing = true;
-		this.page
-			.send('Page.captureScreenshot', { format: 'jpeg', quality: jpegQuality })
-			.then((captured) => this.publish(textOf(captured.data)))
-			.catch((refusal) => this.settings.report(`browser handoff ${this.settings.handoffID} capture failed: ${String(refusal)}`))
-			.finally(() => {
-				this.isCapturing = false;
-			});
-	}
-
-	stop(): void {
-		if (this.isStopped) return;
-		this.isStopped = true;
-		if (this.leaseCheck) clearInterval(this.leaseCheck);
+	private forgetWhatWaits(): void {
 		if (this.fieldReading) clearTimeout(this.fieldReading);
 		this.commandsWaiting = [];
-		if (!this.page.isOpen) return;
-		Promise.allSettled([this.page.send('Page.stopScreencast'), this.page.send('Emulation.clearDeviceMetricsOverride')]).finally(() =>
-			this.page.close()
-		);
-	}
-
-	private stopWhenNobodyWatches(): void {
-		if (this.settings.now() - this.leaseRenewedAt > watchLeaseMilliseconds) this.stop();
 	}
 
 	private onPageEvent(event: DevtoolsEvent): void {
-		if (event.method === 'Page.screencastFrame') {
-			void this.page.send('Page.screencastFrameAck', { sessionId: event.params.sessionId }).catch(() => undefined);
-			this.publish(textOf(event.params.data));
-			return;
-		}
-		if (event.method === 'Page.loadEventFired') {
-			void this.fitAgain().catch((refusal) => this.settings.report(`browser handoff ${this.settings.handoffID} could not fit the page: ${String(refusal)}`));
-			return;
-		}
-		if (event.method === 'Page.frameNavigated') {
-			const frame = recordOf(event.params.frame);
-			if (frame.parentId === undefined) this.url = textOf(frame.url);
-		}
+		if (event.method !== 'Page.loadEventFired') return;
+		void this.fitAgain().catch((refusal) => this.settings.report(`browser handoff ${this.settings.handoffID} could not fit the page: ${String(refusal)}`));
 	}
 
-	private publish(image: string): void {
-		if (!image || image === this.lastImage || !this.isLive) return;
-		this.lastImage = image;
+	private show(frame: PageFrame): void {
+		this.shown = frame;
 		this.deliverFrame();
 		this.refreshFields();
 	}
 
 	private deliverFrame(): void {
 		this.settings.deliver(
-			{ kind: handoffFrameEventKind, handoffID: this.settings.handoffID, image: this.lastImage, ...this.viewport, url: this.url, fields: this.fields },
+			{ kind: handoffFrameEventKind, handoffID: this.settings.handoffID, ...this.shown, ...this.viewport, fields: this.fields },
 			this.memberID
 		);
 	}
@@ -341,13 +275,4 @@ export function readViewport(offered: unknown): Viewport | null {
 
 function viewportSideOf(offered: number): number {
 	return Math.min(Math.max(Math.round(offered), smallestViewportSide), largestViewportSide);
-}
-
-function textOf(offered: unknown): string {
-	return typeof offered === 'string' ? offered.trim() : '';
-}
-
-function recordOf(offered: unknown): Record<string, unknown> {
-	if (typeof offered !== 'object' || offered === null) return {};
-	return Object.fromEntries(Object.entries(offered));
 }

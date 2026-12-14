@@ -14,6 +14,13 @@ type openHandoff struct {
 	app          string
 	cookieDigest string
 	expiresAt    time.Time
+	takeover     *takeover
+}
+
+type takeover struct {
+	place     browserPlace
+	ended     chan struct{}
+	toldUntil time.Time
 }
 
 const endedHandoffsKept = 64
@@ -23,6 +30,56 @@ type browserHandoffs struct {
 	byRequester map[string]openHandoff
 	endedByID   map[string]openHandoff
 	endedOrder  []string
+	takeovers   map[string]*takeover
+	opening     map[string]*sync.Mutex
+}
+
+func (handoffs *browserHandoffs) openOneAtATime(requester string) func() {
+	handoffs.mutex.Lock()
+	if handoffs.opening == nil {
+		handoffs.opening = map[string]*sync.Mutex{}
+	}
+	opening, isKnown := handoffs.opening[requester]
+	if !isKnown {
+		opening = &sync.Mutex{}
+		handoffs.opening[requester] = opening
+	}
+	handoffs.mutex.Unlock()
+	opening.Lock()
+	return opening.Unlock
+}
+
+func (handoffs *browserHandoffs) beginTakeover(requester string, place browserPlace, toldUntil time.Time) *takeover {
+	begun := &takeover{place: place, ended: make(chan struct{}), toldUntil: toldUntil}
+	handoffs.mutex.Lock()
+	defer handoffs.mutex.Unlock()
+	if handoffs.takeovers == nil {
+		handoffs.takeovers = map[string]*takeover{}
+	}
+	handoffs.takeovers[requester] = begun
+	return begun
+}
+
+func (handoffs *browserHandoffs) untoldTakeover(requester string) (*takeover, bool) {
+	if handoffs == nil {
+		return nil, false
+	}
+	handoffs.mutex.Lock()
+	defer handoffs.mutex.Unlock()
+	untold, isUntold := handoffs.takeovers[requester]
+	if isUntold && time.Now().After(untold.toldUntil) {
+		delete(handoffs.takeovers, requester)
+		return nil, false
+	}
+	return untold, isUntold
+}
+
+func (handoffs *browserHandoffs) forgetTakeover(requester string, told *takeover) {
+	handoffs.mutex.Lock()
+	defer handoffs.mutex.Unlock()
+	if handoffs.takeovers[requester] == told {
+		delete(handoffs.takeovers, requester)
+	}
 }
 
 func (handoffs *browserHandoffs) isHandedOver(requester string) bool {
@@ -60,6 +117,9 @@ func (handoffs *browserHandoffs) end(requester string, handoffID string) (openHa
 		return openHandoff{}, false
 	}
 	delete(handoffs.byRequester, requester)
+	if handoff.takeover != nil {
+		close(handoff.takeover.ended)
+	}
 	handoffs.keepEnded(handoff)
 	return handoff, true
 }

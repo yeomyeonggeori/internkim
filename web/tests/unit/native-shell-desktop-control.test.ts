@@ -104,6 +104,19 @@ describe('a desktop answering work from the gateway', () => {
 		expect(socket.sent.at(-1)).toEqual({ kind: 'ready', free: 1 });
 	});
 
+	test('shows its screen while work runs, without saying it has room for more', async () => {
+		const socket = fakeSocket();
+		const running = heldOpen<DesktopAnswer>();
+		serveDesktopWork(socket, workers(() => running.promise, async () => ({ requestID: 'screen-1', page: {} })));
+		socket.hand({ kind: 'work', requestID: 'request-1', work: snapshotWork });
+		socket.hand({ kind: 'work', requestID: 'screen-1', needs: 'browser-station', isAside: true, work: { kind: 'show_screen' } });
+		await settled();
+		expect(socket.sent).toEqual([
+			{ kind: 'ready', free: 0 },
+			{ kind: 'result', requestID: 'screen-1', status: 200, body: { requestID: 'screen-1', page: {} } }
+		]);
+	});
+
 	test('says it is alive when the gateway asks', async () => {
 		const socket = fakeSocket();
 		serveDesktopWork(socket, workers(async () => ({ output: '' })));

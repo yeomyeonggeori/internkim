@@ -50,7 +50,7 @@ func (stations relayedBrowserStations) Answer(ctx context.Context, request brows
 	if errorValue != nil {
 		return browserstation.Answer{}, desktopWorkNotRun{errorValue}
 	}
-	document, errorValue := stations.service.handDesktopWorkToTheRelay(ctx, desktopWork{RequestID: request.RequestID, DesktopOwner: request.Requester, Needs: browserStationCapability, Work: work})
+	document, errorValue := stations.service.handDesktopWorkToTheRelay(ctx, desktopWork{RequestID: request.RequestID, DesktopOwner: request.Requester, Needs: browserStationCapability, IsAside: !request.RunsCommands(), Work: work})
 	if isDesktopWorkNotRun(errorValue) {
 		return browserstation.Answer{}, errorValue
 	}

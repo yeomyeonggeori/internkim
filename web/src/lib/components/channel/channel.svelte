@@ -53,6 +53,8 @@
 	import PersonAvatarStack from '$lib/components/person-avatar-stack.svelte';
 	import { personOfKey } from '$lib/messenger/messenger-directory';
 	import { channelText } from '$lib/i18n/channel-text';
+	import { screenPathOf } from '$lib/app-shell';
+	import { page } from '$app/state';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import {
 		arrivedChannelMessage,
@@ -268,6 +270,10 @@
 	function profileOf(person: ChannelParticipant | undefined): MentionPerson | undefined {
 		if (!person?.externalID && !person?.memberID) return undefined;
 		return { externalID: person.externalID ?? '', memberID: person.memberID, name: person.name };
+	}
+
+	function isMyBrowser(work: ShownWork): boolean {
+		return currentUserEmail !== '' && work.browserOf?.toLowerCase() === currentUserEmail.toLowerCase();
 	}
 
 	function isMine(message: ChannelMessage): boolean {
@@ -1184,7 +1190,7 @@
 					<PersonAvatar name={agentName()} image={agentPicture} />
 				</SenderAvatar>
 				<Message.Content>
-					<LiveWorkBubble steps={work.steps} label={text.working} />
+					<LiveWorkBubble steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
 				</Message.Content>
 			</Message.Root>
 		</div>

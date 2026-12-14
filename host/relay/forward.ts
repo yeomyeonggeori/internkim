@@ -1,6 +1,7 @@
 import { isBrowserHandoffCapability } from './browser-handoff';
 import type { Answered } from './held-asks';
 import { leafNameOf, type UploadedFile, type MailAttachmentReference } from './file-transfer';
+import { isBrowserScreenCapability } from './watched-screens';
 import { TransferFailed } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
 import { chatdRestartWaitMilliseconds, fetchWhenChatdListens } from './chatd-reach';
@@ -49,6 +50,7 @@ const admindHost = 'http://internkim';
 const workspaceFilePath = '/files/api/file';
 const workspaceDownloadPath = '/files/api/download';
 const tellPath = '/tell/api/direct-message';
+const browserScreenPath = '/browser-screen/api/';
 
 export function mailOperationOf(capability: string): string | null {
 	if (!capability.startsWith(mailPrefix)) return null;
@@ -100,6 +102,10 @@ function queryOf(given: unknown): string {
 
 export function admindAPIURL(request: PublicAPIRequest): string {
 	return `${admindHost}/api/v1${request.path}${request.query}`;
+}
+
+export function browserScreenURL(question: string): string {
+	return `${admindHost}${browserScreenPath}${question}`;
 }
 
 export function workspaceFileURL(path: string): string {
@@ -218,6 +224,7 @@ export type Dispatch = {
 	connectMessengerAccount: (memberID: string, account: ConnectedAccount) => Promise<void>;
 	messengerCredentialOf: (memberID: string) => Promise<ActorCredential | null>;
 	serveBrowserHandoff: (capability: string, body: Record<string, unknown>, memberID: string) => Promise<{ status: number; body: unknown }>;
+	serveBrowserScreen: (capability: string, memberID: string) => Promise<{ status: number; body: unknown }>;
 	forgetRefusedMessengerCredential: (memberID: string) => void;
 	muteSeatedOwner: (seated: SeatedOwner) => Promise<void>;
 };
@@ -270,6 +277,9 @@ async function serveForMember(
 ): Promise<Served> {
 	if (isBrowserHandoffCapability(capability)) {
 		return { ...(await dispatch.serveBrowserHandoff(capability, body, replyTo)), replyTo };
+	}
+	if (isBrowserScreenCapability(capability)) {
+		return { ...(await dispatch.serveBrowserScreen(capability, replyTo)), replyTo };
 	}
 	if (!isPersonCapability(capability)) {
 		return { status: 200, body: await dispatch.serveAsset(capability, body), replyTo };

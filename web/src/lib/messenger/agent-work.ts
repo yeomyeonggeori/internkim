@@ -13,6 +13,7 @@ export type WorkReport = {
 	threadID: string;
 	deliveryID?: string;
 	promptID?: string;
+	requesterEmail?: string;
 	steps?: ToolStep[];
 	messageID?: string;
 	isStillWorking?: boolean;
@@ -21,6 +22,7 @@ export type WorkReport = {
 export type LiveWork = {
 	key: string;
 	threadID: string;
+	requesterEmail?: string;
 	steps: ToolStep[];
 	heardAt: number;
 	becomingMessageID?: string;
@@ -29,7 +31,9 @@ export type LiveWork = {
 
 export type ShownStep = { title: string; status: Exclude<ToolStepStatus, 'pending'> };
 
-export type ShownWork = { key: string; steps: ShownStep[] };
+export type ShownWork = { key: string; steps: ShownStep[]; browserOf?: string };
+
+const browserToolNames = new Set(['browser_read', 'browser_act']);
 
 const promptKeyPrefix = 'prompt:';
 
@@ -84,7 +88,12 @@ function worksStillShown(works: LiveWork[], loadedMessageIDs: ReadonlySet<string
 	const threadsAtWork = new Set(shown.filter((work) => !isProvisional(work)).map((work) => work.threadID));
 	return shown
 		.filter((work) => !isProvisional(work) || !threadsAtWork.has(work.threadID))
-		.map((work) => ({ key: work.key, steps: isLoaded(work, loadedMessageIDs) ? [] : work.steps.map(stepAsShown) }));
+		.map((work) => workAsShown(work, isLoaded(work, loadedMessageIDs) ? [] : work.steps));
+}
+
+function workAsShown(work: LiveWork, steps: ToolStep[]): ShownWork {
+	const isBrowsing = work.requesterEmail !== undefined && steps.some((step) => browserToolNames.has(step.title));
+	return { key: work.key, steps: steps.map(stepAsShown), ...(isBrowsing ? { browserOf: work.requesterEmail } : {}) };
 }
 
 function isLoaded(work: LiveWork, loadedMessageIDs: ReadonlySet<string>): boolean {
@@ -106,7 +115,8 @@ function stepAsShown(step: ToolStep): ShownStep {
 function worksAfterWorking(works: LiveWork[], report: WorkReport, now: number): LiveWork[] {
 	const key = keyOf(report);
 	if (key === undefined) return works;
-	const heard: LiveWork = { key, threadID: report.threadID, steps: report.steps ?? [], heardAt: now };
+	const { threadID, requesterEmail, steps = [] } = report;
+	const heard: LiveWork = { key, threadID, ...(requesterEmail ? { requesterEmail } : {}), steps, heardAt: now };
 	if (works.some((work) => work.key === key)) return works.map((work) => (work.key === key ? heard : work));
 	const provisional = works.find((work) => isProvisional(work) && work.threadID === report.threadID);
 	if (report.deliveryID && provisional) return works.map((work) => (work === provisional ? heard : work));
@@ -133,12 +143,13 @@ function keyOf(report: WorkReport): string | undefined {
 
 function workReportOf(offered: unknown): WorkReport | null {
 	if (typeof offered !== 'object' || offered === null) return null;
-	const { threadID, deliveryID, promptID, steps, messageID, isStillWorking } = offered as Record<string, unknown>;
+	const { threadID, deliveryID, promptID, requesterEmail, steps, messageID, isStillWorking } = offered as Record<string, unknown>;
 	if (typeof threadID !== 'string' || threadID === '') return null;
 	return {
 		threadID: bareIDOf(threadID),
 		...(typeof deliveryID === 'string' && deliveryID ? { deliveryID } : {}),
 		...(typeof promptID === 'string' && promptID ? { promptID } : {}),
+		...(typeof requesterEmail === 'string' && requesterEmail ? { requesterEmail } : {}),
 		...(Array.isArray(steps) ? { steps: steps.flatMap(toolStepOf) } : {}),
 		...(typeof messageID === 'string' && messageID ? { messageID } : {}),
 		...(typeof isStillWorking === 'boolean' ? { isStillWorking } : {})

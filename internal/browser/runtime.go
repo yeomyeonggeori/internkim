@@ -39,26 +39,6 @@ func (runtime AgentBrowserRuntime) RunCommandLine(ctx context.Context, arguments
 	return output, errorValue
 }
 
-func (runtime AgentBrowserRuntime) CurrentURL(ctx context.Context) (string, error) {
-	output, errorValue := runtime.RunCommandLine(ctx, []string{"get", "url", "--json"})
-	if errorValue != nil {
-		return "", errorValue
-	}
-	var answer struct {
-		Data struct {
-			URL string `json:"url"`
-		} `json:"data"`
-	}
-	if errorValue := json.Unmarshal(lastJSONLineOf(output), &answer); errorValue != nil {
-		return "", errors.New("agent-browser answered get url with something other than json")
-	}
-	currentURL := strings.TrimSpace(answer.Data.URL)
-	if currentURL == "" {
-		return "", errors.New("the browser shows no page")
-	}
-	return currentURL, nil
-}
-
 func (runtime AgentBrowserRuntime) Evaluate(ctx context.Context, script string, result any) error {
 	output, errorValue := runtime.RunCommandLine(ctx, []string{"eval", script, "--json"})
 	if errorValue != nil {
@@ -72,7 +52,7 @@ func (runtime AgentBrowserRuntime) Evaluate(ctx context.Context, script string, 
 		} `json:"data"`
 	}{}
 	answer.Data.Result = result
-	if errorValue := json.Unmarshal(lastJSONLineOf(output), &answer); errorValue != nil {
+	if errorValue := json.Unmarshal(LastJSONLineOf(output), &answer); errorValue != nil {
 		return fmt.Errorf("agent-browser answered eval in a shape it never uses: %w", errorValue)
 	}
 	if !answer.Success {
@@ -86,7 +66,7 @@ func (runtime AgentBrowserRuntime) CloseSession(ctx context.Context) error {
 	return errorValue
 }
 
-func lastJSONLineOf(output []byte) []byte {
+func LastJSONLineOf(output []byte) []byte {
 	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 	for index := len(lines) - 1; index >= 0; index-- {
 		if line := strings.TrimSpace(lines[index]); strings.HasPrefix(line, "{") {
