@@ -19,7 +19,9 @@ type relayHandoffRegistration struct {
 	RequesterEmail string       `json:"requesterEmail"`
 	Place          browserPlace `json:"place"`
 	PageSocketURL  string       `json:"pageSocketURL,omitempty"`
-	SignInOrigin   string       `json:"signInOrigin"`
+	SignInOrigin   string       `json:"signInOrigin,omitempty"`
+	Step           string       `json:"step"`
+	App            string       `json:"app,omitempty"`
 	ExpiresAt      string       `json:"expiresAt"`
 }
 
@@ -54,6 +56,8 @@ func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff 
 		RequesterEmail: handoff.requester,
 		Place:          handoff.place,
 		SignInOrigin:   handoff.signInOrigin,
+		Step:           handoff.step,
+		App:            handoff.app,
 		ExpiresAt:      handoff.expiresAt.UTC().Format(time.RFC3339),
 	}
 	if handoff.place == theCompanyComputer {

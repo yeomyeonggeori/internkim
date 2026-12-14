@@ -24,7 +24,7 @@ const browserActInputIntentSchema = browserActInputSchema.partial();
 const browserHandoffInputSchema = z.strictObject({
   step: z.string()
     .min(1)
-    .describe('What the requester does in the browser themselves, in a few plain words: "sign in to the vendor portal", "enter the code sent to their phone".'),
+    .describe('What the requester does in the browser themselves, in a few plain words of their language, because they read it: "sign in to the vendor portal", "enter the code sent to their phone".'),
   handoff: z.string()
     .describe('Leave unset. The runtime sets it when the requester takes the browser.')
     .optional(),

@@ -75,6 +75,7 @@ type Service struct {
 	observedWindows  *observedWindows
 
 	browserHandoffs          *browserHandoffs
+	desktopHandoffs          *browserHandoffs
 	browserLocations         *browserLocations
 	requesterBrowserStations browserStations
 	readPageSocketURL        func(context.Context, string, string) (string, error)
@@ -133,6 +134,9 @@ func (service Service) Run(ctx context.Context) error {
 	}
 	if service.browserHandoffs == nil {
 		service.browserHandoffs = &browserHandoffs{}
+	}
+	if service.desktopHandoffs == nil {
+		service.desktopHandoffs = &browserHandoffs{}
 	}
 	if service.browserLocations == nil {
 		service.browserLocations = &browserLocations{}

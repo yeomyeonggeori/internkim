@@ -181,6 +181,7 @@ describe('canonical capability tools', () => {
       'dataroom_links_get',
       'dataroom_publication_update',
       'desktop_act',
+      'desktop_handoff',
       'desktop_read',
       'document_read',
       'event_add',
@@ -325,7 +326,7 @@ describe('canonical capability tools', () => {
     const catalog = builtCatalog();
     const desktopTools = catalog.tools.filter(tool => tool.namespace === 'desktop');
 
-    expect(desktopTools.map(tool => tool.name).sort()).toEqual(['desktop_act', 'desktop_read']);
+    expect(desktopTools.map(tool => tool.name).sort()).toEqual(['desktop_act', 'desktop_handoff', 'desktop_read']);
     for (const tool of desktopTools) {
       expect(tool.answeredBy).toBe(CapabilityAnsweredBy.Local);
       expect(tool.privacyClass).toBe('requester_desktop');

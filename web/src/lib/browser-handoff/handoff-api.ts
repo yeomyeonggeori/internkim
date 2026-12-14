@@ -3,9 +3,11 @@ import type { HandoffInput, Viewport } from './handoff-input';
 
 export type HandoffWatch = {
 	handoffID: string;
+	place: 'browser' | 'desktop';
+	step: string;
+	app: string;
 	signInOrigin: string;
 	expiresAt: string;
-	viewport: Viewport;
 };
 
 export type WatchAnswer =
@@ -41,15 +43,19 @@ export async function finishHandoff(handoffID: string, outcome: FinishingOutcome
 
 export function readHandoffWatch(offered: unknown): HandoffWatch | null {
 	const held = recordOf(offered);
-	const viewport = recordOf(held.viewport);
 	if (typeof held.handoffID !== 'string' || typeof held.expiresAt !== 'string') return null;
-	if (!isPositiveNumber(viewport.width) || !isPositiveNumber(viewport.height)) return null;
 	return {
 		handoffID: held.handoffID,
-		signInOrigin: typeof held.signInOrigin === 'string' ? held.signInOrigin : '',
-		expiresAt: held.expiresAt,
-		viewport: { width: viewport.width, height: viewport.height }
+		place: held.place === 'desktop' ? 'desktop' : 'browser',
+		step: textOf(held.step),
+		app: textOf(held.app),
+		signInOrigin: textOf(held.signInOrigin),
+		expiresAt: held.expiresAt
 	};
+}
+
+function textOf(offered: unknown): string {
+	return typeof offered === 'string' ? offered : '';
 }
 
 function refusalReasonOf(status: number, body: unknown): string {
@@ -60,8 +66,4 @@ function refusalReasonOf(status: number, body: unknown): string {
 function recordOf(offered: unknown): Record<string, unknown> {
 	if (typeof offered !== 'object' || offered === null) return {};
 	return Object.fromEntries(Object.entries(offered));
-}
-
-function isPositiveNumber(offered: unknown): offered is number {
-	return typeof offered === 'number' && Number.isFinite(offered) && offered > 0;
 }

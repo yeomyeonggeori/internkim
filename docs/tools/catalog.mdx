@@ -264,8 +264,8 @@ directly.
 <ToolCatalog namespace="browser" />
 
 The handler lives in `internal/capabilityd/browser_tool.go`, and calls run in
-the company computer's browser: a Moli per requester, each with its own
-profile. Moli runs with `--block-private-networks`, so a page cannot reach the
+a browser station (`internal/browserstation`) on the requester's computer or
+the company's: a Moli per requester, each with its own profile. Moli runs with `--block-private-networks`, so a page cannot reach the
 host's own services, the office network, or another person's browser on the
 same computer. Responses carry no profile paths, and `eval` sees only what the
 page's own scripts see. A page that shows a check meant for a person goes to

@@ -1556,6 +1556,7 @@ const (
 )
 
 var toolsWithNoGateCaseYet = map[string]string{
+	"desktop_handoff":        "it waits on the relay, which this gate has no stand-in for; desktop_handoff_tool_test.go drives it against one",
 	"browser_handoff":        "it waits on the relay, which this gate has no stand-in for; browser_handoff_tool_test.go drives it against one",
 	"event_add":              implementedOnThePlaneToo,
 	"event_delete":           implementedOnThePlaneToo,

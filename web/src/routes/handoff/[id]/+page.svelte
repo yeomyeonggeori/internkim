@@ -23,6 +23,7 @@
 	import ClockIcon from '@lucide/svelte/icons/clock';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import KeyboardIcon from '@lucide/svelte/icons/keyboard';
+	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import MonitorOffIcon from '@lucide/svelte/icons/monitor-off';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import ShieldAlertIcon from '@lucide/svelte/icons/shield-alert';
@@ -179,7 +180,32 @@
 	<title>{text.pageTitle}</title>
 </svelte:head>
 
-{#if phase.name === 'watching'}
+{#if phase.name === 'watching' && phase.watch.place === 'desktop'}
+	<main class="flex w-full flex-1 items-center justify-center px-4 py-4" aria-label={text.desktopTitle}>
+		<Empty.Root>
+			<Empty.Header>
+				<Empty.Media variant="icon"><MonitorIcon /></Empty.Media>
+				<Empty.Title>{phase.watch.step || text.desktopTitle}</Empty.Title>
+				<Empty.Description>
+					{phase.watch.app ? text.desktopAppDescription.replace('{app}', phase.watch.app) : text.desktopDescription}
+				</Empty.Description>
+				<p class="flex items-center gap-1 text-xs text-muted-foreground"><ClockIcon class="size-3" />{expiryTimeOf(phase.watch)}</p>
+			</Empty.Header>
+			<Empty.Content>
+				<div class="flex gap-2">
+					<Button variant="outline" size="sm" disabled={isFinishing} onclick={() => finish('abandoned')}>
+						<XIcon data-icon="inline-start" />
+						{text.abandon}
+					</Button>
+					<Button size="sm" disabled={isFinishing} onclick={() => finish('done')}>
+						<CheckIcon data-icon="inline-start" />
+						{text.complete}
+					</Button>
+				</div>
+			</Empty.Content>
+		</Empty.Root>
+	</main>
+{:else if phase.name === 'watching'}
 	<main class="flex min-h-0 w-full flex-1 flex-col bg-background" aria-label={text.title}>
 		<header class="flex h-12 shrink-0 items-center gap-1 border-b px-2">
 			<Button variant="ghost" size="icon-sm" aria-label={text.back} onclick={() => send({ type: 'history', direction: 'back' })}>
@@ -189,7 +215,7 @@
 				<RotateCwIcon />
 			</Button>
 			<div class="flex min-w-0 flex-1 flex-col px-1">
-				<p class="truncate text-sm" title={text.description}>{phase.watch.signInOrigin || text.description}</p>
+				<p class="truncate text-sm" title={text.description}>{phase.watch.step || phase.watch.signInOrigin || text.description}</p>
 				<p class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
 					<ClockIcon class="size-3 shrink-0" />
 					<span class="shrink-0">{expiryTimeOf(phase.watch)}</span>

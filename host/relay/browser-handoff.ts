@@ -21,10 +21,14 @@ export type HandoffStatus = 'waiting' | 'open' | 'done' | 'abandoned' | 'expired
 
 export type HandoffScreen = { place: 'company'; pageSocketURL: string } | { place: 'requester' };
 
+export type HandoffSurface = HandoffScreen | { place: 'desktop' };
+
 export type HandoffRegistration = {
 	handoffID: string;
 	requesterEmail: string;
-	screen: HandoffScreen;
+	surface: HandoffSurface;
+	step: string;
+	app: string;
 	signInOrigin: string;
 	expiresAt: number;
 	status: HandoffStatus;
@@ -84,8 +88,8 @@ export class BrowserHandoffs {
 	statusOf(handoffID: string): Served {
 		const handoff = this.handoffs.get(handoffID);
 		if (!handoff) return { status: 404, body: { error: 'no such hand-over' } };
-		const { status, screen, signInOrigin } = handoff.registration;
-		return { status: 200, body: { status, place: screen.place, signInOrigin } };
+		const { status, surface, signInOrigin } = handoff.registration;
+		return { status: 200, body: { status, place: surface.place, signInOrigin } };
 	}
 
 	linkOf(handoffID: string): string {
@@ -152,47 +156,43 @@ export class BrowserHandoffs {
 	}
 
 	private async watch(handoff: LiveHandoff, memberID: string, offeredViewport: unknown): Promise<Served> {
-		const stream = await this.streamFor(handoff, memberID, readViewport(offeredViewport));
+		const { handoffID, surface, step, app, signInOrigin, expiresAt } = handoff.registration;
+		const asked = { handoffID, place: surface.place, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString() };
+		if (surface.place === 'desktop') return { status: 200, body: asked };
+		const stream = await this.streamFor(handoff, surface, memberID, readViewport(offeredViewport));
 		stream.renewLease();
 		stream.captureNow();
-		return {
-			status: 200,
-			body: {
-				handoffID: handoff.registration.handoffID,
-				signInOrigin: handoff.registration.signInOrigin,
-				expiresAt: new Date(handoff.registration.expiresAt).toISOString(),
-				viewport: stream.viewport
-			}
-		};
+		return { status: 200, body: { ...asked, viewport: stream.viewport } };
 	}
 
 	private async takeInputs(handoff: LiveHandoff, memberID: string, offered: unknown): Promise<Served> {
 		const inputs = readHandoffInputs(offered);
-		if (!inputs) return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
-		const stream = await this.streamFor(handoff, memberID, null);
+		const { surface } = handoff.registration;
+		if (!inputs || surface.place === 'desktop') return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
+		const stream = await this.streamFor(handoff, surface, memberID, null);
 		stream.renewLease();
 		stream.take(inputs.flatMap(devtoolsCommandsFor));
 		return { status: 200, body: { accepted: inputs.length } };
 	}
 
-	private async streamFor(handoff: LiveHandoff, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
+	private async streamFor(handoff: LiveHandoff, screen: HandoffScreen, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
 		if (handoff.stream?.isLive && handoff.stream.memberID === memberID) {
 			if (viewport) await handoff.stream.resize(viewport);
 			return handoff.stream;
 		}
 		if (handoff.opening) return handoff.opening;
-		handoff.opening = this.openStream(handoff, memberID, viewport).finally(() => {
+		handoff.opening = this.openStream(handoff, screen, memberID, viewport).finally(() => {
 			handoff.opening = null;
 		});
 		return handoff.opening;
 	}
 
-	private async openStream(handoff: LiveHandoff, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
+	private async openStream(handoff: LiveHandoff, screen: HandoffScreen, memberID: string, viewport: Viewport | null): Promise<HandoffStream> {
 		handoff.stream?.stop();
 		const stream = new HandoffStream({
 			handoffID: handoff.registration.handoffID,
 			memberID,
-			page: await this.settings.openPage(handoff.registration.screen, handoff.registration.requesterEmail),
+			page: await this.settings.openPage(screen, handoff.registration.requesterEmail),
 			deliver: this.settings.deliver,
 			now: this.now,
 			report: this.report
@@ -252,25 +252,26 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 	const held = recordOf(offered);
 	const handoffID = textOf(held.handoffID);
 	const requesterEmail = textOf(held.requesterEmail).toLowerCase();
-	const screen = screenOf(held);
+	const surface = surfaceOf(held);
 	const signInOrigin = textOf(held.signInOrigin);
 	const expiresAt = Date.parse(textOf(held.expiresAt));
-	if (!handoffID || !requesterEmail || !screen || !signInOrigin || !Number.isFinite(expiresAt)) return null;
-	return { handoffID, requesterEmail, screen, signInOrigin, expiresAt, status: 'waiting' };
+	if (!handoffID || !requesterEmail || !surface || !Number.isFinite(expiresAt)) return null;
+	if (surface.place !== 'desktop' && !signInOrigin) return null;
+	return { handoffID, requesterEmail, surface, step: textOf(held.step), app: textOf(held.app), signInOrigin, expiresAt, status: 'waiting' };
 }
 
 function readKeptRegistration(offered: unknown): HandoffRegistration | null {
 	const held = recordOf(offered);
 	const statuses: HandoffStatus[] = ['waiting', 'open', 'done', 'abandoned', 'expired'];
 	const status = statuses.find((candidate) => candidate === held.status);
-	const registration = readRegistration({ ...held, ...recordOf(held.screen), expiresAt: new Date(Number(held.expiresAt)).toISOString() });
+	const registration = readRegistration({ ...held, ...recordOf(held.surface), expiresAt: new Date(Number(held.expiresAt)).toISOString() });
 	if (!registration || !status) return null;
 	const sessionID = textOf(held.sessionID);
 	return { ...registration, status, ...(sessionID ? { sessionID } : {}) };
 }
 
-function screenOf(held: Record<string, unknown>): HandoffScreen | null {
-	if (held.place === 'requester') return { place: 'requester' };
+function surfaceOf(held: Record<string, unknown>): HandoffSurface | null {
+	if (held.place === 'requester' || held.place === 'desktop') return { place: held.place };
 	const pageSocketURL = textOf(held.pageSocketURL);
 	if (held.place !== 'company' || !isLoopbackSocketURL(pageSocketURL)) return null;
 	return { place: 'company', pageSocketURL };

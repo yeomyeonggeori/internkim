@@ -20057,7 +20057,7 @@
             "type": "string"
           },
           "step": {
-            "description": "What the requester does in the browser themselves, in a few plain words: \"sign in to the vendor portal\", \"enter the code sent to their phone\".",
+            "description": "What the requester does in the browser themselves, in a few plain words of their language, because they read it: \"sign in to the vendor portal\", \"enter the code sent to their phone\".",
             "minLength": 1,
             "type": "string"
           }
@@ -20308,7 +20308,7 @@
         "state": "ok"
       },
       "canonicalName": "desktop_act",
-      "description": "Operate the requester's own computer through agent-desktop, several commands in one call, in order: click, type into or set a ref, press keys, launch or close an app, move a window, write the clipboard. It also runs every desktop_read command, snapshot included. The work stays out of the requester's way: agent-desktop acts through the accessibility tree without moving the pointer or bringing a window forward. Add --headed to a command line only when the requester needs to watch or take part. The call stops at the first command that fails and runs none after it. When the last command that ran acted, the answer carries a new snapshot of the window it left, and the next ref comes from that snapshot, because refs belong to the snapshot that printed them. A command whose arguments the program refuses comes back with that command's usage. Never type a password or a one-time code; ask the requester to enter it themselves.",
+      "description": "Operate the requester's own computer through agent-desktop, several commands in one call, in order: click, type into or set a ref, press keys, launch or close an app, move a window, write the clipboard. It also runs every desktop_read command, snapshot included. The work stays out of the requester's way: agent-desktop acts through the accessibility tree without moving the pointer or bringing a window forward. Add --headed to a command line only when the requester needs to watch or take part. The call stops at the first command that fails and runs none after it. When the last command that ran acted, the answer carries a new snapshot of the window it left, and the next ref comes from that snapshot, because refs belong to the snapshot that printed them. A command whose arguments the program refuses comes back with that command's usage. A password, a one-time code or a permission only a person may grant goes to desktop_handoff.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -20470,6 +20470,99 @@
       "sideEffectClass": "external_write",
       "timeoutSecond": 120,
       "version": "3",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "local",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "desktop_handoff",
+      "description": "Hand one step on the requester's desktop, their own computer, to them, such as typing a password or granting a permission, which you never do or ask for in the conversation. The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.",
+      "estimatedLatency": "interactive",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "The app they do it in, by the name list-apps gives it. It is opened and brought to the front on that computer.",
+            "type": "string"
+          },
+          "handoff": {
+            "description": "Leave unset. The runtime sets it when the requester takes the step.",
+            "type": "string"
+          },
+          "step": {
+            "description": "What the requester does on their computer themselves, in a few plain words of their language, because they read it: \"type the password of the disk image\", \"allow the screen recording permission\".",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "desktop_handoff",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "desktop_handoff",
+      "namespace": "desktop",
+      "namespaceSummary": "Operate the requester's own computer through the desktop app they have open with agent-desktop command lines, several in one call: read apps and windows, click, type, press keys, and screenshot.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ended": {
+            "description": "done: the requester says they finished the step. abandoned: they stopped without finishing. expired: nobody answered in time.",
+            "enum": [
+              "done",
+              "abandoned",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:desktop_handoff",
+      "privacyClass": "requester_desktop",
+      "requiresUserPresence": true,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "ended": {
+              "description": "done: the requester says they finished the step. abandoned: they stopped without finishing. expired: nobody answered in time.",
+              "enum": [
+                "done",
+                "abandoned",
+                "expired"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "ended"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
       "worksOffline": false
     },
     {

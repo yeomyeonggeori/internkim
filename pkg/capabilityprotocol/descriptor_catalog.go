@@ -13,6 +13,7 @@ func BrowserToolDescriptors() []Descriptor {
 var desktopToolNames = []string{
 	"desktop_read",
 	"desktop_act",
+	"desktop_handoff",
 }
 
 func DesktopToolDescriptors() []Descriptor {

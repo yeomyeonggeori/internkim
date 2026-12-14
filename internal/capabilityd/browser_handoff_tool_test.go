@@ -1,8 +1,10 @@
 package capabilityd
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -18,6 +20,8 @@ type fakeRelay struct {
 	mutex         sync.Mutex
 	registrations []relayHandoffRegistration
 	status        string
+	desktopWork   []postedDesktopWork
+	desktopAnswer string
 }
 
 func (relay *fakeRelay) serve(writer http.ResponseWriter, request *http.Request) {
@@ -28,6 +32,13 @@ func (relay *fakeRelay) serve(writer http.ResponseWriter, request *http.Request)
 		_ = json.NewDecoder(request.Body).Decode(&registration)
 		relay.registrations = append(relay.registrations, registration)
 		writer.WriteHeader(http.StatusCreated)
+		return
+	}
+	if request.Method == http.MethodPost && request.URL.Path == relayDesktopWorkPath {
+		var posted postedDesktopWork
+		_ = json.NewDecoder(request.Body).Decode(&posted)
+		relay.desktopWork = append(relay.desktopWork, posted)
+		fmt.Fprint(writer, cmp.Or(relay.desktopAnswer, `{"status":200,"body":{"output":"{\"ok\":true,\"command\":\"launch\",\"data\":{}}"}}`))
 		return
 	}
 	if request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, relayHandoffsPath+"/") {
@@ -75,6 +86,7 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		Configuration:   Configuration{AgentBrowserPath: "agent-browser-test", RelayBaseURL: relayServer.URL, BlueclawBaseURL: ledgerServer.URL},
 		DeviceBrowsers:  fakeDeviceBrowsers(4, time.Now()),
 		browserHandoffs: &browserHandoffs{},
+		desktopHandoffs: &browserHandoffs{},
 		readPageSocketURL: func(context.Context, string, string) (string, error) {
 			return "ws://127.0.0.1:9230/devtools/page/1", nil
 		},

@@ -33,6 +33,9 @@ func (service Service) invokeDesktopTool(ctx context.Context, request capabiliti
 	if owner == "" {
 		return commandFailedResponse(request.ToolName, desktopProvider, "a desktop call needs a requester, because it runs on the requester's own computer"), nil
 	}
+	if handoff, isOpen := service.desktopHandoffs.openFor(owner); isOpen {
+		return desktopInTheirHandsResponse(request.ToolName, handoff), nil
+	}
 	input, errorValue := decodeCommandLinesInput(request.Input)
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, errorValue.Error()), nil
