@@ -33,6 +33,19 @@ test.describe('messenger composer toolbar', () => {
 		await page.goto(`/messenger?channel=${channelID}`);
 	});
 
+	test('what is typed starts where the placeholder stood', async ({ page }) => {
+		const composer = page.getByRole('combobox', { name: /메시지/ });
+		const placeholder = page.getByText('메시지를 입력하세요', { exact: true });
+		const placeholderBox = await placeholder.boundingBox();
+
+		await composer.fill('안녕하세요');
+		await expect(placeholder).toBeHidden();
+		const typedBox = await composer.getByText('안녕하세요').boundingBox();
+
+		expect(typedBox?.y).toBe(placeholderBox?.y);
+		expect(typedBox?.x).toBe(placeholderBox?.x);
+	});
+
 	test('a format button shows the selected words formatted in the composer', async ({ page }) => {
 		const composer = page.getByRole('combobox', { name: /메시지/ });
 		await composer.fill('안녕 하세요');
