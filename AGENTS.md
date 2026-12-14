@@ -1,7 +1,7 @@
 # AGENTS.md
 
 This file is for repository-specific behavior that an agent cannot infer from
-the codebase. Keep it short, concrete, and updated when workflows change.
+the codebase. Keep it short, concrete and current.
 
 ## Core Rules
 
