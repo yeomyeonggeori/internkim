@@ -7,6 +7,7 @@ export const largestMessageTheGatewayReceives = 32 * 1024 * 1024;
 
 export const pingFrame = '{"kind":"ping"}';
 export const pongFrame = '{"kind":"pong"}';
+export const probeFrame = '{"kind":"probe"}';
 export const hostPingEveryMilliseconds = 20_000;
 
 export const messengerHTTPCapability = 'messenger.http';
@@ -47,6 +48,10 @@ export type StreamClose = {
 export type StreamMessage = StreamOpen | StreamFrame | StreamClose;
 
 const streamKinds = new Set(['stream.open', 'stream.frame', 'stream.close']);
+
+export function isProbeAnswer(payload: unknown): boolean {
+	return typeof payload === 'object' && payload !== null && 'kind' in payload && payload.kind === 'alive';
+}
 
 export function isStreamKind(kind: unknown): boolean {
 	return typeof kind === 'string' && streamKinds.has(kind);

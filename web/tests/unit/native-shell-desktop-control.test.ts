@@ -104,6 +104,13 @@ describe('a desktop answering work from the gateway', () => {
 		expect(socket.sent.at(-1)).toEqual({ kind: 'ready', free: 1 });
 	});
 
+	test('says it is alive when the gateway asks', async () => {
+		const socket = fakeSocket();
+		serveDesktopWork(socket, workers(async () => ({ output: '' })));
+		socket.hand({ kind: 'probe' });
+		expect(socket.sent).toEqual([{ kind: 'alive' }]);
+	});
+
 	test('passes a refusal through as a refusal', async () => {
 		const socket = fakeSocket();
 		serveDesktopWork(socket, workers(async () => ({ refusal: 'the person has not let internkim use this computer' })));
@@ -200,13 +207,20 @@ describe('reading what the desktop-control plugin says this computer runs', () =
 });
 
 describe('holding the desktop socket', () => {
-	type Wired = { wiring: DesktopSocketWiring; dialled: FakeSocket[]; changed: (isAllowed: boolean) => void; redials: number[] };
+	type Wired = {
+		wiring: DesktopSocketWiring;
+		dialled: FakeSocket[];
+		changed: (isAllowed: boolean) => void;
+		redials: number[];
+		pingTimePasses: () => void;
+	};
 
 	function wired(isAllowed: boolean, runs: string[] = []): Wired {
 		const wire: Wired = {
 			dialled: [],
 			redials: [],
 			changed: () => {},
+			pingTimePasses: () => {},
 			wiring: {
 				plugin: {
 					state: async () => ({ isAllowed, accessibility: 'granted', runs }),
@@ -227,6 +241,12 @@ describe('holding the desktop socket', () => {
 				later: (callback, milliseconds) => {
 					wire.redials.push(milliseconds);
 					callback();
+				},
+				every: (callback) => {
+					wire.pingTimePasses = callback;
+					return () => {
+						wire.pingTimePasses = () => {};
+					};
 				}
 			}
 		};
@@ -245,7 +265,7 @@ describe('holding the desktop socket', () => {
 		holdDesktopSocket(wire.wiring);
 		await settled();
 		expect(wire.dialled.map((socket) => [socket.url, socket.protocols])).toEqual([
-			['wss://gateway.example.com/company/company-1/desktop', ['internkim.bearer.token-1']]
+			['wss://gateway.example.com/company/company-1/desktop?answersProbes=1', ['internkim.bearer.token-1']]
 		]);
 	});
 
@@ -254,7 +274,7 @@ describe('holding the desktop socket', () => {
 		holdDesktopSocket(wire.wiring);
 		await settled();
 		expect(wire.dialled.map((socket) => socket.url)).toEqual([
-			'wss://gateway.example.com/company/company-1/desktop?runs=agent-desktop,browser-station'
+			'wss://gateway.example.com/company/company-1/desktop?answersProbes=1&runs=agent-desktop,browser-station'
 		]);
 	});
 
@@ -279,6 +299,24 @@ describe('holding the desktop socket', () => {
 		await settled();
 		expect(wire.redials).toEqual([1_000, 2_000]);
 		expect(wire.dialled).toHaveLength(3);
+	});
+
+	test('keeps the socket while its pings are answered and dials again once one is not', async () => {
+		const wire = wired(true);
+		holdDesktopSocket(wire.wiring);
+		await settled();
+		wire.dialled[0]?.open();
+		wire.pingTimePasses();
+		wire.dialled[0]?.hand({ kind: 'pong' });
+		wire.pingTimePasses();
+		expect(wire.dialled[0]?.sent.filter((frame) => JSON.stringify(frame) === '{"kind":"ping"}')).toHaveLength(2);
+		expect(wire.dialled).toHaveLength(1);
+
+		wire.pingTimePasses();
+		await settled();
+
+		expect(wire.dialled[0]?.isClosed).toBe(true);
+		expect(wire.dialled).toHaveLength(2);
 	});
 
 	test('lets go of the socket when stopped', async () => {

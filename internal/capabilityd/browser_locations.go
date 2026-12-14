@@ -22,6 +22,7 @@ var browserPlaceNames = map[browserPlace]string{
 
 type browserLocation struct {
 	place     browserPlace
+	isPinned  bool
 	idleUntil time.Time
 }
 
@@ -36,21 +37,39 @@ type browserPlacement struct {
 	movedFrom browserPlace
 }
 
-func (locations *browserLocations) placeOf(requester string) (browserPlace, bool) {
+func (locations *browserLocations) locationOf(requester string) (browserLocation, bool) {
 	if locations == nil {
-		return "", false
+		return browserLocation{}, false
 	}
 	locations.mutex.Lock()
 	defer locations.mutex.Unlock()
 	location, isKnown := locations.byRequester[requester]
 	if !isKnown || !location.idleUntil.After(locations.clock()) {
 		delete(locations.byRequester, requester)
-		return "", false
+		return browserLocation{}, false
 	}
-	return location.place, true
+	return location, true
 }
 
 func (locations *browserLocations) record(requester string, place browserPlace) {
+	earlier, _ := locations.locationOf(requester)
+	locations.keep(requester, browserLocation{place: place, isPinned: earlier.isPinned && earlier.place == place})
+}
+
+func (locations *browserLocations) pin(requester string, place browserPlace) {
+	locations.keep(requester, browserLocation{place: place, isPinned: true})
+}
+
+func (locations *browserLocations) forget(requester string) {
+	if locations == nil {
+		return
+	}
+	locations.mutex.Lock()
+	defer locations.mutex.Unlock()
+	delete(locations.byRequester, requester)
+}
+
+func (locations *browserLocations) keep(requester string, location browserLocation) {
 	if locations == nil || requester == "" {
 		return
 	}
@@ -59,16 +78,8 @@ func (locations *browserLocations) record(requester string, place browserPlace) 
 	if locations.byRequester == nil {
 		locations.byRequester = map[string]browserLocation{}
 	}
-	locations.byRequester[requester] = browserLocation{place: place, idleUntil: locations.clock().Add(browserruntime.DeviceBrowserIdleTimeout)}
-}
-
-func (locations *browserLocations) move(requester string, place browserPlace) browserPlacement {
-	earlier, isKnown := locations.placeOf(requester)
-	locations.record(requester, place)
-	if !isKnown {
-		return browserPlacement{place: place}
-	}
-	return browserPlacement{place: place, movedFrom: earlier}
+	location.idleUntil = locations.clock().Add(browserruntime.DeviceBrowserIdleTimeout)
+	locations.byRequester[requester] = location
 }
 
 func (locations *browserLocations) clock() time.Time {

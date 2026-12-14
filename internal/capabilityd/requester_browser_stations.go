@@ -13,8 +13,31 @@ const browserStationCapability = "browser-station"
 
 var errMayHaveRun = errors.New("it is not known whether the call ran on the requester's computer")
 
+type stationCouldNotRun struct {
+	reason string
+}
+
+func (failure stationCouldNotRun) Error() string {
+	return "the browser on the requester's computer could not run the call, so nothing was done: " + failure.reason
+}
+
+func isTheRequestersComputerAway(errorValue error) bool {
+	return isDesktopWorkNotRun(errorValue) && !errors.Is(errorValue, errDesktopIsBusy)
+}
+
+func isCertainlyNotRun(errorValue error) bool {
+	var failure stationCouldNotRun
+	return errors.Is(errorValue, errDesktopIsBusy) || errors.As(errorValue, &failure)
+}
+
 type browserStations interface {
 	Answer(context.Context, browserstation.Request) (browserstation.Answer, error)
+}
+
+type noBrowserStations struct{}
+
+func (noBrowserStations) Answer(context.Context, browserstation.Request) (browserstation.Answer, error) {
+	return browserstation.Answer{}, desktopWorkNotRun{errNoDesktopTookTheWork}
 }
 
 type relayedBrowserStations struct {
@@ -46,7 +69,7 @@ func stationAnswerOf(document json.RawMessage, requestID string) (browserstation
 		return browserstation.Answer{}, fmt.Errorf("%w: the requester's browser station answered request %q when it was asked %q", errMayHaveRun, answer.RequestID, requestID)
 	}
 	if answer.Error != "" {
-		return browserstation.Answer{}, desktopWorkNotRun{errors.New("the requester's browser station could not run the call: " + answer.Error)}
+		return browserstation.Answer{}, stationCouldNotRun{answer.Error}
 	}
 	return answer, nil
 }

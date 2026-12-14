@@ -6,19 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/url"
 	"strings"
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
 const browserHandoffToolName = "browser_handoff"
-const handoffPlace = theCompanyComputer
 const handoffInputField = "handoff"
 const browserHandoffLifetime = 15 * time.Minute
 const handoffWatchInterval = 2 * time.Second
+
+const appTooOldToHandOverMessage = "the internkim app on the requester's computer is too old to hand its browser over, so nothing was handed over. " +
+	"The browser is on the company computer from here on: open the address again and hand it over there."
 
 type browserHandoffInput struct {
 	Step    string `json:"step"`
@@ -33,12 +35,6 @@ type browserHandoffResult struct {
 }
 
 func (service Service) invokeBrowserHandoffTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	placement := service.browserLocations.move(requesterKeyOf(request.Context), handoffPlace)
-	response, errorValue := service.answerBrowserHandoff(ctx, request)
-	return placement.on(response), errorValue
-}
-
-func (service Service) answerBrowserHandoff(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
 	var input browserHandoffInput
 	if errorValue := decodeBrowserToolInput(request.Input, &input); errorValue != nil {
 		return capabilityInvalidInputResponse(request.ToolName, errorValue), nil
@@ -54,55 +50,89 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	if requester == "" || strings.TrimSpace(request.Context.ConversationID) == "" {
 		return deviceBrowserFailedResponse(request.ToolName, "a browser is handed only to a person who asked in a conversation, and this call came from none, so nothing was handed over"), nil
 	}
-	if service.browserHandoffs.isHandedOver(requester) {
-		return service.handedOverResponse(request.ToolName, requester), nil
+	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen {
+		return handedOverResponse(request.ToolName, open), nil
 	}
-	browserRuntime, errorValue := service.deviceBrowserRuntime(ctx, request.Context)
-	if errors.Is(errorValue, browserruntime.ErrDeviceBrowsersFull) {
-		return service.deviceBrowsersFullResponse(request.ToolName), nil
-	}
+	expiresAt := time.Now().Add(browserHandoffLifetime)
+	place, page, errorValue := service.pageInHand(ctx, browserstation.Request{Requester: requester, Kind: browserstation.KindHandOver, HeldUntil: expiresAt})
 	if errorValue != nil {
-		return capabilities.ToolInvokeResponse{}, errorValue
+		return service.notHandedOverResponse(request.ToolName, requester, place, errorValue), nil
 	}
-	handoff, refusal := service.handoffOfTheShownPage(ctx, browserRuntime, requester)
-	if refusal != "" {
-		return deviceBrowserFailedResponse(request.ToolName, refusal), nil
+	placement := browserPlacement{place: place}
+	if !isWebPageAddress(page.URL) {
+		return placement.on(deviceBrowserFailedResponse(request.ToolName, "the browser shows no web page, so there is nothing to hand over; open the page that needs the requester first")), nil
 	}
-	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff, browserRuntime.CDPURL); errorValue != nil {
+	handoff := openHandoff{
+		handoffID:    newWorkID(),
+		requester:    requester,
+		place:        place,
+		signInOrigin: browserruntime.OriginOf(page.URL),
+		cookieDigest: page.CookieDigest,
+		expiresAt:    expiresAt,
+	}
+	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff, page.SocketURL); errorValue != nil {
 		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()+"; nothing was handed over"), nil
 	}
 	service.beginHandoff(handoff)
-	return handoffRequiredResponse(request.ToolName, handoff), nil
+	return placement.on(handoffRequiredResponse(request.ToolName, handoff)), nil
 }
 
-func (service Service) handoffOfTheShownPage(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, requester string) (openHandoff, string) {
-	shownURL, errorValue := browserRuntime.CurrentURL(ctx)
+func (service Service) pageInHand(ctx context.Context, request browserstation.Request) (browserPlace, browserstation.Page, error) {
+	location, isKnown := service.browserLocations.locationOf(request.Requester)
+	if isKnown {
+		page, errorValue := service.pageAt(ctx, location.place, request)
+		return location.place, page, errorValue
+	}
+	page, errorValue := service.pageAt(ctx, theRequestersComputer, request)
+	if !isTheRequestersComputerAway(errorValue) {
+		return theRequestersComputer, page, errorValue
+	}
+	page, errorValue = service.pageAt(ctx, theCompanyComputer, request)
+	return theCompanyComputer, page, errorValue
+}
+
+var errAppTooOldToHandOver = errors.New(appTooOldToHandOverMessage)
+
+func (service Service) pageAt(ctx context.Context, place browserPlace, request browserstation.Request) (browserstation.Page, error) {
+	answer, errorValue := service.stationsAt(place).Answer(ctx, request)
 	if errorValue != nil {
-		return openHandoff{}, "the device browser could not say which page it shows: " + errorValue.Error()
+		return browserstation.Page{}, errorValue
 	}
-	if !isWebPageAddress(shownURL) {
-		return openHandoff{}, "the device browser shows no web page, so there is nothing to hand over; open the page that needs the requester first"
+	if answer.Page == nil {
+		return browserstation.Page{}, errAppTooOldToHandOver
 	}
-	digest, digestError := service.cookieJarDigest(ctx, browserRuntime.CDPURL, shownURL)
-	if digestError != nil {
-		log.Printf("tool.browser.handoff_cookies_unread: %v; whether the sign-in changed them will not be known", digestError)
+	return *answer.Page, nil
+}
+
+func (service Service) stationsAt(place browserPlace) browserStations {
+	if place == theRequestersComputer && service.requesterBrowserStations != nil {
+		return service.requesterBrowserStations
 	}
-	return openHandoff{
-		handoffID:    newWorkID(),
-		requester:    requester,
-		signInOrigin: originOf(shownURL),
-		cookieDigest: digest,
-		expiresAt:    time.Now().Add(browserHandoffLifetime),
-	}, ""
+	if place == theRequestersComputer {
+		return noBrowserStations{}
+	}
+	return service.companyStations()
+}
+
+func (service Service) notHandedOverResponse(toolName string, requester string, place browserPlace, errorValue error) capabilities.ToolInvokeResponse {
+	placement := browserPlacement{place: place}
+	switch {
+	case errors.Is(errorValue, browserruntime.ErrDeviceBrowsersFull):
+		return service.deviceBrowsersFullResponse(toolName)
+	case errors.Is(errorValue, errAppTooOldToHandOver):
+		service.browserLocations.pin(requester, theCompanyComputer)
+		return placement.on(deviceBrowserFailedResponse(toolName, appTooOldToHandOverMessage))
+	case isTheRequestersComputerAway(errorValue):
+		return placement.on(deviceBrowserFailedResponse(toolName, pageOutOfReachMessage))
+	}
+	return placement.on(deviceBrowserFailedResponse(toolName, errorValue.Error()+"; nothing was handed over"))
 }
 
 func (service Service) beginHandoff(handoff openHandoff) {
 	service.handedElsewhere.forget(handoff.requester)
+	service.browserLocations.record(handoff.requester, handoff.place)
 	service.browserHandoffs.open(handoff)
-	if service.DeviceBrowsers != nil {
-		service.DeviceBrowsers.HoldUntil(handoff.requester, handoff.expiresAt)
-	}
-	log.Printf("tool.browser.handed_over: handoff=%s origin=%s expiresAt=%s", handoff.handoffID, handoff.signInOrigin, handoff.expiresAt.UTC().Format(time.RFC3339))
+	log.Printf("tool.browser.handed_over: handoff=%s place=%s origin=%s expiresAt=%s", handoff.handoffID, handoff.place, handoff.signInOrigin, handoff.expiresAt.UTC().Format(time.RFC3339))
 	go service.watchUntilTheHandoffEnds(handoff)
 }
 
@@ -110,11 +140,11 @@ func (service Service) watchUntilTheHandoffEnds(handoff openHandoff) {
 	ticker := time.NewTicker(handoffWatchInterval)
 	defer ticker.Stop()
 	for range ticker.C {
-		if _, isOpen := service.browserHandoffs.openFor(handoff.requester); !isOpen {
+		if open, isOpen := service.browserHandoffs.openFor(handoff.requester); !isOpen || open.handoffID != handoff.handoffID {
 			return
 		}
 		if service.hasTheHandoffEnded(handoff) {
-			service.endHandoff(handoff)
+			service.letGoOfTheBrowser(handoff)
 			return
 		}
 	}
@@ -134,11 +164,11 @@ func (service Service) hasTheHandoffEnded(handoff openHandoff) bool {
 	return status.hasEnded()
 }
 
-func (service Service) endHandoff(handoff openHandoff) {
+func (service Service) letGoOfTheBrowser(handoff openHandoff) {
 	if _, isEnded := service.browserHandoffs.end(handoff.requester, handoff.handoffID); !isEnded {
 		return
 	}
-	if service.DeviceBrowsers != nil {
+	if handoff.place == theCompanyComputer && service.DeviceBrowsers != nil {
 		service.DeviceBrowsers.Release(handoff.requester)
 	}
 	log.Printf("tool.browser.handed_back: handoff=%s", handoff.handoffID)
@@ -155,53 +185,47 @@ func (service Service) reportTheHandedBackBrowser(ctx context.Context, request c
 	if errorValue != nil {
 		return deviceBrowserFailedResponse(request.ToolName, errorValue.Error()), nil
 	}
-	requester := requesterKeyOf(request.Context)
-	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen && open.handoffID == handoffID {
-		service.endHandoff(open)
+	handoff := service.endedHandoff(requesterKeyOf(request.Context), handoffID, status)
+	placement := browserPlacement{place: handoff.place}
+	if status.Status == relayHandoffDone {
+		service.browserLocations.pin(handoff.requester, handoff.place)
 	}
-	handoff, isKnown := service.browserHandoffs.takeEnded(requester, handoffID)
-	browserRuntime, errorValue := service.deviceBrowserRuntime(ctx, request.Context)
+	page, errorValue := service.pageAt(ctx, handoff.place, browserstation.Request{Requester: handoff.requester, Kind: browserstation.KindTakeBack, CookiesOf: handoff.signInOrigin})
+	if errorValue != nil {
+		return placement.on(deviceBrowserFailedResponse(request.ToolName, fmt.Sprintf("the hand-over at %s ended as %s, and the browser could not be read afterwards: %v", handoff.signInOrigin, status.endedAs(), errorValue))), nil
+	}
+	document, errorValue := json.Marshal(handedBackResult(status, handoff, page))
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
-	result, errorValue := service.handedBackResult(ctx, browserRuntime, status, handoff, isKnown)
-	if errorValue != nil {
-		return capabilities.ToolInvokeResponse{}, errorValue
-	}
-	document, errorValue := json.Marshal(result)
-	if errorValue != nil {
-		return capabilities.ToolInvokeResponse{}, errorValue
-	}
-	return capabilitySuccessResponseFrom(request.ToolName, "ok", document, capabilityResponseOrigin{
+	response, errorValue := capabilitySuccessResponseFrom(request.ToolName, "ok", document, capabilityResponseOrigin{
 		Provider:        "device",
 		SelectedBackend: capabilities.LLMBackendDevice,
 	})
+	return placement.on(response), errorValue
 }
 
-func (service Service) handedBackResult(ctx context.Context, browserRuntime browserruntime.AgentBrowserRuntime, status relayHandoffStatus, handoff openHandoff, isKnown bool) (browserHandoffResult, error) {
-	shownURL, errorValue := browserRuntime.CurrentURL(ctx)
-	if errorValue != nil {
-		return browserHandoffResult{}, errorValue
+func (service Service) endedHandoff(requester string, handoffID string, status relayHandoffStatus) openHandoff {
+	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen && open.handoffID == handoffID {
+		service.letGoOfTheBrowser(open)
 	}
-	result := browserHandoffResult{
-		Ended:        status.endedAs(),
-		Origin:       originOf(shownURL),
-		SignInOrigin: firstNonEmpty(handoff.signInOrigin, status.SignInOrigin),
+	if handoff, isKnown := service.browserHandoffs.takeEnded(requester, handoffID); isKnown {
+		return handoff
 	}
-	if !isKnown || handoff.cookieDigest == "" {
-		return result, nil
+	return openHandoff{handoffID: handoffID, requester: requester, place: status.Place, signInOrigin: status.SignInOrigin}
+}
+
+func handedBackResult(status relayHandoffStatus, handoff openHandoff, page browserstation.Page) browserHandoffResult {
+	result := browserHandoffResult{Ended: status.endedAs(), Origin: browserruntime.OriginOf(page.URL), SignInOrigin: handoff.signInOrigin}
+	if handoff.cookieDigest == "" || page.CookieDigest == "" {
+		return result
 	}
-	digest, errorValue := service.cookieJarDigest(ctx, browserRuntime.CDPURL, result.SignInOrigin)
-	if errorValue != nil {
-		return result, nil
-	}
-	isChanged := digest != handoff.cookieDigest
+	isChanged := page.CookieDigest != handoff.cookieDigest
 	result.SignInCookiesChanged = &isChanged
-	return result, nil
+	return result
 }
 
-func (service Service) handedOverResponse(toolName string, requester string) capabilities.ToolInvokeResponse {
-	handoff, _ := service.browserHandoffs.openFor(requester)
+func handedOverResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
 	return deviceBrowserFailedResponse(toolName, fmt.Sprintf(
 		"the requester has this browser in their own hands at %s until they hand it back or the hand-over ends at %s, so nothing was done in it; wait for the hand-over to end",
 		handoff.signInOrigin, handoff.expiresAt.UTC().Format(time.RFC3339)))
@@ -233,21 +257,6 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 		FailureStage:    "authorization",
 		Result:          result,
 	}
-}
-
-func (service Service) cookieJarDigest(ctx context.Context, devtoolsURL string, address string) (string, error) {
-	if service.readCookieJarDigest == nil {
-		return browserruntime.CookieJarDigest(ctx, devtoolsURL, address)
-	}
-	return service.readCookieJarDigest(ctx, devtoolsURL, address)
-}
-
-func originOf(address string) string {
-	parsed, errorValue := url.Parse(address)
-	if errorValue != nil || parsed.Host == "" {
-		return address
-	}
-	return parsed.Scheme + "://" + parsed.Host
 }
 
 func isWebPageAddress(address string) bool {

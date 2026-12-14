@@ -16,6 +16,8 @@ import {
 	desktopOwnerHeader,
 	jsonResponse,
 	memberHeader,
+	screenHeader,
+	screenSideHeader,
 	streamAddressHeader,
 	streamHostHeader,
 	streamPathHeader,
@@ -23,6 +25,7 @@ import {
 } from './company-connection';
 import { answerMessengerRequest, isPageNavigation } from './messenger';
 import { MessengerAddresses } from './messenger-address';
+import type { ScreenSide } from './socket-attachment';
 
 export type WorkerEnvironment = {
 	COMPANY_CONNECTIONS: DurableObjectNamespace;
@@ -43,8 +46,10 @@ async function route(request: Request, environment: WorkerEnvironment): Promise<
 	const url = new URL(request.url);
 	const path = url.pathname.split('/').filter(Boolean);
 	if (path[0] !== companyPathSegment) return reachTheMessenger(request, environment, url);
+	const companyID = decodeURIComponent(path[1] ?? '');
+	if (path.length === 4 && path[2] === 'screen') return showScreen(environment, companyID, path[3]);
+	if (path.length === 4 && path[2] === 'screen-watch') return watchScreen(request, environment, companyID, path[3]);
 	if (path.length !== 3) return jsonResponse({ error: 'not found' }, 404);
-	const companyID = decodeURIComponent(path[1]);
 
 	if (path[2] === 'client') return joinAsClient(request, environment, companyID);
 	if (path[2] === 'host') return joinAsHost(request, environment, companyID);
@@ -231,6 +236,25 @@ async function verifiedServingHostOf(
 		if (refusal instanceof TokenRefused) return jsonResponse({ error: refusal.message }, 401);
 		throw refusal;
 	}
+}
+
+async function watchScreen(request: Request, environment: WorkerEnvironment, companyID: string, screenID: string): Promise<Response> {
+	const host = await verifiedServingHostOf(request, environment, companyID);
+	if (host instanceof Response) return host;
+	return joinScreen(environment, companyID, screenID, 'watcher');
+}
+
+// The screen's identifier is the desktop's proof: the host drew it at random and told only that desktop.
+function showScreen(environment: WorkerEnvironment, companyID: string, screenID: string): Promise<Response> {
+	return joinScreen(environment, companyID, screenID, 'shown');
+}
+
+function joinScreen(environment: WorkerEnvironment, companyID: string, screenID: string, side: ScreenSide): Promise<Response> {
+	return connectionFor(environment, companyID).fetch(
+		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/screen-session`, {
+			headers: { Upgrade: 'websocket', [screenHeader]: screenID, [screenSideHeader]: side }
+		})
+	);
 }
 
 type VerifiedBox = { boxKey: string; holdsTheCompany: boolean };

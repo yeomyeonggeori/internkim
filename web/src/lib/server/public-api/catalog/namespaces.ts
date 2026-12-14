@@ -1,7 +1,7 @@
 export const capabilityNamespaceSummaries = {
   artifact: 'Review rendered output against what it was meant to show.',
   attendance: 'Clock-ins and clock-outs, and the working hours and leave policy they are judged against.',
-  browser: "Operate web pages in the company computer's browser with agent-browser command lines, several in one call: read them, act on them, run JavaScript in them, and hand the browser to the requester for a sign-in.",
+  browser: "Operate web pages in the requester's browser, on their computer when the internkim app is open there, with agent-browser command lines, several in one call: read them, act on them, run JavaScript in them, and hand the browser to the requester for a sign-in.",
   calendar: 'The company calendar: events, and the approved leave that falls in a time window.',
   channel: 'Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.',
   circle: 'Groups of people who share a workspace folder, a memory, and the data room categories they read.',
