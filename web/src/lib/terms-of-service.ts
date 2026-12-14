@@ -78,7 +78,7 @@ export const termsOfService = {
 			{
 				title: '준거법과 관할',
 				paragraphs: [
-					`이 약관은 대한민국 법률에 따라 해석합니다. 서비스 이용과 관련한 분쟁은 ${korean.operator}의 소재지를 관할하는 법원에서 해결합니다.`
+					`이 약관은 대한민국 법률에 따라 해석합니다. 서비스 이용과 관련한 분쟁은 민사소송법에 따른 관할 법원에서 해결합니다.`
 				]
 			}
 		],
@@ -159,7 +159,7 @@ export const termsOfService = {
 			{
 				title: 'Governing law and jurisdiction',
 				paragraphs: [
-					`These terms are governed by the laws of the Republic of Korea. Disputes about the service are settled by the court with jurisdiction over ${english.operator}’s seat.`
+					`These terms are governed by the laws of the Republic of Korea. Disputes about the service are settled by the court with jurisdiction under the Korean Civil Procedure Act.`
 				]
 			}
 		],

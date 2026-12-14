@@ -15,14 +15,31 @@ export const serviceOperator = {
 export const aiServicesSectionId = 'ai-services';
 
 const aiGateways = ['OpenRouter', 'Vercel AI Gateway', 'Cloudflare AI Gateway', 'Amazon Bedrock', 'Google Vertex AI', 'Microsoft Azure'].join(', ');
-const aiModelProviders = ['Anthropic', 'OpenAI', 'Google', 'Meta', 'Microsoft', 'Amazon', 'xAI', 'Mistral', 'DeepSeek', 'Z.ai', 'Cloudflare'].join(', ');
+const aiModelProviderCountries = [
+	{ name: 'Anthropic', ko: '미국', en: 'United States' },
+	{ name: 'OpenAI', ko: '미국', en: 'United States' },
+	{ name: 'Google', ko: '미국', en: 'United States' },
+	{ name: 'Meta', ko: '미국', en: 'United States' },
+	{ name: 'Microsoft', ko: '미국', en: 'United States' },
+	{ name: 'Amazon', ko: '미국', en: 'United States' },
+	{ name: 'xAI', ko: '미국', en: 'United States' },
+	{ name: 'Mistral', ko: '프랑스', en: 'France' },
+	{ name: 'DeepSeek', ko: '중국', en: 'China' },
+	{ name: 'Z.ai', ko: '중국', en: 'China' },
+	{ name: 'Cloudflare', ko: '미국', en: 'United States' }
+] as const;
+const aiModelProviders = aiModelProviderCountries.map((provider) => provider.name).join(', ');
+const aiModelProvidersWithCountry = {
+	ko: aiModelProviderCountries.map((provider) => `${provider.name}(${provider.ko})`).join(', '),
+	en: aiModelProviderCountries.map((provider) => `${provider.name} (${provider.en})`).join(', ')
+};
 
 export const privacyPolicy = {
 	ko: {
 		title: privacyLabel.ko,
 		service: serviceOperator.ko.service,
 		effectiveDate: '2026-12-05',
-		introduction: '이 방침은 여명거리가 운영하는 김인턴(intern.kim) 웹 서비스와 김인턴 업무 도구(MCP) 연결에 적용됩니다. 김인턴은 회사 업무용 서비스이며 만 14세 미만은 이용할 수 없습니다.',
+		introduction: '이 방침은 여명거리가 운영하는 김인턴(intern.kim) 웹 서비스와 앱, 김인턴 업무 도구(MCP) 연결에 적용됩니다. 김인턴은 회사 업무용 서비스이며 만 14세 미만은 이용할 수 없습니다.',
 		sections: [
 			{
 				title: '직접 설치한 김인턴',
@@ -55,15 +72,32 @@ export const privacyPolicy = {
 					`모델 제공사: ${aiModelProviders}.`,
 					'예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 위의 중계 서비스로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.',
 					'메일 계정을 연결하면 사용자가 선택한 메일 제공자가 요청을 처리하고, 발송 메일은 지정한 수신인에게 전달됩니다.',
-					'유료 구독이나 크레딧 결제를 선택하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
+					'웹에서 유료 구독이나 크레딧을 결제하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 아이폰 앱에서 App Store로 구매하면 Apple이 결제를 처리하고, 김인턴은 구매를 확인해 회사의 구독과 크레딧에 반영하기 위해 Apple에서 거래 식별자, 상품, 구독 기간 같은 거래 정보를 받습니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
 				]
 			},
 			{
 				title: '보관과 삭제',
 				paragraphs: [
-					'로그아웃하면 해당 브라우저의 세션이 종료됩니다. 외부 앱을 연결하면 김인턴은 회원 식별자, 연결한 앱의 식별자, 허용한 권한을 저장합니다. 이 연결 기록은 사용자가 앱 연결을 해제하거나 해당 회원 레코드가 삭제될 때까지 보관되므로 30일을 넘을 수 있습니다. 앱 연결을 해제하면 해당 앱의 접근 권한을 회수합니다. 회사 워크스페이스의 업무 기록은 로그아웃하거나 앱 연결을 해제한 뒤에도 남습니다.',
-					'직원의 퇴사 처리는 계정 접근을 차단합니다. 공동으로 작성한 업무 기록과 문서는 워크스페이스의 자료로 남으며, 권한 있는 회사 관리자가 관리합니다. 직접 운영하는 회사의 데이터베이스, 파일, 로그와 백업의 보관·파기 기준은 그 회사의 정책에 따릅니다. 여명거리의 기본 호스팅을 이용하고 있다면 개인정보보호책임자에게 특정 정보의 보유 여부, 보관 기준 또는 삭제를 요청할 수 있습니다.',
-					'파일 사본은 만든 날부터 7일이 지나면 삭제합니다. 자료실 문서와 프로필 이미지는 회사나 본인이 삭제하거나 바꿀 때까지 보관합니다. 메시지를 삭제하면 그 메시지로는 첨부를 더는 열 수 없지만, 파일은 회사 컴퓨터에 남을 수 있습니다. 접근 권한이 없어져도 이미 발급된 파일 주소는 최대 1시간, 프로필 이미지와 알림에 실린 사진의 주소는 최대 24시간 동안 열릴 수 있습니다.'
+					'로그아웃하면 해당 브라우저나 앱의 세션이 종료됩니다. 외부 앱을 연결하면 김인턴은 회원 식별자, 연결한 앱의 식별자, 허용한 권한을 저장합니다. 이 연결 기록은 사용자가 앱 연결을 해제하거나 해당 회원 레코드가 삭제될 때까지 보관되므로 30일을 넘을 수 있습니다. 앱 연결을 해제하면 해당 앱의 접근 권한을 회수합니다. 회사 워크스페이스의 업무 기록은 로그아웃하거나 앱 연결을 해제한 뒤에도 남습니다.',
+					'직원의 퇴사 처리는 계정 접근을 차단합니다. 공동으로 작성한 업무 기록과 문서는 워크스페이스의 자료로 남으며, 권한 있는 회사 관리자가 관리합니다. 직접 운영하는 회사의 데이터베이스, 파일, 로그와 백업의 보관·파기 기준은 그 회사의 정책에 따릅니다.',
+					'파일 사본은 만든 날부터 7일이 지나면 삭제합니다. 자료실 문서와 프로필 이미지는 회사나 본인이 삭제하거나 바꿀 때까지 보관합니다. 메시지를 삭제하면 그 메시지로는 첨부를 더는 열 수 없지만, 파일은 회사 컴퓨터에 남을 수 있습니다. 접근 권한이 없어져도 이미 발급된 파일 주소는 최대 1시간, 프로필 이미지와 알림에 실린 사진의 주소는 최대 24시간 동안 열릴 수 있습니다.',
+					'여명거리의 기본 호스팅은 개인정보를 이용 목적을 이룰 때까지 보관합니다. 계정 정보는 계정이 삭제될 때까지, 회사 워크스페이스의 업무 기록은 회사가 이용을 끝내고 삭제를 요청할 때까지 보관합니다. 계정이 삭제되거나 퇴사 처리되어도 그 사람의 이름과 이메일 주소는 그 사람이 남긴 업무 기록과 함께 회사 워크스페이스에 남습니다.',
+					'법령이 보관을 요구하는 정보는 그 기간 동안 따로 보관합니다. 계약, 청약철회, 대금 결제와 재화 공급에 관한 기록은 5년, 소비자 불만과 분쟁 처리에 관한 기록은 3년입니다(전자상거래 등에서의 소비자보호에 관한 법률).',
+					'보관 기간이 끝나거나 목적을 이룬 개인정보는 지체 없이 파기합니다. 전자 파일은 복구할 수 없는 방법으로 지우고, 종이로 출력한 기록은 분쇄하거나 소각합니다. 특정 정보의 보유 여부나 보관 기준은 개인정보보호책임자에게 문의할 수 있습니다.'
+				]
+			},
+			{
+				title: '국외 이전',
+				paragraphs: [
+					'여명거리는 서비스를 제공하기 위해 아래 해외 사업자에게 개인정보의 처리를 맡기거나 보관하게 합니다. 정보는 서비스를 이용할 때마다 암호화된 네트워크로 전송됩니다. 각 사업자는 맡은 업무를 처리하는 데 필요한 기간 동안 정보를 보관하며, 구체적인 기간과 연락처는 각 사의 개인정보처리방침에 있습니다.',
+					'Cloudflare(미국): 웹·API 요청 처리와 인증 메일 발송. 이메일 주소와 요청 정보.',
+					'Supabase(미국, 데이터는 호주 시드니에 저장): 계정 인증, 업무 데이터베이스와 파일 저장소. 계정 정보와 회사 워크스페이스의 업무 기록.',
+					`AI 중계 서비스(미국): ${aiGateways}. 메시지, 첨부 파일, 업무에 필요한 회사 정보.`,
+					`AI 모델 제공사: ${aiModelProvidersWithCountry.ko}. 중계 서비스에서 받은 같은 정보. 같은 모델이라도 요청을 처리하는 서버의 위치는 중계 서비스에 따라 다를 수 있습니다.`,
+					'Stripe(미국): 웹 결제. 회사·고객 식별자와 구독·결제 정보.',
+					'Apple(미국): App Store 결제와 아이폰 알림. 거래 정보, 기기 알림 토큰과 알림 내용.',
+					'Google(미국): 안드로이드 알림. 기기 알림 토큰과 알림 내용.',
+					'국외 이전을 원하지 않으면 서비스 이용을 멈추고 계정 삭제를 요청할 수 있습니다. 위 이전은 서비스를 제공하는 데 꼭 필요하므로, 거부하면 서비스를 이용할 수 없습니다.'
 				]
 			}
 		],
@@ -76,7 +110,7 @@ export const privacyPolicy = {
 		title: privacyLabel.en,
 		service: serviceOperator.en.service,
 		effectiveDate: '2026-12-05',
-		introduction: 'This policy covers the Intern Kim web service (intern.kim) and workspace tool connector (MCP) operated by Yeomyeonggeori. Intern Kim is a workplace service. Children under 14 may not use it.',
+		introduction: 'This policy covers the Intern Kim web service (intern.kim), its apps and the workspace tool connector (MCP) operated by Yeomyeonggeori. Intern Kim is a workplace service. Children under 14 may not use it.',
 		sections: [
 			{
 				title: 'Self-hosted installations',
@@ -109,15 +143,32 @@ export const privacyPolicy = {
 					`Model providers: ${aiModelProviders}.`,
 					'A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to one of the gateways above. These tools may use external services even when an app has read access.',
 					'Your chosen mailbox provider processes operations involving a connected mailbox. Outgoing email is delivered to the recipients you specify.',
-					'If you purchase a subscription or credits, Stripe processes company and customer identifiers and subscription or payment information. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'
+					'If you pay for a subscription or credits on the web, Stripe processes company and customer identifiers and subscription or payment information. If you buy through the App Store in the iPhone app, Apple processes the payment, and Intern Kim receives transaction details from Apple, such as the transaction identifier, the product and the subscription period, to confirm the purchase and apply it to the company’s subscription and credits. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'
 				]
 			},
 			{
 				title: 'Retention and deletion',
 				paragraphs: [
-					'Signing out ends the session on that browser. When you connect an external app, Intern Kim stores your member identifier, the app’s client identifier and the permission you granted. This connection record is kept until you disconnect the app or your workspace membership record is deleted, which can be longer than 30 days. Disconnecting the app revokes its access. Workspace records remain available to the company after signing out or disconnecting an app.',
-					'Offboarding an employee blocks their account access. Shared work records and documents remain in the workspace under the control of authorized company administrators. Operators of self-hosted installations set their policies for keeping or deleting databases, files, logs and backups. For Yeomyeonggeori’s hosted service, you can ask the privacy contact whether particular information is held, how long it is kept, or to have it deleted.',
-					'File copies are deleted seven days after they are made. Data room documents and profile images are kept until the company or the person deletes or replaces them. Once a message is deleted its attachment can no longer be opened through it, but the file may remain on the company computer. After access is removed, a file address already issued may still open for up to one hour, and the address of a profile image or of a picture in a notification for up to 24 hours.'
+					'Signing out ends the session in that browser or app. When you connect an external app, Intern Kim stores your member identifier, the app’s client identifier and the permission you granted. This connection record is kept until you disconnect the app or your workspace membership record is deleted, which can be longer than 30 days. Disconnecting the app revokes its access. Workspace records remain available to the company after signing out or disconnecting an app.',
+					'Offboarding an employee blocks their account access. Shared work records and documents remain in the workspace under the control of authorized company administrators. Operators of self-hosted installations set their policies for keeping or deleting databases, files, logs and backups.',
+					'File copies are deleted seven days after they are made. Data room documents and profile images are kept until the company or the person deletes or replaces them. Once a message is deleted its attachment can no longer be opened through it, but the file may remain on the company computer. After access is removed, a file address already issued may still open for up to one hour, and the address of a profile image or of a picture in a notification for up to 24 hours.',
+					'Yeomyeonggeori’s hosted service keeps personal information until the purpose it was collected for is met. Account information is kept until the account is deleted, and workspace records until the company stops using the service and asks for their deletion. When an account is deleted or offboarded, the person’s name and email address stay in the company workspace with the work records they left.',
+					'Information the law requires us to keep is stored separately for that period: records of contracts, withdrawals of orders, payments and supply for 5 years, and records of consumer complaints and disputes for 3 years, under the Korean Act on the Consumer Protection in Electronic Commerce.',
+					'Personal information is destroyed without delay once its retention period ends or its purpose is met. Electronic files are deleted so they cannot be recovered, and printed records are shredded or incinerated. You can ask the privacy contact whether particular information is held and how long it is kept.'
+				]
+			},
+			{
+				title: 'Transfers outside Korea',
+				paragraphs: [
+					'To provide the service, Yeomyeonggeori has the overseas companies below process or store personal information. Information is sent over encrypted connections whenever the service is used. Each company keeps it for as long as its task requires; its exact retention period and contact details are in its own privacy policy.',
+					'Cloudflare (United States): web and API requests and authentication emails. Email addresses and request details.',
+					'Supabase (United States, data stored in Sydney, Australia): account authentication, the workspace database and file storage. Account information and workspace records.',
+					`AI gateways (United States): ${aiGateways}. Messages, attachments and the company information a task needs.`,
+					`AI model providers: ${aiModelProvidersWithCountry.en}. The same information, received from a gateway. The server that handles a request for the same model can be in a different place depending on the gateway.`,
+					'Stripe (United States): web payments. Company and customer identifiers and subscription or payment information.',
+					'Apple (United States): App Store payments and iPhone notifications. Transaction details, device notification tokens and notification content.',
+					'Google (United States): Android notifications. Device notification tokens and notification content.',
+					'If you do not want your information transferred, you can stop using the service and ask for your account to be deleted. These transfers are needed to provide the service, so refusing them means the service cannot be used.'
 				]
 			}
 		],
