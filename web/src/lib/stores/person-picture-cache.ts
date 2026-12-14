@@ -1,7 +1,7 @@
 import { readableForSeconds } from '$lib/transfer/company-transfer';
 import type { MessengerDirectory } from '$lib/messenger/messenger-directory';
 
-const storageKey = 'personPicture.signed';
+const storageKey = 'personPicture.opened';
 const accountsStorageKey = 'personPicture.accounts';
 const renewBeforeExpiryMilliseconds = 5 * 60 * 1000;
 
