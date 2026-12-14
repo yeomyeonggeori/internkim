@@ -58,6 +58,25 @@ async function statusOfDelivery(event: Record<string, unknown>, secret?: string)
 	}
 }
 
+async function refusalOfDelivery(event: Record<string, unknown>): Promise<{ status: number; message: string }> {
+	try {
+		const response = await deliver(event);
+		return { status: response.status, message: '' };
+	} catch (thrown) {
+		if (isHttpError(thrown)) return { status: thrown.status, message: thrown.body.message };
+		throw thrown;
+	}
+}
+
+function subscriptionEvent(eventID: string, subscriptionID: string, company: string) {
+	return {
+		id: eventID,
+		type: 'customer.subscription.created',
+		created: periodEnd,
+		data: { object: { id: subscriptionID, customer: `cus_route_${stamp}`, status: 'active', metadata: { company_id: company } } }
+	};
+}
+
 function paidInvoice(eventID: string, billingReason: string, lineAmount: number, company: string = companyID) {
 	return {
 		id: eventID,
@@ -171,6 +190,38 @@ describe('the Stripe webhook', () => {
 		});
 		const { data: afterLate } = await client.from('company').select('subscription_status').eq('id', companyID).single<{ subscription_status: string }>();
 		expect(afterLate?.subscription_status).toBe('past_due');
+	});
+
+	test('refuses, naming who holds it, a subscription whose customer another company already holds', async () => {
+		const slug = `stripe-webhook-second-${stamp}`;
+		const second = await provisionCompany(
+			client,
+			{ name: 'Stripe webhook second sample', slug, country: 'KR', locale: 'ko', timezone: 'Asia/Seoul' },
+			`${slug}-admin@example.test`
+		);
+		try {
+			const subscriptionRefusal = await refusalOfDelivery(subscriptionEvent(`evt_held_${stamp}`, `sub_second_${stamp}`, second.companyID));
+			expect(subscriptionRefusal.status).toBe(400);
+			expect(subscriptionRefusal.message).toContain(`cus_route_${stamp}`);
+			expect(subscriptionRefusal.message).toContain(companyID);
+			expect(subscriptionRefusal.message).toContain(second.companyID);
+
+			const invoiceRefusal = await refusalOfDelivery(paidInvoice(`evt_held_invoice_${stamp}`, 'subscription_create', unitAmount, second.companyID));
+			expect(invoiceRefusal.status).toBe(400);
+			expect(invoiceRefusal.message).toContain(companyID);
+
+			const { data } = await client.from('company').select('stripe_customer_id').eq('id', second.companyID).single<{ stripe_customer_id: string | null }>();
+			expect(data?.stripe_customer_id).toBeNull();
+		} finally {
+			await client.from('company').delete().eq('id', second.companyID);
+		}
+	}, networkHookTimeout);
+
+	test('refuses a subscription that names no company we have', async () => {
+		const missingCompany = crypto.randomUUID();
+		const refusal = await refusalOfDelivery(subscriptionEvent(`evt_missing_${stamp}`, `sub_missing_${stamp}`, missingCompany));
+		expect(refusal.status).toBe(400);
+		expect(refusal.message).toContain(missingCompany);
 	});
 
 	test('refuses an invoice that names a company but is not shaped as one of ours', async () => {
