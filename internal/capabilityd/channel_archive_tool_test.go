@@ -80,3 +80,19 @@ func TestAnArchiveAdmindRefusesIsAFailureCarryingItsReason(t *testing.T) {
 		t.Fatalf("expected admind's refusal to reach the caller, got %+v", answered)
 	}
 }
+
+func TestAnArchiveAdmindRefusesWithoutAReasonIsAFailureNamingTheStatus(t *testing.T) {
+	admindSocket := answeringPerCall(func(request *http.Request) (int, string) {
+		if request.Method == http.MethodPost {
+			return http.StatusBadGateway, ""
+		}
+		return http.StatusOK, `{"channels":[]}`
+	})
+
+	answered, _ := channelArchiveService(t, admindSocket).invokeChannelArchiveTool(context.Background(),
+		channelToolCall(channelArchiveToolName, `{"channelHint":"전사-공지"}`))
+
+	if !answered.IsError || !strings.Contains(answered.Message, "status 502") {
+		t.Fatalf("expected the empty refusal to name its status, got %+v", answered)
+	}
+}
