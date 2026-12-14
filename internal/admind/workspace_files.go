@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
@@ -92,8 +91,6 @@ func (service *Service) handleFiles(responseWriter http.ResponseWriter, request 
 		service.writeWorkspaceList(responseWriter, request, access)
 	case request.Method == http.MethodGet && path == "/download":
 		service.downloadWorkspaceFile(responseWriter, request, access)
-	case request.Method == http.MethodPost && path == "/upload":
-		service.uploadWorkspaceFiles(responseWriter, request, access)
 	case request.Method == http.MethodPut && path == "/file":
 		service.writeWorkspaceFileAsRequester(responseWriter, request, access)
 	default:
@@ -155,7 +152,7 @@ func workspaceReadQuery(personID string, agentPath string) string {
 // read as the person. admind still authorizes the web actor against the requested
 // agent path first.
 func (service *Service) writeWorkspaceList(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	agentPath, _, errorValue := service.resolveWorkspaceHostPath(access, request.URL.Query().Get("path"))
+	agentPath, errorValue := access.resolvePath(request.URL.Query().Get("path"))
 	if errorValue != nil {
 		writeWorkspacePathError(responseWriter, errorValue)
 		return
@@ -176,7 +173,7 @@ func (service *Service) writeWorkspaceList(responseWriter http.ResponseWriter, r
 }
 
 func (service *Service) downloadWorkspaceFile(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	agentPath, _, errorValue := service.resolveWorkspaceHostPath(access, request.URL.Query().Get("path"))
+	agentPath, errorValue := access.resolvePath(request.URL.Query().Get("path"))
 	if errorValue != nil {
 		writeWorkspacePathError(responseWriter, errorValue)
 		return
@@ -224,13 +221,9 @@ func workspaceRefusalOf(response *http.Response) string {
 }
 
 func (service *Service) writeWorkspaceFileAsRequester(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	agentPath, _, errorValue := service.resolveWorkspaceHostPath(access, request.URL.Query().Get("path"))
+	agentPath, errorValue := access.resolvePath(request.URL.Query().Get("path"))
 	if errorValue != nil {
 		writeWorkspacePathError(responseWriter, errorValue)
-		return
-	}
-	if _, isFileName := sanitizeWorkspaceUploadFileName(filepath.Base(agentPath)); !isFileName {
-		http.Error(responseWriter, "the path must name a file", http.StatusBadRequest)
 		return
 	}
 	proxyURL := strings.TrimRight(service.Configuration.BlueclawBaseURL, "/") + "/admin/api/workspace/file?" + workspaceReadQuery(access.personID, agentPath)
@@ -261,93 +254,15 @@ func (service *Service) writeWorkspaceFileAsRequester(responseWriter http.Respon
 	service.writeJSON(responseWriter, map[string]any{"path": agentPath, "sizeBytes": written.SizeBytes})
 }
 
-func (service *Service) uploadWorkspaceFiles(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	_, hostDirectoryPath, errorValue := service.resolveWorkspaceHostPath(access, request.URL.Query().Get("path"))
-	if errorValue != nil {
-		writeWorkspacePathError(responseWriter, errorValue)
-		return
-	}
-	multipartReader, errorValue := request.MultipartReader()
-	if errorValue != nil {
-		http.Error(responseWriter, "multipart/form-data body required", http.StatusBadRequest)
-		return
-	}
-	if errorValue := os.MkdirAll(hostDirectoryPath, 0o2770); errorValue != nil {
-		http.Error(responseWriter, errorValue.Error(), http.StatusInternalServerError)
-		return
-	}
-	uploadedNames := []string{}
-	for {
-		part, errorValue := multipartReader.NextPart()
-		if errors.Is(errorValue, io.EOF) {
-			break
-		}
-		if errorValue != nil {
-			http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
-			return
-		}
-		fileName, isFile := workspaceUploadFileName(part)
-		if !isFile {
-			_ = part.Close()
-			continue
-		}
-		if errorValue := writeWorkspaceUploadPart(hostDirectoryPath, fileName, part); errorValue != nil {
-			_ = part.Close()
-			http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
-			return
-		}
-		_ = part.Close()
-		uploadedNames = append(uploadedNames, fileName)
-	}
-	service.writeJSON(responseWriter, map[string]any{"uploaded": uploadedNames})
-}
-
-func workspaceUploadFileName(part *multipart.Part) (string, bool) {
-	return sanitizeWorkspaceUploadFileName(part.FileName())
-}
-
-func sanitizeWorkspaceUploadFileName(rawName string) (string, bool) {
-	trimmedName := strings.TrimSpace(rawName)
-	if trimmedName == "" {
-		return "", false
-	}
-	fileName := filepath.Base(filepath.FromSlash(trimmedName))
-	if fileName == "" || fileName == "." || fileName == ".." || fileName == ".blueclaw" {
-		return "", false
-	}
-	return fileName, true
-}
-
-func writeWorkspaceUploadPart(hostDirectoryPath string, fileName string, part *multipart.Part) error {
-	destinationPath := filepath.Join(hostDirectoryPath, fileName)
-	relativePath, errorValue := filepath.Rel(hostDirectoryPath, destinationPath)
-	if errorValue != nil || relativePath != fileName {
-		return errWorkspacePathForbidden
-	}
-	destinationFile, errorValue := os.Create(destinationPath)
-	if errorValue != nil {
-		return errorValue
-	}
-	defer destinationFile.Close()
-	_, errorValue = io.Copy(destinationFile, part)
-	return errorValue
-}
-
-func (service *Service) resolveWorkspaceHostPath(access workspaceAccess, requestedPath string) (string, string, error) {
+func (access workspaceAccess) resolvePath(requestedPath string) (string, error) {
 	agentPath, errorValue := cleanWorkspaceAgentPath(requestedPath)
 	if errorValue != nil {
-		return "", "", errorValue
+		return "", errorValue
 	}
 	if !access.allowsAgentPath(agentPath) {
-		return "", "", errWorkspacePathForbidden
+		return "", errWorkspacePathForbidden
 	}
-	workspacePath := service.Configuration.BlueclawWorkspacePath
-	hostPath := filepath.Join(workspacePath, strings.TrimPrefix(agentPath, workspaceAgentRoot+"/"))
-	hostPath, errorValue = cleanWorkspaceHostPath(workspacePath, hostPath)
-	if errorValue != nil {
-		return "", "", errorValue
-	}
-	return agentPath, hostPath, nil
+	return agentPath, nil
 }
 
 func cleanWorkspaceAgentPath(requestedPath string) (string, error) {
@@ -368,28 +283,6 @@ func cleanWorkspaceAgentPath(requestedPath string) (string, error) {
 		}
 	}
 	return cleanPath, nil
-}
-
-func cleanWorkspaceHostPath(workspacePath string, hostPath string) (string, error) {
-	cleanWorkspacePath := filepath.Clean(workspacePath)
-	cleanHostPath := filepath.Clean(hostPath)
-	if !workspacePathContains(cleanWorkspacePath, cleanHostPath) {
-		return "", errWorkspacePathForbidden
-	}
-	resolvedWorkspacePath, workspaceError := filepath.EvalSymlinks(cleanWorkspacePath)
-	resolvedHostPath, hostError := filepath.EvalSymlinks(cleanHostPath)
-	if workspaceError == nil && hostError == nil && !workspacePathContains(resolvedWorkspacePath, resolvedHostPath) {
-		return "", errWorkspacePathForbidden
-	}
-	return cleanHostPath, nil
-}
-
-func workspacePathContains(root string, candidate string) bool {
-	relativePath, errorValue := filepath.Rel(root, candidate)
-	if errorValue != nil {
-		return false
-	}
-	return relativePath == "." || (relativePath != ".." && !strings.HasPrefix(relativePath, ".."+string(filepath.Separator)))
 }
 
 func (access workspaceAccess) allowsAgentPath(agentPath string) bool {

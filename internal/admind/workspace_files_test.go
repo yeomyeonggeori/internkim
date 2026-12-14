@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -245,63 +244,11 @@ func TestWorkspaceFilesDownloadAndDenial(t *testing.T) {
 	}
 }
 
-func TestWorkspaceFilesUploadWritesIntoAllowedDirectoryAndDeniesOthers(t *testing.T) {
-	service, workspaceDirectory := newWorkspaceFilesTestService(t)
-	body, contentType := buildWorkspaceUploadBody(t, "upload.txt", "uploaded-content")
-	recorder := workspaceFilesRequest(t, service, http.MethodPost, "/files/api/upload?path=/workspace/private/people/person-me", "me@example.com", body, contentType)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("upload status = %d body = %s", recorder.Code, recorder.Body.String())
-	}
-	written, errorValue := os.ReadFile(filepath.Join(workspaceDirectory, "private", "people", "person-me", "upload.txt"))
-	if errorValue != nil {
-		t.Fatalf("uploaded file not written: %v", errorValue)
-	}
-	if string(written) != "uploaded-content" {
-		t.Fatalf("uploaded content = %q", string(written))
-	}
-	deniedBody, deniedContentType := buildWorkspaceUploadBody(t, "evil.txt", "x")
-	deniedRecorder := workspaceFilesRequest(t, service, http.MethodPost, "/files/api/upload?path=/workspace/circles/engineering", "me@example.com", deniedBody, deniedContentType)
-	if deniedRecorder.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 upload, got %d body = %s", deniedRecorder.Code, deniedRecorder.Body.String())
-	}
-}
-
 func TestWorkspaceFilesRejectsUnknownPerson(t *testing.T) {
 	service, _ := newWorkspaceFilesTestService(t)
 	recorder := workspaceFilesRequest(t, service, http.MethodGet, "/files/api/roots", "stranger@example.com", nil, "")
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 for unknown person, got %d body = %s", recorder.Code, recorder.Body.String())
-	}
-}
-
-func buildWorkspaceUploadBody(t *testing.T, fileName string, content string) (*bytes.Buffer, string) {
-	t.Helper()
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	part, errorValue := writer.CreateFormFile("files", fileName)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if _, errorValue := part.Write([]byte(content)); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if errorValue := writer.Close(); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	return body, writer.FormDataContentType()
-}
-
-func TestCleanWorkspaceHostPathRejectsSymlinkEscape(t *testing.T) {
-	workspaceDirectory := t.TempDir()
-	outsideDirectory := t.TempDir()
-	if errorValue := os.WriteFile(filepath.Join(outsideDirectory, "secret.txt"), []byte("x"), 0o644); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if errorValue := os.Symlink(outsideDirectory, filepath.Join(workspaceDirectory, "escape")); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if _, errorValue := cleanWorkspaceHostPath(workspaceDirectory, filepath.Join(workspaceDirectory, "escape", "secret.txt")); errorValue == nil {
-		t.Fatal("expected symlink escape to be rejected")
 	}
 }
 
@@ -316,26 +263,6 @@ func TestCleanWorkspaceAgentPathValidation(t *testing.T) {
 	for _, path := range invalid {
 		if _, errorValue := cleanWorkspaceAgentPath(path); errorValue == nil {
 			t.Fatalf("expected %q invalid", path)
-		}
-	}
-}
-
-func TestWorkspaceUploadFileNameRejectsTraversal(t *testing.T) {
-	cases := map[string]bool{
-		"report.pdf":        true,
-		"nested/report.pdf": true,
-		"../escape.txt":     true,
-		"..":                false,
-		"":                  false,
-		".blueclaw":         false,
-	}
-	for raw, expectedAccepted := range cases {
-		fileName, accepted := sanitizeWorkspaceUploadFileName(raw)
-		if accepted != expectedAccepted {
-			t.Fatalf("name %q accepted = %v, want %v", raw, accepted, expectedAccepted)
-		}
-		if accepted && strings.ContainsRune(fileName, '/') {
-			t.Fatalf("accepted name %q still contains a separator: %q", raw, fileName)
 		}
 	}
 }
