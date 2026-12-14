@@ -3,6 +3,7 @@
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CompassIcon from '@lucide/svelte/icons/compass';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import HashIcon from '@lucide/svelte/icons/hash';
@@ -57,7 +58,7 @@
 		sidebarWidth = '16rem'
 	}: {
 		activeID: string | undefined;
-		inbox?: { isActive: boolean; isEmpty?: boolean; unread: MessengerReadCount; open: () => void };
+		inbox?: { isActive: boolean; isEmpty?: boolean; unread: MessengerReadCount; isUnreadPending: boolean; open: () => void };
 		isLoading?: boolean;
 		class?: string;
 		directMessages: ChannelSummary[];
@@ -195,7 +196,11 @@
 							<InboxIcon />
 							<span class={cn(conversationNameClass(inbox.unread, false, inbox.isActive), inbox.isEmpty && 'text-sidebar-foreground/45')}>{inboxText.inbox}</span>
 						</Sidebar.MenuButton>
-						{@render unreadBadge(inbox.unread, false)}
+						{#if inbox.isUnreadPending}
+							<Sidebar.MenuBadge aria-hidden="true" class="px-0"><Skeleton class="bg-foreground/8 h-[18px] w-5 rounded-[6px]" /></Sidebar.MenuBadge>
+						{:else}
+							{@render unreadBadge(inbox.unread, false)}
+						{/if}
 					</Sidebar.MenuItem>
 				</Sidebar.Menu>
 			</Sidebar.Group>
@@ -242,7 +247,7 @@
 					{/if}
 				{/snippet}
 				<Sidebar.Menu>
-					{#if isLoading}<li><MessengerListSkeleton label={text.loadingConversations} compact /></li>{/if}
+					{#if isLoading}<li><MessengerListSkeleton label={text.loadingConversations} kind="channel" /></li>{/if}
 					{#each unpinnedChannels as channel (channel.id)}
 						{@render channelRow(channel, 'channels')}
 					{/each}
@@ -263,7 +268,7 @@
 					onpointerenter={directMessageOrder.hold}
 					onpointerleave={directMessageOrder.release}
 				>
-					{#if isLoading}<li><MessengerListSkeleton label={text.loadingConversations} compact /></li>{/if}
+					{#if isLoading}<li><MessengerListSkeleton label={text.loadingConversations} kind="directMessage" /></li>{/if}
 					{#each directMessageOrder.shown as conversation (conversation.id)}
 						{@const hasPin = channelOrder.isPinned(conversation.id)}
 						<ConversationMenu

@@ -29,6 +29,15 @@
 				document.documentElement.classList.add('internkim-signed-out');
 			}
 		</script>
+		<script>
+			try {
+				const messengerScope = localStorage.getItem('messenger-verified-scope');
+				const isInboxEmpty = Boolean(messengerScope) && localStorage.getItem('messenger-inbox:' + messengerScope) === '[]';
+				document.documentElement.classList.toggle('internkim-inbox-empty', isInboxEmpty);
+			} catch {
+				document.documentElement.classList.remove('internkim-inbox-empty');
+			}
+		</script>
 		<script id="start-failure-recovery"></script>
 		<script id="central-plane" type="application/json">{}</script>
 		<script id="initial-mode"></script>

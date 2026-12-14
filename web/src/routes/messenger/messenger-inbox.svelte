@@ -10,6 +10,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Empty from '$lib/components/ui/empty/index.js';
 	import * as Item from '$lib/components/ui/item/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import type { Snippet } from 'svelte';
 	import type { ChannelSummary } from '$lib/components/channel/channel-api';
@@ -28,7 +29,7 @@
 		inbox,
 		conversations,
 		hasAnythingUnread = false,
-		hasLoadedConversations,
+		isLoadingConversations = false,
 		isOfflineNoticeShown = false,
 		chosenID,
 		choose,
@@ -40,7 +41,7 @@
 		inbox: MessengerInboxState;
 		conversations: ChannelSummary[];
 		hasAnythingUnread?: boolean;
-		hasLoadedConversations: boolean;
+		isLoadingConversations?: boolean;
 		isOfflineNoticeShown?: boolean;
 		chosenID: string | undefined;
 		choose: (entry: InboxEntry) => void;
@@ -98,7 +99,7 @@
 		<div class="flex-1"></div>
 	{:else if inbox.error && !inbox.hasLoaded}
 		<ChannelLoadFailure title={text.loadFailed} retry={() => inbox.load()} />
-	{:else if !inbox.hasLoaded || !hasLoadedConversations}
+	{:else if !inbox.hasLoaded}
 		<MessengerInboxSkeleton label={text.loading} />
 	{:else if inbox.shown.length === 0}
 		<Empty.Root>
@@ -108,7 +109,7 @@
 			</Empty.Header>
 		</Empty.Root>
 	{:else}
-		<Item.Group class="relative min-h-0 flex-1 gap-1 overflow-y-auto p-2">
+		<Item.Group class="relative min-h-0 flex-1 gap-1 overflow-y-auto p-2" aria-busy={isLoadingConversations}>
 			{#each inbox.shown as entry (entry.id)}
 				{@const place = inboxPlaceOf(entry, conversationOf.get(entry.conversationID))}
 				<Item.Root
@@ -120,6 +121,7 @@
 						type="button"
 						class="absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						aria-label={entry.sender.name || text.unknownAuthor}
+						disabled={isLoadingConversations}
 						onclick={() => choose(entry)}
 					></button>
 					<Item.Media class="pointer-events-none relative">
@@ -159,6 +161,8 @@
 									<span class="truncate">{place.channelName}</span>
 								</button>
 							</div>
+						{:else if isLoadingConversations}
+							<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3 w-28" /></div>
 						{/if}
 						<Item.Description class={cn('line-clamp-2', entry.isUnread && 'text-foreground')}>{inboxPreviewOf(entry, currentLocale.value)}</Item.Description>
 					</Item.Content>

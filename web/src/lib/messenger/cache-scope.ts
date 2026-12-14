@@ -78,7 +78,7 @@ export function forgetStoredMessages(): void {
 	}
 }
 
-function rememberVerifiedScope(key: string): void {
+export function rememberVerifiedScope(key: string): void {
 	try {
 		if (typeof localStorage !== 'undefined') localStorage.setItem(verifiedScopeKey, key);
 	} catch (refusal) {
@@ -86,7 +86,7 @@ function rememberVerifiedScope(key: string): void {
 	}
 }
 
-function rememberedScopeKey(): string {
+export function rememberedScopeKey(): string {
 	try {
 		return typeof localStorage === 'undefined' ? '' : localStorage.getItem(verifiedScopeKey) ?? '';
 	} catch {

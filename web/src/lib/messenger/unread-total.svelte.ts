@@ -120,7 +120,7 @@ class MessengerUnread {
 		try {
 			const remembered = await adoptRememberedMessengerScope();
 			if (!remembered || this.openMessengers > 0 || !isSupabaseConfigured()) return;
-			this.inboxEntries = readCachedInbox(remembered);
+			this.inboxEntries = readCachedInbox(remembered) ?? [];
 		} catch (failure) {
 			console.warn('the rail did not show the unread messages this device remembers', failure);
 		}

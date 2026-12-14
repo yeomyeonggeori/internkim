@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { mailComposePathOf } from '$lib/app-shell';
+	import BriefcaseBusinessIcon from '@lucide/svelte/icons/briefcase-business';
+	import ComponentIcon from '@lucide/svelte/icons/component';
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
 	import PhoneIcon from '@lucide/svelte/icons/phone';
 	import TimerIcon from '@lucide/svelte/icons/timer';
+	import UserRoundIcon from '@lucide/svelte/icons/user-round';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { memberRoleLook, memberRolesOf } from '$lib/components/member/member-role';
 	import { memberText } from '$lib/components/member/member-text';
@@ -17,7 +20,7 @@
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
-	import { personProfileRecordOf, type PersonProfileRecord } from '$lib/messenger/person-profile-record';
+	import { personProfileRecordOf, rememberedPersonProfile, type PersonProfileRecord } from '$lib/messenger/person-profile-record';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { responsibleMemberIDOf } from '$lib/organization/responsible-member';
 	import type { UserRecord } from '$lib/organization/types';
@@ -38,6 +41,14 @@
 	const text = createPageText(channelText);
 	const memberLabels = createPageText(memberText);
 	const organizationText = createPageText(organizationDirectoryText);
+	const pendingDetails = $derived([
+		{ icon: MailIcon, label: organizationText.email, valueWidth: 'w-40' },
+		{ icon: PhoneIcon, label: organizationText.phoneNumber, valueWidth: 'w-28' },
+		{ icon: ComponentIcon, label: organizationText.primaryOrganization, valueWidth: 'w-16' },
+		{ icon: BriefcaseBusinessIcon, label: organizationText.position, valueWidth: 'w-24' },
+		{ icon: UserRoundIcon, label: organizationText.directSupervisor, valueWidth: 'w-32' },
+		{ icon: TimerIcon, label: organizationText.hireDate, valueWidth: 'w-20' }
+	]);
 	let profile = $state<PersonProfileRecord | undefined>(undefined);
 	let isLoadingProfile = $state(false);
 	let readSequence = 0;
@@ -45,12 +56,10 @@
 	$effect(() => {
 		const wanted = open ? person : undefined;
 		const sequence = ++readSequence;
-		profile = undefined;
-		if (!wanted) {
-			isLoadingProfile = false;
-			return;
-		}
-		isLoadingProfile = true;
+		const remembered = wanted && rememberedPersonProfile(wanted);
+		profile = remembered;
+		isLoadingProfile = Boolean(wanted) && !remembered;
+		if (!wanted) return;
 		personProfileRecordOf(wanted)
 			.then((found) => {
 				if (sequence === readSequence) profile = found;
@@ -123,6 +132,10 @@
 						memberID={person.memberID ?? profile?.record.memberID ?? ''}
 					/>
 					<p class="text-xl font-semibold break-all">{shownName}</p>
+					{#if isLoadingProfile}
+						<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-32" /></div>
+						<Skeleton aria-hidden="true" class="mt-1 h-5 w-14 rounded-full" />
+					{/if}
 					{#if subtitle}
 						<p class="text-muted-foreground text-sm">{subtitle}</p>
 					{/if}
@@ -159,7 +172,7 @@
 							{text.callPhone}
 						</Button>
 					{:else}
-						<Button variant="secondary" class="h-auto flex-col gap-1 py-3 text-xs font-medium" disabled title={memberLabels.noPhoneNumber}>
+						<Button variant="secondary" class="h-auto flex-col gap-1 py-3 text-xs font-medium" disabled title={isLoadingProfile ? undefined : memberLabels.noPhoneNumber}>
 							<PhoneIcon class="size-5" />
 							{text.callPhone}
 						</Button>
@@ -177,14 +190,15 @@
 					{/if}
 				</div>
 				<div class="px-4 py-5">
-					{#if isLoadingProfile && !profile}
+					{#if isLoadingProfile}
+						<span role="status" class="sr-only">{text.loadingPeople}</span>
 						<Item.Group class="gap-2" aria-busy="true">
-							{#each [0, 1, 2, 3, 4, 5] as row (row)}
+							{#each pendingDetails as detail (detail.label)}
 								<Item.Root variant="muted" size="sm">
-									<Item.Media variant="icon"><Skeleton class="size-4 rounded-sm" /></Item.Media>
-									<Item.Content class="gap-1.5">
-										<Skeleton class="h-3 w-14" />
-										<Skeleton class="h-4 w-36" />
+									<Item.Media variant="icon"><detail.icon /></Item.Media>
+									<Item.Content>
+										<Item.Description>{detail.label}</Item.Description>
+										<Item.Title class="h-[1lh] w-full"><Skeleton aria-hidden="true" class="bg-foreground/8 h-3.5 {detail.valueWidth}" /></Item.Title>
 									</Item.Content>
 								</Item.Root>
 							{/each}

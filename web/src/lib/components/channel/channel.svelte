@@ -150,6 +150,7 @@
 		isActive = true,
 		threadLayout = 'sheet',
 		channelId,
+		isAwaitingChannel = false,
 		showSenderNames = false,
 		canModerate = false,
 		participants = [],
@@ -165,6 +166,7 @@
 		isActive?: boolean;
 		threadLayout?: 'sheet' | 'inline' | 'focus';
 		channelId?: string;
+		isAwaitingChannel?: boolean;
 		showSenderNames?: boolean;
 		canModerate?: boolean;
 		participants?: MentionPerson[];
@@ -211,7 +213,7 @@
 	let conversationComposer = $state<ChannelComposer | null>(null);
 	const fileDrag = new ConversationFileDrag({
 		onFiles: (files) => void conversationComposer?.attach(files),
-		isDisabled: () => capture.isCapturing
+		isDisabled: () => capture.isCapturing || isAwaitingChannel
 	});
 	const threadFileDrag = new ConversationFileDrag({
 		onFiles: (files) => void threadComposer?.attach(files),
@@ -409,7 +411,7 @@
 	const threadTypingLabel = $derived(typingLabel(typistsOf(peopleTypingInThread, agent?.externalID), text));
 
 	async function loadConversation() {
-		if (isDestroyed) return;
+		if (isDestroyed || isAwaitingChannel) return;
 		const requestedChannelID = channelId;
 		const generation = channelGeneration;
 		let messageCacheGeneration = channelMessageCacheGeneration();
@@ -856,6 +858,7 @@
 
 	$effect.pre(() => {
 		const activeChannelID = channelId;
+		void isAwaitingChannel;
 		untrack(() => {
 			const switchedChannel = previousChannelID !== undefined && previousChannelID !== activeChannelID;
 			const hadOpenThread = openThreadRoot !== null;
@@ -884,8 +887,8 @@
 				threadComposer?.clear();
 				if (hadOpenThread) forgetOpenedThreadInHistory();
 			}
-			const cached = getCachedMessages(activeChannelID) ?? [];
-			if (cached.length > 0) {
+			const cached = getCachedMessages(activeChannelID);
+			if (cached) {
 				messages = cached;
 				messagesChannelID = activeChannelID;
 				lastConversationSignature = conversationSignature(cached);
@@ -1298,7 +1301,7 @@
 	<ConversationFileDropOverlay visible={fileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
 			{#if !hasLoadedOnce}
-				<ChannelLoadingSkeleton label={text.loadingMessages} />
+				<ChannelLoadingSkeleton label={text.loadingMessages} {showSenderNames} />
 		{:else if loadFailed && shownMessages.length === 0 && isOfflineNoticeShown}
 			<div class="h-full"></div>
 		{:else if loadFailed && shownMessages.length === 0}
@@ -1360,10 +1363,11 @@
 				onDone={capture.end}
 			/>
 		{/if}
-		<div class={capture.isCapturing ? 'hidden' : 'contents'}>
+		<div class={capture.isCapturing ? 'hidden' : 'contents'} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
 		{#key cacheGeneration}
 		<ChannelComposer
 			bind:this={conversationComposer}
+			disabled={isAwaitingChannel}
 			{isSending}
 			name="conversation"
 			placeholder={text.composerPlaceholder}
