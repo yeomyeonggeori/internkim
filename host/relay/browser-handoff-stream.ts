@@ -53,6 +53,7 @@ export class HandoffStream {
 	readonly memberID: string;
 	readonly page: DevtoolsConnection;
 	viewport: Viewport = defaultViewport;
+	private watchedAt: Viewport = defaultViewport;
 	private leaseRenewedAt = 0;
 	private leaseCheck: ReturnType<typeof setInterval> | null = null;
 	private lastImage = '';
@@ -86,15 +87,31 @@ export class HandoffStream {
 	}
 
 	async resize(viewport: Viewport): Promise<void> {
-		if (viewport.width === this.viewport.width && viewport.height === this.viewport.height) return;
+		if (viewport.width === this.watchedAt.width && viewport.height === this.watchedAt.height) return;
 		await this.page.send('Page.stopScreencast');
 		await this.showAt(viewport);
 	}
 
 	private async showAt(viewport: Viewport): Promise<void> {
+		this.watchedAt = viewport;
+		await this.layOutAt(viewport);
+		const fitted = fittedTo(await widthTheContentNeeds(this.page), viewport);
+		if (fitted.width !== viewport.width) await this.layOutAt(fitted);
+		await this.page.send('Page.startScreencast', { format: 'jpeg', quality: jpegQuality, maxWidth: fitted.width, maxHeight: fitted.height });
+	}
+
+	private async layOutAt(viewport: Viewport): Promise<void> {
 		this.viewport = viewport;
 		await this.page.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
-		await this.page.send('Page.startScreencast', { format: 'jpeg', quality: jpegQuality, maxWidth: viewport.width, maxHeight: viewport.height });
+		// Moli 1.1.31 measures a page at its earlier size until it draws the new one.
+		await this.page.send('Page.captureScreenshot', { format: 'jpeg', quality: jpegQuality });
+	}
+
+	private async fitAgain(): Promise<void> {
+		if (!this.isLive) return;
+		await this.page.send('Page.stopScreencast');
+		await this.showAt(this.watchedAt);
+		this.captureNow();
 	}
 
 	renewLease(): void {
@@ -160,6 +177,10 @@ export class HandoffStream {
 			this.publish(textOf(event.params.data));
 			return;
 		}
+		if (event.method === 'Page.loadEventFired') {
+			void this.fitAgain().catch((refusal) => this.settings.report(`browser handoff ${this.settings.handoffID} could not fit the page: ${String(refusal)}`));
+			return;
+		}
 		if (event.method === 'Page.frameNavigated') {
 			const frame = recordOf(event.params.frame);
 			if (frame.parentId === undefined) this.url = textOf(frame.url);
@@ -205,6 +226,23 @@ export class HandoffStream {
 	}
 }
 
+const widestFittedPage = 1280;
+const contentWidthExpression = `Math.max(
+	document.documentElement.scrollWidth,
+	...[...document.querySelectorAll('iframe')].filter((frame) => frame.checkVisibility()).map((frame) => frame.getBoundingClientRect().right)
+)`;
+
+async function widthTheContentNeeds(page: DevtoolsConnection): Promise<number> {
+	const evaluated = await page.send('Runtime.evaluate', { expression: contentWidthExpression, returnByValue: true });
+	const { value } = recordOf(evaluated.result);
+	return typeof value === 'number' ? Math.ceil(value) : 0;
+}
+
+function fittedTo(contentWidth: number, viewport: Viewport): Viewport {
+	const width = Math.max(viewport.width, Math.min(contentWidth, widestFittedPage));
+	return { width, height: Math.round((viewport.height * width) / viewport.width) };
+}
+
 function withWaitingCommand(waiting: DevtoolsCommand[], command: DevtoolsCommand): DevtoolsCommand[] {
 	const last = waiting.at(-1);
 	if (last && isHover(last) && isHover(command)) return [...waiting.slice(0, -1), command];
@@ -219,6 +257,7 @@ export type FieldBox = [x: number, y: number, width: number, height: number];
 
 const typableInputTypes = ['text', 'search', 'email', 'url', 'tel', 'password', 'number'];
 const largestFieldCount = 50;
+const fieldWorldName = 'internkim-handoff';
 const editableFieldsExpression = `JSON.stringify(
 	[...document.querySelectorAll('input, textarea, [contenteditable]:not([contenteditable="false"])')]
 		.filter((element) => !element.disabled && !element.readOnly)
@@ -231,10 +270,45 @@ const editableFieldsExpression = `JSON.stringify(
 )`;
 
 async function editableFieldsOn(page: DevtoolsConnection): Promise<FieldBox[]> {
-	const evaluated = await page.send('Runtime.evaluate', { expression: editableFieldsExpression, returnByValue: true });
+	const { frameTree } = await page.send('Page.getFrameTree');
+	const framed = await Promise.all(childFrameIDsIn(frameTree).map((frameID) => editableFieldsInFrame(page, frameID).catch(() => [])));
+	return [...(await editableFieldsIn(page)), ...framed.flat()].slice(0, largestFieldCount);
+}
+
+async function editableFieldsIn(page: DevtoolsConnection, contextId?: number): Promise<FieldBox[]> {
+	const evaluated = await page.send('Runtime.evaluate', {
+		expression: editableFieldsExpression,
+		returnByValue: true,
+		...(contextId === undefined ? {} : { contextId })
+	});
 	const value = recordOf(evaluated.result).value;
-	if (typeof value !== 'string') return [];
-	return fieldBoxesOf(JSON.parse(value));
+	return typeof value === 'string' ? fieldBoxesOf(JSON.parse(value)) : [];
+}
+
+async function editableFieldsInFrame(page: DevtoolsConnection, frameID: string): Promise<FieldBox[]> {
+	const { backendNodeId } = await page.send('DOM.getFrameOwner', { frameId: frameID });
+	const { model } = await page.send('DOM.getBoxModel', { backendNodeId });
+	const { executionContextId } = await page.send('Page.createIsolatedWorld', { frameId: frameID, worldName: fieldWorldName });
+	const [left, top, right, , , bottom]: unknown[] = listOf(recordOf(model).content);
+	if (typeof executionContextId !== 'number') return [];
+	if (typeof left !== 'number' || typeof top !== 'number' || typeof right !== 'number' || typeof bottom !== 'number') return [];
+	const fields = await editableFieldsIn(page, executionContextId);
+	return fields.flatMap(([x, y, width, height]): FieldBox[] => {
+		const shownWidth = Math.min(width, right - left - x);
+		const shownHeight = Math.min(height, bottom - top - y);
+		return shownWidth > 0 && shownHeight > 0 ? [[Math.round(left + x), Math.round(top + y), shownWidth, shownHeight]] : [];
+	});
+}
+
+function childFrameIDsIn(frameTree: unknown): string[] {
+	return listOf(recordOf(frameTree).childFrames).flatMap((child) => {
+		const id = textOf(recordOf(recordOf(child).frame).id);
+		return [...(id ? [id] : []), ...childFrameIDsIn(child)];
+	});
+}
+
+function listOf(offered: unknown): unknown[] {
+	return Array.isArray(offered) ? offered : [];
 }
 
 function fieldBoxesOf(offered: unknown): FieldBox[] {

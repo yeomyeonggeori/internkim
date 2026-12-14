@@ -65,6 +65,15 @@ func invokeBrowser(t *testing.T, service Service, toolName string, input string)
 	return response
 }
 
+func invokeBrowserIn(t *testing.T, service Service, conversationID string, toolName string, input string) capabilities.ToolInvokeResponse {
+	t.Helper()
+	response, errorValue := service.invokeCapabilityTool(context.Background(), toolName, strings.NewReader(`{"input":`+input+`,"context":{"requesterEmail":"kim@example.test","conversationID":"`+conversationID+`"}}`))
+	if errorValue != nil {
+		t.Fatalf("%s %s: %v", toolName, input, errorValue)
+	}
+	return response
+}
+
 func TestEachRequesterDrivesTheirOwnDeviceBrowser(t *testing.T) {
 	recorder := &commandLineRecorder{}
 	service := browserServiceRecordedBy(recorder)

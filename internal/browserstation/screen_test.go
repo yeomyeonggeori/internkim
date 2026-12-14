@@ -1,0 +1,91 @@
+package browserstation
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/yeomyeonggeori/internkim/internal/browser"
+)
+
+func poolShowing(t *testing.T, shownURL string, pageSocketURL string) Pool {
+	t.Helper()
+	launch := func(context.Context, browser.DeviceBrowserLaunch) (browser.RunningDeviceBrowser, error) {
+		return &recordedDeviceBrowser{record: &stoppingRecord{}, exited: make(chan struct{})}, nil
+	}
+	return Pool{
+		Browsers: browser.NewDeviceBrowsers(browser.DeviceBrowserSettings{ExecutablePath: "moli", StateDirectory: t.TempDir(), FirstPort: unusedLocalPort(t), Launch: launch}),
+		Runner: &recordedRunner{answer: func([]string) string {
+			return `{"success":true,"data":{"url":"` + shownURL + `"}}`
+		}},
+		ReadPageSocketURL: func(context.Context, string, string) (string, error) { return pageSocketURL, nil },
+		ReadCookieJarDigest: func(_ context.Context, _ string, address string) (string, error) {
+			return "cookies of " + address, nil
+		},
+	}
+}
+
+func socketServer(t *testing.T, serve func(context.Context, *websocket.Conn)) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		socket, errorValue := websocket.Accept(writer, request, nil)
+		if errorValue != nil {
+			t.Error(errorValue)
+			return
+		}
+		serve(request.Context(), socket)
+	}))
+	t.Cleanup(server.Close)
+	return "ws" + strings.TrimPrefix(server.URL, "http")
+}
+
+func TestAShownScreenCarriesTheWatchersCommandsToThePageAndThePagesAnswersBack(t *testing.T) {
+	page := socketServer(t, func(ctx context.Context, socket *websocket.Conn) {
+		for {
+			kind, command, errorValue := socket.Read(ctx)
+			if errorValue != nil {
+				return
+			}
+			_ = socket.Write(ctx, kind, append([]byte("answer to "), command...))
+		}
+	})
+	answered := make(chan string, 1)
+	watcher := socketServer(t, func(ctx context.Context, socket *websocket.Conn) {
+		_ = socket.Write(ctx, websocket.MessageText, []byte("Page.enable"))
+		_, answer, _ := socket.Read(ctx)
+		answered <- string(answer)
+		_ = socket.Close(websocket.StatusNormalClosure, "")
+	})
+
+	answer, errorValue := poolShowing(t, "https://portal.example.com/login", page).Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindShowScreen, ScreenURL: watcher})
+
+	if errorValue != nil || answer.Page == nil || answer.Page.URL != "https://portal.example.com/login" {
+		t.Fatalf("answered %+v (%v)", answer, errorValue)
+	}
+	select {
+	case received := <-answered:
+		if received != "answer to Page.enable" {
+			t.Fatalf("the watcher received %q", received)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the page's answer never reached the watcher")
+	}
+}
+
+func TestThePageIsComparedByTheCookiesOfItsOwnOriginBeforeAndAfter(t *testing.T) {
+	pool := poolShowing(t, "https://portal.example.com/login?next=1", "ws://127.0.0.1:1/page")
+
+	handedOver, errorValue := pool.Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindHandOver, HeldUntil: time.Now().Add(time.Minute)})
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	takenBack, errorValue := pool.Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindTakeBack, CookiesOf: "https://portal.example.com"})
+
+	if errorValue != nil || handedOver.Page.CookieDigest != takenBack.Page.CookieDigest {
+		t.Fatalf("handed over with %+v and taken back with %+v (%v)", handedOver.Page, takenBack.Page, errorValue)
+	}
+}

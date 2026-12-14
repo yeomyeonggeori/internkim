@@ -75,6 +75,9 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		Configuration:   Configuration{AgentBrowserPath: "agent-browser-test", RelayBaseURL: relayServer.URL, BlueclawBaseURL: ledgerServer.URL},
 		DeviceBrowsers:  fakeDeviceBrowsers(4, time.Now()),
 		browserHandoffs: &browserHandoffs{},
+		readPageSocketURL: func(context.Context, string, string) (string, error) {
+			return "ws://127.0.0.1:9230/devtools/page/1", nil
+		},
 		readCookieJarDigest: func(context.Context, string, string) (string, error) {
 			digest := digests[0]
 			digests = digests[1:]
@@ -123,6 +126,9 @@ func TestAHandOverWaitsOnTheRequesterAndKeepsTheModelOutOfTheirBrowser(t *testin
 	registration := fixture.relay.registered(t)
 	if target.HandoffID == "" || target.HandoffID != registration.HandoffID || target.ID != target.HandoffID || target.InputField != "handoff" {
 		t.Fatalf("the hold must name the hand-over the relay opens, got target %+v and registration %+v", target, registration)
+	}
+	if registration.Place != theCompanyComputer || registration.PageSocketURL != "ws://127.0.0.1:9230/devtools/page/1" {
+		t.Fatalf("the relay must learn where the page is and how to reach it, got %+v", registration)
 	}
 	if target.Title != "https://portal.example.com" || registration.SignInOrigin != "https://portal.example.com" || registration.RequesterEmail != "sample@example.com" {
 		t.Fatalf("the hand-over names the origin and the requester only, got %+v %+v", target, registration)

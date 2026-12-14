@@ -21,6 +21,8 @@ const desktopUnreachableMessage = "desktop_unreachable: no computer of the reque
 	"A computer takes it only while the internkim desktop app is open there, signed in as the requester, with \"Let internkim use this computer\" turned on, " +
 	"and no other person's computer and no company computer can take it in their place."
 
+const desktopBusyMessage = "desktop_busy: the requester's computer is in the middle of other work of theirs, so nothing was done there. Try again shortly."
+
 type requestersComputer struct {
 	service Service
 	owner   string
@@ -47,6 +49,8 @@ func explainedDesktopInterruption(errorValue error) (string, bool) {
 	switch {
 	case errors.Is(errorValue, errNoDesktopTookTheWork):
 		return desktopUnreachableMessage, true
+	case errors.Is(errorValue, errDesktopIsBusy):
+		return desktopBusyMessage, true
 	case errors.Is(errorValue, errDesktopUnavailableOnThisHost), errors.Is(errorValue, commandline.ErrSnapshotTooLongAtEveryDepth):
 		return errorValue.Error(), true
 	default:

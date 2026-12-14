@@ -21,6 +21,7 @@ import (
 	"time"
 
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -171,15 +172,11 @@ func TestASignInChangesTheCookieJarDigestOfItsSiteAlone(t *testing.T) {
 
 func cookieJarDigestOf(t *testing.T, service Service, address string) string {
 	t.Helper()
-	runtime, errorValue := service.deviceBrowserRuntime(context.Background(), capabilities.ToolInvokeContext{RequesterEmail: companyBrowserRequesterEmail})
+	answer, errorValue := service.companyStations().Answer(context.Background(), browserstation.Request{Requester: companyBrowserRequesterEmail, Kind: browserstation.KindTakeBack, CookiesOf: address})
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	digest, errorValue := service.cookieJarDigest(context.Background(), runtime.CDPURL, address)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	return digest
+	return answer.Page.CookieDigest
 }
 
 func servingPage(t *testing.T, document string) *httptest.Server {
@@ -298,7 +295,7 @@ func closeCompanyBrowserSession(service Service) {
 }
 
 func forgetBrowserSessionOf(service Service, requester capabilities.ToolInvokeContext) {
-	runtime, errorValue := service.deviceBrowserRuntime(context.Background(), requester)
+	runtime, errorValue := service.companyStations().RuntimeOf(context.Background(), requester.RequesterEmail)
 	if errorValue != nil {
 		return
 	}

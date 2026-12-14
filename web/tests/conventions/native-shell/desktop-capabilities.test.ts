@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { desktopRunsParameter } from '$lib/native-shell/desktop-control';
+import { desktopAnswersProbesParameter, desktopRunsParameter } from '$lib/native-shell/desktop-control';
 
 const repositoryRoot = new URL('../../../../', import.meta.url);
 const desktopControl = new URL('.dependency/internkim-app/src-tauri/plugins/desktop-control/src/', repositoryRoot);
@@ -39,6 +39,7 @@ describe('what the desktop app announces it runs', () => {
 
 	test('is sent under the parameter the gateway reads', () => {
 		expect(desktopRunsParameter).toBe(typeScriptStringConstant(gateway, 'desktopRunsParameter'));
+		expect(desktopAnswersProbesParameter).toBe(typeScriptStringConstant(gateway, 'desktopAnswersProbesParameter'));
 	});
 });
 

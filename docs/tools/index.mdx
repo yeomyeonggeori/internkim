@@ -98,8 +98,9 @@ nobody else. You work in it and press Done or Stop. The task waits on that as
 it waits on an approval, and resumes when you hand the browser back or after
 fifteen minutes. The agent is told how it ended, which site the browser shows,
 and whether that site's cookies changed. While you hold the browser, the
-agent's own browser calls are refused. The screen and your typing travel between the company's computer and
-the app through the connection gateway, which keeps neither.
+agent's own browser calls are refused. The screen and your typing travel between the computer the page is open on and
+the app through the connection gateway, which keeps neither. An end without
+Done leaves that one step undone; the agent may still hand you another.
 
 <Callout>
 A held call is persisted to the task ledger as `approval.hold_opened`, so an
@@ -111,8 +112,13 @@ retry a declined call.
 ## Tools that come and go [#availability]
 
 Each descriptor carries an availability state (`ok`, `not_connected`,
-`not_ready`, `not_allowed`). Browser tools run in a browser on the company's
-computer, one per requester with its own profile. Tools from configured
+`not_ready`, `not_allowed`). Browser tools run in a browser kept for the
+requester with its own profile: on their computer while the internkim desktop
+app is open there, on the company's computer otherwise. An open page stays on
+the computer it was opened on, and a new address opens on the requester's
+whenever it is connected, unless they signed in on the company's for the work
+in hand. When the requester's computer is busy or its browser fails, the call
+says so and nothing runs elsewhere. Tools from configured
 [MCP](https://modelcontextprotocol.io) servers join the same registry and
 meet the same gate. `GET /api/v1/tools` answers the base set your token
 reaches; `?live=true` asks the company's computer what it can run right now.

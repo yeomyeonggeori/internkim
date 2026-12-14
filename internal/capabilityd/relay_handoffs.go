@@ -15,16 +15,18 @@ import (
 const relayHandoffsPath = "/browser-handoffs"
 
 type relayHandoffRegistration struct {
-	HandoffID      string `json:"handoffID"`
-	RequesterEmail string `json:"requesterEmail"`
-	DevtoolsURL    string `json:"devtoolsURL"`
-	SignInOrigin   string `json:"signInOrigin"`
-	ExpiresAt      string `json:"expiresAt"`
+	HandoffID      string       `json:"handoffID"`
+	RequesterEmail string       `json:"requesterEmail"`
+	Place          browserPlace `json:"place"`
+	PageSocketURL  string       `json:"pageSocketURL,omitempty"`
+	SignInOrigin   string       `json:"signInOrigin"`
+	ExpiresAt      string       `json:"expiresAt"`
 }
 
 type relayHandoffStatus struct {
-	Status       string `json:"status"`
-	SignInOrigin string `json:"signInOrigin"`
+	Status       string       `json:"status"`
+	Place        browserPlace `json:"place"`
+	SignInOrigin string       `json:"signInOrigin"`
 }
 
 const (
@@ -46,14 +48,18 @@ func (status relayHandoffStatus) endedAs() string {
 	return "expired"
 }
 
-func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff openHandoff, devtoolsURL string) error {
-	document, errorValue := json.Marshal(relayHandoffRegistration{
+func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff openHandoff, pageSocketURL string) error {
+	registration := relayHandoffRegistration{
 		HandoffID:      handoff.handoffID,
 		RequesterEmail: handoff.requester,
-		DevtoolsURL:    devtoolsURL,
+		Place:          handoff.place,
 		SignInOrigin:   handoff.signInOrigin,
 		ExpiresAt:      handoff.expiresAt.UTC().Format(time.RFC3339),
-	})
+	}
+	if handoff.place == theCompanyComputer {
+		registration.PageSocketURL = pageSocketURL
+	}
+	document, errorValue := json.Marshal(registration)
 	if errorValue != nil {
 		return errorValue
 	}
