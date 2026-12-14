@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { createDevMailMockState } from '../../../dev-mail-mock-state';
 import { createDevMemoryMockResponse, createDevMemoryMockState } from '../../../dev-memory-mock-plugin';
 import { createDevTasksMockResponse, createDevTasksMockState } from '../../../dev-tasks-mock-plugin';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
 const companyID = '20000000-0000-4000-8000-000000000001';
@@ -39,7 +40,6 @@ export class WorkspaceLoadingFixture {
 	}
 
 	tool(name: string, input: Record<string, unknown>): unknown {
-		if (name === 'person_consent_get') return { hasConsented: true, consentedAt: date };
 		if (name === 'person_list') return { requesterID: memberID, people, count: people.length };
 		if (name === 'team_list') return { count: 1, teams: [{ teamID: 'team-product', name: '제품팀', parentTeamID: '', position: 0 }] };
 		if (name === 'company_settings_get') return { currencyCode: 'KRW', timeZone: 'Asia/Seoul', name: '예시 회사' };
@@ -93,6 +93,7 @@ export async function prepareWorkspaceLoading(page: Page, fixture: WorkspaceLoad
 		const requested: { input?: Record<string, unknown> } = route.request().postDataJSON();
 		await route.fulfill(fixture.refused.has(name) ? { status: 503, json: { error: 'Fixture temporary read failure' } } : { json: { result: fixture.tool(name, requested.input ?? {}) } });
 	});
+	await answerThatTheMemberConsented(page);
 	await page.routeWebSocket('**/company/*/client', socket => {
 		socket.send(JSON.stringify({ kind: 'presence', isServerConnected: true }));
 		socket.onMessage(async raw => {

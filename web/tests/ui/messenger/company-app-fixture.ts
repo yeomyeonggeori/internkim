@@ -1,4 +1,5 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 export const memberID = '10000000-0000-4000-8000-000000000001';
 export const companyID = '20000000-0000-4000-8000-000000000001';
@@ -66,6 +67,7 @@ export async function signInToTheCompanyApp(
 		if (name === 'notification_settings_get') return route.fulfill({ json: { tool: name, result: { categories: [], mutedConversationIDs: [] } } });
 		await route.fulfill({ json: { tool: name, result: {} } });
 	});
+	await answerThatTheMemberConsented(page);
 	await page.routeWebSocket('**/company/*/client', (socket) => {
 		sockets.push(socket);
 		socket.send(JSON.stringify({ kind: 'presence', isServerConnected: true }));

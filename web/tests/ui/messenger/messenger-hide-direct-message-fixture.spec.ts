@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForHydration } from '../support/hydration';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
 const companyID = '20000000-0000-4000-8000-000000000001';
@@ -50,6 +51,7 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 		await route.fulfill({ json: asksForOneRow ? reader : [reader] });
 	});
 	await page.route('**/api/member/me', (route) => route.fulfill({ json: { member: { memberID } } }));
+	await answerThatTheMemberConsented(page);
 	await page.route('**/auth/session**', (route) => route.fulfill({ json: { authenticated: true, email, isAdmin: true } }));
 	await page.route('**/admin/api/locale', (route) => route.fulfill({ json: { locale: 'ko' } }));
 	await page.route('**/agent/api/**', (route) => route.fulfill({ json: {} }));

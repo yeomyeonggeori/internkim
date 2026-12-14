@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import type { RecordTask, RecordTaskList } from '../../../src/lib/task/task-record';
 import { taskWeekOfDate } from '../../../src/lib/task/task-week-code';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 export const fixtureMemberID = '10000000-0000-4000-8000-000000000001';
 const fixtureCompanyID = '20000000-0000-4000-8000-000000000001';
@@ -66,6 +67,7 @@ export async function openFixtureTaskScreen(page: Page, answer: ToolAnswer): Pro
 	await page.route('**/agent/api/**', (route) => route.fulfill({ json: {} }));
 	await page.route('**/admin/api/locale', (route) => route.fulfill({ json: { locale: 'ko' } }));
 	await page.route('**/api/v1/tools/*/invoke', (route) => answerTool(route, answer));
+	await answerThatTheMemberConsented(page);
 	await page.goto('/example-co/task');
 }
 

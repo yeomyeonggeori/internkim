@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
 const companyID = '20000000-0000-4000-8000-000000000001';
@@ -35,6 +36,7 @@ async function answerIdentityTools(page: Page, calls: ToolCall[]): Promise<void>
 		if (tool === 'persona_identity_update') return route.fulfill({ json: { result: { ...identity, ...input } } });
 		return route.fulfill({ status: 503, json: { error: `no fixture answers ${tool}` } });
 	});
+	await answerThatTheMemberConsented(page);
 }
 
 async function recordCompanyComputerCalls(page: Page, capabilities: string[]): Promise<void> {

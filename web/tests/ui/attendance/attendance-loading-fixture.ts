@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { defaultLeavePolicy } from '../../../src/lib/attendance/leave-policy-defaults';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 export const loadingFixtureTime = '2026-10-06T03:00:00.000Z';
 const memberID = '10000000-0000-4000-8000-000000000001';
@@ -109,5 +110,6 @@ export class AttendanceLoadingFixture {
 		await page.route('**/admin/api/locale', route => route.fulfill({ json: { locale: 'ko' } }));
 		await page.route('**/api/calendar/holidays?**', route => route.fulfill({ json: { holidays: [], degraded: false } }));
 		await page.route('**/api/v1/tools/*/invoke', route => this.answer(route));
+		await answerThatTheMemberConsented(page);
 	}
 }

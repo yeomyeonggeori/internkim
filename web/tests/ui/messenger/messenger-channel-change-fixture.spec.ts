@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { waitForHydration } from '../support/hydration';
+import { answerThatTheMemberConsented } from '../support/member-consent';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
 const companyID = '20000000-0000-4000-8000-000000000001';
@@ -55,6 +56,7 @@ async function signInWith(page: Page, channel: Conversation, changes: ChangeAske
 		if (name === 'notification_settings_get') return route.fulfill({ json: { tool: name, result: { categories: [], mutedConversationIDs: [] } } });
 		await route.fulfill({ json: { tool: name, result: {} } });
 	});
+	await answerThatTheMemberConsented(page);
 	await page.routeWebSocket('**/company/*/client', (socket) => {
 		socket.send(JSON.stringify({ kind: 'presence', isServerConnected: true }));
 		socket.onMessage(async (raw) => {
