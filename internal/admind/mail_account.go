@@ -9,7 +9,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/mail"
 )
 
-const mailAccountCacheTTL = 15 * time.Second
+const mailAccountCacheTTL = time.Minute
 
 type cachedMailAccount struct {
 	account   mail.Account

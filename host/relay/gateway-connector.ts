@@ -91,5 +91,10 @@ async function servedCall(
 	const { transferID, ...body } = call.body;
 	const ask = () => serveCallForMember(dispatch, { callID: call.requestID, capability, body }, memberID);
 	if (typeof transferID !== 'string') return ask();
-	return answerToTabAwaitingEvents(transferID, ask, (event) => dispatch.tellMember(memberID, event));
+	return answerToTabAwaitingEvents(
+		transferID,
+		ask,
+		(digest) => dispatch.letMemberSign(memberID, digest),
+		(event) => dispatch.tellMember(memberID, event)
+	);
 }

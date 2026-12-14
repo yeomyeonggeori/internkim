@@ -96,6 +96,7 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 			messengerCredentialOf: async () => ({ kind: 'buzz-secret', secret: 'a-held-secret' }),
 			forgetRefusedMessengerCredential: () => {},
 			tellMember: () => undefined,
+			letMemberSign: async () => '',
 			messageArrived: (conversationID: string, messageID: string) => {
 				arrivals.push({ conversationID, messageID });
 			},

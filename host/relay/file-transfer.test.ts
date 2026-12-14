@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import {
 	keepWorkspaceFileInTheMessenger,
 	prepareMailAttachment,
@@ -22,6 +22,7 @@ const digest = 'c'.repeat(64);
 
 afterEach(() => {
 	globalThis.fetch = realFetch;
+	setSystemTime();
 });
 
 function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
@@ -131,17 +132,18 @@ function messengerAnswering(status: number, asked: string[] = []): Pick<FileTran
 describe('opening a messenger file', () => {
 	const asked = { mediaURL: `https://relay.test/media/${digest}.png`, digest, contentType: 'image/png' };
 
-	test('one already copied is opened for whoever asked, once the messenger lets them read it', async () => {
+	test('one already copied is answered with an address ready to read, once the messenger lets them read it', async () => {
+		const calls = storeTakingUploads();
 		const asks: string[] = [];
 		const { values, record } = dependencies(messengerAnswering(206, asks));
 		record.kept.set(digest, { path: filePath, sizeBytes: 91_000_000 });
 
 		const answer = await prepareMedia(values, 'member-1', actor, asked);
 
-		const address = `${projectURL}/storage/v1/object/asset/${filePath}`;
-		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'ready', address, sizeBytes: 91_000_000 } } });
+		const address = `${projectURL}/storage/v1/object/sign/asset/${filePath}?token=t`;
+		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'ready', address, digest, sizeBytes: 91_000_000 } } });
 		expect(asks).toEqual([`${asked.mediaURL} bytes=0-0`]);
-		expect(record.opened).toEqual([{ digest, readerMemberID: 'member-1' }]);
+		expect(uploadsIn(calls)).toBe(0);
 	});
 
 	test.each([404, 502])('one the messenger answers %d for is opened for nobody and copied for nobody', async (status) => {
@@ -152,11 +154,48 @@ describe('opening a messenger file', () => {
 		const answer = await prepareMedia(values, 'member-2', actor, asked);
 
 		expect(answer).toEqual({ status, body: { error: 'not yours' } });
-		expect(record.opened).toEqual([]);
+		expect(record.lookedFor).toEqual([]);
 		expect(calls).toEqual([]);
 	});
 
-	test('two who open it at once share one copy, and each is let in on their own', async () => {
+	test('an address answered to one is answered to another only once the messenger lets them read it too', async () => {
+		const calls = storeTakingUploads();
+		const bytes = new TextEncoder().encode('%PDF-1.7');
+		const asks: string[] = [];
+		const readMediaRange: FileTransferDependencies['readMediaRange'] = async ({ secret }, _mediaURL, range) => {
+			asks.push(secret);
+			return secret === 'refused' ? Response.json({ error: 'not yours' }, { status: 404 }) : rangeOf(bytes, range);
+		};
+		const { values } = dependencies({ readMediaRange });
+		const openAs = (secret: string) => prepareMedia(values, secret, { kind: 'buzz-secret', secret }, { mediaURL: `https://relay.test/media/${digestOf(bytes)}.pdf` });
+
+		const first = await openAs('first');
+		const signedOnce = calls.filter((call) => call.url.includes('/object/sign/')).length;
+		const second = await openAs('second');
+		const refused = await openAs('refused');
+
+		expect(second).toEqual(first);
+		expect(calls.filter((call) => call.url.includes('/object/sign/'))).toHaveLength(signedOnce);
+		expect(asks.slice(-2)).toEqual(['second', 'refused']);
+		expect(refused).toEqual({ status: 404, body: { error: 'not yours' } });
+	});
+
+	test('an address is answered again for five minutes, and is good for an hour whenever it is answered', async () => {
+		const calls = storeTakingUploads();
+		const { values, record } = dependencies(messengerAnswering(206));
+		record.kept.set(digest, { path: filePath, sizeBytes: 12 });
+		const signings = () => calls.filter((call) => call.url.includes('/object/sign/'));
+		const startedAt = new Date('2026-12-15T09:00:00Z').getTime();
+
+		for (const minutes of [0, 4, 6]) {
+			setSystemTime(new Date(startedAt + minutes * 60_000));
+			await prepareMedia(values, 'member-1', actor, asked);
+		}
+
+		expect(signings().map((call) => call.body)).toEqual(Array(2).fill(JSON.stringify({ expiresIn: 65 * 60 })));
+	});
+
+	test('two who open it at once share one copy', async () => {
 		const calls = storeTakingUploads();
 		const bytes = new TextEncoder().encode('%PDF-1.7');
 		const { values, record } = dependencies({ readMediaRange: async (_actor, _mediaURL, range) => rangeOf(bytes, range) });
@@ -169,17 +208,18 @@ describe('opening a messenger file', () => {
 
 		expect(answers.map(({ body }) => body)).toEqual(Array(2).fill({ transfer: expect.objectContaining({ state: 'ready' }) }));
 		expect(uploadsIn(calls)).toBe(1);
-		expect(record.opened.map((one) => one.readerMemberID)).toEqual(['member-1', 'member-2']);
+		expect(record.kept.size).toBe(1);
 	});
 
 	test('the blob is named by the digest in its address, the one the app reads it by, over the one the message claims', async () => {
+		storeTakingUploads();
 		const { values, record } = dependencies(messengerAnswering(206));
 		const served = 'd'.repeat(64);
 		record.kept.set(served, { path: filePath, sizeBytes: 12 });
 
 		await prepareMedia(values, 'member-1', actor, { ...asked, mediaURL: `https://relay.test/media/${served}.jpg` });
 
-		expect(record.opened).toEqual([{ digest: served, readerMemberID: 'member-1' }]);
+		expect(record.lookedFor).toEqual([{ digest: served }]);
 	});
 
 	test('a file whose address names no digest is refused', async () => {
@@ -242,7 +282,7 @@ describe('opening a workspace file', () => {
 		await openDeck(values);
 
 		expect(uploadsIn(calls)).toBe(2);
-		expect(record.opened.at(-1)?.digest).toBe(digestOf(file.bytes));
+		expect([...record.kept.keys()].at(-1)).toBe(digestOf(file.bytes));
 	});
 
 	test('a large one is read whole to know it, and only its beginning when opened again', async () => {
@@ -269,7 +309,7 @@ describe('opening a workspace file', () => {
 		file.bytes = changed;
 		await openDeck(values);
 
-		expect(record.opened.at(-1)?.digest).toBe(digestOf(changed));
+		expect([...record.kept.keys()].at(-1)).toBe(digestOf(changed));
 	});
 
 	test.each([
@@ -523,6 +563,20 @@ describe('opening a mail attachment', () => {
 		expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
 	});
 
+	test.each([
+		{ said: 'one that goes up in one request is copied without asking whether a copy is kept', sizeBytes: 50, uploads: 1 },
+		{ said: 'a larger one is answered by the copy its bytes already have', sizeBytes: 7_000_000, uploads: 0 }
+	])('$said', async ({ sizeBytes, uploads }) => {
+		const calls = storeTakingUploads();
+		const bytes = bytesOfSize(sizeBytes);
+		const { values, record } = dependencies(mailHolding(bytes));
+		record.kept.set(digestOf(bytes), { path: `${companyID}/file/kept`, sizeBytes });
+
+		expect(await openReport(values)).toMatchObject({ body: { transfer: { state: 'ready' } } });
+
+		expect(uploadsIn(calls)).toBe(uploads);
+	});
+
 	test('a part of another size under the same number is another mail, and is read', async () => {
 		storeTakingUploads();
 		const mail = mailHolding(bytesOfSize(50));
@@ -541,6 +595,7 @@ describe('opening a mail attachment', () => {
 
 		await openReport(values);
 		record.kept.clear();
+		setSystemTime(new Date(Date.now() + 6 * 60_000));
 
 		expect(await openReport(values)).toMatchObject({ body: { transfer: { state: 'ready' } } });
 		expect(mail.asked).toHaveLength(2);

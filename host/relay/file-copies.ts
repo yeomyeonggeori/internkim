@@ -1,12 +1,12 @@
-import { newFilePath, objectAddress } from '../../web/src/lib/file-store/address';
-import { TransferFailed, type StoreAccess, type TransferProgress } from '../../web/src/lib/file-store/store';
+import { newFilePath } from '../../web/src/lib/file-store/address';
+import type { StoreAccess, TransferProgress } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
-import { copyIntoStore, moveWithinStore, type RangedSource } from './transfer-store';
+import { copyIntoStore, moveWithinStore, signedReadURL, type RangedSource } from './transfer-store';
 
 export type KeptCopy = { path: string; sizeBytes: number };
 
 export type FileRecord = {
-	keep: (path: string, digest: string, readerMemberID?: string) => Promise<void>;
+	keep: (path: string, digest: string) => Promise<void>;
 	copyOf: (digest: string, readerMemberID?: string) => Promise<KeptCopy | null>;
 };
 
@@ -17,48 +17,31 @@ export type FileCopySettings = {
 	report: (line: string) => void;
 };
 
-export type FileOriginal = { digest: string; contentType: string; source: RangedSource };
+export type OriginalContent = { contentType: string; source: RangedSource };
 
-export type ReadableCopy = { address: string; sizeBytes: number };
+export type FileOriginal = { digest: string; read: () => Promise<OriginalContent>; isCheaperToCopyThanToLookFor?: boolean };
 
-type Filling = { copied: Promise<KeptCopy>; listeners: Set<TransferProgress>; readerMemberID?: string };
+export type OpenedCopy = { address: string; digest: string; sizeBytes: number };
+
+type Opening = { opened: Promise<OpenedCopy>; listeners: Set<TransferProgress>; isAnsweredUntil: number };
+
+const addressPromisedSeconds = 60 * 60;
+const addressAnsweredAgainSeconds = 5 * 60;
 
 export class FileCopies {
-	private readonly fillings = new Map<string, Filling>();
+	private readonly openings = new Map<string, Opening>();
 
 	constructor(private readonly settings: FileCopySettings) {}
 
-	async openedFor(memberID: string, original: FileOriginal, onProgress: TransferProgress): Promise<ReadableCopy> {
-		const readable = await this.readableBy(memberID, original.digest);
-		if (readable) return readable;
-		const filling = this.fillingOf(original, memberID);
-		filling.listeners.add(onProgress);
-		const copy = await filling.copied;
-		if (filling.readerMemberID === memberID) return this.addressed(copy);
-		const shared = await this.readableBy(memberID, original.digest);
-		if (!shared) throw new TransferFailed(502, `the copy of ${original.digest} was made and is not there`);
-		return shared;
-	}
-
-	async readableBy(memberID: string, digest: string): Promise<ReadableCopy | null> {
-		const kept = await this.settings.record.copyOf(digest, memberID);
-		return kept && this.addressed(kept);
-	}
-
-	private addressed({ path, sizeBytes }: KeptCopy): ReadableCopy {
-		return { address: objectAddress(this.settings.access.projectURL, path), sizeBytes };
+	opened(original: FileOriginal, onProgress: TransferProgress = () => undefined): Promise<OpenedCopy> {
+		this.forgetAddressesNoLongerAnswered();
+		const opening = this.openings.get(original.digest) ?? this.startOpening(original);
+		opening.listeners.add(onProgress);
+		return opening.opened;
 	}
 
 	keptCopyOf(digest: string): Promise<KeptCopy | null> {
 		return this.settings.record.copyOf(digest);
-	}
-
-	filled(original: FileOriginal): Promise<KeptCopy> {
-		return this.fillingOf(original).copied;
-	}
-
-	private fillingOf(original: FileOriginal, readerMemberID?: string): Filling {
-		return this.fillings.get(original.digest) ?? this.startFilling(original, readerMemberID);
 	}
 
 	async keepStored(storedPath: string, digest: string): Promise<void> {
@@ -73,28 +56,50 @@ export class FileCopies {
 		}
 	}
 
-	private startFilling(original: FileOriginal, readerMemberID?: string): Filling {
+	private forgetAddressesNoLongerAnswered(): void {
+		for (const [digest, { isAnsweredUntil }] of this.openings) if (isAnsweredUntil < Date.now()) this.openings.delete(digest);
+	}
+
+	private startOpening(original: FileOriginal): Opening {
 		const listeners = new Set<TransferProgress>();
 		const tellEachListener: TransferProgress = (copiedBytes, totalBytes) => {
 			for (const listener of listeners) listener(copiedBytes, totalBytes);
 		};
-		const copied = this.copiedIntoTheStore(original, tellEachListener, readerMemberID).finally(() => this.fillings.delete(original.digest));
-		const filling = { copied, listeners, readerMemberID };
-		this.fillings.set(original.digest, filling);
-		return filling;
+		const opening = { opened: this.foundOrCopied(original, tellEachListener), listeners, isAnsweredUntil: Number.POSITIVE_INFINITY };
+		this.openings.set(original.digest, opening);
+		opening.opened.then(
+			() => {
+				opening.isAnsweredUntil = Date.now() + addressAnsweredAgainSeconds * 1000;
+				listeners.clear();
+			},
+			() => this.openings.delete(original.digest)
+		);
+		return opening;
 	}
 
-	private async copiedIntoTheStore(original: FileOriginal, onProgress: TransferProgress, readerMemberID?: string): Promise<KeptCopy> {
-		const { access, companyID, record, report } = this.settings;
-		const path = newFilePath(companyID);
+	private async foundOrCopied(original: FileOriginal, onProgress: TransferProgress): Promise<OpenedCopy> {
+		const { digest } = original;
+		const kept = original.isCheaperToCopyThanToLookFor ? null : await this.keptCopyOf(digest);
+		if (kept) return { address: await this.addressOf(kept.path), digest, sizeBytes: kept.sizeBytes };
 		try {
-			const { sizeBytes } = await copyIntoStore(access, path, original.contentType, original.source, { onProgress, expectedDigest: original.digest });
-			await record.keep(path, original.digest, readerMemberID);
-			return { path, sizeBytes };
+			return await this.copiedIntoTheStore(original, onProgress);
 		} catch (failure) {
-			report(`copy ${original.digest} not filled: ${reasonOf(failure)}`);
+			this.settings.report(`copy ${digest} not filled: ${reasonOf(failure)}`);
 			throw failure;
 		}
+	}
+
+	private async copiedIntoTheStore({ digest, read }: FileOriginal, onProgress: TransferProgress): Promise<OpenedCopy> {
+		const { access, companyID, record } = this.settings;
+		const path = newFilePath(companyID);
+		const { contentType, source } = await read();
+		const { sizeBytes } = await copyIntoStore(access, path, contentType, source, { onProgress, expectedDigest: digest });
+		const [address] = await Promise.all([this.addressOf(path), record.keep(path, digest)]);
+		return { address, digest, sizeBytes };
+	}
+
+	private addressOf(path: string): Promise<string> {
+		return signedReadURL(this.settings.access, path, addressPromisedSeconds + addressAnsweredAgainSeconds);
 	}
 }
 
