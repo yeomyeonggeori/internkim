@@ -180,6 +180,69 @@ export function containedBox(area: ScreenBox, frame: Viewport): ScreenBox {
 	return { left: area.left + (area.width - width) / 2, top: area.top + (area.height - height) / 2, width, height };
 }
 
+export type Zoom = Point & { scale: number };
+
+const largestZoom = 8;
+const shareOfTheAreaAFieldTakes = 0.9;
+const heightOfAFieldAboveTheKeyboard = 0.3;
+
+export function zoomedBox(area: Viewport, frame: Viewport, zoom: Zoom | null): ScreenBox {
+	const whole = containedBox({ left: 0, top: 0, ...area }, frame);
+	if (!zoom) return whole;
+	const width = whole.width * zoom.scale;
+	const height = whole.height * zoom.scale;
+	const pixelsPerPoint = width / frame.width;
+	return {
+		left: placedWithin(area.width, width, area.width / 2 - zoom.x * pixelsPerPoint),
+		top: placedWithin(area.height, height, area.height / 2 - zoom.y * pixelsPerPoint),
+		width,
+		height
+	};
+}
+
+function placedWithin(areaLength: number, length: number, wanted: number): number {
+	return length <= areaLength ? (areaLength - length) / 2 : clamp(wanted, areaLength - length, 0);
+}
+
+function centreShownIn(area: Viewport, frame: Viewport, box: ScreenBox): Point {
+	const pixelsPerPoint = box.width / frame.width;
+	return { x: (area.width / 2 - box.left) / pixelsPerPoint, y: (area.height / 2 - box.top) / pixelsPerPoint };
+}
+
+export function zoomOntoField(area: Viewport, frame: ScreenFrame, point: Point): Zoom | null {
+	const field = frame.fields.find((candidate) => isOnAField(point, [candidate]));
+	const whole = containedBox({ left: 0, top: 0, ...area }, frame);
+	if (!field || whole.width === 0) return null;
+	const pixelsPerPoint = Math.min(1, (area.width * shareOfTheAreaAFieldTakes) / field.width);
+	const scale = (pixelsPerPoint * frame.width) / whole.width;
+	if (scale <= 1) return null;
+	return {
+		scale,
+		x: field.x + field.width / 2,
+		y: field.y + field.height / 2 + ((0.5 - heightOfAFieldAboveTheKeyboard) * area.height) / pixelsPerPoint
+	};
+}
+
+export function pinchedZoom(area: Viewport, frame: Viewport, zoom: Zoom | null, focus: Point, ratio: number): Zoom | null {
+	const box = zoomedBox(area, frame, zoom);
+	const held = { x: ((focus.x - box.left) / box.width) * frame.width, y: ((focus.y - box.top) / box.height) * frame.height };
+	const earlierScale = zoom?.scale ?? 1;
+	const scale = Math.min(earlierScale * ratio, largestZoom);
+	if (scale <= 1) return null;
+	const pixelsPerPoint = (box.width / frame.width) * (scale / earlierScale);
+	return { scale, x: held.x - (focus.x - area.width / 2) / pixelsPerPoint, y: held.y - (focus.y - area.height / 2) / pixelsPerPoint };
+}
+
+export type Panned = { zoom: Zoom | null; scroll: { deltaX: number; deltaY: number } | null };
+
+export function pannedZoom(area: Viewport, frame: Viewport, zoom: Zoom | null, scroll: { deltaX: number; deltaY: number }): Panned {
+	if (!zoom) return { zoom, scroll };
+	const from = centreShownIn(area, frame, zoomedBox(area, frame, zoom));
+	const to = centreShownIn(area, frame, zoomedBox(area, frame, { ...zoom, x: from.x + scroll.deltaX, y: from.y + scroll.deltaY }));
+	const rest = { deltaX: Math.round(scroll.deltaX - (to.x - from.x)), deltaY: Math.round(scroll.deltaY - (to.y - from.y)) };
+	return { zoom: { ...zoom, ...to }, scroll: rest.deltaX === 0 && rest.deltaY === 0 ? null : rest };
+}
+
 export function viewportOfArea(width: number, height: number): Viewport {
 	return { width: Math.floor(width), height: Math.floor(height) };
 }
