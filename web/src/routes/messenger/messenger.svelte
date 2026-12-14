@@ -2,7 +2,6 @@
 	import * as Empty from '$lib/components/ui/empty';
 	import Channel from '$lib/components/channel/channel.svelte';
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
-	import ChannelLoadingSkeleton from '$lib/components/channel/channel-loading-skeleton.svelte';
 	import MessengerChannelList from './messenger-channel-list.svelte';
 	import MessengerInbox from './messenger-inbox.svelte';
 	import { MessengerInboxState } from './messenger-inbox-state.svelte';
@@ -35,9 +34,11 @@
 	import { toast } from 'svelte-sonner';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
+	import { cn } from '$lib/utils';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
 	import SearchIcon from '@lucide/svelte/icons/search';
@@ -56,7 +57,7 @@
 	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
 	import type { CompanyEvent } from '$lib/company-event';
-	import { isSupabaseConfigured } from '$lib/supabase';
+	import { isSupabaseConfigured, servesCompanies } from '$lib/supabase';
 	import { keepCentralBuzzIdentity } from '$lib/central-buzz-identity';
 	import { hideDirectChannel, markReadThrough, revealDirectChannel } from '$lib/messenger/messenger-api';
 	import { hiddenConversationAnsweredBy, shownConversations } from '$lib/messenger/hidden-direct-messages';
@@ -72,7 +73,7 @@
 	import { holdBackNotificationsFor } from '$lib/native-shell/open-conversation';
 	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
 	import { conversationList } from '$lib/messenger/conversation-list.svelte';
-	import { readCachedInbox } from '$lib/messenger/inbox-cache';
+	import { readCachedInbox, remembersEmptyInbox } from '$lib/messenger/inbox-cache';
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
 	import { messengerUnreadCount } from '$lib/messenger/unread-total';
@@ -109,6 +110,7 @@
 	let wasCompanyComputerOffline = false;
 	let isDestroyed = false;
 	let activeID = $state<string | undefined>(undefined);
+	const isConversationAwaited = $derived(isLoadingConversations || (activeID === undefined && !isConversationListSettled));
 	let isSearchOpen = $state(false);
 	let channelView = $state<Channel | null>(null);
 
@@ -136,15 +138,17 @@
 		if (isDestroyed || expectedGeneration !== cacheGeneration) return;
 		await inbox[mode]();
 	}
-	let isInboxOpen = $state(isSupabaseConfigured() && !page.url.searchParams.has('channel'));
+	const isInboxRememberedEmpty = remembersEmptyInbox();
+	let isInboxOpen = $state(servesCompanies() && !page.url.searchParams.has('channel') && !isInboxRememberedEmpty);
 	let chosenInboxEntryID = $state<string | undefined>(undefined);
 	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
 	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.visibleEntries.length === 0);
 	const inboxUnread = $derived(messengerUnreadCount(conversations, inbox.visibleEntries, muted));
+	const isInboxUnreadPending = $derived(isLoadingConversations || (!inbox.hasLoaded && !inbox.error && !isInboxRememberedEmpty));
 	const inboxEntry = $derived(
-		isSupabaseConfigured()
-			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inboxUnread, open: openInbox }
+		servesCompanies()
+			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inboxUnread, isUnreadPending: isInboxUnreadPending, open: openInbox }
 			: undefined
 	);
 
@@ -261,7 +265,7 @@
 		isRenameOpen = true;
 	}
 	let areChannelMembersExpanded = $state(false);
-	const canManageChannels = isSupabaseConfigured();
+	const canManageChannels = servesCompanies();
 	let isChannelSheetOpen = $state(false);
 	const channelListSwipe = new ChannelListSwipe();
 	const threadSwipe = new ThreadSwipeBack();
@@ -293,9 +297,20 @@
 	const singlePaneContainerWidth = 640;
 	const threePaneContainerWidth = 960;
 	let messengerWidth = $state(0);
+	const isWidthUnknown = $derived(messengerWidth === 0);
 	const isSinglePane = $derived(messengerWidth > 0 ? messengerWidth < singlePaneContainerWidth : isMobile.current);
 	const isChannelSidebarCollapsed = $derived(
 		isSinglePane || (isInboxOpen && messengerWidth > 0 && messengerWidth < threePaneContainerWidth)
+	);
+	const hiddenWhenCollapsedClass = $derived(
+		isInboxOpen
+			? '@max-[960px]/messenger:hidden remembered-empty-inbox:@min-[640px]/messenger:flex'
+			: '@max-[640px]/messenger:hidden'
+	);
+	const hiddenBesideChannelListClass = $derived(
+		isInboxOpen
+			? '@min-[960px]/messenger:hidden remembered-empty-inbox:@min-[640px]/messenger:hidden'
+			: '@min-[640px]/messenger:hidden'
 	);
 	let isThreadOpen = $state(false);
 	const isThreadOpenOnPhone = $derived(isSinglePane && isThreadOpen);
@@ -696,10 +711,10 @@
 
 
 {#snippet channelListTrigger()}
-	{#if isChannelSidebarCollapsed}
+	{#if isChannelSidebarCollapsed || isWidthUnknown}
 		<Sheet.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} variant="ghost" size="icon-sm" class="shrink-0" aria-label={text.openChannelList}>
+				<Button {...props} variant="ghost" size="icon-sm" class={cn('shrink-0', isWidthUnknown && hiddenBesideChannelListClass)} aria-label={text.openChannelList}>
 					<PanelLeftIcon />
 				</Button>
 			{/snippet}
@@ -746,7 +761,7 @@
 		{/if}
 		<div class="flex min-h-0 w-full flex-1 flex-row overflow-hidden">
 			<MessengerChannelList
-				class={isChannelSidebarCollapsed ? 'hidden' : 'border-r'}
+				class={cn(isChannelSidebarCollapsed ? 'hidden' : 'border-r', isWidthUnknown && hiddenWhenCollapsedClass)}
 				isLoading={isLoadingConversations && !hasLoadedConversations}
 				{activeID}
 				inbox={inboxEntry}
@@ -768,10 +783,7 @@
 			/>
 			{#if isInboxOpen}
 				<div
-					class={[
-						'flex min-h-0 shrink-0 flex-col border-r',
-						isSinglePane ? 'w-full border-r-0' : 'w-72 @[720px]/messenger:w-80'
-					]}
+					class="remembered-empty-inbox:hidden flex min-h-0 w-full shrink-0 flex-col @[640px]/messenger:w-72 @[640px]/messenger:border-r @[720px]/messenger:w-80"
 					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isChannelSidebarCollapsed })}
 				>
 					<MessengerInbox
@@ -779,7 +791,7 @@
 						{inbox}
 						{conversations}
 						hasAnythingUnread={inboxUnread.value > 0}
-						{hasLoadedConversations}
+						{isLoadingConversations}
 						isOfflineNoticeShown={isCompanyComputerOffline}
 						chosenID={chosenInboxEntryID}
 						choose={chooseInboxEntry}
@@ -791,16 +803,12 @@
 				</div>
 			{/if}
 			{#if isInboxOpen && chosenInboxEntryID === undefined}
-				<div class={['flex min-h-0 min-w-0 flex-1 flex-col', isSinglePane && 'hidden']}>
-					{#if isCompanyComputerOffline || (inbox.error && !inbox.hasLoaded)}
-						<div class="flex-1"></div>
-					{:else}
-						<ChannelLoadingSkeleton label={text.loadingConversations} />
-					{/if}
+				<div class="remembered-empty-inbox:hidden hidden min-h-0 min-w-0 flex-1 @[640px]/messenger:block">
+					<div class="h-12 border-b sm:h-14"></div>
 				</div>
 			{/if}
 			<div
-				class={['flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
+				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-6 sm:pr-3">
@@ -824,7 +832,11 @@
 						</div>
 					{:else}
 						{@render channelListTrigger()}
-						<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+						{#if isConversationAwaited}
+							<Skeleton aria-hidden="true" class="h-4 w-28" />
+						{:else}
+							<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+						{/if}
 					{/if}
 					{#if activeConversation}
 						<Button
@@ -846,9 +858,7 @@
 						/>
 					{/if}
 				</header>
-				{#if !hasLoadedConversations && isLoadingConversations}
-					<ChannelLoadingSkeleton label={text.loadingConversations} />
-				{:else if !hasLoadedConversations && isCompanyComputerOffline}
+				{#if !hasLoadedConversations && isCompanyComputerOffline}
 					<div class="flex-1"></div>
 				{:else if !hasLoadedConversations && hasConversationFailure}
 					<ChannelLoadFailure title={text.loadConversationsFailed} retry={readWholeConversationList} />
@@ -859,6 +869,7 @@
 						bind:isThreadOpen
 						{threadSwipe}
 						channelId={activeID}
+						isAwaitingChannel={isConversationAwaited}
 						currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
 						participants={mentionPeopleOf(activeConversation)}
 						isGroup={activeConversation?.kind === 'group'}
@@ -934,7 +945,7 @@
 					<ChannelLoadFailure title={text.loadPeopleFailed} retry={openNewDirectMessage} />
 				{/if}
 				{#if isLoadingPeople && !people.length}
-					<MessengerListSkeleton label={text.loadingPeople} />
+					<MessengerListSkeleton label={text.loadingPeople} kind="person" />
 				{:else}
 				{#each people as person (person.id)}
 				<button

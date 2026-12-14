@@ -347,7 +347,7 @@
 			bind:this={composerEditor}
 			bind:value
 			bind:activeFormats
-			placeholder={disabled ? text.composerDisabledPlaceholder : placeholder}
+			{placeholder}
 			ariaAttributes={editorAriaAttributes}
 			mentionLabels={() => mentions.labels}
 			{disabled}

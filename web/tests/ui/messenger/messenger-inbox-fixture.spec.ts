@@ -113,6 +113,15 @@ class EmptyInboxFixture extends MessengerInboxFixture {
 	}
 }
 
+class RememberedEmptyInboxFixture extends EmptyInboxFixture {
+	isFailing = false;
+
+	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+		if (capability === 'person.inbox.list' && this.isFailing) return { status: 502, body: { error: 'the inbox is broken' } };
+		return super.host(capability, body);
+	}
+}
+
 async function openMessenger(page: Page, width: number, fixture = new MessengerInboxFixture(), path = '/messenger'): Promise<MessengerInboxFixture> {
 	await page.setViewportSize({ width, height: 900 });
 	await prepareWorkspaceLoading(page, fixture);
@@ -162,6 +171,36 @@ test('an empty inbox cannot be selected and clicking it tells the reader with a 
 
 	await expect(inboxPanel(page)).toBeHidden();
 	await expect(page.getByText('수신함이 비어 있습니다.')).toBeVisible();
+});
+
+test('an inbox remembered as empty opens the conversation but claims nothing until the inbox answers', async ({ page }) => {
+	const fixture = new RememberedEmptyInboxFixture();
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await prepareWorkspaceLoading(page, fixture);
+	await page.route('http://127.0.0.1:56801/auth/v1/user', (route) =>
+		route.fulfill({ json: { id: '10000000-0000-4000-8000-000000000001', email: 'member@example.com' } })
+	);
+	await page.route('http://127.0.0.1:56801/rest/v1/member?**', async (route) => {
+		if (route.request().url().includes('user_id=eq.')) return route.fallback();
+		await route.fulfill({ json: members });
+	});
+	await page.goto('/messenger');
+	const inboxButton = page.getByRole('button', { name: '수신함', exact: true });
+	await expect(inboxButton).toHaveAttribute('data-empty', 'true');
+
+	fixture.hold('person.inbox.list');
+	await page.goto('/messenger');
+	await expect(conversationHeader(page)).toBeVisible();
+	await expect(inboxPanel(page)).toBeHidden();
+
+	await inboxButton.click();
+	await expect(inboxPanel(page).getByRole('status')).toBeVisible();
+	await expect(page.getByText('수신함이 비어 있습니다.')).toHaveCount(0);
+
+	fixture.isFailing = true;
+	fixture.release('person.inbox.list');
+	await expect(inboxPanel(page).getByRole('alert')).toHaveText('수신함을 불러오지 못했습니다');
+	await expect(page.getByText('수신함이 비어 있습니다.')).toHaveCount(0);
 });
 
 for (const width of everyScreen) {
@@ -250,17 +289,20 @@ test('the direct message title leaves the inbox for that conversation', async ({
 	await expect(page.getByRole('button', { name: '개인 메시지 · 박예시', exact: true })).toBeHidden();
 });
 
-test('the inbox waits for the channel list so every entry names its place', async ({ page }) => {
+test('the inbox shows what arrived and names each place once the channel list answers', async ({ page }) => {
 	const fixture = new MessengerInboxFixture();
 	fixture.hold('person.conversations.list');
 	await openMessenger(page, 1280, fixture);
 	await expect.poll(() => fixture.requested.has('person.inbox.list')).toBe(true);
-	await expect(inboxPanel(page).getByRole('status')).toBeVisible();
-	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveCount(0);
+	const entries = inboxPanel(page).locator('[data-inbox-entry]');
+	await expect(entries).toHaveCount(3);
+	await expect(entries.first().locator('[data-slot="skeleton"]')).toBeVisible();
+	await expect(entries.first().getByRole('button').first()).toBeDisabled();
 
 	fixture.release('person.conversations.list');
 
-	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveText([/글타래\s*광장/, /채널\s*광장/, /개인 메시지 · 박예시/]);
+	await expect(entries.first().getByRole('button').first()).toBeEnabled();
+	await expect(entries).toHaveText([/글타래\s*광장/, /채널\s*광장/, /개인 메시지 · 박예시/]);
 });
 
 test('choosing a channel from the sidebar leaves the inbox', async ({ page }) => {

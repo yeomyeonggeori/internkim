@@ -70,10 +70,10 @@
 		{#if open}
 			<LazyComponentView loader={emojiPickerContent} props={{ onPick: pickEmoji }}>
 				{#snippet fallback()}
-					<div role="status" aria-busy="true" class="flex h-[300px] flex-col gap-3 p-3">
+					<div role="status" aria-busy="true" class="flex h-[332px] flex-col gap-3 p-2">
 						<Skeleton class="h-8 w-full rounded-md" aria-hidden="true" />
 						<div class="grid grid-cols-8 gap-1.5" aria-hidden="true">
-							{#each Array.from({ length: 32 }, (_, index) => index) as cell (cell)}
+							{#each Array.from({ length: 24 }, (_, index) => index) as cell (cell)}
 								<Skeleton class="aspect-square w-full rounded-md" />
 							{/each}
 						</div>

@@ -32,8 +32,8 @@ export class MessengerInboxState {
 		this.mutedIDs = mutedIDs;
 	}
 
-	showCached(scope: MessengerCacheScope, cached: InboxEntry[]): void {
-		if (this.hasLoaded || cached.length === 0) return;
+	showCached(scope: MessengerCacheScope, cached: InboxEntry[] | undefined): void {
+		if (this.hasLoaded || !cached?.length) return;
 		this.cacheScope = scope;
 		this.entries = cached;
 		this.hasLoaded = true;

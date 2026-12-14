@@ -7,9 +7,7 @@
 	const rows = [
 		{ name: 'w-20', reason: 'w-28', text: 'w-4/5' },
 		{ name: 'w-16', reason: 'w-24', text: 'w-3/5' },
-		{ name: 'w-24', reason: 'w-20', text: 'w-2/3' },
-		{ name: 'w-14', reason: 'w-28', text: 'w-1/2' },
-		{ name: 'w-20', reason: 'w-24', text: 'w-3/4' }
+		{ name: 'w-24', reason: 'w-20', text: 'w-2/3' }
 	];
 </script>
 
@@ -27,7 +25,7 @@
 						<Skeleton class="ml-auto h-3 w-8" />
 					</Item.Title>
 					<div class="flex h-5 items-center"><Skeleton class="h-3.5 {row.reason}" /></div>
-					<Item.Description class="flex h-[1lh] items-center"><Skeleton class="h-3.5 {row.text}" /></Item.Description>
+					<div class="flex h-[1lh] items-center leading-normal"><Skeleton class="h-3.5 {row.text}" /></div>
 				</Item.Content>
 			</Item.Root>
 		{/each}

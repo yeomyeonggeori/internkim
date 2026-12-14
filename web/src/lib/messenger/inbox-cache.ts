@@ -1,16 +1,21 @@
 import type { InboxEntry } from './channel-over-bridge';
-import { inboxStorageKey, type MessengerCacheScope } from './cache-scope';
+import { inboxStorageKey, rememberedScopeKey, type MessengerCacheScope } from './cache-scope';
 
 export const INBOX_PAGE_SIZE = 50;
 
-export function readCachedInbox(scope: MessengerCacheScope): InboxEntry[] {
+export function readCachedInbox(scope: MessengerCacheScope): InboxEntry[] | undefined {
 	try {
-		if (typeof localStorage === 'undefined') return [];
-		const cached: unknown = JSON.parse(localStorage.getItem(inboxStorageKey(scope)) ?? '[]');
-		return Array.isArray(cached) ? (cached as InboxEntry[]) : [];
+		if (typeof localStorage === 'undefined') return undefined;
+		const cached: unknown = JSON.parse(localStorage.getItem(inboxStorageKey(scope)) ?? 'null');
+		return Array.isArray(cached) ? (cached as InboxEntry[]) : undefined;
 	} catch {
-		return [];
+		return undefined;
 	}
+}
+
+export function remembersEmptyInbox(): boolean {
+	const key = rememberedScopeKey();
+	return key !== '' && readCachedInbox({ key, generation: 0 })?.length === 0;
 }
 
 export function keepCachedInbox(scope: MessengerCacheScope, entries: InboxEntry[]): void {

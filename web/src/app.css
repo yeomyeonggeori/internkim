@@ -321,6 +321,7 @@
 }
 
 @custom-variant dark (&:is(.dark *):not(:where(.dark .light *)));
+@custom-variant remembered-empty-inbox (html.internkim-inbox-empty:not([data-hydrated]) &);
 
 @layer components {
   .markdown pre:not(.shiki) {
