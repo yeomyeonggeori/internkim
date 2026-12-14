@@ -6,12 +6,12 @@
 		ref = $bindable(null),
 		class: className,
 		...restProps
-	}: WithoutChildren<WithElementRef<HTMLAttributes<HTMLDivElement>>> = $props();
+	}: WithoutChildren<WithElementRef<HTMLAttributes<HTMLSpanElement>>> = $props();
 </script>
 
-<div
+<span
 	bind:this={ref}
 	data-slot="skeleton"
-	class={cn("bg-muted rounded-md animate-pulse motion-reduce:animate-none", className)}
+	class={cn("block bg-muted rounded-md animate-skeleton motion-reduce:animate-skeleton-still", className)}
 	{...restProps}
-></div>
+></span>

@@ -4,6 +4,26 @@
 @import "./shadcn-tailwind.css";
 @import "./theme.css";
 
+@theme {
+	--animate-skeleton: skeleton-appear 0s 200ms both, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 200ms infinite;
+	--animate-skeleton-still: skeleton-appear 0s 200ms both;
+
+	@keyframes skeleton-appear {
+		from {
+			visibility: hidden;
+		}
+		to {
+			visibility: visible;
+		}
+	}
+
+	@keyframes skeleton-pulse {
+		50% {
+			opacity: 0.5;
+		}
+	}
+}
+
 @font-face {
 	font-family: 'Freesentation';
 	src: url('./lib/fonts/Freesentation-4Regular.other.woff2') format('woff2');
@@ -669,4 +689,16 @@ html, body {
   label:has([data-slot='switch']), label:has([data-slot='checkbox']) {
     min-height: 44px;
   }
+}
+
+html:not([data-hydrated]) [data-app-shell-scroll] > * {
+	pointer-events: none;
+}
+
+html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
+	pointer-events: auto;
+}
+
+.internkim-signed-out:not([data-hydrated]) [data-app-shell-scroll] > * {
+	visibility: hidden;
 }

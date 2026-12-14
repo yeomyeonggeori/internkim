@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { localDateKey } from '$lib/local-day';
 	import FilterCombobox from '$lib/components/filter-combobox.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
@@ -129,7 +130,11 @@
 		<Popover.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" class="calendar-toolbar-title -ml-2 gap-1.5 px-2 text-[22px] leading-none font-extrabold tabular-nums max-sm:ml-0 max-sm:min-w-0 max-sm:shrink max-sm:justify-start max-sm:px-0 max-sm:text-lg">
-					<span class="truncate max-[359px]:text-base">{currentMonthTitle}</span>
+					{#if currentMonthTitle}
+						<span class="truncate max-[359px]:text-base">{currentMonthTitle}</span>
+					{:else}
+						<Skeleton class="h-6 w-32" />
+					{/if}
 					<ChevronDownIcon class="text-muted-foreground size-4 max-[359px]:hidden" />
 				</Button>
 			{/snippet}

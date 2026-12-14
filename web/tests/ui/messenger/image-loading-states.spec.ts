@@ -56,7 +56,7 @@ for (const width of everyScreen) {
 			await thread.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
 			await expect(frame.getByRole('status', { name: '이미지를 불러오는 중' })).toBeVisible();
 			await expect(frame.locator('[data-slot="skeleton"]')).toBeVisible();
-			expect(await frame.locator('[data-slot="skeleton"]').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+			expect(await frame.locator('[data-slot="skeleton"]').evaluate(element => getComputedStyle(element).animationName)).not.toContain('skeleton-pulse');
 			const before = await frame.boundingBox();
 			if (!before) throw new Error('The loading image has no reserved frame');
 			expect(before.width).toBeGreaterThan(100);

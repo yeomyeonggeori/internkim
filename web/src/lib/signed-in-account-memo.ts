@@ -47,7 +47,7 @@ export const signedInMember = new AccountMemo<SignedInMember>((member) => member
 const persistedMembers = createPersistentCache<SignedInMember>({
 	storagePrefix: 'internkim.signed-in-member.v1.',
 	maxEntries: 4,
-	ttlMs: 12 * 60 * 60 * 1000,
+	ttlMs: 30 * 24 * 60 * 60 * 1000,
 	clearOnSignOut: false,
 	validate(raw): SignedInMember | null {
 		if (!raw || typeof raw !== 'object') return null;

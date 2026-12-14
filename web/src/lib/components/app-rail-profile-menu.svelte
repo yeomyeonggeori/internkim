@@ -6,6 +6,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { Kbd } from '$lib/components/ui/kbd';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { mergeProps } from 'bits-ui';
 	import { createLazyComponent } from '$lib/lazy';
@@ -37,12 +38,14 @@
 
 	let {
 		displayUserName,
+		isAccountPending,
 		userEmail,
 		userMemberID,
 		labels,
 		logOut
 	}: {
 		displayUserName: string;
+		isAccountPending: boolean;
 		userEmail: string;
 		userMemberID?: string;
 		labels: AppRailProfileMenuLabels;
@@ -63,11 +66,19 @@
 								aria-label={displayUserName}
 								class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
 							>
-								<PersonAvatar name={displayUserName} email={userEmail} memberID={userMemberID ?? ''} class="size-8 rounded-lg" />
-								<div class="grid flex-1 text-left text-sm leading-tight">
-									<span class="truncate font-medium">{displayUserName}</span>
-									<span class="truncate text-xs">{userEmail || labels.activeWorkspace}</span>
-								</div>
+								{#if isAccountPending}
+									<Skeleton class="size-8 shrink-0 rounded-lg" />
+									<div class="grid flex-1 gap-1">
+										<Skeleton class="h-3.5 w-20" />
+										<Skeleton class="h-3 w-28" />
+									</div>
+								{:else}
+									<PersonAvatar name={displayUserName} email={userEmail} memberID={userMemberID ?? ''} class="size-8 rounded-lg" />
+									<div class="grid flex-1 text-left text-sm leading-tight">
+										<span class="truncate font-medium">{displayUserName}</span>
+										<span class="truncate text-xs">{userEmail || labels.activeWorkspace}</span>
+									</div>
+								{/if}
 								<ChevronsUpDownIcon class="ml-auto" />
 							</Sidebar.MenuButton>
 						{/snippet}

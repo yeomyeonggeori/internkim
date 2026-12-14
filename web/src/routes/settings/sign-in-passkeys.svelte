@@ -19,7 +19,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 
 	const text = createPageText(companySettingsText);
-	const isSupported = isPasskeySupported();
+	const isKnownUnsupported = typeof window !== 'undefined' && !isPasskeySupported();
 
 	const passkeys = $derived(passkeysRead.value ?? []);
 	let isLoading = $state(passkeysRead.value === undefined);
@@ -90,7 +90,7 @@
 		<Card.Description>{text.signInDescription}</Card.Description>
 	</Card.Header>
 	<Card.Content class="grid gap-4">
-		{#if !isSupported}
+		{#if isKnownUnsupported}
 			<p class="text-sm text-muted-foreground">{text.passkeysUnsupported}</p>
 		{:else if isLoading && passkeysRead.value === undefined}
 			<SettingsListLoading label={text.passkeys} actionLabel={text.removePasskey} />
