@@ -91,7 +91,7 @@
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel } from '$lib/messenger/typing-signal';
-	import { liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, withWorkAwaited, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
+	import { liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
 	import { whatToCopy } from './message-copy';
 	import { messagesWithReactions } from './channel-reactions';
 	import {
@@ -1202,7 +1202,7 @@
 {/snippet}
 
 {#snippet liveWorkRows(works: ShownWork[])}
-	{#each works.toReversed() as work (work.key)}
+	{#each workBubblesFromTheBottom(works) as work (work.key)}
 		<div transition:bubbleArrival data-live-bubble={agent?.externalID}>
 			<div class="py-1">
 				<Message.Root align="start">

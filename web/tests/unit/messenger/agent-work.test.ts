@@ -7,6 +7,7 @@ import {
 	liveWorkStillHeard,
 	saidEventKind,
 	withWorkAwaited,
+	workBubblesFromTheBottom,
 	workingEventKind,
 	type LiveWork
 } from '$lib/messenger/agent-work';
@@ -188,4 +189,33 @@ test('work that is never heard from again is forgotten after its lifetime', () =
 
 	expect(liveWorkStillHeard(works, heardAt + liveWorkLifetimeMilliseconds - 1)).toBe(works);
 	expect(liveWorkStillHeard(works, heardAt + liveWorkLifetimeMilliseconds)).toEqual([]);
+});
+
+describe('workBubblesFromTheBottom', () => {
+	test('a tool still running keeps one bubble', () => {
+		const running = { key: 'turn-1', steps: [{ title: 'calendar_list', status: 'in_progress' as const }] };
+		expect(workBubblesFromTheBottom([running])).toEqual([running]);
+	});
+
+	test('once every tool is done, the answer awaited shows beneath the tools', () => {
+		const done = {
+			key: 'turn-1',
+			steps: [
+				{ title: 'calendar_list', status: 'completed' as const },
+				{ title: 'task_search', status: 'failed' as const }
+			]
+		};
+		expect(workBubblesFromTheBottom([done])).toEqual([{ key: 'turn-1:answer', steps: [] }, done]);
+	});
+
+	test('work not yet showing a tool stays a single waiting bubble', () => {
+		const waiting = { key: 'awaited', steps: [] };
+		expect(workBubblesFromTheBottom([waiting])).toEqual([waiting]);
+	});
+
+	test('the newest work is nearest the bottom', () => {
+		const older = { key: 'turn-1', steps: [{ title: 'calendar_list', status: 'in_progress' as const }] };
+		const newer = { key: 'turn-2', steps: [] };
+		expect(workBubblesFromTheBottom([older, newer]).map((work) => work.key)).toEqual(['turn-2', 'turn-1']);
+	});
 });
