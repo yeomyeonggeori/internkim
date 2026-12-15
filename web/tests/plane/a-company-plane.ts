@@ -36,6 +36,7 @@ export type ACompanyPlane = {
 	capabilitySocketPath: string;
 	blueclawACPSocketPath: string;
 	relayInboundURL: string;
+	workspaceRootPath: string;
 	runtimeConfigurationPath: string;
 	connector: ARecordingMessenger;
 	messenger: ARecordingMessenger;
@@ -709,6 +710,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 			capabilitySocketPath,
 			blueclawACPSocketPath,
 			relayInboundURL,
+			workspaceRootPath: join(runDirectory, 'workspace'),
 			connector,
 			model: standInModel,
 			runtimeConfigurationPath,
