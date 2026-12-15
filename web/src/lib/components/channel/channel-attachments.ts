@@ -4,6 +4,22 @@ import type { AttachmentProgress, AttachmentSourceStatus } from '$lib/stores/att
 import type { LightboxItem } from './channel-lightbox.svelte';
 import { previewKindOf } from '$lib/files/preview/kind';
 import { cleanPictureOf } from '$lib/images/clean-picture';
+import type { MessengerAttachment } from '$lib/messenger/messenger-api';
+
+export function attachmentsToOpen(messages: { attachments?: ChannelMessageAttachment[] }[]): MessengerAttachment[] {
+	return messages
+		.flatMap((message) => message.attachments ?? [])
+		.filter((attachment) => !attachment.isUploading && !attachment.source?.startsWith('blob:'))
+		.map((attachment) => ({
+			url: attachment.url,
+			filename: attachment.filename ?? '',
+			contentType: attachment.mimeType ?? '',
+			sizeBytes: attachment.sizeBytes ?? 0,
+			digest: '',
+			widthPixels: attachment.widthPixels,
+			heightPixels: attachment.heightPixels
+		}));
+}
 
 export function openableAttachments(
 	attachments: ChannelMessageAttachment[],
