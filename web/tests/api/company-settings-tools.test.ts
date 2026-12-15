@@ -147,6 +147,19 @@ describe('what the company is set to', () => {
 		expect(resultOf(shown).teamViewVisibleToAll).toBe(true);
 	});
 
+	test('refuses training and keeps data by default, and lets an administrator change either', async () => {
+		const held = resultOf(await asSample('company_settings_get'));
+		expect({ refusesTraining: held.refusesTraining, zeroDataRetention: held.zeroDataRetention }).toEqual({ refusesTraining: true, zeroDataRetention: false });
+
+		const retained = resultOf(await asAdmin('company_settings_update', { zeroDataRetention: true }));
+		expect({ refusesTraining: retained.refusesTraining, zeroDataRetention: retained.zeroDataRetention }).toEqual({ refusesTraining: true, zeroDataRetention: true });
+
+		const allowed = resultOf(await asAdmin('company_settings_update', { refusesTraining: false, zeroDataRetention: false }));
+		expect({ refusesTraining: allowed.refusesTraining, zeroDataRetention: allowed.zeroDataRetention }).toEqual({ refusesTraining: false, zeroDataRetention: false });
+
+		await asAdmin('company_settings_update', { refusesTraining: true });
+	});
+
 	test('refuses a change that names nothing, and a time zone that is not one', async () => {
 		expect((await asAdmin('company_settings_update', {})).status).toBe(400);
 		expect((await asAdmin('company_settings_update', { timeZone: 'Mars/Olympus' })).status).toBe(422);

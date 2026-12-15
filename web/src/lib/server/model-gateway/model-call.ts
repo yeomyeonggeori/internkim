@@ -7,7 +7,9 @@ import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '
 import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
 import { dollarsPerCreditOf } from './model-call-cost';
 import { answeredInDialect, type ErrorDialect } from './model-call-refusal';
-import { restrictedToInferenceProviders } from './inference-providers';
+import type { ModelDataPolicy } from '$lib/model-data-policy';
+import { modelDataPolicyOf } from '../public-api/record/model-data-policy';
+import { routedWithinDataPolicy } from './inference-providers';
 import { openRouterModelOf } from './model-name';
 
 export const requesterEmailHeader = 'x-internkim-requester-email';
@@ -53,12 +55,12 @@ async function paidModelCallAnswered(request: Request, platform: App.Platform | 
 	const payer = await payerOfModelCall(request, environment);
 	const openRouterKey = openRouterKeyOf(environment);
 	const dollarsPerCredit = dollarsPerCreditIn(environment);
-	await refuseUnlessCreditsPay(payer);
+	const [dataPolicy] = await Promise.all([modelDataPolicyOfPayer(payer), refuseUnlessCreditsPay(payer)]);
 
 	const upstream = await fetch(openRouterOrigin + route.upstreamPath, {
 		method: 'POST',
 		headers: openRouterHeadersOf(request, openRouterKey),
-		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route))
+		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route, dataPolicy))
 	});
 	return chargedAnswer(upstream, { payer, dollarsPerCredit }, backgroundWorkOf(platform));
 }
@@ -114,10 +116,20 @@ async function askedModelCallOf(request: Request): Promise<AskedModelCall> {
 	return asked.data;
 }
 
-function bodyForOpenRouter(asked: AskedModelCall, route: ModelRoute): AskedModelCall {
+function bodyForOpenRouter(asked: AskedModelCall, route: ModelRoute, dataPolicy: ModelDataPolicy): AskedModelCall {
 	const model = typeof asked.model === 'string' ? openRouterModelOf(asked.model) : asked.model;
-	const restricted = restrictedToInferenceProviders({ ...asked, model });
-	return route.asksForUsage ? { ...restricted, usage: { include: true } } : restricted;
+	const routed = routedWithinDataPolicy({ ...asked, model }, dataPolicy);
+	return route.asksForUsage ? { ...routed, usage: { include: true } } : routed;
+}
+
+async function modelDataPolicyOfPayer(payer: ModelCallPayer): Promise<ModelDataPolicy> {
+	const { data, error: readError } = await payer.record
+		.from('company')
+		.select('rules')
+		.eq('id', payer.companyID)
+		.maybeSingle<{ rules: Record<string, unknown> | null }>();
+	if (readError) throw new Error(`the company's model data policy could not be read: ${readError.message}`);
+	return modelDataPolicyOf(data?.rules ?? null);
 }
 
 function openRouterHeadersOf(request: Request, openRouterKey: string): Record<string, string> {

@@ -1,5 +1,6 @@
 import { createTTLFetchMemo } from '$lib/cache/scoped-cache';
 import { companySlugOf } from '$lib/company-path';
+import type { ModelDataPolicy } from '$lib/model-data-policy';
 import { invokeTool } from '$lib/public-api-call';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
 
@@ -13,6 +14,8 @@ export type CompanySettings = {
 	currencyCode: string;
 	workLocations: CompanyWorkLocation[];
 	leaveDays: number | null;
+	refusesTraining: boolean;
+	zeroDataRetention: boolean;
 	profileImageURL: string | null;
 };
 
@@ -24,6 +27,8 @@ export type CompanySettingsChange = {
 	workLocations?: { name: string; color?: string }[];
 	leaveDays?: number;
 	creditUsageLimit?: number;
+	refusesTraining?: boolean;
+	zeroDataRetention?: boolean;
 	profileImage?: string;
 };
 
@@ -73,6 +78,11 @@ export async function saveCompanySettings(change: CompanySettingsChange): Promis
 	const saved = await invokeTool<CompanySettings>('company_settings_update', change);
 	rememberTimeZone(scope, saved.timeZone, generation);
 	return saved;
+}
+
+export async function companyModelDataPolicy(): Promise<ModelDataPolicy> {
+	const settings = await invokeTool<CompanySettings>('company_settings_get', { includeProfileImage: false });
+	return { refusesTraining: settings.refusesTraining, zeroDataRetention: settings.zeroDataRetention };
 }
 
 export async function companyTimeZone(): Promise<string> {

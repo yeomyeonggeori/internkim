@@ -36405,6 +36405,9 @@
               }
             ]
           },
+          "refusesTraining": {
+            "type": "boolean"
+          },
           "teamViewVisibleToAll": {
             "type": "boolean"
           },
@@ -36436,6 +36439,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "zeroDataRetention": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -36447,6 +36453,8 @@
           "workLocations",
           "leaveDays",
           "teamViewVisibleToAll",
+          "refusesTraining",
+          "zeroDataRetention",
           "profileImageURL"
         ],
         "type": "object"
@@ -36493,6 +36501,9 @@
                 }
               ]
             },
+            "refusesTraining": {
+              "type": "boolean"
+            },
             "teamViewVisibleToAll": {
               "type": "boolean"
             },
@@ -36524,6 +36535,9 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "zeroDataRetention": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -36535,6 +36549,8 @@
             "workLocations",
             "leaveDays",
             "teamViewVisibleToAll",
+            "refusesTraining",
+            "zeroDataRetention",
             "profileImageURL"
           ],
           "type": "object"
@@ -36599,6 +36615,10 @@
             "description": "The picture the app shows beside the company's name: the storagePath company_image_upload answered for image 'picture', once the picture was PUT to its uploadURL. An empty string takes the picture down.",
             "type": "string"
           },
+          "refusesTraining": {
+            "description": "Whether model calls go only to AI providers that do not train on what they receive. On unless an administrator turns it off.",
+            "type": "boolean"
+          },
           "teamViewVisibleToAll": {
             "description": "Whether everybody sees the whole company's attendance, or only the administrators do.",
             "type": "boolean"
@@ -36632,6 +36652,10 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "zeroDataRetention": {
+            "description": "Whether model calls go only to AI providers that keep nothing they receive. Off unless an administrator turns it on; on, fewer models can answer.",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -36672,6 +36696,10 @@
             "description": "The picture the app shows beside the company's name: the storagePath company_image_upload answered for image 'picture', once the picture was PUT to its uploadURL. An empty string takes the picture down.",
             "type": "string"
           },
+          "refusesTraining": {
+            "description": "Whether model calls go only to AI providers that do not train on what they receive. On unless an administrator turns it off.",
+            "type": "boolean"
+          },
           "teamViewVisibleToAll": {
             "description": "Whether everybody sees the whole company's attendance, or only the administrators do.",
             "type": "boolean"
@@ -36705,6 +36733,10 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "zeroDataRetention": {
+            "description": "Whether model calls go only to AI providers that keep nothing they receive. Off unless an administrator turns it on; on, fewer models can answer.",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -36752,6 +36784,9 @@
               }
             ]
           },
+          "refusesTraining": {
+            "type": "boolean"
+          },
           "teamViewVisibleToAll": {
             "type": "boolean"
           },
@@ -36783,6 +36818,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "zeroDataRetention": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -36794,6 +36832,8 @@
           "workLocations",
           "leaveDays",
           "teamViewVisibleToAll",
+          "refusesTraining",
+          "zeroDataRetention",
           "profileImageURL"
         ],
         "type": "object"
@@ -36847,6 +36887,9 @@
                 }
               ]
             },
+            "refusesTraining": {
+              "type": "boolean"
+            },
             "teamViewVisibleToAll": {
               "type": "boolean"
             },
@@ -36878,6 +36921,9 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "zeroDataRetention": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -36889,6 +36935,8 @@
             "workLocations",
             "leaveDays",
             "teamViewVisibleToAll",
+            "refusesTraining",
+            "zeroDataRetention",
             "profileImageURL"
           ],
           "type": "object"

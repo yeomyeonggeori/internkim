@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RequestHandler } from './$types';
 import { callingAgent, environmentOf } from '$lib/server/agent-request';
+import { modelDataPolicyOf } from '$lib/server/public-api/record/model-data-policy';
 
 type ModelRuleRow = {
 	id: string;
@@ -25,7 +26,7 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 	const { client, companyID } = await callingAgent(request, environmentOf(platform));
 
 	const [companyRead, modelRulesRead] = await Promise.all([
-		client.from('company').select('name, profile_image, timezone, locale').eq('id', companyID).maybeSingle(),
+		client.from('company').select('name, profile_image, timezone, locale, rules').eq('id', companyID).maybeSingle(),
 		modelRulesOf(client, companyID)
 	]);
 	const queryError = companyRead.error ?? modelRulesRead.error;
@@ -39,7 +40,8 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 			profileImage: data.profile_image ?? '',
 			timezone: data.timezone ?? '',
 			locale: data.locale ?? '',
-			modelRules: (modelRulesRead.data ?? []).map(hostModelRule)
+			modelRules: (modelRulesRead.data ?? []).map(hostModelRule),
+			modelDataPolicy: modelDataPolicyOf(data.rules)
 		}
 	});
 };

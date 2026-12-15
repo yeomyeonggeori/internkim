@@ -53,6 +53,7 @@ type Router struct {
 	lastFailure        error
 	masker             personaldata.Masker
 	companyRules       []personaldata.CompanyRule
+	dataPolicy         modelladder.DataPolicy
 }
 
 type upstream struct {
@@ -71,7 +72,7 @@ func NewRouter(configuration Configuration) *Router {
 	if configuration.FirstRetry <= 0 {
 		configuration.FirstRetry = firstRetryBeforeAnAnswer
 	}
-	return &Router{configuration: configuration, askAgain: make(chan struct{}, 1), rulesRead: make(chan struct{}), masker: personaldata.NewMasker()}
+	return &Router{configuration: configuration, askAgain: make(chan struct{}, 1), rulesRead: make(chan struct{}), masker: personaldata.NewMasker(), dataPolicy: modelladder.DataPolicy{RefusesTraining: true}}
 }
 
 // KeepAsking asks the plane who pays now, again every AskEvery, and at once
@@ -141,7 +142,7 @@ func (router *Router) ServeHTTP(responseWriter http.ResponseWriter, request *htt
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
-	if errorValue := restrictToInferenceProviders(request); errorValue != nil {
+	if errorValue := routeWithinDataPolicy(request, router.currentDataPolicy()); errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
@@ -179,7 +180,7 @@ func (router *Router) maskPersonalData(request *http.Request) (*personaldata.Sub
 	return substitutions, nil
 }
 
-func restrictToInferenceProviders(request *http.Request) error {
+func routeWithinDataPolicy(request *http.Request, policy modelladder.DataPolicy) error {
 	if request.Body == nil {
 		return nil
 	}
@@ -188,7 +189,7 @@ func restrictToInferenceProviders(request *http.Request) error {
 	if errorValue != nil {
 		return fmt.Errorf("reading the model call to name the providers it may reach: %w", errorValue)
 	}
-	restricted, errorValue := modelladder.RestrictToInferenceProviders(body)
+	restricted, errorValue := modelladder.RouteWithinDataPolicy(body, policy)
 	if errorValue != nil {
 		return errorValue
 	}

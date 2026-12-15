@@ -13,11 +13,17 @@ import (
 // company's — reading it from there is how a company ends up introduced by the
 // product it uses.
 type Company struct {
-	Name         string      `json:"name"`
-	ProfileImage string      `json:"profileImage"`
-	Timezone     string      `json:"timezone"`
-	Locale       string      `json:"locale"`
-	ModelRules   []ModelRule `json:"modelRules"`
+	Name         string           `json:"name"`
+	ProfileImage string           `json:"profileImage"`
+	Timezone     string           `json:"timezone"`
+	Locale       string           `json:"locale"`
+	ModelRules   []ModelRule      `json:"modelRules"`
+	ModelData    *ModelDataPolicy `json:"modelDataPolicy"`
+}
+
+type ModelDataPolicy struct {
+	RefusesTraining   bool `json:"refusesTraining"`
+	ZeroDataRetention bool `json:"zeroDataRetention"`
 }
 
 const (
