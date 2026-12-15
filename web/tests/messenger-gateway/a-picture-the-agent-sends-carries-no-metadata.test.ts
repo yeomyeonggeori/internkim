@@ -67,10 +67,18 @@ function webpWithXMP(): Uint8Array<ArrayBuffer> {
 	return tagged;
 }
 
+function gifWithAComment(): Uint8Array<ArrayBuffer> {
+	const animation = encodedPicture(['-f', 'gif']);
+	const endOfColourTable = 13 + 3 * 2 ** ((animation[10] & 0x07) + 1);
+	const comment = Buffer.from(privateText);
+	return withBytesAt(animation, endOfColourTable, Buffer.concat([Buffer.from([0x21, 0xfe, comment.length]), comment, Buffer.from([0])]));
+}
+
 const pictures: [string, () => Picture][] = [
 	['PNG', () => ({ filename: 'chart.png', contentType: 'image/png', bytes: pngWithAComment() })],
 	['JPEG', () => ({ filename: 'photo.jpg', contentType: 'image/jpeg', bytes: jpegWithAComment() })],
-	['WebP', () => ({ filename: 'drawing.webp', contentType: 'image/webp', bytes: webpWithXMP() })]
+	['WebP', () => ({ filename: 'drawing.webp', contentType: 'image/webp', bytes: webpWithXMP() })],
+	['GIF', () => ({ filename: 'dance.gif', contentType: 'image/gif', bytes: gifWithAComment() })]
 ];
 
 function imetaOf(tags: string[][]): Record<string, string> {

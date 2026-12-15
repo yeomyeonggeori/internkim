@@ -29,11 +29,11 @@ func giveTheAgentADefaultPicture(ctx context.Context, messenger agentProfileMess
 	if held.Picture != "" {
 		return false, nil
 	}
-	content, mimeType, isImage := relaymedia.StripMetadata(picture, http.DetectContentType(picture))
-	if !isImage {
+	mimeType := http.DetectContentType(picture)
+	if !strings.HasPrefix(mimeType, "image/") {
 		return false, errAgentPictureIsNotAnImage
 	}
-	pictureURL, errorValue := messenger.uploadPicture(ctx, content, mimeType)
+	pictureURL, errorValue := messenger.uploadPicture(ctx, picture, mimeType)
 	if errorValue != nil {
 		return false, fmt.Errorf("uploading the agent's picture: %w", errorValue)
 	}

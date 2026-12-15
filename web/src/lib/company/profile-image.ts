@@ -1,9 +1,17 @@
+import { pictureFileEveryBrowserShows } from '$lib/files/heic-picture';
+import { cleanPictureOf } from '$lib/images/clean-picture';
 import { stagedInTheStore } from '$lib/transfer/company-transfer';
 import { refusalOfCompanyPictureSize } from './company-picture';
 import { companySettings, saveCompanySettings } from './company-settings';
 import { isSupabaseConfigured } from '$lib/supabase';
 
 export type CompanyProfileImage = { name: string; readableURL: string };
+
+const companyPictureBounds = { maxDimension: 1024, quality: 0.9 };
+
+export async function companyPictureOf(chosen: File): Promise<File> {
+	return cleanPictureOf(await pictureFileEveryBrowserShows(chosen), companyPictureBounds);
+}
 
 export function refusalOfCompanyPicture(file: File): string {
 	return refusalOfCompanyPictureSize(file.size);

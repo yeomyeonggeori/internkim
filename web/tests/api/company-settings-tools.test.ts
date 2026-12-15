@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { addMember, asMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
+import { latitudeOfThePhonePhoto, sidewaysPhonePhoto } from '../../../.dependency/blueclaw/chatd/tests/fixtures/tagged-pictures.ts';
+import { withoutPrivateMetadata } from '../../../.dependency/blueclaw/chatd/src/picture/metadata.ts';
 import { heldToTheContract } from './tool-answers';
 import { leavesTaskLabelsUndecided } from '../../src/lib/server/public-api/record/task-labels';
 
@@ -12,7 +14,7 @@ const { runToolOverTheRecord, previewToolOverTheRecord } = await import('../../s
 const { buildCapabilityToolCatalog } = await import('../../src/lib/server/public-api/catalog/tools');
 const { protocolVersion } = await import('../../src/lib/server/public-api/catalog/protocol');
 const { newestServiceFile } = await import('../../src/lib/server/public-api/record/service-files');
-const { assetBucket } = await import('../../src/lib/file-store/address');
+const { assetBucket, digestOf } = await import('../../src/lib/file-store/address');
 const { dayIn } = await import('../../src/lib/server/public-api/record/days');
 
 const networkHookTimeout = 60_000;
@@ -407,13 +409,13 @@ describe('the company seal and logo', () => {
 	});
 });
 
-async function anUploadedPicture(contentType: string): Promise<string> {
+async function anUploadedPicture(contentType: string, body: BodyInit = aPixelPNG): Promise<string> {
 	const asked = await asAdmin('company_image_upload', { image: 'picture', fileName: 'picture.png' });
 	expect(asked.status).toBe(200);
 	const put = await fetch(String(resultOf(asked).uploadURL), {
 		method: 'PUT',
 		headers: { 'content-type': contentType },
-		body: aPixelPNG
+		body
 	});
 	expect(put.ok).toBe(true);
 	const storagePath = String(resultOf(asked).storagePath);
@@ -441,6 +443,23 @@ describe("the company's picture", () => {
 		expect(kept.status).toBe(200);
 		expect(String(resultOf(kept).profileImageURL)).toContain('/storage/v1/');
 		expect(await keptPicturePath()).toMatch(new RegExp(`^${companyID}/file/${uuidPattern}$`));
+	});
+
+	test('is kept without where a phone took it, still saying which way is up, and recorded as the bytes that are kept', async () => {
+		const storagePath = await anUploadedPicture('image/jpeg', sidewaysPhonePhoto());
+
+		expect((await asAdmin('company_settings_update', { profileImage: storagePath })).status).toBe(200);
+
+		const path = (await keptPicturePath()) ?? '';
+		const store = client.storage.from(assetBucket);
+		const picture = (await store.download(path)).data;
+		const bytes = new Uint8Array(await picture!.arrayBuffer());
+		expect(Buffer.from(bytes).includes(latitudeOfThePhonePhoto)).toBe(false);
+		expect(bytes).toEqual(withoutPrivateMetadata(sidewaysPhonePhoto()).bytes);
+		expect(picture!.type).toBe('image/jpeg');
+		const { data: row } = await client.from('file').select('digest').eq('path', path).single();
+		expect(row).toEqual({ digest: await digestOf(bytes) });
+		expect((await store.info(storagePath)).data).toBeNull();
 	});
 
 	test('is kept as an SVG logo, put with the SVG Content-Type', async () => {
