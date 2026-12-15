@@ -49,7 +49,6 @@ type Configuration struct {
 	DeviceBrowserFirstPort        int
 	DeviceBrowserCapacity         int
 	DeviceBrowserUserName         string
-	AttachmentFileDirectory       string
 	APIURLPath                    string
 	BlueclawWorkspacePath         string
 	FileReadPythonPath            string
@@ -111,7 +110,6 @@ func DefaultConfiguration() Configuration {
 		DeviceBrowserFirstPort:        browserruntime.DeviceBrowsersFirstPort,
 		DeviceBrowserCapacity:         browserruntime.DeviceBrowsersCapacity,
 		DeviceBrowserUserName:         browserruntime.DeviceBrowsersUserName,
-		AttachmentFileDirectory:       "/tmp/internkim-attachment-files",
 		APIURLPath:                    "/root/.internkim/env/api-url",
 		BlueclawWorkspacePath:         "/root/.blueclaw/workspace",
 		FileReadPythonPath:            blueclaw.LinuxCompanyHostLayout().DocumentPythonPath(),
@@ -506,9 +504,6 @@ func (configuration Configuration) WithDefaults() Configuration {
 	}
 	if configuration.HostSessionPath == "" {
 		configuration.HostSessionPath = defaultConfiguration.HostSessionPath
-	}
-	if configuration.AttachmentFileDirectory == "" {
-		configuration.AttachmentFileDirectory = defaultConfiguration.AttachmentFileDirectory
 	}
 	if configuration.APIURLPath == "" {
 		configuration.APIURLPath = defaultConfiguration.APIURLPath

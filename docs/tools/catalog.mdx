@@ -157,9 +157,9 @@ and which write through the writers `task_add` and `event_add` already use.
 through `web/src/lib/server/public-api/record/crm-import-tools.ts`, the writer
 the CRM screen's import uses. The screen reads the file in the browser and sends
 its rows. The agent names a workspace CSV in `attachments` and says in `columns`
-which column fills which field. Blueclaw reads the file as the person asking and
-carries its content with the call, so the lines never enter the model's input
-and nothing keeps the file once the call is answered. The approval question
+which column fills which field. The company computer opens the file as the
+person asking and hands the record the address of a copy, so the lines never
+enter the model's input, and the copy is deleted within seven days. The approval question
 shows how many records the import creates and updates, worked out by a dry run
 of that file, and a file with a line that cannot be imported is refused before
 anyone is asked.

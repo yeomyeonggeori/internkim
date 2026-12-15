@@ -138,10 +138,6 @@ func (service Service) invokeMailMessageSend(ctx context.Context, request capabi
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	attachments, errorValue := outgoingMailAttachments(input, request.Transport.WorkspaceFiles)
-	if errorValue != nil {
-		return nil, errorValue
-	}
 	message := mail.MessageSendRequest{
 		FromName:    input.FromName,
 		To:          input.To,
@@ -152,7 +148,7 @@ func (service Service) invokeMailMessageSend(ctx context.Context, request capabi
 		Text:        input.Text,
 		HTML:        input.HTML,
 		Headers:     input.Headers,
-		Attachments: attachments,
+		Attachments: input.Attachments,
 	}
 	return service.sendMailToolRequest(ctx, http.MethodPost, "/mail/api/messages/send", message, request.Context.RequesterEmail)
 }
@@ -266,22 +262,6 @@ func decodeMailMessageSendInput(document json.RawMessage) (mailMessageSendInput,
 		return mailMessageSendInput{}, fmt.Errorf("text or html is required")
 	}
 	return input, nil
-}
-
-func outgoingMailAttachments(input mailMessageSendInput, carriedFiles []capabilities.WorkspaceFile) ([]mail.OutgoingAttachment, error) {
-	if len(carriedFiles) != len(input.Attachments) {
-		return nil, fmt.Errorf("attachments named %d files and %d were carried; the caller reads them as the person who asked and sends their content", len(input.Attachments), len(carriedFiles))
-	}
-	citedContentIDs := mail.ContentIDsCitedBy(input.HTML)
-	attachments := make([]mail.OutgoingAttachment, 0, len(carriedFiles))
-	for _, carried := range carriedFiles {
-		attachment := mail.OutgoingAttachment{Filename: carried.Filename, ContentBase64: carried.ContentBase64}
-		if citedContentIDs[carried.Filename] {
-			attachment.ContentID = carried.Filename
-		}
-		attachments = append(attachments, attachment)
-	}
-	return attachments, nil
 }
 
 func decodeMailMessageMoveInput(document json.RawMessage) (mailMessageMoveInput, error) {

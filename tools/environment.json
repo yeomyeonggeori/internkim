@@ -54,18 +54,6 @@
     "process": "cli tests",
     "description": "overrides the model provider internal/cli/test_command.go's scenario runner uses"
   },
-  "BUZZ_MEDIA_TEST_ACTOR_SECRET": {
-    "process": "relaymedia live tests",
-    "description": "the Buzz actor's signing secret used by internal/relaymedia's live upload test"
-  },
-  "BUZZ_MEDIA_TEST_HTTP_URL": {
-    "process": "relaymedia live tests",
-    "description": "the Buzz media HTTP base URL internal/relaymedia's live upload test uploads to"
-  },
-  "BUZZ_MEDIA_TEST_IMAGE": {
-    "process": "relaymedia live tests",
-    "description": "path to an image file internal/relaymedia's live upload test uploads; optional"
-  },
   "CAPABILITY_SOCKET_PATH": {
     "process": "tools/render-company-runtime",
     "description": "the capabilityd Unix socket rendered into the company plane's runtime document; defaults to /run/internkim/capability.sock"

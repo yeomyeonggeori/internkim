@@ -1,0 +1,68 @@
+import { TransferFailed } from '../../web/src/lib/file-store/store';
+import { keepInTheMessenger, openToSend, readToSend, referenceOf, type FileTransferDependencies } from './file-transfer';
+import type { RangedSource } from './transfer-store';
+
+export const filenameHeader = 'X-Internkim-Filename';
+
+export const lentSourcesPath = '/files/lent/';
+
+const refusalKindByStatus: Record<number, string | undefined> = {
+	403: 'not_allowed',
+	404: 'not_found',
+	409: 'changed_while_read',
+	413: 'too_large'
+};
+
+function refusalKindOf(status: number, path: string): string | undefined {
+	if (status === 404 && referenceOf(path) === 'upload') return 'upload_gone';
+	return refusalKindByStatus[status];
+}
+
+type FileToSendAsked = { requester: string; path: string; largestBytes?: number };
+
+type Sending = (dependencies: FileTransferDependencies, asked: FileToSendAsked) => Promise<Response>;
+
+export const sendings: Record<string, Sending> = {
+	'/files/read': async (dependencies, { requester, path, largestBytes }) => {
+		const read = await readToSend(dependencies, requester, path, largestBytes);
+		return new Response(read.body, { headers: { 'Content-Type': read.contentType, [filenameHeader]: encodeURIComponent(read.filename) } });
+	},
+	'/files/open': async (dependencies, { requester, path }) => Response.json({ file: await openToSend(dependencies, requester, path) }),
+	'/files/messenger': async (dependencies, { requester, path }) =>
+		Response.json({ attachment: await keepInTheMessenger(dependencies, requester, path) })
+};
+
+function askedOf(offered: unknown): FileToSendAsked | null {
+	const asked = offered as { requester?: unknown; path?: unknown; largestBytes?: unknown } | null;
+	const requester = typeof asked?.requester === 'string' ? asked.requester.trim().toLowerCase() : '';
+	const path = typeof asked?.path === 'string' ? asked.path.trim() : '';
+	const largestBytes = typeof asked?.largestBytes === 'number' && asked.largestBytes > 0 ? asked.largestBytes : undefined;
+	return requester && path ? { requester, path, largestBytes } : null;
+}
+
+export async function serveFileSending(dependencies: FileTransferDependencies, pathname: string, offered: unknown): Promise<Response | null> {
+	const sending = sendings[pathname];
+	if (!sending) return null;
+	const asked = askedOf(offered);
+	if (!asked) return Response.json({ error: 'a file to send names who sends it and its path' }, { status: 400 });
+	try {
+		return await sending(dependencies, asked);
+	} catch (failure) {
+		if (!(failure instanceof TransferFailed)) throw failure;
+		return Response.json({ error: failure.message, kind: refusalKindOf(failure.status, asked.path), file: asked.path }, { status: failure.status });
+	}
+}
+
+export function lenderAt(baseURL: string, lent: Map<string, RangedSource>): FileTransferDependencies['lendToTheMessenger'] {
+	return (source) => {
+		const ticket = crypto.randomUUID();
+		lent.set(ticket, source);
+		return { sourceURL: `${baseURL}${lentSourcesPath}${ticket}`, release: () => lent.delete(ticket) };
+	};
+}
+
+export function servedLentSource(lent: Map<string, RangedSource>, pathname: string, request: Request): Promise<Response> | Response {
+	const source = lent.get(pathname.slice(lentSourcesPath.length));
+	if (!source) return new Response('nothing is lent under that name', { status: 404 });
+	return source(request.headers.get('range') ?? 'bytes=0-');
+}

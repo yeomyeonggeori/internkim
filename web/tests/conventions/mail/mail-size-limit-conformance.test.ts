@@ -6,8 +6,8 @@ import { largestMailAttachmentsBytes } from '../../../src/lib/mail/mail-size-lim
 const attachmentRead = readFileSync(join(import.meta.dir, '..', '..', '..', '..', 'internal', 'mail', 'message_attachment_read.go'), 'utf8');
 
 function bytesTheHostLetsOneMailCarry(): number {
-	const declared = /const largestAttachmentBytes = (\d+) << (\d+)/.exec(attachmentRead);
-	if (!declared) throw new Error('internal/mail/message_attachment_read.go no longer declares largestAttachmentBytes as a shift');
+	const declared = /const LargestAttachmentBytes = (\d+) << (\d+)/.exec(attachmentRead);
+	if (!declared) throw new Error('internal/mail/message_attachment_read.go no longer declares LargestAttachmentBytes as a shift');
 	return Number(declared[1]) * 2 ** Number(declared[2]);
 }
 

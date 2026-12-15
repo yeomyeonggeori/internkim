@@ -153,6 +153,15 @@ func (service *Service) sendMailMessage(responseWriter http.ResponseWriter, requ
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
+	payload.Files, errorValue = service.filesToAttach(request.Context(), account.ActorEmail, payload.Attachments)
+	if status, isRefusal := mail.RefusalStatus(errorValue); isRefusal {
+		http.Error(responseWriter, errorValue.Error(), status)
+		return
+	}
+	if errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
+		return
+	}
 	result, errorValue := service.mailBackend.SendMessage(request.Context(), account, payload)
 	if status, isRefusal := mail.RefusalStatus(errorValue); isRefusal {
 		http.Error(responseWriter, errorValue.Error(), status)

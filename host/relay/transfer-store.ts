@@ -86,7 +86,7 @@ async function wholeBodyWithinOneRange(response: Response): Promise<Range> {
 	return { bytes, totalBytes: bytes.byteLength, lastModified: lastModifiedOf(response) };
 }
 
-function totalBytesOf(response: Response): number {
+export function totalBytesOf(response: Response): number {
 	const matched = contentRangePattern.exec(response.headers.get('content-range') ?? '');
 	if (!matched) throw new TransferFailed(502, 'the source answered a range without saying how large the file is');
 	return Number(matched[1]);
@@ -169,13 +169,6 @@ export function storeRangeReader(access: StoreAccess, path: string): RangedSourc
 		});
 }
 
-export async function keptSizeOf(access: StoreAccess, path: string): Promise<number | null> {
-	const response = await fetch(storeURL(access, `object/info/authenticated/${assetBucket}/${path}`), { headers: await storeHeaders(access) });
-	if (!response.ok) return null;
-	const info = (await response.json().catch(() => null)) as { size?: unknown } | null;
-	return typeof info?.size === 'number' ? info.size : null;
-}
-
 async function askTheStore(access: StoreAccess, method: string, endpoint: string, body: unknown): Promise<Response> {
 	return fetch(storeURL(access, endpoint), {
 		method,
@@ -215,6 +208,12 @@ export async function moveWithinStore(access: StoreAccess, sourcePath: string, d
 export async function removeFromStore(access: StoreAccess, path: string): Promise<void> {
 	const response = await askTheStore(access, 'DELETE', `object/${assetBucket}`, { prefixes: [path] });
 	if (!response.ok) throw new TransferFailed(response.status, `the store would not let go of ${path}`);
+}
+
+export async function wholeBodyOf(response: Response): Promise<ReadableStream<Uint8Array>> {
+	if (response.status === 416) return new Blob([]).stream();
+	if (!response.ok || !response.body) throw await refusalOf(response);
+	return response.body;
 }
 
 export function storeRangesAsStream(source: RangedSource, onProgress?: TransferProgress): ReadableStream<Uint8Array<ArrayBuffer>> {

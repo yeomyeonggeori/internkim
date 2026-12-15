@@ -3,7 +3,6 @@ package capabilityd
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -32,6 +31,10 @@ func requesterConversationService(t *testing.T, recorder *requesterConversationR
 			}
 			recorder.posted = append(recorder.posted, posted)
 			_ = json.NewEncoder(responseWriter).Encode(chatdMessagePostResponse{MessageID: "event-pdf"})
+		case request.URL.Path == relayFileMessengerPath:
+			var named map[string]string
+			_ = json.NewDecoder(request.Body).Decode(&named)
+			answerAsTheRelay(t, responseWriter, request.URL.Path, named["path"])
 		case request.URL.Path == "/v1/platform/buzz/dm.post":
 			recorder.directPosted++
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"channelID": "dm-1", "messageID": "post-1"})
@@ -44,6 +47,7 @@ func requesterConversationService(t *testing.T, recorder *requesterConversationR
 		AdmindBaseURL:         server.URL,
 		ChatdEndpoint:         server.URL,
 		ChatdPlatform:         "buzz",
+		RelayBaseURL:          server.URL,
 		BlueclawWorkspacePath: t.TempDir(),
 	}}
 }
@@ -65,13 +69,6 @@ func messageSendCarryingAReport(input string, toolContext capabilities.ToolInvok
 		ToolName: "message_send",
 		Input:    json.RawMessage(input),
 		Context:  toolContext,
-		Transport: capabilities.ToolInvokeTransport{
-			WorkspaceFiles: []capabilities.WorkspaceFile{{
-				WorkspacePath: "/workspace/private/people/person-sample/documents/보고서.pdf",
-				Filename:      "보고서.pdf",
-				ContentBase64: base64.StdEncoding.EncodeToString([]byte("%PDF-1.7")),
-			}},
-		},
 	}
 }
 

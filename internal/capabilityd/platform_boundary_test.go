@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -70,20 +69,6 @@ func TestPlatformProgressManagerRefreshesLeaseWithoutDuplicateLoop(t *testing.T)
 	case <-stopped:
 	case <-time.After(time.Second):
 		t.Fatal("expected refreshed lease to expire")
-	}
-}
-
-func TestPlatformAttachmentRejectsOutsideDevicePath(t *testing.T) {
-	attachmentDirectory := t.TempDir()
-	outsidePath := t.TempDir() + "/secret.txt"
-	if errorValue := os.WriteFile(outsidePath, []byte("secret"), 0o600); errorValue != nil {
-		t.Fatalf("expected outside file: %v", errorValue)
-	}
-	service := Service{Configuration: Configuration{AttachmentFileDirectory: attachmentDirectory}}
-
-	_, errorValue := service.validatePlatformFiles([]platformFileSpec{{DevicePath: outsidePath}})
-	if errorValue == nil {
-		t.Fatal("expected outside attachment path to fail")
 	}
 }
 

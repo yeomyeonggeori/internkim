@@ -6,10 +6,9 @@ import {
 } from '../../workers/connection-gateway/src/host-protocol';
 import { base64Of, bytesOfBase64 } from '../../workers/connection-gateway/src/base64';
 import { digestPattern, newFilePath } from '../../web/src/lib/file-store/address';
-import type { StoreAccess } from '../../web/src/lib/file-store/store';
+import { keptFileOf, type StoreAccess } from '../../web/src/lib/file-store/store';
 import { digestInURL, type FileCopies } from './file-copies';
 import {
-	keptSizeOf,
 	removeFromStore,
 	signedUploadURL,
 	storeRangeReader,
@@ -105,14 +104,14 @@ export class MessengerRelay {
 
 	private async writeMedia(request: RelayRequest): Promise<MessengerAnswer> {
 		if (!this.isStagingPath(request.stagedPath)) return refused(400, 'an upload names the place it was staged');
-		const sizeBytes = await keptSizeOf(this.store.access, request.stagedPath);
-		if (sizeBytes === null) return refused(404, 'nothing was staged for this upload');
+		const staged = await keptFileOf(this.store.access, request.stagedPath);
+		if (!staged) return refused(404, 'nothing was staged for this upload');
 		const hasher = new Bun.CryptoHasher('sha256');
-		const staged = storeRangesAsStream(storeRangeReader(this.store.access, request.stagedPath)).pipeThrough(hashedAsItPasses(hasher));
-		const headers = { ...request.headers, 'content-length': String(sizeBytes) };
+		const body = storeRangesAsStream(storeRangeReader(this.store.access, request.stagedPath)).pipeThrough(hashedAsItPasses(hasher));
+		const headers = { ...request.headers, 'content-length': String(staged.sizeBytes) };
 		let acceptedDigest = '';
 		try {
-			const response = await this.askTheRelay({ ...request, headers }, { method: 'PUT', body: staged });
+			const response = await this.askTheRelay({ ...request, headers }, { method: 'PUT', body });
 			const answer = await answerOf(response);
 			const digest = response.ok ? digestTheRelayAccepted(answer.body.bodyBase64) : '';
 			if (digest === hasher.digest('hex')) acceptedDigest = digest;

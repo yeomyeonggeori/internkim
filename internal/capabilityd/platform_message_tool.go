@@ -177,28 +177,16 @@ func (service Service) invokePlatformMessageSend(ctx context.Context, request ca
 // The files were read by the person sending them, where their identity exists,
 // and arrive as content. A message that names a file nobody carried is refused
 // rather than served by opening the workspace as root.
-func (service Service) resolvePlatformMessageAttachments(request capabilities.ToolInvokeRequest, paths []string) ([]platformFile, platformToolFailure, bool) {
-	if len(paths) == 0 {
-		return nil, platformToolFailure{}, false
-	}
-	carriedFiles := request.Transport.WorkspaceFiles
-	if len(carriedFiles) != len(paths) {
-		return nil, platformToolStaticFailure("attachment_not_carried", "attachment_resolve",
-			"these files were named but not carried; the caller reads them as the person who asked and sends their content"), true
-	}
-	attachmentFiles := []platformFile{}
-	for _, carried := range carriedFiles {
-		attachmentFile, errorValue := service.materializeInlinePlatformFile(service.Configuration.WithDefaults(), platformFileSpec{
-			DevicePath:    carried.WorkspacePath,
-			Filename:      carried.Filename,
-			ContentBase64: carried.ContentBase64,
-		})
+func (service Service) resolvePlatformMessageAttachments(ctx context.Context, request capabilities.ToolInvokeRequest, paths []string) ([]keptMessengerAttachment, platformToolFailure, bool) {
+	attachments := []keptMessengerAttachment{}
+	for _, path := range paths {
+		kept, errorValue := service.keptInTheMessenger(ctx, request.Context.RequesterEmail, path)
 		if errorValue != nil {
-			return nil, platformToolStaticFailure("attachment_unavailable", "attachment_resolve", carried.WorkspacePath+": "+errorValue.Error()), true
+			return nil, platformToolStaticFailure(failureCodeOf(errorValue), "attachment_resolve", errorValue.Error()), true
 		}
-		attachmentFiles = append(attachmentFiles, attachmentFile)
+		attachments = append(attachments, kept)
 	}
-	return attachmentFiles, platformToolFailure{}, false
+	return attachments, platformToolFailure{}, false
 }
 
 func (service Service) invokePlatformMessageUpdate(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
