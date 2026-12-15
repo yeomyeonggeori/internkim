@@ -1632,16 +1632,16 @@
 	{
 		"path": "company_settings_get.result.refusesTraining",
 		"reason": "Model calls never go to an AI provider that trains on what it receives, so there is no setting for it. Allowing training would be a provision of personal information to a third party that needs each member's consent, which a company setting cannot stand in for.",
-		"release": "refusesTraining shipped only to the web/API in #3698, whose host half never reached a company host, so the web/API deployment that removes it is the only one carrying it"
+		"release": "#3698 reached the web/API and our own host, as host-only builds that never became a release, so no customer host carries refusesTraining; the #3707 web/API deployment and the next host-only build of our host carry its removal together"
 	},
 	{
 		"path": "company_settings_update.input.refusesTraining",
 		"reason": "Model calls never go to an AI provider that trains on what it receives, so there is no setting for it. Allowing training would be a provision of personal information to a third party that needs each member's consent, which a company setting cannot stand in for.",
-		"release": "refusesTraining shipped only to the web/API in #3698, whose host half never reached a company host, so the web/API deployment that removes it is the only one carrying it"
+		"release": "#3698 reached the web/API and our own host, as host-only builds that never became a release, so no customer host carries refusesTraining; the #3707 web/API deployment and the next host-only build of our host carry its removal together"
 	},
 	{
 		"path": "company_settings_update.result.refusesTraining",
 		"reason": "Model calls never go to an AI provider that trains on what it receives, so there is no setting for it. Allowing training would be a provision of personal information to a third party that needs each member's consent, which a company setting cannot stand in for.",
-		"release": "refusesTraining shipped only to the web/API in #3698, whose host half never reached a company host, so the web/API deployment that removes it is the only one carrying it"
+		"release": "#3698 reached the web/API and our own host, as host-only builds that never became a release, so no customer host carries refusesTraining; the #3707 web/API deployment and the next host-only build of our host carry its removal together"
 	}
 ]
