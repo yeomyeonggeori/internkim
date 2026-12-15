@@ -19,6 +19,7 @@ import { sendings } from '../../../host/relay/file-sends';
 import { sentFileReferences } from '../../../host/relay/file-transfer';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { StandInGateway } from '../support/stand-in-gateway';
+import { freePort } from '../support/pinned-messenger-relay';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const mebibyte = 1024 * 1024;
@@ -48,7 +49,7 @@ let sourcePath = '';
 let sourceDigest = '';
 const mailPart = crypto.getRandomValues(new Uint8Array(50_000));
 let relay: Subprocess | null = null;
-const arrivalsPort = 40_000 + Math.floor(Math.random() * 20_000);
+const arrivalsPort = freePort();
 const peakResidentBytes = { baseline: 0, peak: 0 };
 let residentSampler: ReturnType<typeof setInterval> | undefined;
 
@@ -268,7 +269,7 @@ function residentBytesOf(processID: number): number {
 
 async function startRelay(): Promise<void> {
 	const stateDirectory = join(directory, 'relay-state');
-	relay = Bun.spawn([process.execPath, 'run', relayEntry], {
+	const started = Bun.spawn([process.execPath, 'run', relayEntry], {
 		cwd: join(relayEntry, '..'),
 		env: {
 			...process.env,
@@ -288,7 +289,13 @@ async function startRelay(): Promise<void> {
 		stdout: 'inherit',
 		stderr: 'inherit'
 	});
-	await gateway.computerIsConnected;
+	relay = started;
+	await Promise.race([gateway.computerIsConnected, failWhenItExits(started)]);
+}
+
+async function failWhenItExits(started: Subprocess): Promise<never> {
+	const exitCode = await started.exited;
+	throw new Error(`the relay exited with ${exitCode} before it reached the gateway`);
 }
 
 beforeAll(async () => {

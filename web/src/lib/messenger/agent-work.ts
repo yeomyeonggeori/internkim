@@ -39,6 +39,8 @@ const promptKeyPrefix = 'prompt:';
 
 const awaitedWorkKey = 'awaited';
 
+const answerAwaitedKeySuffix = ':answer';
+
 function bareIDOf(addressedID: string): string {
 	return addressedID.slice(addressedID.lastIndexOf(':') + 1);
 }
@@ -88,6 +90,18 @@ export function liveWorkShownInTimeline(
 export function withWorkAwaited(shown: ShownWork[], isAwaitingTheAgent: boolean): ShownWork[] {
 	if (shown.length > 0 || !isAwaitingTheAgent) return shown;
 	return [{ key: awaitedWorkKey, steps: [] }];
+}
+
+export function workBubblesFromTheBottom(works: ShownWork[]): ShownWork[] {
+	return works.toReversed().flatMap((work) => (isWritingTheAnswer(work) ? [answerAwaitedAfter(work), work] : [work]));
+}
+
+function isWritingTheAnswer(work: ShownWork): boolean {
+	return work.steps.length > 0 && work.steps.every((step) => step.status !== 'in_progress');
+}
+
+function answerAwaitedAfter(work: ShownWork): ShownWork {
+	return { key: `${work.key}${answerAwaitedKeySuffix}`, steps: [] };
 }
 
 function worksStillShown(works: LiveWork[], loadedMessageIDs: ReadonlySet<string>): ShownWork[] {
