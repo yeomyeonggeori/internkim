@@ -44,7 +44,7 @@ export const fallback: RequestHandler = async ({ request, url, params, platform 
 	}
 	const previewed = previewedToolName(request.method, path);
 	if (previewed) {
-		return timing.attach(await timing.measure('preview', () => previewHere(request, member, previewed)));
+		return timing.attach(await timing.measure('preview', () => previewHere(request, environment, member, previewed)));
 	}
 
 	const invoked = invokedToolName(request.method, path);
@@ -70,10 +70,10 @@ function previewedToolName(method: string, path: string): string | null {
 	return named ? named[1] : null;
 }
 
-async function previewHere(request: Request, member: CallingMember, name: string): Promise<Response> {
+async function previewHere(request: Request, environment: Environment, member: CallingMember, name: string): Promise<Response> {
 	const payload = await payloadOf(request);
 	if (!payload) error(400, 'this call carried a body that is not a json object');
-	const answered = await toolPreviewedByMember(member, name, payload);
+	const answered = await toolPreviewedByMember(environment, member, name, payload);
 	return json(answered.body, { status: answered.status });
 }
 
