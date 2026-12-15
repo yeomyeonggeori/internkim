@@ -194,10 +194,10 @@ test('work that is never heard from again is forgotten after its lifetime', () =
 describe('workBubblesFromTheBottom', () => {
 	test('a tool still running keeps one bubble', () => {
 		const running = { key: 'turn-1', steps: [{ title: 'calendar_list', status: 'in_progress' as const }] };
-		expect(workBubblesFromTheBottom([running])).toEqual([running]);
+		expect(workBubblesFromTheBottom([running])).toEqual([{ ...running, continuesAbove: false }]);
 	});
 
-	test('once every tool is done, the answer awaited shows beneath the tools', () => {
+	test('once every tool is done, the answer awaited continues beneath the tools', () => {
 		const done = {
 			key: 'turn-1',
 			steps: [
@@ -205,12 +205,15 @@ describe('workBubblesFromTheBottom', () => {
 				{ title: 'task_search', status: 'failed' as const }
 			]
 		};
-		expect(workBubblesFromTheBottom([done])).toEqual([{ key: 'turn-1:answer', steps: [] }, done]);
+		expect(workBubblesFromTheBottom([done])).toEqual([
+			{ key: 'turn-1:answer', steps: [], continuesAbove: true },
+			{ ...done, continuesAbove: false }
+		]);
 	});
 
 	test('work not yet showing a tool stays a single waiting bubble', () => {
 		const waiting = { key: 'awaited', steps: [] };
-		expect(workBubblesFromTheBottom([waiting])).toEqual([waiting]);
+		expect(workBubblesFromTheBottom([waiting])).toEqual([{ ...waiting, continuesAbove: false }]);
 	});
 
 	test('the newest work is nearest the bottom', () => {

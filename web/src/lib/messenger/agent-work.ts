@@ -92,16 +92,20 @@ export function withWorkAwaited(shown: ShownWork[], isAwaitingTheAgent: boolean)
 	return [{ key: awaitedWorkKey, steps: [] }];
 }
 
-export function workBubblesFromTheBottom(works: ShownWork[]): ShownWork[] {
-	return works.toReversed().flatMap((work) => (isWritingTheAnswer(work) ? [answerAwaitedAfter(work), work] : [work]));
+export type WorkBubble = ShownWork & { continuesAbove: boolean };
+
+export function workBubblesFromTheBottom(works: ShownWork[]): WorkBubble[] {
+	return works
+		.toReversed()
+		.flatMap((work) => (isWritingTheAnswer(work) ? [answerAwaitedAfter(work), { ...work, continuesAbove: false }] : [{ ...work, continuesAbove: false }]));
 }
 
 function isWritingTheAnswer(work: ShownWork): boolean {
 	return work.steps.length > 0 && work.steps.every((step) => step.status !== 'in_progress');
 }
 
-function answerAwaitedAfter(work: ShownWork): ShownWork {
-	return { key: `${work.key}${answerAwaitedKeySuffix}`, steps: [] };
+function answerAwaitedAfter(work: ShownWork): WorkBubble {
+	return { key: `${work.key}${answerAwaitedKeySuffix}`, steps: [], continuesAbove: true };
 }
 
 function worksStillShown(works: LiveWork[], loadedMessageIDs: ReadonlySet<string>): ShownWork[] {
