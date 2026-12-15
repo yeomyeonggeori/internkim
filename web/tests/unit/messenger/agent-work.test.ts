@@ -6,6 +6,7 @@ import {
 	liveWorkShownInTimeline,
 	liveWorkStillHeard,
 	saidEventKind,
+	withWorkAwaited,
 	workingEventKind,
 	type LiveWork
 } from '$lib/messenger/agent-work';
@@ -163,6 +164,22 @@ describe('liveWorkShownInTimeline', () => {
 		]);
 
 		expect(liveWorkShownInTimeline(works, undefined, new Set(['answer-A']))).toEqual([]);
+	});
+});
+
+describe('withWorkAwaited', () => {
+	test('a message just sent to the agent shows a bubble before the agent reports any work', () => {
+		expect(withWorkAwaited([], true)).toEqual([{ key: 'awaited', steps: [] }]);
+	});
+
+	test('reported work replaces the awaited bubble', () => {
+		const shown = [{ key: 'turn-A', steps: [] }];
+
+		expect(withWorkAwaited(shown, true)).toBe(shown);
+	});
+
+	test('nothing is shown when the agent is not awaited', () => {
+		expect(withWorkAwaited([], false)).toEqual([]);
 	});
 });
 
