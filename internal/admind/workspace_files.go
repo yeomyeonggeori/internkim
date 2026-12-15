@@ -17,8 +17,6 @@ const (
 	workspacePrivatePeoplePath = "/workspace/private/people/"
 )
 
-var errWorkspacePathForbidden = errors.New("workspace path is not accessible")
-
 type workspaceRoot struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
@@ -148,13 +146,10 @@ func workspaceReadQuery(personID string, agentPath string) string {
 	return "personID=" + url.QueryEscape(personID) + "&path=" + url.QueryEscape(agentPath)
 }
 
-// Listings and downloads proxy to Blueclaw's read-only workspace endpoints, which
-// read as the person. admind still authorizes the web actor against the requested
-// agent path first.
 func (service *Service) writeWorkspaceList(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	agentPath, errorValue := access.resolvePath(request.URL.Query().Get("path"))
+	agentPath, errorValue := cleanWorkspaceAgentPath(request.URL.Query().Get("path"))
 	if errorValue != nil {
-		writeWorkspacePathError(responseWriter, errorValue)
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
 	var blueclawResponse struct {
@@ -173,9 +168,9 @@ func (service *Service) writeWorkspaceList(responseWriter http.ResponseWriter, r
 }
 
 func (service *Service) downloadWorkspaceFile(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	agentPath, errorValue := access.resolvePath(request.URL.Query().Get("path"))
+	agentPath, errorValue := cleanWorkspaceAgentPath(request.URL.Query().Get("path"))
 	if errorValue != nil {
-		writeWorkspacePathError(responseWriter, errorValue)
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
 	proxyURL := strings.TrimRight(service.Configuration.BlueclawBaseURL, "/") + "/admin/api/workspace/download?" + workspaceReadQuery(access.personID, agentPath)
@@ -221,9 +216,9 @@ func workspaceRefusalOf(response *http.Response) string {
 }
 
 func (service *Service) writeWorkspaceFileAsRequester(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {
-	agentPath, errorValue := access.resolvePath(request.URL.Query().Get("path"))
+	agentPath, errorValue := cleanWorkspaceAgentPath(request.URL.Query().Get("path"))
 	if errorValue != nil {
-		writeWorkspacePathError(responseWriter, errorValue)
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
 	proxyURL := strings.TrimRight(service.Configuration.BlueclawBaseURL, "/") + "/admin/api/workspace/file?" + workspaceReadQuery(access.personID, agentPath)
@@ -254,17 +249,6 @@ func (service *Service) writeWorkspaceFileAsRequester(responseWriter http.Respon
 	service.writeJSON(responseWriter, map[string]any{"path": agentPath, "sizeBytes": written.SizeBytes})
 }
 
-func (access workspaceAccess) resolvePath(requestedPath string) (string, error) {
-	agentPath, errorValue := cleanWorkspaceAgentPath(requestedPath)
-	if errorValue != nil {
-		return "", errorValue
-	}
-	if !access.allowsAgentPath(agentPath) {
-		return "", errWorkspacePathForbidden
-	}
-	return agentPath, nil
-}
-
 func cleanWorkspaceAgentPath(requestedPath string) (string, error) {
 	trimmedPath := strings.TrimSpace(requestedPath)
 	if trimmedPath == "" {
@@ -285,14 +269,6 @@ func cleanWorkspaceAgentPath(requestedPath string) (string, error) {
 	return cleanPath, nil
 }
 
-func (access workspaceAccess) allowsAgentPath(agentPath string) bool {
-	return isWithinWorkspaceRoot(agentPath, workspacePrivatePeoplePath+access.personID)
-}
-
-func isWithinWorkspaceRoot(agentPath string, root string) bool {
-	return agentPath == root || strings.HasPrefix(agentPath, root+"/")
-}
-
 func sanitizeContentDispositionFilename(name string) string {
 	replacer := strings.NewReplacer(`"`, "", "\r", "", "\n", "")
 	return replacer.Replace(name)
@@ -303,12 +279,4 @@ func (service *Service) personalWorkspaceLabel(ctx context.Context) string {
 		return "My workspace"
 	}
 	return "개인"
-}
-
-func writeWorkspacePathError(responseWriter http.ResponseWriter, errorValue error) {
-	if errors.Is(errorValue, errWorkspacePathForbidden) {
-		http.Error(responseWriter, errorValue.Error(), http.StatusForbidden)
-		return
-	}
-	http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 }
