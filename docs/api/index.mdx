@@ -260,12 +260,17 @@ An `ik_` token is the API key.
 The Anthropic SDK and Claude Code add `/v1/messages` to the base URL
 themselves, so theirs stops at the host.
 
-The body goes to OpenRouter as sent, so a model is named by its OpenRouter ID,
-such as `openai/gpt-5`, as `GET /v1/models` lists it. A Claude model named
-the way Claude Code names it, `claude-opus-5-5` or `claude-haiku-4-5`, goes
-as `anthropic/claude-opus-5.5` or `anthropic/claude-haiku-4.5`. Any other
-name, a dated one such as `claude-sonnet-4-20250514` included, goes unchanged.
-`anthropic-version` and `anthropic-beta` are passed on.
+The body goes to OpenRouter as sent, with two changes. A model is named by its
+OpenRouter ID, such as `openai/gpt-5`, as `GET /v1/models` lists it. A Claude
+model named the way Claude Code names it, `claude-opus-5-5` or
+`claude-haiku-4-5`, goes as `anthropic/claude-opus-5.5` or
+`anthropic/claude-haiku-4.5`. Any other name, a dated one such as
+`claude-sonnet-4-20250514` included, goes unchanged.
+The call's `provider` routing is narrowed to the providers that may receive
+company data, listed in `internal/modelladder/inference_providers.json`, with
+data collection denied, and to zero data retention when the company's model
+data policy asks for it. A `provider.only` naming none of those providers is
+refused with `400`. `anthropic-version` and `anthropic-beta` are passed on.
 
 A call starts only while the company's credits and the member's limit pay for
 it, and is refused with `402` otherwise, as every call is on a deployment

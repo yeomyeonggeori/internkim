@@ -249,12 +249,17 @@ Responses 본문을, `POST /v1/messages`는 Anthropic의 Messages 본문을 그�
 Anthropic SDK와 Claude Code는 base URL 뒤에 `/v1/messages`를 스스로 붙이므로,
 base URL이 호스트에서 끝납니다.
 
-본문은 보낸 그대로 OpenRouter로 가므로, 모델은 `GET /v1/models`가 나열하는
-OpenRouter ID로 적습니다. 예를 들면 `openai/gpt-5`입니다. Claude Code가 부르는
-방식의 Claude 모델 이름인 `claude-opus-5-5`나 `claude-haiku-4-5`는
-`anthropic/claude-opus-5.5`, `anthropic/claude-haiku-4.5`로 바뀌어 갑니다.
-`claude-sonnet-4-20250514`처럼 날짜가 붙은 이름을 비롯해 그 밖의 이름은 바뀌지
-않고 갑니다. `anthropic-version`과 `anthropic-beta` 헤더는 그대로 전달됩니다.
+본문은 보낸 그대로 OpenRouter로 가고, 두 가지만 바뀝니다. 모델은
+`GET /v1/models`가 나열하는 OpenRouter ID로 적습니다. 예를 들면 `openai/gpt-5`
+입니다. Claude Code가 부르는 방식의 Claude 모델 이름인 `claude-opus-5-5`나
+`claude-haiku-4-5`는 `anthropic/claude-opus-5.5`, `anthropic/claude-haiku-4.5`로
+바뀌어 갑니다. `claude-sonnet-4-20250514`처럼 날짜가 붙은 이름을 비롯해 그 밖의
+이름은 바뀌지 않고 갑니다. 호출의 `provider` 라우팅은 회사 데이터를 받아도 되는
+공급자로 좁혀지고, 그 목록은
+`internal/modelladder/inference_providers.json`에 있습니다. 데이터 수집은 거부되며,
+회사의 모델 데이터 정책이 요구하면 데이터를 보관하지 않는(zero data retention)
+공급자로만 갑니다. 그 목록에 없는 공급자만 적은 `provider.only`는 `400`으로
+거부됩니다. `anthropic-version`과 `anthropic-beta` 헤더는 그대로 전달됩니다.
 
 호출은 회사 크레딧과 구성원 한도가 값을 치를 수 있을 때만 시작하고, 아니면
 `402`로 거부됩니다. `OPENROUTER_API_KEY`와 `MODEL_CREDIT_DOLLARS`가 없는 배포에서도
