@@ -7,18 +7,26 @@
 	import { Button } from '$lib/components/ui/button';
 	import type { ShownStep } from '$lib/messenger/agent-work';
 	import TypingDots from './typing-dots.svelte';
+	import { settleSize, stepArrival } from './bubble-resize';
 
 	type Screen = { href: string; label: string };
 
 	let { steps, label, screen }: { steps: ShownStep[]; label: string; screen?: Screen } = $props();
+
+	let content = $state<HTMLElement | null>(null);
+
+	$effect(() => {
+		if (content) return settleSize(content);
+	});
 </script>
 
 <Bubble.Root variant="muted" class="max-w-[min(80%,32rem)]">
-	<Bubble.Content role="status" aria-label={label} class="grid gap-1.5 py-2.5">
+	<Bubble.Content bind:ref={content} role="status" aria-label={label} class="grid gap-1.5 py-2.5">
 		{#if steps.length > 0}
 			<div class="grid gap-1">
 				{#each steps as step, index (index)}
 					<div
+						in:stepArrival|global
 						data-status={step.status}
 						class="text-muted-foreground data-[status=in_progress]:text-foreground flex min-w-0 items-center gap-2 font-mono text-xs"
 					>
@@ -40,6 +48,8 @@
 				{screen.label}
 			</Button>
 		{/if}
-		<TypingDots />
+		{#if steps.length === 0}
+			<TypingDots />
+		{/if}
 	</Bubble.Content>
 </Bubble.Root>

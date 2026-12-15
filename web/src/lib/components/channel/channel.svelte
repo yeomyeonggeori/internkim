@@ -33,7 +33,7 @@
 	import MessageRow from './message-row.svelte';
 	import LiveWorkBubble from './live-work-bubble.svelte';
 	import TypingBubble from './typing-bubble.svelte';
-	import { bubbleArrival } from './bubble-arrival';
+	import { bubbleArrival, takeOverLiveBubble } from './bubble-arrival';
 	import AgentErrorBubble from './agent-error-bubble.svelte';
 	import { typingPeople, typistsOf } from './typing-people';
 	import SenderAvatar from './sender-avatar.svelte';
@@ -1203,7 +1203,7 @@
 
 {#snippet liveWorkRows(works: ShownWork[])}
 	{#each works.toReversed() as work (work.key)}
-		<div transition:bubbleArrival>
+		<div transition:bubbleArrival data-live-bubble={agent?.externalID}>
 			<div class="py-1">
 				<Message.Root align="start">
 					<SenderAvatar person={profileOf(agent)}>
@@ -1221,7 +1221,7 @@
 
 {#snippet typingRows(people: ChannelParticipant[], label: string)}
 	{#each people as person (person.externalID)}
-		<div transition:bubbleArrival>
+		<div transition:bubbleArrival data-live-bubble={person.externalID}>
 			<div class="py-1">
 				<Message.Root align="start">
 					{@render senderAvatar(person)}
@@ -1250,7 +1250,9 @@
 		{:else}
 			<Message.Group class="gap-0">
 				{#each item.items as message, index (message.id)}
-					{@render messageRow(message, index === 0, isInTimeline)}
+					<div in:takeOverLiveBubble|global={message.sender.externalID}>
+						{@render messageRow(message, index === 0, isInTimeline)}
+					</div>
 				{/each}
 			</Message.Group>
 		{/if}
