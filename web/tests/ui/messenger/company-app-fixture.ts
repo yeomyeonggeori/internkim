@@ -30,12 +30,13 @@ export type CompanyApp = {
 	answerMessages?: MessagesAnswer;
 	agentExternalID?: () => string | undefined;
 	callsHeard?: string[];
+	filesAsked?: string[];
 	picturesSigned?: string[][];
 };
 
 export async function signInToTheCompanyApp(
 	page: Page,
-	{ conversations, sockets, listsAsked = [], answerMessages = noMessages, agentExternalID = () => '', callsHeard = [], picturesSigned = [] }: CompanyApp
+	{ conversations, sockets, listsAsked = [], answerMessages = noMessages, agentExternalID = () => '', callsHeard = [], filesAsked = [], picturesSigned = [] }: CompanyApp
 ): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
@@ -75,6 +76,7 @@ export async function signInToTheCompanyApp(
 			const message: { kind: string; capability: string; requestID: string; body?: Record<string, unknown> } = JSON.parse(String(raw));
 			if (message.kind !== 'call') return;
 			callsHeard.push(message.capability);
+			if (message.capability === 'person.media.prepare') filesAsked.push(String(message.body?.mediaURL));
 			const answer = (body: object) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
 			if (message.capability === 'person.conversations.list') {
 				listsAsked.push(message.body);

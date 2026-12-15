@@ -286,7 +286,7 @@ function prepareToShow(posts: MessengerPost[], people: MessengerPeople): void {
 	void customEmoji.load().then(() => customEmoji.draw(customEmojiNamesIn(posts))).catch((failure: unknown) =>
 		console.warn('custom emoji did not load', failure)
 	);
-	void attachmentSource.wants(posts.flatMap((post) => post.attachments));
+	void attachmentSource.wants([...posts].reverse().flatMap((post) => post.attachments));
 }
 
 function conversationPageOf(

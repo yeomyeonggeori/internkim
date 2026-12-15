@@ -7,7 +7,8 @@ import { cleanPictureOf } from '$lib/images/clean-picture';
 import type { MessengerAttachment } from '$lib/messenger/messenger-api';
 
 export function attachmentsToOpen(messages: { attachments?: ChannelMessageAttachment[] }[]): MessengerAttachment[] {
-	return messages
+	return [...messages]
+		.reverse()
 		.flatMap((message) => message.attachments ?? [])
 		.filter((attachment) => !attachment.isUploading && !attachment.source?.startsWith('blob:'))
 		.map((attachment) => ({
