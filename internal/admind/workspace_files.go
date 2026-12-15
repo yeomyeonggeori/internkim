@@ -152,11 +152,21 @@ func (service *Service) writeWorkspaceList(responseWriter http.ResponseWriter, r
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
+	listing, errorValue := service.askBlueclawForTheWorkspace(request, "/admin/api/workspace/list?"+workspaceReadQuery(access.personID, agentPath))
+	if errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
+		return
+	}
+	defer listing.Body.Close()
+	if listing.StatusCode != http.StatusOK {
+		http.Error(responseWriter, workspaceRefusalOf(listing), listing.StatusCode)
+		return
+	}
 	var blueclawResponse struct {
 		Entries []workspaceEntry `json:"entries"`
 	}
-	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodGet, "/admin/api/workspace/list?"+workspaceReadQuery(access.personID, agentPath), nil, &blueclawResponse); errorValue != nil {
-		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
+	if errorValue := json.NewDecoder(listing.Body).Decode(&blueclawResponse); errorValue != nil {
+		http.Error(responseWriter, "the workspace listed the folder and said nothing usable about it", http.StatusBadGateway)
 		return
 	}
 	entries := []workspaceEntry{}
@@ -165,6 +175,14 @@ func (service *Service) writeWorkspaceList(responseWriter http.ResponseWriter, r
 		entries = append(entries, entry)
 	}
 	service.writeJSON(responseWriter, map[string]any{"path": agentPath, "entries": entries})
+}
+
+func (service *Service) askBlueclawForTheWorkspace(request *http.Request, pathAndQuery string) (*http.Response, error) {
+	proxyRequest, errorValue := http.NewRequestWithContext(request.Context(), http.MethodGet, strings.TrimRight(service.Configuration.BlueclawBaseURL, "/")+pathAndQuery, nil)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	return service.httpClient().Do(proxyRequest)
 }
 
 func (service *Service) downloadWorkspaceFile(responseWriter http.ResponseWriter, request *http.Request, access workspaceAccess) {

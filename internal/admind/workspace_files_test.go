@@ -407,3 +407,18 @@ func TestWorkspaceDownloadSaysWhenThePersonMayNotReadTheFile(t *testing.T) {
 		t.Fatalf("status = %d body = %q", recorder.Code, recorder.Body.String())
 	}
 }
+
+func TestWorkspaceListSaysWhenThePersonMayNotReadTheFolder(t *testing.T) {
+	service := NewService(Configuration{BlueclawBaseURL: "http://blueclaw.local", BlueclawWorkspacePath: t.TempDir()})
+	service.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/admin/api/policy" {
+			return jsonResponse(http.StatusOK, workspaceFilesTestPolicy, nil), nil
+		}
+		return &http.Response{StatusCode: http.StatusForbidden, Body: io.NopCloser(strings.NewReader("actor.list_directory failed: permission denied")), Header: http.Header{}}, nil
+	})}
+	recorder := workspaceFilesRequest(t, service, http.MethodGet, "/files/api/list?path=/workspace/private/people/person-other", "me@example.com", nil, "")
+
+	if recorder.Code != http.StatusForbidden || !strings.Contains(recorder.Body.String(), "permission denied") {
+		t.Fatalf("status = %d body = %s", recorder.Code, recorder.Body.String())
+	}
+}
