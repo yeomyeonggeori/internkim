@@ -36,7 +36,7 @@ func answerAsTheRelay(t *testing.T, responseWriter http.ResponseWriter, relayPat
 	filename := path.Base(namedPath)
 	if strings.Contains(namedPath, "colleague") {
 		responseWriter.WriteHeader(http.StatusForbidden)
-		_ = json.NewEncoder(responseWriter).Encode(map[string]string{"error": "workspace path is not accessible"})
+		_ = json.NewEncoder(responseWriter).Encode(map[string]string{"error": "workspace path is not accessible", "kind": "not_allowed"})
 		return
 	}
 	switch relayPath {

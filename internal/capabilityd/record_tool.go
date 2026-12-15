@@ -52,7 +52,7 @@ func (service Service) askTheRecord(
 ) (json.RawMessage, int, error) {
 	call, errorValue := service.recordToolCallOf(ctx, request)
 	if errorValue != nil {
-		refusal, _ := json.Marshal(map[string]string{"error": errorValue.Error()})
+		refusal, _ := json.Marshal(map[string]string{"error": errorValue.Error(), "errorCode": failureCodeOf(errorValue)})
 		return refusal, http.StatusUnprocessableEntity, nil
 	}
 	body, errorValue := json.Marshal(call)

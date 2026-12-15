@@ -34,7 +34,7 @@ func (service *Service) filesToAttach(ctx context.Context, senderEmail string, p
 }
 
 func (service *Service) fileToAttach(ctx context.Context, senderEmail string, path string, bytesLeft int64) (mail.AttachedFile, error) {
-	response, errorValue := service.askTheRelayToRead(ctx, senderEmail, path)
+	response, errorValue := service.askTheRelayToRead(ctx, senderEmail, path, bytesLeft)
 	if errorValue != nil {
 		return mail.AttachedFile{}, errorValue
 	}
@@ -56,8 +56,8 @@ func (service *Service) fileToAttach(ctx context.Context, senderEmail string, pa
 	return mail.AttachedFile{Filename: filename, ContentType: response.Header.Get("Content-Type"), Content: content}, nil
 }
 
-func (service *Service) askTheRelayToRead(ctx context.Context, senderEmail string, path string) (*http.Response, error) {
-	document, errorValue := json.Marshal(map[string]string{"requester": senderEmail, "path": path})
+func (service *Service) askTheRelayToRead(ctx context.Context, senderEmail string, path string, largestBytes int64) (*http.Response, error) {
+	document, errorValue := json.Marshal(map[string]any{"requester": senderEmail, "path": path, "largestBytes": largestBytes})
 	if errorValue != nil {
 		return nil, errorValue
 	}

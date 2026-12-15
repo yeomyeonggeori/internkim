@@ -182,7 +182,7 @@ func (service Service) resolvePlatformMessageAttachments(ctx context.Context, re
 	for _, path := range paths {
 		kept, errorValue := service.keptInTheMessenger(ctx, request.Context.RequesterEmail, path)
 		if errorValue != nil {
-			return nil, platformToolStaticFailure("attachment_unavailable", "attachment_resolve", errorValue.Error()), true
+			return nil, platformToolStaticFailure(failureCodeOf(errorValue), "attachment_resolve", errorValue.Error()), true
 		}
 		attachments = append(attachments, kept)
 	}

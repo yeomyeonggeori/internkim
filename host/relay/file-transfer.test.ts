@@ -10,6 +10,8 @@ import {
 	type FileTransferDependencies
 } from './file-transfer';
 import { FileCopies } from './file-copies';
+import { lenderAt, servedLentSource } from './file-sends';
+import type { RangedSource } from './transfer-store';
 import { fileRecordInMemory } from './file-record-in-memory';
 import { uploadChunkBytes } from '../../web/src/lib/file-store/store';
 import { HeldAsks } from './held-asks';
@@ -19,6 +21,7 @@ const projectURL = 'https://company.supabase.test';
 const companyID = '43000000-0000-0000-0000-0000000000a0';
 const actor = { kind: 'buzz-secret', secret: 'a-held-secret' };
 const digest = 'c'.repeat(64);
+const lentSources = new Map<string, RangedSource>();
 
 afterEach(() => {
 	globalThis.fetch = realFetch;
@@ -40,6 +43,7 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 		digestsRead: new Map(),
 		readMediaRange: neverAsked,
 		uploadMedia: neverAsked,
+		lendToTheMessenger: lenderAt('http://127.0.0.1:18091', lentSources),
 		listWorkspaceDirectory: async () => ({ status: 200, body: { entries: [] } }),
 		readWorkspaceRange: neverAsked,
 		readMailAttachment: neverAsked,
@@ -463,22 +467,23 @@ describe('a file the messenger takes', () => {
 });
 
 describe('handing the agent a file from the workspace to the messenger', () => {
-	test('reads it as the person answered, and has the messenger keep it as the agent that posts it', async () => {
+	test('lends the messenger the file as the person reads it, and puts nothing in the store', async () => {
 		const calls = storeTakingUploads();
 		const workspace = workspaceHolding('%PDF-1.7');
-		const uploads: { actor: unknown; sourceURL: string; contentType: string }[] = [];
-		const { values, record } = dependencies({
+		const uploads: { actor: unknown; sourceURL: string; contentType: string; bytes: string }[] = [];
+		const { values } = dependencies({
 			readWorkspaceRange: workspace.read,
 			uploadMedia: async (sourceURL, contentType, asWhom) => {
-				uploads.push({ actor: asWhom, sourceURL, contentType });
+				const lent = await servedLentSource(lentSources, new URL(sourceURL).pathname, new Request(sourceURL));
+				uploads.push({ actor: asWhom, sourceURL, contentType, bytes: await lent.text() });
 				return mediaKept('9f2c.pdf', 'application/pdf');
 			}
 		});
 
 		const kept = await keepWorkspaceFileInTheMessenger(values, 'sample@example.test', agentDeck);
 
-		expect(workspace.asked).toEqual([{ requester: 'sample@example.test', path: agentDeck.workspacePath }]);
-		expect(uploads).toEqual([{ actor: undefined, sourceURL: expect.stringContaining(`${companyID}/file/`), contentType: 'application/pdf' }]);
+		expect(new Set(workspace.asked.map((asked) => asked.requester))).toEqual(new Set(['sample@example.test']));
+		expect(uploads).toEqual([{ actor: undefined, sourceURL: expect.stringMatching(/^http:\/\/127\.0\.0\.1:18091\/files\/lent\/[0-9a-f-]{36}$/), contentType: 'application/pdf', bytes: '%PDF-1.7' }]);
 		expect(kept).toEqual({
 			filename: '분기 보고.pdf',
 			contentType: 'application/pdf',
@@ -486,8 +491,8 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 			digest: '9f2c',
 			sizeBytes: 8
 		});
-		expect(uploads[0]?.sourceURL).toContain(record.kept.get('9f2c')?.path ?? 'no copy');
-		expect(calls.filter((call) => call.method === 'DELETE')).toEqual([]);
+		expect(calls).toEqual([]);
+		expect(lentSources.size).toBe(0);
 	});
 
 	test('a file the messenger keeps converted is named and typed as what it keeps', async () => {
@@ -506,7 +511,7 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 		expect(kept).toMatchObject({ filename: '현장 영상.mp4', contentType: 'video/mp4', address: 'http://127.0.0.1:3000/media/7a1b.mp4' });
 	});
 
-	test('a messenger that will not keep it fails with what the messenger said, and the copy is let go', async () => {
+	test('a messenger that will not keep it fails with what the messenger said, and nothing stays lent', async () => {
 		const calls = storeTakingUploads();
 		const { values } = dependencies({
 			readWorkspaceRange: workspaceHolding('%PDF-1.7').read,
@@ -514,7 +519,8 @@ describe('handing the agent a file from the workspace to the messenger', () => {
 		});
 
 		await expect(keepWorkspaceFileInTheMessenger(values, 'sample@example.test', agentDeck)).rejects.toThrow('the media store is full');
-		expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+		expect(calls).toEqual([]);
+		expect(lentSources.size).toBe(0);
 	});
 
 	test('a file the person may not read is never copied, and fails with what the workspace said', async () => {
