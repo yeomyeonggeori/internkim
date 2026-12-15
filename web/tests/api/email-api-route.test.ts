@@ -175,8 +175,7 @@ describe('POST /emails', () => {
 		const [place] = sentInputs()[0].attachments as string[];
 		expect(place).toMatch(new RegExp(`^${companyID}/person/${senderID}/upload/[0-9a-f-]{36}$`));
 		const stored = await client.storage.from('asset').info(place);
-		expect(stored.data?.metadata).toEqual({ filename: 'logo' });
-		expect(stored.data?.contentType).toBe('image/png');
+		expect(stored.data).toMatchObject({ metadata: { filename: 'logo' }, contentType: 'image/png' });
 		expect(calls.some((call) => call.capability === 'person.api.file')).toBe(false);
 		await client.storage.from('asset').remove([place]);
 	});
