@@ -208,7 +208,7 @@ func TestReadAttachmentDecodesAQuotedPrintablePart(t *testing.T) {
 
 func TestReadAttachmentRefusesAPartOverTheLimitBeforeFetchingIt(t *testing.T) {
 	encodedLine := strings.Repeat("A", 76) + "\r\n"
-	oversized := strings.Repeat(encodedLine, largestAttachmentBytes/len(encodedLine)+1)
+	oversized := strings.Repeat(encodedLine, LargestAttachmentBytes/len(encodedLine)+1)
 	server := deliveredServer(t, withLetterHeader(
 		"Content-Type: multipart/mixed; boundary=outer",
 		"",

@@ -50,7 +50,12 @@ func (service Service) askTheRecord(
 	verb string,
 	request capabilities.ToolInvokeRequest,
 ) (json.RawMessage, int, error) {
-	body, errorValue := json.Marshal(recordToolCallOf(request))
+	call, errorValue := service.recordToolCallOf(ctx, request)
+	if errorValue != nil {
+		refusal, _ := json.Marshal(map[string]string{"error": errorValue.Error()})
+		return refusal, http.StatusUnprocessableEntity, nil
+	}
+	body, errorValue := json.Marshal(call)
 	if errorValue != nil {
 		return nil, 0, errorValue
 	}
@@ -73,15 +78,34 @@ func (service Service) askTheRecord(
 	return json.RawMessage(answer), httpResponse.StatusCode, nil
 }
 
-func recordToolCallOf(request capabilities.ToolInvokeRequest) capabilityprotocol.RecordToolCall {
+func (service Service) recordToolCallOf(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilityprotocol.RecordToolCall, error) {
 	call := capabilityprotocol.RecordToolCall{Input: request.Input}
 	if len(bytes.TrimSpace(call.Input)) == 0 {
 		call.Input = json.RawMessage("{}")
 	}
-	if len(request.Transport.WorkspaceFiles) > 0 {
-		call.Transport = &capabilityprotocol.ToolInvokeTransport{WorkspaceFiles: request.Transport.WorkspaceFiles}
+	opened, errorValue := service.openedAttachments(ctx, request)
+	if len(opened) > 0 {
+		call.Transport = &capabilityprotocol.ToolInvokeTransport{OpenedFiles: opened}
 	}
-	return call
+	return call, errorValue
+}
+
+func (service Service) openedAttachments(ctx context.Context, request capabilities.ToolInvokeRequest) ([]capabilities.OpenedFile, error) {
+	var named struct {
+		Attachments []string `json:"attachments"`
+	}
+	if json.Unmarshal(request.Input, &named) != nil {
+		return nil, nil
+	}
+	opened := []capabilities.OpenedFile{}
+	for _, path := range named.Attachments {
+		file, errorValue := service.openedForSending(ctx, request.Context.RequesterEmail, strings.TrimSpace(path))
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		opened = append(opened, file)
+	}
+	return opened, nil
 }
 
 func recordToolFailure(toolName string, status int, answer json.RawMessage) capabilities.ToolInvokeResponse {

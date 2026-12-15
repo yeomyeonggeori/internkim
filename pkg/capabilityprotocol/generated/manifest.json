@@ -1,5 +1,5 @@
 {
-  "aggregateHash": "52ae94824c2664a5a440ace903b28eb90a6d2b00c8236f4175d79043a0286ff2",
+  "aggregateHash": "0871b3741999a5c172c94a7cad79c380e43002e48e3fae79c8b33f0c184f5cf0",
   "capabilityToolCatalog": {
     "fileName": "capability-tools.json",
     "hash": "c7bfd20deb1fbbefb1c77f53de1795ef1e35a9d652d0547ee57b954a1b12264d"
@@ -103,7 +103,7 @@
     },
     {
       "fileName": "tool-invoke-request.schema.json",
-      "hash": "5c3ed68c23b63eb304b3ed9592aa3e9ac17da2cb75fbfbbfe90d339e4e2c45fb",
+      "hash": "8e633661ad8b9eef21704bd5775bc09015e112197ed956ac053781155570ba66",
       "name": "tool-invoke-request"
     },
     {

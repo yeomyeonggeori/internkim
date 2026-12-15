@@ -33,23 +33,23 @@ type messageCursor struct {
 }
 
 type MessageSendRequest struct {
-	FromName    string               `json:"fromName"`
-	To          []string             `json:"to"`
-	CC          []string             `json:"cc"`
-	BCC         []string             `json:"bcc"`
-	ReplyTo     []string             `json:"replyTo"`
-	Subject     string               `json:"subject"`
-	Text        string               `json:"text"`
-	HTML        string               `json:"html"`
-	Headers     []string             `json:"headers"`
-	Attachments []OutgoingAttachment `json:"attachments"`
+	FromName    string         `json:"fromName"`
+	To          []string       `json:"to"`
+	CC          []string       `json:"cc"`
+	BCC         []string       `json:"bcc"`
+	ReplyTo     []string       `json:"replyTo"`
+	Subject     string         `json:"subject"`
+	Text        string         `json:"text"`
+	HTML        string         `json:"html"`
+	Headers     []string       `json:"headers"`
+	Attachments []string       `json:"attachments"`
+	Files       []AttachedFile `json:"-"`
 }
 
-type OutgoingAttachment struct {
-	Filename      string `json:"filename"`
-	ContentType   string `json:"contentType"`
-	ContentID     string `json:"contentID"`
-	ContentBase64 string `json:"contentBase64"`
+type AttachedFile struct {
+	Filename    string
+	ContentType string
+	Content     []byte
 }
 
 type MessageMoveRequest struct {
