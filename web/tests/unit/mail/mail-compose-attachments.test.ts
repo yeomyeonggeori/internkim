@@ -7,9 +7,11 @@ import {
 	attachmentsFor,
 	carriedBytes,
 	changedAttachment,
+	isAnyToAttachAgain,
 	isAnyUploading,
 	isShownInline,
-	outgoingAttachmentDirectory,
+	markedToAttachAgain,
+	namedInRefusal,
 	withoutAttachment,
 	type ComposeAttachment
 } from '../../../src/routes/mail/mail-compose-attachments';
@@ -19,6 +21,7 @@ const labels = {
 	uploading: '올리는 중',
 	overLimit: '25 MB 초과 · 보낼 수 없음',
 	uploadFailed: '올리지 못했어요',
+	attachAgain: '지우고 다시 첨부해 주세요',
 	formatSize: (bytes: number) => `${bytes} B`
 };
 
@@ -85,32 +88,24 @@ describe('sending a mail with attachments', () => {
 		expect(isAnyUploading(changedAttachment(oneUploaded, added[1].id, { state: 'done' }))).toBe(false);
 	});
 
-	test('carries the path of each file taken into the workspace and leaves out the refused and the removed', () => {
-		const [first, refused, second] = attached([], [report, recording, receipt]);
+	test('names each uploaded file by its place in the store and leaves out the refused, the unfinished and the removed', () => {
+		const [first, refused, second, unfinished] = attached([], [report, recording, receipt, report]);
 		const uploaded = [
-			{ ...first, state: 'done' as const, workspacePath: '/workspace/private/people/person-1/mail-attachments/a/report.pdf' },
+			{ ...first, state: 'done' as const, stagedObject: 'company-1/person/person-1/upload/a' },
 			refused,
-			{ ...second, state: 'done' as const, workspacePath: '/workspace/private/people/person-1/mail-attachments/b/receipt.jpg' }
+			{ ...second, state: 'done' as const, stagedObject: 'company-1/person/person-1/upload/b' },
+			unfinished
 		];
 
 		const payload = composeDraftPayload({ ...emptyComposeDraft, to: 'sample@example.com', subject: 'Report', body: 'Attached.', attachments: uploaded });
 		const withoutReceipt = composeDraftPayload({ ...emptyComposeDraft, to: 'sample@example.com', attachments: withoutAttachment(uploaded, second.id) });
 
-		expect(payload.attachments).toEqual([
-			'/workspace/private/people/person-1/mail-attachments/a/report.pdf',
-			'/workspace/private/people/person-1/mail-attachments/b/receipt.jpg'
-		]);
-		expect(withoutReceipt.attachments).toEqual(['/workspace/private/people/person-1/mail-attachments/a/report.pdf']);
+		expect(payload.attachments).toEqual(['company-1/person/person-1/upload/a', 'company-1/person/person-1/upload/b']);
+		expect(withoutReceipt.attachments).toEqual(['company-1/person/person-1/upload/a']);
 	});
 
 	test('names no attachments when the draft carries none', () => {
 		expect('attachments' in composeDraftPayload({ ...emptyComposeDraft, to: 'sample@example.com' })).toBe(false);
-	});
-
-	test('puts each upload in a folder of its own under the requester home', () => {
-		expect(outgoingAttachmentDirectory('/workspace/private/people/person-1/', 'upload-1')).toBe(
-			'/workspace/private/people/person-1/mail-attachments/upload-1'
-		);
 	});
 
 	test('describes an upload by how much of it has been sent', () => {
@@ -119,5 +114,23 @@ describe('sending a mail with attachments', () => {
 		expect(attachmentDescription({ ...uploading, sentBytes: 4.2 * megabyte }, labels)).toBe('올리는 중 · 42%');
 		expect(attachmentDescription({ ...uploading, state: 'done' }, labels)).toBe(`${10 * megabyte} B`);
 		expect(attachmentDescription({ ...uploading, state: 'error', failure: 'uploadFailed' }, labels)).toBe('올리지 못했어요');
+	});
+});
+
+describe('a send refused for an upload that is gone', () => {
+	const staged = attached([], [report, receipt]).map((attachment, index) => ({ ...attachment, state: 'done' as const, stagedObject: `company/person/member/upload/${index}` }));
+	const refusal = 'company/person/member/upload/1: company/person/member/upload/1 is no longer among the files sample@example.com uploaded; attach it again';
+
+	test('names the file the refusal names, and only that one', () => {
+		expect(namedInRefusal(staged, refusal).map((attachment) => attachment.file.name)).toEqual(['receipt.jpg']);
+	});
+
+	test('marks it to attach again, which holds the next send until it is removed', () => {
+		const marked = markedToAttachAgain(staged, namedInRefusal(staged, refusal), refusal);
+
+		expect(marked.map((attachment) => attachment.failure)).toEqual([null, 'attachAgain']);
+		expect(attachmentDescription(marked[1], labels)).toBe('지우고 다시 첨부해 주세요');
+		expect(isAnyToAttachAgain(marked)).toBe(true);
+		expect(isAnyToAttachAgain(withoutAttachment(marked, marked[1].id))).toBe(false);
 	});
 });

@@ -26,12 +26,17 @@ export async function openedThroughTheHost(
 	throw new TransferFailed(502, 'the company computer copied the file and said nothing about where');
 }
 
-export async function stagedInTheStore(file: Blob, contentType: string, onProgress?: TransferProgress): Promise<string> {
+export async function stagedInTheStore(
+	file: Blob,
+	contentType: string,
+	onProgress?: TransferProgress,
+	filename = file instanceof File ? file.name : undefined
+): Promise<string> {
 	const { companyID, memberID } = await supabaseMember();
 	if (!companyID || !memberID) throw new TransferFailed(401, 'sign in first');
 	const access = { projectURL: projectURL(), apiKey: publishableKey(), accessToken };
 	const path = newUploadPath(companyID, memberID);
-	await putInStore(access, path, { contentType, totalBytes: file.size, chunks: chunksOf(file) }, onProgress);
+	await putInStore(access, path, { contentType, totalBytes: file.size, chunks: chunksOf(file), filename }, onProgress);
 	return path;
 }
 

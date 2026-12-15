@@ -24,6 +24,7 @@
 		attachmentsFor,
 		carriedBytes,
 		changedAttachment,
+		isAnyToAttachAgain,
 		isAnyUploading,
 		isShownInline,
 		withoutAttachment,
@@ -78,11 +79,12 @@
 	const attachedFiles = $derived(attachments.filter((attachment) => !isShownInline(attachment)));
 	const sizeOfMail = $derived(formatFileSize(carriedBytes(attachments)));
 	const hasBody = $derived(composeDraft.body.trim() !== '' || attachments.some((attachment) => attachment.state === 'done'));
-	const canSend = $derived(!isSending && composeDraft.to.trim() !== '' && hasBody && !isAnyUploading(attachments));
+	const canSend = $derived(!isSending && composeDraft.to.trim() !== '' && hasBody && !isAnyUploading(attachments) && !isAnyToAttachAgain(attachments));
 	const descriptionLabels = $derived({
 		uploading: text.composeSheet.uploading,
 		overLimit: text.composeSheet.overLimit.replace('{limit}', limitLabel),
 		uploadFailed: text.composeSheet.uploadFailed,
+		attachAgain: text.composeSheet.attachAgain,
 		formatSize: formatFileSize
 	});
 
