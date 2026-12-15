@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { addMember, asMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 import { heldToTheContract } from './tool-answers';
+import { filesCarriedBy } from '../../src/lib/server/public-api/carried-files';
+import { assetBucket } from '../../src/lib/file-store/address';
 import { leavesTaskLabelsUndecided } from '../../src/lib/server/public-api/record/task-labels';
 import { dayIn, dayShifted, weekWindow } from '../../src/lib/server/public-api/record/days';
 
@@ -818,29 +820,55 @@ describe('records imported from a file', () => {
 	});
 });
 
-describe('records imported from a workspace file the call carries', () => {
+describe('records imported from a workspace file the company computer opened', () => {
 	const filePath = '/workspace/shared/inbox/clients.csv';
 	const fileName = '파일로가져온상사';
 	const heldName = '파일가져오기기존상사';
+	const opened: string[] = [];
 
 	beforeAll(async () => {
 		await asSample('crm_organization_add', { name: heldName, address: '광주', description: '그대로 둘 설명' });
 	}, networkHookTimeout);
 
-	function carrying(content: string, path = filePath) {
-		return [{ workspacePath: path, filename: 'clients.csv', contentBase64: Buffer.from(content).toString('base64') }];
+	afterAll(async () => {
+		if (opened.length > 0) await client.storage.from(assetBucket).remove(opened);
+	});
+
+	async function openedFile(content: string, path = filePath) {
+		const object = `${companyID}/file/${crypto.randomUUID()}`;
+		opened.push(object);
+		const bytes = new TextEncoder().encode(content);
+		await client.storage.from(assetBucket).upload(object, bytes, { contentType: 'text/csv' });
+		const signed = await client.storage.from(assetBucket).createSignedUrl(object, 60);
+		if (!signed.data) throw new Error(`the store would not sign ${object}`);
+		return { path, filename: 'clients.csv', contentType: 'text/csv', sizeBytes: bytes.byteLength, address: signed.data.signedUrl };
+	}
+
+	async function carrying(content: string, path = filePath) {
+		return filesCarriedBy({ transport: { openedFiles: [await openedFile(content, path)] } }, projectURL);
 	}
 
 	async function importedFrom(content: string, input: Record<string, unknown>) {
 		return heldToTheContract(
 			'crm_record_import',
-			await runToolOverTheRecord(sample, client, sampleID, 'crm_record_import', { kind: 'organization', attachments: [filePath], ...input }, now, leavesTaskLabelsUndecided, carrying(content))
+			await runToolOverTheRecord(sample, client, sampleID, 'crm_record_import', { kind: 'organization', attachments: [filePath], ...input }, now, leavesTaskLabelsUndecided, await carrying(content))
 		);
 	}
 
 	async function previewedFrom(content: string, input: Record<string, unknown>) {
-		return previewToolOverTheRecord(sample, client, sampleID, 'crm_record_import', { kind: 'organization', attachments: [filePath], ...input }, now, carrying(content));
+		return previewToolOverTheRecord(sample, client, sampleID, 'crm_record_import', { kind: 'organization', attachments: [filePath], ...input }, now, await carrying(content));
 	}
+
+	test('refuse an address the company store did not sign', async () => {
+		const elsewhere = { ...(await openedFile('회사명\n남의상사\n')), address: 'https://elsewhere.example.com/clients.csv' };
+		const imported = heldToTheContract(
+			'crm_record_import',
+			await runToolOverTheRecord(sample, client, sampleID, 'crm_record_import', { kind: 'organization', attachments: [filePath], columns: { name: '회사명' } }, now, leavesTaskLabelsUndecided, filesCarriedBy({ transport: { openedFiles: [elsewhere] } }, projectURL))
+		);
+
+		expect(imported.status).toBe(400);
+		expect(errorOf(imported)).toContain('did not sign');
+	});
 
 	async function organizationNamed(name: string): Promise<Record<string, unknown> | undefined> {
 		return organizationsOf(await asSample('crm_organization_list', { query: name })).find(

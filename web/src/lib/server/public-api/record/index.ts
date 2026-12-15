@@ -42,7 +42,7 @@ import {
 } from './crm-tools';
 import { crmRecordImport } from './crm-import-tools';
 import { crmImportRecordsOf, crmRecordImportPreview } from './crm-import-file';
-import type { CarriedWorkspaceFile } from '../carried-files';
+import type { CarriedFile } from '../carried-files';
 import {
 	companyDocumentDownload,
 	companyDocumentList,
@@ -137,7 +137,7 @@ import type { z } from 'zod';
 import { inputOfTheCall, parsedToolInput } from '../tool-input';
 
 type CallCarried = {
-	files: CarriedWorkspaceFile[];
+	files: CarriedFile[];
 	place?: ToolPlace;
 	announceTaskChange?: TaskChangeAnnouncer;
 	announceAttendance?: AttendanceAnnouncer;
@@ -146,7 +146,7 @@ type RecordToolRun<Input> = (context: RecordContext, input: Input, carried: Call
 type RecordToolPreview<Input> = (
 	context: RecordContext,
 	input: Input,
-	files: CarriedWorkspaceFile[]
+	files: CarriedFile[]
 ) => Promise<PreviewedTarget | null>;
 type ReadsPeople<Input> = (input: Input) => PeopleRead;
 type RecordReach = { caller: SupabaseClient; context: () => Promise<RecordContext> };
@@ -154,7 +154,7 @@ type BoundRecordTool = {
 	peopleRead: PeopleRead;
 	includeTeams?: boolean;
 	run: (reach: RecordReach, carried: CallCarried) => unknown;
-	preview?: (context: RecordContext, files: CarriedWorkspaceFile[]) => Promise<PreviewedTarget | null>;
+	preview?: (context: RecordContext, files: CarriedFile[]) => Promise<PreviewedTarget | null>;
 };
 type RecordTool = { inputSchema: z.ZodType; boundTo: (asked: unknown) => BoundRecordTool };
 
@@ -386,7 +386,7 @@ export async function previewToolOverTheRecord(
 	name: string,
 	input: unknown,
 	now: Date,
-	files: CarriedWorkspaceFile[] = [],
+	files: CarriedFile[] = [],
 	resolvedCompany?: RecordCompany
 ): Promise<ToolAnswer> {
 	const tool = toolsOverTheRecord[name];
@@ -419,7 +419,7 @@ export async function runToolOverTheRecord(
 	input: unknown,
 	now: Date,
 	decideTaskLabels: TaskLabelDecider,
-	files: CarriedWorkspaceFile[] = [],
+	files: CarriedFile[] = [],
 	place?: ToolPlace,
 	announceTaskChange?: TaskChangeAnnouncer,
 	announceAttendance?: AttendanceAnnouncer,

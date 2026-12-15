@@ -13,7 +13,8 @@ import type { ToolPlace } from '$lib/server/public-api/record/company';
 import { taskLabelGetToolName } from '$lib/server/public-api/catalog/labels';
 import { decidedTaskLabelsOf, type TaskLabelDecider } from '$lib/server/public-api/record/task-labels';
 import { inputOfTheCall, inputTheHostWillRead } from '$lib/server/public-api/tool-input';
-import { workspaceFilesCarriedBy } from '$lib/server/public-api/carried-files';
+import { filesCarriedBy } from '$lib/server/public-api/carried-files';
+import { assetStoreCredentialsOf } from '$lib/server/public-api/files';
 import type { CallingMember } from '$lib/server/member-request';
 import type { Environment } from '$lib/server/agent-request';
 import { AccessRefused, Refusal, TargetMissing, ToolOutOfReach, answerOfRefusal } from './refusal';
@@ -55,11 +56,16 @@ export function toolCalledByMember(
 }
 
 export function toolPreviewedByMember(
+	environment: Environment,
 	member: CallingMember,
 	name: string,
 	payload: Record<string, unknown>
 ): Promise<ToolCallAnswer> {
-	return answerOrRefusal(() => toolPreviewed(member, name, payload));
+	return answerOrRefusal(() => toolPreviewed(environment, member, name, payload));
+}
+
+function filesTheCallCarries(environment: Environment, payload: Record<string, unknown>) {
+	return filesCarriedBy(payload, assetStoreCredentialsOf(environment).projectURL);
 }
 
 async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promise<ToolCallAnswer> {
@@ -72,10 +78,10 @@ async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promis
 	}
 }
 
-function toolPreviewed(member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
+function toolPreviewed(environment: Environment, member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
 	descriptorTheTokenReaches(name, member);
 	return previewToolOverTheRecord(member.caller, member.record, member.memberID, name,
-		payload.input, new Date(), workspaceFilesCarriedBy(payload), member.company);
+		payload.input, new Date(), filesTheCallCarries(environment, payload), member.company);
 }
 
 async function toolAnswered(
@@ -109,7 +115,7 @@ async function toolAnswered(
 		payload.input,
 		new Date(),
 		taskLabelsDecidedByTheCompany(environment, member),
-		workspaceFilesCarriedBy(payload),
+		filesTheCallCarries(environment, payload),
 		place,
 		taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
 		attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),

@@ -6,7 +6,7 @@ import {
 	type CRMImportMapping
 } from '$lib/crm/crm-import-mapping';
 import { crmImportValueLabels } from '../../../../routes/crm/crm-import-headers';
-import type { CarriedWorkspaceFile } from '../carried-files';
+import type { CarriedFile } from '../carried-files';
 import type { RecordContext } from './company';
 import { crmRecordImport } from './crm-import-tools';
 import type { PreviewedTarget } from './preview';
@@ -27,21 +27,20 @@ function namedPath(input: CRMRecordImportInput): string | undefined {
 	return input.attachments?.[0];
 }
 
-function carriedFileOf(path: string, files: CarriedWorkspaceFile[]): CarriedWorkspaceFile | undefined {
-	return files.find((file) => file.workspacePath === path);
+function carriedFileOf(path: string, files: CarriedFile[]): CarriedFile | undefined {
+	return files.find((file) => file.path === path);
 }
 
-function decodedSize(file: CarriedWorkspaceFile): number {
-	const padding = file.contentBase64.endsWith('==') ? 2 : file.contentBase64.endsWith('=') ? 1 : 0;
-	return (file.contentBase64.length * 3) / 4 - padding;
+function refuseTooLarge(path: string, sizeBytes: number): void {
+	if (sizeBytes <= crmImportMaxFileBytes) return;
+	throw new InputRefused(`${path} is ${(sizeBytes / megabyte).toFixed(1)} MB, and an import reads at most ${crmImportMaxFileBytes / megabyte} MB`);
 }
 
-function bytesOf(file: CarriedWorkspaceFile): Uint8Array {
-	const size = decodedSize(file);
-	if (size > crmImportMaxFileBytes) {
-		throw new InputRefused(`${file.workspacePath} is ${(size / megabyte).toFixed(1)} MB, and an import reads at most ${crmImportMaxFileBytes / megabyte} MB`);
-	}
-	return Uint8Array.from(atob(file.contentBase64), (character) => character.charCodeAt(0));
+async function bytesOf(file: CarriedFile): Promise<Uint8Array> {
+	refuseTooLarge(file.path, file.sizeBytes);
+	const bytes = await file.bytes();
+	refuseTooLarge(file.path, bytes.byteLength);
+	return bytes;
 }
 
 function mappingOf(input: CRMRecordImportInput, headers: string[]): CRMImportMapping {
@@ -65,7 +64,7 @@ function refuseAFileWithRows(input: CRMRecordImportInput): void {
 
 export async function crmImportRecordsOf(
 	input: CRMRecordImportInput,
-	files: CarriedWorkspaceFile[]
+	files: CarriedFile[]
 ): Promise<CRMRecordImportRecords> {
 	refuseAFileWithRows(input);
 	const path = namedPath(input);
@@ -80,13 +79,13 @@ export async function crmImportRecordsOf(
 
 export async function crmImportFileOf(
 	input: CRMRecordImportInput,
-	files: CarriedWorkspaceFile[]
+	files: CarriedFile[]
 ): Promise<CRMImportFile | null> {
 	const path = namedPath(input);
 	if (!path) return null;
 	const carried = carriedFileOf(path, files);
 	if (!carried) return null;
-	const sheet = await readCRMImportBytes(carried.filename ?? path, bytesOf(carried));
+	const sheet = await readCRMImportBytes(carried.filename, await bytesOf(carried));
 	const mapping = mappingOf(input, sheet.headers);
 	refuseUnmappedRequiredFields(input, mapping);
 	const rows = importedRows(mapping, sheet.lines, crmImportValueLabels).map((row) => ({
@@ -111,7 +110,7 @@ function refusedLines(checked: CRMRecordImportResult): string {
 export async function crmRecordImportPreview(
 	context: RecordContext,
 	input: CRMRecordImportInput,
-	files: CarriedWorkspaceFile[]
+	files: CarriedFile[]
 ): Promise<PreviewedTarget | null> {
 	refuseAFileWithRows(input);
 	const file = await crmImportFileOf(input, files);
