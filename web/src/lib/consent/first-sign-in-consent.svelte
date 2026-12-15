@@ -3,12 +3,9 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Spinner } from '$lib/components/ui/spinner';
-	import { privacyPolicyPath, termsOfServicePath } from '$lib/company-path';
 	import { firstSignInConsentText } from '$lib/i18n/first-sign-in-consent-text';
-	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { privacyLabel } from '$lib/i18n/privacy-label';
-	import { termsLabel } from '$lib/i18n/terms-label';
+	import AgreementNotice from './agreement-notice.svelte';
 	import { firstSignInConsent } from './first-sign-in-consent-state.svelte';
 	import { recordMemberConsent } from './member-consent';
 
@@ -53,9 +50,7 @@
 				{#if isSaving}<Spinner aria-hidden="true" />{/if}
 				{text.accept}
 			</Button>
-			<p class="text-muted-foreground text-center text-sm">
-				{text.noticeBeforeTerms}<a href={termsOfServicePath} target="_blank" rel="noopener" class="underline underline-offset-4 hover:text-foreground">{termsLabel[currentLocale.value]}</a>{text.noticeBetweenDocuments}<a href={privacyPolicyPath} target="_blank" rel="noopener" class="underline underline-offset-4 hover:text-foreground">{privacyLabel[currentLocale.value]}</a>{text.noticeAfterPrivacy}
-			</p>
+			<AgreementNotice />
 			<Button variant="ghost" class="w-full" onclick={signOut} disabled={isSaving || isSigningOut} aria-busy={isSigningOut}>
 				{#if isSigningOut}<Spinner aria-hidden="true" />{/if}
 				{text.signOut}
