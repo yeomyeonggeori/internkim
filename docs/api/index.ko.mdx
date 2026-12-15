@@ -232,6 +232,38 @@ API 키를 `ik_` 토큰으로 두면 코드를 고치지 않고 동작합니다.
 본문은 보관하지 않으므로 `GET`은 본문 없이 `last_event: sent`로 답합니다. 오류는
 Resend의 형태인 `{statusCode, message, name}`로 답합니다.
 
+## OpenAI·Anthropic SDK로 모델 부르기 [#models]
+
+API는 모델 호출도 팝니다. 값은 회사 크레딧으로 치릅니다.
+`POST /v1/chat/completions`와 `POST /v1/responses`는 OpenAI의 Chat Completions와
+Responses 본문을, `POST /v1/messages`는 Anthropic의 Messages 본문을 그대로 받고
+답합니다. `GET /v1/models`는 호출에 적을 수 있는 모델을 나열합니다. API 키는
+`ik_` 토큰입니다.
+
+| 클라이언트 | Base URL | 토큰 |
+|---|---|---|
+| OpenAI SDK, Codex | `https://api.<zone>/v1` | API 키 |
+| Anthropic SDK | `https://api.<zone>` | API 키. `x-api-key`로 보내집니다 |
+| Claude Code | `ANTHROPIC_BASE_URL=https://api.<zone>` | `ANTHROPIC_AUTH_TOKEN` |
+
+Anthropic SDK와 Claude Code는 base URL 뒤에 `/v1/messages`를 스스로 붙이므로,
+base URL이 호스트에서 끝납니다.
+
+본문은 보낸 그대로 OpenRouter로 가므로, 모델은 `GET /v1/models`가 나열하는
+OpenRouter ID로 적습니다. 예를 들면 `openai/gpt-5`입니다. Claude Code가 부르는
+방식의 Claude 모델 이름인 `claude-opus-5-5`나 `claude-haiku-4-5`는
+`anthropic/claude-opus-5.5`, `anthropic/claude-haiku-4.5`로 바뀌어 갑니다.
+`claude-sonnet-4-20250514`처럼 날짜가 붙은 이름을 비롯해 그 밖의 이름은 바뀌지
+않고 갑니다. `anthropic-version`과 `anthropic-beta` 헤더는 그대로 전달됩니다.
+
+호출은 회사 크레딧과 구성원 한도가 값을 치를 수 있을 때만 시작하고, 아니면
+`402`로 거부됩니다. `OPENROUTER_API_KEY`와 `MODEL_CREDIT_DOLLARS`가 없는 배포에서도
+모든 호출이 `402`입니다. 읽기만 하는 토큰은 `403`으로 거부됩니다. OpenRouter가
+알려 준 비용은 답이 끝날 때, 스트림이면 마지막 이벤트 뒤에 토큰 주인에게
+청구됩니다. API가 스스로 하는 거부는 라우트의 형식을 따릅니다. OpenAI 라우트는
+`{error: {message, type}}`, `/v1/messages`는 `{type: "error", error: {type, message}}`
+입니다. 모델이 낸 오류는 OpenRouter가 준 그대로 돌아옵니다.
+
 ## 토큰 폐기 [#revoking-a-token]
 
 `DELETE /v1/token?name=<이름>`은 그 이름의 토큰을 잊습니다. 그 토큰을 든 다음
@@ -258,6 +290,7 @@ API는 웹 앱의 일부입니다. 앱을 직접 호스팅하는 회사는 API�
 | 권한 등급과 등급이 닿는 도구 | `web/src/lib/server/public-api/catalog.ts`, 바탕은 `web/src/lib/public-api-permission.ts` |
 | 회사 장비로 도구 호출 전달 | `web/src/lib/server/public-api/company-call.ts`, `workers/connection-gateway`를 지나 회사 릴레이로 |
 | Resend 형태의 메일 라우트 | `web/src/routes/api/v1/emails/`, 그 아래 `web/src/lib/server/email-api/`. `api.<zone>/emails`는 `web/src/hooks.ts`에서 이리로 옮겨집니다 |
+| OpenAI·Anthropic 형식의 모델 호출 | `web/src/routes/api/v1/`의 `chat/completions/`, `responses/`, `messages/`, `models/`, 그 아래 `web/src/lib/server/model-gateway/` |
 | 회사 장비가 그 호출로 하는 일 | `internal/admind/public_tool_gateway.go`의 `handlePublicAPI`, 그다음 `capabilityd` 소켓의 `invokeCapabilityTool` |
 | 에이전트 엔드포인트 | `internal/admind/agent_drive.go`, `blueclawJSONRequest`로 Blueclaw에 전달 |
 | 와이어 타입 | `pkg/capabilityprotocol/protocol.go` |
