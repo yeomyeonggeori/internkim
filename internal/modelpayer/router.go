@@ -141,6 +141,10 @@ func (router *Router) ServeHTTP(responseWriter http.ResponseWriter, request *htt
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
+	if errorValue := restrictToInferenceProviders(request); errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
+		return
+	}
 	proxy := &httputil.ReverseProxy{
 		Rewrite:       chosen.rewrite(key),
 		FlushInterval: -1,
@@ -173,6 +177,24 @@ func (router *Router) maskPersonalData(request *http.Request) (*personaldata.Sub
 	request.Body = io.NopCloser(bytes.NewReader(masked))
 	request.ContentLength = int64(len(masked))
 	return substitutions, nil
+}
+
+func restrictToInferenceProviders(request *http.Request) error {
+	if request.Body == nil {
+		return nil
+	}
+	body, errorValue := io.ReadAll(request.Body)
+	request.Body.Close()
+	if errorValue != nil {
+		return fmt.Errorf("reading the model call to name the providers it may reach: %w", errorValue)
+	}
+	restricted, errorValue := modelladder.RestrictToInferenceProviders(body)
+	if errorValue != nil {
+		return errorValue
+	}
+	request.Body = io.NopCloser(bytes.NewReader(restricted))
+	request.ContentLength = int64(len(restricted))
+	return nil
 }
 
 func restorePersonalData(response *http.Response, substitutions *personaldata.Substitutions) error {

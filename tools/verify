@@ -213,6 +213,7 @@ WEB_PATTERNS = [
     "docs/web/app/lib/openapi.ts",
     "internal/tasksize/*",
     "internal/admind/persona-schema/*",
+    "internal/modelladder/inference_providers.json",
     "internal/admind/persona.go",
     "internal/mail/message_attachment_read.go",
     "internal/companyzone/*",

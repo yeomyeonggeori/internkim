@@ -3,6 +3,7 @@ import { addMember, controlPlane, issuePersonalAccessToken, provisionCompany } f
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 import { createMockFetch } from '../unit/test-fetch';
+import inferenceProviders from '../../../internal/modelladder/inference_providers.json';
 
 mock.module('$env/dynamic/private', () => ({
 	env: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_JWT_SIGNING_KEY: signingKey }
@@ -23,6 +24,7 @@ const client = controlPlane({ projectURL, serviceRoleKey });
 const slug = `model-gateway-${Date.now()}`;
 const memberEmail = `${slug}-member@example.test`;
 const sellingDeployment = { OPENROUTER_API_KEY: 'sk-or-illustrative', MODEL_CREDIT_DOLLARS: '1' };
+const everyListedProvider = { only: inferenceProviders.map((provider) => provider.slug) };
 
 let companyID = '';
 let memberID = '';
@@ -135,7 +137,7 @@ describe("a member's token", () => {
 			{
 				url: 'https://openrouter.ai/api/v1/messages',
 				authorization: 'Bearer sk-or-illustrative',
-				body: { model: 'anthropic/claude-opus-5.5', max_tokens: 16, messages: [{ role: 'user', content: 'hi' }] }
+				body: { model: 'anthropic/claude-opus-5.5', max_tokens: 16, messages: [{ role: 'user', content: 'hi' }], provider: everyListedProvider }
 			}
 		]);
 		expect(await usageLines()).toEqual([{ member_id: memberID, credits: -3 }]);
@@ -151,7 +153,7 @@ describe("a member's token", () => {
 		);
 
 		expect(answered).toEqual({ status: 200, text: stream });
-		expect(heard[0].body).toEqual({ model: 'example/model', stream: true, messages: [], usage: { include: true } });
+		expect(heard[0].body).toEqual({ model: 'example/model', stream: true, messages: [], usage: { include: true }, provider: everyListedProvider });
 		expect((await usageLines()).at(-1)).toEqual({ member_id: memberID, credits: -2 });
 	}, networkHookTimeout);
 
@@ -214,6 +216,22 @@ describe("the company's computer", () => {
 			{ member_id: memberID, credits: -1 },
 			{ member_id: null, credits: -1 }
 		]);
+	}, networkHookTimeout);
+});
+
+describe('a model call', () => {
+	test('reaches only the providers the privacy policy names, and is refused when it names none of them', async () => {
+		const heard: HeardByOpenRouter[] = [];
+		const narrowed = await withOpenRouterAnswering(answerCosting(0), heard, () =>
+			ask(askChatCompletions, writersToken, { model: 'example/model', messages: [], provider: { only: ['deepinfra', 'unlisted-host'], sort: 'throughput' } })
+		);
+		const refused = await withOpenRouterAnswering(answerCosting(0), heard, () =>
+			ask(askChatCompletions, writersToken, { model: 'example/model', messages: [], provider: { only: ['unlisted-host'] } })
+		);
+
+		expect(narrowed.status).toBe(200);
+		expect(refused.status).toBe(400);
+		expect(heard.map((call) => call.body.provider)).toEqual([{ only: ['deepinfra'], sort: 'throughput' }]);
 	}, networkHookTimeout);
 });
 

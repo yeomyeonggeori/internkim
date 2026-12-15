@@ -1,0 +1,87 @@
+[
+	{
+		"slug": "anthropic",
+		"name": "Anthropic",
+		"country": "US"
+	},
+	{
+		"slug": "claude-on-aws",
+		"name": "Claude Platform on AWS",
+		"country": "US"
+	},
+	{
+		"slug": "openai",
+		"name": "OpenAI",
+		"country": "US"
+	},
+	{
+		"slug": "google-vertex",
+		"name": "Google Vertex AI",
+		"country": "US"
+	},
+	{
+		"slug": "google-ai-studio",
+		"name": "Google AI Studio",
+		"country": "US"
+	},
+	{
+		"slug": "amazon-bedrock",
+		"name": "Amazon Bedrock",
+		"country": "US"
+	},
+	{
+		"slug": "azure",
+		"name": "Microsoft Azure",
+		"country": "US"
+	},
+	{
+		"slug": "meta",
+		"name": "Meta",
+		"country": "US"
+	},
+	{
+		"slug": "xai",
+		"name": "xAI",
+		"country": "US"
+	},
+	{
+		"slug": "cloudflare",
+		"name": "Cloudflare",
+		"country": "US"
+	},
+	{
+		"slug": "typesafe",
+		"name": "TypeSafe",
+		"country": "US"
+	},
+	{
+		"slug": "together",
+		"name": "Together AI",
+		"country": "US"
+	},
+	{
+		"slug": "fireworks",
+		"name": "Fireworks AI",
+		"country": "US"
+	},
+	{
+		"slug": "deepinfra",
+		"name": "DeepInfra",
+		"country": "US"
+	},
+	{
+		"slug": "mistral",
+		"name": "Mistral",
+		"country": "FR"
+	},
+	{
+		"slug": "z-ai",
+		"name": "Z.ai",
+		"country": "SG"
+	},
+	{
+		"slug": "kt",
+		"name": "KT",
+		"country": "KR"
+	}
+]

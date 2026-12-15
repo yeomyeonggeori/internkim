@@ -7,6 +7,7 @@ import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '
 import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
 import { dollarsPerCreditOf } from './model-call-cost';
 import { answeredInDialect, type ErrorDialect } from './model-call-refusal';
+import { restrictedToInferenceProviders } from './inference-providers';
 import { openRouterModelOf } from './model-name';
 
 export const requesterEmailHeader = 'x-internkim-requester-email';
@@ -115,7 +116,8 @@ async function askedModelCallOf(request: Request): Promise<AskedModelCall> {
 
 function bodyForOpenRouter(asked: AskedModelCall, route: ModelRoute): AskedModelCall {
 	const model = typeof asked.model === 'string' ? openRouterModelOf(asked.model) : asked.model;
-	return route.asksForUsage ? { ...asked, model, usage: { include: true } } : { ...asked, model };
+	const restricted = restrictedToInferenceProviders({ ...asked, model });
+	return route.asksForUsage ? { ...restricted, usage: { include: true } } : restricted;
 }
 
 function openRouterHeadersOf(request: Request, openRouterKey: string): Record<string, string> {
