@@ -9,11 +9,11 @@
 		companyPictureMegabytes
 	} from '$lib/company/company-picture';
 	import {
+		companyPictureOf,
 		forgetCompanyProfileImage,
 		refusalOfCompanyPicture,
 		saveCompanyProfileImage
 	} from '$lib/company/profile-image';
-	import { pictureFileEveryBrowserShows } from '$lib/files/heic-picture';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -64,7 +64,7 @@
 		if (!chosen) return;
 		isBusy = true;
 		try {
-			const picture = await pictureFileEveryBrowserShows(chosen);
+			const picture = await companyPictureOf(chosen);
 			const tooBig = refusalOfCompanyPicture(picture);
 			if (tooBig) {
 				toast.error(

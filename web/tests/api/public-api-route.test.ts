@@ -14,6 +14,7 @@ import { createOpenApiDocument } from '../../../docs/web/app/lib/openapi';
 import { savedAttendanceEventSchema } from '../../src/lib/attendance/recorded-attendance';
 import { taskBoardResultSchema } from '../../src/lib/server/public-api/catalog/tools';
 import { taskWeekOfDate } from '../../src/lib/task/task-week-code';
+import { sidewaysPhonePhoto } from '../../../.dependency/blueclaw/chatd/tests/fixtures/tagged-pictures.ts';
 import { createMockFetch } from '../unit/test-fetch';
 import { moveAttendanceEarlier } from '../support/move-attendance-earlier';
 
@@ -1067,6 +1068,15 @@ describe("a member's own picture", () => {
 		expect((await kept(drawn())).body).toEqual({ kept: true });
 		expect((await kept(drawn())).body).toEqual({ kept: false });
 		expect((await kept(messenger())).body).toEqual({ kept: true });
+	});
+
+	test('taken with a phone is left alone when it comes again, and neither upload stays behind', async () => {
+		const photo = () => new File([sidewaysPhonePhoto()], 'photo.jpg', { type: 'image/jpeg' });
+		const uploads = [await uploadedBy(memberID, photo()), await uploadedBy(memberID, photo())];
+
+		expect((await memberPictureCall(holdersToken, { storagePath: uploads[0] })).body).toEqual({ kept: true });
+		expect((await memberPictureCall(holdersToken, { storagePath: uploads[1] })).body).toEqual({ kept: false });
+		for (const upload of uploads) expect((await client.storage.from('asset').info(upload)).data).toBeNull();
 	});
 
 	test('is read by a colleague, and the one it replaced by nobody', async () => {

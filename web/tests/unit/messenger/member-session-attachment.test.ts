@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pictureAttachmentOf } from '../../../src/lib/components/channel/picture-metadata';
+import { withoutEmbeddedMetadata } from '../../../src/lib/images/clean-picture';
 import { outgoingAttachmentOf } from '../../../../tools/native-install-member-attachment';
 
 function chunk(kind: string, data: Uint8Array): Uint8Array {
@@ -44,11 +44,11 @@ describe("the rig's member session sends a picture as the browser's composer doe
 	test('a picture carrying a text chunk leaves without it, byte for byte what the composer sends', async () => {
 		const picture = joined([signature, header, text, pixels, end]);
 		const sent = await outgoingAttachmentOf({ path: aPictureOnDisk(picture), filename: 'seam.png', contentType: 'image/png' });
-		const composed = pictureAttachmentOf('seam.png', 'image/png', picture);
+		const composed = await withoutEmbeddedMetadata(new Blob([picture], { type: 'image/png' }));
 
-		expect(await bytesOf(sent.content)).toEqual(await bytesOf(composed.content));
+		expect(await bytesOf(sent.content)).toEqual(await bytesOf(composed));
 		expect(await bytesOf(sent.content)).toEqual([...joined([signature, header, pixels, end])]);
-		expect({ filename: sent.filename, contentType: sent.contentType }).toEqual({ filename: composed.filename, contentType: composed.contentType });
+		expect({ filename: sent.filename, contentType: sent.contentType }).toEqual({ filename: 'seam.png', contentType: 'image/png' });
 	});
 
 	test('a file the composer does not re-encode leaves as it is', async () => {
