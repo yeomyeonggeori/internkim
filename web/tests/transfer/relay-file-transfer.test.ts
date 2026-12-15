@@ -585,7 +585,7 @@ describe('a file sent is named by its path and read as the person sending it, th
 	}
 
 	test('the table covers every way the computer sends a file and every reference that names one', () => {
-		expect([...sendingPaths].sort()).toEqual(Object.keys(sendings).sort());
+		expect(Object.keys(sendings).sort()).toEqual([...sendingPaths].sort());
 		expect(Object.keys(referenceOfMember).sort()).toEqual(Object.keys(sentFileReferences).sort());
 	});
 
