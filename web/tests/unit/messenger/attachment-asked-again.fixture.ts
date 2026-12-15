@@ -3,15 +3,14 @@ import { mock, setSystemTime } from 'bun:test';
 Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
 const minute = 60 * 1000;
 let clock = Date.parse('2026-10-12T09:00:00Z');
-let copies = 0;
-let signings = 0;
+let openings = 0;
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com' }));
 mock.module('$lib/messenger/messenger-api', () => ({
-	copyAttachmentForReading: async () => {
-		copies += 1;
-		return { address: `copy-${copies}` };
+	openedAttachment: async () => {
+		openings += 1;
+		return `opened-${openings}`;
 	}
 }));
 mock.module('$lib/messenger/attachment-files', () => ({
@@ -21,13 +20,7 @@ mock.module('$lib/messenger/attachment-files', () => ({
 	forgetAttachmentFile: async () => {},
 	forgetAttachmentFiles: async () => {}
 }));
-mock.module('$lib/transfer/company-transfer', () => ({
-	readableForSeconds: 60 * 60,
-	signedForReading: async (address: string) => {
-		signings += 1;
-		return `${address}-signed-${signings}`;
-	}
-}));
+mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 60 * 60 }));
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 const attachment = { url: 'messenger-file', filename: 'notes.pdf', contentType: 'application/pdf', sizeBytes: 1, digest: 'digest' };

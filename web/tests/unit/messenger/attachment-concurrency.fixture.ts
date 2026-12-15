@@ -8,17 +8,8 @@ const waiters: Array<() => void> = [];
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com' }));
-mock.module('$lib/messenger/messenger-api', () => ({ copyAttachmentForReading: async () => ({ address: 'unused' }) }));
-mock.module('$lib/messenger/attachment-files', () => ({
-	isKeptAsFile: () => false,
-	keptAttachmentFile: async () => '',
-	keepAttachmentFile: async () => {},
-	forgetAttachmentFile: async () => {},
-	forgetAttachmentFiles: async () => {}
-}));
-mock.module('$lib/transfer/company-transfer', () => ({
-	readableForSeconds: 60 * 60,
-	signedForReading: async (url: string) => {
+mock.module('$lib/messenger/messenger-api', () => ({
+	openedAttachment: async ({ url }: { url: string }) => {
 		active += 1;
 		peakActive = Math.max(peakActive, active);
 		await new Promise<void>((resolve) => waiters.push(resolve));
@@ -26,6 +17,14 @@ mock.module('$lib/transfer/company-transfer', () => ({
 		return `signed:${url}`;
 	}
 }));
+mock.module('$lib/messenger/attachment-files', () => ({
+	isKeptAsFile: () => false,
+	keptAttachmentFile: async () => '',
+	keepAttachmentFile: async () => {},
+	forgetAttachmentFile: async () => {},
+	forgetAttachmentFiles: async () => {}
+}));
+mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 60 * 60 }));
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 

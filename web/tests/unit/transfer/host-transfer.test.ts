@@ -1,92 +1,62 @@
 import { describe, expect, test } from 'bun:test';
-import type { CompanyEvent } from '$lib/company-event';
 import { TransferFailed } from '$lib/file-store/store';
-import { transferThroughTheHost, type HostConnection } from '$lib/transfer/host-transfer';
+import type { HostAnswer, HostCall } from '$lib/host-bridge';
+import { HostUnreachableError } from '$lib/host-presence';
+import { transferThroughTheHost } from '$lib/transfer/host-transfer';
 
-function hostThat(answer: (transferID: string) => { status: number; body: unknown }) {
-	const listeners = new Set<(event: CompanyEvent) => void>();
-	const asked: { capability: string; body: Record<string, unknown> }[] = [];
-	const connection: HostConnection = {
-		call: async (call) => {
-			asked.push({ capability: call.capability, body: call.body ?? {} });
-			return answer(String(call.body?.transferID ?? ''));
-		},
-		listen: (listener) => {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		}
+const call: HostCall = { capability: 'person.files.download', body: { path: '/workspace/a' } };
+const pending = (copiedBytes: number): HostAnswer => ({ status: 200, body: { transfer: { state: 'pending', copiedBytes, totalBytes: 12 } } });
+const ready: HostAnswer = { status: 200, body: { transfer: { state: 'ready', address: 'https://store.test/object', sizeBytes: 12 } } };
+
+function hostAnswering(...answers: (HostAnswer | Error)[]) {
+	const asked: HostCall[] = [];
+	const ask = async (asking: HostCall): Promise<HostAnswer> => {
+		asked.push(asking);
+		const answer = answers.shift();
+		if (!answer || answer instanceof Error) throw answer ?? new Error('asked more often than there were answers');
+		return answer;
 	};
-	const tell = (event: CompanyEvent) => {
-		for (const listener of listeners) listener(event);
-	};
-	return { connection, asked, tell, listeners };
+	return { ask, asked };
 }
 
-const pending = { status: 200, body: { transfer: { state: 'pending' } } };
-
 describe('a transfer through the company computer', () => {
-	test('a copy already made is answered at once', async () => {
-		const { connection, listeners } = hostThat(() => ({
-			status: 200,
-			body: { transfer: { state: 'ready', address: 'https://store.test/object', sizeBytes: 9 } }
-		}));
+	test('one made at once takes one ask and shows no progress', async () => {
+		const { ask, asked } = hostAnswering(ready);
+		const progress: number[] = [];
 
-		expect(await transferThroughTheHost(connection, { capability: 'person.media.prepare', body: {} })).toEqual({
-			address: 'https://store.test/object',
-			sizeBytes: 9
-		});
-		expect(listeners.size).toBe(0);
+		expect(await transferThroughTheHost(ask, call, (copied) => progress.push(copied))).toMatchObject({ address: 'https://store.test/object', sizeBytes: 12 });
+		expect(asked).toEqual([call]);
+		expect(progress).toEqual([]);
 	});
 
-	test('a copy still being made says how far it got, then what it made, under the id the browser chose', async () => {
-		const host = hostThat(() => pending);
+	test('one still being made is asked about again, each answer saying how far it got', async () => {
+		const { ask, asked } = hostAnswering(pending(0), pending(6), ready);
 		const progress: number[][] = [];
 
-		const done = transferThroughTheHost(host.connection, { capability: 'person.files.download', body: { path: '/workspace/a' } }, (copied, total) =>
-			progress.push([copied, total])
-		);
-		await Promise.resolve();
-		const transferID = String(host.asked[0]?.body.transferID);
-		host.tell({ kind: 'transfer.progress', transferID: 'somebody-else', copiedBytes: 1, totalBytes: 2 });
-		host.tell({ kind: 'transfer.progress', transferID, copiedBytes: 6, totalBytes: 12 });
-		host.tell({ kind: 'transfer.done', transferID, result: { address: 'https://store.test/copy', sizeBytes: 12 } });
+		await transferThroughTheHost(ask, call, (...moved) => progress.push(moved));
 
-		expect(await done).toEqual({ address: 'https://store.test/copy', sizeBytes: 12 });
-		expect(progress).toEqual([[6, 12]]);
-		expect(host.asked[0]?.body.path).toBe('/workspace/a');
-		expect(host.listeners.size).toBe(0);
+		expect(progress).toEqual([[0, 12], [6, 12]]);
+		expect(asked).toEqual([call, call, call]);
 	});
 
-	test('a failed copy is a failure the caller sees, with its status and reason', async () => {
-		const host = hostThat(() => pending);
+	test('a connection lost while one is being made joins it again', async () => {
+		const { ask } = hostAnswering(pending(6), new HostUnreachableError(), ready);
 
-		const done = transferThroughTheHost(host.connection, { capability: 'person.media.prepare', body: {} });
-		await Promise.resolve();
-		host.tell({ kind: 'transfer.failed', transferID: String(host.asked[0]?.body.transferID), status: 413, error: 'too large' });
+		expect(await transferThroughTheHost(ask, call)).toMatchObject({ sizeBytes: 12 });
+	});
 
-		const failure = await done.catch((thrown: unknown) => thrown);
+	test('a company computer that stays away is a failure', async () => {
+		const { ask } = hostAnswering(pending(6), new HostUnreachableError(), new HostUnreachableError());
+
+		await expect(transferThroughTheHost(ask, call)).rejects.toBeInstanceOf(HostUnreachableError);
+	});
+
+	test.each([[[]], [[pending(6)]]])('a refusal after %j is a failure with its status and reason', async (before) => {
+		const { ask } = hostAnswering(...before, { status: 403, body: { error: 'workspace path is not accessible' } });
+
+		const failure = await transferThroughTheHost(ask, call).catch((thrown: unknown) => thrown);
+
 		expect(failure).toBeInstanceOf(TransferFailed);
-		expect(failure).toMatchObject({ status: 413, message: 'too large' });
-	});
-
-	test('a refusal to start is a failure, not a copy that never comes', async () => {
-		const host = hostThat(() => ({ status: 403, body: { error: 'workspace path is not accessible' } }));
-
-		const failure = await transferThroughTheHost(host.connection, { capability: 'person.files.download', body: {} }).catch(
-			(thrown: unknown) => thrown
-		);
-
 		expect(failure).toMatchObject({ status: 403, message: 'workspace path is not accessible' });
-	});
-
-	test('a copy the company computer stops speaking about is given up on, visibly', async () => {
-		const host = hostThat(() => pending);
-
-		const failure = await transferThroughTheHost(host.connection, { capability: 'person.media.prepare', body: {} }, undefined, 20).catch(
-			(thrown: unknown) => thrown
-		);
-
-		expect(failure).toMatchObject({ status: 504 });
-		expect(host.listeners.size).toBe(0);
 	});
 });

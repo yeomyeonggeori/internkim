@@ -214,13 +214,13 @@ async function uploadedBy(member: Member, file: Blob, contentType: string): Prom
 }
 
 function pathOfAddress(address: string): string {
-	return address.slice(`${projectURL.replace(/\/+$/, '')}/storage/v1/object/asset/`.length);
+	const path = /\/storage\/v1\/object\/(?:sign\/)?asset\/([^?]+)/.exec(address)?.[1];
+	if (!path) throw new Error(`${address} is no address in the store`);
+	return path;
 }
 
-async function readAsMember(member: Member, address: string): Promise<{ digest: string; sizeBytes: number }> {
-	const signed = await asMember(credentials, member.accessToken).storage.from('asset').createSignedUrl(pathOfAddress(address), 600);
-	if (signed.error || !signed.data) throw new Error(`the store would not sign ${address} for ${member.email}: ${signed.error?.message}`);
-	return digestOfRanges((range) => fetch(signed.data.signedUrl, { headers: { Range: range } }));
+function readAt(address: string): Promise<{ digest: string; sizeBytes: number }> {
+	return digestOfRanges((range) => fetch(address, { headers: { Range: range } }));
 }
 
 async function memberOf(email: string, workspaceHome: string): Promise<Member> {
@@ -288,7 +288,7 @@ beforeAll(async () => {
 async function warmUp(): Promise<void> {
 	const small = new Blob([chunkAt(0)]);
 	const object = await uploadedBy(owner, small, 'application/octet-stream');
-	await transferThroughTheHost(gateway.connectionOf(owner), {
+	await transferThroughTheHost(gateway.connectionOf(owner).call, {
 		capability: 'person.files.upload',
 		body: { object, directoryPath: owner.workspaceHome, filename: 'warm.bin' }
 	});
@@ -335,7 +335,7 @@ async function pathsListedTo(member: Member, folder: string): Promise<string[]> 
 }
 
 async function directMessageAttachmentOpenedBy(member: Member): Promise<string> {
-	const opened = await transferThroughTheHost(gateway.connectionOf(member), {
+	const opened = await transferThroughTheHost(gateway.connectionOf(member).call, {
 		capability: 'person.media.prepare',
 		body: { mediaURL: `http://direct.media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
 	});
@@ -353,7 +353,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		const progress: number[] = [];
 		const copy = readableCopy(
 			await transferThroughTheHost(
-				gateway.connectionOf(owner),
+				gateway.connectionOf(owner).call,
 				{
 					capability: 'person.media.prepare',
 					body: { mediaURL: `http://media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
@@ -364,22 +364,30 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 		expect(copy.sizeBytes).toBe(fileBytes);
 		expect(progress.length).toBeGreaterThan(0);
-		expect(await readAsMember(owner, copy.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
+		expect(await readAt(copy.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
 		expect(chatdRangesAsked.every((range) => /^bytes=\d+-\d+$/.test(range))).toBe(true);
 	}, transferTimeout);
 
-	test('an attachment of a direct message is listed for whoever opened it, and not for a member outside the conversation', async () => {
+	test('an attachment of a direct message is neither listed for nor opened by its exact path by a member outside the conversation', async () => {
 		const path = await directMessageAttachmentOpenedBy(owner);
 
-		expect(await pathsListedTo(owner, companyID)).toContain(path);
 		expect(await pathsListedTo(colleague, companyID)).not.toContain(path);
+		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
 	}, transferTimeout);
 
-	test('an attachment of a direct message is not opened by its exact path by a member outside the conversation', async () => {
-		const path = await directMessageAttachmentOpenedBy(owner);
+	test('a tab that signs for itself is told an unsigned address, which it may sign and a colleague may not', async () => {
+		const transferID = crypto.randomUUID();
+		await gateway.connectionOf(owner).call({
+			capability: 'person.media.prepare',
+			body: { transferID, mediaURL: `http://direct.media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
+		});
+		const toldToTheTab = () => gateway.deliveries.map(({ event }) => JSON.stringify(event)).find((event) => event.includes(transferID) && event.includes('transfer.done'));
+		while (!toldToTheTab()) await Bun.sleep(20);
 
-		expect(await isOpenedByExactPath(owner, path)).toBe(true);
-		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
+		const { result } = JSON.parse(toldToTheTab() ?? '');
+		expect(result.address).not.toContain('token=');
+		expect(await isOpenedByExactPath(owner, pathOfAddress(result.address))).toBe(true);
+		expect(await isOpenedByExactPath(colleague, pathOfAddress(result.address))).toBe(false);
 	}, transferTimeout);
 
 	test('somebody the messenger refuses is told so, and is let into no copy', async () => {
@@ -390,7 +398,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	}, transferTimeout);
 
 	test('an address that is no file of the messenger opens nothing, whatever digest the caller claims for it', async () => {
-		const asked = transferThroughTheHost(gateway.connectionOf(colleague), {
+		const asked = transferThroughTheHost(gateway.connectionOf(colleague).call, {
 			capability: 'person.media.prepare',
 			body: { mediaURL: 'http://media.test/info', digest: sourceDigest, contentType: 'video/mp4' }
 		});
@@ -402,7 +410,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	test('the same attachment again is answered from the copy, the messenger only being asked whether they may', async () => {
 		chatdRangesAsked.length = 0;
 		const copy = readableCopy(
-			await transferThroughTheHost(gateway.connectionOf(colleague), {
+			await transferThroughTheHost(gateway.connectionOf(colleague).call, {
 				capability: 'person.media.prepare',
 				body: { mediaURL: `http://media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' }
 			})
@@ -410,12 +418,12 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 		expect(copy.sizeBytes).toBe(fileBytes);
 		expect(chatdRangesAsked).toEqual(['bytes=0-0']);
-		expect(await readAsMember(colleague, copy.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
+		expect(await readAt(copy.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
 	}, transferTimeout);
 
 	test('an attachment whose bytes are not the digest it was asked by is refused, and nothing is kept under that digest', async () => {
 		const forged = 'f'.repeat(64);
-		const failure = await transferThroughTheHost(gateway.connectionOf(colleague), {
+		const failure = await transferThroughTheHost(gateway.connectionOf(colleague).call, {
 			capability: 'person.media.prepare',
 			body: { mediaURL: `http://media.test/media/${forged}.mp4`, contentType: 'video/mp4' }
 		}).catch((thrown: unknown) => thrown);
@@ -433,21 +441,19 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 	async function notesOpenedBy(member: Member): Promise<{ address: string; sizeBytes: number }> {
 		const call = { capability: 'person.files.download', body: { path: `${owner.workspaceHome}/notes.bin` } };
-		return readableCopy(await transferThroughTheHost(gateway.connectionOf(member), call));
+		return readableCopy(await transferThroughTheHost(gateway.connectionOf(member).call, call));
 	}
 
-	test.each([50_000, 13 * mebibyte])('a workspace file of %d bytes is read as its owner, opens unchanged, and is refused to anybody else by path and by listing', async (sizeBytes) => {
+	test.each([50_000, 13 * mebibyte])('a workspace file of %d bytes is read as its owner, opens unchanged, and is refused to a colleague by path and by listing', async (sizeBytes) => {
 		const digest = await notesKept(sizeBytes, 1);
 		admindAsked.length = 0;
 
 		const copy = await notesOpenedBy(owner);
 
 		const path = pathOfAddress(copy.address);
-		expect(await readAsMember(owner, copy.address)).toEqual({ digest, sizeBytes });
+		expect(await readAt(copy.address)).toEqual({ digest, sizeBytes });
 		expect(admindAsked.every((asked) => asked.requester === owner.email)).toBe(true);
-		expect(await pathsListedTo(owner, companyID)).toContain(path);
 		expect(await pathsListedTo(colleague, companyID)).not.toContain(path);
-		expect(await isOpenedByExactPath(owner, path)).toBe(true);
 		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
 	}, transferTimeout);
 
@@ -459,7 +465,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		const after = await notesOpenedBy(owner);
 
 		expect(after.address).not.toBe(before.address);
-		expect((await readAsMember(owner, after.address)).digest).toBe(digest);
+		expect((await readAt(after.address)).digest).toBe(digest);
 	}, transferTimeout);
 
 	test('another member cannot have somebody else\'s private file copied for them', async () => {
@@ -473,10 +479,10 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	test('a mail attachment is opened by whose mail it is, and by nobody else by path or by listing', async () => {
 		const call = { capability: 'person.mail.attachment.download', body: { mailbox: 'INBOX', messageUID: '42', partID: '2' } };
 
-		const copy = readableCopy(await transferThroughTheHost(gateway.connectionOf(owner), call));
+		const copy = readableCopy(await transferThroughTheHost(gateway.connectionOf(owner).call, call));
 
 		const path = pathOfAddress(copy.address);
-		expect((await readAsMember(owner, copy.address)).digest).toBe(new Bun.CryptoHasher('sha256').update(mailPart).digest('hex'));
+		expect((await readAt(copy.address)).digest).toBe(new Bun.CryptoHasher('sha256').update(mailPart).digest('hex'));
 		expect(await isOpenedByExactPath(colleague, path)).toBe(false);
 		expect(await pathsListedTo(colleague, companyID)).not.toContain(path);
 	}, transferTimeout);
@@ -484,7 +490,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	test('a file sent with a message goes from the browser to the store, then on to the messenger, unchanged', async () => {
 		chatdUploads.length = 0;
 		const object = await uploadedBy(owner, await fileTheBrowserPicked(), 'video/mp4');
-		const result = (await transferThroughTheHost(gateway.connectionOf(owner), {
+		const result = (await transferThroughTheHost(gateway.connectionOf(owner).call, {
 			capability: 'person.media.upload',
 			body: { object, filename: 'film.mov', contentType: 'video/mp4' }
 		})) as { attachment: { address: string; digest: string; sizeBytes: number; filename: string } };
@@ -503,7 +509,7 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 
 	test('a file added on the Files screen lands in the owner\'s workspace, written as the owner, unchanged', async () => {
 		const object = await uploadedBy(owner, await fileTheBrowserPicked(), 'video/mp4');
-		const result = (await transferThroughTheHost(gateway.connectionOf(owner), {
+		const result = (await transferThroughTheHost(gateway.connectionOf(owner).call, {
 			capability: 'person.files.upload',
 			body: { object, directoryPath: owner.workspaceHome, filename: '../film.mov' }
 		})) as { file: { path: string; sizeBytes: number } };
@@ -518,11 +524,11 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		const object = await uploadedBy(owner, new Blob([chunkAt(1)]), 'application/octet-stream');
 		workspaceWrites.length = 0;
 
-		const intoTheirWorkspace = await transferThroughTheHost(gateway.connectionOf(colleague), {
+		const intoTheirWorkspace = await transferThroughTheHost(gateway.connectionOf(colleague).call, {
 			capability: 'person.files.upload',
 			body: { object, directoryPath: colleague.workspaceHome, filename: 'taken.bin' }
 		}).catch((thrown: unknown) => thrown);
-		const intoTheMessenger = await transferThroughTheHost(gateway.connectionOf(colleague), {
+		const intoTheMessenger = await transferThroughTheHost(gateway.connectionOf(colleague).call, {
 			capability: 'person.media.upload',
 			body: { object, filename: 'taken.bin', contentType: 'application/octet-stream' }
 		}).catch((thrown: unknown) => thrown);

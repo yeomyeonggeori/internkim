@@ -2,19 +2,18 @@ import { mock } from 'bun:test';
 
 Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-let signings = 0;
+let openings = 0;
 
 mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));
 mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com' }));
-mock.module('$lib/messenger/messenger-api', () => ({ copyAttachmentForReading: async () => ({ address: 'unused' }) }));
-mock.module('$lib/transfer/company-transfer', () => ({
-	readableForSeconds: 60 * 60,
-	signedForReading: async () => {
-		signings += 1;
-		if (signings === 1) throw new Error('Object not found');
-		return `signed-${signings}`;
+mock.module('$lib/messenger/messenger-api', () => ({
+	openedAttachment: async () => {
+		openings += 1;
+		if (openings === 1) throw new Error('Object not found');
+		return `opened-${openings}`;
 	}
 }));
+mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 60 * 60 }));
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 const attachment = { url: 'picture-url', filename: 'picture.png', contentType: 'image/png', sizeBytes: 1, digest: 'digest' };
@@ -29,4 +28,4 @@ const afterNextRead = { status: attachmentSource.status(attachment.url), openabl
 attachmentSource.wants([attachment]);
 await nextTurn();
 
-console.log(JSON.stringify({ afterFirstRead, whileReadingAgain, afterNextRead, signings }));
+console.log(JSON.stringify({ afterFirstRead, whileReadingAgain, afterNextRead, openings }));

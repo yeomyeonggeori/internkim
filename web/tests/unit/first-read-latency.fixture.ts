@@ -177,16 +177,16 @@ if (scenario === 'mail') {
 	const people = new Promise<{ memberOfEmail: Map<string, string>; memberOfExternal: Map<string, string>; pictureOfMember: Map<string, string> }>((resolve) => {
 		releaseAvatar = () => resolve({ memberOfEmail: new Map(), memberOfExternal: new Map([['same-person', 'member']]), pictureOfMember: new Map([['member', 'old-avatar']]) });
 	});
-	const attachment = new Promise<{ address: string }>((resolve) => { releaseAttachment = () => resolve({ address: 'old-address' }); });
+	const attachment = new Promise<string>((resolve) => { releaseAttachment = () => resolve('old-address'); });
 	mock.module('$lib/messenger/cache-scope', () => ({ adoptRememberedMessengerScope: async () => null, messengerCacheKey: () => 'scope', messengerCacheScope: async () => ({ key: 'scope', generation: 0 }), requireCurrentMessengerScope: async () => {}, onMessengerCacheReset: (reset: () => void) => { resets.push(reset); return () => {}; } }));
 	mock.module('$lib/supabase', () => ({ isSupabaseConfigured: () => true, projectURL: () => 'https://project.example.com', supabase: () => ({ storage: { from: () => ({}) } }) }));
 	mock.module('$lib/messenger/messenger-api', () => ({
 		fetchCustomEmoji: async () => [{ name: 'logo', url: 'logo' }], messengerPictureHeldHere: () => useNewEmoji ? Promise.resolve('new-image') : emoji,
 		fetchPeople: async () => ({ people: [], agentExternalID: '' }),
-		copyAttachmentForReading: () => attachment
+		openedAttachment: () => attachment
 	}));
 	mock.module('$lib/messenger/messenger-directory', () => ({ fetchMessengerDirectory: () => people, forgetMessengerDirectory: () => {} }));
-	mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 3600, signedForReading: async () => { signedOldAssets += 1; return 'signed-old-file'; }, signedPathsForReading: async () => { signedOldAssets += 1; return new Map([['old-avatar', 'signed-old-avatar']]); } }));
+	mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 3600, signedPathsForReading: async () => { signedOldAssets += 1; return new Map([['old-avatar', 'signed-old-avatar']]); } }));
 	const { customEmoji } = await import('../../src/lib/stores/custom-emoji.svelte');
 	const { personPicture } = await import('../../src/lib/stores/person-picture.svelte');
 	const { attachmentSource } = await import('../../src/lib/stores/attachment-source.svelte');

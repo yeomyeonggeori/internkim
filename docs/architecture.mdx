@@ -317,10 +317,10 @@ relay for a HEAD with those headers. The relay runs with
 `BUZZ_MEDIA_READ_MODE=enforce`, so it allows a blob only to somebody who still
 reads a message naming it, or when everybody sees it, as a profile picture or
 custom emoji. A refusal goes back to the app as the relay gave it. When the
-relay allows the read, the host answers with an address for the copy, signed
-for a minute. The gateway reads the copy with the app's range and answers with
-the relay's headers and the copy's length and range, so the bytes cross neither
-the Durable Object nor the host's connection.
+relay allows the read, the host answers with a signed address for the copy,
+which goes no further than the gateway. It reads the copy with the app's range
+and answers with the relay's headers and the copy's length and range, so the
+bytes cross neither the Durable Object nor the host's connection.
 
 When there is no copy yet, the host makes one before it answers, once per
 digest however many apps ask. It reads the whole blob through the connector as
@@ -459,27 +459,41 @@ through the company's `asset` bucket, whose prefixes are listed in
 
 To read one, the browser calls `person.media.prepare` for a messenger
 attachment, `person.files.download` for a workspace file or
-`person.mail.attachment.download` for a mail attachment, with a
-`transferID` it chose. The relay checks the request as the member: the
-messenger is asked with the member's own key, which it answers only for somebody
-still in a conversation that names the file, admind lists the directory as
-the member before anything is read, and a mail part is read from the
-member's own mail account. The relay then copies the file into the
-bucket with a resumable upload, asking the connector or admind for one 6 MiB
-range at a time. A copy that already exists is answered at once with its
-address. Otherwise the call answers `pending`, and the relay delivers
-`transfer.progress` events while it copies, then `transfer.done` with the
-address or `transfer.failed` with the reason. The browser signs the address
-with its own session, so row level security decides who may open it.
+`person.mail.attachment.download` for a mail attachment. The relay reads the
+file as the member, and that read is the permission check: the messenger is
+asked with the member's own key, which it answers only for somebody still in a
+conversation that names the file, a workspace file is read with the member's
+Linux user, and a mail part comes from the member's own mail account.
 
-A messenger attachment has one copy however many conversations carry it, at
-`<company>/file/<id>`. Two tables on the record say the rest: `file` holds its
-digest, and `file_reader` who reads it, which is the company, a circle or a
-member. An object with no reader is read by nobody and listed for nobody. When
-the messenger lets a member open a file, the relay calls `file_copy_of`, which
-names that member a reader for ten minutes, and the next opening asks the
-messenger again. Faces and custom emoji are opened the same way. A browser's
-read and a native app's share one copy.
+A copy stands for the bytes it holds, at `<company>/file/<id>`, however many
+conversations, folders or mails carry them, and the table `file` holds its
+digest. Nobody reads it with their own session or sees it listed: the relay
+signs an address for the copy and answers that, after it has read the file as
+the member who asks. The address opens the copy for an hour to whoever holds it,
+so it goes to that member alone and into no log, table or event. A picture is
+the other kind of object in this folder. The table `file_reader` says who reads
+one, which is the company, and the browser signs its address itself.
+
+The relay finds the copy with `file_copy_of`, by the digest of what it read.
+When there is none, the relay makes one with a resumable upload, asking the
+connector or admind for one 6 MiB range at a time, and keeps it only when what
+it copied has the digest it read. It registers the copy and signs its address at
+the same time, and for five minutes answers that address again to whoever may
+read the file. A mail part of up to 6 MiB is copied without
+looking first when the relay has not read it before, because the look takes as
+long as the copy. A file that changed has another digest, so its
+old copy is never answered for it. Faces and custom emoji are opened the same
+way, and a browser's read and a native app's share one copy.
+
+A workspace file within one range is read each time it is opened. A larger one
+is read whole the first time. After that its first range, its size and its
+modification time identify it, unless it was written in the last two seconds,
+when another write could carry the same time.
+
+The call is held until the copy is ready and then answers its address. After a
+second it answers `pending` with the bytes copied so far, and the browser asks
+again. An ask for a copy being made for the same member joins it, so a dropped
+connection loses nothing. A copy that fails answers the reason.
 
 To send one, the browser uploads it into its member's `upload/` prefix with a
 resumable upload of its own, then calls `person.media.upload` or
@@ -488,7 +502,8 @@ session. For a message, the connector fetches it from a short-lived signed
 address, spools it to disk while hashing it and puts it in the messenger's
 media store, and the message is then sent naming what came back. For the Files
 screen, the relay streams it to admind, which has Blueclaw write it as the
-member's POSIX identity, and the upload is deleted. An upload the messenger kept
+member's POSIX identity, numbered when the folder already holds that name, and
+the upload is deleted. An upload the messenger kept
 unchanged becomes its copy, so whoever it was sent to opens it without waiting.
 A kind of file the messenger does not take is refused, and the sender is told.
 

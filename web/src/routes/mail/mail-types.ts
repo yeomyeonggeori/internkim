@@ -84,12 +84,6 @@ export type MailAttachment = {
 	isInline: boolean;
 };
 
-export type MailAttachmentContent = {
-	filename: string;
-	contentType: string;
-	contentBase64: string;
-};
-
 export type ComposeDraft = {
 	to: string;
 	cc: string;

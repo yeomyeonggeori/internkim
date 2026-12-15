@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
 
 import {
-	mailAttachmentBlob,
 	mailFileAttachments,
 	mailHTMLContentIDs,
 	mailHTMLWithInlineImages,
 	mailInlineImageAttachments
 } from '../../../src/routes/mail/mail-message-attachments';
+import { showInlineImages } from '../../../src/routes/mail/mail-message-frame';
 import type { MailAttachment } from '../../../src/routes/mail/mail-types';
 
 const logo: MailAttachment = { partID: '1.2', filename: '', contentType: 'image/png', size: 300, contentID: 'logo@example.com', isInline: true };
@@ -41,10 +42,16 @@ describe('mail inline images', () => {
 		expect(mailFileAttachments(attachments, '')).toEqual(attachments);
 	});
 
-	test('turns base64 content into the bytes it encodes', async () => {
-		const blob = mailAttachmentBlob({ filename: 'report.pdf', contentType: 'application/pdf', contentBase64: 'JVBERi0xLjQK' });
+	test('are put into the mail already shown as each opens, leaving the rest of it alone', () => {
+		const { document } = new Window();
+		document.body.innerHTML = `<p>견적서</p><img src="cid:logo@example.com"><div style="background: url(cid:photo@example.com)"></div><img src="cid:missing@example.com">`;
+		const frame = { contentDocument: document, addEventListener: () => undefined, removeEventListener: () => undefined };
+		const addresses = new Map([['logo@example.com', 'https://store.test/logo?token=a'], ['photo@example.com', 'https://store.test/photo?token=b']]);
 
-		expect(blob.type).toBe('application/pdf');
-		expect(await blob.text()).toBe('%PDF-1.4\n');
+		for (const opened of [1, 2]) Reflect.apply(showInlineImages(new Map([...addresses].slice(0, opened))), undefined, [frame]);
+
+		expect(document.body.innerHTML).toBe(
+			`<p>견적서</p><img src="https://store.test/logo?token=a"><div style="background: url(https://store.test/photo?token=b)"></div><img src="cid:missing@example.com">`
+		);
 	});
 });

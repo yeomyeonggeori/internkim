@@ -1,5 +1,5 @@
 import { isGoneFromTheStore } from '$lib/transfer/host-transfer';
-import { fetchWorkspaceRoots, takeStagedFile, uploadWorkspaceFiles } from '../files/files-api';
+import { fetchWorkspaceRoots, stageWorkspaceFile, takeStagedFile } from '../files/files-api';
 import { outgoingAttachmentDirectory, type ComposeAttachment } from './mail-compose-attachments';
 
 export type ChangeAttachment = (id: string, changes: Partial<ComposeAttachment>) => void;
@@ -21,19 +21,15 @@ function requesterHomePath(): Promise<string> {
 	return requesterHome;
 }
 
-async function takeOrUploadAgain(stagedObject: string, directory: string, file: File): Promise<void> {
-	try {
-		if (stagedObject) return await takeStagedFile(stagedObject, directory, file);
-	} catch (failure) {
-		if (!isGoneFromTheStore(failure)) throw failure;
-	}
-	await uploadWorkspaceFiles(directory, [file]);
+async function takenFromTheStore(stagedObject: string, file: File): Promise<string> {
+	return takeStagedFile(stagedObject, outgoingAttachmentDirectory(await requesterHomePath(), stagedObject), file);
 }
 
-async function takenIntoTheWorkspace({ id, file, stagedObject }: ComposeAttachment): Promise<string> {
-	const directory = outgoingAttachmentDirectory(await requesterHomePath(), id);
-	await takeOrUploadAgain(stagedObject, directory, file);
-	return `${directory}/${file.name}`;
+async function takenIntoTheWorkspace({ file, stagedObject }: ComposeAttachment): Promise<string> {
+	return takenFromTheStore(stagedObject, file).catch(async (failure: unknown) => {
+		if (!isGoneFromTheStore(failure)) throw failure;
+		return takenFromTheStore(await stageWorkspaceFile(file), file);
+	});
 }
 
 async function attachmentInTheWorkspace(attachment: ComposeAttachment, change: ChangeAttachment): Promise<ComposeAttachment> {

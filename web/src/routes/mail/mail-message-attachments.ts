@@ -1,4 +1,6 @@
-import type { MailAttachment, MailAttachmentContent } from './mail-types';
+import type { MailAttachment } from './mail-types';
+
+export const unopenedImageAddress = 'data:,';
 
 const contentIDReferencePattern = /cid:([^"'\s)>]+)/gi;
 
@@ -19,11 +21,6 @@ export function mailInlineImageAttachments(attachments: MailAttachment[], html: 
 export function mailFileAttachments(attachments: MailAttachment[], html: string): MailAttachment[] {
 	const inlineImages = new Set(mailInlineImageAttachments(attachments, html));
 	return attachments.filter((attachment) => !inlineImages.has(attachment));
-}
-
-export function mailAttachmentBlob(content: MailAttachmentContent): Blob {
-	const bytes = Uint8Array.from(atob(content.contentBase64), (character) => character.charCodeAt(0));
-	return new Blob([bytes], { type: content.contentType });
 }
 
 function decodedContentID(reference: string): string {

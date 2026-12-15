@@ -18,7 +18,7 @@ mock.module('$lib/messenger/messenger-directory', () => ({
 }));
 mock.module('$lib/messenger/messenger-accounts', () => ({ fetchMessengerAccounts: async () => ({ people, agentExternalID: '' }) }));
 mock.module('$lib/messenger/messenger-api', () => ({
-	signedMessengerPicture: async () => {
+	openedAttachment: async () => {
 		if (scenario === 'unreadable') throw new Error('the messenger refused the picture');
 		return 'https://store.example.com/face';
 	}

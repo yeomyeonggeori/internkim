@@ -12,7 +12,7 @@
 // guest's own relay is holding.
 
 import { typingEventKind } from '../web/src/lib/messenger/typing-signal';
-import { transferThroughTheHost, type HostConnection } from '../web/src/lib/transfer/host-transfer';
+import { transferThroughTheHost } from '../web/src/lib/transfer/host-transfer';
 import { newUploadPath } from '../web/src/lib/file-store/address';
 import { chunksOf, putInStore, type StoreAccess } from '../web/src/lib/file-store/store';
 import { outgoingAttachmentOf, type AttachmentFile } from './native-install-member-attachment';
@@ -272,11 +272,7 @@ async function keptAttachments(connection: MemberConnection, uploader: Uploader)
 async function keptAttachment(connection: MemberConnection, uploader: Uploader, file: AttachmentFile): Promise<KeptAttachment> {
 	const outgoing = await outgoingAttachmentOf(file);
 	const object = await uploadedBy(uploader, outgoing.content, outgoing.contentType);
-	const hostConnection: HostConnection = {
-		call: (call) => connection.ask(call.capability, call.body ?? {}),
-		listen: (listener) => connection.listen((event) => listener(event as Parameters<typeof listener>[0]))
-	};
-	const result = await transferThroughTheHost(hostConnection, {
+	const result = await transferThroughTheHost((call) => connection.ask(call.capability, call.body ?? {}), {
 		capability: 'person.media.upload',
 		body: { filename: outgoing.filename, object, contentType: outgoing.contentType }
 	});

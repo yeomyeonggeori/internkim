@@ -1,4 +1,4 @@
-import type { MailAccount, MailAttachment, MailAttachmentContent, MailBootstrap, Mailbox, MailMessage } from './mail-types';
+import type { MailAccount, MailAttachment, MailBootstrap, Mailbox, MailMessage } from './mail-types';
 
 const imapPartIDPattern = /^[1-9]\d*(\.[1-9]\d*)*$/;
 
@@ -75,17 +75,6 @@ export function normalizeMailBootstrapResponse(value: unknown): MailBootstrap {
 
 export function normalizeMailMessageDetailResponse(value: unknown): Partial<MailMessage> {
 	return normalizeMailMessageResponse(value) ?? {};
-}
-
-export function normalizeMailAttachmentContentResponse(value: unknown): MailAttachmentContent | undefined {
-	const objectValue = objectRecord(value);
-	const contentBase64 = objectValue ? stringField(objectValue, 'contentBase64') : undefined;
-	if (!objectValue || contentBase64 === undefined) return undefined;
-	return {
-		filename: stringField(objectValue, 'filename') ?? '',
-		contentType: stringField(objectValue, 'contentType') || 'application/octet-stream',
-		contentBase64
-	};
 }
 
 function normalizeMailAttachments(value: unknown): MailAttachment[] | undefined {

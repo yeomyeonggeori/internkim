@@ -146,8 +146,7 @@
    },
    "src/routes/files/files-api.ts": {
     "person.files.download": 1,
-    "person.files.upload": 1,
-    "fetch(`/files/api/upload?path=${encodeURIComponent(path)}`)": 1
+    "person.files.upload": 1
    },
    "src/routes/mail/mail-attachment-transfer.ts": {
     "person.mail.attachment.download": 1

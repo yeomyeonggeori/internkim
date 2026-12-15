@@ -45,8 +45,8 @@ async function messengerPictureOf(owner: string): Promise<Blob | null> {
 }
 
 async function messengerPictureAt(avatarURL: string): Promise<Blob> {
-	const { signedMessengerPicture } = await import('$lib/messenger/messenger-api');
-	const response = await fetch(await signedMessengerPicture(avatarURL));
+	const { openedAttachment } = await import('$lib/messenger/messenger-api');
+	const response = await fetch(await openedAttachment({ url: avatarURL }));
 	if (!response.ok) throw new Error(`the kept messenger picture answered ${response.status}`);
 	return acceptedMemberPicture(await response.blob());
 }
