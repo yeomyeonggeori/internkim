@@ -475,7 +475,7 @@ export async function stageAttachmentForSending(
 	attachment: OutgoingAttachment,
 	onProgress?: TransferProgress
 ): Promise<StagedAttachment> {
-	const object = await stagedInTheStore(attachment.content, attachment.contentType, onProgress);
+	const object = await stagedInTheStore(attachment.content, attachment.contentType, onProgress, attachment.filename);
 	return { object, filename: attachment.filename, contentType: attachment.contentType, sizeBytes: attachment.content.size };
 }
 
