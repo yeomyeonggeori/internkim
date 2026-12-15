@@ -258,7 +258,19 @@ An `ik_` token is the API key.
 | Claude Code | `ANTHROPIC_BASE_URL=https://api.<zone>` | `ANTHROPIC_AUTH_TOKEN` |
 
 The Anthropic SDK and Claude Code add `/v1/messages` to the base URL
-themselves, so theirs stops at the host.
+themselves, so theirs stops at the host. Codex takes the API as a provider in
+`~/.codex/config.toml`, and reads the token from the variable `env_key` names:
+
+```toml
+model = "openai/gpt-5.3-codex"
+model_provider = "internkim"
+
+[model_providers.internkim]
+name = "InternKim"
+base_url = "https://api.intern.kim/v1"
+env_key = "INTERNKIM_API_KEY"
+wire_api = "responses"
+```
 
 The body goes to OpenRouter as sent, with two changes. A model is named by its
 OpenRouter ID, such as `openai/gpt-5`, as `GET /v1/models` lists it. A Claude
