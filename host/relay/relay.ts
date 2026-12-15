@@ -15,6 +15,7 @@ import {
 	type UploadedFile,
 	type WorkspaceFile
 } from './file-transfer';
+import { serveFileSending } from './file-sends';
 import { objectAddress } from '../../web/src/lib/file-store/address';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
@@ -691,6 +692,8 @@ Bun.serve({
 		}
 		if (pathname === desktopWorkPath) return forwardDesktopWork(request);
 		const offered = await request.json().catch(() => null);
+		const sent = await serveFileSending(fileTransfer, pathname, offered);
+		if (sent) return sent;
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
 		if (pathname === typingPath) return tellTyping(offered);

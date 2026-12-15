@@ -208,19 +208,20 @@ func TestAnEmptyBodyReachesThePlaneAsAnEmptyInput(t *testing.T) {
 	}
 }
 
-func TestTheFilesACallCarriesReachThePlaneBesideItsInput(t *testing.T) {
+func TestTheFilesACallOpenedReachThePlaneBesideItsInput(t *testing.T) {
 	plane := planeAnswering(t, func(string) (int, string) {
 		return http.StatusOK, `{"tool":"crm_record_import","result":{}}`
 	})
 	service := serviceReachingThePlane(t, plane)
-	call := `{"input":{"kind":"organization","attachments":["/workspace/clients.csv"]},"transport":{"workspaceFiles":[{"workspacePath":"/workspace/clients.csv","filename":"clients.csv","contentBase64":"bmFtZQ=="}]}}`
+	opened := `"transport":{"openedFiles":[{"path":"/workspace/clients.csv","filename":"clients.csv","contentType":"text/csv","sizeBytes":4,"address":"http://store.test/signed/clients.csv"}]}`
+	call := `{"input":{"kind":"organization","attachments":["/workspace/clients.csv"]},` + opened + `}`
 	request := httptest.NewRequest(http.MethodPost, "/record/api/tools/crm_record_import/invoke", strings.NewReader(call))
 	request.Header.Set(requesterEmailHeader, "member@example.com")
 
 	markRequestsAsAssertedByTheListener(http.HandlerFunc(service.handleRecordTool)).ServeHTTP(httptest.NewRecorder(), request)
 
-	if len(plane.invoked) != 1 || !strings.Contains(plane.invoked[0].Body, `"transport":{"workspaceFiles":[{"workspacePath":"/workspace/clients.csv","filename":"clients.csv","contentBase64":"bmFtZQ=="}]}`) {
-		t.Fatalf("the plane cannot read the workspace, so the file has to reach it with the call: %v", plane.invoked)
+	if len(plane.invoked) != 1 || !strings.Contains(plane.invoked[0].Body, opened) {
+		t.Fatalf("the plane cannot read the workspace, so the file's address has to reach it with the call: %v", plane.invoked)
 	}
 }
 

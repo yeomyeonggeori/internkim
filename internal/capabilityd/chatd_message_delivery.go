@@ -15,19 +15,12 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
-type chatdMessagePostAttachment struct {
-	DevicePath  string `json:"devicePath"`
-	Filename    string `json:"filename,omitempty"`
-	ContentType string `json:"contentType,omitempty"`
-	SizeBytes   int64  `json:"sizeBytes,omitempty"`
-}
-
 type chatdMessagePostRequest struct {
-	ThreadID    string                       `json:"threadID,omitempty"`
-	ChannelID   string                       `json:"channelID,omitempty"`
-	ChannelName string                       `json:"channelName,omitempty"`
-	Message     string                       `json:"message"`
-	Attachments []chatdMessagePostAttachment `json:"attachments,omitempty"`
+	ThreadID    string                    `json:"threadID,omitempty"`
+	ChannelID   string                    `json:"channelID,omitempty"`
+	ChannelName string                    `json:"channelName,omitempty"`
+	Message     string                    `json:"message"`
+	Attachments []keptMessengerAttachment `json:"attachments,omitempty"`
 }
 
 type chatdMessagePostResponse struct {
@@ -64,16 +57,16 @@ func (service Service) invokeChatdPlatformMessageSend(ctx context.Context, reque
 }
 
 func (service Service) postChatdMessage(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {
-	attachmentFiles, failure, hasFailure := service.resolvePlatformMessageAttachments(request, input.Attachments)
-	if hasFailure {
-		return platformToolErrorResponse(request.ToolName, failure), nil
-	}
 	postRequest, failure, hasFailure := chatdMessagePostTarget(request.Context, input.DeliveryTarget)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments)
+	if hasFailure {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
 	postRequest.Message = strings.TrimSpace(input.Message)
-	postRequest.Attachments = chatdMessagePostAttachments(attachmentFiles)
+	postRequest.Attachments = attachments
 	var response chatdMessagePostResponse
 	if errorValue := service.chatdRequest(ctx, "message.post", postRequest, &response); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("post_create", "platform_unavailable", errorValue)), nil
@@ -122,19 +115,6 @@ func chatdMessagePostTarget(toolContext capabilities.ToolInvokeContext, target p
 	default:
 		return chatdMessagePostRequest{}, platformToolStaticFailure("invalid_target", "input_decode", "delivery target cannot be used for channel posting"), true
 	}
-}
-
-func chatdMessagePostAttachments(files []platformFile) []chatdMessagePostAttachment {
-	attachments := make([]chatdMessagePostAttachment, 0, len(files))
-	for _, file := range files {
-		attachments = append(attachments, chatdMessagePostAttachment{
-			DevicePath:  file.DevicePath,
-			Filename:    file.Filename,
-			ContentType: file.ContentType,
-			SizeBytes:   file.SizeBytes,
-		})
-	}
-	return attachments
 }
 
 func (service Service) chatdProviderHealth(ctx context.Context) providerAvailability {
@@ -240,10 +220,6 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("invalid_input", "input_decode",
 			"pass text to rewrite the message, oldText with the exact current span and newText with its replacement, or attachments to add files without changing the text")), nil
 	}
-	attachmentFiles, failure, hasFailure := service.resolvePlatformMessageAttachments(request, input.Attachments)
-	if hasFailure {
-		return platformToolErrorResponse(request.ToolName, failure), nil
-	}
 	editedText, failure, hasFailure := service.editedMessageText(ctx, request.Context, messageID, input)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
@@ -252,11 +228,13 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 	if isRefused {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments)
+	if hasFailure {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
 	change.MessageID = messageID
 	change.Message = editedText
-	if len(attachmentFiles) > 0 {
-		change.Attachments = chatdMessagePostAttachments(attachmentFiles)
-	}
+	change.Attachments = attachments
 	var response map[string]any
 	if errorValue := service.chatdRequest(ctx, "message.edit", change, &response); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("message_update", "platform_unavailable", errorValue)), nil
@@ -284,12 +262,12 @@ func (service Service) editedMessageText(ctx context.Context, toolContext capabi
 }
 
 type chatdMessageChange struct {
-	ReplyTargetID      string                       `json:"replyTargetID,omitempty"`
-	MessageID          string                       `json:"messageID"`
-	Message            string                       `json:"message,omitempty"`
-	RequesterPubkeyHex string                       `json:"requesterPubkeyHex,omitempty"`
-	ReadAsRequester    bool                         `json:"readAsRequester"`
-	Attachments        []chatdMessagePostAttachment `json:"attachments,omitempty"`
+	ReplyTargetID      string                    `json:"replyTargetID,omitempty"`
+	MessageID          string                    `json:"messageID"`
+	Message            string                    `json:"message,omitempty"`
+	RequesterPubkeyHex string                    `json:"requesterPubkeyHex,omitempty"`
+	ReadAsRequester    bool                      `json:"readAsRequester"`
+	Attachments        []keptMessengerAttachment `json:"attachments,omitempty"`
 }
 
 func (service Service) messageChangeAskedBy(ctx context.Context, request capabilities.ToolInvokeRequest) (chatdMessageChange, platformToolFailure, bool) {

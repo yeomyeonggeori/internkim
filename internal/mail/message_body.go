@@ -1,7 +1,6 @@
 package mail
 
 import (
-	"encoding/base64"
 	"fmt"
 	"mime"
 	"net/http"
@@ -18,12 +17,12 @@ type mimePart struct {
 }
 
 func messageBody(input MessageSendRequest) (mimePart, error) {
-	contents, errorValue := decodedAttachmentContents(input.Attachments)
-	if errorValue != nil {
+	citedNames := ContentIDsCitedBy(input.HTML)
+	if errorValue := refuseUnsendableFiles(input.Files, citedNames); errorValue != nil {
 		return mimePart{}, errorValue
 	}
 	body := readablePart(input.Text, input.HTML)
-	inlineParts, fileParts := attachmentParts(input, contents)
+	inlineParts, fileParts := attachmentParts(input.Files, citedNames)
 	if len(inlineParts) > 0 {
 		body = relatedPart(body, inlineParts)
 	}
@@ -33,11 +32,11 @@ func messageBody(input MessageSendRequest) (mimePart, error) {
 	return body, nil
 }
 
-func attachmentParts(input MessageSendRequest, contents [][]byte) ([]mimePart, []mimePart) {
+func attachmentParts(files []AttachedFile, citedNames map[string]bool) ([]mimePart, []mimePart) {
 	inlineParts, fileParts := []mimePart{}, []mimePart{}
-	for index, attachment := range input.Attachments {
-		isInline := attachment.ContentID != "" && input.HTML != ""
-		part := attachmentPart(attachment, contents[index], isInline)
+	for _, file := range files {
+		isInline := citedNames[file.Filename]
+		part := attachmentPart(file, isInline)
 		if isInline {
 			inlineParts = append(inlineParts, part)
 			continue
@@ -76,23 +75,23 @@ func multipartOf(subtype string, parameters map[string]string, children []mimePa
 	return mimePart{header: header, children: children}
 }
 
-func attachmentPart(attachment OutgoingAttachment, content []byte, isInline bool) mimePart {
+func attachmentPart(file AttachedFile, isInline bool) mimePart {
 	var header message.Header
-	header.SetContentType(attachmentContentType(attachment, content), map[string]string{"name": attachment.Filename})
+	header.SetContentType(attachmentContentType(file), map[string]string{"name": file.Filename})
 	disposition := "attachment"
 	if isInline {
 		disposition = "inline"
 	}
-	header.SetContentDisposition(disposition, map[string]string{"filename": attachment.Filename})
+	header.SetContentDisposition(disposition, map[string]string{"filename": file.Filename})
 	header.Set("Content-Transfer-Encoding", "base64")
-	if attachment.ContentID != "" {
-		header.Set("Content-ID", "<"+attachment.ContentID+">")
+	if isInline {
+		header.Set("Content-ID", "<"+file.Filename+">")
 	}
-	return mimePart{header: header, content: content}
+	return mimePart{header: header, content: file.Content}
 }
 
-func attachmentContentType(attachment OutgoingAttachment, content []byte) string {
-	named := firstNonEmpty(attachment.ContentType, mime.TypeByExtension(strings.ToLower(filepath.Ext(attachment.Filename))), http.DetectContentType(content))
+func attachmentContentType(file AttachedFile) string {
+	named := firstNonEmpty(namedContentType(file.ContentType), mime.TypeByExtension(strings.ToLower(filepath.Ext(file.Filename))), http.DetectContentType(file.Content))
 	mediaType, _, errorValue := mime.ParseMediaType(named)
 	if errorValue != nil {
 		return "application/octet-stream"
@@ -100,33 +99,26 @@ func attachmentContentType(attachment OutgoingAttachment, content []byte) string
 	return mediaType
 }
 
-func decodedAttachmentContents(attachments []OutgoingAttachment) ([][]byte, error) {
-	contents := make([][]byte, 0, len(attachments))
-	totalBytes := 0
-	for _, attachment := range attachments {
-		content, errorValue := decodedAttachmentContent(attachment)
-		if errorValue != nil {
-			return nil, errorValue
-		}
-		totalBytes += len(content)
-		if totalBytes > largestAttachmentBytes {
-			return nil, Refusal{Status: http.StatusRequestEntityTooLarge, Reason: fmt.Sprintf("the attachments come to more than the %d bytes one message may carry", largestAttachmentBytes)}
-		}
-		contents = append(contents, content)
+func namedContentType(contentType string) string {
+	if strings.HasPrefix(contentType, "application/octet-stream") {
+		return ""
 	}
-	return contents, nil
+	return contentType
 }
 
-func decodedAttachmentContent(attachment OutgoingAttachment) ([]byte, error) {
-	if strings.TrimSpace(attachment.Filename) == "" || strings.ContainsAny(attachment.Filename, "\r\n") {
-		return nil, Refusal{Status: http.StatusBadRequest, Reason: "every attachment needs a filename on one line"}
+func refuseUnsendableFiles(files []AttachedFile, citedNames map[string]bool) error {
+	totalBytes := 0
+	for _, file := range files {
+		if strings.TrimSpace(file.Filename) == "" || strings.ContainsAny(file.Filename, "\r\n") {
+			return Refusal{Status: http.StatusBadRequest, Reason: "every attachment needs a filename on one line"}
+		}
+		if citedNames[file.Filename] && strings.ContainsAny(file.Filename, " \t<>") {
+			return Refusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("the html cites %q as cid:, and a content ID cannot hold a space or angle bracket", file.Filename)}
+		}
+		totalBytes += len(file.Content)
+		if totalBytes > LargestAttachmentBytes {
+			return Refusal{Status: http.StatusRequestEntityTooLarge, Reason: fmt.Sprintf("the attachments come to more than the %d bytes one message may carry", LargestAttachmentBytes)}
+		}
 	}
-	if strings.ContainsAny(attachment.ContentID, " \t\r\n<>") {
-		return nil, Refusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("attachment %q has a contentID with a space or angle bracket in it", attachment.Filename)}
-	}
-	content, errorValue := base64.StdEncoding.DecodeString(strings.TrimSpace(attachment.ContentBase64))
-	if errorValue != nil {
-		return nil, Refusal{Status: http.StatusBadRequest, Reason: fmt.Sprintf("attachment %q is not base64: %v", attachment.Filename, errorValue)}
-	}
-	return content, nil
+	return nil
 }

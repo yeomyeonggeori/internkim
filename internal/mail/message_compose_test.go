@@ -2,7 +2,6 @@ package mail
 
 import (
 	"bytes"
-	"encoding/base64"
 	"io"
 	"net/http"
 	"strings"
@@ -117,9 +116,9 @@ func TestTextAndHTMLAreAlternatives(t *testing.T) {
 func TestAnImageWithAContentIDIsRelatedToTheHTML(t *testing.T) {
 	picture := []byte("\x89PNG\r\n\x1a\n")
 	document := composed(t, MessageSendRequest{
-		To:          []string{"to@example.com"},
-		HTML:        "<p><img src=\"cid:logo\"></p>",
-		Attachments: []OutgoingAttachment{{Filename: "logo.png", ContentID: "logo", ContentBase64: base64.StdEncoding.EncodeToString(picture)}},
+		To:    []string{"to@example.com"},
+		HTML:  "<p><img src=\"cid:logo.png\"></p>",
+		Files: []AttachedFile{{Filename: "logo.png", Content: picture}},
 	})
 	if shape := shapeOf(t, document); shape != "multipart/related[multipart/alternative[text/plain,text/html],image/png]" {
 		t.Fatalf("shape = %s", shape)
@@ -130,16 +129,16 @@ func TestAnImageWithAContentIDIsRelatedToTheHTML(t *testing.T) {
 	}
 	image := leavesOf(t, document)[2]
 	disposition, _, _ := image.header.ContentDisposition()
-	if image.header.Get("Content-Id") != "<logo>" || disposition != "inline" || image.body != string(picture) {
+	if image.header.Get("Content-Id") != "<logo.png>" || disposition != "inline" || image.body != string(picture) {
 		t.Fatalf("content id = %q, disposition = %q, body = %q", image.header.Get("Content-Id"), disposition, image.body)
 	}
 }
 
 func TestAFileIsAttachedBesideTheBody(t *testing.T) {
 	document := composed(t, MessageSendRequest{
-		To:          []string{"to@example.com"},
-		Text:        "See the file",
-		Attachments: []OutgoingAttachment{{Filename: "보고서.pdf", ContentBase64: base64.StdEncoding.EncodeToString([]byte("%PDF-1.4\n"))}},
+		To:    []string{"to@example.com"},
+		Text:  "See the file",
+		Files: []AttachedFile{{Filename: "보고서.pdf", Content: []byte("%PDF-1.4\n")}},
 	})
 	if shape := shapeOf(t, document); shape != "multipart/mixed[text/plain,application/pdf]" {
 		t.Fatalf("shape = %s", shape)
@@ -181,22 +180,22 @@ func TestHeadersThatWouldChangeIdentityOrRoutingAreRefused(t *testing.T) {
 }
 
 func TestAttachmentsOverTheReadLimitAreRefused(t *testing.T) {
-	oversized := base64.StdEncoding.EncodeToString(make([]byte, largestAttachmentBytes/2+1))
+	oversized := make([]byte, LargestAttachmentBytes/2+1)
 	_, errorValue := createMessageDocument(composingAccount, MessageSendRequest{
-		To:          []string{"to@example.com"},
-		Text:        "Hello",
-		Attachments: []OutgoingAttachment{{Filename: "a.bin", ContentBase64: oversized}, {Filename: "b.bin", ContentBase64: oversized}},
+		To:    []string{"to@example.com"},
+		Text:  "Hello",
+		Files: []AttachedFile{{Filename: "a.bin", Content: oversized}, {Filename: "b.bin", Content: oversized}},
 	})
 	if status, isRefusal := RefusalStatus(errorValue); !isRefusal || status != http.StatusRequestEntityTooLarge {
 		t.Fatalf("error = %v", errorValue)
 	}
 }
 
-func TestAnAttachmentThatIsNotBase64IsRefused(t *testing.T) {
+func TestAFileTheHTMLCitesByANameWithASpaceIsRefused(t *testing.T) {
 	_, errorValue := createMessageDocument(composingAccount, MessageSendRequest{
-		To:          []string{"to@example.com"},
-		Text:        "Hello",
-		Attachments: []OutgoingAttachment{{Filename: "a.txt", ContentBase64: "not base64!"}},
+		To:    []string{"to@example.com"},
+		HTML:  "<p><img src=\"cid:회사 로고.png\"></p>",
+		Files: []AttachedFile{{Filename: "회사 로고.png", Content: []byte("\x89PNG\r\n\x1a\n")}},
 	})
 	if status, isRefusal := RefusalStatus(errorValue); !isRefusal || status != http.StatusBadRequest {
 		t.Fatalf("error = %v", errorValue)

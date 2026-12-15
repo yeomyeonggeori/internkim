@@ -177,8 +177,8 @@ type ToolInvokeRequest struct {
 }
 
 type ToolInvokeTransport struct {
-	WorkspaceFile  *WorkspaceFile  `json:"workspaceFile,omitempty"`
-	WorkspaceFiles []WorkspaceFile `json:"workspaceFiles,omitempty"`
+	WorkspaceFile *WorkspaceFile `json:"workspaceFile,omitempty"`
+	OpenedFiles   []OpenedFile   `json:"openedFiles,omitempty"`
 }
 
 type RecordToolCall struct {
@@ -191,6 +191,14 @@ type WorkspaceFile struct {
 	Filename      string `json:"filename,omitempty"`
 	ContentBase64 string `json:"contentBase64"`
 	SHA256        string `json:"sha256,omitempty"`
+}
+
+type OpenedFile struct {
+	Path        string `json:"path"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"contentType"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	Address     string `json:"address"`
 }
 
 const (

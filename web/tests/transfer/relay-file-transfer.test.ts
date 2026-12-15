@@ -41,6 +41,7 @@ let sourcePath = '';
 let sourceDigest = '';
 const mailPart = crypto.getRandomValues(new Uint8Array(50_000));
 let relay: Subprocess | null = null;
+const arrivalsPort = 40_000 + Math.floor(Math.random() * 20_000);
 const peakResidentBytes = { baseline: 0, peak: 0 };
 let residentSampler: ReturnType<typeof setInterval> | undefined;
 
@@ -152,7 +153,7 @@ function serveChatd(): ReturnType<typeof Bun.serve> {
 				const forged = new Request('http://chatd.test', { headers: { range: String(body.range) } });
 				return rangeOf(forged, fileBytes, sourcePath);
 			}
-			if (capability === 'person.media.upload') {
+			if (capability === 'person.media.upload' || capability === 'agent.media.upload') {
 				const read = await digestOfSignedSource(String(body.sourceURL));
 				chatdUploads.push({ ...read, actor: body.actor });
 				return Response.json({
@@ -206,11 +207,19 @@ function serveAdmind(socketPath: string): ReturnType<typeof Bun.serve> {
 	});
 }
 
-async function uploadedBy(member: Member, file: Blob, contentType: string): Promise<string> {
+async function uploadedBy(member: Member, file: Blob, contentType: string, filename?: string): Promise<string> {
 	const access = { projectURL, apiKey: publishableKey, accessToken: async () => member.accessToken };
 	const path = newUploadPath(companyID, member.id);
-	await putInStore(access, path, { contentType, totalBytes: file.size, chunks: chunksOf(file) });
+	await putInStore(access, path, { contentType, totalBytes: file.size, chunks: chunksOf(file), filename });
 	return path;
+}
+
+function askedToSend(sending: '/files/read' | '/files/open' | '/files/messenger', member: Member, path: string): Promise<Response> {
+	return fetch(`http://127.0.0.1:${arrivalsPort}${sending}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ requester: member.email, path })
+	});
 }
 
 function pathOfAddress(address: string): string {
@@ -249,7 +258,7 @@ async function startRelay(): Promise<void> {
 			CHATD_BASE_URL: `http://127.0.0.1:${servers.chatd.port}`,
 			ADMIND_SOCKET_PATH: join(directory, 'admind.sock'),
 			GATEWAY_URL: gateway.url,
-			ARRIVALS_PORT: String(40_000 + Math.floor(Math.random() * 20_000)),
+			ARRIVALS_PORT: String(arrivalsPort),
 			RELAY_STATE_DIR: stateDirectory,
 			BLUECLAW_ACP_SOCKET_PATH: join(directory, 'no-agent.sock'),
 			WORKSPACE_ROOT_PATH: directory
@@ -543,4 +552,92 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		console.log(`the relay grew by ${(growthBytes / mebibyte).toFixed(1)} MiB at its peak moving ${fileBytes / mebibyte} MiB four ways`);
 		expect(growthBytes).toBeLessThan(boundedGrowthBytes);
 	});
+});
+
+describe('a file sent is named by its path and read as the person sending it, through the real relay and store', () => {
+	const report = crypto.getRandomValues(new Uint8Array(50_000));
+	const reportDigest = new Bun.CryptoHasher('sha256').update(report).digest('hex');
+	const reportName = '분기 보고서.pdf';
+
+	beforeAll(async () => {
+		await Bun.write(join(directory, reportName), report);
+	});
+
+	function workspaceReportOf(member: Member): string {
+		return `${member.workspaceHome}/${reportName}`;
+	}
+
+	async function reportUploadedBy(member: Member): Promise<string> {
+		return uploadedBy(member, new Blob([report]), 'application/pdf', reportName);
+	}
+
+	test('mail reads a workspace file as its sender, and a colleague naming it is refused', async () => {
+		const read = await askedToSend('/files/read', owner, workspaceReportOf(owner));
+		const refused = await askedToSend('/files/read', colleague, workspaceReportOf(owner));
+
+		expect(read.status).toBe(200);
+		expect(decodeURIComponent(read.headers.get('x-internkim-filename') ?? '')).toBe(reportName);
+		expect(new Uint8Array(await read.arrayBuffer())).toEqual(report);
+		expect(refused.status).toBe(403);
+	}, transferTimeout);
+
+	test('mail reads an upload as the person who put it, named as they named it, and a colleague naming it is refused by the store', async () => {
+		const object = await reportUploadedBy(owner);
+
+		const read = await askedToSend('/files/read', owner, object);
+		const refused = await askedToSend('/files/read', colleague, object);
+
+		expect(read.status).toBe(200);
+		expect(decodeURIComponent(read.headers.get('x-internkim-filename') ?? '')).toBe(reportName);
+		expect(read.headers.get('content-type')).toBe('application/pdf');
+		expect(new Uint8Array(await read.arrayBuffer())).toEqual(report);
+		expect(refused.status).toBe(404);
+		expect(await isOpenedByExactPath(colleague, object)).toBe(false);
+	}, transferTimeout);
+
+	test('a CRM import opens a workspace file as its owner into an address that reads it unchanged, and a colleague is refused', async () => {
+		const opened = await askedToSend('/files/open', owner, workspaceReportOf(owner));
+		const refused = await askedToSend('/files/open', colleague, workspaceReportOf(owner));
+
+		const { file } = (await opened.json()) as { file: { address: string; filename: string; sizeBytes: number } };
+		expect(file).toMatchObject({ filename: reportName, sizeBytes: report.byteLength });
+		expect(await readAt(file.address)).toEqual({ digest: reportDigest, sizeBytes: report.byteLength });
+		expect(refused.status).toBe(403);
+	}, transferTimeout);
+
+	test('a CRM import names somebody else\'s upload and the store refuses to sign it', async () => {
+		const object = await reportUploadedBy(owner);
+
+		const refused = await askedToSend('/files/open', colleague, object);
+
+		expect(refused.status).toBe(404);
+	}, transferTimeout);
+
+	test('message_send keeps a workspace file for the messenger as its owner, and a colleague is refused before the messenger is asked', async () => {
+		chatdUploads.length = 0;
+		const kept = await askedToSend('/files/messenger', owner, workspaceReportOf(owner));
+		const uploadsForTheOwner = chatdUploads.length;
+		const refused = await askedToSend('/files/messenger', colleague, workspaceReportOf(owner));
+
+		const { attachment } = (await kept.json()) as { attachment: { filename: string; digest: string; sizeBytes: number } };
+		expect(attachment).toMatchObject({ filename: reportName, digest: reportDigest, sizeBytes: report.byteLength });
+		expect(refused.status).toBe(403);
+		expect(chatdUploads.length).toBe(uploadsForTheOwner);
+	}, transferTimeout);
+
+	test('message_send names somebody else\'s upload and the store refuses it before the messenger is asked', async () => {
+		const object = await reportUploadedBy(owner);
+		chatdUploads.length = 0;
+
+		const refused = await askedToSend('/files/messenger', colleague, object);
+
+		expect(refused.status).toBe(404);
+		expect(chatdUploads).toEqual([]);
+	}, transferTimeout);
+
+	test('a path that names nobody\'s file opens nothing', async () => {
+		const refused = await askedToSend('/files/read', owner, `${companyID}/file/${crypto.randomUUID()}`);
+
+		expect(refused.status).toBe(404);
+	}, transferTimeout);
 });

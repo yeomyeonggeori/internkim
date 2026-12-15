@@ -16,7 +16,7 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
-const largestAttachmentBytes = 25 << 20
+const LargestAttachmentBytes = 25 << 20
 
 var partIDGrammar = regexp.MustCompile(`^[1-9][0-9]*(\.[1-9][0-9]*)*$`)
 
@@ -90,10 +90,10 @@ func readablePartAt(imapClient *imapclient.Client, uid uint32, path []int) (*ima
 	if part == nil {
 		return nil, Refusal{Status: http.StatusNotFound, Reason: fmt.Sprintf("message %d has no part %s", uid, partIDOf(path))}
 	}
-	if part.Size > largestAttachmentBytes {
+	if part.Size > LargestAttachmentBytes {
 		return nil, Refusal{
 			Status: http.StatusRequestEntityTooLarge,
-			Reason: fmt.Sprintf("part %s is %d bytes, over the %d bytes an attachment read returns", partIDOf(path), part.Size, largestAttachmentBytes),
+			Reason: fmt.Sprintf("part %s is %d bytes, over the %d bytes an attachment read returns", partIDOf(path), part.Size, LargestAttachmentBytes),
 		}
 	}
 	return part, nil

@@ -62,7 +62,7 @@ func TestMailMessageSendApprovedContinuationPostsToAdmind(t *testing.T) {
 	}
 }
 
-func TestMailMessageSendCarriesWorkspaceFilesAsAttachments(t *testing.T) {
+func TestMailMessageSendNamesItsAttachmentsByTheirPaths(t *testing.T) {
 	var sent mail.MessageSendRequest
 	service := Service{
 		Configuration: Configuration{AdmindBaseURL: "http://admind.local"},
@@ -77,30 +77,12 @@ func TestMailMessageSendCarriesWorkspaceFilesAsAttachments(t *testing.T) {
 		ToolName: "mail_message_send",
 		Input:    []byte(`{"to":["recipient@example.com"],"subject":"Report","html":"<p><img src=\"cid:logo.png\"></p>","replyTo":["replies@example.com"],"headers":["In-Reply-To: <earlier@example.com>"],"attachments":["/workspace/private/people/p1/logo.png","/workspace/private/people/p1/report.pdf"]}`),
 	}
-	request.Transport.WorkspaceFiles = []capabilities.WorkspaceFile{
-		{WorkspacePath: "/workspace/private/people/p1/logo.png", Filename: "logo.png", ContentBase64: "iVBORw0KGgo="},
-		{WorkspacePath: "/workspace/private/people/p1/report.pdf", Filename: "report.pdf", ContentBase64: "JVBERi0xLjQK"},
-	}
 	if _, errorValue := service.invokeMailMessageSend(context.Background(), request); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	want := []mail.OutgoingAttachment{
-		{Filename: "logo.png", ContentID: "logo.png", ContentBase64: "iVBORw0KGgo="},
-		{Filename: "report.pdf", ContentBase64: "JVBERi0xLjQK"},
-	}
+	want := []string{"/workspace/private/people/p1/logo.png", "/workspace/private/people/p1/report.pdf"}
 	if fmt.Sprint(sent.Attachments) != fmt.Sprint(want) || sent.ReplyTo[0] != "replies@example.com" || sent.Headers[0] != "In-Reply-To: <earlier@example.com>" {
 		t.Fatalf("sent = %+v", sent)
-	}
-}
-
-func TestMailMessageSendRefusesFilesNamedButNotCarried(t *testing.T) {
-	service := Service{Configuration: Configuration{AdmindBaseURL: "http://admind.local"}}
-	_, errorValue := service.invokeMailMessageSend(context.Background(), capabilities.ToolInvokeRequest{
-		ToolName: "mail_message_send",
-		Input:    []byte(`{"to":["recipient@example.com"],"subject":"Report","text":"See attached","attachments":["/workspace/report.pdf"]}`),
-	})
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "carried") {
-		t.Fatalf("error = %v", errorValue)
 	}
 }
 

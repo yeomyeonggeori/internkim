@@ -42,6 +42,7 @@ type ToolInvokeRequest = capabilityprotocol.ToolInvokeRequest
 type ToolInvokeContext = capabilityprotocol.ToolInvokeContext
 type ToolInvokeTransport = capabilityprotocol.ToolInvokeTransport
 type WorkspaceFile = capabilityprotocol.WorkspaceFile
+type OpenedFile = capabilityprotocol.OpenedFile
 type ActorContext = capabilityprotocol.ActorContext
 type ToolInvokeResponse = capabilityprotocol.ToolInvokeResponse
 type ApprovalTarget = capabilityprotocol.ApprovalTarget

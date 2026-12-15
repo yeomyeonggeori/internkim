@@ -21,7 +21,14 @@ export type TransferProgress = (copiedBytes: number, totalBytes: number) => void
 
 export type UploadChunk = Blob | Uint8Array<ArrayBuffer>;
 
-export type StoredUpload = { contentType: string; totalBytes: number; chunks: AsyncIterable<UploadChunk> | Iterable<UploadChunk> };
+export type StoredUpload = {
+	contentType: string;
+	totalBytes: number;
+	chunks: AsyncIterable<UploadChunk> | Iterable<UploadChunk>;
+	filename?: string;
+};
+
+export type KeptFile = { filename: string; contentType: string; sizeBytes: number };
 
 export class TransferFailed extends Error {
 	constructor(
@@ -86,9 +93,21 @@ async function tusHeaders(access: StoreAccess): Promise<Record<string, string>> 
 	return { ...(await storeHeaders(access)), 'Tus-Resumable': tusVersion };
 }
 
-function uploadMetadata(path: string, contentType: string): string {
-	const encoded = (value: string) => btoa(String.fromCharCode(...new TextEncoder().encode(value)));
-	return `bucketName ${encoded(assetBucket)},objectName ${encoded(path)},contentType ${encoded(contentType)}`;
+function encodedText(value: string): string {
+	return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
+}
+
+function userMetadataOf({ filename }: StoredUpload): string {
+	return encodedText(JSON.stringify(filename ? { filename } : {}));
+}
+
+function uploadMetadata(path: string, upload: StoredUpload): string {
+	return [
+		`bucketName ${encodedText(assetBucket)}`,
+		`objectName ${encodedText(path)}`,
+		`contentType ${encodedText(upload.contentType)}`,
+		`metadata ${userMetadataOf(upload)}`
+	].join(',');
 }
 
 async function openUpload(access: StoreAccess, path: string, upload: StoredUpload, firstChunk: UploadChunk): Promise<string | null> {
@@ -98,7 +117,7 @@ async function openUpload(access: StoreAccess, path: string, upload: StoredUploa
 			headers: {
 				...(await tusHeaders(access)),
 				'Upload-Length': String(upload.totalBytes),
-				'Upload-Metadata': uploadMetadata(path, upload.contentType),
+				'Upload-Metadata': uploadMetadata(path, upload),
 				'Content-Type': chunkContentType,
 				'x-upsert': 'false'
 			},
@@ -177,11 +196,28 @@ async function putInOneRequest(
 	const response = await answeredByTheStore(async () =>
 		fetch(objectAddress(access.projectURL, path), {
 			method: 'POST',
-			headers: { ...(await storeHeaders(access)), 'Content-Type': upload.contentType, 'x-upsert': 'false' },
+			headers: {
+				...(await storeHeaders(access)),
+				'Content-Type': upload.contentType,
+				'x-upsert': 'false',
+				'x-metadata': userMetadataOf(upload)
+			},
 			body
 		})
 	);
 	if (!response.ok) return (await nullWhenAlreadyThere(response, path, upload)) ?? 'already there';
 	onProgress(upload.totalBytes, upload.totalBytes);
 	return 'put';
+}
+
+export async function keptFileOf(access: StoreAccess, path: string): Promise<KeptFile | null> {
+	const response = await fetch(storeURL(access, `object/info/authenticated/${assetBucket}/${path}`), { headers: await storeHeaders(access) });
+	if (!response.ok) return null;
+	const info = (await response.json().catch(() => null)) as { size?: unknown; content_type?: unknown; metadata?: { filename?: unknown } } | null;
+	if (typeof info?.size !== 'number') return null;
+	return {
+		sizeBytes: info.size,
+		contentType: typeof info.content_type === 'string' ? info.content_type : 'application/octet-stream',
+		filename: typeof info.metadata?.filename === 'string' ? info.metadata.filename : ''
+	};
 }

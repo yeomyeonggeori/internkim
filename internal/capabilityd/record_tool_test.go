@@ -182,7 +182,8 @@ func admindOnLoopbackThatFailsTheTest(t *testing.T) string {
 	return server.URL
 }
 
-func TestTheFilesARecordCallCarriesReachAdmindBesideItsInput(t *testing.T) {
+func TestARecordCallCarriesTheAddressOfTheFileItNames(t *testing.T) {
+	var asked []fileAskedOfTheRelay
 	var reachedBody string
 	socketPath := admindOnASocket(t, http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
@@ -193,16 +194,20 @@ func TestTheFilesARecordCallCarriesReachAdmindBesideItsInput(t *testing.T) {
 	service := Service{Configuration: Configuration{
 		AdmindBaseURL:    admindOnLoopbackThatFailsTheTest(t),
 		AdmindSocketPath: socketPath,
+		RelayBaseURL:     aRelayHandingOverFiles(t, &asked),
 	}}
 	request := recordRequestOf("crm_record_import", `{"kind":"organization","attachments":["/workspace/clients.csv"]}`)
-	request.Transport.WorkspaceFiles = []capabilityprotocol.WorkspaceFile{{WorkspacePath: "/workspace/clients.csv", Filename: "clients.csv", ContentBase64: "bmFtZQ=="}}
+	request.Context.RequesterEmail = "sample@example.com"
 
 	if _, errorValue := service.previewRecordToolTarget(context.Background(), request); errorValue != nil {
 		t.Fatalf("crm_record_import: %v", errorValue)
 	}
 
-	expected := `{"input":{"kind":"organization","attachments":["/workspace/clients.csv"]},"transport":{"workspaceFiles":[{"workspacePath":"/workspace/clients.csv","filename":"clients.csv","contentBase64":"bmFtZQ=="}]}}`
+	expected := `{"input":{"kind":"organization","attachments":["/workspace/clients.csv"]},"transport":{"openedFiles":[{"path":"/workspace/clients.csv","filename":"clients.csv","contentType":"text/csv","sizeBytes":4,"address":"http://store.test/signed/clients.csv"}]}}`
 	if reachedBody != expected {
-		t.Fatalf("the record cannot read the workspace, so the file travels with the call, got %s", reachedBody)
+		t.Fatalf("the record cannot read the workspace, so the file's address travels with the call, got %s", reachedBody)
+	}
+	if len(asked) != 1 || asked[0].requester != "sample@example.com" {
+		t.Fatalf("the file is opened as the person who asked, asked %+v", asked)
 	}
 }

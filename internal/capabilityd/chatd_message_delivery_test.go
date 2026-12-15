@@ -2,13 +2,10 @@ package capabilityd
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -67,15 +64,8 @@ func TestChatdMessageSendPostsCurrentChannelThroughChatd(testContext *testing.T)
 	}
 }
 
-// The file is read by the person sending it and arrives as content; chatd is
-// handed a copy on disk beside this daemon, never a reach into the workspace.
-func TestChatdMessageSendCarriesAFileSomebodyElseRead(testContext *testing.T) {
-	workspaceDirectory := testContext.TempDir()
-	attachmentPath := filepath.Join(workspaceDirectory, "지도.png")
-	if errorValue := os.WriteFile(attachmentPath, []byte("png"), 0o600); errorValue != nil {
-		testContext.Fatal(errorValue)
-	}
-
+func TestChatdMessageSendPostsWhatTheCompanyComputerKeptForTheMessenger(testContext *testing.T) {
+	var asked []fileAskedOfTheRelay
 	var receivedRequest chatdMessagePostRequest
 	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		json.NewDecoder(request.Body).Decode(&receivedRequest)
@@ -84,21 +74,14 @@ func TestChatdMessageSendCarriesAFileSomebodyElseRead(testContext *testing.T) {
 	defer chatdServer.Close()
 
 	service := Service{Configuration: Configuration{
-		ChatdEndpoint:         chatdServer.URL,
-		ChatdPlatform:         "buzz",
-		BlueclawWorkspacePath: workspaceDirectory,
+		ChatdEndpoint: chatdServer.URL,
+		ChatdPlatform: "buzz",
+		RelayBaseURL:  aRelayHandingOverFiles(testContext, &asked),
 	}}
 	response, errorValue := service.invokePlatformMessageSend(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    json.RawMessage(`{"targetType":"channel","channelName":"잡담","message":"번역본입니다","attachments":["/workspace/지도.png"]}`),
-		Transport: capabilities.ToolInvokeTransport{
-			WorkspaceFiles: []capabilities.WorkspaceFile{{
-				WorkspacePath: "/workspace/지도.png",
-				Filename:      "지도.png",
-				ContentBase64: base64.StdEncoding.EncodeToString([]byte("png")),
-			}},
-		},
-		Context: capabilities.ToolInvokeContext{Platform: "buzz"},
+		Context:  capabilities.ToolInvokeContext{Platform: "buzz", RequesterEmail: "sample@example.com"},
 	})
 	if errorValue != nil {
 		testContext.Fatalf("send failed: %v", errorValue)
@@ -109,7 +92,10 @@ func TestChatdMessageSendCarriesAFileSomebodyElseRead(testContext *testing.T) {
 	if receivedRequest.ChannelName != "잡담" {
 		testContext.Fatalf("chatd received %+v", receivedRequest)
 	}
-	if len(receivedRequest.Attachments) != 1 || filepath.Base(receivedRequest.Attachments[0].DevicePath) != "지도.png" {
+	if len(asked) != 1 || asked[0] != (fileAskedOfTheRelay{relayPath: relayFileMessengerPath, requester: "sample@example.com", path: "/workspace/지도.png"}) {
+		testContext.Fatalf("the file is kept for the messenger as the person who asked, asked %+v", asked)
+	}
+	if len(receivedRequest.Attachments) != 1 || receivedRequest.Attachments[0].Address != "http://media.test/media/지도.png" {
 		testContext.Fatalf("attachments carried %+v", receivedRequest.Attachments)
 	}
 }
@@ -297,12 +283,8 @@ func TestChatdMessageUpdateSaysADeletedMessageIsGone(testContext *testing.T) {
 	}
 }
 
-// "Add the original image to that post" names no text span: attachments alone
-// re-publish the message as it reads, with the file carried the way a send
-// carries one — read by the requester, handed over as content.
 func TestChatdMessageUpdateAddsAFileWithoutChangingTheText(testContext *testing.T) {
-	workspaceDirectory := testContext.TempDir()
-
+	var asked []fileAskedOfTheRelay
 	var editBody map[string]any
 	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
@@ -317,22 +299,15 @@ func TestChatdMessageUpdateAddsAFileWithoutChangingTheText(testContext *testing.
 	}))
 	defer chatdServer.Close()
 	service := Service{Configuration: Configuration{
-		ChatdEndpoint:         chatdServer.URL,
-		ChatdPlatform:         "buzz",
-		BlueclawWorkspacePath: workspaceDirectory,
+		ChatdEndpoint: chatdServer.URL,
+		ChatdPlatform: "buzz",
+		RelayBaseURL:  aRelayHandingOverFiles(testContext, &asked),
 	}}
 
 	response, errorValue := service.invokePlatformMessageUpdate(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_update",
 		Input:    json.RawMessage(`{"messageID":"post-9","attachments":["/workspace/원본.png"]}`),
-		Transport: capabilities.ToolInvokeTransport{
-			WorkspaceFiles: []capabilities.WorkspaceFile{{
-				WorkspacePath: "/workspace/원본.png",
-				Filename:      "원본.png",
-				ContentBase64: base64.StdEncoding.EncodeToString([]byte("png")),
-			}},
-		},
-		Context: capabilities.ToolInvokeContext{Platform: "buzz", RequesterPlatformUserID: "requester-pubkey", ReplyTargetID: "buzz:channel-1"},
+		Context:  capabilities.ToolInvokeContext{Platform: "buzz", RequesterEmail: "sample@example.com", RequesterPlatformUserID: "requester-pubkey", ReplyTargetID: "buzz:channel-1"},
 	})
 
 	if errorValue != nil {
@@ -345,8 +320,9 @@ func TestChatdMessageUpdateAddsAFileWithoutChangingTheText(testContext *testing.
 		testContext.Fatalf("an attachment-only edit must keep the text, sent %v", editBody["message"])
 	}
 	attachments, _ := editBody["attachments"].([]any)
-	if len(attachments) != 1 {
-		testContext.Fatalf("expected the file to travel with the edit, got %v", editBody["attachments"])
+	kept, _ := attachments[0].(map[string]any)
+	if len(attachments) != 1 || kept["address"] != "http://media.test/media/원본.png" {
+		testContext.Fatalf("expected the kept file to travel with the edit, got %v", editBody["attachments"])
 	}
 }
 
