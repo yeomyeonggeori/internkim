@@ -247,7 +247,19 @@ Responses 본문을, `POST /v1/messages`는 Anthropic의 Messages 본문을 그�
 | Claude Code | `ANTHROPIC_BASE_URL=https://api.<zone>` | `ANTHROPIC_AUTH_TOKEN` |
 
 Anthropic SDK와 Claude Code는 base URL 뒤에 `/v1/messages`를 스스로 붙이므로,
-base URL이 호스트에서 끝납니다.
+base URL이 호스트에서 끝납니다. Codex는 `~/.codex/config.toml`에 API를 provider로
+등록하고, 토큰은 `env_key`가 가리키는 환경 변수에서 읽습니다.
+
+```toml
+model = "openai/gpt-5.3-codex"
+model_provider = "internkim"
+
+[model_providers.internkim]
+name = "InternKim"
+base_url = "https://api.intern.kim/v1"
+env_key = "INTERNKIM_API_KEY"
+wire_api = "responses"
+```
 
 본문은 보낸 그대로 OpenRouter로 가고, 두 가지만 바뀝니다. 모델은
 `GET /v1/models`가 나열하는 OpenRouter ID로 적습니다. 예를 들면 `openai/gpt-5`
