@@ -179,8 +179,8 @@ function ownershipOfFolders(): Map<string, Ownership> {
 	]);
 	return new Map([
 		...homes,
-		[sharedFolder, { user: owner.posixUser, group: 'bc_shared', mode: 0o2770 }],
-		[designCircleFolder, { user: 'blueclaw', group: 'bc_circle_design', mode: 0o2770 }]
+		[sharedFolder, { user: 'blueclaw', group: 'bc_shared', mode: 0o2755 }],
+		[designCircleFolder, { user: 'blueclaw', group: 'bc_circle_design', mode: 0o2750 }]
 	]);
 }
 
@@ -591,11 +591,11 @@ describe('a file sent is named by its path and read as the person sending it, th
 	});
 
 	const foldersReadByTheirGroup = [
-		{ folder: sharedFolder, kind: 'shared', readerIs: 'its author', reader: () => owner, isReadable: true },
-		{ folder: sharedFolder, kind: 'shared', readerIs: 'a member of the circle', reader: () => circleMember, isReadable: true },
+		{ folder: sharedFolder, kind: 'shared', readerIs: 'the owner, a member of the circle', reader: () => owner, isReadable: true },
+		{ folder: sharedFolder, kind: 'shared', readerIs: 'another member of the circle', reader: () => circleMember, isReadable: true },
 		{ folder: sharedFolder, kind: 'shared', readerIs: 'a colleague outside the circle', reader: () => colleague, isReadable: true },
-		{ folder: designCircleFolder, kind: 'circle', readerIs: 'its author', reader: () => owner, isReadable: true },
-		{ folder: designCircleFolder, kind: 'circle', readerIs: 'a member of the circle', reader: () => circleMember, isReadable: true },
+		{ folder: designCircleFolder, kind: 'circle', readerIs: 'the owner, a member of the circle', reader: () => owner, isReadable: true },
+		{ folder: designCircleFolder, kind: 'circle', readerIs: 'another member of the circle', reader: () => circleMember, isReadable: true },
 		{ folder: designCircleFolder, kind: 'circle', readerIs: 'a colleague outside the circle', reader: () => colleague, isReadable: false }
 	];
 
