@@ -76,6 +76,7 @@
 	} from './channel-api';
 	import {
 		openableAttachments,
+		attachmentsToOpen,
 		messagePicturesOf,
 		lightboxItemsOf
 	} from './channel-attachments';
@@ -284,6 +285,10 @@
 
 	const canChange = canChangeMessages();
 	const openableAddressOf = (url: string): string => attachmentSource.openable(url);
+	$effect(() => {
+		const shown = attachmentsToOpen(messages);
+		untrack(() => attachmentSource.wants(shown));
+	});
 	const messageActions = messageActionsFor({
 		channelID: () => channelId,
 		reader: () => currentUser,
