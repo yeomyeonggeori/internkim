@@ -33,6 +33,7 @@
 	import MessageRow from './message-row.svelte';
 	import LiveWorkBubble from './live-work-bubble.svelte';
 	import TypingBubble from './typing-bubble.svelte';
+	import { bubbleArrival } from './bubble-arrival';
 	import AgentErrorBubble from './agent-error-bubble.svelte';
 	import { typingPeople, typistsOf } from './typing-people';
 	import SenderAvatar from './sender-avatar.svelte';
@@ -1202,30 +1203,42 @@
 
 {#snippet liveWorkRows(works: ShownWork[])}
 	{#each works.toReversed() as work (work.key)}
-		<div class="py-1">
-			<Message.Root align="start">
-				<SenderAvatar person={profileOf(agent)}>
-					<PersonAvatar name={agentName()} image={agentPicture} />
-				</SenderAvatar>
-				<Message.Content>
-					<LiveWorkBubble steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
-				</Message.Content>
-			</Message.Root>
+		<div transition:bubbleArrival>
+			<div class="py-1">
+				<Message.Root align="start">
+					<SenderAvatar person={profileOf(agent)}>
+						<PersonAvatar name={agentName()} image={agentPicture} />
+					</SenderAvatar>
+					<Message.Content>
+						{@render liveRowName(agentName())}
+						<LiveWorkBubble steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
+					</Message.Content>
+				</Message.Root>
+			</div>
 		</div>
 	{/each}
 {/snippet}
 
 {#snippet typingRows(people: ChannelParticipant[], label: string)}
 	{#each people as person (person.externalID)}
-		<div class="py-1">
-			<Message.Root align="start">
-				{@render senderAvatar(person)}
-				<Message.Content>
-					<TypingBubble {label} />
-				</Message.Content>
-			</Message.Root>
+		<div transition:bubbleArrival>
+			<div class="py-1">
+				<Message.Root align="start">
+					{@render senderAvatar(person)}
+					<Message.Content>
+						{@render liveRowName(person.name)}
+						<TypingBubble {label} />
+					</Message.Content>
+				</Message.Root>
+			</div>
 		</div>
 	{/each}
+{/snippet}
+
+{#snippet liveRowName(name: string)}
+	{#if showSenderNames && name}
+		<Message.Header class="-mb-2 px-0">{name}</Message.Header>
+	{/if}
 {/snippet}
 
 {#snippet timelineRows(items: ChannelTimelineItem[], isInTimeline: boolean)}
