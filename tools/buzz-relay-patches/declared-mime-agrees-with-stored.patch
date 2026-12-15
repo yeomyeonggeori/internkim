@@ -272,13 +272,13 @@ index 183b9db4e..821cd13e0 100644
 +    }
  }
 diff --git a/crates/buzz-relay/src/handlers/imeta.rs b/crates/buzz-relay/src/handlers/imeta.rs
-index 2e5e1a032..9db846b4e 100644
+index db6130451..d2da8f7f6 100644
 --- a/crates/buzz-relay/src/handlers/imeta.rs
 +++ b/crates/buzz-relay/src/handlers/imeta.rs
 @@ -2,7 +2,7 @@
  
  use buzz_core::tenant::TenantContext;
- use buzz_media::thumbnail::Thumb;
+ use buzz_media::thumbnail::Variant;
 -use buzz_media::validation::mime_to_ext;
 +use buzz_media::validation::{declared_mime_matches_stored, mime_to_ext};
  

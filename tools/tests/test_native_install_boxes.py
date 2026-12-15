@@ -241,8 +241,8 @@ class StateTests(unittest.TestCase):
         self.assertFalse(boxes.is_left_out("relay", "inbound/0123abcd.settled", left_out))
 
     def test_a_member_writes_slower_than_the_relay_lets_a_person_write(self):
-        source = (repository_root / ".dependency" / "buzz-relay" / "src" / "crates" / "buzz-auth" / "src" / "rate_limit.rs").read_text()
-        per_minute = int(re.search(r"fn default_human_msg\(\) -> u64 \{\s*(\d+)\s*\}", source).group(1))
+        source = (repository_root / ".dependency" / "buzz-relay" / "src" / "crates" / "buzz-relay" / "src" / "settings" / "mod.rs").read_text()
+        per_minute = int(re.search(r'HUMAN_MESSAGES_PER_MIN,\s*"[^"]+",\s*"[^"]+",\s*(\d+),', source).group(1))
         self.assertLess(60 / boxes.MESSAGE_INTERVAL_SECONDS, per_minute)
 
     def test_a_database_is_compared_by_its_dump_and_its_side_files_through_it(self):

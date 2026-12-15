@@ -32,6 +32,7 @@ AGENT_UNIT_NAME = "blueclaw.service"
 PLATFORM_ROUTE = "/v1/platform/buzz/"
 PICTURE_NAME = "buzz-attachment-word.png"
 PICTURE_CONTENT_TYPE = "image/png"
+WORD_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 WORD_THE_PICTURE_CARRIES = "SALT"
 PICTURE_QUESTION = "What word is written in this picture? Answer with the word as written."
 SETTLED_STATUSES = ("completed", "failed", "cancelled", "waiting_user_input")
@@ -169,33 +170,30 @@ def serving_once(contents, content_type):
     return server
 
 
-def keep_picture(actor, contents):
-    server = serving_once(contents, PICTURE_CONTENT_TYPE)
+def keep_media(actor, contents, content_type):
+    server = serving_once(contents, content_type)
     try:
         uploaded = ask_chatd(
             "person.media.upload",
-            {"actor": actor, "sourceURL": f"http://127.0.0.1:{server.server_port}/picture", "contentType": PICTURE_CONTENT_TYPE},
+            {"actor": actor, "sourceURL": f"http://127.0.0.1:{server.server_port}/media", "contentType": content_type},
         )
     finally:
         server.shutdown()
     return uploaded["media"]
 
 
-def act_send_picture(arguments):
-    actor = actor_of(secret_of(arguments["email"]))
+def send_to_the_agent(actor, body, filename, kept, content_type):
     conversation = ask_chatd("person.dm.ensure", {"actor": actor, "counterpartExternalIDs": []})
-    contents = Path(arguments["picturePath"]).read_bytes()
-    kept = keep_picture(actor, contents)
     sent = ask_chatd(
         "person.message.send",
         {
             "actor": actor,
             "conversationID": conversation["id"],
-            "body": arguments["body"],
+            "body": body,
             "attachments": [
                 {
-                    "filename": arguments["filename"],
-                    "contentType": kept["contentType"],
+                    "filename": filename,
+                    "contentType": content_type,
                     "address": kept["address"],
                     "sizeBytes": kept["sizeBytes"],
                     "digest": kept["digest"],
@@ -203,7 +201,23 @@ def act_send_picture(arguments):
             ],
         },
     )
-    return {"conversationID": conversation["id"], "messageID": sent.get("id", ""), "sha256": hashlib.sha256(contents).hexdigest(), "kept": kept}
+    return {"conversationID": conversation["id"], "messageID": sent.get("id", "")}
+
+
+def act_send_picture(arguments):
+    actor = actor_of(secret_of(arguments["email"]))
+    contents = Path(arguments["picturePath"]).read_bytes()
+    kept = keep_media(actor, contents, PICTURE_CONTENT_TYPE)
+    sent = send_to_the_agent(actor, arguments["body"], arguments["filename"], kept, kept["contentType"])
+    return {**sent, "sha256": hashlib.sha256(contents).hexdigest(), "kept": kept}
+
+
+def act_send_document(arguments):
+    actor = actor_of(secret_of(arguments["email"]))
+    contents = Path(arguments["documentPath"]).read_bytes()
+    kept = keep_media(actor, contents, arguments["contentType"])
+    sent = send_to_the_agent(actor, arguments["body"], arguments["filename"], kept, arguments["contentType"])
+    return {**sent, "kept": kept}
 
 
 LEDGER_STATEMENT = """
@@ -312,6 +326,7 @@ ACTIONS = {
     "people": act_people,
     "identity": act_identity,
     "send_picture": act_send_picture,
+    "send_document": act_send_document,
     "ledger": act_ledger,
     "find_file": act_find_file,
     "invoke_direct_message": act_invoke_direct_message,

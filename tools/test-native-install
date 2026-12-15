@@ -1617,6 +1617,7 @@ class Rig:
         requester = next(person for person in people if person["email"].lower() == plane.administrator_email.lower())
         recipient = next(person for person in people if person is not requester)
         self.observe_a_picture_reaches_the_agent(step, requester)
+        self.observe_a_word_document_keeps_its_type(step, requester)
         self.observe_the_api_messages_a_colleague(step, requester, recipient)
         self.observe_an_inbound_mention(step, requester)
 
@@ -1692,6 +1693,22 @@ class Rig:
                 f"the task's result, for {messenger.WORD_THE_PICTURE_CARRIES}, which is written in the picture and nowhere the agent can read",
                 "an answer that guessed fails here and an answer that looked passes, which no ledger row can say",
             ).record(messenger.WORD_THE_PICTURE_CARRIES.lower() in reply.lower(), reply[:300] or f"status {run.get('status')}")
+
+    def observe_a_word_document_keeps_its_type(self, step, requester):
+        filename = f"rig-{uuid.uuid4().hex[:10]}.docx"
+        (self.machine.share_directory / filename).write_bytes(a_docx_saying(filename))
+        sent = self.messenger.ask(
+            "send_document", email=requester["email"], body="A Word document from the native install rig; no answer is needed.",
+            filename=filename, documentPath=f"{SHARE_PATH}/{filename}", contentType=messenger.WORD_CONTENT_TYPE,
+        )
+        observation = step.observe(
+            "a Word document whose parts read as a plain zip is sent under its own type",
+            "chatd's answer to a message whose attachment declares itself a Word document, the way a Buzz app sends one, "
+            "and the type the relay stored the file under",
+            "the relay names a Word file only by the order of its zip entries, so one Word wrote is stored as "
+            "application/zip, and a message declaring it a Word document was refused",
+        )
+        self.recording(observation, bool(sent.get("messageID")), json.dumps(sent)[:600])
 
     def observe_the_api_messages_a_colleague(self, step, requester, recipient):
         self.messenger.wait_until_the_relay_knows(requester["email"])
