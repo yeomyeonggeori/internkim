@@ -30,7 +30,7 @@ seven days. For data room documents and pictures the bucket holds the original.
 | Prefix | What it holds | Who reads it | How long |
 |---|---|---|---|
 | `<company>/file/` | the copy of an opened messenger attachment, workspace file or mail attachment, or the picture of the company, a member or a contact | a copy: whoever the company's computer lets open that file. A picture: the company, as the `file_reader` table names | seven days, or for a picture until it is replaced |
-| `<company>/person/<member>/upload/` | a file put there to send, to save or to hand to a tool | that member | until it is taken, seven days at most |
+| `<company>/person/<member>/upload/` | a file put there to send, to save or to hand to a tool | that member | until it is taken, a day at most |
 | `<company>/dataroom/` | a data room document | whoever [the data room](/docs/data-room) lets read it | until it is deleted |
 
 A member opening a file gets an address that opens its copy for an hour, after the
