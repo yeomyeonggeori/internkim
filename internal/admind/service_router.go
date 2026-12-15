@@ -67,6 +67,7 @@ func (service *Service) registerAgentRoutes(multiplexer *http.ServeMux) {
 	multiplexer.HandleFunc("/agent/api/buzz-invite", service.handleBuzzInviteEmail)
 	multiplexer.HandleFunc("/agent/api/buzz-relay-config", service.handleBuzzRelayConfig)
 	multiplexer.HandleFunc(mediaProxyPrefix, service.handleBuzzMediaProxy)
+	multiplexer.HandleFunc(agentPicturePath, service.serveTheAgentPicture)
 	multiplexer.HandleFunc("/agent/api/buzz-mm-pending", service.handleBuzzMMPending)
 	multiplexer.HandleFunc("/agent/api/buzz-mm-mirrored", service.handleBuzzMMMirrored)
 	multiplexer.HandleFunc("/agent/api/buzz-admin-wipe", service.handleBuzzAdminWipe)

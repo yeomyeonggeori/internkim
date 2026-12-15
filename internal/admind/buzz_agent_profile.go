@@ -10,14 +10,15 @@ import (
 	"strings"
 
 	"github.com/yeomyeonggeori/internkim/internal/buzzidentity"
-	"github.com/yeomyeonggeori/internkim/internal/relaymedia"
 )
+
+const agentPicturePath = "/agent/default-picture"
 
 var errAgentPictureIsNotAnImage = errors.New("the agent's default picture is not an image")
 
 type agentProfileMessenger interface {
 	heldProfile(ctx context.Context) (buzzProfileContent, error)
-	uploadPicture(ctx context.Context, content []byte, mimeType string) (string, error)
+	uploadPicture(ctx context.Context, mimeType string) (string, error)
 	publishProfile(ctx context.Context, displayName string, pictureURL string) error
 }
 
@@ -33,7 +34,7 @@ func giveTheAgentADefaultPicture(ctx context.Context, messenger agentProfileMess
 	if !strings.HasPrefix(mimeType, "image/") {
 		return false, errAgentPictureIsNotAnImage
 	}
-	pictureURL, errorValue := messenger.uploadPicture(ctx, picture, mimeType)
+	pictureURL, errorValue := messenger.uploadPicture(ctx, mimeType)
 	if errorValue != nil {
 		return false, fmt.Errorf("uploading the agent's picture: %w", errorValue)
 	}
@@ -97,13 +98,28 @@ func (messenger relayAgentProfile) heldProfile(ctx context.Context) (buzzProfile
 	return profiles[messenger.agentPubkey], nil
 }
 
-func (messenger relayAgentProfile) uploadPicture(ctx context.Context, content []byte, mimeType string) (string, error) {
-	uploader := relaymedia.Uploader{HTTPBaseURL: messenger.service.buzzMediaOrigin(), RelayHost: messenger.service.buzzRelayPublicHost()}
-	blob, errorValue := uploader.Upload(ctx, messenger.agentSecret, content, mimeType)
-	if errorValue != nil {
+func (messenger relayAgentProfile) uploadPicture(ctx context.Context, mimeType string) (string, error) {
+	source := map[string]string{"sourceURL": "http://" + messenger.service.Configuration.ListenAddress + agentPicturePath, "contentType": mimeType}
+	var kept struct {
+		Media struct {
+			Address string `json:"address"`
+		} `json:"media"`
+	}
+	if errorValue := messenger.service.chatdPlatformRequest(ctx, "agent.media.upload", source, &kept); errorValue != nil {
 		return "", errorValue
 	}
-	return blob.URL, nil
+	if kept.Media.Address == "" {
+		return "", errors.New("the messenger kept the agent's picture and said nothing about where")
+	}
+	return kept.Media.Address, nil
+}
+
+func (service *Service) serveTheAgentPicture(responseWriter http.ResponseWriter, request *http.Request) {
+	if !isLocalRequest(request) {
+		http.NotFound(responseWriter, request)
+		return
+	}
+	http.ServeFile(responseWriter, request, service.Configuration.AgentProfilePicturePath)
 }
 
 func (messenger relayAgentProfile) publishProfile(ctx context.Context, displayName string, pictureURL string) error {
