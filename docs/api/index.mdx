@@ -243,6 +243,40 @@ and `topic_id` are refused, a batch carries no attachments, and `GET` answers
 `last_event: sent` with no body, because the body is not kept. Errors take
 Resend's shape, `{statusCode, message, name}`.
 
+## Calling a model with an OpenAI or Anthropic SDK [#models]
+
+The API sells model calls, paid in the company's credits.
+`POST /v1/chat/completions` and `POST /v1/responses` take and answer OpenAI's
+Chat Completions and Responses bodies, `POST /v1/messages` takes and answers
+Anthropic's Messages body, and `GET /v1/models` lists what a call may name.
+An `ik_` token is the API key.
+
+| Client | Base URL | Token |
+|---|---|---|
+| OpenAI SDK, Codex | `https://api.<zone>/v1` | the API key |
+| Anthropic SDK | `https://api.<zone>` | the API key, sent as `x-api-key` |
+| Claude Code | `ANTHROPIC_BASE_URL=https://api.<zone>` | `ANTHROPIC_AUTH_TOKEN` |
+
+The Anthropic SDK and Claude Code add `/v1/messages` to the base URL
+themselves, so theirs stops at the host.
+
+The body goes to OpenRouter as sent, so a model is named by its OpenRouter ID,
+such as `openai/gpt-5`, as `GET /v1/models` lists it. A Claude model named
+the way Claude Code names it, `claude-opus-5-5` or `claude-haiku-4-5`, goes
+as `anthropic/claude-opus-5.5` or `anthropic/claude-haiku-4.5`. Any other
+name, a dated one such as `claude-sonnet-4-20250514` included, goes unchanged.
+`anthropic-version` and `anthropic-beta` are passed on.
+
+A call starts only while the company's credits and the member's limit pay for
+it, and is refused with `402` otherwise, as every call is on a deployment
+without `OPENROUTER_API_KEY` and `MODEL_CREDIT_DOLLARS`. A token that may
+only read is refused with `403`. The cost OpenRouter reports is charged to the
+token's member when the answer ends, after the last event of a stream. A
+refusal the API makes itself is written in the route's own dialect:
+`{error: {message, type}}` on the OpenAI routes, and
+`{type: "error", error: {type, message}}` on `/v1/messages`. An error from
+the model comes back as OpenRouter gave it.
+
 ## Revoking a token [#revoking-a-token]
 
 `DELETE /v1/token?name=<name>` forgets the token by that name, and the next
@@ -270,6 +304,7 @@ The API is part of the web app, so a company that hosts the app hosts the API.
 | Permission rungs and the tools each reaches | `web/src/lib/server/public-api/catalog.ts`, over `web/src/lib/public-api-permission.ts` |
 | Carrying a tool call to the company machine | `web/src/lib/server/public-api/company-call.ts`, through `workers/connection-gateway` to the company's relay |
 | The Resend-shaped email routes | `web/src/routes/api/v1/emails/`, over `web/src/lib/server/email-api/`; `api.<zone>/emails` is rewritten onto them in `web/src/hooks.ts` |
+| Model calls in the OpenAI and Anthropic formats | `web/src/routes/api/v1/chat/completions/`, `responses/`, `messages/` and `models/`, over `web/src/lib/server/model-gateway/` |
 | What the company machine does with it | `handlePublicAPI` in `internal/admind/public_tool_gateway.go`, then `invokeCapabilityTool` over the `capabilityd` socket |
 | Agent endpoints | `internal/admind/agent_drive.go`, forwarding to Blueclaw through `blueclawJSONRequest` |
 | Wire types | `pkg/capabilityprotocol/protocol.go` |
