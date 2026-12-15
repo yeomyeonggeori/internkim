@@ -12,9 +12,7 @@
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
-	import { privacyPolicyPath, termsOfServicePath } from '$lib/company-path';
-	import { privacyLabel } from '$lib/i18n/privacy-label';
-	import { termsLabel } from '$lib/i18n/terms-label';
+	import AgreementNotice from '$lib/consent/agreement-notice.svelte';
 	import { isPasskeySupported, refusalOf, registerPasskey } from '$lib/supabase-passkey';
 	import { askToClaim, askToStartCompany, setSupabasePassword, verifyClaimCode } from '$lib/supabase-session';
 	import { isSupabaseConfigured, supabase } from '$lib/supabase';
@@ -231,9 +229,8 @@
 				</FieldGroup>
 			{/if}
 		</Card.Content>
-		<Card.Footer class="justify-center gap-4">
-			<a href={privacyPolicyPath} target="_blank" rel="noopener" class="text-muted-foreground text-sm underline underline-offset-4 hover:text-foreground">{privacyLabel[currentLocale.value]}</a>
-			<a href={termsOfServicePath} target="_blank" rel="noopener" class="text-muted-foreground text-sm underline underline-offset-4 hover:text-foreground">{termsLabel[currentLocale.value]}</a>
+		<Card.Footer class="justify-center">
+			<AgreementNotice />
 		</Card.Footer>
 	</Card.Root>
 </main>
