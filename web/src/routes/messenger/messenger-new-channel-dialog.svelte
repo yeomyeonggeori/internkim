@@ -11,6 +11,7 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { page } from '$app/state';
 	import { fetchChannelCandidates, type ChannelCandidate } from '$lib/messenger/channel-candidates';
 	import { createChannel, type NewChannel } from '$lib/messenger/messenger-api';
 	import { displayPersonName } from '$lib/person-name.svelte';
@@ -43,7 +44,7 @@
 		visibility = 'open';
 		memberIDs = [];
 		errorMessage = '';
-		fetchChannelCandidates(text.title)
+		fetchChannelCandidates(text.title, page.data.session?.authenticated ? page.data.session.email : '')
 			.then((found) => (candidates = found))
 			.catch(() => (candidates = []));
 	});

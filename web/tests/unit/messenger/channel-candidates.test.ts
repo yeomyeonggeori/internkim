@@ -35,7 +35,7 @@ const people = [
 
 describe('channelCandidatesOf', () => {
 	test('offers the agent first, beside the members a channel may hold', () => {
-		const candidates = channelCandidatesOf(people, directory(), { externalID: agentExternalID, name: '김인턴' });
+		const candidates = channelCandidatesOf(people, directory(), { externalID: agentExternalID, name: '김인턴' }, '');
 
 		expect(candidates.map((candidate) => candidate.externalID)).toEqual([agentExternalID, 'U2', 'U1']);
 		expect(candidates[0]).toEqual({
@@ -47,9 +47,15 @@ describe('channelCandidatesOf', () => {
 	});
 
 	test('offers only members when the messenger names no agent', () => {
-		const candidates = channelCandidatesOf(people, directory(), undefined);
+		const candidates = channelCandidatesOf(people, directory(), undefined, '');
 
 		expect(candidates.map((candidate) => candidate.externalID)).toEqual(['U2', 'U1']);
 		expect(candidates.map((candidate) => candidate.email)).toEqual(['example@example.com', 'sample@example.com']);
+	});
+
+	test('leaves out the person choosing, whom the messenger lists among everyone', () => {
+		const candidates = channelCandidatesOf(people, directory(), undefined, 'Sample@example.com');
+
+		expect(candidates.map((candidate) => candidate.externalID)).toEqual(['U2']);
 	});
 });
