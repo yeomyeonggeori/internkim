@@ -16,8 +16,6 @@ import {
 import type { FailureCause } from '$lib/messenger/failure-cause';
 
 import { reactionsWithValues } from './channel-reactions';
-import { publishBuzzMessage } from '$lib/buzz-relay-client';
-import { imetaTag, uploadBlob } from '$lib/buzz-blossom';
 import { shortcodePattern } from '$lib/messenger/custom-emoji-names';
 import {
 	keepStagedAttachment,
@@ -251,73 +249,20 @@ export type ChannelKeptAttachment = KeptAttachment;
 
 export type ChannelSend = MessengerSend;
 
-let cachedRelayURL: string | null | undefined;
-
-async function buzzRelayURL(): Promise<string | null> {
-	if (cachedRelayURL !== undefined) return cachedRelayURL;
-	try {
-		const response = await fetch('/agent/api/buzz-relay-config', { credentials: 'include' });
-		const document: { relayURL?: string } = await response.json();
-		cachedRelayURL = document.relayURL?.trim() || null;
-	} catch {
-		cachedRelayURL = null;
-	}
-	return cachedRelayURL;
-}
-
 export async function sendServerSignedMessage(
 	message: string,
 	attachments: ChannelOutgoingAttachment[],
 	channelID?: string,
 	replyToRootID?: string
 ): Promise<void> {
-	const carried = await Promise.all(attachments.map(carriedInTheRequest));
+	if (attachments.length > 0) throw new Error('this messenger cannot carry files here');
 	const response = await fetch(conversationURL(channelID), {
 		method: 'POST',
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ message, attachments: carried, replyToRootId: replyToRootID })
+		body: JSON.stringify({ message, replyToRootId: replyToRootID })
 	});
 	if (!response.ok) throw new Error(await response.text());
-}
-
-function isImageType(contentType: string): boolean {
-	return contentType.startsWith('image/');
-}
-
-async function carriedInTheRequest(
-	attachment: ChannelOutgoingAttachment
-): Promise<{ filename: string; contentType: string; contentBase64: string }> {
-	const bytes = new Uint8Array(await attachment.content.arrayBuffer());
-	let binary = '';
-	for (let start = 0; start < bytes.length; start += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
-	}
-	return { filename: attachment.filename, contentType: attachment.contentType, contentBase64: btoa(binary) };
-}
-
-async function clientSignChannelMessage(
-	relayURL: string,
-	secretHex: string,
-	channelID: string,
-	message: string,
-	attachments: ChannelOutgoingAttachment[],
-	replyToRootID?: string
-): Promise<void> {
-	const bodyParts = message.trim() === '' ? [] : [message];
-	const imetaTags: string[][] = [];
-	for (const attachment of attachments) {
-		const blob = await uploadBlob(relayURL, secretHex, new Uint8Array(await attachment.content.arrayBuffer()), attachment.contentType);
-		const label = attachment.filename.trim() || (isImageType(attachment.contentType) ? 'image' : 'file');
-		bodyParts.push(isImageType(attachment.contentType) ? `![${label}](${blob.url})` : `[${label}](${blob.url})`);
-		imetaTags.push(imetaTag(blob));
-	}
-	await publishBuzzMessage(relayURL, secretHex, {
-		channelId: channelID,
-		content: bodyParts.join('\n'),
-		replyToRootId: replyToRootID,
-		extraTags: imetaTags
-	});
 }
 
 export async function stageChannelAttachments(

@@ -21,3 +21,11 @@ func TestBuzzRelayPublicHostStripsScheme(t *testing.T) {
 		t.Fatalf("buzzRelayEffectiveURL should fall back to the loopback URL")
 	}
 }
+
+func TestBuzzMediaOriginScheme(t *testing.T) {
+	service := &Service{}
+	service.Configuration.BuzzRelayURL = "wss://relay.example"
+	if origin := service.buzzMediaOrigin(); origin != "https://relay.example" {
+		t.Errorf("wss origin = %q, want https://relay.example", origin)
+	}
+}

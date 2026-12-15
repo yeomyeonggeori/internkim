@@ -1,39 +1,45 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
-import { mockDeviceMessenger } from './messenger-device-mock';
+import { expect, type Page, type Route, type WebSocketRoute } from '@playwright/test';
+import { readerExternalID, signInToTheCompanyApp, type Conversation } from './company-app-fixture';
+import { waitForHydration } from '../support/hydration';
 
-const channelID = 'channel-sending-video';
-const reader = { id: 'person-reader', email: 'reader@example.com' };
+const videoChannel: Conversation = { id: 'channel-sending-video', name: '영상 채널', kind: 'group', isPrivate: false, participantExternalIDs: [readerExternalID] };
 
-export type CarriedAttachment = { filename: string; contentType: string; contentBase64: string };
+export type StoredAttachment = { filename: string; contentType: string; bytes: Buffer };
 
-export async function openVideoChannel(page: Page): Promise<{ sent: Promise<CarriedAttachment> }> {
+export const storeUploads = 'http://127.0.0.1:56801/storage/v1/object/asset/**';
+
+export function storedAttachmentOf(route: Route): StoredAttachment {
+	const request = route.request();
+	const metadata = request.headers()['x-metadata'] ?? '';
+	const { filename = '' }: { filename?: string } = metadata ? JSON.parse(Buffer.from(metadata, 'base64').toString('utf8')) : {};
+	return { filename, contentType: request.headers()['content-type'] ?? '', bytes: request.postDataBuffer() ?? Buffer.alloc(0) };
+}
+
+export async function openVideoChannel(page: Page): Promise<{ stored: Promise<StoredAttachment> }> {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await mockDeviceMessenger(page, reader, [{ id: channelID, name: '영상 채널', kind: 'group', myRole: 'member' }], []);
-	let resolveSent: (attachment: CarriedAttachment) => void = () => {};
-	const sent = new Promise<CarriedAttachment>((resolve) => (resolveSent = resolve));
-	await page.route('**/agent/api/dm**', async (route) => {
-		if (route.request().method() === 'POST') {
-			const body: { attachments: CarriedAttachment[] } = route.request().postDataJSON();
-			resolveSent(body.attachments[0]);
-		}
-		await route.fulfill({
-			json: { conversationID: channelID, currentUserId: reader.id, messages: [], hasMoreBefore: false, historyCursor: '' }
-		});
+	const sockets: WebSocketRoute[] = [];
+	await signInToTheCompanyApp(page, { conversations: [videoChannel], sockets });
+	let resolveStored: (attachment: StoredAttachment) => void = () => {};
+	const stored = new Promise<StoredAttachment>((resolve) => (resolveStored = resolve));
+	await page.route(storeUploads, async (route) => {
+		resolveStored(storedAttachmentOf(route));
+		await route.fulfill({ json: { Key: 'asset/stored' } });
 	});
-	await page.goto(`/messenger?channel=${channelID}`);
-	return { sent };
+	await page.goto(`/messenger?channel=${videoChannel.id}`);
+	await waitForHydration(page);
+	return { stored };
 }
 
 export async function attachFile(page: Page, name: string, mimeType: string, buffer: Buffer): Promise<void> {
 	await page.locator('input[type="file"]').first().setInputFiles([{ name, mimeType, buffer }]);
 }
 
-export async function sendFixtureVideo(page: Page, name: string, mimeType: string): Promise<CarriedAttachment> {
-	const { sent } = await openVideoChannel(page);
+export async function sendFixtureVideo(page: Page, name: string, mimeType: string): Promise<StoredAttachment> {
+	const { stored } = await openVideoChannel(page);
 	await attachFile(page, name, mimeType, readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 	await page.getByRole('button', { name: '보내기' }).click();
-	return sent;
+	return stored;
 }
 
 function topLevelBoxesOf(bytes: Buffer): string[] {
@@ -48,8 +54,8 @@ function topLevelBoxesOf(bytes: Buffer): string[] {
 	return boxes;
 }
 
-export function expectRelayVideo(attachment: CarriedAttachment): void {
-	const bytes = Buffer.from(attachment.contentBase64, 'base64');
+export function expectStoredVideo(attachment: StoredAttachment): void {
+	const bytes = attachment.bytes;
 	const boxes = topLevelBoxesOf(bytes);
 	expect(attachment.contentType).toBe('video/mp4');
 	expect(attachment.filename.endsWith('.mp4')).toBe(true);

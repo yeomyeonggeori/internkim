@@ -89,7 +89,11 @@ export async function signInToTheCompanyApp(
 			}
 			if (message.capability === 'person.messages.list') return answer(answerMessages(message.body ?? {}));
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
+			if (message.capability === 'person.media.upload') return answer({ attachment: keptAttachmentOf(message.body ?? {}) });
 			answer({});
 		});
 	});
+}
+function keptAttachmentOf(body: Record<string, unknown>): object {
+	return { address: `https://media.example.com/${String(body.filename)}`, digest: 'kept', sizeBytes: 1, filename: body.filename, contentType: body.contentType };
 }
