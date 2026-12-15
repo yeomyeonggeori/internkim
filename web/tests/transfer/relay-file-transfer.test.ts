@@ -32,12 +32,17 @@ const relayEntry = join(import.meta.dir, '../../../host/relay/relay.ts');
 const transferTimeout = 600_000;
 const gateway = new StandInGateway();
 
-type Member = { id: string; email: string; accessToken: string; workspaceHome: string };
+type Member = { id: string; email: string; accessToken: string; workspaceHome: string; posixUser: string; circles: string[] };
+type Ownership = { user: string; group: string; mode: number };
+
+const sharedFolder = '/workspace/shared/reports';
+const designCircleFolder = '/workspace/circles/design';
 
 let companyID = '';
 let hostSession = '';
 let owner: Member;
 let colleague: Member;
+let circleMember: Member;
 let directory = '';
 let sourcePath = '';
 let sourceDigest = '';
@@ -167,10 +172,32 @@ function serveChatd(): ReturnType<typeof Bun.serve> {
 	});
 }
 
-function workspaceOwnerOf(path: string): Member | null {
-	if (path.startsWith(owner.workspaceHome)) return owner;
-	if (path.startsWith(colleague.workspaceHome)) return colleague;
-	return null;
+function ownershipOfFolders(): Map<string, Ownership> {
+	const homes = [owner, colleague, circleMember].map((member): [string, Ownership] => [
+		member.workspaceHome,
+		{ user: member.posixUser, group: member.posixUser, mode: 0o700 }
+	]);
+	return new Map([
+		...homes,
+		[sharedFolder, { user: owner.posixUser, group: 'bc_shared', mode: 0o2770 }],
+		[designCircleFolder, { user: 'blueclaw', group: 'bc_circle_design', mode: 0o2770 }]
+	]);
+}
+
+function groupsOf(member: Member): string[] {
+	return [member.posixUser, 'bc_shared', ...member.circles.map((circle) => `bc_circle_${circle}`)];
+}
+
+function mayEnter(member: Member, folder: Ownership | undefined): boolean {
+	if (!folder) return false;
+	if (member.posixUser === folder.user) return (folder.mode & 0o100) !== 0;
+	if (groupsOf(member).includes(folder.group)) return (folder.mode & 0o010) !== 0;
+	return (folder.mode & 0o001) !== 0;
+}
+
+function isReadableBy(requesterEmail: string, path: string): boolean {
+	const member = [owner, colleague, circleMember].find((one) => one.email === requesterEmail);
+	return member !== undefined && mayEnter(member, ownershipOfFolders().get(path.slice(0, path.lastIndexOf('/'))));
 }
 
 function serveAdmind(socketPath: string): ReturnType<typeof Bun.serve> {
@@ -182,8 +209,8 @@ function serveAdmind(socketPath: string): ReturnType<typeof Bun.serve> {
 			const requester = request.headers.get('x-internkim-requester-email') ?? '';
 			const path = url.searchParams.get('path') ?? '';
 			admindAsked.push({ method: request.method, path: url.pathname, requester, range: request.headers.get('range') ?? '' });
-			if (path && workspaceOwnerOf(path)?.email !== requester) {
-				return Response.json({ error: 'workspace path is not accessible' }, { status: 403 });
+			if (path && !isReadableBy(requester, url.pathname === '/files/api/list' ? `${path}/` : path)) {
+				return new Response(`actor.stat failed for ${path} as ${requester}: permission denied`, { status: 403 });
 			}
 			if (url.pathname === '/files/api/list') {
 				return Response.json({ entries: [{ name: 'film.mov' }] });
@@ -227,11 +254,11 @@ function readAt(address: string): Promise<{ digest: string; sizeBytes: number }>
 	return digestOfRanges((range) => fetch(address, { headers: { Range: range } }));
 }
 
-async function memberOf(email: string, workspaceHome: string): Promise<Member> {
+async function memberOf(email: string, personID: string, circles: string[] = []): Promise<Member> {
 	const id = await addMember(client, companyID, email);
 	await client.from('member').update({ status: 'active' }).eq('id', id);
 	const session = await sessionForMember(credentials, id);
-	return { id, email, accessToken: session.accessToken, workspaceHome };
+	return { id, email, accessToken: session.accessToken, workspaceHome: `/workspace/private/people/${personID}`, posixUser: `bc_${personID}`, circles };
 }
 
 function residentBytesOf(processID: number): number {
@@ -276,8 +303,9 @@ beforeAll(async () => {
 	);
 	companyID = company.companyID;
 	hostSession = (await claimABoxWithItsSession(credentials, companyID)).session.accessToken;
-	owner = await memberOf(`transfer-owner-${stamp}@example.test`, '/workspace/private/people/person-owner');
-	colleague = await memberOf(`transfer-colleague-${stamp}@example.test`, '/workspace/private/people/person-colleague');
+	owner = await memberOf(`transfer-owner-${stamp}@example.test`, 'person-owner', ['design']);
+	colleague = await memberOf(`transfer-colleague-${stamp}@example.test`, 'person-colleague');
+	circleMember = await memberOf(`transfer-circle-member-${stamp}@example.test`, 'person-circle-member', ['design']);
 
 	servers = { app: serveApp(), chatd: serveChatd(), admind: serveAdmind(join(directory, 'admind.sock')) };
 	await startRelay();
@@ -308,7 +336,7 @@ afterAll(async () => {
 	if (companyID) {
 		const { data: objects } = await client.storage.from('asset').list(`${companyID}/file`);
 		const kept = (objects ?? []).map((one) => `${companyID}/file/${one.name}`);
-		for (const member of [owner, colleague].filter(Boolean)) {
+		for (const member of [owner, colleague, circleMember].filter(Boolean)) {
 			const { data } = await client.storage.from('asset').list(`${companyID}/person/${member.id}/upload`);
 			kept.push(...(data ?? []).map((one) => `${companyID}/person/${member.id}/upload/${one.name}`));
 		}
@@ -562,6 +590,15 @@ describe('a file sent is named by its path and read as the person sending it, th
 		await Bun.write(join(directory, reportName), report);
 	});
 
+	const foldersReadByTheirGroup = [
+		{ folder: sharedFolder, kind: 'shared', readerIs: 'its author', reader: () => owner, isReadable: true },
+		{ folder: sharedFolder, kind: 'shared', readerIs: 'a member of the circle', reader: () => circleMember, isReadable: true },
+		{ folder: sharedFolder, kind: 'shared', readerIs: 'a colleague outside the circle', reader: () => colleague, isReadable: true },
+		{ folder: designCircleFolder, kind: 'circle', readerIs: 'its author', reader: () => owner, isReadable: true },
+		{ folder: designCircleFolder, kind: 'circle', readerIs: 'a member of the circle', reader: () => circleMember, isReadable: true },
+		{ folder: designCircleFolder, kind: 'circle', readerIs: 'a colleague outside the circle', reader: () => colleague, isReadable: false }
+	];
+
 	const referenceOfMember: Record<Reference, (member: Member) => Promise<string>> = {
 		workspace: async (member) => `${member.workspaceHome}/${reportName}`,
 		upload: (member) => uploadedBy(member, new Blob([report]), 'application/pdf', reportName)
@@ -604,6 +641,22 @@ describe('a file sent is named by its path and read as the person sending it, th
 				const answer = await sent(sending, colleague, path);
 
 				expect(answer).toMatchObject(reference === 'workspace' ? { status: 403, kind: 'not_allowed', file: path } : { status: 404, kind: 'upload_gone', file: path });
+				expect(chatdUploads.length).toBe(uploadsBefore);
+			}, transferTimeout);
+		}
+
+		for (const { folder, kind, readerIs, reader } of foldersReadByTheirGroup.filter((row) => row.isReadable)) {
+			test(`${sending} sends a ${kind} file to ${readerIs}, read as them`, async () => {
+				expect(await sent(sending, reader(), `${folder}/${reportName}`)).toEqual({ status: 200, digest: digestOf(report) });
+			}, transferTimeout);
+		}
+
+		for (const { folder, kind, readerIs, reader } of foldersReadByTheirGroup.filter((row) => !row.isReadable)) {
+			test(`${sending} refuses a ${kind} file to ${readerIs}, before any bytes move`, async () => {
+				const path = `${folder}/${reportName}`;
+				const uploadsBefore = chatdUploads.length;
+
+				expect(await sent(sending, reader(), path)).toMatchObject({ status: 403, kind: 'not_allowed', file: path });
 				expect(chatdUploads.length).toBe(uploadsBefore);
 			}, transferTimeout);
 		}

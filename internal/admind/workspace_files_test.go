@@ -199,21 +199,26 @@ func TestWorkspaceFilesListExcludesBlueclawInternals(t *testing.T) {
 	}
 }
 
-func TestWorkspaceFilesDeniesForbiddenPaths(t *testing.T) {
-	service, _ := newWorkspaceFilesTestService(t)
-	forbidden := []string{
-		"/workspace/circles/engineering",
-		"/workspace/circles/design",
-		"/workspace/shared/public",
-		"/workspace/private/people/person-other",
-		"/workspace/private/people/person-me/../person-other",
-		"/workspace/shared",
-		"/workspace/shared/cache/dependencies",
+func TestWorkspaceFilesLeaveWhoMayReadAPathToTheReadAsThePerson(t *testing.T) {
+	service, _, proxiedQueries := newRecordingWorkspaceFilesTestService(t)
+	paths := []string{
+		"/workspace/circles/engineering/spec.md",
+		"/workspace/circles/design/confidential.txt",
+		"/workspace/shared/public/readme.txt",
+		"/workspace/private/people/person-other/private.txt",
 	}
-	for _, path := range forbidden {
-		recorder := workspaceFilesRequest(t, service, http.MethodGet, "/files/api/list?path="+path, "me@example.com", nil, "")
-		if recorder.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 for %q, got %d body = %s", path, recorder.Code, recorder.Body.String())
+	for _, path := range paths {
+		recorder := workspaceFilesRequest(t, service, http.MethodGet, "/files/api/download?path="+path, "me@example.com", nil, "")
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s status = %d body = %s", path, recorder.Code, recorder.Body.String())
+		}
+	}
+	if len(*proxiedQueries) != len(paths) {
+		t.Fatalf("expected every path read as the person, got %+v", *proxiedQueries)
+	}
+	for index, proxiedQuery := range *proxiedQueries {
+		if proxiedQuery.Get("personID") != "person-me" || proxiedQuery.Get("path") != paths[index] {
+			t.Fatalf("%s was not read as person-me: %+v", paths[index], proxiedQuery)
 		}
 	}
 }
@@ -226,7 +231,7 @@ func TestWorkspaceFilesDeniesBlueclawInternalPath(t *testing.T) {
 	}
 }
 
-func TestWorkspaceFilesDownloadAndDenial(t *testing.T) {
+func TestWorkspaceFilesDownload(t *testing.T) {
 	service, _ := newWorkspaceFilesTestService(t)
 	recorder := workspaceFilesRequest(t, service, http.MethodGet, "/files/api/download?path=/workspace/private/people/person-me/note.txt", "me@example.com", nil, "")
 	if recorder.Code != http.StatusOK {
@@ -237,10 +242,6 @@ func TestWorkspaceFilesDownloadAndDenial(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Header().Get("Content-Disposition"), "note.txt") {
 		t.Fatalf("missing attachment disposition: %q", recorder.Header().Get("Content-Disposition"))
-	}
-	deniedRecorder := workspaceFilesRequest(t, service, http.MethodGet, "/files/api/download?path=/workspace/circles/design/confidential.txt", "me@example.com", nil, "")
-	if deniedRecorder.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 download, got %d", deniedRecorder.Code)
 	}
 }
 
@@ -342,18 +343,29 @@ func TestWorkspaceFileIsWrittenByBlueclawAsTheRequester(t *testing.T) {
 	}
 }
 
-func TestWorkspaceFileForSomebodyElsesHomeIsRefusedBeforeAnythingIsWritten(t *testing.T) {
-	service, writes, _ := newWorkspaceStreamingTestService(t, nil)
+func TestWorkspaceFileForSomebodyElsesHomeIsRefusedByTheWriteAsTheRequester(t *testing.T) {
+	service := NewService(Configuration{BlueclawBaseURL: "http://blueclaw.local", BlueclawWorkspacePath: t.TempDir()})
+	writesAskedAs := []string{}
+	service.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Path {
+		case "/admin/api/policy":
+			return jsonResponse(http.StatusOK, workspaceFilesTestPolicy, nil), nil
+		case "/admin/api/workspace/file":
+			writesAskedAs = append(writesAskedAs, request.URL.Query().Get("personID"))
+			return &http.Response{StatusCode: http.StatusForbidden, Body: io.NopCloser(strings.NewReader("actor.write_file failed as bc_person_me: permission denied")), Header: http.Header{}}, nil
+		}
+		return jsonResponse(http.StatusNotFound, `{}`, nil), nil
+	})}
 	request := httptest.NewRequest(http.MethodPut, "/files/api/file?path=/workspace/private/people/person-other/planted.txt", strings.NewReader("planted"))
 	request.Header.Set("X-Forwarded-Email", "me@example.com")
 	recorder := httptest.NewRecorder()
 	service.handleFiles(recorder, request)
 
-	if recorder.Code != http.StatusForbidden {
+	if recorder.Code != http.StatusForbidden || !strings.Contains(recorder.Body.String(), "permission denied") {
 		t.Fatalf("status = %d body = %s", recorder.Code, recorder.Body.String())
 	}
-	if len(*writes) != 0 {
-		t.Fatalf("expected nothing written, got %+v", *writes)
+	if len(writesAskedAs) != 1 || writesAskedAs[0] != "person-me" {
+		t.Fatalf("expected the write asked as person-me alone, got %v", writesAskedAs)
 	}
 }
 
