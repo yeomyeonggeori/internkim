@@ -24,7 +24,7 @@ const client = controlPlane({ projectURL, serviceRoleKey });
 const slug = `model-gateway-${Date.now()}`;
 const memberEmail = `${slug}-member@example.test`;
 const sellingDeployment = { OPENROUTER_API_KEY: 'sk-or-illustrative', MODEL_CREDIT_DOLLARS: '1' };
-const everyListedProvider = { only: inferenceProviders.map((provider) => provider.slug) };
+const everyListedProvider = { only: inferenceProviders.map((provider) => provider.slug), data_collection: 'deny' };
 
 let companyID = '';
 let memberID = '';
@@ -231,7 +231,21 @@ describe('a model call', () => {
 
 		expect(narrowed.status).toBe(200);
 		expect(refused.status).toBe(400);
-		expect(heard.map((call) => call.body.provider)).toEqual([{ only: ['deepinfra'], sort: 'throughput' }]);
+		expect(heard.map((call) => call.body.provider)).toEqual([{ only: ['deepinfra'], sort: 'throughput', data_collection: 'deny' }]);
+	}, networkHookTimeout);
+
+	test("asks for zero data retention, and leaves training to the call, as the company's settings say", async () => {
+		await client.from('company').update({ rules: { modelDataPolicy: { refusesTraining: false, zeroDataRetention: true } } }).eq('id', companyID);
+		const heard: HeardByOpenRouter[] = [];
+		try {
+			await withOpenRouterAnswering(answerCosting(0), heard, () =>
+				ask(askChatCompletions, writersToken, { model: 'example/model', messages: [], provider: { data_collection: 'allow' } })
+			);
+		} finally {
+			await client.from('company').update({ rules: {} }).eq('id', companyID);
+		}
+
+		expect(heard[0].body.provider).toEqual({ only: everyListedProvider.only, data_collection: 'allow', zdr: true });
 	}, networkHookTimeout);
 });
 

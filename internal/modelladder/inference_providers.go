@@ -39,8 +39,14 @@ func InferenceProviderSlugs() []string {
 	return slugs
 }
 
+type DataPolicy struct {
+	RefusesTraining   bool
+	ZeroDataRetention bool
+}
+
 // https://openrouter.ai/docs/features/provider-routing
-func RestrictToInferenceProviders(body []byte) ([]byte, error) {
+// https://openrouter.ai/docs/features/zdr
+func RouteWithinDataPolicy(body []byte, policy DataPolicy) ([]byte, error) {
 	var document map[string]json.RawMessage
 	if json.Unmarshal(body, &document) != nil || document == nil {
 		return body, nil
@@ -56,6 +62,12 @@ func RestrictToInferenceProviders(body []byte) ([]byte, error) {
 		return nil, errorValue
 	}
 	routing["only"], _ = json.Marshal(only)
+	if policy.RefusesTraining {
+		routing["data_collection"] = json.RawMessage(`"deny"`)
+	}
+	if policy.ZeroDataRetention {
+		routing["zdr"] = json.RawMessage("true")
+	}
 	document["provider"], _ = json.Marshal(routing)
 	return json.Marshal(document)
 }

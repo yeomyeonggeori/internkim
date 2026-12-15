@@ -28,6 +28,7 @@ import { personOfHint, representativeOfCompany, type RecordPerson } from './peop
 import { HintRefused, normalized, resolveHint, titleReachOf, type HintMatcher } from './hint-resolution';
 import { recordCompanyColumns, type RecordCompany, type RecordContext } from './company';
 import { keepUploadedImages } from './service-files';
+import { modelDataPolicyChangedBy, modelDataPolicyOf } from './model-data-policy';
 import type { ServiceFileImageField } from '$lib/data-room/service-files';
 import type { CompanyProfileResult } from '../catalog/company';
 import type {
@@ -124,6 +125,7 @@ async function settingsOfRow(
 		})),
 		leaveDays: annualGrantDaysOf(row.rules?.attendanceLeavePolicy),
 		teamViewVisibleToAll: teamViewVisibleTo(row.rules),
+		...modelDataPolicyOf(row.rules),
 		profileImageURL: includeProfileImage ? await readableURLOf(caller, row.profile_image) : null
 	};
 }
@@ -148,12 +150,13 @@ export async function companySettingsUpdate(
 			...(location.color?.trim() ? { color: location.color.trim() } : {})
 		}));
 	}
-	if (input.teamViewVisibleToAll !== undefined || input.creditUsageLimit !== undefined) {
+	if (changesRules(input)) {
 		const held = await companyRowOf(context);
 		change.rules = {
 			...(held.rules ?? {}),
 			...(input.teamViewVisibleToAll === undefined ? {} : { teamViewVisibleToAll: input.teamViewVisibleToAll }),
-			...(input.creditUsageLimit === undefined ? {} : { creditPolicy: { usageLimit: input.creditUsageLimit } })
+			...(input.creditUsageLimit === undefined ? {} : { creditPolicy: { usageLimit: input.creditUsageLimit } }),
+			...(changesModelDataPolicy(input) ? { modelDataPolicy: modelDataPolicyChangedBy(held.rules, input) } : {})
 		};
 	}
 	if (input.leaveDays === undefined && input.profileImage === undefined && Object.keys(change).length === 0) {
@@ -166,6 +169,14 @@ export async function companySettingsUpdate(
 	}
 	if (input.leaveDays !== undefined) await writeTheAnnualGrant(context, input.leaveDays);
 	return settingsOfRow(context.caller, await freshCompanyRow(context.caller), true);
+}
+
+function changesRules(input: CompanySettingsUpdateInput): boolean {
+	return input.teamViewVisibleToAll !== undefined || input.creditUsageLimit !== undefined || changesModelDataPolicy(input);
+}
+
+function changesModelDataPolicy(input: CompanySettingsUpdateInput): boolean {
+	return input.refusesTraining !== undefined || input.zeroDataRetention !== undefined;
 }
 
 async function writeTheCompanyPicture(context: RecordContext, storagePath: string): Promise<void> {

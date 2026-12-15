@@ -26,7 +26,7 @@ func TestInferenceProvidersNameEachProviderOnceWithItsCountry(t *testing.T) {
 	}
 }
 
-func TestRestrictToInferenceProvidersNamesEveryProviderWhenTheCallNamesNone(t *testing.T) {
+func TestRouteWithinDataPolicyNamesEveryProviderWhenTheCallNamesNone(t *testing.T) {
 	restricted := restrictedDocument(t, `{"model":"meta/muse-ember","provider":{"sort":"throughput","ignore":["slow-host"]},"max_tokens":5}`)
 
 	routing := restricted["provider"].(map[string]any)
@@ -41,7 +41,7 @@ func TestRestrictToInferenceProvidersNamesEveryProviderWhenTheCallNamesNone(t *t
 	}
 }
 
-func TestRestrictToInferenceProvidersKeepsOnlyTheListedProvidersTheCallNames(t *testing.T) {
+func TestRouteWithinDataPolicyKeepsOnlyTheListedProvidersTheCallNames(t *testing.T) {
 	restricted := restrictedDocument(t, `{"model":"z-ai/glm-5.3-flash","provider":{"only":["deepinfra/fp8","unlisted-host","KT"]}}`)
 
 	only := stringsOf(restricted["provider"].(map[string]any)["only"])
@@ -50,24 +50,42 @@ func TestRestrictToInferenceProvidersKeepsOnlyTheListedProvidersTheCallNames(t *
 	}
 }
 
-func TestRestrictToInferenceProvidersRefusesACallNamingOnlyUnlistedProviders(t *testing.T) {
-	if _, errorValue := RestrictToInferenceProviders([]byte(`{"model":"x","provider":{"only":["unlisted-host"]}}`)); errorValue == nil {
+func TestRouteWithinDataPolicyRefusesACallNamingOnlyUnlistedProviders(t *testing.T) {
+	if _, errorValue := RouteWithinDataPolicy([]byte(`{"model":"x","provider":{"only":["unlisted-host"]}}`), DataPolicy{}); errorValue == nil {
 		t.Fatal("a call that names only unlisted providers was let through")
 	}
 }
 
-func TestRestrictToInferenceProvidersLeavesABodyThatIsNoObjectAlone(t *testing.T) {
+func TestRouteWithinDataPolicyLeavesABodyThatIsNoObjectAlone(t *testing.T) {
 	for _, body := range []string{"", "null", "[1]", "not json"} {
-		restricted, errorValue := RestrictToInferenceProviders([]byte(body))
+		restricted, errorValue := RouteWithinDataPolicy([]byte(body), DataPolicy{})
 		if errorValue != nil || string(restricted) != body {
 			t.Errorf("body %q became %q (%v)", body, restricted, errorValue)
 		}
 	}
 }
 
+func TestRouteWithinDataPolicyRefusesTrainingAndAsksForZeroRetentionWhenTheCompanyDoes(t *testing.T) {
+	routing := routedDocument(t, `{"model":"x","provider":{"data_collection":"allow"}}`, DataPolicy{RefusesTraining: true, ZeroDataRetention: true})["provider"].(map[string]any)
+	if routing["data_collection"] != "deny" || routing["zdr"] != true {
+		t.Fatalf("routing = %v, want data_collection deny and zdr true", routing)
+	}
+}
+
+func TestRouteWithinDataPolicyLeavesTheCallsOwnChoiceWhenTheCompanyAsksNothing(t *testing.T) {
+	routing := routedDocument(t, `{"model":"x","provider":{"data_collection":"allow"}}`, DataPolicy{})["provider"].(map[string]any)
+	if routing["data_collection"] != "allow" || routing["zdr"] != nil {
+		t.Fatalf("routing = %v, want the call's own data_collection and no zdr", routing)
+	}
+}
+
 func restrictedDocument(t *testing.T, body string) map[string]any {
+	return routedDocument(t, body, DataPolicy{})
+}
+
+func routedDocument(t *testing.T, body string, policy DataPolicy) map[string]any {
 	t.Helper()
-	restricted, errorValue := RestrictToInferenceProviders([]byte(body))
+	restricted, errorValue := RouteWithinDataPolicy([]byte(body), policy)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
