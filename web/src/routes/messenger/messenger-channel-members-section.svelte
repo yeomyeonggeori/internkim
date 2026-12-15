@@ -10,6 +10,7 @@
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { ChannelMember, ChannelRole } from '$lib/components/channel/channel-api';
+	import { page } from '$app/state';
 	import { fetchChannelCandidates, type ChannelCandidate } from '$lib/messenger/channel-candidates';
 	import { MessengerRefusal, addChannelMembers, removeChannelMember } from '$lib/messenger/messenger-api';
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
@@ -54,7 +55,7 @@
 		chosenIDs = [];
 		isLoadingCandidates = true;
 		candidateError = '';
-		fetchChannelCandidates(text.title)
+		fetchChannelCandidates(text.title, page.data.session?.authenticated ? page.data.session.email : '')
 			.then((found) => { if (active) candidates = found; })
 			.catch((error: unknown) => { if (active) candidateError = error instanceof Error ? error.message : text.loadPeopleFailed; })
 			.finally(() => { if (active) isLoadingCandidates = false; });
