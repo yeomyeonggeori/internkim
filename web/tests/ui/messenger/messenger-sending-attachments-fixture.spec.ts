@@ -1,22 +1,23 @@
-import { expect, test } from '@playwright/test';
-import { mockDeviceMessenger } from './messenger-device-mock';
+import { expect, test, type WebSocketRoute } from '@playwright/test';
+import { readerExternalID, signInToTheCompanyApp, type Conversation } from './company-app-fixture';
+import { storeUploads } from './messenger-video-send';
+import { waitForHydration } from '../support/hydration';
 
-const channelID = 'channel-sending-attachments';
-const reader = { id: 'person-reader', email: 'reader@example.com' };
+const channel: Conversation = { id: 'channel-sending-attachments', name: '첨부 채널', kind: 'group', isPrivate: false, participantExternalIDs: [readerExternalID] };
 const onePixelPNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 test('attachments still uploading show as attachments, never as their file names in a bubble', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await mockDeviceMessenger(page, reader, [{ id: channelID, name: '첨부 채널', kind: 'group', myRole: 'member' }], []);
+	const sockets: WebSocketRoute[] = [];
+	await signInToTheCompanyApp(page, { conversations: [channel], sockets });
 	let releaseUpload: () => void = () => {};
 	const uploadReleased = new Promise<void>((resolve) => (releaseUpload = resolve));
-	await page.route('**/agent/api/dm**', async (route) => {
-		if (route.request().method() === 'POST') await uploadReleased;
-		await route.fulfill({
-			json: { conversationID: channelID, currentUserId: reader.id, messages: [], hasMoreBefore: false, historyCursor: '' }
-		});
+	await page.route(storeUploads, async (route) => {
+		await uploadReleased;
+		await route.fulfill({ json: { Key: 'asset/stored' } });
 	});
-	await page.goto(`/messenger?channel=${channelID}`);
+	await page.goto(`/messenger?channel=${channel.id}`);
+	await waitForHydration(page);
 
 	await page.locator('input[type="file"]').first().setInputFiles([
 		{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(onePixelPNG, 'base64') },

@@ -11,36 +11,18 @@ const openedFileSchema = z.object({
 	address: z.string().min(1)
 });
 
-const carriedWorkspaceFileSchema = z.object({
-	workspacePath: z.string().min(1),
-	filename: z.string().optional(),
-	contentBase64: z.string(),
-	sha256: z.string().optional()
-});
-
 const carriedTransportSchema = z.object({
-	transport: z
-		.object({
-			openedFiles: z.array(openedFileSchema).optional(),
-			workspaceFiles: z.array(carriedWorkspaceFileSchema).optional()
-		})
-		.optional()
+	transport: z.object({ openedFiles: z.array(openedFileSchema).optional() }).optional()
 });
 
 type OpenedFile = z.infer<typeof openedFileSchema>;
-
-type CarriedWorkspaceFile = z.infer<typeof carriedWorkspaceFileSchema>;
 
 export type CarriedFile = { path: string; filename: string; sizeBytes: number; bytes: () => Promise<Uint8Array> };
 
 export function filesCarriedBy(payload: Record<string, unknown>, storeProjectURL: string): CarriedFile[] {
 	const carried = carriedTransportSchema.safeParse(payload);
 	if (!carried.success) throw new Error(`the files this call carried are not readable: ${carried.error.message}`);
-	const transport = carried.data.transport;
-	return [
-		...(transport?.openedFiles ?? []).map((file) => fileAtItsAddress(file, storeProjectURL)),
-		...(transport?.workspaceFiles ?? []).map(fileCarriedInTheCall)
-	];
+	return (carried.data.transport?.openedFiles ?? []).map((file) => fileAtItsAddress(file, storeProjectURL));
 }
 
 function fileAtItsAddress(file: OpenedFile, storeProjectURL: string): CarriedFile {
@@ -54,14 +36,4 @@ async function bytesTheStoreSigned(file: OpenedFile, storeProjectURL: string): P
 	const response = await fetch(file.address);
 	if (!response.ok) throw new InputRefused(`${file.path} could not be read from the company's store, which answered ${response.status}`);
 	return new Uint8Array(await response.arrayBuffer());
-}
-
-function fileCarriedInTheCall(file: CarriedWorkspaceFile): CarriedFile {
-	const padding = file.contentBase64.endsWith('==') ? 2 : file.contentBase64.endsWith('=') ? 1 : 0;
-	return {
-		path: file.workspacePath,
-		filename: file.filename ?? file.workspacePath,
-		sizeBytes: (file.contentBase64.length * 3) / 4 - padding,
-		bytes: async () => Uint8Array.from(atob(file.contentBase64), (character) => character.charCodeAt(0))
-	};
 }

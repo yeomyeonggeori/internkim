@@ -179,9 +179,6 @@
    "src/lib/components/buzz/buzz-connect-dialog.svelte": {
     "fetch('/agent/api/buzz-relay-config')": 1
    },
-   "src/lib/components/channel/channel-api.ts": {
-    "fetch('/agent/api/buzz-relay-config')": 1
-   },
    "src/lib/components/web-auth-gate.svelte": {
     "fetch('/agent/api/buzz-relay-config')": 1
    }
