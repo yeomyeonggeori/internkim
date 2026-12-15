@@ -21,6 +21,7 @@ export function bubbleArrival(node: HTMLElement): (options?: Direction) => Trans
 function bubbleMotion(node: HTMLElement, duration: number, easing: (progress: number) => number): TransitionConfig {
 	const fullHeight = node.offsetHeight;
 	const gapAbove = gapOf(node.parentElement);
+	const restingMargin = 'continuesAbove' in node.dataset ? -gapAbove : 0;
 	return {
 		duration,
 		easing,
@@ -30,7 +31,7 @@ function bubbleMotion(node: HTMLElement, duration: number, easing: (progress: nu
 				: [
 						`opacity: ${progress}`,
 						`height: ${progress * fullHeight}px`,
-						`margin-top: ${(progress - 1) * gapAbove}px`,
+						`margin-top: ${restingMargin + (progress - 1) * gapAbove}px`,
 						`filter: blur(${(1 - progress) * startingBlurPixels}px)`,
 						`transform: scale(${startingScale + (1 - startingScale) * progress})`,
 						'transform-origin: bottom left'
@@ -50,7 +51,9 @@ function takeOver(node: HTMLElement, departing: HTMLElement[]): void {
 	const nearest = lowestOf(departing);
 	const span = spanOf(departing);
 	const departingGap = gapOf(nearest.parentElement);
-	const departingBubble = sizeOf(firstBubbleIn(nearest));
+	const nearestBubble = firstBubbleIn(nearest);
+	const departingBubble = sizeOf(nearestBubble);
+	const departingBubbleOffset = (nearestBubble?.getBoundingClientRect().top ?? nearest.getBoundingClientRect().top) - span.top;
 	const isReduced = isMotionReduced();
 	const others = isReduced ? [] : departing.filter((row) => row !== nearest);
 	others.forEach(fadeAwayInPlace);
@@ -60,7 +63,7 @@ function takeOver(node: HTMLElement, departing: HTMLElement[]): void {
 	if (isReduced || !bubble || !departingBubble) return;
 	const gapAbove = node.previousElementSibling ? gapOf(node.parentElement) : departingGap;
 	growRow(node, span.height + departingGap - gapAbove);
-	slideIntoPlace(node, span.nearestOffset);
+	riseIntoPlace(bubble, departingBubbleOffset - (bubble.getBoundingClientRect().top - node.getBoundingClientRect().top));
 	morphBubble(bubble, departingBubble);
 }
 
@@ -70,12 +73,11 @@ function lowestOf(rows: HTMLElement[]): HTMLElement {
 	);
 }
 
-function spanOf(rows: HTMLElement[]): { height: number; nearestOffset: number } {
+function spanOf(rows: HTMLElement[]): { top: number; height: number } {
 	const rectangles = rows.map((row) => row.getBoundingClientRect());
 	const top = Math.min(...rectangles.map((rectangle) => rectangle.top));
 	const bottom = Math.max(...rectangles.map((rectangle) => rectangle.bottom));
-	const nearest = rectangles.reduce((lowest, rectangle) => (rectangle.bottom > lowest.bottom ? rectangle : lowest));
-	return { height: bottom - top, nearestOffset: nearest.top - top };
+	return { top, height: bottom - top };
 }
 
 function fadeAwayInPlace(row: HTMLElement): void {
@@ -115,10 +117,9 @@ function copyCanvases(from: HTMLElement, to: HTMLElement): void {
 	});
 }
 
-function slideIntoPlace(node: HTMLElement, offset: number): void {
-	const content = node.firstElementChild;
-	if (!(content instanceof HTMLElement) || offset <= 0) return;
-	content.animate([{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }], {
+function riseIntoPlace(bubble: HTMLElement, offset: number): void {
+	if (offset === 0) return;
+	bubble.animate([{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }], {
 		duration: takeOverMilliseconds,
 		easing: easingToken('--ease-in-out')
 	});

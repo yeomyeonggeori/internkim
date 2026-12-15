@@ -1203,14 +1203,18 @@
 
 {#snippet liveWorkRows(works: ShownWork[])}
 	{#each workBubblesFromTheBottom(works) as work (work.key)}
-		<div transition:bubbleArrival data-live-bubble={agent?.externalID}>
+		<div transition:bubbleArrival data-live-bubble={agent?.externalID} data-continues-above={work.continuesAbove || undefined} class="data-continues-above:-mt-4">
 			<div class="py-1">
 				<Message.Root align="start">
-					<SenderAvatar person={profileOf(agent)}>
-						<PersonAvatar name={agentName()} image={agentPicture} />
-					</SenderAvatar>
+					{#if work.continuesAbove}
+						<Message.Avatar />
+					{:else}
+						<SenderAvatar person={profileOf(agent)}>
+							<PersonAvatar name={agentName()} image={agentPicture} />
+						</SenderAvatar>
+					{/if}
 					<Message.Content>
-						{@render liveRowName(agentName())}
+						{#if !work.continuesAbove}{@render liveRowName(agentName())}{/if}
 						<LiveWorkBubble steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
 					</Message.Content>
 				</Message.Root>
