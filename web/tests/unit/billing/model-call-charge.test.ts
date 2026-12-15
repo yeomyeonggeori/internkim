@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { isHttpError } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { chargedAnswer, refuseUnlessCreditsPay, type ModelCallPayer } from '../../../src/lib/server/model-gateway/model-call-charge';
+import type { GenerationCost } from '../../../src/lib/server/model-gateway/generation-cost';
+import {
+	chargedAnswer,
+	refuseUnlessCreditsPay,
+	type ModelCallCharge,
+	type ModelCallPayer
+} from '../../../src/lib/server/model-gateway/model-call-charge';
 
 type AskedOfTheRecord = { name: string; parameters: Record<string, unknown> };
 
@@ -29,17 +35,49 @@ function chargesOf(asked: AskedOfTheRecord[]): unknown[] {
 	return asked.filter((call) => call.name === 'company_credit_usage_charged').map((call) => call.parameters.used_credits);
 }
 
-function eventStreamOf(chunks: string[]): Response {
+const noRecordedCost: GenerationCost = async () => null;
+
+function chargeOf(payer: ModelCallPayer, costOfGeneration: GenerationCost = noRecordedCost): ModelCallCharge {
+	return { payer, dollarsPerCredit: 1, costOfGeneration };
+}
+
+function recordedCost(cost: number, askedGenerations: string[]): GenerationCost {
+	return async (generationID) => {
+		askedGenerations.push(generationID);
+		return cost;
+	};
+}
+
+type OpenRouterStream = { response: Response; wasCancelled: () => boolean };
+
+function eventStreamOf(chunks: string[], generationID?: string): OpenRouterStream {
 	const encoder = new TextEncoder();
 	let next = 0;
+	let isCancelled = false;
 	const body = new ReadableStream<Uint8Array>({
 		pull(controller) {
 			if (next === chunks.length) return controller.close();
 			controller.enqueue(encoder.encode(chunks[next]));
 			next += 1;
+		},
+		cancel() {
+			isCancelled = true;
 		}
 	});
-	return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+	const headers = { 'Content-Type': 'text/event-stream', ...(generationID ? { 'x-generation-id': generationID } : {}) };
+	return { response: new Response(body, { headers }), wasCancelled: () => isCancelled };
+}
+
+function brokenStreamOf(generationID?: string): Response {
+	const encoder = new TextEncoder();
+	const broken = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(encoder.encode(streamedChat[0]));
+			controller.error(new Error('the connection to OpenRouter dropped'));
+		}
+	});
+	const headers = { 'Content-Type': 'text/event-stream', ...(generationID ? { 'x-generation-id': generationID } : {}) };
+	return new Response(broken, { headers });
 }
 
 const streamedChat = [
@@ -71,7 +109,7 @@ describe('what a finished model call is charged', () => {
 		const asked: AskedOfTheRecord[] = [];
 		const upstream = Response.json({ choices: [], usage: { cost: 2.5 } });
 
-		const answered = await chargedAnswer(upstream, { payer: payerWhoseRecordRefuses(null, asked), dollarsPerCredit: 1 });
+		const answered = await chargedAnswer(upstream, chargeOf(payerWhoseRecordRefuses(null, asked)));
 
 		expect(await answered.text()).toBe(JSON.stringify({ choices: [], usage: { cost: 2.5 } }));
 		expect(chargesOf(asked)).toEqual([3]);
@@ -81,7 +119,7 @@ describe('what a finished model call is charged', () => {
 		const asked: AskedOfTheRecord[] = [];
 		const upstream = Response.json({ error: { message: 'no such model' } }, { status: 400 });
 
-		const answered = await chargedAnswer(upstream, { payer: payerWhoseRecordRefuses(null, asked), dollarsPerCredit: 1 });
+		const answered = await chargedAnswer(upstream, chargeOf(payerWhoseRecordRefuses(null, asked)));
 
 		expect(answered.status).toBe(400);
 		expect(chargesOf(asked)).toEqual([]);
@@ -89,11 +127,12 @@ describe('what a finished model call is charged', () => {
 
 	test('a stream reaches the caller as streamed and is charged from its usage chunk in the background', async () => {
 		const asked: AskedOfTheRecord[] = [];
+		const askedGenerations: string[] = [];
 		const background: Promise<unknown>[] = [];
 
 		const answered = await chargedAnswer(
-			eventStreamOf(streamedChat),
-			{ payer: payerWhoseRecordRefuses(null, asked), dollarsPerCredit: 1 },
+			eventStreamOf(streamedChat, 'gen-1').response,
+			chargeOf(payerWhoseRecordRefuses(null, asked), recordedCost(9, askedGenerations)),
 			(work) => background.push(work)
 		);
 
@@ -101,15 +140,18 @@ describe('what a finished model call is charged', () => {
 		expect(await answered.text()).toBe(streamedChat.join(''));
 		await Promise.all(background);
 		expect(chargesOf(asked)).toEqual([3]);
+		expect(askedGenerations).toEqual([]);
 	});
 
-	test('a stream the caller abandons is still read to its usage chunk and charged', async () => {
+	test('a stream the caller hangs up on stops OpenRouter and is charged what OpenRouter recorded for the generation', async () => {
 		const asked: AskedOfTheRecord[] = [];
+		const askedGenerations: string[] = [];
 		const background: Promise<unknown>[] = [];
+		const openRouter = eventStreamOf(streamedChat, 'gen-1');
 
 		const answered = await chargedAnswer(
-			eventStreamOf(streamedChat),
-			{ payer: payerWhoseRecordRefuses(null, asked), dollarsPerCredit: 1 },
+			openRouter.response,
+			chargeOf(payerWhoseRecordRefuses(null, asked), recordedCost(1.2, askedGenerations)),
 			(work) => background.push(work)
 		);
 		const reader = answered.body?.getReader();
@@ -117,26 +159,36 @@ describe('what a finished model call is charged', () => {
 		await reader?.cancel();
 
 		await Promise.all(background);
-		expect(chargesOf(asked)).toEqual([3]);
+		expect(openRouter.wasCancelled()).toBe(true);
+		expect(askedGenerations).toEqual(['gen-1']);
+		expect(chargesOf(asked)).toEqual([2]);
 	});
 
-	test('a stream that breaks before its usage chunk charges nothing it cannot read', async () => {
+	test('a stream that breaks before its usage chunk is charged what OpenRouter recorded for the generation', async () => {
 		const asked: AskedOfTheRecord[] = [];
+		const askedGenerations: string[] = [];
 		const background: Promise<unknown>[] = [];
-		const encoder = new TextEncoder();
-		const broken = new ReadableStream<Uint8Array>({
-			start(controller) {
-				controller.enqueue(encoder.encode(streamedChat[0]));
-				controller.error(new Error('the connection to OpenRouter dropped'));
-			}
-		});
 
 		const answered = await chargedAnswer(
-			new Response(broken, { headers: { 'Content-Type': 'text/event-stream' } }),
-			{ payer: payerWhoseRecordRefuses(null, asked), dollarsPerCredit: 1 },
+			brokenStreamOf('gen-1'),
+			chargeOf(payerWhoseRecordRefuses(null, asked), recordedCost(0.5, askedGenerations)),
 			(work) => background.push(work)
 		);
 		await answered.text().catch(() => '');
+
+		await Promise.all(background);
+		expect(askedGenerations).toEqual(['gen-1']);
+		expect(chargesOf(asked)).toEqual([1]);
+	});
+
+	test('a stream that breaks with no generation named, or none OpenRouter recorded, charges nothing it cannot read', async () => {
+		const asked: AskedOfTheRecord[] = [];
+		const background: Promise<unknown>[] = [];
+
+		for (const upstream of [brokenStreamOf(), brokenStreamOf('gen-unrecorded')]) {
+			const answered = await chargedAnswer(upstream, chargeOf(payerWhoseRecordRefuses(null, asked)), (work) => background.push(work));
+			await answered.text().catch(() => '');
+		}
 
 		await Promise.all(background);
 		expect(chargesOf(asked)).toEqual([]);

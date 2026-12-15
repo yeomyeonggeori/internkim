@@ -6,6 +6,7 @@ import { memberOfCompanyByEmail } from '../member-credential';
 import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '../member-request';
 import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
 import { dollarsPerCreditOf } from './model-call-cost';
+import { openRouterGenerationCost } from './generation-cost';
 import { answeredInDialect, type ErrorDialect } from './model-call-refusal';
 import type { ModelDataPolicy } from '$lib/model-data-policy';
 import { modelDataPolicyOf } from '../public-api/record/model-data-policy';
@@ -62,7 +63,7 @@ async function paidModelCallAnswered(request: Request, platform: App.Platform | 
 		headers: openRouterHeadersOf(request, openRouterKey),
 		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route, dataPolicy))
 	});
-	return chargedAnswer(upstream, { payer, dollarsPerCredit }, backgroundWorkOf(platform));
+	return chargedAnswer(upstream, { payer, dollarsPerCredit, costOfGeneration: openRouterGenerationCost(openRouterKey) }, backgroundWorkOf(platform));
 }
 
 async function modelListOf(request: Request, platform: App.Platform | undefined): Promise<Response> {
