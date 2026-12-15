@@ -7,8 +7,11 @@ import {
 	attachmentsFor,
 	carriedBytes,
 	changedAttachment,
+	isAnyToAttachAgain,
 	isAnyUploading,
 	isShownInline,
+	markedToAttachAgain,
+	namedInRefusal,
 	withoutAttachment,
 	type ComposeAttachment
 } from '../../../src/routes/mail/mail-compose-attachments';
@@ -18,6 +21,7 @@ const labels = {
 	uploading: '올리는 중',
 	overLimit: '25 MB 초과 · 보낼 수 없음',
 	uploadFailed: '올리지 못했어요',
+	attachAgain: '지우고 다시 첨부해 주세요',
 	formatSize: (bytes: number) => `${bytes} B`
 };
 
@@ -110,5 +114,23 @@ describe('sending a mail with attachments', () => {
 		expect(attachmentDescription({ ...uploading, sentBytes: 4.2 * megabyte }, labels)).toBe('올리는 중 · 42%');
 		expect(attachmentDescription({ ...uploading, state: 'done' }, labels)).toBe(`${10 * megabyte} B`);
 		expect(attachmentDescription({ ...uploading, state: 'error', failure: 'uploadFailed' }, labels)).toBe('올리지 못했어요');
+	});
+});
+
+describe('a send refused for an upload that is gone', () => {
+	const staged = attached([], [report, receipt]).map((attachment, index) => ({ ...attachment, state: 'done' as const, stagedObject: `company/person/member/upload/${index}` }));
+	const refusal = 'company/person/member/upload/1: company/person/member/upload/1 is no longer among the files sample@example.com uploaded; attach it again';
+
+	test('names the file the refusal names, and only that one', () => {
+		expect(namedInRefusal(staged, refusal).map((attachment) => attachment.file.name)).toEqual(['receipt.jpg']);
+	});
+
+	test('marks it to attach again, which holds the next send until it is removed', () => {
+		const marked = markedToAttachAgain(staged, namedInRefusal(staged, refusal), refusal);
+
+		expect(marked.map((attachment) => attachment.failure)).toEqual([null, 'attachAgain']);
+		expect(attachmentDescription(marked[1], labels)).toBe('지우고 다시 첨부해 주세요');
+		expect(isAnyToAttachAgain(marked)).toBe(true);
+		expect(isAnyToAttachAgain(withoutAttachment(marked, marked[1].id))).toBe(false);
 	});
 });

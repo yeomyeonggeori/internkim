@@ -1,40 +1,17 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
 const companyStore = new Map<string, File>();
-const workspace = new Map<string, string>();
 const mailsSent: Record<string, unknown>[] = [];
-let takesRefused = 0;
-let takesUnanswered = 0;
-let uploads = 0;
-let takesAtOnce = 0;
-let mostTakesAtOnce = 0;
 let sendsRefused = 0;
 
-const home = '/workspace/private/people/person-1';
 const centralPlane = { ...(await import('../../../src/lib/supabase')) };
 const companyTransfer = { ...(await import('../../../src/lib/transfer/company-transfer')) };
 const publicAPICall = { ...(await import('../../../src/lib/public-api-call')) };
-const hostBridge = { ...(await import('../../../src/lib/host-bridge')) };
 
-async function takeFromTheStore(body: Record<string, unknown>): Promise<{ file: { path: string } }> {
-	const file = companyStore.get(String(body.object));
-	if (!file) throw new companyTransfer.TransferFailed(404, 'nothing this member may read was uploaded there');
-	takesAtOnce += 1;
-	mostTakesAtOnce = Math.max(mostTakesAtOnce, takesAtOnce);
-	const contents = await file.text();
-	takesAtOnce -= 1;
-	if (takesRefused > 0) {
-		takesRefused -= 1;
-		throw new companyTransfer.TransferFailed(502, 'the workspace did not take the file');
-	}
-	companyStore.delete(String(body.object));
-	const path = `${body.directoryPath}/${body.filename}`;
-	workspace.set(path, contents);
-	if (takesUnanswered > 0) {
-		takesUnanswered -= 1;
-		throw new companyTransfer.TransferFailed(504, 'the company computer went away');
-	}
-	return { file: { path } };
+function refusalOfAGoneUpload(input: Record<string, unknown>): Error | null {
+	const places = Array.isArray(input.attachments) ? input.attachments.map(String) : [];
+	const gone = places.find((place) => !companyStore.has(place));
+	return gone ? new Error(`${gone}: ${gone} is no longer among the files sample@example.com uploaded; attach it again`) : null;
 }
 
 Reflect.set(globalThis, '$state', <Value>(value: Value): Value => value);
@@ -44,24 +21,20 @@ mock.module('../../../src/routes/mail/mail-account-api', () => ({
 	testRecordMailAccount: async () => ({})
 }));
 mock.module('../../../src/lib/supabase', () => ({ ...centralPlane, isSupabaseConfigured: () => true }));
-mock.module('../../../src/lib/host-bridge', () => ({
-	...hostBridge,
-	callCompanyApp: async () => ({ status: 200, body: { roots: [{ id: 'home', label: '', agentPath: home, kind: 'personal' }] } })
-}));
 mock.module('../../../src/lib/transfer/company-transfer', () => ({
 	...companyTransfer,
 	stagedInTheStore: async (file: File) => {
-		const object = `staged/${crypto.randomUUID()}`;
+		const object = `company/person/member/upload/${crypto.randomUUID()}`;
 		companyStore.set(object, file);
-		uploads += 1;
 		return object;
-	},
-	takenThroughTheHost: (_capability: string, body: Record<string, unknown>) => takeFromTheStore(body)
+	}
 }));
 mock.module('../../../src/lib/public-api-call', () => ({
 	...publicAPICall,
 	invokeTool: async (name: string, input: Record<string, unknown>) => {
 		if (name !== 'mail_message_send') return {};
+		const refusal = refusalOfAGoneUpload(input);
+		if (refusal) throw refusal;
 		if (sendsRefused > 0) {
 			sendsRefused -= 1;
 			throw new Error('the mail server refused');
@@ -73,18 +46,13 @@ mock.module('../../../src/lib/public-api-call', () => ({
 
 const { stageWorkspaceFile } = await import('../../../src/routes/files/files-api');
 const { emptyComposeDraft } = await import('../../../src/routes/mail/mail-account-draft');
-const { attachmentsFor, withoutAttachment } = await import('../../../src/routes/mail/mail-compose-attachments');
+const { attachmentsFor, isAnyToAttachAgain, withoutAttachment } = await import('../../../src/routes/mail/mail-compose-attachments');
 const { createMailPageController } = await import('../../../src/routes/mail/mail-page-controller.svelte');
 const { mailText } = await import('../../../src/routes/mail/text');
 
 beforeEach(() => {
 	companyStore.clear();
-	workspace.clear();
 	mailsSent.length = 0;
-	takesRefused = 0;
-	takesUnanswered = 0;
-	uploads = 0;
-	mostTakesAtOnce = 0;
 	sendsRefused = 0;
 });
 
@@ -103,34 +71,32 @@ async function draftCarrying(...names: string[]) {
 	return controller;
 }
 
-function contentsOfTheMail(mail: Record<string, unknown> | undefined): (string | undefined)[] {
-	return Array.isArray(mail?.attachments) ? mail.attachments.map((path) => workspace.get(String(path))) : [];
+async function contentsOfTheMail(mail: Record<string, unknown> | undefined): Promise<(string | undefined)[]> {
+	const places = Array.isArray(mail?.attachments) ? mail.attachments.map(String) : [];
+	return Promise.all(places.map((place) => companyStore.get(place)?.text()));
 }
 
 describe('a file attached to a mail being written', () => {
-	test('reaches the workspace when the mail is sent, and the mail names it there', async () => {
+	test('is named to the mail by where it was uploaded, in the order it was attached', async () => {
 		const controller = await draftCarrying('report.pdf', 'receipt.jpg');
-		expect(workspace.size).toBe(0);
 
 		await controller.sendMessage();
 
-		expect(contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf', 'contents of receipt.jpg']);
-		expect(mostTakesAtOnce).toBe(2);
+		expect(await contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf', 'contents of receipt.jpg']);
 		expect(controller.isComposeOpen).toBe(false);
 	});
 
-	test('never reaches the workspace when it is removed before the mail is sent', async () => {
+	test('is not named when it is removed before the mail is sent', async () => {
 		const controller = await draftCarrying('report.pdf', 'wrong-file.pdf');
 		const [, wrong] = controller.composeDraft.attachments;
 		controller.composeDraft.attachments = withoutAttachment(controller.composeDraft.attachments, wrong.id);
 
 		await controller.sendMessage();
 
-		expect([...workspace.values()]).toEqual(['contents of report.pdf']);
-		expect(contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf']);
+		expect(await contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf']);
 	});
 
-	test('is not taken again when only the mail server refused the first send', async () => {
+	test('is sent on a retry after only the mail server refused the first send', async () => {
 		const controller = await draftCarrying('report.pdf');
 		sendsRefused = 1;
 
@@ -139,32 +105,19 @@ describe('a file attached to a mail being written', () => {
 		expect(controller.isComposeOpen).toBe(true);
 		await controller.sendMessage();
 
-		expect(contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf']);
+		expect(await contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf']);
 	});
 
-	test('is sent on a retry after the workspace failed to take it, without being uploaded again', async () => {
+	test('that is gone by the time the mail is sent stops the mail, and the screen names it to attach again', async () => {
 		const controller = await draftCarrying('report.pdf', 'receipt.jpg');
-		takesRefused = 1;
+		companyStore.delete(controller.composeDraft.attachments[1].stagedObject);
 
 		await controller.sendMessage();
-		expect(controller.composeMessage).toBe('the workspace did not take the file');
+
 		expect(mailsSent).toEqual([]);
-		await controller.sendMessage();
-
-		expect(contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf', 'contents of receipt.jpg']);
-		expect(uploads).toBe(2);
-	});
-
-	test('is uploaded again when the store let it go and the answer saying it was taken never came', async () => {
-		const controller = await draftCarrying('report.pdf');
-		takesUnanswered = 1;
-
-		await controller.sendMessage();
-		expect(mailsSent).toEqual([]);
-		await controller.sendMessage();
-
-		expect(contentsOfTheMail(mailsSent[0])).toEqual(['contents of report.pdf']);
-		expect(uploads).toBe(2);
+		expect(controller.composeMessage).toBe('receipt.jpg is no longer uploaded, so nothing was sent. Remove it and attach it again.');
+		expect(controller.composeDraft.attachments.map((attachment) => attachment.failure)).toEqual([null, 'attachAgain']);
+		expect(isAnyToAttachAgain(controller.composeDraft.attachments)).toBe(true);
 	});
 
 	test('leaves a mail opened meanwhile alone while the first is being sent', async () => {

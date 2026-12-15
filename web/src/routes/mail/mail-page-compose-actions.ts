@@ -1,5 +1,6 @@
 import { sendMailMessage } from './mail-api';
 import { composeDraftPayload, emptyComposeDraft } from './mail-account-draft';
+import { markedToAttachAgain, namedInRefusal } from './mail-compose-attachments';
 import { createMailForwardDraft, createMailReplyDraft } from './mail-page-utils';
 import type { MailPageControllerState, MailPageText } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
@@ -42,7 +43,11 @@ export async function sendMailComposeDraft(controller: MailPageControllerState, 
 		controller.isComposeOpen = false;
 		await controller.loadMail();
 	} catch (error) {
-		controller.composeMessage = error instanceof Error ? error.message : text.errors.sendMessage;
+		const refusal = error instanceof Error ? error.message : text.errors.sendMessage;
+		const refused = namedInRefusal(draft.attachments, refusal);
+		controller.composeDraft = { ...controller.composeDraft, attachments: markedToAttachAgain(controller.composeDraft.attachments, refused, refusal) };
+		const names = refused.map((attachment) => attachment.file.name).join(', ');
+		controller.composeMessage = refused.length > 0 ? text.errors.attachAgain.replace('{files}', names) : refusal;
 	} finally {
 		controller.isSending = false;
 	}
