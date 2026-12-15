@@ -37,6 +37,8 @@ const browserToolNames = new Set(['browser_read', 'browser_act']);
 
 const promptKeyPrefix = 'prompt:';
 
+const awaitedWorkKey = 'awaited';
+
 function bareIDOf(addressedID: string): string {
 	return addressedID.slice(addressedID.lastIndexOf(':') + 1);
 }
@@ -81,6 +83,11 @@ export function liveWorkShownInTimeline(
 		works.filter((work) => work.threadID !== openThreadID),
 		loadedMessageIDs
 	);
+}
+
+export function withWorkAwaited(shown: ShownWork[], isAwaitingTheAgent: boolean): ShownWork[] {
+	if (shown.length > 0 || !isAwaitingTheAgent) return shown;
+	return [{ key: awaitedWorkKey, steps: [] }];
 }
 
 function worksStillShown(works: LiveWork[], loadedMessageIDs: ReadonlySet<string>): ShownWork[] {

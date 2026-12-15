@@ -88,8 +88,8 @@
 	import type { DraftMentions } from '$lib/messenger/mention-draft';
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
-	import { activityLabel, typingLabel } from '$lib/messenger/typing-signal';
-	import { liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
+	import { activityLabel } from '$lib/messenger/typing-signal';
+	import { liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, withWorkAwaited, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
 	import { whatToCopy } from './message-copy';
 	import { messagesWithReactions } from './channel-reactions';
 	import {
@@ -391,7 +391,9 @@
 	);
 
 	const loadedMessageIDs = $derived(new Set(messages.map((message) => message.id)));
-	const workShownInTimeline = $derived(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs));
+	const workShownInTimeline = $derived(
+		withWorkAwaited(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), isAgentWorking)
+	);
 	const workShownInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
 	const peopleShownTyping = $derived(
 		typingPeople(typing.typerExternalIDsIn(), messages, participants).filter(
@@ -406,9 +408,17 @@
 			: []
 	);
 	const activity = $derived(
-		activityLabel({ typists: typistsOf(peopleShownTyping, agent?.externalID), isAgentWorking }, text)
+		activityLabel(
+			{ typists: typistsOf(peopleShownTyping, agent?.externalID), isAgentWorking: workShownInTimeline.length > 0 },
+			text
+		)
 	);
-	const threadTypingLabel = $derived(typingLabel(typistsOf(peopleTypingInThread, agent?.externalID), text));
+	const threadActivity = $derived(
+		activityLabel(
+			{ typists: typistsOf(peopleTypingInThread, agent?.externalID), isAgentWorking: workShownInThread.length > 0 },
+			text
+		)
+	);
 
 	async function loadConversation() {
 		if (isDestroyed || isAwaitingChannel) return;
@@ -846,7 +856,7 @@
 			toast.error(text.sendFailed);
 			return;
 		}
-		agentWorkingSince = isWithTheAgent ? Date.now() : null;
+		if (!question.threadRootId) agentWorkingSince = isWithTheAgent ? Date.now() : null;
 		await loadConversation();
 		scheduleRefresh();
 	}
@@ -1245,7 +1255,7 @@
 			class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+2.5rem)] [scrollbar-gutter:stable]"
 		>
 			{#if openThreadRoot}
-				{@render typingRows(peopleTypingInThread, threadTypingLabel)}
+				{@render typingRows(peopleTypingInThread, threadActivity)}
 				{@render liveWorkRows(workShownInThread)}
 				{@render timelineRows(reversedThreadTimeline, false)}
 			{/if}
@@ -1262,7 +1272,7 @@
 			</div>
 		{/if}
 	</div>
-	<ConversationDock activity="" bind:height={threadDockHeight}>
+	<ConversationDock activity={threadAnchor.isAwayFromLatest ? threadActivity : ''} bind:height={threadDockHeight}>
 		{#if threadCapture.isCapturing}
 			<MessageCaptureBar
 				scroller={threadScroller}
@@ -1353,7 +1363,7 @@
 			</div>
 		{/if}
 	</div>
-	<ConversationDock {activity} bind:height={dockHeight}>
+	<ConversationDock activity={conversationAnchor.isAwayFromLatest ? activity : ''} bind:height={dockHeight}>
 		{#if capture.isCapturing}
 			<MessageCaptureBar
 				scroller={scrollContainer}
