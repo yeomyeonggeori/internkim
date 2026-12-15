@@ -40,23 +40,88 @@ function bubbleMotion(node: HTMLElement, duration: number, easing: (progress: nu
 
 export function takeOverLiveBubble(node: HTMLElement, senderID: string | undefined): () => TransitionConfig {
 	return () => {
-		const departing = senderID === undefined ? undefined : departingLiveBubbleNear(node, senderID);
-		if (departing) takeOver(node, departing);
+		const departing = senderID === undefined ? [] : departingLiveRowsNear(node, senderID);
+		if (departing.length > 0) takeOver(node, departing);
 		return { duration: 0 };
 	};
 }
 
-function takeOver(node: HTMLElement, departing: HTMLElement): void {
-	const departingRowHeight = departing.offsetHeight;
-	const departingGap = gapOf(departing.parentElement);
-	const departingBubble = sizeOf(firstBubbleIn(departing));
-	departing.style.display = 'none';
+function takeOver(node: HTMLElement, departing: HTMLElement[]): void {
+	const nearest = lowestOf(departing);
+	const span = spanOf(departing);
+	const departingGap = gapOf(nearest.parentElement);
+	const departingBubble = sizeOf(firstBubbleIn(nearest));
+	const isReduced = isMotionReduced();
+	const others = isReduced ? [] : departing.filter((row) => row !== nearest);
+	others.forEach(fadeAwayInPlace);
+	for (const row of departing) row.style.display = 'none';
 	const bubble = firstBubbleIn(node);
 	if (bubble) revealWords(bubble);
-	if (isMotionReduced() || !bubble || !departingBubble) return;
+	if (isReduced || !bubble || !departingBubble) return;
 	const gapAbove = node.previousElementSibling ? gapOf(node.parentElement) : departingGap;
-	growRow(node, departingRowHeight + departingGap - gapAbove);
+	growRow(node, span.height + departingGap - gapAbove);
+	slideIntoPlace(node, span.nearestOffset);
 	morphBubble(bubble, departingBubble);
+}
+
+function lowestOf(rows: HTMLElement[]): HTMLElement {
+	return rows.reduce((lowest, row) =>
+		row.getBoundingClientRect().bottom > lowest.getBoundingClientRect().bottom ? row : lowest
+	);
+}
+
+function spanOf(rows: HTMLElement[]): { height: number; nearestOffset: number } {
+	const rectangles = rows.map((row) => row.getBoundingClientRect());
+	const top = Math.min(...rectangles.map((rectangle) => rectangle.top));
+	const bottom = Math.max(...rectangles.map((rectangle) => rectangle.bottom));
+	const nearest = rectangles.reduce((lowest, rectangle) => (rectangle.bottom > lowest.bottom ? rectangle : lowest));
+	return { height: bottom - top, nearestOffset: nearest.top - top };
+}
+
+function fadeAwayInPlace(row: HTMLElement): void {
+	const rectangle = row.getBoundingClientRect();
+	const ghost = row.cloneNode(true);
+	if (!(ghost instanceof HTMLElement)) return;
+	ghost.inert = true;
+	ghost.setAttribute('aria-hidden', 'true');
+	ghost.removeAttribute('data-live-bubble');
+	copyCanvases(row, ghost);
+	Object.assign(ghost.style, {
+		position: 'fixed',
+		top: `${rectangle.top}px`,
+		left: `${rectangle.left}px`,
+		width: `${rectangle.width}px`,
+		margin: '0',
+		animation: 'none',
+		pointerEvents: 'none'
+	});
+	document.body.appendChild(ghost);
+	const fading = ghost.animate(
+		[
+			{ opacity: 1, filter: 'blur(0)' },
+			{ opacity: 0, filter: `blur(${startingBlurPixels}px)` }
+		],
+		{ duration: departureMilliseconds, easing: easingToken('--ease-out-strong'), fill: 'forwards' }
+	);
+	fading.onfinish = () => ghost.remove();
+	fading.oncancel = () => ghost.remove();
+}
+
+function copyCanvases(from: HTMLElement, to: HTMLElement): void {
+	const originals = from.querySelectorAll('canvas');
+	to.querySelectorAll('canvas').forEach((copy, index) => {
+		const original = originals[index];
+		if (original) copy.getContext('2d')?.drawImage(original, 0, 0);
+	});
+}
+
+function slideIntoPlace(node: HTMLElement, offset: number): void {
+	const content = node.firstElementChild;
+	if (!(content instanceof HTMLElement) || offset <= 0) return;
+	content.animate([{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }], {
+		duration: takeOverMilliseconds,
+		easing: easingToken('--ease-in-out')
+	});
 }
 
 function growRow(node: HTMLElement, startingHeight: number): void {
@@ -98,13 +163,13 @@ function sizeOf(element: HTMLElement | null): Size | undefined {
 	return element ? { width: element.offsetWidth, height: element.offsetHeight } : undefined;
 }
 
-function departingLiveBubbleNear(node: HTMLElement, senderID: string): HTMLElement | undefined {
+function departingLiveRowsNear(node: HTMLElement, senderID: string): HTMLElement[] {
 	const selector = `[data-live-bubble="${CSS.escape(senderID)}"][inert]`;
 	for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
-		const found = ancestor.querySelector<HTMLElement>(selector);
-		if (found) return found;
+		const found = [...ancestor.querySelectorAll<HTMLElement>(selector)];
+		if (found.length > 0) return found;
 	}
-	return undefined;
+	return [];
 }
 
 function gapOf(container: HTMLElement | null): number {
