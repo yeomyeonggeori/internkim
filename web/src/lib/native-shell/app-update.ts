@@ -2,7 +2,7 @@ export type AvailableAppUpdate = { version: string; install: () => Promise<void>
 
 export type AppUpdatePlugin = { check: () => Promise<AvailableAppUpdate | null>; relaunch: () => Promise<void> };
 
-export type AppUpdateOutcome = 'relaunching' | 'failed' | 'nothing-to-install';
+export type AppUpdateOutcome = 'installed' | 'failed' | 'nothing-to-install';
 
 export type AppUpdateCheckOutcome = 'available' | 'current' | 'unreachable' | 'installing';
 
@@ -10,6 +10,8 @@ export type AppUpdateNotice = {
 	current: () => void;
 	unreachable: () => void;
 	installing: (version: string) => void;
+	alreadyInstalling: (version: string) => void;
+	installed: () => void;
 	failed: () => void;
 };
 
@@ -19,6 +21,7 @@ export type AppUpdater = {
 	watch: (platform: string, loadPlugin: () => Promise<AppUpdatePlugin>, shownOn: EventTarget) => () => void;
 	check: (loadPlugin: () => Promise<AppUpdatePlugin>) => Promise<AppUpdateCheckOutcome>;
 	install: () => Promise<AppUpdateOutcome>;
+	relaunch: () => Promise<void>;
 	updateWhenAsked: (loadPlugin: () => Promise<AppUpdatePlugin>, notice: AppUpdateNotice) => Promise<void>;
 };
 
@@ -90,8 +93,7 @@ export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 		state.isInstalling = true;
 		try {
 			await update.install();
-			await installer.relaunch();
-			return 'relaunching';
+			return 'installed';
 		} catch (failure) {
 			console.warn('the app update was not installed', { version: update.version, failure });
 			await ask(installer);
@@ -106,10 +108,17 @@ export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 		const update = state.available;
 		if (found === 'unreachable') return notice.unreachable();
 		if (found === 'current' || !update) return notice.current();
+		if (found === 'installing') return notice.alreadyInstalling(update.version);
 		notice.installing(update.version);
-		if (found === 'installing') return;
-		if ((await installAvailable()) === 'failed') notice.failed();
+		const outcome = await installAvailable();
+		if (outcome === 'installed') notice.installed();
+		if (outcome === 'failed') notice.failed();
 	}
 
-	return { watch, check, install, updateWhenAsked };
+	async function relaunch(): Promise<void> {
+		if (!plugin) throw new Error('the app cannot relaunch before its updater has been loaded by a check');
+		await plugin.relaunch();
+	}
+
+	return { watch, check, install, relaunch, updateWhenAsked };
 }

@@ -42,7 +42,7 @@
 	});
 
 	const hostUpdateLabels = $derived({ label: text.hostUpdate, updatingLabel: text.hostUpdating });
-	const appUpdateLabels = $derived({ label: text.appUpdate, updatingLabel: text.appUpdating, failedLabel: text.appUpdateFailed });
+	const appUpdateLabels = $derived({ label: text.appUpdate, updatingLabel: text.appUpdating, readyText: text });
 
 	const isAccountPending = $derived(session === null || (session.authenticated && !appNavigation.userEmail));
 

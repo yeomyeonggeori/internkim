@@ -5,11 +5,12 @@
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
+	import { announceAppUpdateReady, type AppUpdateReadyText } from '$lib/native-shell/app-update-ready-notice';
 	import { tauriAppUpdate } from '$lib/native-shell/app-update-tauri';
 	import { appUpdate } from '$lib/native-shell/app-update.svelte';
 	import { shellPlatform } from '$lib/native-shell/shell';
 
-	let { label, updatingLabel, failedLabel }: { label: string; updatingLabel: string; failedLabel: string } = $props();
+	let { label, updatingLabel, readyText }: { label: string; updatingLabel: string; readyText: AppUpdateReadyText } = $props();
 
 	const update = $derived(appUpdate.state.available);
 	const isInstalling = $derived(appUpdate.state.isInstalling);
@@ -18,7 +19,9 @@
 	onMount(() => appUpdate.watch(shellPlatform(), tauriAppUpdate, window));
 
 	async function install() {
-		if ((await appUpdate.install()) === 'failed') toast.error(failedLabel);
+		const outcome = await appUpdate.install();
+		if (outcome === 'installed') announceAppUpdateReady(readyText, appUpdate.relaunch);
+		if (outcome === 'failed') toast.error(readyText.appUpdateFailed);
 	}
 </script>
 
