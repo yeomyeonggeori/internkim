@@ -1,3 +1,4 @@
+import inferenceProviders from '../../../internal/modelladder/inference_providers.json';
 import { privacyLabel } from './i18n/privacy-label';
 
 export const privacyContact = {
@@ -14,31 +15,26 @@ export const serviceOperator = {
 
 export const aiServicesSectionId = 'ai-services';
 
-const aiGateways = ['OpenRouter', 'Vercel AI Gateway', 'Cloudflare AI Gateway', 'Amazon Bedrock', 'Google Vertex AI', 'Microsoft Azure'].join(', ');
-const aiModelProviderCountries = [
-	{ name: 'Anthropic', ko: '미국', en: 'United States' },
-	{ name: 'OpenAI', ko: '미국', en: 'United States' },
-	{ name: 'Google', ko: '미국', en: 'United States' },
-	{ name: 'Meta', ko: '미국', en: 'United States' },
-	{ name: 'Microsoft', ko: '미국', en: 'United States' },
-	{ name: 'Amazon', ko: '미국', en: 'United States' },
-	{ name: 'xAI', ko: '미국', en: 'United States' },
-	{ name: 'Mistral', ko: '프랑스', en: 'France' },
-	{ name: 'DeepSeek', ko: '중국', en: 'China' },
-	{ name: 'Z.ai', ko: '중국', en: 'China' },
-	{ name: 'Cloudflare', ko: '미국', en: 'United States' }
-] as const;
-const aiModelProviders = aiModelProviderCountries.map((provider) => provider.name).join(', ');
-const aiModelProvidersWithCountry = {
-	ko: aiModelProviderCountries.map((provider) => `${provider.name}(${provider.ko})`).join(', '),
-	en: aiModelProviderCountries.map((provider) => `${provider.name} (${provider.en})`).join(', ')
-};
+const aiGateway = 'OpenRouter';
+const inferenceProviderNames = inferenceProviders.map((provider) => provider.name).join(', ');
+
+function overseasInferenceProviders(locale: 'ko' | 'en'): string {
+	const countryNames = new Intl.DisplayNames([locale], { type: 'region' });
+	const overseas = inferenceProviders.filter((provider) => provider.country !== 'KR');
+	const countries = [...new Set(overseas.map((provider) => provider.country))];
+	return countries
+		.map((country) => {
+			const names = overseas.filter((provider) => provider.country === country).map((provider) => provider.name);
+			return `${countryNames.of(country) ?? country}: ${names.join(', ')}`;
+		})
+		.join('; ');
+}
 
 export const privacyPolicy = {
 	ko: {
 		title: privacyLabel.ko,
 		service: serviceOperator.ko.service,
-		effectiveDate: '2026-12-05',
+		effectiveDate: '2026-12-15',
 		introduction: '이 방침은 여명거리가 운영하는 김인턴(intern.kim) 웹 서비스와 앱, 김인턴 업무 도구(MCP) 연결에 적용됩니다. 김인턴은 회사 업무용 서비스이며 만 14세 미만은 이용할 수 없습니다.',
 		sections: [
 			{
@@ -67,10 +63,9 @@ export const privacyPolicy = {
 				title: '처리에 관여하는 서비스',
 				paragraphs: [
 					'Cloudflare는 웹 및 API 요청 처리와 인증 메일 발송을 담당합니다. Supabase는 계정 인증, 업무용 데이터베이스와 파일 저장소를 제공합니다. 김인턴 운영 데이터베이스의 위치는 호주 시드니입니다.',
-					'김인턴에게 보내는 메시지와 첨부 파일, 업무에 필요한 회사 정보는 답변을 만들기 위해 외부 AI 서비스로 전송됩니다. 요청은 중계 서비스를 거쳐 선택된 모델 제공사에 전달됩니다.',
-					`중계 서비스: ${aiGateways}.`,
-					`모델 제공사: ${aiModelProviders}.`,
-					'예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 위의 중계 서비스로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.',
+					`김인턴에게 보내는 메시지와 첨부 파일, 업무에 필요한 회사 정보는 답변을 만들기 위해 외부 AI 서비스로 전송됩니다. 요청은 중계 서비스 ${aiGateway}를 거쳐 아래 AI 처리 업체 중 한 곳에서 처리되며, 그 밖의 업체로는 보내지 않습니다.`,
+					`AI 처리 업체: ${inferenceProviderNames}.`,
+					`예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 ${aiGateway}로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.`,
 					'메일 계정을 연결하면 사용자가 선택한 메일 제공자가 요청을 처리하고, 발송 메일은 지정한 수신인에게 전달됩니다.',
 					'웹에서 유료 구독이나 크레딧을 결제하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 아이폰 앱에서 App Store로 구매하면 Apple이 결제를 처리하고, 김인턴은 구매를 확인해 회사의 구독과 크레딧에 반영하기 위해 Apple에서 거래 식별자, 상품, 구독 기간 같은 거래 정보를 받습니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
 				]
@@ -92,8 +87,8 @@ export const privacyPolicy = {
 					'여명거리는 서비스를 제공하기 위해 아래 해외 사업자에게 개인정보의 처리를 맡기거나 보관하게 합니다. 정보는 서비스를 이용할 때마다 암호화된 네트워크로 전송됩니다. 각 사업자는 맡은 업무를 처리하는 데 필요한 기간 동안 정보를 보관하며, 구체적인 기간과 연락처는 각 사의 개인정보처리방침에 있습니다.',
 					'Cloudflare(미국): 웹·API 요청 처리와 인증 메일 발송. 이메일 주소와 요청 정보.',
 					'Supabase(미국, 데이터는 호주 시드니에 저장): 계정 인증, 업무 데이터베이스와 파일 저장소. 계정 정보와 회사 워크스페이스의 업무 기록.',
-					`AI 중계 서비스(미국): ${aiGateways}. 메시지, 첨부 파일, 업무에 필요한 회사 정보.`,
-					`AI 모델 제공사: ${aiModelProvidersWithCountry.ko}. 중계 서비스에서 받은 같은 정보. 같은 모델이라도 요청을 처리하는 서버의 위치는 중계 서비스에 따라 다를 수 있습니다.`,
+					`${aiGateway}(미국): AI 요청 중계. 메시지, 첨부 파일, 업무에 필요한 회사 정보.`,
+					`AI 처리 업체: AI 답변 생성. ${aiGateway}에서 받은 같은 정보. ${overseasInferenceProviders('ko')}.`,
 					'Stripe(미국): 웹 결제. 회사·고객 식별자와 구독·결제 정보.',
 					'Apple(미국): App Store 결제와 아이폰 알림. 거래 정보, 기기 알림 토큰과 알림 내용.',
 					'Google(미국): 안드로이드 알림. 기기 알림 토큰과 알림 내용.',
@@ -109,7 +104,7 @@ export const privacyPolicy = {
 	en: {
 		title: privacyLabel.en,
 		service: serviceOperator.en.service,
-		effectiveDate: '2026-12-05',
+		effectiveDate: '2026-12-15',
 		introduction: 'This policy covers the Intern Kim web service (intern.kim), its apps and the workspace tool connector (MCP) operated by Yeomyeonggeori. Intern Kim is a workplace service. Children under 14 may not use it.',
 		sections: [
 			{
@@ -138,10 +133,9 @@ export const privacyPolicy = {
 				title: 'Services that process information',
 				paragraphs: [
 					'Cloudflare handles web and API requests and sends authentication emails. Supabase provides account authentication, the workspace database and file storage. The hosted production database is located in Sydney, Australia.',
-					'The messages and attachments you send to Intern Kim, and the company information a task needs, are sent to external AI services to write the answer. A request passes through a gateway to the selected model provider.',
-					`Gateways: ${aiGateways}.`,
-					`Model providers: ${aiModelProviders}.`,
-					'A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to one of the gateways above. These tools may use external services even when an app has read access.',
+					`The messages and attachments you send to Intern Kim, and the company information a task needs, are sent to external AI services to write the answer. A request passes through the ${aiGateway} gateway and is processed by one of the AI processors below, and by no other.`,
+					`AI processors: ${inferenceProviderNames}.`,
+					`A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to ${aiGateway}. These tools may use external services even when an app has read access.`,
 					'Your chosen mailbox provider processes operations involving a connected mailbox. Outgoing email is delivered to the recipients you specify.',
 					'If you pay for a subscription or credits on the web, Stripe processes company and customer identifiers and subscription or payment information. If you buy through the App Store in the iPhone app, Apple processes the payment, and Intern Kim receives transaction details from Apple, such as the transaction identifier, the product and the subscription period, to confirm the purchase and apply it to the company’s subscription and credits. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'
 				]
@@ -163,8 +157,8 @@ export const privacyPolicy = {
 					'To provide the service, Yeomyeonggeori has the overseas companies below process or store personal information. Information is sent over encrypted connections whenever the service is used. Each company keeps it for as long as its task requires; its exact retention period and contact details are in its own privacy policy.',
 					'Cloudflare (United States): web and API requests and authentication emails. Email addresses and request details.',
 					'Supabase (United States, data stored in Sydney, Australia): account authentication, the workspace database and file storage. Account information and workspace records.',
-					`AI gateways (United States): ${aiGateways}. Messages, attachments and the company information a task needs.`,
-					`AI model providers: ${aiModelProvidersWithCountry.en}. The same information, received from a gateway. The server that handles a request for the same model can be in a different place depending on the gateway.`,
+					`${aiGateway} (United States): relaying AI requests. Messages, attachments and the company information a task needs.`,
+					`AI processors: generating answers. The same information, received from ${aiGateway}. ${overseasInferenceProviders('en')}.`,
 					'Stripe (United States): web payments. Company and customer identifiers and subscription or payment information.',
 					'Apple (United States): App Store payments and iPhone notifications. Transaction details, device notification tokens and notification content.',
 					'Google (United States): Android notifications. Device notification tokens and notification content.',
