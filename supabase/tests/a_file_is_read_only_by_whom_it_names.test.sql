@@ -116,7 +116,7 @@ select is((select expires_at from public.file_reader where path = pg_temp.file_n
 
 select is(internal.file_kept_until(pg_temp.file_numbered(6), now()), now() + interval '7 days', 'a copy stays seven days');
 select is(internal.file_kept_until('46000000-0000-0000-0000-0000000000a0/person/46000000-0000-0000-0000-0000000000a1/upload/1f0e', now()),
-  now() + interval '7 days', 'so does an upload');
+  now() + interval '1 day', 'an upload stays a day, as long as its resumable upload address');
 select is(internal.file_kept_until('46000000-0000-0000-0000-0000000000a0/person/46000000-0000-0000-0000-0000000000a1/transfer/1f0e', now()),
   now() + interval '7 days', 'and the copy of a workspace or mail file');
 select is(internal.file_kept_until('46000000-0000-0000-0000-0000000000a0/dataroom/F/FS/statement.pdf', now()), 'infinity'::timestamptz,
