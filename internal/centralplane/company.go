@@ -22,7 +22,6 @@ type Company struct {
 }
 
 type ModelDataPolicy struct {
-	RefusesTraining   bool `json:"refusesTraining"`
 	ZeroDataRetention bool `json:"zeroDataRetention"`
 }
 

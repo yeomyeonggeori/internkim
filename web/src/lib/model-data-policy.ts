@@ -1,1 +1,1 @@
-export type ModelDataPolicy = { refusesTraining: boolean; zeroDataRetention: boolean };
+export type ModelDataPolicy = { zeroDataRetention: boolean };

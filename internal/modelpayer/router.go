@@ -72,7 +72,7 @@ func NewRouter(configuration Configuration) *Router {
 	if configuration.FirstRetry <= 0 {
 		configuration.FirstRetry = firstRetryBeforeAnAnswer
 	}
-	return &Router{configuration: configuration, askAgain: make(chan struct{}, 1), rulesRead: make(chan struct{}), masker: personaldata.NewMasker(), dataPolicy: modelladder.DataPolicy{RefusesTraining: true}}
+	return &Router{configuration: configuration, askAgain: make(chan struct{}, 1), rulesRead: make(chan struct{}), masker: personaldata.NewMasker()}
 }
 
 // KeepAsking asks the plane who pays now, again every AskEvery, and at once

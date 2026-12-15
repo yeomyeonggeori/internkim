@@ -13,7 +13,7 @@ export function routedWithinDataPolicy(asked: ModelCall, policy: ModelDataPolicy
 		provider: {
 			...routing,
 			only: permittedProviders(routing.only),
-			...(policy.refusesTraining ? { data_collection: 'deny' } : {}),
+			data_collection: 'deny',
 			...(policy.zeroDataRetention ? { zdr: true } : {})
 		}
 	};

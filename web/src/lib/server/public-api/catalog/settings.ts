@@ -75,8 +75,7 @@ export const companySettingsUpdateInputSchema = z.strictObject({
   leaveDays: z.number().describe("The annual leave a person is granted, in days. It is the leave policy's annual grant, so this writes that, and attendance_leave_policy_set is where the rest of the policy is written.").optional(),
   teamViewVisibleToAll: z.boolean().describe("Whether everybody sees the whole company's attendance, or only the administrators do.").optional(),
   creditUsageLimit: z.number().int().positive().describe('The most credits one member may spend in a subscription period. The same limit holds for every member.').optional(),
-  refusesTraining: z.boolean().describe('Whether model calls go only to AI providers that do not train on what they receive. On unless an administrator turns it off.').optional(),
-  zeroDataRetention: z.boolean().describe('Whether model calls go only to AI providers that keep nothing they receive. Off unless an administrator turns it on; on, fewer models can answer.').optional(),
+  zeroDataRetention: z.boolean().describe('Whether model calls go only to AI providers that keep nothing they receive. Off unless an administrator turns it on; on, fewer models can answer. Calls never go to a provider that trains on what it receives, whatever this says.').optional(),
   profileImage: z.string().describe(`The picture the app shows beside the company's name: the storagePath company_image_upload answered for image '${companyPictureImage}', once the picture was PUT to its uploadURL. An empty string takes the picture down.`).optional(),
 });
 
@@ -91,7 +90,6 @@ export const companySettingsResultSchema = z.strictObject({
   workLocations: z.array(z.strictObject({ name: z.string(), color: z.string().nullable() })),
   leaveDays: z.number().nullable(),
   teamViewVisibleToAll: z.boolean(),
-  refusesTraining: z.boolean(),
   zeroDataRetention: z.boolean(),
   profileImageURL: z.string().nullable(),
 });

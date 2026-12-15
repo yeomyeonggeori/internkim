@@ -40,7 +40,6 @@ func InferenceProviderSlugs() []string {
 }
 
 type DataPolicy struct {
-	RefusesTraining   bool
 	ZeroDataRetention bool
 }
 
@@ -62,9 +61,7 @@ func RouteWithinDataPolicy(body []byte, policy DataPolicy) ([]byte, error) {
 		return nil, errorValue
 	}
 	routing["only"], _ = json.Marshal(only)
-	if policy.RefusesTraining {
-		routing["data_collection"] = json.RawMessage(`"deny"`)
-	}
+	routing["data_collection"] = json.RawMessage(`"deny"`)
 	if policy.ZeroDataRetention {
 		routing["zdr"] = json.RawMessage("true")
 	}

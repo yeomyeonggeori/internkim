@@ -65,7 +65,7 @@ export const privacyPolicy = {
 					'Cloudflare는 웹 및 API 요청 처리와 인증 메일 발송을 담당합니다. Supabase는 계정 인증, 업무용 데이터베이스와 파일 저장소를 제공합니다. 김인턴 운영 데이터베이스의 위치는 호주 시드니입니다.',
 					`김인턴에게 보내는 메시지와 첨부 파일, 업무에 필요한 회사 정보는 답변을 만들기 위해 외부 AI 서비스로 전송됩니다. 요청은 중계 서비스 ${aiGateway}를 거쳐 아래 AI 처리 업체 중 한 곳에서 처리되며, 그 밖의 업체로는 보내지 않습니다.`,
 					`AI 처리 업체: ${inferenceProviderNames}.`,
-					'받은 내용을 모델 학습에 쓰는 업체로는 기본적으로 보내지 않으며, 회사 관리자가 설정에서 바꿀 수 있습니다.',
+					'받은 내용을 모델 학습에 쓰는 업체로는 보내지 않습니다.',
 					`예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 ${aiGateway}로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.`,
 					'메일 계정을 연결하면 사용자가 선택한 메일 제공자가 요청을 처리하고, 발송 메일은 지정한 수신인에게 전달됩니다.',
 					'웹에서 유료 구독이나 크레딧을 결제하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 아이폰 앱에서 App Store로 구매하면 Apple이 결제를 처리하고, 김인턴은 구매를 확인해 회사의 구독과 크레딧에 반영하기 위해 Apple에서 거래 식별자, 상품, 구독 기간 같은 거래 정보를 받습니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
@@ -136,7 +136,7 @@ export const privacyPolicy = {
 					'Cloudflare handles web and API requests and sends authentication emails. Supabase provides account authentication, the workspace database and file storage. The hosted production database is located in Sydney, Australia.',
 					`The messages and attachments you send to Intern Kim, and the company information a task needs, are sent to external AI services to write the answer. A request passes through the ${aiGateway} gateway and is processed by one of the AI processors below, and by no other.`,
 					`AI processors: ${inferenceProviderNames}.`,
-					'By default, requests do not go to processors that train models on what they receive; a company administrator can change this in settings.',
+					'Requests never go to processors that train models on what they receive.',
 					`A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to ${aiGateway}. These tools may use external services even when an app has read access.`,
 					'Your chosen mailbox provider processes operations involving a connected mailbox. Outgoing email is delivered to the recipients you specify.',
 					'If you pay for a subscription or credits on the web, Stripe processes company and customer identifiers and subscription or payment information. If you buy through the App Store in the iPhone app, Apple processes the payment, and Intern Kim receives transaction details from Apple, such as the transaction identifier, the product and the subscription period, to confirm the purchase and apply it to the company’s subscription and credits. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'

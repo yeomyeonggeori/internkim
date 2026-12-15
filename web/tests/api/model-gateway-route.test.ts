@@ -234,7 +234,7 @@ describe('a model call', () => {
 		expect(heard.map((call) => call.body.provider)).toEqual([{ only: ['deepinfra'], sort: 'throughput', data_collection: 'deny' }]);
 	}, networkHookTimeout);
 
-	test("asks for zero data retention, and leaves training to the call, as the company's settings say", async () => {
+	test("refuses training even when the call allows it, and asks for zero data retention when the company does", async () => {
 		await client.from('company').update({ rules: { modelDataPolicy: { refusesTraining: false, zeroDataRetention: true } } }).eq('id', companyID);
 		const heard: HeardByOpenRouter[] = [];
 		try {
@@ -245,7 +245,7 @@ describe('a model call', () => {
 			await client.from('company').update({ rules: {} }).eq('id', companyID);
 		}
 
-		expect(heard[0].body.provider).toEqual({ only: everyListedProvider.only, data_collection: 'allow', zdr: true });
+		expect(heard[0].body.provider).toEqual({ only: everyListedProvider.only, data_collection: 'deny', zdr: true });
 	}, networkHookTimeout);
 });
 
