@@ -1193,6 +1193,14 @@ def a_docx_saying(text):
             'Target="word/document.xml"/>'
             "</Relationships>"
         ),
+        "docProps/core.xml": (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"/>'
+        ),
+        "docProps/app.xml": (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"/>'
+        ),
         "word/document.xml": (
             '<?xml version="1.0" encoding="UTF-8"?>'
             '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
