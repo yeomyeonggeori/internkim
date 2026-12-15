@@ -13,9 +13,7 @@
 	const text = createPageText({
 		ko: {
 			title: 'AI 업체의 데이터 처리',
-			description: '개인정보처리방침에 적힌 AI 처리 업체 가운데 어떤 곳으로 보낼지 정합니다.',
-			refusesTraining: '학습 거부',
-			refusesTrainingDescription: '받은 내용을 모델 학습에 쓰지 않는 업체로만 보냅니다.',
+			description: '받은 내용을 모델 학습에 쓰는 업체로는 보내지 않습니다.',
 			zeroDataRetention: '데이터 미보관',
 			zeroDataRetentionDescription: '받은 내용을 저장하지 않는 업체로만 보냅니다. 켜면 쓸 수 있는 모델이 줄어듭니다.',
 			saved: '저장했습니다.',
@@ -24,9 +22,7 @@
 		},
 		en: {
 			title: 'How AI providers handle data',
-			description: 'Which of the AI processors the privacy policy names a request may go to.',
-			refusesTraining: 'Refuse training',
-			refusesTrainingDescription: 'Send requests only to providers that do not train models on what they receive.',
+			description: 'Requests never go to providers that train models on what they receive.',
 			zeroDataRetention: 'Zero data retention',
 			zeroDataRetentionDescription: 'Send requests only to providers that keep nothing they receive. Fewer models can answer when this is on.',
 			saved: 'Saved.',
@@ -54,7 +50,7 @@
 		isSaving = true;
 		try {
 			const saved = await saveCompanySettings(change);
-			policy = { refusesTraining: saved.refusesTraining, zeroDataRetention: saved.zeroDataRetention };
+			policy = { zeroDataRetention: saved.zeroDataRetention };
 			toast.success(text.saved);
 		} catch (error) {
 			policy = previous;
@@ -76,22 +72,13 @@
 		{:else if !policy}
 			<PendingRow label={text.title} class="px-3 py-2" />
 		{:else}
-			<Field.Group>
-				<Field.Field orientation="horizontal">
-					<Field.Content>
-						<Field.Label for="model-data-refuses-training">{text.refusesTraining}</Field.Label>
-						<Field.Description>{text.refusesTrainingDescription}</Field.Description>
-					</Field.Content>
-					<Switch id="model-data-refuses-training" checked={policy.refusesTraining} onCheckedChange={(checked) => void save({ refusesTraining: checked })} disabled={isSaving} />
-				</Field.Field>
-				<Field.Field orientation="horizontal">
-					<Field.Content>
-						<Field.Label for="model-data-zero-retention">{text.zeroDataRetention}</Field.Label>
-						<Field.Description>{text.zeroDataRetentionDescription}</Field.Description>
-					</Field.Content>
-					<Switch id="model-data-zero-retention" checked={policy.zeroDataRetention} onCheckedChange={(checked) => void save({ zeroDataRetention: checked })} disabled={isSaving} />
-				</Field.Field>
-			</Field.Group>
+			<Field.Field orientation="horizontal">
+				<Field.Content>
+					<Field.Label for="model-data-zero-retention">{text.zeroDataRetention}</Field.Label>
+					<Field.Description>{text.zeroDataRetentionDescription}</Field.Description>
+				</Field.Content>
+				<Switch id="model-data-zero-retention" checked={policy.zeroDataRetention} onCheckedChange={(checked) => void save({ zeroDataRetention: checked })} disabled={isSaving} />
+			</Field.Field>
 		{/if}
 	</Card.Content>
 </Card.Root>

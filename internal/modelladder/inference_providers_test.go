@@ -65,17 +65,17 @@ func TestRouteWithinDataPolicyLeavesABodyThatIsNoObjectAlone(t *testing.T) {
 	}
 }
 
-func TestRouteWithinDataPolicyRefusesTrainingAndAsksForZeroRetentionWhenTheCompanyDoes(t *testing.T) {
-	routing := routedDocument(t, `{"model":"x","provider":{"data_collection":"allow"}}`, DataPolicy{RefusesTraining: true, ZeroDataRetention: true})["provider"].(map[string]any)
-	if routing["data_collection"] != "deny" || routing["zdr"] != true {
-		t.Fatalf("routing = %v, want data_collection deny and zdr true", routing)
+func TestRouteWithinDataPolicyRefusesTrainingEvenWhenTheCallAllowsIt(t *testing.T) {
+	routing := routedDocument(t, `{"model":"x","provider":{"data_collection":"allow"}}`, DataPolicy{})["provider"].(map[string]any)
+	if routing["data_collection"] != "deny" || routing["zdr"] != nil {
+		t.Fatalf("routing = %v, want data_collection deny and no zdr", routing)
 	}
 }
 
-func TestRouteWithinDataPolicyLeavesTheCallsOwnChoiceWhenTheCompanyAsksNothing(t *testing.T) {
-	routing := routedDocument(t, `{"model":"x","provider":{"data_collection":"allow"}}`, DataPolicy{})["provider"].(map[string]any)
-	if routing["data_collection"] != "allow" || routing["zdr"] != nil {
-		t.Fatalf("routing = %v, want the call's own data_collection and no zdr", routing)
+func TestRouteWithinDataPolicyAsksForZeroRetentionWhenTheCompanyDoes(t *testing.T) {
+	routing := routedDocument(t, `{"model":"x"}`, DataPolicy{ZeroDataRetention: true})["provider"].(map[string]any)
+	if routing["data_collection"] != "deny" || routing["zdr"] != true {
+		t.Fatalf("routing = %v, want data_collection deny and zdr true", routing)
 	}
 }
 

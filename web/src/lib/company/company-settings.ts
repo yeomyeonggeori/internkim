@@ -14,7 +14,6 @@ export type CompanySettings = {
 	currencyCode: string;
 	workLocations: CompanyWorkLocation[];
 	leaveDays: number | null;
-	refusesTraining: boolean;
 	zeroDataRetention: boolean;
 	profileImageURL: string | null;
 };
@@ -27,7 +26,6 @@ export type CompanySettingsChange = {
 	workLocations?: { name: string; color?: string }[];
 	leaveDays?: number;
 	creditUsageLimit?: number;
-	refusesTraining?: boolean;
 	zeroDataRetention?: boolean;
 	profileImage?: string;
 };
@@ -82,7 +80,7 @@ export async function saveCompanySettings(change: CompanySettingsChange): Promis
 
 export async function companyModelDataPolicy(): Promise<ModelDataPolicy> {
 	const settings = await invokeTool<CompanySettings>('company_settings_get', { includeProfileImage: false });
-	return { refusesTraining: settings.refusesTraining, zeroDataRetention: settings.zeroDataRetention };
+	return { zeroDataRetention: settings.zeroDataRetention };
 }
 
 export async function companyTimeZone(): Promise<string> {

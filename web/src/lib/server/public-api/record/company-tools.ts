@@ -176,7 +176,7 @@ function changesRules(input: CompanySettingsUpdateInput): boolean {
 }
 
 function changesModelDataPolicy(input: CompanySettingsUpdateInput): boolean {
-	return input.refusesTraining !== undefined || input.zeroDataRetention !== undefined;
+	return input.zeroDataRetention !== undefined;
 }
 
 async function writeTheCompanyPicture(context: RecordContext, storagePath: string): Promise<void> {

@@ -147,17 +147,13 @@ describe('what the company is set to', () => {
 		expect(resultOf(shown).teamViewVisibleToAll).toBe(true);
 	});
 
-	test('refuses training and keeps data by default, and lets an administrator change either', async () => {
-		const held = resultOf(await asSample('company_settings_get'));
-		expect({ refusesTraining: held.refusesTraining, zeroDataRetention: held.zeroDataRetention }).toEqual({ refusesTraining: true, zeroDataRetention: false });
+	test('keeps data by default and lets an administrator ask for zero retention, but offers no way to allow training', async () => {
+		expect(resultOf(await asSample('company_settings_get')).zeroDataRetention).toBe(false);
 
-		const retained = resultOf(await asAdmin('company_settings_update', { zeroDataRetention: true }));
-		expect({ refusesTraining: retained.refusesTraining, zeroDataRetention: retained.zeroDataRetention }).toEqual({ refusesTraining: true, zeroDataRetention: true });
+		expect(resultOf(await asAdmin('company_settings_update', { zeroDataRetention: true })).zeroDataRetention).toBe(true);
+		expect(resultOf(await asAdmin('company_settings_update', { zeroDataRetention: false })).zeroDataRetention).toBe(false);
 
-		const allowed = resultOf(await asAdmin('company_settings_update', { refusesTraining: false, zeroDataRetention: false }));
-		expect({ refusesTraining: allowed.refusesTraining, zeroDataRetention: allowed.zeroDataRetention }).toEqual({ refusesTraining: false, zeroDataRetention: false });
-
-		await asAdmin('company_settings_update', { refusesTraining: true });
+		expect((await asAdmin('company_settings_update', { refusesTraining: false })).status).toBe(400);
 	});
 
 	test('refuses a change that names nothing, and a time zone that is not one', async () => {

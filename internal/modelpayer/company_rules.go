@@ -71,9 +71,9 @@ func (router *Router) followDataPolicy(policy *centralplane.ModelDataPolicy) {
 	if policy == nil {
 		return
 	}
-	followed := modelladder.DataPolicy{RefusesTraining: policy.RefusesTraining, ZeroDataRetention: policy.ZeroDataRetention}
+	followed := modelladder.DataPolicy{ZeroDataRetention: policy.ZeroDataRetention}
 	if followed != router.dataPolicy {
-		log.Printf("model_route.data_policy_followed: refuses_training=%v zero_data_retention=%v", followed.RefusesTraining, followed.ZeroDataRetention)
+		log.Printf("model_route.data_policy_followed: zero_data_retention=%v", followed.ZeroDataRetention)
 	}
 	router.dataPolicy = followed
 }
