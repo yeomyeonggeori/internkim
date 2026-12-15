@@ -2,7 +2,7 @@ import { largestMailAttachmentsBytes } from '$lib/mail/mail-size-limit';
 
 export type ComposeAttachmentState = 'uploading' | 'done' | 'error';
 
-export type ComposeAttachmentFailure = 'overLimit' | 'uploadFailed';
+export type ComposeAttachmentFailure = 'overLimit' | 'uploadFailed' | 'attachAgain';
 
 export type ComposeAttachment = {
 	id: string;
@@ -20,6 +20,7 @@ export type AttachmentDescriptionLabels = {
 	uploading: string;
 	overLimit: string;
 	uploadFailed: string;
+	attachAgain: string;
 	formatSize: (bytes: number) => string;
 };
 
@@ -33,6 +34,21 @@ export function carriedBytes(attachments: ComposeAttachment[]): number {
 
 export function isAnyUploading(attachments: ComposeAttachment[]): boolean {
 	return attachments.some((attachment) => attachment.state === 'uploading');
+}
+
+export function namedInRefusal(attachments: ComposeAttachment[], refusal: string): ComposeAttachment[] {
+	return attachments.filter((attachment) => attachment.stagedObject !== '' && refusal.includes(attachment.stagedObject));
+}
+
+export function markedToAttachAgain(attachments: ComposeAttachment[], refused: ComposeAttachment[], refusal: string): ComposeAttachment[] {
+	const refusedIDs = new Set(refused.map((attachment) => attachment.id));
+	return attachments.map((attachment) =>
+		refusedIDs.has(attachment.id) ? { ...attachment, state: 'error', failure: 'attachAgain', failureReason: refusal } : attachment
+	);
+}
+
+export function isAnyToAttachAgain(attachments: ComposeAttachment[]): boolean {
+	return attachments.some((attachment) => attachment.failure === 'attachAgain');
 }
 
 export function storedPathsOf(attachments: ComposeAttachment[]): string[] {
@@ -88,6 +104,7 @@ export function uploadedFraction(attachment: ComposeAttachment): number {
 export function attachmentDescription(attachment: ComposeAttachment, labels: AttachmentDescriptionLabels): string {
 	if (attachment.failure === 'overLimit') return labels.overLimit;
 	if (attachment.failure === 'uploadFailed') return labels.uploadFailed;
+	if (attachment.failure === 'attachAgain') return labels.attachAgain;
 	if (attachment.state === 'uploading') return `${labels.uploading} · ${Math.floor(uploadedFraction(attachment) * 100)}%`;
 	return labels.formatSize(attachment.file.size);
 }
