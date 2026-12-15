@@ -15,7 +15,7 @@ import {
 	type UploadedFile,
 	type WorkspaceFile
 } from './file-transfer';
-import { serveFileSending } from './file-sends';
+import { lenderAt, lentSourcesPath, servedLentSource, serveFileSending } from './file-sends';
 import { objectAddress } from '../../web/src/lib/file-store/address';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
@@ -214,6 +214,8 @@ function readMediaRange(actor: ActorCredential, mediaURL: string, rangeHeader: s
 	return askChatdRaw('person.media.read', { actor, mediaURL, range: rangeHeader });
 }
 
+const lentSources = new Map<string, RangedSource>();
+
 const fileTransfer: FileTransferDependencies = {
 	companyID,
 	hostAccess,
@@ -230,6 +232,7 @@ const fileTransfer: FileTransferDependencies = {
 		actor
 			? dispatch.askChatd('person.media.upload', { actor, sourceURL, contentType })
 			: dispatch.askChatd('agent.media.upload', { sourceURL, contentType }),
+	lendToTheMessenger: lenderAt(`http://127.0.0.1:${arrivalsPort}`, lentSources),
 	listWorkspaceDirectory: (requesterEmail, directoryPath) => {
 		const call = workspaceCallOf('person.files.list', { path: directoryPath }, requesterEmail);
 		if (!call) throw new Error('the relay lost its own route to a workspace listing');
@@ -679,6 +682,7 @@ Bun.serve({
 	fetch: async (request, server) => {
 		const pathname = new URL(request.url).pathname;
 		if (pathname.startsWith(localScreensPath)) return localScreens.upgrade(request, server);
+		if (pathname.startsWith(lentSourcesPath) && request.method === 'GET') return servedLentSource(lentSources, pathname, request);
 		if (pathname.startsWith(`${handoffsPath}/`) && request.method === 'GET') {
 			if (!(await carriesTheHostServiceToken(request))) return new Response('host services only', { status: 401 });
 			return servedResponse(browserHandoffs.statusOf(decodeURIComponent(pathname.slice(handoffsPath.length + 1))));

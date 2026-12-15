@@ -86,7 +86,7 @@ async function wholeBodyWithinOneRange(response: Response): Promise<Range> {
 	return { bytes, totalBytes: bytes.byteLength, lastModified: lastModifiedOf(response) };
 }
 
-function totalBytesOf(response: Response): number {
+export function totalBytesOf(response: Response): number {
 	const matched = contentRangePattern.exec(response.headers.get('content-range') ?? '');
 	if (!matched) throw new TransferFailed(502, 'the source answered a range without saying how large the file is');
 	return Number(matched[1]);

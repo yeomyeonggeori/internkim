@@ -33,7 +33,7 @@ func TestPlatformMessageSendRefusesAFileTheRequesterMayNotRead(t *testing.T) {
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if response.ErrorCode != "attachment_unavailable" || !strings.Contains(response.Content, "급여.xlsx") {
+	if response.ErrorCode != "not_allowed" || !strings.Contains(response.Content, "급여.xlsx") {
 		t.Fatalf("expected the file the requester may not read to be refused by name, got %+v", response)
 	}
 	if len(asked) != 1 || asked[0].requester != "member@example.com" {

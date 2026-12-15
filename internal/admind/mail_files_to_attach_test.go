@@ -12,19 +12,20 @@ import (
 )
 
 type fileReadAsTheSender struct {
-	requester string
-	path      string
+	Requester    string `json:"requester"`
+	Path         string `json:"path"`
+	LargestBytes int64  `json:"largestBytes"`
 }
 
 func aRelayReadingFilesAsTheSender(t *testing.T, read *[]fileReadAsTheSender) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		var named map[string]string
+		var named fileReadAsTheSender
 		if request.URL.Path != relayFileReadPath || json.NewDecoder(request.Body).Decode(&named) != nil {
 			t.Fatalf("the relay was asked %s", request.URL.Path)
 		}
-		*read = append(*read, fileReadAsTheSender{requester: named["requester"], path: named["path"]})
-		if strings.Contains(named["path"], "colleague") {
+		*read = append(*read, named)
+		if strings.Contains(named.Path, "colleague") {
 			http.Error(responseWriter, `{"error":"the store keeps nothing there this sender may read"}`, http.StatusNotFound)
 			return
 		}
@@ -49,7 +50,7 @@ func TestMailSendAttachesWhatTheCompanyComputerReadAsTheSender(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
-	if len(read) != 1 || read[0] != (fileReadAsTheSender{requester: "admin@example.com", path: "company-1/person/member-1/upload/file-1"}) {
+	if len(read) != 1 || read[0] != (fileReadAsTheSender{Requester: "admin@example.com", Path: "company-1/person/member-1/upload/file-1", LargestBytes: mail.LargestAttachmentBytes}) {
 		t.Fatalf("the file is read as the person sending it, read %+v", read)
 	}
 	files := backend.sentMessage.Files

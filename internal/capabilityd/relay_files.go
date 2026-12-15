@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -50,19 +51,36 @@ func (service Service) askTheRelayAboutAFile(ctx context.Context, relayPath stri
 		return errorValue
 	}
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", path, relayRefusalOf(body, response.Status))
+		return relayRefusalOf(path, body, response.Status)
 	}
 	return json.Unmarshal(body, answer)
 }
 
-func relayRefusalOf(body []byte, status string) string {
-	var refusal struct {
-		Error string `json:"error"`
+type fileRefusal struct {
+	Kind   string `json:"kind"`
+	Reason string `json:"error"`
+	Path   string `json:"-"`
+}
+
+func (refusal fileRefusal) Error() string {
+	return refusal.Path + ": " + refusal.Reason
+}
+
+func relayRefusalOf(path string, body []byte, status string) fileRefusal {
+	refusal := fileRefusal{}
+	if json.Unmarshal(body, &refusal) != nil || strings.TrimSpace(refusal.Reason) == "" {
+		refusal.Reason = "the company computer answered " + status
 	}
-	if json.Unmarshal(body, &refusal) == nil && strings.TrimSpace(refusal.Error) != "" {
-		return refusal.Error
+	refusal.Path = path
+	return refusal
+}
+
+func failureCodeOf(errorValue error) string {
+	var refusal fileRefusal
+	if errors.As(errorValue, &refusal) && refusal.Kind != "" {
+		return refusal.Kind
 	}
-	return "the company computer answered " + status
+	return "attachment_unavailable"
 }
 
 func (service Service) keptInTheMessenger(ctx context.Context, requesterEmail string, path string) (keptMessengerAttachment, error) {
