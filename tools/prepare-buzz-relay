@@ -3,7 +3,7 @@ set -euo pipefail
 
 repository_root="$(cd "$(dirname "$0")/.." && pwd)"
 
-pinned_revision="22398da053a9d024401d42c1068cd701c80dc029"
+pinned_revision="173681929f3a4c0a89802ca5a447069b11c818f3"
 source_repository="https://github.com/block/buzz"
 
 # rust-s3 puts the endpoint's path in the Host header, so an S3 endpoint that
