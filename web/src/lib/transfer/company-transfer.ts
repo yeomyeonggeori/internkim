@@ -31,7 +31,8 @@ export async function stagedInTheStore(file: Blob, contentType: string, onProgre
 	if (!companyID || !memberID) throw new TransferFailed(401, 'sign in first');
 	const access = { projectURL: projectURL(), apiKey: publishableKey(), accessToken };
 	const path = newUploadPath(companyID, memberID);
-	await putInStore(access, path, { contentType, totalBytes: file.size, chunks: chunksOf(file) }, onProgress);
+	const filename = file instanceof File ? file.name : undefined;
+	await putInStore(access, path, { contentType, totalBytes: file.size, chunks: chunksOf(file), filename }, onProgress);
 	return path;
 }
 

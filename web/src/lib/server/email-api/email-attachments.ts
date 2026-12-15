@@ -1,9 +1,8 @@
-import { z } from 'zod';
 import type { Environment } from '$lib/server/agent-request';
 import type { CallingMember } from '$lib/server/member-request';
 import { largestMailAttachmentsBytes } from '$lib/mail/mail-size-limit';
 import { TransferFailed } from '$lib/file-store/store';
-import { materialisedInTheWorkspace, type FileToMaterialise } from '$lib/server/public-api/files';
+import { keptForTheMember, type FileToMaterialise } from '$lib/server/public-api/files';
 import { isPrivateHost } from './public-address';
 import type { ResendAttachment } from './resend-email';
 import { ResendRefusal, refusalWithStatus } from './resend-refusal';
@@ -13,8 +12,6 @@ export type FetchFile = (url: string, init: RequestInit) => Promise<Response>;
 const fetchTimeoutMilliseconds = 10_000;
 const redirectsFollowed = 3;
 const defaultContentType = 'application/octet-stream';
-
-const materialisedSchema = z.object({ file: z.object({ path: z.string().min(1) }) });
 
 export async function filesOfAttachments(attachments: ResendAttachment[], fetchFile: FetchFile = fetch): Promise<FileToMaterialise[]> {
 	refuseRepeatedNames(attachments);
@@ -30,25 +27,16 @@ export async function filesOfAttachments(attachments: ResendAttachment[], fetchF
 	return files;
 }
 
-export async function workspacePathsOf(
-	environment: Environment,
-	member: CallingMember,
-	files: FileToMaterialise[]
-): Promise<string[]> {
-	const paths: string[] = [];
-	for (const file of files) paths.push(await workspacePathOf(environment, member, file));
-	return paths;
+export async function storedPathsOf(environment: Environment, member: CallingMember, files: FileToMaterialise[]): Promise<string[]> {
+	return Promise.all(files.map((file) => storedPathOf(environment, member, file)));
 }
 
-async function workspacePathOf(environment: Environment, member: CallingMember, file: FileToMaterialise): Promise<string> {
-	const answer = await materialisedInTheWorkspace(environment, member, file).catch((refusal: unknown) => {
+async function storedPathOf(environment: Environment, member: CallingMember, file: FileToMaterialise): Promise<string> {
+	const kept = await keptForTheMember(environment, member, file).catch((refusal: unknown) => {
 		if (refusal instanceof TransferFailed) throw refusalWithStatus(502, refusal.message);
 		throw refusal;
 	});
-	if (answer.status >= 300) throw refusalWithStatus(answer.status, `The company computer could not keep ${file.filename}: ${JSON.stringify(answer.body)}`);
-	const materialised = materialisedSchema.safeParse(answer.body);
-	if (!materialised.success) throw refusalWithStatus(502, `The company computer kept ${file.filename} but named no path for it.`);
-	return materialised.data.file.path;
+	return kept.object;
 }
 
 function nameInTheMessage(attachment: ResendAttachment, fallback: string): string {

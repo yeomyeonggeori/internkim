@@ -14,7 +14,6 @@ export type ComposeAttachment = {
 	failureReason: string;
 	sentBytes: number;
 	stagedObject: string;
-	workspacePath: string;
 };
 
 export type AttachmentDescriptionLabels = {
@@ -23,8 +22,6 @@ export type AttachmentDescriptionLabels = {
 	uploadFailed: string;
 	formatSize: (bytes: number) => string;
 };
-
-export const outgoingAttachmentsFolder = 'mail-attachments';
 
 function isCarried(attachment: ComposeAttachment): boolean {
 	return attachment.state !== 'error';
@@ -38,8 +35,8 @@ export function isAnyUploading(attachments: ComposeAttachment[]): boolean {
 	return attachments.some((attachment) => attachment.state === 'uploading');
 }
 
-export function workspacePathsOf(attachments: ComposeAttachment[]): string[] {
-	return attachments.map((attachment) => attachment.workspacePath).filter((path) => path !== '');
+export function storedPathsOf(attachments: ComposeAttachment[]): string[] {
+	return attachments.filter((attachment) => attachment.state === 'done').map((attachment) => attachment.stagedObject);
 }
 
 function attachmentOf(file: File, id: string, previewAddress: string, fits: boolean): ComposeAttachment {
@@ -52,8 +49,7 @@ function attachmentOf(file: File, id: string, previewAddress: string, fits: bool
 		failure: fits ? null : 'overLimit',
 		failureReason: '',
 		sentBytes: 0,
-		stagedObject: '',
-		workspacePath: ''
+		stagedObject: ''
 	};
 }
 
@@ -70,10 +66,6 @@ export function attachmentsFor(
 		const isImage = file.type.startsWith('image/');
 		return attachmentOf(file, identify(), isImage && fits ? previewAddressOf(file) : '', fits);
 	});
-}
-
-export function outgoingAttachmentDirectory(homePath: string, stagedObject: string): string {
-	return `${homePath.replace(/\/+$/, '')}/${outgoingAttachmentsFolder}/${stagedObject.split('/').pop()}`;
 }
 
 export function changedAttachment(

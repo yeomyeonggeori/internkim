@@ -9,7 +9,6 @@ import {
 	changedAttachment,
 	isAnyUploading,
 	isShownInline,
-	outgoingAttachmentDirectory,
 	withoutAttachment,
 	type ComposeAttachment
 } from '../../../src/routes/mail/mail-compose-attachments';
@@ -85,32 +84,24 @@ describe('sending a mail with attachments', () => {
 		expect(isAnyUploading(changedAttachment(oneUploaded, added[1].id, { state: 'done' }))).toBe(false);
 	});
 
-	test('carries the path of each file taken into the workspace and leaves out the refused and the removed', () => {
-		const [first, refused, second] = attached([], [report, recording, receipt]);
+	test('names each uploaded file by its place in the store and leaves out the refused, the unfinished and the removed', () => {
+		const [first, refused, second, unfinished] = attached([], [report, recording, receipt, report]);
 		const uploaded = [
-			{ ...first, state: 'done' as const, workspacePath: '/workspace/private/people/person-1/mail-attachments/a/report.pdf' },
+			{ ...first, state: 'done' as const, stagedObject: 'company-1/person/person-1/upload/a' },
 			refused,
-			{ ...second, state: 'done' as const, workspacePath: '/workspace/private/people/person-1/mail-attachments/b/receipt.jpg' }
+			{ ...second, state: 'done' as const, stagedObject: 'company-1/person/person-1/upload/b' },
+			unfinished
 		];
 
 		const payload = composeDraftPayload({ ...emptyComposeDraft, to: 'sample@example.com', subject: 'Report', body: 'Attached.', attachments: uploaded });
 		const withoutReceipt = composeDraftPayload({ ...emptyComposeDraft, to: 'sample@example.com', attachments: withoutAttachment(uploaded, second.id) });
 
-		expect(payload.attachments).toEqual([
-			'/workspace/private/people/person-1/mail-attachments/a/report.pdf',
-			'/workspace/private/people/person-1/mail-attachments/b/receipt.jpg'
-		]);
-		expect(withoutReceipt.attachments).toEqual(['/workspace/private/people/person-1/mail-attachments/a/report.pdf']);
+		expect(payload.attachments).toEqual(['company-1/person/person-1/upload/a', 'company-1/person/person-1/upload/b']);
+		expect(withoutReceipt.attachments).toEqual(['company-1/person/person-1/upload/a']);
 	});
 
 	test('names no attachments when the draft carries none', () => {
 		expect('attachments' in composeDraftPayload({ ...emptyComposeDraft, to: 'sample@example.com' })).toBe(false);
-	});
-
-	test('puts each upload in a folder of its own under the requester home', () => {
-		expect(outgoingAttachmentDirectory('/workspace/private/people/person-1/', 'upload-1')).toBe(
-			'/workspace/private/people/person-1/mail-attachments/upload-1'
-		);
 	});
 
 	test('describes an upload by how much of it has been sent', () => {
