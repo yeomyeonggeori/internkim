@@ -4,6 +4,7 @@
 	import AppRailNavItem from '$lib/components/app-rail-nav-item.svelte';
 	import AppRailProfileMenu from '$lib/components/app-rail-profile-menu.svelte';
 	import type { AppRailItem, AppRailProfileMenuLabels } from '$lib/components/app-rail-types';
+	import type { AppUpdateReadyText } from '$lib/native-shell/app-update-ready-notice';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 
 	let {
@@ -19,7 +20,7 @@
 	}: {
 		contactItem: AppRailItem;
 		hostUpdateLabels: { label: string; updatingLabel: string };
-		appUpdateLabels: { label: string; updatingLabel: string; failedLabel: string };
+		appUpdateLabels: { label: string; updatingLabel: string; readyText: AppUpdateReadyText };
 		displayUserName: string;
 		isAccountPending: boolean;
 		userEmail: string;

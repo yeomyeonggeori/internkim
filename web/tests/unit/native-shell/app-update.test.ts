@@ -107,7 +107,7 @@ describe('the Mac app updating itself', () => {
 		expect(await updater.install()).toBe('nothing-to-install');
 	});
 
-	test('installs, then relaunches, and shows it is installing meanwhile', async () => {
+	test('installs without relaunching, and shows it is installing meanwhile', async () => {
 		const recorded = nothingRecorded();
 		const { state, updater } = freshUpdate();
 		let finishInstalling = () => {};
@@ -121,8 +121,22 @@ describe('the Mac app updating itself', () => {
 		expect(await updater.install()).toBe('nothing-to-install');
 		expect(recorded.relaunches).toBe(0);
 		finishInstalling();
-		expect(await outcome).toBe('relaunching');
-		expect(recorded).toEqual({ checks: 2, installs: 1, relaunches: 1 });
+		expect(await outcome).toBe('installed');
+		expect(recorded).toEqual({ checks: 2, installs: 1, relaunches: 0 });
+	});
+
+	test('relaunches only when the person asks after installing', async () => {
+		const recorded = nothingRecorded();
+		const { updater } = freshUpdate();
+		await updater.check(pluginOffering('1.2.0', recorded));
+		expect(await updater.install()).toBe('installed');
+		expect(recorded.relaunches).toBe(0);
+		await updater.relaunch();
+		expect(recorded.relaunches).toBe(1);
+	});
+
+	test('refuses to relaunch before any check has loaded the updater', async () => {
+		await expect(freshUpdate().updater.relaunch()).rejects.toThrow('before its updater has been loaded');
 	});
 
 	test('installs the newest version even when a newer one came out after the last check', async () => {
@@ -137,7 +151,7 @@ describe('the Mac app updating itself', () => {
 			relaunch: async () => {}
 		}));
 		expect(state.available?.version).toBe('1.2.0');
-		expect(await updater.install()).toBe('relaunching');
+		expect(await updater.install()).toBe('installed');
 		expect(installed).toEqual(['1.3.0']);
 	});
 
@@ -197,6 +211,8 @@ function noticesInto(notices: Notices): AppUpdateNotice {
 		current: () => notices.push('current'),
 		unreachable: () => notices.push('unreachable'),
 		installing: (version) => notices.push(`installing ${version}`),
+		alreadyInstalling: (version) => notices.push(`already installing ${version}`),
+		installed: () => notices.push('installed'),
 		failed: () => notices.push('failed')
 	};
 }
@@ -220,12 +236,12 @@ describe('updating the Mac app when the person asks from its menu', () => {
 		expect(recorded).toEqual({ checks: 1, installs: 0, relaunches: 0 });
 	});
 
-	test('installs and relaunches a newer version without asking, as the sidebar item does', async () => {
+	test('installs a newer version and says it is ready, leaving the relaunch to the person', async () => {
 		const notices: Notices = [];
 		const recorded = nothingRecorded();
 		await freshUpdate().updater.updateWhenAsked(pluginOffering('1.2.0', recorded), noticesInto(notices));
-		expect(notices).toEqual(['installing 1.2.0']);
-		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 1 });
+		expect(notices).toEqual(['installing 1.2.0', 'installed']);
+		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 0 });
 	});
 
 	test('says the check failed when the updater cannot be asked', async () => {
@@ -268,8 +284,8 @@ describe('updating the Mac app when the person asks from its menu', () => {
 		await updater.updateWhenAsked(plugin, noticesInto(notices));
 		finishInstalling();
 		await first;
-		expect(notices).toEqual(['installing 1.2.0', 'installing 1.2.0']);
-		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 1 });
+		expect(notices).toEqual(['installing 1.2.0', 'already installing 1.2.0', 'installed']);
+		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 0 });
 	});
 
 	test('shows the sidebar item for the version a menu check found', async () => {
