@@ -1,4 +1,4 @@
-import { workspacePathsOf } from './mail-compose-attachments';
+import { storedPathsOf } from './mail-compose-attachments';
 import { mailAddressList } from './mail-message-utils';
 import type { ComposeDraft, ComposePayload, MailAccount, MailAccountDraft, MailAccountWritePayload } from './mail-types';
 
@@ -99,7 +99,7 @@ export function composeDraftPayload(composeDraft: ComposeDraft): ComposePayload 
 		bcc: mailAddressList(composeDraft.bcc),
 		subject: composeDraft.subject,
 		text: composeDraft.body,
-		...attachmentsPayload(workspacePathsOf(composeDraft.attachments))
+		...attachmentsPayload(storedPathsOf(composeDraft.attachments))
 	};
 }
 

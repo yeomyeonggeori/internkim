@@ -55,23 +55,36 @@ export type FileToMaterialise = {
 
 const materialisedSchema = z.object({ file: z.object({ path: z.string(), sizeBytes: z.number() }) });
 
+export type KeptForTheMember = { object: string; filename: string; digest: string };
+
+export async function keptForTheMember(
+	environment: Environment,
+	member: Pick<CallingMember, 'companyID' | 'memberID'>,
+	file: FileToMaterialise
+): Promise<KeptForTheMember> {
+	const object = newUploadPath(member.companyID, member.memberID);
+	const digest = await digestOf(file.bytes);
+	const filename = file.filename || digest + extensionOf(file.contentType);
+	await putInStore(serverAccessOf(environment), object, {
+		contentType: file.contentType,
+		totalBytes: file.bytes.byteLength,
+		chunks: chunksOf(file.bytes),
+		filename
+	});
+	return { object, filename, digest };
+}
+
 export async function materialisedInTheWorkspace(
 	environment: CompanyCallEnvironment & Environment,
 	member: Pick<CallingMember, 'companyID' | 'memberID' | 'email' | 'permission'>,
 	file: FileToMaterialise
 ): Promise<CompanyAnswer> {
-	const object = newUploadPath(member.companyID, member.memberID);
-	await putInStore(serverAccessOf(environment), object, {
-		contentType: file.contentType,
-		totalBytes: file.bytes.byteLength,
-		chunks: chunksOf(file.bytes)
-	});
-	const digest = await digestOf(file.bytes);
+	const { object, filename, digest } = await keptForTheMember(environment, member, file);
 	const answer = await callCompany(environment, member.companyID, materialiseCapability, {
 		requester: member.email,
 		permission: member.permission,
 		object,
-		filename: file.filename || digest + extensionOf(file.contentType)
+		filename
 	});
 	const materialised = materialisedSchema.safeParse(answer.body);
 	if (!materialised.success) return answer;

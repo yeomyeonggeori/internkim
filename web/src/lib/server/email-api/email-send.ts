@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CallingMember } from '$lib/server/member-request';
 import type { ToolPlace } from '$lib/server/public-api/record/company';
 import { toolCalledByMember } from '$lib/server/public-api/tool-call';
-import { filesOfAttachments, workspacePathsOf } from './email-attachments';
+import { filesOfAttachments, storedPathsOf } from './email-attachments';
 import { connectedAccountOf, formattedMailbox, senderOf, type Sender } from './email-sender';
 import { addressesOf, type ResendEmail } from './resend-email';
 import { ResendRefusal, refusalWithStatus } from './resend-refusal';
@@ -21,7 +21,7 @@ type AddressedEmail = { email: ResendEmail; sender: Sender };
 export async function sendEmail(place: ToolPlace, member: CallingMember, email: ResendEmail): Promise<{ id: string }> {
 	const sender = senderOf(await connectedAccountOf(member), email.from);
 	const files = await filesOfAttachments(email.attachments ?? []);
-	const attachmentPaths = await workspacePathsOf(place.environment, member, files);
+	const attachmentPaths = await storedPathsOf(place.environment, member, files);
 	return { id: await sentAndRecorded(place, member, { email, sender }, attachmentPaths) };
 }
 
