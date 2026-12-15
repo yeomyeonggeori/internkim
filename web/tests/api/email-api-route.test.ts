@@ -21,16 +21,14 @@ type CompanyCall = { capability: string; body?: Record<string, unknown> };
 type Answered = { status: number; body: unknown };
 
 let companyID = '';
+let senderID = '';
 let sendersToken = '';
 let readersToken = '';
 let colleaguesToken = '';
 let calls: CompanyCall[] = [];
 let hostAnswer: (call: CompanyCall) => Answered = answeredLikeTheHost;
 
-function answeredLikeTheHost(call: CompanyCall): Answered {
-	if (call.capability === 'person.api.file') {
-		return { status: 200, body: { file: { path: `/workspace/private/people/p1/api inbox/${String(call.body?.filename)}` } } };
-	}
+function answeredLikeTheHost(): Answered {
 	return { status: 200, body: { toolName: 'mail_message_send', outcome: 'succeeded', result: { sent: true, messageID: `<${calls.length}@example.test>` } } };
 }
 
@@ -59,7 +57,7 @@ beforeAll(async () => {
 		`${slug}-admin@example.test`
 	);
 	companyID = provisioned.companyID;
-	const senderID = await activeMember(senderAddress);
+	senderID = await activeMember(senderAddress);
 	const colleagueID = await activeMember(`${slug}-colleague@example.test`);
 	await keepMailAccount(client, { companyID, memberID: senderID }, asWritten({ email: senderAddress, displayName: '이샘플', imapHost: 'imap.example.test', smtpHost: 'smtp.example.test' }, senderAddress, null));
 	sendersToken = await issuePersonalAccessToken(client, senderID, 'sender', 'delete');
@@ -166,7 +164,7 @@ describe('POST /emails', () => {
 		expect((await send({ ...written, scheduled_at: 'in 1 min' })).body).toMatchObject({ statusCode: 422, name: 'validation_error' });
 	});
 
-	test('materialises an inline image under its content id and names it to the tool', async () => {
+	test('puts an inline image in the sender\'s uploads once, named by its content id, and names its place to the tool', async () => {
 		freshCalls();
 		const sent = await send({
 			...written,
@@ -174,13 +172,13 @@ describe('POST /emails', () => {
 			attachments: [{ filename: 'logo.png', content: btoa('not really a png'), content_id: 'logo', content_type: 'image/png' }]
 		});
 		expect(sent.status).toBe(200);
-		expect(calls.find((call) => call.capability === 'person.api.file')?.body).toEqual({
-			requester: senderAddress,
-			permission: 'delete',
-			filename: 'logo',
-			object: expect.stringMatching(new RegExp(`^${companyID}/person/[0-9a-f-]{36}/upload/[0-9a-f-]{36}$`))
-		});
-		expect(sentInputs()[0].attachments).toEqual(['/workspace/private/people/p1/api inbox/logo']);
+		const [place] = sentInputs()[0].attachments as string[];
+		expect(place).toMatch(new RegExp(`^${companyID}/person/${senderID}/upload/[0-9a-f-]{36}$`));
+		const stored = await client.storage.from('asset').info(place);
+		expect(stored.data?.metadata).toEqual({ filename: 'logo' });
+		expect(stored.data?.contentType).toBe('image/png');
+		expect(calls.some((call) => call.capability === 'person.api.file')).toBe(false);
+		await client.storage.from('asset').remove([place]);
 	});
 
 	test('answers a refusal from the company computer in Resend\'s shape', async () => {
