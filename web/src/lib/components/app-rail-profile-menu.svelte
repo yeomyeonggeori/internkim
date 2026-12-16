@@ -9,32 +9,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { mergeProps } from 'bits-ui';
-	import { createLazyComponent } from '$lib/lazy';
 	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
-	import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
-
-	const buzzConnectDialog = createLazyComponent(() => import('$lib/components/buzz/buzz-connect-dialog.svelte'));
-
-	let buzzConnectOpen = $state(false);
-	let BuzzConnectDialog = $state.raw<Awaited<ReturnType<typeof buzzConnectDialog.load>> | null>(null);
-
-	function openBuzzConnect() {
-		buzzConnectOpen = true;
-		const cached = buzzConnectDialog.current();
-		if (cached) {
-			BuzzConnectDialog = cached;
-			return;
-		}
-		void buzzConnectDialog.load().then(
-			(loaded) => {
-				BuzzConnectDialog = loaded;
-			},
-			(failure) => {
-				console.warn('buzz connect dialog could not be loaded', failure);
-				buzzConnectOpen = false;
-			}
-		);
-	}
 
 	let {
 		displayUserName,
@@ -109,18 +84,9 @@
 			<DropdownMenu.Separator />
 			<AppRailAttendanceItem />
 			<DropdownMenu.Separator />
-			<DropdownMenu.Item onpointerenter={() => buzzConnectDialog.preload()} onclick={openBuzzConnect}>
-				<SmartphoneIcon class="size-4" />
-				{labels.buzzConnect}
-			</DropdownMenu.Item>
-			<DropdownMenu.Separator />
 			<DropdownMenu.Item variant="destructive" onclick={logOut}>
 				{labels.logOut}
 			</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
-
-	{#if BuzzConnectDialog}
-		<BuzzConnectDialog bind:open={buzzConnectOpen} />
-	{/if}
 </Sidebar.MenuItem>
