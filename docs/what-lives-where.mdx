@@ -25,11 +25,13 @@ Files pass through the company's `asset` bucket in Supabase Storage, because the
 computer that holds most of them is on another network. The originals of
 workspace files, messenger attachments and mail attachments stay on that
 computer or on the mail server, and the bucket holds a copy of an opened one for
-seven days. For data room documents and pictures the bucket holds the original.
+seven days. A subscribed company's messenger attachments stay in the bucket
+until they are deleted, within its capacity. For data room documents and
+pictures the bucket holds the original.
 
 | Prefix | What it holds | Who reads it | How long |
 |---|---|---|---|
-| `<company>/file/` | the copy of an opened messenger attachment, workspace file or mail attachment, or the picture of the company, a member or a contact | a copy: whoever the company's computer lets open that file. A picture: the company, as the `file_reader` table names | seven days, or for a picture until it is replaced |
+| `<company>/file/` | the copy of an opened messenger attachment, workspace file or mail attachment, or the picture of the company, a member or a contact | a copy: whoever the company's computer lets open that file. A picture: the company, as the `file_reader` table names | seven days; a kept messenger attachment until it leaves, below; a picture until it is replaced |
 | `<company>/person/<member>/upload/` | a file put there to send, to save or to hand to a tool | that member | a day, or until the workspace or the messenger takes it |
 | `<company>/dataroom/` | a data room document | whoever [the data room](/docs/data-room) lets read it | until it is deleted |
 
@@ -43,6 +45,29 @@ scheduled job removes what is past its time once an hour, whether or not the
 company's computer is on. A copy is a cache, so losing one costs a second read
 from the computer that holds the file. The seven days count from when the copy
 was made, and reading it does not extend them.
+
+A messenger attachment the computer registers through `file_keep` is admitted
+when it fits the company's capacity, and kept while a message names it:
+chatd tells the relay what each message names when it is posted, edited or
+deleted, the record holds that in `file_message_name`, and
+`internal.file_is_kept` decides. While it is kept, `file_kept_until`
+answers `infinity` for it; once no message names it, it is a seven-day copy
+again. The capacity is the vault's `file_included_bytes` while
+the company subscribes, a card that is failing included, and for 90 days after
+the subscription fully ends. It is nothing otherwise, so a full or
+unsubscribed company's new attachments stay seven days. A deployment with no
+`file_included_bytes` bills nobody and keeps every attachment with no
+deadline. Data room documents and pictures count toward the capacity and are
+never refused. The billing settings show administrators the daily total.
+
+After the 90 days, `let-files-go` releases a company's kept attachments only
+once the notices at the end, a month before and a week before have each gone to
+every administrator, and only those whose bytes the company's computer hashed
+from its own disk within the last day. Each notice is recorded per
+administrator, so a retry reaches only those it missed. Subscribing again
+clears the clock. A gate that holds is written to `file_release_hold`, the
+hourly run fails while any row stands, and the address in
+`FILE_RELEASE_OPERATOR_EMAIL` is mailed about it once a day.
 
 ## A person's memory
 
@@ -103,4 +128,6 @@ its history, the files and any message still queued, and loses none of the
 company's records. That asymmetry is deliberate: keeping the agent's memory
 central would mean holding a company's internal knowledge on our side, the
 thing this design avoids for messages and mail. Copies of opened attachments and
-working files do sit on our side, readable, for up to seven days.
+working files do sit on our side, readable, for up to seven days. Messenger
+attachments within the company's capacity sit there until every message
+carrying them is deleted or 90 days have passed since the subscription ended.
