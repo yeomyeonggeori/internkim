@@ -114,6 +114,7 @@ func (service *Service) registerFileRoutes(multiplexer *http.ServeMux) {
 	multiplexer.HandleFunc("/files/api/", service.handleFiles)
 	multiplexer.HandleFunc("/files/", service.serveFilesPage)
 	multiplexer.HandleFunc(skillInventoryPath, service.handleSkillInventory)
+	multiplexer.HandleFunc(mediaHeldPath, service.handleMediaHeld)
 }
 
 func (service *Service) registerTaskRunRoutes(multiplexer *http.ServeMux) {

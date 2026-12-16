@@ -213,6 +213,7 @@ describe('opening a messenger file', () => {
 		expect(answers.map(({ body }) => body)).toEqual(Array(2).fill({ transfer: expect.objectContaining({ state: 'ready' }) }));
 		expect(uploadsIn(calls)).toBe(1);
 		expect(record.kept.size).toBe(1);
+		expect(record.keptAttachments.has(digestOf(bytes))).toBe(true);
 	});
 
 	test('the blob is named by the digest in its address, the one the app reads it by, over the one the message claims', async () => {
@@ -271,6 +272,7 @@ describe('opening a workspace file', () => {
 		expect(answer).toMatchObject({ status: 200, body: { transfer: { state: 'ready' } } });
 		expect(workspace.asked).toEqual([{ requester: 'sample@example.test', path: deck, range: `bytes=0-${uploadChunkBytes - 1}` }]);
 		expect([...record.kept.keys()]).toEqual([digestOf(bytes)]);
+		expect(record.keptAttachments.size).toBe(0);
 		expect(uploadsIn(calls)).toBe(1);
 	});
 
