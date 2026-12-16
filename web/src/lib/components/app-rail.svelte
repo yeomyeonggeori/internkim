@@ -37,8 +37,7 @@
 	const profileMenuLabels = $derived({
 		account: text.account,
 		logOut: text.logOut,
-		activeWorkspace: text.activeWorkspace,
-		buzzConnect: text.buzzConnect
+		activeWorkspace: text.activeWorkspace
 	});
 
 	const hostUpdateLabels = $derived({ label: text.hostUpdate, updatingLabel: text.hostUpdating });

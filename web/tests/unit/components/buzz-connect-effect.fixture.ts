@@ -28,7 +28,7 @@ mock.module('../../../src/lib/i18n/page-text.svelte', () => ({ createPageText: (
 mock.module('nostr-tools/nip19', () => ({ npubEncode: () => '', nsecEncode: () => '' }));
 
 Bun.plugin({ name: 'svelte-identity-effect', setup(build) {
-	build.onLoad({ filter: /buzz-connect-dialog\.svelte$/ }, ({ path }) => {
+	build.onLoad({ filter: /buzz-app-connection\.svelte$/ }, ({ path }) => {
 		// Mount the production script with a tiny presentation: this isolates its
 		// real effect from dialog positioning and browser-only passkey controls.
 		const script = (readFileSync(path, 'utf8').split('</script>')[0] + '</script>')
@@ -48,10 +48,10 @@ const { flushSync, mount, unmount } = await import('svelte');
 const { buzzIdentity } = await import('../../../src/lib/stores/buzz-identity.svelte');
 const scope = { projectURL: 'https://central.example.com', accountID: 'sample-account', companyID: 'sample-company', sessionKey: 'sample-session' };
 publish = () => buzzIdentity.keepCentralSecret(scope, 'derived-key');
-const { default: Dialog } = await import('../../../src/lib/components/buzz/buzz-connect-dialog.svelte');
+const { default: Connection } = await import('../../../src/routes/settings/buzz-app/buzz-app-connection.svelte');
 const target = document.createElement('div');
 document.body.appendChild(target);
-const instance = mount(Dialog, { target, props: { open: true } });
+const instance = mount(Connection, { target });
 flushSync();
 await new Promise((resolve) => setTimeout(resolve, 30));
 const callsAfterPublish = ensureCalls;

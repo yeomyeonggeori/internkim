@@ -176,13 +176,13 @@
    "src/lib/buzz-relay-central-address.ts": {
     "person.buzz.relay": 1
    },
-   "src/lib/components/buzz/buzz-connect-dialog.svelte": {
-    "fetch('/agent/api/buzz-relay-config')": 1
-   },
    "src/lib/components/channel/channel-api.ts": {
     "fetch('/agent/api/buzz-relay-config')": 1
    },
    "src/lib/components/web-auth-gate.svelte": {
+    "fetch('/agent/api/buzz-relay-config')": 1
+   },
+   "src/routes/settings/buzz-app/buzz-app-connection.svelte": {
     "fetch('/agent/api/buzz-relay-config')": 1
    }
   }
