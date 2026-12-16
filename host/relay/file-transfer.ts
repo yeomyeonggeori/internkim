@@ -117,7 +117,7 @@ export async function prepareMedia(
 		if (!permitted.ok && permitted.status !== 416) throw await refusalOf(permitted);
 		await permitted.body?.cancel();
 		const contentType = text(body, 'contentType') || defaultContentType;
-		return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }) }, progress);
+		return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }), isMessengerAttachment: true }, progress);
 	});
 }
 
@@ -211,7 +211,7 @@ async function keptInTheMessenger(
 	if (answer.status !== 200) throw new TransferFailed(answer.status, reasonOf(answer.body, answer.status));
 	const media = (answer.body as { media?: MediaKept } | null)?.media;
 	if (!media) throw new TransferFailed(502, 'the messenger kept the file and said nothing about where');
-	if (upload.object && media.digest === media.sourceDigest) await dependencies.copies.keepStored(upload.object, media.digest);
+	if (upload.object && media.digest === media.sourceDigest) await dependencies.copies.keepStoredAttachment(upload.object, media.digest);
 	else if (upload.object) await letGoOfUpload(dependencies, upload.object);
 	const filename = filenameAfterConversion(upload.filename, upload.contentType, media.contentType);
 	return { filename, contentType: media.contentType, address: media.address, digest: media.digest, sizeBytes: media.sizeBytes };

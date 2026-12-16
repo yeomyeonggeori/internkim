@@ -255,6 +255,7 @@ describe('MessengerRelay', () => {
 			url: `https://${host}/media/${uploaded}`
 		});
 		expect(messenger.record.kept.get(uploaded)).toEqual({ path: stagedPath, sizeBytes: uploadedBytes.byteLength });
+		expect(messenger.record.keptAttachments.has(uploaded)).toBe(true);
 		expect(kept.get(stagedPath)).toEqual(uploadedBytes);
 	});
 
@@ -315,6 +316,7 @@ describe('MessengerRelay', () => {
 			Array.from({ length: 5 }, () => expect.objectContaining({ objectURL: storeAddress(`/object/sign/asset/${path}?signature=r`) }))
 		);
 		expect(kept.size).toBe(1);
+		expect(messenger.record.keptAttachments.has(sha)).toBe(true);
 		expect(messenger.readersAsked).toEqual([{ requesterKey, mediaURL: `https://${host}/media/${sha}` }]);
 	});
 

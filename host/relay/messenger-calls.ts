@@ -98,7 +98,7 @@ export class MessengerRelay {
 			return reader ? reader(rangeHeader) : new Response('the company holds no messenger key for whoever asked', { status: 403 });
 		};
 		const read = async () => ({ contentType: asked.contentType, source });
-		const address = copies.opened({ digest: asked.digest, read }).then((copy) => copy.address);
+		const address = copies.opened({ digest: asked.digest, read, isMessengerAttachment: true }).then((copy) => copy.address);
 		return Promise.race([address, waited(this.store.copyWaitMilliseconds ?? copyWaitMilliseconds)]);
 	}
 
@@ -117,7 +117,7 @@ export class MessengerRelay {
 			if (digest === hasher.digest('hex')) acceptedDigest = digest;
 			return answer;
 		} finally {
-			if (acceptedDigest) await this.store.copies.keepStored(request.stagedPath, acceptedDigest);
+			if (acceptedDigest) await this.store.copies.keepStoredAttachment(request.stagedPath, acceptedDigest);
 			else await removeFromStore(this.store.access, request.stagedPath);
 		}
 	}

@@ -35,6 +35,7 @@ import {
 	mailAttachmentFileURL,
 	workspaceCallOf,
 	workspaceDownloadURL,
+	mediaHeldURL,
 	workspaceFileURL,
 	type AdmindCall,
 	type ConnectedAccount,
@@ -46,6 +47,7 @@ import { connectToGateway, type GatewayConnection } from './gateway-socket';
 import { MessengerRelay } from './messenger-calls';
 import { FileCopies } from './file-copies';
 import { fileRecordOf } from './file-record';
+import { confirmingKeptAttachments, diskQuestionOf, keptAttachmentRecordOf } from './kept-attachments';
 import { CredentialCache } from './credential-cache';
 import { createHostCredentialReader } from './host-credential';
 import { LookupCache } from './lookup-cache';
@@ -202,6 +204,15 @@ const copies = new FileCopies({
 	record: fileRecord,
 	report: (line) => console.log(line)
 });
+
+const keptAttachmentsConfirmedEveryMilliseconds = 60 * 60_000;
+const confirmKeptAttachments = confirmingKeptAttachments(
+	keptAttachmentRecordOf(client),
+	diskQuestionOf((body) => askAdmind(admindSocketPath, { method: 'POST', url: mediaHeldURL, requester: '', contentType: 'application/json', body })),
+	(line) => console.log(`kept attachments: ${line}`)
+);
+setTimeout(() => void confirmKeptAttachments(), 60_000);
+setInterval(() => void confirmKeptAttachments(), keptAttachmentsConfirmedEveryMilliseconds);
 
 async function mediaReaderOf(requesterKey: string, mediaURL: string): Promise<RangedSource | null> {
 	const memberID = requesterKey ? await memberIDOf(requesterKey) : null;

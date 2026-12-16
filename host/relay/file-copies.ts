@@ -6,7 +6,7 @@ import { copyIntoStore, moveWithinStore, signedReadURL, type RangedSource } from
 export type KeptCopy = { path: string; sizeBytes: number };
 
 export type FileRecord = {
-	keep: (path: string, digest: string) => Promise<void>;
+	keep: (path: string, digest: string, isMessengerAttachment: boolean) => Promise<void>;
 	copyOf: (digest: string, readerMemberID?: string) => Promise<KeptCopy | null>;
 };
 
@@ -19,7 +19,12 @@ export type FileCopySettings = {
 
 export type OriginalContent = { contentType: string; source: RangedSource };
 
-export type FileOriginal = { digest: string; read: () => Promise<OriginalContent>; isCheaperToCopyThanToLookFor?: boolean };
+export type FileOriginal = {
+	digest: string;
+	read: () => Promise<OriginalContent>;
+	isCheaperToCopyThanToLookFor?: boolean;
+	isMessengerAttachment?: boolean;
+};
 
 export type OpenedCopy = { address: string; digest: string; sizeBytes: number };
 
@@ -43,13 +48,13 @@ export class FileCopies {
 		return this.settings.record.copyOf(digest);
 	}
 
-	async keepStored(storedPath: string, digest: string): Promise<void> {
+	async keepStoredAttachment(storedPath: string, digest: string): Promise<void> {
 		const { access, companyID, record, report } = this.settings;
 		const isWhereFilesSit = storedPath.startsWith(`${companyID}/file/`);
 		const path = isWhereFilesSit ? storedPath : newFilePath(companyID);
 		try {
 			if (!isWhereFilesSit) await moveWithinStore(access, storedPath, path);
-			await record.keep(path, digest);
+			await record.keep(path, digest, true);
 		} catch (failure) {
 			report(`the upload at ${storedPath} did not become the copy of ${digest}: ${reasonOf(failure)}`);
 		}
@@ -88,12 +93,12 @@ export class FileCopies {
 		}
 	}
 
-	private async copiedIntoTheStore({ digest, read }: FileOriginal, onProgress: TransferProgress): Promise<OpenedCopy> {
+	private async copiedIntoTheStore({ digest, read, isMessengerAttachment }: FileOriginal, onProgress: TransferProgress): Promise<OpenedCopy> {
 		const { access, companyID, record } = this.settings;
 		const path = newFilePath(companyID);
 		const { contentType, source } = await read();
 		const { sizeBytes } = await copyIntoStore(access, path, contentType, source, { onProgress, expectedDigest: digest });
-		const [address] = await Promise.all([this.addressOf(path), record.keep(path, digest)]);
+		const [address] = await Promise.all([this.addressOf(path), record.keep(path, digest, isMessengerAttachment ?? false)]);
 		return { address, digest, sizeBytes };
 	}
 
