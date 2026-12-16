@@ -51,7 +51,7 @@ const (
 
 	// The relay answers /_readiness twice: on its own bind address, and again on
 	// the separate health-only router BUZZ_HEALTH_PORT names, which also serves
-	// /_liveness and /_status and binds every interface. Everything that asks
+	// /_liveness, /_status and /_mesh on loopback. Everything that asks
 	// whether the messenger is ready asks the bind address, which is loopback
 	// and is the same number on the device and on the packaged host. The
 	// compose file the package replaces polled the health router on 8081, and

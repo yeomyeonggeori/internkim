@@ -22,7 +22,7 @@ declared_mime_patch_digest="$(git hash-object "$declared_mime_patch" | cut -c1-1
 # unread and names none of the messages behind it (docs/buzz-v1-activity.md).
 unread_messages_patch="$repository_root/tools/buzz-relay-patches/activity-names-unread-messages.patch"
 unread_messages_patch_digest="$(git hash-object "$unread_messages_patch" | cut -c1-12)"
-built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+no-workflow-schedule-1"
+built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+no-workflow-schedule-1+health-on-loopback-1"
 
 # The messenger is built for the machine that will run it. linux/arm64 is the
 # appliance and stays the default, so the artifact directory every other caller
@@ -215,6 +215,24 @@ if entry in text:
 if "[patch.crates-io]" not in text:
     raise SystemExit("buzz no longer patches crates.io; place the rust-s3 patch by hand")
 manifest.write_text(text.replace("[patch.crates-io]\n", f"[patch.crates-io]\n{entry}\n", 1))
+PATCH
+
+# buzz binds its health router to every interface, which serves /_status and
+# /_mesh to the company's network. The packaged host asks readiness on the
+# loopback bind address, so the health router stays on loopback with it.
+python3 - "$source_directory/crates/buzz-relay/src/main.rs" <<'PATCH'
+import pathlib
+import sys
+
+source = pathlib.Path(sys.argv[1])
+text = source.read_text()
+every_interface = 'tokio::net::TcpListener::bind(("0.0.0.0", config.health_port))'
+loopback = 'tokio::net::TcpListener::bind(("127.0.0.1", config.health_port))'
+if loopback in text:
+    sys.exit(0)
+if every_interface not in text:
+    raise SystemExit("buzz moved the health listener; re-anchor the health-on-loopback patch")
+source.write_text(text.replace(every_interface, loopback, 1))
 PATCH
 
 git -C "$source_directory" apply "$declared_mime_patch" "$unread_messages_patch"
