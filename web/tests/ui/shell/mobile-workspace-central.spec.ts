@@ -7,6 +7,12 @@ import { readFileSync } from 'node:fs';
 import type { DataRoomCategory, TemplateCircle } from '../../../src/lib/data-room/model';
 import { everyLayoutBand, largeBreakpointWidth, narrowestWidth, smallBreakpointWidth } from '../support/screen-widths';
 const dataRoomTemplate: { categories: DataRoomCategory[]; circles: TemplateCircle[] } = JSON.parse(readFileSync(new URL('../../../src/lib/data-room/template.json', import.meta.url), 'utf8'));
+const dataRoomAnswer = {
+	categories: dataRoomTemplate.categories.map(({ code, slug, name, nameKO, parent, description }) => ({ code, slug, name, nameKO, parent, description })),
+	fields: [],
+	publicDocumentIDs: [],
+	canManage: true
+};
 
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
 test.use({ locale: 'ko-KR' });
@@ -104,7 +110,7 @@ for (const width of everyLayoutBand) {
 		const topLevelFolders = dataRoomTemplate.categories.filter(category => !category.parent);
 		const folder = topLevelFolders[0];
 		const subfolders = dataRoomTemplate.categories.filter(category => category.parent === folder.code);
-		await page.route('**/api/v1/tools/dataroom_get/invoke', route => route.fulfill({ json: { result: { categories: dataRoomTemplate.categories, shares: [], canManage: true } } }));
+		await page.route('**/api/v1/tools/dataroom_get/invoke', route => route.fulfill({ json: { result: dataRoomAnswer } }));
 		await page.route('**/api/v1/tools/company_document_list/invoke', route => route.fulfill({ json: { result: { count: 0, documents: [] } } }));
 		await page.route('**/api/v1/tools/dataroom_links_get/invoke', route => route.fulfill({ json: { result: { links: [], shareableCircleIDs: dataRoomTemplate.circles.map(circle => circle.id), downloadableCircleIDs: [] } } }));
 		await page.route('**/api/v1/tools/circle_list/invoke', route => route.fulfill({ json: { result: { circles: dataRoomTemplate.circles.map(circle => ({ id: circle.id, name: circle.nameKO, isDefault: true, readableCategories: circle.readableCategories, memberIDs: [], channelName: null, channelID: null })) } } }));
@@ -116,7 +122,7 @@ for (const width of everyLayoutBand) {
 		await expect(browser.getByRole('button')).toHaveCount(subfolders.length);
 		await expect(page.getByLabel('breadcrumb').filter({ hasText: folder.nameKO })).toBeVisible();
 		await fits(page, 'data-room-folder');
-		await page.getByRole('button', { name: '링크 공유', exact: true }).click();
+		await page.getByRole('button', { name: '공유', exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await fits(page, 'data-room-share');
 		await page.keyboard.press('Escape');
