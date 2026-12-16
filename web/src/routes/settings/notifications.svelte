@@ -22,16 +22,19 @@
 		type NotificationSettings
 	} from '$lib/notifications/settings';
 	import {
+		reachability,
 		startBeingReached,
 		stopBeingReached,
 		type Reachability
 	} from '$lib/notifications/subscribe';
+	import { reachAfterReturning, whenThePersonReturns } from '$lib/notifications/permission-return';
 	import { hasNativePush } from '$lib/notifications/native-device';
 	import { sendTestNotification } from '$lib/notifications/self-test';
 	import BellIcon from '@lucide/svelte/icons/bell';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import NotificationBlockedDialog from './notification-blocked-dialog.svelte';
 	import PendingControl from './pending-control.svelte';
 	import { notificationReachabilityRead, notificationSettingsRead } from './settings-reads';
 	import { companySettingsText } from './text';
@@ -51,6 +54,7 @@
 	let isDisposed = false;
 	let isSwitching = $state(false);
 	let isTesting = $state(false);
+	let isBlockedDialogOpen = $state(false);
 
 	const categoryLabels: Record<NotificationCategory, string> = $derived({
 		message: text.notifyMessage,
@@ -138,9 +142,30 @@
 		return () => { isDisposed = true; };
 	});
 
+	$effect(() => {
+		if (reach !== 'blocked') return;
+		return whenThePersonReturns(() => void claimAfterReturning());
+	});
+
+	async function claimAfterReturning() {
+		try {
+			const next = await reachAfterReturning();
+			if (isDisposed || next !== 'on') return;
+			reach = next;
+			notificationReachabilityRead.remember(reach);
+			isBlockedDialogOpen = false;
+		} catch {
+			if (!isDisposed) toast.error(text.notifyFailed);
+		}
+	}
+
 	async function switchReach() {
 		isSwitching = true;
 		try {
+			if (reach === 'blocked' && (await reachability()) === 'blocked') {
+				isBlockedDialogOpen = true;
+				return;
+			}
 			reach = reach === 'on' ? await stopBeingReached() : await startBeingReached();
 			notificationReachabilityRead.remember(reach);
 		} catch (error) {
@@ -299,3 +324,4 @@
 		</div>
 	</Card.Content>
 </Card.Root>
+<NotificationBlockedDialog bind:open={isBlockedDialogOpen} />
