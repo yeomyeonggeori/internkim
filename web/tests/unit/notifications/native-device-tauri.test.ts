@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tauriPushDevice } from '$lib/notifications/native-device-tauri';
+import { startBeingNativelyReached } from '$lib/notifications/native-device';
 
 type Invocation = { command: string; args: unknown };
 type RawMessage = { index: number; message: unknown };
@@ -14,7 +15,8 @@ function insideTauri(answers: Record<string, unknown>, invocations: Invocation[]
 				transformCallback: (callback: (raw: RawMessage) => void) => callbacks.push(callback) - 1,
 				invoke: async (command: string, args: unknown) => {
 					invocations.push({ command, args });
-					return answers[command];
+					const answer = answers[command];
+					return typeof answer === 'function' ? answer() : answer;
 				}
 			},
 			__TAURI_OS_PLUGIN_INTERNALS__: { platform: 'android' }
@@ -54,6 +56,48 @@ describe('the Tauri push device', () => {
 		insideTauri({ 'plugin:notifications|is_permission_granted': true }, invocations, []);
 		expect(await tauriPushDevice.askPermission()).toBe('granted');
 		expect(invocations.map((invocation) => invocation.command)).toEqual(['plugin:notifications|is_permission_granted']);
+	});
+
+	test('does not ask a device that already refuses, and reads that as blocked', async () => {
+		const invocations: Invocation[] = [];
+		insideTauri({ 'plugin:notifications|is_permission_granted': false }, invocations, []);
+		expect(await startBeingNativelyReached()).toBe('blocked');
+		expect(invocations.map((invocation) => invocation.command)).toEqual(['plugin:notifications|is_permission_granted']);
+	});
+
+	test('reads an ask the system rejects with a bare string as blocked when the device now refuses', async () => {
+		const invocations: Invocation[] = [];
+		const heldAnswers: (boolean | null)[] = [null, false];
+		insideTauri(
+			{
+				'plugin:notifications|is_permission_granted': () => heldAnswers.shift(),
+				'plugin:notifications|request_permission': () => {
+					throw 'Permission denied';
+				}
+			},
+			invocations,
+			[]
+		);
+		expect(await startBeingNativelyReached()).toBe('blocked');
+		expect(invocations.map((invocation) => invocation.command)).toEqual([
+			'plugin:notifications|is_permission_granted',
+			'plugin:notifications|request_permission',
+			'plugin:notifications|is_permission_granted'
+		]);
+	});
+
+	test('surfaces a rejected ask when the device still has not decided', async () => {
+		insideTauri(
+			{
+				'plugin:notifications|is_permission_granted': null,
+				'plugin:notifications|request_permission': () => {
+					throw 'the notification service is unavailable';
+				}
+			},
+			[],
+			[]
+		);
+		await expect(tauriPushDevice.askPermission()).rejects.toBe('the notification service is unavailable');
 	});
 
 	test('registers for push and hands back the device token', async () => {

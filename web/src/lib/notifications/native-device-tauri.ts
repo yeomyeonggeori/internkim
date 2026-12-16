@@ -19,8 +19,14 @@ export const tauriPushDevice: NativePushDevice = {
 	},
 	askPermission: async () => {
 		const { isPermissionGranted, requestPermission } = await import('@choochmeque/tauri-plugin-notifications-api');
-		if (await isPermissionGranted()) return 'granted';
-		return permissionStateOf(await requestPermission());
+		const held = permissionStateOfGranted(await isPermissionGranted());
+		if (held !== 'prompt') return held;
+		try {
+			return permissionStateOf(await requestPermission());
+		} catch (failure) {
+			if (permissionStateOfGranted(await isPermissionGranted()) === 'denied') return 'denied';
+			throw failure;
+		}
 	},
 	registeredToken: async () => {
 		const { registerForPushNotifications } = await import('@choochmeque/tauri-plugin-notifications-api');
