@@ -62,7 +62,7 @@ afterAll(async () => {
 	}
 }, networkHookTimeout);
 
-async function asHolder(name: string, input: Record<string, unknown> = {}): Promise<ToolAnswer> {
+async function asSample(name: string, input: Record<string, unknown> = {}): Promise<ToolAnswer> {
 	return heldToTheContract(name, await runToolOverTheRecord(holder, client, holderID, name, input, now, leavesTaskLabelsUndecided, []));
 }
 
@@ -87,11 +87,11 @@ async function githubSignIn(sealing: SecretSealing): Promise<Record<string, unkn
 
 describe('a secret', () => {
 	test('is sealed in the member\'s browser to the key the record names, kept, and listed without what it withholds', async () => {
-		const sealing = resultOf(await asHolder('secret_sealing_key_get')) as SecretSealing;
+		const sealing = resultOf(await asSample('secret_sealing_key_get')) as SecretSealing;
 		expect(sealing).toMatchObject({ companyID, memberID: holderID });
 
-		const kept = await asHolder('secret_add', await githubSignIn(sealing));
-		const listed = await asHolder('secret_list');
+		const kept = await asSample('secret_add', await githubSignIn(sealing));
+		const listed = await asSample('secret_list');
 
 		expect(kept.status).toBe(200);
 		expect(resultOf(kept)).toMatchObject({ name: 'github', bindingTarget: 'https://github.com', secretFields: ['비밀번호'] });
@@ -106,18 +106,18 @@ describe('a secret', () => {
 	});
 
 	test('sealed to some other key, or bound to a site without https, is refused', async () => {
-		const sealing = resultOf(await asHolder('secret_sealing_key_get')) as SecretSealing;
-		const elsewhere = await asHolder('secret_add', await githubSignIn({ ...sealing, sealingKey: await freshSealingKey() }));
-		const plainSite = await asHolder('secret_add', { ...(await githubSignIn(sealing)), bindingTarget: 'http://github.com' });
+		const sealing = resultOf(await asSample('secret_sealing_key_get')) as SecretSealing;
+		const elsewhere = await asSample('secret_add', await githubSignIn({ ...sealing, sealingKey: await freshSealingKey() }));
+		const plainSite = await asSample('secret_add', { ...(await githubSignIn(sealing)), bindingTarget: 'http://github.com' });
 
 		expect(elsewhere.status).toBe(400);
 		expect(plainSite.status).toBe(400);
 	});
 
 	test('is deleted by its exact name, and a name it never had is refused', async () => {
-		const unknown = await asHolder('secret_delete', { secretHint: 'gitlab' });
-		const deleted = await asHolder('secret_delete', { secretHint: 'github' });
-		const listed = await asHolder('secret_list');
+		const unknown = await asSample('secret_delete', { secretHint: 'gitlab' });
+		const deleted = await asSample('secret_delete', { secretHint: 'github' });
+		const listed = await asSample('secret_list');
 
 		expect(unknown.status).toBe(404);
 		expect(resultOf(deleted)).toMatchObject({ name: 'github' });
