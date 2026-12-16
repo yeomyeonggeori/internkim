@@ -64,6 +64,7 @@ import { ArrivalWatchers, activeMemberIDsOf, arrivalsPath, keepWatchingArrivals 
 import { readTyping, typingPath, typingTeller } from './typing';
 import { mailChangedDoor, mailChangedPath } from './mail-changed';
 import { readWithdrawal, withdrawalsPath, withdrawalTeller, WithdrawnMessages } from './withdrawn';
+import { attachmentsPath, namingRecordOf, readAttachmentNaming } from './attachment-naming';
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
 import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
@@ -159,6 +160,7 @@ const arrivalWatchers = new ArrivalWatchers({
 	arrivalsURL: `http://127.0.0.1:${arrivalsPort}${arrivalsPath}`,
 	typingURL: `http://127.0.0.1:${arrivalsPort}${typingPath}`,
 	withdrawalsURL: `http://127.0.0.1:${arrivalsPort}${withdrawalsPath}`,
+	attachmentsURL: `http://127.0.0.1:${arrivalsPort}${attachmentsPath}`,
 	report: (line) => console.log(line),
 	now: () => Date.now()
 });
@@ -486,6 +488,20 @@ async function tellWithdrawal(offered: unknown): Promise<Response> {
 	return Response.json({ reached });
 }
 
+const namingRecord = namingRecordOf(client);
+
+async function recordNaming(offered: unknown): Promise<Response> {
+	const naming = readAttachmentNaming(offered);
+	if (!naming) return new Response('that names no message', { status: 400 });
+	try {
+		await namingRecord.name(naming);
+	} catch (failure) {
+		console.error('kept attachments:', failure instanceof Error ? failure.message : failure);
+		return new Response('the record did not take what the message names', { status: 503 });
+	}
+	return Response.json({ named: naming.digests.length });
+}
+
 async function memberIDOf(externalID: string): Promise<string | null> {
 	const member = await client
 		.from('member')
@@ -713,6 +729,7 @@ Bun.serve({
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
 		if (pathname === typingPath) return tellTyping(offered);
 		if (pathname === withdrawalsPath) return tellWithdrawal(offered);
+		if (pathname === attachmentsPath) return recordNaming(offered);
 		const arrived = readArrivedMessage(offered);
 		if (!arrived) return new Response('that is not a message', { status: 400 });
 		return Response.json({ told: await tellArrival(arrived) });

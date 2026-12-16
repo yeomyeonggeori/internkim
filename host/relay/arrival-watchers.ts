@@ -14,6 +14,7 @@ export type ArrivalWatchersDependencies = {
 	arrivalsURL: string;
 	typingURL: string;
 	withdrawalsURL: string;
+	attachmentsURL: string;
 	report: (line: string) => void;
 	now: () => number;
 };
@@ -83,7 +84,8 @@ export class ArrivalWatchers {
 			actor,
 			arrivalsURL: this.dependencies.arrivalsURL,
 			typingURL: this.dependencies.typingURL,
-			withdrawalsURL: this.dependencies.withdrawalsURL
+			withdrawalsURL: this.dependencies.withdrawalsURL,
+			attachmentsURL: this.dependencies.attachmentsURL
 		});
 		if (isLoginRefusal(answer)) this.dependencies.forgetRefusedCredential(memberID);
 		if (answer.status >= 300) return `member ${memberID}: chatd answered ${answer.status}: ${JSON.stringify(answer.body)}`;

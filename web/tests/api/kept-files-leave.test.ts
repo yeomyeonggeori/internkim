@@ -7,6 +7,7 @@ import { letFilesGo, releaseHolds, releaseKeptFiles } from '../../../supabase/fu
 import type { NoticeMail } from '../../../supabase/functions/_shared/notice-mail.ts';
 import { tellTheOperator } from '../../../supabase/functions/_shared/release-hold-alert.ts';
 import { fileRecordOf } from '../../../host/relay/file-record';
+import { namingRecordOf } from '../../../host/relay/attachment-naming';
 import { confirmKeptAttachments, keptAttachmentRecordOf } from '../../../host/relay/kept-attachments';
 import { claimABoxWithItsSession, releaseTheClaimedBox, type ClaimedBoxWithSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
@@ -60,8 +61,7 @@ afterAll(async () => {
 describe('a messenger attachment kept within the plan', () => {
 	test('is kept for good when the company computer registers it as a messenger attachment', async () => {
 		await fileRecordOf(asTheBox()).keep(objectPath, digest, true);
-		const named = await asTheBox().rpc('file_message_names', { conversation: 'conversation-1', message: 'message-1', named_digests: [digest] });
-		expect(named.error).toBeNull();
+		await namingRecordOf(asTheBox()).name({ conversationID: 'conversation-1', messageID: 'message-1', digests: [digest] });
 		const [row] = await database`select internal.file_kept_until(name, created_at) = 'infinity' as stays from storage.objects where bucket_id = 'asset' and name = ${objectPath}`;
 		expect(row.stays).toBe(true);
 	});
