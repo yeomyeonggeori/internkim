@@ -101,5 +101,6 @@ test('a conversation reopened from this device shows the agent at work once, tho
 	tellEveryone({ kind: 'agent.working', work: { threadID: 'message-2', deliveryID: 'turn-1', steps: [{ title: 'web_search', status: 'in_progress' }] } });
 
 	await expect(page.getByText('web_search')).toBeVisible();
-	expect(await page.getByRole('status', { name: /김인턴/ }).count()).toBe(1);
+	await expect(page.locator(`[data-live-bubble="${agentExternalID}"]`).filter({ hasText: 'web_search' })).toBeVisible();
+	await expect(page.getByRole('status', { name: /김인턴/ })).toHaveCount(1);
 });
