@@ -75,8 +75,8 @@ without a picture, and the call survives.
 
 A file is never an answer. The relay copies it into the company's `asset`
 bucket a 6 MiB range at a time and answers with its address, or answers
-`pending` and delivers `transfer.done` once the copy is in; a browser sending a
-file puts it in the bucket first and the relay takes it from there.
+`pending` with the bytes copied so far and the browser asks again; a browser
+sending a file puts it in the bucket first and the relay takes it from there.
 `docs/architecture.mdx`, under "How a file crosses", has the whole path. Nothing
 about a file's size touches the ceiling above, and the relay never holds more
 than a few ranges of one.
