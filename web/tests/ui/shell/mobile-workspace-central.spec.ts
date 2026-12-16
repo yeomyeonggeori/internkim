@@ -67,7 +67,7 @@ for (const width of everyLayoutBand) {
 		if (width < smallBreakpointWidth) { await definitions.locator('[data-slot="accordion-trigger"]').first().click(); await fits(page, 'task-size-details'); }
 		await page.goto(`/${exampleCompanySlug}/organization`);
 		await waitForHydration(page);
-		const person = page.getByTestId(`organization-person-node-${member1ID}`);
+		const person = page.getByRole('button').and(page.getByTestId(`organization-person-node-${member1ID}`));
 		await expect(person).toBeVisible();
 		await fits(page, 'organization');
 		await person.click();
