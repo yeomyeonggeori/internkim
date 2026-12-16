@@ -6,6 +6,9 @@ import { sendKeptFileNotices } from '../../../supabase/functions/_shared/kept-fi
 import { letFilesGo, releaseHolds, releaseKeptFiles } from '../../../supabase/functions/_shared/let-files-go.ts';
 import type { NoticeMail } from '../../../supabase/functions/_shared/notice-mail.ts';
 import { tellTheOperator } from '../../../supabase/functions/_shared/release-hold-alert.ts';
+import { fileRecordOf } from '../../../host/relay/file-record';
+import { namingRecordOf } from '../../../host/relay/attachment-naming';
+import { confirmKeptAttachments, keptAttachmentRecordOf } from '../../../host/relay/kept-attachments';
 import { claimABoxWithItsSession, releaseTheClaimedBox, type ClaimedBoxWithSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
@@ -57,10 +60,8 @@ afterAll(async () => {
 
 describe('a messenger attachment kept within the plan', () => {
 	test('is kept for good when the company computer registers it as a messenger attachment', async () => {
-		const kept = await asTheBox().rpc('file_keep', { object_path: objectPath, object_digest: digest, is_messenger_attachment: true });
-		expect(kept.error).toBeNull();
-		const named = await asTheBox().rpc('file_message_names', { conversation: 'conversation-1', message: 'message-1', named_digests: [digest] });
-		expect(named.error).toBeNull();
+		await fileRecordOf(asTheBox()).keep(objectPath, digest, true);
+		await namingRecordOf(asTheBox()).name({ conversationID: 'conversation-1', messageID: 'message-1', digests: [digest] });
 		const [row] = await database`select internal.file_kept_until(name, created_at) = 'infinity' as stays from storage.objects where bucket_id = 'asset' and name = ${objectPath}`;
 		expect(row.stays).toBe(true);
 	});
@@ -91,10 +92,16 @@ describe('a messenger attachment kept within the plan', () => {
 	});
 
 	test('leaves storage once the computer confirmed it', async () => {
-		const asked = await asTheBox().rpc('file_digests_to_confirm');
-		expect(asked.data).toEqual([digest]);
-		const held = await asTheBox().rpc('file_held', { held_digests: [digest] });
-		expect(held.data).toBe(1);
+		const record = keptAttachmentRecordOf(asTheBox());
+		expect(await confirmKeptAttachments(record, async () => [])).toBe(0);
+		expect(await releaseKeptFiles(client)).toBe(0);
+		const askedAbout: string[][] = [];
+		const heldOnDisk = async (digests: string[]) => {
+			askedAbout.push(digests);
+			return digests;
+		};
+		expect(await confirmKeptAttachments(record, heldOnDisk)).toBe(1);
+		expect(askedAbout).toEqual([[digest]]);
 		expect(await releaseKeptFiles(client)).toBe(1);
 		expect((await releaseHolds(client)).filter((hold) => hold.company_id === companyID)).toEqual([]);
 		await database`update storage.objects set created_at = now() - interval '8 days' where bucket_id = 'asset' and name = ${objectPath}`;
