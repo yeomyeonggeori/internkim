@@ -45391,6 +45391,566 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "speech_transcribe",
+      "description": "Write down what is said in a recording the requester uploaded, on the company's own computer.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "description": "The recording, a 16-bit PCM WAV, as the exact path the file upload answered. It is read where it is, as the person asking.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "attachments"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "speech_transcribe",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "speech_transcribe",
+      "namespace": "speech",
+      "namespaceSummary": "Hearing the requester and reading the agent's answers aloud, on the company's own computer, in the voice the requester chose.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:speech_transcribe",
+      "privacyClass": "workspace_personal",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "speech_synthesize",
+      "description": "Read text aloud in one of the voices, on the company's own computer, and answer the audio.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "How the text is read. Left out, text with any Hangul is read as Korean and anything else as English.",
+            "enum": [
+              "ko",
+              "en"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "M1",
+              "M2",
+              "M3",
+              "M4",
+              "M5",
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "voice"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "speech_synthesize",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "speech_synthesize",
+      "namespace": "speech",
+      "namespaceSummary": "Hearing the requester and reading the agent's answers aloud, on the company's own computer, in the voice the requester chose.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentBase64": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "contentType": {
+                  "const": "audio/wav",
+                  "type": "string"
+                },
+                "filename": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "filename",
+                "contentType",
+                "sizeBytes",
+                "contentBase64"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "type": "array"
+          },
+          "language": {
+            "enum": [
+              "ko",
+              "en"
+            ],
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "M1",
+              "M2",
+              "M3",
+              "M4",
+              "M5",
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "language",
+          "attachments"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:speech_synthesize",
+      "privacyClass": "workspace_personal",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "attachments": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "contentBase64": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "contentType": {
+                    "const": "audio/wav",
+                    "type": "string"
+                  },
+                  "filename": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "sizeBytes": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "filename",
+                  "contentType",
+                  "sizeBytes",
+                  "contentBase64"
+                ],
+                "type": "object"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            },
+            "language": {
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "type": "string"
+            },
+            "voice": {
+              "enum": [
+                "M1",
+                "M2",
+                "M3",
+                "M4",
+                "M5",
+                "F1",
+                "F2",
+                "F3",
+                "F4",
+                "F5"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "voice",
+            "language",
+            "attachments"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "speech_status_get",
+      "description": "Whether the company's computer can hear and speak yet: ready, preparing while it fetches its speech models, or failed with the reason.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "speech_status_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "speech_status_get",
+      "namespace": "speech",
+      "namespaceSummary": "Hearing the requester and reading the agent's answers aloud, on the company's own computer, in the voice the requester chose.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "failure": {
+            "type": "string"
+          },
+          "fraction": {
+            "description": "How much of the speech models the company's computer holds, from 0 to 1.",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "preparing",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "fraction"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:speech_status_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "failure": {
+              "type": "string"
+            },
+            "fraction": {
+              "description": "How much of the speech models the company's computer holds, from 0 to 1.",
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            "state": {
+              "enum": [
+                "ready",
+                "preparing",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "fraction"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "speech_settings_get",
+      "description": "The voice the agent reads its answers to the requester in.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "speech_settings_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "speech_settings_get",
+      "namespace": "speech",
+      "namespaceSummary": "Hearing the requester and reading the agent's answers aloud, on the company's own computer, in the voice the requester chose.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "voice": {
+            "description": "M2 is a man's voice and F1 a woman's.",
+            "enum": [
+              "M2",
+              "F1"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:speech_settings_get",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "voice": {
+              "description": "M2 is a man's voice and F1 a woman's.",
+              "enum": [
+                "M2",
+                "F1"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "voice"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "speech_settings_set",
+      "description": "Choose the voice the agent reads its answers to the requester in.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "voice": {
+            "description": "M2 is a man's voice and F1 a woman's.",
+            "enum": [
+              "M2",
+              "F1"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "voice": {
+            "description": "M2 is a man's voice and F1 a woman's.",
+            "enum": [
+              "M2",
+              "F1"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "speech_settings_set",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "speech_settings_set",
+      "namespace": "speech",
+      "namespaceSummary": "Hearing the requester and reading the agent's answers aloud, on the company's own computer, in the voice the requester chose.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "voice": {
+            "description": "M2 is a man's voice and F1 a woman's.",
+            "enum": [
+              "M2",
+              "F1"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:speech_settings_set",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "singleton",
+            "objectType": "speech_settings"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "voice": {
+              "description": "M2 is a man's voice and F1 a woman's.",
+              "enum": [
+                "M2",
+                "F1"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "voice"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "mail_attachment_read",
       "description": "Read one mail attachment's file bytes, base64-encoded, by the partID mail_message_read lists. Call it only when the user wants the attachment's content. Refuses parts over 25 MiB.",
       "estimatedLatency": "medium",

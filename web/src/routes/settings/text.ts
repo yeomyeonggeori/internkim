@@ -18,6 +18,16 @@ export const companySettingsText = {
 			agent: '김인턴',
 			billing: '결제'
 		},
+		voice: {
+			title: '목소리',
+			description: '김인턴이 답을 읽어 줄 때 쓰는 목소리예요.',
+			male: '남성',
+			female: '여성',
+			preview: '들어보기',
+			sample: '안녕하세요, 김인턴이에요. 오늘도 잘 부탁드려요.',
+			saveFailed: '목소리를 바꾸지 못했어요.',
+			previewFailed: '지금은 들려드릴 수 없어요.'
+		},
 		persona: {
 			userTitle: '김인턴이 나를 대하는 방식',
 			userDescription: '김인턴이 나에게 답할 때 읽는 문서입니다. 나만 바꿀 수 있고, 다음 요청부터 반영됩니다.',
@@ -241,6 +251,16 @@ export const companySettingsText = {
 			attendance: 'Attendance',
 			agent: 'InternKim',
 			billing: 'Billing'
+		},
+		voice: {
+			title: 'Voice',
+			description: 'The voice internkim reads its answers in.',
+			male: 'Male',
+			female: 'Female',
+			preview: 'Listen',
+			sample: "Hi, I'm internkim. Happy to help today.",
+			saveFailed: 'The voice could not be changed.',
+			previewFailed: 'It cannot be played right now.'
 		},
 		persona: {
 			userTitle: 'How Intern Kim works with me',

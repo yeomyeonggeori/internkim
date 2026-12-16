@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { menuBarClockEvent, menuBarStateEvent, menuBarStateRequestedEvent } from '$lib/native-shell/menu-bar';
+import {
+	menuBarAskEvent,
+	menuBarAskStateEvent,
+	menuBarClockEvent,
+	menuBarStateEvent,
+	menuBarStateRequestedEvent
+} from '$lib/native-shell/menu-bar';
 import { menuBarIconEvent, menuBarOpenEvent, menuBarSectionsEvent } from '$lib/native-shell/menu-bar-lists';
 import { menuBarUpdateCheckEvent, menuBarUpdateCheckRequestedEvent } from '$lib/native-shell/menu-bar-update-check';
 
@@ -9,6 +15,7 @@ const menuBar = new URL('menu_bar.rs', appSource);
 const menuBarSections = new URL('menu_bar_sections.rs', appSource);
 const menuBarIcon = new URL('menu_bar_icon.rs', appSource);
 const menuBarUpdateCheck = new URL('menu_bar_update_check.rs', appSource);
+const voiceComposer = new URL('voice_composer.rs', appSource);
 
 function rustStringConstant(source: string, name: string): string {
 	return source.match(new RegExp(`^pub const ${name}: &str = "([^"]*)";$`, 'm'))?.[1] ?? '';
@@ -27,6 +34,12 @@ describe('the Mac menu bar and the page name their events alike', () => {
 
 	test('the menu asking for a clock', () => {
 		expect(rustStringConstant(source, 'CLOCK_EVENT')).toBe(menuBarClockEvent);
+	});
+
+	test('the menu asking the agent something, and the page saying how it went', () => {
+		const composer = readFileSync(voiceComposer, 'utf8');
+		expect(rustStringConstant(composer, 'ASK_EVENT')).toBe(menuBarAskEvent);
+		expect(rustStringConstant(composer, 'ASK_STATE_EVENT')).toBe(menuBarAskStateEvent);
 	});
 });
 
