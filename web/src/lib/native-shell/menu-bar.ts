@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import type { AttendanceKind } from '../../routes/attendance/attendance-context.svelte';
+import { secondsWorkedSinceFirstShiftBegan, type DayEvents } from '../../routes/attendance/shared/attendance-day-events';
+
+export const menuBarStateRequestedEvent = 'menu-bar://state-requested';
+
+export const menuBarStateEvent = 'menu-bar://state';
+
+export const menuBarClockEvent = 'menu-bar://clock';
+
+export type MenuBarLocation = { id: string; name: string };
+
+export type MenuBarAttendance = {
+	nextKind: AttendanceKind;
+	locations: MenuBarLocation[];
+	asksFirst: boolean;
+	workedSeconds: number;
+};
+
+export type MenuBarState = { hostVersion: string | null; attendance: MenuBarAttendance | null };
+
+const clockRequestSchema = z.strictObject({
+	kind: z.enum(['clock_in', 'clock_out']),
+	locationID: z.string()
+});
+
+export type MenuBarClock = z.infer<typeof clockRequestSchema>;
+
+export type MenuBarEvents = {
+	listen: (event: string, handler: (payload: unknown) => void) => Promise<() => void>;
+	emit: (event: string, state: MenuBarState) => Promise<void>;
+};
+
+export type MenuBarPage = {
+	readState: () => Promise<MenuBarState>;
+	clock: (request: MenuBarClock) => Promise<void>;
+};
+
+export type TodayForMenuBar = {
+	summary: unknown;
+	isShowingStored: boolean;
+	nextKind: AttendanceKind;
+	locations: MenuBarLocation[];
+	clockInNobodyClosed: unknown;
+	day: DayEvents;
+};
+
+export function menuBarAttendanceOf(today: TodayForMenuBar, now: Date): MenuBarAttendance | null {
+	if (!today.summary || today.isShowingStored) return null;
+	return {
+		nextKind: today.nextKind,
+		locations: today.locations.map(({ id, name }) => ({ id, name })),
+		asksFirst: today.nextKind === 'clock_in' && Boolean(today.clockInNobodyClosed),
+		workedSeconds: secondsWorkedSinceFirstShiftBegan(today.day, now)
+	};
+}
+
+export async function answerMenuBar(events: MenuBarEvents, page: MenuBarPage): Promise<() => void> {
+	const sendState = () => sendMenuBarState(events, page);
+	const stopAnsweringState = await events.listen(menuBarStateRequestedEvent, sendState);
+	const stopClocking = await events.listen(menuBarClockEvent, (payload) => {
+		const request = clockRequestSchema.safeParse(payload);
+		if (!request.success) return console.warn('the menu bar asked for a clock the page cannot read', { payload });
+		page
+			.clock(request.data)
+			.then(sendState)
+			.catch((failure: unknown) => console.warn('the clock the menu bar asked for was not recorded', failure));
+	});
+	return () => {
+		stopAnsweringState();
+		stopClocking();
+	};
+}
+
+function sendMenuBarState(events: MenuBarEvents, page: MenuBarPage): void {
+	page
+		.readState()
+		.then((state) => events.emit(menuBarStateEvent, state))
+		.catch((failure: unknown) => console.warn('the menu bar was not told what the page knows', failure));
+}
