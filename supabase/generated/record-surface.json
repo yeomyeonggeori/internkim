@@ -485,6 +485,16 @@
       ]
     },
     {
+      "name": "company_file_storage",
+      "arguments": "",
+      "returns": "TABLE(kept_bytes bigint, counted_at timestamp with time zone, capacity_bytes bigint, subscription_ended_at timestamp with time zone, kept_until timestamp with time zone)",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "company_holidays_merge",
       "arguments": "target_company uuid, target_holidays jsonb",
       "returns": "jsonb",
@@ -577,6 +587,42 @@
       "security": "definer",
       "callableBy": [
         "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_credits_bought",
+      "arguments": "target_company uuid, target_store text, target_transaction text, bought_credits bigint",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_purchase_refunded",
+      "arguments": "target_company uuid, target_store text, target_transaction text, refunded_kind text, refunded_credits bigint",
+      "returns": "bigint",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_subscription_changed",
+      "arguments": "target_company uuid, target_store text, target_subscription text, target_status text, status_at timestamp with time zone",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "company_store_subscription_paid",
+      "arguments": "target_company uuid, target_store text, target_subscription text, target_transaction text, subscribed_seats integer, granted_credits bigint, period_ends_at timestamp with time zone, paid_at timestamp with time zone",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
         "service_role"
       ]
     },
@@ -882,12 +928,77 @@
       ]
     },
     {
+      "name": "file_digests_to_confirm",
+      "arguments": "",
+      "returns": "SETOF text",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_held",
+      "arguments": "held_digests text[]",
+      "returns": "integer",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "file_keep",
-      "arguments": "object_path text, object_digest text, reader uuid DEFAULT NULL::uuid",
+      "arguments": "object_path text, object_digest text, reader uuid DEFAULT NULL::uuid, is_messenger_attachment boolean DEFAULT false",
       "returns": "TABLE(path text, size_bytes bigint)",
       "security": "definer",
       "callableBy": [
         "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_notice_failed",
+      "arguments": "company uuid, notice_kind text, reason text",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_notice_sent",
+      "arguments": "company uuid, ended_at timestamp with time zone, notice_kind text, notice_leaves_at timestamp with time zone, sent_to text[]",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_notices_to_send",
+      "arguments": "",
+      "returns": "TABLE(company_id uuid, company_name text, company_time_zone text, billing_address text, kind text, subscription_ended_at timestamp with time zone, leaves_at timestamp with time zone, recipients jsonb)",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_release_holds",
+      "arguments": "",
+      "returns": "SETOF file_release_hold",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "files_let_go_after_a_subscription",
+      "arguments": "",
+      "returns": "integer",
+      "security": "definer",
+      "callableBy": [
         "service_role"
       ]
     },
@@ -1981,6 +2092,10 @@
     {
       "schedule": "7 * * * *",
       "command": "select public.ask_about_shifts_nobody_closed()"
+    },
+    {
+      "schedule": "17 18 * * *",
+      "command": "select internal.count_kept_files()"
     },
     {
       "schedule": "23 * * * *",

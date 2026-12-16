@@ -75,8 +75,8 @@
     "description": "chatd's endpoint rendered into the company plane's runtime document; defaults to http://127.0.0.1:18090"
   },
   "CLOUDFLARE_ACCOUNT_ID": {
-    "process": "cli",
-    "description": "the Cloudflare account ID for R2 release uploads and Pages deploys",
+    "process": "cli, let-files-go edge function",
+    "description": "the Cloudflare account ID for R2 release uploads and Pages deploys, and the account let-files-go sends the notices about kept attachments through",
     "isInVault": true
   },
   "CLOUDFLARE_API_TOKEN": {
@@ -85,13 +85,13 @@
     "isInVault": true
   },
   "CLOUDFLARE_EMAIL_TOKEN": {
-    "process": "supabase config push",
-    "description": "a Cloudflare API token with Email Sending rights, the SMTP password production auth mail is sent with from noreply@intern.kim",
+    "process": "supabase config push, let-files-go edge function",
+    "description": "a Cloudflare API token with Email Sending rights, the SMTP password production auth mail is sent with from noreply@intern.kim, and the token let-files-go sends the notices about kept attachments with; without it those notices are not sent and the attachments stay",
     "isInVault": true
   },
   "CLOUDFLARE_DOMAIN": {
-    "process": "web, cli",
-    "description": "the zone the web app treats as home when redirecting a company hostname, and the CLI's zone; falls back to the compiled-in default zone",
+    "process": "web, cli, let-files-go edge function",
+    "description": "the zone the web app treats as home when redirecting a company hostname, and the CLI's zone; falls back to the compiled-in default zone. let-files-go sends its notices from noreply@ this zone",
     "isRequiredOnPages": true,
     "isInVault": true
   },
