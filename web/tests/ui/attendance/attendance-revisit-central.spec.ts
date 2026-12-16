@@ -28,7 +28,7 @@ test('a reloaded attendance page shows its last view while the own record is sti
 test('a failed read behind the last attendance view says so and offers a refresh', async ({ page }) => {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/attendance`);
 	const ownStrip = page.getByTestId('attendance-own-strip');
-	await expect(ownStrip).toBeVisible();
+	await expect(ownStrip).toHaveAttribute('aria-busy', 'false');
 	await page.route(/\/api\/v1\/tools\/attendance_current_get\/invoke$/, (route) =>
 		route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } })
 	);
