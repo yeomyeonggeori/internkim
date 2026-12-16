@@ -9,13 +9,14 @@
 	import { toast } from 'svelte-sonner';
 	import BillingAppStoreCreditsCard from './billing-app-store-credits-card.svelte';
 	import BillingCreditsCard from './billing-credits-card.svelte';
+	import BillingFileStorageCard from './billing-file-storage-card.svelte';
 	import BillingInvoicesCard from './billing-invoices-card.svelte';
 	import BillingMemberUsageCard from './billing-member-usage-card.svelte';
 	import BillingPlanCard from './billing-plan-card.svelte';
 	import BillingTopUpRow from './billing-top-up-row.svelte';
 	import { isTheKeyPayingDuringASubscription } from './billing-payer-change';
 	import { billingText } from './billing-text';
-	import { boxesRead, companyCreditsRead, companyInvoicesRead } from './settings-reads';
+	import { boxesRead, companyCreditsRead, companyFileStorageRead, companyInvoicesRead } from './settings-reads';
 
 	const text = createPageText(billingText);
 
@@ -25,6 +26,7 @@
 	let hasPayerChangeFailed = $state(false);
 	const isPayerChangeWaiting = $derived(boxesRead.value?.isPayerChangeWaiting ?? (hasPayerChangeFailed ? null : undefined));
 	let haveInvoicesFailed = $state(false);
+	let hasFileStorageFailed = $state(false);
 
 	async function load(isAfterChange = false) {
 		try {
@@ -65,9 +67,19 @@
 		}
 	}
 
+	async function loadFileStorage() {
+		try {
+			await companyFileStorageRead.read();
+		} catch (failure) {
+			console.warn('what the company keeps in file storage could not be read', failure);
+			hasFileStorageFailed = true;
+		}
+	}
+
 	onMount(() => {
 		void load();
 		void loadInvoices();
+		void loadFileStorage();
 		if (sellsInTheApp) void settleUnfinishedPurchases();
 	});
 </script>
@@ -106,6 +118,11 @@
 			<p class="text-sm text-muted-foreground">{text.appStoreCreditsElsewhere}</p>
 		{/if}
 		<BillingMemberUsageCard {credits} onchange={reload} />
+	{/if}
+	{#if companyFileStorageRead.value}
+		<BillingFileStorageCard storage={companyFileStorageRead.value} />
+	{:else if hasFileStorageFailed}
+		<p class="text-sm text-muted-foreground">{text.fileStorageLoadFailed}</p>
 	{/if}
 	<BillingInvoicesCard
 		invoices={companyInvoicesRead.value}

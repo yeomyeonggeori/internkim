@@ -720,6 +720,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"myCreditsUsed":2300`)
 			},
 		},
+		"company_file_storage_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_file_storage_get","result":{"keptBytes":1200,"countedAt":"2026-12-05T00:00:00.000Z","capacityBytes":100000000000,"subscriptionEndedAt":"","keptUntil":""}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"keptBytes":1200`)
+			},
+		},
 		"company_model_rule_list": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_model_rule_list","result":{"count":1,"rules":[{"ruleID":"rule-1","name":"프로젝트 코드","matcher":"regex","pattern":"PRJ-[0-9]{4}","description":null,"action":"mask","createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"}]}}`)},

@@ -254,3 +254,23 @@ test('a subscribed company that spent the period\'s credits is told the subscrip
 	await expect(page.getByText('0 남음', { exact: true })).toBeVisible();
 	await expect(page.getByText('자동 충전', { exact: true })).toBeVisible();
 });
+
+test('an administrator reads what the company keeps in file storage, with no limit where nobody is billed', async ({ page }) => {
+	await openBilling(page);
+	await expect(page.getByText('파일 보관', { exact: true }).first()).toBeVisible();
+	await expect(page.getByText(/ 사용 · 한도 없음$/)).toBeVisible();
+});
+
+test('an administrator is told when file storage is full and when kept attachments leave after the subscription ended', async ({ page }) => {
+	const storage = { keptBytes: 100_000_000_000, countedAt: '2026-12-15T18:17:00.000Z', capacityBytes: 100_000_000_000, subscriptionEndedAt: '', keptUntil: '' };
+	let answered = storage;
+	await page.route('**/api/v1/tools/company_file_storage_get/invoke', (route) =>
+		route.fulfill({ json: { tool: 'company_file_storage_get', result: answered } })
+	);
+	await openBilling(page);
+	await expect(page.getByText(/^100\s?GB \/ 100\s?GB$/)).toBeVisible();
+	await expect(page.getByText(/^가득 찼습니다\. 새 메신저 첨부는 7일 동안만 남고/)).toBeVisible();
+	answered = { ...storage, keptBytes: 12_000_000_000, subscriptionEndedAt: '2026-12-01T00:00:00.000Z', keptUntil: '2027-03-01T00:00:00.000Z' };
+	await page.reload();
+	await expect(page.getByText(/^구독이 2026년 12월 1일에 끝났습니다\. 보관한 메신저 첨부는 2027년 3월 1일에 파일 저장소에서 지웁니다\./)).toBeVisible({ timeout: 20000 });
+});

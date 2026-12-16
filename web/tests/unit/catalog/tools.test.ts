@@ -131,6 +131,7 @@ describe('canonical capability tools', () => {
       'company_equity_add',
       'company_equity_delete',
       'company_equity_list',
+      'company_file_storage_get',
       'company_holiday_add',
       'company_holiday_delete',
       'company_holiday_list',
