@@ -1,12 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
+import { waitForHydration } from '../support/hydration';
 import { member1ID, member3ID, exampleCompanySlug, member1Email, member3Email } from '../support/central-test-utils';
-import { openTaskFilters, seedTasks, removeTasks, taskRowOf } from '../task/task-central-test-utils';
+import { openTaskFilters, seedTasks, removeTasks, taskRowOf, weekEndInstant, weekStartInstant } from '../task/task-central-test-utils';
 import { seedAttendanceEvents, cleanupAttendanceEvents, seoulInstant, seoulMonthToday, monthBefore, dayOfMonth } from '../attendance/attendance-central-test-utils';
 import { readFileSync } from 'node:fs';
 import type { DataRoomCategory, TemplateCircle } from '../../../src/lib/data-room/model';
 import { everyLayoutBand, largeBreakpointWidth, narrowestWidth, smallBreakpointWidth } from '../support/screen-widths';
 const dataRoomTemplate: { categories: DataRoomCategory[]; circles: TemplateCircle[] } = JSON.parse(readFileSync(new URL('../../../src/lib/data-room/template.json', import.meta.url), 'utf8'));
+const dataRoomAnswer = {
+	categories: dataRoomTemplate.categories.map(({ code, slug, name, nameKO, parent, description }) => ({ code, slug, name, nameKO, parent, description })),
+	fields: [],
+	publicDocumentIDs: [],
+	canManage: true
+};
 
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
 test.use({ locale: 'ko-KR' });
@@ -16,7 +23,7 @@ let attendanceIDs: string[] = [];
 const writtenDate = dayOfMonth(monthBefore(seoulMonthToday()), 15);
 
 test.beforeAll(async () => {
-	taskIDs = await seedTasks([{ title, status: 'planned', participantIDs: [member1ID], size: 'M' }]);
+	taskIDs = await seedTasks([{ title, status: 'planned', participantIDs: [member1ID], size: 'M', startsAtISO: weekStartInstant(), endsAtISO: weekEndInstant() }]);
 	try {
 		attendanceIDs = await seedAttendanceEvents([{ memberID: member3ID, kind: 'clock_in', occurredAtISO: seoulInstant(writtenDate, '10:00'), originalOccurredAtISO: seoulInstant(writtenDate, '09:00'), editReason: '모바일 UX 검토용 수정 기록' }]);
 	} catch (error) { await removeTasks(taskIDs); taskIDs = []; throw error; }
@@ -52,12 +59,14 @@ for (const width of everyLayoutBand) {
 			await fits(page, 'task-edit');
 			await page.keyboard.press('Escape');
 		}
-		await page.getByRole('tab', { name: '정의', exact: true }).click();
+		await page.getByRole('button', { name: '업무 설정', exact: true }).click();
+		await page.getByRole('menuitem', { name: '정의 편집', exact: true }).click();
+		const definitions = page.getByRole('dialog', { name: '정의 편집', exact: true });
+		await expect(definitions).toBeVisible();
 		await fits(page, 'task-definitions');
-		if (width < smallBreakpointWidth) { await page.locator('[data-slot="accordion-trigger"]').first().click(); await fits(page, 'task-size-details'); }
-		await page.getByRole('tab', { name: '구성원', exact: true }).click();
-		await fits(page, 'task-members');
+		if (width < smallBreakpointWidth) { await definitions.locator('[data-slot="accordion-trigger"]').first().click(); await fits(page, 'task-size-details'); }
 		await page.goto(`/${exampleCompanySlug}/organization`);
+		await waitForHydration(page);
 		const person = page.getByTestId(`organization-person-node-${member1ID}`);
 		await expect(person).toBeVisible();
 		await fits(page, 'organization');
@@ -66,6 +75,7 @@ for (const width of everyLayoutBand) {
 		await fits(page, 'organization-detail');
 		if (width < largeBreakpointWidth) await page.keyboard.press('Escape');
 		await page.goto(`/${exampleCompanySlug}/attendance`);
+		await waitForHydration(page);
 		await expect(page.getByRole('button', { name: '근무 현황', exact: true }).or(page.getByTestId('attendance-team-dashboard')).first()).toBeVisible();
 		await fits(page, 'attendance');
 		if (width < smallBreakpointWidth) {
@@ -89,7 +99,7 @@ for (const width of everyLayoutBand) {
 				await expect(page.getByTestId('leave-management-employee-detail-header')).toContainText(member3Email);
 				await page.keyboard.press('Escape');
 			}
-			await page.getByRole('button', { name: '관리', exact: true }).click();
+			await page.getByRole('button', { name: /^휴가 관리/ }).click();
 			await page.getByRole('menuitem', { name: '수정 내역', exact: true }).click();
 			const record = page.locator(`[data-event-id="${attendanceIDs[0]}"]`);
 			await expect(record).toBeVisible();
@@ -103,11 +113,12 @@ for (const width of everyLayoutBand) {
 		const topLevelFolders = dataRoomTemplate.categories.filter(category => !category.parent);
 		const folder = topLevelFolders[0];
 		const subfolders = dataRoomTemplate.categories.filter(category => category.parent === folder.code);
-		await page.route('**/api/v1/tools/dataroom_get/invoke', route => route.fulfill({ json: { result: { categories: dataRoomTemplate.categories, shares: [], canManage: true } } }));
+		await page.route('**/api/v1/tools/dataroom_get/invoke', route => route.fulfill({ json: { result: dataRoomAnswer } }));
 		await page.route('**/api/v1/tools/company_document_list/invoke', route => route.fulfill({ json: { result: { count: 0, documents: [] } } }));
 		await page.route('**/api/v1/tools/dataroom_links_get/invoke', route => route.fulfill({ json: { result: { links: [], shareableCircleIDs: dataRoomTemplate.circles.map(circle => circle.id), downloadableCircleIDs: [] } } }));
 		await page.route('**/api/v1/tools/circle_list/invoke', route => route.fulfill({ json: { result: { circles: dataRoomTemplate.circles.map(circle => ({ id: circle.id, name: circle.nameKO, isDefault: true, readableCategories: circle.readableCategories, memberIDs: [], channelName: null, channelID: null })) } } }));
 		await page.goto(`/${exampleCompanySlug}/data-room`);
+		await waitForHydration(page);
 		const browser = page.getByRole('region', { name: '데이터룸', exact: true });
 		await expect(browser.getByRole('button')).toHaveCount(topLevelFolders.length);
 		await fits(page, 'data-room');
@@ -115,11 +126,12 @@ for (const width of everyLayoutBand) {
 		await expect(browser.getByRole('button')).toHaveCount(subfolders.length);
 		await expect(page.getByLabel('breadcrumb').filter({ hasText: folder.nameKO })).toBeVisible();
 		await fits(page, 'data-room-folder');
-		await page.getByRole('button', { name: '링크 공유', exact: true }).click();
+		await page.getByRole('button', { name: '공유', exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await fits(page, 'data-room-share');
 		await page.keyboard.press('Escape');
 		await page.goto(`/${exampleCompanySlug}/settings/members`);
+		await waitForHydration(page);
 		await page.getByRole('button', { name: '서클 추가', exact: true }).click();
 		await expect(page.getByRole('dialog').getByRole('checkbox').first()).toBeVisible();
 		await fits(page, 'circle-editor');

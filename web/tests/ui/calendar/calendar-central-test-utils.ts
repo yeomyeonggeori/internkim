@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { centralPlaneAdminClient, exampleCompanyID, member1ID, exampleCompanySlug } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
+import { waitForHydration } from '../support/hydration';
 
 export type CalendarCentralEvent = {
 	id?: string;
@@ -19,6 +20,7 @@ export async function signInToCalendar(page: Page): Promise<void> {
 	if (!(await signInToTheCentralPlane(page, calendarPath))) return;
 	await page.waitForURL(`**${calendarPath}**`);
 	await page.locator('.calendar-stage').waitFor({ state: 'visible' });
+	await waitForHydration(page);
 }
 
 export async function seedCalendarEvents(events: CalendarCentralEvent[]): Promise<string[]> {
