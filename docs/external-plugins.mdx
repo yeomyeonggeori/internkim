@@ -1,5 +1,5 @@
 ---
-title: Plugins from outside
+title: External plugins
 description: The design for adding another publisher's Agent Plugin to a company's agent, with Google Workspace first.
 icon: Blocks
 ---
@@ -30,12 +30,12 @@ own [plugin](/docs/plugin) is already an Agent Plugins checkout that Blueclaw,
 Claude Code and Codex all load, and a second format would be a second copy of
 the same idea.
 
-Agent Plugins needs work on our side before an outside plugin runs. Blueclaw
+Agent Plugins needs work on our side before an external plugin runs. Blueclaw
 loads skills only from the bundled `.dependency/internkim-plugin/`. Of the MCP
 servers the relay hands it in ACP's `session/new`, it connects only to the
 record catalog (`recordCatalogAddressOf` in
-`.dependency/blueclaw/internal/acpsession/agent.go`). Nothing reads an outside
-plugin's `mcp.json`, and nobody can sign in to an outside service.
+`.dependency/blueclaw/internal/acpsession/agent.go`). Nothing reads an external
+plugin's `mcp.json`, and nobody can sign in to an external service.
 
 ## Why Google Workspace fits [#google]
 
@@ -118,18 +118,18 @@ keeps each grant's reach to the person who gave it.
 
 The relay already answers `session/new` with the requester's MCP servers
 (`serversFor` in `host/relay/record-catalog.ts`). It adds one entry per
-connected outside server, at a loopback address under the session's ticket, the
+connected external server, at a loopback address under the session's ticket, the
 same shape the record catalog uses. A call to that address goes on to the
-outside server with a fresh access token for the requester. The relay mints
+external server with a fresh access token for the requester. The relay mints
 access tokens from the sealed grant, keeps them only in memory, and refreshes
 them five minutes before they expire, the margin it keeps for member sessions.
 Blueclaw never holds a Google token.
 
-Blueclaw connects to every HTTP server it is handed. Each outside tool joins the
+Blueclaw connects to every HTTP server it is handed. Each external tool joins the
 catalog as `<server>__<tool>`, which keeps to the letters, digits, `_` and `-`
 every model provider accepts, and reaches the model through `equip` like any
 other tool. The [naming rule](/docs/tools#naming) covers the tools internkim
-owns; an outside tool keeps its publisher's name after the prefix.
+owns; an external tool keeps its publisher's name after the prefix.
 
 Its descriptor is derived from the MCP tool annotations.
 
@@ -179,7 +179,7 @@ them.
   is a separate question from giving the agent tools.
 - `stdio` servers. They would run another publisher's code on the company's
   computer for every requester.
-- Outside tools on the public API's `/v1/mcp`. Someone using Claude Code or
+- External tools on the public API's `/v1/mcp`. Someone using Claude Code or
   Codex connects Google in that client, and their tokens stay there.
 - Domain-wide delegation, for the reason above.
 - An index or marketplace. A plugin is installed by repository and commit.
@@ -195,7 +195,7 @@ them.
   has signed in.
 - Retention. Google's Workspace AI Tools Addendum limits how long data from its
   APIs may be kept. `task_event` keeps every tool call's input, and the
-  conversation keeps what the agent said. Which retention applies to outside
+  conversation keeps what the agent said. Which retention applies to external
   results has to be settled before the first company turns this on.
 - Two calendars. A company with both the internkim calendar and Google Calendar
   has two answers to "my calendar". Choosing is the model's judgment, and a
@@ -211,7 +211,7 @@ them.
 2. The relay and the web app: the sign-in flow, the callback page, sealing and
    the loopback proxy, checked with `./internkim dev plane`.
 3. Blueclaw: several MCP servers per session, descriptors from annotations, and
-   elicitation as a parked question, checked with a scripted outside server in
+   elicitation as a parked question, checked with a scripted external server in
    `./internkim dev simulate`.
 4. Install and review: the pinned checkout, the skill gate, and the admin
    screen, which calls the API through `invokeTool`.

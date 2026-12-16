@@ -24,7 +24,7 @@
     "tools",
     "record",
     "plugin",
-    "outside-plugins",
+    "external-plugins",
     "testing"
   ]
 }
