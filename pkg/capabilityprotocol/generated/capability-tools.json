@@ -40650,6 +40650,134 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "company_file_storage_get",
+      "description": "What the company keeps in file storage until it is deleted and how much it may keep: the bytes kept, when they were last counted, the capacity for messenger attachments, and, once a subscription has ended, when it ended and when the kept attachments leave storage. Only an administrator reads it.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_file_storage_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "company_file_storage_get",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "capacityBytes": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many bytes of messenger attachments the company may keep until they are deleted; 0 without a subscription, null where the deployment bills nobody and sets no limit."
+          },
+          "countedAt": {
+            "description": "When the daily total was last counted, as an ISO 8601 moment, or empty before the first count.",
+            "type": "string"
+          },
+          "keptBytes": {
+            "description": "Bytes the company keeps until they are deleted: kept messenger attachments, data room documents and pictures, as of the daily count plus the attachments kept since.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "keptUntil": {
+            "description": "When the kept messenger attachments leave file storage after the subscription ended, as an ISO 8601 moment, or empty when nothing is scheduled to leave.",
+            "type": "string"
+          },
+          "subscriptionEndedAt": {
+            "description": "When the subscription fully ended, as an ISO 8601 moment, or empty while it has not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keptBytes",
+          "countedAt",
+          "capacityBytes",
+          "subscriptionEndedAt",
+          "keptUntil"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_file_storage_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "capacityBytes": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many bytes of messenger attachments the company may keep until they are deleted; 0 without a subscription, null where the deployment bills nobody and sets no limit."
+            },
+            "countedAt": {
+              "description": "When the daily total was last counted, as an ISO 8601 moment, or empty before the first count.",
+              "type": "string"
+            },
+            "keptBytes": {
+              "description": "Bytes the company keeps until they are deleted: kept messenger attachments, data room documents and pictures, as of the daily count plus the attachments kept since.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "keptUntil": {
+              "description": "When the kept messenger attachments leave file storage after the subscription ended, as an ISO 8601 moment, or empty when nothing is scheduled to leave.",
+              "type": "string"
+            },
+            "subscriptionEndedAt": {
+              "description": "When the subscription fully ended, as an ISO 8601 moment, or empty while it has not.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "keptBytes",
+            "countedAt",
+            "capacityBytes",
+            "subscriptionEndedAt",
+            "keptUntil"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "notification_settings_get",
       "description": "The notification settings: what the requester is told about, category by category, and the conversations they have muted. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, approval for something waiting on their decision, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox. A category the requester may not choose is answered with isChoosable false, so a change to it would be refused. Whose clocking in and out the requester is told about while attendance is on: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, one supervisor's supervisor after another, and team for their own team alone. Whose finished work the requester is told about while task is on, beyond the tasks they requested or take part in: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, team for their own team alone, and involved for nobody else's.",
       "estimatedLatency": "low",

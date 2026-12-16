@@ -184,3 +184,19 @@ describe('who pays for the models', () => {
 		expect(await usesOwnModelKeyOf(client, companyID)).toBe(false);
 	});
 });
+
+describe('company_file_storage_get', () => {
+	test('tells an administrator what the company keeps, with no limit where the deployment bills nobody', async () => {
+		const answered = await asAdmin('company_file_storage_get');
+		expect(answered.status).toBe(200);
+		const storage = resultOf(answered);
+		expect(storage.capacityBytes).toBeNull();
+		expect(storage.keptBytes).toBe(0);
+		expect(storage.subscriptionEndedAt).toBe('');
+		expect(storage.keptUntil).toBe('');
+	});
+
+	test('is refused to a member who is not an administrator', async () => {
+		expect((await asSample('company_file_storage_get')).status).toBe(403);
+	});
+});
