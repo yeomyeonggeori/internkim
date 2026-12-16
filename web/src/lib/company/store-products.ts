@@ -4,6 +4,8 @@ export const storeAppID = 'ai.intern.kim';
 
 export const mostSeatsTheAppSells = 50;
 
+export const mostSeatsGooglePlaySells = 37;
+
 const seatSubscriptionPrefix = `${storeAppID}.seats.`;
 
 export const creditPackProductIDs = creditTopUpAmounts.krw.map((won) => `${storeAppID}.credits.${won}`);

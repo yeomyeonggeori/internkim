@@ -142,6 +142,19 @@ test('the Android app says the subscription renews through Google Play and settl
 	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
 });
 
+test('the Android app sends a company of more than 37 members to pay on the web, because Google Play prices no larger plan', async ({ page }) => {
+	await openInsideTheApp(page, 'google_play');
+	await page.route('**/api/v1/tools/company_credits_get/invoke', async (route) => {
+		const answer = await route.fetch();
+		const document: { result: Record<string, unknown> } = await answer.json();
+		await route.fulfill({ response: answer, json: { ...document, result: { ...document.result, billedSeats: 38 } } });
+	});
+	await openBilling(page);
+	await expect(page.getByText('구성원이 37명을 넘는 회사는 안드로이드 앱에서 구독할 수 없습니다. 웹에서 결제해 주세요.')).toBeVisible();
+	await expect(page.getByRole('button', { name: /구독/ })).toHaveCount(0);
+	expect(await storeProductsAsked(page)).toEqual([]);
+});
+
 test('an administrator of a company that no longer subscribes still sees what it was billed', async ({ page }) => {
 	await page.route('**/api/stripe/invoices', (route) =>
 		route.fulfill({
