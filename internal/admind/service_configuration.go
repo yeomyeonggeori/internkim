@@ -15,6 +15,7 @@ import (
 type Configuration struct {
 	ListenAddress                  string
 	ListenSocketPath               string
+	MediaBucketPath                string
 	MattermostBaseURL              string
 	ChatdEndpoint                  string
 	ChatdPlatform                  string
@@ -76,6 +77,7 @@ func DefaultConfiguration() Configuration {
 	return Configuration{
 		ListenAddress:                  "127.0.0.1:18080",
 		ListenSocketPath:               blueclawruntime.AdmindSocketPath,
+		MediaBucketPath:                blueclawruntime.CompanyHostMediaBucketPath,
 		TaskRunNotifyEnabled:           true,
 		AttendanceNotifyEnabled:        true,
 		MailNotifyEnabled:              true,
