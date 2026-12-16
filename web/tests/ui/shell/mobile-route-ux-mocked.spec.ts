@@ -89,14 +89,16 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 360, height: 760 }
 		await expect(page.getByText('메일 캐시 동작 확인', { exact: true }).first()).toBeVisible();
 		await fits(page);
 		await page.getByText('메일 캐시 동작 확인', { exact: true }).first().click();
-		await expect(page.getByRole('button', { name: '답장', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '메일 캐시 동작 확인', level: 2 })).toBeVisible();
 		await fits(page);
 		await screenshot(page, `mail-${viewport.width}`);
 		if (mobile) {
 			await page.getByRole('button', { name: '더 보기', exact: true }).click();
+			await expect(page.getByRole('menuitem', { name: '답장', exact: true })).toBeVisible();
 			await expect(page.getByRole('menuitem', { name: '전달', exact: true })).toBeVisible();
 			await page.keyboard.press('Escape');
 		} else {
+			await expect(page.getByRole('button', { name: '답장', exact: true })).toBeVisible();
 			await page.getByRole('button', { name: '더 보기', exact: true }).focus();
 			await page.keyboard.press('ArrowDown');
 			await expect(page.getByRole('menuitem', { name: '읽지 않음으로 표시', exact: true })).toBeFocused();
