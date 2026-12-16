@@ -7,6 +7,7 @@ import { keepActivityTokensClaimed } from '$lib/widget/attendance-activity-token
 import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
 import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-menu-tauri';
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
+import { answerMenuBarFromThisPage } from './menu-bar-tauri';
 import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
 import { keepReadConversationsCleared } from './read-notifications';
@@ -56,8 +57,18 @@ export function bootNativeShellOnMount(onNotificationPath: (path: string) => voi
 		(failure: unknown) => console.warn('the app menu cannot check for updates through this page', failure)
 	);
 
+	let stopAnsweringMenuBar = () => {};
+	answerMenuBarFromThisPage().then(
+		(stop) => {
+			if (stopped) stop();
+			else stopAnsweringMenuBar = stop;
+		},
+		(failure: unknown) => console.warn('the menu bar cannot reach this page', failure)
+	);
+
 	return () => {
 		stopped = true;
+		stopAnsweringMenuBar();
 		stopAnsweringAppMenu();
 		stopClearingReadConversations();
 		stopFollowingPageTheme();

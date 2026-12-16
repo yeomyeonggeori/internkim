@@ -1,0 +1,42 @@
+import { emit, listen } from '@tauri-apps/api/event';
+import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
+import { readHostWhileItMayBeAway } from '$lib/host/host-update-client';
+import { appUpdatePlatform } from './app-update';
+import { answerMenuBar, menuBarAttendanceOf, type MenuBarAttendance, type MenuBarClock, type MenuBarState } from './menu-bar';
+import { shellPlatform } from './shell';
+
+export async function answerMenuBarFromThisPage(): Promise<() => void> {
+	if (shellPlatform() !== appUpdatePlatform) return () => {};
+	return answerMenuBar(
+		{
+			listen: (event, handler) => listen<unknown>(event, (message) => handler(message.payload)),
+			emit
+		},
+		{ readState: readMenuBarState, clock: clockFromMenuBar }
+	);
+}
+
+async function readMenuBarState(): Promise<MenuBarState> {
+	const [hostVersion, attendance] = await Promise.allSettled([readInstalledHostVersion(), readAttendance()]);
+	return { hostVersion: settledOrNull(hostVersion, 'host version'), attendance: settledOrNull(attendance, 'attendance') };
+}
+
+function settledOrNull<Value>(result: PromiseSettledResult<Value | null>, what: string): Value | null {
+	if (result.status === 'fulfilled') return result.value;
+	console.warn(`the menu bar shows no ${what}`, result.reason);
+	return null;
+}
+
+async function readInstalledHostVersion(): Promise<string | null> {
+	const reading = await readHostWhileItMayBeAway();
+	return reading.isAnswered ? reading.version.installedVersion : null;
+}
+
+async function readAttendance(): Promise<MenuBarAttendance | null> {
+	await myAttendanceToday.load();
+	return menuBarAttendanceOf(myAttendanceToday, new Date());
+}
+
+function clockFromMenuBar(request: MenuBarClock): Promise<void> {
+	return myAttendanceToday.clock(request.kind, request.locationID);
+}

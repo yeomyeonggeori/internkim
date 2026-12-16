@@ -59,6 +59,17 @@ export function minutesWorkedSinceFirstShiftBegan(day: DayEvents, now: Date): nu
 	return day.segments.reduce((total, segment) => total + shiftMinutes(segment, now), 0);
 }
 
+export function secondsWorkedSinceFirstShiftBegan(day: DayEvents, now: Date): number {
+	return day.segments.reduce((total, segment) => total + shiftSeconds(segment, now), 0);
+}
+
+function shiftSeconds(segment: AttendanceWorkSegment, now: Date): number {
+	const started = new Date(segment.clockIn.occurredAt).getTime();
+	const ended = segment.endEvent ? new Date(segment.endEvent.occurredAt).getTime() : now.getTime();
+	if (Number.isNaN(started) || Number.isNaN(ended) || ended <= started) return 0;
+	return Math.floor((ended - started) / 1000);
+}
+
 export function minutesBetween(start: string, end: string): number {
 	const startMs = new Date(start).getTime();
 	const endMs = new Date(end).getTime();

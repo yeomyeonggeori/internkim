@@ -20,7 +20,8 @@ not write.
 The Mac app's menu bar icon is the round mark as a template image: macOS
 paints its opaque pixels in the menu bar's own colour, so the blue becomes
 ink and the white becomes a hole. The face's white body fills the bottom
-of the circle, so the ink that remains is centred on its own bounds.
+of the circle, so the ink that remains is centred on its own bounds. The
+menu bar's own menu opens on the square face cut to a circle, in colour.
 
 web/static/favicon.svg is the round mark as a vector, and a browser that reads
 SVG icons uses it instead of these rasters. It is drawn by hand, so a new
@@ -33,7 +34,7 @@ import pathlib
 import sys
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw
 except ImportError as error:
     sys.exit(f"tools/generate-icons needs Pillow: {error}")
 
@@ -45,6 +46,8 @@ MAC_APP_ICON = ".dependency/internkim-app/src-tauri/icons/icon.icns"
 MAC_APP_ICON_SIDES = [16, 32, 64, 128, 256, 512, 1024]
 MENU_BAR_ICON = ".dependency/internkim-app/src-tauri/plugins/desktop-control/icons/menu-bar.png"
 MENU_BAR_ICON_SIDE = 36
+MENU_BAR_HEADER_ICON = ".dependency/internkim-app/src-tauri/icons/menu-bar-header.png"
+MENU_BAR_HEADER_ICON_SIDE = 64
 ROUND_MARK_BLUE_RED_CHANNEL = 14
 DOCS_FAVICON_SIZES = [(48, 48), (32, 32), (16, 16)]
 WEB_FAVICON_SIDES = {"web/static/favicon.png": 32, "web/static/favicon-192.png": 192, "web/static/favicon-512.png": 512}
@@ -99,6 +102,14 @@ def write_menu_bar_icon(round_mark: Image.Image) -> None:
     save(centre_ink_on_square(template), MENU_BAR_ICON, MENU_BAR_ICON_SIDE, "RGBA")
 
 
+def write_menu_bar_header_icon(square: Image.Image) -> None:
+    circle = Image.new("L", square.size, 0)
+    ImageDraw.Draw(circle).ellipse((0, 0, square.width - 1, square.height - 1), fill=255)
+    face = square.convert("RGBA")
+    face.putalpha(circle)
+    save(face, MENU_BAR_HEADER_ICON, MENU_BAR_HEADER_ICON_SIDE, "RGBA")
+
+
 def main() -> None:
     round_mark = Image.open(ROUND_MASTER).convert("RGBA")
     write_docs_favicon(round_mark)
@@ -108,6 +119,7 @@ def main() -> None:
     square = Image.open(SQUARE_MASTER).convert("RGB")
     save(square, "assets/internkim.png", 512, "RGB")
     save(square, "web/static/agent-avatar.webp", 256, "RGB")
+    write_menu_bar_header_icon(square)
     write_mac_app_icon()
 
 
