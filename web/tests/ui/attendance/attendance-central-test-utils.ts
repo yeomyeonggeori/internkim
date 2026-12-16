@@ -1,6 +1,14 @@
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { workingDateForDate } from '../../../src/lib/attendance/work-calendar-derivation';
+import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '../../../src/lib/attendance/work-policy-defaults';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
-import { centralPlaneAdminClient, exampleCompanyID, exampleCompanySlug } from '../support/central-test-utils';
+import {
+	centralPlaneAdminClient,
+	exampleCompanyID,
+	exampleCompanySlug,
+	member1Email,
+	seedPassword
+} from '../support/central-test-utils';
 
 export type AttendanceCentralKind = 'clock_in' | 'clock_out';
 
@@ -45,6 +53,40 @@ export async function signInToAttendance(page: Page, path = `/${exampleCompanySl
 export async function openMonthlyAttendance(page: Page): Promise<void> {
 	await page.getByTestId('attendance-own-strip').getByRole('button').first().click();
 	await page.getByTestId('team-status-table').waitFor({ state: 'visible', timeout: 30000 });
+}
+
+function seoulDateAfter(date: string, days: number): string {
+	const shifted = new Date(`${date}T00:00:00Z`);
+	shifted.setUTCDate(shifted.getUTCDate() + days);
+	return shifted.toISOString().slice(0, 10);
+}
+
+const seededWorkPolicy = { ...defaultWorkPolicy(), effectiveDate: initialWorkPolicyEffectiveDate };
+
+export async function firstWorkingDayFrom(request: APIRequestContext, firstCandidate: string): Promise<string> {
+	const candidateCount = 14;
+	const candidates = Array.from({ length: candidateCount }, (_, offset) => seoulDateAfter(firstCandidate, offset));
+	const holidays = new Set(await nationalHolidayDates(request, firstCandidate, seoulDateAfter(firstCandidate, candidateCount)));
+	const workingDay = candidates.find((day) => workingDateForDate(seededWorkPolicy, day, holidays));
+	if (!workingDay) throw new Error(`no working day in the ${candidateCount} days from ${firstCandidate}`);
+	return workingDay;
+}
+
+async function nationalHolidayDates(request: APIRequestContext, from: string, to: string): Promise<string[]> {
+	const response = await request.get(`/api/attendance/national-holidays?from=${from}&to=${to}`, {
+		headers: { Authorization: `Bearer ${await memberAccessToken(request)}` }
+	});
+	if (!response.ok()) throw new Error(`the national holiday route answered ${response.status()}: ${await response.text()}`);
+	return ((await response.json()) as { dates: string[] }).dates;
+}
+
+async function memberAccessToken(request: APIRequestContext): Promise<string> {
+	const response = await request.post(`${process.env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+		headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '' },
+		data: { email: member1Email, password: seedPassword }
+	});
+	if (!response.ok()) throw new Error(`signing ${member1Email} in answered ${response.status()}: ${await response.text()}`);
+	return ((await response.json()) as { access_token: string }).access_token;
 }
 
 export function seoulDateToday(): string {

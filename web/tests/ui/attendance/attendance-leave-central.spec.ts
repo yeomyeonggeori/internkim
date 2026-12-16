@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pickDate } from './date-picker-test-utils';
 import {
+	firstWorkingDayFrom,
 	leaveRowsOf,
 	seoulDateToday,
 	seoulInstant,
@@ -30,7 +31,6 @@ function laterThisMonth(offsetDays: number): string {
 	}).format(today);
 }
 
-const requestedDate = laterThisMonth(10);
 const approvalDate = laterThisMonth(12);
 const rejectionDate = laterThisMonth(14);
 const pendingCountDate = laterThisMonth(16);
@@ -95,7 +95,8 @@ async function statusOf(memberID: string, leaveID: string): Promise<string> {
 	return rows.find((row) => row.id === leaveID)?.status ?? 'missing';
 }
 
-test('leave_request writes the leave the form asked for', async ({ page }) => {
+test('leave_request writes the leave the form asked for', async ({ page, request }) => {
+	const requestedDate = await firstWorkingDayFrom(request, laterThisMonth(10));
 	await signInToAttendance(page);
 	await page.getByTestId('leave-history-navigation').click();
 	await page.getByRole('button', { name: '휴가 신청', exact: true }).click();
