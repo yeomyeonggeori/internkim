@@ -7,6 +7,10 @@ const recovery = `(() => {
 	const phrases = ${JSON.stringify(moduleLoadErrorPhrases)};
 	const root = document.documentElement;
 	const hasStarted = () => 'hydrated' in root.dataset;
+	let isLeaving = false;
+	addEventListener('beforeunload', () => {
+		isLeaving = true;
+	});
 	const sayItFailed = () => {
 		if (!document.body || document.getElementById('start-failure')) return;
 		const notice = document.createElement('div');
@@ -37,7 +41,7 @@ const recovery = `(() => {
 		'error',
 		(event) => {
 			const source = event.target;
-			if (!source) return;
+			if (!source || isLeaving) return;
 			const isStylesheet = source.tagName === 'LINK' && source.rel === 'stylesheet';
 			const address = source.tagName === 'SCRIPT' ? source.src : isStylesheet ? source.href : '';
 			if (!address.includes('/_app/immutable/')) return;
@@ -47,7 +51,7 @@ const recovery = `(() => {
 		true
 	);
 	addEventListener('unhandledrejection', (event) => {
-		if (hasStarted()) return;
+		if (hasStarted() || isLeaving) return;
 		const reason = event.reason;
 		const said = String((reason && reason.message) || reason).toLowerCase();
 		if (phrases.some((phrase) => said.includes(phrase))) recover();

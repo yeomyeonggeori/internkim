@@ -37,6 +37,7 @@ describe('module load recovery', () => {
 		let scheduledCount = 0;
 		const environment = {
 			currentPath: '/attendance',
+			isLeaving: () => false,
 			now: () => 10,
 			reload: () => {
 				reloadCount += 1;
