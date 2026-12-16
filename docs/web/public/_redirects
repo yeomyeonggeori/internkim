@@ -2,3 +2,5 @@
 /docs/* /:splat 308
 /ko/docs /ko 308
 /ko/docs/* /ko/:splat 308
+/outside-plugins /external-plugins 308
+/ko/outside-plugins /ko/external-plugins 308
