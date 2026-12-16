@@ -105,7 +105,7 @@ test('mail search and unread empties explain filters and can restore the loaded 
 	await prepareWorkspaceLoading(page, fixture);
 	await page.goto('/example-co/mail');
 	await expect(page.getByRole('button', { name: /메일 캐시 동작 확인/ }).first()).toBeVisible();
-	await page.getByRole('tab', { name: '읽지 않음', exact: true }).click();
+	await page.getByRole('tab', { name: '읽지 않음 1', exact: true }).click();
 	await expect(page.locator('[data-slot="empty-title"]')).toHaveText('읽지 않은 메일이 없습니다');
 	await capture(page, 'mail', 'filtered-empty');
 	await page.getByRole('button', { name: '필터 초기화', exact: true }).click();
