@@ -208,11 +208,11 @@ func (service Service) browserCommandRunner() browserruntime.CommandRunner {
 }
 
 type serviceBrowserCommandRunner struct {
-	RunCommand func(context.Context, string, []string, []byte) ([]byte, error)
+	RunCommand func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error)
 }
 
-func (runner serviceBrowserCommandRunner) Run(ctx context.Context, commandPath string, arguments []string) ([]byte, error) {
-	return runner.RunCommand(ctx, commandPath, arguments, nil)
+func (runner serviceBrowserCommandRunner) Run(ctx context.Context, commandPath string, arguments []string, environment []string) ([]byte, error) {
+	return runner.RunCommand(ctx, commandPath, arguments, environment, nil)
 }
 
 func NewBrowserWorker(ctx context.Context, configuration Configuration) Service {

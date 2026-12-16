@@ -26,9 +26,10 @@ const deviceBrowserDiagnosticBytes = 4096
 var deviceBrowserHTTPClient = &http.Client{Timeout: 5 * time.Second}
 
 type deviceBrowserProcess struct {
-	command   *exec.Cmd
-	exited    chan struct{}
-	exitError error
+	command     *exec.Cmd
+	multiplexer *devtoolsMultiplexer
+	exited      chan struct{}
+	exitError   error
 }
 
 func (process *deviceBrowserProcess) Exited() <-chan struct{} {
@@ -46,6 +47,9 @@ func (process *deviceBrowserProcess) Stop() {
 }
 
 func LaunchDeviceBrowserProcess(ctx context.Context, launch DeviceBrowserLaunch) (RunningDeviceBrowser, error) {
+	if launch.Token == "" {
+		return nil, errors.New("a device browser is never started without a DevTools token")
+	}
 	owner, errorValue := deviceBrowserOwnerOf(launch.UserName)
 	if errorValue != nil {
 		return nil, errorValue
@@ -53,17 +57,21 @@ func LaunchDeviceBrowserProcess(ctx context.Context, launch DeviceBrowserLaunch)
 	if errorValue := prepareDeviceBrowserDirectories(launch, owner); errorValue != nil {
 		return nil, errorValue
 	}
-	if errorValue := waitForFreePort(ctx, launch.Port); errorValue != nil {
+	listener, errorValue := listenWhenFree(ctx, launch.Port)
+	if errorValue != nil {
 		return nil, errorValue
 	}
 	process, errorValue := startDeviceBrowserProcess(launch, owner)
 	if errorValue != nil {
+		listener.Close()
 		return nil, errorValue
 	}
-	if errorValue := waitForDevtools(ctx, launch.Port, process.exited); errorValue != nil {
+	if errorValue := process.waitForDevtools(ctx); errorValue != nil {
+		listener.Close()
 		process.Stop()
 		return nil, deviceBrowserStartupError(launch, process, errorValue)
 	}
+	go serveDevtoolsGate(listener, process.multiplexer, launch.Token).closeWhen(process.exited)
 	return process, nil
 }
 
@@ -82,6 +90,44 @@ func prepareDeviceBrowserDirectories(launch DeviceBrowserLaunch, owner *deviceBr
 }
 
 func startDeviceBrowserProcess(launch DeviceBrowserLaunch, owner *deviceBrowserOwner) (*deviceBrowserProcess, error) {
+	logFile, errorValue := openDeviceBrowserLog(launch, owner)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	pipe, browserEnds, errorValue := openDevtoolsPipe()
+	if errorValue != nil {
+		logFile.Close()
+		return nil, errorValue
+	}
+	command := exec.Command(launch.ExecutablePath, deviceBrowserArguments(launch)...)
+	command.Env = append(os.Environ(), "HOME="+launch.MemberDirectory)
+	command.Stdout = logFile
+	command.Stderr = logFile
+	command.ExtraFiles = browserEnds
+	command.SysProcAttr = deviceBrowserProcessAttributes(owner)
+	errorValue = command.Start()
+	closeFiles(browserEnds)
+	if errorValue != nil {
+		logFile.Close()
+		pipe.close()
+		return nil, fmt.Errorf("the device browser %s could not start: %w", launch.ExecutablePath, errorValue)
+	}
+	process := &deviceBrowserProcess{command: command, multiplexer: newDevtoolsMultiplexer(pipe), exited: make(chan struct{})}
+	go func() {
+		process.exitError = command.Wait()
+		logFile.Close()
+		pipe.close()
+		close(process.exited)
+	}()
+	return process, nil
+}
+
+func deviceBrowserArguments(launch DeviceBrowserLaunch) []string {
+	return []string{"serve", "--remote-debugging-pipe", "--layout", "--resource", "--block-private-networks",
+		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory}
+}
+
+func openDeviceBrowserLog(launch DeviceBrowserLaunch, owner *deviceBrowserOwner) (*os.File, error) {
 	logFile, errorValue := os.OpenFile(launch.LogPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if errorValue != nil {
 		return nil, fmt.Errorf("the device browser log %s could not be opened: %w", launch.LogPath, errorValue)
@@ -90,24 +136,7 @@ func startDeviceBrowserProcess(launch DeviceBrowserLaunch, owner *deviceBrowserO
 		logFile.Close()
 		return nil, errorValue
 	}
-	command := exec.Command(launch.ExecutablePath, "serve",
-		"--host", "127.0.0.1", "--port", strconv.Itoa(launch.Port), "--layout", "--resource", "--block-private-networks",
-		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory)
-	command.Env = append(os.Environ(), "HOME="+launch.MemberDirectory)
-	command.Stdout = logFile
-	command.Stderr = logFile
-	command.SysProcAttr = deviceBrowserProcessAttributes(owner)
-	if errorValue := command.Start(); errorValue != nil {
-		logFile.Close()
-		return nil, fmt.Errorf("the device browser %s could not start: %w", launch.ExecutablePath, errorValue)
-	}
-	process := &deviceBrowserProcess{command: command, exited: make(chan struct{})}
-	go func() {
-		process.exitError = command.Wait()
-		logFile.Close()
-		close(process.exited)
-	}()
-	return process, nil
+	return logFile, nil
 }
 
 func deviceBrowserStartupError(launch DeviceBrowserLaunch, process *deviceBrowserProcess, startupError error) error {
@@ -141,54 +170,30 @@ func deviceBrowserDiagnostics(logPath string) (string, error) {
 	return strings.TrimSpace(string(buffer)), nil
 }
 
-func waitForFreePort(ctx context.Context, port int) error {
+func listenWhenFree(ctx context.Context, port int) (net.Listener, error) {
 	deadline := time.Now().Add(deviceBrowserPortReleaseTimeout)
 	for {
 		listener, errorValue := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
 		if errorValue == nil {
-			return listener.Close()
+			return listener, nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("port %d is still taken by another process", port)
+			return nil, fmt.Errorf("port %d is still taken by another process", port)
 		}
 		if errorValue := sleepOrDone(ctx, deviceBrowserPollInterval); errorValue != nil {
-			return errorValue
+			return nil, errorValue
 		}
 	}
 }
 
-func waitForDevtools(ctx context.Context, port int, exited <-chan struct{}) error {
-	versionURL := fmt.Sprintf("http://127.0.0.1:%d/json/version", port)
-	deadline := time.Now().Add(deviceBrowserStartTimeout)
-	for {
-		if devtoolsAnswers(ctx, versionURL) {
-			return nil
-		}
-		select {
-		case <-exited:
-			return errors.New("the browser exited while starting")
-		default:
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("%s did not answer within %s", versionURL, deviceBrowserStartTimeout)
-		}
-		if errorValue := sleepOrDone(ctx, deviceBrowserPollInterval); errorValue != nil {
-			return errorValue
-		}
+func (process *deviceBrowserProcess) waitForDevtools(ctx context.Context) error {
+	starting, stop := context.WithTimeout(ctx, deviceBrowserStartTimeout)
+	defer stop()
+	_, errorValue := process.multiplexer.call(starting, "Browser.getVersion", map[string]any{})
+	if errors.Is(errorValue, context.DeadlineExceeded) {
+		return fmt.Errorf("DevTools did not answer over the pipe within %s", deviceBrowserStartTimeout)
 	}
-}
-
-func devtoolsAnswers(ctx context.Context, versionURL string) bool {
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, versionURL, nil)
-	if errorValue != nil {
-		return false
-	}
-	response, errorValue := deviceBrowserHTTPClient.Do(request)
-	if errorValue != nil {
-		return false
-	}
-	response.Body.Close()
-	return response.StatusCode == http.StatusOK
+	return errorValue
 }
 
 func sleepOrDone(ctx context.Context, delay time.Duration) error {

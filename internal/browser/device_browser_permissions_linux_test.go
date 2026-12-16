@@ -28,7 +28,7 @@ func TestBrowserProfileIsWritableByItsProcessUser(t *testing.T) {
 	_, errorValue := LaunchDeviceBrowserProcess(context.Background(), DeviceBrowserLaunch{
 		ExecutablePath: executablePath, Port: availableBrowserPort(t), MemberDirectory: memberDirectory,
 		ProfileDirectory: filepath.Join(memberDirectory, "profile"), CacheDirectory: filepath.Join(memberDirectory, "cache"),
-		LogPath: filepath.Join(memberDirectory, "moli.log"), UserName: "nobody",
+		LogPath: filepath.Join(memberDirectory, "moli.log"), UserName: "nobody", Token: newDevtoolsToken(),
 	})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "exit status 23; profile writable") {
 		t.Fatalf("browser could not write its profile after changing users: %v", errorValue)

@@ -23,9 +23,9 @@ func TestADeviceBrowserPageCannotReachTheHostsOwnNetwork(t *testing.T) {
 		_, _ = writer.Write([]byte("reached"))
 	}))
 	t.Cleanup(hostService.Close)
-	requesterBrowserPort := launchTestDeviceBrowser(t, executablePath, "requester")
-	otherPersonsBrowserPort := launchTestDeviceBrowser(t, executablePath, "other-person")
-	otherPersonsDevtools, errorValue := devtoolsBrowserSocketURL(context.Background(), fmt.Sprintf("http://127.0.0.1:%d", otherPersonsBrowserPort))
+	requesterBrowser := launchTestDeviceBrowser(t, executablePath, "requester")
+	otherPersonsBrowser := launchTestDeviceBrowser(t, executablePath, "other-person")
+	otherPersonsDevtools, errorValue := devtoolsBrowserSocketURL(context.Background(), otherPersonsBrowser)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -41,30 +41,36 @@ func TestADeviceBrowserPageCannotReachTheHostsOwnNetwork(t *testing.T) {
 	}
 	for name, script := range cases {
 		t.Run(name, func(t *testing.T) {
-			if outcome := evaluateInDeviceBrowserPage(t, requesterBrowserPort, script); outcome != "blocked" {
+			if outcome := evaluateInDeviceBrowserPage(t, requesterBrowser, script); outcome != "blocked" {
 				t.Fatalf("a page in the requester's device browser reached %s: %q", name, outcome)
 			}
 		})
 	}
 }
 
-func launchTestDeviceBrowser(t *testing.T, executablePath string, memberKey string) int {
+func launchTestDeviceBrowser(t *testing.T, executablePath string, memberKey string) DeviceBrowser {
 	t.Helper()
-	port := freeTestPort(t)
+	port, token := freeTestPort(t), newDevtoolsToken()
+	running, errorValue := LaunchDeviceBrowserProcess(context.Background(), testLaunchOf(t, executablePath, memberKey, port, token))
+	if errorValue != nil {
+		t.Fatalf("expected moli to start: %v", errorValue)
+	}
+	t.Cleanup(running.Stop)
+	return DeviceBrowser{DevtoolsURL: fmt.Sprintf("http://127.0.0.1:%d", port), Token: token, SessionName: "internkim-test-" + memberKey}
+}
+
+func testLaunchOf(t *testing.T, executablePath string, memberKey string, port int, token string) DeviceBrowserLaunch {
+	t.Helper()
 	memberDirectory := filepath.Join(t.TempDir(), "members", memberKey)
-	running, errorValue := LaunchDeviceBrowserProcess(context.Background(), DeviceBrowserLaunch{
+	return DeviceBrowserLaunch{
 		ExecutablePath:   executablePath,
 		Port:             port,
 		MemberDirectory:  memberDirectory,
 		ProfileDirectory: filepath.Join(memberDirectory, "profile"),
 		CacheDirectory:   filepath.Join(memberDirectory, "cache"),
 		LogPath:          filepath.Join(memberDirectory, "moli.log"),
-	})
-	if errorValue != nil {
-		t.Fatalf("expected moli to start: %v", errorValue)
+		Token:            token,
 	}
-	t.Cleanup(running.Stop)
-	return port
 }
 
 func freeTestPort(t *testing.T) int {
@@ -77,11 +83,11 @@ func freeTestPort(t *testing.T) int {
 	return listener.Addr().(*net.TCPAddr).Port
 }
 
-func evaluateInDeviceBrowserPage(t *testing.T, port int, script string) string {
+func evaluateInDeviceBrowserPage(t *testing.T, browser DeviceBrowser, script string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	connection, errorValue := dialDevtools(ctx, fmt.Sprintf("http://127.0.0.1:%d", port))
+	connection, errorValue := dialDevtools(ctx, browser)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}

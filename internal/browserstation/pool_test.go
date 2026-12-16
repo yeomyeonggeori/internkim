@@ -24,7 +24,7 @@ func (record *stoppingRecord) note(event string) {
 	record.events = append(record.events, event)
 }
 
-func (record *stoppingRecord) Run(_ context.Context, _ string, arguments []string) ([]byte, error) {
+func (record *stoppingRecord) Run(_ context.Context, _ string, arguments []string, _ []string) ([]byte, error) {
 	record.note(strings.Join([]string{arguments[len(arguments)-1], arguments[1]}, " "))
 	return []byte(succeeded), nil
 }

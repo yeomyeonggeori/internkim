@@ -21,15 +21,17 @@ func browserCallFrom(requesterEmail string, input string) string {
 }
 
 type commandLineRecorder struct {
-	ran    [][]string
-	answer func(arguments []string) string
+	ran          [][]string
+	environments [][]string
+	answer       func(arguments []string) string
 }
 
-func (recorder *commandLineRecorder) run(_ context.Context, _ string, arguments []string, _ []byte) ([]byte, error) {
+func (recorder *commandLineRecorder) run(_ context.Context, _ string, arguments []string, environment []string, _ []byte) ([]byte, error) {
 	if asksWhichFramesTheSnapshotLeftOut(arguments) {
 		return []byte(succeededEnvelope), nil
 	}
 	recorder.ran = append(recorder.ran, slices.Clone(arguments))
+	recorder.environments = append(recorder.environments, slices.Clone(environment))
 	if recorder.answer == nil {
 		return []byte(succeededEnvelope), nil
 	}
@@ -92,6 +94,27 @@ func TestEachRequesterDrivesTheirOwnDeviceBrowser(t *testing.T) {
 	}
 	if recorder.ran[0][1] == recorder.ran[1][1] {
 		t.Fatalf("expected separate agent-browser sessions, got %q and %q", first, second)
+	}
+}
+
+func TestTheDevtoolsTokenReachesAgentBrowserInItsEnvironmentAndNeverItsArguments(t *testing.T) {
+	recorder := &commandLineRecorder{}
+	service := browserServiceRecordedBy(recorder)
+
+	invokeBrowser(t, service, browserReadToolName, `{"commands":[["snapshot"]]}`)
+
+	token := service.DeviceBrowsers.Running()[0].Token
+	if token == "" {
+		t.Fatal("the device browser was given no DevTools token")
+	}
+	for index, arguments := range recorder.ran {
+		if slices.ContainsFunc(arguments, func(argument string) bool { return strings.Contains(argument, token) }) {
+			t.Fatalf("agent-browser was handed the token in its arguments: %q", arguments)
+		}
+		want := `AGENT_BROWSER_CDP_HEADERS={"Authorization":"Bearer ` + token + `"}`
+		if !slices.Contains(recorder.environments[index], want) {
+			t.Fatalf("agent-browser ran without %s in its environment: %q", want, recorder.environments[index])
+		}
 	}
 }
 

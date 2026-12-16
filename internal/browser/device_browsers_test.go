@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -278,20 +279,13 @@ func TestTheMoliProcessServesDevtoolsAndStops(t *testing.T) {
 	if executablePath == "" {
 		t.Skip("INTERNKIM_TEST_MOLI names a moli binary to start")
 	}
-	memberDirectory := filepath.Join(t.TempDir(), "members", "probe")
-	running, errorValue := LaunchDeviceBrowserProcess(context.Background(), DeviceBrowserLaunch{
-		ExecutablePath:   executablePath,
-		Port:             9391,
-		MemberDirectory:  memberDirectory,
-		ProfileDirectory: filepath.Join(memberDirectory, "profile"),
-		CacheDirectory:   filepath.Join(memberDirectory, "cache"),
-		LogPath:          filepath.Join(memberDirectory, "moli.log"),
-	})
+	token := newDevtoolsToken()
+	running, errorValue := LaunchDeviceBrowserProcess(context.Background(), testLaunchOf(t, executablePath, "probe", 9391, token))
 	if errorValue != nil {
 		t.Fatalf("expected moli to start: %v", errorValue)
 	}
-	if !devtoolsAnswers(context.Background(), "http://127.0.0.1:9391/json/version") {
-		t.Fatal("expected devtools to answer")
+	if status := devtoolsVersionStatus("http://127.0.0.1:9391", token); status != http.StatusOK {
+		t.Fatalf("expected devtools to answer, got %d", status)
 	}
 	running.Stop()
 	select {
@@ -299,8 +293,8 @@ func TestTheMoliProcessServesDevtoolsAndStops(t *testing.T) {
 	default:
 		t.Fatal("expected the process to have exited")
 	}
-	if devtoolsAnswers(context.Background(), "http://127.0.0.1:9391/json/version") {
-		t.Fatal("expected devtools to stop answering")
+	if status := devtoolsVersionStatus("http://127.0.0.1:9391", token); status != 0 {
+		t.Fatalf("expected devtools to stop answering, got %d", status)
 	}
 }
 

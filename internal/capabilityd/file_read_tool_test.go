@@ -32,7 +32,7 @@ func TestDocumentReadReturnsMarkdownFromHelper(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			if executable != "/test/python" {
 				t.Fatalf("unexpected executable: %s", executable)
 			}
@@ -124,7 +124,7 @@ func TestDocumentReadOpensNothingItWasMerelyToldAbout(t *testing.T) {
 			OpenRouterKeyPath:     secretPath,
 			BlueclawWorkspacePath: workspacePath,
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			wasCalled = true
 			return nil, nil
 		},
@@ -155,7 +155,7 @@ func TestDocumentReadFallsBackToNoOCRWithoutOpenRouterKey(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			return []byte(`{"content":"hello"}`), nil
 		},
 	}
@@ -183,7 +183,7 @@ func TestDocumentReadUsesNoOCRForHTMLWithOpenRouterKey(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			if errorValue := json.Unmarshal(input, &helperRequest); errorValue != nil {
 				t.Fatal(errorValue)
 			}
@@ -262,7 +262,7 @@ func TestDocumentReadFallsBackToOCRWhenLocalExtractionNeedsIt(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			var helperRequest fileReadHelperRequest
 			if errorValue := json.Unmarshal(input, &helperRequest); errorValue != nil {
 				t.Fatal(errorValue)
@@ -304,7 +304,7 @@ func TestDocumentReadReportsLocalFailureWhenOCRIsUnavailable(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			callCount++
 			return []byte(`{"content":"","errorCode":"ocr_required","message":"PDF has no extractable text"}`), nil
 		},
@@ -329,7 +329,7 @@ func TestDocumentReadTruncatesLargeOutput(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			content, _ := json.Marshal(map[string]string{"content": strings.Repeat("한", 900)})
 			return content, nil
 		},
@@ -358,7 +358,7 @@ func TestDocumentReadHelperFailureReturnsStructuredFacts(t *testing.T) {
 			BlueclawWorkspacePath: workspacePath,
 			FileReadPythonPath:    "/test/python",
 		}.WithDefaults(),
-		RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+		RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 			return []byte("conversion failed"), errors.New("exit status 1")
 		},
 	}

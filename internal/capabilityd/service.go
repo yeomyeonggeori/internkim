@@ -66,7 +66,7 @@ type Configuration struct {
 type Service struct {
 	Configuration    Configuration
 	HTTPClient       *http.Client
-	RunCommand       func(context.Context, string, []string, []byte) ([]byte, error)
+	RunCommand       func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error)
 	LookupExecutable func(string) (string, error)
 	ProgressManager  *platformProgressManager
 	HealthState      *platformHealthState
@@ -80,8 +80,8 @@ type Service struct {
 	secretHandoffs           *browserHandoffs
 	browserLocations         *browserLocations
 	requesterBrowserStations browserStations
-	readShownPage            func(context.Context, string) (browserruntime.ShownPage, error)
-	readCookieJarDigest      func(context.Context, string, string) (string, error)
+	readShownPage            func(context.Context, browserruntime.DeviceBrowser) (browserruntime.ShownPage, error)
+	readCookieJarDigest      func(context.Context, browserruntime.DeviceBrowser, string) (string, error)
 }
 
 type platformHealthState struct {

@@ -76,8 +76,14 @@ func Require(tokenPath string, handler http.Handler, pathsAnyoneMayAsk ...string
 
 func IsCarriedBy(request *http.Request, tokenPath string) bool {
 	kept, errorValue := os.ReadFile(strings.TrimSpace(tokenPath))
-	expected := strings.TrimSpace(string(kept))
-	if errorValue != nil || expected == "" {
+	if errorValue != nil {
+		return false
+	}
+	return CarriesBearer(request, strings.TrimSpace(string(kept)))
+}
+
+func CarriesBearer(request *http.Request, expected string) bool {
+	if expected == "" {
 		return false
 	}
 	offered, hasBearer := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")

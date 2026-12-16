@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -34,6 +35,7 @@ type DeviceBrowserLaunch struct {
 	CacheDirectory   string
 	LogPath          string
 	UserName         string
+	Token            string
 }
 
 type RunningDeviceBrowser interface {
@@ -54,6 +56,7 @@ type DeviceBrowserSettings struct {
 
 type DeviceBrowser struct {
 	DevtoolsURL string
+	Token       string
 	SessionName string
 }
 
@@ -66,6 +69,7 @@ type DeviceBrowsers struct {
 type memberBrowser struct {
 	key         string
 	port        int
+	token       string
 	lastUsedAt  time.Time
 	heldUntil   time.Time
 	running     RunningDeviceBrowser
@@ -197,7 +201,7 @@ func (browsers *DeviceBrowsers) memberFor(key string) (*memberBrowser, error) {
 		delete(browsers.members, leastRecent.key)
 		go leastRecent.running.Stop()
 	}
-	member := &memberBrowser{key: key, port: browsers.freePort(), lastUsedAt: browsers.settings.Now(), launched: make(chan struct{})}
+	member := &memberBrowser{key: key, port: browsers.freePort(), token: newDevtoolsToken(), lastUsedAt: browsers.settings.Now(), launched: make(chan struct{})}
 	browsers.members[key] = member
 	go browsers.launch(member)
 	return member, nil
@@ -237,6 +241,7 @@ func (browsers *DeviceBrowsers) launchOf(member *memberBrowser) DeviceBrowserLau
 		CacheDirectory:   filepath.Join(memberDirectory, "cache"),
 		LogPath:          filepath.Join(memberDirectory, "moli.log"),
 		UserName:         browsers.settings.UserName,
+		Token:            member.token,
 	}
 }
 
@@ -278,16 +283,18 @@ func stopEach(members []*memberBrowser) {
 }
 
 func (member *memberBrowser) stop() {
-	closeThroughDevtools(member.devtoolsURL(), member.running.Exited())
+	closeThroughDevtools(member.deviceBrowser(), member.running.Exited())
 	member.running.Stop()
 }
 
 func (member *memberBrowser) deviceBrowser() DeviceBrowser {
-	return DeviceBrowser{DevtoolsURL: member.devtoolsURL(), SessionName: "internkim-device-" + member.key}
+	return DeviceBrowser{DevtoolsURL: fmt.Sprintf("http://127.0.0.1:%d", member.port), Token: member.token, SessionName: "internkim-device-" + member.key}
 }
 
-func (member *memberBrowser) devtoolsURL() string {
-	return fmt.Sprintf("http://127.0.0.1:%d", member.port)
+func newDevtoolsToken() string {
+	token := make([]byte, 32)
+	_, _ = rand.Read(token)
+	return hex.EncodeToString(token)
 }
 
 func memberKeyOf(requesterEmail string) string {

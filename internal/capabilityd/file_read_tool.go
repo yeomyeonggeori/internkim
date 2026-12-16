@@ -320,7 +320,7 @@ func (service Service) runFileReadHelper(ctx context.Context, request fileReadHe
 	pythonPath := request.PythonPath
 	var output []byte
 	if service.RunCommand != nil {
-		output, errorValue = service.RunCommand(ctx, pythonPath, []string{helperPath}, requestDocument)
+		output, errorValue = service.RunCommand(ctx, pythonPath, []string{helperPath}, nil, requestDocument)
 	} else {
 		command := exec.CommandContext(ctx, pythonPath, helperPath)
 		command.Stdin = bytes.NewReader(requestDocument)

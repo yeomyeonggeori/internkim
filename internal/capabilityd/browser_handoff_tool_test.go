@@ -88,15 +88,15 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		browserHandoffs: &browserHandoffs{},
 		desktopHandoffs: &browserHandoffs{},
 		secretHandoffs:  &browserHandoffs{},
-		readShownPage: func(context.Context, string) (browserruntime.ShownPage, error) {
+		readShownPage: func(context.Context, browserruntime.DeviceBrowser) (browserruntime.ShownPage, error) {
 			return browserruntime.ShownPage{URL: "https://portal.example.com/login?next=%2Finvoices", SocketURL: "ws://127.0.0.1:9230/devtools/page/1"}, nil
 		},
-		readCookieJarDigest: func(context.Context, string, string) (string, error) {
+		readCookieJarDigest: func(context.Context, browserruntime.DeviceBrowser, string) (string, error) {
 			digest := digests[0]
 			digests = digests[1:]
 			return digest, nil
 		},
-		RunCommand: func(context.Context, string, []string, []byte) ([]byte, error) {
+		RunCommand: func(context.Context, string, []string, []string, []byte) ([]byte, error) {
 			return []byte(`{"success":true,"data":{"snapshot":"","refs":{}}}`), nil
 		},
 	}
