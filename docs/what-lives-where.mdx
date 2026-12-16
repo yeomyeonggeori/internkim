@@ -46,9 +46,13 @@ company's computer is on. A copy is a cache, so losing one costs a second read
 from the computer that holds the file. The seven days count from when the copy
 was made, and reading it does not extend them.
 
-A messenger attachment the computer registers through `file_keep` is kept
-when it fits the company's capacity, and `file_kept_until` then answers
-`infinity` for it. The capacity is the vault's `file_included_bytes` while
+A messenger attachment the computer registers through `file_keep` is admitted
+when it fits the company's capacity, and kept while a message names it:
+chatd tells the relay what each message names when it is posted, edited or
+deleted, the record holds that in `file_message_name`, and
+`internal.file_is_kept` decides. While it is kept, `file_kept_until`
+answers `infinity` for it; once no message names it, it is a seven-day copy
+again. The capacity is the vault's `file_included_bytes` while
 the company subscribes, a card that is failing included, and for 90 days after
 the subscription fully ends. It is nothing otherwise, so a full or
 unsubscribed company's new attachments stay seven days. A deployment with no
@@ -125,5 +129,5 @@ company's records. That asymmetry is deliberate: keeping the agent's memory
 central would mean holding a company's internal knowledge on our side, the
 thing this design avoids for messages and mail. Copies of opened attachments and
 working files do sit on our side, readable, for up to seven days. Messenger
-attachments within the company's capacity sit there until they are deleted or
-90 days have passed since the subscription ended.
+attachments within the company's capacity sit there until every message
+carrying them is deleted or 90 days have passed since the subscription ended.
