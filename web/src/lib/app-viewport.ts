@@ -9,6 +9,10 @@ function isTyping(): boolean {
 	return document.activeElement?.matches(TYPING_TARGETS) === true;
 }
 
+export function isMobileKeyboardOpen(): boolean {
+	return document.documentElement.hasAttribute(MOBILE_KEYBOARD_OPEN_ATTRIBUTE);
+}
+
 function forgetVisualViewport(root: HTMLElement): void {
 	for (const property of VIEWPORT_PROPERTIES) root.style.removeProperty(property);
 	root.removeAttribute(MOBILE_KEYBOARD_OPEN_ATTRIBUTE);
