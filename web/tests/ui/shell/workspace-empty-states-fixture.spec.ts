@@ -192,7 +192,7 @@ for (const status of [503, 403]) for (const kind of ['skills', 'learned-skills']
 		const fixture = new EmptyWorkspaceFixture();
 		fixture.empty = false;
 		await prepareAdmin(page, fixture);
-		await page.goto('/example-co/settings/agent');
+		await page.goto(kind === 'skills' ? '/example-co/settings/host' : '/example-co/settings/agent');
 		const title = kind === 'skills' ? '스킬' : '스스로 배우기';
 		const name = kind === 'skills' ? 'fixture-loaded-skill' : 'Synthetic learned procedure';
 		const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: new RegExp(`^${title}$`) }) });
