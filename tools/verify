@@ -214,6 +214,7 @@ WEB_PATTERNS = [
     "internal/tasksize/*",
     "internal/admind/persona-schema/*",
     "internal/modelladder/inference_providers.json",
+    "internal/modelladder/model_ladder.go",
     "internal/admind/persona.go",
     "internal/mail/message_attachment_read.go",
     "internal/companyzone/*",
