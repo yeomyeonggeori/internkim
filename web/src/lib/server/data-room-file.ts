@@ -1,4 +1,4 @@
-import { error, json, redirect } from '@sveltejs/kit';
+import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assetBucket, readableForSeconds } from '$lib/file-store/address';
@@ -51,23 +51,13 @@ async function storedDocumentFile({ caller, companyID, categoryCodes }: Document
 
 async function downloadResponse(asked: DocumentFileAsked, document: StoredDocumentFile): Promise<Response> {
 	if (!asked.mayDownload) error(403, 'original downloads are not permitted');
-	const extension = originalExtensionOf(document.storage_path) ?? 'bin';
-	const fileName = `${document.title}.${extension}`;
-	if (extension !== watermarkedExtension) return redirectToSignedFile(asked, document.storage_path, fileName);
+	if (originalExtensionOf(document.storage_path) !== watermarkedExtension) error(400, 'only a PDF is downloaded here; any other file opens from its signed address');
 	const { data, error: refusal } = await asked.caller.storage.from(assetBucket).download(document.storage_path);
 	if (refusal || !data) error(403, 'original downloads are not permitted');
 	const stamped = await watermarkedPDF(new Uint8Array(await data.arrayBuffer()), [asked.viewer, downloadedAt(new Date())]).catch(() =>
 		error(422, 'this PDF could not be watermarked, so it cannot be downloaded')
 	);
 	return new Response(new Blob([stamped.slice()], { type: 'application/pdf' }), {
-		headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': attachmentHeader(fileName), ...noStore }
+		headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': attachmentHeader(`${document.title}.${watermarkedExtension}`), ...noStore }
 	});
-}
-
-async function redirectToSignedFile(asked: DocumentFileAsked, storagePath: string, fileName: string): Promise<never> {
-	const signed = await asked.caller.storage
-		.from(assetBucket)
-		.createSignedUrl(storagePath, asked.readableSeconds ?? readableForSeconds, { download: fileName });
-	if (signed.error) error(403, 'original downloads are not permitted');
-	redirect(302, signed.data.signedUrl);
 }
