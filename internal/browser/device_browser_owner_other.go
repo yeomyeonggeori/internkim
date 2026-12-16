@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !unix
 
 package browser
 
@@ -15,5 +15,5 @@ func (owner *deviceBrowserOwner) own(string) error {
 }
 
 func deviceBrowserProcessAttributes(*deviceBrowserOwner) *syscall.SysProcAttr {
-	return &syscall.SysProcAttr{Setpgid: true}
+	return &syscall.SysProcAttr{}
 }

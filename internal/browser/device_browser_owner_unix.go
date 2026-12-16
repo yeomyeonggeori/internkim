@@ -1,3 +1,5 @@
+//go:build unix
+
 package browser
 
 import (
@@ -50,7 +52,7 @@ func (owner *deviceBrowserOwner) own(path string) error {
 }
 
 func deviceBrowserProcessAttributes(owner *deviceBrowserOwner) *syscall.SysProcAttr {
-	attributes := &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+	attributes := detachedProcessAttributes()
 	if owner != nil {
 		attributes.Credential = &syscall.Credential{Uid: owner.userID, Gid: owner.groupID}
 	}
