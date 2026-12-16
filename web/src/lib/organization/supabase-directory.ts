@@ -1,5 +1,5 @@
 import { invokeTool } from '$lib/public-api-call';
-import { companyDirectory } from '$lib/record/person-directory';
+import { companyDirectory, invalidateCompanyDirectoryCache } from '$lib/record/person-directory';
 import { memberRoleOf } from '$lib/member-vocabulary';
 import type { OrgGroup, UserRecord, UsersResponse } from '$lib/organization/types';
 
@@ -91,13 +91,13 @@ export async function saveSupabaseMemberProfiles(profiles: MemberProfileUpdate[]
 			hireDate: profile.hireDate
 		});
 	}
-	return supabaseOrganizationDirectory();
+	return organizationDirectoryAfterWrite();
 }
 
 export async function saveSupabaseTeams(groups: OrgGroup[]): Promise<UsersResponse> {
 	const held = await invokeTool<AnsweredTeams>('team_list', {});
 	await reconcileTeams(held.teams, groups);
-	return supabaseOrganizationDirectory();
+	return organizationDirectoryAfterWrite();
 }
 
 export async function deleteSupabaseTeam(teamID: string): Promise<UsersResponse> {
@@ -107,6 +107,11 @@ export async function deleteSupabaseTeam(teamID: string): Promise<UsersResponse>
 		await invokeTool<AnsweredTeam>('team_update', { teamHint: child.teamID, parentHint: parentTeamID });
 	}
 	await invokeTool('team_delete', { teamHint: teamID });
+	return organizationDirectoryAfterWrite();
+}
+
+function organizationDirectoryAfterWrite(): Promise<UsersResponse> {
+	invalidateCompanyDirectoryCache();
 	return supabaseOrganizationDirectory();
 }
 
@@ -186,5 +191,6 @@ export async function saveOwnSupabaseProfile(
 		phoneNumber,
 		hireDate
 	});
+	invalidateCompanyDirectoryCache();
 	return { phoneNumber: saved.phoneNumber ?? '', hireDate: saved.hireDate ?? '' };
 }
