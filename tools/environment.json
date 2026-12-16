@@ -147,6 +147,11 @@
     "process": "web",
     "description": "the Frankfurter API base URL the web app reads exchange rates from; defaults to https://api.frankfurter.dev/v2, and web/playwright.config.ts points it at a local stand-in"
   },
+  "GOOGLE_PLAY_SERVICE_ACCOUNT": {
+    "process": "web",
+    "description": "the JSON key of the Google Cloud service account invited to the app in Play Console, which the server signs Android Publisher API requests with; the Google Play endpoints answer 503 while it is unset",
+    "isInVault": true
+  },
   "GATEWAY_ADMIN_TOKEN": {
     "process": "web, connection-gateway worker",
     "description": "the bearer token the web app's public-API gateway caller and the connection-gateway worker's admin endpoints share",

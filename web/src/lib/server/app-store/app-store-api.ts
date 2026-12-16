@@ -1,6 +1,6 @@
 import { decodeJwt, importPKCS8, SignJWT } from 'jose';
 import { z } from 'zod';
-import { appStoreBundleID } from '$lib/company/app-store-products';
+import { storeAppID } from '$lib/company/store-products';
 
 export type AppStoreCredentials = { issuerID: string; keyID: string; privateKey: string };
 
@@ -57,7 +57,7 @@ export function transactionOfSignedInfo(signedTransactionInfo: string): AppStore
 
 async function bearerTokenOf(credentials: AppStoreCredentials): Promise<string> {
 	const signingKey = await importPKCS8(credentials.privateKey, 'ES256');
-	return new SignJWT({ bid: appStoreBundleID })
+	return new SignJWT({ bid: storeAppID })
 		.setProtectedHeader({ alg: 'ES256', kid: credentials.keyID, typ: 'JWT' })
 		.setIssuer(credentials.issuerID)
 		.setIssuedAt()

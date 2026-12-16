@@ -1,4 +1,4 @@
-import { creditPackProductIDs } from '../src/lib/company/app-store-products';
+import { creditPackProductIDs } from '../src/lib/company/store-products';
 import { creditTopUpAmounts } from '../src/lib/company/credit-top-up-amounts';
 import { appStoreConnectFromArguments, related, stepAtMost } from './app-store-connect';
 

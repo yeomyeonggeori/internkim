@@ -3,11 +3,11 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { settleUnfinishedAppStorePurchases } from '$lib/company/app-store-purchase';
+	import { settleUnfinishedStorePurchases } from '$lib/company/store-purchase';
 	import { sellsThroughTheStore } from '$lib/native-shell/store-purchase';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import BillingAppStoreCreditsCard from './billing-app-store-credits-card.svelte';
+	import BillingStoreCreditsCard from './billing-store-credits-card.svelte';
 	import BillingCreditsCard from './billing-credits-card.svelte';
 	import BillingInvoicesCard from './billing-invoices-card.svelte';
 	import BillingMemberUsageCard from './billing-member-usage-card.svelte';
@@ -42,7 +42,7 @@
 
 	async function settleUnfinishedPurchases() {
 		try {
-			if ((await settleUnfinishedAppStorePurchases()) > 0) await reload();
+			if ((await settleUnfinishedStorePurchases()) > 0) await reload();
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : text.appStorePurchaseFailed);
 		}
@@ -93,7 +93,7 @@
 {#if credits}
 	<BillingPlanCard {credits} {isPayerChangeWaiting} onchange={reload} />
 	{#if credits.paidBy === 'subscription' || isSubscriptionPaying(credits.subscriptionStatus)}
-		{#if sellsInTheApp || credits.subscriptionStore === 'app_store'}
+		{#if sellsInTheApp || credits.subscriptionStore !== null}
 			<BillingCreditsCard {credits} />
 		{:else}
 			<BillingCreditsCard {credits}>
@@ -101,9 +101,11 @@
 			</BillingCreditsCard>
 		{/if}
 		{#if sellsInTheApp}
-			<BillingAppStoreCreditsCard onbought={reload} />
-		{:else if credits.subscriptionStore === 'app_store'}
-			<p class="text-sm text-muted-foreground">{text.appStoreCreditsElsewhere}</p>
+			<BillingStoreCreditsCard onbought={reload} />
+		{:else if credits.subscriptionStore !== null}
+			<p class="text-sm text-muted-foreground">
+				{credits.subscriptionStore === 'google_play' ? text.googlePlayCreditsElsewhere : text.appStoreCreditsElsewhere}
+			</p>
 		{/if}
 		<BillingMemberUsageCard {credits} onchange={reload} />
 	{/if}
