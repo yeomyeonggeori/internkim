@@ -6,14 +6,28 @@ type ReadSetting = (name: string) => string | undefined;
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
-type SendAnswer = {
-	success?: boolean;
-	errors?: Array<{ code?: number; message?: string }>;
-	result?: { permanent_bounces?: string[]; suppressed_recipients?: string[] } | null;
-};
+type SendAnswer = { isAccepted: boolean; reasons: string[]; undelivered: string[] };
 
 const cloudflareAPI = 'https://api.cloudflare.com/client/v4';
 const senderName = 'Intern Kim';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function listAt(value: unknown, key: string): unknown[] {
+	const list = isRecord(value) ? value[key] : undefined;
+	return Array.isArray(list) ? list : [];
+}
+
+function sendAnswerOf(body: unknown): SendAnswer {
+	const result = isRecord(body) ? body.result : undefined;
+	return {
+		isAccepted: isRecord(body) && body.success === true,
+		reasons: listAt(body, 'errors').map((error) => (isRecord(error) ? `${error.code} ${error.message}` : String(error))),
+		undelivered: [...listAt(result, 'permanent_bounces'), ...listAt(result, 'suppressed_recipients')].map(String)
+	};
+}
 
 export function cloudflareNoticeMailSender(setting: ReadSetting, fetcher: Fetcher = fetch): SendNoticeMail | null {
 	const accountID = setting('CLOUDFLARE_ACCOUNT_ID') ?? '';
@@ -27,12 +41,10 @@ export function cloudflareNoticeMailSender(setting: ReadSetting, fetcher: Fetche
 			headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
 			body: JSON.stringify({ from: { address: `noreply@${domain}`, name: senderName }, ...mail })
 		});
-		const answer: SendAnswer = await response.json().catch(() => ({}));
-		if (!response.ok || answer.success !== true) {
-			const reasons = (answer.errors ?? []).map((error) => `${error.code} ${error.message}`).join(', ');
-			throw new Error(`Cloudflare Email Sending answered ${response.status} for ${mail.to}: ${reasons || 'no reason given'}`);
+		const answer = sendAnswerOf(await response.json().catch(() => null));
+		if (!response.ok || !answer.isAccepted) {
+			throw new Error(`Cloudflare Email Sending answered ${response.status} for ${mail.to}: ${answer.reasons.join(', ') || 'no reason given'}`);
 		}
-		const refused = [...(answer.result?.permanent_bounces ?? []), ...(answer.result?.suppressed_recipients ?? [])];
-		if (refused.includes(mail.to)) throw new Error(`Cloudflare Email Sending did not deliver to ${mail.to}: it bounced or is suppressed`);
+		if (answer.undelivered.includes(mail.to)) throw new Error(`Cloudflare Email Sending did not deliver to ${mail.to}: it bounced or is suppressed`);
 	};
 }
