@@ -8,5 +8,6 @@
 </script>
 
 <span class={cn('flex min-w-0', className)} title={name}
-	><span class="truncate">{parts.head}</span><span class="shrink-0 whitespace-pre">{parts.tail}</span></span
+	>{#if parts.tail}<span class="sr-only select-none">{name}</span><span class="truncate" aria-hidden="true">{parts.head}</span><span class="shrink-0 whitespace-pre" aria-hidden="true">{parts.tail}</span
+		>{:else}<span class="truncate">{name}</span>{/if}</span
 >
