@@ -133,7 +133,7 @@ func serviceReaching(t *testing.T, reaches map[gateBackend]*standingIn) Service 
 	}
 	service := Service{Configuration: configuration, DeviceBrowsers: deviceBrowsers}
 	if runsACommand != nil {
-		service.RunCommand = func(_ context.Context, executablePath string, arguments []string, _ []byte) ([]byte, error) {
+		service.RunCommand = func(_ context.Context, executablePath string, arguments []string, _ []string, _ []byte) ([]byte, error) {
 			runsACommand.mutex.Lock()
 			runsACommand.asked = append(runsACommand.asked, askedOfBackend{Method: executablePath, Path: strings.Join(arguments, " ")})
 			answers := runsACommand.answers

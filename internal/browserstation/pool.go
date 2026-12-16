@@ -18,25 +18,30 @@ type Pool struct {
 	Runner           browser.CommandRunner
 	Desks            *Desks
 
-	ReadShownPage       func(ctx context.Context, devtoolsURL string) (browser.ShownPage, error)
-	ReadCookieJarDigest func(ctx context.Context, devtoolsURL string, address string) (string, error)
+	ReadShownPage       func(ctx context.Context, running browser.DeviceBrowser) (browser.ShownPage, error)
+	ReadCookieJarDigest func(ctx context.Context, running browser.DeviceBrowser, address string) (string, error)
 }
 
 func (pool Pool) RuntimeOf(ctx context.Context, requester string) (browser.AgentBrowserRuntime, error) {
-	if pool.Browsers == nil {
-		return browser.AgentBrowserRuntime{}, errors.New("capabilityd runs no device browsers")
-	}
-	running, errorValue := pool.Browsers.BrowserFor(ctx, requester)
+	running, errorValue := pool.browserOf(ctx, requester)
 	if errorValue != nil {
 		return browser.AgentBrowserRuntime{}, errorValue
 	}
 	return pool.runtimeOf(running), nil
 }
 
+func (pool Pool) browserOf(ctx context.Context, requester string) (browser.DeviceBrowser, error) {
+	if pool.Browsers == nil {
+		return browser.DeviceBrowser{}, errors.New("capabilityd runs no device browsers")
+	}
+	return pool.Browsers.BrowserFor(ctx, requester)
+}
+
 func (pool Pool) runtimeOf(running browser.DeviceBrowser) browser.AgentBrowserRuntime {
 	return browser.AgentBrowserRuntime{
 		CommandPath: pool.AgentBrowserPath,
 		CDPURL:      running.DevtoolsURL,
+		CDPToken:    running.Token,
 		SessionName: running.SessionName,
 		Runner:      pool.Runner,
 	}

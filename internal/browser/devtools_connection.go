@@ -15,12 +15,12 @@ import (
 
 const devtoolsMessageLimit = 64 << 20
 
-type devtoolsMessage struct {
-	ID        int64           `json:"id,omitempty"`
+type devtoolsFrame struct {
+	ID        *int64          `json:"id,omitempty"`
 	Method    string          `json:"method,omitempty"`
 	Params    json.RawMessage `json:"params,omitempty"`
 	Result    json.RawMessage `json:"result,omitempty"`
-	Error     *devtoolsError  `json:"error,omitempty"`
+	Error     json.RawMessage `json:"error,omitempty"`
 	SessionID string          `json:"sessionId,omitempty"`
 }
 
@@ -29,47 +29,68 @@ type devtoolsError struct {
 	Message string `json:"message"`
 }
 
+func encodedDevtoolsError(message string) json.RawMessage {
+	encoded, _ := json.Marshal(devtoolsError{Code: devtoolsServerErrorCode, Message: message})
+	return encoded
+}
+
+func devtoolsErrorMessageOf(encoded json.RawMessage) string {
+	var refusal devtoolsError
+	if json.Unmarshal(encoded, &refusal) != nil || refusal.Message == "" {
+		return string(encoded)
+	}
+	return refusal.Message
+}
+
 type devtoolsConnection struct {
 	socket   *websocket.Conn
 	mutex    sync.Mutex
 	nextID   int64
-	answers  map[int64]chan devtoolsMessage
+	answers  map[int64]chan devtoolsFrame
 	readDone chan struct{}
 }
 
-func dialDevtools(ctx context.Context, devtoolsURL string) (*devtoolsConnection, error) {
-	socketURL, errorValue := devtoolsBrowserSocketURL(ctx, devtoolsURL)
+func dialDevtools(ctx context.Context, browser DeviceBrowser) (*devtoolsConnection, error) {
+	socketURL, errorValue := devtoolsBrowserSocketURL(ctx, browser)
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	return dialDevtoolsSocket(ctx, socketURL)
-}
-
-func dialDevtoolsSocket(ctx context.Context, socketURL string) (*devtoolsConnection, error) {
-	socket, _, errorValue := websocket.Dial(ctx, socketURL, nil)
+	socket, _, errorValue := websocket.Dial(ctx, socketURL, &websocket.DialOptions{HTTPHeader: browser.DevtoolsHeader()})
 	if errorValue != nil {
 		return nil, fmt.Errorf("the device browser's DevTools socket could not be opened: %w", errorValue)
 	}
 	socket.SetReadLimit(devtoolsMessageLimit)
 	connection := &devtoolsConnection{
 		socket:   socket,
-		answers:  map[int64]chan devtoolsMessage{},
+		answers:  map[int64]chan devtoolsFrame{},
 		readDone: make(chan struct{}),
 	}
 	go connection.read()
 	return connection, nil
 }
 
-func devtoolsBrowserSocketURL(ctx context.Context, devtoolsURL string) (string, error) {
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(devtoolsURL, "/")+"/json/version", nil)
+func (browser DeviceBrowser) DevtoolsHeader() http.Header {
+	return http.Header{"Authorization": {devtoolsAuthorizationOf(browser.Token)}}
+}
+
+func devtoolsAuthorizationOf(token string) string {
+	return "Bearer " + token
+}
+
+func devtoolsBrowserSocketURL(ctx context.Context, browser DeviceBrowser) (string, error) {
+	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(browser.DevtoolsURL, "/")+"/json/version", nil)
 	if errorValue != nil {
 		return "", errorValue
 	}
+	request.Header = browser.DevtoolsHeader()
 	response, errorValue := deviceBrowserHTTPClient.Do(request)
 	if errorValue != nil {
 		return "", fmt.Errorf("the device browser's DevTools endpoint did not answer: %w", errorValue)
 	}
 	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("the device browser's DevTools endpoint answered %s", response.Status)
+	}
 	var version struct {
 		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
 	}
@@ -84,32 +105,31 @@ type ShownPage struct {
 	SocketURL string
 }
 
-// DevTools lists the page shown now first, in Chrome as in Moli 1.1.31.
-func ReadShownPage(ctx context.Context, devtoolsURL string) (ShownPage, error) {
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(devtoolsURL, "/")+"/json/list", nil)
+// A document's visibilityState is "visible" only while its browser shows it (HTML Standard, "Page visibility").
+func ReadShownPage(ctx context.Context, browser DeviceBrowser) (ShownPage, error) {
+	connection, errorValue := dialDevtools(ctx, browser)
 	if errorValue != nil {
 		return ShownPage{}, errorValue
 	}
-	response, errorValue := deviceBrowserHTTPClient.Do(request)
+	defer connection.close()
+	pages, errorValue := connection.pages(ctx)
 	if errorValue != nil {
-		return ShownPage{}, fmt.Errorf("the device browser's page list did not answer: %w", errorValue)
+		return ShownPage{}, errorValue
 	}
-	defer response.Body.Close()
-	var targets []devtoolsTarget
-	if errorValue := json.NewDecoder(response.Body).Decode(&targets); errorValue != nil {
-		return ShownPage{}, errors.New("the device browser listed its pages in a shape it never uses")
+	for _, page := range pages {
+		isShown, errorValue := connection.isShown(ctx, page.TargetID)
+		if errorValue != nil {
+			return ShownPage{}, errorValue
+		}
+		if isShown {
+			return ShownPage{URL: page.URL, SocketURL: pageSocketURL(browser, page.TargetID)}, nil
+		}
 	}
-	shown := slices.IndexFunc(targets, func(target devtoolsTarget) bool { return target.Type == "page" && target.SocketURL != "" })
-	if shown < 0 {
-		return ShownPage{}, errors.New("the device browser has no page")
-	}
-	return ShownPage{URL: targets[shown].URL, SocketURL: targets[shown].SocketURL}, nil
+	return ShownPage{}, errors.New("the device browser shows no page")
 }
 
-type devtoolsTarget struct {
-	Type      string `json:"type"`
-	URL       string `json:"url"`
-	SocketURL string `json:"webSocketDebuggerUrl"`
+func pageSocketURL(browser DeviceBrowser, targetID string) string {
+	return "ws" + strings.TrimPrefix(strings.TrimRight(browser.DevtoolsURL, "/"), "http") + devtoolsPagePath + targetID
 }
 
 func (connection *devtoolsConnection) read() {
@@ -120,20 +140,20 @@ func (connection *devtoolsConnection) read() {
 			connection.failWaitingCalls()
 			return
 		}
-		var message devtoolsMessage
-		if json.Unmarshal(document, &message) == nil && message.ID != 0 {
-			connection.deliverAnswer(message)
+		var frame devtoolsFrame
+		if json.Unmarshal(document, &frame) == nil && frame.ID != nil {
+			connection.deliverAnswer(frame)
 		}
 	}
 }
 
-func (connection *devtoolsConnection) deliverAnswer(message devtoolsMessage) {
+func (connection *devtoolsConnection) deliverAnswer(frame devtoolsFrame) {
 	connection.mutex.Lock()
-	answer, isWaiting := connection.answers[message.ID]
-	delete(connection.answers, message.ID)
+	answer, isWaiting := connection.answers[*frame.ID]
+	delete(connection.answers, *frame.ID)
 	connection.mutex.Unlock()
 	if isWaiting {
-		answer <- message
+		answer <- frame
 	}
 }
 
@@ -141,7 +161,7 @@ func (connection *devtoolsConnection) failWaitingCalls() {
 	connection.mutex.Lock()
 	defer connection.mutex.Unlock()
 	for identifier, answer := range connection.answers {
-		answer <- devtoolsMessage{ID: identifier, Error: &devtoolsError{Message: "the DevTools connection closed"}}
+		answer <- devtoolsFrame{Error: encodedDevtoolsError("the DevTools connection closed")}
 		delete(connection.answers, identifier)
 	}
 }
@@ -151,13 +171,13 @@ func (connection *devtoolsConnection) call(ctx context.Context, sessionID string
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	answer := make(chan devtoolsMessage, 1)
+	answer := make(chan devtoolsFrame, 1)
 	connection.mutex.Lock()
 	connection.nextID++
 	identifier := connection.nextID
 	connection.answers[identifier] = answer
 	connection.mutex.Unlock()
-	document, errorValue := json.Marshal(devtoolsMessage{ID: identifier, Method: method, Params: encodedParameters, SessionID: sessionID})
+	document, errorValue := json.Marshal(devtoolsFrame{ID: &identifier, Method: method, Params: encodedParameters, SessionID: sessionID})
 	if errorValue != nil {
 		return nil, errorValue
 	}
@@ -165,54 +185,76 @@ func (connection *devtoolsConnection) call(ctx context.Context, sessionID string
 		return nil, fmt.Errorf("%s could not be sent to the device browser: %w", method, errorValue)
 	}
 	select {
-	case message := <-answer:
-		if message.Error != nil {
-			return nil, fmt.Errorf("the device browser refused %s: %s", method, message.Error.Message)
+	case frame := <-answer:
+		if len(frame.Error) > 0 {
+			return nil, fmt.Errorf("the device browser refused %s: %s", method, devtoolsErrorMessageOf(frame.Error))
 		}
-		return message.Result, nil
+		return frame.Result, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 }
 
 func (connection *devtoolsConnection) attachToAPage(ctx context.Context) (string, error) {
-	targetID, errorValue := connection.aPage(ctx)
+	pages, errorValue := connection.pages(ctx)
 	if errorValue != nil {
 		return "", errorValue
 	}
+	if len(pages) == 0 {
+		return "", errors.New("the device browser has no page")
+	}
+	return connection.attach(ctx, pages[0].TargetID)
+}
+
+func (connection *devtoolsConnection) attach(ctx context.Context, targetID string) (string, error) {
 	answer, errorValue := connection.call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": targetID, "flatten": true})
 	if errorValue != nil {
 		return "", errorValue
 	}
-	var attached struct {
-		SessionID string `json:"sessionId"`
+	if sessionID := sessionIDOf(answer); sessionID != "" {
+		return sessionID, nil
 	}
-	if errorValue := json.Unmarshal(answer, &attached); errorValue != nil || attached.SessionID == "" {
-		return "", errors.New("the device browser attached to its page without naming a session")
-	}
-	return attached.SessionID, nil
+	return "", errors.New("the device browser attached to its page without naming a session")
 }
 
-func (connection *devtoolsConnection) aPage(ctx context.Context) (string, error) {
+func (connection *devtoolsConnection) isShown(ctx context.Context, targetID string) (bool, error) {
+	sessionID, errorValue := connection.attach(ctx, targetID)
+	if errorValue != nil {
+		return false, errorValue
+	}
+	answer, errorValue := connection.call(ctx, sessionID, "Runtime.evaluate", map[string]any{"expression": "document.visibilityState", "returnByValue": true})
+	if errorValue != nil {
+		return false, errorValue
+	}
+	var evaluated struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if errorValue := json.Unmarshal(answer, &evaluated); errorValue != nil {
+		return false, errors.New("the device browser answered a page's visibility in a shape it never uses")
+	}
+	return evaluated.Result.Value == "visible", nil
+}
+
+type devtoolsPage struct {
+	TargetID string `json:"targetId"`
+	Type     string `json:"type"`
+	URL      string `json:"url"`
+}
+
+func (connection *devtoolsConnection) pages(ctx context.Context) ([]devtoolsPage, error) {
 	answer, errorValue := connection.call(ctx, "", "Target.getTargets", map[string]any{})
 	if errorValue != nil {
-		return "", errorValue
+		return nil, errorValue
 	}
 	var targets struct {
-		TargetInfos []struct {
-			TargetID string `json:"targetId"`
-			Type     string `json:"type"`
-		} `json:"targetInfos"`
+		TargetInfos []devtoolsPage `json:"targetInfos"`
 	}
 	if errorValue := json.Unmarshal(answer, &targets); errorValue != nil {
-		return "", errors.New("the device browser listed its pages in a shape it never uses")
+		return nil, errors.New("the device browser listed its pages in a shape it never uses")
 	}
-	for _, target := range targets.TargetInfos {
-		if target.Type == "page" {
-			return target.TargetID, nil
-		}
-	}
-	return "", errors.New("the device browser has no page")
+	return slices.DeleteFunc(targets.TargetInfos, func(target devtoolsPage) bool { return target.Type != "page" }), nil
 }
 
 func (connection *devtoolsConnection) close() {

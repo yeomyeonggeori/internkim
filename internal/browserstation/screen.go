@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
 	"time"
 
@@ -37,33 +38,37 @@ func (pool Pool) takeBack(ctx context.Context, request Request) (Answer, error) 
 }
 
 func (pool Pool) pageOf(ctx context.Context, requester string, cookiesOf string) (Page, error) {
-	runtime, errorValue := pool.RuntimeOf(ctx, requester)
+	running, errorValue := pool.browserOf(ctx, requester)
 	if errorValue != nil {
 		return Page{}, errorValue
 	}
-	shown, errorValue := pool.shownPage(ctx, runtime.CDPURL)
+	return pool.pageIn(ctx, running, cookiesOf)
+}
+
+func (pool Pool) pageIn(ctx context.Context, running browser.DeviceBrowser, cookiesOf string) (Page, error) {
+	shown, errorValue := pool.shownPage(ctx, running)
 	if errorValue != nil {
 		return Page{}, errorValue
 	}
-	digest, errorValue := pool.cookieJarDigest(ctx, runtime.CDPURL, cmp.Or(cookiesOf, browser.OriginOf(shown.URL)))
+	digest, errorValue := pool.cookieJarDigest(ctx, running, cmp.Or(cookiesOf, browser.OriginOf(shown.URL)))
 	if errorValue != nil {
 		log.Printf("tool.browser.cookies_unread: %v; whether the requester's step changed them will not be known", errorValue)
 	}
 	return Page{URL: shown.URL, SocketURL: shown.SocketURL, CookieDigest: digest}, nil
 }
 
-func (pool Pool) shownPage(ctx context.Context, devtoolsURL string) (browser.ShownPage, error) {
+func (pool Pool) shownPage(ctx context.Context, running browser.DeviceBrowser) (browser.ShownPage, error) {
 	if pool.ReadShownPage == nil {
-		return browser.ReadShownPage(ctx, devtoolsURL)
+		return browser.ReadShownPage(ctx, running)
 	}
-	return pool.ReadShownPage(ctx, devtoolsURL)
+	return pool.ReadShownPage(ctx, running)
 }
 
-func (pool Pool) cookieJarDigest(ctx context.Context, devtoolsURL string, address string) (string, error) {
+func (pool Pool) cookieJarDigest(ctx context.Context, running browser.DeviceBrowser, address string) (string, error) {
 	if pool.ReadCookieJarDigest == nil {
-		return browser.CookieJarDigest(ctx, devtoolsURL, address)
+		return browser.CookieJarDigest(ctx, running, address)
 	}
-	return pool.ReadCookieJarDigest(ctx, devtoolsURL, address)
+	return pool.ReadCookieJarDigest(ctx, running, address)
 }
 
 func (pool Pool) showScreen(ctx context.Context, request Request) (Answer, error) {
@@ -73,17 +78,21 @@ func (pool Pool) showScreen(ctx context.Context, request Request) (Answer, error
 	if !pool.Browsers.IsRunningFor(request.Requester) {
 		return Answer{}, ErrNoBrowserOpen
 	}
-	page, errorValue := pool.pageOf(ctx, request.Requester, "")
+	running, errorValue := pool.browserOf(ctx, request.Requester)
+	if errorValue != nil {
+		return Answer{}, errorValue
+	}
+	page, errorValue := pool.pageIn(ctx, running, "")
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
 	dialing, stopDialing := context.WithTimeout(ctx, longestScreenDial)
 	defer stopDialing()
-	shown, errorValue := dialScreen(dialing, page.SocketURL)
+	shown, errorValue := dialScreen(dialing, page.SocketURL, running.DevtoolsHeader())
 	if errorValue != nil {
 		return Answer{}, fmt.Errorf("the page could not be reached to show it: %w", errorValue)
 	}
-	watching, errorValue := dialScreen(dialing, request.ScreenURL)
+	watching, errorValue := dialScreen(dialing, request.ScreenURL, nil)
 	if errorValue != nil {
 		_ = shown.CloseNow()
 		return Answer{}, fmt.Errorf("the watcher could not be reached: %w", errorValue)
@@ -92,8 +101,8 @@ func (pool Pool) showScreen(ctx context.Context, request Request) (Answer, error
 	return Answer{Page: &page}, nil
 }
 
-func dialScreen(ctx context.Context, address string) (*websocket.Conn, error) {
-	socket, _, errorValue := websocket.Dial(ctx, address, nil)
+func dialScreen(ctx context.Context, address string, header http.Header) (*websocket.Conn, error) {
+	socket, _, errorValue := websocket.Dial(ctx, address, &websocket.DialOptions{HTTPHeader: header})
 	if errorValue != nil {
 		return nil, errorValue
 	}

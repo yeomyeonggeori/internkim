@@ -19,7 +19,7 @@ type recordedRunner struct {
 	frames string
 }
 
-func (runner *recordedRunner) Run(_ context.Context, _ string, arguments []string) ([]byte, error) {
+func (runner *recordedRunner) Run(_ context.Context, _ string, arguments []string, _ []string) ([]byte, error) {
 	command := slices.Clone(arguments[6:])
 	if slices.Contains(command, framesOfThePageScript) {
 		return []byte(cmp.Or(runner.frames, `{"success":true,"data":{"result":{}}}`)), nil

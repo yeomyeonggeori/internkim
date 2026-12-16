@@ -67,7 +67,7 @@ func TestOCRNamesWhoAskedForItOnlyToTheGateway(t *testing.T) {
 			helperRequests := []fileReadHelperRequest{}
 			service := Service{
 				Configuration: configuration,
-				RunCommand: func(ctx context.Context, executable string, arguments []string, input []byte) ([]byte, error) {
+				RunCommand: func(ctx context.Context, executable string, arguments []string, environment []string, input []byte) ([]byte, error) {
 					var helperRequest fileReadHelperRequest
 					if errorValue := json.Unmarshal(input, &helperRequest); errorValue != nil {
 						t.Fatal(errorValue)

@@ -23,10 +23,10 @@ func poolShowing(t *testing.T, shownURL string, pageSocketURL string) Pool {
 		Runner: &recordedRunner{answer: func([]string) string {
 			return `{"success":true,"data":{"url":"` + shownURL + `"}}`
 		}},
-		ReadShownPage: func(context.Context, string) (browser.ShownPage, error) {
+		ReadShownPage: func(context.Context, browser.DeviceBrowser) (browser.ShownPage, error) {
 			return browser.ShownPage{URL: shownURL, SocketURL: pageSocketURL}, nil
 		},
-		ReadCookieJarDigest: func(_ context.Context, _ string, address string) (string, error) {
+		ReadCookieJarDigest: func(_ context.Context, _ browser.DeviceBrowser, address string) (string, error) {
 			return "cookies of " + address, nil
 		},
 	}
@@ -34,7 +34,16 @@ func poolShowing(t *testing.T, shownURL string, pageSocketURL string) Pool {
 
 func socketServer(t *testing.T, serve func(context.Context, *websocket.Conn)) string {
 	t.Helper()
+	return socketServerHearing(t, make(chan string, 1), serve)
+}
+
+func socketServerHearing(t *testing.T, authorization chan<- string, serve func(context.Context, *websocket.Conn)) string {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		select {
+		case authorization <- request.Header.Get("Authorization"):
+		default:
+		}
 		socket, errorValue := websocket.Accept(writer, request, nil)
 		if errorValue != nil {
 			t.Error(errorValue)
@@ -47,7 +56,8 @@ func socketServer(t *testing.T, serve func(context.Context, *websocket.Conn)) st
 }
 
 func TestAShownScreenCarriesTheWatchersCommandsToThePageAndThePagesAnswersBack(t *testing.T) {
-	page := socketServer(t, func(ctx context.Context, socket *websocket.Conn) {
+	pageHeard, watcherHeard := make(chan string, 1), make(chan string, 1)
+	page := socketServerHearing(t, pageHeard, func(ctx context.Context, socket *websocket.Conn) {
 		for {
 			kind, command, errorValue := socket.Read(ctx)
 			if errorValue != nil {
@@ -57,7 +67,7 @@ func TestAShownScreenCarriesTheWatchersCommandsToThePageAndThePagesAnswersBack(t
 		}
 	})
 	answered := make(chan string, 1)
-	watcher := socketServer(t, func(ctx context.Context, socket *websocket.Conn) {
+	watcher := socketServerHearing(t, watcherHeard, func(ctx context.Context, socket *websocket.Conn) {
 		_ = socket.Write(ctx, websocket.MessageText, []byte("Page.enable"))
 		_, answer, _ := socket.Read(ctx)
 		answered <- string(answer)
@@ -84,6 +94,13 @@ func TestAShownScreenCarriesTheWatchersCommandsToThePageAndThePagesAnswersBack(t
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the page's answer never reached the watcher")
+	}
+	token := pool.Browsers.Running()[0].Token
+	if heard := <-pageHeard; token == "" || heard != "Bearer "+token {
+		t.Fatalf("the page socket was dialed with %q, not the browser's own token", heard)
+	}
+	if heard := <-watcherHeard; heard != "" {
+		t.Fatalf("the watcher was sent %q, a DevTools token that is not its to hold", heard)
 	}
 }
 

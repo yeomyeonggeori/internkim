@@ -13,10 +13,10 @@ import (
 
 const cookieJarReadTimeout = 5 * time.Second
 
-func CookieJarDigest(ctx context.Context, devtoolsURL string, address string) (string, error) {
+func CookieJarDigest(ctx context.Context, browser DeviceBrowser, address string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, cookieJarReadTimeout)
 	defer cancel()
-	connection, errorValue := dialDevtools(ctx, devtoolsURL)
+	connection, errorValue := dialDevtools(ctx, browser)
 	if errorValue != nil {
 		return "", errorValue
 	}

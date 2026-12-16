@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
@@ -28,9 +29,9 @@ func newScreenFixture(t *testing.T) *screenFixture {
 	fixture := &screenFixture{handoffFixture: newHandoffFixture(t), whenRun: func(string) {}}
 	fixture.service.browserLocations = &browserLocations{}
 	fixture.service.companyDesks = &browserstation.Desks{}
-	fixture.service.readCookieJarDigest = func(context.Context, string, string) (string, error) { return "cookies", nil }
+	fixture.service.readCookieJarDigest = func(context.Context, browserruntime.DeviceBrowser, string) (string, error) { return "cookies", nil }
 	answer := fixture.service.RunCommand
-	fixture.service.RunCommand = func(ctx context.Context, path string, arguments []string, input []byte) ([]byte, error) {
+	fixture.service.RunCommand = func(ctx context.Context, path string, arguments []string, environment []string, input []byte) ([]byte, error) {
 		command := strings.Join(slices.DeleteFunc(slices.Clone(arguments[6:]), func(word string) bool { return word == "--json" || word == "-i" }), " ")
 		fixture.mutex.Lock()
 		fixture.ran = append(fixture.ran, command)
@@ -39,7 +40,7 @@ func newScreenFixture(t *testing.T) *screenFixture {
 		if command == "snapshot" {
 			return []byte(`{"success":true,"data":{"snapshot":"- heading \"Signed in\" [ref=e1]"}}`), nil
 		}
-		return answer(ctx, path, arguments, input)
+		return answer(ctx, path, arguments, environment, input)
 	}
 	return fixture
 }

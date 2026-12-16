@@ -61,8 +61,8 @@ func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.
 	if steps := framed.Run.Steps; len(steps) != 5 || !strings.Contains(steps[2].Note, `["frame","#sign-in"]`) || !strings.Contains(steps[4].Answer.Output, "Email") || !strings.Contains(steps[4].Note, `["frame", "main"]`) {
 		t.Fatalf("the sign-in frame was read as %s\n%s", framed.Run.Output(), station.logs)
 	}
-	if !devtoolsAnswers(port) {
-		t.Fatalf("no browser answers on port %d while the station runs", port)
+	if status := devtoolsStatusWithoutToken(port); status != http.StatusUnauthorized {
+		t.Fatalf("the browser on port %d answered a caller without its token with %d while the station runs", port, status)
 	}
 	sessionProcess := agentBrowserSessionProcess(t, home)
 	station.input.Close()
@@ -75,8 +75,8 @@ func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.
 	case <-time.After(30 * time.Second):
 		t.Fatalf("the station did not end when its input did\n%s", station.logs)
 	}
-	if devtoolsAnswers(port) {
-		t.Fatalf("the browser on port %d outlived the station", port)
+	if status := devtoolsStatusWithoutToken(port); status != 0 {
+		t.Fatalf("the browser on port %d outlived the station, answering %d", port, status)
 	}
 	if sessionProcess.Signal(syscall.Signal(0)) == nil {
 		t.Fatalf("agent-browser's session %d outlived the station", sessionProcess.Pid)
@@ -159,14 +159,14 @@ func shortHome(t *testing.T) string {
 	return home
 }
 
-func devtoolsAnswers(port int) bool {
+func devtoolsStatusWithoutToken(port int) int {
 	client := http.Client{Timeout: 2 * time.Second}
 	response, errorValue := client.Get(fmt.Sprintf("http://127.0.0.1:%d/json/version", port))
 	if errorValue != nil {
-		return false
+		return 0
 	}
 	response.Body.Close()
-	return response.StatusCode == http.StatusOK
+	return response.StatusCode
 }
 
 func freeLocalPort(t *testing.T) int {

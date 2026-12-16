@@ -5,30 +5,34 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
 )
 
 type CommandRunner interface {
-	Run(context.Context, string, []string) ([]byte, error)
+	Run(ctx context.Context, commandPath string, arguments []string, environment []string) ([]byte, error)
 }
 
 type AgentBrowserRuntime struct {
 	CommandPath string
 	CDPURL      string
+	CDPToken    string
 	SessionName string
 	Runner      CommandRunner
 }
 
 type OSCommandRunner struct{}
 
-func (OSCommandRunner) Run(ctx context.Context, commandPath string, arguments []string) ([]byte, error) {
-	return exec.CommandContext(ctx, commandPath, arguments...).CombinedOutput()
+func (OSCommandRunner) Run(ctx context.Context, commandPath string, arguments []string, environment []string) ([]byte, error) {
+	command := exec.CommandContext(ctx, commandPath, arguments...)
+	command.Env = append(os.Environ(), environment...)
+	return command.CombinedOutput()
 }
 
 func (runtime AgentBrowserRuntime) RunCommandLine(ctx context.Context, arguments []string) ([]byte, error) {
-	output, errorValue := runtime.runner().Run(ctx, runtime.commandPath(), slices.Concat(runtime.sessionArguments(), arguments))
+	output, errorValue := runtime.runner().Run(ctx, runtime.commandPath(), slices.Concat(runtime.sessionArguments(), arguments), runtime.environment())
 	var exited *exec.ExitError
 	if errorValue == nil || (errors.As(errorValue, &exited) && len(output) > 0) {
 		return output, nil
@@ -78,6 +82,14 @@ func LastJSONLineOf(output []byte) []byte {
 
 func (runtime AgentBrowserRuntime) sessionArguments() []string {
 	return []string{"--session", runtime.SessionName, "--cdp", strings.TrimRight(strings.TrimSpace(runtime.CDPURL), "/"), "--session-name", runtime.SessionName}
+}
+
+func (runtime AgentBrowserRuntime) environment() []string {
+	if runtime.CDPToken == "" {
+		return nil
+	}
+	headers, _ := json.Marshal(map[string]string{"Authorization": devtoolsAuthorizationOf(runtime.CDPToken)})
+	return []string{"AGENT_BROWSER_CDP_HEADERS=" + string(headers)}
 }
 
 func (runtime AgentBrowserRuntime) runner() CommandRunner {
