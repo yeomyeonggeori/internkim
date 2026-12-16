@@ -44,7 +44,7 @@
 			<span class="absolute top-[0.95rem] left-2.5"><UnreadDot label={text.unread} /></span>
 		{/if}
 		<span class="flex w-full items-baseline gap-2">
-			<span class="min-w-0 flex-1 truncate text-[15px] font-semibold">{mailPersonName(message.from, mailMemberNames.byEmail) || text.unknownSender}</span>
+			<span class="min-w-0 flex-1 truncate text-[15px] leading-5 font-semibold">{mailPersonName(message.from, mailMemberNames.byEmail) || text.unknownSender}</span>
 			{#if timeLabel}
 				<span class={cn('shrink-0 text-xs tabular-nums', isUnread ? 'text-foreground/80' : 'text-muted-foreground')}>{timeLabel}</span>
 			{/if}

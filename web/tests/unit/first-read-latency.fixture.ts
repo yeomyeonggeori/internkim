@@ -97,7 +97,9 @@ if (scenario === 'mail') {
 		isLoading: true, title: 'Files', nameLabel: 'Name', columns: [{ label: 'Type', width: 'narrow' }, { label: 'Date', width: 'wide' }], emptyLabel: 'Empty', onSelect: () => {}
 	} });
 	flushSync();
-	console.log(JSON.stringify({ visible: target.querySelector('button')?.textContent?.trim(), busy: target.querySelector('section')?.getAttribute('aria-busy') }));
+	const row = target.querySelector('button')?.cloneNode(true);
+	if (row instanceof Element) for (const unseen of row.querySelectorAll('.sr-only')) unseen.remove();
+	console.log(JSON.stringify({ visible: row?.textContent?.trim(), busy: target.querySelector('section')?.getAttribute('aria-busy') }));
 	await unmount(component);
 } else if (scenario === 'emoji') {
 	mock.module('$lib/messenger/cache-scope', () => ({ onMessengerCacheReset: () => () => {} }));

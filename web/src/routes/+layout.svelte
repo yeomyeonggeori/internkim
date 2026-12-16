@@ -17,7 +17,7 @@
 	import { routePathOf } from '$lib/company-path';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
 	import { settleAppStorePurchasesOnceFor } from '$lib/company/app-store-purchase-on-launch';
-	import { revalidateOnReturn } from '$lib/revalidate-on-return';
+	import { revalidateOnReturn, sessionRevalidationMinimumAwayMs } from '$lib/revalidate-on-return';
 	import { invalidateCentralBuzzIdentity, watchCentralBuzzIdentity } from '$lib/central-buzz-identity';
 	import WebAuthGate from '$lib/components/web-auth-gate.svelte';
 	import FirstSignInConsent from '$lib/consent/first-sign-in-consent.svelte';
@@ -204,7 +204,7 @@
 			}
 		);
 		const stopRevalidatingSession = revalidateOnReturn(window, document, notificationArrival.refresh, {
-			minimumAwayMs: 60_000
+			minimumAwayMs: sessionRevalidationMinimumAwayMs
 		});
 		const stopFollowingNotifications = goWhereNotificationsPoint(notificationArrival.go);
 

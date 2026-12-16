@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from './workspace-loading-fixture';
 import { createDevTasksMockResponse } from '../../../dev-tasks-mock-plugin';
 import { desktopWidth, everyScreen } from '../support/screen-widths';
+import { returnToAppAfterBeingAway } from '../support/return-to-app';
 
 const phase = process.env.LOADING_CAPTURE_PHASE ?? 'after';
 const output = process.env.LOADING_CAPTURE_DIR;
@@ -15,14 +16,14 @@ class SupplementaryFixture extends WorkspaceLoadingFixture {
 	isAdmin = true;
 	tool(name: string, input: Record<string, unknown>): unknown {
 		if (name === 'host_version_get') return { installedVersion: 'v2026.10.06.000001', channel: 'stable', updateMethod: 'apt', isUpdateAvailable: false };
-		if (name === 'dataroom_get') return { categories, shares: [], canManage: false };
+		if (name === 'dataroom_get') return { categories, fields: [], publicDocumentIDs: [], canManage: false };
 		if (name === 'company_document_list') return { count: documents.length, documents };
 		return super.tool(name, input);
 	}
 	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		const status = this.statuses.get(capability);
 		if (status) return { status, body: { error: 'Fixture read refused' } };
-		if (capability === 'person.files.download') return { status: 200, body: { transfer: { state: 'ready', address: 'http://127.0.0.1:56801/storage/v1/object/asset/loading/sample.md', sizeBytes: 64 } } };
+		if (capability === 'person.files.download') return { status: 200, body: { transfer: { state: 'ready', address: 'http://127.0.0.1:56801/storage/v1/object/sign/asset/loading/sample.md?token=fixture', sizeBytes: 64 } } };
 		if (capability === 'person.persona.user') return { status: 200, body: { schemaVersion: 1, callMe: '샘플 님' } };
 		const paths: Record<string, string> = { 'person.runs.inbound': '/runs/api/inbound', 'person.runs.llm_call': '/runs/api/llm-call', 'person.runs.turn_input': '/runs/api/turn-input' };
 		if (paths[capability]) return createDevTasksMockResponse(this.runs, { method: 'GET', pathname: paths[capability], searchParams: new URLSearchParams(Object.entries(body).map(([key, value]) => [key, String(value)])), body: '' }) ?? { status: 404, body: {} };
@@ -49,10 +50,7 @@ async function prepare(page: Page, fixture: SupplementaryFixture) {
 		if (path === '/auth/v1/passkeys') return reply(route, 'passkeys', [{ id: 'fixture-passkey', friendly_name: 'Sample computer', created_at: '2026-01-01T00:00:00Z', last_used_at: null }]);
 		if (path === '/auth/v1/user/oauth/grants') return reply(route, 'grants', []);
 		if (path === '/auth/v1/oauth/authorizations/fixture-authorization') return reply(route, 'oauth', { authorization_id: 'fixture-authorization', client: { id: 'fixture-client', name: 'Sample reporting app', uri: 'http://localhost:8080', logo_uri: null }, user: { id: 'sample', email: 'member@example.com' }, redirect_uri: 'http://localhost:8080/callback', scope: 'openid', expires_at: '2026-10-06T04:00:00Z' });
-		if (path === '/storage/v1/object/sign/asset/loading/sample.md') {
-			if (route.request().method() === 'POST') return route.fulfill({ json: { signedURL: '/object/sign/asset/loading/sample.md?token=fixture' } });
-			return route.fulfill({ contentType: 'text/plain', body: '# Fixture preview\n\n검토용 예시 문서입니다.\n\n- 준비한 사항\n- 다음에 확인할 사항' });
-		}
+		if (path === '/storage/v1/object/sign/asset/loading/sample.md') return route.fulfill({ contentType: 'text/plain', body: '# Fixture preview\n\n검토용 예시 문서입니다.\n\n- 준비한 사항\n- 다음에 확인할 사항' });
 		return route.fallback();
 	});
 }
@@ -261,7 +259,7 @@ for (const changed of ['company', 'role', 'account']) {
 				localStorage.setItem('sb-127-auth-token', JSON.stringify(saved));
 			}, { id: identity.memberID, email: identity.email });
 		}
-		await page.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); });
+		await returnToAppAfterBeingAway(page);
 		await expect.poll(() => fixture.requested.has('directory-1')).toBe(true);
 		await expect(page.locator('main').getByText('이샘플', { exact: true })).toHaveCount(0);
 		await expect(page.getByTestId('organization-skeleton')).toBeVisible();
