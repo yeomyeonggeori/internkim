@@ -59,9 +59,11 @@ never refused. The billing settings show administrators the daily total.
 After the 90 days, `let-files-go` releases a company's kept attachments only
 once the notices at the end, a month before and a week before have each gone to
 every administrator, and only those whose bytes the company's computer hashed
-from its own disk within the last day. Subscribing again clears the clock. A
-gate that holds is written to `file_release_hold`, and the hourly run fails
-while any row stands.
+from its own disk within the last day. Each notice is recorded per
+administrator, so a retry reaches only those it missed. Subscribing again
+clears the clock. A gate that holds is written to `file_release_hold`, the
+hourly run fails while any row stands, and the address in
+`FILE_RELEASE_OPERATOR_EMAIL` is mailed about it once a day.
 
 ## A person's memory
 
