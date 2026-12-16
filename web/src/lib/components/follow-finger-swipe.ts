@@ -19,12 +19,16 @@ export type FollowFingerSwipeOptions = {
 	onEnd: (shouldCommit: boolean) => void;
 };
 
-type Sample = { clientX: number; time: number };
+export type Sample = { clientX: number; time: number };
 
 export function shouldCommitSwipe(progress: number, velocityPixelsPerMillisecond: number): boolean {
 	if (velocityPixelsPerMillisecond >= flickPixelsPerMillisecond) return true;
 	if (velocityPixelsPerMillisecond <= -flickPixelsPerMillisecond) return false;
 	return progress >= commitProgress;
+}
+
+export function withRecentSample(samples: readonly Sample[], sample: Sample): Sample[] {
+	return [...samples, sample].filter((recent) => sample.time - recent.time <= velocityWindowMilliseconds);
 }
 
 export function velocityOf(samples: readonly Sample[]): number {
@@ -62,15 +66,20 @@ export function followFingerSwipe(
 		clamp((clientX - startClientX) / Math.max(options.travelPixels(), 1), 0, 1);
 
 	const remember = (event: PointerEvent): void => {
-		samples = [...samples, { clientX: event.clientX, time: event.timeStamp }].filter(
-			(sample) => event.timeStamp - sample.time <= velocityWindowMilliseconds
-		);
+		samples = withRecentSample(samples, { clientX: event.clientX, time: event.timeStamp });
 	};
 
 	const forgetSwipe = (): void => {
 		activePointerID = undefined;
 		isFollowing = false;
 		samples = [];
+	};
+
+	const finishAbandonedSwipe = (event: PointerEvent): void => {
+		if (activePointerID === undefined || !event.isPrimary) return;
+		const lastClientX = samples[samples.length - 1]?.clientX ?? startClientX;
+		if (isFollowing) options.onEnd(shouldCommitSwipe(progressAt(lastClientX), 0));
+		forgetSwipe();
 	};
 
 	const handlePointerDown = (event: PointerEvent): void => {
@@ -116,20 +125,24 @@ export function followFingerSwipe(
 		forgetSwipe();
 	};
 
+	window.addEventListener('pointerdown', finishAbandonedSwipe, { capture: true });
 	node.addEventListener('pointerdown', handlePointerDown);
-	node.addEventListener('pointermove', handlePointerMove);
-	node.addEventListener('pointerup', handlePointerUp);
-	node.addEventListener('pointercancel', handlePointerCancel);
+	window.addEventListener('pointermove', handlePointerMove);
+	window.addEventListener('pointerup', handlePointerUp);
+	window.addEventListener('pointercancel', handlePointerCancel);
 
 	return {
 		update(nextOptions) {
 			options = nextOptions;
 		},
 		destroy() {
+			if (isFollowing) options.onEnd(false);
+			forgetSwipe();
+			window.removeEventListener('pointerdown', finishAbandonedSwipe, { capture: true });
 			node.removeEventListener('pointerdown', handlePointerDown);
-			node.removeEventListener('pointermove', handlePointerMove);
-			node.removeEventListener('pointerup', handlePointerUp);
-			node.removeEventListener('pointercancel', handlePointerCancel);
+			window.removeEventListener('pointermove', handlePointerMove);
+			window.removeEventListener('pointerup', handlePointerUp);
+			window.removeEventListener('pointercancel', handlePointerCancel);
 			node.style.touchAction = previousTouchAction;
 		}
 	};

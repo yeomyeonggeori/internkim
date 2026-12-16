@@ -258,7 +258,7 @@ async function swipeAcross(page: Page, from: number, to: number, y: number) {
 	await page.locator('[data-slot="sheet-content"]').evaluate(
 		(sheet, { from, to, y }) => {
 			const at = (type: string, x: number, pointY: number) =>
-				new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: x, clientY: pointY, bubbles: true });
+				new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: pointY, bubbles: true });
 			sheet.dispatchEvent(at('pointerdown', from, y));
 			for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', from + ((to - from) * step) / 6, y));
 			window.dispatchEvent(at('pointerup', to, y));
@@ -282,7 +282,7 @@ test('a side sheet closes when it is swiped toward its edge, and stays when the 
 
 	await page.locator('[data-slot="sheet-content"]').evaluate((sheet) => {
 		const at = (type: string, y: number) =>
-			new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: 200, clientY: y, bubbles: true });
+			new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: 200, clientY: y, bubbles: true });
 		sheet.dispatchEvent(at('pointerdown', 300));
 		for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', 300 + step * 30));
 		window.dispatchEvent(at('pointerup', 480));

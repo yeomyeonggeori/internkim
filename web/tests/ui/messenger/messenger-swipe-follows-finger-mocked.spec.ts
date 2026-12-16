@@ -35,25 +35,55 @@ async function openThread(page: Page): Promise<Locator> {
 	return thread;
 }
 
-async function touch(start: Locator, type: 'pointerdown' | 'pointermove' | 'pointerup', clientX: number) {
+async function touch(start: Locator, type: 'pointerdown' | 'pointermove' | 'pointerup', clientX: number, pointerId = 11) {
 	await start.evaluate(
 		(element, event) => {
 			const clientY = element.getBoundingClientRect().top + 4;
 			element.dispatchEvent(
-				new PointerEvent(event.type, { pointerId: 11, pointerType: 'touch', isPrimary: true, clientX: event.clientX, clientY, bubbles: true })
+				new PointerEvent(event.type, { pointerId: event.pointerId, pointerType: 'touch', isPrimary: true, clientX: event.clientX, clientY, bubbles: true })
 			);
 		},
-		{ type, clientX }
+		{ type, clientX, pointerId }
 	);
 }
 
-async function dragTo(start: Locator, fromClientX: number, toClientX: number) {
-	await touch(start, 'pointerdown', fromClientX);
+async function dragTo(start: Locator, fromClientX: number, toClientX: number, stepMilliseconds = 16, pointerId = 11) {
+	await touch(start, 'pointerdown', fromClientX, pointerId);
 	const steps = 8;
 	for (let step = 1; step <= steps; step++) {
-		await touch(start, 'pointermove', fromClientX + ((toClientX - fromClientX) * step) / steps);
-		await start.page().waitForTimeout(16);
+		await touch(start, 'pointermove', fromClientX + ((toClientX - fromClientX) * step) / steps, pointerId);
+		await start.page().waitForTimeout(stepMilliseconds);
 	}
+}
+
+async function flick(target: Locator, fromClientX: number, toClientX: number) {
+	await target.evaluate(
+		async (element, { fromClientX, toClientX }) => {
+			const clientY = element.getBoundingClientRect().top + 4;
+			const at = (type: string, clientX: number) =>
+				new PointerEvent(type, { pointerId: 11, pointerType: 'touch', isPrimary: true, clientX, clientY, bubbles: true });
+			element.dispatchEvent(at('pointerdown', fromClientX));
+			const steps = 4;
+			for (let step = 1; step <= steps; step++) {
+				await new Promise((resolve) => setTimeout(resolve, 8));
+				element.dispatchEvent(at('pointermove', fromClientX + ((toClientX - fromClientX) * step) / steps));
+			}
+			element.dispatchEvent(at('pointerup', toClientX));
+		},
+		{ fromClientX, toClientX }
+	);
+}
+
+async function tapWithNewFinger(target: Locator) {
+	await touch(target, 'pointerdown', 40, 12);
+	await touch(target, 'pointerup', 40, 12);
+}
+
+async function openChannelListByButton(page: Page): Promise<Locator> {
+	await page.getByRole('button', { name: '채널 목록 열기' }).click();
+	const channelList = page.getByRole('dialog', { name: '채널' });
+	await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+	return channelList;
 }
 
 async function leftEdgeOf(locator: Locator): Promise<number> {
@@ -89,6 +119,104 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await touch(start, 'pointerup', 64);
 
 		await expect(page.getByRole('dialog', { name: '채널' })).toHaveCount(0);
+	});
+
+	test('a channel list swipe whose finger never lifted settles open once the next touch lands past half', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const start = page.getByText(laterText, { exact: true });
+
+		await dragTo(start, 4, 220);
+		const channelList = page.getByRole('dialog', { name: '채널' });
+		await expect(channelList).toBeVisible();
+		await tapWithNewFinger(channelList);
+
+		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+	});
+
+	test('a channel list swipe whose finger never lifted settles closed short of half, and the next swipe opens it fully', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const start = page.getByText(laterText, { exact: true });
+		const channelList = page.getByRole('dialog', { name: '채널' });
+
+		await dragTo(start, 4, 64);
+		await expect(channelList).toBeVisible();
+		await tapWithNewFinger(channelList);
+		await expect(channelList).toHaveCount(0);
+
+		await dragTo(start, 4, 124, 16, 13);
+		const width = (await channelList.boundingBox())?.width ?? 0;
+		await touch(start, 'pointerup', 124 + width / 2, 13);
+		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+	});
+
+	test('closing the channel list opened by a swipe leaves the composer without focus', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const composer = page.getByRole('combobox').first();
+		await composer.focus();
+		await expect(composer).toBeFocused();
+		const start = page.getByText(laterText, { exact: true });
+
+		await dragTo(start, 4, 220);
+		await touch(start, 'pointerup', 220);
+		const channelList = page.getByRole('dialog', { name: '채널' });
+		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+		await page.keyboard.press('Escape');
+
+		await expect(channelList).toHaveCount(0);
+		await expect(composer).not.toBeFocused();
+	});
+
+	test('closing the channel list opened by its button leaves the composer without focus, and a focused button gets focus back', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const composer = page.getByRole('combobox').first();
+		const trigger = page.getByRole('button', { name: '채널 목록 열기' });
+		const channelList = page.getByRole('dialog', { name: '채널' });
+		await composer.focus();
+		await expect(composer).toBeFocused();
+
+		await trigger.dispatchEvent('click');
+		await expect(channelList).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(channelList).toHaveCount(0);
+		await expect(composer).not.toBeFocused();
+
+		await trigger.focus();
+		await trigger.dispatchEvent('click');
+		await expect(channelList).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(channelList).toHaveCount(0);
+		await expect(trigger).toBeFocused();
+	});
+
+	test('the channel list stays open after a short slow swipe toward its edge', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const channelList = await openChannelListByButton(page);
+		const width = (await channelList.boundingBox())?.width ?? 0;
+
+		await dragTo(channelList, 260, 260 - width * 0.4, 50);
+		await touch(channelList, 'pointerup', 260 - width * 0.4);
+
+		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+	});
+
+	test('the channel list closes after a slow swipe past half its width', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const channelList = await openChannelListByButton(page);
+		const width = (await channelList.boundingBox())?.width ?? 0;
+
+		await dragTo(channelList, 280, 280 - width * 0.6, 50);
+		await touch(channelList, 'pointerup', 280 - width * 0.6);
+
+		await expect(channelList).toHaveCount(0);
+	});
+
+	test('the channel list closes after a quick short flick toward its edge', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const channelList = await openChannelListByButton(page);
+
+		await flick(channelList, 260, 180);
+
+		await expect(channelList).toHaveCount(0);
 	});
 
 	test('the thread slides off over the channel still drawn beneath it', async ({ page }) => {

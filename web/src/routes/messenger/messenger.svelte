@@ -15,6 +15,7 @@
 	import { ThreadSwipeBack } from '$lib/components/channel/thread-swipe-back.svelte';
 	import { leaveOpenedThreadThroughHistory } from '$lib/components/channel/thread-history';
 	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
+	import { blurTypingElement } from '$lib/components/channel/keyboard-dismissal';
 	import { ChannelListSwipe } from './channel-list-swipe.svelte';
 	import type { InboxEntry } from '$lib/messenger/channel-over-bridge';
 	import MessengerListSkeleton from './messenger-list-skeleton.svelte';
@@ -267,6 +268,10 @@
 	let areChannelMembersExpanded = $state(false);
 	const canManageChannels = servesCompanies();
 	let isChannelSheetOpen = $state(false);
+	function setChannelSheetOpen(isOpen: boolean): void {
+		if (isOpen) blurTypingElement();
+		isChannelSheetOpen = isOpen;
+	}
 	const channelListSwipe = new ChannelListSwipe();
 	const threadSwipe = new ThreadSwipeBack();
 	let people = $state<Person[]>([]);
@@ -722,7 +727,7 @@
 	{/if}
 {/snippet}
 
-<Sheet.Root bind:open={isChannelSheetOpen}>
+<Sheet.Root bind:open={() => isChannelSheetOpen, setChannelSheetOpen}>
 	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 bg-sidebar p-0 pt-[var(--app-safe-top)]" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }} showCloseButton={false}>
 		<Sheet.Header class="sr-only">
 			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
@@ -784,7 +789,7 @@
 			{#if isInboxOpen}
 				<div
 					class="remembered-empty-inbox:hidden flex min-h-0 w-full shrink-0 flex-col @[640px]/messenger:w-72 @[640px]/messenger:border-r @[720px]/messenger:w-80"
-					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isChannelSidebarCollapsed })}
+					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isChannelSidebarCollapsed })}
 				>
 					<MessengerInbox
 						class="min-h-0 flex-1"
@@ -809,7 +814,7 @@
 			{/if}
 			<div
 				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
-				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => (isChannelSheetOpen = true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
+				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-6 sm:pr-3">
 					{#if chosenInboxPlace}
