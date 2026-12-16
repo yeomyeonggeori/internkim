@@ -74,7 +74,7 @@ function openOnceViewportSettles(viewport: VisualViewport, beforeBlur: ViewportR
 	timers.push(setTimeout(openAndStopChecking, keyboardDismissalLimitMilliseconds));
 }
 
-function blurTypingElement(): void {
+export function blurTypingElement(): void {
 	const active = document.activeElement;
 	if (active instanceof HTMLElement && active.matches(typingElements)) active.blur();
 }
