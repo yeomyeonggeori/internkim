@@ -229,7 +229,7 @@ async function settledNoteOf(page: Page): Promise<string> {
 test('an administrator moves the company onto another base currency', async ({ page }) => {
 	await signIn(page);
 	await page.goto(`/${exampleCompanySlug}/settings/company`);
-	const currency = page.getByLabel('기준 통화');
+	const currency = page.getByRole('button', { name: '기준 통화', exact: true });
 	await expect(currency).toContainText('KRW', { timeout: 20000 });
 
 	await currency.click();
@@ -242,7 +242,7 @@ test('an administrator moves the company onto another base currency', async ({ p
 	await saved;
 
 	await page.reload();
-	await expect(page.getByLabel('기준 통화')).toContainText('USD', { timeout: 20000 });
+	await expect(currency).toContainText('USD', { timeout: 20000 });
 });
 
 test('closing a deal priced in another currency settles it in the base currency', async ({ page }) => {
