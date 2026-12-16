@@ -6,14 +6,16 @@ const notice = '#start-failure';
 
 test.use({ serviceWorkers: 'block' });
 
-async function loseOnePartOfTheApp(page: Page, times: number): Promise<void> {
+async function loseOnePartOfTheApp(page: Page, loads: number): Promise<void> {
 	let lostPath = '';
-	let lost = 0;
+	let loadsStarted = 0;
+	page.on('request', (request) => {
+		if (request.isNavigationRequest() && request.frame() === page.mainFrame() && !request.redirectedFrom()) loadsStarted += 1;
+	});
 	await page.route(partOfTheApp, (route) => {
 		const path = new URL(route.request().url()).pathname;
 		lostPath ||= path;
-		if (path !== lostPath || lost >= times) return route.continue();
-		lost += 1;
+		if (path !== lostPath || loadsStarted > loads) return route.continue();
 		return route.abort('connectionreset');
 	});
 }
