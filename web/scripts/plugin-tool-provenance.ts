@@ -135,7 +135,7 @@ export function buildPluginToolProvenanceReport(
 
 async function loadPluginSource(repositoryRoot: string): Promise<PluginSource> {
 	const dependencyRoot = join(repositoryRoot, '.dependency');
-	const dependencyNames = await readdir(dependencyRoot);
+	const dependencyNames = await folderNamesIn(dependencyRoot);
 	for (const dependencyName of dependencyNames) {
 		const dependencyPath = join(dependencyRoot, dependencyName);
 		const manifestPath = join(dependencyPath, 'plugin.json');
@@ -150,7 +150,7 @@ async function loadPluginSource(repositoryRoot: string): Promise<PluginSource> {
 		if (manifest === undefined || manifest.name !== 'internkim') continue;
 		if (manifest.version === undefined) throw new Error('internkim plugin manifest must declare a string version');
 		const skillsRoot = join(dependencyPath, 'skills');
-		const skillNames = await readdir(skillsRoot);
+		const skillNames = await folderNamesIn(skillsRoot);
 		const skills = await Promise.all(
 			skillNames.sort().map(async (skillName) => ({
 				name: skillName,
@@ -160,6 +160,11 @@ async function loadPluginSource(repositoryRoot: string): Promise<PluginSource> {
 		return { name: manifest.name, version: manifest.version, skills };
 	}
 	throw new Error('internkim plugin manifest was not found');
+}
+
+async function folderNamesIn(path: string): Promise<string[]> {
+	const entries = await readdir(path, { withFileTypes: true });
+	return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
 function isNodeError(errorValue: unknown): errorValue is NodeJS.ErrnoException {
