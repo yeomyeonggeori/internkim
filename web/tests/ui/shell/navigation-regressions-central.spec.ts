@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { signInToTheTaskBoard, seedTasks, removeTasks, taskCard } from '../task/task-central-test-utils';
 import { signInToCalendar, seedCalendarEvents, cleanupCalendarEvents } from '../calendar/calendar-central-test-utils';
 import { everyPhoneScreen } from '../support/screen-widths';
+import { waitForHydration } from '../support/hydration';
 
 test.use({ locale: 'ko-KR' });
 
@@ -64,6 +65,7 @@ test('calendar search changes dates both inside the calendar and from another ro
 			if (fromTask) {
 				await page.goto(`/${exampleCompanySlug}/task`);
 				await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
+				await waitForHydration(page);
 			}
 			await page.keyboard.press('/');
 			await page.getByPlaceholder('검색').fill('검색으로 이동하는 팔월');
