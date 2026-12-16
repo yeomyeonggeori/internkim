@@ -1,3 +1,5 @@
+export const sessionRevalidationMinimumAwayMs = 60_000;
+
 export type RevalidateOnReturnOptions = {
 	minimumAwayMs?: number;
 	now?: () => number;

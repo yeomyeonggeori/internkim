@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from './workspace-loading-fixture';
 import { createDevTasksMockResponse } from '../../../dev-tasks-mock-plugin';
 import { desktopWidth, everyScreen } from '../support/screen-widths';
+import { returnToAppAfterBeingAway } from '../support/return-to-app';
 
 const phase = process.env.LOADING_CAPTURE_PHASE ?? 'after';
 const output = process.env.LOADING_CAPTURE_DIR;
@@ -261,7 +262,7 @@ for (const changed of ['company', 'role', 'account']) {
 				localStorage.setItem('sb-127-auth-token', JSON.stringify(saved));
 			}, { id: identity.memberID, email: identity.email });
 		}
-		await page.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); });
+		await returnToAppAfterBeingAway(page);
 		await expect.poll(() => fixture.requested.has('directory-1')).toBe(true);
 		await expect(page.locator('main').getByText('이샘플', { exact: true })).toHaveCount(0);
 		await expect(page.getByTestId('organization-skeleton')).toBeVisible();
