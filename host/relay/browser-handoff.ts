@@ -21,7 +21,16 @@ export function isBrowserHandoffCapability(capability: string): boolean {
 
 export type HandoffStatus = 'waiting' | 'open' | 'done' | 'abandoned' | 'expired';
 
-export type HandoffPlace = BrowserPlace | 'desktop';
+export type HandoffPlace = BrowserPlace | 'desktop' | 'secret';
+
+export type SecretRequirement = {
+	name: string;
+	purpose: string;
+	bindingKind: string;
+	bindingTarget: string;
+	plainFields: string[];
+	secretFields: string[];
+};
 
 export type HandoffRegistration = {
 	handoffID: string;
@@ -31,6 +40,7 @@ export type HandoffRegistration = {
 	step: string;
 	app: string;
 	signInOrigin: string;
+	requirement: SecretRequirement | null;
 	expiresAt: number;
 	status: HandoffStatus;
 	sessionID?: string;
@@ -59,7 +69,7 @@ type LiveHandoff = {
 };
 
 const defaultUnclaimedMilliseconds = 60_000;
-const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop'];
+const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop', 'secret'];
 const finishedStatuses = new Set<HandoffStatus>(['done', 'abandoned', 'expired']);
 
 export class BrowserHandoffs {
@@ -158,9 +168,9 @@ export class BrowserHandoffs {
 	}
 
 	private async watch(handoff: LiveHandoff, memberID: string, offeredViewport: unknown): Promise<Served> {
-		const { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt } = handoff.registration;
-		const asked = { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString() };
-		if (place === 'desktop') return { status: 200, body: asked };
+		const { handoffID, place, isTakenOver, step, app, signInOrigin, requirement, expiresAt } = handoff.registration;
+		const asked = { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString(), ...(requirement ? { requirement } : {}) };
+		if (place === 'desktop' || place === 'secret') return { status: 200, body: asked };
 		const stream = await this.streamFor(handoff, place, memberID, readViewport(offeredViewport));
 		stream.frames.renewLease();
 		stream.frames.captureNow();
@@ -170,7 +180,7 @@ export class BrowserHandoffs {
 	private async takeInputs(handoff: LiveHandoff, memberID: string, offered: unknown): Promise<Served> {
 		const inputs = readHandoffInputs(offered);
 		const { place } = handoff.registration;
-		if (!inputs || place === 'desktop') return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
+		if (!inputs || place === 'desktop' || place === 'secret') return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
 		const stream = await this.streamFor(handoff, place, memberID, null);
 		stream.frames.renewLease();
 		stream.take(inputs.flatMap(devtoolsCommandsFor));
@@ -259,9 +269,25 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 	const signInOrigin = textOf(held.signInOrigin);
 	const expiresAt = Date.parse(textOf(held.expiresAt));
 	if (!handoffID || !requesterEmail || !place || !Number.isFinite(expiresAt)) return null;
-	if (place !== 'desktop' && !signInOrigin) return null;
+	if ((place === 'company' || place === 'requester') && !signInOrigin) return null;
+	const requirement = place === 'secret' ? readRequirement(held.requirement) : null;
+	if (place === 'secret' && !requirement) return null;
 	const status = isTakenOver ? 'open' : 'waiting';
-	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, expiresAt, status };
+	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, requirement, expiresAt, status };
+}
+
+function readRequirement(offered: unknown): SecretRequirement | null {
+	const held = recordOf(offered);
+	const requirement = {
+		name: textOf(held.name),
+		purpose: textOf(held.purpose),
+		bindingKind: textOf(held.bindingKind),
+		bindingTarget: textOf(held.bindingTarget),
+		plainFields: textsOf(held.plainFields),
+		secretFields: textsOf(held.secretFields)
+	};
+	const isNamed = requirement.name && requirement.purpose && requirement.bindingKind && requirement.bindingTarget;
+	return isNamed && requirement.secretFields.length > 0 ? requirement : null;
 }
 
 function readKeptRegistration(offered: unknown): HandoffRegistration | null {
@@ -276,6 +302,10 @@ function readKeptRegistration(offered: unknown): HandoffRegistration | null {
 
 function textOf(offered: unknown): string {
 	return typeof offered === 'string' ? offered.trim() : '';
+}
+
+function textsOf(offered: unknown): string[] {
+	return Array.isArray(offered) ? offered.map(textOf).filter((text) => text !== '') : [];
 }
 
 function recordOf(offered: unknown): Record<string, unknown> {

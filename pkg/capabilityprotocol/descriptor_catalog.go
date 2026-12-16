@@ -19,3 +19,11 @@ var desktopToolNames = []string{
 func DesktopToolDescriptors() []Descriptor {
 	return MustCanonicalizeBuiltInDescriptors(MustGeneratedToolDescriptors(desktopToolNames...))
 }
+
+var secretToolNames = []string{
+	"secret_request",
+}
+
+func SecretToolDescriptors() []Descriptor {
+	return MustCanonicalizeBuiltInDescriptors(MustGeneratedToolDescriptors(secretToolNames...))
+}

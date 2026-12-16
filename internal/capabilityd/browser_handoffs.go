@@ -12,9 +12,17 @@ type openHandoff struct {
 	signInOrigin string
 	step         string
 	app          string
+	requirement  *secretRequirement
 	cookieDigest string
 	expiresAt    time.Time
 	takeover     *takeover
+}
+
+func (handoff openHandoff) title() string {
+	if handoff.requirement != nil {
+		return "the page where the requester enters " + handoff.requirement.Name
+	}
+	return firstNonEmpty(handoff.signInOrigin, handoff.app, "the requester's computer")
 }
 
 type takeover struct {

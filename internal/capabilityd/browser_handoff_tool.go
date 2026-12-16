@@ -266,7 +266,7 @@ func handedOverResponse(toolName string, handoff openHandoff) capabilities.ToolI
 }
 
 func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
-	title := firstNonEmpty(handoff.signInOrigin, handoff.app, "the requester's computer")
+	title := handoff.title()
 	message := title + " is ready for the requester to take. It is handed to them when they are asked, and the call answers once they hand it back."
 	result, _ := json.Marshal(struct {
 		ErrorCode      string                      `json:"errorCode"`

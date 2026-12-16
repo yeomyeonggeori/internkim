@@ -245,6 +245,11 @@ describe('canonical capability tools', () => {
       'schedule_create',
       'schedule_list',
       'schedule_update',
+      'secret_add',
+      'secret_delete',
+      'secret_list',
+      'secret_request',
+      'secret_sealing_key_get',
       'task_add',
       'task_board_get',
       'task_delete',
@@ -336,6 +341,18 @@ describe('canonical capability tools', () => {
       expect(tool.privacyClass).toBe('requester_desktop');
       expect(tool.requiresUserPresence).toBe(true);
     }
+  });
+
+  test('keeps the tools that carry a sealed secret or its key away from the model', () => {
+    const catalog = builtCatalog();
+    const secretTools = catalog.tools.filter(tool => tool.namespace === 'secret');
+    const hidden = secretTools.filter(tool => tool.modelVisibility === CapabilityModelVisibility.Hidden).map(tool => tool.name).sort();
+    const request = secretTools.find(tool => tool.name === 'secret_request');
+
+    expect(hidden).toEqual(['secret_add', 'secret_sealing_key_get']);
+    expect(request?.answeredBy).toBe(CapabilityAnsweredBy.Local);
+    expect(request?.requiresUserPresence).toBe(true);
+    expect(secretTools.every(tool => tool.privacyClass === 'requester_secret')).toBe(true);
   });
 
   test('publishes explicit intent schemas for model-visible state changes', () => {
@@ -442,6 +459,8 @@ describe('canonical capability tools', () => {
       'company_model_rule_add',
       'company_model_rule_update',
       'company_model_rule_delete',
+      'secret_request',
+      'secret_delete',
       'notification_settings_set',
       'conversation_mute',
       'conversation_unmute',
@@ -1034,6 +1053,7 @@ describe('canonical capability tools', () => {
       company_image_upload: 'it hands back an upload address; company_info_set keeps the image',
       crm_record_import: 'it writes many records in one call and names each one in its rows, which an effect cannot list',
       person_message_delete: 'it deletes every message one person wrote and answers how many, which an effect cannot list',
+      secret_request: 'it hands the requester a page and writes nothing; the page keeps the secret through secret_add',
     };
     const catalog = builtCatalog();
     const writes = catalog.tools.filter(tool => tool.sideEffectClass !== CapabilitySideEffect.Read

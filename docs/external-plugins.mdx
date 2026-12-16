@@ -124,7 +124,7 @@ requirement on the [secrets](/docs/secrets#in) page.
 
 1. While the requester has not connected a server, its tools carry the
    availability `not_connected`, a state the catalog already has, and the model
-   offers `secret_add` with that server's requirement.
+   offers `secret_request` with that server's requirement.
 2. The company's computer makes a PKCE verifier and a state value, keeps the
    verifier, and builds Google's authorization address: the accepted scopes,
    `access_type=offline`, and the redirect `https://<zone>/connect/callback`.
@@ -199,7 +199,7 @@ it, step by step, in the conversation:
    agent", and add `https://<zone>/connect/callback` as an authorized redirect
    URI.
 
-The agent then asks for the client ID and secret with `secret_add`, as a
+The agent then asks for the client ID and secret with `secret_request`, as a
 secret the company owns, and the administrator enters them on the page the card
 opens. The Google Workspace plugin is a small Agent Plugins repository we
 publish: its `mcp.json` names Google's servers and its skills say when to
