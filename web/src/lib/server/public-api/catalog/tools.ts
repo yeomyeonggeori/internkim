@@ -51,6 +51,7 @@ import { personaLearningToolDefinitions } from './persona-learning';
 import { settingsToolDefinitions } from './settings';
 import { modelRuleToolDefinitions } from './model-rule';
 import { creditsToolDefinitions } from './credits';
+import { fileStorageToolDefinitions } from './file-storage';
 import {
   WorkspaceTaskInitialStatus,
   WorkspaceTaskScope,
@@ -2144,6 +2145,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...settingsToolDefinitions,
   ...modelRuleToolDefinitions,
   ...creditsToolDefinitions,
+  ...fileStorageToolDefinitions,
   ...notificationToolDefinitions,
   ...mailToolDefinitions,
   ...hostToolDefinitions,

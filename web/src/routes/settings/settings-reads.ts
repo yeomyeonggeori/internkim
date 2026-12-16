@@ -2,6 +2,7 @@ import { CachedRead } from '$lib/cached-read.svelte';
 import { loadCompanyBaseCurrency } from '$lib/company/base-currency';
 import { companyTimeZone } from '$lib/company/company-settings';
 import { companyCredits, companyInvoices, creditTopUp } from '$lib/company/credits';
+import { companyFileStorage } from '$lib/company/file-storage';
 import { loadCompanyProfileImage } from '$lib/company/profile-image';
 import { connectedApps } from '$lib/connected-apps';
 import { loadCurrencyCatalogue } from '$lib/currency/currency-catalogue';
@@ -72,6 +73,7 @@ export const modelRulesRead = new CachedRead(fetchModelRules);
 
 export const companyCreditsRead = new CachedRead(companyCredits);
 export const companyInvoicesRead = new CachedRead(companyInvoices);
+export const companyFileStorageRead = new CachedRead(companyFileStorage);
 export const creditTopUpRead = new CachedRead(creditTopUp);
 
 export const hostSetupStatusRead = new CachedRead(async () => (await import('./setup/host-setup-client')).fetchHostSetupStatus());
@@ -101,7 +103,7 @@ function readsOf(sectionID: SettingsSectionID, access: SettingsAccess): CachedRe
 		case 'agent':
 			return [agentIdentityRead, learningSoulRead, learningSoulHistoryRead, learnedSkillsRead, learningSettingsRead, modelRulesRead];
 		case 'billing':
-			return [companyCreditsRead, companyInvoicesRead];
+			return [companyCreditsRead, companyInvoicesRead, companyFileStorageRead];
 		case 'host':
 			return access.role === 'admin' ? [hostSetupStatusRead, boxesRead, skillInventoryRead] : [];
 		default:
