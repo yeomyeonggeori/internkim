@@ -25,6 +25,7 @@
     "record",
     "plugin",
     "external-plugins",
+    "secrets",
     "testing"
   ]
 }
