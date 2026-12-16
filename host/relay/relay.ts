@@ -343,11 +343,14 @@ const dispatch = {
 		writeUploadIntoWorkspace: (uploaded: UploadedFile, path: string) => writeUploadIntoWorkspace(fileTransfer, uploaded, path)
 	},
 	askMaild: async (operation: string, body: Record<string, unknown>) => {
-		const response = await fetch(`${maildBaseURL}/v1/mail/${encodeURIComponent(operation)}`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body)
-		});
+		const response = await fetch(
+			`${maildBaseURL}/v1/mail/${encodeURIComponent(operation)}`,
+			await asAHostService({
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(body)
+			})
+		);
 		return { status: response.status, body: await answerBodyOf(response) };
 	},
 	mailAccountOf: (memberID: string) => mailAccounts.get(memberID),
