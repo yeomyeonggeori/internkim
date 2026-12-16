@@ -57,10 +57,22 @@ FAILURE_OUTPUT_LINES = 40
 REPORT_MARKERS = ("✗", "—")
 PASSED_OBSERVATION_PREFIX = "    ✓"
 
+PACKAGE_UNITS = ("internkim-*.service", "blueclaw.service", "chatd.service", "buzz-relay.service")
+
 HOST_UNIT_STATES_SCRIPT = r"""
-for unit in $(systemctl list-unit-files --no-legend --plain 'internkim-*.service' blueclaw.service chatd.service buzz-relay.service | awk '{print $1}'); do
+for unit in $(systemctl list-unit-files --no-legend --plain """ + " ".join(f"'{unit}'" for unit in PACKAGE_UNITS) + r""" | awk '{print $1}'); do
   [ "$(systemctl show -p Type --value "$unit")" = oneshot ] && [ "$(systemctl show -p RemainAfterExit --value "$unit")" = no ] && continue
   printf '%s %s %s\n' "$unit" "$(systemctl is-active "$unit")" "$(systemctl show -p Result --value "$unit")"
+done
+"""
+
+
+PACKAGE_LISTENERS_OFF_LOOPBACK_SCRIPT = r"""
+ss -ltnpH | while read -r state received sent local peer process; do
+  case "$local" in 127.*|"[::1]":*|"[::ffff:127."*) continue ;; esac
+  pid=$(printf '%s\n' "$process" | sed -n 's/.*pid=\([0-9]*\).*/\1/p')
+  unit=$(ps -o unit= -p "$pid" 2>/dev/null | tr -d ' ')
+  case "$unit" in """ + "|".join(PACKAGE_UNITS) + r""") printf '%s on %s\n' "$unit" "$local" ;; esac
 done
 """
 
@@ -353,6 +365,13 @@ def watch_the_agent(shipment):
     if after > before:
         raise ShipFailure("watch the host", f"{AGENT_UNIT} restarted {after - before} times in {SETTLE_SECONDS} seconds")
     check_host_runs(shipment, shipment.tag)
+    check_nothing_listens_off_loopback(shipment)
+
+
+def check_nothing_listens_off_loopback(shipment):
+    listeners = [line for line in run_on_host(shipment, PACKAGE_LISTENERS_OFF_LOOPBACK_SCRIPT).splitlines() if line.strip()]
+    if listeners:
+        raise ShipFailure("watch the host", "listening off loopback: " + "; ".join(listeners))
 
 
 def kept_package_path(tag, architecture):
