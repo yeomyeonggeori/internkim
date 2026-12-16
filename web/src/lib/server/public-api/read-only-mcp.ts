@@ -21,7 +21,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["web_fetch", ["Read public web pages", "Returns text from up to ten public URLs. Localhost and private network addresses are blocked."]],
 	["company_document_list", ["List company documents", "Lists permitted data room documents newest first with their numbers, counterparties, file paths, summaries, and categories. Filters include category, type, counterparty, and keyword."]],
 	["company_document_search", ["Search company documents", "Ranks permitted company documents against a natural-language query using titles, counterparties, summaries, and document types."]],
-	["company_document_download", ["Get a document download link", "Returns a download URL valid for ten minutes for an existing original or named derivative. Category permissions and the share's download setting control access."]],
+	["company_document_download", ["Get a document download link", "Returns a download URL valid for an hour for an existing original or named derivative. Category permissions and the share's download setting control access."]],
 	["company_info_get", ["Read the company profile", "Returns the company's registered identity, contact details, bank details, and local legal attributes in the requested language or the company's working language. missingFields identifies incomplete core fields. The source also supports attached profile, seal, and logo files."]],
 	["company_metric_list", ["List company metrics", "Lists company metrics by period, optionally filtered by metric key and year range."]],
 	["company_record_list", ["List company history and assets", "Lists company history and asset records newest first, optionally filtered by category or keyword."]],

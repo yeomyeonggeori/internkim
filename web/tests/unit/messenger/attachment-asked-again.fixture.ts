@@ -20,7 +20,6 @@ mock.module('$lib/messenger/attachment-files', () => ({
 	forgetAttachmentFile: async () => {},
 	forgetAttachmentFiles: async () => {}
 }));
-mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 60 * 60 }));
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 const attachment = { url: 'messenger-file', filename: 'notes.pdf', contentType: 'application/pdf', sizeBytes: 1, digest: 'digest' };

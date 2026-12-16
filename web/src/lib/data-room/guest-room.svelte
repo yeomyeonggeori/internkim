@@ -22,6 +22,8 @@
 	} from './guest-room';
 	import { dataRoomText } from './text';
 	import { previewSourceOf, type ViewerDocument } from './viewer';
+	import { watermarkedExtension } from './storage-path';
+	import { startDownload } from '$lib/files/download';
 	import type { LinkPreview } from '$lib/messenger/messenger-api';
 
 	let {
@@ -97,6 +99,13 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
+
+	function download(document: ViewerDocument) {
+		const fileName = document.fileName ?? document.title;
+		const shared = room.documents.find((candidate) => candidate.id === document.id);
+		if (shared?.extension === watermarkedExtension) onDownload(document.id, fileName);
+		else startDownload(signFile(document.id), fileName, document.id);
+	}
 
 	function categoryLabel(code: string): string {
 		const category = room.categories.find((candidate) => candidate.code === code);
@@ -189,7 +198,7 @@
 	bind:openID
 	readSource={(document) =>
 		previewSourceOf(document.fileName ?? '', (derivedFileName) => signFile(document.id, derivedFileName), canDownload ?? true)}
-	onDownload={canDownload === false ? undefined : (document) => onDownload(document.id, document.fileName ?? document.title)}
+	onDownload={canDownload === false ? undefined : download}
 	{isDownloading}
 	{watermark}
 />

@@ -1,8 +1,8 @@
 import type { z } from 'zod';
 import type { companyDocumentDownloadInputSchema, companyDocumentListInputSchema, companyDocumentRegisterInputSchema, companyDocumentSearchInputSchema, companyDocumentUpdateInputSchema, companyDocumentUploadInputSchema, companyMetricListInputSchema, companyMetricRecordInputSchema, companyRecordAddInputSchema, companyRecordDeleteInputSchema, companyRecordListInputSchema, companyRecordUpdateInputSchema } from '../catalog/company';
-import { assetBucket } from '$lib/file-store/address';
+import { assetBucket, readableForSeconds } from '$lib/file-store/address';
 import { compareMomentsNewestFirst, momentSpanOf } from '$lib/moment';
-import { dataRoomFolder, derivedPath, originalPath } from '$lib/data-room/storage-path';
+import { dataRoomFolder, derivedPath, documentFilePath, originalPath } from '$lib/data-room/storage-path';
 import { titleNearness } from './hint-nearness';
 import { HintRefused, normalized, resolveHint, titleReachOf, type HintMatcher } from './hint-resolution';
 import type { RecordContext } from './company';
@@ -69,7 +69,6 @@ const documentSearchDefaultLimit = 5;
 const documentSearchLimit = 50;
 const documentRecallMinimumRelevance = 0.5;
 const documentListingLimit = 100;
-const downloadableForTenMinutes = 10 * 60;
 const sha256Pattern = /^[0-9a-f]{64}$/;
 const inboxCategoryCode = 'X';
 
@@ -845,13 +844,8 @@ export async function companyDocumentDownload(
 	input: CompanyDocumentDownloadInput
 ): Promise<CompanyDocumentDownloadResult> {
 	const held = await companyDocumentOfHint(context, input.documentHint ?? '');
-	const original = storedOriginalOf(held);
-	const fileName = derivedFileNameOf(input.fileName);
-	const storagePath = fileName === null ? original : derivedPath(original, held.id, fileName);
-
-	const { data, error } = await context.caller.storage
-		.from(assetBucket)
-		.createSignedUrl(storagePath, downloadableForTenMinutes);
+	const storagePath = documentFilePath({ id: held.id, storage_path: storedOriginalOf(held) }, derivedFileNameOf(input.fileName));
+	const { data, error } = await context.caller.storage.from(assetBucket).createSignedUrl(storagePath, readableForSeconds);
 	if (error) throw refusalOfServiceError(error);
 	return { storagePath, downloadURL: data.signedUrl };
 }

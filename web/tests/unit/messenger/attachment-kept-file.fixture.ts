@@ -35,7 +35,6 @@ mock.module('$lib/messenger/messenger-api', () => ({
 		return `opened-${openings}`;
 	}
 }));
-mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 60 * 60 }));
 
 const { attachmentSource } = await import('../../../src/lib/stores/attachment-source.svelte');
 const picture = (url: string) => ({ url, filename: 'picture.png', contentType: 'image/png', sizeBytes: 1, digest: 'digest' });

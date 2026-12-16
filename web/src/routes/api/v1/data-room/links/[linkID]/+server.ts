@@ -9,10 +9,12 @@ import {
 } from '$lib/server/data-room-link-request';
 import { dataRoomUnlockSchema } from '$lib/data-room/links';
 import { sharedDataRoomLinkSchema, sharedDocumentColumns } from '$lib/data-room/schemas';
-import { downloadedAt, guestDownloadResponse } from '$lib/server/data-room-download';
+import { documentFileResponse } from '$lib/server/data-room-file';
 import { companyShownTo } from '$lib/server/data-room-company';
-import { derivedPath, isDerivedFileName, withOriginalExtension } from '$lib/data-room/storage-path';
+import { withOriginalExtension } from '$lib/data-room/storage-path';
 import type { RequestHandler } from './$types';
+
+const guestLinkReadableSeconds = 60;
 
 type DataRoomLinkRequest = Pick<
 	Parameters<RequestHandler>[0],
@@ -61,35 +63,16 @@ export const GET = async ({ params, platform, cookies, url }: DataRoomLinkReques
 	);
 	const documentID = url.searchParams.get('documentID');
 	if (documentID) {
-		if (!z.string().uuid().safeParse(documentID).success) error(404, 'document not found');
-		const { data, error: refusal } = await caller
-			.from('company_document')
-			.select('storage_path,title')
-			.eq('company_id', companyID)
-			.eq('id', documentID)
-			.not('category_code', 'is', null)
-			.maybeSingle();
-		if (refusal) error(502, 'the document could not be read');
-		if (!data?.storage_path) error(404, 'document not found');
-		const lifetime = Math.max(1, Math.min(60, Math.floor((expiresAt - Date.now()) / 1000)));
-		if (url.searchParams.has('download')) {
-			if (!canDownload) error(403, 'original downloads are not permitted');
-			return guestDownloadResponse(caller, {
-				storagePath: data.storage_path,
-				title: data.title,
-				watermark: [`Shared link ${params.linkID.slice(0, 8)}`, downloadedAt(new Date())],
-				signedLifetimeSeconds: lifetime
-			});
-		}
-		const fileName = url.searchParams.get('fileName');
-		if (fileName !== null && !isDerivedFileName(fileName)) error(400, 'use one file name');
-		const path = fileName ? derivedPath(data.storage_path, documentID, fileName) : data.storage_path;
-		const signed = await caller.storage.from('asset').createSignedUrl(path, lifetime);
-		if (signed.error)
-			error(fileName ? 404 : 403, fileName ? 'file not found' : 'original downloads are not permitted');
-		return json(
-			{ downloadURL: signed.data.signedUrl },
-			{ headers: { 'Cache-Control': 'no-store' } }
+		return documentFileResponse(
+			{
+				caller,
+				companyID,
+				url,
+				viewer: `Shared link ${params.linkID.slice(0, 8)}`,
+				mayDownload: canDownload,
+				readableSeconds: Math.max(1, Math.min(guestLinkReadableSeconds, Math.floor((expiresAt - Date.now()) / 1000)))
+			},
+			documentID
 		);
 	}
 	const [categories, documents, company] = await Promise.all([

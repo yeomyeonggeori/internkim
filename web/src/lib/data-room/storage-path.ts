@@ -2,6 +2,8 @@ const extensionPattern = /^[a-z0-9]{1,10}$/;
 const stemLength = 60;
 const unnamedExtension = 'bin';
 
+export const watermarkedExtension = 'pdf';
+
 export type FiledDocument = { companyID: string; categoryCode: string; documentID: string };
 
 export function dataRoomFolder(companyID: string, categoryCode: string): string {
@@ -23,6 +25,10 @@ export function originalPath(document: FiledDocument, fileName: string, fallback
 export function derivedPath(original: string, documentID: string, fileName: string): string {
 	const marker = `.${documentID}.`;
 	return original.slice(0, original.lastIndexOf(marker) + marker.length) + fileName;
+}
+
+export function documentFilePath(document: { id: string; storage_path: string }, fileName: string | null): string {
+	return fileName === null ? document.storage_path : derivedPath(document.storage_path, document.id, fileName);
 }
 
 export function isDerivedFileName(fileName: string): boolean {

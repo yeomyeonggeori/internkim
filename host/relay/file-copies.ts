@@ -1,4 +1,4 @@
-import { newFilePath } from '../../web/src/lib/file-store/address';
+import { newFilePath, readableForSeconds } from '../../web/src/lib/file-store/address';
 import type { StoreAccess, TransferProgress } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
 import { copyIntoStore, moveWithinStore, signedReadURL, type RangedSource } from './transfer-store';
@@ -25,7 +25,6 @@ export type OpenedCopy = { address: string; digest: string; sizeBytes: number };
 
 type Opening = { opened: Promise<OpenedCopy>; listeners: Set<TransferProgress>; isAnsweredUntil: number };
 
-const addressPromisedSeconds = 60 * 60;
 const addressAnsweredAgainSeconds = 5 * 60;
 
 export class FileCopies {
@@ -99,7 +98,7 @@ export class FileCopies {
 	}
 
 	private addressOf(path: string): Promise<string> {
-		return signedReadURL(this.settings.access, path, addressPromisedSeconds + addressAnsweredAgainSeconds);
+		return signedReadURL(this.settings.access, path, readableForSeconds + addressAnsweredAgainSeconds);
 	}
 }
 

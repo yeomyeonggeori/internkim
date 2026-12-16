@@ -14,7 +14,7 @@ import { currentAttendanceWorkPolicy, WorkPolicyInvalid, type CurrentAttendanceW
 import { defaultLeavePolicy, systemLeaveTypeKind } from '$lib/attendance/leave-policy-defaults';
 import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '$lib/attendance/work-policy-defaults';
 import { storedWorkPolicyRevisions } from '$lib/attendance/stored-work-policy';
-import { assetBucket } from '$lib/file-store/address';
+import { assetBucket, readableForSeconds } from '$lib/file-store/address';
 import { companyPictureKeptFrom } from '../picture-keep';
 import {
 	companyProfileView,
@@ -57,7 +57,6 @@ export type CompanyHolidayDeleteInput = z.infer<typeof companyHolidayDeleteInput
 
 export type AttendanceLeavePolicySetInput = z.infer<typeof attendanceLeavePolicySetInputSchema>;
 
-const readableForOneHour = 60 * 60;
 const leaveDaysPerMilliDay = 1000;
 
 type StoredHoliday = {
@@ -99,7 +98,7 @@ async function writeTheCompany(
 
 async function readableURLOf(caller: SupabaseClient, path: string | null): Promise<string | null> {
 	if (!path) return null;
-	const { data, error } = await caller.storage.from(assetBucket).createSignedUrl(path, readableForOneHour);
+	const { data, error } = await caller.storage.from(assetBucket).createSignedUrl(path, readableForSeconds);
 	if (error) throw refusalOfPostgresError(error);
 	return data?.signedUrl ?? null;
 }
