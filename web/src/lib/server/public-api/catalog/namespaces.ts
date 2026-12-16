@@ -19,6 +19,7 @@ export const capabilityNamespaceSummaries = {
   persona: "Who the agent is to the whole company, and how it works with the requester: what it calls them, their language and tone, and their morning briefing and weekly report.",
   person: 'The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.',
   schedule: 'Reminders and recurring work done later, once or on a repeat.',
+  secret: "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
   task: "The team's work items: add, find, update, and who takes part.",
   team: "The organization chart's teams: create, rename, move, and remove.",
   web: 'Search the public web and read its pages.',

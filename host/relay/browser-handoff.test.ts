@@ -245,6 +245,26 @@ describe('BrowserHandoffs', () => {
 		handoffs.close();
 	});
 
+	test('a secret is asked for on a page with no screen, and its requirement outlives a relay restart', async () => {
+		const { handoffs, settings } = await openedHandoff();
+		const requirement = { name: 'github', purpose: 'GitHub 로그인', bindingKind: 'origin', bindingTarget: 'https://github.com', plainFields: ['아이디'], secretFields: ['비밀번호'] };
+		const offered = { ...registration(), handoffID: 'handoff-3', place: 'secret', signInOrigin: undefined, requirement };
+		expect((await handoffs.register(offered)).status).toBe(201);
+		expect((await handoffs.register({ ...offered, handoffID: 'handoff-4', requirement: { ...requirement, secretFields: [] } })).status).toBe(400);
+		await handoffs.claim('handoff-3', requester.email, claimingSessionID);
+		handoffs.close();
+
+		const restarted = new BrowserHandoffs(settings);
+		await restarted.restore();
+		const watched = await restarted.serve(handoffWatchCapability, { handoffID: 'handoff-3' }, requester.memberID);
+		const typed = await restarted.serve(handoffInputCapability, { handoffID: 'handoff-3', inputs: [{ type: 'text', text: 'x' }] }, requester.memberID);
+
+		expect(watched.body).toMatchObject({ place: 'secret', requirement });
+		expect(watched.body).not.toHaveProperty('viewport');
+		expect(typed.status).toBe(400);
+		restarted.close();
+	});
+
 	test('a page on the requester’s own computer is opened there, also after a relay restart', async () => {
 		const opened: unknown[] = [];
 		const page = new FakePage();

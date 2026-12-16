@@ -1,13 +1,15 @@
 import { callCompanyApp } from '$lib/host-bridge';
+import { readSecretRequirement, type SecretRequirement } from '$lib/secret/secret';
 import type { HandoffInput, Viewport } from './handoff-input';
 
 export type HandoffWatch = {
 	handoffID: string;
-	place: 'browser' | 'desktop';
+	place: 'browser' | 'desktop' | 'secret';
 	isTakenOver: boolean;
 	step: string;
 	app: string;
 	signInOrigin: string;
+	requirement: SecretRequirement | null;
 	expiresAt: string;
 };
 
@@ -47,13 +49,19 @@ export function readHandoffWatch(offered: unknown): HandoffWatch | null {
 	if (typeof held.handoffID !== 'string' || typeof held.expiresAt !== 'string') return null;
 	return {
 		handoffID: held.handoffID,
-		place: held.place === 'desktop' ? 'desktop' : 'browser',
+		place: placeOf(held.place),
 		isTakenOver: held.isTakenOver === true,
 		step: textOf(held.step),
 		app: textOf(held.app),
 		signInOrigin: textOf(held.signInOrigin),
+		requirement: held.place === 'secret' ? readSecretRequirement(held.requirement) : null,
 		expiresAt: held.expiresAt
 	};
+}
+
+function placeOf(offered: unknown): HandoffWatch['place'] {
+	if (offered === 'desktop' || offered === 'secret') return offered;
+	return 'browser';
 }
 
 function textOf(offered: unknown): string {

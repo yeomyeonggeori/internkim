@@ -87,6 +87,7 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		DeviceBrowsers:  fakeDeviceBrowsers(4, time.Now()),
 		browserHandoffs: &browserHandoffs{},
 		desktopHandoffs: &browserHandoffs{},
+		secretHandoffs:  &browserHandoffs{},
 		readShownPage: func(context.Context, string) (browserruntime.ShownPage, error) {
 			return browserruntime.ShownPage{URL: "https://portal.example.com/login?next=%2Finvoices", SocketURL: "ws://127.0.0.1:9230/devtools/page/1"}, nil
 		},

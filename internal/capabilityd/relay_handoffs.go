@@ -15,14 +15,15 @@ import (
 const relayHandoffsPath = "/browser-handoffs"
 
 type relayHandoffRegistration struct {
-	HandoffID      string       `json:"handoffID"`
-	RequesterEmail string       `json:"requesterEmail"`
-	Place          browserPlace `json:"place"`
-	SignInOrigin   string       `json:"signInOrigin,omitempty"`
-	Step           string       `json:"step"`
-	App            string       `json:"app,omitempty"`
-	ExpiresAt      string       `json:"expiresAt"`
-	IsTakenOver    bool         `json:"isTakenOver,omitempty"`
+	HandoffID      string             `json:"handoffID"`
+	RequesterEmail string             `json:"requesterEmail"`
+	Place          browserPlace       `json:"place"`
+	SignInOrigin   string             `json:"signInOrigin,omitempty"`
+	Step           string             `json:"step"`
+	App            string             `json:"app,omitempty"`
+	Requirement    *secretRequirement `json:"requirement,omitempty"`
+	ExpiresAt      string             `json:"expiresAt"`
+	IsTakenOver    bool               `json:"isTakenOver,omitempty"`
 }
 
 type relayHandoffStatus struct {
@@ -58,6 +59,7 @@ func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff 
 		SignInOrigin:   handoff.signInOrigin,
 		Step:           handoff.step,
 		App:            handoff.app,
+		Requirement:    handoff.requirement,
 		ExpiresAt:      handoff.expiresAt.UTC().Format(time.RFC3339),
 		IsTakenOver:    handoff.takeover != nil,
 	}

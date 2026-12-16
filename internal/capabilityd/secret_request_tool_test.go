@@ -1,0 +1,51 @@
+package capabilityd
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+)
+
+const requestTheGitHubSignIn = `{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":["아이디"],"secretFields":["비밀번호"]}`
+
+func TestASecretIsAskedForOnAPageOfTheRequestersAndAnsweredOnlyHowItEnded(t *testing.T) {
+	fixture := newHandoffFixture(t)
+
+	target := handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheGitHubSignIn, askedIn("sample@example.com")))
+
+	registration := fixture.relay.registered(t)
+	requirement := registration.Requirement
+	if registration.Place != theSecretPage || registration.HandoffID != target.HandoffID || requirement == nil {
+		t.Fatalf("the relay was told %+v", registration)
+	}
+	if requirement.Name != "github" || requirement.BindingTarget != "https://github.com" || !slices.Equal(requirement.PlainFields, []string{"아이디"}) || !slices.Equal(requirement.SecretFields, []string{"비밀번호"}) {
+		t.Fatalf("the page was asked for %+v", requirement)
+	}
+
+	fixture.relay.setStatus(relayHandoffDone)
+	onTheHold := askedIn("sample@example.com")
+	onTheHold["holdID"], onTheHold["taskRunID"] = "hold-1", "run-1"
+	answered := fixture.invoke(t, "secret_request", strings.Replace(requestTheGitHubSignIn, "}", `,"handoff":"`+target.HandoffID+`"}`, 1), onTheHold)
+
+	var result secretRequestResult
+	if json.Unmarshal(answered.Result, &result) != nil || result.Ended != relayHandoffDone || result.Name != "github" {
+		t.Fatalf("answered %+v", answered)
+	}
+	if strings.Contains(string(answered.Result), "비밀번호\":") {
+		t.Fatalf("the answer carries more than how the page ended: %s", answered.Result)
+	}
+}
+
+func TestASecondSecretIsNotAskedForWhileTheFirstPageIsOpen(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheGitHubSignIn, askedIn("sample@example.com")))
+
+	second := fixture.invoke(t, "secret_request", `{"name":"naver","purpose":"네이버 메일","bindingKind":"host","bindingTarget":"imap.naver.com:993","secretFields":["앱 비밀번호"]}`, askedIn("sample@example.com"))
+
+	if second.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(second.Content, "github") || len(fixture.relay.registrations) != 1 {
+		t.Fatalf("answered %+v after registering %+v", second, fixture.relay.registrations)
+	}
+}

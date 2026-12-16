@@ -50,6 +50,7 @@ import { personaToolDefinitions } from './persona';
 import { personaLearningToolDefinitions } from './persona-learning';
 import { settingsToolDefinitions } from './settings';
 import { modelRuleToolDefinitions } from './model-rule';
+import { secretToolDefinitions } from './secret';
 import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
 import {
@@ -2144,6 +2145,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...crmToolDefinitions,
   ...settingsToolDefinitions,
   ...modelRuleToolDefinitions,
+  ...secretToolDefinitions,
   ...creditsToolDefinitions,
   ...fileStorageToolDefinitions,
   ...notificationToolDefinitions,

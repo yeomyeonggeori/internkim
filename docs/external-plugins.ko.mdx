@@ -118,7 +118,7 @@ Workspace에 접근하도록 하고, 2027년 2월 1일부터 이를 강제합니
 
 1. 요청자가 어떤 서버를 연결하지 않았으면 그 서버의 도구는 `not_connected`
    상태를 띱니다. 카탈로그에 이미 있는 상태이고, 이때 모델은 그 서버의 요구사항을
-   담은 `secret_add`를 제안합니다.
+   담은 `secret_request`를 제안합니다.
 2. 회사 컴퓨터는 PKCE verifier와 state 값을 만들고 verifier를 보관한 채, Google
    인증 주소를 만듭니다. 주소에는 승인된 범위, `access_type=offline`, 리디렉트
    `https://<zone>/connect/callback`이 들어갑니다.
@@ -188,7 +188,7 @@ Web application OAuth 클라이언트를 만드는 공개 API는 없으므로, G
    agent"를 켠 뒤, `https://<zone>/connect/callback`을 승인된 리디렉션 URI로
    추가합니다.
 
-그러면 에이전트가 `secret_add`로 client ID와 secret을 회사가 주인인 비밀값으로
+그러면 에이전트가 `secret_request`로 client ID와 secret을 회사가 주인인 비밀값으로
 요청하고, 관리자는 카드가 여는 페이지에 입력합니다. Google Workspace 플러그인은
 우리가 공개하는 작은 Agent Plugins 저장소입니다. `mcp.json`은 Google 서버를
 나열하고, 스킬은 언제 그 서버를 쓸지 알려 줍니다.

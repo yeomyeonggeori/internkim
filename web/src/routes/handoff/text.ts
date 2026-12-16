@@ -33,7 +33,16 @@ export const handoffText = {
 		expiresAt: '{time}까지',
 		inputFailed: '입력을 전달하지 못했어요.',
 		slowBrowser: '브라우저가 입력을 바로 받지 못하고 있어요',
-		finishFailed: '넘겨받기를 끝내지 못했어요. 다시 시도해 주세요.'
+		finishFailed: '넘겨받기를 끝내지 못했어요. 다시 시도해 주세요.',
+		secretDescription: '입력한 값은 이 브라우저에서 회사 키로 잠근 뒤에 저장돼요. 김인턴도, 대화 기록도 이 값을 보지 못해요.',
+		secretUsedOnSite: '{target}에서만 쓰여요.',
+		secretUsedInApp: '{target} 앱에서만 쓰여요.',
+		secretUsedOnServer: '{target} 서버에만 쓰여요.',
+		secretKeep: '저장',
+		secretFieldsRequired: '모든 칸을 채워 주세요.',
+		secretKeepFailed: '저장하지 못했어요. 다시 시도해 주세요.',
+		secretMalformedTitle: '이 요청은 저장할 수 없어요',
+		secretMalformedDescription: '김인턴이 알려 준 사용처가 올바르지 않아요. 닫은 뒤 대화에서 다시 요청해 달라고 해 주세요.'
 	},
 	en: {
 		pageTitle: 'Browser handoff · internkim',
@@ -69,6 +78,15 @@ export const handoffText = {
 		expiresAt: 'until {time}',
 		inputFailed: 'Could not send your input.',
 		slowBrowser: 'The browser is not taking input right away',
-		finishFailed: 'Could not end the handoff. Try again.'
+		finishFailed: 'Could not end the handoff. Try again.',
+		secretDescription: 'What you enter is sealed to the company key in this browser before it is kept. Neither the intern nor the conversation ever sees it.',
+		secretUsedOnSite: 'Used only on {target}.',
+		secretUsedInApp: 'Used only in {target}.',
+		secretUsedOnServer: 'Used only with the server {target}.',
+		secretKeep: 'Keep',
+		secretFieldsRequired: 'Fill in every field.',
+		secretKeepFailed: 'Could not keep it. Try again.',
+		secretMalformedTitle: 'This request cannot be kept',
+		secretMalformedDescription: 'The place the intern named for it is not one a secret can be bound to. Close this and ask the intern again in the conversation.'
 	}
 };

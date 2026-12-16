@@ -40360,6 +40360,958 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "local",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "secret_request",
+      "description": "Request a secret from the requester: a password, an API key or an account the work needs. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used. The requester gets a page that shows what it is for and where it will be used, and enters it there; never ask for it in the conversation, and if they paste one here anyway, request it this way and suggest they change it. The call waits while they have the page and answers how it ended.",
+      "estimatedLatency": "interactive",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "bindingKind": {
+            "description": "Where the secret may be used. origin: a website, by its address. app: a desktop app, by the name list-apps gives it. host: a server reached over the network, such as a mail server.",
+            "enum": [
+              "origin",
+              "app",
+              "host"
+            ],
+            "type": "string"
+          },
+          "bindingTarget": {
+            "description": "The one place of that kind it is bound to: for origin the site's address such as https://github.com, for app the app's name, for host the server's name with its port, such as imap.example.com:993.",
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plainFields": {
+            "description": "Labels of the fields kept readable, which you may see afterwards, such as ['username'], in the requester's language. Omit when there are none.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "purpose": {
+            "description": "What the requester enters it for, in a few plain words of their language, because they read it on the page, such as 'the GitHub sign-in'.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secretFields": {
+            "description": "Labels of the fields withheld, which nobody here ever reads back, such as ['password'] or ['API key'], in the requester's language.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "bindingKind": {
+            "description": "Where the secret may be used. origin: a website, by its address. app: a desktop app, by the name list-apps gives it. host: a server reached over the network, such as a mail server.",
+            "enum": [
+              "origin",
+              "app",
+              "host"
+            ],
+            "type": "string"
+          },
+          "bindingTarget": {
+            "description": "The one place of that kind it is bound to: for origin the site's address such as https://github.com, for app the app's name, for host the server's name with its port, such as imap.example.com:993.",
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "handoff": {
+            "description": "Leave unset. The runtime sets it once the requester has had the page.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plainFields": {
+            "description": "Labels of the fields kept readable, which you may see afterwards, such as ['username'], in the requester's language. Omit when there are none.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "purpose": {
+            "description": "What the requester enters it for, in a few plain words of their language, because they read it on the page, such as 'the GitHub sign-in'.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secretFields": {
+            "description": "Labels of the fields withheld, which nobody here ever reads back, such as ['password'] or ['API key'], in the requester's language.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "bindingKind",
+          "bindingTarget",
+          "secretFields"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "secret_request",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "secret_request",
+      "namespace": "secret",
+      "namespaceSummary": "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ended": {
+            "description": "done: the requester entered and kept the secret. abandoned: they closed the page without keeping it. expired: nobody answered in time.",
+            "enum": [
+              "done",
+              "abandoned",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the secret is kept under.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ended",
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:secret_request",
+      "privacyClass": "requester_secret",
+      "requiresUserPresence": true,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "ended": {
+              "description": "done: the requester entered and kept the secret. abandoned: they closed the page without keeping it. expired: nobody answered in time.",
+              "enum": [
+                "done",
+                "abandoned",
+                "expired"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "description": "The name the secret is kept under.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ended",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "connect",
+      "sideEffectClass": "connect",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "secret_sealing_key_get",
+      "description": "The sealing key a new secret of the requester's is sealed to: the public half of the company key, with the company and member the seal names.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "secret_sealing_key_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "secret_sealing_key_get",
+      "namespace": "secret",
+      "namespaceSummary": "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "companyID": {
+            "type": "string"
+          },
+          "memberID": {
+            "type": "string"
+          },
+          "sealingKey": {
+            "description": "The public half of the company key, which a new secret is sealed to.",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "companyID",
+          "memberID",
+          "sealingKey"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:secret_sealing_key_get",
+      "privacyClass": "requester_secret",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "companyID": {
+              "type": "string"
+            },
+            "memberID": {
+              "type": "string"
+            },
+            "sealingKey": {
+              "description": "The public half of the company key, which a new secret is sealed to.",
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "companyID",
+            "memberID",
+            "sealingKey"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "secret_add",
+      "description": "Add a secret the requester entered, with its withheld fields already sealed to the company key in their browser. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used. A secret by the same name is replaced.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "bindingKind": {
+            "description": "Where the secret may be used. origin: a website, by its address. app: a desktop app, by the name list-apps gives it. host: a server reached over the network, such as a mail server.",
+            "enum": [
+              "origin",
+              "app",
+              "host"
+            ],
+            "type": "string"
+          },
+          "bindingTarget": {
+            "description": "The one place of that kind it is bound to: for origin the site's address such as https://github.com, for app the app's name, for host the server's name with its port, such as imap.example.com:993.",
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plainFields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "purpose": {
+            "description": "What the requester enters it for, in a few plain words of their language, because they read it on the page, such as 'the GitHub sign-in'.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secretFields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sealed": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ciphertext": {
+                      "maxLength": 4096,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "type": "string"
+                    },
+                    "enc": {
+                      "pattern": "^[A-Za-z0-9_-]{43}$",
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "pattern": "^[A-Za-z0-9_-]{43}$",
+                      "type": "string"
+                    },
+                    "version": {
+                      "const": 1,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "recipient",
+                    "enc",
+                    "ciphertext"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "label",
+                "sealed"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "bindingKind",
+          "bindingTarget",
+          "plainFields",
+          "secretFields"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "secret_add",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "secret_add",
+      "namespace": "secret",
+      "namespaceSummary": "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "bindingKind": {
+            "enum": [
+              "origin",
+              "app",
+              "host"
+            ],
+            "type": "string"
+          },
+          "bindingTarget": {
+            "type": "string"
+          },
+          "keptAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plainFields": {
+            "description": "The readable fields with their values.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "secretFields": {
+            "description": "The labels of the withheld fields; their values are never answered.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "bindingKind",
+          "bindingTarget",
+          "plainFields",
+          "secretFields",
+          "keptAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:secret_add",
+      "privacyClass": "requester_secret",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "id",
+            "objectType": "secret",
+            "resultField": "name"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "bindingKind": {
+              "enum": [
+                "origin",
+                "app",
+                "host"
+              ],
+              "type": "string"
+            },
+            "bindingTarget": {
+              "type": "string"
+            },
+            "keptAt": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "plainFields": {
+              "description": "The readable fields with their values.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "secretFields": {
+              "description": "The labels of the withheld fields; their values are never answered.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "purpose",
+            "bindingKind",
+            "bindingTarget",
+            "plainFields",
+            "secretFields",
+            "keptAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "secret_list",
+      "description": "List the requester's secrets by name: what each is for, where it is bound, its readable fields with their values, and the labels of its withheld ones. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "secret_list",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "secret_list",
+      "namespace": "secret",
+      "namespaceSummary": "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "secrets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bindingKind": {
+                  "enum": [
+                    "origin",
+                    "app",
+                    "host"
+                  ],
+                  "type": "string"
+                },
+                "bindingTarget": {
+                  "type": "string"
+                },
+                "keptAt": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plainFields": {
+                  "description": "The readable fields with their values.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "secretFields": {
+                  "description": "The labels of the withheld fields; their values are never answered.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "purpose",
+                "bindingKind",
+                "bindingTarget",
+                "plainFields",
+                "secretFields",
+                "keptAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "secrets"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:secret_list",
+      "privacyClass": "requester_secret",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "secrets": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "bindingKind": {
+                    "enum": [
+                      "origin",
+                      "app",
+                      "host"
+                    ],
+                    "type": "string"
+                  },
+                  "bindingTarget": {
+                    "type": "string"
+                  },
+                  "keptAt": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "plainFields": {
+                    "description": "The readable fields with their values.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "purpose": {
+                    "type": "string"
+                  },
+                  "secretFields": {
+                    "description": "The labels of the withheld fields; their values are never answered.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name",
+                  "purpose",
+                  "bindingKind",
+                  "bindingTarget",
+                  "plainFields",
+                  "secretFields",
+                  "keptAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "count",
+            "secrets"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "secret_delete",
+      "description": "Delete one of the requester's secrets, so nothing here can use it again.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "secretHint": {
+            "description": "The secret, by its exact name from a secret_list result. Never invent a name.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "secretHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "secret_delete",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "secret_delete",
+      "namespace": "secret",
+      "namespaceSummary": "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "bindingKind": {
+            "enum": [
+              "origin",
+              "app",
+              "host"
+            ],
+            "type": "string"
+          },
+          "bindingTarget": {
+            "type": "string"
+          },
+          "keptAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plainFields": {
+            "description": "The readable fields with their values.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "secretFields": {
+            "description": "The labels of the withheld fields; their values are never answered.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "bindingKind",
+          "bindingTarget",
+          "plainFields",
+          "secretFields",
+          "keptAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:secret_delete",
+      "privacyClass": "requester_secret",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "secret",
+            "resultField": "name"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "bindingKind": {
+              "enum": [
+                "origin",
+                "app",
+                "host"
+              ],
+              "type": "string"
+            },
+            "bindingTarget": {
+              "type": "string"
+            },
+            "keptAt": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "plainFields": {
+              "description": "The readable fields with their values.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "secretFields": {
+              "description": "The labels of the withheld fields; their values are never answered.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "purpose",
+            "bindingKind",
+            "bindingTarget",
+            "plainFields",
+            "secretFields",
+            "keptAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "record",
       "availability": {
         "state": "ok"

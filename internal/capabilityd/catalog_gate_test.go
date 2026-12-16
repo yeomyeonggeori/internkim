@@ -765,6 +765,42 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"ruleID":"rule-1"`)
 			},
 		},
+		"secret_sealing_key_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"secret_sealing_key_get","result":{"companyID":"company-1","memberID":"member-1","sealingKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"sealingKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"`)
+			},
+		},
+		"secret_add": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"secret_add","result":{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":[{"label":"아이디","value":"sample"}],"secretFields":["비밀번호"],"keptAt":"2026-12-16T00:00:00.000Z"}}`)},
+			input:   `{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":[{"label":"아이디","value":"sample"}],"secretFields":[{"label":"비밀번호","sealed":{"version":1,"recipient":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","enc":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ciphertext":"c2VhbGVk"}}]}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"secretFields":["비밀번호"]`)
+			},
+		},
+		"secret_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"secret_list","result":{"count":1,"secrets":[{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":[{"label":"아이디","value":"sample"}],"secretFields":["비밀번호"],"keptAt":"2026-12-16T00:00:00.000Z"}]}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"count":1`)
+			},
+		},
+		"secret_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"secret_delete","result":{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":[{"label":"아이디","value":"sample"}],"secretFields":["비밀번호"],"keptAt":"2026-12-16T00:00:00.000Z"}}`)},
+			input:   `{"secretHint":"github"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"name":"github"`)
+			},
+		},
 		"company_settings_update": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_settings_update","result":{"name":"\uc5ec\uba85\uac70\ub9ac","country":"KR","locale":"ko","timeZone":"Asia/Tokyo","currencyCode":"KRW","workLocations":[],"leaveDays":15,"teamViewVisibleToAll":true,"profileImageURL":null}}`)},
@@ -1593,6 +1629,7 @@ const (
 
 var toolsWithNoGateCaseYet = map[string]string{
 	"desktop_handoff":        "it waits on the relay, which this gate has no stand-in for; desktop_handoff_tool_test.go drives it against one",
+	"secret_request":         "it waits on the relay, which this gate has no stand-in for; secret_request_tool_test.go drives it against one",
 	"browser_handoff":        "it waits on the relay, which this gate has no stand-in for; browser_handoff_tool_test.go drives it against one",
 	"event_add":              implementedOnThePlaneToo,
 	"event_delete":           implementedOnThePlaneToo,

@@ -1,0 +1,77 @@
+import { describe, expect, test } from 'bun:test';
+import { boxSealingSuite, base64URLOf, bytesOfBase64URL } from '../../../src/lib/company/seal-to-box';
+import {
+	SecretBindingKind,
+	boundSecretBinding,
+	readSecretRequirement,
+	sealSecretField,
+	secretFieldsFault,
+	secretPurposeOf
+} from '../../../src/lib/secret/secret';
+
+const sealing = { companyID: 'company-a', memberID: 'member-a', sealingKey: '' };
+const github = { kind: SecretBindingKind.Origin, target: 'https://github.com' };
+
+describe('binding a secret to the one place it may be used', () => {
+	test('a site is bound by its https origin, however it was written', () => {
+		expect(boundSecretBinding(SecretBindingKind.Origin, 'github.com')).toEqual(github);
+		expect(boundSecretBinding(SecretBindingKind.Origin, 'https://github.com/login?next=/')).toEqual(github);
+		expect(boundSecretBinding(SecretBindingKind.Origin, 'http://github.com')).toBeNull();
+		expect(boundSecretBinding(SecretBindingKind.Origin, 'https://user:pass@github.com')).toBeNull();
+	});
+
+	test('a server is bound by its lowercase name and port, and an app by its name', () => {
+		expect(boundSecretBinding(SecretBindingKind.Host, 'IMAP.Example.com:993')).toEqual({ kind: SecretBindingKind.Host, target: 'imap.example.com:993' });
+		expect(boundSecretBinding(SecretBindingKind.Host, 'imap.example.com/inbox')).toBeNull();
+		expect(boundSecretBinding(SecretBindingKind.App, ' 키체인 접근 ')).toEqual({ kind: SecretBindingKind.App, target: '키체인 접근' });
+	});
+
+	test('a secret withholds something and labels each field once', () => {
+		expect(secretFieldsFault(['아이디'], ['비밀번호'])).toBeNull();
+		expect(secretFieldsFault(['아이디'], [])).not.toBeNull();
+		expect(secretFieldsFault(['비밀번호'], ['비밀번호'])).not.toBeNull();
+	});
+
+	test('a requirement the page cannot bind is read as none', () => {
+		const offered = { name: 'naver', purpose: '네이버 메일', bindingKind: 'host', bindingTarget: 'imap.naver.com:993', plainFields: null, secretFields: ['앱 비밀번호'] };
+		expect(readSecretRequirement(offered)?.plainFields).toEqual([]);
+		expect(readSecretRequirement({ ...offered, bindingKind: 'origin', bindingTarget: 'ftp://naver.com' })).toBeNull();
+		expect(readSecretRequirement({ ...offered, secretFields: [] })).toBeNull();
+	});
+});
+
+describe('sealing a secret in the browser', () => {
+	test('the seal names the company, the member, the secret, the field and the binding', () => {
+		const purpose = secretPurposeOf(sealing, 'github', '비밀번호', github);
+		const other = secretPurposeOf({ ...sealing, memberID: 'member-b' }, 'github', '비밀번호', github);
+
+		expect(purpose.information).toBe('internkim secret');
+		expect(purpose.additionalData).toBe('9:company-a8:member-a6:secret6:github12:비밀번호6:origin18:https://github.com');
+		expect(other.additionalData).not.toBe(purpose.additionalData);
+	});
+
+	test('a sealed field opens only under the purpose it was sealed for', async () => {
+		const recipient = await boxSealingSuite.kem.generateKeyPair();
+		const sealingKey = base64URLOf(new Uint8Array(await boxSealingSuite.kem.serializePublicKey(recipient.publicKey)));
+		const owner = { ...sealing, sealingKey };
+
+		const sealed = await sealSecretField('correct horse battery', owner, 'github', '비밀번호', github);
+		const purpose = secretPurposeOf(owner, 'github', '비밀번호', github);
+		const opened = await boxSealingSuite.open(
+			{ recipientKey: recipient, enc: bytesOfBase64URL(sealed.enc), info: new TextEncoder().encode(purpose.information) },
+			bytesOfBase64URL(sealed.ciphertext),
+			new TextEncoder().encode(purpose.additionalData)
+		);
+
+		expect(sealed.recipient).toBe(sealingKey);
+		expect(new TextDecoder().decode(opened)).toBe('correct horse battery');
+		const elsewhere = secretPurposeOf(owner, 'github', '비밀번호', { kind: SecretBindingKind.Origin, target: 'https://github.example.net' });
+		await expect(
+			boxSealingSuite.open(
+				{ recipientKey: recipient, enc: bytesOfBase64URL(sealed.enc), info: new TextEncoder().encode(elsewhere.information) },
+				bytesOfBase64URL(sealed.ciphertext),
+				new TextEncoder().encode(elsewhere.additionalData)
+			)
+		).rejects.toThrow();
+	});
+});

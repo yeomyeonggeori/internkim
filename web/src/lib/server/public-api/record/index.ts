@@ -61,6 +61,7 @@ import {
 } from './company-ledger-tools';
 import { companyEquityAdd, companyEquityDelete, companyEquityList } from './company-equity-tools';
 import { companyModelRuleAdd, companyModelRuleDelete, companyModelRuleList, companyModelRuleUpdate } from './model-rule-tools';
+import { secretAdd, secretDelete, secretList, secretSealingKeyGet } from './secret-tools';
 import {
 	eventAdd,
 	eventDelete,
@@ -125,6 +126,7 @@ import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchem
 import { companyCreditsGetInputSchema } from '../catalog/credits';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
+import { secretAddInputSchema, secretDeleteInputSchema, secretListInputSchema, secretSealingKeyGetInputSchema } from '../catalog/secret';
 import { companyDocumentDownloadInputSchema, companyDocumentListInputSchema, companyDocumentRegisterInputSchema, companyDocumentSearchInputSchema, companyDocumentUpdateInputSchema, companyDocumentUploadInputSchema, companyEquityAddInputSchema, companyEquityDeleteInputSchema, companyEquityListInputSchema, companyImageUploadInputSchema, companyInfoGetInputSchema, companyInfoSetInputSchema, companyMetricListInputSchema, companyMetricRecordInputSchema, companyRecordAddInputSchema, companyRecordDeleteInputSchema, companyRecordListInputSchema, companyRecordUpdateInputSchema } from '../catalog/company';
 import { recallSourceInputSchema } from '../catalog/protocol';
 import { circleChannelAddInputSchema, circleChannelDeleteInputSchema, circleListInputSchema, circleMemberSetInputSchema, circleSetInputSchema } from '../catalog/circle';
@@ -303,6 +305,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	company_model_rule_add: recordTool(companyModelRuleAddInputSchema, requester, (context, input) => companyModelRuleAdd(context, input)),
 	company_model_rule_update: recordTool(companyModelRuleUpdateInputSchema, requester, (context, input) => companyModelRuleUpdate(context, input)),
 	company_model_rule_delete: recordTool(companyModelRuleDeleteInputSchema, requester, (context, input) => companyModelRuleDelete(context, input)),
+	secret_sealing_key_get: recordTool(secretSealingKeyGetInputSchema, nobody, (context) => secretSealingKeyGet(context)),
+	secret_add: recordTool(secretAddInputSchema, nobody, (context, input) => secretAdd(context, input)),
+	secret_list: recordTool(secretListInputSchema, nobody, (context) => secretList(context)),
+	secret_delete: recordTool(secretDeleteInputSchema, nobody, (context, input) => secretDelete(context, input)),
 	company_document_register: recordTool(companyDocumentRegisterInputSchema, nobody, (context, input) => companyDocumentRegister(context, input)),
 	company_document_list: recordTool(companyDocumentListInputSchema, nobody, (context, input) => companyDocumentList(context, input)),
 	company_document_search: recordTool(companyDocumentSearchInputSchema, nobody, (context, input) => companyDocumentSearch(context, input)),

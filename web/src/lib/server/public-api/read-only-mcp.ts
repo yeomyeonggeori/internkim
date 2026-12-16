@@ -27,6 +27,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["company_record_list", ["List company history and assets", "Lists company history and asset records newest first, optionally filtered by category or keyword."]],
 	["company_equity_list", ["Read the equity ledger", "Returns holdings and percentage ownership as of the requested date."]],
 	["company_model_rule_list", ["List model rules", "Lists what must not reach a model provider, by name: regex rules whose matches are masked, and Jev rules whose described content blocks a message or is only logged. Available to company administrators."]],
+	["secret_list", ["List my secrets", "Lists the requester's own secrets by name: what each is for, the one place it may be used, its readable fields such as a username, and the labels of its withheld fields. Withheld values are never returned."]],
 	["dataroom_links_get", ["List data room share links", "Lists the requester's data room share links. Administrators can also see links created by other employees. Access codes are omitted."]],
 	["company_document_classify", ["Classify a company document", "Classifies the supplied title and document text or summary against permitted data room categories. Returns a leaf category code or X when the classification is ambiguous."]],
 	["dataroom_get", ["Read the data room", "Returns permitted data room categories and company-page fields, including which fields appear publicly. Parent-category grants include current and future children."]],

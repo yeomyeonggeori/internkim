@@ -23,12 +23,27 @@ describe('watching a browser handoff', () => {
 
 		expect(await watchHandoff('handoff-1', { width: 390, height: 700 })).toEqual({
 			state: 'watching',
-			watch: { handoffID: 'handoff-1', place: 'browser', isTakenOver: false, step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', expiresAt: '2026-09-17T00:15:00.000Z' }
+			watch: { handoffID: 'handoff-1', place: 'browser', isTakenOver: false, step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', requirement: null, expiresAt: '2026-09-17T00:15:00.000Z' }
 		});
 		expect(asked.at(-1)).toEqual({
 			capability: 'person.browser.handoff.watch',
 			body: { handoffID: 'handoff-1', viewport: { width: 390, height: 700 } }
 		});
+	});
+
+	test('a secret page is watched with what it asks for, and one bound nowhere a secret can be is read as no requirement', async () => {
+		const requirement = { name: 'github', purpose: 'GitHub 로그인', bindingKind: 'origin', bindingTarget: 'github.com', plainFields: ['아이디'], secretFields: ['비밀번호'] };
+		answer = async () => ({ status: 200, body: { handoffID: 'handoff-2', place: 'secret', step: 'GitHub 로그인', app: '', signInOrigin: '', expiresAt: '2026-09-17T00:15:00.000Z', requirement } });
+
+		const watched = await watchHandoff('handoff-2', null);
+
+		expect(watched).toMatchObject({
+			state: 'watching',
+			watch: { place: 'secret', requirement: { name: 'github', binding: { kind: 'origin', target: 'https://github.com' }, plainFields: ['아이디'], secretFields: ['비밀번호'] } }
+		});
+
+		answer = async () => ({ status: 200, body: { handoffID: 'handoff-2', place: 'secret', expiresAt: '2026-09-17T00:15:00.000Z', requirement: { ...requirement, bindingTarget: 'http://github.com' } } });
+		expect(await watchHandoff('handoff-2', null)).toMatchObject({ state: 'watching', watch: { place: 'secret', requirement: null } });
 	});
 
 	test('a finished handoff and someone else’s handoff are told apart', async () => {
