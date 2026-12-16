@@ -40,10 +40,14 @@ function payerOfCredits(creditsCanPay: boolean): CompanyModelPayer {
   return creditsCanPay ? 'subscription' : 'nothing';
 }
 
+export const subscriptionStores = ['app_store', 'google_play'] as const;
+
+export type SubscriptionStore = (typeof subscriptionStores)[number];
+
 export const companyCreditsResultSchema = z.strictObject({
   paidBy: z.enum(companyModelPayers),
   subscriptionStatus: z.string().nullable(),
-  subscriptionStore: z.enum(['app_store']).nullable(),
+  subscriptionStore: z.enum(subscriptionStores).nullable(),
   periodEndsAt: z.string().nullable(),
   billedSeats: z.number().int().nullable(),
   creditsPerSeat: z.number().int(),

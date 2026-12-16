@@ -4,13 +4,9 @@ import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../suppo
 import { controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import type { AppStoreLookups, AppStoreSubscriptionState, AppStoreTransaction } from '../../src/lib/server/app-store/app-store-api';
 import { transactionNamedByNotification } from '../../src/lib/server/app-store/app-store-notification';
-import {
-	AppStoreTransactionRefused,
-	CompanyPaysElsewhere,
-	creditPacksAt,
-	settleAppStoreTransaction
-} from '../../src/lib/server/app-store/app-store-settlement';
-import { seatSubscriptionProductID, seatsOfProduct } from '../../src/lib/company/app-store-products';
+import { settleAppStoreTransaction } from '../../src/lib/server/app-store/app-store-settlement';
+import { CompanyPaysElsewhere, creditPacksAt, StorePurchaseRefused } from '../../src/lib/server/store-purchase/store-purchase-record';
+import { seatSubscriptionProductID, seatsOfProduct } from '../../src/lib/company/store-products';
 
 mock.module('$env/dynamic/private', () => ({
 	env: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_JWT_SIGNING_KEY: signingKey }
@@ -187,7 +183,7 @@ describe('settling an App Store transaction', () => {
 			transactionOf(companyID, { productId: 'ai.intern.kim.credits.unknown' })
 		];
 		for (const transaction of refusals) {
-			await expect(settleAppStoreTransaction(record, transaction, lookups, packs)).rejects.toBeInstanceOf(AppStoreTransactionRefused);
+			await expect(settleAppStoreTransaction(record, transaction, lookups, packs)).rejects.toBeInstanceOf(StorePurchaseRefused);
 		}
 	});
 

@@ -1,12 +1,12 @@
 import { creditTopUpAmounts } from './credit-top-up-amounts';
 
-export const appStoreBundleID = 'ai.intern.kim';
+export const storeAppID = 'ai.intern.kim';
 
 export const mostSeatsTheAppSells = 50;
 
-const seatSubscriptionPrefix = `${appStoreBundleID}.seats.`;
+const seatSubscriptionPrefix = `${storeAppID}.seats.`;
 
-export const creditPackProductIDs = creditTopUpAmounts.krw.map((won) => `${appStoreBundleID}.credits.${won}`);
+export const creditPackProductIDs = creditTopUpAmounts.krw.map((won) => `${storeAppID}.credits.${won}`);
 
 export function seatSubscriptionProductID(seats: number): string {
 	return `${seatSubscriptionPrefix}${seats}`;

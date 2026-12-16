@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { creditsCanPayForModels, modelKeyReportOf } from '../../credits-can-pay';
 import { subscriptionCreditsPerMember } from '../../stripe-subscription-invoice';
-import { payerRunning, payerTheShippedContractCanSay, type CompanyModelPayer, type companyCreditsResultSchema } from '$lib/company/credits-contract';
+import { payerRunning, payerTheShippedContractCanSay, subscriptionStores, type CompanyModelPayer, type companyCreditsResultSchema } from '$lib/company/credits-contract';
 import type { RecordContext } from './company';
 import { creditUsageLimitOf } from './credit-usage-limit';
 import { refusalOfPostgresError } from '../refusal';
@@ -10,7 +10,7 @@ type CompanyCreditsResult = z.infer<typeof companyCreditsResultSchema>;
 
 const creditColumns = z.object({
 	subscription_status: z.string().nullable(),
-	subscription_store: z.enum(['app_store']).nullable(),
+	subscription_store: z.enum(subscriptionStores).nullable(),
 	store_subscribed_seats: z.number().int().nullable(),
 	subscription_ends_at: z.string().nullable(),
 	subscription_credits: z.number(),

@@ -40478,7 +40478,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "app_store"
+                  "app_store",
+                  "google_play"
                 ],
                 "type": "string"
               },
@@ -40607,7 +40608,8 @@
               "anyOf": [
                 {
                   "enum": [
-                    "app_store"
+                    "app_store",
+                    "google_play"
                   ],
                   "type": "string"
                 },

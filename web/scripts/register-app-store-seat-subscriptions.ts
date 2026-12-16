@@ -1,4 +1,4 @@
-import { mostSeatsTheAppSells, seatSubscriptionProductID } from '../src/lib/company/app-store-products';
+import { mostSeatsTheAppSells, seatSubscriptionProductID } from '../src/lib/company/store-products';
 import { appStoreConnectFromArguments, related, stepAtMost } from './app-store-connect';
 
 const usage = `Registers the per-seat monthly subscriptions the iPhone app sells, one product per seat count.

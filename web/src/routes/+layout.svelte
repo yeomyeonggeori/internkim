@@ -16,7 +16,7 @@
 	import { markDocumentHydrated } from '$lib/hydrated-document';
 	import { routePathOf } from '$lib/company-path';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
-	import { settleAppStorePurchasesOnceFor } from '$lib/company/app-store-purchase-on-launch';
+	import { settleStorePurchasesOnceFor } from '$lib/company/store-purchase-on-launch';
 	import { revalidateOnReturn, sessionRevalidationMinimumAwayMs } from '$lib/revalidate-on-return';
 	import { refreshOnAnotherAccount } from '$lib/refresh-on-another-account';
 	import { invalidateCentralBuzzIdentity, watchCentralBuzzIdentity } from '$lib/central-buzz-identity';
@@ -123,7 +123,7 @@
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
-		untrack(() => settleAppStorePurchasesOnceFor(signedInEmail));
+		untrack(() => settleStorePurchasesOnceFor(signedInEmail));
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
