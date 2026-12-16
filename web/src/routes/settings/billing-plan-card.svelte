@@ -9,9 +9,9 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { goToPageOutsideTheApp, openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { sellsThroughTheStore, showStoreSubscriptions } from '$lib/native-shell/store-purchase';
+	import { showStoreSubscriptions, storeOfTheShell } from '$lib/native-shell/store-purchase';
 	import { toast } from 'svelte-sonner';
-	import BillingAppStoreSubscribe from './billing-app-store-subscribe.svelte';
+	import BillingStoreSubscribe from './billing-store-subscribe.svelte';
 	import { billingText } from './billing-text';
 	import { billingDay, creditCount, filled } from './billing-format';
 	import { isTheKeyPayingDuringASubscription } from './billing-payer-change';
@@ -25,8 +25,9 @@
 	const text = createPageText(billingText);
 	let isOpeningCheckout = $state(false);
 	let isOpeningPortal = $state(false);
-	const sellsInTheApp = sellsThroughTheStore();
-	const paysThroughTheAppStore = $derived(credits.subscriptionStore === 'app_store');
+	const shellStore = storeOfTheShell();
+	const sellsInTheApp = shellStore !== null;
+	const subscriptionStore = $derived(credits.subscriptionStore);
 
 	const perSeat = $derived(creditCount(credits.creditsPerSeat, currentLocale.value));
 
@@ -41,7 +42,7 @@
 		}
 	}
 
-	async function manageAppStoreSubscription() {
+	async function manageStoreSubscription() {
 		try {
 			await showStoreSubscriptions();
 		} catch (error) {
@@ -61,10 +62,12 @@
 </script>
 
 {#snippet managePaymentButton(variant: 'default' | 'outline')}
-	{#if paysThroughTheAppStore && sellsInTheApp}
-		<Button {variant} onclick={manageAppStoreSubscription}>{text.appStoreManage}</Button>
-	{:else if paysThroughTheAppStore}
-		<span class="text-sm text-muted-foreground">{text.appStoreSubscribedHere}</span>
+	{#if subscriptionStore !== null && subscriptionStore === shellStore}
+		<Button {variant} onclick={manageStoreSubscription}>{text.appStoreManage}</Button>
+	{:else if subscriptionStore !== null}
+		<span class="text-sm text-muted-foreground">
+			{subscriptionStore === 'google_play' ? text.googlePlaySubscribedHere : text.appStoreSubscribedHere}
+		</span>
 	{:else if sellsInTheApp}
 		<span class="text-sm text-muted-foreground">{text.webSubscribedHere}</span>
 	{:else}
@@ -82,7 +85,7 @@
 		</Card.Header>
 		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">
 			{#if sellsInTheApp}
-				<BillingAppStoreSubscribe seats={credits.billedSeats ?? 1} onsubscribed={onchange} />
+				<BillingStoreSubscribe seats={credits.billedSeats ?? 1} onsubscribed={onchange} />
 			{:else}
 				<span class="text-sm text-muted-foreground">{isOpeningCheckout ? text.subscribing : ''}</span>
 				<Button {variant} onclick={subscribe} disabled={isOpeningCheckout}>{text.subscribe}</Button>

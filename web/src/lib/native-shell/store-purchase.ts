@@ -1,24 +1,38 @@
 import { z } from 'zod';
+import type { SubscriptionStore } from '$lib/company/credits-contract';
 
 export const storePurchasePresenceMarker = '__INTERNKIM_STORE_PURCHASE__';
+
+export type ShellStore = SubscriptionStore;
 
 const storeProducts = z.object({
 	products: z.array(z.object({ productID: z.string(), displayName: z.string(), displayPrice: z.string() }))
 });
 
 const storePurchase = z.object({
-	outcome: z.enum(['purchased', 'cancelled', 'pending']),
+	outcome: z.enum(['purchased', 'cancelled', 'pending', 'held_by_another_company']),
 	transactionID: z.string().optional()
 });
 
-const unfinishedTransactions = z.object({ transactionIDs: z.array(z.string()) });
+const unfinishedPurchases = z.union([
+	z.object({ transactionIDs: z.array(z.string()) }),
+	z.object({ purchases: z.array(z.object({ transactionID: z.string(), productID: z.string() })) })
+]);
 
 export type StoreProduct = z.infer<typeof storeProducts>['products'][number];
 
 export type StorePurchase = z.infer<typeof storePurchase>;
 
+export type UnfinishedPurchase = { transactionID: string; productID: string | null };
+
+export function storeOfTheShell(): ShellStore | null {
+	if (typeof window === 'undefined' || !(storePurchasePresenceMarker in window)) return null;
+	const marker: unknown = Reflect.get(window, storePurchasePresenceMarker);
+	return marker === 'google_play' ? 'google_play' : 'app_store';
+}
+
 export function sellsThroughTheStore(): boolean {
-	return typeof window !== 'undefined' && storePurchasePresenceMarker in window;
+	return storeOfTheShell() !== null;
 }
 
 async function askTheStore(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
@@ -38,8 +52,10 @@ export async function finishStoreTransaction(transactionID: string): Promise<voi
 	await askTheStore('finish', { transactionID });
 }
 
-export async function unfinishedStoreTransactions(): Promise<string[]> {
-	return unfinishedTransactions.parse(await askTheStore('unfinished')).transactionIDs;
+export async function unfinishedStorePurchases(): Promise<UnfinishedPurchase[]> {
+	const answer = unfinishedPurchases.parse(await askTheStore('unfinished'));
+	if ('purchases' in answer) return answer.purchases;
+	return answer.transactionIDs.map((transactionID) => ({ transactionID, productID: null }));
 }
 
 export async function showStoreSubscriptions(): Promise<void> {

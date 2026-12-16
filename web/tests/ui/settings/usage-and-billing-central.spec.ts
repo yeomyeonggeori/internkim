@@ -45,11 +45,15 @@ async function openBilling(page: Page): Promise<void> {
 }
 
 async function openInsideTheIPhoneApp(page: Page): Promise<void> {
-	await page.addInitScript(() => {
+	await openInsideTheApp(page, true);
+}
+
+async function openInsideTheApp(page: Page, storeMarker: true | 'google_play'): Promise<void> {
+	await page.addInitScript((marker) => {
 		const askedCommands: string[] = [];
 		const askedProducts: string[] = [];
 		Object.assign(window, {
-			__INTERNKIM_STORE_PURCHASE__: true,
+			__INTERNKIM_STORE_PURCHASE__: marker,
 			askedStoreCommands: askedCommands,
 			askedStoreProducts: askedProducts,
 			__TAURI_INTERNALS__: {
@@ -61,12 +65,13 @@ async function openInsideTheIPhoneApp(page: Page): Promise<void> {
 						askedProducts.push(...productIDs);
 						return { products: productIDs.map((productID) => ({ productID, displayName: productID, displayPrice: '₩1' })) };
 					}
-					if (command === 'plugin:store-purchase|unfinished') return { transactionIDs: [] };
+					if (command === 'plugin:store-purchase|unfinished') return marker === 'google_play' ? { purchases: [] } : { transactionIDs: [] };
+					if (command === 'plugin:store-purchase|purchase') return { outcome: 'held_by_another_company' };
 					throw new Error(`no fake answer for ${command}`);
 				}
 			}
 		});
-	});
+	}, storeMarker);
 }
 
 async function storeProductsAsked(page: Page): Promise<string[]> {
@@ -128,6 +133,36 @@ test('the iPhone app settles unfinished App Store purchases when it opens signed
 	await openInsideTheIPhoneApp(page);
 	await signInToTheCentralPlane(page, `${settingsPath}/profile`);
 	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
+});
+
+test('the Android app says the subscription renews through Google Play and settles unfinished purchases', async ({ page }) => {
+	await openInsideTheApp(page, 'google_play');
+	await openBilling(page);
+	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Google Play의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
+	await expect(page.getByRole('button', { name: '매달 ₩1 구독' })).toBeEnabled();
+	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
+});
+
+test('the Android app says so when the Google account already subscribes another company to the same plan', async ({ page }) => {
+	await page.route('**/api/google-play/purchase', (route) => route.fulfill({ json: { accountToken: exampleCompanyID, packCredits: {} } }));
+	await openInsideTheApp(page, 'google_play');
+	await openBilling(page);
+	await page.getByRole('button', { name: '매달 ₩1 구독' }).click();
+	await expect(page.getByText('이 Google 계정으로 이미 다른 회사가 구독 중입니다. 다른 계정으로 결제해 주세요.')).toBeVisible();
+	expect(await storeCommandsAsked(page)).not.toContain('plugin:store-purchase|finish');
+});
+
+test('the Android app sends a company of more than 37 members to pay on the web, because Google Play prices no larger plan', async ({ page }) => {
+	await openInsideTheApp(page, 'google_play');
+	await page.route('**/api/v1/tools/company_credits_get/invoke', async (route) => {
+		const answer = await route.fetch();
+		const document: { result: Record<string, unknown> } = await answer.json();
+		await route.fulfill({ response: answer, json: { ...document, result: { ...document.result, billedSeats: 38 } } });
+	});
+	await openBilling(page);
+	await expect(page.getByText('구성원이 37명을 넘는 회사는 안드로이드 앱에서 구독할 수 없습니다. 웹에서 결제해 주세요.')).toBeVisible();
+	await expect(page.getByRole('button', { name: /구독/ })).toHaveCount(0);
+	expect(await storeProductsAsked(page)).toEqual([]);
 });
 
 test('an administrator of a company that no longer subscribes still sees what it was billed', async ({ page }) => {

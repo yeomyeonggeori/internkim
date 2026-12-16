@@ -16,8 +16,9 @@
 	import { markDocumentHydrated } from '$lib/hydrated-document';
 	import { routePathOf } from '$lib/company-path';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
-	import { settleAppStorePurchasesOnceFor } from '$lib/company/app-store-purchase-on-launch';
-	import { revalidateOnReturn } from '$lib/revalidate-on-return';
+	import { settleStorePurchasesOnceFor } from '$lib/company/store-purchase-on-launch';
+	import { revalidateOnReturn, sessionRevalidationMinimumAwayMs } from '$lib/revalidate-on-return';
+	import { refreshOnAnotherAccount } from '$lib/refresh-on-another-account';
 	import { invalidateCentralBuzzIdentity, watchCentralBuzzIdentity } from '$lib/central-buzz-identity';
 	import WebAuthGate from '$lib/components/web-auth-gate.svelte';
 	import FirstSignInConsent from '$lib/consent/first-sign-in-consent.svelte';
@@ -122,7 +123,7 @@
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
-		untrack(() => settleAppStorePurchasesOnceFor(signedInEmail));
+		untrack(() => settleStorePurchasesOnceFor(signedInEmail));
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';
@@ -204,8 +205,9 @@
 			}
 		);
 		const stopRevalidatingSession = revalidateOnReturn(window, document, notificationArrival.refresh, {
-			minimumAwayMs: 60_000
+			minimumAwayMs: sessionRevalidationMinimumAwayMs
 		});
+		const stopRefreshingOnAnotherAccount = refreshOnAnotherAccount(notificationArrival.refresh);
 		const stopFollowingNotifications = goWhereNotificationsPoint(notificationArrival.go);
 
 		let stopped = false;
@@ -225,6 +227,7 @@
 			stopNativeShell();
 			stopFollowingNotifications();
 			stopRevalidatingSession();
+			stopRefreshingOnAnotherAccount();
 		};
 	});
 

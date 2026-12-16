@@ -36,7 +36,7 @@ async function organizationIDInTree(page: Page, organizationName: string): Promi
 }
 
 async function openPerson(page: Page, memberID: string) {
-	await page.getByTestId(`organization-person-node-${memberID}`).click();
+	await page.getByRole('button').and(page.getByTestId(`organization-person-node-${memberID}`)).click();
 	const panel = detailPanel(page);
 	await expect(panel).toBeVisible();
 	return panel;

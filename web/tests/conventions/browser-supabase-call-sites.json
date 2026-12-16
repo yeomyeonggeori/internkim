@@ -62,6 +62,9 @@
    "src/lib/public-api-call.ts": {
     "auth.getSession": 1
    },
+   "src/lib/refresh-on-another-account.ts": {
+    "auth.onAuthStateChange": 1
+   },
    "src/lib/signed-in-email.ts": {
     "auth.getSession": 1
    },

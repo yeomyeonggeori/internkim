@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockDeviceMessenger } from './messenger-device-mock';
 import { swipeSideways } from './swipe-sideways';
 import { insideTheIPhoneApp, invocationsOf, lastBackGestureChoice } from '../support/iphone-app';
+import { returnToAppAfterBeingAway } from '../support/return-to-app';
 
 const channelID = 'channel-thread-sheet';
 const reader = { id: 'person-reader', name: '이샘플', email: 'reader@example.com' };
@@ -126,6 +127,7 @@ test.describe('messenger thread sheet', () => {
 	});
 
 	test('stays open after leaving for another program and coming back', async ({ page }) => {
+		await page.clock.install();
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto(`/messenger?channel=${channelID}`);
 		await page.getByRole('button', { name: /1개 답글/ }).click();
@@ -133,10 +135,7 @@ test.describe('messenger thread sheet', () => {
 		await expect(threadSheet).toBeVisible();
 
 		const sessionRevalidated = page.waitForResponse((response) => new URL(response.url()).pathname === '/auth/session');
-		await page.evaluate(() => {
-			window.dispatchEvent(new Event('blur'));
-			window.dispatchEvent(new Event('focus'));
-		});
+		await returnToAppAfterBeingAway(page);
 		await sessionRevalidated;
 
 		await expect(threadSheet).toBeVisible();

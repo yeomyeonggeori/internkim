@@ -161,10 +161,10 @@ test('adds and removes an unused CRM definition', async ({ page }) => {
 
 test('rejects deleting an in-use flow business with guidance', async ({ page }) => {
 	await signIn(page);
-	await page.goto(`/${exampleCompanySlug}/flow`);
-	await page.getByRole('tab', { name: '정의' }).click();
-	await page.getByRole('button', { name: '삭제' }).first().waitFor({ state: 'visible' });
-	await page.getByRole('button', { name: '삭제' }).first().click();
+	await page.goto(`/${exampleCompanySlug}/task`);
+	await page.getByRole('button', { name: '업무 설정' }).click();
+	await page.getByRole('menuitem', { name: '정의 편집' }).click();
+	await page.getByRole('dialog', { name: '정의 편집' }).getByRole('button', { name: '삭제' }).first().click();
 	const confirm = page.locator('[role="alertdialog"][data-state="open"]').filter({ hasText: '사업하나' });
 	await confirm.locator('[data-alert-dialog-action]').last().click();
 	await expect(
@@ -229,7 +229,7 @@ async function settledNoteOf(page: Page): Promise<string> {
 test('an administrator moves the company onto another base currency', async ({ page }) => {
 	await signIn(page);
 	await page.goto(`/${exampleCompanySlug}/settings/company`);
-	const currency = page.getByLabel('기준 통화');
+	const currency = page.getByRole('button', { name: '기준 통화', exact: true });
 	await expect(currency).toContainText('KRW', { timeout: 20000 });
 
 	await currency.click();
@@ -242,7 +242,7 @@ test('an administrator moves the company onto another base currency', async ({ p
 	await saved;
 
 	await page.reload();
-	await expect(page.getByLabel('기준 통화')).toContainText('USD', { timeout: 20000 });
+	await expect(currency).toContainText('USD', { timeout: 20000 });
 });
 
 test('closing a deal priced in another currency settles it in the base currency', async ({ page }) => {

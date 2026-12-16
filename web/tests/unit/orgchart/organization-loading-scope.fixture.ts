@@ -56,6 +56,25 @@ test('an old denied read does not clear a newer completed same-scope request', a
 	expect(lastSeenDirectory('company-a/member-a/admin')?.records).toEqual(latestRecords);
 });
 
+test('a person chosen while the directory is read stays chosen once the read lands', async () => {
+	rememberDirectory('company-a/member-a/admin', { records: directory.records ?? [], groups: [], representativeID: '' });
+	const gate = Promise.withResolvers<UsersResponse>();
+	read = () => gate.promise;
+	const controller = controllerFor('company-a/member-a/admin');
+	const loading = controller.loadDirectory();
+	controller.selectRecord(controller.records[0]);
+	gate.resolve(directory);
+	await loading;
+	expect(controller.selectedUserID).toBe('sample-member');
+});
+
+test('a chosen person the new read no longer lists is let go', async () => {
+	const controller = controllerFor('company-a/member-a/admin');
+	controller.selectedUserID = 'departed-member';
+	await controller.loadDirectory();
+	expect(controller.selectedUserID).toBe('');
+});
+
 test('a current denied read discards selection, edits and the matching cached snapshot', async () => {
 	const controller = controllerFor('company-a/member-a/admin');
 	await controller.loadDirectory();

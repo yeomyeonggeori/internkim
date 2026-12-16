@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	expectFixtureBoardLoaded,
 	fixtureTask,
@@ -84,23 +84,28 @@ async function openBoard(page: Page, fixture: TaskFixture): Promise<void> {
 	await expectFixtureBoardLoaded(page, childTitle);
 }
 
+function roadmapOf(page: Page): Locator {
+	return page.getByRole('tabpanel', { name: '로드맵', exact: true });
+}
+
 async function openRoadmap(page: Page, fixture: TaskFixture): Promise<void> {
 	await openBoard(page, fixture);
 	await page.getByRole('tab', { name: '로드맵', exact: true }).click();
-	await expect(page.getByText(parentTitle, { exact: true }).first()).toBeVisible();
+	await expect(roadmapOf(page).getByText(parentTitle, { exact: true }).first()).toBeVisible();
 }
 
 test('the roadmap shows the window\'s tasks and its week arrows move the window', async ({ page }) => {
 	await openRoadmap(page, new TaskFixture());
-	await expect(page.getByText(childTitle, { exact: true }).first()).toBeVisible();
-	await expect(page.getByText(laterTitle, { exact: true })).toHaveCount(0);
-	await expect(page.getByText(undatedTitle, { exact: true })).toHaveCount(0);
+	const roadmap = roadmapOf(page);
+	await expect(roadmap.getByText(childTitle, { exact: true }).first()).toBeVisible();
+	await expect(roadmap.getByText(laterTitle, { exact: true })).toHaveCount(0);
+	await expect(roadmap.getByText(undatedTitle, { exact: true })).toHaveCount(0);
 
-	await page.getByRole('button', { name: '다음 주' }).click();
-	await expect(page.getByText(laterTitle, { exact: true }).first()).toBeVisible();
+	await roadmap.getByRole('button', { name: '다음 주' }).click();
+	await expect(roadmap.getByText(laterTitle, { exact: true }).first()).toBeVisible();
 
-	await page.getByRole('button', { name: '이전 주' }).click();
-	await expect(page.getByText(laterTitle, { exact: true })).toHaveCount(0);
+	await roadmap.getByRole('button', { name: '이전 주' }).click();
+	await expect(roadmap.getByText(laterTitle, { exact: true })).toHaveCount(0);
 });
 
 test('dragging a roadmap bar moves both dates and saves them', async ({ page }) => {
@@ -193,7 +198,7 @@ test('a failed relationship read shows its error and a retry recovers', async ({
 	await expect(sheet.getByRole('status')).toContainText('Temporarily unavailable');
 
 	await sheet.getByRole('button', { name: '다시 불러오기', exact: true }).click();
-	await expect(sheet.getByRole('button', { name: '부모 업무 추가' })).toBeVisible();
+	await expect(sheet.getByRole('button', { name: '자녀 업무 추가' })).toBeVisible();
 });
 
 for (const width of everyPhoneScreen) {

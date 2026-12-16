@@ -28,13 +28,15 @@ test('a business and a type added in the definitions sheet are on the record', a
 	await page.getByRole('menuitem', { name: '정의 편집' }).click();
 	const sheet = page.getByRole('dialog', { name: '정의 편집' });
 
-	await sheet.getByRole('textbox', { name: '사업 추가' }).fill(addedBusiness);
 	await sheet.getByRole('button', { name: '추가', exact: true }).first().click();
-	await expect(sheet.getByText(addedBusiness)).toBeVisible();
+	await sheet.getByRole('textbox', { name: '사업', exact: true }).fill(addedBusiness);
+	await sheet.getByRole('button', { name: '추가', exact: true }).first().click();
+	await expect(sheet.getByRole('textbox', { name: addedBusiness, exact: true })).toBeVisible();
 
-	await sheet.getByRole('textbox', { name: '종류 추가' }).fill(addedType);
 	await sheet.getByRole('button', { name: '추가', exact: true }).last().click();
-	await expect(sheet.getByText(addedType)).toBeVisible();
+	await sheet.getByRole('textbox', { name: '종류', exact: true }).fill(addedType);
+	await sheet.getByRole('button', { name: '추가', exact: true }).last().click();
+	await expect(sheet.getByRole('textbox', { name: addedType, exact: true })).toBeVisible();
 
 	await expect
 		.poll(async () => {

@@ -67,7 +67,7 @@ async function setLeaveDays(leaveDays: number | null): Promise<void> {
 
 async function balancesIn(page: Page, locale: Locale, unlimited: boolean) {
 	await switchLocale(page, locale);
-	await page.getByRole('button', {name:locale === 'ko' ? '내 휴가' : 'My leave', exact:true}).click();
+	await page.getByRole('tab', {name:locale === 'ko' ? '내 휴가' : 'My leave', exact:true}).click();
 	const balances = page.getByTestId('leave-type-balances');
 	const cards = balances.locator(':scope > div > div');
 	await expect(cards.first()).toBeVisible();

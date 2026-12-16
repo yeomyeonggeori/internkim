@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
-	import { creditPackProductIDs } from '$lib/company/app-store-products';
-	import { appStorePackCredits, buyThroughTheAppStore } from '$lib/company/app-store-purchase';
+	import { creditPackProductIDs } from '$lib/company/store-products';
+	import { buyThroughTheStore, storePackCredits } from '$lib/company/store-purchase';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { storeProductsOf, type StoreProduct } from '$lib/native-shell/store-purchase';
@@ -21,7 +21,7 @@
 
 	onMount(async () => {
 		try {
-			const [sold, credits] = await Promise.all([storeProductsOf(creditPackProductIDs), appStorePackCredits()]);
+			const [sold, credits] = await Promise.all([storeProductsOf(creditPackProductIDs), storePackCredits()]);
 			packCredits = credits;
 			packs = creditPackProductIDs.flatMap((productID) => sold.filter((product) => product.productID === productID));
 		} catch (error) {
@@ -32,7 +32,7 @@
 	async function buy(productID: string) {
 		buying = productID;
 		try {
-			const outcome = await buyThroughTheAppStore(productID);
+			const outcome = await buyThroughTheStore(productID);
 			if (outcome === 'settled') {
 				toast.success(text.appStorePurchased);
 				onbought();

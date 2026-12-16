@@ -4,6 +4,8 @@ import { expect, test } from '@playwright/test';
 import { signInToTheTaskBoard, seedTasks, removeTasks, taskCard } from '../task/task-central-test-utils';
 import { signInToCalendar, seedCalendarEvents, cleanupCalendarEvents } from '../calendar/calendar-central-test-utils';
 import { everyPhoneScreen } from '../support/screen-widths';
+import { waitForHydration } from '../support/hydration';
+import { returnToAppAfterBeingAway } from '../support/return-to-app';
 
 test.use({ locale: 'ko-KR' });
 
@@ -64,6 +66,7 @@ test('calendar search changes dates both inside the calendar and from another ro
 			if (fromTask) {
 				await page.goto(`/${exampleCompanySlug}/task`);
 				await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
+				await waitForHydration(page);
 			}
 			await page.keyboard.press('/');
 			await page.getByPlaceholder('검색').fill('검색으로 이동하는 팔월');
@@ -97,19 +100,21 @@ test('calendar keys do not mutate an event behind the settings sheet', async ({ 
 	} finally { await cleanupCalendarEvents([eventID]); }
 });
 
-test('full history reuses week changes and survives session refresh', async ({ page }) => {
+test('a session refresh rereads the table and keeps the week chosen there', async ({ page }) => {
+	await page.clock.install();
 	await signInToTheTaskBoard(page);
-	const fullHistory = page.waitForResponse(response => response.url().includes('/task_list/invoke') && response.ok());
+	const tableRead = page.waitForResponse(response => response.url().includes('/task_period_list/invoke') && response.ok());
 	await page.getByRole('tab', { name: '표', exact: true }).click();
-	await fullHistory;
-	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
-	let taskReads = 0;
-	page.on('request', request => { if (request.url().includes('/task_list/invoke')) taskReads++; });
+	await tableRead;
+	const previousWeekRead = page.waitForResponse(response => response.url().includes('/task_period_list/invoke') && response.ok());
 	await page.getByRole('button', { name: '이전 주', exact: true }).click();
+	await previousWeekRead;
+	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 	const selectedWeek = new URL(page.url()).searchParams.get('week');
-	expect(taskReads).toBe(0);
-	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-	await expect.poll(() => taskReads).toBeGreaterThan(0);
+	let tableReads = 0;
+	page.on('request', request => { if (request.url().includes('/task_period_list/invoke')) tableReads++; });
+	await returnToAppAfterBeingAway(page);
+	await expect.poll(() => tableReads).toBeGreaterThan(0);
 	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 	expect(new URL(page.url()).searchParams.get('week')).toBe(selectedWeek);
 });

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { importPKCS8, SignJWT } from 'jose';
 import { z } from 'zod';
-import { appStoreBundleID } from '../src/lib/company/app-store-products';
+import { storeAppID } from '../src/lib/company/store-products';
 
 const connectAPI = 'https://api.appstoreconnect.apple.com';
 
@@ -94,9 +94,9 @@ export async function appStoreConnectFromArguments(usage: string): Promise<AppSt
 	}
 
 	async function appID(): Promise<string> {
-		const apps = await every(`/v1/apps?filter[bundleId]=${appStoreBundleID}`);
-		const app = apps.find((candidate) => candidate.attributes?.bundleId === appStoreBundleID);
-		if (!app) throw new Error(`App Store Connect holds no app with bundle ID ${appStoreBundleID}`);
+		const apps = await every(`/v1/apps?filter[bundleId]=${storeAppID}`);
+		const app = apps.find((candidate) => candidate.attributes?.bundleId === storeAppID);
+		if (!app) throw new Error(`App Store Connect holds no app with bundle ID ${storeAppID}`);
 		return app.id;
 	}
 

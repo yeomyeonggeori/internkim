@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { waitForHydration } from '../support/hydration';
 import { expectTouchTarget } from '../support/touch-target';
 import { mockBuzzDisabled } from '../messenger/buzz-test-routes';
 import { routeCalendarShellAPI } from '../calendar/calendar-route-shell-test-utils';
@@ -7,6 +8,18 @@ import { everyLayoutBand, everyPhoneScreen, mediumBreakpointWidth, smallBreakpoi
 async function screenshot(page: Page, name: string) {
 	const output = process.env.MOBILE_UX_SCREENSHOTS;
 	if (output) await page.screenshot({ path: `${output}/${name}.png` });
+}
+
+async function boxesAtOnce(page: Page, locators: Locator[]) {
+	const elements = await Promise.all(locators.map((locator) => locator.elementHandle()));
+	return page.evaluate(
+		(nodes) =>
+			nodes.map((node) => {
+				const { x, y, width, height } = node.getBoundingClientRect();
+				return { x, y, width, height };
+			}),
+		elements
+	);
 }
 
 async function fits(page: Page) {
@@ -30,15 +43,15 @@ for (const width of everyLayoutBand) {
 		const toolbar = page.locator('.calendar-toolbar');
 		await fits(page);
 		if (width < smallBreakpointWidth) {
-			const title = await toolbar.locator('.calendar-toolbar-title').boundingBox();
+			const titleLabel = toolbar.locator('.calendar-toolbar-title');
 			const more = toolbar.getByRole('button', { name: '월 일정 도구', exact: true });
-			const moreBox = await more.boundingBox();
-			const today = await toolbar.getByRole('button', { name: '오늘', exact: true }).boundingBox();
-			expect(title && moreBox && today).toBeTruthy();
-			expect(Math.abs(title!.y + title!.height / 2 - (moreBox!.y + moreBox!.height / 2))).toBeLessThan(1);
-			expect(Math.abs(today!.y - moreBox!.y)).toBeLessThan(1);
-			expect(moreBox!.height).toBe(36);
-			expect(today!.height).toBe(36);
+			const todayButton = toolbar.getByRole('button', { name: '오늘', exact: true });
+			for (const control of [titleLabel, more, todayButton]) await expect(control).toBeVisible();
+			const [title, moreBox, today] = await boxesAtOnce(page, [titleLabel, more, todayButton]);
+			expect(Math.abs(title.y + title.height / 2 - (moreBox.y + moreBox.height / 2))).toBeLessThan(1);
+			expect(Math.abs(today.y - moreBox.y)).toBeLessThan(1);
+			expect(moreBox.height).toBe(36);
+			expect(today.height).toBe(36);
 			await expectTouchTarget(more);
 			await expectTouchTarget(toolbar.getByRole('button', { name: '오늘', exact: true }));
 			await expect(toolbar.getByRole('tablist')).toBeHidden();
@@ -89,14 +102,16 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 360, height: 760 }
 		await expect(page.getByText('메일 캐시 동작 확인', { exact: true }).first()).toBeVisible();
 		await fits(page);
 		await page.getByText('메일 캐시 동작 확인', { exact: true }).first().click();
-		await expect(page.getByRole('button', { name: '답장', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '메일 캐시 동작 확인', level: 2 })).toBeVisible();
 		await fits(page);
 		await screenshot(page, `mail-${viewport.width}`);
 		if (mobile) {
 			await page.getByRole('button', { name: '더 보기', exact: true }).click();
+			await expect(page.getByRole('menuitem', { name: '답장', exact: true })).toBeVisible();
 			await expect(page.getByRole('menuitem', { name: '전달', exact: true })).toBeVisible();
 			await page.keyboard.press('Escape');
 		} else {
+			await expect(page.getByRole('button', { name: '답장', exact: true })).toBeVisible();
 			await page.getByRole('button', { name: '더 보기', exact: true }).focus();
 			await page.keyboard.press('ArrowDown');
 			await expect(page.getByRole('menuitem', { name: '읽지 않음으로 표시', exact: true })).toBeFocused();
@@ -191,6 +206,7 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 	);
 	expect(tabsUnderTheScreenEdge).toEqual([true, true, true, true, true]);
 
+	await waitForHydration(page);
 	await navigation.locator('button').last().click();
 	const sheetContent = page.locator('[data-slot="sheet-content"]');
 	const sheetOverlay = page.locator('[data-slot="sheet-overlay"]');
@@ -242,7 +258,7 @@ async function swipeAcross(page: Page, from: number, to: number, y: number) {
 	await page.locator('[data-slot="sheet-content"]').evaluate(
 		(sheet, { from, to, y }) => {
 			const at = (type: string, x: number, pointY: number) =>
-				new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: x, clientY: pointY, bubbles: true });
+				new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: pointY, bubbles: true });
 			sheet.dispatchEvent(at('pointerdown', from, y));
 			for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', from + ((to - from) * step) / 6, y));
 			window.dispatchEvent(at('pointerup', to, y));
@@ -258,6 +274,7 @@ test('a side sheet closes when it is swiped toward its edge, and stays when the 
 	await page.route('**/api/v1/tools/company_settings_get/invoke', route => route.fulfill({ json: { result: { timeZone: 'Asia/Seoul' } } }));
 	await page.goto('/calendar/');
 	await expect(page.locator('.calendar-toolbar')).toBeVisible();
+	await waitForHydration(page);
 	const navigation = page.locator('.internkim-app-mobile-navigation');
 	await navigation.locator('button').last().click();
 	const sheetContent = page.locator('[data-slot="sheet-content"]');
@@ -265,7 +282,7 @@ test('a side sheet closes when it is swiped toward its edge, and stays when the 
 
 	await page.locator('[data-slot="sheet-content"]').evaluate((sheet) => {
 		const at = (type: string, y: number) =>
-			new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: 200, clientY: y, bubbles: true });
+			new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: 200, clientY: y, bubbles: true });
 		sheet.dispatchEvent(at('pointerdown', 300));
 		for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', 300 + step * 30));
 		window.dispatchEvent(at('pointerup', 480));

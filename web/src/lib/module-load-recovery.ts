@@ -5,6 +5,7 @@ type ModuleLoadRecoveryStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 type ModuleLoadRecoveryEnvironment = {
 	currentPath: string;
+	isLeaving: () => boolean;
 	now: () => number;
 	reload: () => void;
 	schedule: (callback: () => void) => unknown;
@@ -12,7 +13,7 @@ type ModuleLoadRecoveryEnvironment = {
 };
 
 export function scheduleModuleLoadRecovery(error: unknown, message: string, environment = browserModuleLoadRecoveryEnvironment()) {
-	if (!isModuleLoadError(error, message)) return false;
+	if (environment.isLeaving() || !isModuleLoadError(error, message)) return false;
 	if (!claimModuleLoadRetry(environment.currentPath, environment.storage, environment.now())) return false;
 	environment.schedule(environment.reload);
 	return true;
@@ -69,9 +70,18 @@ function hasRecentModuleLoadRetry(currentPath: string, record: string | null, no
 	return recordedPath === currentPath && now - recordedAt < moduleLoadRetryWindowMilliseconds;
 }
 
+let isPageBeingLeft = false;
+
+export function noticeThePageBeingLeft(): void {
+	addEventListener('beforeunload', () => {
+		isPageBeingLeft = true;
+	});
+}
+
 function browserModuleLoadRecoveryEnvironment(): ModuleLoadRecoveryEnvironment {
 	return {
 		currentPath: `${window.location.pathname}${window.location.search}`,
+		isLeaving: () => isPageBeingLeft,
 		now: Date.now,
 		reload: () => window.location.reload(),
 		schedule: (callback) => window.setTimeout(callback, 0),

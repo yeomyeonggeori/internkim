@@ -56,8 +56,8 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		await dragOnto(conversation, files, ['drop']);
 		await expect(page.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
 		const composerBox = page.locator('.channel-composer [data-slot="input-group"]');
-		await expect(composerBox.getByText('first.png')).toBeVisible();
-		await expect(composerBox.getByText('second.png')).toBeVisible();
+		await expect(composerBox.getByText('first.webp')).toBeVisible();
+		await expect(composerBox.getByText('second.webp')).toBeVisible();
 		await expect(composerBox.getByRole('button', { name: '첨부 제거' })).toHaveCount(2);
 	});
 
@@ -98,8 +98,10 @@ test.describe('messenger attachments by dropping and pasting', () => {
 
 		await dragOnto(threadBody, files, ['drop']);
 		await expect(threadSheet.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
-		await expect(threadSheet.locator('.channel-composer').getByText('thread.png')).toBeVisible();
-		await expect(page.locator('[style*="--dock-height"] .channel-composer').getByText('thread.png')).toHaveCount(0);
+		await expect(threadSheet.locator('.channel-composer').getByText('thread.webp')).toBeVisible();
+		const conversationComposer = page.locator('.channel-composer').filter({ has: page.getByRole('combobox', { name: '메시지를 입력하세요' }) });
+		await expect(conversationComposer).toHaveCount(1);
+		await expect(conversationComposer.getByRole('button', { name: '첨부 제거' })).toHaveCount(0);
 	});
 
 	test('pasting a picture attaches it, and pasting words writes the words', async ({ page }) => {
@@ -107,11 +109,11 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		await composer.click();
 
 		await paste(composer, await carrying(page, { files: [picture('screenshot.png')] }));
-		await expect(page.locator('.channel-composer').getByText('screenshot.png')).toBeVisible();
+		await expect(page.locator('.channel-composer').getByText('screenshot.webp')).toBeVisible();
 		await expect(composer).toHaveText('');
 
 		await paste(composer, await carrying(page, { text: '붙여넣은 글자', files: [picture('rendered.png')] }));
 		await expect(composer).toHaveText('붙여넣은 글자');
-		await expect(page.locator('.channel-composer').getByText('rendered.png')).toHaveCount(0);
+		await expect(page.locator('.channel-composer').getByRole('button', { name: '첨부 제거' })).toHaveCount(1);
 	});
 });

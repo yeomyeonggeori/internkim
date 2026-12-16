@@ -46,9 +46,9 @@ test('the table shows this week\'s tasks and a status chosen there is saved', as
 	const row = page.getByRole('row', { name: new RegExp(taskTitle) });
 	await expect(row).toBeVisible();
 
-	await row.getByRole('combobox').click();
+	await row.getByRole('button', { name: '예정', exact: true }).click();
 	await page.getByRole('option', { name: '진행', exact: true }).click();
 
 	await expectTaskStatus(seededTaskIDs[0], 'in_progress');
-	await expect(row.getByRole('combobox')).toHaveText('진행');
+	await expect(row.getByRole('button', { name: '진행', exact: true })).toBeVisible();
 });

@@ -1,9 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { AttendanceLoadingFixture } from '../attendance/attendance-loading-fixture';
-
-async function returnToApp(page: Page): Promise<void> {
-	await page.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); });
-}
+import { returnToAppAfterBeingAway } from '../support/return-to-app';
 
 test.use({ locale: 'ko-KR' });
 
@@ -15,7 +12,7 @@ test('same authority revalidation retains content without remounting the page or
 	const reads = fixture.calendar.reads;
 	const membershipReads = fixture.membershipReads;
 	await page.locator('.calendar-stage').evaluate(element => element.setAttribute('data-same-instance', 'true'));
-	await returnToApp(page);
+	await returnToAppAfterBeingAway(page);
 	await expect.poll(() => fixture.membershipReads).toBeGreaterThan(membershipReads);
 	await expect(page.locator('.calendar-stage')).toHaveAttribute('data-same-instance', 'true');
 	expect(fixture.calendar.reads).toBe(reads);
@@ -49,7 +46,7 @@ for (const changed of ['account', 'company', 'role']) {
 			}, { id: fixture.identity.memberID, email: fixture.identity.email });
 		}
 		await page.locator('header').first().evaluate(element => element.setAttribute('data-same-shell', 'true'));
-		await returnToApp(page);
+		await returnToAppAfterBeingAway(page);
 		await expect.poll(() => fixture.calendar.reads).toBeGreaterThan(previousRefreshReads);
 		await expect(page.getByText('제품 점검', { exact: true })).toHaveCount(0);
 		await expect(page.locator('.calendar-stage')).toHaveAttribute('aria-busy', 'true');
@@ -70,7 +67,7 @@ test('logout during a pending refresh cannot restore the previous workspace', as
 	await page.getByRole('button', { name: '새로고침', exact: true }).first().click();
 	await expect.poll(() => fixture.calendar.reads).toBeGreaterThan(reads);
 	await page.evaluate(() => localStorage.removeItem('sb-127-auth-token'));
-	await returnToApp(page);
+	await returnToAppAfterBeingAway(page);
 	await expect(page.locator('.calendar-stage')).toHaveCount(0);
 	fixture.calendar.release();
 	await expect(page.getByText('제품 점검', { exact: true })).toHaveCount(0);

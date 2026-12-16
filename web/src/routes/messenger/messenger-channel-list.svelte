@@ -116,6 +116,11 @@
 		noticeWhenChannelOrderFails(channelOrder.switchPinned(conversation.id), notice);
 	}
 
+	function openConversation(conversationID: string) {
+		cancelChannelPrefetch(conversationID);
+		selectChannel(conversationID);
+	}
+
 	onDestroy(() => {
 		cancelChannelPrefetch();
 	});
@@ -143,7 +148,7 @@
 	>
 		<Sidebar.MenuButton
 			isActive={shownActiveID === channel.id}
-			onclick={() => selectChannel(channel.id)}
+			onclick={() => openConversation(channel.id)}
 			onpointerenter={() => scheduleChannelPrefetch(channel.id, activeID)}
 			onpointerleave={() => cancelChannelPrefetch(channel.id)}
 			onfocus={() => scheduleChannelPrefetch(channel.id, activeID)}
@@ -289,7 +294,7 @@
 						>
 							<Sidebar.MenuButton
 								isActive={shownActiveID === conversation.id}
-								onclick={() => selectChannel(conversation.id)}
+								onclick={() => openConversation(conversation.id)}
 								onpointerenter={() => scheduleChannelPrefetch(conversation.id, activeID)}
 								onpointerleave={() => cancelChannelPrefetch(conversation.id)}
 								onfocus={() => scheduleChannelPrefetch(conversation.id, activeID)}

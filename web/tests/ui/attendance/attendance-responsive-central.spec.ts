@@ -27,6 +27,7 @@ test('a person month remains scoped and reachable on mobile',async({page})=>{
  await page.setViewportSize({width:390,height:844});await signInToAttendance(page);await openMonthlyAttendance(page);
  const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
  await expect(page.getByTestId(`team-status-person-header-${member1Email}`)).toBeVisible();
+ await dialog.evaluate(element=>Promise.all(element.getAnimations().map(animation=>animation.finished)));
  const previous=dialog.getByRole('button',{name:'이전 달',exact:true});const next=dialog.getByRole('button',{name:'다음 달',exact:true});
  for(const button of [previous,next]) {const bounds=await button.boundingBox();expect(bounds).not.toBeNull();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);}
 });

@@ -2,12 +2,8 @@ import { environmentOfPlatform } from '$lib/server/agent-request';
 import { controlPlane } from '$lib/server/control-plane';
 import { appStoreCredentialsOf, appStoreLookups } from '$lib/server/app-store/app-store-api';
 import { transactionNamedByNotification } from '$lib/server/app-store/app-store-notification';
-import {
-	AppStoreTransactionRefused,
-	CompanyPaysElsewhere,
-	creditPacksAt,
-	settleAppStoreTransaction
-} from '$lib/server/app-store/app-store-settlement';
+import { settleAppStoreTransaction } from '$lib/server/app-store/app-store-settlement';
+import { CompanyPaysElsewhere, creditPacksAt, StorePurchaseRefused } from '$lib/server/store-purchase/store-purchase-record';
 import { topUpRatesOf } from '$lib/server/top-up-rates';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -29,7 +25,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		const outcome = await settleAppStoreTransaction(controlPlane({ projectURL, serviceRoleKey }), transaction, lookups, packs);
 		return json({ outcome });
 	} catch (caughtError) {
-		if (caughtError instanceof AppStoreTransactionRefused || caughtError instanceof CompanyPaysElsewhere) {
+		if (caughtError instanceof StorePurchaseRefused || caughtError instanceof CompanyPaysElsewhere) {
 			error(400, caughtError.message);
 		}
 		throw caughtError;
