@@ -186,7 +186,7 @@ if (scenario === 'mail') {
 		openedAttachment: () => attachment
 	}));
 	mock.module('$lib/messenger/messenger-directory', () => ({ fetchMessengerDirectory: () => people, forgetMessengerDirectory: () => {} }));
-	mock.module('$lib/transfer/company-transfer', () => ({ readableForSeconds: 3600, signedPathsForReading: async () => { signedOldAssets += 1; return new Map([['old-avatar', 'signed-old-avatar']]); } }));
+	mock.module('$lib/transfer/company-transfer', () => ({ signedPathsForReading: async () => { signedOldAssets += 1; return new Map([['old-avatar', 'signed-old-avatar']]); } }));
 	const { customEmoji } = await import('../../src/lib/stores/custom-emoji.svelte');
 	const { personPicture } = await import('../../src/lib/stores/person-picture.svelte');
 	const { attachmentSource } = await import('../../src/lib/stores/attachment-source.svelte');

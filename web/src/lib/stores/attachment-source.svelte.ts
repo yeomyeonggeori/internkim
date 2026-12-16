@@ -3,7 +3,7 @@ import { isSupabaseConfigured } from '$lib/supabase';
 import { openedAttachment, type MessengerAttachment } from '$lib/messenger/messenger-api';
 import { forgetAttachmentFile, forgetAttachmentFiles, isKeptAsFile, keepAttachmentFile, keptAttachmentFile } from '$lib/messenger/attachment-files';
 import { onMessengerCacheReset } from '$lib/messenger/cache-scope';
-import { readableForSeconds } from '$lib/transfer/company-transfer';
+import { readableForSeconds } from '$lib/file-store/address';
 
 export type AttachmentSourceStatus = 'unasked' | 'loading' | 'ready' | 'failed';
 

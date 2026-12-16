@@ -1,13 +1,11 @@
 import { callCompanyApp } from '$lib/host-bridge';
-import { assetBucket, newUploadPath } from '$lib/file-store/address';
+import { assetBucket, newUploadPath, readableForSeconds } from '$lib/file-store/address';
 import { chunksOf, putInStore, TransferFailed, type TransferProgress } from '$lib/file-store/store';
 import { projectURL, publishableKey, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
 import { transferThroughTheHost } from './host-transfer';
 
 export { TransferFailed, type TransferProgress };
-
-export const readableForSeconds = 60 * 60;
 
 async function accessToken(): Promise<string> {
 	const { data } = await supabase().auth.getSession();

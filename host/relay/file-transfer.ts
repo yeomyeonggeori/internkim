@@ -1,3 +1,4 @@
+import { readableForSeconds } from '../../web/src/lib/file-store/address';
 import { keptFileOf, TransferFailed, uploadChunkBytes, type KeptFile, type StoreAccess, type TransferProgress } from '../../web/src/lib/file-store/store';
 import { filenameAfterConversion } from './converted-filename';
 import { digestInURL, type FileCopies, type FileOriginal, type OpenedCopy } from './file-copies';
@@ -61,7 +62,6 @@ export type KeptAttachment = {
 	sizeBytes: number;
 };
 
-const uploadReadableSeconds = 60 * 60;
 const uploadRememberedMilliseconds = 10 * 60_000;
 const changesShowAfterMilliseconds = 2_000;
 const mostDigestsRemembered = 10_000;
@@ -385,7 +385,7 @@ export async function readToSend(
 export async function openToSend(dependencies: FileTransferDependencies, senderEmail: string, path: string): Promise<OpenedToSend> {
 	const { filename, contentType, sizeBytes, access } = await fileToSend(dependencies, senderEmail, path);
 	const address = access
-		? await signedReadURL(access, path, uploadReadableSeconds)
+		? await signedReadURL(access, path, readableForSeconds)
 		: (await openedWorkspaceFile(dependencies, senderEmail, path, () => undefined)).address;
 	return { filename, contentType, sizeBytes, address };
 }
@@ -401,7 +401,7 @@ export async function keepInTheMessenger(
 	const file = await fileToSend(dependencies, senderEmail, path);
 	const named = { ...file, filename: filename || file.filename };
 	if (!file.access) return keptFromTheComputer(dependencies, named, actor);
-	const sourceURL = await signedReadURL(file.access, path, uploadReadableSeconds);
+	const sourceURL = await signedReadURL(file.access, path, readableForSeconds);
 	return keptInTheMessenger(dependencies, { object: path, sourceURL, filename: named.filename, contentType: file.contentType }, actor);
 }
 

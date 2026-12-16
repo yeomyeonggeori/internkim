@@ -1,5 +1,7 @@
 export const assetBucket = 'asset';
 
+export const readableForSeconds = 60 * 60;
+
 const objectPrefix = `/storage/v1/object/${assetBucket}/`;
 
 export const digestPattern = /^[0-9a-f]{64}$/;

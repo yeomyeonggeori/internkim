@@ -18,7 +18,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { fitFrameToContent, showInlineImages } from './mail-message-frame';
 	import MailMessageAttachments from './mail-message-attachments.svelte';
-	import { readableForSeconds } from '$lib/transfer/company-transfer';
+	import { readableForSeconds } from '$lib/file-store/address';
 	import { openInlineImages } from './mail-attachment-transfer';
 	import { mailFileAttachments, mailInlineImageAttachments, unopenedImageAddress } from './mail-message-attachments';
 	import { MAIL_MESSAGE_IFRAME_SANDBOX, mailHTMLDocument, mailMessageFullDateLabel, mailAddressList, mailAddressOf, mailMessageKey, mailPersonName, mailSenderAddress } from './mail-message-utils';
