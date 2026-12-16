@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
+import { waitForHydration } from '../support/hydration';
 import { member1ID, member3ID, exampleCompanySlug, member1Email, member3Email } from '../support/central-test-utils';
 import { openTaskFilters, seedTasks, removeTasks, taskRowOf, weekEndInstant, weekStartInstant } from '../task/task-central-test-utils';
 import { seedAttendanceEvents, cleanupAttendanceEvents, seoulInstant, seoulMonthToday, monthBefore, dayOfMonth } from '../attendance/attendance-central-test-utils';
@@ -65,6 +66,7 @@ for (const width of everyLayoutBand) {
 		await fits(page, 'task-definitions');
 		if (width < smallBreakpointWidth) { await definitions.locator('[data-slot="accordion-trigger"]').first().click(); await fits(page, 'task-size-details'); }
 		await page.goto(`/${exampleCompanySlug}/organization`);
+		await waitForHydration(page);
 		const person = page.getByTestId(`organization-person-node-${member1ID}`);
 		await expect(person).toBeVisible();
 		await fits(page, 'organization');
@@ -73,6 +75,7 @@ for (const width of everyLayoutBand) {
 		await fits(page, 'organization-detail');
 		if (width < largeBreakpointWidth) await page.keyboard.press('Escape');
 		await page.goto(`/${exampleCompanySlug}/attendance`);
+		await waitForHydration(page);
 		await expect(page.getByRole('button', { name: '근무 현황', exact: true }).or(page.getByTestId('attendance-team-dashboard')).first()).toBeVisible();
 		await fits(page, 'attendance');
 		if (width < smallBreakpointWidth) {
@@ -115,6 +118,7 @@ for (const width of everyLayoutBand) {
 		await page.route('**/api/v1/tools/dataroom_links_get/invoke', route => route.fulfill({ json: { result: { links: [], shareableCircleIDs: dataRoomTemplate.circles.map(circle => circle.id), downloadableCircleIDs: [] } } }));
 		await page.route('**/api/v1/tools/circle_list/invoke', route => route.fulfill({ json: { result: { circles: dataRoomTemplate.circles.map(circle => ({ id: circle.id, name: circle.nameKO, isDefault: true, readableCategories: circle.readableCategories, memberIDs: [], channelName: null, channelID: null })) } } }));
 		await page.goto(`/${exampleCompanySlug}/data-room`);
+		await waitForHydration(page);
 		const browser = page.getByRole('region', { name: '데이터룸', exact: true });
 		await expect(browser.getByRole('button')).toHaveCount(topLevelFolders.length);
 		await fits(page, 'data-room');
@@ -127,6 +131,7 @@ for (const width of everyLayoutBand) {
 		await fits(page, 'data-room-share');
 		await page.keyboard.press('Escape');
 		await page.goto(`/${exampleCompanySlug}/settings/members`);
+		await waitForHydration(page);
 		await page.getByRole('button', { name: '서클 추가', exact: true }).click();
 		await expect(page.getByRole('dialog').getByRole('checkbox').first()).toBeVisible();
 		await fits(page, 'circle-editor');
