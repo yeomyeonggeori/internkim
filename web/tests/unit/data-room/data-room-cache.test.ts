@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { runSignOutCleanups } from '../../../src/lib/sign-out-cleanup';
+import { readableForSeconds } from '../../../src/lib/file-store/address';
 import {
 	clearDataRoomCache,
 	getCachedSignedURL,
@@ -20,12 +21,13 @@ describe('data room SWR and signed URL cache', () => {
 		expect(getDataRoomSnapshot('scope-a')).toBeUndefined();
 	});
 
-	test('caches signed document download URLs for 5 minutes and expires afterward', () => {
+	test('caches a signed document address for half its lifetime and forgets it afterward', () => {
 		const start = 1_000_000;
 		setCachedSignedURL('scope-a', 'doc-1', 'report.pdf', 'https://example.com/signed-1', start);
 		expect(getCachedSignedURL('scope-a', 'doc-1', 'report.pdf', start + 60_000)).toBe('https://example.com/signed-1');
 		expect(getCachedSignedURL('scope-a', 'doc-1', 'other.pdf', start + 60_000)).toBeUndefined();
 		expect(getCachedSignedURL('scope-b', 'doc-1', 'report.pdf', start + 60_000)).toBeUndefined();
-		expect(getCachedSignedURL('scope-a', 'doc-1', 'report.pdf', start + 5 * 60 * 1000)).toBeUndefined();
+		expect(getCachedSignedURL('scope-a', 'doc-1', 'report.pdf', start + (readableForSeconds * 1000) / 2 - 1)).toBe('https://example.com/signed-1');
+		expect(getCachedSignedURL('scope-a', 'doc-1', 'report.pdf', start + (readableForSeconds * 1000) / 2)).toBeUndefined();
 	});
 });

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { PDFDocument } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { watermarkedPDF, winAnsiText } from '../../../src/lib/server/pdf-watermark';
-import { attachmentHeader, downloadedAt } from '../../../src/lib/server/data-room-download';
+import { attachmentHeader, downloadedAt } from '../../../src/lib/server/data-room-file';
 
 async function samplePDF(pageCount: number): Promise<Uint8Array> {
 	const document = await PDFDocument.create();

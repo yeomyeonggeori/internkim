@@ -1,6 +1,7 @@
 import { BoundedLRUCache } from '$lib/cache/scoped-cache';
 import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
 import { registerSignOutCleanup } from '$lib/sign-out-cleanup';
+import { readableForSeconds } from '$lib/file-store/address';
 import type { z } from 'zod';
 import type { DataRoomDocument } from '$lib/data-room/browser';
 import type { DataRoomCompany } from '$lib/data-room/company';
@@ -21,7 +22,7 @@ type CachedSignedURL = {
 
 const MAX_SCOPES = 4;
 const MAX_SIGNED_URLS = 64;
-const SIGNED_URL_TTL_MS = 5 * 60 * 1000;
+const SIGNED_URL_TTL_MS = (readableForSeconds * 1000) / 2;
 
 const snapshotsByScope = createPersistentCache<DataRoomSnapshot>({
 	storagePrefix: 'internkim.data-room.snapshot.v1.',
