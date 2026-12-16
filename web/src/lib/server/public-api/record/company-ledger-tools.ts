@@ -21,6 +21,7 @@ import type {
 	CompanyRecordResult
 } from '../catalog/company';
 import { InputRefused, AccessRefused, TargetMissing, RecordAlreadyHolds, refusalOfPostgresError, refusalOfServiceError } from '../refusal';
+import { uploadPlaceAt } from '../upload-place';
 
 export type CompanyMetricRecordInput = z.infer<typeof companyMetricRecordInputSchema>;
 
@@ -810,12 +811,7 @@ export async function companyDocumentUpload(
 	const storagePath = fileName === null
 		? await recordedOriginalPath(context, held, input.originalFileName)
 		: derivedPath(storedOriginalOf(held), held.id, fileName);
-
-	const { data, error } = await context.caller.storage
-		.from(assetBucket)
-		.createSignedUploadUrl(storagePath, { upsert: true });
-	if (error) throw refusalOfServiceError(error);
-	return { storagePath, uploadURL: data.signedUrl };
+	return uploadPlaceAt(context.caller, storagePath, { upsert: true });
 }
 
 async function recordedOriginalPath(
