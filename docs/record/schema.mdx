@@ -210,24 +210,25 @@ names the reason when not. The call goes to OpenRouter with our key, and
 credits first, then permanent ones, and an `absorbed` line for any part neither
 covers. Part of a credit is charged as a whole one.
 
-## Calls [#calls]
+## Meetings [#meetings]
 
-A group call carries its sound and pictures through the Cloudflare Realtime SFU
-of the deployment, so the company's computer is never on the path. The record
-keeps only what the web app needs to hand each browser the right tracks: a
-`call` row for each call and a `call_session` row for each time a member
-joined one, whose id is the SFU's own session id.
+A meeting is one conversation the agent listens to and keeps a transcript of.
+When it carries video, its sound and pictures go through the Cloudflare
+Realtime SFU of the deployment, so the company's computer is never on the path.
+The record keeps only what the web app needs to hand each browser the right
+tracks: a `meeting` row for each meeting and a `meeting_attendee` row for each
+time a member joined one, whose id is the SFU's own session id.
 
-A call is reached by its id, the way a meeting link is. The member who starts
-one posts the link where the people meant to join will read it, and anyone of
-the same company who holds it may join. No client role is granted either
-table, because "holds this id" is something row level security cannot express;
-the `/api/v1/calls` routes read and write them with the service key after
-checking the caller's company. A browser receives a track only from another
-session of the same call that has not left and was seen in the last 45
-seconds.
+A meeting is reached by its id, the way a meeting link is. The member who
+starts one posts the link where the people meant to join will read it, and
+anyone of the same company who holds it may join. No client role is granted
+either table, because "holds this id" is something row level security cannot
+express; the `/api/v1/meetings` routes read and write them with the service
+key after checking the caller's company. A browser receives a track only from
+another attendee of the same meeting who has not left and was seen in the last
+45 seconds.
 
-Calls come with a subscription that pays, which `company_subscription_pays`
+Meetings come with a subscription that pays, which `company_subscription_pays`
 decides. `subscription_status_pays` is the one place that says which statuses
 pay, and who pays for model calls reads it too.
 

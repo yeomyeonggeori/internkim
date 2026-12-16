@@ -19,6 +19,7 @@
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import ActionFrames from './action-frames.svelte';
 	import AppFrames from './app-frames.svelte';
+	import MeetingFrames from './meeting-frames.svelte';
 	import DesignInspector from './design-inspector.svelte';
 	import DisplayFrames from './display-frames.svelte';
 	import FormFrames from './form-frames.svelte';
@@ -45,6 +46,7 @@
 			parts: [ActionFrames, FormFrames, DisplayFrames, NavigationFrames, OverlayFrames, MessagingFrames]
 		},
 		{ id: 'messenger', name: text.messengerPage, description: text.messengerPageDescription, parts: [MessengerFrames] },
+		{ id: 'meeting', name: text.meetingPage, description: text.meetingPageDescription, parts: [MeetingFrames] },
 		{ id: 'app', name: text.appPage, description: text.appPageDescription, parts: [AppFrames] }
 	]);
 	const currentPage = $derived(pages.find((candidate) => candidate.id === workspace.pageID) ?? pages[0]);

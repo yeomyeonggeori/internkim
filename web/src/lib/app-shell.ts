@@ -17,7 +17,7 @@ const appShellSections = [
 	'/assistant/'
 ];
 
-const fullScreenSections = ['/handoff/', '/call/'];
+const fullScreenSections = ['/handoff/', '/meeting/'];
 
 const embeddedCalendar = '/calendar/embed';
 

@@ -5,7 +5,7 @@ export const reservedFirstSegments = [
 	'attendance',
 	'auth',
 	'calendar',
-	'call',
+	'meeting',
 	'crm',
 	'data-room',
 	'design',

@@ -42,12 +42,12 @@ const { POST: askChatCompletions } = await import('../../src/routes/api/v1/chat/
 const { POST: askMessages } = await import('../../src/routes/api/v1/messages/+server');
 const { POST: askResponses } = await import('../../src/routes/api/v1/responses/+server');
 const { GET: listModels } = await import('../../src/routes/api/v1/models/+server');
-const { POST: startCall } = await import('../../src/routes/api/v1/calls/+server');
-const { GET: readCall } = await import('../../src/routes/api/v1/calls/[callID]/+server');
-const { POST: joinCall } = await import('../../src/routes/api/v1/calls/[callID]/sessions/+server');
-const { PATCH: keepCallSession, DELETE: leaveCall } = await import('../../src/routes/api/v1/calls/[callID]/sessions/[sessionID]/+server');
-const { POST: addCallTracks } = await import('../../src/routes/api/v1/calls/[callID]/sessions/[sessionID]/tracks/+server');
-const { PUT: renegotiateCallSession } = await import('../../src/routes/api/v1/calls/[callID]/sessions/[sessionID]/renegotiate/+server');
+const { POST: startMeeting } = await import('../../src/routes/api/v1/meetings/+server');
+const { GET: readMeeting } = await import('../../src/routes/api/v1/meetings/[meetingID]/+server');
+const { POST: joinMeeting } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/+server');
+const { PATCH: keepMeetingAttendance, DELETE: leaveMeeting } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/[attendeeID]/+server');
+const { POST: addMeetingTracks } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/[attendeeID]/tracks/+server');
+const { PUT: renegotiateMeetingAttendee } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/[attendeeID]/renegotiate/+server');
 
 const modelGatewayRoutes: Record<string, (event: { request: Request; platform: undefined }) => Promise<Response>> = {
 	'/chat/completions': (event) => Promise.resolve(askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0])),
@@ -1247,7 +1247,7 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 		const request = asking(path, holdersToken, { method, ...(carriesBody ? { body: '{}' } : {}) });
 		return answerOf(() => modelGatewayRoute({ request, platform: undefined }));
 	}
-	if (operation.path.startsWith('/calls')) return reachCallRoute(operation.path, method);
+	if (operation.path.startsWith('/meetings')) return reachMeetingRoute(operation.path, method);
 	if (operation.path === '/emails') return emailCall(sendEmail, '/emails', {});
 	if (operation.path === '/emails/batch') return emailCall(sendEmailBatch, '/emails/batch', []);
 	if (operation.path === '/emails/{id}') return readASentEmail();
@@ -1265,41 +1265,41 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 	});
 }
 
-type CallRoute = (event: never) => Response | Promise<Response>;
+type MeetingRoute = (event: never) => Response | Promise<Response>;
 
-const callRoutes: Record<string, CallRoute> = {
-	'POST /calls': startCall,
-	'GET /calls/{callID}': readCall,
-	'POST /calls/{callID}/sessions': joinCall,
-	'PATCH /calls/{callID}/sessions/{sessionID}': keepCallSession,
-	'DELETE /calls/{callID}/sessions/{sessionID}': leaveCall,
-	'POST /calls/{callID}/sessions/{sessionID}/tracks': addCallTracks,
-	'PUT /calls/{callID}/sessions/{sessionID}/renegotiate': renegotiateCallSession
+const meetingRoutes: Record<string, MeetingRoute> = {
+	'POST /meetings': startMeeting,
+	'GET /meetings/{meetingID}': readMeeting,
+	'POST /meetings/{meetingID}/attendees': joinMeeting,
+	'PATCH /meetings/{meetingID}/attendees/{attendeeID}': keepMeetingAttendance,
+	'DELETE /meetings/{meetingID}/attendees/{attendeeID}': leaveMeeting,
+	'POST /meetings/{meetingID}/attendees/{attendeeID}/tracks': addMeetingTracks,
+	'PUT /meetings/{meetingID}/attendees/{attendeeID}/renegotiate': renegotiateMeetingAttendee
 };
 
-let documentedCall: Promise<{ callID: string; sessionID: string }> | null = null;
+let documentedMeeting: Promise<{ meetingID: string; attendeeID: string }> | null = null;
 
-async function recordDocumentedCall(): Promise<{ callID: string; sessionID: string }> {
-	const call = await client.from('call').insert({ company_id: companyID, started_by: memberID }).select('id').single();
-	if (call.error) throw new Error(call.error.message);
-	const callID = z.string().uuid().parse(call.data.id);
-	const sessionID = `documented-${Date.now()}`;
-	const session = await client.from('call_session').insert({ id: sessionID, call_id: callID, member_id: memberID });
-	if (session.error) throw new Error(session.error.message);
-	return { callID, sessionID };
+async function recordDocumentedMeeting(): Promise<{ meetingID: string; attendeeID: string }> {
+	const meeting = await client.from('meeting').insert({ company_id: companyID, started_by: memberID }).select('id').single();
+	if (meeting.error) throw new Error(meeting.error.message);
+	const meetingID = z.string().uuid().parse(meeting.data.id);
+	const attendeeID = `documented-${Date.now()}`;
+	const attendee = await client.from('meeting_attendee').insert({ id: attendeeID, meeting_id: meetingID, member_id: memberID });
+	if (attendee.error) throw new Error(attendee.error.message);
+	return { meetingID, attendeeID };
 }
 
-async function reachCallRoute(documentedPath: string, method: string): Promise<RouteAnswer> {
-	documentedCall ??= recordDocumentedCall();
-	const { callID, sessionID } = await documentedCall;
-	const route = callRoutes[`${method} ${documentedPath}`];
+async function reachMeetingRoute(documentedPath: string, method: string): Promise<RouteAnswer> {
+	documentedMeeting ??= recordDocumentedMeeting();
+	const { meetingID, attendeeID } = await documentedMeeting;
+	const route = meetingRoutes[`${method} ${documentedPath}`];
 	if (!route) return { status: 405, body: null };
 	const carriesBody = method === 'POST' || method === 'PUT' || method === 'PATCH';
-	const request = asking(documentedPath.replace('{callID}', callID).replace('{sessionID}', sessionID), holdersToken, {
+	const request = asking(documentedPath.replace('{meetingID}', meetingID).replace('{attendeeID}', attendeeID), holdersToken, {
 		method, headers: { 'Content-Type': 'application/json' }, ...(carriesBody ? { body: '{}' } : {})
 	});
 	try {
-		const response = await route({ request, url: new URL(request.url), params: { callID, sessionID }, platform: undefined } as never);
+		const response = await route({ request, url: new URL(request.url), params: { meetingID, attendeeID }, platform: undefined } as never);
 		return { status: response.status, body: null };
 	} catch (thrown) {
 		const refusal = thrown as { status?: number; body?: unknown };

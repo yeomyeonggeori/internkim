@@ -2057,6 +2057,7 @@
   ],
   "triggerFunctions": [
     "announce_call_change",
+    "announce_meeting_change",
     "approved_replacement_removes_its_original",
     "ask_the_subscription_to_follow_its_seats",
     "bind_member_to_new_user",
