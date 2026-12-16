@@ -103,4 +103,19 @@ describe('plugin tool provenance', () => {
 			await rm(repositoryRoot, { recursive: true, force: true });
 		}
 	});
+
+	test('reads only directories as plugins and skills, so a Finder .DS_Store beside them is passed over', async () => {
+		const repositoryRoot = await mkdtemp(join(tmpdir(), 'plugin-provenance-'));
+		try {
+			await mkdir(join(repositoryRoot, '.dependency', 'internkim', 'skills', 'fixture'), { recursive: true });
+			await writeFile(join(repositoryRoot, '.dependency', '.DS_Store'), '');
+			await writeFile(join(repositoryRoot, '.dependency', 'internkim', 'skills', '.DS_Store'), '');
+			await writeFile(join(repositoryRoot, '.dependency', 'internkim', 'plugin.json'), '{"name":"internkim","version":"1"}');
+			await writeFile(join(repositoryRoot, '.dependency', 'internkim', 'skills', 'fixture', 'SKILL.md'), '---\nname: fixture\n---\nBody');
+			const report = await readPluginToolProvenanceReport(repositoryRoot);
+			expect(report.plugin.skillCount).toBe(1);
+		} finally {
+			await rm(repositoryRoot, { recursive: true, force: true });
+		}
+	});
 });
