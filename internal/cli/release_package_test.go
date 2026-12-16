@@ -132,17 +132,18 @@ func TestEveryFormatsPostInstallDeclaresAccountsAndDirectoriesToSystemd(t *testi
 	}
 }
 
-func TestTheDeclaredAccountsAreTheFiveServiceAccountsWithNoLogin(t *testing.T) {
+func TestTheDeclaredAccountsAreTheSevenServiceAccountsWithNoLogin(t *testing.T) {
 	declared := blueclaw.CompanyHostSysusersFile()
 	for _, account := range []string{
 		blueclaw.BlueclawUser, blueclaw.RelayUserName, blueclaw.EmbeddingUserName,
+		blueclaw.HostAssetsUserName, blueclaw.SpeechUserName,
 		blueclaw.CompanyHostDatabaseUser, blueclaw.CompanyHostCacheUser,
 	} {
 		if !strings.Contains(declared, "u "+account+" - ") {
 			t.Errorf("sysusers does not declare %s:\n%s", account, declared)
 		}
 	}
-	if strings.Count(declared, "/usr/sbin/nologin") != 5 {
+	if strings.Count(declared, "/usr/sbin/nologin") != 7 {
 		t.Errorf("an account can log in:\n%s", declared)
 	}
 }

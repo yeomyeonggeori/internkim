@@ -327,6 +327,12 @@ var hostDependencies = []HostDependency{
 	{
 		ArrivesAsPayload:    true,
 		WhatAnswersItOnAMac: "the package carries it",
+		ProgramsTheHostRuns: []string{SpeechServerProgramName},
+		NeededBy:            []HostPart{HostPartAgent},
+	},
+	{
+		ArrivesAsPayload:    true,
+		WhatAnswersItOnAMac: "the package carries it",
 		ProgramsTheHostRuns: []string{DatabaseServerProgramName},
 		NeededBy:            []HostPart{HostPartDatabase},
 	},

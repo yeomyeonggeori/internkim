@@ -58,8 +58,8 @@ RIG_TAP = "internkim-rig/rig"
 LAUNCH_DAEMON_ROOT = Path("/Library/LaunchDaemons")
 LAUNCH_DAEMON_PREFIX = "kim.intern."
 STATE_ROOT = Path("/var/lib/internkim")
-SERVICE_ACCOUNTS = ("blueclaw", "internkim", "internkim-embedding", "internkim-postgres", "internkim-cache")
-DAEMON_COUNT = 18
+SERVICE_ACCOUNTS = ("blueclaw", "internkim", "internkim-embedding", "internkim-assets", "internkim-speech", "internkim-postgres", "internkim-cache")
+DAEMON_COUNT = 20
 STARTS_ONLY_WHEN_ASKED = "<key>RunAtLoad</key>\n\t<false/>"
 DATA_DIRECTORIES = (
     Path("/var/lib/internkim-postgres"),
@@ -346,7 +346,7 @@ def programs_the_plists_name():
         "blueclaw", "blueclaw-posix-helper", "internkim-admind", "internkim-capabilityd",
         "internkim-maild", "internkim-relay", "chatd", "buzz-relay", "buzz-admin",
         "versitygw", "moli", "agent-browser", "bun", "uv",
-        "llama.cpp/llama-server", "render-company-runtime",
+        "llama.cpp/llama-server", "audio.cpp/audiocpp_server", "render-company-runtime",
     ]
 
 

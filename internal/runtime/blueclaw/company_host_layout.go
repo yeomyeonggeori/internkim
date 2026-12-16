@@ -175,6 +175,7 @@ func (layout CompanyHostLayout) RuntimeTemplatePath() string {
 
 const (
 	embeddingServerTreeName = "llama.cpp"
+	speechServerTreeName    = "audio.cpp"
 	databaseTreeName        = "postgresql"
 )
 
@@ -186,6 +187,14 @@ func (layout CompanyHostLayout) EmbeddingServerPath() string {
 	return layout.EmbeddingServerDirectory() + "/" + EmbeddingServerProgramName
 }
 
+func (layout CompanyHostLayout) SpeechServerPath() string {
+	return layout.LibraryRoot + "/" + speechServerTreeName + "/" + SpeechServerProgramName
+}
+
+func (layout CompanyHostLayout) HostAssetStorePath() string {
+	return layout.DownloadCachePath + "/host-assets"
+}
+
 func (layout CompanyHostLayout) EmbeddingModelPath() string {
 	return layout.LibraryRoot + "/models/" + embeddingModelFileName
 }
@@ -194,6 +203,8 @@ func (layout CompanyHostLayout) PayloadProgramPath(programName string) string {
 	switch programName {
 	case EmbeddingServerProgramName:
 		return layout.EmbeddingServerPath()
+	case SpeechServerProgramName:
+		return layout.SpeechServerPath()
 	case DatabaseServerProgramName:
 		return layout.DatabaseProgram(programName)
 	}

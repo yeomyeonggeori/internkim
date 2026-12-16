@@ -74,6 +74,9 @@ func main() {
 		fmt.Println(download.URL)
 	}
 	fmt.Println(blueclaw.HostEmbeddingModelDownload().URL)
+	for _, asset := range blueclaw.HostAssets() {
+		fmt.Println(asset.URL)
+	}
 }
 """
 

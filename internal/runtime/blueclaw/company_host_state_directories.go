@@ -7,6 +7,18 @@ type CompanyHostDirectory struct {
 	Mode os.FileMode
 }
 
+type CompanyHostOwnedDirectory struct {
+	Path  string
+	Owner string
+	Mode  os.FileMode
+}
+
+func (layout CompanyHostLayout) ServiceOwnedDirectories() []CompanyHostOwnedDirectory {
+	return []CompanyHostOwnedDirectory{
+		{Path: layout.HostAssetStorePath(), Owner: HostAssetsUserName, Mode: 0o755},
+	}
+}
+
 func CompanyHostStateDirectories() []CompanyHostDirectory {
 	return []CompanyHostDirectory{
 		{Path: CompanyHostStateRoot, Mode: CompanyHostStateRootMode},

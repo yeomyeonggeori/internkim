@@ -1,6 +1,6 @@
 RELAY_TARGET ?=
 
-.PHONY: build build-maild build-relay build-company-host verify-generated-protocol check test doctor deps-sim deps-browser prepare-buzz-relay prepare-buzz-relay-linux prepare-llama-server-linux prepare-postgresql
+.PHONY: build build-maild build-relay build-company-host verify-generated-protocol check test doctor deps-sim deps-browser prepare-buzz-relay prepare-buzz-relay-linux prepare-llama-server-linux prepare-audio-server-linux prepare-postgresql
 
 build: verify-generated-protocol
 	go build -o internkim ./cmd/internkim
@@ -50,6 +50,9 @@ prepare-buzz-relay-linux:
 
 prepare-llama-server-linux:
 	tools/prepare-llama-server --target linux
+
+prepare-audio-server-linux:
+	tools/prepare-audio-server --target linux
 
 prepare-postgresql:
 	tools/prepare-postgresql --target linux
