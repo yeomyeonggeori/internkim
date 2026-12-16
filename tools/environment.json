@@ -89,6 +89,10 @@
     "description": "a Cloudflare API token with Email Sending rights, the SMTP password production auth mail is sent with from noreply@intern.kim, and the token let-files-go sends the notices about kept attachments with; without it those notices are not sent and the attachments stay",
     "isInVault": true
   },
+  "FILE_RELEASE_OPERATOR_EMAIL": {
+    "process": "let-files-go edge function",
+    "description": "the operator address let-files-go mails, at most once a day per company and reason, while a company's kept attachments are held back from leaving storage; unset, the hold shows only as the function failing"
+  },
   "CLOUDFLARE_DOMAIN": {
     "process": "web, cli, let-files-go edge function",
     "description": "the zone the web app treats as home when redirecting a company hostname, and the CLI's zone; falls back to the compiled-in default zone. let-files-go sends its notices from noreply@ this zone",

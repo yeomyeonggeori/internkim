@@ -205,14 +205,14 @@ create table public.file_notice (
   company_id uuid not null references public.company (id) on delete cascade,
   subscription_ended_at timestamptz not null,
   kind text not null check (kind in ('ended', 'a_month_before', 'a_week_before')),
+  recipient text not null,
   leaves_at timestamptz not null,
-  sent_to text[] not null check (cardinality(sent_to) > 0),
   sent_at timestamptz not null default now(),
-  primary key (company_id, subscription_ended_at, kind)
+  primary key (company_id, subscription_ended_at, kind, recipient)
 );
 
 comment on table public.file_notice is
-  'the mail sent to every administrator of a company whose subscription ended: when it ended, a month and a week before its kept messenger attachments leave storage, each saying when';
+  'one notice mailed to one administrator of a company whose subscription ended: when it ended, a month and a week before its kept messenger attachments leave storage, each saying when. A notice counts once every administrator has a row, and nobody gets the same one twice';
 
 create table public.file_release_hold (
   company_id uuid not null references public.company (id) on delete cascade,
@@ -224,12 +224,23 @@ create table public.file_release_hold (
 );
 
 comment on table public.file_release_hold is
-  'why a company''s kept messenger attachments are not leaving storage although their time came or is coming; let-files-go fails while any row stands, so it shows in the function''s logs';
+  'why a company''s kept messenger attachments are not leaving storage although their time came or is coming; let-files-go mails the operator about each and fails while any row stands';
+
+create table public.file_release_hold_told (
+  company_id uuid not null references public.company (id) on delete cascade,
+  reason text not null,
+  told_at timestamptz not null,
+  primary key (company_id, reason)
+);
+
+comment on table public.file_release_hold_told is
+  'when the operator was last mailed about a company''s hold for a reason, so a standing hold is told at most once a day';
 
 alter table public.file_notice enable row level security;
 alter table public.file_release_hold enable row level security;
-revoke all on public.file_notice, public.file_release_hold from anon, authenticated;
-grant select, insert, update, delete on public.file_notice, public.file_release_hold to service_role;
+alter table public.file_release_hold_told enable row level security;
+revoke all on public.file_notice, public.file_release_hold, public.file_release_hold_told from anon, authenticated;
+grant select, insert, update, delete on public.file_notice, public.file_release_hold, public.file_release_hold_told to service_role;
 
 create function internal.file_release_held(company uuid, held_reason text, held_detail text)
 returns void language sql security definer set search_path = ''
@@ -255,18 +266,36 @@ as $$
   order by administrator.email;
 $$;
 
+create function internal.file_notice_leaves_at(company uuid, ended_at timestamptz, notice_kind text)
+returns timestamptz language sql stable security definer set search_path = ''
+as $$
+  select min(notice.leaves_at) from public.file_notice notice
+  where notice.company_id = company and notice.subscription_ended_at = ended_at and notice.kind = notice_kind;
+$$;
+
+create function internal.file_notice_reached_everyone(company uuid, ended_at timestamptz, notice_kind text)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from internal.company_administrators(company))
+    and not exists (select 1 from internal.company_administrators(company) administrator
+      where administrator.email is null
+        or not exists (select 1 from public.file_notice notice
+          where notice.company_id = company and notice.subscription_ended_at = ended_at
+            and notice.kind = notice_kind and notice.recipient = administrator.email));
+$$;
+
+comment on function internal.file_notice_reached_everyone(uuid, timestamptz, text) is
+  'whether this notice went to every working administrator the company has now; an administrator without an address, or none at all, means it did not';
+
 create function internal.kept_files_leave_at(company uuid)
 returns timestamptz language sql stable security definer set search_path = ''
 as $$
-  select week.leaves_at
+  select internal.file_notice_leaves_at(held.id, held.subscription_ended_at, 'a_week_before')
   from public.company held
-  join public.file_notice ended on ended.company_id = held.id
-    and ended.subscription_ended_at = held.subscription_ended_at and ended.kind = 'ended'
-  join public.file_notice month on month.company_id = held.id
-    and month.subscription_ended_at = held.subscription_ended_at and month.kind = 'a_month_before'
-  join public.file_notice week on week.company_id = held.id
-    and week.subscription_ended_at = held.subscription_ended_at and week.kind = 'a_week_before'
-  where held.id = company and internal.file_capacity_of(held.id) = 0;
+  where held.id = company and internal.file_capacity_of(held.id) = 0
+    and internal.file_notice_reached_everyone(held.id, held.subscription_ended_at, 'ended')
+    and internal.file_notice_reached_everyone(held.id, held.subscription_ended_at, 'a_month_before')
+    and internal.file_notice_reached_everyone(held.id, held.subscription_ended_at, 'a_week_before');
 $$;
 
 comment on function internal.kept_files_leave_at(uuid) is
@@ -279,70 +308,75 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   ending record;
-  sent_month timestamptz;
+  has_ended boolean;
+  month_leaves_at timestamptz;
+  has_week boolean;
   is_addressed boolean;
   app_address text := (select rtrim(secret.decrypted_secret, '/') from vault.decrypted_secrets secret where secret.name = 'day_digest_app_url');
 begin
   for ending in
     select held.id, held.name, held.slug, held.timezone, held.subscription_ended_at as ended_at,
-      held.subscription_ended_at + internal.files_stay_after_a_subscription() as planned_at,
-      exists (select 1 from public.file_notice notice where notice.company_id = held.id
-        and notice.subscription_ended_at = held.subscription_ended_at and notice.kind = 'ended') as has_ended,
-      (select notice.leaves_at from public.file_notice notice where notice.company_id = held.id
-        and notice.subscription_ended_at = held.subscription_ended_at and notice.kind = 'a_month_before') as month_leaves_at,
-      exists (select 1 from public.file_notice notice where notice.company_id = held.id
-        and notice.subscription_ended_at = held.subscription_ended_at and notice.kind = 'a_week_before') as has_week
+      held.subscription_ended_at + internal.files_stay_after_a_subscription() as planned_at
     from public.company held
     where held.subscription_ended_at is not null
       and not internal.subscription_keeps_files(held.subscription_status)
       and internal.file_capacity_of(held.id) is not null
       and exists (select 1 from public.file kept where kept.company_id = held.id and kept.is_kept)
   loop
+    has_ended := internal.file_notice_reached_everyone(ending.id, ending.ended_at, 'ended');
+    month_leaves_at := case when internal.file_notice_reached_everyone(ending.id, ending.ended_at, 'a_month_before')
+      then internal.file_notice_leaves_at(ending.id, ending.ended_at, 'a_month_before') end;
+    has_week := internal.file_notice_reached_everyone(ending.id, ending.ended_at, 'a_week_before');
     kind := case
-      when not ending.has_ended then 'ended'
-      when ending.month_leaves_at is null and now() >= ending.planned_at - interval '30 days' then 'a_month_before'
-      when ending.month_leaves_at is not null and not ending.has_week and now() >= ending.month_leaves_at - interval '7 days' then 'a_week_before'
+      when not has_ended then 'ended'
+      when month_leaves_at is null and now() >= ending.planned_at - interval '30 days' then 'a_month_before'
+      when month_leaves_at is not null and not has_week and now() >= month_leaves_at - interval '7 days' then 'a_week_before'
     end;
     continue when kind is null;
-    select coalesce(bool_and(administrator.email is not null), false), jsonb_agg(jsonb_build_object('email', administrator.email, 'locale', administrator.locale))
-      into is_addressed, recipients
+    select coalesce(bool_and(administrator.email is not null), false) into is_addressed
       from internal.company_administrators(ending.id) administrator;
     if not is_addressed then
-      perform internal.file_release_held(ending.id, 'an_administrator_has_no_address', case
-        when recipients is null then format('the %s notice waits for the company to have a working administrator', kind)
-        else format('the %s notice waits until every administrator has an email address', kind) end);
+      perform internal.file_release_held(ending.id, 'an_administrator_has_no_address',
+        format('the %s notice waits until the company has working administrators who all have an email address', kind));
       continue;
     end if;
     perform internal.file_release_unheld(ending.id, 'an_administrator_has_no_address');
+    select jsonb_agg(jsonb_build_object('email', administrator.email, 'locale', administrator.locale)) into recipients
+      from internal.company_administrators(ending.id) administrator
+      where not exists (select 1 from public.file_notice notice
+        where notice.company_id = ending.id and notice.subscription_ended_at = ending.ended_at
+          and notice.kind = file_notices_to_send.kind and notice.recipient = administrator.email);
     company_id := ending.id;
     company_name := ending.name;
     company_time_zone := ending.timezone;
     billing_address := app_address || '/' || ending.slug || '/settings/billing';
     subscription_ended_at := ending.ended_at;
-    leaves_at := case kind
+    leaves_at := coalesce(internal.file_notice_leaves_at(ending.id, ending.ended_at, kind), case kind
       when 'ended' then ending.planned_at
       when 'a_month_before' then greatest(ending.planned_at, now() + interval '30 days')
-      else greatest(ending.month_leaves_at, now() + interval '7 days')
-    end;
+      else greatest(month_leaves_at, now() + interval '7 days')
+    end);
     return next;
   end loop;
 end;
 $$;
 
 comment on function public.file_notices_to_send() is
-  'the notices let-files-go owes now; a company with an administrator who has no address is held back instead, and file_release_hold says so';
+  'the notices let-files-go owes now, each to the administrators it has not reached yet, naming the day the first of them named; a company with an administrator who has no address is held back instead, and file_release_hold says so';
 
-create function public.file_notice_sent(company uuid, ended_at timestamptz, notice_kind text, notice_leaves_at timestamptz, sent_to text[])
+create function public.file_notice_sent(company uuid, ended_at timestamptz, notice_kind text, notice_leaves_at timestamptz, recipient text)
 returns void language plpgsql security definer set search_path = ''
 as $$
 begin
-  if (select array_agg(administrator.email order by administrator.email) from internal.company_administrators(company) administrator)
-    is distinct from (select array_agg(address order by address) from unnest(sent_to) address) then
-    raise exception 'a notice counts only once it went to every administrator of company %', company using errcode = '22023';
+  if not exists (select 1 from internal.company_administrators(company) administrator where administrator.email = recipient) then
+    raise exception 'a notice is recorded only for an administrator of company %, and % is not one', company, recipient using errcode = '22023';
   end if;
-  insert into public.file_notice (company_id, subscription_ended_at, kind, leaves_at, sent_to)
-    values (company, ended_at, notice_kind, notice_leaves_at, sent_to);
-  perform internal.file_release_unheld(company, 'a_notice_was_not_sent');
+  insert into public.file_notice (company_id, subscription_ended_at, kind, recipient, leaves_at)
+    values (company, ended_at, notice_kind, recipient, notice_leaves_at)
+    on conflict do nothing;
+  if internal.file_notice_reached_everyone(company, ended_at, notice_kind) then
+    perform internal.file_release_unheld(company, 'a_notice_was_not_sent');
+  end if;
 end;
 $$;
 
@@ -350,6 +384,25 @@ create function public.file_notice_failed(company uuid, notice_kind text, reason
 returns void language sql security definer set search_path = ''
 as $$
   select internal.file_release_held(company, 'a_notice_was_not_sent', format('the %s notice was not sent: %s', notice_kind, reason));
+$$;
+
+create function public.file_release_holds_to_tell()
+returns table (company_id uuid, company_name text, reason text, detail text, first_held_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$
+  select hold.company_id, held.name, hold.reason, hold.detail, hold.first_held_at
+  from public.file_release_hold hold
+  join public.company held on held.id = hold.company_id
+  left join public.file_release_hold_told told on told.company_id = hold.company_id and told.reason = hold.reason
+  where told.told_at is null or told.told_at <= now() - interval '1 day'
+  order by hold.first_held_at;
+$$;
+
+create function public.file_release_hold_told(company uuid, told_reason text)
+returns void language sql security definer set search_path = ''
+as $$
+  insert into public.file_release_hold_told (company_id, reason, told_at) values (company, told_reason, now())
+  on conflict (company_id, reason) do update set told_at = excluded.told_at;
 $$;
 
 create function public.files_let_go_after_a_subscription()
@@ -460,15 +513,18 @@ select cron.schedule('count-kept-files', '17 18 * * *', 'select internal.count_k
 revoke all on function internal.subscription_keeps_files(text), internal.files_stay_after_a_subscription(),
   internal.company_subscription_ends(), internal.file_capacity_of(uuid), internal.count_kept_files(),
   internal.file_kept_bytes(uuid), internal.file_fits(uuid, text), internal.file_release_held(uuid, text, text),
-  internal.file_release_unheld(uuid, text), internal.company_administrators(uuid), internal.kept_files_leave_at(uuid)
+  internal.file_release_unheld(uuid, text), internal.company_administrators(uuid), internal.kept_files_leave_at(uuid),
+  internal.file_notice_leaves_at(uuid, timestamptz, text), internal.file_notice_reached_everyone(uuid, timestamptz, text)
   from public, anon, authenticated;
 revoke all on function public.file_keep(text, text, uuid, boolean), public.file_digests_to_confirm(), public.file_held(text[]),
   public.company_file_storage() from public, anon;
 grant execute on function public.file_keep(text, text, uuid, boolean), public.file_digests_to_confirm(), public.file_held(text[]),
   public.company_file_storage() to authenticated;
-revoke all on function public.file_notices_to_send(), public.file_notice_sent(uuid, timestamptz, text, timestamptz, text[]),
-  public.file_notice_failed(uuid, text, text), public.files_let_go_after_a_subscription(), public.file_release_holds()
+revoke all on function public.file_notices_to_send(), public.file_notice_sent(uuid, timestamptz, text, timestamptz, text),
+  public.file_notice_failed(uuid, text, text), public.files_let_go_after_a_subscription(), public.file_release_holds(),
+  public.file_release_holds_to_tell(), public.file_release_hold_told(uuid, text)
   from public, anon, authenticated;
-grant execute on function public.file_notices_to_send(), public.file_notice_sent(uuid, timestamptz, text, timestamptz, text[]),
-  public.file_notice_failed(uuid, text, text), public.files_let_go_after_a_subscription(), public.file_release_holds()
+grant execute on function public.file_notices_to_send(), public.file_notice_sent(uuid, timestamptz, text, timestamptz, text),
+  public.file_notice_failed(uuid, text, text), public.files_let_go_after_a_subscription(), public.file_release_holds(),
+  public.file_release_holds_to_tell(), public.file_release_hold_told(uuid, text)
   to service_role;

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(51);
 
 insert into auth.users (id, email) values
   ('47000000-0000-0000-0000-000000000001', 'keep-admin@example.test'),
@@ -52,9 +52,17 @@ create function pg_temp.notices_due() returns setof text language sql as $$
   select kind from public.file_notices_to_send() where company_id = '47000000-0000-0000-0000-0000000000a0';
 $$;
 
-create function pg_temp.send(notice_kind text) returns void language sql as $$
-  select public.file_notice_sent(company_id, subscription_ended_at, kind, leaves_at, array['keep-admin@example.test'])
-    from public.file_notices_to_send() where company_id = '47000000-0000-0000-0000-0000000000a0' and kind = notice_kind;
+create function pg_temp.send(notice_kind text, only_to text default null) returns void language sql as $$
+  select public.file_notice_sent(owed.company_id, owed.subscription_ended_at, owed.kind, owed.leaves_at, recipient ->> 'email')
+    from public.file_notices_to_send() owed, jsonb_array_elements(owed.recipients) recipient
+    where owed.company_id = '47000000-0000-0000-0000-0000000000a0' and owed.kind = notice_kind
+      and (only_to is null or recipient ->> 'email' = only_to);
+$$;
+
+create function pg_temp.owed_to(notice_kind text) returns text[] language sql as $$
+  select coalesce(array_agg(recipient ->> 'email' order by recipient ->> 'email'), '{}')
+    from public.file_notices_to_send() owed, jsonb_array_elements(owed.recipients) recipient
+    where owed.company_id = '47000000-0000-0000-0000-0000000000a0' and owed.kind = notice_kind;
 $$;
 
 create function pg_temp.holds() returns setof text language sql as $$
@@ -131,15 +139,34 @@ select is(array(select pg_temp.holds()), array['an_administrator_has_no_address'
 update public.member set email = 'keep-admin@example.test' where id = '47000000-0000-0000-0000-0000000000a1';
 select is(array(select pg_temp.notices_due()), array['ended'], 'once every administrator has one, the notice that it ended is owed first');
 select is_empty('select pg_temp.holds()', 'and the hold is lifted');
-select throws_ok($$ select public.file_notice_sent('47000000-0000-0000-0000-0000000000a0', now() - interval '100 days', 'ended', now(), array['someone@example.test']) $$,
-  '22023', null, 'a notice counts only when it went to every administrator');
+select throws_ok($$ select public.file_notice_sent('47000000-0000-0000-0000-0000000000a0', now() - interval '100 days', 'ended', now(), 'someone@example.test') $$,
+  '22023', null, 'a notice is recorded only for an administrator of the company');
+insert into auth.users (id, email) values ('47000000-0000-0000-0000-000000000003', 'keep-second@example.test');
+insert into public.member (id, company_id, email, user_id, status, is_admin) values
+  ('47000000-0000-0000-0000-0000000000a3', '47000000-0000-0000-0000-0000000000a0', 'keep-second@example.test', '47000000-0000-0000-0000-000000000003', 'active', true);
+select pg_temp.send('ended', 'keep-admin@example.test');
 select public.file_notice_failed('47000000-0000-0000-0000-0000000000a0', 'ended', 'the mail API answered 500');
-select is(array(select pg_temp.holds()), array['a_notice_was_not_sent'], 'a notice that failed holds deletion back and says so');
+select is(array(select pg_temp.holds()), array['a_notice_was_not_sent'], 'a notice that failed for one administrator holds deletion back and says so');
+select is(pg_temp.owed_to('ended'), array['keep-second@example.test'], 'and its retry goes only to the administrator it did not reach');
+select results_eq($$ select company_name, reason from public.file_release_holds_to_tell() where company_id = '47000000-0000-0000-0000-0000000000a0' $$,
+  $$ values ('Keep A'::text, 'a_notice_was_not_sent'::text) $$, 'a hold is told to the operator');
+select public.file_release_hold_told('47000000-0000-0000-0000-0000000000a0', 'a_notice_was_not_sent');
+select is_empty($$ select 1 from public.file_release_holds_to_tell() where company_id = '47000000-0000-0000-0000-0000000000a0' $$,
+  'once a day at most');
+update public.file_release_hold_told set told_at = now() - interval '25 hours' where company_id = '47000000-0000-0000-0000-0000000000a0';
+select isnt_empty($$ select 1 from public.file_release_holds_to_tell() where company_id = '47000000-0000-0000-0000-0000000000a0' $$,
+  'and again the next day while it stands');
+select public.file_notice_sent(company_id, subscription_ended_at, kind, leaves_at, 'keep-admin@example.test')
+  from public.file_notices_to_send() where company_id = '47000000-0000-0000-0000-0000000000a0';
+select is((select count(*)::integer from public.file_notice where company_id = '47000000-0000-0000-0000-0000000000a0' and recipient = 'keep-admin@example.test'), 1,
+  'nobody is recorded as sent the same notice twice');
 select pg_temp.send('ended');
-select is_empty('select pg_temp.holds()', 'sending it lifts the hold');
+select is_empty('select pg_temp.holds()', 'reaching the last administrator lifts the hold');
 select is(array(select pg_temp.notices_due()), array['a_month_before'], 'past sixty days the month notice is owed next');
 select is((select leaves_at from public.file_notices_to_send() where company_id = '47000000-0000-0000-0000-0000000000a0'), now() + interval '30 days',
   'and a late notice moves the deletion a month from when it is sent');
+select pg_temp.send('a_month_before', 'keep-second@example.test');
+select is(pg_temp.owed_to('a_month_before'), array['keep-admin@example.test'], 'a notice half sent is still owed to the rest, and the week notice waits for it');
 select pg_temp.send('a_month_before');
 select is_empty('select pg_temp.notices_due()', 'the week notice waits for its week');
 update public.file_notice set leaves_at = now() + interval '6 days' where kind = 'a_month_before' and company_id = '47000000-0000-0000-0000-0000000000a0';
@@ -169,7 +196,7 @@ select is_empty($$ select 1 from public.file_notice notice join public.company h
   'a subscription that ends again starts its notices over');
 select is(internal.kept_files_leave_at('47000000-0000-0000-0000-0000000000a0'), null, 'so its attachments wait for them again');
 
-update public.company set subscription_ended_at = (select subscription_ended_at from public.file_notice
+update public.company set subscription_ended_at = (select distinct subscription_ended_at from public.file_notice
   where company_id = '47000000-0000-0000-0000-0000000000a0' and kind = 'a_week_before') where id = '47000000-0000-0000-0000-0000000000a0';
 update public.file set is_only_copy = true, held_at = now() where path = pg_temp.file_numbered(10);
 update storage.objects set created_at = now() - interval '1 year' where name = pg_temp.file_numbered(10);

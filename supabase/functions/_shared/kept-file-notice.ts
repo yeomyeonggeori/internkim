@@ -79,47 +79,48 @@ export function noticeMailOf(notice: KeptFileNotice, recipient: { email: string;
 	return { to: recipient.email, subject: words.subject, text, html: htmlOf(words, notice.billing_address) };
 }
 
-async function sentToEveryAdministrator(notice: KeptFileNotice, sendMail: SendNoticeMail): Promise<string[]> {
-	const mails = notice.recipients.map((recipient) => noticeMailOf(notice, recipient));
-	for (const mail of mails) await sendMail(mail);
-	return mails.map((mail) => mail.to);
-}
-
 async function recordFailure(client: RecordCaller, notice: KeptFileNotice, reason: string): Promise<void> {
 	const failed = await client.rpc('file_notice_failed', { company: notice.company_id, notice_kind: notice.kind, reason });
 	if (failed.error) throw new Error(`the failed ${notice.kind} notice of company ${notice.company_id} could not be recorded: ${failed.error.message}`);
 }
 
-async function sendOne(client: RecordCaller, notice: KeptFileNotice, sendMail: SendNoticeMail | null): Promise<boolean> {
-	if (!sendMail) {
-		await recordFailure(client, notice, 'this deployment names no CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_TOKEN or CLOUDFLARE_DOMAIN');
-		return false;
-	}
-	let sentTo: string[];
-	try {
-		sentTo = await sentToEveryAdministrator(notice, sendMail);
-	} catch (failure) {
-		await recordFailure(client, notice, failure instanceof Error ? failure.message : String(failure));
-		return false;
-	}
+async function recordSent(client: RecordCaller, notice: KeptFileNotice, recipient: string): Promise<void> {
 	const recorded = await client.rpc('file_notice_sent', {
 		company: notice.company_id,
 		ended_at: notice.subscription_ended_at,
 		notice_kind: notice.kind,
 		notice_leaves_at: notice.leaves_at,
-		sent_to: sentTo
+		recipient
 	});
-	if (recorded.error) throw new Error(`the ${notice.kind} notice of company ${notice.company_id} went out but was not recorded: ${recorded.error.message}`);
-	return true;
+	if (recorded.error) throw new Error(`the ${notice.kind} notice to ${recipient} went out but was not recorded: ${recorded.error.message}`);
+}
+
+async function sentToEachAdministrator(client: RecordCaller, notice: KeptFileNotice, sendMail: SendNoticeMail): Promise<number> {
+	let sent = 0;
+	for (const recipient of notice.recipients) {
+		try {
+			await sendMail(noticeMailOf(notice, recipient));
+		} catch (failure) {
+			await recordFailure(client, notice, failure instanceof Error ? failure.message : String(failure));
+			continue;
+		}
+		await recordSent(client, notice, recipient.email);
+		sent += 1;
+	}
+	return sent;
 }
 
 export async function sendKeptFileNotices(client: RecordCaller, sendMail: SendNoticeMail | null): Promise<number> {
 	const owed = await client.rpc('file_notices_to_send');
 	if (owed.error) throw new Error(`the notices owed could not be listed: ${owed.error.message}`);
-	let sent = 0;
 	const notices = (owed.data ?? []) as KeptFileNotice[];
+	let sent = 0;
 	for (const notice of notices) {
-		if (await sendOne(client, notice, sendMail)) sent += 1;
+		if (!sendMail) {
+			await recordFailure(client, notice, 'this deployment names no CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_TOKEN or CLOUDFLARE_DOMAIN');
+			continue;
+		}
+		sent += await sentToEachAdministrator(client, notice, sendMail);
 	}
 	return sent;
 }

@@ -5,6 +5,7 @@ import { localDatabaseURL } from '../../../supabase/scripts/local-database-url';
 import { sendKeptFileNotices } from '../../../supabase/functions/_shared/kept-file-notice.ts';
 import { letFilesGo, releaseHolds, releaseKeptFiles } from '../../../supabase/functions/_shared/let-files-go.ts';
 import type { NoticeMail } from '../../../supabase/functions/_shared/notice-mail.ts';
+import { tellTheOperator } from '../../../supabase/functions/_shared/release-hold-alert.ts';
 import { claimABoxWithItsSession, releaseTheClaimedBox, type ClaimedBoxWithSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
@@ -78,6 +79,13 @@ describe('a messenger attachment kept within the plan', () => {
 		expect(await releaseKeptFiles(client)).toBe(0);
 		const holds = (await releaseHolds(client)).filter((hold) => hold.company_id === companyID);
 		expect(holds.map((hold) => hold.reason)).toEqual(['the_computer_has_not_confirmed']);
+		const toldOperator: NoticeMail[] = [];
+		const tellTheStandIn = async (mail: NoticeMail) => void toldOperator.push(mail);
+		await tellTheOperator(client, tellTheStandIn, 'operator@example.test');
+		await tellTheOperator(client, tellTheStandIn, 'operator@example.test');
+		const aboutThisCompany = toldOperator.filter((mail) => mail.text.includes(companyID));
+		expect(aboutThisCompany.map((mail) => mail.to)).toEqual(['operator@example.test']);
+		expect(aboutThisCompany[0].subject).toContain('the_computer_has_not_confirmed');
 	});
 
 	test('leaves storage once the computer confirmed it', async () => {

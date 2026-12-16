@@ -968,7 +968,7 @@
     },
     {
       "name": "file_notice_sent",
-      "arguments": "company uuid, ended_at timestamp with time zone, notice_kind text, notice_leaves_at timestamp with time zone, sent_to text[]",
+      "arguments": "company uuid, ended_at timestamp with time zone, notice_kind text, notice_leaves_at timestamp with time zone, recipient text",
       "returns": "void",
       "security": "definer",
       "callableBy": [
@@ -985,9 +985,27 @@
       ]
     },
     {
+      "name": "file_release_hold_told",
+      "arguments": "company uuid, told_reason text",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "file_release_holds",
       "arguments": "",
       "returns": "SETOF file_release_hold",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "file_release_holds_to_tell",
+      "arguments": "",
+      "returns": "TABLE(company_id uuid, company_name text, reason text, detail text, first_held_at timestamp with time zone)",
       "security": "definer",
       "callableBy": [
         "service_role"

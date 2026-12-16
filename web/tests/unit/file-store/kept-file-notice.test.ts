@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { noticeMailOf, sendKeptFileNotices, type KeptFileNotice, type RecordCaller } from '../../../../supabase/functions/_shared/kept-file-notice.ts';
 import { cloudflareNoticeMailSender, type NoticeMail } from '../../../../supabase/functions/_shared/notice-mail.ts';
+import { tellTheOperator } from '../../../../supabase/functions/_shared/release-hold-alert.ts';
 
 const notice: KeptFileNotice = {
 	company_id: '49000000-0000-0000-0000-0000000000a0',
@@ -47,37 +48,65 @@ describe('the notice that kept attachments leave', () => {
 		expect(mail.html).toContain('&lt;b&gt;Sample&lt;/b&gt;');
 	});
 
-	test('is recorded only once it went to every administrator', async () => {
+	test('is recorded for each administrator as their mail goes out', async () => {
 		const sent: NoticeMail[] = [];
 		const { client, called } = recordingClient([notice]);
-		expect(await sendKeptFileNotices(client, async (mail) => void sent.push(mail))).toBe(1);
+		expect(await sendKeptFileNotices(client, async (mail) => void sent.push(mail))).toBe(2);
 		expect(sent.map((mail) => mail.to)).toEqual(['sample-lee@example.com', 'example-park@example.com']);
-		expect(called.at(-1)).toEqual({
-			name: 'file_notice_sent',
-			input: {
-				company: notice.company_id,
-				ended_at: notice.subscription_ended_at,
-				notice_kind: 'a_week_before',
-				notice_leaves_at: notice.leaves_at,
-				sent_to: ['sample-lee@example.com', 'example-park@example.com']
-			}
-		});
+		expect(called.filter((call) => call.name === 'file_notice_sent').map((call) => call.input.recipient)).toEqual([
+			'sample-lee@example.com',
+			'example-park@example.com'
+		]);
 	});
 
-	test('a mail that fails holds the notice back and says why', async () => {
+	test('a mail that fails holds the notice back, and the administrators it reached are recorded so a retry skips them', async () => {
 		const { client, called } = recordingClient([notice]);
 		const failing = async (mail: NoticeMail) => {
-			if (mail.to === 'example-park@example.com') throw new Error('the mail API answered 500');
+			if (mail.to === 'sample-lee@example.com') throw new Error('the mail API answered 500');
 		};
-		expect(await sendKeptFileNotices(client, failing)).toBe(0);
-		expect(called.map((call) => call.name)).toEqual(['file_notices_to_send', 'file_notice_failed']);
-		expect(called[1].input.reason).toBe('the mail API answered 500');
+		expect(await sendKeptFileNotices(client, failing)).toBe(1);
+		expect(called.map((call) => [call.name, call.input.recipient ?? call.input.reason])).toEqual([
+			['file_notices_to_send', undefined],
+			['file_notice_failed', 'the mail API answered 500'],
+			['file_notice_sent', 'example-park@example.com']
+		]);
 	});
 
 	test('a deployment that cannot send mail holds every notice back', async () => {
 		const { client, called } = recordingClient([notice]);
 		expect(await sendKeptFileNotices(client, null)).toBe(0);
 		expect(called[1].name).toBe('file_notice_failed');
+	});
+});
+
+describe('telling the operator about a hold', () => {
+	const hold = { company_id: notice.company_id, company_name: '샘플 상사', reason: 'a_notice_was_not_sent', detail: 'the ended notice was not sent: 500', first_held_at: '2026-12-16T00:00:00Z' };
+
+	function holdingClient() {
+		const called: Called[] = [];
+		const client: RecordCaller = {
+			rpc: async (name, input = {}) => {
+				called.push({ name, input });
+				return name === 'file_release_holds_to_tell' ? { data: [hold], error: null } : { data: null, error: null };
+			}
+		};
+		return { client, called };
+	}
+
+	test('mails the operator address once per hold and records that it did', async () => {
+		const sent: NoticeMail[] = [];
+		const { client, called } = holdingClient();
+		expect(await tellTheOperator(client, async (mail) => void sent.push(mail), 'operator@example.com')).toEqual([]);
+		expect(sent.map((mail) => mail.to)).toEqual(['operator@example.com']);
+		expect(sent[0].text).toContain('a_notice_was_not_sent');
+		expect(called.at(-1)).toEqual({ name: 'file_release_hold_told', input: { company: hold.company_id, told_reason: hold.reason } });
+	});
+
+	test('records nothing when no operator address is set, and says so', async () => {
+		const { client, called } = holdingClient();
+		const untold = await tellTheOperator(client, async () => undefined, '');
+		expect(untold[0]).toContain('FILE_RELEASE_OPERATOR_EMAIL');
+		expect(called.map((call) => call.name)).toEqual(['file_release_holds_to_tell']);
 	});
 });
 
