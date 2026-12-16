@@ -2,12 +2,12 @@ import { error } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { storedCompanySchema, type DataRoomCompany } from '$lib/data-room/company';
 import type { CompanyActivity, StoredActivity } from '$lib/data-room/activity';
+import { assetBucket, readableForSeconds } from '$lib/file-store/address';
 import { controlPlane, type ControlPlaneCredentials } from './control-plane';
 
 const thumbnailSide = 8;
 const largestThumbnailBytes = 4096;
 const logoSide = 96;
-const logoReadableSeconds = 60 * 60;
 
 type Answer = { data: unknown; error: { message: string } | null };
 
@@ -41,7 +41,7 @@ async function shownCompany({ data, error: refusal }: Answer, plane: ControlPlan
 }
 
 async function readableLogoURL(service: SupabaseClient, logoPath: string): Promise<string | undefined> {
-	const { data } = await service.storage.from('asset').createSignedUrl(logoPath, logoReadableSeconds, {
+	const { data } = await service.storage.from(assetBucket).createSignedUrl(logoPath, readableForSeconds, {
 		transform: { width: logoSide, height: logoSide, resize: 'contain' }
 	});
 	return data?.signedUrl;
