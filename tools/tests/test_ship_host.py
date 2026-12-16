@@ -382,6 +382,15 @@ class RollbackTest(unittest.TestCase):
         self.assertIn("rolled back", str(raised.exception))
         self.assertNotIn("rollback left undone", str(raised.exception))
 
+    def test_a_package_unit_listening_off_loopback_rolls_the_host_back(self):
+        commands, failure = self.failing_host({
+            "dpkg-query": [package_line(HOST_TAG), package_line(NEW_TAG), package_line(NEW_TAG), package_line(HOST_TAG)],
+            "ss -ltnpH": "buzz-relay.service on 0.0.0.0:9102\n",
+        })
+        self.assertIn("listening off loopback: buzz-relay.service on 0.0.0.0:9102", str(failure))
+        self.assertIn("rolled back", str(failure))
+        self.assertTrue(commands.matching("--allow-downgrades"))
+
     def test_the_host_goes_back_to_the_release_it_ran_and_not_to_the_previous_stable(self):
         commands, _ = self.failing_host({"dpkg --print-architecture": "amd64\n", "dpkg-query": wrong_version_then_back()})
         downgrade = commands.calls[commands.matching("--allow-downgrades")[0]][-1]
