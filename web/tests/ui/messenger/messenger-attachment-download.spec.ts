@@ -172,7 +172,7 @@ test.describe('a file the messenger cannot preview', () => {
 
 	test('downloads from its title the way its download button does', async ({ page }) => {
 		const downloading = page.waitForEvent('download');
-		await page.getByRole('button', { name: archiveName }).click();
+		await page.getByRole('button', { name: archiveName, exact: true }).click();
 		expect((await downloading).suggestedFilename()).toBe(archiveName);
 	});
 });
