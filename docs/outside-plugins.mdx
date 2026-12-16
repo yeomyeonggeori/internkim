@@ -1,0 +1,218 @@
+---
+title: Plugins from outside
+description: The design for adding another publisher's Agent Plugin to a company's agent, with Google Workspace first.
+icon: Blocks
+---
+
+This page is a design under review. The pull request that builds it rewrites
+the page into a description of how the feature works.
+
+## What a company asks for [#question]
+
+A company on Google Workspace wants the agent to work where its people already
+work: find a thread in someone's Gmail, open a Drive file, put an event on their
+Google Calendar. The agent should do it as the person who asked, with that
+person's consent, and the company should be able to add the next service the
+same way.
+
+Three packaging shapes were weighed.
+
+| Shape | What it extends | Verdict |
+|---|---|---|
+| a Buzz plugin (`manifest.json` and `plugin.js`) | the Buzz desktop app on one person's computer | rejected |
+| a format of our own | whatever we define | rejected |
+| Agent Plugins (`plugin.json`, `skills/`, `mcp.json`) | any agent that reads the layout | chosen |
+
+A Buzz plugin is React code that the Buzz desktop app runs in its own window,
+with access to that person's machine. People here use the intern.kim app and the
+agent runs on the company's computer, so a Buzz plugin would reach neither. Our
+own [plugin](/docs/plugin) is already an Agent Plugins checkout that Blueclaw,
+Claude Code and Codex all load, and a second format would be a second copy of
+the same idea.
+
+Agent Plugins needs work on our side before an outside plugin runs. Blueclaw
+loads skills only from the bundled `.dependency/internkim-plugin/`. Of the MCP
+servers the relay hands it in ACP's `session/new`, it connects only to the
+record catalog (`recordCatalogAddressOf` in
+`.dependency/blueclaw/internal/acpsession/agent.go`). Nothing reads an outside
+plugin's `mcp.json`, and nobody can sign in to an outside service.
+
+## Why Google Workspace fits [#google]
+
+Google serves its Workspace products as remote MCP servers over streamable
+HTTP, one per product, signed into with OAuth
+([Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)).
+
+| Server | Address | Reading scopes | Writing scopes |
+|---|---|---|---|
+| Gmail | `gmailmcp.googleapis.com/mcp/v1` | `gmail.readonly` | `gmail.compose`, `gmail.modify` |
+| Drive | `drivemcp.googleapis.com/mcp/v1` | `drive.readonly` | `drive.file` |
+| Calendar | `calendarmcp.googleapis.com/mcp/v1` | `calendar.calendarlist.readonly`, `calendar.events.readonly`, `calendar.events.freebusy` | `calendar.events` |
+| Docs, Sheets, Slides | `docsmcp`, `sheetsmcp`, `slidesmcp` on the same domain | the product's `.readonly` scope with `drive.readonly` | the product's scope with `drive.file` |
+| Chat, Tasks | `chatmcp`, `tasksmcp` on the same domain | the `.readonly` scopes | `chat.messages.create`, `tasks` |
+
+Three of Google's terms shape the design. Its authorization server takes no
+dynamic client registration, so each company registers a Web application
+client, with a secret, marked "Use this client for an AI-powered agent". A
+refresh token comes only with offline access. And Google requires agents to
+reach Workspace through these servers or its CLI, enforced from 1 February
+2027, which settles whether to write a connector of our own over the REST APIs.
+
+## What a company installs [#install]
+
+The install unit is an Agent Plugins checkout at one commit, chosen by a company
+admin. Install reads three things:
+
+- `plugin.json`, for the name and version;
+- `mcp.json`, taking only `http` entries; a `stdio` entry refuses the install
+  and names the entry;
+- `skills/`, each `SKILL.md` held to the 15 KB and 300 line gate the bundled
+  skills meet.
+
+Before anything is kept, the admin sees what the plugin would reach: each
+server, the scopes it asks for, how many tools it lists and the size of their
+descriptions, and each skill. Moving to a new commit shows the review again
+whenever any of that grows, the same check Buzz's plugin index calls
+`accessChanged`.
+
+| What | Where | Who reads it |
+|---|---|---|
+| the installed plugin: repository, commit, and the access the admin accepted | a new `company_plugin` table in the record | the company's members |
+| the company's OAuth client for a server | `credential`, held by the company, its secret sealed to the company key | the company's admins, and the host that opens it |
+| a person's grant, the refresh token | `credential`, held by that member, sealed to the company key | that member, and the host that opens it |
+| the checkout | `/workspace/.blueclaw/plugins/<name>/<commit>/` on the host | written by the service, only read by tasks |
+
+The credential kinds are new. Under
+`20260904000005_a_credential_is_the_holders_unless_it_is_an_identity.sql` a new
+kind already belongs to its holder, so no policy has to be written for them.
+
+## Signing a person in [#sign-in]
+
+Each person connects their own Google account once.
+
+1. While the requester has not connected a server, its tools carry the
+   availability `not_connected`, a state the catalog already has, and the model
+   offers `plugin_connection_start`.
+2. The host makes a PKCE verifier and a state value, keeps the verifier, and
+   answers with Google's authorization address: the accepted scopes,
+   `access_type=offline`, and the redirect `https://<zone>/connect/callback`.
+3. The person consents. Google sends the browser to the callback page, which
+   hands the code and state to the relay through the connection gateway, the
+   way the app's other calls reach the company's computer.
+4. The host exchanges the code with the verifier and the client secret, seals
+   the refresh token to the company key with HPKE as the web app does for mail
+   passwords, and stores it through the control plane at
+   `/api/agent/plugin-grant`, beside `/api/agent/mail-account`.
+
+The central side sees a one-time code that is useless without the verifier the
+host kept, and a sealed token it cannot open. Disconnecting deletes the grant
+and calls the provider's revocation endpoint (RFC 7009) when it has one.
+
+Google also offers domain-wide delegation, where one service account acts as any
+address in the domain. It would spare everyone the consent screen. It would
+also let the company's computer read every member's mail whether they connected
+or not, so a stolen box key would open the whole domain. Per-person consent
+keeps each grant's reach to the person who gave it.
+
+## How a call travels [#call]
+
+The relay already answers `session/new` with the requester's MCP servers
+(`serversFor` in `host/relay/record-catalog.ts`). It adds one entry per
+connected outside server, at a loopback address under the session's ticket, the
+same shape the record catalog uses. A call to that address goes on to the
+outside server with a fresh access token for the requester. The relay mints
+access tokens from the sealed grant, keeps them only in memory, and refreshes
+them five minutes before they expire, the margin it keeps for member sessions.
+Blueclaw never holds a Google token.
+
+Blueclaw connects to every HTTP server it is handed. Each outside tool joins the
+catalog as `<server>__<tool>`, which keeps to the letters, digits, `_` and `-`
+every model provider accepts, and reaches the model through `equip` like any
+other tool. The [naming rule](/docs/tools#naming) covers the tools internkim
+owns; an outside tool keeps its publisher's name after the prefix.
+
+Its descriptor is derived from the MCP tool annotations.
+
+| Annotation | `sideEffectClass` | Asks first |
+|---|---|---|
+| `readOnlyHint: true` | `read` | no |
+| `destructiveHint: true` | `destructive` | yes |
+| anything else, or none | `external_write` | yes |
+
+An admin may make any tool ask first. Nobody can exempt a tool its server has
+not marked read-only. A tool whose input schema the model providers cannot take
+is left out of the catalog, with a diagnostic event naming the server and the
+tool; rewriting another publisher's schema to fit would hide the mismatch.
+
+Google's servers can stop a call to ask the person through MCP form
+elicitation, and a Workspace admin can require that for sensitive actions.
+Blueclaw's MCP client answers an elicitation by parking it as a question to the
+requester, the way an approval hold is parked, and sends the answer back as the
+elicitation result. Every call lands in `task_event` like any other tool call.
+
+Skills from the plugin join the skill search. Only a selected skill's body
+reaches the model, and its scripts run as the requester's own Linux user, like
+any skill's.
+
+## Setting up Google Workspace [#google-setup]
+
+What a company's Google admin does once:
+
+1. In a Google Cloud project, enable the MCP service and the product API of each
+   server the company wants, such as `gmailmcp.googleapis.com` with
+   `gmail.googleapis.com`.
+2. Configure the OAuth consent screen with the audience Internal, so the app
+   reaches only the company's own accounts and needs no verification by Google.
+3. Create a Web application client, check "Use this client for an AI-powered
+   agent", and add `https://<zone>/connect/callback` as an authorized redirect
+   URI.
+4. In internkim, install the Google Workspace plugin and enter the client ID and
+   secret.
+
+The Google Workspace plugin is a small Agent Plugins repository we publish.
+Its `mcp.json` names Google's servers and its skills say when to reach for
+them.
+
+## Left out on purpose [#left-out]
+
+- The Buzz plugin runtime in the web app. Extending the messenger's own screens
+  is a separate question from giving the agent tools.
+- `stdio` servers. They would run another publisher's code on the company's
+  computer for every requester.
+- Outside tools on the public API's `/v1/mcp`. Someone using Claude Code or
+  Codex connects Google in that client, and their tokens stay there.
+- Domain-wide delegation, for the reason above.
+- An index or marketplace. A plugin is installed by repository and commit.
+- Offering a plugin to some circles and keeping it from others.
+
+## Open questions [#open]
+
+- Discovery. The design finds a server's authorization server through its
+  protected resource metadata (RFC 9728), as the MCP authorization spec asks.
+  Whether Google's servers publish it is unconfirmed. If they do not, install
+  needs the issuer entered by hand.
+- The review counts tools, which needs `tools/list` to answer before anyone
+  has signed in.
+- Retention. Google's Workspace AI Tools Addendum limits how long data from its
+  APIs may be kept. `task_event` keeps every tool call's input, and the
+  conversation keeps what the agent said. Which retention applies to outside
+  results has to be settled before the first company turns this on.
+- Two calendars. A company with both the internkim calendar and Google Calendar
+  has two answers to "my calendar". Choosing is the model's judgment, and a
+  person's standing preference can live in their memory.
+- [Tools](/docs/tools#availability) says tools from configured MCP servers join
+  the same registry. No code reads such configuration today, and this design is
+  what would make that sentence true.
+
+## Order of work [#order]
+
+1. The record: `company_plugin`, the credential kinds, and pgTAP cases for who
+   reads each.
+2. The relay and the web app: the sign-in flow, the callback page, sealing and
+   the loopback proxy, checked with `./internkim dev plane`.
+3. Blueclaw: several MCP servers per session, descriptors from annotations, and
+   elicitation as a parked question, checked with a scripted outside server in
+   `./internkim dev simulate`.
+4. Install and review: the pinned checkout, the skill gate, and the admin
+   screen, which calls the API through `invokeTool`.
+5. A live check against a test Workspace account, removed afterwards.
