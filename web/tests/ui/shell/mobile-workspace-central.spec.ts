@@ -90,7 +90,7 @@ for (const width of everyLayoutBand) {
 				await expect(page.getByTestId('leave-management-employee-detail-header')).toContainText(member3Email);
 				await page.keyboard.press('Escape');
 			}
-			await page.getByRole('button', { name: '관리', exact: true }).click();
+			await page.getByRole('button', { name: /^휴가 관리/ }).click();
 			await page.getByRole('menuitem', { name: '수정 내역', exact: true }).click();
 			const record = page.locator(`[data-event-id="${attendanceIDs[0]}"]`);
 			await expect(record).toBeVisible();
