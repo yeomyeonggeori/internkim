@@ -10,4 +10,5 @@ The record does this on its own clock, with no caller.
 | `* * * * *` | `select public.advance_tasks_by_their_dates()` |
 | `* * * * *` | `select public.announce_event_reminders()` |
 | `7 * * * *` | `select public.ask_about_shifts_nobody_closed()` |
+| `17 18 * * *` | `select internal.count_kept_files()` |
 | `23 * * * *` | `select public.let_files_go()` |
