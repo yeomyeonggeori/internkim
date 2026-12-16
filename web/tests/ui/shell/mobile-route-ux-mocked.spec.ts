@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { waitForHydration } from '../support/hydration';
 import { expectTouchTarget } from '../support/touch-target';
 import { mockBuzzDisabled } from '../messenger/buzz-test-routes';
@@ -8,6 +8,18 @@ import { everyLayoutBand, everyPhoneScreen, mediumBreakpointWidth, smallBreakpoi
 async function screenshot(page: Page, name: string) {
 	const output = process.env.MOBILE_UX_SCREENSHOTS;
 	if (output) await page.screenshot({ path: `${output}/${name}.png` });
+}
+
+async function boxesAtOnce(page: Page, locators: Locator[]) {
+	const elements = await Promise.all(locators.map((locator) => locator.elementHandle()));
+	return page.evaluate(
+		(nodes) =>
+			nodes.map((node) => {
+				const { x, y, width, height } = node.getBoundingClientRect();
+				return { x, y, width, height };
+			}),
+		elements
+	);
 }
 
 async function fits(page: Page) {
@@ -31,15 +43,15 @@ for (const width of everyLayoutBand) {
 		const toolbar = page.locator('.calendar-toolbar');
 		await fits(page);
 		if (width < smallBreakpointWidth) {
-			const title = await toolbar.locator('.calendar-toolbar-title').boundingBox();
+			const titleLabel = toolbar.locator('.calendar-toolbar-title');
 			const more = toolbar.getByRole('button', { name: '월 일정 도구', exact: true });
-			const moreBox = await more.boundingBox();
-			const today = await toolbar.getByRole('button', { name: '오늘', exact: true }).boundingBox();
-			expect(title && moreBox && today).toBeTruthy();
-			expect(Math.abs(title!.y + title!.height / 2 - (moreBox!.y + moreBox!.height / 2))).toBeLessThan(1);
-			expect(Math.abs(today!.y - moreBox!.y)).toBeLessThan(1);
-			expect(moreBox!.height).toBe(36);
-			expect(today!.height).toBe(36);
+			const todayButton = toolbar.getByRole('button', { name: '오늘', exact: true });
+			for (const control of [titleLabel, more, todayButton]) await expect(control).toBeVisible();
+			const [title, moreBox, today] = await boxesAtOnce(page, [titleLabel, more, todayButton]);
+			expect(Math.abs(title.y + title.height / 2 - (moreBox.y + moreBox.height / 2))).toBeLessThan(1);
+			expect(Math.abs(today.y - moreBox.y)).toBeLessThan(1);
+			expect(moreBox.height).toBe(36);
+			expect(today.height).toBe(36);
 			await expectTouchTarget(more);
 			await expectTouchTarget(toolbar.getByRole('button', { name: '오늘', exact: true }));
 			await expect(toolbar.getByRole('tablist')).toBeHidden();
