@@ -40,7 +40,7 @@ end;
 $$;
 
 create function pg_temp.kept(number integer) returns boolean language sql as $$
-  select is_kept from public.file where path = pg_temp.file_numbered(number);
+  select fits_the_capacity from public.file where path = pg_temp.file_numbered(number);
 $$;
 
 create function pg_temp.end_subscription(age interval) returns void language sql as $$
@@ -71,6 +71,8 @@ $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select pg_temp.stored(pg_temp.file_numbered(number), 10) from generate_series(1, 3) number;
+insert into public.file_message_name (company_id, digest, message_id)
+  select '47000000-0000-0000-0000-0000000000a0', repeat(named, 64), 'message-naming-' || named from unnest(array['1', '2', 'a', 'b']) named;
 
 select pg_temp.act_as_the_box();
 select lives_ok(format('select public.file_keep(%L, repeat(%L, 64), null, true)', pg_temp.file_numbered(1), '1'),

@@ -59,8 +59,10 @@ describe('a messenger attachment kept within the plan', () => {
 	test('is kept for good when the company computer registers it as a messenger attachment', async () => {
 		const kept = await asTheBox().rpc('file_keep', { object_path: objectPath, object_digest: digest, is_messenger_attachment: true });
 		expect(kept.error).toBeNull();
-		const [row] = await database`select is_kept from public.file where path = ${objectPath}`;
-		expect(row.is_kept).toBe(true);
+		const named = await asTheBox().rpc('file_message_names', { conversation: 'conversation-1', message: 'message-1', named_digests: [digest] });
+		expect(named.error).toBeNull();
+		const [row] = await database`select internal.file_kept_until(name, created_at) = 'infinity' as stays from storage.objects where bucket_id = 'asset' and name = ${objectPath}`;
+		expect(row.stays).toBe(true);
 	});
 
 	test('is announced to every administrator three times once the subscription ended, and recorded', async () => {

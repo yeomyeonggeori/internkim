@@ -958,6 +958,16 @@
       ]
     },
     {
+      "name": "file_message_names",
+      "arguments": "conversation text, message text, named_digests text[]",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "file_notice_failed",
       "arguments": "company uuid, notice_kind text, reason text",
       "returns": "void",

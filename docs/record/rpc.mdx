@@ -106,6 +106,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `file_digests_to_confirm` | — | `SETOF text` | definer | authenticated, service_role |
 | `file_held` | `held_digests text[]` | `integer` | definer | authenticated, service_role |
 | `file_keep` | `object_path text, object_digest text, reader uuid DEFAULT NULL::uuid, is_messenger_attachment boolean DEFAULT false` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
+| `file_message_names` | `conversation text, message text, named_digests text[]` | `void` | definer | authenticated, service_role |
 | `file_notice_failed` | `company uuid, notice_kind text, reason text` | `void` | definer | service_role |
 | `file_notice_sent` | `company uuid, ended_at timestamp with time zone, notice_kind text, notice_leaves_at timestamp with time zone, recipient text` | `void` | definer | service_role |
 | `file_notices_to_send` | — | `TABLE(company_id uuid, company_name text, company_time_zone text, billing_address text, kind text, subscription_ended_at timestamp with time zone, leaves_at timestamp with time zone, recipients jsonb)` | definer | service_role |
