@@ -626,5 +626,17 @@
   "HOST_SERVICE_TOKEN_PATH": {
     "process": "relay",
     "description": "the file holding the token the host services ask of each other on loopback; the relay sends it to chatd and admind, and refuses an arrival on its inbound port that does not carry it"
+  },
+  "REALTIME_SFU_APP_ID": {
+    "process": "web",
+    "description": "the id of the Cloudflare Realtime SFU app group calls run on; while it or REALTIME_SFU_APP_TOKEN is unset, starting or joining a call answers 503",
+    "isRequiredOnPages": true,
+    "isInVault": true
+  },
+  "REALTIME_SFU_APP_TOKEN": {
+    "process": "web",
+    "description": "the secret of that Cloudflare Realtime SFU app, which only the web app's call routes send, so a browser reaches the SFU through them",
+    "isRequiredOnPages": true,
+    "isInVault": true
   }
 }

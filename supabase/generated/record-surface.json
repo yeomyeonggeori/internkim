@@ -645,6 +645,15 @@
       ]
     },
     {
+      "name": "company_subscription_pays",
+      "arguments": "target_company uuid",
+      "returns": "boolean",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "company_topic",
       "arguments": "target_company uuid",
       "returns": "text",
@@ -1711,6 +1720,17 @@
       ]
     },
     {
+      "name": "subscription_status_pays",
+      "arguments": "status text",
+      "returns": "boolean",
+      "security": "invoker",
+      "callableBy": [
+        "anon",
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "take_the_company_if_its_holder_stopped",
       "arguments": "box_key text",
       "returns": "TABLE(outcome text, epoch bigint, lapses_in_milliseconds bigint)",
@@ -2036,6 +2056,7 @@
     }
   ],
   "triggerFunctions": [
+    "announce_call_change",
     "approved_replacement_removes_its_original",
     "ask_the_subscription_to_follow_its_seats",
     "bind_member_to_new_user",

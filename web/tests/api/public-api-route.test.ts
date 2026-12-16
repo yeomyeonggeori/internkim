@@ -42,6 +42,12 @@ const { POST: askChatCompletions } = await import('../../src/routes/api/v1/chat/
 const { POST: askMessages } = await import('../../src/routes/api/v1/messages/+server');
 const { POST: askResponses } = await import('../../src/routes/api/v1/responses/+server');
 const { GET: listModels } = await import('../../src/routes/api/v1/models/+server');
+const { POST: startCall } = await import('../../src/routes/api/v1/calls/+server');
+const { GET: readCall } = await import('../../src/routes/api/v1/calls/[callID]/+server');
+const { POST: joinCall } = await import('../../src/routes/api/v1/calls/[callID]/sessions/+server');
+const { PATCH: keepCallSession, DELETE: leaveCall } = await import('../../src/routes/api/v1/calls/[callID]/sessions/[sessionID]/+server');
+const { POST: addCallTracks } = await import('../../src/routes/api/v1/calls/[callID]/sessions/[sessionID]/tracks/+server');
+const { PUT: renegotiateCallSession } = await import('../../src/routes/api/v1/calls/[callID]/sessions/[sessionID]/renegotiate/+server');
 
 const modelGatewayRoutes: Record<string, (event: { request: Request; platform: undefined }) => Promise<Response>> = {
 	'/chat/completions': (event) => Promise.resolve(askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0])),
@@ -1241,6 +1247,7 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 		const request = asking(path, holdersToken, { method, ...(carriesBody ? { body: '{}' } : {}) });
 		return answerOf(() => modelGatewayRoute({ request, platform: undefined }));
 	}
+	if (operation.path.startsWith('/calls')) return reachCallRoute(operation.path, method);
 	if (operation.path === '/emails') return emailCall(sendEmail, '/emails', {});
 	if (operation.path === '/emails/batch') return emailCall(sendEmailBatch, '/emails/batch', []);
 	if (operation.path === '/emails/{id}') return readASentEmail();
@@ -1256,6 +1263,49 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 		headers: { 'Content-Type': 'application/json' },
 		...(carriesBody ? { body: '{}' } : {})
 	});
+}
+
+type CallRoute = (event: never) => Response | Promise<Response>;
+
+const callRoutes: Record<string, CallRoute> = {
+	'POST /calls': startCall,
+	'GET /calls/{callID}': readCall,
+	'POST /calls/{callID}/sessions': joinCall,
+	'PATCH /calls/{callID}/sessions/{sessionID}': keepCallSession,
+	'DELETE /calls/{callID}/sessions/{sessionID}': leaveCall,
+	'POST /calls/{callID}/sessions/{sessionID}/tracks': addCallTracks,
+	'PUT /calls/{callID}/sessions/{sessionID}/renegotiate': renegotiateCallSession
+};
+
+let documentedCall: Promise<{ callID: string; sessionID: string }> | null = null;
+
+async function recordDocumentedCall(): Promise<{ callID: string; sessionID: string }> {
+	const call = await client.from('call').insert({ company_id: companyID, started_by: memberID }).select('id').single();
+	if (call.error) throw new Error(call.error.message);
+	const callID = z.string().uuid().parse(call.data.id);
+	const sessionID = `documented-${Date.now()}`;
+	const session = await client.from('call_session').insert({ id: sessionID, call_id: callID, member_id: memberID });
+	if (session.error) throw new Error(session.error.message);
+	return { callID, sessionID };
+}
+
+async function reachCallRoute(documentedPath: string, method: string): Promise<RouteAnswer> {
+	documentedCall ??= recordDocumentedCall();
+	const { callID, sessionID } = await documentedCall;
+	const route = callRoutes[`${method} ${documentedPath}`];
+	if (!route) return { status: 405, body: null };
+	const carriesBody = method === 'POST' || method === 'PUT' || method === 'PATCH';
+	const request = asking(documentedPath.replace('{callID}', callID).replace('{sessionID}', sessionID), holdersToken, {
+		method, headers: { 'Content-Type': 'application/json' }, ...(carriesBody ? { body: '{}' } : {})
+	});
+	try {
+		const response = await route({ request, url: new URL(request.url), params: { callID, sessionID }, platform: undefined } as never);
+		return { status: response.status, body: null };
+	} catch (thrown) {
+		const refusal = thrown as { status?: number; body?: unknown };
+		if (typeof refusal.status !== 'number') throw thrown;
+		return { status: refusal.status, body: refusal.body };
+	}
 }
 
 type EmailRoute = (event: never) => Response | Promise<Response>;

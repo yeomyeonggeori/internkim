@@ -22,6 +22,7 @@
 	import MessengerBrowseChannelsDialog from './messenger-browse-channels-dialog.svelte';
 	import MessengerChannelDetails from './messenger-channel-details.svelte';
 	import MessengerChannelHeaderActions from './messenger-channel-header-actions.svelte';
+	import MessengerCallButton from './messenger-call-button.svelte';
 	import MessengerConversationExportDialog from './messenger-conversation-export-dialog.svelte';
 	import MessengerConversationSearch from './messenger-conversation-search.svelte';
 	import type { ConversationSearchMatch } from '$lib/messenger/channel-over-bridge';
@@ -854,6 +855,9 @@
 						>
 							<SearchIcon />
 						</Button>
+						{#if !activeConversation.isWithTheAgent}
+							<MessengerCallButton conversationID={activeConversation.id} />
+						{/if}
 					{/if}
 					{#if activeConversation?.kind === 'group' && activeConversation.members}
 						<MessengerChannelHeaderActions

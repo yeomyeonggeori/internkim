@@ -13,6 +13,8 @@
 	import ChannelLightbox, { type LightboxView } from './channel-lightbox.svelte';
 	import ChannelVideoPlayer from './channel-video-player.svelte';
 	import ChannelLinkPreview from './channel-link-preview.svelte';
+	import ChannelCallCard from './channel-call-card.svelte';
+	import { callIDOfLink, callPathOf } from '$lib/calls/call-link';
 	import FailedMessageActions from './failed-message-actions.svelte';
 	import HeldMessageNotice from './held-message-notice.svelte';
 	import ChoiceCard from './choice-card.svelte';
@@ -1036,7 +1038,10 @@
 			{#if attachments.length === 0}{@render timeStamp(message)}{/if}
 		</ChannelTextBubble>
 		{@const previewLink = firstLinkIn(bodyText)}
-		{#if previewLink}
+		{@const callID = previewLink ? callIDOfLink(previewLink, page.url.origin) : null}
+		{#if callID}
+			<ChannelCallCard path={callPathOf(page.url.pathname, callID)} />
+		{:else if previewLink}
 			<ChannelLinkPreview url={previewLink} />
 		{/if}
 	{/if}

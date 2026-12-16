@@ -12,6 +12,7 @@ import {
 	readableForSeconds
 } from '../../../../web/src/lib/file-store/address';
 import { defaultZone } from '../../../../web/src/lib/server/fleet-domain';
+import { callTrackNames } from '../../../../web/src/lib/calls/call-tracks';
 
 export type ApiDocumentationLanguage = 'ko' | 'en';
 
@@ -882,6 +883,113 @@ function emailPaths() {
 	};
 }
 
+const callTrackNameSchema = { type: 'string', enum: [...callTrackNames] };
+
+const sessionDescriptionSchema = {
+	type: 'object', additionalProperties: false, required: ['type', 'sdp'],
+	properties: { type: { type: 'string', enum: ['offer', 'answer'] }, sdp: { type: 'string' } }
+};
+
+const callIDParameter = { name: 'callID', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } };
+const sessionIDParameter = { name: 'sessionID', in: 'path', required: true, schema: { type: 'string' }, description: 'The Cloudflare Realtime session the caller joined with' };
+
+const callRefusals = {
+	'401': { description: 'No token, or one nobody holds' },
+	'403': { description: 'The token may only read' },
+	'404': { description: 'No call of the caller\'s company has that id, or the caller holds no session of it' }
+};
+
+const sfuAnswer = { description: 'Cloudflare Realtime\'s answer, as its Sessions API gives it' };
+
+function callPaths() {
+	return {
+		'/calls': {
+			post: {
+				operationId: 'startCall', summary: 'Start a group call',
+				description: 'Answers the id of a new call of the caller\'s company. Anyone of the company who holds the id may join it, so the id is posted where the people meant to join will read it. Calls come with a subscription that pays.',
+				security: [{ memberToken: [] }],
+				responses: {
+					'201': { description: 'callID', content: { 'application/json': { schema: { type: 'object', properties: { callID: { type: 'string', format: 'uuid' } } } } } },
+					'402': { description: 'The company has no subscription that pays' },
+					'503': { description: 'This deployment has no Cloudflare Realtime app' },
+					...callRefusals
+				}
+			}
+		},
+		'/calls/{callID}': {
+			get: {
+				operationId: 'readCall', summary: 'Read who is in a call and which tracks each one publishes',
+				description: 'A participant who has not been seen for 45 seconds has left.',
+				security: [{ memberToken: [] }],
+				parameters: [callIDParameter],
+				responses: {
+					'200': { description: 'callID and participants: sessionID, memberID, name, tracks, isMicrophoneOn, isCameraOn' },
+					...callRefusals
+				}
+			}
+		},
+		'/calls/{callID}/sessions': {
+			post: {
+				operationId: 'joinCall', summary: 'Join a call with a new Cloudflare Realtime session',
+				description: 'Opens a session on the SFU for the caller and answers its id with the ICE servers to connect with.',
+				security: [{ memberToken: [] }],
+				parameters: [callIDParameter],
+				responses: {
+					'201': { description: 'sessionID and iceServers' },
+					'402': { description: 'The company has no subscription that pays' },
+					'503': { description: 'This deployment has no Cloudflare Realtime app' },
+					...callRefusals
+				}
+			}
+		},
+		'/calls/{callID}/sessions/{sessionID}': {
+			patch: {
+				operationId: 'keepCallSession', summary: 'Say the caller is still in the call, and whether their microphone and camera are on',
+				security: [{ memberToken: [] }],
+				parameters: [callIDParameter, sessionIDParameter],
+				requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', additionalProperties: false,
+					properties: { isMicrophoneOn: { type: 'boolean' }, isCameraOn: { type: 'boolean' } } } } } },
+				responses: { '204': { description: 'Kept' }, '400': { description: 'The body is not what this call takes' }, ...callRefusals }
+			},
+			delete: {
+				operationId: 'leaveCall', summary: 'Leave a call',
+				security: [{ memberToken: [] }],
+				parameters: [callIDParameter, sessionIDParameter],
+				responses: { '204': { description: 'Left' }, ...callRefusals }
+			}
+		},
+		'/calls/{callID}/sessions/{sessionID}/tracks': {
+			post: {
+				operationId: 'addCallTracks', summary: 'Publish the caller\'s tracks, or receive another participant\'s',
+				description: 'Takes the body of Cloudflare Realtime\'s tracks/new. A remote track must belong to another session present in the same call.',
+				security: [{ memberToken: [] }],
+				parameters: [callIDParameter, sessionIDParameter],
+				requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', additionalProperties: false, required: ['tracks'], properties: {
+					sessionDescription: sessionDescriptionSchema,
+					tracks: { type: 'array', minItems: 1, maxItems: 64, items: { type: 'object', required: ['location', 'trackName'], properties: {
+						location: { type: 'string', enum: ['local', 'remote'] },
+						mid: { type: 'string', description: 'The transceiver of a local track' },
+						sessionId: { type: 'string', description: 'The session a remote track comes from' },
+						trackName: callTrackNameSchema
+					} } }
+				} } } } },
+				responses: { '200': sfuAnswer, '400': { description: 'The body is not what this call takes' }, ...callRefusals,
+					'403': { description: 'The token may only read, or a remote track belongs to no other session present in the call' } }
+			}
+		},
+		'/calls/{callID}/sessions/{sessionID}/renegotiate': {
+			put: {
+				operationId: 'renegotiateCallSession', summary: 'Answer the offer Cloudflare Realtime made when it said renegotiation is required',
+				security: [{ memberToken: [] }],
+				parameters: [callIDParameter, sessionIDParameter],
+				requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', additionalProperties: false,
+					required: ['sessionDescription'], properties: { sessionDescription: sessionDescriptionSchema } } } } },
+				responses: { '200': sfuAnswer, '400': { description: 'The body is not what this call takes' }, ...callRefusals }
+			}
+		}
+	};
+}
+
 function createPaths(copy: ApiCopy) {
 	const paths: Record<string, unknown> = {
 		'/tokens': listTokensPath(copy),
@@ -1006,6 +1114,7 @@ function createPaths(copy: ApiCopy) {
 		),
 		'/models': modelListPath(),
 		...emailPaths(),
+		...callPaths(),
 		'/member/profile-image': memberPicturePath(copy),
 		'/agent/messages': agentMessagePath(copy),
 		'/agent/replies': agentRepliesPath(copy),
