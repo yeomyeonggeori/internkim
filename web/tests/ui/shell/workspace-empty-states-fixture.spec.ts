@@ -67,7 +67,7 @@ const scenes = [
 	{ name: 'organization', path: '/organization', gate: 'person_list', title: '표시할 조직도 구성원이 없습니다.' },
 	{ name: 'files', path: '/files', gate: 'person.files.list', title: '이 폴더는 비어 있습니다.' },
 	{ name: 'mail', path: '/mail', gate: 'mail_message_list', title: '표시할 메일이 없습니다' },
-	{ name: 'memory', path: '/memory', gate: 'person.memory.facts', title: '아직 볼 수 있는 기억이 없습니다.' },
+	{ name: 'memory', path: '/memory', gate: 'person.memory.facts', title: '아직 볼 수 있는 기억이 없습니다.', selectionPrompt: '기억을 선택하면 언제 기억했고 언제 떠올렸는지 확인할 수 있습니다.' },
 	{ name: 'schedules', path: '/memory/schedules', gate: 'person.memory.schedules', title: /아직 예약 작업이 없습니다\.|선택한 필터에 맞는 예약 작업이 없습니다\./ },
 	{ name: 'runs', path: '/runs', gate: 'person.runs.list', title: '표시할 작업이 없습니다.' },
 	{ name: 'approvals', path: '/runs/approvals', gate: 'person.runs.list', title: '승인을 기다리는 작업이 없습니다.' }
@@ -82,7 +82,9 @@ for (const width of everyScreen) for (const scene of scenes) {
 		await page.goto(`/example-co${scene.path}`);
 		await expect.poll(() => fixture.requested.has(scene.gate)).toBe(true);
 		await expect(page.getByText(scene.title, { exact: true })).toHaveCount(0);
-		if (phase === 'after' && scene.gate !== 'crm_contact_list') await expect(page.locator('[data-slot="empty"]:visible')).toHaveCount(0);
+		const visibleEmpties = page.locator('[data-slot="empty"]:visible');
+		const emptiesClaimingNoData = scene.selectionPrompt ? visibleEmpties.filter({ hasNotText: scene.selectionPrompt }) : visibleEmpties;
+		if (phase === 'after' && scene.gate !== 'crm_contact_list') await expect(emptiesClaimingNoData).toHaveCount(0);
 		if (!scene.tab) await capture(page, scene.name, 'loading');
 		fixture.release(scene.gate);
 		if (scene.tab) await page.getByRole('tab', { name: scene.tab, exact: true }).click();
