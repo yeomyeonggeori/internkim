@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
 import { member1ID, member3ID, exampleCompanySlug, member1Email, member3Email } from '../support/central-test-utils';
-import { openTaskFilters, seedTasks, removeTasks, taskRowOf } from '../task/task-central-test-utils';
+import { openTaskFilters, seedTasks, removeTasks, taskRowOf, weekEndInstant, weekStartInstant } from '../task/task-central-test-utils';
 import { seedAttendanceEvents, cleanupAttendanceEvents, seoulInstant, seoulMonthToday, monthBefore, dayOfMonth } from '../attendance/attendance-central-test-utils';
 import { readFileSync } from 'node:fs';
 import type { DataRoomCategory, TemplateCircle } from '../../../src/lib/data-room/model';
@@ -16,7 +16,7 @@ let attendanceIDs: string[] = [];
 const writtenDate = dayOfMonth(monthBefore(seoulMonthToday()), 15);
 
 test.beforeAll(async () => {
-	taskIDs = await seedTasks([{ title, status: 'planned', participantIDs: [member1ID], size: 'M' }]);
+	taskIDs = await seedTasks([{ title, status: 'planned', participantIDs: [member1ID], size: 'M', startsAtISO: weekStartInstant(), endsAtISO: weekEndInstant() }]);
 	try {
 		attendanceIDs = await seedAttendanceEvents([{ memberID: member3ID, kind: 'clock_in', occurredAtISO: seoulInstant(writtenDate, '10:00'), originalOccurredAtISO: seoulInstant(writtenDate, '09:00'), editReason: '모바일 UX 검토용 수정 기록' }]);
 	} catch (error) { await removeTasks(taskIDs); taskIDs = []; throw error; }
@@ -52,11 +52,12 @@ for (const width of everyLayoutBand) {
 			await fits(page, 'task-edit');
 			await page.keyboard.press('Escape');
 		}
-		await page.getByRole('tab', { name: '정의', exact: true }).click();
+		await page.getByRole('button', { name: '업무 설정', exact: true }).click();
+		await page.getByRole('menuitem', { name: '정의 편집', exact: true }).click();
+		const definitions = page.getByRole('dialog', { name: '정의 편집', exact: true });
+		await expect(definitions).toBeVisible();
 		await fits(page, 'task-definitions');
-		if (width < smallBreakpointWidth) { await page.locator('[data-slot="accordion-trigger"]').first().click(); await fits(page, 'task-size-details'); }
-		await page.getByRole('tab', { name: '구성원', exact: true }).click();
-		await fits(page, 'task-members');
+		if (width < smallBreakpointWidth) { await definitions.locator('[data-slot="accordion-trigger"]').first().click(); await fits(page, 'task-size-details'); }
 		await page.goto(`/${exampleCompanySlug}/organization`);
 		const person = page.getByTestId(`organization-person-node-${member1ID}`);
 		await expect(person).toBeVisible();
