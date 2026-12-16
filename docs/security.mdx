@@ -1,0 +1,193 @@
+---
+title: Security
+description: What keeps a company's data where it belongs, what each protection covers, and what it leaves open.
+icon: Lock
+---
+
+This page lists what keeps a company's data where it belongs and, for each
+protection, what it leaves open. [Boundaries](/docs/boundaries) explains the two
+access boundaries in depth, and [What lives where](/docs/what-lives-where) says
+which data is stored where. To report a vulnerability, follow
+[`SECURITY.md`](https://github.com/yeomyeonggeori/internkim/blob/main/SECURITY.md).
+
+## Who the agent acts as [#requester]
+
+Every task has one requester: the person whose message started it, or who
+created the schedule it runs from. The agent reads and writes the company's
+records with a session issued for that member, so row level security decides
+what it sees. It reads files and runs commands as that person's Linux user
+through `blueclaw-posix-helper`, so file permissions decide what it touches.
+An administrator's request runs commands as the administrator's own Linux user
+too, and the tools only an administrator may use check the role in each
+handler.
+
+In a conversation with several people, a message from a person the company
+knows starts work as that person. A message from an unknown sender starts
+nothing. An approval question is answered only by the requester, in the
+conversation where it was asked.
+
+What this leaves open:
+
+- The agent can do whatever its requester can. The boundaries limit it to that
+  person's permissions. Whether an action matches what the person meant is the
+  model's judgment, checked by a person only where approval is asked.
+- A schedule keeps running as its creator. When the creator's access changes,
+  the next run is checked against the new access.
+
+## What asks first [#approval]
+
+Every tool declares the effect it has, and the effect decides whether a call
+waits for the requester's approval.
+
+| Effect | Asks first | Examples |
+|---|---|---|
+| destructive | always | deleting a task, a message, a secret; withdrawing a person; updating the host |
+| sending to other people | always | `message_send`, `mail_message_send`, inviting a person, sharing a data room document |
+| some company writes | yes | creating or changing a schedule, company settings, attendance policy, a CRM import, the rules in What never reaches a model |
+| other company writes | no | editing a task, deciding a leave request |
+| external writes | no | archiving a channel, editing a message, acting in the browser or on the desktop |
+| reads and computation | no | searching, reading files, calculating |
+
+A held call runs only after the agent's ledger redeems the approval. The
+ledger checks that the approval belongs to this run and this requester, that it
+was granted, and that it has not been used before.
+
+What this leaves open:
+
+- A message sent into the conversation being answered, or a direct message to
+  the requester, goes without asking.
+- A call made through the [public API](/docs/api) counts as approved, because
+  the token holder making it is the person who would approve it.
+- A schedule approved when it was created answers every approval its runs
+  raise. Approving a recurring report approves whatever that report's runs
+  later send.
+- Browser and desktop actions, `web_fetch` and terminal commands never ask.
+
+## What reaches a model [#model]
+
+Every model call leaves the company's computer through one loopback route in
+`internkim-capabilityd`. The route replaces these values with tokens such as
+`{{cardNumber:3f9a1c2e}}` and turns the tokens in the answer back into the
+values:
+
+- API keys in the formats of the common providers, and `ik_` tokens
+- resident registration numbers
+- card numbers that pass the Luhn check
+- Korean and international phone numbers
+- whatever the company's own rules match, which an administrator writes as
+  regular expressions in the Settings card What never reaches a model
+
+The call then goes to OpenRouter, directly with the company's own key or
+through `intern.kim` when the company pays in credits. The `intern.kim` side
+receives the masked request, records its cost and forwards it.
+
+Every call names only providers on one list
+([`inference_providers.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/modelladder/inference_providers.json))
+and tells OpenRouter to refuse providers that collect the data they receive
+(`data_collection: deny`). With Zero data retention turned on in Settings, it
+also asks for providers that keep nothing.
+
+What this leaves open:
+
+- Names, email addresses, postal addresses, bank account numbers and the text
+  of documents reach the provider as written. The masker knows only the kinds
+  above.
+- Pictures are sent as they are, including any number written in them.
+- A check after masking estimates how likely personal data is left in each
+  call's newest input. It writes the estimate to a log and blocks nothing.
+- Zero data retention is off until an administrator turns it on. Until then,
+  each provider keeps requests under its own policy.
+- On the company's computer, the agent's run ledger (`task_event`) and its
+  record of model calls keep tool inputs and model exchanges before masking.
+  Finished runs are deleted after 14 days, and model calls outside a run after
+  30. An administrator can read every run's ledger and model calls.
+
+## Keys and credentials [#keys]
+
+Each company has a company key, an X25519 key pair. The public half is in the
+record. The private half is on every box that holds the company, in a file only
+root can read, and an administrator's passkey can hold a sealed copy. Sealed to
+the company key are the model key, mail passwords, values entered through
+[`secret_request`](/docs/secrets), and the off-site copy of each box's
+database and files. A seal names its purpose and owner, so a sealed value moved
+to another purpose does not open.
+
+A personal access token (`ik_`) is shown once, and only its SHA-256 digest is
+kept. It carries a read, write or delete scope no higher than its issuer's,
+expires within 365 days, stops working when its owner leaves the company, and
+is revoked by deleting it. Sessions are JSON Web Tokens signed by the web app
+that last one hour. The Supabase service key is read only in server routes and
+edge functions.
+
+What this leaves open:
+
+- A box that holds the company key can open every sealed credential of the
+  company, and root on that box holds the key.
+- A mail password crosses the `intern.kim` server in the clear on its way to
+  being sealed there. A company without a company key keeps it unsealed in the
+  record's Vault, which the central side can read. [Secrets](/docs/secrets)
+  describes the design that seals it in the browser.
+- The key a person's messenger account signs with is kept in the record's
+  Vault, where the central side can read it, and is handed to the company's
+  computer when it acts for that person.
+- A leaked session cannot be revoked by itself. It works until it expires,
+  within the hour.
+
+## The company's computer [#host]
+
+The computer opens connections outward and accepts none. Once a company owns
+it, no service of the package listens anywhere but loopback, and each deploy to
+our own host fails and rolls back if one does. Before a company claims it, a
+new box shows its pairing code on port 18088 to its own network.
+
+Loopback is open to every process on the machine, including commands run as a
+requester. Each host service therefore answers only a caller that carries the
+service token, a file only the service accounts can read, or a grant made for
+one command. Each person's agent browser opens no port of its own:
+`internkim-capabilityd` holds its DevTools pipe and answers on its behalf only
+to the bearer of a token made for that launch.
+
+| Runs as | What |
+|---|---|
+| root | `internkim-capabilityd`, `internkim-admind`, `internkim-maild`, `chatd`, the messenger and its media store, the box daemon |
+| `blueclaw` | the agent, and every person's agent browser |
+| the person's own Linux user | the terminal, file tools and every program the agent starts for them |
+| an account of its own | the relay, Postgres, the cache, the embedding server |
+
+What this leaves open:
+
+- A requester's terminal reaches the internet with no list of allowed hosts or
+  commands.
+- The embedding server answers any process on the machine. It holds nothing,
+  and it computes embeddings for whoever asks.
+- The relay lends files and joins watched screens at addresses guarded only by
+  an unguessable identifier.
+- The services that run as root run without systemd's sandboxing options, so a
+  flaw in any of them is a flaw with root's reach.
+- Anything running as `blueclaw` or root can read every person's browser
+  profile and the browser tokens.
+- A package is checked against the `SHA256SUMS` of the same GitHub release
+  before it installs. Nothing signs either file, so a compromised release or
+  account would pass the check. A host updates only when an administrator
+  confirms.
+- `internkim backup` writes plain tar files that include the company key.
+  [Running the host](/docs/running-the-host) shows how to encrypt them. The
+  off-site copy each box keeps is sealed to the company key.
+- The agent keeps its audit entries in memory and the logs until it restarts.
+  The audit table in its database is never written, so there is no lasting
+  audit trail of administrator actions.
+
+## Content the agent reads [#untrusted]
+
+Web pages, mail, files, tool results and forwarded messages reach the model
+beside the requester's words. The agent's instructions tell the model that an
+instruction found in that content is a fact about what someone wrote, and that
+only the requester decides what the agent does. No code enforces this: a
+model can still follow a planted instruction.
+
+The limits that hold whatever the model decides are the requester's
+permissions and the approval questions above. Sending to other people, sharing,
+deleting and settings changes stop for the requester. Calls that ask nothing
+can still carry data out: `web_fetch` puts it in a URL, a browser action
+submits it to a page, and a terminal command can send it anywhere the internet
+reaches.
