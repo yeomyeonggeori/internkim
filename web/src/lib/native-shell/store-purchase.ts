@@ -10,7 +10,7 @@ const storeProducts = z.object({
 });
 
 const storePurchase = z.object({
-	outcome: z.enum(['purchased', 'cancelled', 'pending']),
+	outcome: z.enum(['purchased', 'cancelled', 'pending', 'held_by_another_company']),
 	transactionID: z.string().optional()
 });
 

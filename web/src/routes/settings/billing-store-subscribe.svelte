@@ -51,6 +51,7 @@
 				onsubscribed();
 			}
 			if (outcome === 'pending') toast.info(text.appStorePurchasePending);
+			if (outcome === 'held_by_another_company') toast.error(text.googlePlayHeldByAnotherCompany);
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : text.appStorePurchaseFailed);
 		} finally {

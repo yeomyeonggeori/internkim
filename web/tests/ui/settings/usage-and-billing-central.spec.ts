@@ -66,6 +66,7 @@ async function openInsideTheApp(page: Page, storeMarker: true | 'google_play'): 
 						return { products: productIDs.map((productID) => ({ productID, displayName: productID, displayPrice: '₩1' })) };
 					}
 					if (command === 'plugin:store-purchase|unfinished') return marker === 'google_play' ? { purchases: [] } : { transactionIDs: [] };
+					if (command === 'plugin:store-purchase|purchase') return { outcome: 'held_by_another_company' };
 					throw new Error(`no fake answer for ${command}`);
 				}
 			}
@@ -140,6 +141,15 @@ test('the Android app says the subscription renews through Google Play and settl
 	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Google Play의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
 	await expect(page.getByRole('button', { name: '매달 ₩1 구독' })).toBeEnabled();
 	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
+});
+
+test('the Android app says so when the Google account already subscribes another company to the same plan', async ({ page }) => {
+	await page.route('**/api/google-play/purchase', (route) => route.fulfill({ json: { accountToken: exampleCompanyID, packCredits: {} } }));
+	await openInsideTheApp(page, 'google_play');
+	await openBilling(page);
+	await page.getByRole('button', { name: '매달 ₩1 구독' }).click();
+	await expect(page.getByText('이 Google 계정으로 이미 다른 회사가 구독 중입니다. 다른 계정으로 결제해 주세요.')).toBeVisible();
+	expect(await storeCommandsAsked(page)).not.toContain('plugin:store-purchase|finish');
 });
 
 test('the Android app sends a company of more than 37 members to pay on the web, because Google Play prices no larger plan', async ({ page }) => {

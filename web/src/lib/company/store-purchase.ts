@@ -9,7 +9,7 @@ import {
 	type UnfinishedPurchase
 } from '$lib/native-shell/store-purchase';
 
-export type StorePurchaseOutcome = 'settled' | 'cancelled' | 'pending';
+export type StorePurchaseOutcome = 'settled' | 'cancelled' | 'pending' | 'held_by_another_company';
 
 const purchasePathOfStore: Record<ShellStore, string> = {
 	app_store: '/api/app-store/purchase',
@@ -56,7 +56,8 @@ export async function buyThroughTheStore(productID: string): Promise<StorePurcha
 	const store = shellStore();
 	const { accountToken } = accountTokenAnswer.parse(await askPurchase(store));
 	const purchase = await buyFromTheStore(productID, accountToken);
-	if (purchase.outcome !== 'purchased' || !purchase.transactionID) return purchase.outcome === 'pending' ? 'pending' : 'cancelled';
+	if (purchase.outcome !== 'purchased') return purchase.outcome;
+	if (!purchase.transactionID) return 'cancelled';
 	return settle(store, { transactionID: purchase.transactionID, productID });
 }
 
