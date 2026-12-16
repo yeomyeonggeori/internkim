@@ -16,7 +16,7 @@ class SupplementaryFixture extends WorkspaceLoadingFixture {
 	isAdmin = true;
 	tool(name: string, input: Record<string, unknown>): unknown {
 		if (name === 'host_version_get') return { installedVersion: 'v2026.10.06.000001', channel: 'stable', updateMethod: 'apt', isUpdateAvailable: false };
-		if (name === 'dataroom_get') return { categories, shares: [], canManage: false };
+		if (name === 'dataroom_get') return { categories, fields: [], publicDocumentIDs: [], canManage: false };
 		if (name === 'company_document_list') return { count: documents.length, documents };
 		return super.tool(name, input);
 	}
