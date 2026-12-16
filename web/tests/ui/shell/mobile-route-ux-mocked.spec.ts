@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForHydration } from '../support/hydration';
 import { expectTouchTarget } from '../support/touch-target';
 import { mockBuzzDisabled } from '../messenger/buzz-test-routes';
 import { routeCalendarShellAPI } from '../calendar/calendar-route-shell-test-utils';
@@ -193,6 +194,7 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 	);
 	expect(tabsUnderTheScreenEdge).toEqual([true, true, true, true, true]);
 
+	await waitForHydration(page);
 	await navigation.locator('button').last().click();
 	const sheetContent = page.locator('[data-slot="sheet-content"]');
 	const sheetOverlay = page.locator('[data-slot="sheet-overlay"]');
@@ -260,6 +262,7 @@ test('a side sheet closes when it is swiped toward its edge, and stays when the 
 	await page.route('**/api/v1/tools/company_settings_get/invoke', route => route.fulfill({ json: { result: { timeZone: 'Asia/Seoul' } } }));
 	await page.goto('/calendar/');
 	await expect(page.locator('.calendar-toolbar')).toBeVisible();
+	await waitForHydration(page);
 	const navigation = page.locator('.internkim-app-mobile-navigation');
 	await navigation.locator('button').last().click();
 	const sheetContent = page.locator('[data-slot="sheet-content"]');
