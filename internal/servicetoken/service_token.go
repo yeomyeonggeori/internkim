@@ -64,6 +64,16 @@ func hostsOf(serviceURLs []string) []string {
 	return hosts
 }
 
+func Require(tokenPath string, handler http.Handler, pathsAnyoneMayAsk ...string) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if slices.Contains(pathsAnyoneMayAsk, request.URL.Path) || IsCarriedBy(request, tokenPath) {
+			handler.ServeHTTP(responseWriter, request)
+			return
+		}
+		http.Error(responseWriter, "this port answers only the host services, which carry the service token", http.StatusUnauthorized)
+	})
+}
+
 func IsCarriedBy(request *http.Request, tokenPath string) bool {
 	kept, errorValue := os.ReadFile(strings.TrimSpace(tokenPath))
 	expected := strings.TrimSpace(string(kept))

@@ -77,3 +77,20 @@ func TestAdmindCarriesTheTokenToBlueclaw(t *testing.T) {
 		t.Fatalf("blueclaw was asked with %q", authorizations)
 	}
 }
+
+func TestTheAdminPortAnswersNobodyWhenNoServiceTokenIsNamed(t *testing.T) {
+	service := NewService(Configuration{})
+	reached := false
+	handler := service.answeringOnlyTheHostServices(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		reached = true
+	}))
+	request := httptest.NewRequest(http.MethodPost, "/admin/api/directory/people", nil)
+	request.Header.Set("Authorization", "Bearer ")
+	recorder := httptest.NewRecorder()
+
+	handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusUnauthorized || reached {
+		t.Fatalf("with no service token named, a caller got %d and reached=%v", recorder.Code, reached)
+	}
+}

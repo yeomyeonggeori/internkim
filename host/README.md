@@ -216,7 +216,8 @@ open.
 ## Acceptance
 
 `internkim-maild` answers mail for whichever account the call carries, on
-`127.0.0.1:18092`. It holds nothing between calls: the relay
+`127.0.0.1:18092`, and only to a host service carrying the service token. It
+holds nothing between calls: the relay
 reads the caller's own mail account from the record and hands it over, so a
 password is never at rest on this box and never in the browser.
 

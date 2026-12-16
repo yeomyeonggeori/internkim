@@ -62,11 +62,5 @@ func serveModelRoute(ctx context.Context, listener net.Listener, handler http.Ha
 }
 
 func modelRouteHandler(serviceTokenPath string, router http.Handler) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		if !servicetoken.IsCarriedBy(request, serviceTokenPath) {
-			http.Error(responseWriter, "the model route answers only the host services, which carry the service token", http.StatusUnauthorized)
-			return
-		}
-		router.ServeHTTP(responseWriter, request)
-	})
+	return servicetoken.Require(serviceTokenPath, router)
 }

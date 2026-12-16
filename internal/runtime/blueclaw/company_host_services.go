@@ -385,7 +385,7 @@ func companyHostMailService(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
 		Name:                  CompanyHostMaildServiceName,
 		Description:           "internkim Mail Daemon",
-		Command:               []string{layout.BinaryPath(MaildName), "-listen", CompanyHostMaildListenAddress},
+		Command:               []string{layout.BinaryPath(MaildName), "-listen", CompanyHostMaildListenAddress, "-service-token", layout.RunServiceTokenPath()},
 		Environment:           companyHostCommonEnvironment(),
 		RestartAfterSeconds:   5,
 		WaitsForTheFileAtPath: CompanyHostEnvironmentPath,
