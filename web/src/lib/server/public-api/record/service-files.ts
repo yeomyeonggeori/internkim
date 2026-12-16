@@ -20,6 +20,7 @@ import { dayIn, isADay } from './days';
 import type { RecordContext } from './company';
 import type { CompanyImageUploadResult } from '../catalog/company';
 import { pictureUploadPlace } from '../picture-keep';
+import { uploadPlaceAt } from '../upload-place';
 import { Refusal, InputRefused, AccessRefused, RecordMoved, refusalOfPostgresError, refusalOfServiceError, type PostgresError } from '../refusal';
 
 export type CompanyImageUploadInput = z.infer<typeof companyImageUploadInputSchema>;
@@ -67,10 +68,7 @@ export async function companyImageUpload(
 	const date = effectiveDateOf(input.date, context);
 	await refuseAnyoneButAnAdministrator(context);
 	const documentID = await pendingVersion(context, file, date);
-	const storagePath = serviceFilePath(context.companyID, { name: file.name, date, documentID, extension });
-	const { data, error } = await context.caller.storage.from(assetBucket).createSignedUploadUrl(storagePath);
-	if (error) throw refusalOfServiceError(error);
-	return { storagePath, uploadURL: data.signedUrl };
+	return uploadPlaceAt(context.caller, serviceFilePath(context.companyID, { name: file.name, date, documentID, extension }));
 }
 
 export async function keepUploadedImages(

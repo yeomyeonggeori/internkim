@@ -3,7 +3,8 @@ import { withoutPrivateMetadata } from '../../../../../.dependency/blueclaw/chat
 import { assetBucket, digestOf, newFilePath, newUploadPath, uploadFolder } from '$lib/file-store/address';
 import { companyPictureFormats, isCompanyPictureFormat, largestPictureACompanyCanHave } from '$lib/company/company-picture';
 import { isKeptPictureFormat, keptPictureFormats, largestKeptPictureBytes } from '$lib/profile/member-picture';
-import { AccessRefused, InputRefused, RecordMoved, ServiceUnanswered, refusalOfPostgresError } from './refusal';
+import { InputRefused, RecordMoved, ServiceUnanswered, refusalOfPostgresError } from './refusal';
+import { uploadPlaceAt, type UploadPlace } from './upload-place';
 
 export type PictureOwner = { caller: SupabaseClient; record: SupabaseClient; companyID: string; memberID: string };
 
@@ -14,11 +15,8 @@ type PictureUpload = { storagePath: string; contentType: string; bytes: Uint8Arr
 const companyPicture: AcceptedPicture = { isFormat: isCompanyPictureFormat, formats: companyPictureFormats, largestBytes: largestPictureACompanyCanHave };
 const memberPicture: AcceptedPicture = { isFormat: isKeptPictureFormat, formats: keptPictureFormats, largestBytes: largestKeptPictureBytes };
 
-export async function pictureUploadPlace({ caller, companyID, memberID }: Omit<PictureOwner, 'record'>): Promise<{ storagePath: string; uploadURL: string }> {
-	const storagePath = newUploadPath(companyID, memberID);
-	const { data, error } = await caller.storage.from(assetBucket).createSignedUploadUrl(storagePath);
-	if (error) throw new AccessRefused(`the store gives this member no place for a picture: ${error.message}`);
-	return { storagePath, uploadURL: data.signedUrl };
+export function pictureUploadPlace({ caller, companyID, memberID }: Omit<PictureOwner, 'record'>): Promise<UploadPlace> {
+	return uploadPlaceAt(caller, newUploadPath(companyID, memberID));
 }
 
 export async function companyPictureKeptFrom(owner: PictureOwner, storagePath: string): Promise<string> {
