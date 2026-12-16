@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockBuzzDisabled } from '../messenger/buzz-test-routes';
+import { waitForHydration } from '../support/hydration';
 import { insideTheIPhoneApp } from '../support/iphone-app';
 
 const launchVideo = '#launch-video';
@@ -50,24 +51,17 @@ test('the app in dark mode plays the logo video on black', async ({ page }) => {
 	await expect(page.locator(launchVideo)).toHaveCount(0, { timeout: 7000 });
 });
 
-test('a logo video that arrives late still plays to its end', async ({ page }) => {
+test('a logo video that arrives late does not hold the app once it is ready', async ({ page }) => {
 	await insideTheIPhoneApp(page);
 	const releaseTheVideo = await holdTheLaunchVideo(page);
 
 	await page.goto('/settings/', { waitUntil: 'domcontentloaded' });
-	await page.waitForTimeout(4000);
-	releaseTheVideo();
-	await page.locator(`${launchVideo} video`).evaluate(
-		(video: HTMLVideoElement) =>
-			new Promise((resolve) => {
-				if (video.currentTime > 0) resolve(null);
-				video.addEventListener('playing', resolve, { once: true });
-			})
-	);
+	await expect(page.locator(launchVideo)).toBeVisible();
+	await waitForHydration(page);
 
-	await page.waitForTimeout(1500);
-	await expect(page.locator(launchVideo)).not.toHaveClass(/leaving/);
-	await expect(page.locator(launchVideo)).toHaveCount(0, { timeout: 7000 });
+	await expect(page.locator(launchVideo)).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: '설정', level: 1 })).toBeVisible();
+	releaseTheVideo();
 });
 
 test('a browser opens straight to the page without the logo video', async ({ page }) => {
