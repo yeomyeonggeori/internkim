@@ -151,7 +151,7 @@ export class OrganizationDirectoryController {
 			this.areTeamsCurrent = true;
 			this.representativeID = response.representativeID ?? '';
 			rememberDirectory(this.workspaceScope, { records: this.records, groups: this.groups, representativeID: this.representativeID });
-			this.clearSelection();
+			if (!this.records.some((record) => record.memberID === this.selectedUserID)) this.clearSelection();
 		} catch (error) {
 			if (this.isDisposed || generation !== this.loadGeneration) return;
 			if (error instanceof ToolRefused && (error.status === 401 || error.status === 403)) {
