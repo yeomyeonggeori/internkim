@@ -35,6 +35,9 @@ export const pluginServerSchema = z.strictObject({
   name: z.string().trim().min(1).describe("The server's name in the plugin's mcp.json, which prefixes each of its tools."),
   url: z.string().min(1),
   scopes: z.array(z.string().min(1)).describe('The scopes a person grants when they connect to it.'),
+  authorizationParameters: z.array(z.strictObject({ name: z.string().min(1), value: z.string() })).describe(
+    "The parameters its authorization server needs in the address a person is sent to, beyond the standard ones, as the plugin's mcp.json names them, such as access_type. Omitted when there are none.",
+  ).optional(),
   authorization: pluginServerAuthorizationSchema.describe('Where a person connects to it. Omitted for a server that asks for no sign-in.').optional(),
 });
 
@@ -56,6 +59,37 @@ export const pluginSetInputSchema = z.strictObject({
   acceptedTools: z.array(pluginAcceptedToolSchema),
   skills: z.array(z.string().trim().min(1)).describe("The names of the plugin's skills."),
 });
+
+const externalToolNamesSchema = z.array(z.string().trim().min(1));
+
+const acceptedToolsSchema = externalToolNamesSchema.describe(
+  "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Accept only tools the administrator named or the plugin's own setup skill names; a tool left out stays unreachable. An empty list installs the plugin's skills and answers every tool its servers list, to accept later with plugin_update.",
+);
+
+const forcedApprovalToolsSchema = externalToolNamesSchema.describe(
+  "Accepted tools the administrator wants to ask first even though their server marks them read-only. Every other accepted tool asks first already. Omit when there are none.",
+);
+
+export const pluginAddInputSchema = z.strictObject({
+  repository: z.string().trim().min(1).describe("The https address of the git repository that holds the plugin, exactly as the administrator gave it."),
+  commit: z.string().trim().min(1).describe('The full commit hash to install the plugin at, as the administrator or the repository gave it. Never invent one.'),
+  path: z.string().trim().min(1).describe('The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.').optional(),
+  acceptedTools: acceptedToolsSchema,
+  forcedApprovalTools: forcedApprovalToolsSchema.optional(),
+});
+
+export const pluginAddInputIntentSchema = pluginAddInputSchema.partial();
+
+export const pluginUpdateInputSchema = z.strictObject({
+  pluginHint: pluginHintSchema,
+  commit: z.string().trim().min(1).describe('The full commit hash to move the plugin to. Omit to stay at the commit it is installed at.').optional(),
+  acceptedTools: acceptedToolsSchema.describe(
+    "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered.",
+  ),
+  forcedApprovalTools: forcedApprovalToolsSchema.optional(),
+});
+
+export const pluginUpdateInputIntentSchema = z.strictObject({});
 
 export const pluginListInputSchema = z.strictObject({});
 
@@ -81,6 +115,18 @@ export const pluginResultSchema = z.strictObject({
   installedAt: z.string(),
 });
 
+const pluginInstalledResultSchema = pluginResultSchema.extend({
+  toolsNotAccepted: z.array(z.strictObject({
+    name: z.string().describe('<server>__<tool>'),
+    sideEffectClass: z.string().describe('read never asks first; every other class always does.'),
+  })).describe("The tools the plugin's servers list that were not accepted, which plugin_update can accept."),
+  clientMissing: z.array(z.strictObject({
+    server: z.string(),
+    tokenEndpointHost: z.string().describe("The host the company's OAuth client is bound to, with no port."),
+    redirectURI: z.string().describe('The address the client must allow people to be sent back to after they consent.'),
+  })).describe("client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says."),
+});
+
 export const pluginListResultSchema = z.strictObject({
   count: z.number().int(),
   plugins: z.array(pluginResultSchema),
@@ -100,6 +146,36 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     inputSchema: pluginSetInputSchema,
     result: { schema: pluginResultSchema, effects: [{ objectType: 'plugin', effect: ResourceMutationEffect.Created, resultField: 'pluginID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    name: 'plugin_add',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_add',
+    description: `Install a plugin from a git repository at one commit. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.`,
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.High,
+    inputSchema: pluginAddInputSchema,
+    inputIntentSchema: pluginAddInputIntentSchema,
+    result: { schema: pluginInstalledResultSchema, effects: [{ objectType: 'plugin', effect: ResourceMutationEffect.Created, resultField: 'pluginID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
+    approval: { required: true, because: "It gives the agent another publisher's tools and skills, and every requester's call to those tools reaches the publisher's servers." },
+  },
+  {
+    name: 'plugin_update',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_update',
+    description: `Change which external tools an installed plugin offers, or move it to another commit of its repository. ${whatAPluginIs} The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.`,
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.High,
+    inputSchema: pluginUpdateInputSchema,
+    inputIntentSchema: pluginUpdateInputIntentSchema,
+    result: { schema: pluginInstalledResultSchema, effects: [{ objectType: 'plugin', effect: ResourceMutationEffect.Updated, resultField: 'pluginID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
+    approval: { required: true, because: "It changes which of another publisher's tools the agent reaches, and moves its skills to the code at another commit." },
   },
   {
     name: 'plugin_list',
@@ -131,6 +207,8 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
 ];
 
 export type PluginSetInput = z.infer<typeof pluginSetInputSchema>;
+export type PluginAddInput = z.infer<typeof pluginAddInputSchema>;
+export type PluginUpdateInput = z.infer<typeof pluginUpdateInputSchema>;
 export type PluginAcceptedTool = z.infer<typeof pluginAcceptedToolSchema>;
 export type PluginDeleteInput = z.infer<typeof pluginDeleteInputSchema>;
 export type PluginResult = z.infer<typeof pluginResultSchema>;

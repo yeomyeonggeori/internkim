@@ -1,0 +1,225 @@
+package capabilityd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
+)
+
+const (
+	pluginAddToolName    = "plugin_add"
+	pluginUpdateToolName = "plugin_update"
+	pluginSetToolName    = "plugin_set"
+	pluginListToolName   = "plugin_list"
+	secretListToolName   = "secret_list"
+	pluginProvider       = "plugin"
+	pluginHTTPTimeout    = 30 * time.Second
+	defaultFetchAccount  = "nobody"
+)
+
+const (
+	clientSourceMetadataDocument = "metadata_document"
+	clientSourceRegistered       = "registered"
+	clientSourceEntered          = "entered"
+)
+
+type pluginFetcher interface {
+	Fetch(ctx context.Context, source externalplugin.Source) (externalplugin.Checkout, error)
+}
+
+type secretBinding struct {
+	Kind   string
+	Target string
+}
+
+type companySecretKeeper interface {
+	Keep(ctx context.Context, owner string, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error
+}
+
+type pluginAddInput struct {
+	Repository          string   `json:"repository"`
+	Commit              string   `json:"commit"`
+	Path                string   `json:"path"`
+	AcceptedTools       []string `json:"acceptedTools"`
+	ForcedApprovalTools []string `json:"forcedApprovalTools"`
+}
+
+type pluginUpdateInput struct {
+	PluginHint          string   `json:"pluginHint"`
+	Commit              string   `json:"commit"`
+	AcceptedTools       []string `json:"acceptedTools"`
+	ForcedApprovalTools []string `json:"forcedApprovalTools"`
+}
+
+type pluginRequest struct {
+	source        externalplugin.Source
+	acceptance    externalplugin.Acceptance
+	installedName string
+}
+
+type pluginInstallation struct {
+	source   externalplugin.Source
+	plugin   externalplugin.Plugin
+	offered  []externalplugin.OfferedServer
+	accepted []externalplugin.AcceptedTool
+	clients  map[string]serverClient
+}
+
+type serverClient struct {
+	source            string
+	bindingTarget     string
+	isKept            bool
+	needsRegistration bool
+	registration      string
+}
+
+func (service Service) invokePluginAddTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	pluginRequest, refusal := pluginAddRequestOf(request)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	return service.installPlugin(ctx, request, pluginRequest)
+}
+
+func (service Service) invokePluginUpdateTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	pluginRequest, refusal := service.pluginUpdateRequestOf(ctx, request)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	return service.installPlugin(ctx, request, pluginRequest)
+}
+
+func (service Service) resolvePluginAddTarget(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	pluginRequest, refusal := pluginAddRequestOf(request)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	return service.reviewPlugin(ctx, request, pluginRequest), nil
+}
+
+func (service Service) resolvePluginUpdateTarget(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	pluginRequest, refusal := service.pluginUpdateRequestOf(ctx, request)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	return service.reviewPlugin(ctx, request, pluginRequest), nil
+}
+
+func pluginAddRequestOf(request capabilities.ToolInvokeRequest) (pluginRequest, *capabilities.ToolInvokeResponse) {
+	var input pluginAddInput
+	if errorValue := json.Unmarshal(request.Input, &input); errorValue != nil {
+		refusal := capabilityInvalidInputResponse(request.ToolName, errorValue)
+		return pluginRequest{}, &refusal
+	}
+	return pluginRequest{
+		source:     externalplugin.Source{Repository: strings.TrimSpace(input.Repository), Commit: strings.TrimSpace(input.Commit), Path: strings.TrimSpace(input.Path)},
+		acceptance: externalplugin.Acceptance{ToolNames: input.AcceptedTools, ForcedApprovalToolNames: input.ForcedApprovalTools},
+	}, nil
+}
+
+func (service Service) reviewPlugin(ctx context.Context, request capabilities.ToolInvokeRequest, pluginRequest pluginRequest) capabilities.ToolInvokeResponse {
+	installation, refusal := service.preparePluginInstallation(ctx, request, pluginRequest)
+	if refusal != nil {
+		return *refusal
+	}
+	return capabilityToolTargetResponse(request.ToolName, capabilities.ApprovalTarget{
+		Title:   installation.title(),
+		Preview: installation.review(service.Configuration.CentralPlaneAppURL),
+	})
+}
+
+func (service Service) installPlugin(ctx context.Context, request capabilities.ToolInvokeRequest, pluginRequest pluginRequest) (capabilities.ToolInvokeResponse, error) {
+	installation, refusal := service.preparePluginInstallation(ctx, request, pluginRequest)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	if errorValue := service.registerClients(ctx, &installation); errorValue != nil {
+		return pluginFailure(request.ToolName, "client_registration_failed", errorValue), nil
+	}
+	recordInput, errorValue := json.Marshal(installation.recordInput())
+	if errorValue != nil {
+		return capabilities.ToolInvokeResponse{}, errorValue
+	}
+	answer, status, errorValue := service.askTheRecord(ctx, pluginSetToolName, "invoke", requestOfTool(request, pluginSetToolName, recordInput))
+	if errorValue != nil {
+		return capabilities.ToolInvokeResponse{}, errorValue
+	}
+	if status >= http.StatusBadRequest {
+		return recordToolFailure(request.ToolName, status, answer), nil
+	}
+	installation.recordAdaptations()
+	return installation.answer(request.ToolName, answer, service.Configuration.CentralPlaneAppURL)
+}
+
+func (service Service) preparePluginInstallation(ctx context.Context, request capabilities.ToolInvokeRequest, pluginRequest pluginRequest) (pluginInstallation, *capabilities.ToolInvokeResponse) {
+	plugin, errorValue := service.readPluginAt(ctx, pluginRequest.source)
+	if errorValue != nil {
+		refusal := pluginFailure(request.ToolName, "plugin_unreadable", errorValue)
+		return pluginInstallation{}, &refusal
+	}
+	if pluginRequest.installedName != "" && plugin.Name != pluginRequest.installedName {
+		refusal := pluginFailure(request.ToolName, "plugin_renamed", fmt.Errorf("the plugin at %s is called %s, not %s; install it with %s instead", pluginRequest.source.Commit, plugin.Name, pluginRequest.installedName, pluginAddToolName))
+		return pluginInstallation{}, &refusal
+	}
+	offered, errorValue := externalplugin.Offer(ctx, service.pluginHTTPClient(), plugin.Servers)
+	if errorValue != nil {
+		refusal := pluginFailure(request.ToolName, "server_unreadable", errorValue)
+		return pluginInstallation{}, &refusal
+	}
+	accepted, errorValue := externalplugin.Accept(offered, pluginRequest.acceptance)
+	if errorValue != nil {
+		refusal := pluginFailure(request.ToolName, "tool_not_acceptable", errorValue)
+		return pluginInstallation{}, &refusal
+	}
+	clients, errorValue := service.clientsFor(ctx, request, offered)
+	if errorValue != nil {
+		refusal := pluginFailure(request.ToolName, "client_unreadable", errorValue)
+		return pluginInstallation{}, &refusal
+	}
+	return pluginInstallation{source: pluginRequest.source, plugin: plugin, offered: offered, accepted: accepted, clients: clients}, nil
+}
+
+func (service Service) readPluginAt(ctx context.Context, source externalplugin.Source) (externalplugin.Plugin, error) {
+	checkout, errorValue := service.fetcherOfPlugins().Fetch(ctx, source)
+	if errorValue != nil {
+		return externalplugin.Plugin{}, errorValue
+	}
+	defer checkout.Remove()
+	return externalplugin.ReadPlugin(checkout.Directory)
+}
+
+func (service Service) fetcherOfPlugins() pluginFetcher {
+	if service.pluginFetcher != nil {
+		return service.pluginFetcher
+	}
+	return externalplugin.Fetcher{AccountName: service.Configuration.WithDefaults().PluginFetchAccountName}
+}
+
+func (service Service) pluginHTTPClient() *http.Client {
+	if service.externalHTTPClient != nil {
+		return service.externalHTTPClient
+	}
+	return &http.Client{Timeout: pluginHTTPTimeout}
+}
+
+func pluginFailure(toolName string, errorCode string, errorValue error) capabilities.ToolInvokeResponse {
+	return capabilitydFailureResponse(toolName, errorCode, "plugin_review", errorValue.Error())
+}
+
+func requestOfTool(request capabilities.ToolInvokeRequest, toolName string, input json.RawMessage) capabilities.ToolInvokeRequest {
+	carried := request
+	carried.ToolName = toolName
+	carried.Input = input
+	return carried
+}
+
+func logPluginEvent(event string, pluginName string, detail string) {
+	log.Printf("tool.plugin.%s: plugin=%s %s", event, pluginName, detail)
+}

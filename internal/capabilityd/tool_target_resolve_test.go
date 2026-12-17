@@ -238,8 +238,9 @@ func TestEveryToolThatResolvesATargetAheadNamesARequiredFieldOfItsOwnInputSchema
 // below; host_update: TestTheHostUpdateTargetCarriesAdmindsFactsAndChoices;
 // the channel changes resolve among the requester's own channels, which chatd
 // answers: TestAChannelChangeIsApprovedAgainstTheChannelTheHintNames;
-// person_message_delete: TestThePersonMessageDeleteTargetNamesWhoTheCallReaches).
-var previewApprovalTargetRouteNames = []string{"message_delete", "message_send", "host_update", "channel_delete", "channel_owner_update", "person_message_delete"}
+// person_message_delete: TestThePersonMessageDeleteTargetNamesWhoTheCallReaches;
+// plugin_add and plugin_update: TestTheApprovalQuestionForAPluginIsItsReview).
+var previewApprovalTargetRouteNames = []string{"message_delete", "message_send", "host_update", "channel_delete", "channel_owner_update", "person_message_delete", "plugin_add", "plugin_update"}
 
 func TestEveryTargetRouteIsCoveredByAFixture(t *testing.T) {
 	if len(capabilityToolTargetRoutes) != len(previewApprovalTargetRouteNames) {

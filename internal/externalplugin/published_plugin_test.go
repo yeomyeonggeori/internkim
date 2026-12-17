@@ -1,0 +1,45 @@
+package externalplugin
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const publishedPluginsPath = "../../plugins"
+
+func TestEveryPluginThisRepositoryPublishesIsOneACompanyCanInstall(t *testing.T) {
+	manifestPaths, errorValue := filepath.Glob(filepath.Join(publishedPluginsPath, "*", PluginManifestFileName))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if len(manifestPaths) == 0 {
+		t.Fatalf("no plugin is published under %s", publishedPluginsPath)
+	}
+	for _, manifestPath := range manifestPaths {
+		pluginPath := filepath.Dir(manifestPath)
+		plugin, errorValue := ReadPlugin(pluginPath)
+		if errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		requirePublishedPlugin(t, pluginPath, plugin)
+	}
+}
+
+func requirePublishedPlugin(t *testing.T, pluginPath string, plugin Plugin) {
+	t.Helper()
+	if plugin.Name != filepath.Base(pluginPath) {
+		t.Fatalf("%s names itself %q; a published plugin's directory carries its name", pluginPath, plugin.Name)
+	}
+	if len(plugin.Skills) == 0 {
+		t.Fatalf("%s has no skill", pluginPath)
+	}
+	for _, server := range plugin.Servers {
+		if len(server.OAuth.Scopes) == 0 {
+			t.Fatalf("%s: server %s names no scope under extensions[%q].oauth.scopes; a server's metadata may offer far more than the plugin needs", pluginPath, server.Name, ExtensionNamespace)
+		}
+		if !strings.HasPrefix(server.URL, "https://") {
+			t.Fatalf("%s: server %s is at %s", pluginPath, server.Name, server.URL)
+		}
+	}
+}
