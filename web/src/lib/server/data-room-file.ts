@@ -28,14 +28,16 @@ export function attachmentHeader(fileName: string): string {
 	return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
+export function signedDocumentFile(caller: SupabaseClient, storagePath: string, readableSeconds = readableForSeconds, options?: { download: string }) {
+	return caller.storage.from(assetBucket).createSignedUrl(storagePath, readableSeconds, options);
+}
+
 export async function documentFileResponse(asked: DocumentFileAsked, documentID: string): Promise<Response> {
 	const document = await storedDocumentFile(asked, documentID);
 	if (asked.url.searchParams.has('download')) return downloadResponse(asked, document);
 	const fileName = asked.url.searchParams.get('fileName');
 	if (fileName !== null && !isDerivedFileName(fileName)) error(400, 'use one file name');
-	const signed = await asked.caller.storage
-		.from(assetBucket)
-		.createSignedUrl(documentFilePath(document, fileName), asked.readableSeconds ?? readableForSeconds);
+	const signed = await signedDocumentFile(asked.caller, documentFilePath(document, fileName), asked.readableSeconds);
 	if (signed.error) error(fileName ? 404 : 403, fileName ? 'file not found' : 'original downloads are not permitted');
 	return json({ downloadURL: signed.data.signedUrl }, { headers: noStore });
 }
@@ -65,9 +67,7 @@ async function downloadResponse(asked: DocumentFileAsked, document: StoredDocume
 }
 
 async function redirectToSignedFile(asked: DocumentFileAsked, storagePath: string, fileName: string): Promise<never> {
-	const signed = await asked.caller.storage
-		.from(assetBucket)
-		.createSignedUrl(storagePath, asked.readableSeconds ?? readableForSeconds, { download: fileName });
+	const signed = await signedDocumentFile(asked.caller, storagePath, asked.readableSeconds, { download: fileName });
 	if (signed.error) error(403, 'original downloads are not permitted');
 	redirect(302, signed.data.signedUrl);
 }

@@ -1,8 +1,9 @@
 import type { z } from 'zod';
 import type { companyDocumentDownloadInputSchema, companyDocumentListInputSchema, companyDocumentRegisterInputSchema, companyDocumentSearchInputSchema, companyDocumentUpdateInputSchema, companyDocumentUploadInputSchema, companyMetricListInputSchema, companyMetricRecordInputSchema, companyRecordAddInputSchema, companyRecordDeleteInputSchema, companyRecordListInputSchema, companyRecordUpdateInputSchema } from '../catalog/company';
-import { assetBucket, readableForSeconds } from '$lib/file-store/address';
 import { compareMomentsNewestFirst, momentSpanOf } from '$lib/moment';
-import { dataRoomFolder, derivedPath, documentFilePath, originalPath } from '$lib/data-room/storage-path';
+import { assetBucket } from '$lib/file-store/address';
+import { dataRoomFolder, derivedPath, documentFilePath, isDerivedFileName, originalPath } from '$lib/data-room/storage-path';
+import { signedDocumentFile } from '$lib/server/data-room-file';
 import { titleNearness } from './hint-nearness';
 import { HintRefused, normalized, resolveHint, titleReachOf, type HintMatcher } from './hint-resolution';
 import type { RecordContext } from './company';
@@ -765,7 +766,7 @@ function sha256Of(sha256: string | undefined): string {
 function derivedFileNameOf(fileName: string | undefined): string | null {
 	const given = orNull(fileName);
 	if (given === null) return null;
-	if (given === '.' || given === '..' || given.includes('/')) {
+	if (!isDerivedFileName(given)) {
 		throw new InputRefused('a derived file name is one name beside the original, never a path');
 	}
 	return given;
@@ -841,7 +842,7 @@ export async function companyDocumentDownload(
 ): Promise<CompanyDocumentDownloadResult> {
 	const held = await companyDocumentOfHint(context, input.documentHint ?? '');
 	const storagePath = documentFilePath({ id: held.id, storage_path: storedOriginalOf(held) }, derivedFileNameOf(input.fileName));
-	const { data, error } = await context.caller.storage.from(assetBucket).createSignedUrl(storagePath, readableForSeconds);
+	const { data, error } = await signedDocumentFile(context.caller, storagePath);
 	if (error) throw refusalOfServiceError(error);
 	return { storagePath, downloadURL: data.signedUrl };
 }
