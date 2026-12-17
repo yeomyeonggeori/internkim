@@ -10,14 +10,21 @@ const KEYBOARD_FIELDS = [
 	'input[type="password"]',
 	'input[type="number"]'
 ].join(', ');
+const FIELD_GROUP = '[data-slot="input-group"]';
+const GROUP_CONTROLS = 'button, a, label, select, [role="button"]';
 const TAP_MAX_DISTANCE = 10;
 const TAP_MAX_DURATION_MS = 500;
 
 type TapStart = { x: number; y: number; time: number };
 
+function fieldOfGroup(target: Element): HTMLElement | null {
+	if (target.closest(GROUP_CONTROLS)) return null;
+	return target.closest(FIELD_GROUP)?.querySelector<HTMLElement>(KEYBOARD_FIELDS) ?? null;
+}
+
 function keyboardFieldOf(target: EventTarget | null): HTMLElement | null {
 	if (!(target instanceof Element)) return null;
-	const field = target.closest<HTMLElement>(KEYBOARD_FIELDS);
+	const field = target.closest<HTMLElement>(KEYBOARD_FIELDS) ?? fieldOfGroup(target);
 	if (!field || field.matches(':disabled, [readonly]')) return null;
 	return field;
 }
