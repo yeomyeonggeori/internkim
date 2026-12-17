@@ -23,14 +23,18 @@ const (
 var errServerNotInstalled = errors.New("no installed plugin has this server")
 
 type installedServer struct {
-	Name          string                        `json:"name"`
-	URL           string                        `json:"url"`
-	Authorization *installedServerAuthorization `json:"authorization"`
+	Name                    string                        `json:"name"`
+	URL                     string                        `json:"url"`
+	Scopes                  []string                      `json:"scopes"`
+	AuthorizationParameters []authorizationParameter      `json:"authorizationParameters"`
+	Authorization           *installedServerAuthorization `json:"authorization"`
 }
 
 type installedServerAuthorization struct {
-	TokenEndpoint string `json:"tokenEndpoint"`
-	ClientSource  string `json:"clientSource"`
+	AuthorizationEndpoint string `json:"authorizationEndpoint"`
+	TokenEndpoint         string `json:"tokenEndpoint"`
+	RevocationEndpoint    string `json:"revocationEndpoint"`
+	ClientSource          string `json:"clientSource"`
 }
 
 type acceptedExternalTool struct {
@@ -39,6 +43,7 @@ type acceptedExternalTool struct {
 }
 
 type installedExternalServer struct {
+	Plugin        string                 `json:"plugin"`
 	Server        installedServer        `json:"server"`
 	AcceptedTools []acceptedExternalTool `json:"acceptedTools"`
 }

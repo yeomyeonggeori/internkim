@@ -32,6 +32,8 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: desktopActToolName, Handler: Service.invokeDesktopTool},
 	{ToolName: desktopHandoffToolName, Handler: Service.invokeDesktopHandoffTool},
 	{ToolName: secretRequestToolName, Handler: Service.invokeSecretRequestTool},
+	{ToolName: connectionRequestToolName, Handler: Service.invokeConnectionRequestTool},
+	{ToolName: connectionDeleteToolName, Handler: Service.invokeConnectionDeleteTool},
 	{ToolName: "web_search", Handler: Service.invokeWebTool},
 	{ToolName: "web_fetch", Handler: Service.invokeWebTool},
 	{ToolName: "document_read", Handler: Service.invokeDocumentReadTool},

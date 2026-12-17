@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -48,7 +49,7 @@ func (fetcher *copiedPluginFetcher) Fetch(_ context.Context, source externalplug
 }
 
 type keptSecret struct {
-	owner        string
+	owner        secretOwner
 	name         string
 	binding      secretBinding
 	plainFields  map[string]string
@@ -60,27 +61,43 @@ type recordingSecretKeeper struct {
 	kept  []keptSecret
 }
 
-func (keeper *recordingSecretKeeper) Keep(_ context.Context, owner string, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error {
+func (keeper *recordingSecretKeeper) Keep(_ context.Context, owner secretOwner, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error {
 	keeper.mutex.Lock()
 	defer keeper.mutex.Unlock()
 	keeper.kept = append(keeper.kept, keptSecret{owner: owner, name: name, binding: binding, plainFields: plainFields, secretFields: secretFields})
 	return nil
 }
 
-func (keeper *recordingSecretKeeper) Open(_ context.Context, owner string, name string, binding secretBinding) (map[string]string, error) {
+func (keeper *recordingSecretKeeper) Open(_ context.Context, owner secretOwner, name string, binding secretBinding) (map[string]string, error) {
+	return keeper.latest(func(secret keptSecret) bool {
+		return isOwnedBy(secret.owner, owner) && secret.name == name && secret.binding == binding
+	})
+}
+
+func (keeper *recordingSecretKeeper) OpenBoundTo(_ context.Context, owner secretOwner, binding secretBinding) (map[string]string, error) {
+	return keeper.latest(func(secret keptSecret) bool {
+		return isOwnedBy(secret.owner, owner) && secret.binding == binding
+	})
+}
+
+func (keeper *recordingSecretKeeper) latest(isWanted func(keptSecret) bool) (map[string]string, error) {
 	keeper.mutex.Lock()
 	defer keeper.mutex.Unlock()
-	for index := len(keeper.kept) - 1; index >= 0; index-- {
-		secret := keeper.kept[index]
-		if secret.owner != owner || secret.binding != binding || (name != "" && secret.name != name) {
-			continue
+	for _, secret := range slices.Backward(keeper.kept) {
+		if isWanted(secret) {
+			fields := maps.Clone(secret.plainFields)
+			maps.Copy(fields, secret.secretFields)
+			return fields, nil
 		}
-		fields := map[string]string{}
-		maps.Copy(fields, secret.plainFields)
-		maps.Copy(fields, secret.secretFields)
-		return fields, nil
 	}
-	return nil, nil
+	return nil, errSecretNotKept
+}
+
+func isOwnedBy(kept secretOwner, asked secretOwner) bool {
+	if asked.isTheCompany {
+		return kept.isTheCompany
+	}
+	return !kept.isTheCompany && kept.requesterEmail == asked.requesterEmail
 }
 
 type recordStandIn struct {
@@ -251,7 +268,7 @@ func TestInstallingKeepsEachAcceptedToolsDescriptorThroughTheRecordAsTheRequeste
 		ClientMissing    []missingClient   `json:"clientMissing"`
 	}
 	json.Unmarshal(response.Result, &answer)
-	expectedMissing := []missingClient{{Server: "calendar", TokenEndpointHost: rig.provider.TokenEndpointHost(), RedirectURI: pluginTestAppURL + "/connect/callback"}}
+	expectedMissing := []missingClient{{Server: "calendar", TokenEndpointHost: rig.provider.TokenEndpointHost(), RedirectURI: pluginTestAppURL + "/oauth/callback"}}
 	if answer.PluginID != "plugin-1" || !reflect.DeepEqual(answer.ClientMissing, expectedMissing) || len(answer.ToolsNotAccepted) != 2 {
 		t.Fatalf("answer = %+v", answer)
 	}
@@ -280,7 +297,7 @@ func TestAServerThatRegistersClientsGetsOneKeptForTheCompanyOnceApproved(t *test
 	}
 	rig.invoke(t, pluginAddCall("[]"))
 	expected := []keptSecret{{
-		owner:        externalplugin.ClientSecretOwner,
+		owner:        theCompanysOwn(pluginTestRequester),
 		name:         rig.provider.TokenEndpointHost() + " oauth client",
 		binding:      secretBinding{Kind: externalplugin.ClientBindingKind, Target: rig.provider.TokenEndpointHost()},
 		plainFields:  map[string]string{externalplugin.ClientIDFieldLabel: externalplugintest.ScriptedClientID},

@@ -41,6 +41,7 @@ VERBS_BY_EXCEPTION = {
     "crm_record_import": "an import reads a whole file into many records at once, which no single-record verb describes",
     "leave_request": "request is the domain's word for asking for leave",
     "secret_request": "asks the requester to enter a secret on a page of their own, which the agent cannot add itself",
+    "connection_request": "asks the requester to consent at another server's sign-in page, which the agent cannot add itself",
     "persona_principles_revert": "revert is the domain's word for bringing back an earlier revision as a new one",
     "leave_decide": "decide is the domain's word for approving or refusing",
     "leave_balance": "answers a computed balance, not a stored record",

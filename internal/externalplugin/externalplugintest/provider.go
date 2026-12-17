@@ -1,21 +1,28 @@
 package externalplugintest
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
 )
 
 const (
-	TokenPath        = "/token"
-	ServerPath       = "/mcp/v1"
-	RegistrationPath = "/register"
-	ScriptedClientID = "client-from-registration"
+	AuthorizationPath    = "/authorize"
+	TokenPath            = "/token"
+	RevocationPath       = "/revoke"
+	ServerPath           = "/mcp/v1"
+	RegistrationPath     = "/register"
+	ScriptedClientID     = "client-from-registration"
+	ScriptedClientSecret = "registered-secret"
+	ScriptedRefreshToken = "scripted-refresh-token"
 )
 
 type ProviderScript struct {
@@ -50,11 +57,27 @@ type Provider struct {
 	accessTokens  map[string]bool
 	tokenRequests []TokenRequest
 	toolCalls     []ToolCall
+	consents      map[string]Consent
+	revocations   []Revocation
+}
+
+type Consent struct {
+	ClientID    string
+	RedirectURI string
+	Scope       string
+	State       string
+	Challenge   string
+	Parameters  url.Values
+}
+
+type Revocation struct {
+	ClientID string
+	Token    string
 }
 
 func StartProvider(t *testing.T, script ProviderScript) *Provider {
 	t.Helper()
-	provider := &Provider{script: script, refreshToken: script.RefreshToken, accessTokens: map[string]bool{}}
+	provider := &Provider{script: script, refreshToken: script.RefreshToken, accessTokens: map[string]bool{}, consents: map[string]Consent{}}
 	provider.Server = httptest.NewTLSServer(http.HandlerFunc(provider.answer))
 	t.Cleanup(provider.Server.Close)
 	return provider
@@ -90,6 +113,8 @@ func (provider *Provider) answer(response http.ResponseWriter, request *http.Req
 	switch request.URL.Path {
 	case TokenPath:
 		provider.answerToken(response, request)
+	case RevocationPath:
+		provider.answerRevocation(response, request)
 	case ServerPath:
 		provider.answerMCP(response, request)
 	case "/.well-known/oauth-protected-resource" + ServerPath:
@@ -118,9 +143,9 @@ func (provider *Provider) answerProtectedResource(response http.ResponseWriter) 
 func (provider *Provider) answerAuthorizationServer(response http.ResponseWriter) {
 	metadata := map[string]any{
 		"issuer":                                provider.Server.URL,
-		"authorization_endpoint":                provider.Server.URL + "/authorize",
+		"authorization_endpoint":                provider.Server.URL + AuthorizationPath,
 		"token_endpoint":                        provider.Server.URL + TokenPath,
-		"revocation_endpoint":                   provider.Server.URL + "/revoke",
+		"revocation_endpoint":                   provider.Server.URL + RevocationPath,
 		"code_challenge_methods_supported":      []string{"S256"},
 		"client_id_metadata_document_supported": provider.script.IsClientMetadataDocumentSupported,
 	}
@@ -139,7 +164,7 @@ func (provider *Provider) answerRegistration(response http.ResponseWriter, reque
 	provider.mutex.Lock()
 	provider.registrations = append(provider.registrations, registration)
 	provider.mutex.Unlock()
-	writeJSON(response, http.StatusCreated, map[string]any{"client_id": ScriptedClientID, "client_secret": "registered-secret"})
+	writeJSON(response, http.StatusCreated, map[string]any{"client_id": ScriptedClientID, "client_secret": ScriptedClientSecret})
 }
 
 func (provider *Provider) answerMCP(response http.ResponseWriter, request *http.Request) {
@@ -177,14 +202,19 @@ func (provider *Provider) answerMCP(response http.ResponseWriter, request *http.
 
 func (provider *Provider) answerToken(response http.ResponseWriter, request *http.Request) {
 	request.ParseForm()
-	clientID, clientSecret, hasBasic := request.BasicAuth()
-	if !hasBasic {
-		clientID = request.PostForm.Get("client_id")
+	client := clientOf(request)
+	if request.PostForm.Get("grant_type") == "authorization_code" {
+		provider.answerCodeExchange(response, request, client)
+		return
 	}
+	provider.answerRefresh(response, request, client)
+}
+
+func (provider *Provider) answerRefresh(response http.ResponseWriter, request *http.Request, client TokenRequest) {
 	offered := request.PostForm.Get("refresh_token")
 	provider.mutex.Lock()
 	defer provider.mutex.Unlock()
-	provider.tokenRequests = append(provider.tokenRequests, TokenRequest{RefreshToken: offered, ClientID: clientID, ClientSecret: clientSecret})
+	provider.tokenRequests = append(provider.tokenRequests, TokenRequest{RefreshToken: offered, ClientID: client.ClientID, ClientSecret: client.ClientSecret})
 	if request.PostForm.Get("grant_type") != "refresh_token" || offered == "" || offered != provider.refreshToken {
 		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 		return
@@ -198,6 +228,75 @@ func (provider *Provider) answerToken(response http.ResponseWriter, request *htt
 		answer["refresh_token"] = provider.refreshToken
 	}
 	writeJSON(response, http.StatusOK, answer)
+}
+
+func (provider *Provider) answerCodeExchange(response http.ResponseWriter, request *http.Request, client TokenRequest) {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	code := request.PostForm.Get("code")
+	consent, isIssued := provider.consents[code]
+	delete(provider.consents, code)
+	if !isIssued || consent.ClientID != client.ClientID || consent.RedirectURI != request.PostForm.Get("redirect_uri") || !provesTheChallenge(request.PostForm.Get("code_verifier"), consent.Challenge) {
+		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
+		return
+	}
+	provider.refreshToken = ScriptedRefreshToken
+	writeJSON(response, http.StatusOK, map[string]any{"access_token": "scripted-access-from-code", "token_type": "Bearer", "expires_in": 3600, "refresh_token": ScriptedRefreshToken})
+}
+
+func (provider *Provider) answerRevocation(response http.ResponseWriter, request *http.Request) {
+	request.ParseForm()
+	client := clientOf(request)
+	provider.mutex.Lock()
+	provider.revocations = append(provider.revocations, Revocation{ClientID: client.ClientID, Token: request.PostForm.Get("token")})
+	provider.mutex.Unlock()
+	response.WriteHeader(http.StatusOK)
+}
+
+func (provider *Provider) Consent(t *testing.T, authorizationAddress string) (code string, consent Consent) {
+	t.Helper()
+	address, errorValue := url.Parse(authorizationAddress)
+	if errorValue != nil || address.Scheme+"://"+address.Host+address.Path != provider.Server.URL+AuthorizationPath {
+		t.Fatalf("the person was sent to %s, not to %s", authorizationAddress, provider.Server.URL+AuthorizationPath)
+	}
+	query := address.Query()
+	if query.Get("response_type") != "code" || query.Get("code_challenge_method") != "S256" {
+		t.Fatalf("the authorization address asks for no PKCE code: %s", authorizationAddress)
+	}
+	consent = Consent{
+		ClientID:    query.Get("client_id"),
+		RedirectURI: query.Get("redirect_uri"),
+		Scope:       query.Get("scope"),
+		State:       query.Get("state"),
+		Challenge:   query.Get("code_challenge"),
+		Parameters:  query,
+	}
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	code = fmt.Sprintf("scripted-code-%d", len(provider.consents)+len(provider.tokenRequests)+1)
+	provider.consents[code] = consent
+	return code, consent
+}
+
+func (provider *Provider) Revocations() []Revocation {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	return append([]Revocation{}, provider.revocations...)
+}
+
+func clientOf(request *http.Request) TokenRequest {
+	escapedID, escapedSecret, hasBasic := request.BasicAuth()
+	if !hasBasic {
+		return TokenRequest{ClientID: request.PostForm.Get("client_id")}
+	}
+	clientID, _ := url.QueryUnescape(escapedID)
+	clientSecret, _ := url.QueryUnescape(escapedSecret)
+	return TokenRequest{ClientID: clientID, ClientSecret: clientSecret}
+}
+
+func provesTheChallenge(verifier string, challenge string) bool {
+	digest := sha256.Sum256([]byte(verifier))
+	return verifier != "" && base64.RawURLEncoding.EncodeToString(digest[:]) == challenge
 }
 
 func (provider *Provider) answerToolCall(response http.ResponseWriter, request *http.Request, id int, call ToolCall) {

@@ -6,6 +6,7 @@ export const capabilityNamespaceSummaries = {
   channel: 'Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.',
   circle: 'Groups of people who share a workspace folder, a memory, and the data room categories they read.',
   company: "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+  connection: "The requester's own accounts at the external servers of the company's plugins: connect one by consenting at the server's sign-in page, and disconnect it again.",
   crm: 'Organizations and contacts the company deals with, deals moving through a pipeline, and the work recorded against them.',
   dataroom: 'The company document archive: categories, what its public page shows, and revocable links.',
   desktop: "Operate the requester's own computer through the desktop app they have open with agent-desktop command lines, several in one call: read apps and windows, click, type, press keys, and screenshot.",

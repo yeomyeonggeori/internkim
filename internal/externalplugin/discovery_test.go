@@ -100,7 +100,7 @@ func TestARegisteredClientAsksToBeSentBackToTheCallbackPage(t *testing.T) {
 		t.Fatalf("client = %+v", client)
 	}
 	registration := provider.Registrations()[0]
-	if !reflect.DeepEqual(registration["redirect_uris"], []any{"https://intern.example.com/connect/callback"}) {
+	if !reflect.DeepEqual(registration["redirect_uris"], []any{"https://intern.example.com/oauth/callback"}) {
 		t.Fatalf("registration = %v", registration)
 	}
 }

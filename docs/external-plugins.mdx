@@ -192,7 +192,7 @@ requirement on the [secrets](/docs/secrets#in) page.
    The handoff's ID is the state value. It builds the authorization address
    from the metadata, the scopes, the `authorizationParameters` of the entry's
    `kim.intern` extension copied as they are, and the redirect
-   `https://<zone>/connect/callback`. Google's plugin names
+   `https://<zone>/oauth/callback`. Google's plugin names
    `access_type=offline` there, without which Google issues no refresh token,
    and `prompt=consent`, so a person who connects again gets one as well.
 3. The person gets the handoff card. The page says what the connection is for

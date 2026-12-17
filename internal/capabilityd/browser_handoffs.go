@@ -13,6 +13,8 @@ type openHandoff struct {
 	step         string
 	app          string
 	requirement  *secretRequirement
+	redirect     *redirectRequirement
+	connection   *pendingConnection
 	cookieDigest string
 	expiresAt    time.Time
 	takeover     *takeover
@@ -21,6 +23,9 @@ type openHandoff struct {
 func (handoff openHandoff) title() string {
 	if handoff.requirement != nil {
 		return "the page where the requester enters " + handoff.requirement.Name
+	}
+	if handoff.redirect != nil {
+		return "the page where the requester connects their account at " + handoff.redirect.Server
 	}
 	return firstNonEmpty(handoff.signInOrigin, handoff.app, "the requester's computer")
 }

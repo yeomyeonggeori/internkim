@@ -34,6 +34,7 @@
 	import { toast } from 'svelte-sonner';
 	import { screenPathOf } from '$lib/app-shell';
 	import HandoffScreen from '../handoff-screen.svelte';
+	import RedirectConsent from '../redirect-consent.svelte';
 	import SecretEntry from '../secret-entry.svelte';
 	import { shownAddressOf } from '../shown-address';
 	import { handoffText } from '../text';
@@ -199,6 +200,26 @@
 					<Empty.Media variant="icon"><ShieldAlertIcon /></Empty.Media>
 					<Empty.Title>{text.secretMalformedTitle}</Empty.Title>
 					<Empty.Description>{text.secretMalformedDescription}</Empty.Description>
+				</Empty.Header>
+				<Empty.Content>
+					<Button variant="outline" size="sm" disabled={isFinishing} onclick={() => finish('abandoned')}>
+						<XIcon data-icon="inline-start" />
+						{text.abandon}
+					</Button>
+				</Empty.Content>
+			</Empty.Root>
+		{/if}
+	</main>
+{:else if phase.name === 'watching' && phase.watch.place === 'redirect'}
+	<main class="flex w-full flex-1 items-center justify-center px-4 py-4" aria-label={phase.watch.redirect?.server ?? text.redirectMalformedTitle}>
+		{#if phase.watch.redirect}
+			<RedirectConsent redirect={phase.watch.redirect} expiresText={expiryTimeOf(phase.watch)} {isFinishing} onAbandon={() => finish('abandoned')} />
+		{:else}
+			<Empty.Root>
+				<Empty.Header>
+					<Empty.Media variant="icon"><ShieldAlertIcon /></Empty.Media>
+					<Empty.Title>{text.redirectMalformedTitle}</Empty.Title>
+					<Empty.Description>{text.redirectMalformedDescription}</Empty.Description>
 				</Empty.Header>
 				<Empty.Content>
 					<Button variant="outline" size="sm" disabled={isFinishing} onclick={() => finish('abandoned')}>

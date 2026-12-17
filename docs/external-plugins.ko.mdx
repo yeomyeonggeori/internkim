@@ -177,7 +177,7 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
    verifier를 만들어 열린 handoff와 함께 메모리에 둡니다. state 값은 handoff의
    ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의 `kim.intern` 확장에 적힌
    `authorizationParameters`(손대지 않고 그대로), 리디렉트
-   `https://<zone>/connect/callback`으로 만듭니다. Google 플러그인은 여기에
+   `https://<zone>/oauth/callback`으로 만듭니다. Google 플러그인은 여기에
    `access_type=offline`을 적습니다. 이 값이 없으면 Google은 refresh token을
    주지 않습니다. `prompt=consent`도 적어서, 다시 연결하는 사람도 refresh token을
    받습니다.

@@ -20,6 +20,7 @@ type fakeRelay struct {
 	mutex         sync.Mutex
 	registrations []relayHandoffRegistration
 	status        string
+	code          string
 	desktopWork   []postedDesktopWork
 	desktopAnswer string
 }
@@ -42,7 +43,7 @@ func (relay *fakeRelay) serve(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	if request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, relayHandoffsPath+"/") {
-		_ = json.NewEncoder(writer).Encode(relayHandoffStatus{Status: relay.status, SignInOrigin: "https://portal.example.com"})
+		_ = json.NewEncoder(writer).Encode(relayHandoffStatus{Status: relay.status, SignInOrigin: "https://portal.example.com", Code: relay.code})
 		return
 	}
 	writer.WriteHeader(http.StatusNotFound)
@@ -52,6 +53,12 @@ func (relay *fakeRelay) setStatus(status string) {
 	relay.mutex.Lock()
 	defer relay.mutex.Unlock()
 	relay.status = status
+}
+
+func (relay *fakeRelay) finishWithCode(code string) {
+	relay.mutex.Lock()
+	defer relay.mutex.Unlock()
+	relay.status, relay.code = relayHandoffDone, code
 }
 
 func (relay *fakeRelay) registered(t *testing.T) relayHandoffRegistration {

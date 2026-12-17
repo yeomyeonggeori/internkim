@@ -41,12 +41,12 @@ func newExternalServerRig(t *testing.T, script externalplugintest.ProviderScript
 	script.RefreshToken = externalTestRefreshToken
 	provider := externalplugintest.StartProvider(t, script)
 	keeper := &recordingSecretKeeper{}
-	keeper.Keep(t.Context(), externalplugin.ClientSecretOwner, "scripted oauth client",
+	keeper.Keep(t.Context(), theCompanysOwn(pluginTestRequester), "scripted oauth client",
 		secretBinding{Kind: externalplugin.ClientBindingKind, Target: provider.TokenEndpointHost()},
 		map[string]string{externalplugin.ClientIDFieldLabel: "company-client"},
 		map[string]string{externalplugin.ClientSecretFieldLabel: externalTestClientSecret})
 	if isConnected {
-		keeper.Keep(t.Context(), externalTestRequester, externalTestServer,
+		keeper.Keep(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer,
 			secretBinding{Kind: externalplugin.GrantBindingKind, Target: provider.TokenEndpointHost()},
 			map[string]string{},
 			map[string]string{externalplugin.RefreshTokenFieldLabel: externalTestRefreshToken})
@@ -232,7 +232,7 @@ func TestARotatedRefreshTokenIsKeptAsTheRequestersGrantAndUsedNext(t *testing.T)
 	rig.callCreateEvent(t)
 	second := rig.callCreateEvent(t)
 
-	rotated, errorValue := rig.keeper.Open(t.Context(), externalTestRequester, externalTestServer, secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()})
+	rotated, errorValue := rig.keeper.Open(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer, secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()})
 	if errorValue != nil || rotated[externalplugin.RefreshTokenFieldLabel] != "scripted-refresh-2" {
 		t.Fatalf("the requester's grant now holds %v", rotated)
 	}
@@ -257,7 +257,7 @@ func TestARequesterWhoNeverConnectedIsToldToConnect(t *testing.T) {
 
 func TestAGrantTheProviderNoLongerHonoursIsToldToConnectAgain(t *testing.T) {
 	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, false)
-	rig.keeper.Keep(t.Context(), externalTestRequester, externalTestServer,
+	rig.keeper.Keep(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer,
 		secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()},
 		map[string]string{}, map[string]string{externalplugin.RefreshTokenFieldLabel: "a-revoked-refresh-token"})
 

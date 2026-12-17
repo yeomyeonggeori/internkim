@@ -53,6 +53,7 @@ import { settingsToolDefinitions } from './settings';
 import { modelRuleToolDefinitions } from './model-rule';
 import { secretToolDefinitions } from './secret';
 import { pluginToolDefinitions } from './plugin';
+import { connectionToolDefinitions } from './connection';
 import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
 import {
@@ -2157,6 +2158,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...modelRuleToolDefinitions,
   ...secretToolDefinitions,
   ...pluginToolDefinitions,
+  ...connectionToolDefinitions,
   ...creditsToolDefinitions,
   ...fileStorageToolDefinitions,
   ...notificationToolDefinitions,
