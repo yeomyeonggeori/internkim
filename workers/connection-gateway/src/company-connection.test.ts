@@ -27,9 +27,9 @@ function heldSocket(): TestSocket {
 	return socketHeldByTheObject;
 }
 
-async function connectHost(object: ConnectionObject): Promise<TestSocket> {
+async function connectHost(object: ConnectionObject, query = ''): Promise<TestSocket> {
 	const accepted = await object.fetch(
-		new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket' } })
+		new Request(`https://connection-gateway/company/${companyID}/host-session${query}`, { headers: { Upgrade: 'websocket' } })
 	);
 	expect(accepted.status).toBe(101);
 	return heldSocket();
@@ -1003,7 +1003,7 @@ describe('a member who comes back', () => {
 			2,
 			4,
 			{ kind: 'resumed', sequence: 4, isGap: false },
-			{ kind: 'presence', isServerConnected: true, serverSeenAt: expect.any(Number) }
+			{ kind: 'presence', isServerConnected: true, serverSeenAt: expect.any(Number), delivers: [] }
 		]);
 	});
 
@@ -1035,5 +1035,26 @@ describe('a member who comes back', () => {
 		const woken = new ConnectionObject(state.wake());
 		const member = await connectMember(woken, 'member-1', '?after=0');
 		expect(member.documents().filter(isRecordOfKind('deliver')).map((document) => document.sequence)).toEqual([1]);
+	});
+});
+
+describe('what the company computer says it delivers', () => {
+	test('reaches every member in the presence that says the computer is connected, and survives the object sleeping', async () => {
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		const member = await connectMember(object, 'member-1');
+		await connectHost(object, '?delivers=message.changed,channel.changed');
+		const woken = await connectMember(new ConnectionObject(state.wake()), 'member-2');
+		const delivered = (socket: TestSocket) =>
+			socket.documents().filter(isRecordOfKind('presence')).filter((presence) => presence.isServerConnected).map((presence) => presence.delivers);
+		expect(delivered(member)).toEqual([['message.changed', 'channel.changed']]);
+		expect(delivered(woken)).toEqual([['message.changed', 'channel.changed']]);
+	});
+
+	test('is nothing for a computer that names nothing', async () => {
+		const object = new ConnectionObject(new TestState());
+		await connectHost(object);
+		const member = await connectMember(object, 'member-1');
+		expect(member.documents().filter(isRecordOfKind('presence')).map((presence) => presence.delivers)).toEqual([[]]);
 	});
 });

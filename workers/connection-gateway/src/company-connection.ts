@@ -46,6 +46,7 @@ import {
 	isFrameTooBig,
 	isStreamKind,
 	parseStreamMessage,
+	hostDeliversParameter,
 	isProbeAnswer,
 	pingFrame,
 	pongFrame,
@@ -115,7 +116,7 @@ type WorkerPool = {
 
 export type DesktopAbsence = 'not_connected' | 'cannot_run' | 'busy';
 
-type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: number };
+type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: number; delivers?: string[] };
 
 export class CompanyConnectionObject {
 	private readonly ledger = new CallLedger();
@@ -239,7 +240,8 @@ export class CompanyConnectionObject {
 		this.retireCurrentHost('another server connected');
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [hostTag]);
-		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false } satisfies HostAttachment);
+		const delivers = capabilitiesListedIn(new URL(request.url).searchParams.get(hostDeliversParameter));
+		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false, delivers } satisfies HostAttachment);
 		this.deliver(JSON.stringify(await this.presence()));
 		this.hostArrivals.announce();
 		return new Response(null, { status: 101, webSocket: client });
@@ -699,7 +701,7 @@ export class CompanyConnectionObject {
 		const host = this.currentHost();
 		const attachment = host ? socketAttachmentOf(host) : null;
 		if (host && attachment?.role === 'host') {
-			return { kind: 'presence', isServerConnected: true, serverSeenAt: this.seenAtOf(host, attachment) };
+			return { kind: 'presence', isServerConnected: true, serverSeenAt: this.seenAtOf(host, attachment), delivers: attachment.delivers };
 		}
 		const lastSeen = (await this.state.storage.get<number>(serverSeenAtStorageKey)) ?? 0;
 		return { kind: 'presence', isServerConnected: false, serverSeenAt: lastSeen };

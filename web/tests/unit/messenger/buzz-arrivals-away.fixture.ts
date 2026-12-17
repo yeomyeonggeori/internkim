@@ -52,7 +52,17 @@ mock.module('nostr-tools/relay', () => ({ Relay: FakeRelay }));
 mock.module('$lib/buzz-relay-client', () => ({ buzzPublicKeyOf: () => 'pk-reader', signBuzzEvent: () => ({}) }));
 mock.module('$lib/buzz-relay-central-address', () => ({ centralBuzzRelayURL: async () => 'wss://relay.example.com' }));
 const announced: string[] = [];
-mock.module('$lib/host-bridge', () => ({ announceCompanyEvent: (event: { kind: string }) => announced.push(event.kind) }));
+let delivered = new Set<string>();
+const deliveriesListeners: (() => void)[] = [];
+const deliver = (kinds: string[]) => {
+	delivered = new Set(kinds);
+	for (const listener of deliveriesListeners) listener();
+};
+mock.module('$lib/host-bridge', () => ({
+	announceCompanyEvent: (event: { kind: string }) => announced.push(event.kind),
+	doesCompanyAppDeliver: (kind: string) => delivered.has(kind),
+	onCompanyAppDeliveries: (listener: () => void) => deliveriesListeners.push(listener)
+}));
 
 const arrivals = await import('../../../src/lib/messenger/buzz-arrivals');
 const followedChannels = (relay: FakeRelay | undefined) => relay?.subscriptions.at(-1)?.filters.flatMap((filter) => filter['#h'] ?? []) ?? [];
@@ -78,16 +88,36 @@ const announcedWhileAway = [...announced];
 sight.turn('visible');
 await nextTurn();
 await nextTurn();
+const relaysAfterComingBack = FakeRelay.all.length;
+const announcedAfterComingBack = [...announced];
+
+deliver(['message.changed', 'channel.changed']);
+await nextTurn();
+const closedOnceTheComputerDelivers = FakeRelay.all[1]?.closed;
+arrivals.followBuzzArrivals('secret', ['channel-1', 'channel-2', 'channel-3']);
+sight.turn('hidden');
+jest.advanceTimersByTime(60_000);
+sight.turn('visible');
+await nextTurn();
+const relaysWhileTheComputerDelivers = FakeRelay.all.length;
+
+deliver([]);
+await nextTurn();
+await nextTurn();
 
 console.log(
 	JSON.stringify({
 		closedAfterAGlance,
 		closedWhileAway,
 		relaysWhileAway,
-		relaysAfterComingBack: FakeRelay.all.length,
+		relaysAfterComingBack,
 		announcedWhileAway,
-		announcedAfterComingBack: announced,
-		channelsFollowedAfterComingBack: followedChannels(FakeRelay.all[1])
+		announcedAfterComingBack,
+		channelsFollowedAfterComingBack: followedChannels(FakeRelay.all[1]),
+		closedOnceTheComputerDelivers,
+		relaysWhileTheComputerDelivers,
+		channelsFollowedOnceItStops: followedChannels(FakeRelay.all[2]),
+		announcedOnceItStops: announced.slice(announcedAfterComingBack.length)
 	})
 );
 process.exit(0);

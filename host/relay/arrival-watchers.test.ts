@@ -11,6 +11,7 @@ const arrivalsURL = 'http://127.0.0.1:18091/arrived';
 const typingURL = 'http://127.0.0.1:18091/typing';
 const withdrawalsURL = 'http://127.0.0.1:18091/withdrawn';
 const attachmentsURL = 'http://127.0.0.1:18091/attachments';
+const changesURL = 'http://127.0.0.1:18091/changed';
 
 type Asked = { capability: string; body: Record<string, unknown> };
 
@@ -28,6 +29,7 @@ function dependencies(overrides: Partial<ArrivalWatchersDependencies> = {}): Arr
 		typingURL,
 		withdrawalsURL,
 		attachmentsURL,
+		changesURL,
 		report: () => {},
 		now: () => 0,
 		...overrides
@@ -83,8 +85,8 @@ describe('renewing arrival watches', () => {
 		const renewal = await watchers.renewEveryone();
 
 		expect(asked).toEqual([
-			{ capability: arrivalsWatchCapability, body: { actor: credentialOf('member-1'), arrivalsURL, typingURL, withdrawalsURL, attachmentsURL } },
-			{ capability: arrivalsWatchCapability, body: { actor: credentialOf('member-3'), arrivalsURL, typingURL, withdrawalsURL, attachmentsURL } }
+			{ capability: arrivalsWatchCapability, body: { actor: credentialOf('member-1'), arrivalsURL, typingURL, withdrawalsURL, attachmentsURL, changesURL } },
+			{ capability: arrivalsWatchCapability, body: { actor: credentialOf('member-3'), arrivalsURL, typingURL, withdrawalsURL, attachmentsURL, changesURL } }
 		]);
 		expect(renewal).toEqual({
 			watched: 1,

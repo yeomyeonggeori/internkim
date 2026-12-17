@@ -57,6 +57,13 @@ describe('serverSocketURL', () => {
 		expect(serverSocketURL('wss://gateway.test/', 'company-1')).toBe('wss://gateway.test/company/company-1/server');
 		expect(serverSocketURL('wss://gateway.test', 'company-1')).toBe('wss://gateway.test/company/company-1/server');
 	});
+
+	test('says which events the computer delivers, so browsers can stop asking the messenger for them', () => {
+		expect(serverSocketURL('wss://gateway.test', 'company-1', ['message.changed', 'channel.changed'])).toBe(
+			'wss://gateway.test/company/company-1/server?delivers=message.changed,channel.changed'
+		);
+		expect(hostSocketURL('wss://gateway.test', 'company-1', ['message.changed'])).toBe('wss://gateway.test/company/company-1/host?delivers=message.changed');
+	});
 });
 
 describe('host gateway connections', () => {

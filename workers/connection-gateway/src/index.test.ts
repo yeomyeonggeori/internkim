@@ -231,6 +231,18 @@ describe('the public fetch handler', () => {
 		expect(privatePath.status).toBe(404);
 	});
 
+	test('passes on what a signed host says it delivers', async () => {
+		const object = new ConnectionObject(newState());
+		const token = await signedHostToken({ sub: 'account-1', iss: issuer, aud: 'authenticated', exp: 4102444800, app_metadata: { company_id: hostCompanyID } });
+		await worker.fetch(
+			new Request(`https://gateway/company/${hostCompanyID}/host?delivers=message.changed,channel.changed`, {
+				headers: { Upgrade: 'websocket', Authorization: `Bearer ${token}` }
+			}),
+			hostEnvironment(object)
+		);
+		expect(socketHeldByTheObject?.deserializeAttachment()).toMatchObject({ role: 'host', delivers: ['message.changed', 'channel.changed'] });
+	});
+
 	test('refuses a signed host token once the company has moved off that computer', async () => {
 		const token = await signedHostToken({
 			sub: 'account-1',
