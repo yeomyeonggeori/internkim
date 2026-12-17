@@ -21,7 +21,7 @@ describe('what a device and its meeting room send each other', () => {
 	});
 
 	test('interpreted audio survives its frame', () => {
-		const audio = { utteranceKey: 'u1', sampleRate: 24_000, pcm: new Uint8Array([9, 8, 7]) };
+		const audio = { utteranceKey: 'u1', language: 'en', sampleRate: 24_000, pcm: new Uint8Array([9, 8, 7]) };
 		expect(interpretedAudioOfFrame(interpretedAudioFrameOf(audio))).toEqual(audio);
 	});
 

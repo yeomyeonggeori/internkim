@@ -27,6 +27,8 @@ import {
 
 export type MeetingRoomPhase = 'idle' | 'starting' | 'live' | 'reconnecting' | 'ended';
 
+export type MeetingRoomOptions = { modeWhenUnchosen?: InterpretationSettings['mode']; listeningLanguage?: string };
+
 export type MeetingRoomNotice = { kind: 'refused'; reason: string } | { kind: 'microphone' } | { kind: 'unreachable' };
 
 const tokenRefreshMilliseconds = 4 * 60_000;
@@ -47,9 +49,12 @@ export class MeetingRoomInterpreter implements Interpreter {
 
 	private readonly playback: SpeechPlayback;
 
+	private isMicrophoneOn = true;
+
 	constructor(
 		private readonly meetingID: string,
-		private readonly notify: (notice: MeetingRoomNotice) => void
+		private readonly notify: (notice: MeetingRoomNotice) => void,
+		private readonly options: MeetingRoomOptions = {}
 	) {
 		this.playback = new SpeechPlayback();
 	}
@@ -76,7 +81,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 				onSilent: () => this.silent(),
 				onSegment: (segment) => this.sendSegment(segment)
 			});
-			if (!this.settings.isTranscribing) await this.capture.pause();
+			if (!this.isListening()) await this.capture.pause();
 		} catch (failure) {
 			console.warn('the microphone did not open', failure);
 			this.notify({ kind: 'microphone' });
@@ -161,14 +166,14 @@ export class MeetingRoomInterpreter implements Interpreter {
 	}
 
 	private sendSpeech(sequence: number, pcm: Uint8Array): void {
-		if (!this.settings.isTranscribing) return;
+		if (!this.isListening()) return;
 		this.isHearing = true;
 		this.sendFrame(speechFrameOf({ sequence, pcm }));
 	}
 
 	private sendSegment(segment: CapturedSegment): void {
 		this.isHearing = false;
-		if (!this.settings.isTranscribing) return;
+		if (!this.isListening()) return;
 		this.sendFrame(segmentFrameOf({ ...segment, spokenAt: segment.spokenAt.toISOString() }));
 	}
 
@@ -188,12 +193,21 @@ export class MeetingRoomInterpreter implements Interpreter {
 
 	private hearSpeech(frame: Uint8Array): void {
 		const audio = interpretedAudioOfFrame(frame);
-		if (audio !== null) this.playback.enqueue(audio.utteranceKey, audio.sampleRate, audio.pcm);
+		if (audio === null || !this.isMeantForThisListener(audio.language)) return;
+		this.playback.enqueue(audio.utteranceKey, audio.sampleRate, audio.pcm);
+	}
+
+	private isMeantForThisListener(language: string): boolean {
+		const listening = this.options.listeningLanguage;
+		if (listening === undefined || !this.settings.languages.some((known) => known === listening)) return true;
+		return language === listening;
 	}
 
 	private take(message: FromRoom): void {
 		if (message.type === 'room') {
 			this.keepSettings(settingsOfRoom(message.settings));
+			const mode = this.options.modeWhenUnchosen;
+			if (!message.areSettingsChosen && mode !== undefined) this.applySettings({ ...this.settings, mode });
 			this.speakers = message.speakers.map(speakerOf);
 			this.utterances = message.utterances.map(utteranceOf);
 		}
@@ -214,8 +228,19 @@ export class MeetingRoomInterpreter implements Interpreter {
 		void this.capture?.pause();
 	}
 
+	setMicrophone(isOn: boolean): void {
+		this.isMicrophoneOn = isOn;
+		if (isOn) return this.listenIfTranscribing();
+		this.isHearing = false;
+		void this.capture?.pause();
+	}
+
+	private isListening(): boolean {
+		return this.settings.isTranscribing && this.isMicrophoneOn;
+	}
+
 	private listenIfTranscribing(): void {
-		if (this.settings.isTranscribing) void this.capture?.resume();
+		if (this.isListening()) void this.capture?.resume();
 	}
 
 	private keep(utterance: Utterance): void {

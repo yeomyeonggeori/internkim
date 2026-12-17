@@ -8,6 +8,9 @@
 	import MeetingStage from '$lib/components/meeting/meeting-stage.svelte';
 	import { MeetingRefused } from '$lib/meetings/meeting-api';
 	import { MeetingConnection } from '$lib/meetings/meeting-connection.svelte';
+	import { MeetingRoomInterpreter, type MeetingRoomNotice } from '$lib/meetings/meeting-room.svelte';
+	import { interpretationText } from '$lib/i18n/interpretation-text';
+	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import type { MeetingNoticeKind, MeetingPerson, OngoingMeeting } from '$lib/meetings/meeting-view';
 	import { companyPathOf, companySlugOf } from '$lib/company-path';
 	import { meetingText } from '$lib/i18n/meeting-text';
@@ -16,7 +19,12 @@
 	type Refusal = Exclude<MeetingNoticeKind, 'left' | 'expired'>;
 
 	const text = createPageText(meetingText);
+	const interpretation = createPageText(interpretationText);
 	const connection = new MeetingConnection(page.params.meetingID ?? '');
+	const interpreter = new MeetingRoomInterpreter(page.params.meetingID ?? '', tellNotice, {
+		modeWhenUnchosen: 'simultaneous',
+		listeningLanguage: currentLocale.value
+	});
 	const refusalOfStatus: Record<number, Refusal> = { 402: 'unpaid', 404: 'missing', 503: 'unconfigured' };
 	const startedAt = new Date();
 
@@ -79,8 +87,22 @@
 		return () => {
 			window.removeEventListener('pagehide', leaveAsThePageCloses);
 			void connection.leave().catch(console.warn);
+			interpreter.end();
 		};
 	});
+
+	$effect(() => {
+		if (connection.phase === 'joined') void interpreter.start().catch((failure: unknown) => console.warn('the interpreter did not start', failure));
+		if (connection.phase === 'left') interpreter.end();
+	});
+
+	$effect(() => interpreter.setMicrophone(connection.isMicrophoneOn));
+
+	function tellNotice(notice: MeetingRoomNotice): void {
+		if (notice.kind === 'microphone') toast.error(interpretation.faceMicrophoneRefused);
+		if (notice.kind === 'unreachable') toast.error(interpretation.faceUnreachable);
+		if (notice.kind === 'refused') toast.error(interpretation.faceRefused.replace('{reason}', notice.reason));
+	}
 
 	function noteFailure(failure: unknown): void {
 		const known = failure instanceof MeetingRefused ? refusalOfStatus[failure.status] : undefined;
@@ -113,12 +135,12 @@
 	{:else if connection.phase === 'left'}
 		<MeetingNotice kind="left" onBack={goBack} onRejoin={() => location.reload()} />
 	{:else if connection.phase === 'joined'}
-		<MeetingStage {meeting} interpreter={null} />
+		<MeetingStage {meeting} {interpreter} />
 	{:else}
 		<MeetingLobby
 			preview={you}
 			{peopleInTheMeeting}
-			hasAgent={false}
+			hasAgent={true}
 			isJoining={connection.phase === 'joining'}
 			areDevicesRefused={hasOpenedDevices && !connection.isMicrophoneOn && !connection.isCameraOn}
 			onMicrophoneChange={meeting.setMicrophone}

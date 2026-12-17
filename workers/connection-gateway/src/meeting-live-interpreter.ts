@@ -11,7 +11,7 @@ const loudestSilence = 0.004;
 
 export type LiveInterpreterListener = {
 	onTranslation: (key: string, target: string, text: string) => void;
-	onAudio: (key: string, pcm: Uint8Array) => void;
+	onAudio: (key: string, target: string, pcm: Uint8Array) => void;
 	onFailure: (reason: string) => void;
 };
 
@@ -105,7 +105,7 @@ export class LiveInterpreter {
 		this.outputBytes += pcm.byteLength;
 		if (isSilent(pcm)) return;
 		const key = this.keyOfOutput(direction);
-		if (key !== null) this.listener.onAudio(key, pcm);
+		if (key !== null) this.listener.onAudio(key, direction.target, pcm);
 	}
 
 	private hearText(direction: Direction, text: string): void {

@@ -31,7 +31,7 @@ export type HeardSpeech = { sequence: number; pcm: Uint8Array };
 
 export type HeardFrame = { kind: 'segment'; segment: HeardSegment } | { kind: 'speech'; speech: HeardSpeech };
 
-export type InterpretedAudio = { utteranceKey: string; sampleRate: number; pcm: Uint8Array };
+export type InterpretedAudio = { utteranceKey: string; language: string; sampleRate: number; pcm: Uint8Array };
 
 export const heardSpeechSampleRate = 16_000;
 
@@ -42,7 +42,7 @@ export type ToRoom =
 	| { type: 'skip' };
 
 export type FromRoom =
-	| { type: 'room'; settings: RoomSettings; speakers: RoomSpeaker[]; utterances: RoomUtterance[] }
+	| { type: 'room'; settings: RoomSettings; areSettingsChosen: boolean; speakers: RoomSpeaker[]; utterances: RoomUtterance[] }
 	| { type: 'settings'; settings: RoomSettings }
 	| { type: 'speakers'; speakers: RoomSpeaker[] }
 	| { type: 'utterance'; utterance: RoomUtterance }
@@ -107,15 +107,15 @@ function segmentOf(header: FramedHeader, body: Uint8Array): HeardSegment | null 
 }
 
 export function interpretedAudioFrameOf(audio: InterpretedAudio): Uint8Array {
-	return framed({ utteranceKey: audio.utteranceKey, sampleRate: audio.sampleRate }, audio.pcm);
+	return framed({ utteranceKey: audio.utteranceKey, language: audio.language, sampleRate: audio.sampleRate }, audio.pcm);
 }
 
 export function interpretedAudioOfFrame(frame: Uint8Array): InterpretedAudio | null {
 	const parts = unframed(frame);
 	if (parts === null) return null;
-	const { utteranceKey, sampleRate } = parts.header;
-	if (typeof utteranceKey !== 'string' || typeof sampleRate !== 'number') return null;
-	return { utteranceKey, sampleRate, pcm: parts.body.slice() };
+	const { utteranceKey, language, sampleRate } = parts.header;
+	if (typeof utteranceKey !== 'string' || typeof language !== 'string' || typeof sampleRate !== 'number') return null;
+	return { utteranceKey, language, sampleRate, pcm: parts.body.slice() };
 }
 
 export function toRoomOf(text: string): ToRoom | null {

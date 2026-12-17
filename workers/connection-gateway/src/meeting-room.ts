@@ -12,6 +12,7 @@ import {
 	type FromRoom,
 	type HeardSegment,
 	type HeardSpeech,
+	type InterpretedAudio,
 	type RoomSettings,
 	type RoomUtterance
 } from '../../../web/src/lib/meetings/meeting-room-protocol';
@@ -53,12 +54,13 @@ export class MeetingRoom {
 	private readonly attendants = new Map<RoomSocket, Attendant>();
 	private readonly speakingSockets = new Set<RoomSocket>();
 	private readonly keysOfSpeech = new Map<RoomSocket, Map<number, string>>();
-	private readonly audioOfUtterance = new Map<string, Uint8Array[]>();
+	private readonly audioOfUtterance = new Map<string, InterpretedAudio[]>();
 	private live: LiveInterpreter | null = null;
 	private payer: Attendant | null = null;
 	private usageTimer: ReturnType<typeof setInterval> | null = null;
 	private meetingID = '';
 	private settings: RoomSettings = defaultRoomSettings;
+	private areSettingsChosen = false;
 	private utterances: RoomUtterance[] = [];
 	private voices: HeardVoice[] = [];
 	private waitingTurn: string[] = [];
@@ -73,7 +75,9 @@ export class MeetingRoom {
 	) {}
 
 	async load(): Promise<void> {
-		this.settings = roomSettingsOf(await this.storage.get(settingsStorageKey)) ?? defaultRoomSettings;
+		const chosen = roomSettingsOf(await this.storage.get(settingsStorageKey));
+		this.areSettingsChosen = chosen !== null;
+		this.settings = chosen ?? defaultRoomSettings;
 		const utterances = [...(await this.storage.list({ prefix: utteranceStoragePrefix })).values()].flatMap(keptUtteranceOf);
 		this.utterances = utterances.sort((first, second) => first.spokenAt.localeCompare(second.spokenAt));
 		this.voices = [...(await this.storage.list({ prefix: voiceStoragePrefix })).values()].flatMap(keptVoiceOf);
@@ -98,7 +102,7 @@ export class MeetingRoom {
 
 	admit(socket: RoomSocket, attendant: Attendant): void {
 		this.attendants.set(socket, attendant);
-		this.tell(socket, { type: 'room', settings: this.settings, speakers: this.speakers(), utterances: this.utterances });
+		this.tell(socket, { type: 'room', settings: this.settings, areSettingsChosen: this.areSettingsChosen, speakers: this.speakers(), utterances: this.utterances });
 	}
 
 	hear(socket: RoomSocket, data: string | ArrayBuffer): void {
@@ -123,6 +127,7 @@ export class MeetingRoom {
 		if (!settings.isTranscribing) this.skip();
 		this.stopInterpreting();
 		this.settings = settings;
+		this.areSettingsChosen = true;
 		void this.storage.put(settingsStorageKey, settings);
 		this.broadcast({ type: 'settings', settings });
 	}
@@ -236,7 +241,7 @@ export class MeetingRoom {
 		this.usageTimer = setInterval(() => void this.chargeForInterpretation(), usageChargeMilliseconds);
 		return new LiveInterpreter(open, this.settings.languages, interpreterInstructionsOf(this.settings), {
 			onTranslation: (key, target, text) => this.hearTranslation(key, target, text),
-			onAudio: (key, pcm) => this.hearInterpretedAudio(key, pcm),
+			onAudio: (key, target, pcm) => this.hearInterpretedAudio({ utteranceKey: key, language: target, sampleRate: liveTranslationOutputSampleRate, pcm }),
 			onFailure: (reason) => this.broadcast({ type: 'refused', reason })
 		});
 	}
@@ -266,9 +271,9 @@ export class MeetingRoom {
 		this.update(key, { language: target === first ? second : first, translation: before + text });
 	}
 
-	private hearInterpretedAudio(key: string, pcm: Uint8Array): void {
-		if (this.settings.mode === 'simultaneous') return this.broadcastFrame(interpretedAudioFrameOf({ utteranceKey: key, sampleRate: liveTranslationOutputSampleRate, pcm }));
-		this.audioOfUtterance.set(key, [...(this.audioOfUtterance.get(key) ?? []), pcm]);
+	private hearInterpretedAudio(audio: InterpretedAudio): void {
+		if (this.settings.mode === 'simultaneous') return this.broadcastFrame(interpretedAudioFrameOf(audio));
+		this.audioOfUtterance.set(audio.utteranceKey, [...(this.audioOfUtterance.get(audio.utteranceKey) ?? []), audio]);
 	}
 
 	private keep(utterance: RoomUtterance): void {
@@ -325,7 +330,7 @@ export class MeetingRoom {
 			if (this.skippedTurns !== skippedBefore) return;
 			const audio = this.audioOfUtterance.get(key) ?? [];
 			for (; sent < audio.length; sent += 1) {
-				this.broadcastFrame(interpretedAudioFrameOf({ utteranceKey: key, sampleRate: liveTranslationOutputSampleRate, pcm: audio[sent] }));
+				this.broadcastFrame(interpretedAudioFrameOf(audio[sent]));
 			}
 			if (this.live === null || this.live.isComplete(key)) break;
 			await new Promise((resolve) => setTimeout(resolve, releasePollMilliseconds));
