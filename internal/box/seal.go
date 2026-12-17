@@ -15,6 +15,8 @@ const (
 	wifiNetworkSealInformation   = "internkim wifi network"
 	adminPasswordSealInformation = "internkim admin password"
 	companyKeySealInformation    = "internkim company key"
+	secretSealInformation        = "internkim secret"
+	secretCredentialKind         = "secret"
 
 	// Version 1 is RFC 9180 HPKE in base mode with DHKEM(X25519, HKDF-SHA256),
 	// HKDF-SHA256 and AES-256-GCM.
@@ -38,6 +40,23 @@ type MailConnection struct {
 	Port     int
 	Security string
 	Username string
+}
+
+type SecretPlace struct {
+	CompanyID     string
+	OwnerID       string
+	Name          string
+	BindingKind   string
+	BindingTarget string
+}
+
+func SecretPurpose(place SecretPlace, field string) SealPurpose {
+	return SealPurpose{
+		Information: secretSealInformation,
+		AdditionalData: additionalDataOf(
+			place.CompanyID, place.OwnerID, secretCredentialKind, place.Name, field, place.BindingKind, place.BindingTarget,
+		),
+	}
 }
 
 func MailPasswordPurpose(companyID, memberID, field string, connection MailConnection) SealPurpose {
