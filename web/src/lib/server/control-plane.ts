@@ -11,6 +11,7 @@ import { memberOfCompanyByEmail, membersOfCompanyByExternalID } from './member-c
 import { connectedAppCredentialKind, personalAccessTokenCredentialKind } from './public-api/catalog/credential';
 import { recordTokenFor, verifiedRecordToken } from './record-token';
 import { timedPlaneFetch } from './timed-plane-fetch';
+import { recordChangedHeader, recordSubjectsIn, type RecordSubject } from '$lib/company-event';
 import { defaultTokenLifetimeDays, expiryAfter } from '$lib/token-lifetime';
 import { z } from 'zod';
 
@@ -64,11 +65,21 @@ export function controlPlane(credentials: ControlPlaneCredentials): SupabaseClie
 	});
 }
 
-export function asMember(credentials: MemberCredentials, accessToken: string): SupabaseClient {
+export function asMember(credentials: MemberCredentials, accessToken: string, changed?: Set<RecordSubject>): SupabaseClient {
+	const fetching = timedPlaneFetch();
 	return createClient(credentials.projectURL, credentials.publishableKey, {
 		auth: { autoRefreshToken: false, persistSession: false },
-		global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: timedPlaneFetch() },
+		global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: changed ? hearingWhatChanged(fetching, changed) : fetching },
 	});
+}
+
+function hearingWhatChanged(fetching: typeof fetch, changed: Set<RecordSubject>): typeof fetch {
+	const hearing = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+		const response = await fetching(input, init);
+		for (const subject of recordSubjectsIn(response.headers.get(recordChangedHeader))) changed.add(subject);
+		return response;
+	};
+	return Object.assign(hearing, { preconnect: fetching.preconnect });
 }
 
 export type AdminCaller = { memberID: string; companyID: string };

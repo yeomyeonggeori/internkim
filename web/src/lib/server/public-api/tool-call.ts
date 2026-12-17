@@ -5,7 +5,7 @@ import { withTheLeaveChangeTold } from '$lib/server/tell-leave-change';
 import { taskChangesAnnouncedAs } from './task-announcement';
 import { attendanceAnnouncedAs } from './attendance-announcement';
 import { fullPublicAPIPermission, reachesPermission } from '$lib/public-api-permission';
-import { callCompany } from '$lib/server/public-api/company-call';
+import { announceRecordChanged, callCompany } from '$lib/server/public-api/company-call';
 import { answererOfTool, objectTypesWrittenBy, permissionForTool, toolReachableBy } from '$lib/server/public-api/catalog';
 import type { ToolDescriptor } from '$lib/server/public-api/catalog';
 import { previewToolOverTheRecord, recordRunsTheTool, runToolOverTheRecord } from '$lib/server/public-api/record';
@@ -121,6 +121,7 @@ async function toolAnswered(
 		attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),
 		member.company
 	);
+	await tellWhatTheRecordChanged(place, member);
 	if (answered.status < 300) await tellTheCompanyWhatItMirrorsChanged(environment, member, name);
 	return {
 		status: answered.status,
@@ -145,6 +146,17 @@ function withTheHostRefusalJudged(answer: ToolCallAnswer): ToolCallAnswer {
 	const answered = hostOutcomeSchema.safeParse(answer.body);
 	const status = answered.success ? statusOfARefusingHostOutcome.get(answered.data.outcome) : undefined;
 	return status ? { status, body: answer.body } : answer;
+}
+
+async function tellWhatTheRecordChanged(place: ToolPlace, member: CallingMember): Promise<void> {
+	if (member.recordChanged.size === 0) return;
+	const subjects = [...member.recordChanged];
+	member.recordChanged.clear();
+	const telling = announceRecordChanged(place.environment, member.companyID, subjects).catch((failure: unknown) =>
+		console.error('record.change_untold', { companyID: member.companyID, subjects, failure })
+	);
+	if (place.backgroundWork) place.backgroundWork(telling);
+	else await telling;
 }
 
 async function tellTheCompanyWhatItMirrorsChanged(environment: Environment, member: CallingMember, name: string) {

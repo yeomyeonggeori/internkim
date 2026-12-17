@@ -747,14 +747,14 @@ export async function writeCRMColumns(
 	columns: CRMLinks | null
 ): Promise<void> {
 	if (!columns) return;
-	const { data, error } = await context.caller
-		.from('task')
-		.update(columns)
-		.eq('id', taskID)
-		.select('id')
-		.returns<{ id: string }[]>();
+	const { data, error } = await context.caller.rpc('task_crm_links_set', {
+		target_task_id: taskID,
+		target_organization_id: columns.organization_id,
+		target_opportunity_id: columns.opportunity_id,
+		target_contact_id: columns.contact_id
+	});
 	if (error) throw refusalOfPostgresError(error);
-	if ((data ?? []).length === 0) {
+	if (data !== taskID) {
 		throw new AccessRefused('only somebody taking part in this task or an admin can put it on an organization', 'task_write_forbidden');
 	}
 }

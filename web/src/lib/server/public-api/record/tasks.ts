@@ -320,17 +320,11 @@ export async function saveTaskWithChildren(
 	return data;
 }
 
-// PostgREST answers a delete row level security forbids with an empty list and
-// no error, so the representation is the only proof anything went.
 export async function deleteTask(caller: SupabaseClient, taskID: string): Promise<void> {
-	const { data, error } = await caller.from('task').delete().eq('id', taskID).select('id').returns<{ id: string }[]>();
+	const { data, error } = await caller.rpc('task_delete', { target_task_id: taskID });
 	if (error) throw refusalOfPostgresError(error);
-
-	const deleted = data ?? [];
-	if (deleted.length === 1 && deleted[0].id === taskID) return;
-	if (deleted.length > 0) {
-		throw new ServiceUnanswered('the record deleted something other than what was asked for');
-	}
+	if (data === taskID) return;
+	if (data !== null) throw new ServiceUnanswered('the record deleted something other than what was asked for');
 	throw await refusalForNothingDeleted(caller, taskID);
 }
 
