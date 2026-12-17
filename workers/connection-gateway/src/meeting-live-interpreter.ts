@@ -25,7 +25,7 @@ type Direction = { target: string; session: LiveTranslation | null; burst: Burst
 
 export class LiveInterpreter {
 	private readonly directions: Direction[];
-	private readonly heard: HeardUtterance[] = [];
+	private heard: HeardUtterance[] = [];
 	private paddingTimer: ReturnType<typeof setInterval> | null = null;
 	private idleTimer: ReturnType<typeof setTimeout> | null = null;
 	private inputBytes = 0;
@@ -55,11 +55,17 @@ export class LiveInterpreter {
 		this.padWithSilence();
 	}
 
-	isComplete(key: string): boolean {
-		const utterance = this.heard.find((candidate) => candidate.key === key);
-		if (utterance === undefined) return true;
-		if (utterance.endedAt === null || this.now() - utterance.endedAt < paddingSilenceMilliseconds) return false;
-		return utterance.lastOutputAt === null || this.now() - utterance.lastOutputAt >= burstGapMilliseconds;
+	forget(key: string): void {
+		this.heard = this.heard.filter((utterance) => utterance.key !== key);
+		for (const direction of this.directions) {
+			if (direction.burst?.key === key) direction.burst = null;
+		}
+	}
+
+	isIdle(): boolean {
+		const at = this.now();
+		const isStillHearing = this.heard.some((utterance) => utterance.endedAt === null || at - utterance.endedAt < paddingSilenceMilliseconds);
+		return !isStillHearing && at - this.lastHeardOutputAt() >= burstGapMilliseconds;
 	}
 
 	takeMeteredUsage(): MeteredUsage {
@@ -128,7 +134,7 @@ export class LiveInterpreter {
 	}
 
 	private latestUtteranceFor(target: string, at: number): string | null {
-		const candidates = this.heard.filter((utterance) => utterance.startedAt <= at - outputLagMilliseconds && (utterance.target === null || utterance.target === target));
+		const candidates = this.heard.filter((utterance) => canHaveOutputBy(utterance, at) && (utterance.target === null || utterance.target === target));
 		return candidates.at(-1)?.key ?? this.heard.at(-1)?.key ?? null;
 	}
 
@@ -172,6 +178,10 @@ export class LiveInterpreter {
 	private lastHeardOutputAt(): number {
 		return Math.max(0, ...this.heard.map((utterance) => utterance.lastOutputAt ?? 0));
 	}
+}
+
+function canHaveOutputBy(utterance: HeardUtterance, at: number): boolean {
+	return utterance.endedAt !== null || utterance.startedAt <= at - outputLagMilliseconds;
 }
 
 function isSilent(pcm: Uint8Array): boolean {

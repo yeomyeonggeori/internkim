@@ -9,11 +9,11 @@ export type CapturedSegment = { sequence: number; spokenAt: Date; seconds: numbe
 
 export type VoiceListener = {
 	onSpeech: (sequence: number, pcm: Uint8Array) => void;
-	onSilent: () => void;
+	onSilent: (sequence: number) => void;
 	onSegment: (segment: CapturedSegment) => void;
 };
 
-const pauseThatEndsAnUtteranceMilliseconds = 350;
+const pauseThatEndsAnUtteranceMilliseconds = 700;
 const shortestUtteranceMilliseconds = 300;
 const speechKeptBeforeTheStartMilliseconds = 300;
 const streamedChunkSamples = fbankSampleRate / 10;
@@ -55,6 +55,7 @@ export class VoiceCapture {
 	}
 
 	pause(): Promise<void> {
+		if (this.isStreaming) this.stopStreaming(true);
 		return this.detector?.pause() ?? Promise.resolve();
 	}
 
@@ -87,7 +88,7 @@ export class VoiceCapture {
 	private stopStreaming(isMisfire: boolean): void {
 		this.sendUnsent();
 		this.isStreaming = false;
-		if (isMisfire) this.listener.onSilent();
+		if (isMisfire) this.listener.onSilent(this.sequence);
 	}
 
 	private sendUnsent(): void {

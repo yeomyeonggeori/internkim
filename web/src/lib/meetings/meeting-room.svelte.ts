@@ -78,7 +78,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 		try {
 			this.capture = await VoiceCapture.start({
 				onSpeech: (sequence, pcm) => this.sendSpeech(sequence, pcm),
-				onSilent: () => this.silent(),
+				onSilent: (sequence) => this.silent(sequence),
 				onSegment: (segment) => this.sendSegment(segment)
 			});
 			if (!this.isListening()) await this.capture.pause();
@@ -160,9 +160,9 @@ export class MeetingRoomInterpreter implements Interpreter {
 		}, tokenRefreshMilliseconds);
 	}
 
-	private silent(): void {
+	private silent(sequence: number): void {
 		this.isHearing = false;
-		this.send({ type: 'silent' });
+		this.send({ type: 'silent', sequence });
 	}
 
 	private sendSpeech(sequence: number, pcm: Uint8Array): void {

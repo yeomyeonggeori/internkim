@@ -96,6 +96,19 @@ describe('a meeting room interprets what it hears, audio to audio', () => {
 		expect(utterance).toMatchObject({ language: 'ko', translation: 'The contract is 300 million won.' });
 	}, 10_000);
 
+	test('a sound the device dismisses as noise leaves no line and does not hold the interpretation back', async () => {
+		const { room, device, interpreters } = await roomWithOneDevice(consecutive);
+		room.hear(device, speechFrameOf({ sequence: 1, pcm: speech }).slice().buffer);
+		room.hear(device, JSON.stringify({ type: 'silent', sequence: 1 }));
+		say(room, device, 2, '진짜 한 말');
+		await wait(700);
+		interpreters.into('en').onAudio(loud(12_000));
+		await wait(pauseBeforeInterpretingMilliseconds + 3_500);
+		expect(device.frames.length).toBe(1);
+		expect(device.messages.some((message) => message.type === 'forgotten')).toBe(true);
+		expect(device.utterances().filter((utterance) => utterance.isFinal).map((utterance) => utterance.text)).toEqual(['진짜 한 말']);
+	}, 10_000);
+
 	test('in a call, the interpretation plays the moment it is made', async () => {
 		const { room, device, interpreters } = await roomWithOneDevice({ ...consecutive, mode: 'simultaneous' });
 		room.hear(device, speechFrameOf({ sequence: 1, pcm: speech }).slice().buffer);

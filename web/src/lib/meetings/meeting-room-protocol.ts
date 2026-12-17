@@ -38,7 +38,7 @@ export const heardSpeechSampleRate = 16_000;
 export type ToRoom =
 	| { type: 'token'; token: string }
 	| { type: 'settings'; settings: RoomSettings }
-	| { type: 'silent' }
+	| { type: 'silent'; sequence: number }
 	| { type: 'skip' };
 
 export type FromRoom =
@@ -126,7 +126,8 @@ export function toRoomOf(text: string): ToRoom | null {
 		const settings = roomSettingsOf(message.settings);
 		return settings === null ? null : { type: 'settings', settings };
 	}
-	if (message.type === 'silent' || message.type === 'skip') return { type: message.type };
+	if (message.type === 'silent' && typeof message.sequence === 'number') return { type: 'silent', sequence: message.sequence };
+	if (message.type === 'skip') return { type: 'skip' };
 	return null;
 }
 

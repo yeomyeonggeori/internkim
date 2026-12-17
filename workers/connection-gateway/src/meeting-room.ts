@@ -20,7 +20,7 @@ import {
 export const meetingMemberHeader = 'x-internkim-meeting-member';
 export const meetingTokenHeader = 'x-internkim-meeting-token';
 
-export const pauseBeforeInterpretingMilliseconds = 900;
+export const pauseBeforeInterpretingMilliseconds = 500;
 const releasePollMilliseconds = 100;
 const usageChargeMilliseconds = 30_000;
 const settingsStorageKey = 'settings';
@@ -54,7 +54,6 @@ export class MeetingRoom {
 	private readonly attendants = new Map<RoomSocket, Attendant>();
 	private readonly speakingSockets = new Set<RoomSocket>();
 	private readonly keysOfSpeech = new Map<RoomSocket, Map<number, string>>();
-	private readonly audioOfUtterance = new Map<string, InterpretedAudio[]>();
 	private live: LiveInterpreter | null = null;
 	private payer: Attendant | null = null;
 	private usageTimer: ReturnType<typeof setInterval> | null = null;
@@ -63,10 +62,11 @@ export class MeetingRoom {
 	private areSettingsChosen = false;
 	private utterances: RoomUtterance[] = [];
 	private voices: HeardVoice[] = [];
-	private waitingTurn: string[] = [];
+	private heldAudio: InterpretedAudio[] = [];
+	private skippedKeys = new Set<string>();
 	private pauseTimer: ReturnType<typeof setTimeout> | null = null;
-	private interpreting: Promise<void> = Promise.resolve();
-	private skippedTurns = 0;
+	private isReleasing = false;
+	private skips = 0;
 
 	constructor(
 		private readonly storage: RoomStorage,
@@ -112,14 +112,13 @@ export class MeetingRoom {
 		if (message === null || attendant === undefined) return;
 		if (message.type === 'token') attendant.token = message.token;
 		if (message.type === 'settings') this.keepSettings(message.settings);
-		if (message.type === 'silent') this.stopSpeaking(socket);
+		if (message.type === 'silent') this.dropSpeech(socket, message.sequence);
 		if (message.type === 'skip') this.skip();
 	}
 
 	leave(socket: RoomSocket): void {
 		this.attendants.delete(socket);
-		this.keysOfSpeech.delete(socket);
-		this.stopSpeaking(socket);
+		this.dropUnfinishedSpeech(socket);
 		if (this.attendants.size === 0) this.stopInterpreting();
 	}
 
@@ -140,6 +139,19 @@ export class MeetingRoom {
 	private stopSpeaking(socket: RoomSocket): void {
 		this.speakingSockets.delete(socket);
 		this.awaitThePause();
+	}
+
+	private dropSpeech(socket: RoomSocket, sequence: number): void {
+		const key = this.keysOfSpeech.get(socket)?.get(sequence);
+		this.keysOfSpeech.get(socket)?.delete(sequence);
+		if (key !== undefined) this.forget(key);
+		this.stopSpeaking(socket);
+	}
+
+	private dropUnfinishedSpeech(socket: RoomSocket): void {
+		for (const key of this.keysOfSpeech.get(socket)?.values() ?? []) this.forget(key);
+		this.keysOfSpeech.delete(socket);
+		this.stopSpeaking(socket);
 	}
 
 	private takeFrame(socket: RoomSocket, frame: Uint8Array): void {
@@ -174,7 +186,6 @@ export class MeetingRoom {
 		const key = crypto.randomUUID();
 		keys.set(sequence, key);
 		this.keep({ key, speakerLabel: '', language: '', spokenAt: new Date().toISOString(), text: '', translation: '', conversions: [], isFinal: false });
-		this.waitingTurn.push(key);
 		return key;
 	}
 
@@ -225,7 +236,7 @@ export class MeetingRoom {
 
 	private forget(key: string): void {
 		this.utterances = this.utterances.filter((utterance) => utterance.key !== key);
-		this.audioOfUtterance.delete(key);
+		this.live?.forget(key);
 		void this.storage.delete(utteranceStoragePrefix + key);
 		this.broadcast({ type: 'forgotten', utteranceKey: key });
 	}
@@ -272,8 +283,10 @@ export class MeetingRoom {
 	}
 
 	private hearInterpretedAudio(audio: InterpretedAudio): void {
+		if (this.skippedKeys.has(audio.utteranceKey)) return;
 		if (this.settings.mode === 'simultaneous') return this.broadcastFrame(interpretedAudioFrameOf(audio));
-		this.audioOfUtterance.set(audio.utteranceKey, [...(this.audioOfUtterance.get(audio.utteranceKey) ?? []), audio]);
+		this.heldAudio = [...this.heldAudio, audio];
+		if (this.pauseTimer === null) this.awaitThePause();
 	}
 
 	private keep(utterance: RoomUtterance): void {
@@ -296,8 +309,8 @@ export class MeetingRoom {
 
 	private awaitThePause(): void {
 		this.clearPauseTimer();
-		if (this.speakingSockets.size > 0 || this.waitingTurn.length === 0) return;
-		this.pauseTimer = setTimeout(() => this.interpretTheTurn(), pauseBeforeInterpretingMilliseconds);
+		if (this.speakingSockets.size > 0 || this.isReleasing || this.settings.mode !== 'consecutive') return;
+		this.pauseTimer = setTimeout(() => void this.releaseHeldAudio(), pauseBeforeInterpretingMilliseconds);
 	}
 
 	private clearPauseTimer(): void {
@@ -305,49 +318,40 @@ export class MeetingRoom {
 		this.pauseTimer = null;
 	}
 
-	private interpretTheTurn(): void {
+	private async releaseHeldAudio(): Promise<void> {
 		this.pauseTimer = null;
-		const turn = this.waitingTurn;
-		this.waitingTurn = [];
-		if (this.settings.mode !== 'consecutive') return;
-		const skippedBefore = this.skippedTurns;
-		this.interpreting = this.interpreting.then(() => this.speakTheTurn(turn, skippedBefore));
-	}
-
-	private async speakTheTurn(turn: string[], skippedBefore: number): Promise<void> {
-		if (this.skippedTurns !== skippedBefore) return;
+		if (this.heldAudio.length === 0 && this.isInterpreterIdle()) return;
+		const skipsBefore = this.skips;
+		this.isReleasing = true;
 		this.broadcast({ type: 'interpreting', isInterpreting: true });
 		try {
-			for (const key of turn) await this.release(key, skippedBefore);
+			while (this.speakingSockets.size === 0 && this.skips === skipsBefore) {
+				this.flushHeldAudio();
+				if (this.isInterpreterIdle()) break;
+				await new Promise((resolve) => setTimeout(resolve, releasePollMilliseconds));
+			}
 		} finally {
+			this.isReleasing = false;
 			this.broadcast({ type: 'interpreting', isInterpreting: false });
 		}
 	}
 
-	private async release(key: string, skippedBefore: number): Promise<void> {
-		let sent = 0;
-		for (;;) {
-			if (this.skippedTurns !== skippedBefore) return;
-			const audio = this.audioOfUtterance.get(key) ?? [];
-			for (; sent < audio.length; sent += 1) {
-				this.broadcastFrame(interpretedAudioFrameOf(audio[sent]));
-			}
-			if (this.live === null || this.live.isComplete(key)) break;
-			await new Promise((resolve) => setTimeout(resolve, releasePollMilliseconds));
-		}
-		this.audioOfUtterance.delete(key);
+	private flushHeldAudio(): void {
+		const audio = this.heldAudio;
+		this.heldAudio = [];
+		for (const part of audio) this.broadcastFrame(interpretedAudioFrameOf(part));
+	}
+
+	private isInterpreterIdle(): boolean {
+		return this.heldAudio.length === 0 && (this.live === null || this.live.isIdle());
 	}
 
 	private skip(): void {
-		this.dropTheWaitingTurn();
-		this.broadcast({ type: 'skipped' });
-	}
-
-	private dropTheWaitingTurn(): void {
-		this.skippedTurns += 1;
+		this.skips += 1;
 		this.clearPauseTimer();
-		for (const key of this.waitingTurn) this.audioOfUtterance.delete(key);
-		this.waitingTurn = [];
+		this.heldAudio = [];
+		this.skippedKeys = new Set(this.utterances.map((utterance) => utterance.key));
+		this.broadcast({ type: 'skipped' });
 	}
 
 	private tell(socket: RoomSocket, message: FromRoom): void {
@@ -377,11 +381,18 @@ const registerOfTone: Record<RoomSettings['tone'], string> = {
 	casual: 'Speak in a relaxed, everyday register.'
 };
 
+const numberWordsOfLanguage: Record<string, string> = {
+	ko: 'Korean counts large numbers in units of 만, which is 10,000, and 억, which is 100,000,000.'
+};
+
 export function interpreterInstructionsOf(settings: RoomSettings): string {
-	const rate = settings.exchangeRate;
-	if (rate === null) return registerOfTone[settings.tone];
-	const conversion = `Whenever the speaker names an amount of money in ${rate.base} or ${rate.quote}, say the amount as spoken and then, in parentheses, about how much it is in the other of the two. The rate is fixed: 1 ${rate.base} is ${rate.rate} ${rate.quote}.`;
-	return `${registerOfTone[settings.tone]} ${conversion}`;
+	const numberWords = settings.languages.flatMap((language) => numberWordsOfLanguage[language] ?? []);
+	return [registerOfTone[settings.tone], ...numberWords, conversionOf(settings.exchangeRate)].filter((sentence) => sentence !== '').join(' ');
+}
+
+function conversionOf(rate: RoomSettings['exchangeRate']): string {
+	if (rate === null) return '';
+	return `Whenever the speaker names an amount of money in ${rate.base} or ${rate.quote}, say the amount as spoken and then, in parentheses, about how much it is in the other of the two. The rate is fixed: 1 ${rate.base} is ${rate.rate} ${rate.quote}.`;
 }
 
 function keptUtteranceOf(value: unknown): RoomUtterance[] {
