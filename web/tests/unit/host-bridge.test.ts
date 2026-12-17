@@ -64,6 +64,13 @@ describe('host-bridge reconnect and keepalive', () => {
 		});
 	}, ownProcessTimeoutMilliseconds);
 
+	test('follows who is connected on the wire it opens for them, as a whole list and then as who came and went', async () => {
+		expect(await outcome('members')).toEqual({
+			dialled: 1,
+			heard: [[], ['member-1', 'member-2'], ['member-2', 'member-3'], ['member-1']]
+		});
+	}, ownProcessTimeoutMilliseconds);
+
 	test('keeps the wire while a browser handoff is listening, away or not', async () => {
 		expect(await outcome('handoff-keeps-the-wire')).toEqual({ closedWhileAway: false });
 	}, ownProcessTimeoutMilliseconds);

@@ -113,13 +113,6 @@
     "from('contact')": 1
    }
   },
-  "realtime": {
-   "src/lib/company-channel.ts": {
-    "rpc('my_company_topic')": 1,
-    "channel": 1,
-    "removeChannel": 1
-   }
-  },
   "storage": {
    "src/lib/transfer/company-transfer.ts": {
     "storage.from(assetBucket)": 1

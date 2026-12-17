@@ -48,6 +48,7 @@ let isWireUnjudged = false;
 let hasMissedEvents = false;
 let resumePoint: { companyID: string; sequence: number } | undefined;
 let companyAppDeliveries: ReadonlySet<string> = new Set();
+let membersOnline: ReadonlySet<string> = new Set();
 let redialsInARow = 0;
 let redialTimer: ReturnType<typeof setTimeout> | undefined;
 let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
@@ -58,10 +59,13 @@ const handoffListeners = new Set<(event: HandoffEvent) => void>();
 const screenListeners = new Set<(event: ScreenEvent) => void>();
 const connectedListeners = new Set<() => void>();
 const deliveriesListeners = new Set<() => void>();
+const membersListeners = new Set<(online: ReadonlySet<string>) => void>();
 const isRepeatedArrival = createRepeatedArrivalFilter(1_000);
 
 function isAnyoneListening(): boolean {
-	return listeners.size > 0 || handoffListeners.size > 0 || screenListeners.size > 0 || connectedListeners.size > 0;
+	return (
+		listeners.size > 0 || membersListeners.size > 0 || handoffListeners.size > 0 || screenListeners.size > 0 || connectedListeners.size > 0
+	);
 }
 
 function isOnlyCatchingUpListening(): boolean {
@@ -307,6 +311,10 @@ function receive(payload: Frame): void {
 		heardResumption(payload);
 		return;
 	}
+	if (payload.kind === 'members') {
+		heardMembers(payload);
+		return;
+	}
 	if (payload.kind === 'presence') {
 		isServerConnected = payload.isServerConnected === true;
 		if (!isServerConnected) return;
@@ -367,8 +375,29 @@ export function announceCompanyEvent(event: CompanyEvent): void {
 	for (const listener of listeners) listener(event);
 }
 
+function stringsIn(offered: unknown): string[] {
+	return Array.isArray(offered) ? offered.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+function heardMembers(payload: Frame): void {
+	const online = new Set(payload.isWhole === true ? [] : membersOnline);
+	for (const memberID of stringsIn(payload.offline)) online.delete(memberID);
+	for (const memberID of stringsIn(payload.online)) online.add(memberID);
+	membersOnline = online;
+	for (const listener of membersListeners) listener(online);
+}
+
+export function onMembersOnline(listener: (online: ReadonlySet<string>) => void): () => void {
+	membersListeners.add(listener);
+	listener(membersOnline);
+	if (!isResting) void companyWire().catch(() => undefined);
+	return () => {
+		membersListeners.delete(listener);
+	};
+}
+
 function noteDeliveries(offered: unknown): void {
-	const delivers = new Set(Array.isArray(offered) ? offered.filter((kind): kind is string => typeof kind === 'string') : []);
+	const delivers = new Set(stringsIn(offered));
 	if (delivers.size === companyAppDeliveries.size && [...delivers].every((kind) => companyAppDeliveries.has(kind))) return;
 	companyAppDeliveries = delivers;
 	for (const listener of deliveriesListeners) listener();
