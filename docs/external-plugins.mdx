@@ -1,6 +1,6 @@
 ---
 title: External plugins
-description: The design for adding another publisher's Agent Plugin to a company's agent, with Google Workspace first.
+description: The design for adding another publisher's Agent Plugin to a company's agent, with Google Workspace as the first.
 icon: Blocks
 ---
 
@@ -9,11 +9,11 @@ the page into a description of how the feature works.
 
 ## What a company asks for [#question]
 
-A company on Google Workspace wants the agent to work where its people already
-work: find a thread in someone's Gmail, open a Drive file, put an event on their
-Google Calendar. The agent should do it as the person who asked, with that
-person's consent, and the company should be able to add the next service the
-same way.
+A company wants the agent to work where its people already work: find a thread
+in someone's mail, open a file in their drive, put an event on their calendar.
+The agent should do it as the person who asked, with that person's consent, and
+the company should be able to add the next service the same way, without a
+release of ours that knows the service by name.
 
 Three packaging shapes were weighed.
 
@@ -30,6 +30,13 @@ own [plugin](/docs/plugin) is already an Agent Plugins checkout that Blueclaw,
 Claude Code and Codex all load, and a second format would be a second copy of
 the same idea.
 
+A plugin carries everything that is particular to its provider. Its `mcp.json`
+names the servers, the scopes to ask for and any authorization parameter the
+provider needs beyond the standard ones, and its skills say when to reach
+for each tool and how an administrator sets the provider up. The runtime reads
+only standards: MCP, OAuth 2.1 and the metadata a server publishes about
+itself. No provider's name appears in it.
+
 Agent Plugins needs work on our side before an external plugin runs. Blueclaw
 loads skills only from the bundled `.dependency/internkim-plugin/`. Of the MCP
 servers the relay hands it in ACP's `session/new`, it connects only to the
@@ -37,7 +44,7 @@ record catalog (`recordCatalogAddressOf` in
 `.dependency/blueclaw/internal/acpsession/agent.go`). Nothing reads an external
 plugin's `mcp.json`, and nobody can sign in to an external service.
 
-## Why Google Workspace fits [#google]
+## Why Google Workspace comes first [#google]
 
 Google serves its Workspace products as remote MCP servers over streamable
 HTTP, one per product, signed into with OAuth
@@ -51,35 +58,35 @@ HTTP, one per product, signed into with OAuth
 | Docs, Sheets, Slides | `docsmcp`, `sheetsmcp`, `slidesmcp` on the same domain | the product's `.readonly` scope with `drive.readonly` | the product's scope with `drive.file` |
 | Chat, Tasks | `chatmcp`, `tasksmcp` on the same domain | the `.readonly` scopes | `chat.messages.create`, `tasks` |
 
-Three of Google's terms shape the design. Its authorization server takes no
-dynamic client registration, so each company registers a Web application
-client, with a secret, marked "Use this client for an AI-powered agent". A
-refresh token comes only with offline access. And Google requires agents to
-reach Workspace through these servers or its CLI, enforced from 1 February
-2027, which settles whether to write a connector of our own over the REST APIs.
-
-Each server publishes its protected resource metadata (RFC 9728), naming
-`accounts.google.com` as its authorization server, and answers `tools/list`
-before anyone signs in. The lists are large: Calendar's is 138 KB, most of it
-input schemas. A meeting link comes from Calendar, whose `create_event` and
-`update_event` take `addGoogleMeetUrl`.
+Google requires agents to reach Workspace through these servers or its CLI,
+enforced from 1 February 2027, which settles whether to write a connector of our
+own over the REST APIs. It is also a hard first case, which makes it a good
+test of the general path. Each server publishes its protected resource metadata
+(RFC 9728), naming `accounts.google.com` as its authorization server, and
+answers `tools/list` before anyone signs in. That authorization server offers
+neither of the ways a client can provision itself, so a company enters its own
+client. Calendar's list is 138 KB, most of it input schemas, and three of its
+tools use `$defs` and `$ref`. A meeting link comes from Calendar, whose
+`create_event` and `update_event` take `addGoogleMeetUrl`.
 
 ## What a person sees [#flow]
 
 An administrator writes to the agent once.
 
-> **Administrator:** connect Google Workspace
+> **Administrator:** add the Google Workspace plugin, with its repository's
+> address
 >
-> **Agent:** asks to add the plugin, naming the servers and scopes; walks the
-> administrator through the Google Cloud console; asks for the client ID and
-> secret with a card that opens the entry page
+> **Agent:** asks to add it, naming the servers, the scopes, the tools to
+> accept and each schema it had to inline; then, following the plugin's setup
+> skill, walks the administrator through Google's console and asks for the
+> client ID and secret with a card that opens the entry page
 
 After that, a colleague asks for a meeting.
 
 > **이샘플:** set up 30 minutes with 박예시 tomorrow at three and give me a Meet link
 >
 > **Agent:** the first time, a card to connect 이샘플's Google account; then
-> "Create 박예시 meeting tomorrow 15:00–15:30 and invite 박예시
+> "Create the meeting with 박예시 tomorrow 15:00–15:30 and invite 박예시
 > (park@example.com)?"; once approved, the event on 이샘플's calendar and its
 > Meet link
 
@@ -89,15 +96,23 @@ anyone's meeting.
 
 ## What a company installs [#install]
 
-The install unit is an Agent Plugins checkout at one commit, and it is added by
-asking the agent. `plugin_add` takes a repository and a commit. It is an
-administrator's tool and always asks first, and its question is the review:
-each server, the scopes it asks for, the tools it lists, and each skill.
-Install reads three things:
+The install unit is an Agent Plugins directory at one commit, and it is added by
+asking the agent. `plugin_add` takes `{repository, commit, path?}`. The
+optional `path` names the directory inside the repository that holds the
+plugin, since a marketplace repository keeps several side by side. It is an administrator's tool and always asks first, and its
+question is the review: each server, the scopes it asks for, the tools it lists
+with the class each would get, every schema adaptation, and each skill.
+
+The company's computer fetches the commit as an unprivileged account and keeps
+three things, only regular files and each under a size cap. Nothing from the
+checkout runs.
 
 - `plugin.json`, for the name and version;
 - `mcp.json`, taking only `http` entries; a `stdio` entry refuses the install
-  and names the entry;
+  and names the entry. An entry may carry `oauth.scopes`, the scopes the
+  plugin needs from that server, and `oauth.authorizationParameters`, a map of
+  the parameters the provider needs in its authorization address beyond the
+  standard ones;
 - `skills/`, each `SKILL.md` held to the 15 KB and 300 line gate the bundled
   skills meet.
 
@@ -112,47 +127,109 @@ check Buzz's plugin index calls `accessChanged`.
 
 | What | Where | Who reads it |
 |---|---|---|
-| the installed plugin: repository, commit, accepted tools with their copied schemas | a new `company_plugin` table in the record | the company's members |
-| the company's OAuth client for a server | a [secret](/docs/secrets#owner) the company owns | the company's administrators, and the box that opens it |
-| a person's grant, the refresh token | a secret that person owns | that person, and the box that opens it |
-| the checkout | `/workspace/.blueclaw/plugins/<name>/<commit>/` on the host | written by the service, only read by tasks |
+| the installed plugin: repository, commit, path, servers with their authorization metadata, accepted tools with their copied schemas | a new `company_plugin` table in the record | the company's members; only administrators write |
+| the company's OAuth client for a server, when it has to be kept | a [secret](/docs/secrets#owner) the company owns | the company's administrators, and the box that opens it |
+| a person's grant, the refresh token | a secret that person owns, named after the server and bound to its host | that person, and the box that opens it |
+| the checkout | beside the bundled skills on the host, owned by root | everyone on the host; each box rebuilds it from the record |
+
+A grant is an ordinary secret, so `secret_list` already shows a person what
+they have connected. The checkout is readable by every task user because a
+skill's scripts run as the requester.
+
+### A schema from another publisher [#schemas]
+
+An input schema is copied as its publisher wrote it, and the copy has to pass
+the rule our own schemas keep so that every model provider takes them: no
+`$ref`, no `const`, no numeric enum and no unusual `format`. Calendar's
+`create_event` fails it. At accept time the generator inlines each local,
+non-recursive `$ref`, then drops `$defs` and any `format` a provider cannot
+take. This changes the shape of the schema and nothing it accepts. Each
+adaptation is listed in the review question and recorded as a diagnostic event
+naming the tool, and the original schema stays in the row beside the copy. A
+recursive or remote `$ref`, a `const` or a numeric enum cannot be inlined, and
+that tool cannot be accepted; install names it.
+
+## The OAuth client [#client]
+
+Before anyone signs in, each server needs a client the authorization server
+recognises. The company's computer reads the server's protected resource
+metadata (RFC 9728) and then its authorization server's metadata (RFC 8414),
+and takes the first rung of this ladder that the metadata offers.
+
+1. `client_id_metadata_document_supported`: the client ID is
+   `https://<zone>/oauth/client.json`, a document the web app serves. Nothing
+   is kept.
+2. A `registration_endpoint`: the computer registers itself (RFC 7591) and
+   keeps what comes back as a secret the company owns.
+3. Neither: `plugin_add` answers `client_missing` with the host of the token
+   endpoint. The plugin's setup skill walks the administrator through the
+   provider's console and asks for the client with `secret_request`: owned by
+   the company, bound to that host, the client ID readable and the client
+   secret withheld.
+
+The runtime finds a server's client by that binding and nothing else. Google
+lands on the third rung, and the console steps live in the Google Workspace
+plugin's setup skill.
+
+Scopes come from the entry's `oauth.scopes` when the plugin names them, and
+otherwise from the server's challenge or its protected resource metadata. The
+review shows them either way. A plugin should name them: Calendar's metadata
+lists twelve, full access to every calendar among them.
 
 ## Signing a person in [#sign-in]
 
-Each person connects their own Google account once, through a `redirect`
+Each person connects their own account once, through a `redirect`
 requirement on the [secrets](/docs/secrets#in) page.
 
-1. While the requester has not connected a server, its tools carry the
-   availability `not_connected`, a state the catalog already has, and the model
-   offers `secret_request` with that server's requirement.
-2. The company's computer makes a PKCE verifier and a state value, keeps the
-   verifier, and builds Google's authorization address: the accepted scopes,
-   `access_type=offline`, and the redirect `https://<zone>/connect/callback`.
-3. The person consents. Google sends the browser to the callback page, which
-   hands the code and state to the relay through the connection gateway.
-4. The company's computer exchanges the code with the verifier and the
-   company's client secret, and seals the refresh token as that person's secret.
+1. A call to a server the requester has not connected is refused with
+   `not_connected`, the server's name, and a recovery naming
+   `connection_request`. The tool stays listed, so the model can always reach
+   the step that connects it.
+2. The model calls `connection_request` with `serverHint`. The company's
+   computer makes a PKCE verifier and keeps it in memory with the open handoff.
+   The handoff's ID is the state value. It builds the authorization address
+   from the metadata, the scopes, the entry's `oauth.authorizationParameters`
+   copied as they are, and the redirect `https://<zone>/connect/callback`.
+   Google's plugin names `access_type=offline` there, without which Google
+   issues no refresh token.
+3. The person gets the handoff card. The page says what the connection is for
+   and which host it goes to, then sends them to the provider.
+4. The person consents, and the provider sends the browser to the callback
+   page. The page finishes the handoff with the code and the state through the
+   connection gateway, the way a handoff page finishes today, and the relay
+   keeps the code on the ended handoff.
+5. `capabilityd` reads how the handoff ended, as it does for every handoff,
+   exchanges the code with the verifier and the company's client, and seals
+   the refresh token as that person's secret through `/api/agent/secret`.
 
 The central side sees a one-time code that is useless without the verifier the
-host kept, and a sealed token it cannot open. Disconnecting is `secret_delete`,
-which also calls the provider's revocation endpoint (RFC 7009) when it has one.
+host kept, and a sealed token it cannot open. The verifier lives in one
+process, so a consent begun on one box and finished on another fails and is
+asked again.
 
-Google also offers domain-wide delegation, where one service account acts as any
-address in the domain. It would spare everyone the consent screen. It would
-also let the company's computer read every member's mail whether they connected
-or not, so a stolen box key would open the whole domain. Per-person consent
-keeps each grant's reach to the person who gave it.
+Disconnecting is `connection_delete`, a tool the host answers. It calls the
+provider's revocation endpoint (RFC 7009) when there is one, then deletes the
+secret. `secret_delete` is answered by the record, which cannot open a token
+to revoke it.
 
 ## How a call travels [#call]
 
 The relay already answers `session/new` with the requester's MCP servers
 (`serversFor` in `host/relay/record-catalog.ts`). It adds one entry per
-connected external server, at a loopback address under the session's ticket,
-the same shape the record catalog uses. A call to that address goes on to the
-external server with a fresh access token for the requester, which the relay
-mints from the sealed grant, keeps only in memory, and refreshes five minutes
-before it expires, the margin it keeps for member sessions. Blueclaw never holds
-a Google token.
+installed server, at `capabilityd`'s loopback address `/external/<server>`,
+with headers carrying the host's service token and the requester. The relay
+names servers and holds no token.
+
+`capabilityd` answers `tools/list` itself, from the installed plugin. It
+lists only accepted tools, each carrying its descriptor, so the full list never
+reaches Blueclaw and a tool nobody accepted has no name to call. On a call it
+checks the name, strips the prefix, mints an access token from the requester's
+sealed grant or reuses one, and forwards the call. Tokens live only in its
+memory and are refreshed five minutes before they expire. A rotated refresh
+token is sealed again. `capabilityd` already holds the company key, opens
+every [secret](/docs/secrets#resolver) and runs a loopback proxy for model
+calls, so it is the one place an external token exists. Blueclaw never holds
+one.
 
 Blueclaw connects to every HTTP server it is handed, and each accepted tool
 joins the catalog as `<server>__<tool>`, which keeps to the letters, digits,
@@ -161,49 +238,35 @@ joins the catalog as `<server>__<tool>`, which keeps to the letters, digits,
 tools internkim owns; an external tool keeps its publisher's name after the
 prefix.
 
-Its descriptor is derived from the MCP tool annotations.
+Its descriptor is derived from the MCP tool annotations. An external tool is
+another publisher's code, and the runtime cannot tell whether a write reaches
+other people: Calendar's `create_event` emails an invitation to every attendee.
+So every tool its server does not mark read-only asks first, as sending to
+other people does ([what asks first](/docs/security#approval)).
 
 | Annotation | `sideEffectClass` | Asks first |
 |---|---|---|
 | `readOnlyHint: true` | `read` | no |
-| `destructiveHint: true` | `destructive` | yes |
-| anything else, or none | `external_write` | yes |
+| `destructiveHint: true` | `destructive` | always |
+| anything else, or none | `external_send` | always |
 
-An administrator may make any tool ask first. Nobody can exempt a tool its
-server has not marked read-only. A tool whose input schema the model providers
-cannot take cannot be accepted, and install names it; rewriting another
-publisher's schema to fit would hide the mismatch.
+Both writing classes set `requiresApproval` on the descriptor. An administrator
+may make a read tool ask first as well, and nobody can exempt a tool that is
+not marked read-only. The gate lets a message into the conversation being
+answered go without asking by reading the target fields of our own tools, and
+an external tool never gets that exemption. A read tool asks nothing and still
+sends its arguments to the publisher's server, the way `web_fetch` sends its
+address.
 
-Google's servers can stop a call to ask the person through MCP form
-elicitation, and a Workspace admin can require that for sensitive actions.
-Blueclaw's MCP client answers an elicitation by parking it as a question to the
-requester, the way an approval hold is parked, and sends the answer back as the
-elicitation result. Every call lands in `task_event` like any other tool call.
+Elicitation is left out of the first cut. The client advertises no
+elicitation capability, so a server that needs to ask the person mid-call
+refuses the call, and the model says so. Parking an elicitation as a question
+to the requester, the way an approval hold is parked, is a later Blueclaw
+change. Every call lands in `task_event` like any other tool call.
 
 Skills from the plugin join the skill search. Only a selected skill's body
 reaches the model, and its scripts run as the requester's own Linux user, like
 any skill's.
-
-## Setting up Google Workspace [#google-setup]
-
-No public API creates a Web application OAuth client, so one part stays a
-person's: the Google Cloud console. The agent walks the administrator through
-it, step by step, in the conversation:
-
-1. In a Google Cloud project, enable the MCP service and the product API of each
-   server the company wants, such as `calendarmcp.googleapis.com` with
-   `calendar-json.googleapis.com`.
-2. Configure the OAuth consent screen with the audience Internal, so the app
-   reaches only the company's own accounts and needs no verification by Google.
-3. Create a Web application client, check "Use this client for an AI-powered
-   agent", and add `https://<zone>/connect/callback` as an authorized redirect
-   URI.
-
-The agent then asks for the client ID and secret with `secret_request`, as a
-secret the company owns, and the administrator enters them on the page the card
-opens. The Google Workspace plugin is a small Agent Plugins repository we
-publish: its `mcp.json` names Google's servers and its skills say when to
-reach for them.
 
 ## Left out on purpose [#left-out]
 
@@ -212,9 +275,12 @@ reach for them.
 - `stdio` servers. They would run another publisher's code on the company's
   computer for every requester.
 - External tools on the public API's `/v1/mcp`. Someone using Claude Code or
-  Codex connects Google in that client, and their tokens stay there.
-- Domain-wide delegation, for the reason above.
-- An index or marketplace. A plugin is installed by repository and commit.
+  Codex connects the service in that client, and their tokens stay there.
+- Delegation across a whole domain, where one service account acts as any
+  address. It would spare everyone the consent screen and would let the
+  company's computer read every member's data whether they connected or not.
+  Per-person consent keeps each grant's reach to the person who gave it.
+- Browsing a marketplace. A plugin is installed by repository, commit and path.
 - A screen per plugin. Installing, accepting tools and entering secrets all
   happen in the conversation.
 
@@ -223,7 +289,7 @@ reach for them.
 - Retention. Google's Workspace AI Tools Addendum limits how long data from its
   APIs may be kept. `task_event` keeps every tool call's input, and the
   conversation keeps what the agent said. Which retention applies to external
-  results has to be settled before the first company turns this on.
+  results is settled before the live check.
 - Two calendars. A company with both the internkim calendar and Google Calendar
   has two answers to "my calendar". Choosing is the model's judgment, and a
   person's standing preference can live in their memory.
@@ -234,14 +300,23 @@ reach for them.
 
 ## Order of work [#order]
 
-1. [Secrets](/docs/secrets#order), steps 1 and 2: the way in and the masker.
-2. The record: `company_plugin` with accepted tools, and pgTAP cases for who
-   reads each.
-3. The relay and the web app: the `redirect` flow, the callback page and the
-   loopback proxy, checked with `./internkim dev plane`.
-4. Blueclaw: several MCP servers per session, descriptors from annotations, and
-   elicitation as a parked question, checked with a scripted external server in
+1. Company-owned secrets: a secret belongs to one member or to the company, and
+   `secret_request` and `secret_add` take an owner.
+2. [Secrets](/docs/secrets#order) step 3: `SecretPurpose` in Go, the resolver
+   in `capabilityd`, and `/api/agent/secret`.
+3. The record: `company_plugin`, `plugin_list` and `plugin_delete`, with
+   pgTAP cases for who reads and writes it.
+4. `plugin_add` and `plugin_update` in `capabilityd`: the fetch, discovery,
+   schema dereferencing, the generator, the first two rungs of the client
+   ladder and `/oauth/client.json`.
+5. `connection_request` and `connection_delete` in `capabilityd`, the
+   `redirect` handoff and the callback page.
+6. `capabilityd`'s proxy for external servers and the relay naming them,
+   checked with `./internkim dev plane`. [Security](/docs/security#approval)
+   names external tools in its approval table in the same change.
+7. Blueclaw: one catalog per HTTP server in a session, and plugin skills in the
+   skill search, checked with a scripted external server in
    `./internkim dev simulate`.
-5. `plugin_add` and `plugin_update` with the generator that copies accepted
-   tools.
-6. A live check against a test Workspace account, removed afterwards.
+8. A live check against a test Workspace account, removed afterwards.
+
+Steps 1, 3 and 7 start together. Each later step waits for those it reads.
