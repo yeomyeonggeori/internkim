@@ -429,6 +429,7 @@ GROUPS = [
             "internal/*",
             "cmd/*",
             "pkg/*",
+            "plugins/*",
             "web/src/lib/server/public-api/catalog/*",
             "web/src/lib/calendar/event-reminder-leads.json",
             "web/src/lib/data-room/template.json",

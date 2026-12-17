@@ -28,17 +28,22 @@ func TestBundledSkillDocumentsStayWithinPromptBudget(t *testing.T) {
 	}
 
 	for _, skillDocumentPath := range skillDocumentPaths {
-		document, errorValue := os.ReadFile(skillDocumentPath)
-		if errorValue != nil {
-			t.Fatalf("expected skill document %s: %v", skillDocumentPath, errorValue)
-		}
-		lineCount := skillDocumentLineCount(string(document))
-		if len(document) > maximumSkillDocumentBytes {
-			t.Fatalf("%s is %d bytes; keep SKILL.md under %d bytes and move details into references, scripts, or assets", skillDocumentPath, len(document), maximumSkillDocumentBytes)
-		}
-		if lineCount > maximumSkillDocumentLines {
-			t.Fatalf("%s is %d lines; keep SKILL.md under %d lines and move details into references, scripts, or assets", skillDocumentPath, lineCount, maximumSkillDocumentLines)
-		}
+		requireSkillDocumentWithinPromptBudget(t, skillDocumentPath)
+	}
+}
+
+func requireSkillDocumentWithinPromptBudget(t *testing.T, skillDocumentPath string) {
+	t.Helper()
+	document, errorValue := os.ReadFile(skillDocumentPath)
+	if errorValue != nil {
+		t.Fatalf("expected skill document %s: %v", skillDocumentPath, errorValue)
+	}
+	lineCount := skillDocumentLineCount(string(document))
+	if len(document) > maximumSkillDocumentBytes {
+		t.Fatalf("%s is %d bytes; keep SKILL.md under %d bytes and move details into references, scripts, or assets", skillDocumentPath, len(document), maximumSkillDocumentBytes)
+	}
+	if lineCount > maximumSkillDocumentLines {
+		t.Fatalf("%s is %d lines; keep SKILL.md under %d lines and move details into references, scripts, or assets", skillDocumentPath, lineCount, maximumSkillDocumentLines)
 	}
 }
 
