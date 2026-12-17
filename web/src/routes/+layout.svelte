@@ -15,7 +15,7 @@
 	import { appUpdateReady } from '$lib/native-shell/app-update-ready.svelte';
 	import { followNativeSafeArea } from '$lib/native-shell/safe-area';
 	import { markDocumentHydrated } from '$lib/hydrated-document';
-	import { routePathOf } from '$lib/company-path';
+	import { companySlugOf, routePathOf } from '$lib/company-path';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
 	import { settleStorePurchasesOnceFor } from '$lib/company/store-purchase-on-launch';
 	import { revalidateOnReturn, sessionRevalidationMinimumAwayMs } from '$lib/revalidate-on-return';
@@ -69,6 +69,8 @@
 	let { children, data } = $props();
 	const text = createPageText(appShellText);
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
+	const companySlug = $derived(companySlugOf(page.url.pathname));
+	const isSignedIn = $derived(Boolean(data.session?.authenticated));
 	let isCommandPaletteOpen = $state(false);
 	let AppCommandPalette = $state.raw<Awaited<ReturnType<typeof appCommandPalette.load>> | null>(
 		appCommandPalette.current() ?? null
@@ -142,6 +144,23 @@
 		return () => {
 			stopped = true;
 			stopDesktopControl();
+		};
+	});
+	$effect(() => {
+		const place = { workspaceScope, companySlug };
+		if (!isSignedIn || !place.companySlug || !isNativeShell()) return;
+		let stopped = false;
+		let stopMenuBarLists = () => {};
+		void nativeShellBoot
+			.load()
+			.then(({ startMenuBarLists }) => {
+				if (stopped) return;
+				stopMenuBarLists = untrack(() => startMenuBarLists(place));
+			})
+			.catch((failure: unknown) => console.warn('the menu bar lists could not start', failure));
+		return () => {
+			stopped = true;
+			stopMenuBarLists();
 		};
 	});
 	$effect(() => {

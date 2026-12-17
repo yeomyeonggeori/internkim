@@ -8,6 +8,8 @@ import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
 import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-menu-tauri';
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
 import { answerMenuBarFromThisPage } from './menu-bar-tauri';
+import { feedMenuBarListsFromThisPage } from './menu-bar-lists-tauri';
+import type { MenuBarListsPlace } from '$lib/menu-bar/menu-bar-lists-sync.svelte';
 import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
 import { keepReadConversationsCleared } from './read-notifications';
@@ -80,6 +82,10 @@ export function bootNativeShellOnMount(onNotificationPath: (path: string) => voi
 
 export function startNativeDesktopControl(): () => void {
 	return keepDesktopControlled();
+}
+
+export function startMenuBarLists(place: MenuBarListsPlace): () => void {
+	return feedMenuBarListsFromThisPage(place);
 }
 
 export function syncNativeAttendanceWidgets(): void {

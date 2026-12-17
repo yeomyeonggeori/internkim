@@ -1,0 +1,127 @@
+import { goto } from '$app/navigation';
+import { companyTimeZone } from '$lib/company/company-settings';
+import { createPageText } from '$lib/i18n/page-text.svelte';
+import { messengerUnread } from '$lib/messenger/unread-total.svelte';
+import {
+	menuBarIconEvent,
+	menuBarOpenEvent,
+	menuBarOpenOf,
+	menuBarSectionsEvent,
+	noMenuBarSections,
+	quietMenuBarIcon,
+	type MenuBarIcon,
+	type MenuBarListEvents,
+	type MenuBarSections
+} from '$lib/native-shell/menu-bar-lists';
+import { menuBarStateRequestedEvent } from '$lib/native-shell/menu-bar';
+import { deviceTimeZone } from '$lib/time';
+import { taskStatusLabel } from '../../routes/task/task-options';
+import { taskText } from '../../routes/task/text';
+import { menuBarAgentRuns } from './agent-runs.svelte';
+import { menuBarOpeningOf } from './menu-bar-open';
+import { menuBarListsOf, nothingShown, type MenuBarLists } from './menu-bar-sections';
+import { menuBarWork } from './my-work-read';
+import { menuBarText } from './text';
+import { menuBarEvents } from './today-events-read';
+
+export type MenuBarListsPlace = { workspaceScope: string; companySlug: string };
+
+const clockTickMilliseconds = 30_000;
+
+export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBarListsPlace): () => void {
+	const text = createPageText(menuBarText);
+	const taskWords = createPageText(taskText);
+	let lists: MenuBarLists = { sections: [], shown: nothingShown };
+	let sentSections = '';
+	let sentIcon = '';
+	let now = $state(new Date());
+	let timeZone = $state(deviceTimeZone());
+	let isStopped = false;
+
+	const sendSections = (sections: MenuBarSections, isForced = false): void => {
+		const written = JSON.stringify(sections);
+		if (written === sentSections && !isForced) return;
+		sentSections = written;
+		send(events, menuBarSectionsEvent, sections);
+	};
+	const sendIcon = (icon: MenuBarIcon, isForced = false): void => {
+		const written = JSON.stringify(icon);
+		if (written === sentIcon && !isForced) return;
+		sentIcon = written;
+		send(events, menuBarIconEvent, icon);
+	};
+	const iconNow = (): MenuBarIcon => ({ hasUnread: messengerUnread.total > 0, isWorking: menuBarAgentRuns.isWorking });
+
+	messengerUnread.follow();
+	const stopRuns = menuBarAgentRuns.follow(place.workspaceScope);
+	void menuBarWork.read();
+	void menuBarEvents.read();
+	companyTimeZone().then(
+		(found) => (timeZone = found),
+		(failure: unknown) => console.warn('the menu bar reads days in the device time zone because the company one did not load', failure)
+	);
+	const ticker = setInterval(() => (now = new Date()), clockTickMilliseconds);
+	const stopEffects = $effect.root(() => {
+		$effect(() => {
+			lists = menuBarListsOf(
+				{
+					now,
+					timeZone,
+					runs: { state: menuBarAgentRuns.state, rows: menuBarAgentRuns.rowsAt(now) },
+					work: { state: menuBarWork.state, tasks: menuBarWork.items },
+					events: { state: menuBarEvents.state, events: menuBarEvents.items }
+				},
+				{ text, taskStatusLabelOf: (status) => taskStatusLabel(taskWords, status) }
+			);
+			sendSections({ sections: lists.sections });
+		});
+		$effect(() => sendIcon(iconNow()));
+	});
+
+	const answerStateRequest = (): void => {
+		sendSections({ sections: lists.sections }, true);
+		sendIcon(iconNow(), true);
+		void menuBarWork.read();
+		void menuBarEvents.read();
+		void menuBarAgentRuns.read();
+	};
+	const open = (payload: unknown): void => {
+		const request = menuBarOpenOf(payload);
+		if (!request) {
+			console.warn('the menu bar asked to open something the page cannot read', { payload });
+			return;
+		}
+		const opening = menuBarOpeningOf(request, lists.shown, place.companySlug);
+		if (opening.openedRunID) menuBarAgentRuns.markOpened(opening.openedRunID);
+		goto(opening.path).catch((failure: unknown) => console.warn('the page did not open what the menu bar asked for', failure));
+	};
+
+	const stopListening: (() => void)[] = [];
+	const hear = (event: string, handler: (payload: unknown) => void): void => {
+		events.listen(event, handler).then(
+			(stop) => {
+				if (isStopped) stop();
+				else stopListening.push(stop);
+			},
+			(failure: unknown) => console.warn('the menu bar lists cannot hear the app', { event, failure })
+		);
+	};
+	hear(menuBarStateRequestedEvent, answerStateRequest);
+	hear(menuBarOpenEvent, open);
+
+	return () => {
+		isStopped = true;
+		stopListening.forEach((stop) => stop());
+		stopEffects();
+		clearInterval(ticker);
+		stopRuns();
+		menuBarWork.forget();
+		menuBarEvents.forget();
+		sendSections(noMenuBarSections, true);
+		sendIcon(quietMenuBarIcon, true);
+	};
+}
+
+function send(events: MenuBarListEvents, event: string, payload: MenuBarSections | MenuBarIcon): void {
+	events.emit(event, payload).catch((failure: unknown) => console.warn('the menu bar did not take what the page sent', { event, failure }));
+}
