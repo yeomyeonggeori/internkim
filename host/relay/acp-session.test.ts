@@ -31,7 +31,9 @@ import {
 	type Delivery,
 	type HandoffClaim,
 	type HandoffsForQuestions,
-	type MessageFacts
+	type MessageFacts,
+	type PostedReply,
+	type ReplyFacts
 } from './acp-session';
 import { SessionBindingStore } from './session-binding-store';
 import { RecordCatalogs, ticketOf } from './record-catalog';
@@ -238,7 +240,7 @@ async function waitUntil(isReady: () => boolean | Promise<boolean>, waitedFor: s
 	throw new Error(`waited too long for ${waitedFor}`);
 }
 
-type Posted = { addressing: Addressing; message: string; attachments?: KeptAttachment[] };
+type Posted = { addressing: Addressing; message: string; attachments?: KeptAttachment[]; facts?: ReplyFacts };
 
 type Edited = { addressing: Addressing; messageID: string; message: string };
 
@@ -254,9 +256,9 @@ function aConversation(refusal?: string) {
 		deleted,
 		editsBehindANewerMessage,
 		visible: () => thread.filter((message) => !message.isDeleted),
-		post: async (addressing: Addressing, message: string, attachments?: KeptAttachment[]): Promise<string> => {
+		post: async (addressing: Addressing, { message, attachments, facts }: PostedReply): Promise<string> => {
 			if (refusal) throw new Error(refusal);
-			posted.push({ addressing, message, ...(attachments ? { attachments } : {}) });
+			posted.push({ addressing, message, ...(attachments ? { attachments } : {}), ...(facts ? { facts } : {}) });
 			const messageID = `posted-${posted.length}`;
 			thread.push({ messageID, text: message, isEdited: false, isDeleted: false });
 			return messageID;
@@ -395,6 +397,32 @@ test('a second person in the same conversation is answered in a session of their
 	expect(agent.sessionsOpened.map(sessionRequesterOf)).toEqual([sampleRequester, secondSpeaker]);
 	expect(agent.promptsTaken.map((prompt) => prompt.sessionId)).toEqual(['session-1', 'session-2', 'session-1']);
 	expect(catalogsAskedFor).toEqual([sampleRequester.email, secondSpeaker.email, sampleRequester.email]);
+});
+
+test('a question arrives with what the agent said about it, so the messenger can draw its buttons', async () => {
+	const agent = anAgentOnASocket({});
+	const conversation = aConversation();
+	const client = aClientFor(agent.socketPath, conversation);
+	await aSessionOpenedBy(client);
+	const reply = {
+		replyKind: 'approval_question',
+		interaction: { interactionID: 'hold-1', kind: 'approval', options: [{ key: 'approve' }, { key: 'reject' }] }
+	};
+
+	await agent.speakWithNoTurnOpen('session-1', { type: 'text', text: '박예시에게 보낼까요?' }, { ...questionDelivery, isFinal: true, reply });
+	await waitUntil(() => agent.deliveryReports.length === 1, 'the relay to report the question');
+
+	expect(conversation.posted.map((posted) => posted.facts)).toEqual([reply]);
+});
+
+test('a button pressed in the messenger reaches the agent on the message it came with', async () => {
+	const agent = anAgentOnASocket({ reply: '네' });
+	const client = aClientFor(agent.socketPath, aConversation());
+	const answeredChoice = { interactionID: 'hold-1', key: 'approve' };
+
+	await client.ask(sampleRequester, sampleAddressing, '승인', { messageID: 'message-8', context: {}, answeredChoice });
+
+	expect(agent.promptsTaken.at(-1)?._meta?.[messageMetaKey]).toMatchObject({ messageID: 'message-8', answeredChoice });
 });
 
 test('a held call arrives as a message: its question is posted in the thread it names and reported delivered', async () => {
@@ -598,7 +626,7 @@ test('tool progress is posted once, edited on each update, and taken down once t
 	);
 	await waitUntil(() => conversation.edited.length === 2, 'the progress message to show both calls');
 
-	expect(conversation.posted).toEqual([{ addressing: threadAddressing, message: '◐ 일정 읽기' }]);
+	expect(conversation.posted).toEqual([{ addressing: threadAddressing, message: '◐ 일정 읽기', facts: { replyKind: 'progress' } }]);
 	expect(conversation.edited.map((edit) => [edit.messageID, edit.message])).toEqual([
 		['posted-1', '✓ 일정 읽기'],
 		['posted-1', '✓ 일정 읽기\n○ 메일 보내기']
@@ -792,7 +820,7 @@ for (const threadOrderCase of threadOrderCases) {
 		const agent = anAgentOnASocket({});
 		const conversation = aConversation();
 		const client = aClientFor(agent.socketPath, conversation, {
-			postFileToConversation: (addressing, _requesterEmail, file) => conversation.post(addressing, `file ${file.filename}`)
+			postFileToConversation: (addressing, _requesterEmail, file) => conversation.post(addressing, { message: `file ${file.filename}` })
 		});
 		await aSessionOpenedBy(client);
 

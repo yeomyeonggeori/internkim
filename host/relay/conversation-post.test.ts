@@ -41,32 +41,52 @@ const keptDeck = {
 
 describe('conversationPoster', () => {
 	test('posts a file the messenger keeps as a message referencing it', async () => {
-		const { post, asked } = posterAnswering({ status: 200, body: { messageID: 'reply-file-1' } });
+		const { post, asked } = posterAnswering({ status: 200, body: { dispatchID: 'reply-file-1' } });
 
-		const messageID = await post(addressingOf({ conversationID: directConversationID, replyTargetID: answeredThreadID }), '', [keptDeck]);
+		const messageID = await post(addressingOf({ conversationID: directConversationID, replyTargetID: answeredThreadID }), {
+			message: '',
+			attachments: [keptDeck]
+		});
 
 		expect(messageID).toBe('reply-file-1');
 		expect(asked).toEqual([
-			{ capability: 'message.post', body: { threadID: answeredThreadID, message: '', attachments: [keptDeck] } }
+			{ capability: 'reply.send', body: { replyTargetID: answeredThreadID, message: '', attachments: [keptDeck] } }
 		]);
 	});
 
 	test('posts the reply into the thread chatd named, not to a channel', async () => {
-		const { post, asked, told } = posterAnswering({ status: 200, body: { messageID: 'reply-1' } });
+		const { post, asked, told } = posterAnswering({ status: 200, body: { dispatchID: 'reply-1' } });
 
-		const messageID = await post(addressingOf({ conversationID: directConversationID, replyTargetID: answeredThreadID }), 'received');
+		const messageID = await post(addressingOf({ conversationID: directConversationID, replyTargetID: answeredThreadID }), { message: 'received' });
 
 		expect(messageID).toBe('reply-1');
-		expect(asked).toEqual([{ capability: 'message.post', body: { threadID: answeredThreadID, message: 'received' } }]);
+		expect(asked).toEqual([{ capability: 'reply.send', body: { replyTargetID: answeredThreadID, message: 'received' } }]);
 		expect(told).toEqual([{ conversationID: directConversationID, messageID: 'reply-1' }]);
 	});
 
 	test('posts into the conversation itself when chatd named no reply target', async () => {
-		const { post, asked } = posterAnswering({ status: 200, body: { messageID: 'reply-1' } });
+		const { post, asked } = posterAnswering({ status: 200, body: { dispatchID: 'reply-1' } });
 
-		await post(addressingOf({ conversationID: directConversationID }), 'received');
+		await post(addressingOf({ conversationID: directConversationID }), { message: 'received' });
 
-		expect(asked).toEqual([{ capability: 'message.post', body: { threadID: directConversationID, message: 'received' } }]);
+		expect(asked).toEqual([{ capability: 'reply.send', body: { replyTargetID: directConversationID, message: 'received' } }]);
+	});
+
+	test('carries what the agent said about the reply, so a question keeps its buttons', async () => {
+		const { post, asked } = posterAnswering({ status: 200, body: { dispatchID: 'question-1' } });
+		const question = {
+			replyKind: 'approval_question',
+			interaction: { interactionID: 'hold-1', kind: 'approval', options: [{ key: 'approve' }, { key: 'reject' }] }
+		};
+
+		await post(addressingOf({ conversationID: directConversationID, replyTargetID: answeredThreadID }), {
+			message: '내일 회의를 지울까요?',
+			facts: question
+		});
+
+		expect(asked).toEqual([
+			{ capability: 'reply.send', body: { ...question, replyTargetID: answeredThreadID, message: '내일 회의를 지울까요?' } }
+		]);
 	});
 
 	test('a refused post fails, saying where it was going and how chatd answered, and tells no browser', async () => {
@@ -75,7 +95,7 @@ describe('conversationPoster', () => {
 
 		const failure = await post(
 			addressingOf({ conversationID: directConversationID, replyTargetID: answeredThreadID }),
-			'received'
+			{ message: 'received' }
 		).catch((caught: unknown) => caught);
 
 		expect(told).toEqual([]);

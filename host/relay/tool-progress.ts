@@ -1,4 +1,4 @@
-import type { Addressing, DeleteInConversation, EditInConversation, PostToConversation } from './acp-session';
+import type { Addressing, DeleteInConversation, EditInConversation, PostToConversation, ReplyFacts } from './acp-session';
 import { liveWorkLifetimeMilliseconds, type ToolStep, type ToolStepStatus } from '../../web/src/lib/messenger/agent-work';
 
 export { toolStepStatuses as toolCallStatuses } from '../../web/src/lib/messenger/agent-work';
@@ -69,6 +69,8 @@ const statusMarkers: Record<ToolCallStatus, string> = {
 };
 
 const finishedDeliveriesRemembered = 512;
+
+const progressFacts: ReplyFacts = { replyKind: 'progress' };
 export const workToldAgainMilliseconds = liveWorkLifetimeMilliseconds / 2;
 
 export class ToolProgress {
@@ -164,7 +166,7 @@ export class ToolProgress {
 		if (!this.settings.postsProgressMessages) return;
 		const text = [...timeline.calls.values()].map((call) => `${statusMarkers[call.status]} ${call.title}`).join('\n');
 		if (timeline.progressMessageID === undefined) {
-			timeline.progressMessageID = await this.settings.postToConversation(addressing, text);
+			timeline.progressMessageID = await this.settings.postToConversation(addressing, { message: text, facts: progressFacts });
 			return;
 		}
 		await this.settings.editInConversation(addressing, timeline.progressMessageID, text);
@@ -206,7 +208,7 @@ export class ToolProgress {
 				return;
 			}
 		}
-		const messageID = await this.settings.postToConversation(addressing, checkpoint);
+		const messageID = await this.settings.postToConversation(addressing, { message: checkpoint });
 		await this.takeDownProgress(timeline, addressing);
 		this.settings.work?.said(addressing, { deliveryID, messageID, isStillWorking: true });
 	}

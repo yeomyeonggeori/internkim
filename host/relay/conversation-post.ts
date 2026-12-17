@@ -14,10 +14,11 @@ export type AgentFilePostSettings = {
 };
 
 export function conversationPoster(settings: ConversationPostSettings): PostToConversation {
-	return async (addressing, message, attachments = []) => {
+	return async (addressing, { message, attachments = [], facts = {} }) => {
 		const threadID = replyThreadOf(addressing);
-		const posted = await settings.askChatd('message.post', {
-			threadID,
+		const posted = await settings.askChatd('reply.send', {
+			...facts,
+			replyTargetID: threadID,
 			message,
 			...(attachments.length > 0 ? { attachments } : {})
 		});
@@ -59,7 +60,7 @@ export function conversationDeleter(settings: Pick<ConversationPostSettings, 'as
 export function agentFilePoster(settings: AgentFilePostSettings): PostFileToConversation {
 	return async (addressing, requesterEmail, file) => {
 		const kept = await settings.keepForTheMessenger(requesterEmail, file);
-		return settings.postToConversation(addressing, '', [kept]);
+		return settings.postToConversation(addressing, { message: '', attachments: [kept] });
 	};
 }
 
@@ -68,6 +69,6 @@ export function replyThreadOf(addressing: Addressing): string {
 }
 
 function postedMessageIDOf(body: unknown): string {
-	if (typeof body !== 'object' || body === null || !('messageID' in body)) return '';
-	return typeof body.messageID === 'string' ? body.messageID : '';
+	if (typeof body !== 'object' || body === null || !('dispatchID' in body)) return '';
+	return typeof body.dispatchID === 'string' ? body.dispatchID : '';
 }

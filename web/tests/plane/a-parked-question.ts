@@ -10,7 +10,7 @@ import {
 	turnWordsOwingOnlyTheReply,
 	whatTheModelWasAsked
 } from './a-model-nobody-pays-for';
-import { directMessagesDelivered, messagesPostedTo } from './a-messenger-nobody-runs';
+import { directMessagesDelivered, messagesPostedTo, postsTo as documentsPostedTo } from './a-messenger-nobody-runs';
 import { handToTheRelay, until } from './an-inbound-message';
 
 export type AParkedQuestion = {
@@ -42,6 +42,10 @@ export async function aQuestionParkedAcrossAnInterruptionIsAskedAnsweredAndCarri
 	expect(asked.status, `the relay refused the turn: ${await asked.clone().text()}`).toBe(202);
 	await waitingFor(plane, parked, 'the requester was never asked whether the message may be sent', () => postsTo(plane, parked).length > 0);
 	const theQuestion = postsTo(plane, parked)[0];
+	expect(buttonsOf(documentsPostedTo(plane.connector, parked.conversationID)[0]), 'the question reached the messenger without its buttons').toEqual([
+		'approve',
+		'reject'
+	]);
 	await waitingFor(plane, parked, 'the run never parked on its question', async () =>
 		(await theTaskRuns(plane)).some((taskRun) => taskRun.status === 'waiting_approval')
 	);
@@ -85,6 +89,12 @@ async function scriptTheModel(plane: ACompanyPlane, request: string, messageToSe
 
 function postsTo(plane: ACompanyPlane, parked: AParkedQuestion): string[] {
 	return messagesPostedTo(plane.connector, parked.conversationID);
+}
+
+function buttonsOf(posted: Record<string, unknown> | undefined): unknown[] {
+	const interaction = posted?.interaction;
+	if (typeof interaction !== 'object' || interaction === null || !('options' in interaction) || !Array.isArray(interaction.options)) return [];
+	return interaction.options.map((option: { key?: unknown }) => option.key);
 }
 
 function messagesCarrying(plane: ACompanyPlane, marker: string): number {

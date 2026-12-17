@@ -227,6 +227,23 @@ describe('InboundTurns', () => {
 		});
 	});
 
+	test('a button pressed in the messenger reaches the agent as the answer it is', async () => {
+		const calls: AskCall[] = [];
+		const conversation = aConversation();
+		const turns = new InboundTurns({
+			client: aClientThatSays('보냈습니다', calls, conversation),
+			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
+			waitBeforeRetrying: async () => {}
+		});
+		const answeredChoice = { interactionID: 'hold-1', key: 'approve' };
+
+		await turns.keep(firstKey, aChatdBody({ prompt: '승인', answeredChoice }));
+		await turns.settled();
+		await waitUntil(() => conversation.posted.length === 1, 'the reply to reach the conversation');
+
+		expect(calls[0].facts?.answeredChoice).toEqual(answeredChoice);
+	});
+
 	test('a reply to a question a turn ended on is handed to blueclaw as a prompt of its own', async () => {
 		const calls: AskCall[] = [];
 		const conversation = aConversation();

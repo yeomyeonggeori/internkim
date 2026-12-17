@@ -7,7 +7,12 @@ import { MalformedRequest, parsePersonRequest, parseMediaSource, requireMediaSou
 import { carriesServiceToken } from '../../../.dependency/blueclaw/chatd/src/service-credential';
 import type { CredentialRequirement, KeptMedia } from '../../../.dependency/blueclaw/chatd/src/personal/gateway';
 import { messengerIdentityCredentialKind } from '../../src/lib/server/public-api/catalog/credential';
-import { parseDirectMessagePostRequest, parseDirectMessageSendRequest, parseMessagePostRequest } from '../../../.dependency/blueclaw/chatd/src/outbound-parse';
+import {
+	parseDirectMessagePostRequest,
+	parseDirectMessageSendRequest,
+	parseMessagePostRequest,
+	parseReplySendRequest
+} from '../../../.dependency/blueclaw/chatd/src/outbound-parse';
 
 export type RecordedCall = { path: string; body: unknown };
 
@@ -33,7 +38,8 @@ async function bodyOf(request: Request): Promise<unknown> {
 const chatdRequestParsers: Partial<Record<string, (body: unknown) => unknown>> = {
 	'dm.post': parseDirectMessagePostRequest,
 	'dm.send': parseDirectMessageSendRequest,
-	'message.post': parseMessagePostRequest
+	'message.post': parseMessagePostRequest,
+	'reply.send': parseReplySendRequest
 };
 
 function refusalFromChatd(capability: string, body: unknown): string | null {
@@ -105,7 +111,7 @@ export function aConnectorNobodyRuns(serviceToken: string): ARecordingMessenger 
 			if (capability === 'person.media.upload' || capability === 'agent.media.upload') {
 				return keepUploadedMedia(capability, body, `http://127.0.0.1:${server.port}`, media);
 			}
-			return Response.json({ channelID: 'channel-nobody-runs', messageID: `message-${calls.length}` });
+			return Response.json({ channelID: 'channel-nobody-runs', messageID: `message-${calls.length}`, dispatchID: `message-${calls.length}` });
 		}
 	});
 	return {
@@ -153,15 +159,23 @@ export function directMessagesDelivered(connector: ARecordingMessenger): Recorde
 }
 
 export function messagesPostedTo(connector: ARecordingMessenger, conversationID: string): string[] {
-	const posted: string[] = [];
+	return postsTo(connector, conversationID).map((post) => (typeof post.message === 'string' ? post.message : ''));
+}
+
+export function postsTo(connector: ARecordingMessenger, conversationID: string): Record<string, unknown>[] {
+	const posted: Record<string, unknown>[] = [];
 	for (const call of connector.calls) {
-		if (!call.path.endsWith('/message.post')) continue;
 		if (typeof call.body !== 'object' || call.body === null) continue;
 		const document = call.body as Record<string, unknown>;
-		if (document.threadID !== conversationID) continue;
-		posted.push(typeof document.message === 'string' ? document.message : '');
+		if (threadPostedIn(call.path, document) === conversationID) posted.push(document);
 	}
 	return posted;
+}
+
+function threadPostedIn(path: string, document: Record<string, unknown>): unknown {
+	if (path.endsWith('/message.post')) return document.threadID;
+	if (path.endsWith('/reply.send')) return document.replyTargetID;
+	return undefined;
 }
 
 export function platformOf(call: RecordedCall): string {

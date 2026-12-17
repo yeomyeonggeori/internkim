@@ -20,8 +20,10 @@ import {
 	handoffClosedOf,
 	handoffEndedExtensionMethod,
 	handoffEndedReport,
+	messageMetaFrom,
 	messageMetaKey,
 	sessionMetaKey,
+	type MessageFacts,
 	undeliveredExtensionMethod,
 	undeliveredReport
 } from './acp-session';
@@ -48,8 +50,16 @@ function blueclawContract(): ClientContract {
 	return JSON.parse(readFileSync(contractPath, 'utf8'));
 }
 
-function valueOfDeliveryField(name: string): string | boolean {
-	return name === 'isFinal' ? true : `a ${name}`;
+function valueOfDeliveryField(name: string): string | boolean | Record<string, unknown> {
+	if (name === 'isFinal') return true;
+	if (name === 'reply') return { replyKind: 'approval_question' };
+	return `a ${name}`;
+}
+
+function valueOfMessageField(name: string): string | boolean | Record<string, unknown> {
+	if (name === 'isThread') return true;
+	if (name === 'context' || name === 'answeredChoice') return { name };
+	return `a ${name}`;
 }
 
 function fieldsReadFromANotice(readNotice: (notice: Record<string, unknown>) => unknown): string[] {
@@ -112,8 +122,12 @@ describe('the relay speaks the ACP extension blueclaw declares', () => {
 		const everyDeliveryField = deliveryOf({
 			[deliveryMetaKey]: Object.fromEntries(contract.fields.delivery.map((name) => [name, valueOfDeliveryField(name)]))
 		});
+		const everyMessageField = messageMetaFrom(
+			Object.fromEntries(contract.fields.message.map((name) => [name, valueOfMessageField(name)])) as MessageFacts
+		);
 		const relayFields: Record<string, string[]> = {
 			delivery: Object.keys(everyDeliveryField),
+			message: Object.keys(everyMessageField),
 			delivered: Object.keys(deliveredReport('delivery', 'message')),
 			undelivered: Object.keys(undeliveredReport('delivery', 'reason')),
 			deliveryEnded: fieldsReadFromANotice(deliveryEndedOf),
