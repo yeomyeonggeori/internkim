@@ -21,7 +21,7 @@ export function isBrowserHandoffCapability(capability: string): boolean {
 
 export type HandoffStatus = 'waiting' | 'open' | 'done' | 'abandoned' | 'expired';
 
-export type HandoffPlace = BrowserPlace | 'desktop' | 'secret';
+export type HandoffPlace = BrowserPlace | 'desktop' | 'secret' | 'redirect';
 
 export type SecretRequirement = {
 	owner?: string;
@@ -33,6 +33,14 @@ export type SecretRequirement = {
 	secretFields: string[];
 };
 
+export type RedirectRequirement = {
+	plugin: string;
+	server: string;
+	host: string;
+	scopes: string[];
+	authorizationURL: string;
+};
+
 export type HandoffRegistration = {
 	handoffID: string;
 	requesterEmail: string;
@@ -42,6 +50,7 @@ export type HandoffRegistration = {
 	app: string;
 	signInOrigin: string;
 	requirement: SecretRequirement | null;
+	redirect: RedirectRequirement | null;
 	expiresAt: number;
 	status: HandoffStatus;
 	sessionID?: string;
@@ -67,10 +76,11 @@ type LiveHandoff = {
 	requesterMemberID: string | null;
 	stream: HandoffStream | null;
 	opening: Promise<HandoffStream> | null;
+	code: string;
 };
 
 const defaultUnclaimedMilliseconds = 60_000;
-const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop', 'secret'];
+const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop', 'secret', 'redirect'];
 const finishedStatuses = new Set<HandoffStatus>(['done', 'abandoned', 'expired']);
 
 export class BrowserHandoffs {
@@ -102,7 +112,7 @@ export class BrowserHandoffs {
 		const handoff = this.handoffs.get(handoffID);
 		if (!handoff) return { status: 404, body: { error: 'no such hand-over' } };
 		const { status, place, signInOrigin } = handoff.registration;
-		return { status: 200, body: { status, place, signInOrigin } };
+		return { status: 200, body: { status, place, signInOrigin, ...(handoff.code ? { code: handoff.code } : {}) } };
 	}
 
 	linkOf(handoffID: string): string {
@@ -135,7 +145,13 @@ export class BrowserHandoffs {
 		if (!(await this.isTheRequester(handoff, memberID))) return { status: 403, body: { error: 'this browser was handed to someone else' } };
 		if (capability === handoffWatchCapability) return this.watch(handoff, memberID, body.viewport);
 		if (capability === handoffInputCapability) return this.takeInputs(handoff, memberID, body.inputs);
-		await this.end(handoff, body.outcome === 'abandoned' ? 'abandoned' : 'done');
+		const outcome = body.outcome === 'abandoned' ? 'abandoned' : 'done';
+		if (handoff.registration.place === 'redirect' && outcome === 'done') {
+			const code = textOf(body.code);
+			if (!code) return { status: 400, body: { error: 'a connection ends done only with the code its authorization server sent back' } };
+			handoff.code = code;
+		}
+		await this.end(handoff, outcome);
 		return { status: 200, body: { status: handoff.registration.status } };
 	}
 
@@ -147,7 +163,7 @@ export class BrowserHandoffs {
 	}
 
 	private keep(registration: HandoffRegistration): void {
-		const handoff: LiveHandoff = { registration, expiry: null, requesterMemberID: null, stream: null, opening: null };
+		const handoff: LiveHandoff = { registration, expiry: null, requesterMemberID: null, stream: null, opening: null, code: '' };
 		this.handoffs.set(registration.handoffID, handoff);
 		if (finishedStatuses.has(registration.status)) return;
 		handoff.expiry = setTimeout(() => void this.end(handoff, 'expired'), Math.max(0, registration.expiresAt - this.now()));
@@ -169,10 +185,11 @@ export class BrowserHandoffs {
 	}
 
 	private async watch(handoff: LiveHandoff, memberID: string, offeredViewport: unknown): Promise<Served> {
-		const { handoffID, place, isTakenOver, step, app, signInOrigin, requirement, expiresAt } = handoff.registration;
-		const asked = { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString(), ...(requirement ? { requirement } : {}) };
-		if (place === 'desktop' || place === 'secret') return { status: 200, body: asked };
-		const stream = await this.streamFor(handoff, place, memberID, readViewport(offeredViewport));
+		const { handoffID, place, isTakenOver, step, app, signInOrigin, requirement, redirect, expiresAt } = handoff.registration;
+		const asked = { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString(), ...(requirement ? { requirement } : {}), ...(redirect ? { redirect } : {}) };
+		const browserPlace = browserPlaceOf(place);
+		if (!browserPlace) return { status: 200, body: asked };
+		const stream = await this.streamFor(handoff, browserPlace, memberID, readViewport(offeredViewport));
 		stream.frames.renewLease();
 		stream.frames.captureNow();
 		return { status: 200, body: { ...asked, viewport: stream.viewport } };
@@ -180,9 +197,9 @@ export class BrowserHandoffs {
 
 	private async takeInputs(handoff: LiveHandoff, memberID: string, offered: unknown): Promise<Served> {
 		const inputs = readHandoffInputs(offered);
-		const { place } = handoff.registration;
-		if (!inputs || place === 'desktop' || place === 'secret') return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
-		const stream = await this.streamFor(handoff, place, memberID, null);
+		const browserPlace = browserPlaceOf(handoff.registration.place);
+		if (!inputs || !browserPlace) return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
+		const stream = await this.streamFor(handoff, browserPlace, memberID, null);
 		stream.frames.renewLease();
 		stream.take(inputs.flatMap(devtoolsCommandsFor));
 		return { status: 200, body: { accepted: inputs.length } };
@@ -261,6 +278,10 @@ export class BrowserHandoffs {
 	}
 }
 
+function browserPlaceOf(place: HandoffPlace): BrowserPlace | null {
+	return place === 'company' || place === 'requester' ? place : null;
+}
+
 function readRegistration(offered: unknown): HandoffRegistration | null {
 	const held = recordOf(offered);
 	const handoffID = textOf(held.handoffID);
@@ -273,8 +294,22 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 	if ((place === 'company' || place === 'requester') && !signInOrigin) return null;
 	const requirement = place === 'secret' ? readRequirement(held.requirement) : null;
 	if (place === 'secret' && !requirement) return null;
+	const redirect = place === 'redirect' ? readRedirect(held.redirect) : null;
+	if (place === 'redirect' && !redirect) return null;
 	const status = isTakenOver ? 'open' : 'waiting';
-	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, requirement, expiresAt, status };
+	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, requirement, redirect, expiresAt, status };
+}
+
+function readRedirect(offered: unknown): RedirectRequirement | null {
+	const held = recordOf(offered);
+	const redirect = {
+		plugin: textOf(held.plugin),
+		server: textOf(held.server),
+		host: textOf(held.host),
+		scopes: textsOf(held.scopes),
+		authorizationURL: textOf(held.authorizationURL)
+	};
+	return redirect.server && redirect.host && redirect.authorizationURL.startsWith('https://') ? redirect : null;
 }
 
 function readRequirement(offered: unknown): SecretRequirement | null {

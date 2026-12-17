@@ -1,6 +1,6 @@
 {
   "clientMetadataDocumentPath": "/oauth/client.json",
-  "redirectPath": "/connect/callback",
+  "redirectPath": "/oauth/callback",
   "clientName": "Intern Kim",
   "grantTypes": ["authorization_code", "refresh_token"],
   "responseTypes": ["code"]

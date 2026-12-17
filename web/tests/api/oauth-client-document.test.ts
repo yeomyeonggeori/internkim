@@ -16,7 +16,7 @@ describe('the OAuth client metadata document', () => {
 		const document = await GET({ url: new URL(zone + clientMetadataDocumentPath) }).json();
 
 		expect(document).toMatchObject({
-			redirect_uris: [zone + '/connect/callback'],
+			redirect_uris: [zone + '/oauth/callback'],
 			grant_types: ['authorization_code', 'refresh_token'],
 			response_types: ['code'],
 			token_endpoint_auth_method: 'none'

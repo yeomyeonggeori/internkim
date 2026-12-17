@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -263,6 +263,44 @@ describe('BrowserHandoffs', () => {
 		expect(watched.body).not.toHaveProperty('viewport');
 		expect(typed.status).toBe(400);
 		restarted.close();
+	});
+
+	test('a connection page shows what the person consents to, and ends done only with the code its authorization server sent back, which no file keeps', async () => {
+		const { handoffs, settings, page, ended } = await openedHandoff();
+		const redirect = { plugin: 'sample-calendar', server: 'calendar', host: 'accounts.example.com', scopes: ['calendar.events'], authorizationURL: 'https://accounts.example.com/authorize?state=handoff-5' };
+		const offered = { ...registration(), handoffID: 'handoff-5', place: 'redirect', signInOrigin: undefined, redirect };
+		expect((await handoffs.register({ ...offered, handoffID: 'handoff-6', redirect: { ...redirect, authorizationURL: 'http://accounts.example.com/authorize' } })).status).toBe(400);
+		expect((await handoffs.register(offered)).status).toBe(201);
+		await handoffs.claim('handoff-5', requester.email, claimingSessionID);
+
+		const watched = await handoffs.serve(handoffWatchCapability, { handoffID: 'handoff-5' }, requester.memberID);
+		const withoutACode = await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-5', outcome: 'done' }, requester.memberID);
+		const fromAStranger = await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-5', outcome: 'done', code: 'code-from-elsewhere' }, stranger.memberID);
+		const finished = await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-5', outcome: 'done', code: 'code-1' }, requester.memberID);
+
+		expect(watched.body).toMatchObject({ place: 'redirect', redirect });
+		expect(watched.body).not.toHaveProperty('viewport');
+		expect(page.sent).toEqual([]);
+		expect(withoutACode.status).toBe(400);
+		expect(fromAStranger.status).toBe(403);
+		expect(finished.status).toBe(200);
+		expect(handoffs.statusOf('handoff-5').body).toEqual({ status: 'done', place: 'redirect', signInOrigin: '', code: 'code-1' });
+		expect(ended.map(({ handoffID }) => handoffID)).toEqual(['handoff-5']);
+		await eventually(() => readFileSync(settings.filePath, 'utf8').includes('"done"'));
+		expect(readFileSync(settings.filePath, 'utf8')).not.toContain('code-1');
+		handoffs.close();
+	});
+
+	test('a connection the person declined ends abandoned with no code to read', async () => {
+		const { handoffs } = await openedHandoff();
+		const redirect = { plugin: 'sample-calendar', server: 'calendar', host: 'accounts.example.com', scopes: [], authorizationURL: 'https://accounts.example.com/authorize' };
+		await handoffs.register({ ...registration(), handoffID: 'handoff-7', place: 'redirect', redirect });
+		await handoffs.claim('handoff-7', requester.email, claimingSessionID);
+
+		await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-7', outcome: 'abandoned' }, requester.memberID);
+
+		expect(handoffs.statusOf('handoff-7').body).toEqual({ status: 'abandoned', place: 'redirect', signInOrigin: 'https://portal.example.com' });
+		handoffs.close();
 	});
 
 	test('a page on the requester’s own computer is opened there, also after a relay restart', async () => {

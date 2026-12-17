@@ -27,3 +27,11 @@ var secretToolNames = []string{
 func SecretToolDescriptors() []Descriptor {
 	return MustCanonicalizeBuiltInDescriptors(MustGeneratedToolDescriptors(secretToolNames...))
 }
+
+var connectionToolNames = []string{
+	"connection_request",
+}
+
+func ConnectionToolDescriptors() []Descriptor {
+	return MustCanonicalizeBuiltInDescriptors(MustGeneratedToolDescriptors(connectionToolNames...))
+}

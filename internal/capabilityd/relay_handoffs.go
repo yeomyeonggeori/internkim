@@ -15,21 +15,31 @@ import (
 const relayHandoffsPath = "/browser-handoffs"
 
 type relayHandoffRegistration struct {
-	HandoffID      string             `json:"handoffID"`
-	RequesterEmail string             `json:"requesterEmail"`
-	Place          browserPlace       `json:"place"`
-	SignInOrigin   string             `json:"signInOrigin,omitempty"`
-	Step           string             `json:"step"`
-	App            string             `json:"app,omitempty"`
-	Requirement    *secretRequirement `json:"requirement,omitempty"`
-	ExpiresAt      string             `json:"expiresAt"`
-	IsTakenOver    bool               `json:"isTakenOver,omitempty"`
+	HandoffID      string               `json:"handoffID"`
+	RequesterEmail string               `json:"requesterEmail"`
+	Place          browserPlace         `json:"place"`
+	SignInOrigin   string               `json:"signInOrigin,omitempty"`
+	Step           string               `json:"step"`
+	App            string               `json:"app,omitempty"`
+	Requirement    *secretRequirement   `json:"requirement,omitempty"`
+	Redirect       *redirectRequirement `json:"redirect,omitempty"`
+	ExpiresAt      string               `json:"expiresAt"`
+	IsTakenOver    bool                 `json:"isTakenOver,omitempty"`
+}
+
+type redirectRequirement struct {
+	Plugin           string   `json:"plugin"`
+	Server           string   `json:"server"`
+	Host             string   `json:"host"`
+	Scopes           []string `json:"scopes"`
+	AuthorizationURL string   `json:"authorizationURL"`
 }
 
 type relayHandoffStatus struct {
 	Status       string       `json:"status"`
 	Place        browserPlace `json:"place"`
 	SignInOrigin string       `json:"signInOrigin"`
+	Code         string       `json:"code"`
 }
 
 const (
@@ -60,6 +70,7 @@ func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff 
 		Step:           handoff.step,
 		App:            handoff.app,
 		Requirement:    handoff.requirement,
+		Redirect:       handoff.redirect,
 		ExpiresAt:      handoff.expiresAt.UTC().Format(time.RFC3339),
 		IsTakenOver:    handoff.takeover != nil,
 	}

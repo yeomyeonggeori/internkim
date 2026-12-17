@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -39,9 +40,25 @@ type secretBinding struct {
 	Target string
 }
 
+type secretOwner struct {
+	requesterEmail string
+	isTheCompany   bool
+}
+
 type secretKeeper interface {
-	Open(ctx context.Context, owner string, name string, binding secretBinding) (map[string]string, error)
-	Keep(ctx context.Context, owner string, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error
+	Open(ctx context.Context, owner secretOwner, name string, binding secretBinding) (map[string]string, error)
+	OpenBoundTo(ctx context.Context, owner secretOwner, binding secretBinding) (map[string]string, error)
+	Keep(ctx context.Context, owner secretOwner, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error
+}
+
+var errSecretNotKept = errors.New("no such secret is kept")
+
+func theRequestersOwn(requesterEmail string) secretOwner {
+	return secretOwner{requesterEmail: requesterEmail}
+}
+
+func theCompanysOwn(requesterEmail string) secretOwner {
+	return secretOwner{requesterEmail: requesterEmail, isTheCompany: true}
 }
 
 type pluginAddInput struct {
@@ -141,7 +158,7 @@ func (service Service) installPlugin(ctx context.Context, request capabilities.T
 	if refusal != nil {
 		return *refusal, nil
 	}
-	if errorValue := service.registerClients(ctx, &installation); errorValue != nil {
+	if errorValue := service.registerClients(ctx, theCompanysOwn(requesterKeyOf(request.Context)), &installation); errorValue != nil {
 		return pluginFailure(request.ToolName, "client_registration_failed", errorValue), nil
 	}
 	recordInput, errorValue := json.Marshal(installation.recordInput())

@@ -151,6 +151,8 @@ describe('canonical capability tools', () => {
       'company_record_update',
       'company_settings_get',
       'company_settings_update',
+      'connection_delete',
+      'connection_request',
       'conversation_hide',
       'conversation_list',
       'conversation_mute',
@@ -471,6 +473,8 @@ describe('canonical capability tools', () => {
       'plugin_add',
       'plugin_update',
       'plugin_delete',
+      'connection_request',
+      'connection_delete',
       'notification_settings_set',
       'conversation_mute',
       'conversation_unmute',
@@ -1070,6 +1074,7 @@ describe('canonical capability tools', () => {
       crm_record_import: 'it writes many records in one call and names each one in its rows, which an effect cannot list',
       person_message_delete: 'it deletes every message one person wrote and answers how many, which an effect cannot list',
       secret_request: 'it hands the requester a page and writes nothing; the page keeps the secret through secret_add',
+      connection_request: 'it hands the requester a page, and keeps their grant only when they consent, which an effect cannot say in advance',
     };
     const catalog = builtCatalog();
     const writes = catalog.tools.filter(tool => tool.sideEffectClass !== CapabilitySideEffect.Read

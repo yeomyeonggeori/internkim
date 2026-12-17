@@ -44,7 +44,13 @@ export const handoffText = {
 		secretFieldsRequired: '모든 칸을 채워 주세요.',
 		secretKeepFailed: '저장하지 못했어요. 다시 시도해 주세요.',
 		secretMalformedTitle: '이 요청은 저장할 수 없어요',
-		secretMalformedDescription: '김인턴이 알려 준 사용처가 올바르지 않아요. 닫은 뒤 대화에서 다시 요청해 달라고 해 주세요.'
+		secretMalformedDescription: '김인턴이 알려 준 사용처가 올바르지 않아요. 닫은 뒤 대화에서 다시 요청해 달라고 해 주세요.',
+		redirectTitle: '{server} 계정 연결',
+		redirectDescription: '{host}에서 허락하면 김인턴이 이 서버의 도구를 내 계정으로 써요. 비밀번호는 {host}에만 입력해요. 연결은 내 비밀로 저장돼 관리자도 볼 수 없어요.',
+		redirectScopes: '허락할 권한',
+		redirectContinue: '{host}로 이동',
+		redirectMalformedTitle: '이 연결은 열 수 없어요',
+		redirectMalformedDescription: '김인턴이 알려 준 연결 주소가 올바르지 않아요. 닫은 뒤 대화에서 다시 요청해 달라고 해 주세요.'
 	},
 	en: {
 		pageTitle: 'Browser handoff · internkim',
@@ -91,6 +97,12 @@ export const handoffText = {
 		secretFieldsRequired: 'Fill in every field.',
 		secretKeepFailed: 'Could not keep it. Try again.',
 		secretMalformedTitle: 'This request cannot be kept',
-		secretMalformedDescription: 'The place the intern named for it is not one a secret can be bound to. Close this and ask the intern again in the conversation.'
+		secretMalformedDescription: 'The place the intern named for it is not one a secret can be bound to. Close this and ask the intern again in the conversation.',
+		redirectTitle: 'Connect your {server} account',
+		redirectDescription: 'Once you allow it at {host}, the intern uses this server’s tools as you. You type your password only at {host}. The connection is kept as your own, and not even an administrator can see it.',
+		redirectScopes: 'What you allow',
+		redirectContinue: 'Continue to {host}',
+		redirectMalformedTitle: 'This connection cannot be opened',
+		redirectMalformedDescription: 'The address the intern gave for it is not one a connection can use. Close this and ask the intern again in the conversation.'
 	}
 };

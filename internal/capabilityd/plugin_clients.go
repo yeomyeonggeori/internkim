@@ -95,13 +95,13 @@ func (secret listedSecret) isACompanyClient() bool {
 	return false
 }
 
-func (service Service) registerClients(ctx context.Context, installation *pluginInstallation) error {
+func (service Service) registerClients(ctx context.Context, owner secretOwner, installation *pluginInstallation) error {
 	for _, serverName := range slices.Sorted(maps.Keys(installation.clients)) {
 		client := installation.clients[serverName]
 		if !client.needsRegistration {
 			continue
 		}
-		if errorValue := service.registerClient(ctx, client); errorValue != nil {
+		if errorValue := service.registerClient(ctx, owner, client); errorValue != nil {
 			return fmt.Errorf("server %s: %w", serverName, errorValue)
 		}
 		installation.keptClientFor(client.bindingTarget)
@@ -110,7 +110,7 @@ func (service Service) registerClients(ctx context.Context, installation *plugin
 	return nil
 }
 
-func (service Service) registerClient(ctx context.Context, client serverClient) error {
+func (service Service) registerClient(ctx context.Context, owner secretOwner, client serverClient) error {
 	if service.secrets == nil {
 		return fmt.Errorf("%s registers clients, and this host cannot keep a company secret to hold one", client.registration)
 	}
@@ -119,7 +119,7 @@ func (service Service) registerClient(ctx context.Context, client serverClient) 
 		return errorValue
 	}
 	return service.secrets.Keep(ctx,
-		externalplugin.ClientSecretOwner,
+		owner,
 		client.bindingTarget+" oauth client",
 		secretBinding{Kind: externalplugin.ClientBindingKind, Target: client.bindingTarget},
 		map[string]string{externalplugin.ClientIDFieldLabel: registered.ID},

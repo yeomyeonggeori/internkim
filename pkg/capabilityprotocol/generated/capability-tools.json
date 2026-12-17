@@ -43784,6 +43784,232 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "local",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "connection_request",
+      "description": "Connect the requester's own account to an external server, when one of its tools answers not_connected. A connection is the requester's own account at an external server of a plugin the company installed: they consent on the sign-in page of the server's authorization server, and the grant is kept as their own secret named after the server, so its tools act as them and as nobody else. The requester gets a page naming the server, the host they will consent at and the scopes they grant, and is sent there; the call waits while they have the page and answers how it ended.",
+      "estimatedLatency": "interactive",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "serverHint": {
+            "description": "The external server, by its exact name: the server a not_connected refusal named, or one from a plugin_list result. Never invent one.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoff": {
+            "description": "Leave unset. The runtime sets it once the requester has had the page.",
+            "type": "string"
+          },
+          "serverHint": {
+            "description": "The external server, by its exact name: the server a not_connected refusal named, or one from a plugin_list result. Never invent one.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "serverHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "connection_request",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "connection_request",
+      "namespace": "connection",
+      "namespaceSummary": "The requester's own accounts at the external servers of the company's plugins: connect one by consenting at the server's sign-in page, and disconnect it again.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ended": {
+            "description": "done: the requester consented and the connection is kept. abandoned: they declined or closed the page. expired: nobody answered in time.",
+            "enum": [
+              "done",
+              "abandoned",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "server": {
+            "description": "The server, by its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ended",
+          "server"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:connection_request",
+      "privacyClass": "requester_secret",
+      "requiresUserPresence": true,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "ended": {
+              "description": "done: the requester consented and the connection is kept. abandoned: they declined or closed the page. expired: nobody answered in time.",
+              "enum": [
+                "done",
+                "abandoned",
+                "expired"
+              ],
+              "type": "string"
+            },
+            "server": {
+              "description": "The server, by its name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ended",
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "connect",
+      "sideEffectClass": "connect",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "connection_delete",
+      "description": "Delete the requester's own connection to an external server: its authorization server is asked to revoke the grant when it offers a way to, and the kept secret is deleted either way. A connection is the requester's own account at an external server of a plugin the company installed: they consent on the sign-in page of the server's authorization server, and the grant is kept as their own secret named after the server, so its tools act as them and as nobody else.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "serverHint": {
+            "description": "The external server, by its exact name: the server a not_connected refusal named, or one from a plugin_list result. Never invent one.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "serverHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "connection_delete",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "connection_delete",
+      "namespace": "connection",
+      "namespaceSummary": "The requester's own accounts at the external servers of the company's plugins: connect one by consenting at the server's sign-in page, and disconnect it again.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "revocation": {
+            "description": "revoked: the server's authorization server revoked the grant. unavailable: it offers no way to revoke one. refused: it refused or could not be reached, and revocationRefusal says why. Unless revoked, the requester removes the access in their own account at the provider.",
+            "enum": [
+              "revoked",
+              "unavailable",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "revocationRefusal": {
+            "type": "string"
+          },
+          "server": {
+            "description": "The server, by its name. Its connection is deleted in every case.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "revocation"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:connection_delete",
+      "privacyClass": "requester_secret",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "secret",
+            "resultField": "server"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "revocation": {
+              "description": "revoked: the server's authorization server revoked the grant. unavailable: it offers no way to revoke one. refused: it refused or could not be reached, and revocationRefusal says why. Unless revoked, the requester removes the access in their own account at the provider.",
+              "enum": [
+                "revoked",
+                "unavailable",
+                "refused"
+              ],
+              "type": "string"
+            },
+            "revocationRefusal": {
+              "type": "string"
+            },
+            "server": {
+              "description": "The server, by its name. Its connection is deleted in every case.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server",
+            "revocation"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "record",
       "availability": {
         "state": "ok"

@@ -1679,6 +1679,8 @@ var toolsWithNoGateCaseYet = map[string]string{
 	"browser_handoff":        "it waits on the relay, which this gate has no stand-in for; browser_handoff_tool_test.go drives it against one",
 	"plugin_add":             "it fetches a repository and reaches the plugin's servers, which this gate has no stand-in for; plugin_tool_test.go drives it against scripted ones",
 	"plugin_update":          "it fetches a repository and reaches the plugin's servers, which this gate has no stand-in for; plugin_tool_test.go drives it against scripted ones",
+	"connection_request":     "it waits on the relay and reaches an authorization server, which this gate has no stand-in for; connection_tool_test.go drives it against scripted ones",
+	"connection_delete":      "it reaches an authorization server, which this gate has no stand-in for; connection_tool_test.go drives it against a scripted one",
 	"event_add":              implementedOnThePlaneToo,
 	"event_delete":           implementedOnThePlaneToo,
 	"event_list":             implementedOnThePlaneToo,

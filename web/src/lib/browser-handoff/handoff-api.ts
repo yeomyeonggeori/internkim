@@ -1,15 +1,24 @@
-import { callCompanyApp } from '$lib/host-bridge';
+import { callCompanyApp, type HostAnswer } from '$lib/host-bridge';
 import { readSecretRequirement, type SecretRequirement } from '$lib/secret/secret';
 import type { HandoffInput, Viewport } from './handoff-input';
 
+export type RedirectRequirement = {
+	plugin: string;
+	server: string;
+	host: string;
+	scopes: string[];
+	authorizationURL: string;
+};
+
 export type HandoffWatch = {
 	handoffID: string;
-	place: 'browser' | 'desktop' | 'secret';
+	place: 'browser' | 'desktop' | 'secret' | 'redirect';
 	isTakenOver: boolean;
 	step: string;
 	app: string;
 	signInOrigin: string;
 	requirement: SecretRequirement | null;
+	redirect: RedirectRequirement | null;
 	expiresAt: string;
 };
 
@@ -20,6 +29,10 @@ export type WatchAnswer =
 	| { state: 'failed'; reason: string };
 
 export type FinishingOutcome = 'done' | 'abandoned';
+
+export type ConsentCallback = { handoffID: string; outcome: FinishingOutcome; code: string };
+
+export type FinishedConnection = FinishingOutcome | 'missing' | 'refused';
 
 export async function watchHandoff(handoffID: string, viewport: Viewport | null): Promise<WatchAnswer> {
 	const answer = await callCompanyApp({
@@ -40,8 +53,28 @@ export async function sendHandoffInputs(handoffID: string, inputs: HandoffInput[
 }
 
 export async function finishHandoff(handoffID: string, outcome: FinishingOutcome): Promise<void> {
-	const answer = await callCompanyApp({ capability: 'person.browser.handoff.finish', body: { handoffID, outcome } });
+	const answer = await askToFinish(handoffID, outcome, '');
 	if (answer.status >= 400 && answer.status !== 404) throw new Error(`finishing the browser handoff returned ${answer.status}`);
+}
+
+function askToFinish(handoffID: string, outcome: FinishingOutcome, code: string): Promise<HostAnswer> {
+	return callCompanyApp({ capability: 'person.browser.handoff.finish', body: { handoffID, outcome, ...(code ? { code } : {}) } });
+}
+
+export function consentCallbackOf(search: URLSearchParams): ConsentCallback | null {
+	const handoffID = search.get('state') ?? '';
+	if (!handoffID) return null;
+	const code = search.get('code') ?? '';
+	return { handoffID, outcome: code ? 'done' : 'abandoned', code };
+}
+
+export async function finishConnection(callback: ConsentCallback): Promise<FinishedConnection> {
+	const { handoffID, outcome, code } = callback;
+	const answer = await askToFinish(handoffID, outcome, code);
+	if (answer.status === 404) return 'missing';
+	if (answer.status === 403) return 'refused';
+	if (answer.status >= 400) throw new Error(refusalReasonOf(answer.status, answer.body));
+	return outcome;
 }
 
 export function readHandoffWatch(offered: unknown): HandoffWatch | null {
@@ -55,13 +88,30 @@ export function readHandoffWatch(offered: unknown): HandoffWatch | null {
 		app: textOf(held.app),
 		signInOrigin: textOf(held.signInOrigin),
 		requirement: held.place === 'secret' ? readSecretRequirement(held.requirement) : null,
+		redirect: held.place === 'redirect' ? readRedirectRequirement(held.redirect) : null,
 		expiresAt: held.expiresAt
 	};
 }
 
 function placeOf(offered: unknown): HandoffWatch['place'] {
-	if (offered === 'desktop' || offered === 'secret') return offered;
+	if (offered === 'desktop' || offered === 'secret' || offered === 'redirect') return offered;
 	return 'browser';
+}
+
+function readRedirectRequirement(offered: unknown): RedirectRequirement | null {
+	const held = recordOf(offered);
+	const redirect = {
+		plugin: textOf(held.plugin),
+		server: textOf(held.server),
+		host: textOf(held.host),
+		scopes: Array.isArray(held.scopes) ? held.scopes.filter((scope): scope is string => typeof scope === 'string') : [],
+		authorizationURL: textOf(held.authorizationURL)
+	};
+	return redirect.server && redirect.host && isSecureAddress(redirect.authorizationURL) ? redirect : null;
+}
+
+function isSecureAddress(address: string): boolean {
+	return URL.canParse(address) && new URL(address).protocol === 'https:';
 }
 
 function textOf(offered: unknown): string {

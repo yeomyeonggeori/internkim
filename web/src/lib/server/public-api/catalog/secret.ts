@@ -67,8 +67,10 @@ export const secretRequestInputSchema = z.strictObject({
 
 export const secretRequestInputIntentSchema = secretRequestInputSchema.omit({ handoff: true }).partial();
 
+export const handoffEndings = ['done', 'abandoned', 'expired'] as const;
+
 export const secretRequestResultSchema = z.strictObject({
-  ended: z.enum(['done', 'abandoned', 'expired']).describe(
+  ended: z.enum(handoffEndings).describe(
     'done: the requester entered and kept the secret. abandoned: they closed the page without keeping it. expired: nobody answered in time.',
   ),
   name: z.string().describe('The name the secret is kept under.'),

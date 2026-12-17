@@ -81,6 +81,7 @@ type Service struct {
 	browserHandoffs          *browserHandoffs
 	desktopHandoffs          *browserHandoffs
 	secretHandoffs           *browserHandoffs
+	connectionHandoffs       *browserHandoffs
 	browserLocations         *browserLocations
 	requesterBrowserStations browserStations
 	readShownPage            func(context.Context, browserruntime.DeviceBrowser) (browserruntime.ShownPage, error)
@@ -153,6 +154,9 @@ func (service Service) Run(ctx context.Context) error {
 	}
 	if service.secretHandoffs == nil {
 		service.secretHandoffs = &browserHandoffs{}
+	}
+	if service.connectionHandoffs == nil {
+		service.connectionHandoffs = &browserHandoffs{}
 	}
 	if service.browserLocations == nil {
 		service.browserLocations = &browserLocations{}

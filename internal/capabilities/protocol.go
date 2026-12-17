@@ -143,6 +143,7 @@ func DefaultToolDescriptors() []Descriptor {
 	descriptors := BrowserToolDescriptors()
 	descriptors = append(descriptors, capabilityprotocol.DesktopToolDescriptors()...)
 	descriptors = append(descriptors, capabilityprotocol.SecretToolDescriptors()...)
+	descriptors = append(descriptors, capabilityprotocol.ConnectionToolDescriptors()...)
 	descriptors = append(descriptors, descriptorsTheRecordAndTheCompanyAnswer()...)
 	return canonicalizeDescriptors(descriptors)
 }

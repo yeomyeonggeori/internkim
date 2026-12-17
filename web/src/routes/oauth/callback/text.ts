@@ -1,0 +1,40 @@
+export const callbackText = {
+	ko: {
+		pageTitle: '계정 연결 · 김인턴',
+		finishingTitle: '연결을 마무리하고 있어요',
+		finishingDescription: '잠시만 기다려 주세요.',
+		doneTitle: '연결했어요',
+		doneDescription: '김인턴이 대화에서 이어서 진행해요. 이 창은 닫아도 돼요.',
+		abandonedTitle: '연결하지 않았어요',
+		abandonedDescription: '김인턴이 대화에서 어떻게 할지 물어볼 거예요.',
+		missingTitle: '이 연결 요청은 끝났어요',
+		missingDescription: '이미 마쳤거나 시간이 지나 닫혔어요. 필요하면 대화에서 김인턴에게 다시 요청해 주세요.',
+		refusedTitle: '요청한 사람만 연결할 수 있어요',
+		refusedDescription: '김인턴에게 연결을 요청한 계정으로 로그인했는지 확인해 주세요.',
+		unreadableTitle: '연결 요청을 읽지 못했어요',
+		unreadableDescription: '이 주소에는 어느 연결인지가 없어요. 대화에서 김인턴에게 다시 요청해 주세요.',
+		failedTitle: '연결을 마무리하지 못했어요',
+		failedDescription: '회사 컴퓨터에 닿지 못했거나 연결을 받지 않았어요. 다시 시도해 보고, 계속되면 아래 이유를 관리자에게 알려 주세요.',
+		retry: '다시 시도',
+		leave: '처음으로'
+	},
+	en: {
+		pageTitle: 'Connect an account · internkim',
+		finishingTitle: 'Finishing the connection',
+		finishingDescription: 'One moment.',
+		doneTitle: 'Connected',
+		doneDescription: 'The intern continues in the conversation. You can close this window.',
+		abandonedTitle: 'Not connected',
+		abandonedDescription: 'The intern will ask in the conversation how to proceed.',
+		missingTitle: 'This connection request has ended',
+		missingDescription: 'It was already finished or closed after its time ran out. Ask the intern again in the conversation if you still need it.',
+		refusedTitle: 'Only the person who asked can connect',
+		refusedDescription: 'Check that you are signed in with the account that asked the intern.',
+		unreadableTitle: 'Could not read this connection request',
+		unreadableDescription: 'This address does not say which connection it is for. Ask the intern again in the conversation.',
+		failedTitle: 'Could not finish the connection',
+		failedDescription: 'The company computer could not be reached or did not take the connection. Try again, and if it keeps happening, share the reason below with your admin.',
+		retry: 'Try again',
+		leave: 'Home'
+	}
+};

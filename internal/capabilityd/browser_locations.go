@@ -15,6 +15,7 @@ const (
 	theRequestersComputer browserPlace = "requester"
 	theRequestersDesktop  browserPlace = "desktop"
 	theSecretPage         browserPlace = "secret"
+	theConnectionPage     browserPlace = "redirect"
 )
 
 var browserPlaceNames = map[browserPlace]string{
