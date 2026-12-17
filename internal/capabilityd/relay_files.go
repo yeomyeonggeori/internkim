@@ -19,6 +19,13 @@ const (
 	relayFileAnswerLimit   = 1 << 20
 )
 
+type messengerFileOwner string
+
+const (
+	keptUnderTheAgent     messengerFileOwner = ""
+	keptUnderTheRequester messengerFileOwner = "requester"
+)
+
 type keptMessengerAttachment struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"contentType"`
@@ -27,11 +34,18 @@ type keptMessengerAttachment struct {
 	SizeBytes   int64  `json:"sizeBytes"`
 }
 
-func (service Service) askTheRelayAboutAFile(ctx context.Context, relayPath string, requesterEmail string, path string, answer any) error {
-	if strings.TrimSpace(requesterEmail) == "" {
+type relayFileAsked struct {
+	Requester string             `json:"requester"`
+	Path      string             `json:"path"`
+	SentAs    messengerFileOwner `json:"sentAs,omitempty"`
+}
+
+func (service Service) askTheRelayAboutAFile(ctx context.Context, relayPath string, asked relayFileAsked, answer any) error {
+	path := asked.Path
+	if strings.TrimSpace(asked.Requester) == "" {
 		return fmt.Errorf("%s is sent as the person who asked, and this request names nobody", path)
 	}
-	document, errorValue := json.Marshal(map[string]string{"requester": requesterEmail, "path": path})
+	document, errorValue := json.Marshal(asked)
 	if errorValue != nil {
 		return errorValue
 	}
@@ -83,11 +97,11 @@ func failureCodeOf(errorValue error) string {
 	return "attachment_unavailable"
 }
 
-func (service Service) keptInTheMessenger(ctx context.Context, requesterEmail string, path string) (keptMessengerAttachment, error) {
+func (service Service) keptInTheMessenger(ctx context.Context, requesterEmail string, path string, owner messengerFileOwner) (keptMessengerAttachment, error) {
 	var kept struct {
 		Attachment keptMessengerAttachment `json:"attachment"`
 	}
-	errorValue := service.askTheRelayAboutAFile(ctx, relayFileMessengerPath, requesterEmail, path, &kept)
+	errorValue := service.askTheRelayAboutAFile(ctx, relayFileMessengerPath, relayFileAsked{Requester: requesterEmail, Path: path, SentAs: owner}, &kept)
 	return kept.Attachment, errorValue
 }
 
@@ -95,7 +109,7 @@ func (service Service) openedForSending(ctx context.Context, requesterEmail stri
 	var opened struct {
 		File capabilities.OpenedFile `json:"file"`
 	}
-	errorValue := service.askTheRelayAboutAFile(ctx, relayFileOpenPath, requesterEmail, path, &opened)
+	errorValue := service.askTheRelayAboutAFile(ctx, relayFileOpenPath, relayFileAsked{Requester: requesterEmail, Path: path}, &opened)
 	opened.File.Path = path
 	return opened.File, errorValue
 }

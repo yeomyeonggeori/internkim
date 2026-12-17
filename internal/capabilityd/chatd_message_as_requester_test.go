@@ -120,13 +120,46 @@ func TestAThreadReplyIsNotPostedAsTheRequester(t *testing.T) {
 	}
 }
 
-func TestAMessageAsTheRequesterCarriesNoAttachments(t *testing.T) {
+func TestAChannelMessageAsTheRequesterCarriesTheFilesTheyRead(t *testing.T) {
+	standIn := &senderStandIn{}
+	service := senderStandInService(t, standIn)
+	var asked []fileAskedOfTheRelay
+	service.Configuration.RelayBaseURL = aRelayHandingOverFiles(t, &asked)
+
+	response := sendMessageAs(t, service, `{"targetType":"channel","channelName":"general","message":"","attachments":["/workspace/report.png"],"sender":"requester"}`)
+
+	if response.Status != "sent" || len(standIn.sentAsRequester) != 1 {
+		t.Fatalf("expected the files under the requester's key, got %+v %v", response, standIn.capabilitiesAsked)
+	}
+	files, _ := standIn.sentAsRequester[0]["attachments"].([]any)
+	if len(files) != 1 || files[0].(map[string]any)["digest"] != "digest-of-report.png" {
+		t.Fatalf("the file the requester read did not travel with the message: %v", standIn.sentAsRequester[0])
+	}
+	if len(asked) != 1 || asked[0].requester != "member1@example.com" || asked[0].sentAs != "requester" {
+		t.Fatalf("the file is read as the person who asked and kept under their key, asked %+v", asked)
+	}
+}
+
+func TestAChannelTheRequesterCannotNameReadsNoFile(t *testing.T) {
+	standIn := &senderStandIn{}
+	service := senderStandInService(t, standIn)
+	var asked []fileAskedOfTheRelay
+	service.Configuration.RelayBaseURL = aRelayHandingOverFiles(t, &asked)
+
+	response := sendMessageAs(t, service, `{"targetType":"channel","channelName":"없는-채널","message":"자료","attachments":["/workspace/report.png"],"sender":"requester"}`)
+
+	if response.Outcome != capabilities.ToolOutcomeFailed || len(asked) != 0 || len(standIn.sentAsRequester) != 0 {
+		t.Fatalf("expected the channel refused before any file was read, got %+v asked %+v", response, asked)
+	}
+}
+
+func TestAMessageWithNeitherTextNorFilesIsRefused(t *testing.T) {
 	standIn := &senderStandIn{}
 	service := senderStandInService(t, standIn)
 
-	response := sendMessageAs(t, service, `{"targetType":"channel","channelName":"general","message":"자료","attachments":["/workspace/report.pdf"],"sender":"requester"}`)
+	response := sendMessageAs(t, service, `{"targetType":"channel","channelName":"general","message":"  ","sender":"requester"}`)
 
-	if response.ErrorCode != "sender_unsupported" || len(standIn.capabilitiesAsked) != 0 {
-		t.Fatalf("expected the refusal before anything is asked, got %+v %v", response, standIn.capabilitiesAsked)
+	if response.ErrorCode != "invalid_input" || len(standIn.capabilitiesAsked) != 0 {
+		t.Fatalf("expected a message with neither text nor files refused before anything is asked, got %+v %v", response, standIn.capabilitiesAsked)
 	}
 }

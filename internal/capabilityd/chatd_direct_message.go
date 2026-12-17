@@ -13,6 +13,13 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
+type directoryDirectMessageRequest struct {
+	SenderEmail    string                    `json:"senderEmail"`
+	RecipientEmail string                    `json:"recipientEmail"`
+	Message        string                    `json:"message"`
+	Attachments    []keptMessengerAttachment `json:"attachments,omitempty"`
+}
+
 type chatdDirectMessagePostResponse struct {
 	ChannelID string `json:"channelID"`
 	MessageID string `json:"messageID"`
@@ -29,7 +36,11 @@ func (service Service) invokeChatdDirectMessageSend(ctx context.Context, request
 	if isTheRequestersOwnConversation(request.Context, []directoryPerson{person}) {
 		return service.postChatdMessage(ctx, request, input.toTheRequestersOwnConversation())
 	}
-	messageID, failure, hasFailure := service.postChatdDirectMessage(ctx, request, person, input.Message)
+	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input.Attachments)
+	if hasFileFailure {
+		return platformToolErrorResponse(request.ToolName, fileFailure), nil
+	}
+	messageID, failure, hasFailure := service.postChatdDirectMessage(ctx, request, person, input.Message, attachments)
 	if hasFailure {
 		return platformDMErrorResponse(request.ToolName, failure), nil
 	}
@@ -40,8 +51,12 @@ func (service Service) invokeChatdDirectMessageSend(ctx context.Context, request
 }
 
 func (service Service) invokeChatdMessageToTheAgent(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {
+	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input.Attachments)
+	if hasFileFailure {
+		return platformToolErrorResponse(request.ToolName, fileFailure), nil
+	}
 	senderEmail := strings.TrimSpace(request.Context.RequesterEmail)
-	messageID, failure, hasFailure := service.sendChatdDirectMessageAsRequester(ctx, senderEmail, "", input.Message)
+	messageID, failure, hasFailure := service.sendChatdDirectMessageAsRequester(ctx, senderEmail, "", input.Message, attachments)
 	if hasFailure {
 		return platformDMErrorResponse(request.ToolName, failure), nil
 	}
@@ -60,10 +75,14 @@ func (service Service) invokeChatdDirectMessageBroadcast(ctx context.Context, re
 	if isTheRequestersOwnConversation(request.Context, people) {
 		return service.postChatdMessage(ctx, request, input.toTheRequestersOwnConversation())
 	}
+	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input.Attachments)
+	if hasFileFailure {
+		return platformToolErrorResponse(request.ToolName, fileFailure), nil
+	}
 	messageIDs := []string{}
 	failures := []platformMessageFailureResult{}
 	for _, person := range people {
-		messageID, failure, hasFailure := service.postChatdDirectMessage(ctx, request, person, input.Message)
+		messageID, failure, hasFailure := service.postChatdDirectMessage(ctx, request, person, input.Message, attachments)
 		if hasFailure {
 			shown := shownPerson(person, language)
 			failures = append(failures, platformMessageFailureResult{PersonID: shown.PersonID, Name: shown.Name, ErrorCode: failure.ErrorCode, Message: failure.Message})
@@ -93,9 +112,9 @@ func everyDeliveryFailedResponse(toolName string, failures []platformMessageFail
 // The runtime speaks for itself when it tells somebody about a decision the
 // company made; a person asking for a message to be passed on is somebody
 // else's words, and they go out under that person's name.
-func (service Service) postChatdDirectMessage(ctx context.Context, request capabilities.ToolInvokeRequest, recipient directoryPerson, message string) (string, platformDMFailure, bool) {
+func (service Service) postChatdDirectMessage(ctx context.Context, request capabilities.ToolInvokeRequest, recipient directoryPerson, message string, attachments []keptMessengerAttachment) (string, platformDMFailure, bool) {
 	if speaksAsTheRequester(request.Context) {
-		return service.sendChatdDirectMessageAsRequester(ctx, strings.TrimSpace(request.Context.RequesterEmail), recipient.Email, message)
+		return service.sendChatdDirectMessageAsRequester(ctx, strings.TrimSpace(request.Context.RequesterEmail), recipient.Email, message, attachments)
 	}
 	pubkeyHex, errorValue := service.directoryBuzzKey(ctx, recipient.Email)
 	if errorValue != nil {
@@ -155,11 +174,12 @@ func (service Service) directoryBuzzKey(ctx context.Context, email string) (stri
 // this one. A sender the company cannot key fails here rather than going out
 // under the agent's name, because a message nobody agreed to sign is worse than
 // one that did not arrive.
-func (service Service) sendChatdDirectMessageAsRequester(ctx context.Context, senderEmail string, recipientEmail string, message string) (string, platformDMFailure, bool) {
-	requestBody, errorValue := json.Marshal(map[string]string{
-		"senderEmail":    senderEmail,
-		"recipientEmail": recipientEmail,
-		"message":        strings.TrimSpace(message),
+func (service Service) sendChatdDirectMessageAsRequester(ctx context.Context, senderEmail string, recipientEmail string, message string, attachments []keptMessengerAttachment) (string, platformDMFailure, bool) {
+	requestBody, errorValue := json.Marshal(directoryDirectMessageRequest{
+		SenderEmail:    senderEmail,
+		RecipientEmail: recipientEmail,
+		Message:        strings.TrimSpace(message),
+		Attachments:    attachments,
 	})
 	if errorValue != nil {
 		return "", platformDMUnavailableFailure(errorValue), true

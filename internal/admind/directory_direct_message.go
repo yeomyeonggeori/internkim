@@ -14,9 +14,10 @@ var (
 )
 
 type directoryDirectMessageRequest struct {
-	SenderEmail    string `json:"senderEmail"`
-	RecipientEmail string `json:"recipientEmail"`
-	Message        string `json:"message"`
+	SenderEmail    string            `json:"senderEmail"`
+	RecipientEmail string            `json:"recipientEmail"`
+	Message        string            `json:"message"`
+	Attachments    []json.RawMessage `json:"attachments"`
 }
 
 type directoryDirectMessageResponse struct {
@@ -42,8 +43,8 @@ func (service *Service) handleDirectoryDirectMessage(responseWriter http.Respons
 	senderEmail := strings.ToLower(strings.TrimSpace(payload.SenderEmail))
 	recipientEmail := strings.ToLower(strings.TrimSpace(payload.RecipientEmail))
 	message := strings.TrimSpace(payload.Message)
-	if senderEmail == "" || message == "" {
-		http.Error(responseWriter, "senderEmail and message are required", http.StatusBadRequest)
+	if senderEmail == "" || (message == "" && len(payload.Attachments) == 0) {
+		http.Error(responseWriter, "senderEmail and a message or attachments are required", http.StatusBadRequest)
 		return
 	}
 
@@ -52,23 +53,36 @@ func (service *Service) handleDirectoryDirectMessage(responseWriter http.Respons
 		http.Error(responseWriter, errorValue.Error(), http.StatusConflict)
 		return
 	}
-	sendRequest := map[string]any{"userSecretHex": senderSecretHex, "message": message}
+	recipientPubkeyHex := ""
 	if recipientEmail != "" {
-		recipientPubkeyHex, status, errorValue := service.memberBuzzPublicKey(request.Context(), recipientEmail)
+		pubkeyHex, status, errorValue := service.memberBuzzPublicKey(request.Context(), recipientEmail)
 		if errorValue != nil {
 			http.Error(responseWriter, errorValue.Error(), status)
 			return
 		}
-		sendRequest["counterpartPubkeyHex"] = recipientPubkeyHex
+		recipientPubkeyHex = pubkeyHex
 	}
 
 	var sent directoryDirectMessageResponse
-	if errorValue := service.chatdPlatformRequest(request.Context(), "dm.send", sendRequest, &sent); errorValue != nil {
+	if len(payload.Attachments) > 0 {
+		sent, errorValue = service.sendDirectMessageWithKeptFiles(request.Context(), senderSecretHex, recipientPubkeyHex, message, payload.Attachments)
+	} else {
+		errorValue = service.sendDirectMessageText(request.Context(), senderSecretHex, recipientPubkeyHex, message, &sent)
+	}
+	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
 	responseWriter.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(responseWriter).Encode(sent)
+}
+
+func (service *Service) sendDirectMessageText(ctx context.Context, senderSecretHex string, recipientPubkeyHex string, message string, sent *directoryDirectMessageResponse) error {
+	sendRequest := map[string]any{"userSecretHex": senderSecretHex, "message": message}
+	if recipientPubkeyHex != "" {
+		sendRequest["counterpartPubkeyHex"] = recipientPubkeyHex
+	}
+	return service.chatdPlatformRequest(ctx, "dm.send", sendRequest, sent)
 }
 
 func (service *Service) memberBuzzPublicKey(ctx context.Context, email string) (string, int, error) {

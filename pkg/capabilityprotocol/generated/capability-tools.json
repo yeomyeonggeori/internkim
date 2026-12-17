@@ -15442,8 +15442,7 @@
             "type": "string"
           },
           "message": {
-            "minLength": 1,
-            "pattern": "\\S",
+            "description": "The text of the message. May be empty only when attachments names a file.",
             "type": "string"
           },
           "personHint": {
@@ -15464,7 +15463,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name, without attachments. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
+            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
             "enum": [
               "requester",
               "agent"
@@ -15507,8 +15506,7 @@
             "type": "string"
           },
           "message": {
-            "minLength": 1,
-            "pattern": "\\S",
+            "description": "The text of the message. May be empty only when attachments names a file.",
             "type": "string"
           },
           "personHint": {
@@ -15529,7 +15527,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name, without attachments. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
+            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
             "enum": [
               "requester",
               "agent"

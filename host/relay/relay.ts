@@ -61,6 +61,7 @@ import { agentFilePoster, conversationDeleter, conversationEditor, conversationP
 import type { WorkWatcher } from './tool-progress';
 import { saidEventKind, workingEventKind } from '../../web/src/lib/messenger/agent-work';
 import { ArrivalWatchers, activeMemberIDsOf, arrivalsPath, keepWatchingArrivals } from './arrival-watchers';
+import { activeMemberIDOfEmail } from './member-of-email';
 import { readTyping, typingPath, typingTeller } from './typing';
 import { mailChangedDoor, mailChangedPath } from './mail-changed';
 import { readWithdrawal, withdrawalsPath, withdrawalTeller, WithdrawnMessages } from './withdrawn';
@@ -241,6 +242,10 @@ const fileTransfer: FileTransferDependencies = {
 	copies,
 	digestsRead: new Map(),
 	readMediaRange,
+	messengerCredentialOfRequester: async (requesterEmail) => {
+		const memberID = await activeMemberIDOfEmail(client, companyID, requesterEmail);
+		return memberID ? credentialOfMemberActedFor(memberID) : null;
+	},
 	uploadMedia: (sourceURL, contentType, actor) =>
 		actor
 			? dispatch.askChatd('person.media.upload', { actor, sourceURL, contentType })

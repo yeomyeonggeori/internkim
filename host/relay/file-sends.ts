@@ -1,5 +1,5 @@
 import { TransferFailed } from '../../web/src/lib/file-store/store';
-import { keepInTheMessenger, openToSend, readToSend, referenceOf, type FileTransferDependencies } from './file-transfer';
+import { keepInTheMessenger, openToSend, readToSend, referenceOf, type ActorCredential, type FileTransferDependencies } from './file-transfer';
 import type { RangedSource } from './transfer-store';
 
 export const filenameHeader = 'X-Internkim-Filename';
@@ -18,7 +18,9 @@ function refusalKindOf(status: number, path: string): string | undefined {
 	return refusalKindByStatus[status];
 }
 
-type FileToSendAsked = { requester: string; path: string; largestBytes?: number };
+const sentAsTheRequester = 'requester';
+
+type FileToSendAsked = { requester: string; path: string; largestBytes?: number; sentAs?: typeof sentAsTheRequester };
 
 type Sending = (dependencies: FileTransferDependencies, asked: FileToSendAsked) => Promise<Response>;
 
@@ -28,23 +30,36 @@ export const sendings: Record<string, Sending> = {
 		return new Response(read.body, { headers: { 'Content-Type': read.contentType, [filenameHeader]: encodeURIComponent(read.filename) } });
 	},
 	'/files/open': async (dependencies, { requester, path }) => Response.json({ file: await openToSend(dependencies, requester, path) }),
-	'/files/messenger': async (dependencies, { requester, path }) =>
-		Response.json({ attachment: await keepInTheMessenger(dependencies, requester, path) })
+	'/files/messenger': async (dependencies, { requester, path, sentAs }) => {
+		const actor = sentAs === sentAsTheRequester ? await requesterCredentialOf(dependencies, requester) : undefined;
+		return Response.json({ attachment: await keepInTheMessenger(dependencies, requester, path, { actor }) });
+	}
 };
 
+async function requesterCredentialOf(dependencies: FileTransferDependencies, requester: string): Promise<ActorCredential> {
+	const credential = await dependencies.messengerCredentialOfRequester(requester);
+	if (credential) return credential;
+	throw new TransferFailed(403, `${requester} is not an active member of this company with a messenger credential, so a file cannot be kept under their name`);
+}
+
 function askedOf(offered: unknown): FileToSendAsked | null {
-	const asked = offered as { requester?: unknown; path?: unknown; largestBytes?: unknown } | null;
+	const asked = offered as { requester?: unknown; path?: unknown; largestBytes?: unknown; sentAs?: unknown } | null;
 	const requester = typeof asked?.requester === 'string' ? asked.requester.trim().toLowerCase() : '';
 	const path = typeof asked?.path === 'string' ? asked.path.trim() : '';
 	const largestBytes = typeof asked?.largestBytes === 'number' && asked.largestBytes > 0 ? asked.largestBytes : undefined;
-	return requester && path ? { requester, path, largestBytes } : null;
+	if (!requester || !path) return null;
+	if (asked?.sentAs === undefined) return { requester, path, largestBytes };
+	if (asked.sentAs !== sentAsTheRequester) return null;
+	return { requester, path, largestBytes, sentAs: sentAsTheRequester };
 }
 
 export async function serveFileSending(dependencies: FileTransferDependencies, pathname: string, offered: unknown): Promise<Response | null> {
 	const sending = sendings[pathname];
 	if (!sending) return null;
 	const asked = askedOf(offered);
-	if (!asked) return Response.json({ error: 'a file to send names who sends it and its path' }, { status: 400 });
+	if (!asked) {
+		return Response.json({ error: `a file to send names who sends it and its path, and sentAs is absent or "${sentAsTheRequester}"` }, { status: 400 });
+	}
 	try {
 		return await sending(dependencies, asked);
 	} catch (failure) {

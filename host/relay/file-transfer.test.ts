@@ -10,7 +10,7 @@ import {
 	type FileTransferDependencies
 } from './file-transfer';
 import { FileCopies } from './file-copies';
-import { lenderAt, servedLentSource } from './file-sends';
+import { lenderAt, servedLentSource, serveFileSending } from './file-sends';
 import type { RangedSource } from './transfer-store';
 import { fileRecordInMemory } from './file-record-in-memory';
 import { uploadChunkBytes } from '../../web/src/lib/file-store/store';
@@ -42,6 +42,7 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 		copies: new FileCopies({ companyID, access, record, report: () => undefined }),
 		digestsRead: new Map(),
 		readMediaRange: neverAsked,
+		messengerCredentialOfRequester: neverAsked,
 		uploadMedia: neverAsked,
 		lendToTheMessenger: lenderAt('http://127.0.0.1:18091', lentSources),
 		listWorkspaceDirectory: async () => ({ status: 200, body: { entries: [] } }),
@@ -465,6 +466,73 @@ describe('a file the messenger takes', () => {
 
 		expect(answer).toMatchObject({ status: 415, body: { error: expect.stringContaining('disallowed content type: text/html') } });
 		expect(record.kept.size).toBe(0);
+	});
+});
+
+describe('keeping a file in the messenger under whose name it is sent', () => {
+	const photoPath = '/workspace/private/people/person-1/photo.png';
+
+	function keepingAsked(overrides: Partial<FileTransferDependencies>) {
+		const workspace = workspaceHolding('PNG');
+		const uploaded: unknown[] = [];
+		const { values } = dependencies({
+			readWorkspaceRange: workspace.read,
+			uploadMedia: async (_sourceURL, _contentType, asWhom) => {
+				uploaded.push(asWhom);
+				return mediaKept('9f2c.png', 'image/png');
+			},
+			...overrides
+		});
+		return { values, uploaded, workspace };
+	}
+
+	test('a file sent under the requester\'s name is kept under their messenger credential', async () => {
+		const askedFor: string[] = [];
+		const { values, uploaded } = keepingAsked({
+			messengerCredentialOfRequester: async (requesterEmail) => {
+				askedFor.push(requesterEmail);
+				return actor;
+			}
+		});
+
+		const response = await serveFileSending(values, '/files/messenger', { requester: 'Sample@Example.test', path: photoPath, sentAs: 'requester' });
+
+		expect(response?.status).toBe(200);
+		expect(askedFor).toEqual(['sample@example.test']);
+		expect(uploaded).toEqual([actor]);
+	});
+
+	test('a file sent with no sentAs is kept under the agent', async () => {
+		const { values, uploaded } = keepingAsked({});
+
+		const response = await serveFileSending(values, '/files/messenger', { requester: 'sample@example.test', path: photoPath });
+
+		expect(response?.status).toBe(200);
+		expect(uploaded).toEqual([undefined]);
+	});
+
+	test('a requester with no messenger credential is refused and nothing is read or uploaded', async () => {
+		const { values, uploaded, workspace } = keepingAsked({ messengerCredentialOfRequester: async () => null });
+
+		const response = await serveFileSending(values, '/files/messenger', { requester: 'sample@example.test', path: photoPath, sentAs: 'requester' });
+
+		expect(response?.status).toBe(403);
+		expect(await response?.json()).toEqual({
+			error: expect.stringContaining('cannot be kept under their name'),
+			kind: 'not_allowed',
+			file: photoPath
+		});
+		expect(uploaded).toEqual([]);
+		expect(workspace.asked).toEqual([]);
+	});
+
+	test('a sentAs the relay does not know is refused before anything is asked', async () => {
+		const { values, uploaded } = keepingAsked({});
+
+		const response = await serveFileSending(values, '/files/messenger', { requester: 'sample@example.test', path: photoPath, sentAs: 'agent' });
+
+		expect(response?.status).toBe(400);
+		expect(uploaded).toEqual([]);
 	});
 });
 

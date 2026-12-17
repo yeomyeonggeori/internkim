@@ -820,6 +820,12 @@ describe('canonical capability tools', () => {
       message: '   ',
     }).success).toBe(false);
     expect(messageSendInputSchema.safeParse({
+      targetType: MessageTargetType.DirectMessage,
+      message: '',
+      personHint: '@support-lead',
+      attachments: ['/workspace/photo.png'],
+    }).success).toBe(true);
+    expect(messageSendInputSchema.safeParse({
       targetType: MessageTargetType.CurrentChannel,
       message: 'notice',
       deliveryTarget: { type: 'currentChannel' },

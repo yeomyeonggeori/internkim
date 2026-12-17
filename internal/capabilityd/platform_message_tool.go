@@ -177,10 +177,10 @@ func (service Service) invokePlatformMessageSend(ctx context.Context, request ca
 // The files were read by the person sending them, where their identity exists,
 // and arrive as content. A message that names a file nobody carried is refused
 // rather than served by opening the workspace as root.
-func (service Service) resolvePlatformMessageAttachments(ctx context.Context, request capabilities.ToolInvokeRequest, paths []string) ([]keptMessengerAttachment, platformToolFailure, bool) {
+func (service Service) resolvePlatformMessageAttachments(ctx context.Context, request capabilities.ToolInvokeRequest, paths []string, owner messengerFileOwner) ([]keptMessengerAttachment, platformToolFailure, bool) {
 	attachments := []keptMessengerAttachment{}
 	for _, path := range paths {
-		kept, errorValue := service.keptInTheMessenger(ctx, request.Context.RequesterEmail, path)
+		kept, errorValue := service.keptInTheMessenger(ctx, request.Context.RequesterEmail, path, owner)
 		if errorValue != nil {
 			return nil, platformToolStaticFailure(failureCodeOf(errorValue), "attachment_resolve", errorValue.Error()), true
 		}
@@ -272,8 +272,8 @@ func decodePlatformMessageSendInput(document json.RawMessage) (platformMessageSe
 		ChannelID:   input.ChannelID,
 		ChannelName: input.ChannelName,
 	})
-	if input.Message == "" {
-		return platformMessageSendInput{}, fmt.Errorf("message is required")
+	if input.Message == "" && len(input.Attachments) == 0 {
+		return platformMessageSendInput{}, fmt.Errorf("message is required unless attachments names at least one file")
 	}
 	if len(input.Attachments) > platformMessageAttachmentLimit {
 		return platformMessageSendInput{}, fmt.Errorf("attachments accepts at most %d workspace paths per call", platformMessageAttachmentLimit)

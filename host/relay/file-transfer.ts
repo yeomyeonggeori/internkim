@@ -28,6 +28,7 @@ export type FileTransferDependencies = {
 	copies: FileCopies;
 	digestsRead: Map<string, string>;
 	readMediaRange: (actor: ActorCredential, mediaURL: string, rangeHeader: string) => Promise<Response>;
+	messengerCredentialOfRequester: (requesterEmail: string) => Promise<ActorCredential | null>;
 	uploadMedia: (sourceURL: string, contentType: string, actor?: ActorCredential) => Promise<Answered>;
 	lendToTheMessenger: (source: RangedSource) => { sourceURL: string; release: () => void };
 	listWorkspaceDirectory: (requesterEmail: string, directoryPath: string) => Promise<Answered>;
