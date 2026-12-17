@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { decodeJwt, errors } from 'jose';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fullPublicAPIPermission, reachesPermission, type PublicAPIPermission } from '$lib/public-api-permission';
+import type { RecordSubject } from '$lib/company-event';
 import {
 	asMember,
 	connectedAppPermissionFor,
@@ -30,6 +31,7 @@ export type CallingMember = {
 	permission: PublicAPIPermission;
 	tokenName: string;
 	company?: RecordCompany;
+	recordChanged: Set<RecordSubject>;
 };
 
 export type MemberCall = {
@@ -202,7 +204,8 @@ export async function callingMember(request: Request, environment: Environment):
 	if (!plane) error(500, 'the control plane is not configured');
 
 	const { accessToken, permission, tokenName, memberID, resolvedMember } = await resolveMemberCall(request, plane);
-	const caller = asMember(plane, accessToken);
+	const recordChanged = new Set<RecordSubject>();
+	const caller = asMember(plane, accessToken, recordChanged);
 	const member =
 		resolvedMember ??
 		(memberID ? await memberByID(caller, memberID) : await memberOfSignedInAccount(caller, plane, accessToken));
@@ -219,6 +222,7 @@ export async function callingMember(request: Request, environment: Environment):
 		email: member.email ?? '',
 		permission,
 		tokenName,
-		...(company ? { company } : {})
+		...(company ? { company } : {}),
+		recordChanged
 	};
 }

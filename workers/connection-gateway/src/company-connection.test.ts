@@ -1097,14 +1097,26 @@ describe('who is connected', () => {
 	});
 });
 
-describe('tasks written in the record', () => {
-	test('reach every member as one numbered event, kept for whoever comes back', async () => {
+describe('what the record says changed', () => {
+	const recordChanged = (object: ConnectionObject, body: unknown) =>
+		object.fetch(new Request(`https://connection-gateway/company/${companyID}/record-changed`, { method: 'POST', body: JSON.stringify(body) }));
+
+	test('reaches every member as one numbered event, kept for whoever comes back', async () => {
 		const object = new ConnectionObject(new TestState());
 		const member = await connectMember(object, 'member-1');
-		const answered = await object.fetch(new Request(`https://connection-gateway/company/${companyID}/tasks-written`, { method: 'POST' }));
+		const answered = await recordChanged(object, { subjects: ['task'] });
 		const returning = await connectMember(object, 'member-2', '?after=0');
 		expect(answered.status).toBe(200);
-		expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([{ kind: 'deliver', sequence: 1, event: { kind: 'task.written' } }]);
+		expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([
+			{ kind: 'deliver', sequence: 1, event: { kind: 'record.changed', subjects: ['task'] } }
+		]);
 		expect(returning.documents().filter(isRecordOfKind('deliver')).map((document) => document.sequence)).toEqual([1]);
+	});
+
+	test('names what changed, or is refused', async () => {
+		const object = new ConnectionObject(new TestState());
+		expect((await recordChanged(object, { subjects: [] })).status).toBe(400);
+		expect((await recordChanged(object, { subjects: ['task', 7] })).status).toBe(400);
+		expect((await recordChanged(object, {})).status).toBe(400);
 	});
 });

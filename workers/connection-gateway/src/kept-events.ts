@@ -2,7 +2,7 @@ import {
 	channelChangedEventKind,
 	messageArrivedEventKind,
 	messageChangedEventKind,
-	taskWrittenEventKind
+	recordChangedEventKind
 } from '../../../web/src/lib/company-event';
 import { mailChangedEventKind } from '../../../web/src/lib/mail/mail-changed-signal';
 import { saidEventKind, workingEventKind } from '../../../web/src/lib/messenger/agent-work';
@@ -18,7 +18,7 @@ const keptKinds = new Set([
 	messageArrivedEventKind,
 	messageChangedEventKind,
 	channelChangedEventKind,
-	taskWrittenEventKind,
+	recordChangedEventKind,
 	workingEventKind,
 	saidEventKind,
 	mailChangedEventKind

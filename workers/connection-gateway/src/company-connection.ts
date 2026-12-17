@@ -3,7 +3,7 @@ import { WorkQueue } from './work-queue';
 import { hasHostGoneSilent } from './host-liveness';
 import { HostArrivals, hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
 import { KeptEvents, deliveryOf, isKeptEvent, type Replay } from './kept-events';
-import { resumeAfterParameter, taskWrittenEventKind } from '../../../web/src/lib/company-event';
+import { recordChangedEventKind, resumeAfterParameter } from '../../../web/src/lib/company-event';
 import {
 	CallLedger,
 	WaitingCalls,
@@ -144,7 +144,7 @@ export class CompanyConnectionObject {
 	async fetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 		if (url.pathname.endsWith('/server-key')) return this.keepServerKey(request);
-		if (url.pathname.endsWith('/tasks-written')) return this.announceTasksWritten();
+		if (url.pathname.endsWith('/record-changed')) return this.announceRecordChanged(request);
 		if (url.pathname.endsWith('/call')) return this.takeOneShotCall(request, this.waitingCalls);
 		if (url.pathname.endsWith('/messenger-call')) return this.takeOneShotCall(request, this.messengerCalls);
 		if (url.pathname.endsWith('/desktop-work')) return this.takeDesktopWork(request);
@@ -556,8 +556,10 @@ export class CompanyConnectionObject {
 		this.deliver(deliveryOf(eventJSON, sequence), audienceMemberIDs);
 	}
 
-	private announceTasksWritten(): Response {
-		this.deliverEvent({ kind: taskWrittenEventKind });
+	private async announceRecordChanged(request: Request): Promise<Response> {
+		const subjects = changedSubjectsOf(await readJSONBody(request));
+		if (!subjects) return jsonResponse({ error: 'a change names what in the record changed' }, 400);
+		this.deliverEvent({ kind: recordChangedEventKind, subjects });
 		return jsonResponse({ status: 'ok' }, 200);
 	}
 
@@ -771,6 +773,12 @@ function sendIgnoringFailure(socket: WebSocket, document: string): void {
 	} catch {
 		return;
 	}
+}
+
+function changedSubjectsOf(payload: unknown): string[] | null {
+	if (typeof payload !== 'object' || payload === null || !('subjects' in payload) || !Array.isArray(payload.subjects)) return null;
+	const subjects = payload.subjects.filter((subject): subject is string => typeof subject === 'string' && subject !== '');
+	return subjects.length > 0 && subjects.length === payload.subjects.length ? subjects : null;
 }
 
 function resumedAfterOf(request: Request): number | null {

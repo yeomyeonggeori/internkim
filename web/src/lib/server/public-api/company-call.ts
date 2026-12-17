@@ -1,10 +1,11 @@
 import { error, isHttpError } from '@sveltejs/kit';
 import type { Environment } from '$lib/server/agent-request';
+import type { RecordSubject } from '$lib/company-event';
 
 export type CompanyAnswer = { status: number; body: unknown };
 
 export type CompanyCallsBinding = {
-	announceTasksWritten?: (companyID: string) => Promise<void>;
+	announceRecordChanged?: (companyID: string, subjects: RecordSubject[]) => Promise<void>;
 	callCompany: (
 		companyID: string,
 		call: { requestID: string; capability: string; body?: Record<string, unknown> }
@@ -72,17 +73,18 @@ export async function callCompany(
 	return { status, body: answer?.body ?? null };
 }
 
-export async function announceTasksWritten(
+export async function announceRecordChanged(
 	environment: CompanyCallEnvironment,
 	companyID: string,
+	subjects: RecordSubject[],
 	transport?: CompanyCallTransport
 ): Promise<void> {
 	const gatewayURL = typeof environment.GATEWAY_URL === 'string' ? environment.GATEWAY_URL : '';
 	const gatewayToken = typeof environment.GATEWAY_ADMIN_TOKEN === 'string' ? environment.GATEWAY_ADMIN_TOKEN : '';
-	const announce = transport ? undefined : companyCallsBindingOf(environment)?.announceTasksWritten;
+	const announce = transport ? undefined : companyCallsBindingOf(environment)?.announceRecordChanged;
 	if (announce) {
 		try {
-			await announce(companyID);
+			await announce(companyID, subjects);
 			return;
 		} catch (thrown) {
 			if (!gatewayURL || !gatewayToken) throw thrown;
@@ -90,12 +92,12 @@ export async function announceTasksWritten(
 	}
 	if (!gatewayURL || !gatewayToken) error(503, 'the company gateway is not configured');
 	const send = transport ?? callThroughTheRuntime;
-	const answered = await send(`${gatewayHTTPAddress(gatewayURL)}/company/${encodeURIComponent(companyID)}/tasks-written`, {
+	const answered = await send(`${gatewayHTTPAddress(gatewayURL)}/company/${encodeURIComponent(companyID)}/record-changed`, {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${gatewayToken}` },
-		body: ''
+		headers: { Authorization: `Bearer ${gatewayToken}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify({ subjects })
 	});
-	if (answered.status !== 200) error(502, `the gateway answered ${answered.status} to tasks written in ${companyID}`);
+	if (answered.status !== 200) error(502, `the gateway answered ${answered.status} to what changed in ${companyID}`);
 }
 
 function companyCallsBindingOf(environment: CompanyCallEnvironment): CompanyCallsBinding | null {

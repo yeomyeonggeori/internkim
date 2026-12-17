@@ -421,13 +421,14 @@ describe('the public fetch handler', () => {
 		expect(unconfigured.status).toBe(401);
 	});
 
-	test('tells a company its tasks were written only for whoever holds the gateway token', async () => {
+	test('tells a company what its record changed only for whoever holds the gateway token', async () => {
 		const object = new ConnectionObject(newState());
 		const environment = { ...hostEnvironment(object), GATEWAY_ADMIN_TOKEN: 'the-token' };
-		const address = `https://gateway/company/${companyID}/tasks-written`;
+		const address = `https://gateway/company/${companyID}/record-changed`;
+		const body = JSON.stringify({ subjects: ['task'] });
 
-		const refused = await worker.fetch(new Request(address, { method: 'POST', headers: { Authorization: 'Bearer another' } }), environment);
-		const told = await worker.fetch(new Request(address, { method: 'POST', headers: { Authorization: 'Bearer the-token' } }), environment);
+		const refused = await worker.fetch(new Request(address, { method: 'POST', body, headers: { Authorization: 'Bearer another' } }), environment);
+		const told = await worker.fetch(new Request(address, { method: 'POST', body, headers: { Authorization: 'Bearer the-token' } }), environment);
 
 		expect(refused.status).toBe(401);
 		expect(told.status).toBe(200);
