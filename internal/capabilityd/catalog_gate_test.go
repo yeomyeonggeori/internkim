@@ -793,6 +793,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"count":1`)
 			},
 		},
+		"plugin_server_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"plugin_server_get","result":{"plugin":"sample-calendar","server":{"name":"samplecalendar","url":"https://calendar.example.com/mcp","scopes":["calendar.events"]},"acceptedTools":[{"tool":"create_event","descriptorJSON":"{\"name\":\"samplecalendar__create_event\"}","forcedApproval":false}]}}`)},
+			input:   `{"server":"samplecalendar"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"plugin":"sample-calendar"`)
+			},
+		},
 		"plugin_delete": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"plugin_delete","result":{"pluginID":"plugin-1","name":"sample-calendar","version":"1.0.0","repository":"https://example.com/plugins.git","commit":"0123456789abcdef0123456789abcdef01234567","path":"plugins/sample-calendar","servers":[{"name":"samplecalendar","url":"https://calendar.example.com/mcp","scopes":["calendar.events"]}],"acceptedTools":[{"server":"samplecalendar","tool":"create_event","forcedApproval":false}],"skills":["schedule-a-meeting"],"installedBy":"member-1","installedAt":"2026-12-25T00:00:00Z"}}`)},

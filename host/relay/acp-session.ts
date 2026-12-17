@@ -100,7 +100,7 @@ export type DeleteInConversation = (addressing: Addressing, messageID: string) =
 export type ACPSessionSettings = {
 	socketPath: string;
 	workspaceRootPath: string;
-	catalogFor: (requesterEmail: string, catalogTicket: string) => McpServerEntry[];
+	catalogFor: (requesterEmail: string, catalogTicket: string) => Promise<McpServerEntry[]>;
 	postToConversation: PostToConversation;
 	postFileToConversation: PostFileToConversation;
 	editInConversation: EditInConversation;
@@ -128,6 +128,7 @@ export class BlueclawACPClient {
 	private closeSocket: (() => void) | null = null;
 	private isClosed = false;
 	private readonly bindingBySpeaker = new Map<string, SessionBinding>();
+	private readonly catalogBySession = new Map<string, string>();
 	private readonly toolProgress: ToolProgress;
 
 	constructor(settings: ACPSessionSettings) {
@@ -158,13 +159,29 @@ export class BlueclawACPClient {
 	async restoreSessionBindings(): Promise<void> {
 		for (const binding of await this.settings.sessions.list()) {
 			this.bindingBySpeaker.set(speakerKeyOf(binding), binding);
-			this.catalogOf(binding);
+			await this.catalogOf(binding);
 		}
 		void this.agent().catch(() => this.reconnectUntilItComesBack());
 	}
 
-	private catalogOf(binding: SessionBinding): McpServerEntry[] {
+	private catalogOf(binding: SessionBinding): Promise<McpServerEntry[]> {
 		return this.settings.catalogFor(binding.requester.email, binding.catalogTicket);
+	}
+
+	private async loadSession(connection: ClientSideConnection, binding: SessionBinding, catalog: McpServerEntry[]): Promise<void> {
+		await connection.loadSession({
+			sessionId: binding.sessionID,
+			cwd: this.settings.workspaceRootPath,
+			mcpServers: catalog,
+			_meta: { [sessionMetaKey]: { requester: binding.requester, addressing: binding.addressing } }
+		});
+		this.catalogBySession.set(binding.sessionID, catalogKeyOf(catalog));
+	}
+
+	private async keepCatalogCurrent(connection: ClientSideConnection, binding: SessionBinding): Promise<void> {
+		const catalog = await this.catalogOf(binding);
+		if (this.catalogBySession.get(binding.sessionID) === catalogKeyOf(catalog)) return;
+		await this.loadSession(connection, binding, catalog);
 	}
 
 	async ask(
@@ -243,13 +260,7 @@ export class BlueclawACPClient {
 
 	private async loadSessionBindings(connection: ClientSideConnection): Promise<void> {
 		for (const binding of [...this.bindingBySpeaker.values()]) {
-			await connection
-				.loadSession({
-					sessionId: binding.sessionID,
-					cwd: this.settings.workspaceRootPath,
-					mcpServers: this.catalogOf(binding),
-					_meta: { [sessionMetaKey]: { requester: binding.requester, addressing: binding.addressing } }
-				})
+			await this.loadSession(connection, binding, await this.catalogOf(binding))
 				.catch((failure) => {
 					this.settings.report?.(`session ${binding.sessionID} would not load: ${String(failure)}`);
 					this.bindingBySpeaker.delete(speakerKeyOf(binding));
@@ -263,13 +274,18 @@ export class BlueclawACPClient {
 		addressing: Addressing
 	): Promise<string> {
 		const binding = this.bindingBySpeaker.get(speakerKey(addressing.conversationID, requester.email));
-		if (binding) return binding.sessionID;
+		if (binding) {
+			await this.keepCatalogCurrent(agent, binding);
+			return binding.sessionID;
+		}
 		const catalogTicket = randomUUID();
+		const catalog = await this.settings.catalogFor(requester.email, catalogTicket);
 		const opened = await agent.newSession({
 			cwd: this.settings.workspaceRootPath,
-			mcpServers: this.settings.catalogFor(requester.email, catalogTicket),
+			mcpServers: catalog,
 			_meta: { [sessionMetaKey]: { requester, addressing } }
 		});
+		this.catalogBySession.set(opened.sessionId, catalogKeyOf(catalog));
 		const sessionBinding: SessionBinding = { sessionID: opened.sessionId, requester, addressing, catalogTicket };
 		this.bindingBySpeaker.set(speakerKeyOf(sessionBinding), sessionBinding);
 		await this.settings.sessions.save(sessionBinding);
@@ -436,6 +452,10 @@ const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' }
 
 export function speakerKey(conversationID: string, requesterEmail: string): string {
 	return JSON.stringify([conversationID, requesterEmail.trim().toLowerCase()]);
+}
+
+function catalogKeyOf(catalog: McpServerEntry[]): string {
+	return JSON.stringify(catalog.map(({ name, url }) => [name, url]));
 }
 
 export function speakerKeyOf(binding: Pick<SessionBinding, 'requester' | 'addressing'>): string {

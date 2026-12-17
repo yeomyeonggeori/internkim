@@ -39,7 +39,8 @@ type secretBinding struct {
 	Target string
 }
 
-type companySecretKeeper interface {
+type secretKeeper interface {
+	Open(ctx context.Context, owner string, name string, binding secretBinding) (map[string]string, error)
 	Keep(ctx context.Context, owner string, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error
 }
 

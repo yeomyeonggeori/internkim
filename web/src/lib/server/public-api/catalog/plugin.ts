@@ -127,6 +127,20 @@ const pluginInstalledResultSchema = pluginResultSchema.extend({
   })).describe("client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says."),
 });
 
+export const pluginServerGetInputSchema = z.strictObject({
+  server: z.string().trim().min(1).describe("The exact name of a server an installed plugin reaches, the prefix of each of its tools."),
+});
+
+export const pluginServerGetResultSchema = z.strictObject({
+  plugin: z.string().describe('The name of the plugin that reaches the server.'),
+  server: pluginServerSchema,
+  acceptedTools: z.array(z.strictObject({
+    tool: z.string().describe('The name the server itself gives the tool.'),
+    descriptorJSON: z.string().describe('The capability descriptor generated for the tool when it was accepted, as a JSON object in text.'),
+    forcedApproval: z.boolean().describe('An administrator made every call of it ask first.'),
+  })).describe("The server's tools an administrator accepted."),
+});
+
 export const pluginListResultSchema = z.strictObject({
   count: z.number().int(),
   plugins: z.array(pluginResultSchema),
@@ -191,6 +205,20 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     sideEffect: CapabilitySideEffect.Read,
   },
   {
+    name: 'plugin_server_get',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_server_get',
+    description: `Read one external server an installed plugin reaches: its address, where a person signs in to it, and each tool accepted from it with the descriptor generated for it. ${whatAPluginIs} The company's computer reads it to list and call those tools as the requester. Every member reads it.`,
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: pluginServerGetInputSchema,
+    result: { schema: pluginServerGetResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
     name: 'plugin_delete',
     namespace: 'plugin',
     answeredBy: CapabilityAnsweredBy.Record,
@@ -213,3 +241,5 @@ export type PluginAcceptedTool = z.infer<typeof pluginAcceptedToolSchema>;
 export type PluginDeleteInput = z.infer<typeof pluginDeleteInputSchema>;
 export type PluginResult = z.infer<typeof pluginResultSchema>;
 export type PluginListResult = z.infer<typeof pluginListResultSchema>;
+export type PluginServerGetInput = z.infer<typeof pluginServerGetInputSchema>;
+export type PluginServerGetResult = z.infer<typeof pluginServerGetResultSchema>;

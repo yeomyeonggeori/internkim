@@ -245,6 +245,7 @@ describe('canonical capability tools', () => {
       'plugin_add',
       'plugin_delete',
       'plugin_list',
+      'plugin_server_get',
       'plugin_set',
       'plugin_update',
       'schedule_cancel',

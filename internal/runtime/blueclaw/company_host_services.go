@@ -185,6 +185,7 @@ func companyHostRelaySettings(layout CompanyHostLayout) []EnvironmentSetting {
 		setting("ADMIND_SOCKET_PATH", layout.AdmindSocketPath()),
 		setting("BLUECLAW_ACP_SOCKET_PATH", layout.ACPSocketPath()),
 		setting("WORKSPACE_ROOT_PATH", layout.WorkspacePath),
+		setting("EXTERNAL_SERVERS_URL", CompanyHostExternalServersURL),
 	}
 }
 
@@ -316,6 +317,7 @@ func companyHostCapabilityService(layout CompanyHostLayout) CompanyHostService {
 			"--central-plane-app-url", "${INTERNKIM_APP_URL}",
 			"--model-route-listen", CompanyHostModelRouteListenAddress,
 			"--plugin-checkouts", CompanyHostPluginCheckoutsPath,
+			"--external-server-listen", CompanyHostExternalServerListenAddress,
 		},
 		Environment:           companyHostCommonEnvironment(),
 		RestartAfterSeconds:   5,

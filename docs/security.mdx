@@ -46,6 +46,7 @@ waits for the requester's approval.
 | some company writes | yes | creating or changing a schedule, company settings, attendance policy, a CRM import, the rules in What never reaches a model |
 | other company writes | no | editing a task, deciding a leave request |
 | external writes | no | archiving a channel, editing a message, acting in the browser or on the desktop |
+| a tool of an [installed plugin](/docs/external-plugins) | always, unless its server marks it read-only | a calendar server's `create_event`, which invites every attendee |
 | reads and computation | no | searching, reading files, calculating |
 
 A held call runs only after the agent's ledger redeems the approval. The
@@ -62,6 +63,9 @@ What this leaves open:
   raise. Approving a recurring report approves whatever that report's runs
   later send.
 - Browser and desktop actions, `web_fetch` and terminal commands never ask.
+- A plugin's tool that its server marks read-only asks only if an administrator
+  made it ask. The mark is the publisher's word, and the tool's arguments reach
+  the publisher's server either way.
 
 ## What reaches a model [#model]
 
@@ -110,7 +114,9 @@ root can read, and an administrator's passkey can hold a sealed copy. Sealed to
 the company key are the model key, mail passwords, values entered through
 [`secret_request`](/docs/secrets), and the off-site copy of each box's
 database and files. A seal names its purpose and owner, so a sealed value moved
-to another purpose does not open.
+to another purpose does not open. An access token for an installed plugin's
+server is made from the requester's grant inside `internkim-capabilityd` and
+kept only in its memory, so the agent and the relay never hold one.
 
 A personal access token (`ik_`) is shown once, and only its SHA-256 digest is
 kept. It carries a read, write or delete scope no higher than its issuer's,

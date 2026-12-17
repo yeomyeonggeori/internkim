@@ -308,7 +308,7 @@ test('a session names the requester and the conversation it answers in', async (
 	const client = new BlueclawACPClient({
 		socketPath: agent.socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: aConversation().post,
 		postFileToConversation: noFileExpected,
 		editInConversation: async () => {},
@@ -330,7 +330,7 @@ test('a second message in the same conversation reuses the session', async () =>
 	const client = new BlueclawACPClient({
 		socketPath: agent.socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: aConversation().post,
 		postFileToConversation: noFileExpected,
 		editInConversation: async () => {},
@@ -344,6 +344,24 @@ test('a second message in the same conversation reuses the session', async () =>
 
 	expect(agent.sessionsOpened).toHaveLength(1);
 	expect(agent.promptsTaken).toHaveLength(2);
+});
+
+test('a session is loaded again with the servers its requester reaches once they change, and only then', async () => {
+	const agent = anAgentOnASocket({ reply: '네' });
+	let installed: string[] = [];
+	const client = aClientFor(agent.socketPath, aConversation(), {
+		catalogFor: async () => installed.map((name) => ({ type: 'http', name, url: `http://127.0.0.1:18094/external/${name}`, headers: [] }))
+	});
+
+	await client.ask(sampleRequester, sampleAddressing, '첫 번째');
+	await client.ask(sampleRequester, sampleAddressing, '두 번째');
+	installed = ['googlecalendar'];
+	await client.ask(sampleRequester, sampleAddressing, '세 번째');
+	await client.ask(sampleRequester, sampleAddressing, '네 번째');
+
+	expect(agent.sessionsOpened).toHaveLength(1);
+	expect(agent.sessionsLoaded.map((loaded) => loaded.mcpServers.map((server) => ('name' in server ? server.name : '')))).toEqual([['googlecalendar']]);
+	expect(agent.promptsTaken.map((prompt) => prompt.sessionId)).toEqual(['session-1', 'session-1', 'session-1', 'session-1']);
 });
 
 const questionThread = { ...sampleAddressing, replyTargetID: 'buzz:conversation-1:message-9', isThread: true };
@@ -364,7 +382,7 @@ test('a second person in the same conversation is answered in a session of their
 	const agent = anAgentOnASocket({ reply: '네' });
 	const catalogsAskedFor: string[] = [];
 	const client = aClientFor(agent.socketPath, aConversation(), {
-		catalogFor: (requesterEmail) => {
+		catalogFor: async (requesterEmail) => {
 			catalogsAskedFor.push(requesterEmail);
 			return [];
 		}
@@ -376,7 +394,7 @@ test('a second person in the same conversation is answered in a session of their
 
 	expect(agent.sessionsOpened.map(sessionRequesterOf)).toEqual([sampleRequester, secondSpeaker]);
 	expect(agent.promptsTaken.map((prompt) => prompt.sessionId)).toEqual(['session-1', 'session-2', 'session-1']);
-	expect(catalogsAskedFor).toEqual([sampleRequester.email, secondSpeaker.email]);
+	expect(catalogsAskedFor).toEqual([sampleRequester.email, secondSpeaker.email, sampleRequester.email]);
 });
 
 test('a held call arrives as a message: its question is posted in the thread it names and reported delivered', async () => {
@@ -801,7 +819,7 @@ test('a reply is posted as it arrives, and the agent is told once which message 
 	const client = new BlueclawACPClient({
 		socketPath: agent.socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: conversation.post,
 		postFileToConversation: noFileExpected,
 		editInConversation: async () => {},
@@ -825,7 +843,7 @@ test('a reply the conversation refuses is reported undelivered with the reason, 
 	const client = new BlueclawACPClient({
 		socketPath: agent.socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: conversation.post,
 		postFileToConversation: noFileExpected,
 		editInConversation: async () => {},
@@ -848,7 +866,7 @@ test('a reply that arrives with no turn open is posted in the thread it names an
 	const client = new BlueclawACPClient({
 		socketPath: agent.socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: conversation.post,
 		postFileToConversation: noFileExpected,
 		editInConversation: async () => {},
@@ -888,7 +906,7 @@ function aClientPostingFilesThrough(socketPath: string, messenger: ReturnType<ty
 	const client = new BlueclawACPClient({
 		socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: conversation.post,
 		postFileToConversation: agentFilePoster({ keepForTheMessenger: messenger.keep, postToConversation: conversation.post }),
 		editInConversation: async () => {},
@@ -966,7 +984,7 @@ test('what the relay cannot post is reported undelivered, never dropped', async 
 	const client = new BlueclawACPClient({
 		socketPath: agent.socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: conversation.post,
 		postFileToConversation: noFileExpected,
 		editInConversation: async () => {},
@@ -1003,7 +1021,7 @@ function aClientFor(
 	const client = new BlueclawACPClient({
 		socketPath,
 		workspaceRootPath: '/workspace',
-		catalogFor: () => [],
+		catalogFor: async () => [],
 		postToConversation: conversation.post,
 		postFileToConversation: noFileExpected,
 		editInConversation: conversation.edit,

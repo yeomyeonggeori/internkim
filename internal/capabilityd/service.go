@@ -63,6 +63,7 @@ type Configuration struct {
 	RelayBaseURL                  string
 	PluginFetchAccountName        string
 	PluginCheckoutsPath           string
+	ExternalServerListenAddress   string
 }
 
 type Service struct {
@@ -86,8 +87,9 @@ type Service struct {
 	readCookieJarDigest      func(context.Context, browserruntime.DeviceBrowser, string) (string, error)
 	pluginFetcher            pluginFetcher
 	externalHTTPClient       *http.Client
-	companySecrets           companySecretKeeper
+	secrets                  secretKeeper
 	pluginCheckouts          *pluginCheckouts
+	externalTokens           *externalAccessTokens
 }
 
 type platformHealthState struct {
@@ -539,7 +541,10 @@ func Run(configuration Configuration) error {
 	if errorValue := startModelRoute(ctx, defaulted); errorValue != nil {
 		return fmt.Errorf("capabilityd failed: %w", errorValue)
 	}
-	service := Service{Configuration: defaulted.reachingModels()}
+	service := Service{Configuration: defaulted.reachingModels(), externalTokens: &externalAccessTokens{}}
+	if errorValue := startExternalServerProxy(ctx, service); errorValue != nil {
+		return fmt.Errorf("capabilityd failed: %w", errorValue)
+	}
 	if errorValue := service.Run(ctx); errorValue != nil {
 		return fmt.Errorf("capabilityd failed: %w", errorValue)
 	}

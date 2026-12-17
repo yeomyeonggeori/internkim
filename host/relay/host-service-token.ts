@@ -12,6 +12,11 @@ export async function asAHostService(init: RequestInit, tokenPath = hostServiceT
 	return { ...init, headers };
 }
 
+export async function hostServiceToken(tokenPath = hostServiceTokenPath()): Promise<string | undefined> {
+	if (!tokenPath) return undefined;
+	return keptToken(tokenPath);
+}
+
 export async function carriesTheHostServiceToken(request: Request, tokenPath = hostServiceTokenPath()): Promise<boolean> {
 	if (!tokenPath) return true;
 	const expected = await keptToken(tokenPath).catch(() => '');

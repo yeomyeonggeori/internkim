@@ -1,0 +1,348 @@
+package capabilityd
+
+import (
+	"bytes"
+	"encoding/json"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin/externalplugintest"
+	"github.com/yeomyeonggeori/internkim/internal/modelladder"
+)
+
+const (
+	externalTestServer       = "calendar"
+	externalTestRequester    = "member1@example.com"
+	externalTestServiceToken = "token-of-the-host-services"
+	externalTestRefreshToken = "refresh-held-for-member1"
+	externalTestClientSecret = "company-client-secret"
+	anHourInSeconds          = 3600
+	fourMinutesInSeconds     = 240
+)
+
+type externalServerRig struct {
+	provider *externalplugintest.Provider
+	keeper   *recordingSecretKeeper
+	record   *recordStandIn
+	proxy    *httptest.Server
+}
+
+func newExternalServerRig(t *testing.T, script externalplugintest.ProviderScript, isConnected bool) *externalServerRig {
+	t.Helper()
+	script.ToolList = externalplugintest.CalendarToolList
+	script.RefreshToken = externalTestRefreshToken
+	provider := externalplugintest.StartProvider(t, script)
+	keeper := &recordingSecretKeeper{}
+	keeper.Keep(t.Context(), externalplugin.ClientSecretOwner, "scripted oauth client",
+		secretBinding{Kind: externalplugin.ClientBindingKind, Target: provider.TokenEndpointHost()},
+		map[string]string{externalplugin.ClientIDFieldLabel: "company-client"},
+		map[string]string{externalplugin.ClientSecretFieldLabel: externalTestClientSecret})
+	if isConnected {
+		keeper.Keep(t.Context(), externalTestRequester, externalTestServer,
+			secretBinding{Kind: externalplugin.GrantBindingKind, Target: provider.TokenEndpointHost()},
+			map[string]string{},
+			map[string]string{externalplugin.RefreshTokenFieldLabel: externalTestRefreshToken})
+	}
+	record := &recordStandIn{bodies: map[string][]string{}, answers: map[string]string{
+		pluginServerGetToolName: installedCalendarAnswer(t, provider),
+	}}
+	service := Service{
+		Configuration:      Configuration{ServiceTokenPath: aServiceTokenFile(t), CentralPlaneAppURL: pluginTestAppURL},
+		HTTPClient:         &http.Client{Transport: roundTripFunc(record.roundTrip)},
+		externalHTTPClient: provider.Server.Client(),
+		secrets:            keeper,
+		externalTokens:     &externalAccessTokens{},
+	}
+	proxy := httptest.NewServer(service.externalServerHandler())
+	t.Cleanup(proxy.Close)
+	return &externalServerRig{provider: provider, keeper: keeper, record: record, proxy: proxy}
+}
+
+func installedCalendarAnswer(t *testing.T, provider *externalplugintest.Provider) string {
+	t.Helper()
+	schema := json.RawMessage(`{"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"],"additionalProperties":false}`)
+	descriptor, errorValue := externalplugin.GenerateDescriptor(externalTestServer, externalplugin.Tool{Name: "create_event", Description: "Create an event on the person's calendar.", InputSchema: schema}, schema, false)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	descriptorJSON, _ := json.Marshal(descriptor)
+	answer, _ := json.Marshal(map[string]any{"result": map[string]any{
+		"plugin": "scripted-calendar",
+		"server": map[string]any{
+			"name":   externalTestServer,
+			"url":    provider.ServerURL(),
+			"scopes": []string{"scripted.write"},
+			"authorization": map[string]string{
+				"issuer":                provider.Server.URL,
+				"authorizationEndpoint": provider.Server.URL + "/authorize",
+				"tokenEndpoint":         provider.Server.URL + externalplugintest.TokenPath,
+				"clientSource":          clientSourceEntered,
+			},
+		},
+		"acceptedTools": []map[string]any{{"tool": "create_event", "descriptorJSON": string(descriptorJSON), "forcedApproval": false}},
+	}})
+	return string(answer)
+}
+
+func aServiceTokenFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "service-token")
+	if errorValue := os.WriteFile(path, []byte(externalTestServiceToken+"\n"), 0o600); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return path
+}
+
+func (rig *externalServerRig) ask(t *testing.T, method string, parameters string) map[string]json.RawMessage {
+	t.Helper()
+	response := rig.post(t, `{"jsonrpc":"2.0","id":7,"method":"`+method+`","params":`+parameters+`}`, "Bearer "+externalTestServiceToken)
+	defer response.Body.Close()
+	var reply map[string]json.RawMessage
+	if errorValue := json.NewDecoder(response.Body).Decode(&reply); errorValue != nil {
+		t.Fatalf("%s answered %d with no JSON-RPC reply: %v", method, response.StatusCode, errorValue)
+	}
+	return reply
+}
+
+func (rig *externalServerRig) post(t *testing.T, body string, authorization string) *http.Response {
+	t.Helper()
+	request, _ := http.NewRequest(http.MethodPost, rig.proxy.URL+"/external/"+externalTestServer, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", authorization)
+	request.Header.Set(modelladder.RequesterEmailHeader, externalTestRequester)
+	response, errorValue := http.DefaultClient.Do(request)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return response
+}
+
+func (rig *externalServerRig) callCreateEvent(t *testing.T) externalCallResult {
+	t.Helper()
+	return resultOfExternalCall(t, rig.ask(t, "tools/call", `{"name":"calendar__create_event","arguments":{"summary":"30 minutes with 박예시"}}`))
+}
+
+type externalCallResult struct {
+	IsError           bool            `json:"isError"`
+	StructuredContent json.RawMessage `json:"structuredContent"`
+}
+
+func resultOfExternalCall(t *testing.T, reply map[string]json.RawMessage) externalCallResult {
+	t.Helper()
+	var result externalCallResult
+	if errorValue := json.Unmarshal(reply["result"], &result); errorValue != nil {
+		t.Fatalf("the reply carried no call result: %v", reply)
+	}
+	return result
+}
+
+func codeOf(t *testing.T, result externalCallResult) string {
+	t.Helper()
+	var refusal struct {
+		Code string `json:"code"`
+	}
+	json.Unmarshal(result.StructuredContent, &refusal)
+	return refusal.Code
+}
+
+func TestToolsListAnswersEachAcceptedToolWithTheDescriptorBlueclawReads(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, true)
+
+	reply := rig.ask(t, "tools/list", "{}")
+
+	var listed struct {
+		Tools []struct {
+			Name string                     `json:"name"`
+			Meta map[string]json.RawMessage `json:"_meta"`
+		} `json:"tools"`
+	}
+	json.Unmarshal(reply["result"], &listed)
+	if len(listed.Tools) != 1 || listed.Tools[0].Name != "calendar__create_event" {
+		t.Fatalf("tools/list answered %s", reply["result"])
+	}
+	var descriptor struct {
+		Name       string `json:"name"`
+		AnsweredBy string `json:"answeredBy"`
+	}
+	json.Unmarshal(listed.Tools[0].Meta[descriptorMetaKey], &descriptor)
+	if descriptor.Name != "calendar__create_event" || descriptor.AnsweredBy != "external" {
+		t.Fatalf("the tool carried the descriptor %s", listed.Tools[0].Meta[descriptorMetaKey])
+	}
+	if !reflect.DeepEqual(rig.record.emails, []string{externalTestRequester}) {
+		t.Fatalf("the record was read as %v", rig.record.emails)
+	}
+}
+
+func TestAToolNobodyAcceptedIsRefusedAndNeverReachesTheServer(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, true)
+
+	result := resultOfExternalCall(t, rig.ask(t, "tools/call", `{"name":"calendar__list_calendars","arguments":{}}`))
+
+	if !result.IsError || codeOf(t, result) != "tool_not_accepted" {
+		t.Fatalf("an unaccepted tool was answered %+v", result)
+	}
+	if calls := rig.provider.ToolCalls(); len(calls) != 0 {
+		t.Fatalf("the server was called: %+v", calls)
+	}
+}
+
+func TestACallCarriesTheRequestersAccessTokenAndReusesItWhileItIsFresh(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, true)
+
+	first := rig.callCreateEvent(t)
+	second := rig.callCreateEvent(t)
+
+	if first.IsError || second.IsError {
+		t.Fatalf("the calls were refused: %+v %+v", first, second)
+	}
+	calls := rig.provider.ToolCalls()
+	if len(calls) != 2 || calls[0].Name != "create_event" || calls[0].Authorization != "Bearer scripted-access-1" || calls[1].Authorization != "Bearer scripted-access-1" {
+		t.Fatalf("the server saw %+v", calls)
+	}
+	requests := rig.provider.TokenRequests()
+	expected := []externalplugintest.TokenRequest{{RefreshToken: externalTestRefreshToken, ClientID: "company-client", ClientSecret: externalTestClientSecret}}
+	if !reflect.DeepEqual(requests, expected) {
+		t.Fatalf("the token endpoint saw %+v", requests)
+	}
+}
+
+func TestAnAccessTokenWithinFiveMinutesOfItsEndIsRefreshed(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: fourMinutesInSeconds}, true)
+
+	rig.callCreateEvent(t)
+	rig.callCreateEvent(t)
+
+	calls := rig.provider.ToolCalls()
+	if len(rig.provider.TokenRequests()) != 2 || calls[1].Authorization != "Bearer scripted-access-2" {
+		t.Fatalf("the second call carried %+v after %d refreshes", calls, len(rig.provider.TokenRequests()))
+	}
+}
+
+func TestARotatedRefreshTokenIsKeptAsTheRequestersGrantAndUsedNext(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: fourMinutesInSeconds, RotatesRefreshTokens: true}, true)
+
+	rig.callCreateEvent(t)
+	second := rig.callCreateEvent(t)
+
+	rotated, errorValue := rig.keeper.Open(t.Context(), externalTestRequester, externalTestServer, secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()})
+	if errorValue != nil || rotated[externalplugin.RefreshTokenFieldLabel] != "scripted-refresh-2" {
+		t.Fatalf("the requester's grant now holds %v", rotated)
+	}
+	requests := rig.provider.TokenRequests()
+	if second.IsError || len(requests) != 2 || requests[1].RefreshToken != "scripted-refresh-1" {
+		t.Fatalf("the second refresh offered %+v and was answered %+v", requests, second)
+	}
+}
+
+func TestARequesterWhoNeverConnectedIsToldToConnect(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, false)
+
+	result := rig.callCreateEvent(t)
+
+	if !result.IsError || string(result.StructuredContent) != `{"code":"not_connected","server":"calendar","recovery":"connection_request"}` {
+		t.Fatalf("a requester with no grant was answered %+v", result)
+	}
+	if len(rig.provider.TokenRequests()) != 0 || len(rig.provider.ToolCalls()) != 0 {
+		t.Fatal("the provider was reached for a requester with no grant")
+	}
+}
+
+func TestAGrantTheProviderNoLongerHonoursIsToldToConnectAgain(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, false)
+	rig.keeper.Keep(t.Context(), externalTestRequester, externalTestServer,
+		secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()},
+		map[string]string{}, map[string]string{externalplugin.RefreshTokenFieldLabel: "a-revoked-refresh-token"})
+
+	result := rig.callCreateEvent(t)
+
+	if codeOf(t, result) != "not_connected" || len(rig.provider.ToolCalls()) != 0 {
+		t.Fatalf("a revoked grant was answered %+v", result)
+	}
+}
+
+func TestNoTokenOrClientSecretReachesTheLog(t *testing.T) {
+	logged := &lockedBuffer{}
+	log.SetOutput(logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: fourMinutesInSeconds, RotatesRefreshTokens: true}, true)
+
+	rig.callCreateEvent(t)
+	rig.callCreateEvent(t)
+	rig.ask(t, "tools/call", `{"name":"calendar__list_calendars","arguments":{}}`)
+
+	if !strings.Contains(logged.String(), "capability.external_call") {
+		t.Fatalf("the calls were not logged: %q", logged.String())
+	}
+	for _, secret := range []string{externalTestRefreshToken, externalTestClientSecret, "scripted-access-", "scripted-refresh-", externalTestServiceToken} {
+		if strings.Contains(logged.String(), secret) {
+			t.Fatalf("the log carries %q: %s", secret, logged.String())
+		}
+	}
+}
+
+func TestTheProxyAnswersOnlyACallerCarryingTheServiceToken(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, true)
+
+	response := rig.post(t, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "Bearer someone-else")
+	response.Body.Close()
+
+	if response.StatusCode != http.StatusUnauthorized || len(rig.record.calls(pluginServerGetToolName)) != 0 {
+		t.Fatalf("a caller without the service token was answered %d", response.StatusCode)
+	}
+}
+
+func TestWithoutAWayToOpenSecretsASignedInCallIsRefusedOutLoud(t *testing.T) {
+	provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{ToolList: externalplugintest.CalendarToolList})
+	record := &recordStandIn{bodies: map[string][]string{}, answers: map[string]string{pluginServerGetToolName: installedCalendarAnswer(t, provider)}}
+	service := Service{
+		Configuration:      Configuration{ServiceTokenPath: aServiceTokenFile(t)},
+		HTTPClient:         &http.Client{Transport: roundTripFunc(record.roundTrip)},
+		externalHTTPClient: provider.Server.Client(),
+		externalTokens:     &externalAccessTokens{},
+	}
+	proxy := httptest.NewServer(service.externalServerHandler())
+	t.Cleanup(proxy.Close)
+	rig := &externalServerRig{provider: provider, record: record, proxy: proxy}
+
+	result := rig.callCreateEvent(t)
+
+	if codeOf(t, result) != "secrets_unavailable" || len(provider.ToolCalls()) != 0 {
+		t.Fatalf("a host that cannot open secrets answered %+v", result)
+	}
+}
+
+func TestTheDescriptorTravelsUnderTheKeyBlueclawReads(t *testing.T) {
+	protocolPath := filepath.Join("..", "..", ".dependency", "blueclaw", "protocol", "src", "capability.ts")
+	protocol, errorValue := os.ReadFile(protocolPath)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !bytes.Contains(protocol, []byte("capabilityDescriptorMetaKey = '"+descriptorMetaKey+"'")) {
+		t.Fatalf("%s names another descriptor key than %q", protocolPath, descriptorMetaKey)
+	}
+}
+
+type lockedBuffer struct {
+	mutex  sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (buffer *lockedBuffer) Write(written []byte) (int, error) {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+	return buffer.buffer.Write(written)
+}
+
+func (buffer *lockedBuffer) String() string {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+	return buffer.buffer.String()
+}

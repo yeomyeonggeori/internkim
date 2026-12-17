@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -54,9 +55,12 @@ type toolListPage struct {
 	NextCursor string `json:"nextCursor"`
 }
 
+var ErrUnauthorized = errors.New("the server answers only a signed-in caller (401)")
+
 type mcpSession struct {
 	httpClient      *http.Client
 	serverURL       string
+	accessToken     string
 	sessionID       string
 	protocolVersion string
 	nextID          int
@@ -72,6 +76,21 @@ func ListTools(ctx context.Context, httpClient *http.Client, serverURL string) (
 		return nil, fmt.Errorf("%s: tools/list: %w", serverURL, errorValue)
 	}
 	return tools, nil
+}
+
+func CallTool(ctx context.Context, httpClient *http.Client, serverURL string, accessToken string, toolName string, arguments json.RawMessage) (json.RawMessage, error) {
+	session := &mcpSession{httpClient: httpClient, serverURL: serverURL, accessToken: accessToken}
+	if errorValue := session.initialize(ctx); errorValue != nil {
+		return nil, fmt.Errorf("%s: initialize: %w", serverURL, errorValue)
+	}
+	if len(bytes.TrimSpace(arguments)) == 0 || bytes.Equal(bytes.TrimSpace(arguments), []byte("null")) {
+		arguments = json.RawMessage("{}")
+	}
+	result, errorValue := session.call(ctx, "tools/call", map[string]any{"name": toolName, "arguments": arguments})
+	if errorValue != nil {
+		return nil, fmt.Errorf("%s: tools/call %s: %w", serverURL, toolName, errorValue)
+	}
+	return result, nil
 }
 
 func (session *mcpSession) initialize(ctx context.Context) error {
@@ -168,6 +187,9 @@ func (session *mcpSession) post(ctx context.Context, message rpcRequest) (*http.
 	if session.sessionID != "" {
 		request.Header.Set(mcpSessionHeader, session.sessionID)
 	}
+	if session.accessToken != "" {
+		request.Header.Set("Authorization", "Bearer "+session.accessToken)
+	}
 	if session.protocolVersion != "" {
 		request.Header.Set(mcpProtocolVersionHeader, session.protocolVersion)
 	}
@@ -177,7 +199,7 @@ func (session *mcpSession) post(ctx context.Context, message rpcRequest) (*http.
 func refusalOf(response *http.Response) error {
 	answer, _ := io.ReadAll(io.LimitReader(response.Body, 2048))
 	if response.StatusCode == http.StatusUnauthorized {
-		return fmt.Errorf("the server lists its tools only to a signed-in caller (401)")
+		return fmt.Errorf("%w: it lists its tools only to a signed-in caller", ErrUnauthorized)
 	}
 	return fmt.Errorf("the server answered %d: %s", response.StatusCode, strings.TrimSpace(string(answer)))
 }

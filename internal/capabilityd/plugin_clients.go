@@ -111,14 +111,14 @@ func (service Service) registerClients(ctx context.Context, installation *plugin
 }
 
 func (service Service) registerClient(ctx context.Context, client serverClient) error {
-	if service.companySecrets == nil {
+	if service.secrets == nil {
 		return fmt.Errorf("%s registers clients, and this host cannot keep a company secret to hold one", client.registration)
 	}
 	registered, errorValue := externalplugin.RegisterClient(ctx, service.pluginHTTPClient(), client.registration, service.Configuration.CentralPlaneAppURL)
 	if errorValue != nil {
 		return errorValue
 	}
-	return service.companySecrets.Keep(ctx,
+	return service.secrets.Keep(ctx,
 		externalplugin.ClientSecretOwner,
 		client.bindingTarget+" oauth client",
 		secretBinding{Kind: externalplugin.ClientBindingKind, Target: client.bindingTarget},

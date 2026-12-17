@@ -62,7 +62,7 @@ import {
 import { companyEquityAdd, companyEquityDelete, companyEquityList } from './company-equity-tools';
 import { companyModelRuleAdd, companyModelRuleDelete, companyModelRuleList, companyModelRuleUpdate } from './model-rule-tools';
 import { secretAdd, secretDelete, secretList, secretSealingKeyGet } from './secret-tools';
-import { pluginDelete, pluginList, pluginSet } from './plugin-tools';
+import { pluginDelete, pluginList, pluginServerGet, pluginSet } from './plugin-tools';
 import {
 	eventAdd,
 	eventDelete,
@@ -128,7 +128,7 @@ import { companyCreditsGetInputSchema } from '../catalog/credits';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
 import { secretAddInputSchema, secretDeleteInputSchema, secretListInputSchema, secretSealingKeyGetInputSchema } from '../catalog/secret';
-import { pluginDeleteInputSchema, pluginListInputSchema, pluginSetInputSchema } from '../catalog/plugin';
+import { pluginDeleteInputSchema, pluginListInputSchema, pluginServerGetInputSchema, pluginSetInputSchema } from '../catalog/plugin';
 import { companyDocumentDownloadInputSchema, companyDocumentListInputSchema, companyDocumentRegisterInputSchema, companyDocumentSearchInputSchema, companyDocumentUpdateInputSchema, companyDocumentUploadInputSchema, companyEquityAddInputSchema, companyEquityDeleteInputSchema, companyEquityListInputSchema, companyImageUploadInputSchema, companyInfoGetInputSchema, companyInfoSetInputSchema, companyMetricListInputSchema, companyMetricRecordInputSchema, companyRecordAddInputSchema, companyRecordDeleteInputSchema, companyRecordListInputSchema, companyRecordUpdateInputSchema } from '../catalog/company';
 import { recallSourceInputSchema } from '../catalog/protocol';
 import { circleChannelAddInputSchema, circleChannelDeleteInputSchema, circleListInputSchema, circleMemberSetInputSchema, circleSetInputSchema } from '../catalog/circle';
@@ -313,6 +313,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	secret_delete: recordTool(secretDeleteInputSchema, requester, (context, input) => secretDelete(context, input)),
 	plugin_set: recordTool(pluginSetInputSchema, requester, (context, input) => pluginSet(context, input)),
 	plugin_list: recordTool(pluginListInputSchema, nobody, (context) => pluginList(context)),
+	plugin_server_get: recordTool(pluginServerGetInputSchema, nobody, (context, input) => pluginServerGet(context, input)),
 	plugin_delete: recordTool(pluginDeleteInputSchema, requester, (context, input) => pluginDelete(context, input)),
 	company_document_register: recordTool(companyDocumentRegisterInputSchema, nobody, (context, input) => companyDocumentRegister(context, input)),
 	company_document_list: recordTool(companyDocumentListInputSchema, nobody, (context, input) => companyDocumentList(context, input)),

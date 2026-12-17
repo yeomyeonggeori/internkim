@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -55,12 +56,31 @@ type keptSecret struct {
 }
 
 type recordingSecretKeeper struct {
-	kept []keptSecret
+	mutex sync.Mutex
+	kept  []keptSecret
 }
 
 func (keeper *recordingSecretKeeper) Keep(_ context.Context, owner string, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error {
+	keeper.mutex.Lock()
+	defer keeper.mutex.Unlock()
 	keeper.kept = append(keeper.kept, keptSecret{owner: owner, name: name, binding: binding, plainFields: plainFields, secretFields: secretFields})
 	return nil
+}
+
+func (keeper *recordingSecretKeeper) Open(_ context.Context, owner string, name string, binding secretBinding) (map[string]string, error) {
+	keeper.mutex.Lock()
+	defer keeper.mutex.Unlock()
+	for index := len(keeper.kept) - 1; index >= 0; index-- {
+		secret := keeper.kept[index]
+		if secret.owner != owner || secret.binding != binding || (name != "" && secret.name != name) {
+			continue
+		}
+		fields := map[string]string{}
+		maps.Copy(fields, secret.plainFields)
+		maps.Copy(fields, secret.secretFields)
+		return fields, nil
+	}
+	return nil, nil
 }
 
 type recordStandIn struct {
@@ -119,7 +139,7 @@ func newPluginTestRig(t *testing.T, script externalplugintest.ProviderScript, ke
 			HTTPClient:         &http.Client{Transport: roundTripFunc(record.roundTrip)},
 			externalHTTPClient: provider.Server.Client(),
 			pluginFetcher:      fetcher,
-			companySecrets:     keeper,
+			secrets:            keeper,
 		},
 		provider: provider,
 		fetcher:  fetcher,

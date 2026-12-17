@@ -43188,6 +43188,313 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "plugin_server_get",
+      "description": "Read one external server an installed plugin reaches: its address, where a person signs in to it, and each tool accepted from it with the descriptor generated for it. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The company's computer reads it to list and call those tools as the requester. Every member reads it.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "server": {
+            "description": "The exact name of a server an installed plugin reaches, the prefix of each of its tools.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "server"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "plugin_server_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "plugin_server_get",
+      "namespace": "plugin",
+      "namespaceSummary": "Plugins the company installed from a repository: skills the agent can follow, and the tools an administrator accepted from the external servers each one reaches.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "acceptedTools": {
+            "description": "The server's tools an administrator accepted.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "descriptorJSON": {
+                  "description": "The capability descriptor generated for the tool when it was accepted, as a JSON object in text.",
+                  "type": "string"
+                },
+                "forcedApproval": {
+                  "description": "An administrator made every call of it ask first.",
+                  "type": "boolean"
+                },
+                "tool": {
+                  "description": "The name the server itself gives the tool.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tool",
+                "descriptorJSON",
+                "forcedApproval"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "plugin": {
+            "description": "The name of the plugin that reaches the server.",
+            "type": "string"
+          },
+          "server": {
+            "additionalProperties": false,
+            "properties": {
+              "authorization": {
+                "additionalProperties": false,
+                "description": "Where a person connects to it. Omitted for a server that asks for no sign-in.",
+                "properties": {
+                  "authorizationEndpoint": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "clientSource": {
+                    "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+                    "enum": [
+                      "metadata_document",
+                      "registered",
+                      "entered"
+                    ],
+                    "type": "string"
+                  },
+                  "issuer": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "revocationEndpoint": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tokenEndpoint": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer",
+                  "authorizationEndpoint",
+                  "tokenEndpoint",
+                  "clientSource"
+                ],
+                "type": "object"
+              },
+              "authorizationParameters": {
+                "description": "The parameters its authorization server needs in the address a person is sent to, beyond the standard ones, as the plugin's mcp.json names them, such as access_type. Omitted when there are none.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "description": "The server's name in the plugin's mcp.json, which prefixes each of its tools.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "scopes": {
+                "description": "The scopes a person grants when they connect to it.",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "url": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "url",
+              "scopes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "plugin",
+          "server",
+          "acceptedTools"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:plugin_server_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "acceptedTools": {
+              "description": "The server's tools an administrator accepted.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "descriptorJSON": {
+                    "description": "The capability descriptor generated for the tool when it was accepted, as a JSON object in text.",
+                    "type": "string"
+                  },
+                  "forcedApproval": {
+                    "description": "An administrator made every call of it ask first.",
+                    "type": "boolean"
+                  },
+                  "tool": {
+                    "description": "The name the server itself gives the tool.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tool",
+                  "descriptorJSON",
+                  "forcedApproval"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "plugin": {
+              "description": "The name of the plugin that reaches the server.",
+              "type": "string"
+            },
+            "server": {
+              "additionalProperties": false,
+              "properties": {
+                "authorization": {
+                  "additionalProperties": false,
+                  "description": "Where a person connects to it. Omitted for a server that asks for no sign-in.",
+                  "properties": {
+                    "authorizationEndpoint": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "clientSource": {
+                      "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+                      "enum": [
+                        "metadata_document",
+                        "registered",
+                        "entered"
+                      ],
+                      "type": "string"
+                    },
+                    "issuer": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "revocationEndpoint": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "tokenEndpoint": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "issuer",
+                    "authorizationEndpoint",
+                    "tokenEndpoint",
+                    "clientSource"
+                  ],
+                  "type": "object"
+                },
+                "authorizationParameters": {
+                  "description": "The parameters its authorization server needs in the address a person is sent to, beyond the standard ones, as the plugin's mcp.json names them, such as access_type. Omitted when there are none.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "description": "The server's name in the plugin's mcp.json, which prefixes each of its tools.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "scopes": {
+                  "description": "The scopes a person grants when they connect to it.",
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "url": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "url",
+                "scopes"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "plugin",
+            "server",
+            "acceptedTools"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "plugin_delete",
       "description": "Delete a plugin the company installed, so the tools accepted from its servers and its skills are offered no more. Only an administrator deletes one.",
       "estimatedLatency": "low",

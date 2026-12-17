@@ -42,7 +42,7 @@ export const apiFileCapability = 'person.api.file';
 export const tellCapability = 'person.message.tell';
 export const workspaceRootsCapability = 'person.files.roots';
 export const defaultAdmindSocketPath = '/run/internkim/admind.sock';
-const requesterEmailHeader = 'X-INTERNKIM-REQUESTER-EMAIL';
+export const requesterEmailHeader = 'X-INTERNKIM-REQUESTER-EMAIL';
 const requesterPermissionHeader = 'X-INTERNKIM-REQUESTER-PERMISSION';
 // Bun's fetch refuses a body on OPTIONS as well as on GET and HEAD.
 const methodsThatCarryNoBody = new Set(['GET', 'HEAD', 'OPTIONS']);
