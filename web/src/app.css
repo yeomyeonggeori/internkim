@@ -367,7 +367,7 @@
     --app-mobile-nav-bar-height: calc(var(--app-mobile-nav-item-height) + var(--app-mobile-nav-padding) * 2);
     --app-mobile-nav-height: var(--app-mobile-nav-bar-height);
     --app-mobile-nav-width: 100vw;
-    --app-typing-transition-duration: 300ms;
+    --app-typing-transition-duration: 200ms;
     --app-safe-top: var(--app-native-safe-top, env(safe-area-inset-top, 0px));
     --app-safe-right: var(--app-native-safe-right, env(safe-area-inset-right, 0px));
     --app-safe-bottom: var(--app-native-safe-bottom, env(safe-area-inset-bottom, 0px));
@@ -441,11 +441,11 @@
 
   @media (max-width: 639px) {
     .internkim-app-shell {
-      transition: height var(--app-typing-transition-duration) var(--ease-in-out);
+      transition: height var(--app-typing-transition-duration) var(--ease-out-strong);
     }
 
     [data-app-shell-scroll] {
-      transition: padding-bottom var(--app-typing-transition-duration) var(--ease-in-out);
+      transition: padding-bottom var(--app-typing-transition-duration) var(--ease-out-strong);
     }
   }
 

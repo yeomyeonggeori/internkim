@@ -117,7 +117,7 @@ describe('a requester\'s secret the host keeps', () => {
 		const byAnotherCompanysHost = await read(elsewhere, { email: holderEmail, owner: SecretOwner.Requester, name: 'calendar' });
 
 		expect(byTheAdministrator.body).toEqual({ ownerID: hosted.adminID, secrets: [] });
-		expect(asTheCompanys.body).toEqual({ ownerID: hosted.companyID, secrets: [] });
+		expect(asTheCompanys.body).toMatchObject({ ownerID: hosted.companyID, secrets: [] });
 		expect(byAnotherCompanysHost.status).toBe(404);
 	});
 
@@ -139,5 +139,13 @@ describe('the company\'s secret the host keeps', () => {
 		expect(byAMember.status).toBe(403);
 		expect(byAnAdministrator.status).toBe(200);
 		expect(readByAMember.body).toMatchObject({ ownerID: hosted.companyID, secrets: [{ name: 'calendar' }] });
+	});
+
+	test('is answered with why a member may not enter it, before any page asks them to', async () => {
+		const askedByAMember = await read(hosted, { email: holderEmail, owner: SecretOwner.Company, name: 'calendar' });
+		const askedByAnAdministrator = await read(hosted, { email: hosted.adminEmail, owner: SecretOwner.Company, name: 'calendar' });
+
+		expect(askedByAMember.body).toMatchObject({ keepRefusal: "only an administrator may enter or delete the company's secrets" });
+		expect(askedByAnAdministrator.body).not.toHaveProperty('keepRefusal');
 	});
 });

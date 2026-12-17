@@ -816,7 +816,7 @@
 				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>
-				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-6 sm:pr-3">
+				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-4 sm:pr-3">
 					{#if chosenInboxPlace}
 						{#if isSinglePane}{@render channelListTrigger()}{/if}
 						<MessengerInboxPlaceLink place={chosenInboxPlace} go={leaveInboxForChosenPlace} />

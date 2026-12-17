@@ -14,7 +14,6 @@ type openHandoff struct {
 	app          string
 	requirement  *secretRequirement
 	redirect     *redirectRequirement
-	connection   *pendingConnection
 	cookieDigest string
 	expiresAt    time.Time
 	takeover     *takeover

@@ -9,7 +9,10 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
-const requestTheGitHubSignIn = `{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":["아이디"],"secretFields":["비밀번호"]}`
+const (
+	requestTheGitHubSignIn  = `{"name":"github","purpose":"GitHub 로그인","bindingKind":"origin","bindingTarget":"https://github.com","plainFields":["아이디"],"secretFields":["비밀번호"]}`
+	requestTheCompanyClient = `{"owner":"company","name":"oauth.example.com","purpose":"회사 OAuth 클라이언트","bindingKind":"host","bindingTarget":"oauth.example.com","plainFields":["client ID"],"secretFields":["client secret"]}`
+)
 
 func TestASecretIsAskedForOnAPageOfTheRequestersAndAnsweredOnlyHowItEnded(t *testing.T) {
 	fixture := newHandoffFixture(t)
@@ -41,11 +44,26 @@ func TestASecretIsAskedForOnAPageOfTheRequestersAndAnsweredOnlyHowItEnded(t *tes
 
 func TestTheSecretPageIsToldWhoseSecretItIs(t *testing.T) {
 	fixture := newHandoffFixture(t)
+	fixture.service.secrets = newSecretResolverRig(t).secrets
 
-	handoffTargetOf(t, fixture.invoke(t, "secret_request", strings.Replace(requestTheGitHubSignIn, "{", `{"owner":"company",`, 1), askedIn("sample@example.com")))
+	handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheCompanyClient, askedIn(resolverTestAdministrator)))
 
-	if requirement := fixture.relay.registered(t).Requirement; requirement == nil || requirement.Owner != "company" {
+	if requirement := fixture.relay.registered(t).Requirement; requirement == nil || requirement.Owner != companySecretOwner {
 		t.Fatalf("the page was asked for %+v", requirement)
+	}
+}
+
+func TestAMemberIsRefusedTheCompanysSecretBeforeAnyPageOpens(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	fixture.service.secrets = newSecretResolverRig(t).secrets
+
+	answered := fixture.invoke(t, "secret_request", requestTheCompanyClient, askedIn(resolverTestHolder))
+
+	if answered.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(answered.Content, "only an administrator may enter") {
+		t.Fatalf("a member asking for the company's secret was answered %+v", answered)
+	}
+	if _, isOpen := fixture.service.secretHandoffs.openFor(resolverTestHolder); isOpen || len(fixture.relay.registrations) != 0 {
+		t.Fatalf("a page was handed over anyway: %+v", fixture.relay.registrations)
 	}
 }
 

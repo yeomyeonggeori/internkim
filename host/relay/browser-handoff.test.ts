@@ -265,7 +265,7 @@ describe('BrowserHandoffs', () => {
 		restarted.close();
 	});
 
-	test('a connection page shows what the person consents to, and ends done only with the code its authorization server sent back, which no file keeps', async () => {
+	test('a connection page shows what the person consents to, and ends done only with the code its authorization server sent back, which a restarted relay still answers', async () => {
 		const { handoffs, settings, page, ended } = await openedHandoff();
 		const redirect = { plugin: 'sample-calendar', server: 'calendar', host: 'accounts.example.com', scopes: ['calendar.events'], authorizationURL: 'https://accounts.example.com/authorize?state=handoff-5' };
 		const offered = { ...registration(), handoffID: 'handoff-5', place: 'redirect', signInOrigin: undefined, redirect };
@@ -287,8 +287,11 @@ describe('BrowserHandoffs', () => {
 		expect(handoffs.statusOf('handoff-5').body).toEqual({ status: 'done', place: 'redirect', signInOrigin: '', code: 'code-1' });
 		expect(ended.map(({ handoffID }) => handoffID)).toEqual(['handoff-5']);
 		await eventually(() => readFileSync(settings.filePath, 'utf8').includes('"done"'));
-		expect(readFileSync(settings.filePath, 'utf8')).not.toContain('code-1');
+		const restarted = new BrowserHandoffs(settings);
+		await restarted.restore();
+		expect(restarted.statusOf('handoff-5').body).toEqual({ status: 'done', place: 'redirect', signInOrigin: '', code: 'code-1' });
 		handoffs.close();
+		restarted.close();
 	});
 
 	test('a connection the person declined ends abandoned with no code to read', async () => {

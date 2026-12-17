@@ -18,7 +18,7 @@
 	{@const directMessage = conversation}
 	<button
 		type="button"
-		class="hover:bg-accent flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5"
+		class="hover:bg-accent -mx-1 flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5"
 		aria-label={text.personProfile}
 		onclick={() =>
 			showPersonProfile({

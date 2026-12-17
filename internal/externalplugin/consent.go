@@ -2,7 +2,6 @@ package externalplugin
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -30,13 +29,9 @@ type ConsentRequest struct {
 	Challenge             string
 }
 
-func NewProofKey() (ProofKey, error) {
-	random := make([]byte, 32)
-	if _, errorValue := rand.Read(random); errorValue != nil {
-		return ProofKey{}, errorValue
-	}
-	verifier := base64.RawURLEncoding.EncodeToString(random)
-	return ProofKey{Verifier: verifier, Challenge: ChallengeOf(verifier)}, nil
+func ProofKeyFrom(seed []byte) ProofKey {
+	verifier := base64.RawURLEncoding.EncodeToString(seed)
+	return ProofKey{Verifier: verifier, Challenge: ChallengeOf(verifier)}
 }
 
 func ChallengeOf(verifier string) string {

@@ -1,0 +1,12 @@
+{
+	"title": "포틀랜드 출장",
+	"note": "",
+	"location": "Portland",
+	"startsAt": "2026-08-24T00:00:00Z",
+	"endsAt": "2026-08-28T00:00:00Z",
+	"isWholeDay": true,
+	"participantPersonHints": [
+		"kimyesi@example.com"
+	],
+	"notifyMinutesBefore": 30
+}

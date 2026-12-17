@@ -43,16 +43,19 @@ type connectionDeleteInput struct {
 }
 
 type connectionDeleteResult struct {
-	Server            string `json:"server"`
-	Revocation        string `json:"revocation"`
-	RevocationRefusal string `json:"revocationRefusal,omitempty"`
+	Server            string               `json:"server"`
+	Revocation        string               `json:"revocation"`
+	RevocationRefusal string               `json:"revocationRefusal,omitempty"`
+	Forgotten         forgottenToolResults `json:"forgotten"`
+	ForgettingRefusal string               `json:"forgettingRefusal,omitempty"`
 }
 
-type pendingConnection struct {
+type connectionConsent struct {
+	handoffID   string
 	server      connectableServer
 	client      externalplugin.OAuthClient
-	verifier    string
 	redirectURI string
+	proofKey    externalplugin.ProofKey
 }
 
 func (service Service) invokeConnectionRequestTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -95,41 +98,64 @@ func (service Service) handTheConnectionPageOver(ctx context.Context, request ca
 }
 
 func (service Service) consentHandoffFor(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer) (openHandoff, *capabilities.ToolInvokeResponse) {
-	client, refusal := service.clientOf(ctx, request, server)
+	consent, refusal := service.consentOf(ctx, request, server, newWorkID())
 	if refusal != nil {
 		return openHandoff{}, refusal
 	}
-	proofKey, errorValue := externalplugin.NewProofKey()
-	if errorValue != nil {
-		return openHandoff{}, connectionRefusal(request.ToolName, "consent_unprepared", errorValue)
-	}
-	connection := pendingConnection{server: server, client: client, verifier: proofKey.Verifier, redirectURI: externalplugin.RedirectAddress(service.Configuration.CentralPlaneAppURL)}
-	handoffID := newWorkID()
-	redirect, errorValue := connection.redirectRequirement(handoffID, proofKey.Challenge)
+	redirect, errorValue := consent.redirectRequirement()
 	if errorValue != nil {
 		return openHandoff{}, connectionRefusal(request.ToolName, "consent_unprepared", errorValue)
 	}
 	return openHandoff{
-		handoffID:  handoffID,
-		requester:  requesterKeyOf(request.Context),
-		place:      theConnectionPage,
-		step:       "connect " + server.Name,
-		redirect:   &redirect,
-		connection: &connection,
-		expiresAt:  time.Now().Add(browserHandoffLifetime),
+		handoffID: consent.handoffID,
+		requester: requesterKeyOf(request.Context),
+		place:     theConnectionPage,
+		step:      "connect " + server.Name,
+		redirect:  &redirect,
+		expiresAt: time.Now().Add(browserHandoffLifetime),
 	}, nil
 }
 
-func (connection pendingConnection) redirectRequirement(state string, challenge string) (redirectRequirement, error) {
-	authorization := connection.server.Authorization
+func (service Service) consentOf(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer, handoffID string) (connectionConsent, *capabilities.ToolInvokeResponse) {
+	client, refusal := service.clientOf(ctx, request, server)
+	if refusal != nil {
+		return connectionConsent{}, refusal
+	}
+	proofKey, errorValue := service.consentProofKeyFor(handoffID)
+	if errorValue != nil {
+		return connectionConsent{}, connectionRefusal(request.ToolName, "proof_key_unavailable", errorValue)
+	}
+	return connectionConsent{
+		handoffID:   handoffID,
+		server:      server,
+		client:      client,
+		redirectURI: externalplugin.RedirectAddress(service.Configuration.CentralPlaneAppURL),
+		proofKey:    proofKey,
+	}, nil
+}
+
+func (service Service) consentProofKeyFor(handoffID string) (externalplugin.ProofKey, error) {
+	keyring, errorValue := service.companyKeyring()
+	if errorValue != nil {
+		return externalplugin.ProofKey{}, fmt.Errorf("a consent's proof key is derived from the company key, which this box could not load: %w", errorValue)
+	}
+	seed, errorValue := keyring.ConsentProofSeed(handoffID)
+	if errorValue != nil {
+		return externalplugin.ProofKey{}, fmt.Errorf("a consent's proof key is derived from the company key: %w", errorValue)
+	}
+	return externalplugin.ProofKeyFrom(seed), nil
+}
+
+func (consent connectionConsent) redirectRequirement() (redirectRequirement, error) {
+	authorization := consent.server.Authorization
 	authorizationURL, errorValue := externalplugin.AuthorizationAddress(externalplugin.ConsentRequest{
 		AuthorizationEndpoint: authorization.AuthorizationEndpoint,
-		ClientID:              connection.client.ID,
-		RedirectURI:           connection.redirectURI,
-		Scopes:                connection.server.Scopes,
-		Parameters:            connection.server.authorizationParameters(),
-		State:                 state,
-		Challenge:             challenge,
+		ClientID:              consent.client.ID,
+		RedirectURI:           consent.redirectURI,
+		Scopes:                consent.server.Scopes,
+		Parameters:            consent.server.authorizationParameters(),
+		State:                 consent.handoffID,
+		Challenge:             consent.proofKey.Challenge,
 	})
 	if errorValue != nil {
 		return redirectRequirement{}, errorValue
@@ -138,7 +164,7 @@ func (connection pendingConnection) redirectRequirement(state string, challenge 
 	if errorValue != nil {
 		return redirectRequirement{}, errorValue
 	}
-	return redirectRequirement{Plugin: connection.server.Plugin, Server: connection.server.Name, Host: endpoint.Hostname(), Scopes: connection.server.Scopes, AuthorizationURL: authorizationURL}, nil
+	return redirectRequirement{Plugin: consent.server.Plugin, Server: consent.server.Name, Host: endpoint.Hostname(), Scopes: consent.server.Scopes, AuthorizationURL: authorizationURL}, nil
 }
 
 func (service Service) clientOf(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer) (externalplugin.OAuthClient, *capabilities.ToolInvokeResponse) {
@@ -170,35 +196,41 @@ func (service Service) reportTheConnection(ctx context.Context, request capabili
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, connectionProvider, errorValue.Error()), nil
 	}
-	requester := requesterKeyOf(request.Context)
-	service.letGoOfTheConnectionPage(openHandoff{requester: requester, handoffID: handoffID})
-	handoff, isKept := service.connectionHandoffs.takeEnded(requester, handoffID)
+	service.letGoOfTheConnectionPage(openHandoff{requester: requesterKeyOf(request.Context), handoffID: handoffID})
 	if status.Status != relayHandoffDone {
-		return connectionEndedResponse(request.ToolName, status.endedAs(), connectedServerName(handoff, serverHint))
+		return connectionEndedResponse(request.ToolName, status.endedAs(), strings.TrimSpace(serverHint))
 	}
-	if !isKept || handoff.connection == nil {
-		return connectionFailure(request.ToolName, "consent_lost", "the requester consented, but the proof key the consent was asked with is not held here: it was asked on another box, or before this one restarted. Call "+connectionRequestToolName+" again"), nil
+	if service.secrets == nil {
+		return connectionFailure(request.ToolName, "secrets_unavailable", secretsUnavailableMessage), nil
 	}
-	if errorValue := service.keepTheGrant(ctx, request, *handoff.connection, status.Code); errorValue != nil {
+	server, refusal := service.connectableServerNamedBy(ctx, request, serverHint)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	consent, refusal := service.consentOf(ctx, request, server, handoffID)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	if errorValue := service.keepTheGrant(ctx, request, consent, status.Code); errorValue != nil {
 		return connectionFailure(request.ToolName, "connection_not_kept", errorValue.Error()), nil
 	}
-	log.Printf("tool.connection.kept: handoff=%s server=%s", handoffID, handoff.connection.server.Name)
-	return connectionEndedResponse(request.ToolName, relayHandoffDone, handoff.connection.server.Name)
+	log.Printf("tool.connection.kept: handoff=%s server=%s", handoffID, server.Name)
+	return connectionEndedResponse(request.ToolName, relayHandoffDone, server.Name)
 }
 
-func (service Service) keepTheGrant(ctx context.Context, request capabilities.ToolInvokeRequest, connection pendingConnection, code string) error {
+func (service Service) keepTheGrant(ctx context.Context, request capabilities.ToolInvokeRequest, consent connectionConsent, code string) error {
 	if code == "" {
 		return errors.New("the page ended done without the code the authorization server sent back, so nothing was kept")
 	}
-	binding, errorValue := grantBindingOf(connection.server)
+	binding, errorValue := grantBindingOf(consent.server)
 	if errorValue != nil {
 		return errorValue
 	}
-	refreshToken, errorValue := externalplugin.ExchangeCode(ctx, service.pluginHTTPClient(), connection.server.Authorization.TokenEndpoint, connection.client, code, connection.verifier, connection.redirectURI)
+	refreshToken, errorValue := externalplugin.ExchangeCode(ctx, service.pluginHTTPClient(), consent.server.Authorization.TokenEndpoint, consent.client, code, consent.proofKey.Verifier, consent.redirectURI)
 	if errorValue != nil {
 		return errorValue
 	}
-	return service.secrets.Keep(ctx, theRequestersOwn(requesterKeyOf(request.Context)), connection.server.Name, binding, map[string]string{}, map[string]string{externalplugin.RefreshTokenFieldLabel: refreshToken})
+	return service.secrets.Keep(ctx, theRequestersOwn(requesterKeyOf(request.Context)), consent.server.Name, binding, map[string]string{}, map[string]string{externalplugin.RefreshTokenFieldLabel: refreshToken})
 }
 
 func (service Service) invokeConnectionDeleteTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -266,12 +298,26 @@ func (service Service) deleteTheGrant(ctx context.Context, request capabilities.
 	if status >= 400 {
 		return recordToolFailure(request.ToolName, status, answer), nil
 	}
-	log.Printf("tool.connection.deleted: server=%s revocation=%s", result.Server, result.Revocation)
+	result = service.forgetWhatTheServerAnswered(ctx, request, result)
+	log.Printf("tool.connection.deleted: server=%s revocation=%s forgottenToolCalls=%d forgettingRefused=%t", result.Server, result.Revocation, result.Forgotten.ToolCalls, result.ForgettingRefusal != "")
 	document, errorValue := json.Marshal(result)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
 	return capabilitySuccessResponseFrom(request.ToolName, "ok", document, capabilityResponseOrigin{Provider: connectionProvider, SelectedBackend: capabilities.LLMBackendDevice})
+}
+
+func (service Service) forgetWhatTheServerAnswered(ctx context.Context, request capabilities.ToolInvokeRequest, result connectionDeleteResult) connectionDeleteResult {
+	forgotten, errorValue := service.forgetToolResults(ctx, toolResultForgetting{
+		RequesterPersonID: request.Context.RequesterPersonID,
+		ToolNamePrefix:    externalplugin.ToolName(result.Server, ""),
+	})
+	if errorValue != nil {
+		result.ForgettingRefusal = errorValue.Error()
+		return result
+	}
+	result.Forgotten = forgotten
+	return result
 }
 
 func grantBindingOf(server connectableServer) (secretBinding, error) {
@@ -280,13 +326,6 @@ func grantBindingOf(server connectableServer) (secretBinding, error) {
 		return secretBinding{}, errorValue
 	}
 	return secretBinding{Kind: externalplugin.GrantBindingKind, Target: host}, nil
-}
-
-func connectedServerName(handoff openHandoff, serverHint string) string {
-	if handoff.connection != nil {
-		return handoff.connection.server.Name
-	}
-	return strings.TrimSpace(serverHint)
 }
 
 func connectionEndedResponse(toolName string, ended string, server string) (capabilities.ToolInvokeResponse, error) {

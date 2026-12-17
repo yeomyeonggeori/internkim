@@ -390,6 +390,7 @@ test.describe('the keyboard on a touch screen', () => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).tap();
 		expect(await composerHasFocus(page)).toBe(true);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		const send = page.getByRole('button', { name: '보내기', exact: true });
 		await expect(send).toBeDisabled();
 		const box = await send.boundingBox();
@@ -503,5 +504,16 @@ test.describe('swiping the conversation on a phone', () => {
 		await swipeSideways(page.getByText(conversationMessage, { exact: true }), 100, 130);
 		await page.waitForTimeout(300);
 		await expect(page.getByRole('dialog', { name: '채널' })).toHaveCount(0);
+	});
+});
+
+test.describe('the phone composer on Android', () => {
+	test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
+
+	test('is 48px tall, the Material minimum touch target', async ({ page }) => {
+		await openConversation(page, 412);
+		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
+		expect(pill.height).toBe(48);
+		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
 	});
 });
