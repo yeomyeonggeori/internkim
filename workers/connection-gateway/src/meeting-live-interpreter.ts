@@ -10,7 +10,6 @@ const drainCheckMilliseconds = 500;
 const loudestSilence = 0.004;
 
 export type LiveInterpreterListener = {
-	onTranslation: (key: string, target: string, text: string) => void;
 	onAudio: (key: string, target: string, pcm: Uint8Array) => void;
 	onFailure: (reason: string) => void;
 };
@@ -101,7 +100,6 @@ export class LiveInterpreter {
 	private opened(direction: Direction): LiveTranslation {
 		const session: LiveTranslation = this.open(direction.target, this.instructions, {
 			onAudio: (pcm) => this.hearAudio(direction, pcm),
-			onText: (text) => this.hearText(direction, text),
 			onClosed: (reason) => this.lose(direction, session, reason)
 		});
 		return session;
@@ -112,11 +110,6 @@ export class LiveInterpreter {
 		if (isSilent(pcm)) return;
 		const key = this.keyOfOutput(direction);
 		if (key !== null) this.listener.onAudio(key, direction.target, pcm);
-	}
-
-	private hearText(direction: Direction, text: string): void {
-		const key = this.keyOfOutput(direction);
-		if (key !== null) this.listener.onTranslation(key, direction.target, text);
 	}
 
 	private keyOfOutput(direction: Direction): string | null {

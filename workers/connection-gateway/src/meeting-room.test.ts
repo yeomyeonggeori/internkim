@@ -44,6 +44,11 @@ const charged: MeteredUsage[] = [];
 const app: MeetingApp = {
 	admits: () => Promise.resolve(200),
 	transcribe: (_token, wav) => Promise.resolve({ text: new TextDecoder().decode(wav) }),
+	translate: (_token, asked, hear) => {
+		hear({ into: 'en' });
+		hear({ sentence: `in English: ${asked.text}`, conversions: [] });
+		return Promise.resolve();
+	},
 	chargeInterpretation: (_token, _meetingID, usage) => Promise.resolve(void charged.push(usage))
 };
 
@@ -85,7 +90,6 @@ describe('a meeting room interprets what it hears, audio to audio', () => {
 		const { room, device, interpreters } = await roomWithOneDevice(consecutive);
 		say(room, device, 1, '계약 금액은 삼억 원입니다');
 		await wait(700);
-		interpreters.into('en').onText('The contract is 300 million won.');
 		interpreters.into('en').onAudio(loud(12_000));
 		interpreters.into('en').onAudio(new Uint8Array(4));
 		expect(device.frames).toEqual([]);
@@ -93,7 +97,7 @@ describe('a meeting room interprets what it hears, audio to audio', () => {
 		const played = device.frames.map((frame) => interpretedAudioOfFrame(frame));
 		const utterance = device.utterances().at(-1);
 		expect(played.map((audio) => [audio?.utteranceKey, Array.from(audio?.pcm ?? [])])).toEqual([[utterance?.key, Array.from(loud(12_000))]]);
-		expect(utterance).toMatchObject({ language: 'ko', translation: 'The contract is 300 million won.' });
+		expect(utterance).toMatchObject({ language: 'ko', translation: 'in English: 계약 금액은 삼억 원입니다' });
 	}, 10_000);
 
 	test('a sound the device dismisses as noise leaves no line and does not hold the interpretation back', async () => {

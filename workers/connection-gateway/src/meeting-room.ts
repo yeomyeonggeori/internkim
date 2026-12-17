@@ -1,6 +1,6 @@
 import { jsonResponse } from './company-connection';
 import { geminiLiveTranslationOpener, liveTranslationOutputSampleRate, type LiveTranslationOpener } from './live-translation';
-import { AppRefused, meetingAppAt, type MeetingApp } from './meeting-app';
+import { AppRefused, meetingAppAt, type MeetingApp, type TranslationAsked } from './meeting-app';
 import { LiveInterpreter } from './meeting-live-interpreter';
 import { labelOfNewVoice, labelsInOrder, relabelled, type HeardVoice } from './meeting-voices';
 import {
@@ -26,6 +26,7 @@ const usageChargeMilliseconds = 30_000;
 const settingsStorageKey = 'settings';
 const utteranceStoragePrefix = 'utterance:';
 const voiceStoragePrefix = 'voice:';
+const earlierUtterancesForContext = 4;
 
 type Attendant = { memberID: string; token: string };
 
@@ -216,15 +217,42 @@ export class MeetingRoom {
 	}
 
 	private async transcribe(socket: RoomSocket, attendant: Attendant, key: string, wav: Uint8Array): Promise<void> {
-		if (this.app === null) return this.giveUp(socket, key, 'this gateway knows no web app to transcribe with');
+		const app = this.app;
+		if (app === null) return this.giveUp(socket, key, 'this gateway knows no web app to transcribe with');
 		try {
-			const heard = await this.app.transcribe(attendant.token, wav);
+			const heard = await app.transcribe(attendant.token, wav);
 			if (heard.text === '') return this.forget(key);
-			this.update(key, { text: heard.text, isFinal: true });
+			this.update(key, { text: heard.text });
+			await this.translate(app, attendant, key, heard.text);
+			this.update(key, { isFinal: true });
 		} catch (failure) {
 			if (!(failure instanceof AppRefused)) throw failure;
 			this.giveUp(socket, key, failure.message);
 		}
+	}
+
+	private async translate(app: MeetingApp, attendant: Attendant, key: string, text: string): Promise<void> {
+		const [first, second] = this.settings.languages;
+		const sentences: string[] = [];
+		await app.translate(attendant.token, this.translationAskedFor(text, key), (translated) => {
+			if ('into' in translated) return this.update(key, { language: translated.into === first ? second : first });
+			sentences.push(translated.sentence);
+			const before = this.utterances.find((utterance) => utterance.key === key)?.conversions ?? [];
+			this.update(key, { translation: sentences.join(' '), conversions: [...before, ...translated.conversions] });
+		});
+	}
+
+	private translationAskedFor(text: string, key: string): TranslationAsked {
+		return {
+			text,
+			between: this.settings.languages,
+			tone: this.settings.tone,
+			exchangeRate: pinnedRateOf(this.settings.exchangeRate),
+			earlier: this.utterances
+				.filter((utterance) => utterance.key !== key && utterance.text !== '')
+				.slice(-earlierUtterancesForContext)
+				.map((utterance) => utterance.text)
+		};
 	}
 
 	private giveUp(socket: RoomSocket, key: string, reason: string): void {
@@ -251,7 +279,6 @@ export class MeetingRoom {
 	private startInterpreting(open: LiveTranslationOpener): LiveInterpreter {
 		this.usageTimer = setInterval(() => void this.chargeForInterpretation(), usageChargeMilliseconds);
 		return new LiveInterpreter(open, this.settings.languages, interpreterInstructionsOf(this.settings), {
-			onTranslation: (key, target, text) => this.hearTranslation(key, target, text),
 			onAudio: (key, target, pcm) => this.hearInterpretedAudio({ utteranceKey: key, language: target, sampleRate: liveTranslationOutputSampleRate, pcm }),
 			onFailure: (reason) => this.broadcast({ type: 'refused', reason })
 		});
@@ -274,12 +301,6 @@ export class MeetingRoom {
 			this.broadcast({ type: 'refused', reason: failure.message });
 			if (failure.status === 402) this.stopInterpreting();
 		});
-	}
-
-	private hearTranslation(key: string, target: string, text: string): void {
-		const [first, second] = this.settings.languages;
-		const before = this.utterances.find((utterance) => utterance.key === key)?.translation ?? '';
-		this.update(key, { language: target === first ? second : first, translation: before + text });
 	}
 
 	private hearInterpretedAudio(audio: InterpretedAudio): void {
@@ -393,6 +414,10 @@ export function interpreterInstructionsOf(settings: RoomSettings): string {
 function conversionOf(rate: RoomSettings['exchangeRate']): string {
 	if (rate === null) return '';
 	return `Whenever the speaker names an amount of money in ${rate.base} or ${rate.quote}, say the amount as spoken and then, in parentheses, about how much it is in the other of the two. The rate is fixed: 1 ${rate.base} is ${rate.rate} ${rate.quote}.`;
+}
+
+function pinnedRateOf(exchangeRate: RoomSettings['exchangeRate']): TranslationAsked['exchangeRate'] {
+	return exchangeRate === null ? null : { base: exchangeRate.base, quote: exchangeRate.quote, rate: exchangeRate.rate };
 }
 
 function keptUtteranceOf(value: unknown): RoomUtterance[] {

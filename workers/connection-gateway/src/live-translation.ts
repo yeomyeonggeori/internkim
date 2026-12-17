@@ -8,7 +8,6 @@ const inputMimeType = 'audio/pcm;rate=16000';
 
 export type LiveTranslationListener = {
 	onAudio: (pcm: Uint8Array) => void;
-	onText: (text: string) => void;
 	onClosed: (reason: string) => void;
 };
 
@@ -59,7 +58,6 @@ class GeminiLiveTranslation implements LiveTranslation {
 		return {
 			model: `models/${liveTranslationModel}`,
 			systemInstruction: { parts: [{ text: this.instructions }] },
-			outputAudioTranscription: {},
 			generationConfig: {
 				responseModalities: ['AUDIO'],
 				translationConfig: { targetLanguageCode: this.target, echoTargetLanguage: false }
@@ -74,8 +72,6 @@ class GeminiLiveTranslation implements LiveTranslation {
 		if (message.setupComplete !== undefined) return this.becomeReady();
 		const content = isRecord(message.serverContent) ? message.serverContent : null;
 		if (content === null) return;
-		const transcription = isRecord(content.outputTranscription) ? content.outputTranscription.text : null;
-		if (typeof transcription === 'string' && transcription !== '') this.listener.onText(transcription);
 		for (const audio of audioPartsOf(content.modelTurn)) this.listener.onAudio(audio);
 	}
 
