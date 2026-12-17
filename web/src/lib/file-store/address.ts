@@ -2,6 +2,13 @@ export const assetBucket = 'asset';
 
 export const readableForSeconds = 60 * 60;
 
+export function downloadAddressOf(source: string, filename: string): string {
+	const address = new URL(source);
+	if (address.protocol !== 'https:' && address.protocol !== 'http:') return source;
+	address.searchParams.set('download', filename);
+	return address.toString();
+}
+
 export const guestReadableForSeconds = 60;
 
 export const colleaguePictureReadableForSeconds = 60;

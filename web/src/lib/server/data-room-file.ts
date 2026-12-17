@@ -1,7 +1,7 @@
 import { error, json, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assetBucket, readableForSeconds } from '$lib/file-store/address';
+import { assetBucket, downloadAddressOf, readableForSeconds } from '$lib/file-store/address';
 import { documentFilePath, isDerivedFileName, originalExtensionOf, watermarkedExtension } from '$lib/data-room/storage-path';
 import { watermarkedPDF } from './pdf-watermark';
 
@@ -28,8 +28,8 @@ export function attachmentHeader(fileName: string): string {
 	return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
-export function signedDocumentFile(caller: SupabaseClient, storagePath: string, readableSeconds = readableForSeconds, options?: { download: string }) {
-	return caller.storage.from(assetBucket).createSignedUrl(storagePath, readableSeconds, options);
+export function signedDocumentFile(caller: SupabaseClient, storagePath: string, readableSeconds = readableForSeconds) {
+	return caller.storage.from(assetBucket).createSignedUrl(storagePath, readableSeconds);
 }
 
 export async function documentFileResponse(asked: DocumentFileAsked, documentID: string): Promise<Response> {
@@ -67,7 +67,7 @@ async function downloadResponse(asked: DocumentFileAsked, document: StoredDocume
 }
 
 async function redirectToSignedFile(asked: DocumentFileAsked, storagePath: string, fileName: string): Promise<never> {
-	const signed = await signedDocumentFile(asked.caller, storagePath, asked.readableSeconds, { download: fileName });
+	const signed = await signedDocumentFile(asked.caller, storagePath, asked.readableSeconds);
 	if (signed.error) error(403, 'original downloads are not permitted');
-	redirect(302, signed.data.signedUrl);
+	redirect(302, downloadAddressOf(signed.data.signedUrl, fileName));
 }
