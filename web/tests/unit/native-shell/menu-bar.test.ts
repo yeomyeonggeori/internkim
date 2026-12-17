@@ -140,7 +140,7 @@ describe('the attendance the menu bar shows', () => {
 			clock('clock_in', '2026-12-16T08:00:00+09:00'),
 			clock('clock_out', '2026-12-16T08:30:00+09:00'),
 			clock('clock_in', '2026-12-16T09:00:00+09:00')
-		]);
+		], { now });
 		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', day }), now)?.workedSeconds).toBe(3600);
 	});
 
