@@ -1,5 +1,15 @@
 [
 	{
+		"path": "connection_delete.result.forgotten",
+		"reason": "Disconnecting a server now also forgets what it answered the person, as Google's Workspace AI Tools Addendum requires once a tool is disconnected, and the answer counts what was forgotten.",
+		"release": "the host release whose capabilityd forgets on disconnect carries this catalog; the web/API catalog deploys before it, and both fields are optional so an older host's answer still validates"
+	},
+	{
+		"path": "connection_delete.result.forgettingRefusal",
+		"reason": "When the task ledger cannot forget, the disconnection still happens and the answer says why nothing was forgotten.",
+		"release": "the host release whose capabilityd forgets on disconnect carries this catalog; the web/API catalog deploys before it, and both fields are optional so an older host's answer still validates"
+	},
+	{
 		"path": "dataroom_field_update.input.kind",
 		"reason": "A company page field is one row keyed by its kind as well as its key, so a metric and a record category that share a key no longer share an audience. The caller names which one it moves; a bare key could mean either.",
 		"release": "the company_field release carries the updated catalog to company hosts before the web/API deployment"

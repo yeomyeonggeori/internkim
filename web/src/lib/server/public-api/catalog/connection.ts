@@ -41,6 +41,12 @@ export const connectionDeleteResultSchema = z.strictObject({
     "revoked: the server's authorization server revoked the grant. unavailable: it offers no way to revoke one. refused: it refused or could not be reached, and revocationRefusal says why. Unless revoked, the requester removes the access in their own account at the provider.",
   ),
   revocationRefusal: z.string().optional(),
+  forgotten: z.strictObject({
+    taskRuns: z.number().int().describe('Tasks that called the server.'),
+    toolCalls: z.number().int().describe('Calls to the server whose inputs and results were deleted.'),
+    modelExchanges: z.number().int().describe('Recorded model requests and turn inputs of those tasks that were deleted.'),
+  }).describe("What this host's task ledger forgot of what the server answered the requester. The conversation keeps what the agent said.").optional(),
+  forgettingRefusal: z.string().describe('Set when the ledger could not forget, saying why; the connection is deleted all the same.').optional(),
 });
 
 export const connectionToolDefinitions: CapabilityToolDefinition[] = [
@@ -65,7 +71,7 @@ export const connectionToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'requester_secret',
     policyResource: 'tool:connection_delete',
-    description: `Delete the requester's own connection to an external server: its authorization server is asked to revoke the grant when it offers a way to, and the kept secret is deleted either way. ${whatAConnectionIs}`,
+    description: `Delete the requester's own connection to an external server: its authorization server is asked to revoke the grant when it offers a way to, the kept secret is deleted either way, and the host forgets what the server answered the requester, which is each call's input and result and the recorded model exchanges of the tasks that made them. ${whatAConnectionIs}`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: connectionDeleteInputSchema,

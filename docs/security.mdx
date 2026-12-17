@@ -53,6 +53,12 @@ A held call runs only after the agent's ledger redeems the approval. The
 ledger checks that the approval belongs to this run and this requester, that it
 was granted, and that it has not been used before.
 
+What a plugin's server answers a person stays in the 14-day task log like any
+tool result, until the person disconnects the server. `connection_delete` then
+also forgets those calls and the model requests that carried them, and no
+memory or learned skill is drawn from them meanwhile.
+[External plugins](/docs/external-plugins#retention) says what is kept where.
+
 What this leaves open:
 
 - A message sent into the conversation being answered, or a direct message to

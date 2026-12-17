@@ -43914,7 +43914,7 @@
         "state": "ok"
       },
       "canonicalName": "connection_delete",
-      "description": "Delete the requester's own connection to an external server: its authorization server is asked to revoke the grant when it offers a way to, and the kept secret is deleted either way. A connection is the requester's own account at an external server of a plugin the company installed: they consent on the sign-in page of the server's authorization server, and the grant is kept as their own secret named after the server, so its tools act as them and as nobody else.",
+      "description": "Delete the requester's own connection to an external server: its authorization server is asked to revoke the grant when it offers a way to, the kept secret is deleted either way, and the host forgets what the server answered the requester, which is each call's input and result and the recorded model exchanges of the tasks that made them. A connection is the requester's own account at an external server of a plugin the company installed: they consent on the sign-in page of the server's authorization server, and the grant is kept as their own secret named after the server, so its tools act as them and as nobody else.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -43953,6 +43953,40 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "forgettingRefusal": {
+            "description": "Set when the ledger could not forget, saying why; the connection is deleted all the same.",
+            "type": "string"
+          },
+          "forgotten": {
+            "additionalProperties": false,
+            "description": "What this host's task ledger forgot of what the server answered the requester. The conversation keeps what the agent said.",
+            "properties": {
+              "modelExchanges": {
+                "description": "Recorded model requests and turn inputs of those tasks that were deleted.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "taskRuns": {
+                "description": "Tasks that called the server.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "toolCalls": {
+                "description": "Calls to the server whose inputs and results were deleted.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "taskRuns",
+              "toolCalls",
+              "modelExchanges"
+            ],
+            "type": "object"
+          },
           "revocation": {
             "description": "revoked: the server's authorization server revoked the grant. unavailable: it offers no way to revoke one. refused: it refused or could not be reached, and revocationRefusal says why. Unless revoked, the requester removes the access in their own account at the provider.",
             "enum": [
@@ -43994,6 +44028,40 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
+            "forgettingRefusal": {
+              "description": "Set when the ledger could not forget, saying why; the connection is deleted all the same.",
+              "type": "string"
+            },
+            "forgotten": {
+              "additionalProperties": false,
+              "description": "What this host's task ledger forgot of what the server answered the requester. The conversation keeps what the agent said.",
+              "properties": {
+                "modelExchanges": {
+                  "description": "Recorded model requests and turn inputs of those tasks that were deleted.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "taskRuns": {
+                  "description": "Tasks that called the server.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "toolCalls": {
+                  "description": "Calls to the server whose inputs and results were deleted.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "taskRuns",
+                "toolCalls",
+                "modelExchanges"
+              ],
+              "type": "object"
+            },
             "revocation": {
               "description": "revoked: the server's authorization server revoked the grant. unavailable: it offers no way to revoke one. refused: it refused or could not be reached, and revocationRefusal says why. Unless revoked, the requester removes the access in their own account at the provider.",
               "enum": [
