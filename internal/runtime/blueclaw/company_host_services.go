@@ -315,6 +315,7 @@ func companyHostCapabilityService(layout CompanyHostLayout) CompanyHostService {
 			"--central-plane-url", "${SUPABASE_URL}",
 			"--central-plane-app-url", "${INTERNKIM_APP_URL}",
 			"--model-route-listen", CompanyHostModelRouteListenAddress,
+			"--plugin-checkouts", CompanyHostPluginCheckoutsPath,
 		},
 		Environment:           companyHostCommonEnvironment(),
 		RestartAfterSeconds:   5,
@@ -338,6 +339,7 @@ func companyHostAgentService(layout CompanyHostLayout) CompanyHostService {
 		Environment: withCommonEnvironment(environmentSettings(
 			setting("HOME", layout.AgentHomePath),
 			setting("BLUECLAW_BUNDLED_SKILLS_PATH", layout.SkillsPath()),
+			setting("BLUECLAW_PLUGIN_SKILLS_PATH", CompanyHostPluginCheckoutsPath),
 		)),
 		RestartAfterSeconds:   5,
 		StopTimeoutSeconds:    30,

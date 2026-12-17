@@ -77,6 +77,7 @@ type CapabilitydPlaneArguments = {
 	centralPlaneURL: string;
 	centralPlaneAppURL: string;
 	modelRouteListenAddress: string;
+	pluginCheckoutsPath: string;
 };
 
 type BlueclawPlaneArguments = {
@@ -141,7 +142,8 @@ export function capabilitydArgumentsForPlane(argumentsForPlane: CapabilitydPlane
 			'--relay-url': argumentsForPlane.relayURL,
 			'--central-plane-url': argumentsForPlane.centralPlaneURL,
 			'--central-plane-app-url': argumentsForPlane.centralPlaneAppURL,
-			'--model-route-listen': argumentsForPlane.modelRouteListenAddress
+			'--model-route-listen': argumentsForPlane.modelRouteListenAddress,
+			'--plugin-checkouts': argumentsForPlane.pluginCheckoutsPath
 		}
 	);
 }
@@ -328,6 +330,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 	});
 
 	const runDirectory = join(stateRoot, runIdentifier);
+	const pluginCheckoutsPath = join(runDirectory, 'plugins');
 	// Unix systems cap a socket path, and a repository path plus a run identifier
 	// gets close, so the sockets live somewhere short.
 	const socketDirectory = join(tmpdir(), `ikplane-${runIdentifier}`);
@@ -530,7 +533,8 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 						relayURL: `http://127.0.0.1:${arrivalsPort}`,
 						centralPlaneURL: projectURL,
 						centralPlaneAppURL: environmentValue('INTERNKIM_APP_URL'),
-						modelRouteListenAddress
+						modelRouteListenAddress,
+						pluginCheckoutsPath
 					})
 				],
 				{ ...logsTo(join(runDirectory, 'capabilityd.log')), cwd: runDirectory, env: theBoxEnvironment() }
@@ -557,7 +561,8 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 					cwd: runDirectory,
 					env: {
 						...theBoxEnvironment(),
-						BLUECLAW_BUNDLED_SKILLS_PATH: environmentValue('COMPANY_PLANE_SKILLS')
+						BLUECLAW_BUNDLED_SKILLS_PATH: environmentValue('COMPANY_PLANE_SKILLS'),
+						BLUECLAW_PLUGIN_SKILLS_PATH: pluginCheckoutsPath
 					}
 				}
 			);

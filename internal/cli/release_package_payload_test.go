@@ -227,10 +227,13 @@ func TestPurgeKeepsTheCompanyAndSaysSo(t *testing.T) {
 		t.Fatalf("purge keeps the company without naming the command that deletes it, %q", deletion)
 	}
 	for _, line := range strings.Split(script, "\n") {
-		command := strings.TrimSpace(line)
+		command := strings.Fields(line)
+		if len(command) == 0 || command[0] != "rm" {
+			continue
+		}
 		for _, path := range keptStatePaths() {
-			if strings.HasPrefix(command, "rm ") && strings.Contains(command, path) {
-				t.Fatalf("purge runs %q, and nothing in %s can be recovered", command, path)
+			if slices.ContainsFunc(command, func(argument string) bool { return argument == path || strings.HasPrefix(argument, path+"/") }) {
+				t.Fatalf("purge runs %q, and nothing in %s can be recovered", line, path)
 			}
 		}
 	}

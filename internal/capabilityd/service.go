@@ -62,6 +62,7 @@ type Configuration struct {
 	ModelRouteListenAddress       string
 	RelayBaseURL                  string
 	PluginFetchAccountName        string
+	PluginCheckoutsPath           string
 }
 
 type Service struct {
@@ -86,6 +87,7 @@ type Service struct {
 	pluginFetcher            pluginFetcher
 	externalHTTPClient       *http.Client
 	companySecrets           companySecretKeeper
+	pluginCheckouts          *pluginCheckouts
 }
 
 type platformHealthState struct {
@@ -162,6 +164,7 @@ func (service Service) Run(ctx context.Context) error {
 		return errorValue
 	}
 	defer listener.Close()
+	service = service.withPluginCheckoutsKept(ctx)
 
 	server := &http.Server{
 		Handler:           service.router(),

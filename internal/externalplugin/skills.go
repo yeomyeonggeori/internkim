@@ -14,7 +14,7 @@ const (
 	SkillDocumentFileName = "SKILL.md"
 )
 
-var skillNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var directoryNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func ReadSkillNames(pluginPath string) ([]string, error) {
 	documentPaths, errorValue := filepath.Glob(filepath.Join(pluginPath, SkillsDirectoryName, "*", SkillDocumentFileName))
@@ -34,7 +34,7 @@ func ReadSkillNames(pluginPath string) ([]string, error) {
 
 func skillNameOf(documentPath string) (string, error) {
 	name := filepath.Base(filepath.Dir(documentPath))
-	if len(name) > 64 || !skillNamePattern.MatchString(name) {
+	if !isDirectoryName(name) {
 		return "", fmt.Errorf("%s: a skill's directory is its name, lowercase letters, digits and single hyphens, at most 64", documentPath)
 	}
 	document, errorValue := os.ReadFile(documentPath)
@@ -45,4 +45,8 @@ func skillNameOf(documentPath string) (string, error) {
 		return "", fmt.Errorf("%s %w", documentPath, errorValue)
 	}
 	return name, nil
+}
+
+func isDirectoryName(name string) bool {
+	return len(name) <= 64 && directoryNamePattern.MatchString(name)
 }

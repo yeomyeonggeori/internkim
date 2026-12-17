@@ -67,6 +67,7 @@ const (
 	CompanyHostBrowserStatePath            = browserruntime.DeviceBrowsersStateDirectory
 	CompanyHostRunPath                     = "/run/internkim"
 	CompanyHostRosterPath                  = "/var/lib/internkim-roster"
+	CompanyHostPluginCheckoutsPath         = "/var/lib/internkim-plugins"
 	CompanyHostWorkQueuePath               = "/run/internkim/work-queue.json"
 
 	CompanyHostConfigurationRoot = "/etc/internkim"
