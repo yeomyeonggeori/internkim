@@ -19,6 +19,7 @@ import { imageFieldOf, serviceFileImageExtensions, serviceFileNames, serviceFile
 import { moneySchema } from '$lib/money';
 import { momentSchema } from '$lib/moment';
 import { companyPictureImage } from '$lib/company/company-picture';
+import { lifetimeInWords, readableForSeconds } from '$lib/file-store/address';
 
 
 
@@ -427,7 +428,7 @@ export const companyToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: "workspace_company",
     policyResource: "tool:company_document_download",
-    description: "Fetch a company document's original, or one of the files derived from it, out of the data room. Name the document with documentHint and add fileName for a derived file. Answers a signed URL good for an hour; category permissions and the share's download setting decide access. Read the sidecar and the summary first and fetch the original only when they cannot answer; an original goes to the requester themselves and passing it on is their own act.",
+    description: `Fetch a company document's original, or one of the files derived from it, out of the data room. Name the document with documentHint and add fileName for a derived file. Answers a signed URL good for ${lifetimeInWords(readableForSeconds)}; category permissions and the share's download setting decide access. Read the sidecar and the summary first and fetch the original only when they cannot answer; an original goes to the requester themselves and passing it on is their own act.`,
     version: "1",
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: companyDocumentDownloadInputSchema,

@@ -2,6 +2,29 @@ export const assetBucket = 'asset';
 
 export const readableForSeconds = 60 * 60;
 
+export function downloadAddressOf(source: string, filename: string): string {
+	const address = new URL(source);
+	if (address.protocol !== 'https:' && address.protocol !== 'http:') return source;
+	address.searchParams.set('download', filename);
+	return address.toString();
+}
+
+export const guestReadableForSeconds = 60;
+
+export const colleaguePictureReadableForSeconds = 60;
+
+const lifetimeUnits = [
+	{ seconds: 60 * 60, name: 'hour' },
+	{ seconds: 60, name: 'minute' },
+	{ seconds: 1, name: 'second' }
+];
+
+export function lifetimeInWords(seconds: number): string {
+	const unit = lifetimeUnits.find((candidate) => seconds % candidate.seconds === 0) ?? { seconds: 1, name: 'second' };
+	const count = seconds / unit.seconds;
+	return count === 1 ? `one ${unit.name}` : `${count} ${unit.name}s`;
+}
+
 const objectPrefix = `/storage/v1/object/${assetBucket}/`;
 
 export const digestPattern = /^[0-9a-f]{64}$/;

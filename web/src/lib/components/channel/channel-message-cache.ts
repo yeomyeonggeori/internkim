@@ -3,7 +3,9 @@ import { forgetStoredMessages, messageStorageKey, messengerCacheKey, onMessenger
 
 const storedMessageLimit = 50;
 
-type KeptMessages = { messages: ChannelMessage[]; readAt?: string };
+type KeptRead = { readAt?: string; hasMoreBefore?: boolean };
+
+type KeptMessages = KeptRead & { messages: ChannelMessage[] };
 
 const keptByChannel = new Map<string, KeptMessages>();
 
@@ -14,7 +16,8 @@ function readStoredMessages(storageKey: string): KeptMessages | undefined {
 		if (Array.isArray(stored)) return { messages: stored as ChannelMessage[] };
 		if (typeof stored !== 'object' || stored === null || !('messages' in stored) || !Array.isArray(stored.messages)) return undefined;
 		const readAt = 'readAt' in stored && typeof stored.readAt === 'string' ? stored.readAt : undefined;
-		return { messages: stored.messages as ChannelMessage[], readAt };
+		const hasMoreBefore = 'hasMoreBefore' in stored && typeof stored.hasMoreBefore === 'boolean' ? stored.hasMoreBefore : undefined;
+		return { messages: stored.messages as ChannelMessage[], readAt, hasMoreBefore };
 	} catch {
 		return undefined;
 	}
@@ -25,10 +28,14 @@ function withoutSignedSources(message: ChannelMessage): ChannelMessage {
 	return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, source: undefined })) };
 }
 
-function storeMessages(storageKey: string, { messages, readAt }: KeptMessages): void {
+function storeMessages(storageKey: string, { messages, readAt, hasMoreBefore }: KeptMessages): void {
 	try {
 		if (typeof localStorage !== 'undefined') {
-			const stored = { messages: messages.slice(-storedMessageLimit).map(withoutSignedSources), readAt };
+			const stored = {
+				messages: messages.slice(-storedMessageLimit).map(withoutSignedSources),
+				readAt,
+				hasMoreBefore: messages.length > storedMessageLimit || hasMoreBefore
+			};
 			localStorage.setItem(storageKey, JSON.stringify(stored));
 		}
 	} catch (refusal) {
@@ -55,10 +62,21 @@ export function getCachedReadAt(channelID: string | undefined): string | undefin
 	return keptMessagesOf(channelID)?.readAt;
 }
 
-export function setCachedMessages(channelID: string | undefined, messages: ChannelMessage[], readAt = getCachedReadAt(channelID)): void {
+export function getCachedHistoryStart(channelID: string | undefined): { hasMoreBefore: boolean; historyCursor: string } {
+	const kept = keptMessagesOf(channelID);
+	const historyCursor = kept?.messages[0]?.id ?? '';
+	return { hasMoreBefore: historyCursor !== '' && kept?.hasMoreBefore !== false, historyCursor };
+}
+
+export function setCachedMessages(channelID: string | undefined, messages: ChannelMessage[], read: KeptRead = {}): void {
 	const scope = messengerCacheKey();
 	if (!channelID || !scope) return;
-	const kept = { messages, readAt };
+	const previous = keptMessagesOf(channelID);
+	const kept = {
+		messages,
+		readAt: read.readAt ?? previous?.readAt,
+		hasMoreBefore: read.hasMoreBefore ?? previous?.hasMoreBefore
+	};
 	keptByChannel.set(JSON.stringify([scope, channelID]), kept);
 	storeMessages(messageStorageKey(scope, channelID), kept);
 }

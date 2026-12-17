@@ -2,6 +2,8 @@ import { AskedCalls } from './asked-calls';
 import { WorkQueue } from './work-queue';
 import { hasHostGoneSilent } from './host-liveness';
 import { HostArrivals, hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
+import { KeptEvents, deliveryOf, isKeptEvent, type Replay } from './kept-events';
+import { resumeAfterParameter, taskWrittenEventKind } from '../../../web/src/lib/company-event';
 import {
 	CallLedger,
 	WaitingCalls,
@@ -44,6 +46,7 @@ import {
 	isFrameTooBig,
 	isStreamKind,
 	parseStreamMessage,
+	hostDeliversParameter,
 	isProbeAnswer,
 	pingFrame,
 	pongFrame,
@@ -74,6 +77,7 @@ export const busyDesktopHoldMilliseconds = 8_000;
 export const desktopHeardLatelyMilliseconds = 30_000;
 export const desktopProbeMilliseconds = 3_000;
 export const noBoxTookTheWorkStatus = 503;
+export const membersSettleMilliseconds = 1_000;
 
 const bearerPrefix = 'Bearer ';
 const serverKeyDigestStorageKey = 'serverKeyDigest';
@@ -113,11 +117,12 @@ type WorkerPool = {
 
 export type DesktopAbsence = 'not_connected' | 'cannot_run' | 'busy';
 
-type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: number };
+type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: number; delivers?: string[] };
 
 export class CompanyConnectionObject {
 	private readonly ledger = new CallLedger();
 	private readonly askedCalls: AskedCalls;
+	private readonly keptEvents: KeptEvents;
 	private readonly waitingCalls = new WaitingCalls();
 	private readonly messengerCalls = new WaitingCalls(messengerCallsPerCompany, messengerCallBoundMilliseconds);
 	private readonly workerCalls = new WaitingCalls(workerCallsPerCompany, workerCallBoundMilliseconds);
@@ -125,9 +130,12 @@ export class CompanyConnectionObject {
 	private readonly desktops: WorkerPool = { queue: new WorkQueue(), role: 'desktop', poolTag: desktopTag, tagOf: desktopTagOf };
 	private readonly hostArrivals = new HostArrivals(messengerCallsPerCompany);
 	private readonly desktopProbes = new Map<string, { answered: Promise<boolean>; settle: (isListening: boolean) => void }>();
+	private readonly memberChanges = { online: new Set<string>(), offline: new Set<string>() };
+	private memberChangesTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly state: DurableObjectState) {
 		this.askedCalls = new AskedCalls(state.storage.sql);
+		this.keptEvents = new KeptEvents(state.storage.sql);
 		for (const requestID of this.askedCalls.requestIDs()) this.ledger.markPending(requestID);
 		this.rehydrateWorkerPools();
 		state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(pingFrame, pongFrame));
@@ -136,6 +144,7 @@ export class CompanyConnectionObject {
 	async fetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 		if (url.pathname.endsWith('/server-key')) return this.keepServerKey(request);
+		if (url.pathname.endsWith('/tasks-written')) return this.announceTasksWritten();
 		if (url.pathname.endsWith('/call')) return this.takeOneShotCall(request, this.waitingCalls);
 		if (url.pathname.endsWith('/messenger-call')) return this.takeOneShotCall(request, this.messengerCalls);
 		if (url.pathname.endsWith('/desktop-work')) return this.takeDesktopWork(request);
@@ -166,6 +175,7 @@ export class CompanyConnectionObject {
 		this.closeQuietly(socket, code, reason);
 		const attachment = socketAttachmentOf(socket);
 		if (attachment?.role === 'host') return this.onServerClose(socket, attachment);
+		if (attachment?.role === 'client') this.noteMemberLeft(attachment.memberID, socket);
 		if (attachment?.role === 'screen') this.otherSidesOf(socket, attachment).forEach((other) => this.closeQuietly(other, code, reason));
 		if (attachment?.role === 'stream') this.onAppClose(attachment, code, reason);
 		if (attachment?.role === 'worker') this.forgetWorker(this.boxes, socket, attachment.boxKey);
@@ -235,7 +245,8 @@ export class CompanyConnectionObject {
 		this.retireCurrentHost('another server connected');
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [hostTag]);
-		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false } satisfies HostAttachment);
+		const delivers = capabilitiesListedIn(new URL(request.url).searchParams.get(hostDeliversParameter));
+		server.serializeAttachment({ role: 'host', seenAt: Date.now(), isRetired: false, delivers } satisfies HostAttachment);
 		this.deliver(JSON.stringify(await this.presence()));
 		this.hostArrivals.announce();
 		return new Response(null, { status: 101, webSocket: client });
@@ -429,6 +440,9 @@ export class CompanyConnectionObject {
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [clientTag, memberTagOf(memberID)]);
 		server.serializeAttachment({ role: 'client', memberID });
+		this.resume(server, this.replayFor(memberID, resumedAfterOf(request)));
+		this.noteMemberCame(memberID, server);
+		server.send(JSON.stringify({ kind: 'members', online: this.onlineMemberIDs(), isWhole: true }));
 		server.send(JSON.stringify(await this.presence()));
 		const spoken = request.headers.get('Sec-WebSocket-Protocol')?.split(',')[0]?.trim();
 		return new Response(null, {
@@ -533,7 +547,64 @@ export class CompanyConnectionObject {
 			this.answer(parsed);
 			return;
 		}
-		this.deliver(JSON.stringify({ kind: 'deliver', event: parsed.event }), parsed.audienceMemberIDs);
+		this.deliverEvent(parsed.event, parsed.audienceMemberIDs);
+	}
+
+	private deliverEvent(event: unknown, audienceMemberIDs?: string[]): void {
+		const eventJSON = JSON.stringify(event);
+		const sequence = isKeptEvent(event) ? this.keptEvents.keep(eventJSON, audienceMemberIDs) : undefined;
+		this.deliver(deliveryOf(eventJSON, sequence), audienceMemberIDs);
+	}
+
+	private announceTasksWritten(): Response {
+		this.deliverEvent({ kind: taskWrittenEventKind });
+		return jsonResponse({ status: 'ok' }, 200);
+	}
+
+	private onlineMemberIDs(): string[] {
+		const memberIDs = new Set<string>();
+		for (const socket of this.openSockets(clientTag)) {
+			const attachment = socketAttachmentOf(socket);
+			if (attachment?.role === 'client') memberIDs.add(attachment.memberID);
+		}
+		return [...memberIDs];
+	}
+
+	private hasOtherSocket(memberID: string, socket: WebSocket): boolean {
+		return this.openSockets(memberTagOf(memberID)).some((other) => other !== socket);
+	}
+
+	private noteMemberCame(memberID: string, socket: WebSocket): void {
+		if (!this.hasOtherSocket(memberID, socket)) this.announceMember(memberID, this.memberChanges.online, this.memberChanges.offline);
+	}
+
+	private noteMemberLeft(memberID: string, socket: WebSocket): void {
+		if (!this.hasOtherSocket(memberID, socket)) this.announceMember(memberID, this.memberChanges.offline, this.memberChanges.online);
+	}
+
+	private announceMember(memberID: string, joining: Set<string>, leaving: Set<string>): void {
+		leaving.delete(memberID);
+		joining.add(memberID);
+		this.memberChangesTimer ??= setTimeout(() => this.sendMemberChanges(), membersSettleMilliseconds);
+	}
+
+	private sendMemberChanges(): void {
+		this.memberChangesTimer = undefined;
+		const { online, offline } = this.memberChanges;
+		const document = JSON.stringify({ kind: 'members', online: [...online], offline: [...offline] });
+		online.clear();
+		offline.clear();
+		this.deliver(document);
+	}
+
+	private replayFor(memberID: string, after: number | null): Replay {
+		if (after === null) return { sequence: this.keptEvents.latest(), isGap: false, documents: [] };
+		return this.keptEvents.replayAfter(after, memberID);
+	}
+
+	private resume(socket: WebSocket, replay: Replay): void {
+		for (const document of replay.documents) sendIgnoringFailure(socket, document);
+		sendIgnoringFailure(socket, JSON.stringify({ kind: 'resumed', sequence: replay.sequence, isGap: replay.isGap }));
 	}
 
 	private onHostStreamMessage(host: WebSocket, message: StreamMessage): void {
@@ -678,7 +749,7 @@ export class CompanyConnectionObject {
 		const host = this.currentHost();
 		const attachment = host ? socketAttachmentOf(host) : null;
 		if (host && attachment?.role === 'host') {
-			return { kind: 'presence', isServerConnected: true, serverSeenAt: this.seenAtOf(host, attachment) };
+			return { kind: 'presence', isServerConnected: true, serverSeenAt: this.seenAtOf(host, attachment), delivers: attachment.delivers };
 		}
 		const lastSeen = (await this.state.storage.get<number>(serverSeenAtStorageKey)) ?? 0;
 		return { kind: 'presence', isServerConnected: false, serverSeenAt: lastSeen };
@@ -700,6 +771,13 @@ function sendIgnoringFailure(socket: WebSocket, document: string): void {
 	} catch {
 		return;
 	}
+}
+
+function resumedAfterOf(request: Request): number | null {
+	const offered = new URL(request.url).searchParams.get(resumeAfterParameter);
+	if (offered === null) return null;
+	const after = Number(offered);
+	return Number.isSafeInteger(after) && after >= 0 ? after : -1;
 }
 
 function newSocketPair(): { client: WebSocket; server: WebSocket } {

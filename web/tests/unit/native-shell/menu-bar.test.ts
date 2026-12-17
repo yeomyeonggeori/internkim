@@ -15,7 +15,7 @@ import { computeDayEvents } from '../../../src/routes/attendance/shared/attendan
 
 const knownState: MenuBarState = {
 	hostVersion: '0.0.2+3',
-	attendance: { nextKind: 'clock_out', locations: [{ id: 'office', name: '본사' }], asksFirst: false, workedSeconds: 13335 }
+	attendance: { nextKind: 'clock_out', locations: [{ id: 'office', name: '본사' }], asksFirst: false, workedSeconds: 13335, currentLocationID: 'office' }
 };
 
 type FakeShell = {
@@ -71,6 +71,7 @@ function today(overrides: Partial<TodayForMenuBar>): TodayForMenuBar {
 		locations: [],
 		clockInNobodyClosed: undefined,
 		day: computeDayEvents('2026-12-16', []),
+		currentLocationID: '',
 		...overrides
 	};
 }
@@ -139,7 +140,7 @@ describe('the attendance the menu bar shows', () => {
 			clock('clock_in', '2026-12-16T08:00:00+09:00'),
 			clock('clock_out', '2026-12-16T08:30:00+09:00'),
 			clock('clock_in', '2026-12-16T09:00:00+09:00')
-		]);
+		], { now });
 		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', day }), now)?.workedSeconds).toBe(3600);
 	});
 
@@ -148,5 +149,11 @@ describe('the attendance the menu bar shows', () => {
 		expect(menuBarAttendanceOf(today({ clockInNobodyClosed: stillOpen }), now)?.asksFirst).toBe(true);
 		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', clockInNobodyClosed: stillOpen }), now)?.asksFirst).toBe(false);
 		expect(menuBarAttendanceOf(today({}), now)?.asksFirst).toBe(false);
+	});
+
+	test('names the place of the open shift only while clocked in', () => {
+		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', currentLocationID: 'office' }), now)?.currentLocationID).toBe('office');
+		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', currentLocationID: '' }), now)?.currentLocationID).toBeNull();
+		expect(menuBarAttendanceOf(today({ nextKind: 'clock_in', currentLocationID: 'office' }), now)?.currentLocationID).toBeNull();
 	});
 });

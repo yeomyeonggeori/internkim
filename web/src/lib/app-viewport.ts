@@ -2,8 +2,11 @@ import { followNativeKeyboard, type NativeKeyboardWatcher } from './native-shell
 
 const MOBILE_KEYBOARD_MIN_HEIGHT = 120;
 const MOBILE_KEYBOARD_OPEN_ATTRIBUTE = 'data-mobile-keyboard-open';
+const MOBILE_TYPING_ATTRIBUTE = 'data-mobile-typing';
 const VIEWPORT_PROPERTIES = ['--app-viewport-height', '--app-viewport-bottom', '--app-viewport-top', '--app-viewport-safe-bottom'];
 const TYPING_TARGETS = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+const VIEWPORT_EVENTS = ['resize', 'scroll'];
+const WINDOW_EVENTS = ['resize', 'focusin', 'focusout'];
 
 function isTyping(): boolean {
 	return document.activeElement?.matches(TYPING_TARGETS) === true;
@@ -23,6 +26,10 @@ function markKeyboardOpen(root: HTMLElement): void {
 	root.setAttribute(MOBILE_KEYBOARD_OPEN_ATTRIBUTE, '');
 }
 
+function markTyping(root: HTMLElement, isTypingOnPhone: boolean): void {
+	root.toggleAttribute(MOBILE_TYPING_ATTRIBUTE, isTypingOnPhone);
+}
+
 function followVisualViewport(root: HTMLElement, viewport: VisualViewport, keyboardHeight: number): void {
 	root.style.setProperty('--app-viewport-height', `${viewport.height}px`);
 	root.style.setProperty('--app-viewport-top', `${viewport.offsetTop}px`);
@@ -34,6 +41,7 @@ export function keepAppInVisualViewport(watchNativeKeyboard: NativeKeyboardWatch
 	const viewport = window.visualViewport;
 	if (!viewport) return () => {};
 	const root = document.documentElement;
+	const touchScreen = window.matchMedia('(pointer: coarse)');
 	let wasKeyboardOpen = false;
 	let isNativeKeyboardOpen = false;
 	let unobstructedWidth = window.innerWidth;
@@ -51,12 +59,12 @@ export function keepAppInVisualViewport(watchNativeKeyboard: NativeKeyboardWatch
 		if (coversVisualViewport) followVisualViewport(root, viewport, keyboardHeight);
 		else forgetVisualViewport(root);
 		if (!coversVisualViewport && isKeyboardOpen) markKeyboardOpen(root);
+		markTyping(root, isKeyboardOpen || (isPhone && touchScreen.matches && isTyping()));
 		if (wasKeyboardOpen && !isKeyboardOpen && window.scrollY !== 0) window.scrollTo(0, 0);
 		wasKeyboardOpen = isKeyboardOpen;
 	};
-	viewport.addEventListener('resize', updateViewport);
-	viewport.addEventListener('scroll', updateViewport);
-	window.addEventListener('resize', updateViewport);
+	for (const event of VIEWPORT_EVENTS) viewport.addEventListener(event, updateViewport);
+	for (const event of WINDOW_EVENTS) window.addEventListener(event, updateViewport);
 	const stopWatchingNativeKeyboard = watchNativeKeyboard((isOpen) => {
 		isNativeKeyboardOpen = isOpen;
 		updateViewport();
@@ -64,9 +72,9 @@ export function keepAppInVisualViewport(watchNativeKeyboard: NativeKeyboardWatch
 	updateViewport();
 	return () => {
 		stopWatchingNativeKeyboard();
-		viewport.removeEventListener('resize', updateViewport);
-		viewport.removeEventListener('scroll', updateViewport);
-		window.removeEventListener('resize', updateViewport);
+		for (const event of VIEWPORT_EVENTS) viewport.removeEventListener(event, updateViewport);
+		for (const event of WINDOW_EVENTS) window.removeEventListener(event, updateViewport);
 		forgetVisualViewport(root);
+		markTyping(root, false);
 	};
 }

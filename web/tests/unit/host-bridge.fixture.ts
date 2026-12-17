@@ -22,7 +22,7 @@ class ControlledSocket {
 	sent: string[] = [];
 	readyState = 0;
 	closed = false;
-	constructor() {
+	constructor(readonly url: string) {
 		ControlledSocket.all.push(this);
 	}
 	addEventListener(name: string, listener: (event: { data?: string }) => void) {
@@ -40,9 +40,10 @@ class ControlledSocket {
 		this.readyState = 3;
 		this.emit('close');
 	}
-	ready() {
+	ready(framesBeforePresence: unknown[] = []) {
 		this.readyState = 1;
 		this.emit('open');
+		for (const frame of framesBeforePresence) this.emit('message', { data: JSON.stringify(frame) });
 		this.emit('message', { data: JSON.stringify({ kind: 'presence', isServerConnected: true }) });
 	}
 	answer(requestID: string, status: number) {
@@ -238,6 +239,88 @@ if (scenario === 'session-dedup') {
 			heardAfterComingBack: heard
 		})
 	);
+	process.exit(0);
+} else if (scenario === 'resume-by-sequence') {
+	jest.useFakeTimers();
+	const heard: string[] = [];
+	const unsubscribe = bridge.onCompanyEvent((event) => heard.push(event.messageID ? `${event.kind}:${event.messageID}` : event.kind));
+	const arrival = (sequence: number) => ({
+		kind: 'deliver',
+		sequence,
+		event: { kind: 'message.arrived', conversationID: 'conversation-1', messageID: `message-${sequence}` }
+	});
+	const redial = async () => {
+		jest.advanceTimersByTime(30_000);
+		await nextTurn();
+		const socket = ControlledSocket.all.at(-1);
+		if (!socket) throw new Error('no socket was dialled');
+		return socket;
+	};
+	await nextTurn();
+	const first = ControlledSocket.all[0];
+	if (!first) throw new Error('first socket missing');
+	first.ready([{ kind: 'resumed', sequence: 5, isGap: false }]);
+	await nextTurn();
+	first.emit('message', { data: JSON.stringify(arrival(6)) });
+	first.close();
+	await nextTurn();
+
+	const second = await redial();
+	second.ready([arrival(7), { kind: 'resumed', sequence: 9, isGap: false }]);
+	await nextTurn();
+	await nextTurn();
+	const heardAfterReplay = [...heard];
+	second.close();
+	await nextTurn();
+
+	const third = await redial();
+	third.ready([{ kind: 'resumed', sequence: 40, isGap: true }]);
+	await nextTurn();
+	await nextTurn();
+
+	unsubscribe();
+	console.log(
+		JSON.stringify({
+			dialled: ControlledSocket.all.map((socket) => socket.url),
+			heardAfterReplay,
+			heardAfterGap: heard.slice(heardAfterReplay.length)
+		})
+	);
+	process.exit(0);
+} else if (scenario === 'deliveries') {
+	let heardChanges = 0;
+	bridge.onCompanyAppDeliveries(() => (heardChanges += 1));
+	const unsubscribe = bridge.onCompanyEvent(() => {});
+	await nextTurn();
+	const socket = ControlledSocket.all[0];
+	if (!socket) throw new Error('socket missing');
+	socket.ready();
+	await nextTurn();
+	const presence = (isServerConnected: boolean, delivers?: string[]) =>
+		socket.emit('message', { data: JSON.stringify({ kind: 'presence', isServerConnected, ...(delivers ? { delivers } : {}) }) });
+	const before = bridge.doesCompanyAppDeliver('message.changed');
+	presence(true, ['message.changed', 'channel.changed']);
+	presence(true, ['channel.changed', 'message.changed']);
+	const whileConnected = bridge.doesCompanyAppDeliver('message.changed');
+	presence(false);
+	const afterTheComputerLeft = bridge.doesCompanyAppDeliver('message.changed');
+	presence(true, []);
+	const afterAnOlderComputerCame = bridge.doesCompanyAppDeliver('message.changed');
+	unsubscribe();
+	console.log(JSON.stringify({ before, whileConnected, afterTheComputerLeft, afterAnOlderComputerCame, heardChanges }));
+	process.exit(0);
+} else if (scenario === 'members') {
+	const heard: string[][] = [];
+	const stop = bridge.onMembersOnline((online) => heard.push([...online].sort()));
+	await nextTurn();
+	const socket = ControlledSocket.all[0];
+	if (!socket) throw new Error('socket missing');
+	socket.ready([{ kind: 'members', online: ['member-1', 'member-2'], isWhole: true }]);
+	await nextTurn();
+	socket.emit('message', { data: JSON.stringify({ kind: 'members', online: ['member-3'], offline: ['member-1'] }) });
+	socket.emit('message', { data: JSON.stringify({ kind: 'members', online: ['member-1'], isWhole: true }) });
+	stop();
+	console.log(JSON.stringify({ dialled: ControlledSocket.all.length, heard }));
 	process.exit(0);
 } else if (scenario === 'handoff-keeps-the-wire') {
 	jest.useFakeTimers();

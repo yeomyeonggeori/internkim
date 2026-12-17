@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { sealedSecretSchema } from '$lib/company/box';
 import { keyringOf } from '$lib/server/box';
 import {
@@ -20,7 +21,7 @@ import type {
 import type { RecordContext } from './company';
 import { AccessRefused, InputRefused, RecordRuleBroken, TargetMissing, refusalOfPostgresError } from '../refusal';
 
-const keptSecretSchema = z.object({
+export const keptSecretSchema = z.object({
 	purpose: z.string(),
 	binding: z.object({ kind: z.enum(SecretBindingKind), target: z.string() }),
 	plainFields: z.array(z.object({ label: z.string(), value: z.string() })),
@@ -28,7 +29,11 @@ const keptSecretSchema = z.object({
 	keptAt: z.string()
 });
 
-type KeptSecret = z.infer<typeof keptSecretSchema>;
+export type KeptSecret = z.infer<typeof keptSecretSchema>;
+
+export type SecretHolder = { companyID: string; memberID: string; owner: SecretOwner };
+
+export type SealedSecretEntry = Omit<SecretAddInput, 'owner'>;
 
 type SecretRow = { id: string; name: string; company_id: string | null; settings: unknown };
 
@@ -41,29 +46,45 @@ const noCompanyKey = 'the company keeps no company key yet, so a secret cannot b
 const onlyAnAdministratorKeepsCompanySecrets = "only an administrator may enter or delete the company's secrets";
 
 export async function secretSealingKeyGet(context: RecordContext): Promise<SecretSealingKeyResult> {
-	const sealingKey = await companySealingKey(context);
+	const sealingKey = await companySealingKey(context.accountDirectory, context.companyID);
 	return { companyID: context.companyID, memberID: context.requesterID, sealingKey };
 }
 
 export async function secretAdd(context: RecordContext, input: SecretAddInput): Promise<SecretResult> {
 	const owner = secretOwnerOrRequester(input.owner);
 	refuseUnlessTheRequesterMayKeep(context, owner);
-	const binding = refusedUnlessBound(input.bindingKind, input.bindingTarget);
-	refuseUnlessFieldsAreWellShaped(input);
-	await refuseUnlessSealedToTheCompanyKey(context, input);
+	const holder = { companyID: context.companyID, memberID: context.requesterID, owner };
+	const kept = await keepSealedSecret(context.accountDirectory, holder, input, context.now);
+	return answeredSecret(owner, input.name, kept);
+}
+
+export async function keepSealedSecret(directory: SupabaseClient, holder: SecretHolder, entry: SealedSecretEntry, now: Date): Promise<KeptSecret> {
+	const binding = refusedUnlessBound(entry.bindingKind, entry.bindingTarget);
+	refuseUnlessFieldsAreWellShaped(entry);
+	await refuseUnlessSealedToTheCompanyKey(directory, holder.companyID, entry);
 	const kept: KeptSecret = {
-		purpose: input.purpose,
+		purpose: entry.purpose,
 		binding,
-		plainFields: input.plainFields,
-		secretFields: input.secretFields,
-		keptAt: context.now.toISOString()
+		plainFields: entry.plainFields,
+		secretFields: entry.secretFields,
+		keptAt: now.toISOString()
 	};
-	const { error } = await context.accountDirectory.from('credential').upsert(
-		{ ...ownerColumnsOf(context, owner), kind: secretCredentialKind, name: input.name, settings: kept },
-		{ onConflict: conflictTargetOf(owner) }
+	const { error } = await directory.from('credential').upsert(
+		{ ...ownerColumnsOf(holder), kind: secretCredentialKind, name: entry.name, settings: kept },
+		{ onConflict: conflictTargetOf(holder.owner) }
 	);
 	if (error) throw refusalOfPostgresError(error);
-	return answeredSecret(owner, input.name, kept);
+	return kept;
+}
+
+export function refuseUnlessAnAdministratorKeepsTheCompanys(owner: SecretOwner, isAdministrator: boolean): void {
+	if (owner === SecretOwner.Company && !isAdministrator) throw new AccessRefused(onlyAnAdministratorKeepsCompanySecrets);
+}
+
+export function refusedUnlessBound(kind: SecretBindingKind, target: string): SecretBinding {
+	const binding = boundSecretBinding(kind, target);
+	if (!binding) throw new InputRefused(`${target} is no ${kind} a secret can be bound to`);
+	return binding;
 }
 
 export async function secretList(context: RecordContext): Promise<SecretListResult> {
@@ -90,14 +111,13 @@ function secretsReadableBy(context: RecordContext) {
 }
 
 function refuseUnlessTheRequesterMayKeep(context: RecordContext, owner: SecretOwner): void {
-	if (owner === SecretOwner.Requester) return;
 	const requester = context.people.find((person) => person.personID === context.requesterID);
-	if (requester?.isAdmin !== true) throw new AccessRefused(onlyAnAdministratorKeepsCompanySecrets);
+	refuseUnlessAnAdministratorKeepsTheCompanys(owner, requester?.isAdmin === true);
 }
 
-function ownerColumnsOf(context: RecordContext, owner: SecretOwner): OwnerColumns {
-	if (owner === SecretOwner.Company) return { member_id: null, company_id: context.companyID };
-	return { member_id: context.requesterID, company_id: null };
+function ownerColumnsOf(holder: SecretHolder): OwnerColumns {
+	if (holder.owner === SecretOwner.Company) return { member_id: null, company_id: holder.companyID };
+	return { member_id: holder.memberID, company_id: null };
 }
 
 function conflictTargetOf(owner: SecretOwner): string {
@@ -108,19 +128,13 @@ function ownerOfRow(row: SecretRow): SecretOwner {
 	return row.company_id ? SecretOwner.Company : SecretOwner.Requester;
 }
 
-async function companySealingKey(context: RecordContext): Promise<string> {
-	const keyring = await keyringOf(context.accountDirectory, context.companyID);
+async function companySealingKey(directory: SupabaseClient, companyID: string): Promise<string> {
+	const keyring = await keyringOf(directory, companyID);
 	if (!keyring) throw new RecordRuleBroken(noCompanyKey);
 	return keyring.sealingKey;
 }
 
-function refusedUnlessBound(kind: SecretBindingKind, target: string): SecretBinding {
-	const binding = boundSecretBinding(kind, target);
-	if (!binding) throw new InputRefused(`${target} is no ${kind} a secret can be bound to`);
-	return binding;
-}
-
-function refuseUnlessFieldsAreWellShaped(input: SecretAddInput): void {
+function refuseUnlessFieldsAreWellShaped(input: SealedSecretEntry): void {
 	const fault = secretFieldsFault(
 		input.plainFields.map((field) => field.label),
 		input.secretFields.map((field) => field.label)
@@ -128,8 +142,8 @@ function refuseUnlessFieldsAreWellShaped(input: SecretAddInput): void {
 	if (fault) throw new InputRefused(fault);
 }
 
-async function refuseUnlessSealedToTheCompanyKey(context: RecordContext, input: SecretAddInput): Promise<void> {
-	const sealingKey = await companySealingKey(context);
+async function refuseUnlessSealedToTheCompanyKey(directory: SupabaseClient, companyID: string, input: SealedSecretEntry): Promise<void> {
+	const sealingKey = await companySealingKey(directory, companyID);
 	const misSealed = input.secretFields.find((field) => field.sealed.recipient !== sealingKey);
 	if (misSealed) throw new InputRefused(`${misSealed.label} was sealed to a key other than the company key; seal it again with secret_sealing_key_get`);
 }

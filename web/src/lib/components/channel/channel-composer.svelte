@@ -223,6 +223,11 @@
 		return files;
 	}
 
+	function chooseFilesOnPhone(): void {
+		feelHaptic('touch');
+		openOnceKeyboardDismissed(() => fileInput?.click());
+	}
+
 	function handleFilesSelected(event: Event): Promise<void> {
 		return pendingAttachments.add(filesFromInput(event));
 	}
@@ -364,7 +369,7 @@
 					variant="ghost"
 					size="icon-sm"
 					aria-label={text.addAttachment}
-					onclick={() => openOnceKeyboardDismissed(() => fileInput?.click())}
+					onclick={chooseFilesOnPhone}
 					onpointerdown={(event) => event.preventDefault()}
 					{disabled}
 				>
@@ -499,13 +504,13 @@
 	@media (max-width: 639px) {
 		.channel-composer :global(.composer-input) {
 			display: grid;
-			grid-template-columns: 32px minmax(0, 1fr) 32px;
+			grid-template-columns: 36px minmax(0, 1fr) 36px;
 			align-items: end;
-			column-gap: 4px;
 			min-height: 0;
 			height: auto;
 			padding: 3px;
-			border-radius: 20px;
+			border-radius: 22px;
+			corner-shape: round;
 		}
 		.channel-composer :global(.composer-attachments),
 		.channel-composer :global(.composer-edit-banner) {
@@ -525,10 +530,10 @@
 			grid-column: 3;
 		}
 		.channel-composer :global(.composer-input button) {
-			width: 32px;
-			min-width: 32px;
-			height: 32px;
-			min-height: 32px;
+			width: 36px;
+			min-width: 36px;
+			height: 36px;
+			min-height: 36px;
 			border-radius: 9999px;
 			corner-shape: round;
 			transition-property: transform, opacity, background-color, color;
@@ -551,10 +556,10 @@
 			padding-left: 8px;
 		}
 		.channel-composer :global(.tiptap) {
-			min-height: 32px;
-			max-height: calc(4 * 20px + 12px);
+			min-height: 36px;
+			max-height: calc(4 * 20px + 16px);
 			overflow-y: auto;
-			padding: 6px 4px;
+			padding: 8px 4px 8px 2px;
 			font-size: 16px;
 			line-height: 20px;
 		}
@@ -562,8 +567,8 @@
 			margin-block: 0;
 		}
 		.channel-composer :global([data-slot="input-group-control"] > span) {
-			top: 6px;
-			left: 4px;
+			top: 8px;
+			left: 2px;
 			line-height: 20px;
 		}
 	}

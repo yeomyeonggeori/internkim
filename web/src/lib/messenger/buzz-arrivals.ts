@@ -3,7 +3,8 @@ import type { Subscription } from 'nostr-tools/abstract-relay';
 import type { Event } from 'nostr-tools/pure';
 import { buzzPublicKeyOf, signBuzzEvent } from '$lib/buzz-relay-client';
 import { centralBuzzRelayURL } from '$lib/buzz-relay-central-address';
-import { announceCompanyEvent } from '$lib/host-bridge';
+import { channelChangedEventKind, messageArrivedEventKind, messageChangedEventKind } from '$lib/company-event';
+import { announceCompanyEvent, doesCompanyAppDeliver, onCompanyAppDeliveries } from '$lib/host-bridge';
 import { followLookingAway } from '$lib/looking-away';
 import { buzzArrivalFilters } from './buzz-arrival-filters';
 import { channelChangeOf } from './channel-change';
@@ -21,25 +22,28 @@ type Following = {
 	channelIDs: string[] | null;
 	subscription: Subscription | null;
 	isStopped: boolean;
+	subscribing: Promise<void>;
 	reconnectMilliseconds: number;
 	reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 };
 
-type Resting = { secretHex: string; channelIDs: string[] };
+type Held = { secretHex: string; channelIDs: string[] };
 
 let following: Following | null = null;
-let resting: Resting | null = null;
+let held: Held | null = null;
 let isLookingAway = false;
 let followsSight = false;
+let followsDeliveries = false;
 
 export function followBuzzArrivals(secretHex: string | null, channelIDs: string[]): void {
 	followSight();
+	followDeliveries();
 	if (!secretHex) {
 		stopBuzzArrivals();
 		return;
 	}
-	if (isLookingAway) {
-		resting = { secretHex, channelIDs };
+	if (isLookingAway || isEveryChangeDelivered()) {
+		held = { secretHex, channelIDs };
 		return;
 	}
 	if (following?.secretHex !== secretHex) {
@@ -50,18 +54,23 @@ export function followBuzzArrivals(secretHex: string | null, channelIDs: string[
 			channelIDs: null,
 			subscription: null,
 			isStopped: false,
+			subscribing: Promise.resolve(),
 			reconnectMilliseconds: firstReconnectMilliseconds,
 			reconnectTimer: undefined
 		};
 	}
 	if (following.channelIDs && isSameChannelSet(following.channelIDs, channelIDs)) return;
 	following.channelIDs = channelIDs;
-	void subscribe(following);
+	following.subscribing = subscribe(following);
 }
 
 export function stopBuzzArrivals(): void {
-	resting = null;
+	held = null;
 	closeFollowing();
+}
+
+function isEveryChangeDelivered(): boolean {
+	return doesCompanyAppDeliver(messageChangedEventKind) && doesCompanyAppDeliver(channelChangedEventKind);
 }
 
 function followSight(): void {
@@ -70,17 +79,34 @@ function followSight(): void {
 	followLookingAway({ away: restBuzzArrivals, back: wakeBuzzArrivals });
 }
 
+function followDeliveries(): void {
+	if (followsDeliveries) return;
+	followsDeliveries = true;
+	onCompanyAppDeliveries(() => (isEveryChangeDelivered() ? holdFollowing() : followHeld()));
+}
+
 function restBuzzArrivals(): void {
 	isLookingAway = true;
-	if (following?.channelIDs) resting = { secretHex: following.secretHex, channelIDs: following.channelIDs };
-	closeFollowing();
+	holdFollowing();
 }
 
 function wakeBuzzArrivals(): void {
 	isLookingAway = false;
-	const woken = resting;
-	resting = null;
-	if (woken) followBuzzArrivals(woken.secretHex, woken.channelIDs);
+	followHeld();
+}
+
+function holdFollowing(): void {
+	if (following?.channelIDs) held = { secretHex: following.secretHex, channelIDs: following.channelIDs };
+	closeFollowing();
+}
+
+function followHeld(): void {
+	if (isLookingAway || isEveryChangeDelivered()) return;
+	const woken = held;
+	held = null;
+	if (!woken) return;
+	followBuzzArrivals(woken.secretHex, woken.channelIDs);
+	void following?.subscribing.then(() => announceCompanyEvent(relayResumed));
 }
 
 function closeFollowing(): void {
@@ -143,7 +169,7 @@ function announce(event: Event): void {
 	}
 	const conversationID = event.tags.find((tag) => tag[0] === 'h')?.[1];
 	if (!conversationID) return;
-	announceCompanyEvent({ kind: 'message.arrived', conversationID, messageID: event.id, authorExternalID: event.pubkey });
+	announceCompanyEvent({ kind: messageArrivedEventKind, conversationID, messageID: event.id, authorExternalID: event.pubkey });
 }
 
 function isSameChannelSet(current: string[], next: string[]): boolean {

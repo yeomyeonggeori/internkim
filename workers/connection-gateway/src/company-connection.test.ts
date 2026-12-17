@@ -11,6 +11,7 @@ import {
 	streamHostHeader,
 	streamPathHeader,
 	messengerCallsPerCompany,
+	membersSettleMilliseconds,
 	workHoldMilliseconds,
 	workerBoxHeader
 } from './company-connection';
@@ -27,17 +28,17 @@ function heldSocket(): TestSocket {
 	return socketHeldByTheObject;
 }
 
-async function connectHost(object: ConnectionObject): Promise<TestSocket> {
+async function connectHost(object: ConnectionObject, query = ''): Promise<TestSocket> {
 	const accepted = await object.fetch(
-		new Request(`https://connection-gateway/company/${companyID}/host-session`, { headers: { Upgrade: 'websocket' } })
+		new Request(`https://connection-gateway/company/${companyID}/host-session${query}`, { headers: { Upgrade: 'websocket' } })
 	);
 	expect(accepted.status).toBe(101);
 	return heldSocket();
 }
 
-async function connectMember(object: ConnectionObject, memberID: string): Promise<TestSocket> {
+async function connectMember(object: ConnectionObject, memberID: string, query = ''): Promise<TestSocket> {
 	await object.fetch(
-		new Request(`https://connection-gateway/company/${companyID}/client`, {
+		new Request(`https://connection-gateway/company/${companyID}/client${query}`, {
 			headers: { Upgrade: 'websocket', 'x-internkim-member': memberID }
 		})
 	);
@@ -267,7 +268,7 @@ describe('when the company computer drops', () => {
 
 		await connectHost(object);
 
-		expect(member.documents()).toEqual([
+		expect(member.documents().filter(isRecordOfKind('presence'))).toEqual([
 			expect.objectContaining({ kind: 'presence', isServerConnected: false }),
 			expect.objectContaining({ kind: 'presence', isServerConnected: true })
 		]);
@@ -284,7 +285,7 @@ describe('when the company computer drops', () => {
 		first.receive(JSON.stringify({ kind: 'result', requestID: 'late', status: 200, body: null }));
 		await first.drop();
 		const member = await connectMember(object, 'm1');
-		expect(member.documents()).toEqual([expect.objectContaining({ kind: 'presence', isServerConnected: true })]);
+		expect(member.documents().filter(isRecordOfKind('presence'))).toEqual([expect.objectContaining({ kind: 'presence', isServerConnected: true })]);
 		expect(second.closedWith).toBeNull();
 	});
 });
@@ -515,7 +516,7 @@ describe('hibernation', () => {
 
 		const woken = state.wake();
 		const member = await connectMember(new ConnectionObject(woken), 'm1');
-		expect(member.documents()).toEqual([{ kind: 'presence', isServerConnected: false, serverSeenAt: 4_102_444_800_000 }]);
+		expect(member.documents().filter(isRecordOfKind('presence'))).toEqual([{ kind: 'presence', isServerConnected: false, serverSeenAt: 4_102_444_800_000 }]);
 	});
 });
 
@@ -965,4 +966,145 @@ describe('work for a person\'s own desktop', () => {
 		expect(await (await second).json()).toMatchObject({ requestID: 'work-while-busy', status: 503 });
 		expect(annex.documents().filter(isRecordOfKind('work'))).toHaveLength(1);
 	}, 10_000);
+});
+
+describe('a member who comes back', () => {
+	const arrivalFor = (messageID: string, audienceMemberIDs: string[]) =>
+		JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'conversation-1', messageID }, audienceMemberIDs });
+
+	test('is sent every event numbered as it passes, and someone typing unnumbered', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		const member = await connectMember(object, 'member-1');
+		host.receive(arrivalFor('message-1', ['member-1']));
+		host.receive(JSON.stringify({ kind: 'deliver', event: { kind: 'typing.started', conversationID: 'conversation-1' }, audienceMemberIDs: ['member-1'] }));
+		expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([
+			{ kind: 'deliver', sequence: 1, event: { kind: 'message.arrived', conversationID: 'conversation-1', messageID: 'message-1' } },
+			{ kind: 'deliver', event: { kind: 'typing.started', conversationID: 'conversation-1' } }
+		]);
+	});
+
+	test('is told the latest number when it asks for nothing missed', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		host.receive(arrivalFor('message-1', ['member-2']));
+		const member = await connectMember(object, 'member-1');
+		expect(member.documents().filter(isRecordOfKind('resumed'))).toEqual([{ kind: 'resumed', sequence: 1, isGap: false }]);
+	});
+
+	test('receives what was meant for it after the last number it heard, in order, before it is told it is caught up', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		host.receive(arrivalFor('message-1', ['member-1']));
+		host.receive(arrivalFor('message-2', ['member-1']));
+		host.receive(arrivalFor('message-3', ['member-2']));
+		host.receive(arrivalFor('message-4', ['member-1', 'member-2']));
+		const member = await connectMember(object, 'member-1', '?after=1');
+		expect(member.documents().map((document) => (isRecordOfKind('deliver')(document) ? document.sequence : document))).toEqual([
+			2,
+			4,
+			{ kind: 'resumed', sequence: 4, isGap: false },
+			{ kind: 'members', online: ['member-1'], isWhole: true },
+			{ kind: 'presence', isServerConnected: true, serverSeenAt: expect.any(Number), delivers: [] }
+		]);
+	});
+
+	test('is told it missed too much when the events after its number are no longer kept', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		host.receive(arrivalFor('message-1', ['member-1']));
+		host.receive(arrivalFor('message-2', ['member-1']));
+		setSystemTime(new Date(Date.now() + 31 * 60_000));
+		try {
+			const member = await connectMember(object, 'member-1', '?after=1');
+			expect(member.documents().filter(isRecordOfKind('resumed'))).toEqual([{ kind: 'resumed', sequence: 2, isGap: true }]);
+			expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([]);
+		} finally {
+			setSystemTime();
+		}
+	});
+
+	test('that names no number it could have heard is told it missed too much', async () => {
+		const object = new ConnectionObject(new TestState());
+		const member = await connectMember(object, 'member-1', '?after=soon');
+		expect(member.documents().filter(isRecordOfKind('resumed'))).toEqual([{ kind: 'resumed', sequence: 0, isGap: true }]);
+	});
+
+	test('still receives what it missed after the object slept', async () => {
+		const state = new TestState();
+		const host = await connectHost(new ConnectionObject(state));
+		host.receive(arrivalFor('message-1', ['member-1']));
+		const woken = new ConnectionObject(state.wake());
+		const member = await connectMember(woken, 'member-1', '?after=0');
+		expect(member.documents().filter(isRecordOfKind('deliver')).map((document) => document.sequence)).toEqual([1]);
+	});
+});
+
+describe('what the company computer says it delivers', () => {
+	test('reaches every member in the presence that says the computer is connected, and survives the object sleeping', async () => {
+		const state = new TestState();
+		const object = new ConnectionObject(state);
+		const member = await connectMember(object, 'member-1');
+		await connectHost(object, '?delivers=message.changed,channel.changed');
+		const woken = await connectMember(new ConnectionObject(state.wake()), 'member-2');
+		const delivered = (socket: TestSocket) =>
+			socket.documents().filter(isRecordOfKind('presence')).filter((presence) => presence.isServerConnected).map((presence) => presence.delivers);
+		expect(delivered(member)).toEqual([['message.changed', 'channel.changed']]);
+		expect(delivered(woken)).toEqual([['message.changed', 'channel.changed']]);
+	});
+
+	test('is nothing for a computer that names nothing', async () => {
+		const object = new ConnectionObject(new TestState());
+		await connectHost(object);
+		const member = await connectMember(object, 'member-1');
+		expect(member.documents().filter(isRecordOfKind('presence')).map((presence) => presence.delivers)).toEqual([[]]);
+	});
+});
+
+describe('who is connected', () => {
+	const membersFrames = (socket: TestSocket) => socket.documents().filter(isRecordOfKind('members'));
+
+	test('is told whole to a member who connects, then as who came and went, settled once a second', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const first = await connectMember(object, 'member-1');
+		await connectMember(object, 'member-2');
+		const secondTab = await connectMember(object, 'member-2');
+		expect(membersFrames(secondTab)).toEqual([{ kind: 'members', online: ['member-1', 'member-2'], isWhole: true }]);
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+		await secondTab.drop();
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+
+		expect(membersFrames(first).slice(1)).toEqual([{ kind: 'members', online: ['member-1', 'member-2'], offline: [] }]);
+	});
+
+	test('says a member left only when their last connection closes', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const watcher = await connectMember(object, 'member-1');
+		const phone = await connectMember(object, 'member-2');
+		const laptop = await connectMember(object, 'member-2');
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+		const beforeThePhone = membersFrames(watcher).length;
+		await phone.drop();
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+		const afterThePhone = membersFrames(watcher).length;
+		await laptop.drop();
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+
+		expect(afterThePhone).toBe(beforeThePhone);
+		expect(membersFrames(watcher).at(-1)).toEqual({ kind: 'members', online: [], offline: ['member-2'] });
+	});
+});
+
+describe('tasks written in the record', () => {
+	test('reach every member as one numbered event, kept for whoever comes back', async () => {
+		const object = new ConnectionObject(new TestState());
+		const member = await connectMember(object, 'member-1');
+		const answered = await object.fetch(new Request(`https://connection-gateway/company/${companyID}/tasks-written`, { method: 'POST' }));
+		const returning = await connectMember(object, 'member-2', '?after=0');
+		expect(answered.status).toBe(200);
+		expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([{ kind: 'deliver', sequence: 1, event: { kind: 'task.written' } }]);
+		expect(returning.documents().filter(isRecordOfKind('deliver')).map((document) => document.sequence)).toEqual([1]);
+	});
 });

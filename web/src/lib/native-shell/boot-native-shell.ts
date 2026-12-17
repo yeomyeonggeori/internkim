@@ -4,15 +4,18 @@ import { keepBackGestureOffOnMainPages } from '$lib/components/main-page-back-ge
 import type { Locale } from '$lib/i18n/locale';
 import { goWhereNativeNotificationsPoint, keepNativeDeviceClaimed } from '$lib/notifications/native-device';
 import { keepActivityTokensClaimed } from '$lib/widget/attendance-activity-tokens';
+import { goWhereWidgetTapsPoint } from '$lib/widget/attendance-widget-opening';
 import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
 import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-menu-tauri';
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
 import { answerMenuBarFromThisPage } from './menu-bar-tauri';
+import { feedMenuBarListsFromThisPage } from './menu-bar-lists-tauri';
+import type { MenuBarListsPlace } from '$lib/menu-bar/menu-bar-lists-sync.svelte';
 import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
 import { keepReadConversationsCleared } from './read-notifications';
 
-export function bootNativeShellOnMount(onNotificationPath: (path: string) => void, appUpdateText: AppUpdateMenuText): () => void {
+export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, appUpdateText: AppUpdateMenuText): () => void {
 	let stopped = false;
 	const stopExternalLinks = openLinksLeavingTheAppInBrowser();
 	const stopBackGesture = keepBackGestureOffOnMainPages();
@@ -27,12 +30,21 @@ export function bootNativeShellOnMount(onNotificationPath: (path: string) => voi
 	);
 
 	let stopFollowingNativeNotifications = () => {};
-	goWhereNativeNotificationsPoint(onNotificationPath).then(
+	goWhereNativeNotificationsPoint(onOpenedPath).then(
 		(stop) => {
 			if (stopped) stop();
 			else stopFollowingNativeNotifications = stop;
 		},
 		(failure: unknown) => console.warn('the shell is not following notification taps', failure)
+	);
+
+	let stopFollowingWidgetTaps = () => {};
+	goWhereWidgetTapsPoint(onOpenedPath).then(
+		(stop) => {
+			if (stopped) stop();
+			else stopFollowingWidgetTaps = stop;
+		},
+		(failure: unknown) => console.warn('the shell is not following widget taps', failure)
 	);
 
 	keepNativeDeviceClaimed().catch((failure: unknown) =>
@@ -72,6 +84,7 @@ export function bootNativeShellOnMount(onNotificationPath: (path: string) => voi
 		stopAnsweringAppMenu();
 		stopClearingReadConversations();
 		stopFollowingPageTheme();
+		stopFollowingWidgetTaps();
 		stopFollowingNativeNotifications();
 		stopBackGesture();
 		stopExternalLinks();
@@ -80,6 +93,10 @@ export function bootNativeShellOnMount(onNotificationPath: (path: string) => voi
 
 export function startNativeDesktopControl(): () => void {
 	return keepDesktopControlled();
+}
+
+export function startMenuBarLists(place: MenuBarListsPlace | null): () => void {
+	return feedMenuBarListsFromThisPage(place);
 }
 
 export function syncNativeAttendanceWidgets(): void {
