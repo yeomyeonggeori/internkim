@@ -508,8 +508,8 @@
 			align-items: end;
 			min-height: 0;
 			height: auto;
-			padding: 7px;
-			border-radius: 26px;
+			padding: 3px;
+			border-radius: 22px;
 			corner-shape: round;
 		}
 		.channel-composer :global(.composer-attachments),

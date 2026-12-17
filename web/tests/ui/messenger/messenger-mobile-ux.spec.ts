@@ -88,7 +88,7 @@ for (const width of everyPhoneScreen) {
 		await expectTouchTarget(attachment);
 		expect(await attachment.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
-		expect(pill.height).toBe(52);
+		expect(pill.height).toBe(44);
 		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
 		expect(await page.locator('.composer-input').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(/^rgba\(.*, 0\)$|transparent/);
 		const placeholderCenter = await page.locator('.composer-input [data-slot="input-group-control"] > span').evaluate((element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
