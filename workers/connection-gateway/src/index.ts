@@ -32,6 +32,7 @@ export type WorkerEnvironment = {
 	COMPANY_CONNECTIONS: DurableObjectNamespace;
 	MEETING_ROOMS: DurableObjectNamespace;
 	INTERNKIM_APP_URL?: string;
+	GEMINI_API_KEY?: string;
 	SUPABASE_URL: string;
 	SUPABASE_PUBLISHABLE_KEY: string;
 	SUPABASE_JWKS_URL?: string;

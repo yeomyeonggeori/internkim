@@ -968,6 +968,21 @@ function meetingPaths() {
 				}
 			}
 		},
+		'/meetings/{meetingID}/interpretation-usage': {
+			post: {
+				operationId: 'chargeMeetingInterpretation', summary: 'Charge the caller for live interpretation in a meeting',
+				description: 'The meeting room reports how many seconds of audio the live interpreter heard and spoke for the caller, and the caller\'s company pays for them in credits at the interpreter\'s per-second price. A report while the company\'s credits cannot pay is refused, which stops the interpretation.',
+				security: [{ memberToken: [] }],
+				parameters: [meetingIDParameter],
+				requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['inputSeconds', 'outputSeconds'], additionalProperties: false, properties: { inputSeconds: { type: 'number', minimum: 0, maximum: 3600 }, outputSeconds: { type: 'number', minimum: 0, maximum: 3600 } } } } } },
+				responses: {
+					'200': { description: 'chargedCredits' },
+					'400': { description: 'The body is not the seconds heard and spoken' },
+					'402': { description: 'The company\'s credits, or the member\'s limit, cannot pay, or this deployment sells no interpretation' },
+					...meetingRefusals
+				}
+			}
+		},
 		'/meetings/{meetingID}/attendees': {
 			post: {
 				operationId: 'joinMeeting', summary: 'Join a meeting with a new Cloudflare Realtime session',

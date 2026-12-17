@@ -14,12 +14,11 @@ import {
 } from '$lib/interpretation/interpretation';
 import { SpeechPlayback } from '$lib/interpretation/speech-playback.svelte';
 import { VoiceCapture, type CapturedSegment } from '$lib/interpretation/voice/voice-capture';
-import { voicePrintOfSpeech } from '$lib/interpretation/voice/voice-print';
-import { sameVoiceSimilarity, similarityOf } from '$lib/interpretation/voice/voice-similarity';
 import {
 	defaultRoomSettings,
+	interpretedAudioOfFrame,
 	segmentFrameOf,
-	spokenSentenceOfFrame,
+	speechFrameOf,
 	type FromRoom,
 	type RoomSettings,
 	type RoomUtterance,
@@ -28,11 +27,10 @@ import {
 
 export type MeetingRoomPhase = 'idle' | 'starting' | 'live' | 'reconnecting' | 'ended';
 
-export type MeetingRoomNotice = { kind: 'refused'; reason: string } | { kind: 'microphone' } | { kind: 'unreachable' } | { kind: 'simultaneous' };
+export type MeetingRoomNotice = { kind: 'refused'; reason: string } | { kind: 'microphone' } | { kind: 'unreachable' };
 
 const tokenRefreshMilliseconds = 4 * 60_000;
 const reconnectMilliseconds = 2_000;
-const shortestVoicePrintSeconds = 1.5;
 
 export class MeetingRoomInterpreter implements Interpreter {
 	phase = $state<MeetingRoomPhase>('idle');
@@ -46,8 +44,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 	private socket: WebSocket | null = null;
 	private capture: VoiceCapture | null = null;
 	private tokenTimer: ReturnType<typeof setInterval> | null = null;
-	private sequence = 0;
-	private interpreterVoicePrint: number[] | null = null;
+
 	private readonly playback: SpeechPlayback;
 
 	constructor(
@@ -75,7 +72,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 		await this.connect();
 		try {
 			this.capture = await VoiceCapture.start({
-				onSpeaking: () => this.speaking(),
+				onSpeech: (sequence, pcm) => this.sendSpeech(sequence, pcm),
 				onSilent: () => this.silent(),
 				onSegment: (segment) => this.sendSegment(segment)
 			});
@@ -108,7 +105,6 @@ export class MeetingRoomInterpreter implements Interpreter {
 	}
 
 	applySettings(settings: InterpretationSettings): void {
-		if (settings.mode === 'simultaneous') return this.notify({ kind: 'simultaneous' });
 		this.keepSettings(settings);
 		this.send({ type: 'settings', settings: roomSettingsOf(settings) });
 	}
@@ -159,22 +155,24 @@ export class MeetingRoomInterpreter implements Interpreter {
 		}, tokenRefreshMilliseconds);
 	}
 
-	private speaking(): void {
-		this.isHearing = true;
-		this.send({ type: 'speaking' });
-	}
-
 	private silent(): void {
 		this.isHearing = false;
 		this.send({ type: 'silent' });
 	}
 
+	private sendSpeech(sequence: number, pcm: Uint8Array): void {
+		if (!this.settings.isTranscribing) return;
+		this.isHearing = true;
+		this.sendFrame(speechFrameOf({ sequence, pcm }));
+	}
+
 	private sendSegment(segment: CapturedSegment): void {
 		this.isHearing = false;
 		if (!this.settings.isTranscribing) return;
-		if (this.isTheInterpreterEchoing(segment)) return this.send({ type: 'silent' });
-		this.sequence += 1;
-		const frame = segmentFrameOf({ sequence: this.sequence, spokenAt: segment.spokenAt.toISOString(), seconds: segment.seconds, voicePrint: segment.voicePrint, wav: segment.wav });
+		this.sendFrame(segmentFrameOf({ ...segment, spokenAt: segment.spokenAt.toISOString() }));
+	}
+
+	private sendFrame(frame: Uint8Array): void {
 		if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(frame);
 	}
 
@@ -189,17 +187,8 @@ export class MeetingRoomInterpreter implements Interpreter {
 	}
 
 	private hearSpeech(frame: Uint8Array): void {
-		const sentence = spokenSentenceOfFrame(frame);
-		if (sentence === null) return;
-		this.playback.enqueue(sentence.utteranceKey, sentence.sentenceIndex, sentence.sampleRate, sentence.pcm);
-		if (this.interpreterVoicePrint === null && sentence.pcm.byteLength >= sentence.sampleRate * 2 * shortestVoicePrintSeconds) {
-			void voicePrintOfSpeech(sentence.pcm, sentence.sampleRate).then((print) => (this.interpreterVoicePrint = print));
-		}
-	}
-
-	private isTheInterpreterEchoing(segment: CapturedSegment): boolean {
-		if (this.interpreterVoicePrint === null || !this.playback.wasPlayingAt(segment.spokenAt)) return false;
-		return similarityOf(segment.voicePrint, this.interpreterVoicePrint) >= sameVoiceSimilarity;
+		const audio = interpretedAudioOfFrame(frame);
+		if (audio !== null) this.playback.enqueue(audio.utteranceKey, audio.sampleRate, audio.pcm);
 	}
 
 	private take(message: FromRoom): void {
@@ -263,7 +252,7 @@ function settingsOfRoom(settings: RoomSettings): InterpretationSettings {
 function roomSettingsOf(settings: InterpretationSettings): RoomSettings {
 	return {
 		isTranscribing: settings.isTranscribing,
-		mode: settings.mode === 'off' ? 'off' : 'consecutive',
+		mode: settings.mode,
 		languages: settings.languages,
 		tone: settings.tone,
 		exchangeRate: settings.exchangeRate === null ? null : { ...settings.exchangeRate, asOf: settings.exchangeRate.asOf.toISOString() }

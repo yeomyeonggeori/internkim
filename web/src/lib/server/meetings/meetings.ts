@@ -84,7 +84,7 @@ export async function startMeeting(member: Caller): Promise<string> {
 	return z.object({ id: z.string() }).parse(data).id;
 }
 
-async function refuseUnlessTheMeetingIsTheCompanys(member: Caller, meetingID: string): Promise<void> {
+export async function refuseUnlessTheMeetingIsTheCompanys(member: Caller, meetingID: string): Promise<void> {
 	if (!z.string().uuid().safeParse(meetingID).success) error(404, 'no meeting has that id');
 	const { data, error: failure } = await member.record
 		.from('meeting')

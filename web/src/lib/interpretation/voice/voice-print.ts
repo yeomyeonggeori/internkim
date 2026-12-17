@@ -24,13 +24,6 @@ export async function voicePrintOf(samples: Float32Array): Promise<number[]> {
 	return unitLength(Array.from(output[session.outputNames[0]].data, Number));
 }
 
-export function voicePrintOfSpeech(pcm: Uint8Array, sampleRate: number): Promise<number[]> {
-	const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2));
-	const ratio = sampleRate / fbankSampleRate;
-	const resampled = Float32Array.from({ length: Math.floor(samples.length / ratio) }, (_, index) => samples[Math.floor(index * ratio)] / int16Scale);
-	return voicePrintOf(resampled);
-}
-
 export function secondsOf(samples: Float32Array): number {
 	return samples.length / fbankSampleRate;
 }

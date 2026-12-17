@@ -1,14 +1,17 @@
 import { jsonResponse } from './company-connection';
-import { AppRefused, meetingAppAt, type MeetingApp, type Speech, type TranslationAsked } from './meeting-app';
+import { geminiLiveTranslationOpener, liveTranslationOutputSampleRate, type LiveTranslationOpener } from './live-translation';
+import { AppRefused, meetingAppAt, type MeetingApp } from './meeting-app';
+import { LiveInterpreter } from './meeting-live-interpreter';
 import { labelOfNewVoice, labelsInOrder, relabelled, type HeardVoice } from './meeting-voices';
 import {
 	defaultRoomSettings,
+	heardFrameOf,
+	interpretedAudioFrameOf,
 	roomSettingsOf,
-	segmentOfFrame,
-	spokenSentenceFrameOf,
 	toRoomOf,
 	type FromRoom,
 	type HeardSegment,
+	type HeardSpeech,
 	type RoomSettings,
 	type RoomUtterance
 } from '../../../web/src/lib/meetings/meeting-room-protocol';
@@ -17,7 +20,8 @@ export const meetingMemberHeader = 'x-internkim-meeting-member';
 export const meetingTokenHeader = 'x-internkim-meeting-token';
 
 export const pauseBeforeInterpretingMilliseconds = 900;
-const earlierUtterancesForContext = 4;
+const releasePollMilliseconds = 100;
+const usageChargeMilliseconds = 30_000;
 const settingsStorageKey = 'settings';
 const utteranceStoragePrefix = 'utterance:';
 const voiceStoragePrefix = 'voice:';
@@ -33,17 +37,27 @@ export type RoomStorage = {
 	list: (options: { prefix: string }) => Promise<Map<string, unknown>>;
 };
 
-export type MeetingRoomEnvironment = { INTERNKIM_APP_URL?: string };
+export type MeetingRoomEnvironment = { INTERNKIM_APP_URL?: string; GEMINI_API_KEY?: string };
 
 export function meetingAppOf(environment: MeetingRoomEnvironment): MeetingApp | null {
 	const appURL = environment.INTERNKIM_APP_URL?.trim();
 	return appURL ? meetingAppAt(appURL) : null;
 }
 
+export function liveTranslationOpenerOf(environment: MeetingRoomEnvironment): LiveTranslationOpener | null {
+	const apiKey = environment.GEMINI_API_KEY?.trim();
+	return apiKey ? geminiLiveTranslationOpener(apiKey) : null;
+}
+
 export class MeetingRoom {
 	private readonly attendants = new Map<RoomSocket, Attendant>();
 	private readonly speakingSockets = new Set<RoomSocket>();
-	private readonly speechesOfUtterance = new Map<string, Promise<Promise<Speech | null>[]>>();
+	private readonly keysOfSpeech = new Map<RoomSocket, Map<number, string>>();
+	private readonly audioOfUtterance = new Map<string, Uint8Array[]>();
+	private live: LiveInterpreter | null = null;
+	private payer: Attendant | null = null;
+	private usageTimer: ReturnType<typeof setInterval> | null = null;
+	private meetingID = '';
 	private settings: RoomSettings = defaultRoomSettings;
 	private utterances: RoomUtterance[] = [];
 	private voices: HeardVoice[] = [];
@@ -54,7 +68,8 @@ export class MeetingRoom {
 
 	constructor(
 		private readonly storage: RoomStorage,
-		private readonly app: MeetingApp | null
+		private readonly app: MeetingApp | null,
+		private readonly openLiveTranslation: LiveTranslationOpener | null
 	) {}
 
 	async load(): Promise<void> {
@@ -68,6 +83,7 @@ export class MeetingRoom {
 		const memberID = request.headers.get(meetingMemberHeader);
 		const token = request.headers.get(meetingTokenHeader);
 		if (!memberID || !token) return jsonResponse({ error: 'this connection names no member' }, 401);
+		this.meetingID = decodeURIComponent(new URL(request.url).pathname.split('/')[2] ?? '');
 		const pair = new WebSocketPair();
 		const [client, server] = [pair[0], pair[1]];
 		server.accept();
@@ -86,24 +102,26 @@ export class MeetingRoom {
 	}
 
 	hear(socket: RoomSocket, data: string | ArrayBuffer): void {
-		if (typeof data !== 'string') return this.takeSegment(socket, segmentOfFrame(new Uint8Array(data)));
+		if (typeof data !== 'string') return this.takeFrame(socket, new Uint8Array(data));
 		const message = toRoomOf(data);
 		const attendant = this.attendants.get(socket);
 		if (message === null || attendant === undefined) return;
 		if (message.type === 'token') attendant.token = message.token;
 		if (message.type === 'settings') this.keepSettings(message.settings);
-		if (message.type === 'speaking') this.startSpeaking(socket);
 		if (message.type === 'silent') this.stopSpeaking(socket);
 		if (message.type === 'skip') this.skip();
 	}
 
 	leave(socket: RoomSocket): void {
 		this.attendants.delete(socket);
+		this.keysOfSpeech.delete(socket);
 		this.stopSpeaking(socket);
+		if (this.attendants.size === 0) this.stopInterpreting();
 	}
 
 	private keepSettings(settings: RoomSettings): void {
 		if (!settings.isTranscribing) this.skip();
+		this.stopInterpreting();
 		this.settings = settings;
 		void this.storage.put(settingsStorageKey, settings);
 		this.broadcast({ type: 'settings', settings });
@@ -119,15 +137,40 @@ export class MeetingRoom {
 		this.awaitThePause();
 	}
 
-	private takeSegment(socket: RoomSocket, segment: HeardSegment | null): void {
+	private takeFrame(socket: RoomSocket, frame: Uint8Array): void {
+		const heard = heardFrameOf(frame);
+		if (heard === null || !this.attendants.has(socket) || !this.settings.isTranscribing) return;
+		if (heard.kind === 'speech') this.takeSpeech(socket, heard.speech);
+		else this.takeSegment(socket, heard.segment);
+	}
+
+	private takeSpeech(socket: RoomSocket, speech: HeardSpeech): void {
+		const key = this.keyOfSpeech(socket, speech.sequence);
+		this.startSpeaking(socket);
+		this.interpreter(socket)?.speak(key, speech.pcm);
+	}
+
+	private takeSegment(socket: RoomSocket, segment: HeardSegment): void {
 		const attendant = this.attendants.get(socket);
-		if (segment === null || attendant === undefined || !this.settings.isTranscribing) return;
-		const key = crypto.randomUUID();
-		const label = this.rememberVoice(key, segment);
-		this.keep({ key, speakerLabel: label, language: '', spokenAt: segment.spokenAt, text: '', translation: '', conversions: [], isFinal: false });
-		this.speechesOfUtterance.set(key, this.understand(socket, attendant, key, segment.wav));
-		this.waitingTurn.push(key);
+		if (attendant === undefined) return;
+		const key = this.keyOfSpeech(socket, segment.sequence);
+		this.keysOfSpeech.get(socket)?.delete(segment.sequence);
+		this.update(key, { speakerLabel: this.rememberVoice(key, segment), spokenAt: segment.spokenAt });
+		this.live?.endSpeech(key);
+		void this.transcribe(socket, attendant, key, segment.wav);
 		this.stopSpeaking(socket);
+	}
+
+	private keyOfSpeech(socket: RoomSocket, sequence: number): string {
+		const keys = this.keysOfSpeech.get(socket) ?? new Map<number, string>();
+		this.keysOfSpeech.set(socket, keys);
+		const known = keys.get(sequence);
+		if (known !== undefined) return known;
+		const key = crypto.randomUUID();
+		keys.set(sequence, key);
+		this.keep({ key, speakerLabel: '', language: '', spokenAt: new Date().toISOString(), text: '', translation: '', conversions: [], isFinal: false });
+		this.waitingTurn.push(key);
+		return key;
 	}
 
 	private rememberVoice(key: string, segment: HeardSegment): string {
@@ -156,67 +199,76 @@ export class MeetingRoom {
 		return labelsInOrder(this.voices).map((label) => ({ label }));
 	}
 
-	private async understand(socket: RoomSocket, attendant: Attendant, key: string, wav: Uint8Array): Promise<Promise<Speech | null>[]> {
-		const app = this.app;
-		if (app === null) return this.giveUp(socket, key, 'this gateway knows no web app to transcribe with');
+	private async transcribe(socket: RoomSocket, attendant: Attendant, key: string, wav: Uint8Array): Promise<void> {
+		if (this.app === null) return this.giveUp(socket, key, 'this gateway knows no web app to transcribe with');
 		try {
-			const heard = await app.transcribe(attendant.token, wav);
+			const heard = await this.app.transcribe(attendant.token, wav);
 			if (heard.text === '') return this.forget(key);
-			const language = this.settings.languages.find((known) => known === heard.language) ?? '';
-			this.update(key, { text: heard.text, language });
-			if (this.settings.mode !== 'consecutive') return this.finish(key, []);
-			return this.finish(key, await this.translate(app, attendant, key, heard.text, language));
+			this.update(key, { text: heard.text, isFinal: true });
 		} catch (failure) {
 			if (!(failure instanceof AppRefused)) throw failure;
-			return this.giveUp(socket, key, failure.message);
+			this.giveUp(socket, key, failure.message);
 		}
 	}
 
-	private async translate(app: MeetingApp, attendant: Attendant, key: string, text: string, language: string): Promise<Promise<Speech | null>[]> {
-		const [first, second] = this.settings.languages;
-		const sentences: string[] = [];
-		const speeches: Promise<Speech | null>[] = [];
-		await app.translate(attendant.token, this.translationAskedFor(text, language, key), (translated) => {
-			if ('into' in translated) return this.update(key, { language: translated.into === first ? second : first });
-			sentences.push(translated.sentence);
-			speeches.push(app.speak(attendant.token, translated.sentence).catch(() => null));
-			const before = this.utterances.find((utterance) => utterance.key === key)?.conversions ?? [];
-			this.update(key, { translation: sentences.join(' '), conversions: [...before, ...translated.conversions] });
-		});
-		return speeches;
-	}
-
-	private translationAskedFor(text: string, language: string, key: string): TranslationAsked {
-		return {
-			text,
-			...(language === '' ? {} : { from: language }),
-			between: this.settings.languages,
-			tone: this.settings.tone,
-			exchangeRate: pinnedRateOf(this.settings.exchangeRate),
-			earlier: this.utterances
-				.filter((utterance) => utterance.key !== key && utterance.text !== '')
-				.slice(-earlierUtterancesForContext)
-				.map((utterance) => utterance.text)
-		};
-	}
-
-	private finish(key: string, speeches: Promise<Speech | null>[]): Promise<Speech | null>[] {
-		this.update(key, { isFinal: true });
-		return speeches;
-	}
-
-	private giveUp(socket: RoomSocket, key: string, reason: string): Promise<Speech | null>[] {
+	private giveUp(socket: RoomSocket, key: string, reason: string): void {
 		this.tell(socket, { type: 'refused', reason });
 		const utterance = this.utterances.find((kept) => kept.key === key);
 		if (utterance?.text === '') return this.forget(key);
-		return this.finish(key, []);
+		this.update(key, { isFinal: true });
 	}
 
-	private forget(key: string): Promise<Speech | null>[] {
+	private forget(key: string): void {
 		this.utterances = this.utterances.filter((utterance) => utterance.key !== key);
+		this.audioOfUtterance.delete(key);
 		void this.storage.delete(utteranceStoragePrefix + key);
 		this.broadcast({ type: 'forgotten', utteranceKey: key });
-		return [];
+	}
+
+	private interpreter(socket: RoomSocket): LiveInterpreter | null {
+		if (this.settings.mode === 'off' || this.openLiveTranslation === null) return null;
+		this.payer = this.attendants.get(socket) ?? this.payer;
+		this.live ??= this.startInterpreting(this.openLiveTranslation);
+		return this.live;
+	}
+
+	private startInterpreting(open: LiveTranslationOpener): LiveInterpreter {
+		this.usageTimer = setInterval(() => void this.chargeForInterpretation(), usageChargeMilliseconds);
+		return new LiveInterpreter(open, this.settings.languages, interpreterInstructionsOf(this.settings), {
+			onTranslation: (key, target, text) => this.hearTranslation(key, target, text),
+			onAudio: (key, pcm) => this.hearInterpretedAudio(key, pcm),
+			onFailure: (reason) => this.broadcast({ type: 'refused', reason })
+		});
+	}
+
+	private stopInterpreting(): void {
+		if (this.usageTimer !== null) clearInterval(this.usageTimer);
+		this.usageTimer = null;
+		void this.chargeForInterpretation();
+		this.live?.close();
+		this.live = null;
+	}
+
+	private async chargeForInterpretation(): Promise<void> {
+		const usage = this.live?.takeMeteredUsage();
+		const payer = this.payer;
+		if (usage === undefined || payer === null || this.app === null || usage.inputSeconds + usage.outputSeconds === 0) return;
+		await this.app.chargeInterpretation(payer.token, this.meetingID, usage).catch((failure: unknown) => {
+			if (!(failure instanceof AppRefused)) throw failure;
+			this.broadcast({ type: 'refused', reason: failure.message });
+			if (failure.status === 402) this.stopInterpreting();
+		});
+	}
+
+	private hearTranslation(key: string, target: string, text: string): void {
+		const [first, second] = this.settings.languages;
+		const before = this.utterances.find((utterance) => utterance.key === key)?.translation ?? '';
+		this.update(key, { language: target === first ? second : first, translation: before + text });
+	}
+
+	private hearInterpretedAudio(key: string, pcm: Uint8Array): void {
+		if (this.settings.mode === 'simultaneous') return this.broadcastFrame(interpretedAudioFrameOf({ utteranceKey: key, sampleRate: liveTranslationOutputSampleRate, pcm }));
+		this.audioOfUtterance.set(key, [...(this.audioOfUtterance.get(key) ?? []), pcm]);
 	}
 
 	private keep(utterance: RoomUtterance): void {
@@ -261,18 +313,24 @@ export class MeetingRoom {
 		if (this.skippedTurns !== skippedBefore) return;
 		this.broadcast({ type: 'interpreting', isInterpreting: true });
 		try {
-			for (const key of turn) {
-				const speeches = (await this.speechesOfUtterance.get(key)) ?? [];
-				this.speechesOfUtterance.delete(key);
-				for (const [sentenceIndex, speech] of speeches.entries()) {
-					const spoken = await speech;
-					if (this.skippedTurns !== skippedBefore) return;
-					if (spoken !== null) this.broadcastFrame(spokenSentenceFrameOf({ utteranceKey: key, sentenceIndex, ...spoken }));
-				}
-			}
+			for (const key of turn) await this.release(key, skippedBefore);
 		} finally {
 			this.broadcast({ type: 'interpreting', isInterpreting: false });
 		}
+	}
+
+	private async release(key: string, skippedBefore: number): Promise<void> {
+		let sent = 0;
+		for (;;) {
+			if (this.skippedTurns !== skippedBefore) return;
+			const audio = this.audioOfUtterance.get(key) ?? [];
+			for (; sent < audio.length; sent += 1) {
+				this.broadcastFrame(interpretedAudioFrameOf({ utteranceKey: key, sampleRate: liveTranslationOutputSampleRate, pcm: audio[sent] }));
+			}
+			if (this.live === null || this.live.isComplete(key)) break;
+			await new Promise((resolve) => setTimeout(resolve, releasePollMilliseconds));
+		}
+		this.audioOfUtterance.delete(key);
 	}
 
 	private skip(): void {
@@ -283,7 +341,7 @@ export class MeetingRoom {
 	private dropTheWaitingTurn(): void {
 		this.skippedTurns += 1;
 		this.clearPauseTimer();
-		for (const key of this.waitingTurn) this.speechesOfUtterance.delete(key);
+		for (const key of this.waitingTurn) this.audioOfUtterance.delete(key);
 		this.waitingTurn = [];
 	}
 
@@ -309,8 +367,16 @@ export class MeetingRoom {
 	}
 }
 
-function pinnedRateOf(exchangeRate: RoomSettings['exchangeRate']): TranslationAsked['exchangeRate'] {
-	return exchangeRate === null ? null : { base: exchangeRate.base, quote: exchangeRate.quote, rate: exchangeRate.rate };
+const registerOfTone: Record<RoomSettings['tone'], string> = {
+	professional: 'Speak in a polite, professional register.',
+	casual: 'Speak in a relaxed, everyday register.'
+};
+
+export function interpreterInstructionsOf(settings: RoomSettings): string {
+	const rate = settings.exchangeRate;
+	if (rate === null) return registerOfTone[settings.tone];
+	const conversion = `Whenever the speaker names an amount of money in ${rate.base} or ${rate.quote}, say the amount as spoken and then, in parentheses, about how much it is in the other of the two. The rate is fixed: 1 ${rate.base} is ${rate.rate} ${rate.quote}.`;
+	return `${registerOfTone[settings.tone]} ${conversion}`;
 }
 
 function keptUtteranceOf(value: unknown): RoomUtterance[] {
@@ -341,7 +407,7 @@ export class MeetingRoomObject {
 	private readonly room: MeetingRoom;
 
 	constructor(state: DurableObjectState, environment: MeetingRoomEnvironment) {
-		this.room = new MeetingRoom(state.storage, meetingAppOf(environment));
+		this.room = new MeetingRoom(state.storage, meetingAppOf(environment), liveTranslationOpenerOf(environment));
 		void state.blockConcurrencyWhile(() => this.room.load());
 	}
 

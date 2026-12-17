@@ -51,6 +51,7 @@ const { POST: joinMeeting } = await import('../../src/routes/api/v1/meetings/[me
 const { PATCH: keepMeetingAttendance, DELETE: leaveMeeting } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/[attendeeID]/+server');
 const { POST: addMeetingTracks } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/[attendeeID]/tracks/+server');
 const { PUT: renegotiateMeetingAttendee } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/[attendeeID]/renegotiate/+server');
+const { POST: chargeMeetingInterpretation } = await import('../../src/routes/api/v1/meetings/[meetingID]/interpretation-usage/+server');
 
 const modelGatewayRoutes: Record<string, (event: { request: Request; platform: undefined }) => Promise<Response>> = {
 	'/chat/completions': (event) => Promise.resolve(askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0])),
@@ -1280,7 +1281,8 @@ const meetingRoutes: Record<string, MeetingRoute> = {
 	'PATCH /meetings/{meetingID}/attendees/{attendeeID}': keepMeetingAttendance,
 	'DELETE /meetings/{meetingID}/attendees/{attendeeID}': leaveMeeting,
 	'POST /meetings/{meetingID}/attendees/{attendeeID}/tracks': addMeetingTracks,
-	'PUT /meetings/{meetingID}/attendees/{attendeeID}/renegotiate': renegotiateMeetingAttendee
+	'PUT /meetings/{meetingID}/attendees/{attendeeID}/renegotiate': renegotiateMeetingAttendee,
+	'POST /meetings/{meetingID}/interpretation-usage': chargeMeetingInterpretation
 };
 
 let documentedMeeting: Promise<{ meetingID: string; attendeeID: string }> | null = null;

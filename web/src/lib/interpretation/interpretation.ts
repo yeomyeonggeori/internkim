@@ -64,6 +64,7 @@ export function speakerNamerOf(speakers: Speaker[], wording: SpeakerWording): (l
 }
 
 function speakerNameOf(label: string, speaker: Speaker | undefined, wording: SpeakerWording): string {
+	if (label === '') return '';
 	if (speaker?.confirmedName) return speaker.confirmedName;
 	const voice = wording.speaker.replace('{label}', label);
 	const guess = speaker?.guess;

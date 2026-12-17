@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { MeetingRoom, pauseBeforeInterpretingMilliseconds, type RoomSocket, type RoomStorage } from './meeting-room';
-import type { MeetingApp, TranslationAsked } from './meeting-app';
-import { segmentFrameOf, spokenSentenceOfFrame, type FromRoom } from '../../../web/src/lib/meetings/meeting-room-protocol';
+import type { LiveTranslationListener, LiveTranslationOpener } from './live-translation';
+import type { MeetingApp } from './meeting-app';
+import type { MeteredUsage } from './meeting-live-interpreter';
+import { MeetingRoom, interpreterInstructionsOf, pauseBeforeInterpretingMilliseconds, type RoomSocket, type RoomStorage } from './meeting-room';
+import { interpretedAudioOfFrame, segmentFrameOf, speechFrameOf, type FromRoom } from '../../../web/src/lib/meetings/meeting-room-protocol';
 
 class HeldStorage implements RoomStorage {
 	readonly values = new Map<string, unknown>();
@@ -18,124 +20,127 @@ class HeldSocket implements RoomSocket {
 		if (typeof message === 'string') this.messages.push(JSON.parse(message));
 		else this.frames.push(message);
 	}
+	utterances() {
+		return this.messages.flatMap((message) => (message.type === 'utterance' ? [message.utterance] : []));
+	}
 }
 
-const asked: TranslationAsked[] = [];
+class HeldInterpreters {
+	readonly sessions: { target: string; instructions: string; sent: number; listener: LiveTranslationListener; isClosed: boolean }[] = [];
+	readonly open: LiveTranslationOpener = (target, instructions, listener) => {
+		const session = { target, instructions, sent: 0, listener, isClosed: false };
+		this.sessions.push(session);
+		return { send: (pcm) => void (session.sent += pcm.byteLength), close: () => void (session.isClosed = true) };
+	};
+	into(target: string) {
+		const session = this.sessions.find((candidate) => candidate.target === target && !candidate.isClosed);
+		if (session === undefined) throw new Error('no session translates into ' + target);
+		return session.listener;
+	}
+}
+
+const charged: MeteredUsage[] = [];
 
 const app: MeetingApp = {
 	admits: () => Promise.resolve(200),
-	transcribe: (_token, wav) => Promise.resolve({ text: new TextDecoder().decode(wav), language: 'ko' }),
-	async translate(_token, translation, hear) {
-		asked.push(translation);
-		hear({ into: 'en' });
-		hear({ sentence: `[${translation.text}] 1`, conversions: [] });
-		hear({ sentence: `[${translation.text}] 2`, conversions: [{ original: '₩10,000,000', converted: '$7,300' }] });
-	},
-	speak: (_token, text) => Promise.resolve({ pcm: new TextEncoder().encode(text), sampleRate: 24_000 })
+	transcribe: (_token, wav) => Promise.resolve({ text: new TextDecoder().decode(wav) }),
+	chargeInterpretation: (_token, _meetingID, usage) => Promise.resolve(void charged.push(usage))
 };
 
-function segmentOf(sequence: number, words: string, print: number[]): ArrayBuffer {
-	const frame = segmentFrameOf({ sequence, spokenAt: new Date(Date.UTC(2026, 11, 17, 10, 0, sequence)).toISOString(), seconds: 3, voicePrint: print, wav: new TextEncoder().encode(words) });
-	return frame.slice().buffer;
+const speech = new Uint8Array(3_200);
+
+function wait(milliseconds: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-function afterThePause(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, pauseBeforeInterpretingMilliseconds + 100));
-}
-
-async function roomWithOneDevice(): Promise<{ room: MeetingRoom; device: HeldSocket }> {
-	const room = new MeetingRoom(new HeldStorage(), app);
+async function roomWithOneDevice(settings?: object) {
+	const interpreters = new HeldInterpreters();
+	const room = new MeetingRoom(new HeldStorage(), app, interpreters.open);
 	await room.load();
 	const device = new HeldSocket();
 	room.admit(device, { memberID: 'member-1', token: 'token-1' });
-	return { room, device };
+	if (settings) room.hear(device, JSON.stringify({ type: 'settings', settings }));
+	return { room, device, interpreters };
 }
 
-describe('a meeting room interprets a turn once the room falls quiet', () => {
-	test('it transcribes and translates each utterance, then speaks the turn in order after the pause', async () => {
-		const { room, device } = await roomWithOneDevice();
-		room.hear(device, JSON.stringify({ type: 'speaking' }));
-		room.hear(device, segmentOf(1, '첫 문장', [1, 0, 0]));
-		room.hear(device, JSON.stringify({ type: 'speaking' }));
-		room.hear(device, segmentOf(2, '둘째 문장', [0, 1, 0]));
-		await afterThePause();
-		await afterThePause();
+function say(room: MeetingRoom, device: HeldSocket, sequence: number, words: string): void {
+	room.hear(device, speechFrameOf({ sequence, pcm: speech }).slice().buffer);
+	room.hear(device, segmentFrameOf({ sequence, spokenAt: new Date().toISOString(), seconds: 3, voicePrint: [1, 0, 0], wav: new TextEncoder().encode(words) }).slice().buffer);
+}
 
-		const utterances = device.messages.flatMap((message) => (message.type === 'utterance' ? [message.utterance] : []));
-		const finished = utterances.filter((utterance) => utterance.isFinal);
-		expect(finished.map((utterance) => [utterance.text, utterance.speakerLabel, utterance.translation])).toEqual([
-			['첫 문장', 'A', '[첫 문장] 1 [첫 문장] 2'],
-			['둘째 문장', 'B', '[둘째 문장] 1 [둘째 문장] 2']
-		]);
-		expect(finished[0].conversions).toEqual([{ original: '₩10,000,000', converted: '$7,300' }]);
-		expect(asked.at(-1)).toMatchObject({ from: 'ko', between: ['ko', 'en'], earlier: ['첫 문장'] });
-		const spoken = device.frames.map((frame) => new TextDecoder().decode(spokenSentenceOfFrame(frame)?.pcm));
-		expect(spoken).toEqual(['[첫 문장] 1', '[첫 문장] 2', '[둘째 문장] 1', '[둘째 문장] 2']);
+const consecutive = { isTranscribing: true, mode: 'consecutive', languages: ['ko', 'en'], tone: 'professional', exchangeRate: null };
+
+describe('a meeting room interprets what it hears, audio to audio', () => {
+	test('speech goes to a session for each of the two languages, and the record keeps who said what', async () => {
+		const { room, device, interpreters } = await roomWithOneDevice();
+		say(room, device, 1, '안녕하세요');
+		await wait(50);
+		expect(interpreters.sessions.map((session) => session.target).sort()).toEqual(['en', 'ko']);
+		expect(interpreters.sessions.every((session) => session.sent >= speech.byteLength)).toBe(true);
+		expect(device.utterances().at(-1)).toMatchObject({ text: '안녕하세요', speakerLabel: 'A', isFinal: true });
 	});
 
-	test('the side an utterance is shown on follows the translation, not the transcriber\'s guess at its language', async () => {
-		const misheard: MeetingApp = { ...app, transcribe: () => Promise.resolve({ text: '서로 합니다', language: 'en' }) };
-		const room = new MeetingRoom(new HeldStorage(), misheard);
-		await room.load();
-		const device = new HeldSocket();
-		room.admit(device, { memberID: 'member-1', token: 'token-1' });
-		room.hear(device, segmentOf(1, '서로 합니다', [1, 0, 0]));
-		await afterThePause();
-		const last = device.messages.findLast((message) => message.type === 'utterance');
-		expect(last?.type === 'utterance' && last.utterance.language).toBe('ko');
-		expect(asked.at(-1)?.from).toBe('en');
-	});
-
-	test('nothing is spoken while someone is still speaking', async () => {
-		const { room, device } = await roomWithOneDevice();
-		room.hear(device, segmentOf(1, '말하는 중', [1, 0, 0]));
-		room.hear(device, JSON.stringify({ type: 'speaking' }));
-		await afterThePause();
+	test('in person, the interpretation waits for the room to fall quiet and then plays in full', async () => {
+		const { room, device, interpreters } = await roomWithOneDevice(consecutive);
+		say(room, device, 1, '계약 금액은 삼억 원입니다');
+		await wait(700);
+		interpreters.into('en').onText('The contract is 300 million won.');
+		interpreters.into('en').onAudio(new Uint8Array([1, 2]));
 		expect(device.frames).toEqual([]);
-		room.hear(device, JSON.stringify({ type: 'silent' }));
-		await afterThePause();
-		expect(device.frames.length).toBe(2);
+		await wait(pauseBeforeInterpretingMilliseconds + 3_500);
+		const played = device.frames.map((frame) => interpretedAudioOfFrame(frame));
+		const utterance = device.utterances().at(-1);
+		expect(played.map((audio) => [audio?.utteranceKey, Array.from(audio?.pcm ?? [])])).toEqual([[utterance?.key, [1, 2]]]);
+		expect(utterance).toMatchObject({ language: 'ko', translation: 'The contract is 300 million won.' });
+	}, 10_000);
+
+	test('in a call, the interpretation plays the moment it is made', async () => {
+		const { room, device, interpreters } = await roomWithOneDevice({ ...consecutive, mode: 'simultaneous' });
+		room.hear(device, speechFrameOf({ sequence: 1, pcm: speech }).slice().buffer);
+		await wait(700);
+		interpreters.into('ko').onAudio(new Uint8Array([5]));
+		expect(device.frames.map((frame) => Array.from(interpretedAudioOfFrame(frame)?.pcm ?? []))).toEqual([[5]]);
 	});
 
-	test('a skipped turn stops being spoken', async () => {
-		const { room, device } = await roomWithOneDevice();
-		room.hear(device, segmentOf(1, '건너뛸 말', [1, 0, 0]));
-		room.hear(device, JSON.stringify({ type: 'skip' }));
-		await afterThePause();
-		expect(device.frames).toEqual([]);
-		expect(device.messages.some((message) => message.type === 'skipped')).toBe(true);
+	test('with notes off nothing is heard, interpreted or kept', async () => {
+		const { room, device, interpreters } = await roomWithOneDevice({ ...consecutive, isTranscribing: false });
+		say(room, device, 1, '끈 뒤에 한 말');
+		await wait(50);
+		expect(interpreters.sessions).toEqual([]);
+		expect(device.utterances()).toEqual([]);
 	});
 
-	test('a room that is only taking notes transcribes without interpreting', async () => {
-		const { room, device } = await roomWithOneDevice();
-		room.hear(device, JSON.stringify({ type: 'settings', settings: { mode: 'off', languages: ['ko', 'en'], tone: 'casual', exchangeRate: null } }));
-		room.hear(device, segmentOf(1, '기록만', [1, 0, 0]));
-		await afterThePause();
-		const last = device.messages.findLast((message) => message.type === 'utterance');
-		expect(last?.type === 'utterance' && last.utterance).toMatchObject({ text: '기록만', translation: '', isFinal: true });
-		expect(device.frames).toEqual([]);
+	test('with interpretation off the room only keeps notes', async () => {
+		const { room, device, interpreters } = await roomWithOneDevice({ ...consecutive, mode: 'off' });
+		say(room, device, 1, '기록만');
+		await wait(50);
+		expect(interpreters.sessions).toEqual([]);
+		expect(device.utterances().at(-1)).toMatchObject({ text: '기록만', isFinal: true });
 	});
 
-	test('with notes off the room keeps nothing it hears and stops interpreting', async () => {
+	test('the audio interpreted is charged when the last device leaves', async () => {
 		const { room, device } = await roomWithOneDevice();
-		room.hear(device, segmentOf(1, '끄기 전에 한 말', [1, 0, 0]));
-		room.hear(device, JSON.stringify({ type: 'settings', settings: { isTranscribing: false, mode: 'consecutive', languages: ['ko', 'en'], tone: 'casual', exchangeRate: null } }));
-		room.hear(device, segmentOf(2, '끈 뒤에 한 말', [1, 0, 0]));
-		await afterThePause();
-		const kept = device.messages.flatMap((message) => (message.type === 'utterance' ? [message.utterance.text] : []));
-		expect(kept).not.toContain('끈 뒤에 한 말');
-		expect(device.frames).toEqual([]);
-		expect(device.messages.some((message) => message.type === 'skipped')).toBe(true);
+		charged.length = 0;
+		say(room, device, 1, '요금');
+		room.leave(device);
+		await wait(50);
+		expect(charged.length).toBe(1);
+		expect(charged[0].inputSeconds).toBeGreaterThan(0);
 	});
 
 	test('a device that enters later is handed what the room already holds', async () => {
-		const { room, device } = await roomWithOneDevice();
-		room.hear(device, segmentOf(1, '먼저 한 말', [1, 0, 0]));
-		await afterThePause();
+		const { room, device } = await roomWithOneDevice({ ...consecutive, mode: 'off' });
+		say(room, device, 1, '먼저 한 말');
+		await wait(50);
 		const later = new HeldSocket();
 		room.admit(later, { memberID: 'member-2', token: 'token-2' });
 		const [handed] = later.messages;
 		expect(handed?.type === 'room' && handed.utterances.map((utterance) => utterance.text)).toEqual(['먼저 한 말']);
 		expect(handed?.type === 'room' && handed.speakers).toEqual([{ label: 'A' }]);
+	});
+
+	test('the interpreter is told the pinned rate when amounts are to be converted', () => {
+		const instructions = interpreterInstructionsOf({ ...consecutive, mode: 'consecutive', languages: ['ko', 'en'], tone: 'professional', isTranscribing: true, exchangeRate: { base: 'USD', quote: 'KRW', rate: 1345, asOf: '' } });
+		expect(instructions).toContain('1 USD is 1345 KRW');
 	});
 });

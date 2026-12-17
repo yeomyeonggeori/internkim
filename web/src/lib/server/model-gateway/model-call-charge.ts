@@ -116,12 +116,17 @@ async function charged(charge: ModelCallCharge, cost: number | null, generationI
 		console.error(JSON.stringify({ event: 'model_gateway.cost_missing', ...namesOf(charge.payer), generationID }));
 		return;
 	}
-	const { error: chargeError } = await charge.payer.record.rpc('company_credit_usage_charged', {
-		target_company: charge.payer.companyID,
-		target_member: charge.payer.memberID,
-		used_credits: creditsOfCost(cost, charge.dollarsPerCredit)
+	const failure = await creditsCharged(charge.payer, creditsOfCost(cost, charge.dollarsPerCredit));
+	if (failure !== null) reportChargeFailure(charge.payer, failure, cost);
+}
+
+export async function creditsCharged(payer: ModelCallPayer, credits: number): Promise<string | null> {
+	const { error: chargeError } = await payer.record.rpc('company_credit_usage_charged', {
+		target_company: payer.companyID,
+		target_member: payer.memberID,
+		used_credits: credits
 	});
-	if (chargeError) reportChargeFailure(charge.payer, chargeError.message, cost);
+	return chargeError ? chargeError.message : null;
 }
 
 function reportChargeFailure(payer: ModelCallPayer, reason: string, cost?: number): void {

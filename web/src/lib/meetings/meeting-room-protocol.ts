@@ -1,4 +1,4 @@
-export const meetingRoomInterpretationModes = ['off', 'consecutive'] as const;
+export const meetingRoomInterpretationModes = ['off', 'consecutive', 'simultaneous'] as const;
 
 export type RoomExchangeRate = { base: string; quote: string; rate: number; asOf: string };
 
@@ -27,12 +27,17 @@ export type RoomSpeaker = { label: string };
 
 export type HeardSegment = { sequence: number; spokenAt: string; seconds: number; voicePrint: number[]; wav: Uint8Array };
 
-export type SpokenSentence = { utteranceKey: string; sentenceIndex: number; sampleRate: number; pcm: Uint8Array };
+export type HeardSpeech = { sequence: number; pcm: Uint8Array };
+
+export type HeardFrame = { kind: 'segment'; segment: HeardSegment } | { kind: 'speech'; speech: HeardSpeech };
+
+export type InterpretedAudio = { utteranceKey: string; sampleRate: number; pcm: Uint8Array };
+
+export const heardSpeechSampleRate = 16_000;
 
 export type ToRoom =
 	| { type: 'token'; token: string }
 	| { type: 'settings'; settings: RoomSettings }
-	| { type: 'speaking' }
 	| { type: 'silent' }
 	| { type: 'skip' };
 
@@ -74,37 +79,43 @@ function unframed(frame: Uint8Array): { header: FramedHeader; body: Uint8Array }
 
 export function segmentFrameOf(segment: HeardSegment): Uint8Array {
 	const voicePrint = new Uint8Array(Float32Array.from(segment.voicePrint).buffer);
-	const header = { sequence: segment.sequence, spokenAt: segment.spokenAt, seconds: segment.seconds, voicePrintLength: segment.voicePrint.length };
+	const header = { kind: 'segment', sequence: segment.sequence, spokenAt: segment.spokenAt, seconds: segment.seconds, voicePrintLength: segment.voicePrint.length };
 	return framed(header, voicePrint, segment.wav);
 }
 
-export function segmentOfFrame(frame: Uint8Array): HeardSegment | null {
+export function speechFrameOf(speech: HeardSpeech): Uint8Array {
+	return framed({ kind: 'speech', sequence: speech.sequence }, speech.pcm);
+}
+
+export function heardFrameOf(frame: Uint8Array): HeardFrame | null {
 	const parts = unframed(frame);
 	if (parts === null) return null;
-	const { sequence, spokenAt, seconds, voicePrintLength } = parts.header;
+	if (parts.header.kind === 'speech') {
+		const { sequence } = parts.header;
+		return typeof sequence === 'number' ? { kind: 'speech', speech: { sequence, pcm: parts.body.slice() } } : null;
+	}
+	const segment = segmentOf(parts.header, parts.body);
+	return segment === null ? null : { kind: 'segment', segment };
+}
+
+function segmentOf(header: FramedHeader, body: Uint8Array): HeardSegment | null {
+	const { sequence, spokenAt, seconds, voicePrintLength } = header;
 	if (typeof sequence !== 'number' || typeof spokenAt !== 'string' || typeof seconds !== 'number') return null;
-	if (typeof voicePrintLength !== 'number' || voicePrintLength * 4 > parts.body.byteLength) return null;
-	const voicePrintBytes = parts.body.slice(0, voicePrintLength * 4);
-	return {
-		sequence,
-		spokenAt,
-		seconds,
-		voicePrint: Array.from(new Float32Array(voicePrintBytes.buffer)),
-		wav: parts.body.slice(voicePrintLength * 4)
-	};
+	if (typeof voicePrintLength !== 'number' || voicePrintLength * 4 > body.byteLength) return null;
+	const voicePrintBytes = body.slice(0, voicePrintLength * 4);
+	return { sequence, spokenAt, seconds, voicePrint: Array.from(new Float32Array(voicePrintBytes.buffer)), wav: body.slice(voicePrintLength * 4) };
 }
 
-export function spokenSentenceFrameOf(sentence: SpokenSentence): Uint8Array {
-	const header = { utteranceKey: sentence.utteranceKey, sentenceIndex: sentence.sentenceIndex, sampleRate: sentence.sampleRate };
-	return framed(header, sentence.pcm);
+export function interpretedAudioFrameOf(audio: InterpretedAudio): Uint8Array {
+	return framed({ utteranceKey: audio.utteranceKey, sampleRate: audio.sampleRate }, audio.pcm);
 }
 
-export function spokenSentenceOfFrame(frame: Uint8Array): SpokenSentence | null {
+export function interpretedAudioOfFrame(frame: Uint8Array): InterpretedAudio | null {
 	const parts = unframed(frame);
 	if (parts === null) return null;
-	const { utteranceKey, sentenceIndex, sampleRate } = parts.header;
-	if (typeof utteranceKey !== 'string' || typeof sentenceIndex !== 'number' || typeof sampleRate !== 'number') return null;
-	return { utteranceKey, sentenceIndex, sampleRate, pcm: parts.body.slice() };
+	const { utteranceKey, sampleRate } = parts.header;
+	if (typeof utteranceKey !== 'string' || typeof sampleRate !== 'number') return null;
+	return { utteranceKey, sampleRate, pcm: parts.body.slice() };
 }
 
 export function toRoomOf(text: string): ToRoom | null {
@@ -115,7 +126,7 @@ export function toRoomOf(text: string): ToRoom | null {
 		const settings = roomSettingsOf(message.settings);
 		return settings === null ? null : { type: 'settings', settings };
 	}
-	if (message.type === 'speaking' || message.type === 'silent' || message.type === 'skip') return { type: message.type };
+	if (message.type === 'silent' || message.type === 'skip') return { type: message.type };
 	return null;
 }
 
@@ -127,9 +138,10 @@ export function roomSettingsOf(value: unknown): RoomSettings | null {
 	if (tone !== 'professional' && tone !== 'casual') return null;
 	const rate = exchangeRate === null ? null : roomExchangeRateOf(exchangeRate);
 	if (exchangeRate !== null && rate === null) return null;
+	const knownMode = meetingRoomInterpretationModes.find((known) => known === mode) ?? 'consecutive';
 	return {
 		isTranscribing: isTranscribing !== false,
-		mode: mode === 'off' ? 'off' : 'consecutive',
+		mode: knownMode,
 		languages: [languages[0], languages[1]],
 		tone,
 		exchangeRate: rate

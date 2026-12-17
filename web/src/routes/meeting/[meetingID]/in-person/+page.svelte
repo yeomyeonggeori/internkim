@@ -30,7 +30,6 @@
 	function tellNotice(notice: MeetingRoomNotice): void {
 		if (notice.kind === 'microphone') toast.error(text.faceMicrophoneRefused);
 		if (notice.kind === 'unreachable') toast.error(text.faceUnreachable);
-		if (notice.kind === 'simultaneous') toast.info(text.faceSimultaneousLater);
 		if (notice.kind === 'refused') toast.error(text.faceRefused.replace('{reason}', notice.reason));
 	}
 

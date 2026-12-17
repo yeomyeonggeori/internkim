@@ -1,26 +1,9 @@
 import { base64Of } from './base64';
-import type { RoomConversion } from '../../../web/src/lib/meetings/meeting-room-protocol';
+import type { MeteredUsage } from './meeting-live-interpreter';
 
 export const transcriptionModel = 'cohere/transcribe-2';
-export const speechModel = 'google/gemini-3.8-flash-lite-tts';
-export const speechVoice = 'Kore';
 
-export type Heard = { text: string; language: string | null };
-
-export type TranslationAsked = {
-	text: string;
-	from?: string;
-	between: [string, string];
-	tone: 'professional' | 'casual';
-	exchangeRate: { base: string; quote: string; rate: number } | null;
-	earlier: string[];
-};
-
-export type TranslatedSentence = { sentence: string; conversions: RoomConversion[] };
-
-export type Translated = { into: string } | TranslatedSentence;
-
-export type Speech = { pcm: Uint8Array; sampleRate: number };
+export type Heard = { text: string };
 
 export class AppRefused extends Error {
 	constructor(
@@ -35,11 +18,8 @@ export class AppRefused extends Error {
 export type MeetingApp = {
 	admits: (token: string, meetingID: string) => Promise<number>;
 	transcribe: (token: string, wav: Uint8Array) => Promise<Heard>;
-	translate: (token: string, asked: TranslationAsked, hear: (translated: Translated) => void) => Promise<void>;
-	speak: (token: string, text: string) => Promise<Speech>;
+	chargeInterpretation: (token: string, meetingID: string, usage: MeteredUsage) => Promise<void>;
 };
-
-const pcmSampleRate = /rate=(\d+)/;
 
 export function meetingAppAt(appURL: string): MeetingApp {
 	const origin = appURL.replace(/\/+$/, '');
@@ -66,19 +46,8 @@ export function meetingAppAt(appURL: string): MeetingApp {
 			);
 			return heardOf(await answer.json());
 		},
-		async translate(token, asked, hear) {
-			const answer = await refusedUnlessOK(await ask(token, '/api/v1/translations', asked));
-			await readLines(answer, (line) => {
-				const translated = translatedOf(line);
-				if (translated) hear(translated);
-			});
-		},
-		async speak(token, text) {
-			const answer = await refusedUnlessOK(
-				await ask(token, '/api/v1/audio/speech', { model: speechModel, input: text, voice: speechVoice, response_format: 'pcm' })
-			);
-			const sampleRate = Number(pcmSampleRate.exec(answer.headers.get('content-type') ?? '')?.[1] ?? 24_000);
-			return { pcm: new Uint8Array(await answer.arrayBuffer()), sampleRate };
+		async chargeInterpretation(token, meetingID, usage) {
+			await refusedUnlessOK(await ask(token, `/api/v1/meetings/${encodeURIComponent(meetingID)}/interpretation-usage`, usage));
 		}
 	};
 }
@@ -102,31 +71,7 @@ function reasonOf(body: string): string {
 
 function heardOf(answer: unknown): Heard {
 	if (!isRecord(answer) || typeof answer.text !== 'string') throw new AppRefused(502, 'the transcription carried no text');
-	return { text: answer.text.trim(), language: typeof answer.language === 'string' ? answer.language : null };
-}
-
-function translatedOf(line: string): Translated | null {
-	const parsed: unknown = JSON.parse(line);
-	if (isRecord(parsed) && typeof parsed.into === 'string') return { into: parsed.into };
-	if (!isRecord(parsed) || typeof parsed.sentence !== 'string' || !Array.isArray(parsed.conversions)) return null;
-	const conversions = parsed.conversions.flatMap((conversion: unknown) =>
-		isRecord(conversion) && typeof conversion.original === 'string' && typeof conversion.converted === 'string'
-			? [{ original: conversion.original, converted: conversion.converted }]
-			: []
-	);
-	return { sentence: parsed.sentence, conversions };
-}
-
-async function readLines(answer: Response, hear: (line: string) => void): Promise<void> {
-	if (!answer.body) return;
-	const decoder = new TextDecoder();
-	let unfinished = '';
-	for await (const chunk of answer.body) {
-		const lines = (unfinished + decoder.decode(chunk, { stream: true })).split('\n');
-		unfinished = lines.pop() ?? '';
-		lines.filter((line) => line.trim() !== '').forEach(hear);
-	}
-	if (unfinished.trim() !== '') hear(unfinished);
+	return { text: answer.text.trim() };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -160,6 +160,11 @@
     "description": "the JSON key of the Google Cloud service account invited to the app in Play Console, which the server signs Android Publisher API requests with; the Google Play endpoints answer 503 while it is unset",
     "isInVault": true
   },
+  "GEMINI_API_KEY": {
+    "process": "connection-gateway worker",
+    "description": "the Gemini API key a meeting room interprets with, opening gemini-4-live-translate sessions on the company's behalf and charging the company's credits for the audio; unset means meetings keep notes but do not interpret",
+    "isInVault": true
+  },
   "GATEWAY_ADMIN_TOKEN": {
     "process": "web, connection-gateway worker",
     "description": "the bearer token the web app's public-API gateway caller and the connection-gateway worker's admin endpoints share",
