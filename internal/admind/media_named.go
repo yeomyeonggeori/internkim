@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -72,7 +73,11 @@ func attachmentDigestsLiveMessagesName(ctx context.Context, relay *sql.DB) ([]st
 		if errorValue := rows.Scan(&tagsDocument); errorValue != nil {
 			return nil, errorValue
 		}
-		for _, digest := range attachmentDigestsOfTags(tagsDocument) {
+		digests, errorValue := attachmentDigestsOfTags(tagsDocument)
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		for _, digest := range digests {
 			named[digest] = true
 		}
 	}
@@ -87,10 +92,10 @@ func attachmentDigestsLiveMessagesName(ctx context.Context, relay *sql.DB) ([]st
 	return digests, nil
 }
 
-func attachmentDigestsOfTags(tagsDocument string) []string {
+func attachmentDigestsOfTags(tagsDocument string) ([]string, error) {
 	var tags [][]string
 	if errorValue := json.Unmarshal([]byte(tagsDocument), &tags); errorValue != nil {
-		return nil
+		return nil, fmt.Errorf("a live message's tags could not be read, so its attachments would go uncounted: %w", errorValue)
 	}
 	digests := []string{}
 	for _, tag := range tags {
@@ -101,7 +106,7 @@ func attachmentDigestsOfTags(tagsDocument string) []string {
 			digests = append(digests, digest)
 		}
 	}
-	return digests
+	return digests, nil
 }
 
 func attachmentDigestOfImeta(entries []string) string {

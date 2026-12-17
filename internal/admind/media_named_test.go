@@ -18,13 +18,16 @@ func TestAMessageNamesTheBytesOfEachFileItCarries(t *testing.T) {
 		["imeta","m text/plain"],
 		["e","` + byHash + `"]]`
 
-	named := attachmentDigestsOfTags(tags)
+	named, errorValue := attachmentDigestsOfTags(tags)
+	if errorValue != nil {
+		t.Fatalf("readable tags were refused: %v", errorValue)
+	}
 
 	if !slices.Equal(named, []string{byAddress, byHash}) {
 		t.Fatalf("a message names %v; the media address names its bytes first, its hash otherwise, and nothing else is a file", named)
 	}
-	if attachmentDigestsOfTags("not tags") != nil {
-		t.Fatal("tags that cannot be read name nothing")
+	if _, errorValue := attachmentDigestsOfTags("not tags"); errorValue == nil {
+		t.Fatal("tags that cannot be read must stop the count, or the attachments of that message would be let go")
 	}
 }
 
