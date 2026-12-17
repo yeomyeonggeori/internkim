@@ -110,6 +110,7 @@ export function keepAppInVisualViewport(watchNativeKeyboard: NativeKeyboardWatch
 		});
 		applyLayout(root, layout);
 		wasKeyboardPutAway = layout.isKeyboardPutAway;
+		// iOS 26 Safari can leave the page scrolled after the keyboard closes (WebKit bug 300523)
 		if (wasKeyboardOpen && !layout.isKeyboardOpen && window.scrollY !== 0) window.scrollTo(0, 0);
 		wasKeyboardOpen = layout.isKeyboardOpen;
 	};

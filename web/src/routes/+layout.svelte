@@ -12,6 +12,7 @@
 	import PageFailureNotice from '$lib/components/page-failure-notice.svelte';
 	import { appSectionPathOf, isFullScreenApp, usesAppShell, usesWebAuthGate } from '$lib/app-shell';
 	import { keepAppInVisualViewport } from '$lib/app-viewport';
+	import { focusTappedFieldsWithoutScrollingPage } from '$lib/tapped-field-focus';
 	import { appUpdateReady } from '$lib/native-shell/app-update-ready.svelte';
 	import { followNativeSafeArea } from '$lib/native-shell/safe-area';
 	import { markDocumentHydrated } from '$lib/hydrated-document';
@@ -194,6 +195,7 @@
 	});
 	onMount(markDocumentHydrated);
 	onMount(keepAppInVisualViewport);
+	onMount(focusTappedFieldsWithoutScrollingPage);
 	onMount(followNativeSafeArea);
 	onMount(watchCentralBuzzIdentity);
 	onMount(() => {
