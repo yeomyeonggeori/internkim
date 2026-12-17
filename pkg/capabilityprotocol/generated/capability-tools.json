@@ -15442,8 +15442,7 @@
             "type": "string"
           },
           "message": {
-            "minLength": 1,
-            "pattern": "\\S",
+            "description": "The text of the message. May be empty only when attachments names a file.",
             "type": "string"
           },
           "personHint": {
@@ -15464,7 +15463,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name, without attachments. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
+            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
             "enum": [
               "requester",
               "agent"
@@ -15507,8 +15506,7 @@
             "type": "string"
           },
           "message": {
-            "minLength": 1,
-            "pattern": "\\S",
+            "description": "The text of the message. May be empty only when attachments names a file.",
             "type": "string"
           },
           "personHint": {
@@ -15529,7 +15527,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name, without attachments. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
+            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
             "enum": [
               "requester",
               "agent"
@@ -16507,6 +16505,173 @@
       },
       "sideEffect": "external_write",
       "sideEffectClass": "external_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_list",
+      "description": "The requester's recent messenger conversations that message_send can reach, newest first. Send to a person with targetType directMessage and personHint set to their personID, to a channel with targetType channel and its conversationID as channelID, and to the agent with targetType directMessage and no personHint. A nextCursor means more conversations remain.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous conversation_list result. Omit on the first call.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum conversations to return. Defaults to 30.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_list",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "conversation_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "conversations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "conversationID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "person",
+                    "channel"
+                  ],
+                  "type": "string"
+                },
+                "lastMessageAt": {
+                  "description": "When the newest message arrived, as an ISO 8601 time. Absent for a conversation without one.",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "personID": {
+                  "description": "The colleague on the other side. Present only for kind person.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "conversationID",
+                "kind",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Present only when more conversations remain; pass it as cursor to read them.",
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many conversations could be listed before limit applied.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversations",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "conversations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "conversationID": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "person",
+                      "channel"
+                    ],
+                    "type": "string"
+                  },
+                  "lastMessageAt": {
+                    "description": "When the newest message arrived, as an ISO 8601 time. Absent for a conversation without one.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "description": "The colleague on the other side. Present only for kind person.",
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "conversationID",
+                  "kind",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Present only when more conversations remain; pass it as cursor to read them.",
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many conversations could be listed before limit applied.",
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "conversations",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
       "version": "1",
       "worksOffline": false
     },

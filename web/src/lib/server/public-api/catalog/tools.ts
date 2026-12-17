@@ -23,6 +23,7 @@ import { calendarSubscriptionToolDefinitions } from './calendar-subscription';
 import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
 import { channelToolDefinitions } from './channel';
+import { conversationToolDefinitions } from './conversation';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
@@ -773,19 +774,22 @@ export const messageSearchInputSchema = z.strictObject({
   cursor: z.string().describe('nextCursor from a previous message_search result, to read what that page did not hold. Repeat every other field as it was.').optional(),
 });
 
-export const messageSendInputSchema = z.strictObject({
+const messageSendObjectSchema = z.strictObject({
   targetType: z.enum(MessageTargetType).describe('Destination for the new message.'),
-  message: z.string().min(1).regex(/\S/, 'Message must contain a non-whitespace character.'),
+  message: z.string().describe('The text of the message. May be empty only when attachments names a file.'),
   channelName: z.string().describe('Exact channel name as the messenger shows it.').optional(),
   channelID: resourceIDSchema.describe('Exact channel ID from message_context or a prior result.').optional(),
   personHint: z.string().describe(`${describePersonHint('The one direct-message recipient')} Omit for the requester's own direct conversation with the agent.`).optional(),
   personHints: z.array(z.string().min(1)).max(50).describe(describePersonHints('Direct-message recipients for one fan-out send')).optional(),
   attachments: z.array(z.string().min(1)).describe('Workspace file paths to upload with the message, copied exactly from the attachment catalog or a file tool result. Use this to deliver an original file, such as an inbound image, to the target.').optional(),
   reason: z.string().describe('Reason shown to the approver.').optional(),
-  sender: z.enum(MessageSender).describe("Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name, without attachments. agent is refused for a direct message to a person, because the requester cannot see it arrive.").optional(),
+  sender: z.enum(MessageSender).describe("Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.").optional(),
 });
 
-export const messageSendInputIntentSchema = messageSendInputSchema.partial();
+export const messageSendInputSchema = messageSendObjectSchema
+  .refine(hasMessageOrAttachment, 'Message must contain a non-whitespace character unless attachments names a file.');
+
+export const messageSendInputIntentSchema = messageSendObjectSchema.partial();
 
 const messageUpdateObjectSchema = z.strictObject({
   messageID: resourceIDSchema.describe('Exact message ID from message_search or message.send.'),
@@ -984,6 +988,10 @@ export const webSearchResultSchema = z.strictObject({
   answer: z.string(),
   results: z.array(webSearchResultItemSchema),
 });
+
+function hasMessageOrAttachment(document: { message: string; attachments?: string[] | undefined }): boolean {
+  return /\S/.test(document.message) || (document.attachments?.length ?? 0) > 0;
+}
 
 function hasMutationField(document: object): boolean {
   return Object.keys(document).length > 1;
@@ -2130,6 +2138,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...leaveToolDefinitions,
   ...attendanceToolDefinitions,
   ...messageToolDefinitions,
+  ...conversationToolDefinitions,
   ...channelToolDefinitions,
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,

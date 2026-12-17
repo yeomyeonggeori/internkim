@@ -16,6 +16,7 @@ type fileAskedOfTheRelay struct {
 	relayPath string
 	requester string
 	path      string
+	sentAs    string
 }
 
 func aRelayHandingOverFiles(t *testing.T, asked *[]fileAskedOfTheRelay) string {
@@ -25,7 +26,7 @@ func aRelayHandingOverFiles(t *testing.T, asked *[]fileAskedOfTheRelay) string {
 		if errorValue := json.NewDecoder(request.Body).Decode(&named); errorValue != nil {
 			t.Fatal(errorValue)
 		}
-		*asked = append(*asked, fileAskedOfTheRelay{relayPath: request.URL.Path, requester: named["requester"], path: named["path"]})
+		*asked = append(*asked, fileAskedOfTheRelay{relayPath: request.URL.Path, requester: named["requester"], path: named["path"], sentAs: named["sentAs"]})
 		answerAsTheRelay(t, responseWriter, request.URL.Path, named["path"])
 	}))
 	t.Cleanup(server.Close)
@@ -57,7 +58,7 @@ func TestAFileTheSenderMayNotReadIsNamedInTheRefusal(t *testing.T) {
 	var asked []fileAskedOfTheRelay
 	service := Service{Configuration: Configuration{RelayBaseURL: aRelayHandingOverFiles(t, &asked)}}
 
-	_, errorValue := service.keptInTheMessenger(context.Background(), "owner@example.com", "/workspace/private/people/colleague/급여.xlsx")
+	_, errorValue := service.keptInTheMessenger(context.Background(), "owner@example.com", "/workspace/private/people/colleague/급여.xlsx", keptUnderTheRequester)
 
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "급여.xlsx") || !strings.Contains(errorValue.Error(), "not accessible") {
 		t.Fatalf("the refusal names the file and why, got %v", errorValue)

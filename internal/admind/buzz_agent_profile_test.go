@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/yeomyeonggeori/internkim/internal/agentname"
 )
 
 type fakeAgentProfileMessenger struct {
@@ -57,8 +59,8 @@ func TestAnAgentTheRelayHoldsNoProfileForIsPublishedByNameWithTheDefaultPicture(
 	if errorValue != nil || !published {
 		t.Fatalf("published %v, error %v; want the profile published", published, errorValue)
 	}
-	if messenger.publishedName != agentName || messenger.publishedImage != fakeAgentPictureURL {
-		t.Fatalf("published %q with %q, want %q with the uploaded picture", messenger.publishedName, messenger.publishedImage, agentName)
+	if messenger.publishedName != agentname.Primary || messenger.publishedImage != fakeAgentPictureURL {
+		t.Fatalf("published %q with %q, want %q with the uploaded picture", messenger.publishedName, messenger.publishedImage, agentname.Primary)
 	}
 	if messenger.uploadedType != "image/png" {
 		t.Fatalf("uploaded the picture as %q, want image/png", messenger.uploadedType)

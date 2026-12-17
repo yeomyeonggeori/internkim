@@ -177,7 +177,14 @@ occur exactly once, and `text` replaces the whole message.
 `conversation_reveal` act as the requester through the same chatd person
 capabilities as the messenger screen. `message_send` targets a direct message, a named
 channel, or the current conversation; only the current-conversation targets
-skip approval.
+skip approval. Its `attachments` travel under the requester's name to a person,
+to several people, to the agent, and to a channel, and a message may be files
+alone. A direct message the agent sends under its own name carries none.
+
+`conversation_list` reads the requester's conversations through chatd and keeps
+the ones `message_send` can reach, newest first: the agent, one colleague the
+directory knows, or a channel. A hidden conversation and a direct conversation
+with several people or with someone who left are not listed.
 
 ## Channels [#channel]
 

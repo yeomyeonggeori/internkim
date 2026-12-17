@@ -34,10 +34,6 @@ func agentDirectMessageRefusedResponse(toolName string) capabilities.ToolInvokeR
 }
 
 func (service Service) postChatdMessageAsRequester(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {
-	if len(input.Attachments) > 0 {
-		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("sender_unsupported", "input_decode",
-			"a message under the requester's name carries no attachments; omit sender to send the files under the agent's name")), nil
-	}
 	requesterPubkeyHex, errorValue := service.requesterKey(ctx, request.Context)
 	if errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, requesterNotAddressable(request.Context, errorValue)), nil
@@ -46,8 +42,15 @@ func (service Service) postChatdMessageAsRequester(ctx context.Context, request 
 	if isRefused {
 		return refusal, nil
 	}
+	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheRequester)
+	if hasFailure {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
 	var sent requesterMessageSent
 	fields := map[string]any{"conversationID": channelID, "body": input.Message}
+	if len(attachments) > 0 {
+		fields["attachments"] = attachments
+	}
 	if errorValue := service.askChatdAsTheRequester(ctx, "requester.message.send", requesterPubkeyHex, fields, &sent); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("post_create", "platform_unavailable", errorValue)), nil
 	}

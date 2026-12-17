@@ -61,7 +61,7 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments)
+	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheAgent)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
@@ -228,7 +228,7 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 	if isRefused {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments)
+	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheAgent)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}

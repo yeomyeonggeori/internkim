@@ -45,6 +45,8 @@ type requesterConversation struct {
 	Kind                   string   `json:"kind"`
 	IsHidden               bool     `json:"isHidden"`
 	ParticipantExternalIDs []string `json:"participantExternalIDs"`
+	LastMessageAt          string   `json:"lastMessageAt"`
+	IsWithTheAgent         bool     `json:"isWithTheAgent"`
 }
 
 type messengerPerson struct {

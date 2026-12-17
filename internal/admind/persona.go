@@ -18,10 +18,11 @@ import (
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+
+	"github.com/yeomyeonggeori/internkim/internal/agentname"
 )
 
 const (
-	agentName            = "김인턴"
 	agentEnglishName     = "Intern Kim"
 	agentHandle          = "internkim"
 	identityFileName     = "identity.json"
@@ -159,7 +160,7 @@ var retiredIdentityFields = []string{"creature", "emoji"}
 func defaultIdentityDocument() identityDocument {
 	return identityDocument{
 		SchemaVersion: personaSchemaVersion,
-		Names:         append([]string{agentName}, agentDefaultNicknames...),
+		Names:         append([]string{agentname.Primary}, agentDefaultNicknames...),
 		Handle:        agentHandle,
 		Role:          "회사 사람들의 일을 돕는 동료. 일정, 업무, 문서, 메일처럼 반복되고 확인이 필요한 일을 먼저 맡아 끝까지 처리한다.",
 		Introduction:  "안녕하십니까, 김인턴입니다. 일정, 업무, 문서, 메일 같은 회사 일을 돕습니다. 필요한 일을 말씀해 주십시오.",
@@ -368,7 +369,7 @@ func (service *Service) migratedOrDefaultIdentity() identityDocument {
 		return identity
 	}
 	legacy := parseLegacyBotProfileYAML(string(document))
-	names := []string{agentName}
+	names := []string{agentname.Primary}
 	if englishName := strings.TrimSpace(legacy["englishDisplayName"]); englishName != "" {
 		names = append(names, englishName)
 	}
@@ -377,7 +378,7 @@ func (service *Service) migratedOrDefaultIdentity() identityDocument {
 	if introduction := strings.TrimSpace(legacy["publicDescription"]); introduction != "" && !isLegacyDefaultBotPublicDescription(introduction) {
 		identity.Introduction = introduction
 	}
-	log.Printf("persona: migrated %s into %s; the first name is %s by rule and identityExtension was not carried", legacyPath, service.Configuration.IdentityDocumentPath, agentName)
+	log.Printf("persona: migrated %s into %s; the first name is %s by rule and identityExtension was not carried", legacyPath, service.Configuration.IdentityDocumentPath, agentname.Primary)
 	return normalizeIdentityDocument(identity)
 }
 
@@ -505,8 +506,8 @@ func parseSoulDocument(document []byte) (soulDocument, error) {
 }
 
 func validateIdentityRules(identity identityDocument) error {
-	if len(identity.Names) == 0 || identity.Names[0] != agentName {
-		return fmt.Errorf("the agent's first name is %s and cannot be changed", agentName)
+	if len(identity.Names) == 0 || identity.Names[0] != agentname.Primary {
+		return fmt.Errorf("the agent's first name is %s and cannot be changed", agentname.Primary)
 	}
 	if identity.Handle != "" && identity.Handle != agentHandle {
 		return fmt.Errorf("the agent's handle is %s and cannot be changed", agentHandle)

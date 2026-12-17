@@ -152,6 +152,7 @@ describe('canonical capability tools', () => {
       'company_settings_get',
       'company_settings_update',
       'conversation_hide',
+      'conversation_list',
       'conversation_mute',
       'conversation_reveal',
       'conversation_unmute',
@@ -819,6 +820,12 @@ describe('canonical capability tools', () => {
       targetType: MessageTargetType.CurrentChannel,
       message: '   ',
     }).success).toBe(false);
+    expect(messageSendInputSchema.safeParse({
+      targetType: MessageTargetType.DirectMessage,
+      message: '',
+      personHint: '@support-lead',
+      attachments: ['/workspace/photo.png'],
+    }).success).toBe(true);
     expect(messageSendInputSchema.safeParse({
       targetType: MessageTargetType.CurrentChannel,
       message: 'notice',
