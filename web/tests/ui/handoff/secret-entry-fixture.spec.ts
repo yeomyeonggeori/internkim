@@ -8,7 +8,7 @@ const requirement = { name: 'github', purpose: 'GitHub 로그인', bindingKind: 
 
 type Kept = { body: string };
 
-async function openTheSecretPage(page: import('@playwright/test').Page, kept: Kept[], offered = requirement) {
+async function openTheSecretPage(page: import('@playwright/test').Page, kept: Kept[], offered: typeof requirement & { owner?: string } = requirement) {
 	const calls: Call[] = [];
 	await signIn(page);
 	await answerTheCompanyComputer(page, calls, (call) => {
@@ -36,6 +36,7 @@ test('a secret is entered on its own page, sealed before it leaves the browser, 
 
 	await expect(page.getByRole('heading', { name: 'GitHub 로그인' })).toBeVisible();
 	await expect(page.getByText('https://github.com에서만 쓰여요.')).toBeVisible();
+	await expect(page.getByText('내 비밀로 저장돼요.')).toBeVisible();
 	await page.getByLabel('아이디').fill('sample');
 	await page.getByLabel('비밀번호').fill(password);
 	await expect(page.getByLabel('비밀번호')).toHaveAttribute('type', 'password');
@@ -49,6 +50,19 @@ test('a secret is entered on its own page, sealed before it leaves the browser, 
 	expect(input.plainFields).toEqual([{ label: '아이디', value: 'sample' }]);
 	expect(input.secretFields.map((field) => [field.label, field.sealed.recipient])).toEqual([['비밀번호', sealingKey]]);
 	expect(calls.find((call) => call.capability === 'person.browser.handoff.finish')?.body).toEqual({ handoffID, outcome: 'done' });
+});
+
+test('a company secret says so on its page and is kept as the company\'s', async ({ page }) => {
+	const kept: Kept[] = [];
+	await openTheSecretPage(page, kept, { ...requirement, owner: 'company' });
+
+	await expect(page.getByText('회사 비밀로 저장돼요.')).toBeVisible();
+	await page.getByLabel('아이디').fill('sample');
+	await page.getByLabel('비밀번호').fill(password);
+	await page.getByRole('button', { name: '저장' }).click();
+
+	await expect(page.getByText('완료했어요')).toBeVisible();
+	expect((JSON.parse(kept[0].body) as { input: { owner: string } }).input.owner).toBe('company');
 });
 
 test('a request bound nowhere a secret can be is shown as such and only closes', async ({ page }) => {

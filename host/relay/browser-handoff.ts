@@ -24,6 +24,7 @@ export type HandoffStatus = 'waiting' | 'open' | 'done' | 'abandoned' | 'expired
 export type HandoffPlace = BrowserPlace | 'desktop' | 'secret';
 
 export type SecretRequirement = {
+	owner?: string;
 	name: string;
 	purpose: string;
 	bindingKind: string;
@@ -278,7 +279,9 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 
 function readRequirement(offered: unknown): SecretRequirement | null {
 	const held = recordOf(offered);
+	const owner = textOf(held.owner);
 	const requirement = {
+		...(owner ? { owner } : {}),
 		name: textOf(held.name),
 		purpose: textOf(held.purpose),
 		bindingKind: textOf(held.bindingKind),

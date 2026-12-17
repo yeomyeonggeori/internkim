@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { addMember, asMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { base64URLOf, boxSealingSuite } from '../../src/lib/company/seal-to-box';
-import { SecretBindingKind, sealSecretField, type SecretSealing } from '../../src/lib/secret/secret';
+import { SecretBindingKind, SecretOwner, sealSecretField, type SecretSealing } from '../../src/lib/secret/secret';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 import { heldToTheContract } from './tool-answers';
 import { leavesTaskLabelsUndecided } from '../../src/lib/server/public-api/record/task-labels';
@@ -74,14 +74,16 @@ function resultOf(answer: ToolAnswer): Record<string, unknown> {
 	return (answer.body as { result: Record<string, unknown> }).result;
 }
 
-async function githubSignIn(sealing: SecretSealing): Promise<Record<string, unknown>> {
+async function githubSignIn(sealing: SecretSealing, owner = SecretOwner.Requester): Promise<Record<string, unknown>> {
+	const place = { owner, name: 'github', binding: github };
 	return {
+		owner,
 		name: 'github',
 		purpose: 'GitHub 로그인',
 		bindingKind: github.kind,
 		bindingTarget: 'github.com',
 		plainFields: [{ label: '아이디', value: 'sample' }],
-		secretFields: [{ label: '비밀번호', sealed: await sealSecretField('correct horse battery', sealing, 'github', '비밀번호', github) }]
+		secretFields: [{ label: '비밀번호', sealed: await sealSecretField('correct horse battery', sealing, place, '비밀번호') }]
 	};
 }
 
@@ -122,5 +124,45 @@ describe('a secret', () => {
 		expect(unknown.status).toBe(404);
 		expect(resultOf(deleted)).toMatchObject({ name: 'github' });
 		expect(resultOf(listed)).toMatchObject({ count: 0 });
+	});
+});
+
+describe('a company secret', () => {
+	test('is kept by an administrator and listed to them as the company\'s, while a member sees none of it', async () => {
+		const sealing = resultOf(await asAdmin('secret_sealing_key_get')) as SecretSealing;
+
+		const kept = await asAdmin('secret_add', await githubSignIn(sealing, SecretOwner.Company));
+		const listedToTheAdministrator = await asAdmin('secret_list');
+		const listedToTheMember = await asSample('secret_list');
+
+		expect(kept.status).toBe(200);
+		expect(resultOf(kept)).toMatchObject({ owner: SecretOwner.Company, name: 'github' });
+		expect(resultOf(listedToTheAdministrator)).toMatchObject({ count: 1, secrets: [{ owner: SecretOwner.Company, name: 'github' }] });
+		expect(resultOf(listedToTheMember)).toMatchObject({ count: 0 });
+	});
+
+	test('is neither kept nor deleted by a member who is no administrator', async () => {
+		const sealing = resultOf(await asSample('secret_sealing_key_get')) as SecretSealing;
+
+		const kept = await asSample('secret_add', await githubSignIn(sealing, SecretOwner.Company));
+		const deleted = await asSample('secret_delete', { secretHint: 'github', owner: SecretOwner.Company });
+		const listed = await asAdmin('secret_list');
+
+		expect(kept.status).toBe(403);
+		expect(deleted.status).toBe(403);
+		expect(resultOf(listed)).toMatchObject({ count: 1 });
+	});
+
+	test('shares its name with an administrator\'s own, so deleting by the name alone asks whose', async () => {
+		const sealing = resultOf(await asAdmin('secret_sealing_key_get')) as SecretSealing;
+		await asAdmin('secret_add', await githubSignIn(sealing));
+
+		const unsaid = await asAdmin('secret_delete', { secretHint: 'github' });
+		const deleted = await asAdmin('secret_delete', { secretHint: 'github', owner: SecretOwner.Company });
+		const listed = await asAdmin('secret_list');
+
+		expect(unsaid.status).toBe(400);
+		expect(resultOf(deleted)).toMatchObject({ owner: SecretOwner.Company, name: 'github' });
+		expect(resultOf(listed)).toMatchObject({ count: 1, secrets: [{ owner: SecretOwner.Requester, name: 'github' }] });
 	});
 });

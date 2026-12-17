@@ -40365,7 +40365,7 @@
         "state": "ok"
       },
       "canonicalName": "secret_request",
-      "description": "Request a secret from the requester: a password, an API key or an account the work needs. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used. The requester gets a page that shows what it is for and where it will be used, and enters it there; never ask for it in the conversation, and if they paste one here anyway, request it this way and suggest they change it. The call waits while they have the page and answers how it ended.",
+      "description": "Request a secret from the requester: a password, an API key or an account the work needs. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It is bound to the one place it may be used, and belongs to the requester alone, or to the company when an administrator keeps one the company holds rather than any one person. The requester gets a page that shows what it is for and where it will be used, and enters it there; never ask for it in the conversation, and if they paste one here anyway, request it this way and suggest they change it. The call waits while they have the page and answers how it ended.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -40392,9 +40392,17 @@
             "type": "string"
           },
           "name": {
-            "description": "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+            "description": "What the secret is called, short and unique among its owner's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
             "maxLength": 64,
             "minLength": 1,
+            "type": "string"
+          },
+          "owner": {
+            "description": "Whose secret it is. requester, the default: the requester's own, which nobody else reads. company: the company's, which only an administrator may enter, list or delete, for a credential the company holds rather than any one person.",
+            "enum": [
+              "requester",
+              "company"
+            ],
             "type": "string"
           },
           "plainFields": {
@@ -40451,9 +40459,17 @@
             "type": "string"
           },
           "name": {
-            "description": "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+            "description": "What the secret is called, short and unique among its owner's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
             "maxLength": 64,
             "minLength": 1,
+            "type": "string"
+          },
+          "owner": {
+            "description": "Whose secret it is. requester, the default: the requester's own, which nobody else reads. company: the company's, which only an administrator may enter, list or delete, for a credential the company holds rather than any one person.",
+            "enum": [
+              "requester",
+              "company"
+            ],
             "type": "string"
           },
           "plainFields": {
@@ -40597,7 +40613,7 @@
             "type": "string"
           },
           "sealingKey": {
-            "description": "The public half of the company key, which a new secret is sealed to.",
+            "description": "The public half of the company key, which a new secret is sealed to. A seal names the member who owns the secret, or the company in the member's place when the company owns it.",
             "pattern": "^[A-Za-z0-9_-]{43}$",
             "type": "string"
           }
@@ -40626,7 +40642,7 @@
               "type": "string"
             },
             "sealingKey": {
-              "description": "The public half of the company key, which a new secret is sealed to.",
+              "description": "The public half of the company key, which a new secret is sealed to. A seal names the member who owns the secret, or the company in the member's place when the company owns it.",
               "pattern": "^[A-Za-z0-9_-]{43}$",
               "type": "string"
             }
@@ -40650,7 +40666,7 @@
         "state": "ok"
       },
       "canonicalName": "secret_add",
-      "description": "Add a secret the requester entered, with its withheld fields already sealed to the company key in their browser. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used. A secret by the same name is replaced.",
+      "description": "Add a secret the requester entered, with its withheld fields already sealed to the company key in their browser. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It is bound to the one place it may be used, and belongs to the requester alone, or to the company when an administrator keeps one the company holds rather than any one person. A secret by the same name is replaced.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -40677,9 +40693,17 @@
             "type": "string"
           },
           "name": {
-            "description": "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+            "description": "What the secret is called, short and unique among its owner's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
             "maxLength": 64,
             "minLength": 1,
+            "type": "string"
+          },
+          "owner": {
+            "description": "Whose secret it is. requester, the default: the requester's own, which nobody else reads. company: the company's, which only an administrator may enter, list or delete, for a credential the company holds rather than any one person.",
+            "enum": [
+              "requester",
+              "company"
+            ],
             "type": "string"
           },
           "plainFields": {
@@ -40800,6 +40824,14 @@
           "name": {
             "type": "string"
           },
+          "owner": {
+            "description": "requester: the requester's own. company: the company's, listed only to an administrator.",
+            "enum": [
+              "requester",
+              "company"
+            ],
+            "type": "string"
+          },
           "plainFields": {
             "description": "The readable fields with their values.",
             "items": {
@@ -40832,6 +40864,7 @@
           }
         },
         "required": [
+          "owner",
           "name",
           "purpose",
           "bindingKind",
@@ -40876,6 +40909,14 @@
             "name": {
               "type": "string"
             },
+            "owner": {
+              "description": "requester: the requester's own. company: the company's, listed only to an administrator.",
+              "enum": [
+                "requester",
+                "company"
+              ],
+              "type": "string"
+            },
             "plainFields": {
               "description": "The readable fields with their values.",
               "items": {
@@ -40908,6 +40949,7 @@
             }
           },
           "required": [
+            "owner",
             "name",
             "purpose",
             "bindingKind",
@@ -40930,7 +40972,7 @@
         "state": "ok"
       },
       "canonicalName": "secret_list",
-      "description": "List the requester's secrets by name: what each is for, where it is bound, its readable fields with their values, and the labels of its withheld ones. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used.",
+      "description": "List the requester's secrets by name, and to an administrator the company's as well: what each is for, where it is bound, its readable fields with their values, and the labels of its withheld ones. A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It is bound to the one place it may be used, and belongs to the requester alone, or to the company when an administrator keeps one the company holds rather than any one person.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -40980,6 +41022,14 @@
                 "name": {
                   "type": "string"
                 },
+                "owner": {
+                  "description": "requester: the requester's own. company: the company's, listed only to an administrator.",
+                  "enum": [
+                    "requester",
+                    "company"
+                  ],
+                  "type": "string"
+                },
                 "plainFields": {
                   "description": "The readable fields with their values.",
                   "items": {
@@ -41012,6 +41062,7 @@
                 }
               },
               "required": [
+                "owner",
                 "name",
                 "purpose",
                 "bindingKind",
@@ -41067,6 +41118,14 @@
                   "name": {
                     "type": "string"
                   },
+                  "owner": {
+                    "description": "requester: the requester's own. company: the company's, listed only to an administrator.",
+                    "enum": [
+                      "requester",
+                      "company"
+                    ],
+                    "type": "string"
+                  },
                   "plainFields": {
                     "description": "The readable fields with their values.",
                     "items": {
@@ -41099,6 +41158,7 @@
                   }
                 },
                 "required": [
+                  "owner",
                   "name",
                   "purpose",
                   "bindingKind",
@@ -41130,7 +41190,7 @@
         "state": "ok"
       },
       "canonicalName": "secret_delete",
-      "description": "Delete one of the requester's secrets, so nothing here can use it again.",
+      "description": "Delete one of the requester's secrets, or as an administrator one of the company's, so nothing here can use it again.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -41147,6 +41207,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "owner": {
+            "description": "Whose secret it is, from the secret_list result. Needed only when the requester and the company each keep one by that name.",
+            "enum": [
+              "requester",
+              "company"
+            ],
+            "type": "string"
+          },
           "secretHint": {
             "description": "The secret, by its exact name from a secret_list result. Never invent a name.",
             "minLength": 1,
@@ -41186,6 +41254,14 @@
           "name": {
             "type": "string"
           },
+          "owner": {
+            "description": "requester: the requester's own. company: the company's, listed only to an administrator.",
+            "enum": [
+              "requester",
+              "company"
+            ],
+            "type": "string"
+          },
           "plainFields": {
             "description": "The readable fields with their values.",
             "items": {
@@ -41218,6 +41294,7 @@
           }
         },
         "required": [
+          "owner",
           "name",
           "purpose",
           "bindingKind",
@@ -41263,6 +41340,14 @@
             "name": {
               "type": "string"
             },
+            "owner": {
+              "description": "requester: the requester's own. company: the company's, listed only to an administrator.",
+              "enum": [
+                "requester",
+                "company"
+              ],
+              "type": "string"
+            },
             "plainFields": {
               "description": "The readable fields with their values.",
               "items": {
@@ -41295,6 +41380,7 @@
             }
           },
           "required": [
+            "owner",
             "name",
             "purpose",
             "bindingKind",

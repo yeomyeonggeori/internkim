@@ -31,10 +31,10 @@ select throws_ok(
 
 select throws_ok(
   $$insert into public.credential (company_id, kind, name, settings) values
-      ('51000000-0000-0000-0000-0000000000a0', 'secret', 'a shared login', '{}')$$,
+      ('51000000-0000-0000-0000-0000000000a0', 'secret', '', '{}')$$,
   '23514',
   null,
-  'a company holds no secret that would stand for somebody'
+  'a company secret is told from the company''s others by a name too'
 );
 
 set local role authenticated;

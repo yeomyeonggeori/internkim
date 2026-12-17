@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { boxSealingSuite, base64URLOf, bytesOfBase64URL } from '../../../src/lib/company/seal-to-box';
 import {
 	SecretBindingKind,
+	SecretOwner,
 	boundSecretBinding,
 	readSecretRequirement,
 	sealSecretField,
@@ -11,6 +12,8 @@ import {
 
 const sealing = { companyID: 'company-a', memberID: 'member-a', sealingKey: '' };
 const github = { kind: SecretBindingKind.Origin, target: 'https://github.com' };
+const membersGitHub = { owner: SecretOwner.Requester, name: 'github', binding: github };
+const companysGitHub = { ...membersGitHub, owner: SecretOwner.Company };
 
 describe('binding a secret to the one place it may be used', () => {
 	test('a site is bound by its https origin, however it was written', () => {
@@ -35,6 +38,9 @@ describe('binding a secret to the one place it may be used', () => {
 	test('a requirement the page cannot bind is read as none', () => {
 		const offered = { name: 'naver', purpose: '네이버 메일', bindingKind: 'host', bindingTarget: 'imap.naver.com:993', plainFields: null, secretFields: ['앱 비밀번호'] };
 		expect(readSecretRequirement(offered)?.plainFields).toEqual([]);
+		expect(readSecretRequirement(offered)?.owner).toBe(SecretOwner.Requester);
+		expect(readSecretRequirement({ ...offered, owner: 'company' })?.owner).toBe(SecretOwner.Company);
+		expect(readSecretRequirement({ ...offered, owner: 'colleague' })).toBeNull();
 		expect(readSecretRequirement({ ...offered, bindingKind: 'origin', bindingTarget: 'ftp://naver.com' })).toBeNull();
 		expect(readSecretRequirement({ ...offered, secretFields: [] })).toBeNull();
 	});
@@ -42,12 +48,18 @@ describe('binding a secret to the one place it may be used', () => {
 
 describe('sealing a secret in the browser', () => {
 	test('the seal names the company, the member, the secret, the field and the binding', () => {
-		const purpose = secretPurposeOf(sealing, 'github', '비밀번호', github);
-		const other = secretPurposeOf({ ...sealing, memberID: 'member-b' }, 'github', '비밀번호', github);
+		const purpose = secretPurposeOf(sealing, membersGitHub, '비밀번호');
+		const other = secretPurposeOf({ ...sealing, memberID: 'member-b' }, membersGitHub, '비밀번호');
 
 		expect(purpose.information).toBe('internkim secret');
 		expect(purpose.additionalData).toBe('9:company-a8:member-a6:secret6:github12:비밀번호6:origin18:https://github.com');
 		expect(other.additionalData).not.toBe(purpose.additionalData);
+	});
+
+	test('a company secret\'s seal names the company in the member\'s place, so no member\'s seal opens it', () => {
+		const purpose = secretPurposeOf(sealing, companysGitHub, '비밀번호');
+
+		expect(purpose.additionalData).toBe('9:company-a9:company-a6:secret6:github12:비밀번호6:origin18:https://github.com');
 	});
 
 	test('a sealed field opens only under the purpose it was sealed for', async () => {
@@ -55,8 +67,8 @@ describe('sealing a secret in the browser', () => {
 		const sealingKey = base64URLOf(new Uint8Array(await boxSealingSuite.kem.serializePublicKey(recipient.publicKey)));
 		const owner = { ...sealing, sealingKey };
 
-		const sealed = await sealSecretField('correct horse battery', owner, 'github', '비밀번호', github);
-		const purpose = secretPurposeOf(owner, 'github', '비밀번호', github);
+		const sealed = await sealSecretField('correct horse battery', owner, membersGitHub, '비밀번호');
+		const purpose = secretPurposeOf(owner, membersGitHub, '비밀번호');
 		const opened = await boxSealingSuite.open(
 			{ recipientKey: recipient, enc: bytesOfBase64URL(sealed.enc), info: new TextEncoder().encode(purpose.information) },
 			bytesOfBase64URL(sealed.ciphertext),
@@ -65,7 +77,7 @@ describe('sealing a secret in the browser', () => {
 
 		expect(sealed.recipient).toBe(sealingKey);
 		expect(new TextDecoder().decode(opened)).toBe('correct horse battery');
-		const elsewhere = secretPurposeOf(owner, 'github', '비밀번호', { kind: SecretBindingKind.Origin, target: 'https://github.example.net' });
+		const elsewhere = secretPurposeOf(owner, { ...membersGitHub, binding: { kind: SecretBindingKind.Origin, target: 'https://github.example.net' } }, '비밀번호');
 		await expect(
 			boxSealingSuite.open(
 				{ recipientKey: recipient, enc: bytesOfBase64URL(sealed.enc), info: new TextEncoder().encode(elsewhere.information) },

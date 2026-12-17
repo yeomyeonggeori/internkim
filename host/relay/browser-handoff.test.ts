@@ -245,9 +245,9 @@ describe('BrowserHandoffs', () => {
 		handoffs.close();
 	});
 
-	test('a secret is asked for on a page with no screen, and its requirement outlives a relay restart', async () => {
+	test('a secret is asked for on a page with no screen, and its requirement, whose it is included, outlives a relay restart', async () => {
 		const { handoffs, settings } = await openedHandoff();
-		const requirement = { name: 'github', purpose: 'GitHub 로그인', bindingKind: 'origin', bindingTarget: 'https://github.com', plainFields: ['아이디'], secretFields: ['비밀번호'] };
+		const requirement = { owner: 'company', name: 'github', purpose: 'GitHub 로그인', bindingKind: 'origin', bindingTarget: 'https://github.com', plainFields: ['아이디'], secretFields: ['비밀번호'] };
 		const offered = { ...registration(), handoffID: 'handoff-3', place: 'secret', signInOrigin: undefined, requirement };
 		expect((await handoffs.register(offered)).status).toBe(201);
 		expect((await handoffs.register({ ...offered, handoffID: 'handoff-4', requirement: { ...requirement, secretFields: [] } })).status).toBe(400);

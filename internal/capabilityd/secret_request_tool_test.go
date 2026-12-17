@@ -39,6 +39,16 @@ func TestASecretIsAskedForOnAPageOfTheRequestersAndAnsweredOnlyHowItEnded(t *tes
 	}
 }
 
+func TestTheSecretPageIsToldWhoseSecretItIs(t *testing.T) {
+	fixture := newHandoffFixture(t)
+
+	handoffTargetOf(t, fixture.invoke(t, "secret_request", strings.Replace(requestTheGitHubSignIn, "{", `{"owner":"company",`, 1), askedIn("sample@example.com")))
+
+	if requirement := fixture.relay.registered(t).Requirement; requirement == nil || requirement.Owner != "company" {
+		t.Fatalf("the page was asked for %+v", requirement)
+	}
+}
+
 func TestASecondSecretIsNotAskedForWhileTheFirstPageIsOpen(t *testing.T) {
 	fixture := newHandoffFixture(t)
 	handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheGitHubSignIn, askedIn("sample@example.com")))

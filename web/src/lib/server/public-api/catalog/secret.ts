@@ -11,6 +11,7 @@ import { ResourceMutationEffect, type CapabilityToolDefinition } from './definit
 import { boxKeySchema, sealedSecretSchema } from '$lib/company/box';
 import {
   SecretBindingKind,
+  SecretOwner,
   secretBindingTargetMaximumLength,
   secretFieldLabelMaximumLength,
   secretFieldsMaximumCount,
@@ -19,12 +20,16 @@ import {
   secretValueMaximumLength,
 } from '$lib/secret/secret';
 
-export { SecretBindingKind };
+export { SecretBindingKind, SecretOwner };
 
-const whatASecretIs = "A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It belongs to the requester alone and is bound to the one place it may be used.";
+const whatASecretIs = "A secret is a password, an API key or another value the requester enters on a page of their own, sealed in their browser to the company key, so neither the model nor this conversation ever holds it. It is bound to the one place it may be used, and belongs to the requester alone, or to the company when an administrator keeps one the company holds rather than any one person.";
 
 const nameSchema = z.string().trim().min(1).max(secretNameMaximumLength).describe(
-  "What the secret is called, short and unique among the requester's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+  "What the secret is called, short and unique among its owner's secrets, e.g. 'github' or 'naver mail'. Entering a secret by a name already kept replaces it.",
+);
+
+const ownerSchema = z.enum(SecretOwner).describe(
+  "Whose secret it is. requester, the default: the requester's own, which nobody else reads. company: the company's, which only an administrator may enter, list or delete, for a credential the company holds rather than any one person.",
 );
 
 const purposeSchema = z.string().trim().min(1).max(secretPurposeMaximumLength).describe(
@@ -46,6 +51,7 @@ const secretHintSchema = z.string().trim().min(1).describe(
 );
 
 export const secretRequestInputSchema = z.strictObject({
+  owner: ownerSchema.optional(),
   name: nameSchema,
   purpose: purposeSchema,
   bindingKind: bindingKindSchema,
@@ -79,6 +85,7 @@ const sealedValueSchema = z.strictObject({
 });
 
 export const secretAddInputSchema = z.strictObject({
+  owner: ownerSchema.optional(),
   name: nameSchema,
   purpose: purposeSchema,
   bindingKind: bindingKindSchema,
@@ -92,18 +99,20 @@ export const secretSealingKeyGetInputSchema = z.strictObject({});
 export const secretSealingKeyResultSchema = z.strictObject({
   companyID: z.string(),
   memberID: z.string(),
-  sealingKey: boxKeySchema.describe('The public half of the company key, which a new secret is sealed to.'),
+  sealingKey: boxKeySchema.describe("The public half of the company key, which a new secret is sealed to. A seal names the member who owns the secret, or the company in the member's place when the company owns it."),
 });
 
 export const secretListInputSchema = z.strictObject({});
 
 export const secretDeleteInputSchema = z.strictObject({
   secretHint: secretHintSchema,
+  owner: ownerSchema.describe('Whose secret it is, from the secret_list result. Needed only when the requester and the company each keep one by that name.').optional(),
 });
 
 export const secretDeleteInputIntentSchema = z.strictObject({});
 
 export const secretResultSchema = z.strictObject({
+  owner: z.enum(SecretOwner).describe("requester: the requester's own. company: the company's, listed only to an administrator."),
   name: z.string(),
   purpose: z.string(),
   bindingKind: z.enum(SecretBindingKind),
@@ -168,7 +177,7 @@ export const secretToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'requester_secret',
     policyResource: 'tool:secret_list',
-    description: `List the requester's secrets by name: what each is for, where it is bound, its readable fields with their values, and the labels of its withheld ones. ${whatASecretIs}`,
+    description: `List the requester's secrets by name, and to an administrator the company's as well: what each is for, where it is bound, its readable fields with their values, and the labels of its withheld ones. ${whatASecretIs}`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: secretListInputSchema,
@@ -181,7 +190,7 @@ export const secretToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'requester_secret',
     policyResource: 'tool:secret_delete',
-    description: "Delete one of the requester's secrets, so nothing here can use it again.",
+    description: "Delete one of the requester's secrets, or as an administrator one of the company's, so nothing here can use it again.",
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: secretDeleteInputSchema,
