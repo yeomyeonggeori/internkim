@@ -21,6 +21,10 @@ class FakeRoot {
 	removeAttribute(name: string): void {
 		this.attributes.delete(name);
 	}
+	toggleAttribute(name: string, force: boolean): void {
+		if (force) this.attributes.add(name);
+		else this.attributes.delete(name);
+	}
 }
 
 const originalWindow = globalThis.window;
@@ -28,7 +32,7 @@ const originalDocument = globalThis.document;
 
 const composer = { matches: (selector: string) => selector.includes('contenteditable') };
 
-function installPhone(watchNativeKeyboard?: NativeKeyboardWatcher): { viewport: FakeViewport; root: FakeRoot; fakeDocument: { activeElement: typeof composer | null }; stop: () => void } {
+function installPhone(watchNativeKeyboard?: NativeKeyboardWatcher, isTouchScreen = true): { viewport: FakeViewport; root: FakeRoot; fakeDocument: { activeElement: typeof composer | null }; stop: () => void } {
 	const viewport = new FakeViewport();
 	const root = new FakeRoot();
 	const fakeDocument: { documentElement: FakeRoot; activeElement: typeof composer | null } = { documentElement: root, activeElement: composer };
@@ -36,6 +40,7 @@ function installPhone(watchNativeKeyboard?: NativeKeyboardWatcher): { viewport: 
 		innerWidth: 390,
 		innerHeight: 844,
 		visualViewport: viewport,
+		matchMedia: () => ({ matches: isTouchScreen }),
 		scrollY: 0,
 		scrollTo(_left: number, top: number) {
 			fakeWindow.scrollY = top;
@@ -57,7 +62,7 @@ describe('keepAppInVisualViewport', () => {
 		viewport.offsetTop = 12;
 		viewport.dispatchEvent(new Event('scroll'));
 		expect([...root.properties.keys()]).toEqual([]);
-		expect(root.attributes.size).toBe(0);
+		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(false);
 		stop();
 	});
 
@@ -72,7 +77,7 @@ describe('keepAppInVisualViewport', () => {
 		viewport.height = 844;
 		viewport.dispatchEvent(new Event('resize'));
 		expect([...root.properties.keys()]).toEqual([]);
-		expect(root.attributes.size).toBe(0);
+		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(false);
 		expect(window.scrollY).toBe(0);
 		stop();
 	});
@@ -87,7 +92,7 @@ describe('keepAppInVisualViewport', () => {
 		window.innerHeight = 844;
 		viewport.height = 844;
 		viewport.dispatchEvent(new Event('resize'));
-		expect(root.attributes.size).toBe(0);
+		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(false);
 		stop();
 	});
 
@@ -110,7 +115,7 @@ describe('keepAppInVisualViewport', () => {
 		window.innerHeight = 500;
 		viewport.height = 500;
 		viewport.dispatchEvent(new Event('resize'));
-		expect(root.attributes.size).toBe(0);
+		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(false);
 		stop();
 	});
 
@@ -132,8 +137,43 @@ describe('keepAppInVisualViewport', () => {
 		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(true);
 		tellKeyboard(false);
 		expect([...root.properties.keys()]).toEqual([]);
-		expect(root.attributes.size).toBe(0);
+		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(false);
 		stop();
 		expect(isWatching).toBe(false);
+	});
+
+	test('marks typing on a touch phone even when no keyboard covers the screen', () => {
+		const { root, fakeDocument, stop } = installPhone();
+		fakeDocument.activeElement = null;
+		window.dispatchEvent(new Event('focusout'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(false);
+		fakeDocument.activeElement = composer;
+		window.dispatchEvent(new Event('focusin'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(true);
+		expect(root.attributes.has('data-mobile-keyboard-open')).toBe(false);
+		expect([...root.properties.keys()]).toEqual([]);
+		fakeDocument.activeElement = null;
+		window.dispatchEvent(new Event('focusout'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(false);
+		stop();
+	});
+
+	test('counts an open keyboard as typing even when nothing on the page holds focus', () => {
+		let tellKeyboard: (isOpen: boolean) => void = () => {};
+		const { root, fakeDocument, stop } = installPhone((onChange) => {
+			tellKeyboard = onChange;
+			return () => {};
+		});
+		fakeDocument.activeElement = null;
+		tellKeyboard(true);
+		expect(root.attributes.has('data-mobile-typing')).toBe(true);
+		stop();
+	});
+
+	test('leaves typing unmarked without a touch screen', () => {
+		const { root, stop } = installPhone(undefined, false);
+		window.dispatchEvent(new Event('focusin'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(false);
+		stop();
 	});
 });
