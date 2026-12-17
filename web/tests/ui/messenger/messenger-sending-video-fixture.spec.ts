@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { attachFile, expectRelayVideo, openVideoChannel, sendFixtureVideo } from './messenger-video-send';
+import { attachFile, expectStoredVideo, openVideoChannel, sendFixtureVideo } from './messenger-video-send';
 
-test('a QuickTime video is sent as an H.264 MP4 the relay stores', async ({ page }) => {
-	expectRelayVideo(await sendFixtureVideo(page, 'sample-h264.mov', 'video/quicktime'));
+test('a QuickTime video is put in the store as an H.264 MP4', async ({ page }) => {
+	expectStoredVideo(await sendFixtureVideo(page, 'sample-h264.mov', 'video/quicktime'));
 });
 
 test('a video the browser cannot convert says so and holds the send button', async ({ page }) => {
