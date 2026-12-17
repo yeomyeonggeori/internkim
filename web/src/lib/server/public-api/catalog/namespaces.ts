@@ -18,6 +18,7 @@ export const capabilityNamespaceSummaries = {
   notification: 'What the requester is told about, and which conversations are muted.',
   persona: "Who the agent is to the whole company, and how it works with the requester: what it calls them, their language and tone, and their morning briefing and weekly report.",
   person: 'The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.',
+  plugin: "Plugins the company installed from a repository: skills the agent can follow, and the tools an administrator accepted from the external servers each one reaches.",
   schedule: 'Reminders and recurring work done later, once or on a repeat.',
   secret: "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
   task: "The team's work items: add, find, update, and who takes part.",

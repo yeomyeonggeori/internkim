@@ -765,6 +765,33 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"ruleID":"rule-1"`)
 			},
 		},
+		"plugin_set": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"plugin_set","result":{"pluginID":"plugin-1","name":"sample-calendar","version":"1.0.0","repository":"https://example.com/plugins.git","commit":"0123456789abcdef0123456789abcdef01234567","path":"plugins/sample-calendar","servers":[{"name":"samplecalendar","url":"https://calendar.example.com/mcp","scopes":["calendar.events"]}],"acceptedTools":[{"server":"samplecalendar","tool":"create_event","forcedApproval":false}],"skills":["schedule-a-meeting"],"installedBy":"member-1","installedAt":"2026-12-25T00:00:00Z"}}`)},
+			input:   `{"name":"sample-calendar","version":"1.0.0","repository":"https://example.com/plugins.git","commit":"0123456789abcdef0123456789abcdef01234567","path":"plugins/sample-calendar","servers":[{"name":"samplecalendar","url":"https://calendar.example.com/mcp","scopes":["calendar.events"]}],"acceptedTools":[{"server":"samplecalendar","tool":"create_event","descriptorJSON":"{\"name\":\"samplecalendar__create_event\"}","originalInputSchemaJSON":"{\"type\":\"object\"}","forcedApproval":false}],"skills":["schedule-a-meeting"]}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"pluginID":"plugin-1"`)
+			},
+		},
+		"plugin_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"plugin_list","result":{"count":1,"plugins":[{"pluginID":"plugin-1","name":"sample-calendar","version":"1.0.0","repository":"https://example.com/plugins.git","commit":"0123456789abcdef0123456789abcdef01234567","path":"plugins/sample-calendar","servers":[{"name":"samplecalendar","url":"https://calendar.example.com/mcp","scopes":["calendar.events"]}],"acceptedTools":[{"server":"samplecalendar","tool":"create_event","forcedApproval":false}],"skills":["schedule-a-meeting"],"installedBy":"member-1","installedAt":"2026-12-25T00:00:00Z"}]}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"count":1`)
+			},
+		},
+		"plugin_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"plugin_delete","result":{"pluginID":"plugin-1","name":"sample-calendar","version":"1.0.0","repository":"https://example.com/plugins.git","commit":"0123456789abcdef0123456789abcdef01234567","path":"plugins/sample-calendar","servers":[{"name":"samplecalendar","url":"https://calendar.example.com/mcp","scopes":["calendar.events"]}],"acceptedTools":[{"server":"samplecalendar","tool":"create_event","forcedApproval":false}],"skills":["schedule-a-meeting"],"installedBy":"member-1","installedAt":"2026-12-25T00:00:00Z"}}`)},
+			input:   `{"pluginHint":"sample-calendar"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"pluginID":"plugin-1"`)
+			},
+		},
 		"secret_sealing_key_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"secret_sealing_key_get","result":{"companyID":"company-1","memberID":"member-1","sealingKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}}`)},
