@@ -54,6 +54,16 @@ describe('host-bridge reconnect and keepalive', () => {
 		});
 	}, ownProcessTimeoutMilliseconds);
 
+	test('knows what the company computer delivers itself, keeps knowing it while the computer is away, and says when it changes', async () => {
+		expect(await outcome('deliveries')).toEqual({
+			before: false,
+			whileConnected: true,
+			afterTheComputerLeft: true,
+			afterAnOlderComputerCame: false,
+			heardChanges: 2
+		});
+	}, ownProcessTimeoutMilliseconds);
+
 	test('keeps the wire while a browser handoff is listening, away or not', async () => {
 		expect(await outcome('handoff-keeps-the-wire')).toEqual({ closedWhileAway: false });
 	}, ownProcessTimeoutMilliseconds);

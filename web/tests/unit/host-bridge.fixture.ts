@@ -287,6 +287,28 @@ if (scenario === 'session-dedup') {
 		})
 	);
 	process.exit(0);
+} else if (scenario === 'deliveries') {
+	let heardChanges = 0;
+	bridge.onCompanyAppDeliveries(() => (heardChanges += 1));
+	const unsubscribe = bridge.onCompanyEvent(() => {});
+	await nextTurn();
+	const socket = ControlledSocket.all[0];
+	if (!socket) throw new Error('socket missing');
+	socket.ready();
+	await nextTurn();
+	const presence = (isServerConnected: boolean, delivers?: string[]) =>
+		socket.emit('message', { data: JSON.stringify({ kind: 'presence', isServerConnected, ...(delivers ? { delivers } : {}) }) });
+	const before = bridge.doesCompanyAppDeliver('message.changed');
+	presence(true, ['message.changed', 'channel.changed']);
+	presence(true, ['channel.changed', 'message.changed']);
+	const whileConnected = bridge.doesCompanyAppDeliver('message.changed');
+	presence(false);
+	const afterTheComputerLeft = bridge.doesCompanyAppDeliver('message.changed');
+	presence(true, []);
+	const afterAnOlderComputerCame = bridge.doesCompanyAppDeliver('message.changed');
+	unsubscribe();
+	console.log(JSON.stringify({ before, whileConnected, afterTheComputerLeft, afterAnOlderComputerCame, heardChanges }));
+	process.exit(0);
 } else if (scenario === 'handoff-keeps-the-wire') {
 	jest.useFakeTimers();
 	const stopEvents = bridge.onCompanyEvent(() => {});

@@ -6,6 +6,7 @@ import { MessengerStreams } from './messenger-streams';
 import {
 	isStreamKind,
 	parseStreamMessage,
+	hostDeliversParameter,
 	hostPingEveryMilliseconds,
 	pingFrame
 } from '../../workers/connection-gateway/src/host-protocol';
@@ -19,8 +20,8 @@ export function retryDelayMilliseconds(consecutiveFailures: number, random?: () 
 	return doublingDelayMilliseconds(consecutiveFailures, firstRetryMilliseconds, longestRetryMilliseconds, undefined, random);
 }
 
-export function serverSocketURL(gatewayURL: string, companyID: string): string {
-	return `${gatewayURL.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/server`;
+export function serverSocketURL(gatewayURL: string, companyID: string, deliveredEventKinds: string[] = []): string {
+	return companySocketURL(gatewayURL, companyID, 'server', deliveredEventKinds);
 }
 
 export type GatewayConnection = {
@@ -35,8 +36,14 @@ export function deliveryOf(
 	return { kind: 'deliver', event, ...(audienceMemberIDs?.length ? { audienceMemberIDs } : {}) };
 }
 
-export function hostSocketURL(gatewayURL: string, companyID: string): string {
-	return `${gatewayURL.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/host`;
+export function hostSocketURL(gatewayURL: string, companyID: string, deliveredEventKinds: string[] = []): string {
+	return companySocketURL(gatewayURL, companyID, 'host', deliveredEventKinds);
+}
+
+function companySocketURL(gatewayURL: string, companyID: string, role: 'host' | 'server', deliveredEventKinds: string[]): string {
+	const address = `${gatewayURL.replace(/\/+$/, '')}/company/${encodeURIComponent(companyID)}/${role}`;
+	if (deliveredEventKinds.length === 0) return address;
+	return `${address}?${hostDeliversParameter}=${deliveredEventKinds.map(encodeURIComponent).join(',')}`;
 }
 
 // Bun takes headers on the client handshake; the DOM type it is checked against
@@ -56,6 +63,7 @@ export function connectToGateway(settings: {
 	hostAccessToken?: () => Promise<string>;
 	dispatch: Dispatch;
 	messengerRelayURL: string;
+	deliveredEventKinds?: string[];
 	report?: (line: string) => void;
 	pingMilliseconds?: number;
 	silenceMilliseconds?: number;
@@ -65,8 +73,8 @@ export function connectToGateway(settings: {
 		throw new Error('a gateway server key or host access token callback is required');
 	}
 	const url = settings.hostAccessToken
-		? hostSocketURL(settings.gatewayURL, settings.companyID)
-		: serverSocketURL(settings.gatewayURL, settings.companyID);
+		? hostSocketURL(settings.gatewayURL, settings.companyID, settings.deliveredEventKinds)
+		: serverSocketURL(settings.gatewayURL, settings.companyID, settings.deliveredEventKinds);
 	let consecutiveFailures = 0;
 	let socket: WebSocket | null = null;
 	let isClosed = false;

@@ -1,4 +1,6 @@
 export const messageArrivedEventKind = 'message.arrived';
+export const messageChangedEventKind = 'message.changed';
+export const channelChangedEventKind = 'channel.changed';
 export const resumeAfterParameter = 'after';
 
 export type CompanyEvent = {

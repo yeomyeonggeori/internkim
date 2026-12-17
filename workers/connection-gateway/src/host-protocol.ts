@@ -9,6 +9,7 @@ export const pingFrame = '{"kind":"ping"}';
 export const pongFrame = '{"kind":"pong"}';
 export const probeFrame = '{"kind":"probe"}';
 export const hostPingEveryMilliseconds = 20_000;
+export const hostDeliversParameter = 'delivers';
 
 export const messengerHTTPCapability = 'messenger.http';
 export const messengerMediaStageCapability = 'messenger.media.stage';

@@ -47,6 +47,7 @@ let isResting = false;
 let isWireUnjudged = false;
 let hasMissedEvents = false;
 let resumePoint: { companyID: string; sequence: number } | undefined;
+let companyAppDeliveries: ReadonlySet<string> = new Set();
 let redialsInARow = 0;
 let redialTimer: ReturnType<typeof setTimeout> | undefined;
 let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
@@ -56,6 +57,7 @@ const listeners = new Set<(event: CompanyEvent) => void>();
 const handoffListeners = new Set<(event: HandoffEvent) => void>();
 const screenListeners = new Set<(event: ScreenEvent) => void>();
 const connectedListeners = new Set<() => void>();
+const deliveriesListeners = new Set<() => void>();
 const isRepeatedArrival = createRepeatedArrivalFilter(1_000);
 
 function isAnyoneListening(): boolean {
@@ -94,6 +96,7 @@ async function companyWire(expectedOwner?: CompanyAppOwner): Promise<WebSocket> 
 	const owner = { accountID: session.user.id, companyID, accessToken: session.access_token };
 	if (expectedOwner && !sameOwner(owner, expectedOwner)) throw new HostUnreachableError();
 	if (wireOwner && !sameOwner(wireOwner, owner)) {
+		if (wireOwner.companyID !== owner.companyID) noteDeliveries([]);
 		dropTheWire();
 	}
 	if (joined) return joined;
@@ -306,7 +309,9 @@ function receive(payload: Frame): void {
 	}
 	if (payload.kind === 'presence') {
 		isServerConnected = payload.isServerConnected === true;
-		if (isServerConnected) announceCompanyAppConnected();
+		if (!isServerConnected) return;
+		noteDeliveries(payload.delivers);
+		announceCompanyAppConnected();
 		return;
 	}
 	if (payload.kind === 'deliver') {
@@ -360,6 +365,24 @@ export function onScreenEvent(listener: (event: ScreenEvent) => void): () => voi
 export function announceCompanyEvent(event: CompanyEvent): void {
 	if (isRepeatedArrival(event)) return;
 	for (const listener of listeners) listener(event);
+}
+
+function noteDeliveries(offered: unknown): void {
+	const delivers = new Set(Array.isArray(offered) ? offered.filter((kind): kind is string => typeof kind === 'string') : []);
+	if (delivers.size === companyAppDeliveries.size && [...delivers].every((kind) => companyAppDeliveries.has(kind))) return;
+	companyAppDeliveries = delivers;
+	for (const listener of deliveriesListeners) listener();
+}
+
+export function doesCompanyAppDeliver(kind: string): boolean {
+	return companyAppDeliveries.has(kind);
+}
+
+export function onCompanyAppDeliveries(listener: () => void): () => void {
+	deliveriesListeners.add(listener);
+	return () => {
+		deliveriesListeners.delete(listener);
+	};
 }
 
 function announceCompanyAppConnected(): void {

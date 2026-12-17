@@ -1,4 +1,4 @@
-import { messageArrivedEventKind } from '../../../web/src/lib/company-event';
+import { channelChangedEventKind, messageArrivedEventKind, messageChangedEventKind } from '../../../web/src/lib/company-event';
 import { mailChangedEventKind } from '../../../web/src/lib/mail/mail-changed-signal';
 import { saidEventKind, workingEventKind } from '../../../web/src/lib/messenger/agent-work';
 
@@ -9,7 +9,14 @@ export type Replay = { sequence: number; isGap: boolean; documents: string[] };
 export const keptEventsLimit = 2048;
 export const keptEventsMilliseconds = 30 * 60_000;
 
-const keptKinds = new Set([messageArrivedEventKind, workingEventKind, saidEventKind, mailChangedEventKind]);
+const keptKinds = new Set([
+	messageArrivedEventKind,
+	messageChangedEventKind,
+	channelChangedEventKind,
+	workingEventKind,
+	saidEventKind,
+	mailChangedEventKind
+]);
 
 type KeptRow = { sequence: number; audience: string | null; event: string };
 

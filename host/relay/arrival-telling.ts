@@ -2,14 +2,16 @@ import type { ArrivedMessage } from './arrived';
 
 export const largestCarriedMessageBytes = 64 * 1024;
 
+export type ShownArrival = {
+	conversationID: string;
+	messageID: string;
+	authorExternalID?: string;
+	message?: Record<string, unknown>;
+};
+
 export type ArrivalTellerDependencies = {
 	memberIDsOf: (externalIDs: string[]) => Promise<Map<string, string>>;
-	tellBrowsers: (
-		conversationID: string,
-		messageID: string,
-		audienceMemberIDs: string[],
-		message?: Record<string, unknown>
-	) => void;
+	tellBrowsers: (shown: ShownArrival, audienceMemberIDs: string[]) => void;
 	tellThoseAddressed: (arrived: ArrivedMessage) => Promise<number>;
 	report: (line: string) => void;
 };
@@ -18,7 +20,9 @@ export function arrivalTeller(dependencies: ArrivalTellerDependencies): (arrived
 	async function showToBrowsers(arrived: ArrivedMessage): Promise<void> {
 		const audience = await audienceOf(arrived);
 		if (audience.length === 0) return;
-		dependencies.tellBrowsers(arrived.conversationID, arrived.messageID, audience, carriedMessageOf(arrived));
+		const message = carriedMessageOf(arrived);
+		const { conversationID, messageID, authorExternalID } = arrived;
+		dependencies.tellBrowsers({ conversationID, messageID, authorExternalID, ...(message && { message }) }, audience);
 	}
 
 	async function audienceOf(arrived: ArrivedMessage): Promise<string[]> {

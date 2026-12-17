@@ -204,7 +204,7 @@ async function joinAsHost(
 	const host = await verifiedServingHostOf(request, environment, companyID);
 	if (host instanceof Response) return host;
 	return connectionFor(environment, companyID).fetch(
-		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/host-session`, {
+		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/host-session${new URL(request.url).search}`, {
 			method: request.method,
 			headers: headersOf(request)
 		})
