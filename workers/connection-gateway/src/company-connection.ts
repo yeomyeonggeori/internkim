@@ -2,6 +2,8 @@ import { AskedCalls } from './asked-calls';
 import { WorkQueue } from './work-queue';
 import { hasHostGoneSilent } from './host-liveness';
 import { HostArrivals, hostHoldMilliseconds, hostSeenRecentlyMilliseconds } from './host-arrivals';
+import { KeptEvents, deliveryOf, isKeptEvent, type Replay } from './kept-events';
+import { resumeAfterParameter } from '../../../web/src/lib/company-event';
 import {
 	CallLedger,
 	WaitingCalls,
@@ -118,6 +120,7 @@ type Presence = { kind: 'presence'; isServerConnected: boolean; serverSeenAt: nu
 export class CompanyConnectionObject {
 	private readonly ledger = new CallLedger();
 	private readonly askedCalls: AskedCalls;
+	private readonly keptEvents: KeptEvents;
 	private readonly waitingCalls = new WaitingCalls();
 	private readonly messengerCalls = new WaitingCalls(messengerCallsPerCompany, messengerCallBoundMilliseconds);
 	private readonly workerCalls = new WaitingCalls(workerCallsPerCompany, workerCallBoundMilliseconds);
@@ -128,6 +131,7 @@ export class CompanyConnectionObject {
 
 	constructor(private readonly state: DurableObjectState) {
 		this.askedCalls = new AskedCalls(state.storage.sql);
+		this.keptEvents = new KeptEvents(state.storage.sql);
 		for (const requestID of this.askedCalls.requestIDs()) this.ledger.markPending(requestID);
 		this.rehydrateWorkerPools();
 		state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(pingFrame, pongFrame));
@@ -429,6 +433,7 @@ export class CompanyConnectionObject {
 		const { client, server } = newSocketPair();
 		this.state.acceptWebSocket(server, [clientTag, memberTagOf(memberID)]);
 		server.serializeAttachment({ role: 'client', memberID });
+		this.resume(server, this.replayFor(memberID, resumedAfterOf(request)));
 		server.send(JSON.stringify(await this.presence()));
 		const spoken = request.headers.get('Sec-WebSocket-Protocol')?.split(',')[0]?.trim();
 		return new Response(null, {
@@ -533,7 +538,23 @@ export class CompanyConnectionObject {
 			this.answer(parsed);
 			return;
 		}
-		this.deliver(JSON.stringify({ kind: 'deliver', event: parsed.event }), parsed.audienceMemberIDs);
+		this.deliverEvent(parsed.event, parsed.audienceMemberIDs);
+	}
+
+	private deliverEvent(event: unknown, audienceMemberIDs?: string[]): void {
+		const eventJSON = JSON.stringify(event);
+		const sequence = isKeptEvent(event) ? this.keptEvents.keep(eventJSON, audienceMemberIDs) : undefined;
+		this.deliver(deliveryOf(eventJSON, sequence), audienceMemberIDs);
+	}
+
+	private replayFor(memberID: string, after: number | null): Replay {
+		if (after === null) return { sequence: this.keptEvents.latest(), isGap: false, documents: [] };
+		return this.keptEvents.replayAfter(after, memberID);
+	}
+
+	private resume(socket: WebSocket, replay: Replay): void {
+		for (const document of replay.documents) sendIgnoringFailure(socket, document);
+		sendIgnoringFailure(socket, JSON.stringify({ kind: 'resumed', sequence: replay.sequence, isGap: replay.isGap }));
 	}
 
 	private onHostStreamMessage(host: WebSocket, message: StreamMessage): void {
@@ -700,6 +721,13 @@ function sendIgnoringFailure(socket: WebSocket, document: string): void {
 	} catch {
 		return;
 	}
+}
+
+function resumedAfterOf(request: Request): number | null {
+	const offered = new URL(request.url).searchParams.get(resumeAfterParameter);
+	if (offered === null) return null;
+	const after = Number(offered);
+	return Number.isSafeInteger(after) && after >= 0 ? after : -1;
 }
 
 function newSocketPair(): { client: WebSocket; server: WebSocket } {

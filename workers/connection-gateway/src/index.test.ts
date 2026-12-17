@@ -618,7 +618,7 @@ describe('what the server delivers unasked', () => {
 		);
 
 		const delivered = clientSocket.sent.map((document) => JSON.parse(document)).filter((frame) => frame.kind === 'deliver');
-		expect(delivered).toEqual([{ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'channel-1' } }]);
+		expect(delivered).toEqual([{ kind: 'deliver', sequence: 1, event: { kind: 'message.arrived', conversationID: 'channel-1' } }]);
 	});
 });
 

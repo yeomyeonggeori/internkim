@@ -1,5 +1,5 @@
 import type { ChannelSummary } from '$lib/components/channel/channel-api';
-import type { CompanyEvent } from '$lib/company-event';
+import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 import { HostUnreachableError, onCompanyEvent } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
 import {
@@ -115,7 +115,7 @@ class ConversationList {
 			void this.readChanged([conversationID]);
 			return;
 		}
-		if (event.kind !== 'message.arrived' || this.notMine.has(conversationID)) return;
+		if (event.kind !== messageArrivedEventKind || this.notMine.has(conversationID)) return;
 		void this.readChanged([conversationID]).then(() => {
 			if (!this.has(conversationID)) this.notMine.add(conversationID);
 		});
