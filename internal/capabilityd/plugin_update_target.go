@@ -44,11 +44,23 @@ func (service Service) pluginUpdateRequestOf(ctx context.Context, request capabi
 	if refusal != nil {
 		return pluginRequest{}, refusal
 	}
+	commit, reference, refusal := service.commitToMoveTo(ctx, request.ToolName, plugin, strings.TrimSpace(input.Commit), strings.TrimSpace(input.Reference))
+	if refusal != nil {
+		return pluginRequest{}, refusal
+	}
 	return pluginRequest{
-		source:        externalplugin.Source{Repository: plugin.Repository, Commit: firstNonEmpty(strings.TrimSpace(input.Commit), plugin.Commit), Path: plugin.Path},
+		source:        externalplugin.Source{Repository: plugin.Repository, Commit: commit, Path: plugin.Path},
+		reference:     reference,
 		acceptance:    externalplugin.Acceptance{ToolNames: input.AcceptedTools, ForcedApprovalToolNames: input.ForcedApprovalTools},
 		installedName: plugin.Name,
 	}, nil
+}
+
+func (service Service) commitToMoveTo(ctx context.Context, toolName string, plugin installedPlugin, commit string, reference string) (string, string, *capabilities.ToolInvokeResponse) {
+	if commit == "" && reference == "" {
+		return plugin.Commit, "", nil
+	}
+	return service.commitToInstall(ctx, toolName, plugin.Repository, commit, reference)
 }
 
 func (service Service) installedPlugins(ctx context.Context, request capabilities.ToolInvokeRequest) ([]installedPlugin, error) {

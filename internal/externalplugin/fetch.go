@@ -24,6 +24,8 @@ const (
 	fetchTimeout                    = 2 * time.Minute
 )
 
+const DefaultBranchReference = "HEAD"
+
 var commitPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 type Source struct {
@@ -51,8 +53,8 @@ type treeEntry struct {
 }
 
 func (source Source) Validate() error {
-	if !isSecureAddress(source.Repository) {
-		return fmt.Errorf("repository %q is not an https address", source.Repository)
+	if errorValue := validateRepository(source.Repository); errorValue != nil {
+		return errorValue
 	}
 	if !commitPattern.MatchString(source.Commit) {
 		return fmt.Errorf("commit %q is not a full commit hash", source.Commit)
@@ -66,6 +68,13 @@ func (source Source) Validate() error {
 	return nil
 }
 
+func validateRepository(repository string) error {
+	if !isSecureAddress(repository) {
+		return fmt.Errorf("repository %q is not an https address", repository)
+	}
+	return nil
+}
+
 func (checkout Checkout) Remove() error {
 	return os.RemoveAll(checkout.Directory)
 }
@@ -74,23 +83,44 @@ func (fetcher Fetcher) Fetch(ctx context.Context, source Source) (Checkout, erro
 	if errorValue := source.Validate(); errorValue != nil {
 		return Checkout{}, errorValue
 	}
-	account, errorValue := fetchAccountNamed(fetcher.AccountName)
+	git, errorValue := fetcher.emptyRepository()
 	if errorValue != nil {
 		return Checkout{}, errorValue
 	}
-	repositoryDirectory, errorValue := account.temporaryDirectory("internkim-plugin-fetch-")
-	if errorValue != nil {
-		return Checkout{}, errorValue
-	}
-	defer os.RemoveAll(repositoryDirectory)
+	defer os.RemoveAll(git.repositoryDirectory)
 	fetchContext, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
-	git := gitRunner{fetcher: fetcher, account: account, repositoryDirectory: repositoryDirectory}
 	entries, errorValue := git.keptEntriesAt(fetchContext, source)
 	if errorValue != nil {
 		return Checkout{}, errorValue
 	}
 	return git.checkoutOf(fetchContext, entries)
+}
+
+func (fetcher Fetcher) ResolveCommit(ctx context.Context, repository string, reference string) (string, error) {
+	if errorValue := validateRepository(repository); errorValue != nil {
+		return "", errorValue
+	}
+	git, errorValue := fetcher.emptyRepository()
+	if errorValue != nil {
+		return "", errorValue
+	}
+	defer os.RemoveAll(git.repositoryDirectory)
+	resolveContext, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	return git.commitNamedBy(resolveContext, repository, reference)
+}
+
+func (fetcher Fetcher) emptyRepository() (gitRunner, error) {
+	account, errorValue := fetchAccountNamed(fetcher.AccountName)
+	if errorValue != nil {
+		return gitRunner{}, errorValue
+	}
+	repositoryDirectory, errorValue := account.temporaryDirectory("internkim-plugin-fetch-")
+	if errorValue != nil {
+		return gitRunner{}, errorValue
+	}
+	return gitRunner{fetcher: fetcher, account: account, repositoryDirectory: repositoryDirectory}, nil
 }
 
 type gitRunner struct {
@@ -99,11 +129,34 @@ type gitRunner struct {
 	repositoryDirectory string
 }
 
-func (git gitRunner) keptEntriesAt(ctx context.Context, source Source) ([]treeEntry, error) {
-	if _, errorValue := git.run(ctx, "init", "--quiet", "--bare", "--template=", git.repositoryDirectory); errorValue != nil {
-		return nil, errorValue
+func (git gitRunner) commitNamedBy(ctx context.Context, repository string, reference string) (string, error) {
+	if _, errorValue := git.run(ctx, "check-ref-format", "--allow-onelevel", reference); errorValue != nil {
+		return "", fmt.Errorf("%q is not a branch or tag name", reference)
 	}
-	if _, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "fetch", "--quiet", "--depth=1", "--no-tags", source.Repository, source.Commit); errorValue != nil {
+	if errorValue := git.fetch(ctx, repository, reference); errorValue != nil {
+		return "", fmt.Errorf("reading %q from %s: %w", reference, repository, errorValue)
+	}
+	output, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "rev-parse", "--verify", "--end-of-options", "FETCH_HEAD^{commit}")
+	if errorValue != nil {
+		return "", fmt.Errorf("%q in %s names no commit: %w", reference, repository, errorValue)
+	}
+	commit := strings.TrimSpace(string(output))
+	if !commitPattern.MatchString(commit) {
+		return "", fmt.Errorf("git rev-parse answered %q for %q, which is not a full commit hash", commit, reference)
+	}
+	return commit, nil
+}
+
+func (git gitRunner) fetch(ctx context.Context, repository string, wanted string) error {
+	if _, errorValue := git.run(ctx, "init", "--quiet", "--bare", "--template=", git.repositoryDirectory); errorValue != nil {
+		return errorValue
+	}
+	_, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "fetch", "--quiet", "--depth=1", "--no-tags", "--", repository, wanted)
+	return errorValue
+}
+
+func (git gitRunner) keptEntriesAt(ctx context.Context, source Source) ([]treeEntry, error) {
+	if errorValue := git.fetch(ctx, source.Repository, source.Commit); errorValue != nil {
 		return nil, fmt.Errorf("fetching %s at %s: %w", source.Repository, source.Commit, errorValue)
 	}
 	listing, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "ls-tree", "-r", "-l", "-z", treeOf(source))
