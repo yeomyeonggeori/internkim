@@ -63,15 +63,8 @@ type agentConversationResponse struct {
 const agentConversationPageSize = 50
 
 type agentDirectMessageRequest struct {
-	Message       string                         `json:"message"`
-	Attachments   []agentDirectMessageAttachment `json:"attachments"`
-	ReplyToRootID string                         `json:"replyToRootId"`
-}
-
-type agentDirectMessageAttachment struct {
-	Filename      string `json:"filename"`
-	ContentType   string `json:"contentType"`
-	ContentBase64 string `json:"contentBase64"`
+	Message       string `json:"message"`
+	ReplyToRootID string `json:"replyToRootId"`
 }
 
 type chatdDirectMessageChannel struct {
@@ -137,13 +130,13 @@ func (service *Service) writeAgentConversation(responseWriter http.ResponseWrite
 		service.writeAgentDirectMessageError(responseWriter, errorValue)
 		return
 	}
-	service.writeJSON(responseWriter, service.rewriteConversationMedia(agentConversationResponse{
+	service.writeJSON(responseWriter, agentConversationResponse{
 		ConversationID: channel.ChannelID,
 		CurrentUserID:  channel.UserPubkeyHex,
 		Messages:       agentDirectMessagesFromHistory(history.Messages, channel),
 		HasMoreBefore:  history.HasMoreBefore,
 		HistoryCursor:  history.HistoryCursor,
-	}))
+	})
 }
 
 func (service *Service) sendAgentDirectMessage(responseWriter http.ResponseWriter, request *http.Request, actorEmail string, channelID string) {
@@ -152,7 +145,7 @@ func (service *Service) sendAgentDirectMessage(responseWriter http.ResponseWrite
 		http.Error(responseWriter, "invalid request", http.StatusBadRequest)
 		return
 	}
-	if strings.TrimSpace(requestDocument.Message) == "" && len(requestDocument.Attachments) == 0 {
+	if strings.TrimSpace(requestDocument.Message) == "" {
 		http.Error(responseWriter, "message is required", http.StatusBadRequest)
 		return
 	}
@@ -164,7 +157,6 @@ func (service *Service) sendAgentDirectMessage(responseWriter http.ResponseWrite
 	sendRequest := map[string]any{
 		"userSecretHex": userSecretHex,
 		"message":       requestDocument.Message,
-		"attachments":   requestDocument.Attachments,
 	}
 	if channelID != "" {
 		sendRequest["channelId"] = channelID
@@ -234,9 +226,6 @@ func (service *Service) handleAgentPeople(responseWriter http.ResponseWriter, re
 		service.writeAgentDirectMessageError(responseWriter, errorValue)
 		return
 	}
-	for index := range response.People {
-		response.People[index].AvatarURL = service.rewriteBuzzMedia(response.People[index].AvatarURL)
-	}
 	service.writeJSON(responseWriter, response)
 }
 
@@ -292,9 +281,6 @@ func (service *Service) handleAgentChannels(responseWriter http.ResponseWriter, 
 	if errorValue := service.chatdPlatformRequest(request.Context(), "conversations.list", listRequest, &response); errorValue != nil {
 		service.writeAgentDirectMessageError(responseWriter, errorValue)
 		return
-	}
-	for index := range response.Conversations {
-		response.Conversations[index].AvatarURL = service.rewriteBuzzMedia(response.Conversations[index].AvatarURL)
 	}
 	service.writeJSON(responseWriter, response)
 }
