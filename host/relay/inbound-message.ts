@@ -9,6 +9,7 @@ export type InboundMessage = {
 	messageID: string;
 	message: string;
 	context: Record<string, unknown>;
+	answeredChoice?: Record<string, unknown>;
 };
 
 /**
@@ -45,8 +46,14 @@ export function readInboundMessage(offered: unknown): InboundMessage | null {
 		},
 		messageID,
 		message,
-		context
+		context,
+		...answeredChoiceIn(held)
 	};
+}
+
+function answeredChoiceIn(held: Record<string, unknown>): { answeredChoice?: Record<string, unknown> } {
+	const answeredChoice = record(held.answeredChoice);
+	return Object.keys(answeredChoice).length > 0 ? { answeredChoice } : {};
 }
 
 export function inboundMessageKey(

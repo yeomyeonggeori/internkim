@@ -87,7 +87,8 @@ export class InboundTurns {
 				messageID: inbound.messageID,
 				replyTargetID: inbound.addressing.replyTargetID,
 				isThread: inbound.addressing.isThread,
-				context: inbound.context
+				context: inbound.context,
+				answeredChoice: inbound.answeredChoice
 			});
 			await this.forget(event.key);
 		} catch (failure) {

@@ -43,6 +43,7 @@ export type MessageFacts = {
 	replyTargetID?: string;
 	isThread?: boolean;
 	context: Record<string, unknown>;
+	answeredChoice?: Record<string, unknown>;
 };
 
 export const deliveryMetaKey = 'kim.intern/delivery';
@@ -57,6 +58,7 @@ export type Delivery = {
 	replyTargetID?: string;
 	isFinal?: boolean;
 	handoffID?: string;
+	reply?: ReplyFacts;
 };
 
 export type HandoffClaim = 'open' | 'ended' | 'refused';
@@ -89,7 +91,11 @@ const directConversationType = 'direct';
 const firstReconnectDelayMilliseconds = 250;
 const longestReconnectDelayMilliseconds = 5_000;
 
-export type PostToConversation = (addressing: Addressing, message: string, attachments?: KeptAttachment[]) => Promise<string>;
+export type ReplyFacts = Record<string, unknown>;
+
+export type PostedReply = { message: string; attachments?: KeptAttachment[]; facts?: ReplyFacts };
+
+export type PostToConversation = (addressing: Addressing, reply: PostedReply) => Promise<string>;
 
 export type PostFileToConversation = (addressing: Addressing, requesterEmail: string, file: WorkspaceFile) => Promise<string>;
 
@@ -370,7 +376,7 @@ export class BlueclawACPClient {
 	private async postText(text: string, requester: Requester, addressing: Addressing, delivery: Delivery): Promise<string> {
 		const binding = this.bindingBySpeaker.get(speakerKey(addressing.conversationID, requester.email));
 		const question = binding ? await this.textOfQuestion(text, binding, delivery) : text;
-		return this.settings.postToConversation(addressing, question);
+		return this.settings.postToConversation(addressing, { message: question, facts: delivery.reply });
 	}
 
 	private async tellTheAgent(delivery: Delivery, outcome: PostOutcome): Promise<void> {
@@ -476,12 +482,18 @@ export function deliveryOf(meta: Record<string, unknown> | null | undefined): De
 	const deliveryID = nonEmptyStringIn(carried, 'deliveryID');
 	const replyTargetID = nonEmptyStringIn(carried, 'replyTargetID');
 	const handoffID = nonEmptyStringIn(carried, 'handoffID');
+	const reply: unknown = Reflect.get(carried, 'reply');
 	return {
 		...(deliveryID ? { deliveryID } : {}),
 		...(handoffID ? { handoffID } : {}),
 		...(replyTargetID ? { replyTargetID } : {}),
-		...(Reflect.get(carried, 'isFinal') === true ? { isFinal: true } : {})
+		...(Reflect.get(carried, 'isFinal') === true ? { isFinal: true } : {}),
+		...(isARecord(reply) ? { reply } : {})
 	};
+}
+
+function isARecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function nonEmptyStringIn(carried: object, name: string): string | undefined {
@@ -523,12 +535,13 @@ function workspaceFileOf(link: { name: string; uri: string; mimeType?: string | 
 	return { filename: link.name, workspacePath: fileURLToPath(link.uri), contentType: link.mimeType || unnamedContentType };
 }
 
-function messageMetaFrom(facts: MessageFacts): Record<string, unknown> {
+export function messageMetaFrom(facts: MessageFacts): Record<string, unknown> {
 	return {
 		messageID: facts.messageID,
 		...(facts.replyTargetID ? { replyTargetID: facts.replyTargetID } : {}),
 		...(facts.isThread ? { isThread: true } : {}),
-		context: facts.context
+		context: facts.context,
+		...(facts.answeredChoice ? { answeredChoice: facts.answeredChoice } : {})
 	};
 }
 
