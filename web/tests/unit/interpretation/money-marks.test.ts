@@ -11,12 +11,17 @@ describe('an amount the model marks is written out, and converted at the pinned 
 
 	test('an amount in the base currency converts the other way', () => {
 		const rendered = sentenceWithMoneyRendered('<money amount="10" currency="USD"/>', 'en', wonPerDollar);
-		expect(rendered.conversions).toEqual([{ original: '$10.00', converted: '₩13,800' }]);
+		expect(rendered.conversions).toEqual([{ original: '$10', converted: '₩13,800' }]);
 	});
 
 	test('an amount in neither currency is only written out', () => {
 		const rendered = sentenceWithMoneyRendered('<money amount="5" currency="EUR"/>', 'en', wonPerDollar);
-		expect(rendered).toEqual({ sentence: '€5.00', conversions: [] });
+		expect(rendered).toEqual({ sentence: '€5', conversions: [] });
+	});
+
+	test('a whole amount is written without cents, and an amount with cents keeps them', () => {
+		expect(sentenceWithMoneyRendered('<money amount="200000" currency="USD"/>', 'ko', null).sentence).toBe('US$200,000');
+		expect(sentenceWithMoneyRendered('<money amount="19.99" currency="USD"/>', 'en', null).sentence).toBe('$19.99');
 	});
 
 	test('without a pinned rate nothing is converted', () => {

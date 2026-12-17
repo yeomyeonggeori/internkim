@@ -30,6 +30,10 @@ function convertedMoney(amount: number, currency: string, exchangeRate: PinnedEx
 }
 
 function formattedMoney(amount: number, currency: string, language: string, significantDigits?: number): string {
-	const rounding = significantDigits === undefined ? {} : { maximumSignificantDigits: significantDigits };
+	const rounding = significantDigits === undefined ? wholeAmountRoundingOf(amount) : { maximumSignificantDigits: significantDigits };
 	return new Intl.NumberFormat(language, { style: 'currency', currency, ...rounding }).format(amount);
+}
+
+function wholeAmountRoundingOf(amount: number): Intl.NumberFormatOptions {
+	return Number.isInteger(amount) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {};
 }
