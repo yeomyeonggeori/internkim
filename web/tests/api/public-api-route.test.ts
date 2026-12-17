@@ -37,6 +37,7 @@ const { GET: findPublicDataRoom } = await import('../../src/routes/api/v1/data-r
 const { GET: readWebsitePreview } = await import('../../src/routes/api/v1/data-room/[companyID]/website-preview/+server');
 const { POST: acceptTaskInvitation } = await import('../../src/routes/api/v1/tasks/invitations/[invitationID]/+server');
 const { GET: readSharedTasks } = await import('../../src/routes/api/v1/tasks/shared/[companyID]/+server');
+const { GET: readPersonPicture } = await import('../../src/routes/api/v1/people/[personID]/picture/+server');
 const { POST: askChatCompletions } = await import('../../src/routes/api/v1/chat/completions/+server');
 const { POST: askMessages } = await import('../../src/routes/api/v1/messages/+server');
 const { POST: askResponses } = await import('../../src/routes/api/v1/responses/+server');
@@ -809,6 +810,83 @@ describe('the conversations a requester can send to', () => {
 	});
 });
 
+type PictureAnswer = { status: number; location: string };
+
+async function pictureAs(token: string | null, personID: string): Promise<PictureAnswer> {
+	const request = asking(`/people/${personID}/picture`, token);
+	try {
+		const response = await readPersonPicture({ request, url: new URL(request.url),
+			params: { personID }, platform: undefined } as Parameters<typeof readPersonPicture>[0]);
+		return { status: response.status, location: response.headers.get('Location') ?? '' };
+	} catch (thrown) {
+		const refusal = thrown as { status?: number };
+		if (typeof refusal.status !== 'number') throw thrown;
+		return { status: refusal.status, location: '' };
+	}
+}
+
+async function pictureKeptFor(pictureCompanyID: string, pictureMemberID: string): Promise<string> {
+	const picturePath = `${pictureCompanyID}/file/${crypto.randomUUID()}`;
+	const uploaded = await client.storage.from('asset').upload(picturePath, new Blob(['picture'], { type: 'image/png' }));
+	if (uploaded.error) throw new Error(uploaded.error.message);
+	const kept = await client.from('file').insert({ path: picturePath, digest: crypto.randomUUID().replaceAll('-', '').repeat(2) });
+	if (kept.error) throw new Error(kept.error.message);
+	const pictured = await client.from('member').update({ profile_image: picturePath }).eq('id', pictureMemberID);
+	if (pictured.error) throw new Error(pictured.error.message);
+	return picturePath;
+}
+
+async function pictureForgotten(pictureMemberID: string, picturePath: string): Promise<void> {
+	await client.from('member').update({ profile_image: null }).eq('id', pictureMemberID);
+	await client.storage.from('asset').remove([picturePath]);
+	await client.from('file').delete().eq('path', picturePath);
+}
+
+async function colleaguePictureAnswer(token: string): Promise<RouteAnswer> {
+	const picturePath = await pictureKeptFor(companyID, adminMemberID);
+	try {
+		const { status } = await pictureAs(token, adminMemberID);
+		return { status, body: null };
+	} finally {
+		await pictureForgotten(adminMemberID, picturePath);
+	}
+}
+
+describe('a colleague\'s picture', () => {
+	test('redirects a token that may only read to a short-lived address of the picture', async () => {
+		const picturePath = await pictureKeptFor(companyID, adminMemberID);
+		try {
+			const answered = await pictureAs(readersToken, adminMemberID);
+			expect(answered.status).toBe(302);
+			expect(answered.location).toContain(`/storage/v1/object/sign/asset/${picturePath}?token=`);
+		} finally {
+			await pictureForgotten(adminMemberID, picturePath);
+		}
+	});
+
+	test('is not found for a colleague without one, or a person of another company, alike', async () => {
+		const other = await provisionCompany(client,
+			{ name: 'Other Picture Fixture', slug: `${slug}-other-picture`, country: 'KR', locale: 'ko', timezone: 'Asia/Seoul' },
+			`${slug}-other-picture@example.test`);
+		try {
+			const picturePath = await pictureKeptFor(other.companyID, other.adminMemberID);
+			const withoutOne = await pictureAs(holdersToken, memberID);
+			const ofAnotherCompany = await pictureAs(holdersToken, other.adminMemberID);
+			await pictureForgotten(other.adminMemberID, picturePath);
+
+			expect(withoutOne).toEqual({ status: 404, location: '' });
+			expect(ofAnotherCompany).toEqual(withoutOne);
+			expect((await pictureAs(holdersToken, 'not-an-id')).status).toBe(404);
+		} finally {
+			await client.from('company').delete().eq('id', other.companyID);
+		}
+	});
+
+	test('is refused without a token', async () => {
+		expect((await pictureAs(null, adminMemberID)).status).toBe(401);
+	});
+});
+
 describe('a reaction, a hidden conversation and a rewritten message', () => {
 	test('are carried to the company machine, never answered here', async () => {
 		for (const [name, input] of [
@@ -1157,6 +1235,7 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 	}
 	if (operation.path === '/tasks/invitations/{invitationID}') return acceptTaskInvitationAs(sessionToken, crypto.randomUUID());
 	if (operation.path === '/tasks/shared/{companyID}') return sharedTasksAs(sessionToken);
+	if (operation.path === '/people/{personID}/picture') return colleaguePictureAnswer(holdersToken);
 	const modelGatewayRoute = modelGatewayRoutes[path];
 	if (modelGatewayRoute) {
 		const request = asking(path, holdersToken, { method, ...(carriesBody ? { body: '{}' } : {}) });
@@ -1265,6 +1344,7 @@ describe('the documented endpoints', () => {
 			'post /data-room/links/{linkID}',
 			'post /tasks/invitations/{invitationID}',
 			'get /tasks/shared/{companyID}',
+			'get /people/{personID}/picture',
 			'post /chat/completions',
 			'post /messages',
 			'post /responses',

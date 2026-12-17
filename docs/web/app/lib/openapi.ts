@@ -973,6 +973,16 @@ function createPaths(copy: ApiCopy) {
 					'401': errorResponse(copy.errors.unauthorized), '403': { description: 'No accepted invitation of this company reaches the caller' } }
 			}
 		},
+		'/people/{personID}/picture': {
+			get: {
+				operationId: 'readPersonPicture', summary: 'Open the picture of a person in the caller\'s company',
+				description: 'Redirects to an address of the picture that expires after one minute. A token that may only read is enough. A person outside the caller\'s company and a person without a picture are answered alike.',
+				security: [{ memberToken: [] }],
+				parameters: [{ name: 'personID', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+				responses: { '302': { description: 'Location is the picture' },
+					'401': errorResponse(copy.errors.unauthorized), '404': { description: 'No person of the company with this id has a picture' } }
+			}
+		},
 		'/chat/completions': modelCallPath(
 			'createChatCompletion',
 			'Ask a model in the OpenAI Chat Completions format',
