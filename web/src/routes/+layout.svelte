@@ -12,6 +12,7 @@
 	import PageFailureNotice from '$lib/components/page-failure-notice.svelte';
 	import { appSectionPathOf, isFullScreenApp, usesAppShell, usesWebAuthGate } from '$lib/app-shell';
 	import { keepAppInVisualViewport } from '$lib/app-viewport';
+	import { appUpdateReady } from '$lib/native-shell/app-update-ready.svelte';
 	import { followNativeSafeArea } from '$lib/native-shell/safe-area';
 	import { markDocumentHydrated } from '$lib/hydrated-document';
 	import { routePathOf } from '$lib/company-path';
@@ -61,6 +62,7 @@
 	const memberPictureSync = createLazyModule(() => import('$lib/profile/keep-member-picture'));
 	const buzzIdentityGate = createLazyComponent(() => import('$lib/components/buzz/buzz-identity-gate.svelte'));
 	const appCommandPalette = createLazyComponent(() => import('$lib/components/app-command-palette.svelte'));
+	const appUpdateReadyDialog = createLazyComponent(() => import('$lib/native-shell/app-update-ready-dialog.svelte'));
 	const missedClockOutDialog = createLazyComponent(() => import('$lib/attendance/missed-clock-out-dialog.svelte'));
 
 
@@ -306,6 +308,11 @@
 {#if myAttendanceToday.clockInNobodyClosed}
 	<EffectErrorBoundary region="missed clock-out">
 		<LazyComponentView loader={missedClockOutDialog} props={{}} />
+	</EffectErrorBoundary>
+{/if}
+{#if appUpdateReady.isAnnounced}
+	<EffectErrorBoundary region="app update">
+		<LazyComponentView loader={appUpdateReadyDialog} props={{}} />
 	</EffectErrorBoundary>
 {/if}
 {#if needsLegacyIdentity}

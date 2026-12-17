@@ -33,7 +33,8 @@ async function insideTheTauriApp(page: Page, platform: string) {
 				if (command === 'plugin:file-download|download' && args.address && args.onProgress) {
 					return downloadInTheApp(args.address, args.onProgress.id);
 				}
-				return null;
+				const answers: unknown = Reflect.get(window, 'commandAnswers');
+				return answers instanceof Map ? (answers.get(command) ?? null) : null;
 			},
 			transformCallback: (callback: ChannelCallback) => callbacks.push(callback) - 1,
 			unregisterCallback: () => undefined
@@ -68,6 +69,10 @@ export async function withNativeDownloading(page: Page) {
 
 export async function reportNativeDownloadProgress(page: Page, progress: { receivedBytes: number; totalBytes: number }) {
 	await page.evaluate((reported) => Reflect.set(window, 'nativeDownloadProgress', reported), progress);
+}
+
+export async function answerCommandWith(page: Page, command: string, answer: unknown) {
+	await page.addInitScript(([answered, given]) => Reflect.set(window, 'commandAnswers', new Map([[answered, given]])), [command, answer] as const);
 }
 
 export async function refuseCommandWith(page: Page, command: string, refusal: unknown) {
