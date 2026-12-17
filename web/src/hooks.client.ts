@@ -1,8 +1,9 @@
 import type { HandleClientError } from '@sveltejs/kit';
 
-import { noticeThePageBeingLeft, scheduleModuleLoadRecovery } from '$lib/module-load-recovery';
+import { noticeThePageBeingLeft, recoverFromFailedDynamicImports, scheduleModuleLoadRecovery } from '$lib/module-load-recovery';
 
 noticeThePageBeingLeft();
+recoverFromFailedDynamicImports();
 
 export const handleError: HandleClientError = ({ error, message }) => {
 	console.error(error);

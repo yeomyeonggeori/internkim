@@ -78,6 +78,13 @@ export function noticeThePageBeingLeft(): void {
 	});
 }
 
+export function recoverFromFailedDynamicImports(): void {
+	addEventListener('vite:preloadError', (event: Event) => {
+		if (!navigator.onLine) return;
+		scheduleModuleLoadRecovery('payload' in event ? event.payload : undefined, '');
+	});
+}
+
 function browserModuleLoadRecoveryEnvironment(): ModuleLoadRecoveryEnvironment {
 	return {
 		currentPath: `${window.location.pathname}${window.location.search}`,
