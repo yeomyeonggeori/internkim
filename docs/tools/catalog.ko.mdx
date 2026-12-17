@@ -160,6 +160,10 @@ security가 정합니다. 수량은 숫자 `days`이고 종류는 회사가 등�
 여러 사람, 에이전트, 채널 어디로든 요청자 이름으로 나가며, 메시지는 파일만
 담아도 됩니다. 에이전트 이름으로 나가는 DM은 파일을 싣지 않습니다.
 
+`conversation_list`는 요청자의 대화를 chatd에 묻고, 그중 `message_send`가 닿을
+수 있는 대화를 최근 순으로 돌려줍니다. 에이전트, 디렉터리가 아는 동료 한 명,
+채널이 그것입니다. 숨긴 대화와, 여러 사람 또는 떠난 사람과의 DM은 빠집니다.
+
 ## 채널 [#channel]
 
 <ToolCatalog namespace="channel" language="ko" />

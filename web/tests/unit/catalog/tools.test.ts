@@ -152,6 +152,7 @@ describe('canonical capability tools', () => {
       'company_settings_get',
       'company_settings_update',
       'conversation_hide',
+      'conversation_list',
       'conversation_mute',
       'conversation_reveal',
       'conversation_unmute',

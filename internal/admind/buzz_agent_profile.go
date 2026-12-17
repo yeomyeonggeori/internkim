@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/yeomyeonggeori/internkim/internal/agentname"
 	"github.com/yeomyeonggeori/internkim/internal/buzzidentity"
 )
 
@@ -38,7 +39,7 @@ func giveTheAgentADefaultPicture(ctx context.Context, messenger agentProfileMess
 	if errorValue != nil {
 		return false, fmt.Errorf("uploading the agent's picture: %w", errorValue)
 	}
-	if errorValue := messenger.publishProfile(ctx, firstNonEmpty(held.Display, held.Name, agentName), pictureURL); errorValue != nil {
+	if errorValue := messenger.publishProfile(ctx, firstNonEmpty(held.Display, held.Name, agentname.Primary), pictureURL); errorValue != nil {
 		return false, fmt.Errorf("publishing the agent's profile: %w", errorValue)
 	}
 	return true, nil

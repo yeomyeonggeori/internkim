@@ -43,7 +43,7 @@ describe('the public read-only MCP resource', () => {
 		try {
 			const { tools } = await client.listTools();
 			const standard = toolsAModelReachesWith('read').filter((descriptor) => descriptor.name !== 'artifact_review');
-			expect(standard).toHaveLength(54);
+			expect(standard).toHaveLength(55);
 			expect(tools.map((tool) => tool.name)).toEqual(standard.map((tool) => tool.name));
 			expect(client.getServerVersion()?.name).toBe('internkim-read-only');
 			for (const [index, tool] of tools.entries()) {

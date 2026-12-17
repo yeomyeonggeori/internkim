@@ -418,6 +418,16 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"isHidden":false`)
 			},
 		},
+		"conversation_list": {
+			kind:    provesBehaviour,
+			reaches: reachingTheMessengerAsTheRequester(),
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `{"conversationID":"channel-1","kind":"channel","name":"전사-공지"}`)
+				expectResultHolds(t, answered, `"totalCount":1`)
+			},
+		},
 		"channel_list": {
 			kind:    provesBehaviour,
 			reaches: reachingTheMessengerAsTheRequester(),

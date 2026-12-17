@@ -17,6 +17,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["message_context", ["Read conversation context", "Returns the current conversation, thread, requester, and agent identities from the company messenger."]],
 	["message_search", ["Find company messages", "Finds messages in a selected conversation. Keyword matches include IDs and excerpts. Exact message IDs return full text. Results follow the requester's access and page backward from the newest matches."]],
 	["channel_list", ["List messenger channels", "Lists channels the requester has joined and open channels they can join, with each channel's exact ID and current name. Results are paginated."]],
+	["conversation_list", ["List recent conversations", "Lists the requester's recent messenger conversations with the agent, with one colleague, or in a channel, newest first. Each entry has its kind, name, and, for a colleague, their person ID. Results are paginated."]],
 	["web_search", ["Search the public web", "Returns ranked public web results with snippets."]],
 	["web_fetch", ["Read public web pages", "Returns text from up to ten public URLs. Localhost and private network addresses are blocked."]],
 	["company_document_list", ["List company documents", "Lists permitted data room documents newest first with their numbers, counterparties, file paths, summaries, and categories. Filters include category, type, counterparty, and keyword."]],
@@ -60,7 +61,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 ]);
 
 const fieldDescriptions: [fields: string[], description: string][] = [
-	[["schedule_list.cursor", "task_list.cursor", "task_board_get.cursor", "person_list.cursor", "event_list.cursor", "leave_list.cursor", "attendance_list.cursor", "channel_list.cursor"], "Pagination cursor from the previous page. Absent on the first page."],
+	[["schedule_list.cursor", "task_list.cursor", "task_board_get.cursor", "person_list.cursor", "event_list.cursor", "leave_list.cursor", "attendance_list.cursor", "channel_list.cursor", "conversation_list.cursor"], "Pagination cursor from the previous page. Absent on the first page."],
 	[["task_list.everyWeek"], "Includes all weeks, ignoring weekFrom and weekTo."],
 	[["task_list.opportunityHint", "task_board_get.opportunityHint"], "Deal name or exact opportunity ID. Restricts results to work on that deal."],
 	[["task_list.organizationHint", "task_board_get.organizationHint"], "Organization name or exact organization ID. Restricts results to work for that organization."],

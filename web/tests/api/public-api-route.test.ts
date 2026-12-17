@@ -796,6 +796,19 @@ describe('the channels a requester can see', () => {
 	});
 });
 
+describe('the conversations a requester can send to', () => {
+	test('are read on the company machine, even by a token that may only read', async () => {
+		const answered = await invoke('conversation_list', readersToken, { limit: 30 });
+		expect(answered.status).toBe(503);
+	});
+
+	test('are refused a page larger than a hundred, before anything is carried', async () => {
+		const answered = await invoke('conversation_list', holdersToken, { limit: 101 });
+		expect(answered.status).toBe(400);
+		expect(messageOf(answered)).toContain('limit');
+	});
+});
+
 describe('a reaction, a hidden conversation and a rewritten message', () => {
 	test('are carried to the company machine, never answered here', async () => {
 		for (const [name, input] of [

@@ -23,6 +23,7 @@ import { calendarSubscriptionToolDefinitions } from './calendar-subscription';
 import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
 import { channelToolDefinitions } from './channel';
+import { conversationToolDefinitions } from './conversation';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
@@ -2137,6 +2138,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...leaveToolDefinitions,
   ...attendanceToolDefinitions,
   ...messageToolDefinitions,
+  ...conversationToolDefinitions,
   ...channelToolDefinitions,
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,
