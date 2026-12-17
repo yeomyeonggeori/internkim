@@ -1287,7 +1287,7 @@
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
-			class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+2.5rem)] [scrollbar-gutter:stable]"
+			class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
 		>
 			{#if openThreadRoot}
 				{@render typingRows(peopleTypingInThread, threadActivity)}
@@ -1377,7 +1377,7 @@
 					onscroll={handleViewportScroll}
 					use:dismissKeyboardOnScrollBack
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}
-					class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-12 pb-[calc(var(--dock-height)+2.5rem)] [scrollbar-gutter:stable]"
+					class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-12 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
 				>
 					{@render typingRows(peopleShownTyping, activity)}
 					{@render liveWorkRows(workShownInTimeline)}

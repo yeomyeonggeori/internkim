@@ -88,7 +88,7 @@ for (const width of everyPhoneScreen) {
 		await expectTouchTarget(attachment);
 		expect(await attachment.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
-		expect(pill.height).toBe(44);
+		expect(pill.height).toBe(52);
 		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
 		expect(await page.locator('.composer-input').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(/^rgba\(.*, 0\)$|transparent/);
 		const placeholderCenter = await page.locator('.composer-input [data-slot="input-group-control"] > span').evaluate((element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
@@ -390,6 +390,7 @@ test.describe('the keyboard on a touch screen', () => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).tap();
 		expect(await composerHasFocus(page)).toBe(true);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		const send = page.getByRole('button', { name: '보내기', exact: true });
 		await expect(send).toBeDisabled();
 		const box = await send.boundingBox();
