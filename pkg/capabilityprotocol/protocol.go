@@ -24,9 +24,10 @@ const (
 	ToolOutcomeFailed    ToolOutcome = "failed"
 	ToolOutcomeDenied    ToolOutcome = "denied"
 
-	AnsweredByRecord  = "record"
-	AnsweredByCompany = "company"
-	AnsweredByLocal   = "local"
+	AnsweredByRecord   = "record"
+	AnsweredByCompany  = "company"
+	AnsweredByLocal    = "local"
+	AnsweredByExternal = "external"
 
 	ResourceEffectIdentityID        ResourceEffectIdentity = "id"
 	ResourceEffectIdentityPath      ResourceEffectIdentity = "path"
