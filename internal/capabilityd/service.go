@@ -64,6 +64,7 @@ type Configuration struct {
 	PluginFetchAccountName        string
 	PluginCheckoutsPath           string
 	ExternalServerListenAddress   string
+	BoxStatePath                  string
 }
 
 type Service struct {
@@ -127,6 +128,7 @@ func DefaultConfiguration() Configuration {
 		HostSessionPath:               blueclaw.CompanyHostAgentKeyPath,
 		RelayBaseURL:                  blueclaw.CompanyHostRelayLocalURL,
 		PluginFetchAccountName:        defaultFetchAccount,
+		BoxStatePath:                  blueclaw.CompanyHostBoxStatePath,
 	}
 }
 
@@ -535,6 +537,9 @@ func (configuration Configuration) WithDefaults() Configuration {
 	if configuration.PluginFetchAccountName == "" {
 		configuration.PluginFetchAccountName = defaultConfiguration.PluginFetchAccountName
 	}
+	if configuration.BoxStatePath == "" {
+		configuration.BoxStatePath = defaultConfiguration.BoxStatePath
+	}
 	return configuration
 }
 
@@ -545,7 +550,7 @@ func Run(configuration Configuration) error {
 	if errorValue := startModelRoute(ctx, defaulted); errorValue != nil {
 		return fmt.Errorf("capabilityd failed: %w", errorValue)
 	}
-	service := Service{Configuration: defaulted.reachingModels(), externalTokens: &externalAccessTokens{}}
+	service := Service{Configuration: defaulted.reachingModels(), externalTokens: &externalAccessTokens{}, secrets: secretKeeperOf(defaulted)}
 	if errorValue := startExternalServerProxy(ctx, service); errorValue != nil {
 		return fmt.Errorf("capabilityd failed: %w", errorValue)
 	}

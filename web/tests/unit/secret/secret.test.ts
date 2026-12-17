@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import type { SealedSecret } from '../../../src/lib/company/box';
 import { boxSealingSuite, base64URLOf, bytesOfBase64URL } from '../../../src/lib/company/seal-to-box';
+import { openedBy } from '../company/open-from-box';
 import {
 	SecretBindingKind,
 	SecretOwner,
@@ -9,6 +12,19 @@ import {
 	secretFieldsFault,
 	secretPurposeOf
 } from '../../../src/lib/secret/secret';
+
+type SealedValue = { value: string; sealed: SealedSecret };
+
+type SecretFixture = {
+	boxSecretKey: string;
+	companyID: string;
+	memberID: string;
+	name: string;
+	field: string;
+	binding: { kind: SecretBindingKind; target: string };
+	requester: SealedValue;
+	company: SealedValue;
+};
 
 const sealing = { companyID: 'company-a', memberID: 'member-a', sealingKey: '' };
 const github = { kind: SecretBindingKind.Origin, target: 'https://github.com' };
@@ -60,6 +76,19 @@ describe('sealing a secret in the browser', () => {
 		const purpose = secretPurposeOf(sealing, companysGitHub, '비밀번호');
 
 		expect(purpose.additionalData).toBe('9:company-a9:company-a6:secret6:github12:비밀번호6:origin18:https://github.com');
+	});
+
+	test('the secrets the box side opens in its tests open here for the same purpose, a member\'s and the company\'s', async () => {
+		const fixture: SecretFixture = JSON.parse(readFileSync(new URL('../../../../internal/box/testdata/sealed-secret.json', import.meta.url), 'utf8'));
+		const fixtureSealing = { companyID: fixture.companyID, memberID: fixture.memberID, sealingKey: fixture.requester.sealed.recipient };
+		const boxSecretKey = bytesOfBase64URL(fixture.boxSecretKey);
+		const placeOwnedBy = (owner: SecretOwner) => ({ owner, name: fixture.name, binding: fixture.binding });
+
+		const membersPurpose = secretPurposeOf(fixtureSealing, placeOwnedBy(SecretOwner.Requester), fixture.field);
+		const companysPurpose = secretPurposeOf(fixtureSealing, placeOwnedBy(SecretOwner.Company), fixture.field);
+
+		expect(await openedBy(boxSecretKey, fixture.requester.sealed, membersPurpose)).toBe(fixture.requester.value);
+		expect(await openedBy(boxSecretKey, fixture.company.sealed, companysPurpose)).toBe(fixture.company.value);
 	});
 
 	test('a sealed field opens only under the purpose it was sealed for', async () => {

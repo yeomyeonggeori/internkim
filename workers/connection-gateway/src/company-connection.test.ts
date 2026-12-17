@@ -35,9 +35,9 @@ async function connectHost(object: ConnectionObject): Promise<TestSocket> {
 	return heldSocket();
 }
 
-async function connectMember(object: ConnectionObject, memberID: string): Promise<TestSocket> {
+async function connectMember(object: ConnectionObject, memberID: string, query = ''): Promise<TestSocket> {
 	await object.fetch(
-		new Request(`https://connection-gateway/company/${companyID}/client`, {
+		new Request(`https://connection-gateway/company/${companyID}/client${query}`, {
 			headers: { Upgrade: 'websocket', 'x-internkim-member': memberID }
 		})
 	);
@@ -267,7 +267,7 @@ describe('when the company computer drops', () => {
 
 		await connectHost(object);
 
-		expect(member.documents()).toEqual([
+		expect(member.documents().filter(isRecordOfKind('presence'))).toEqual([
 			expect.objectContaining({ kind: 'presence', isServerConnected: false }),
 			expect.objectContaining({ kind: 'presence', isServerConnected: true })
 		]);
@@ -284,7 +284,7 @@ describe('when the company computer drops', () => {
 		first.receive(JSON.stringify({ kind: 'result', requestID: 'late', status: 200, body: null }));
 		await first.drop();
 		const member = await connectMember(object, 'm1');
-		expect(member.documents()).toEqual([expect.objectContaining({ kind: 'presence', isServerConnected: true })]);
+		expect(member.documents().filter(isRecordOfKind('presence'))).toEqual([expect.objectContaining({ kind: 'presence', isServerConnected: true })]);
 		expect(second.closedWith).toBeNull();
 	});
 });
@@ -515,7 +515,7 @@ describe('hibernation', () => {
 
 		const woken = state.wake();
 		const member = await connectMember(new ConnectionObject(woken), 'm1');
-		expect(member.documents()).toEqual([{ kind: 'presence', isServerConnected: false, serverSeenAt: 4_102_444_800_000 }]);
+		expect(member.documents().filter(isRecordOfKind('presence'))).toEqual([{ kind: 'presence', isServerConnected: false, serverSeenAt: 4_102_444_800_000 }]);
 	});
 });
 
@@ -965,4 +965,75 @@ describe('work for a person\'s own desktop', () => {
 		expect(await (await second).json()).toMatchObject({ requestID: 'work-while-busy', status: 503 });
 		expect(annex.documents().filter(isRecordOfKind('work'))).toHaveLength(1);
 	}, 10_000);
+});
+
+describe('a member who comes back', () => {
+	const arrivalFor = (messageID: string, audienceMemberIDs: string[]) =>
+		JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'conversation-1', messageID }, audienceMemberIDs });
+
+	test('is sent every event numbered as it passes, and someone typing unnumbered', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		const member = await connectMember(object, 'member-1');
+		host.receive(arrivalFor('message-1', ['member-1']));
+		host.receive(JSON.stringify({ kind: 'deliver', event: { kind: 'typing.started', conversationID: 'conversation-1' }, audienceMemberIDs: ['member-1'] }));
+		expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([
+			{ kind: 'deliver', sequence: 1, event: { kind: 'message.arrived', conversationID: 'conversation-1', messageID: 'message-1' } },
+			{ kind: 'deliver', event: { kind: 'typing.started', conversationID: 'conversation-1' } }
+		]);
+	});
+
+	test('is told the latest number when it asks for nothing missed', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		host.receive(arrivalFor('message-1', ['member-2']));
+		const member = await connectMember(object, 'member-1');
+		expect(member.documents().filter(isRecordOfKind('resumed'))).toEqual([{ kind: 'resumed', sequence: 1, isGap: false }]);
+	});
+
+	test('receives what was meant for it after the last number it heard, in order, before it is told it is caught up', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		host.receive(arrivalFor('message-1', ['member-1']));
+		host.receive(arrivalFor('message-2', ['member-1']));
+		host.receive(arrivalFor('message-3', ['member-2']));
+		host.receive(arrivalFor('message-4', ['member-1', 'member-2']));
+		const member = await connectMember(object, 'member-1', '?after=1');
+		expect(member.documents().map((document) => (isRecordOfKind('deliver')(document) ? document.sequence : document))).toEqual([
+			2,
+			4,
+			{ kind: 'resumed', sequence: 4, isGap: false },
+			{ kind: 'presence', isServerConnected: true, serverSeenAt: expect.any(Number) }
+		]);
+	});
+
+	test('is told it missed too much when the events after its number are no longer kept', async () => {
+		const object = new ConnectionObject(new TestState());
+		const host = await connectHost(object);
+		host.receive(arrivalFor('message-1', ['member-1']));
+		host.receive(arrivalFor('message-2', ['member-1']));
+		setSystemTime(new Date(Date.now() + 31 * 60_000));
+		try {
+			const member = await connectMember(object, 'member-1', '?after=1');
+			expect(member.documents().filter(isRecordOfKind('resumed'))).toEqual([{ kind: 'resumed', sequence: 2, isGap: true }]);
+			expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([]);
+		} finally {
+			setSystemTime();
+		}
+	});
+
+	test('that names no number it could have heard is told it missed too much', async () => {
+		const object = new ConnectionObject(new TestState());
+		const member = await connectMember(object, 'member-1', '?after=soon');
+		expect(member.documents().filter(isRecordOfKind('resumed'))).toEqual([{ kind: 'resumed', sequence: 0, isGap: true }]);
+	});
+
+	test('still receives what it missed after the object slept', async () => {
+		const state = new TestState();
+		const host = await connectHost(new ConnectionObject(state));
+		host.receive(arrivalFor('message-1', ['member-1']));
+		const woken = new ConnectionObject(state.wake());
+		const member = await connectMember(woken, 'member-1', '?after=0');
+		expect(member.documents().filter(isRecordOfKind('deliver')).map((document) => document.sequence)).toEqual([1]);
+	});
 });

@@ -1,4 +1,4 @@
-import type { CompanyEvent } from '$lib/company-event';
+import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 import { fetchChannelConversation } from '$lib/components/channel/channel-api';
 import { setCachedMessages } from '$lib/components/channel/channel-message-cache';
 import { messengerCacheScope, requireCurrentMessengerScope } from './cache-scope';
@@ -7,7 +7,7 @@ const isWantedAgain = new Map<string, boolean>();
 
 export function prefetchArrivedConversation(event: CompanyEvent, openConversationID: string | undefined): void {
 	const conversationID = event.conversationID;
-	if (event.kind !== 'message.arrived' || !conversationID || conversationID === openConversationID) return;
+	if (event.kind !== messageArrivedEventKind || !conversationID || conversationID === openConversationID) return;
 	if (isWantedAgain.has(conversationID)) {
 		isWantedAgain.set(conversationID, true);
 		return;
@@ -24,6 +24,6 @@ async function keepLatestMessages(conversationID: string): Promise<void> {
 		const scope = await messengerCacheScope();
 		const conversation = await fetchChannelConversation(conversationID);
 		await requireCurrentMessengerScope(scope);
-		setCachedMessages(conversationID, conversation.messages);
+		setCachedMessages(conversationID, conversation.messages, { hasMoreBefore: conversation.hasMoreBefore });
 	} while (isWantedAgain.get(conversationID));
 }

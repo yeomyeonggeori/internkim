@@ -1,9 +1,9 @@
-import type { CompanyEvent } from '$lib/company-event';
+import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 
 export function createRepeatedArrivalFilter(rememberedLimit: number): (event: CompanyEvent) => boolean {
 	const carriedByMessageID = new Map<string, boolean>();
 	return (event) => {
-		if (event.kind !== 'message.arrived' || !event.messageID) return false;
+		if (event.kind !== messageArrivedEventKind || !event.messageID) return false;
 		const carries = event.message !== undefined;
 		const remembered = carriedByMessageID.get(event.messageID);
 		if (remembered === true || (remembered === false && !carries)) return true;

@@ -96,6 +96,7 @@
 	import { messagesWithReactions } from './channel-reactions';
 	import {
 		channelMessageCacheGeneration,
+		getCachedHistoryStart,
 		getCachedMessages,
 		getCachedReadAt,
 		getCachedReaderID,
@@ -139,7 +140,7 @@
 	import { prefetchConversationNow } from '$lib/messenger/channel-intent-prefetch';
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
-	import type { CompanyEvent } from '$lib/company-event';
+	import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 	import { isMessageChange } from '$lib/messenger/message-change';
 	import { isRelayResumed } from '$lib/messenger/relay-resumed';
 	import { isSupabaseConfigured } from '$lib/supabase';
@@ -481,7 +482,7 @@
 		}
 		const signature = conversationSignature(conversation.messages);
 		messagesChannelID = channelID;
-		setCachedMessages(channelID, conversation.messages, conversation.readAt);
+		setCachedMessages(channelID, conversation.messages, { readAt: conversation.readAt, hasMoreBefore: conversation.hasMoreBefore });
 		// Only replace the list when it actually changed. A poll that returns the
 		// same messages must not reassign the array, or the re-render resets the
 		// scroll position and the view keeps jumping.
@@ -493,7 +494,8 @@
 
 	function showChanges(channelID: string, changes: ChannelConversationChanges) {
 		learnFromRead(changes);
-		setCachedMessages(channelID, withMessagesChanged(getCachedMessages(channelID) ?? [], changes.messages, changes.withdrawnIDs), changes.readAt);
+		setCachedMessages(channelID, withMessagesChanged(getCachedMessages(channelID) ?? [], changes.messages, changes.withdrawnIDs), { readAt: changes.readAt });
+		if (!historyCursor) ({ hasMoreBefore, historyCursor } = getCachedHistoryStart(channelID));
 		if (changes.messages.length === 0 && changes.withdrawnIDs.length === 0) return;
 		olderMessages = withMessagesReplaced(olderMessages, changes.messages, changes.withdrawnIDs);
 		messages = withMessagesChanged(messages, changes.messages, changes.withdrawnIDs);
@@ -761,7 +763,7 @@
 	}
 
 	async function readAgainOnArrival(event: CompanyEvent) {
-		if (event.kind !== 'message.arrived' || !channelId || event.conversationID !== channelId) return;
+		if (event.kind !== messageArrivedEventKind || !channelId || event.conversationID !== channelId) return;
 		if (await needsNoReadOnArrival(event)) return;
 		await readAgain();
 	}

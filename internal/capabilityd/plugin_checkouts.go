@@ -112,15 +112,19 @@ func (service Service) pluginsInstalledForTheCompany(ctx context.Context) ([]ext
 }
 
 func (service Service) installedPluginsRequest(ctx context.Context) (*http.Request, error) {
-	appURL := strings.TrimSuffix(strings.TrimSpace(service.Configuration.CentralPlaneAppURL), "/")
+	return companyAppRequest(ctx, service.Configuration, http.MethodGet, installedPluginsPath, nil)
+}
+
+func companyAppRequest(ctx context.Context, configuration Configuration, method string, path string, body io.Reader) (*http.Request, error) {
+	appURL := strings.TrimSuffix(strings.TrimSpace(configuration.CentralPlaneAppURL), "/")
 	if appURL == "" {
-		return nil, errors.New("installed plugins are read from the company app, and --central-plane-app-url names none")
+		return nil, errors.New("the company app answers " + path + ", and --central-plane-app-url names none")
 	}
-	credential, errorValue := readTrimmedFile(service.Configuration.HostSessionPath)
+	credential, errorValue := readTrimmedFile(configuration.HostSessionPath)
 	if errorValue != nil {
 		return nil, fmt.Errorf("reading this computer's credential for the company app: %w", errorValue)
 	}
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, appURL+installedPluginsPath, nil)
+	request, errorValue := http.NewRequestWithContext(ctx, method, appURL+path, body)
 	if errorValue != nil {
 		return nil, errorValue
 	}

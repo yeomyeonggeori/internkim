@@ -51,7 +51,8 @@ class FakeRelay {
 mock.module('nostr-tools/relay', () => ({ Relay: FakeRelay }));
 mock.module('$lib/buzz-relay-client', () => ({ buzzPublicKeyOf: () => 'pk-reader', signBuzzEvent: () => ({}) }));
 mock.module('$lib/buzz-relay-central-address', () => ({ centralBuzzRelayURL: async () => 'wss://relay.example.com' }));
-mock.module('$lib/host-bridge', () => ({ announceCompanyEvent: () => {} }));
+const announced: string[] = [];
+mock.module('$lib/host-bridge', () => ({ announceCompanyEvent: (event: { kind: string }) => announced.push(event.kind) }));
 
 const arrivals = await import('../../../src/lib/messenger/buzz-arrivals');
 const followedChannels = (relay: FakeRelay | undefined) => relay?.subscriptions.at(-1)?.filters.flatMap((filter) => filter['#h'] ?? []) ?? [];
@@ -72,6 +73,7 @@ const closedWhileAway = first?.closed;
 arrivals.followBuzzArrivals('secret', ['channel-1', 'channel-2']);
 await nextTurn();
 const relaysWhileAway = FakeRelay.all.length;
+const announcedWhileAway = [...announced];
 
 sight.turn('visible');
 await nextTurn();
@@ -83,6 +85,8 @@ console.log(
 		closedWhileAway,
 		relaysWhileAway,
 		relaysAfterComingBack: FakeRelay.all.length,
+		announcedWhileAway,
+		announcedAfterComingBack: announced,
 		channelsFollowedAfterComingBack: followedChannels(FakeRelay.all[1])
 	})
 );

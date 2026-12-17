@@ -28,6 +28,7 @@ export type CompanyApp = {
 	sockets: WebSocketRoute[];
 	listsAsked?: unknown[];
 	answerMessages?: MessagesAnswer;
+	searchMatches?: object[];
 	agentExternalID?: () => string | undefined;
 	callsHeard?: string[];
 	filesAsked?: string[];
@@ -36,7 +37,7 @@ export type CompanyApp = {
 
 export async function signInToTheCompanyApp(
 	page: Page,
-	{ conversations, sockets, listsAsked = [], answerMessages = noMessages, agentExternalID = () => '', callsHeard = [], filesAsked = [], picturesSigned = [] }: CompanyApp
+	{ conversations, sockets, listsAsked = [], answerMessages = noMessages, searchMatches = [], agentExternalID = () => '', callsHeard = [], filesAsked = [], picturesSigned = [] }: CompanyApp
 ): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
@@ -88,6 +89,7 @@ export async function signInToTheCompanyApp(
 				return agent === undefined ? undefined : answer({ people: [], agentExternalID: agent });
 			}
 			if (message.capability === 'person.messages.list') return answer(answerMessages(message.body ?? {}));
+			if (message.capability === 'person.messages.search') return answer({ matches: searchMatches });
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
 			if (message.capability === 'person.media.upload') return answer({ attachment: keptAttachmentOf(message.body ?? {}) });
 			answer({});

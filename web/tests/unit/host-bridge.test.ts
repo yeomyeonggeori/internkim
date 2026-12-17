@@ -45,6 +45,15 @@ describe('host-bridge reconnect and keepalive', () => {
 		});
 	}, ownProcessTimeoutMilliseconds);
 
+	test('asks the gateway for what came after the last event it heard, and reads again only when the gateway no longer has it', async () => {
+		const client = 'wss://gateway.example.com/company/company-1/client';
+		expect(await outcome('resume-by-sequence')).toEqual({
+			dialled: [client, `${client}?after=6`, `${client}?after=9`],
+			heardAfterReplay: ['message.arrived:message-6', 'message.arrived:message-7'],
+			heardAfterGap: ['relay.resumed']
+		});
+	}, ownProcessTimeoutMilliseconds);
+
 	test('keeps the wire while a browser handoff is listening, away or not', async () => {
 		expect(await outcome('handoff-keeps-the-wire')).toEqual({ closedWhileAway: false });
 	}, ownProcessTimeoutMilliseconds);
