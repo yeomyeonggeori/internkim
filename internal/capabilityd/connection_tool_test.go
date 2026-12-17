@@ -29,7 +29,7 @@ type recordOrNetwork struct {
 }
 
 func (transport recordOrNetwork) RoundTrip(request *http.Request) (*http.Response, error) {
-	if strings.HasPrefix(request.URL.Path, "/record/api/tools/") {
+	if strings.HasPrefix(request.URL.Path, "/record/api/tools/") || request.URL.Path == toolResultForgettingPath {
 		return transport.record.roundTrip(request)
 	}
 	return http.DefaultTransport.RoundTrip(request)
@@ -46,9 +46,10 @@ func newConnectionRigOf(t *testing.T, clientSource string, provider *externalplu
 	fixture := newHandoffFixture(t)
 	listed, installed := connectableCalendarAnswers(provider, clientSource)
 	record := &recordStandIn{bodies: map[string][]string{}, answers: map[string]string{
-		pluginListToolName:      listed,
-		pluginServerGetToolName: installed,
-		secretDeleteToolName:    `{"result":{"owner":"requester","name":"calendar","purpose":"calendar","bindingKind":"host","bindingTarget":"127.0.0.1","plainFields":[],"secretFields":["refresh token"],"keptAt":"2026-12-17T00:00:00Z"}}`,
+		pluginListToolName:       listed,
+		pluginServerGetToolName:  installed,
+		secretDeleteToolName:     `{"result":{"owner":"requester","name":"calendar","purpose":"calendar","bindingKind":"host","bindingTarget":"127.0.0.1","plainFields":[],"secretFields":["refresh token"],"keptAt":"2026-12-17T00:00:00Z"}}`,
+		toolResultForgettingPath: `{"taskRuns":2,"toolCalls":3,"modelExchanges":7}`,
 	}}
 	keeper := &recordingSecretKeeper{}
 	fixture.service.HTTPClient = &http.Client{Transport: recordOrNetwork{record: record}}
@@ -253,8 +254,20 @@ func TestAServerNobodyInstalledOffersTheNearest(t *testing.T) {
 	}
 }
 
+const disconnectingPerson = "person-sample"
+
 func disconnecting() map[string]string {
-	return map[string]string{"requesterEmail": connectingRequester, "taskSource": capabilities.TaskSourcePublicAPI}
+	return map[string]string{"requesterEmail": connectingRequester, "requesterPersonID": disconnectingPerson, "taskSource": capabilities.TaskSourcePublicAPI}
+}
+
+func disconnectedCalendar(t *testing.T, rig *connectionRig) connectionDeleteResult {
+	t.Helper()
+	response := rig.invoke(t, connectionDeleteToolName, `{"serverHint":"calendar"}`, disconnecting())
+	var result connectionDeleteResult
+	if response.IsError || json.Unmarshal(response.Result, &result) != nil {
+		t.Fatalf("answered %+v", response)
+	}
+	return result
 }
 
 func TestDisconnectingRevokesTheGrantAtTheProviderThenDeletesTheSecret(t *testing.T) {
@@ -262,11 +275,10 @@ func TestDisconnectingRevokesTheGrantAtTheProviderThenDeletesTheSecret(t *testin
 	rig.keepTheCompanysClient()
 	rig.keepTheRequestersGrant()
 
-	response := rig.invoke(t, connectionDeleteToolName, `{"serverHint":"calendar"}`, disconnecting())
+	result := disconnectedCalendar(t, rig)
 
-	var result connectionDeleteResult
-	if response.IsError || json.Unmarshal(response.Result, &result) != nil || result != (connectionDeleteResult{Server: "calendar", Revocation: revocationRevoked}) {
-		t.Fatalf("answered %+v", response)
+	if result.Server != "calendar" || result.Revocation != revocationRevoked || result.RevocationRefusal != "" {
+		t.Fatalf("answered %+v", result)
 	}
 	if revocations := rig.provider.Revocations(); !reflect.DeepEqual(revocations, []externalplugintest.Revocation{{ClientID: externalplugintest.ScriptedClientID, Token: "kept-refresh-token"}}) {
 		t.Fatalf("revoked %+v", revocations)
@@ -284,5 +296,41 @@ func TestDisconnectingAServerNeverConnectedDeletesNothing(t *testing.T) {
 
 	if response.ErrorCode != "not_connected" || len(rig.record.calls(secretDeleteToolName)) != 0 || len(rig.provider.Revocations()) != 0 {
 		t.Fatalf("answered %+v", response)
+	}
+}
+
+func TestDisconnectingForgetsWhatThatServerAnsweredThePersonAndSaysHowMuch(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepTheCompanysClient()
+	rig.keepTheRequestersGrant()
+
+	result := disconnectedCalendar(t, rig)
+
+	if result.Forgotten != (forgottenToolResults{TaskRuns: 2, ToolCalls: 3, ModelExchanges: 7}) || result.ForgettingRefusal != "" {
+		t.Fatalf("answered %+v", result)
+	}
+	asked := rig.record.calls(toolResultForgettingPath)
+	if len(asked) != 1 {
+		t.Fatalf("the ledger was asked %d times", len(asked))
+	}
+	var forgetting toolResultForgetting
+	if json.Unmarshal([]byte(asked[0]), &forgetting) != nil || forgetting != (toolResultForgetting{RequesterPersonID: disconnectingPerson, ToolNamePrefix: "calendar__"}) {
+		t.Fatalf("the ledger was asked to forget %s", asked[0])
+	}
+}
+
+func TestADisconnectionTheLedgerCouldNotForgetSaysSoAndStillDeletesTheGrant(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepTheCompanysClient()
+	rig.keepTheRequestersGrant()
+	delete(rig.record.answers, toolResultForgettingPath)
+
+	result := disconnectedCalendar(t, rig)
+
+	if result.Forgotten != (forgottenToolResults{}) || !strings.Contains(result.ForgettingRefusal, "the task ledger refused to forget") {
+		t.Fatalf("answered %+v", result)
+	}
+	if deleted := rig.record.calls(secretDeleteToolName); len(deleted) != 1 {
+		t.Fatalf("deleted %v", deleted)
 	}
 }

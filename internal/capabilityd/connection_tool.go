@@ -43,9 +43,11 @@ type connectionDeleteInput struct {
 }
 
 type connectionDeleteResult struct {
-	Server            string `json:"server"`
-	Revocation        string `json:"revocation"`
-	RevocationRefusal string `json:"revocationRefusal,omitempty"`
+	Server            string               `json:"server"`
+	Revocation        string               `json:"revocation"`
+	RevocationRefusal string               `json:"revocationRefusal,omitempty"`
+	Forgotten         forgottenToolResults `json:"forgotten"`
+	ForgettingRefusal string               `json:"forgettingRefusal,omitempty"`
 }
 
 type connectionConsent struct {
@@ -296,12 +298,26 @@ func (service Service) deleteTheGrant(ctx context.Context, request capabilities.
 	if status >= 400 {
 		return recordToolFailure(request.ToolName, status, answer), nil
 	}
-	log.Printf("tool.connection.deleted: server=%s revocation=%s", result.Server, result.Revocation)
+	result = service.forgetWhatTheServerAnswered(ctx, request, result)
+	log.Printf("tool.connection.deleted: server=%s revocation=%s forgottenToolCalls=%d forgettingRefused=%t", result.Server, result.Revocation, result.Forgotten.ToolCalls, result.ForgettingRefusal != "")
 	document, errorValue := json.Marshal(result)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue
 	}
 	return capabilitySuccessResponseFrom(request.ToolName, "ok", document, capabilityResponseOrigin{Provider: connectionProvider, SelectedBackend: capabilities.LLMBackendDevice})
+}
+
+func (service Service) forgetWhatTheServerAnswered(ctx context.Context, request capabilities.ToolInvokeRequest, result connectionDeleteResult) connectionDeleteResult {
+	forgotten, errorValue := service.forgetToolResults(ctx, toolResultForgetting{
+		RequesterPersonID: request.Context.RequesterPersonID,
+		ToolNamePrefix:    externalplugin.ToolName(result.Server, ""),
+	})
+	if errorValue != nil {
+		result.ForgettingRefusal = errorValue.Error()
+		return result
+	}
+	result.Forgotten = forgotten
+	return result
 }
 
 func grantBindingOf(server connectableServer) (secretBinding, error) {

@@ -271,11 +271,59 @@ Elicitation is left out of the first cut. The client advertises no
 elicitation capability, so a server that needs to ask the person mid-call
 refuses the call, and the model says so. Parking an elicitation as a question
 to the requester, the way an approval hold is parked, is a later Blueclaw
-change. Every call lands in `task_event` like any other tool call.
+change. Every call lands in `task_event` like any other tool call, for as long
+as [What is kept](#retention) says.
 
 Skills from the plugin join the skill search. Only a selected skill's body
 reaches the model, and its scripts run as the requester's own Linux user, like
 any skill's.
+
+## What is kept [#retention]
+
+Google's [Workspace AI Tools Addendum](https://workspace.google.com/terms/ai-tools),
+which [Google's developer terms](https://developers.google.com/workspace/terms)
+bring into effect on 1 February 2027, binds any AI agent that reaches Google
+through a Google MCP server. That includes a company's own Internal OAuth
+client: the Limited Use rules of the API Services User Data Policy exempt
+Internal apps, and the addendum states no such exemption. It sets no day limit
+on user data itself. It bars keeping that data once the tool is disconnected
+or its access revoked (¶2(d)), and bars training, fine-tuning, building
+evaluation datasets or distilling on it (¶2(f)). Derived data, which it calls
+Google Technical Information and which includes embeddings, memory indexes and
+user profiles, may be kept for 30 days (¶2(b)). The rules below apply to every
+external server, Google's or another publisher's.
+
+A task's record keeps the usual 14 days. Blueclaw's retention sweeper
+(`internal/scheduler/retention_scheduler.go`) then deletes a finished run with
+its events and its model exchanges.
+
+Disconnecting ends it sooner. Once `connection_delete` has revoked and deleted
+the grant, it asks Blueclaw's `POST /admin/api/tool-results/forget` to forget,
+for that person, every tool named `<server>__*`. In each of their runs that
+called the server, Blueclaw deletes those calls with their inputs and results,
+the run's turn inputs and its recorded model requests, which carry the same
+results as prompt text, and every stored part nothing else refers to. Other
+people's runs and other servers' calls stay. The answer counts the runs, calls
+and model exchanges forgotten, or says why the ledger could not forget, and the
+connection is deleted either way. What the agent said in the conversation
+stays there with the rest of the person's conversation.
+
+Nothing long-lived is derived from an external result automatically. A run that
+called an external server is skipped by memory extraction
+(`internal/memory/extraction.go`), which records `memory.extraction_skipped`,
+and by learning (`internal/agentruntime/learning_experience.go`), which
+otherwise keeps a finished task as evidence for a learned skill. A sentence the
+person asks the agent to keep through `memory_remember` is theirs and stays.
+The record index embeds only record tools that are a recall source, which an
+external tool never is.
+
+Every model request tells OpenRouter to refuse providers that collect what they
+receive (`data_collection: deny`, set in
+`internal/modelladder/inference_providers.go`; see
+[Security](/docs/security#model)). No evaluation or fixture pipeline reads a
+production task log. The `llmeval` tests and `dev simulate` scenarios script
+their own input, and `tools/e2e_tasks.py` reads the ledger of a test host it
+installed itself.
 
 ## Left out on purpose [#left-out]
 
@@ -295,10 +343,6 @@ any skill's.
 
 ## Open questions [#open]
 
-- Retention. Google's Workspace AI Tools Addendum limits how long data from its
-  APIs may be kept. `task_event` keeps every tool call's input, and the
-  conversation keeps what the agent said. Which retention applies to external
-  results is settled before the live check.
 - Two calendars. A company with both the internkim calendar and Google Calendar
   has two answers to "my calendar". Choosing is the model's judgment, and a
   person's standing preference can live in their memory.
