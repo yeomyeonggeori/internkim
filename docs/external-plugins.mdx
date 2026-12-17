@@ -132,7 +132,7 @@ check Buzz's plugin index calls `accessChanged`.
 | the installed plugin: repository, commit, path, servers with their authorization metadata, accepted tools with their copied schemas | a new `company_plugin` table in the record | the company's members; only administrators write |
 | the company's OAuth client for a server, when it has to be kept | a [secret](/docs/secrets#owner) the company owns | the company's administrators, and the box that opens it |
 | a person's grant, the refresh token | a secret that person owns, named after the server and bound to its host | that person, and the box that opens it |
-| the checkout | beside the bundled skills on the host, owned by root | everyone on the host; each box rebuilds it from the record |
+| the checkout | `/var/lib/internkim-plugins/<plugin>` on the host, owned by root | everyone on the host; each box rebuilds it from the record |
 
 A grant is an ordinary secret, so `secret_list` already shows a person what
 they have connected. The checkout is readable by every task user because a

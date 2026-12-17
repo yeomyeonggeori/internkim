@@ -155,6 +155,9 @@ func (service Service) installPlugin(ctx context.Context, request capabilities.T
 		return recordToolFailure(request.ToolName, status, answer), nil
 	}
 	installation.recordAdaptations()
+	if errorValue := service.refreshPluginCheckouts(ctx); errorValue != nil {
+		logPluginEvent("checkout_unplaced", installation.plugin.Name, errorValue.Error())
+	}
 	return installation.answer(request.ToolName, answer, service.Configuration.CentralPlaneAppURL)
 }
 
