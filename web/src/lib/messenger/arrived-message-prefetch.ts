@@ -24,6 +24,6 @@ async function keepLatestMessages(conversationID: string): Promise<void> {
 		const scope = await messengerCacheScope();
 		const conversation = await fetchChannelConversation(conversationID);
 		await requireCurrentMessengerScope(scope);
-		setCachedMessages(conversationID, conversation.messages);
+		setCachedMessages(conversationID, conversation.messages, { hasMoreBefore: conversation.hasMoreBefore });
 	} while (isWantedAgain.get(conversationID));
 }
