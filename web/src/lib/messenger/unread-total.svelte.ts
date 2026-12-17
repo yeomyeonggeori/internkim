@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import type { CompanyEvent } from '$lib/company-event';
+import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 import { onCompanyEvent } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
 import {
@@ -93,7 +93,7 @@ class MessengerUnread {
 	}
 
 	private rereadOnArrival = (event: CompanyEvent): void => {
-		if (event.kind !== 'message.arrived' || !event.conversationID || this.openMessengers > 0) return;
+		if (event.kind !== messageArrivedEventKind || !event.conversationID || this.openMessengers > 0) return;
 		if (conversationList.isNotMine(event.conversationID)) return;
 		void this.reread();
 	};

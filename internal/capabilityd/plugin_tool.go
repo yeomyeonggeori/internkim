@@ -21,6 +21,7 @@ const (
 	pluginListToolName   = "plugin_list"
 	secretListToolName   = "secret_list"
 	pluginProvider       = "plugin"
+	pluginCommitField    = "commit"
 	pluginHTTPTimeout    = 30 * time.Second
 	defaultFetchAccount  = "nobody"
 )
@@ -32,6 +33,7 @@ const (
 )
 
 type pluginFetcher interface {
+	ResolveCommit(ctx context.Context, repository string, reference string) (string, error)
 	Fetch(ctx context.Context, source externalplugin.Source) (externalplugin.Checkout, error)
 }
 
@@ -64,6 +66,7 @@ func theCompanysOwn(requesterEmail string) secretOwner {
 type pluginAddInput struct {
 	Repository          string   `json:"repository"`
 	Commit              string   `json:"commit"`
+	Reference           string   `json:"reference"`
 	Path                string   `json:"path"`
 	AcceptedTools       []string `json:"acceptedTools"`
 	ForcedApprovalTools []string `json:"forcedApprovalTools"`
@@ -72,22 +75,25 @@ type pluginAddInput struct {
 type pluginUpdateInput struct {
 	PluginHint          string   `json:"pluginHint"`
 	Commit              string   `json:"commit"`
+	Reference           string   `json:"reference"`
 	AcceptedTools       []string `json:"acceptedTools"`
 	ForcedApprovalTools []string `json:"forcedApprovalTools"`
 }
 
 type pluginRequest struct {
 	source        externalplugin.Source
+	reference     string
 	acceptance    externalplugin.Acceptance
 	installedName string
 }
 
 type pluginInstallation struct {
-	source   externalplugin.Source
-	plugin   externalplugin.Plugin
-	offered  []externalplugin.OfferedServer
-	accepted []externalplugin.AcceptedTool
-	clients  map[string]serverClient
+	source    externalplugin.Source
+	reference string
+	plugin    externalplugin.Plugin
+	offered   []externalplugin.OfferedServer
+	accepted  []externalplugin.AcceptedTool
+	clients   map[string]serverClient
 }
 
 type serverClient struct {
@@ -99,7 +105,7 @@ type serverClient struct {
 }
 
 func (service Service) invokePluginAddTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	pluginRequest, refusal := pluginAddRequestOf(request)
+	pluginRequest, refusal := service.pluginAddRequestOf(ctx, request)
 	if refusal != nil {
 		return *refusal, nil
 	}
@@ -115,7 +121,7 @@ func (service Service) invokePluginUpdateTool(ctx context.Context, request capab
 }
 
 func (service Service) resolvePluginAddTarget(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
-	pluginRequest, refusal := pluginAddRequestOf(request)
+	pluginRequest, refusal := service.pluginAddRequestOf(ctx, request)
 	if refusal != nil {
 		return *refusal, nil
 	}
@@ -130,16 +136,35 @@ func (service Service) resolvePluginUpdateTarget(ctx context.Context, request ca
 	return service.reviewPlugin(ctx, request, pluginRequest), nil
 }
 
-func pluginAddRequestOf(request capabilities.ToolInvokeRequest) (pluginRequest, *capabilities.ToolInvokeResponse) {
+func (service Service) pluginAddRequestOf(ctx context.Context, request capabilities.ToolInvokeRequest) (pluginRequest, *capabilities.ToolInvokeResponse) {
 	var input pluginAddInput
 	if errorValue := json.Unmarshal(request.Input, &input); errorValue != nil {
 		refusal := capabilityInvalidInputResponse(request.ToolName, errorValue)
 		return pluginRequest{}, &refusal
 	}
+	repository := strings.TrimSpace(input.Repository)
+	commit, reference, refusal := service.commitToInstall(ctx, request.ToolName, repository, strings.TrimSpace(input.Commit), strings.TrimSpace(input.Reference))
+	if refusal != nil {
+		return pluginRequest{}, refusal
+	}
 	return pluginRequest{
-		source:     externalplugin.Source{Repository: strings.TrimSpace(input.Repository), Commit: strings.TrimSpace(input.Commit), Path: strings.TrimSpace(input.Path)},
+		source:     externalplugin.Source{Repository: repository, Commit: commit, Path: strings.TrimSpace(input.Path)},
+		reference:  reference,
 		acceptance: externalplugin.Acceptance{ToolNames: input.AcceptedTools, ForcedApprovalToolNames: input.ForcedApprovalTools},
 	}, nil
+}
+
+func (service Service) commitToInstall(ctx context.Context, toolName string, repository string, commit string, reference string) (string, string, *capabilities.ToolInvokeResponse) {
+	if commit != "" {
+		return commit, "", nil
+	}
+	reference = firstNonEmpty(reference, externalplugin.DefaultBranchReference)
+	resolved, errorValue := service.fetcherOfPlugins().ResolveCommit(ctx, repository, reference)
+	if errorValue != nil {
+		refusal := pluginFailure(toolName, "reference_unresolved", errorValue)
+		return "", "", &refusal
+	}
+	return resolved, reference, nil
 }
 
 func (service Service) reviewPlugin(ctx context.Context, request capabilities.ToolInvokeRequest, pluginRequest pluginRequest) capabilities.ToolInvokeResponse {
@@ -148,8 +173,10 @@ func (service Service) reviewPlugin(ctx context.Context, request capabilities.To
 		return *refusal
 	}
 	return capabilityToolTargetResponse(request.ToolName, capabilities.ApprovalTarget{
-		Title:   installation.title(),
-		Preview: installation.review(service.Configuration.CentralPlaneAppURL),
+		InputField: pluginCommitField,
+		ID:         installation.source.Commit,
+		Title:      installation.title(),
+		Preview:    installation.review(service.Configuration.CentralPlaneAppURL),
 	})
 }
 
@@ -204,7 +231,7 @@ func (service Service) preparePluginInstallation(ctx context.Context, request ca
 		refusal := pluginFailure(request.ToolName, "client_unreadable", errorValue)
 		return pluginInstallation{}, &refusal
 	}
-	return pluginInstallation{source: pluginRequest.source, plugin: plugin, offered: offered, accepted: accepted, clients: clients}, nil
+	return pluginInstallation{source: pluginRequest.source, reference: pluginRequest.reference, plugin: plugin, offered: offered, accepted: accepted, clients: clients}, nil
 }
 
 func (service Service) readPluginAt(ctx context.Context, source externalplugin.Source) (externalplugin.Plugin, error) {

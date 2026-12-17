@@ -7,6 +7,7 @@ export type TaskRunSummary = {
 	taskRunID: string;
 	requesterPersonID?: string;
 	requesterDisplayName?: string;
+	originConversationID?: string;
 	status: string;
 	prompt?: string;
 	result?: string;
@@ -42,6 +43,7 @@ export type TaskRunsRequest = {
 	includeTotal?: boolean;
 	includeCost?: boolean;
 	dailyCostTaskRunLimit?: number;
+	requester?: 'me';
 };
 
 export type TaskRunsResponse = {
@@ -73,6 +75,7 @@ export function taskRunsAPIPath(request: TaskRunsRequest = {}): string {
 	if (request.includeTotal) query.set('includeTotal', 'true');
 	if (request.includeCost) query.set('includeCost', 'true');
 	if (request.status) query.set('status', request.status);
+	if (request.requester) query.set('requester', request.requester);
 	const queryString = query.toString();
 	return queryString ? `/runs/api?${queryString}` : '/runs/api';
 }
@@ -456,6 +459,7 @@ function readTaskRunSummary(entry: unknown): TaskRunSummary | undefined {
 		taskRunID: record.taskRunID,
 		requesterPersonID: typeof record.requesterPersonID === 'string' ? record.requesterPersonID : undefined,
 		requesterDisplayName: typeof record.requesterDisplayName === 'string' ? record.requesterDisplayName : undefined,
+		originConversationID: typeof record.originConversationID === 'string' && record.originConversationID ? record.originConversationID : undefined,
 		status: record.status,
 		prompt: typeof record.prompt === 'string' ? record.prompt : undefined,
 		result: typeof record.result === 'string' ? record.result : undefined,
@@ -498,6 +502,7 @@ async function askTheCompanyApp(request: TaskRunsRequest): Promise<unknown> {
 	if (request.includeTotal) body.includeTotal = true;
 	if (request.includeCost) body.includeCost = true;
 	if (request.status) body.status = request.status;
+	if (request.requester) body.requester = request.requester;
 
 	const answer = await callCompanyApp({ capability: 'person.runs.list', body });
 	if (answer.status >= 400) throw new RunsReadError(`Task list request returned ${answer.status}`, answer.status);

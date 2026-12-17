@@ -31,12 +31,12 @@ async function membersAmong(externalIDs: string[]): Promise<Map<string, string>>
 }
 
 function tellerWith(overrides: Partial<ArrivalTellerDependencies>) {
-	const toldBrowsers: { conversationID: string; messageID: string; audienceMemberIDs: string[]; message?: Record<string, unknown> }[] = [];
+	const toldBrowsers: { conversationID: string; messageID: string; authorExternalID?: string; audienceMemberIDs: string[]; message?: Record<string, unknown> }[] = [];
 	const reported: string[] = [];
 	const tell = arrivalTeller({
 		memberIDsOf: membersAmong,
-		tellBrowsers: (conversationID, messageID, audienceMemberIDs, message) =>
-			toldBrowsers.push({ conversationID, messageID, audienceMemberIDs, ...(message && { message }) }),
+		tellBrowsers: ({ conversationID, messageID, authorExternalID, message }, audienceMemberIDs) =>
+			toldBrowsers.push({ conversationID, messageID, authorExternalID, audienceMemberIDs, ...(message && { message }) }),
 		tellThoseAddressed: async () => 1,
 		report: (line) => reported.push(line),
 		...overrides
@@ -53,6 +53,7 @@ describe('arrivalTeller', () => {
 		expect(toldBrowsers).toHaveLength(1);
 		expect(toldBrowsers[0]?.conversationID).toBe(arrived.conversationID);
 		expect(toldBrowsers[0]?.messageID).toBe(arrived.messageID);
+		expect(toldBrowsers[0]?.authorExternalID).toBe(arrived.authorExternalID);
 		expect([...(toldBrowsers[0]?.audienceMemberIDs ?? [])].sort()).toEqual(['member-author', 'member-recipient-1', 'member-recipient-2']);
 	});
 

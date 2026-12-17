@@ -41,7 +41,7 @@ const awaitedWorkKey = 'awaited';
 
 const answerAwaitedKeySuffix = ':answer';
 
-function bareIDOf(addressedID: string): string {
+export function bareIDOf(addressedID: string): string {
 	return addressedID.slice(addressedID.lastIndexOf(':') + 1);
 }
 

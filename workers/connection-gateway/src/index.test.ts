@@ -231,6 +231,18 @@ describe('the public fetch handler', () => {
 		expect(privatePath.status).toBe(404);
 	});
 
+	test('passes on what a signed host says it delivers', async () => {
+		const object = new ConnectionObject(newState());
+		const token = await signedHostToken({ sub: 'account-1', iss: issuer, aud: 'authenticated', exp: 4102444800, app_metadata: { company_id: hostCompanyID } });
+		await worker.fetch(
+			new Request(`https://gateway/company/${hostCompanyID}/host?delivers=message.changed,channel.changed`, {
+				headers: { Upgrade: 'websocket', Authorization: `Bearer ${token}` }
+			}),
+			hostEnvironment(object)
+		);
+		expect(socketHeldByTheObject?.deserializeAttachment()).toMatchObject({ role: 'host', delivers: ['message.changed', 'channel.changed'] });
+	});
+
 	test('refuses a signed host token once the company has moved off that computer', async () => {
 		const token = await signedHostToken({
 			sub: 'account-1',
@@ -407,6 +419,18 @@ describe('the public fetch handler', () => {
 			{} as WorkerEnvironment
 		);
 		expect(unconfigured.status).toBe(401);
+	});
+
+	test('tells a company its tasks were written only for whoever holds the gateway token', async () => {
+		const object = new ConnectionObject(newState());
+		const environment = { ...hostEnvironment(object), GATEWAY_ADMIN_TOKEN: 'the-token' };
+		const address = `https://gateway/company/${companyID}/tasks-written`;
+
+		const refused = await worker.fetch(new Request(address, { method: 'POST', headers: { Authorization: 'Bearer another' } }), environment);
+		const told = await worker.fetch(new Request(address, { method: 'POST', headers: { Authorization: 'Bearer the-token' } }), environment);
+
+		expect(refused.status).toBe(401);
+		expect(told.status).toBe(200);
 	});
 
 	test('a trailing slash meets the same refusal', async () => {
@@ -618,7 +642,7 @@ describe('what the server delivers unasked', () => {
 		);
 
 		const delivered = clientSocket.sent.map((document) => JSON.parse(document)).filter((frame) => frame.kind === 'deliver');
-		expect(delivered).toEqual([{ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'channel-1' } }]);
+		expect(delivered).toEqual([{ kind: 'deliver', sequence: 1, event: { kind: 'message.arrived', conversationID: 'channel-1' } }]);
 	});
 });
 

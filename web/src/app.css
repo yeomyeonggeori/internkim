@@ -364,8 +364,10 @@
   :root {
     --app-mobile-nav-item-height: 3rem;
     --app-mobile-nav-padding: 0.25rem;
-    --app-mobile-nav-height: calc(var(--app-mobile-nav-item-height) + var(--app-mobile-nav-padding) * 2);
+    --app-mobile-nav-bar-height: calc(var(--app-mobile-nav-item-height) + var(--app-mobile-nav-padding) * 2);
+    --app-mobile-nav-height: var(--app-mobile-nav-bar-height);
     --app-mobile-nav-width: 100vw;
+    --app-typing-transition-duration: 300ms;
     --app-safe-top: var(--app-native-safe-top, env(safe-area-inset-top, 0px));
     --app-safe-right: var(--app-native-safe-right, env(safe-area-inset-right, 0px));
     --app-safe-bottom: var(--app-native-safe-bottom, env(safe-area-inset-bottom, 0px));
@@ -407,26 +409,55 @@
 
   .internkim-app-mobile-navigation {
     position: fixed;
-    bottom: var(--app-viewport-bottom, 0px);
+    bottom: 0;
     left: 50%;
     z-index: 40;
     width: var(--app-mobile-nav-width);
-    height: calc(var(--app-mobile-nav-height) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)));
+    height: calc(var(--app-mobile-nav-bar-height) + var(--app-safe-bottom));
     padding: 0 max(0.25rem, var(--app-safe-right)) 0 max(0.25rem, var(--app-safe-left));
     translate: -50% 0;
+    transition:
+      translate var(--app-typing-transition-duration) var(--ease-in-out),
+      opacity var(--app-typing-transition-duration) var(--ease-in-out),
+      visibility 0s;
   }
 
   .internkim-app-mobile-navigation > * {
     padding-top: calc(var(--app-mobile-nav-padding) + 0.25rem);
-    padding-bottom: calc(var(--app-mobile-nav-padding) + 0.25rem + var(--app-viewport-safe-bottom, var(--app-safe-bottom)));
+    padding-bottom: calc(var(--app-mobile-nav-padding) + 0.25rem + var(--app-safe-bottom));
   }
 
-  :root[data-mobile-keyboard-open] {
+  :root[data-mobile-typing] {
     --app-mobile-nav-height: 0px;
+    --app-viewport-safe-bottom: max(var(--app-safe-bottom), 0.75rem);
   }
 
-  :root[data-mobile-keyboard-open] .internkim-app-mobile-navigation {
+  :root[data-mobile-typing] .internkim-app-mobile-navigation {
     visibility: hidden;
+    translate: -50% 100%;
+    opacity: 0;
+    transition-delay: 0s, 0s, var(--app-typing-transition-duration);
+  }
+
+  @media (max-width: 639px) {
+    .internkim-app-shell {
+      transition: height var(--app-typing-transition-duration) var(--ease-in-out);
+    }
+
+    [data-app-shell-scroll] {
+      transition: padding-bottom var(--app-typing-transition-duration) var(--ease-in-out);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-mobile-typing] .internkim-app-mobile-navigation {
+      translate: -50% 0;
+    }
+
+    .internkim-app-shell,
+    [data-app-shell-scroll] {
+      transition: none;
+    }
   }
 
   .internkim-app-floating-action {

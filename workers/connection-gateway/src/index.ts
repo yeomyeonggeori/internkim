@@ -56,6 +56,7 @@ async function route(request: Request, environment: WorkerEnvironment): Promise<
 	if (path[2] === 'server') return joinAsServer(request, environment, companyID);
 	if (path[2] === 'server-key') return storeServerKey(request, environment, companyID);
 	if (path[2] === 'call') return takeCompanyCall(request, environment, companyID);
+	if (path[2] === 'tasks-written') return announceTasksWritten(request, environment, companyID);
 	if (path[2] === 'worker') return joinAsWorker(request, environment, companyID);
 	if (path[2] === 'desktop') return joinAsDesktop(request, environment, companyID);
 	if (path[2] === 'work') return postWork(request, environment, companyID);
@@ -204,7 +205,7 @@ async function joinAsHost(
 	const host = await verifiedServingHostOf(request, environment, companyID);
 	if (host instanceof Response) return host;
 	return connectionFor(environment, companyID).fetch(
-		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/host-session`, {
+		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/host-session${new URL(request.url).search}`, {
 			method: request.method,
 			headers: headersOf(request)
 		})
@@ -329,6 +330,20 @@ async function takeCompanyCall(
 	return connectionFor(environment, companyID).fetch(request);
 }
 
+async function announceTasksWritten(request: Request, environment: WorkerEnvironment, companyID: string): Promise<Response> {
+	if (request.method !== 'POST') return jsonResponse({ error: 'tasks written are announced with POST' }, 405);
+	if (!(await holdsTheGatewayToken(request, environment))) {
+		return jsonResponse({ error: 'this call may not speak to a company' }, 401);
+	}
+	return tasksWrittenAt(environment, companyID);
+}
+
+function tasksWrittenAt(environment: WorkerEnvironment, companyID: string): Promise<Response> {
+	return connectionFor(environment, companyID).fetch(
+		new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/tasks-written`, { method: 'POST' })
+	);
+}
+
 async function storeServerKey(
 	request: Request,
 	environment: WorkerEnvironment,
@@ -408,6 +423,11 @@ function headersOf(request: Request): Record<string, string> {
 
 // A Cloudflare WorkerEntrypoint is reachable only through a service binding.
 export class CompanyCalls extends WorkerEntrypoint<WorkerEnvironment> {
+	async announceTasksWritten(companyID: string): Promise<void> {
+		const answered = await tasksWrittenAt(this.env, companyID);
+		if (!answered.ok) throw new Error(`the company connection answered ${answered.status} to tasks written`);
+	}
+
 	async callCompany(companyID: string, call: OneShotCall): Promise<OneShotAnswer> {
 		const answered = await connectionFor(this.env, companyID).fetch(
 			new Request(`https://connection-gateway/company/${encodeURIComponent(companyID)}/call`, {

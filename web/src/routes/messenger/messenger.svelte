@@ -57,7 +57,7 @@
 	} from '$lib/components/channel/channel-api';
 	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
-	import type { CompanyEvent } from '$lib/company-event';
+	import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 	import { isSupabaseConfigured, servesCompanies } from '$lib/supabase';
 	import { keepCentralBuzzIdentity } from '$lib/central-buzz-identity';
 	import { hideDirectChannel, markReadThrough, revealDirectChannel } from '$lib/messenger/messenger-api';
@@ -592,7 +592,7 @@
 	}
 
 	function followArrival(event: CompanyEvent): void {
-		if (event.kind !== 'message.arrived' || !event.conversationID) return;
+		if (event.kind !== messageArrivedEventKind || !event.conversationID) return;
 		if (conversationList.isNotMine(event.conversationID)) return;
 		const answered = hiddenConversationAnsweredBy(conversations, event);
 		if (answered) {

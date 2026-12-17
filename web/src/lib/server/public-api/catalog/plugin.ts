@@ -72,7 +72,8 @@ const forcedApprovalToolsSchema = externalToolNamesSchema.describe(
 
 export const pluginAddInputSchema = z.strictObject({
   repository: z.string().trim().min(1).describe("The https address of the git repository that holds the plugin, exactly as the administrator gave it."),
-  commit: z.string().trim().min(1).describe('The full commit hash to install the plugin at, as the administrator or the repository gave it. Never invent one.'),
+  commit: z.string().trim().min(1).describe('A full commit hash to install the plugin at, only when the administrator or the repository gave one. Never invent one; name a branch or tag in reference instead.').optional(),
+  reference: z.string().trim().min(1).describe("The branch or tag to install the plugin from, such as main or v1.2.0. Omit commit and reference for the repository's default branch.").optional(),
   path: z.string().trim().min(1).describe('The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.').optional(),
   acceptedTools: acceptedToolsSchema,
   forcedApprovalTools: forcedApprovalToolsSchema.optional(),
@@ -82,7 +83,8 @@ export const pluginAddInputIntentSchema = pluginAddInputSchema.partial();
 
 export const pluginUpdateInputSchema = z.strictObject({
   pluginHint: pluginHintSchema,
-  commit: z.string().trim().min(1).describe('The full commit hash to move the plugin to. Omit to stay at the commit it is installed at.').optional(),
+  commit: z.string().trim().min(1).describe('A full commit hash to move the plugin to, only when the administrator or the repository gave one. Never invent one.').optional(),
+  reference: z.string().trim().min(1).describe('A branch or tag to move the plugin to, such as main. Omit commit and reference to stay at the commit it is installed at.').optional(),
   acceptedTools: acceptedToolsSchema.describe(
     "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered.",
   ),
@@ -167,7 +169,7 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_company',
     policyResource: 'tool:plugin_add',
-    description: `Install a plugin from a git repository at one commit. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.`,
+    description: `Install a plugin from a git repository at one commit: the one given, or the one a branch or tag points to when the administrator is asked. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.High,
     inputSchema: pluginAddInputSchema,
@@ -182,7 +184,7 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_company',
     policyResource: 'tool:plugin_update',
-    description: `Change which external tools an installed plugin offers, or move it to another commit of its repository. ${whatAPluginIs} The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.`,
+    description: `Change which external tools an installed plugin offers, or move it to another commit of its repository, given or named by a branch or tag. ${whatAPluginIs} The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.High,
     inputSchema: pluginUpdateInputSchema,

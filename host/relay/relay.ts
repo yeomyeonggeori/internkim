@@ -42,7 +42,8 @@ import {
 	type PublicAPIRequest
 } from './forward';
 import { notifyRequestOf, readArrivedMessage, type ArrivedMessage } from './arrived';
-import { arrivalTeller } from './arrival-telling';
+import { arrivalTeller, type ShownArrival } from './arrival-telling';
+import { changeTeller, changesPath, deliveredChangeKinds, readChange } from './changes';
 import { connectToGateway, type GatewayConnection } from './gateway-socket';
 import { MessengerRelay } from './messenger-calls';
 import { FileCopies } from './file-copies';
@@ -60,6 +61,7 @@ import { SessionBindingStore } from './session-binding-store';
 import { agentFilePoster, conversationDeleter, conversationEditor, conversationPoster, replyThreadOf } from './conversation-post';
 import type { WorkWatcher } from './tool-progress';
 import { saidEventKind, workingEventKind } from '../../web/src/lib/messenger/agent-work';
+import { messageArrivedEventKind } from '../../web/src/lib/company-event';
 import { ArrivalWatchers, activeMemberIDsOf, arrivalsPath, keepWatchingArrivals } from './arrival-watchers';
 import { activeMemberIDOfEmail } from './member-of-email';
 import { readTyping, typingPath, typingTeller } from './typing';
@@ -121,7 +123,8 @@ function openGatewayConnection(): GatewayConnection | null {
 		companyID,
 		...(serverKey ? { serverKey } : { hostAccessToken: freshHostAccessToken }),
 		dispatch,
-		messengerRelayURL
+		messengerRelayURL,
+		deliveredEventKinds: deliveredChangeKinds
 	});
 }
 
@@ -132,14 +135,13 @@ async function freshHostAccessToken(): Promise<string> {
 
 let gateway: GatewayConnection | null = null;
 
-function tellBrowsers(
-	conversationID: string,
-	messageID: string,
-	audienceMemberIDs?: string[],
-	message?: Record<string, unknown>
-): void {
-	if (!conversationID) return;
-	gateway?.deliver({ kind: 'message.arrived', conversationID, messageID, ...(message && { message }) }, audienceMemberIDs);
+function tellBrowsers(conversationID: string, messageID: string): void {
+	showArrival({ conversationID, messageID });
+}
+
+function showArrival(shown: ShownArrival, audienceMemberIDs?: string[]): void {
+	if (!shown.conversationID) return;
+	gateway?.deliver({ kind: messageArrivedEventKind, ...shown }, audienceMemberIDs);
 }
 
 const workShownToBrowsers: WorkWatcher = {
@@ -162,6 +164,7 @@ const arrivalWatchers = new ArrivalWatchers({
 	typingURL: `http://127.0.0.1:${arrivalsPort}${typingPath}`,
 	withdrawalsURL: `http://127.0.0.1:${arrivalsPort}${withdrawalsPath}`,
 	attachmentsURL: `http://127.0.0.1:${arrivalsPort}${attachmentsPath}`,
+	changesURL: `http://127.0.0.1:${arrivalsPort}${changesPath}`,
 	report: (line) => console.log(line),
 	now: () => Date.now()
 });
@@ -468,7 +471,7 @@ async function tellThoseAddressed(arrived: ArrivedMessage): Promise<number> {
 
 const tellArrival = arrivalTeller({
 	memberIDsOf,
-	tellBrowsers,
+	tellBrowsers: showArrival,
 	tellThoseAddressed,
 	report: (line) => console.error(line)
 });
@@ -540,11 +543,23 @@ const tellTypingTo = typingTeller({
 
 const tellMailChanged = mailChangedDoor((event, memberID) => gateway?.deliver(event, [memberID]));
 
-async function tellTyping(offered: unknown): Promise<Response> {
-	const typing = readTyping(offered);
-	if (!typing) return new Response('that is not someone typing', { status: 400 });
-	const told = await tellTypingTo(typing).catch((error) => {
-		console.error('typing not told:', error instanceof Error ? error.message : error);
+const tellChangeTo = changeTeller({
+	memberIDsOf,
+	deliver: (event, audienceMemberIDs) => gateway?.deliver(event, audienceMemberIDs)
+});
+
+function tellChange(offered: unknown): Promise<Response> {
+	return answerTelling(readChange(offered), tellChangeTo, 'a change');
+}
+
+function tellTyping(offered: unknown): Promise<Response> {
+	return answerTelling(readTyping(offered), tellTypingTo, 'someone typing');
+}
+
+async function answerTelling<Heard>(heard: Heard | null, tell: (heard: Heard) => Promise<number>, subject: string): Promise<Response> {
+	if (!heard) return new Response(`that is not ${subject}`, { status: 400 });
+	const told = await tell(heard).catch((error) => {
+		console.error(`${subject} not told:`, error instanceof Error ? error.message : error);
 		return 0;
 	});
 	return Response.json({ told });
@@ -738,6 +753,7 @@ Bun.serve({
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
 		if (pathname === typingPath) return tellTyping(offered);
+		if (pathname === changesPath) return tellChange(offered);
 		if (pathname === withdrawalsPath) return tellWithdrawal(offered);
 		if (pathname === attachmentsPath) return recordNaming(offered);
 		const arrived = readArrivedMessage(offered);

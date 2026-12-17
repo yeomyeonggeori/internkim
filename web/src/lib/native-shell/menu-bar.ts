@@ -15,6 +15,7 @@ export type MenuBarAttendance = {
 	locations: MenuBarLocation[];
 	asksFirst: boolean;
 	workedSeconds: number;
+	currentLocationID: string | null;
 };
 
 export type MenuBarState = { hostVersion: string | null; attendance: MenuBarAttendance | null };
@@ -43,6 +44,7 @@ export type TodayForMenuBar = {
 	locations: MenuBarLocation[];
 	clockInNobodyClosed: unknown;
 	day: DayEvents;
+	currentLocationID: string;
 };
 
 export function menuBarAttendanceOf(today: TodayForMenuBar, now: Date): MenuBarAttendance | null {
@@ -51,7 +53,8 @@ export function menuBarAttendanceOf(today: TodayForMenuBar, now: Date): MenuBarA
 		nextKind: today.nextKind,
 		locations: today.locations.map(({ id, name }) => ({ id, name })),
 		asksFirst: today.nextKind === 'clock_in' && Boolean(today.clockInNobodyClosed),
-		workedSeconds: secondsWorkedSinceFirstShiftBegan(today.day, now)
+		workedSeconds: secondsWorkedSinceFirstShiftBegan(today.day, now),
+		currentLocationID: today.nextKind === 'clock_out' && today.currentLocationID ? today.currentLocationID : null
 	};
 }
 

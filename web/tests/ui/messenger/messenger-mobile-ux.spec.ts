@@ -88,7 +88,7 @@ for (const width of everyPhoneScreen) {
 		await expectTouchTarget(attachment);
 		expect(await attachment.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
-		expect(pill.height).toBeLessThanOrEqual(40);
+		expect(pill.height).toBe(44);
 		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
 		expect(await page.locator('.composer-input').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(/^rgba\(.*, 0\)$|transparent/);
 		const placeholderCenter = await page.locator('.composer-input [data-slot="input-group-control"] > span').evaluate((element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
@@ -345,9 +345,35 @@ test.describe('the keyboard on a touch screen', () => {
 	const composerHasFocus = (page: Page) =>
 		page.evaluate(() => document.activeElement?.getAttribute('aria-label') === '메시지를 입력하세요');
 
+	async function setVisibleHeight(page: Page, height: number): Promise<void> {
+		await page.evaluate((visibleHeight) => {
+			const viewport = window.visualViewport;
+			if (!viewport) throw new Error('This browser must support visualViewport');
+			Object.defineProperty(viewport, 'height', { configurable: true, value: visibleHeight });
+			viewport.dispatchEvent(new Event('resize'));
+		}, height);
+	}
+
+	test('a message tapped while the composer keeps its cursor without a keyboard opens its thread', async ({ page }) => {
+		await openConversation(page, 390);
+		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		const fullHeight = await page.evaluate(() => window.innerHeight);
+		await setVisibleHeight(page, 440);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
+		await setVisibleHeight(page, fullHeight);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeVisible();
+		expect(await composerHasFocus(page)).toBe(true);
+
+		await page.getByText(conversationMessage, { exact: true }).tap();
+
+		await expect(thread(page)).toBeVisible();
+	});
+
 	test('a message tapped while typing closes the keyboard instead of opening its thread', async ({ page }) => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		await setVisibleHeight(page, 440);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		expect(await composerHasFocus(page)).toBe(true);
 
 		await page.getByText(conversationMessage, { exact: true }).tap();
@@ -398,7 +424,7 @@ test.describe('the keyboard on a touch screen', () => {
 		await expect.poll(() => accessoryBarChoices(page)).toEqual([false, true]);
 	});
 
-	test('the phone app taps back on every composer tap and when a message is sent', async ({ page }) => {
+	test('the phone app taps back on every composer tap, the attach button and a sent message', async ({ page }) => {
 		await insideThePhoneApp(page);
 		await openConversation(page, 390);
 		const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
@@ -410,6 +436,8 @@ test.describe('the keyboard on a touch screen', () => {
 		await page.keyboard.type('햅틱 확인');
 		await page.getByRole('button', { name: '보내기', exact: true }).tap();
 		await expect.poll(() => hapticsFelt(page)).toBe(3);
+		await page.getByRole('button', { name: '파일 첨부' }).tap();
+		await expect.poll(() => hapticsFelt(page)).toBe(4);
 	});
 });
 

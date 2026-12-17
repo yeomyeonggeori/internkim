@@ -1,6 +1,5 @@
-import { shareCompanyPresence } from '$lib/company-channel';
-import { onlineMemberIDs } from '$lib/messenger/presence-roster';
-import { isSupabaseConfigured, supabaseMember } from '$lib/supabase-session';
+import { onMembersOnline } from '$lib/host-bridge';
+import { isSupabaseConfigured } from '$lib/supabase-session';
 
 class MemberPresence {
 	#online = $state<ReadonlySet<string>>(new Set());
@@ -11,20 +10,11 @@ class MemberPresence {
 
 	keepMineShared(): () => void {
 		if (!isSupabaseConfigured()) return () => {};
-		let isStopped = false;
-		let stopSharing = () => {};
-		supabaseMember().then(
-			({ memberID }) => {
-				if (isStopped || !memberID) return;
-				stopSharing = shareCompanyPresence({ memberID }, (state) => {
-					this.#online = onlineMemberIDs(state);
-				});
-			},
-			(failure: unknown) => console.warn('presence was not shared', failure)
-		);
+		const stopFollowing = onMembersOnline((online) => {
+			this.#online = online;
+		});
 		return () => {
-			isStopped = true;
-			stopSharing();
+			stopFollowing();
 			this.#online = new Set();
 		};
 	}

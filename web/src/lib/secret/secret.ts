@@ -44,8 +44,12 @@ export function secretPurposeOf(sealing: SecretSealing, place: SecretPlace, fiel
 	const { owner, name, binding } = place;
 	return {
 		information: secretSealInformation,
-		additionalData: additionalDataOf(sealing.companyID, ownerIDOf(sealing, owner), secretCredentialKind, name, field, binding.kind, binding.target)
+		additionalData: additionalDataOf(sealing.companyID, secretOwnerIDOf(sealing, owner), secretCredentialKind, name, field, binding.kind, binding.target)
 	};
+}
+
+export function secretOwnerIDOf(holder: Pick<SecretSealing, 'companyID' | 'memberID'>, owner: SecretOwner): string {
+	return owner === SecretOwner.Company ? holder.companyID : holder.memberID;
 }
 
 export function sealSecretField(value: string, sealing: SecretSealing, place: SecretPlace, field: string): Promise<SealedSecret> {
@@ -95,10 +99,6 @@ export function readSecretRequirement(offered: unknown): SecretRequirement | nul
 		plainFields,
 		secretFields: parsed.data.secretFields
 	};
-}
-
-function ownerIDOf(sealing: SecretSealing, owner: SecretOwner): string {
-	return owner === SecretOwner.Company ? sealing.companyID : sealing.memberID;
 }
 
 function originBindingOf(target: string): SecretBinding | null {
