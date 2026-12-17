@@ -9,14 +9,16 @@ export type Heard = { text: string; language: string | null };
 
 export type TranslationAsked = {
 	text: string;
-	from: string;
-	to: string;
+	from?: string;
+	between: [string, string];
 	tone: 'professional' | 'casual';
 	exchangeRate: { base: string; quote: string; rate: number } | null;
 	earlier: string[];
 };
 
 export type TranslatedSentence = { sentence: string; conversions: RoomConversion[] };
+
+export type Translated = { into: string } | TranslatedSentence;
 
 export type Speech = { pcm: Uint8Array; sampleRate: number };
 
@@ -33,7 +35,7 @@ export class AppRefused extends Error {
 export type MeetingApp = {
 	admits: (token: string, meetingID: string) => Promise<number>;
 	transcribe: (token: string, wav: Uint8Array) => Promise<Heard>;
-	translate: (token: string, asked: TranslationAsked, hear: (sentence: TranslatedSentence) => void) => Promise<void>;
+	translate: (token: string, asked: TranslationAsked, hear: (translated: Translated) => void) => Promise<void>;
 	speak: (token: string, text: string) => Promise<Speech>;
 };
 
@@ -67,8 +69,8 @@ export function meetingAppAt(appURL: string): MeetingApp {
 		async translate(token, asked, hear) {
 			const answer = await refusedUnlessOK(await ask(token, '/api/v1/translations', asked));
 			await readLines(answer, (line) => {
-				const sentence = translatedSentenceOf(line);
-				if (sentence) hear(sentence);
+				const translated = translatedOf(line);
+				if (translated) hear(translated);
 			});
 		},
 		async speak(token, text) {
@@ -103,8 +105,9 @@ function heardOf(answer: unknown): Heard {
 	return { text: answer.text.trim(), language: typeof answer.language === 'string' ? answer.language : null };
 }
 
-function translatedSentenceOf(line: string): TranslatedSentence | null {
+function translatedOf(line: string): Translated | null {
 	const parsed: unknown = JSON.parse(line);
+	if (isRecord(parsed) && typeof parsed.into === 'string') return { into: parsed.into };
 	if (!isRecord(parsed) || typeof parsed.sentence !== 'string' || !Array.isArray(parsed.conversions)) return null;
 	const conversions = parsed.conversions.flatMap((conversion: unknown) =>
 		isRecord(conversion) && typeof conversion.original === 'string' && typeof conversion.converted === 'string'

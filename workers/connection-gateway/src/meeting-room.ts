@@ -161,30 +161,35 @@ export class MeetingRoom {
 		try {
 			const heard = await app.transcribe(attendant.token, wav);
 			if (heard.text === '') return this.forget(key);
-			const language = heard.language ?? this.settings.languages[0];
+			const language = this.settings.languages.find((known) => known === heard.language) ?? '';
 			this.update(key, { text: heard.text, language });
 			if (this.settings.mode !== 'consecutive') return this.finish(key, []);
-			const sentences: string[] = [];
-			const speeches: Promise<Speech | null>[] = [];
-			await app.translate(attendant.token, this.translationAskedFor(heard.text, language, key), ({ sentence, conversions }) => {
-				sentences.push(sentence);
-				speeches.push(app.speak(attendant.token, sentence).catch(() => null));
-				const before = this.utterances.find((utterance) => utterance.key === key)?.conversions ?? [];
-				this.update(key, { translation: sentences.join(' '), conversions: [...before, ...conversions] });
-			});
-			return this.finish(key, speeches);
+			return this.finish(key, await this.translate(app, attendant, key, heard.text, language));
 		} catch (failure) {
 			if (!(failure instanceof AppRefused)) throw failure;
 			return this.giveUp(socket, key, failure.message);
 		}
 	}
 
-	private translationAskedFor(text: string, language: string, key: string) {
+	private async translate(app: MeetingApp, attendant: Attendant, key: string, text: string, language: string): Promise<Promise<Speech | null>[]> {
 		const [first, second] = this.settings.languages;
+		const sentences: string[] = [];
+		const speeches: Promise<Speech | null>[] = [];
+		await app.translate(attendant.token, this.translationAskedFor(text, language, key), (translated) => {
+			if ('into' in translated) return this.update(key, { language: translated.into === first ? second : first });
+			sentences.push(translated.sentence);
+			speeches.push(app.speak(attendant.token, translated.sentence).catch(() => null));
+			const before = this.utterances.find((utterance) => utterance.key === key)?.conversions ?? [];
+			this.update(key, { translation: sentences.join(' '), conversions: [...before, ...translated.conversions] });
+		});
+		return speeches;
+	}
+
+	private translationAskedFor(text: string, language: string, key: string): TranslationAsked {
 		return {
 			text,
-			from: language,
-			to: language === first ? second : first,
+			...(language === '' ? {} : { from: language }),
+			between: this.settings.languages,
 			tone: this.settings.tone,
 			exchangeRate: pinnedRateOf(this.settings.exchangeRate),
 			earlier: this.utterances

@@ -27,6 +27,7 @@ const app: MeetingApp = {
 	transcribe: (_token, wav) => Promise.resolve({ text: new TextDecoder().decode(wav), language: 'ko' }),
 	async translate(_token, translation, hear) {
 		asked.push(translation);
+		hear({ into: 'en' });
 		hear({ sentence: `[${translation.text}] 1`, conversions: [] });
 		hear({ sentence: `[${translation.text}] 2`, conversions: [{ original: '₩10,000,000', converted: '$7,300' }] });
 	},
@@ -67,9 +68,22 @@ describe('a meeting room interprets a turn once the room falls quiet', () => {
 			['둘째 문장', 'B', '[둘째 문장] 1 [둘째 문장] 2']
 		]);
 		expect(finished[0].conversions).toEqual([{ original: '₩10,000,000', converted: '$7,300' }]);
-		expect(asked.at(-1)).toMatchObject({ from: 'ko', to: 'en', earlier: ['첫 문장'] });
+		expect(asked.at(-1)).toMatchObject({ from: 'ko', between: ['ko', 'en'], earlier: ['첫 문장'] });
 		const spoken = device.frames.map((frame) => new TextDecoder().decode(spokenSentenceOfFrame(frame)?.pcm));
 		expect(spoken).toEqual(['[첫 문장] 1', '[첫 문장] 2', '[둘째 문장] 1', '[둘째 문장] 2']);
+	});
+
+	test('the side an utterance is shown on follows the translation, not the transcriber\'s guess at its language', async () => {
+		const misheard: MeetingApp = { ...app, transcribe: () => Promise.resolve({ text: '서로 합니다', language: 'en' }) };
+		const room = new MeetingRoom(new HeldStorage(), misheard);
+		await room.load();
+		const device = new HeldSocket();
+		room.admit(device, { memberID: 'member-1', token: 'token-1' });
+		room.hear(device, segmentOf(1, '서로 합니다', [1, 0, 0]));
+		await afterThePause();
+		const last = device.messages.findLast((message) => message.type === 'utterance');
+		expect(last?.type === 'utterance' && last.utterance.language).toBe('ko');
+		expect(asked.at(-1)?.from).toBe('en');
 	});
 
 	test('nothing is spoken while someone is still speaking', async () => {
