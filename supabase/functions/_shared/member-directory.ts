@@ -1,7 +1,7 @@
 import type { SupabaseClient } from './service-client.ts';
 
 const assetBucket = 'asset';
-const readableForSeconds = 60 * 60 * 24;
+const notificationPictureReadableForSeconds = 60 * 60 * 24;
 
 export async function membersOfCompanyByExternalID(
 	client: SupabaseClient,
@@ -83,7 +83,7 @@ export async function colleagueWhoSent(
 
 export async function signedPictureURL(client: SupabaseClient, path: string): Promise<string> {
 	if (!path) return '';
-	const signed = await client.storage.from(assetBucket).createSignedUrl(path, readableForSeconds);
+	const signed = await client.storage.from(assetBucket).createSignedUrl(path, notificationPictureReadableForSeconds);
 	if (signed.error) return '';
 	return signed.data?.signedUrl ?? '';
 }
