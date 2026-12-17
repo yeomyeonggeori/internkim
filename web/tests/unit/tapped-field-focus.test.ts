@@ -10,7 +10,7 @@ function installPhone(hasGestureEvents = true) {
 	const window = new Window({ url: 'https://example.com' });
 	if (hasGestureEvents) Object.assign(window, { GestureEvent: class {} });
 	Object.assign(window, { matchMedia: () => ({ matches: true }) });
-	window.document.body.innerHTML = '<div contenteditable="true">안녕</div><input type="checkbox"><p>메시지</p>';
+	window.document.body.innerHTML = '<div contenteditable="true">안녕</div><input type="checkbox"><p>메시지</p><div data-slot="input-group"><span class="edge"></span><div contenteditable="true" class="grouped"></div><button>보내기</button></div>';
 	Object.assign(window.document, { caretRangeFromPoint: () => null });
 	Object.assign(globalThis, { window, document: window.document, Element: window.Element });
 	const stop = focusTappedFieldsWithoutScrollingPage();
@@ -82,6 +82,25 @@ describe('focusTappedFieldsWithoutScrollingPage', () => {
 		const field = document.querySelector('[contenteditable]')!;
 		touch(field, 'touchstart', 10, 10, 0);
 		expect(touch(field, 'touchend', 10, 10, 80).defaultPrevented).toBe(false);
+		stop();
+	});
+
+	test('treats a tap on the padding around a field as a tap on that field', () => {
+		const { document, stop } = installPhone();
+		const field = document.querySelector('.grouped')!;
+		const focusCalls = recordFocus(field as never);
+		const edge = document.querySelector('.edge')!;
+		touch(edge, 'touchstart', 10, 10, 0);
+		expect(touch(edge, 'touchend', 10, 10, 80).defaultPrevented).toBe(true);
+		expect(focusCalls).toEqual([{ preventScroll: true }]);
+		stop();
+	});
+
+	test('leaves a button beside a field to the browser', () => {
+		const { document, stop } = installPhone();
+		const button = document.querySelector('button')!;
+		touch(button, 'touchstart', 10, 10, 0);
+		expect(touch(button, 'touchend', 10, 10, 80).defaultPrevented).toBe(false);
 		stop();
 	});
 });
