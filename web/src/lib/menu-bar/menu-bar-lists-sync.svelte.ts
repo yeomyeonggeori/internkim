@@ -3,12 +3,12 @@ import { companyTimeZone } from '$lib/company/company-settings';
 import { createPageText } from '$lib/i18n/page-text.svelte';
 import { messengerUnread } from '$lib/messenger/unread-total.svelte';
 import {
+	emptyMenuBarLists,
 	menuBarIconEvent,
 	menuBarOpenEvent,
 	menuBarOpenOf,
 	menuBarSectionsEvent,
-	noMenuBarSections,
-	quietMenuBarIcon,
+	sendToMenuBar,
 	type MenuBarIcon,
 	type MenuBarListEvents,
 	type MenuBarSections
@@ -42,13 +42,13 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 		const written = JSON.stringify(sections);
 		if (written === sentSections && !isForced) return;
 		sentSections = written;
-		send(events, menuBarSectionsEvent, sections);
+		sendToMenuBar(events, menuBarSectionsEvent, sections);
 	};
 	const sendIcon = (icon: MenuBarIcon, isForced = false): void => {
 		const written = JSON.stringify(icon);
 		if (written === sentIcon && !isForced) return;
 		sentIcon = written;
-		send(events, menuBarIconEvent, icon);
+		sendToMenuBar(events, menuBarIconEvent, icon);
 	};
 	const iconNow = (): MenuBarIcon => ({ hasUnread: messengerUnread.total > 0, isWorking: menuBarAgentRuns.isWorking });
 
@@ -117,11 +117,6 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 		stopRuns();
 		menuBarWork.forget();
 		menuBarEvents.forget();
-		sendSections(noMenuBarSections, true);
-		sendIcon(quietMenuBarIcon, true);
+		emptyMenuBarLists(events);
 	};
-}
-
-function send(events: MenuBarListEvents, event: string, payload: MenuBarSections | MenuBarIcon): void {
-	events.emit(event, payload).catch((failure: unknown) => console.warn('the menu bar did not take what the page sent', { event, failure }));
 }

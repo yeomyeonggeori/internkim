@@ -147,8 +147,8 @@
 		};
 	});
 	$effect(() => {
-		const place = { workspaceScope, companySlug };
-		if (!isSignedIn || !place.companySlug || !isNativeShell()) return;
+		const place = isSignedIn && companySlug ? { workspaceScope, companySlug } : null;
+		if (!isNativeShell()) return;
 		let stopped = false;
 		let stopMenuBarLists = () => {};
 		void nativeShellBoot

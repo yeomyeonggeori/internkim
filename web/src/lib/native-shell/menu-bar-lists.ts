@@ -45,9 +45,18 @@ export type MenuBarListEvents = {
 	emit: (event: string, payload: MenuBarSections | MenuBarIcon) => Promise<void>;
 };
 
-export const noMenuBarSections: MenuBarSections = { sections: [] };
+const noMenuBarSections: MenuBarSections = { sections: [] };
 
-export const quietMenuBarIcon: MenuBarIcon = { hasUnread: false, isWorking: false };
+const quietMenuBarIcon: MenuBarIcon = { hasUnread: false, isWorking: false };
+
+export function sendToMenuBar(events: Pick<MenuBarListEvents, 'emit'>, event: string, payload: MenuBarSections | MenuBarIcon): void {
+	events.emit(event, payload).catch((failure: unknown) => console.warn('the menu bar did not take what the page sent', { event, failure }));
+}
+
+export function emptyMenuBarLists(events: Pick<MenuBarListEvents, 'emit'>): void {
+	sendToMenuBar(events, menuBarSectionsEvent, noMenuBarSections);
+	sendToMenuBar(events, menuBarIconEvent, quietMenuBarIcon);
+}
 
 const openRequestSchema = z.strictObject({
 	section: z.enum(menuBarSectionIDs),

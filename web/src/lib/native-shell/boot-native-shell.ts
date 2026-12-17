@@ -84,7 +84,7 @@ export function startNativeDesktopControl(): () => void {
 	return keepDesktopControlled();
 }
 
-export function startMenuBarLists(place: MenuBarListsPlace): () => void {
+export function startMenuBarLists(place: MenuBarListsPlace | null): () => void {
 	return feedMenuBarListsFromThisPage(place);
 }
 
