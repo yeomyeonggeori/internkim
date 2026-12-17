@@ -506,3 +506,14 @@ test.describe('swiping the conversation on a phone', () => {
 		await expect(page.getByRole('dialog', { name: '채널' })).toHaveCount(0);
 	});
 });
+
+test.describe('the phone composer on Android', () => {
+	test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
+
+	test('is 48px tall, the Material minimum touch target', async ({ page }) => {
+		await openConversation(page, 412);
+		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
+		expect(pill.height).toBe(48);
+		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
+	});
+});
