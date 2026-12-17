@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(17);
 
 insert into auth.users (id, email) values ('48000000-0000-0000-0000-000000000001', 'naming-admin@example.test');
 insert into public.company (id, name, slug, country, locale, timezone) values
@@ -38,13 +38,14 @@ $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 insert into storage.objects (bucket_id, name, created_at, metadata)
-  select 'asset', pg_temp.file_numbered(number), now(), '{"size": 10}' from generate_series(1, 5) number;
+  select 'asset', pg_temp.file_numbered(number), now(), '{"size": 10}' from generate_series(1, 8) number;
 
 select pg_temp.act_as_the_box();
 select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), null, true)
   from (values (1, 'a'), (2, 'b'), (3, 'c'), (5, 'e')) kept (number, digest);
 reset role;
-update storage.objects set created_at = now() - interval '8 days' where name like '48000000-0000-0000-0000-0000000000a0/file/%' and name <> pg_temp.file_numbered(4);
+update storage.objects set created_at = now() - interval '8 days' where name like '48000000-0000-0000-0000-0000000000a0/file/%' and name not in (pg_temp.file_numbered(4), pg_temp.file_numbered(6), pg_temp.file_numbered(7), pg_temp.file_numbered(8));
+update storage.objects set created_at = now() - interval '6 days' where name in (pg_temp.file_numbered(6), pg_temp.file_numbered(7), pg_temp.file_numbered(8));
 
 select ok(not pg_temp.stays(1), 'an attachment admitted within the capacity stays only once a message names it');
 select pg_temp.name('message-1', array[repeat('a', 64)]);
@@ -73,6 +74,26 @@ select pg_temp.name('message-5', array[repeat('e', 64)]);
 select pg_temp.name('message-5', '{}');
 select ok(pg_temp.stays(5), 'a file kept before messages were named stays when a message stops naming it');
 
+select pg_temp.act_as_the_box();
+select public.file_keep(pg_temp.file_numbered(6), repeat('6', 64), null, false);
+reset role;
+select ok(not pg_temp.stays(6), 'a seven-day copy made before any message named its bytes, as when a workspace file is opened, stays seven days');
+select pg_temp.name('message-6', array[repeat('6', 64)]);
+select ok(pg_temp.stays(6), 'a message that then names those bytes keeps the copy the relay reused');
+
+update storage.objects set metadata = '{"size": 2000}' where name = pg_temp.file_numbered(7);
+select pg_temp.act_as_the_box();
+select public.file_keep(pg_temp.file_numbered(7), repeat('7', 64), null, true);
+reset role;
+update storage.objects set metadata = '{"size": 10}' where name = pg_temp.file_numbered(7);
+select pg_temp.name('message-7', array[repeat('7', 64)]);
+select ok(pg_temp.stays(7), 'a copy made while it did not fit is kept once a message names it and it fits');
+
+select pg_temp.act_as_the_box();
+select public.file_keep(pg_temp.file_numbered(8), repeat('3', 64), null, true);
+reset role;
+select ok(not pg_temp.stays(8), 'a second copy of bytes already kept is not kept twice');
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"48000000-0000-0000-0000-000000000001"}', true);
 select throws_ok($$ select public.file_message_names('conversation-1', 'message-3', '{}') $$, '42501', null,
@@ -81,7 +102,7 @@ reset role;
 select ok(pg_temp.stays(3), 'so nothing they ask lets a file go');
 
 select internal.count_kept_files();
-select is((select kept_bytes from public.file_usage where company_id = '48000000-0000-0000-0000-0000000000a0'), 30::bigint,
+select is((select kept_bytes from public.file_usage where company_id = '48000000-0000-0000-0000-0000000000a0'), 50::bigint,
   'the daily total counts the files messages still name, and none they stopped naming');
 
 select * from finish();

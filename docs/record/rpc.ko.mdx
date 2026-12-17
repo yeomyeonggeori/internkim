@@ -107,6 +107,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `file_held` | `held_digests text[]` | `integer` | definer | authenticated, service_role |
 | `file_keep` | `object_path text, object_digest text, reader uuid DEFAULT NULL::uuid, is_messenger_attachment boolean DEFAULT false` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
 | `file_message_names` | `conversation text, message text, named_digests text[]` | `void` | definer | authenticated, service_role |
+| `file_messages_name_exactly` | `named_digests text[]` | `TABLE(released integer, named integer)` | definer | authenticated, service_role |
 | `file_notice_failed` | `company uuid, notice_kind text, reason text` | `void` | definer | service_role |
 | `file_notice_sent` | `company uuid, ended_at timestamp with time zone, notice_kind text, notice_leaves_at timestamp with time zone, recipient text` | `void` | definer | service_role |
 | `file_notices_to_send` | — | `TABLE(company_id uuid, company_name text, company_time_zone text, billing_address text, kind text, subscription_ended_at timestamp with time zone, leaves_at timestamp with time zone, recipients jsonb)` | definer | service_role |
@@ -222,7 +223,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 
 | 이름 |
 | --- |
-| `announce_task_write` |
 | `approved_replacement_removes_its_original` |
 | `ask_the_subscription_to_follow_its_seats` |
 | `bind_member_to_new_user` |
@@ -255,5 +255,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `stamp_task_on_participant_change` |
 | `stamp_task_update` |
 | `sync_member_email_from_user` |
+| `tell_the_app_tasks_were_written` |
 | `validate_attendance_correction` |
 | `withdraw_member_on_user_deleted` |

@@ -171,7 +171,7 @@ select pg_temp.send('a_month_before', 'keep-second@example.test');
 select is(pg_temp.owed_to('a_month_before'), array['keep-admin@example.test'], 'a notice half sent is still owed to the rest, and the week notice waits for it');
 select pg_temp.send('a_month_before');
 select is_empty('select pg_temp.notices_due()', 'the week notice waits for its week');
-update public.file_notice set leaves_at = now() + interval '6 days' where kind = 'a_month_before' and company_id = '47000000-0000-0000-0000-0000000000a0';
+update public.file_notice set leaves_at = leaves_at - interval '24 days' where company_id = '47000000-0000-0000-0000-0000000000a0';
 select is(array(select pg_temp.notices_due()), array['a_week_before'], 'and comes due a week before');
 select pg_temp.send('a_week_before');
 

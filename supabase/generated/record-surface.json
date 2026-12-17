@@ -968,6 +968,16 @@
       ]
     },
     {
+      "name": "file_messages_name_exactly",
+      "arguments": "named_digests text[]",
+      "returns": "TABLE(released integer, named integer)",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "file_notice_failed",
       "arguments": "company uuid, notice_kind text, reason text",
       "returns": "void",
@@ -2026,7 +2036,6 @@
     }
   ],
   "triggerFunctions": [
-    "announce_task_write",
     "approved_replacement_removes_its_original",
     "ask_the_subscription_to_follow_its_seats",
     "bind_member_to_new_user",
@@ -2059,6 +2068,7 @@
     "stamp_task_on_participant_change",
     "stamp_task_update",
     "sync_member_email_from_user",
+    "tell_the_app_tasks_were_written",
     "validate_attendance_correction",
     "withdraw_member_on_user_deleted"
   ],
