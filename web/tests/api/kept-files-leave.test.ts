@@ -71,7 +71,7 @@ describe('a messenger attachment kept within the plan', () => {
 		expect(await noticesSent()).toEqual([administrator]);
 		expect(await noticesSent()).toEqual([administrator]);
 		expect(await noticesSent()).toEqual([]);
-		await database`update public.file_notice set leaves_at = now() + interval '6 days' where company_id = ${companyID} and kind = 'a_month_before'`;
+		await database`update public.file_notice set leaves_at = leaves_at - interval '24 days' where company_id = ${companyID}`;
 		expect(await noticesSent()).toEqual([administrator]);
 		const recorded = await database`select kind from public.file_notice where company_id = ${companyID} order by sent_at, kind`;
 		expect(recorded.map((row: { kind: string }) => row.kind).sort()).toEqual(['a_month_before', 'a_week_before', 'ended']);
