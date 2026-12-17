@@ -5,6 +5,12 @@ import {
 } from '../../../../web/src/lib/server/public-api/catalog/contract';
 import { publicAPIPermissions } from '../../../../web/src/lib/public-api-permission';
 import { defaultTokenLifetimeDays, longestTokenLifetimeDays } from '../../../../web/src/lib/token-lifetime';
+import {
+	colleaguePictureReadableForSeconds,
+	guestReadableForSeconds,
+	lifetimeInWords,
+	readableForSeconds
+} from '../../../../web/src/lib/file-store/address';
 import { defaultZone } from '../../../../web/src/lib/server/fleet-domain';
 
 export type ApiDocumentationLanguage = 'ko' | 'en';
@@ -892,7 +898,7 @@ function createPaths(copy: ApiCopy) {
 			},
 			get: {
 				operationId: 'readDataRoomLink', summary: 'Read the documents permitted by an opened share link', security: [{ dataRoomSession: [] }],
-				description: 'Requires the HttpOnly session cookie issued after code entry and acknowledgment. The link, its circle, and the permissions of its creator are checked on every read. Original downloads require a grant; signed URLs expire within one minute.',
+				description: `Requires the HttpOnly session cookie issued after code entry and acknowledgment. The link, its circle, and the permissions of its creator are checked on every read. Original downloads require a grant; signed URLs expire within ${lifetimeInWords(guestReadableForSeconds)}.`,
 				parameters: [{ name: 'linkID', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }, { name: 'documentID', in: 'query', schema: { type: 'string', format: 'uuid' } }],
 				responses: { '200': { description: 'Permitted categories, documents and company fields, or downloadURL' }, '401': { description: 'Code entry and acknowledgment required' }, '403': { description: 'Link expired or revoked' }, '404': { description: 'Document unavailable' } }
 			}
@@ -900,7 +906,7 @@ function createPaths(copy: ApiCopy) {
 		'/data-room/{companyID}': {
 			get: {
 				operationId: 'readDataRoom', summary: 'Read a shared data room or request a permitted file URL',
-				description: 'Anonymously, answers the company\'s public page: the documents and company fields an administrator published. With a member\'s bearer token, answers what that member reads. Original downloads require a download grant or a published document. Signed URLs expire after ten minutes.',
+				description: `Anonymously, answers the company's public page: the documents and company fields an administrator published. With a member's bearer token, answers what that member reads. Original downloads require a download grant or a published document. Signed URLs expire after ${lifetimeInWords(readableForSeconds)}.`,
 				security: [{ memberToken: [] }, {}],
 				parameters: [
 					{ name: 'companyID', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -931,7 +937,7 @@ function createPaths(copy: ApiCopy) {
 		'/data-room/preview/{circleID}': {
 			get: {
 				operationId: 'previewDataRoomCircle', summary: 'Read what a share link for a circle would show, before creating one',
-				description: 'Answers a member who could share the circle with exactly the categories and documents its link would show. canDownload=1 previews a link that allows original downloads, when the member could create one. Signed URLs expire after one minute.',
+				description: `Answers a member who could share the circle with exactly the categories and documents its link would show. canDownload=1 previews a link that allows original downloads, when the member could create one. Signed URLs expire after ${lifetimeInWords(readableForSeconds)}.`,
 				security: [{ memberToken: [] }],
 				parameters: [
 					{ name: 'circleID', in: 'path', required: true, schema: { type: 'string' } },
@@ -976,7 +982,7 @@ function createPaths(copy: ApiCopy) {
 		'/people/{personID}/picture': {
 			get: {
 				operationId: 'readPersonPicture', summary: 'Open the picture of a person in the caller\'s company',
-				description: 'Redirects to an address of the picture that expires after one minute. A token that may only read is enough. A person outside the caller\'s company and a person without a picture are answered alike.',
+				description: `Redirects to an address of the picture that expires after ${lifetimeInWords(colleaguePictureReadableForSeconds)}. A token that may only read is enough. A person outside the caller's company and a person without a picture are answered alike.`,
 				security: [{ memberToken: [] }],
 				parameters: [{ name: 'personID', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
 				responses: { '302': { description: 'Location is the picture' },

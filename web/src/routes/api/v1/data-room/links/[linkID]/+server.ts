@@ -12,9 +12,8 @@ import { sharedDataRoomLinkSchema, sharedDocumentColumns } from '$lib/data-room/
 import { documentFileResponse } from '$lib/server/data-room-file';
 import { companyShownTo } from '$lib/server/data-room-company';
 import { withOriginalExtension } from '$lib/data-room/storage-path';
+import { guestReadableForSeconds } from '$lib/file-store/address';
 import type { RequestHandler } from './$types';
-
-const guestLinkReadableSeconds = 60;
 
 type DataRoomLinkRequest = Pick<
 	Parameters<RequestHandler>[0],
@@ -70,7 +69,7 @@ export const GET = async ({ params, platform, cookies, url }: DataRoomLinkReques
 				url,
 				viewer: `Shared link ${params.linkID.slice(0, 8)}`,
 				mayDownload: canDownload,
-				readableSeconds: Math.max(1, Math.min(guestLinkReadableSeconds, Math.floor((expiresAt - Date.now()) / 1000)))
+				readableSeconds: Math.max(1, Math.min(guestReadableForSeconds, Math.floor((expiresAt - Date.now()) / 1000)))
 			},
 			documentID
 		);
