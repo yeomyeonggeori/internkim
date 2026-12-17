@@ -50,7 +50,13 @@ A messenger attachment the computer registers through `file_keep` is admitted
 when it fits the company's capacity, and kept while a message names it:
 chatd tells the relay what each message names when it is posted, edited or
 deleted, the record holds that in `file_message_name`, and
-`internal.file_is_kept` decides. While it is kept, `file_kept_until`
+`internal.file_is_kept` decides. A copy made before any message named its
+bytes, such as a workspace file opened earlier, is admitted when a message
+names them. Once a day the company's computer reads every live message from
+the messenger's database and sends the whole set of digests they name through
+`file_messages_name_exactly`, which lets go of what no live message names and
+names what chatd missed, leaving alone anything named in the last ten minutes.
+A computer that cannot read the messenger sends nothing that day. While it is kept, `file_kept_until`
 answers `infinity` for it; once no message names it, it is a seven-day copy
 again. The capacity is the vault's `file_included_bytes` while
 the company subscribes, a card that is failing included, and for 90 days after
@@ -63,7 +69,10 @@ never refused. The billing settings show administrators the daily total.
 After the 90 days, `let-files-go` releases a company's kept attachments only
 once the notices at the end, a month before and a week before have each gone to
 every administrator, and only those whose bytes the company's computer hashed
-from its own disk within the last day. Each notice is recorded per
+from its own disk within the last day. A notice names a day at least 30 days
+after it goes, or 7 for the week notice, and the attachments leave on the
+latest day any notice named, so an administrator added late moves the deletion
+for everyone. Each notice is recorded per
 administrator, so a retry reaches only those it missed. Subscribing again
 clears the clock. A gate that holds is written to `file_release_hold`, the
 hourly run fails while any row stands, and the address in
