@@ -31,7 +31,8 @@ Claude Code and Codex all load, and a second format would be a second copy of
 the same idea.
 
 A plugin carries everything that is particular to its provider. Its `mcp.json`
-names the servers and the scopes to ask for, and its skills say when to reach
+names the servers, the scopes to ask for and any authorization parameter the
+provider needs beyond the standard ones, and its skills say when to reach
 for each tool and how an administrator sets the provider up. The runtime reads
 only standards: MCP, OAuth 2.1 and the metadata a server publishes about
 itself. No provider's name appears in it.
@@ -84,9 +85,10 @@ After that, a colleague asks for a meeting.
 
 > **이샘플:** set up 30 minutes with 박예시 tomorrow at three and give me a Meet link
 >
-> **Agent:** the first time, a card to connect 이샘플's Google account; then the
-> event on 이샘플's calendar with 박예시 (park@example.com) invited, and its Meet
-> link
+> **Agent:** the first time, a card to connect 이샘플's Google account; then
+> "Create the meeting with 박예시 tomorrow 15:00–15:30 and invite 박예시
+> (park@example.com)?"; once approved, the event on 이샘플's calendar and its
+> Meet link
 
 The meeting belongs to 이샘플, who asked. 박예시 receives Google's own
 invitation and connects nothing. The administrator's account is never used for
@@ -109,7 +111,9 @@ checkout runs.
 - `plugin.json`, for the name and version;
 - `mcp.json`, taking only `http` entries; a `stdio` entry refuses the install
   and names the entry. An entry may carry `oauth.scopes`, the scopes the
-  plugin needs from that server;
+  plugin needs from that server, and `oauth.authorizationParameters`, a map of
+  the parameters the provider needs in its authorization address beyond the
+  standard ones;
 - `skills/`, each `SKILL.md` held to the 15 KB and 300 line gate the bundled
   skills meet.
 
@@ -185,8 +189,10 @@ requirement on the [secrets](/docs/secrets#in) page.
 2. The model calls `connection_request` with `serverHint`. The company's
    computer makes a PKCE verifier and keeps it in memory with the open handoff.
    The handoff's ID is the state value. It builds the authorization address
-   from the metadata, the scopes and the redirect
-   `https://<zone>/connect/callback`.
+   from the metadata, the scopes, the entry's `oauth.authorizationParameters`
+   copied as they are, and the redirect `https://<zone>/connect/callback`.
+   Google's plugin names `access_type=offline` there, without which Google
+   issues no refresh token.
 3. The person gets the handoff card. The page says what the connection is for
    and which host it goes to, then sends them to the provider.
 4. The person consents, and the provider sends the browser to the callback
@@ -233,16 +239,25 @@ joins the catalog as `<server>__<tool>`, which keeps to the letters, digits,
 tools internkim owns; an external tool keeps its publisher's name after the
 prefix.
 
-Its descriptor is derived from the MCP tool annotations, and approval follows
-the rule every tool follows ([approval](/docs/tools#approval)).
+Its descriptor is derived from the MCP tool annotations. An external tool is
+another publisher's code, and the runtime cannot tell whether a write reaches
+other people: Calendar's `create_event` emails an invitation to every attendee.
+So every tool its server does not mark read-only asks first, as sending to
+other people does ([what asks first](/docs/security#approval)).
 
 | Annotation | `sideEffectClass` | Asks first |
 |---|---|---|
 | `readOnlyHint: true` | `read` | no |
 | `destructiveHint: true` | `destructive` | always |
-| anything else, or none | `external_write` | when the agent sets `approvalRequired` |
+| anything else, or none | `external_send` | always |
 
-An administrator may make any tool always ask first.
+Both writing classes set `requiresApproval` on the descriptor. An administrator
+may make a read tool ask first as well, and nobody can exempt a tool that is
+not marked read-only. The gate lets a message into the conversation being
+answered go without asking by reading the target fields of our own tools, and
+an external tool never gets that exemption. A read tool asks nothing and still
+sends its arguments to the publisher's server, the way `web_fetch` sends its
+address.
 
 Elicitation is left out of the first cut. The client advertises no
 elicitation capability, so a server that needs to ask the person mid-call
@@ -276,10 +291,6 @@ any skill's.
   APIs may be kept. `task_event` keeps every tool call's input, and the
   conversation keeps what the agent said. Which retention applies to external
   results is settled before the live check.
-- A refresh token. Google issues one only when the authorization address
-  carries `access_type=offline`, a parameter outside the standard. The
-  proposal is an `oauth.authorizationParameters` map beside `oauth.scopes`, so
-  the plugin names it and the runtime copies it.
 - Two calendars. A company with both the internkim calendar and Google Calendar
   has two answers to "my calendar". Choosing is the model's judgment, and a
   person's standing preference can live in their memory.
@@ -302,7 +313,8 @@ any skill's.
 5. `connection_request` and `connection_delete` in `capabilityd`, the
    `redirect` handoff and the callback page.
 6. `capabilityd`'s proxy for external servers and the relay naming them,
-   checked with `./internkim dev plane`.
+   checked with `./internkim dev plane`. [Security](/docs/security#approval)
+   names external tools in its approval table in the same change.
 7. Blueclaw: one catalog per HTTP server in a session, and plugin skills in the
    skill search, checked with a scripted external server in
    `./internkim dev simulate`.

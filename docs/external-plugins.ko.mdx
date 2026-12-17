@@ -29,8 +29,8 @@ Buzz 플러그인은 Buzz 데스크톱 앱이 자기 창 안에서 실행하는 
 [플러그인](/docs/plugin)은 이미 Agent Plugins 체크아웃이고 Blueclaw, Claude Code,
 Codex가 모두 읽습니다. 규격을 하나 더 만들면 같은 생각을 두 번 적는 셈입니다.
 
-제공자에 관한 지식은 모두 플러그인이 가집니다. `mcp.json`은 서버와 요청할 권한
-범위를 적고, 스킬은 각 도구를 언제 쓰는지와 관리자가 제공자 쪽을 어떻게 준비하는지
+제공자에 관한 지식은 모두 플러그인이 가집니다. `mcp.json`은 서버, 요청할 권한
+범위, 그리고 제공자가 표준 밖으로 요구하는 인증 매개변수를 적고, 스킬은 각 도구를 언제 쓰는지와 관리자가 제공자 쪽을 어떻게 준비하는지
 알려 줍니다. 런타임은 MCP, OAuth 2.1, 서버가 스스로 공개하는 메타데이터 같은 표준만
 읽습니다. 런타임 코드에는 어떤 제공자의 이름도 나오지 않습니다.
 
@@ -79,8 +79,9 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 
 > **이샘플:** 내일 3시에 박예시랑 30분 미팅 잡고 미트 링크 줘
 >
-> **에이전트:** 처음이면 이샘플의 Google 계정을 연결하는 카드를 줍니다. 연결되면
-> 이샘플의 캘린더에 일정을 만들어 박예시(park@example.com)를 초대하고, Meet
+> **에이전트:** 처음이면 이샘플의 Google 계정을 연결하는 카드를 주고, 이어서
+> "내일 15:00–15:30 박예시와의 미팅을 만들고 박예시(park@example.com)를
+> 초대할까요?"라고 묻습니다. 승인하면 이샘플의 캘린더에 일정이 생기고 Meet
 > 링크를 답합니다
 
 회의의 주인은 요청한 이샘플입니다. 박예시는 Google의 초대를 평소처럼 받고 아무것도
@@ -102,7 +103,8 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 - `plugin.json`: 이름과 버전
 - `mcp.json`: `http` 항목만 받습니다. `stdio` 항목이 있으면 그 항목을 밝히고
   설치를 거부합니다. 항목에는 플러그인이 그 서버에 요청할 권한 범위인
-  `oauth.scopes`를 적을 수 있습니다.
+  `oauth.scopes`와, 제공자가 인증 주소에 표준 밖으로 요구하는 매개변수의 맵인
+  `oauth.authorizationParameters`를 적을 수 있습니다.
 - `skills/`: 각 `SKILL.md`는 번들 스킬과 같은 15 KB, 300줄 한도를 지켜야
   합니다.
 
@@ -171,8 +173,11 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
    그대로 남으므로, 모델은 언제든 연결하는 단계에 닿을 수 있습니다.
 2. 모델이 `serverHint`로 `connection_request`를 부릅니다. 회사 컴퓨터는 PKCE
    verifier를 만들어 열린 handoff와 함께 메모리에 둡니다. state 값은 handoff의
-   ID입니다. 인증 주소는 메타데이터, 권한 범위, 리디렉트
-   `https://<zone>/connect/callback`으로 만듭니다.
+   ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의
+   `oauth.authorizationParameters`(손대지 않고 그대로), 리디렉트
+   `https://<zone>/connect/callback`으로 만듭니다. Google 플러그인은 여기에
+   `access_type=offline`을 적습니다. 이 값이 없으면 Google은 refresh token을
+   주지 않습니다.
 3. 사람은 handoff 카드를 받습니다. 페이지는 무엇을 위한 연결인지, 어느 호스트로
    가는지 보여 준 뒤 제공자에게 보냅니다.
 4. 사람이 동의하면 제공자가 브라우저를 콜백 페이지로 보냅니다. 콜백 페이지는 지금
@@ -214,16 +219,23 @@ Blueclaw는 넘겨받은 HTTP 서버에 모두 연결하고, 승인된 도구는
 닿습니다. [이름 규칙](/docs/tools#naming)은 김인턴이 만든 도구에 적용되고, 외부
 도구는 접두사 뒤에 만든 쪽의 이름을 그대로 씁니다.
 
-도구 설명자는 MCP 도구 annotation에서 끌어내고, 승인은 모든 도구가 따르는 규칙을
-그대로 따릅니다([승인](/docs/tools#approval)).
+도구 설명자는 MCP 도구 annotation에서 끌어냅니다. 외부 도구는 다른 곳에서 만든
+코드이고, 런타임은 어떤 쓰기가 다른 사람에게 닿는지 알 수 없습니다. Calendar의
+`create_event`도 참석자마다 초대 메일을 보냅니다. 그래서 서버가 읽기 전용으로
+표시하지 않은 도구는 다른 사람에게 보내는 일처럼 모두 먼저 묻습니다
+([먼저 묻는 것](/docs/security#approval)).
 
 | annotation | `sideEffectClass` | 먼저 묻나 |
 |---|---|---|
 | `readOnlyHint: true` | `read` | 묻지 않음 |
 | `destructiveHint: true` | `destructive` | 항상 물음 |
-| 그 밖의 값, 또는 없음 | `external_write` | 에이전트가 `approvalRequired`를 걸 때 물음 |
+| 그 밖의 값, 또는 없음 | `external_send` | 항상 물음 |
 
-관리자는 어떤 도구든 항상 먼저 묻게 만들 수 있습니다.
+두 쓰기 분류 모두 설명자에 `requiresApproval`을 겁니다. 관리자는 읽기 도구도 먼저
+묻게 만들 수 있고, 읽기 전용으로 표시되지 않은 도구는 누구도 묻지 않게
+바꿀 수 없습니다. 승인 게이트는 김인턴 도구의 대상 필드를 읽어, 답하고 있는 대화 안으로
+가는 메시지는 묻지 않고 보냅니다. 외부 도구에는 이 예외가 적용되지 않습니다. 읽기
+도구는 묻지 않지만, `web_fetch`가 주소를 보내듯 인자를 만든 쪽 서버로 보냅니다.
 
 elicitation은 첫 단계에서 뺍니다. 클라이언트가 elicitation 기능을 알리지 않으므로,
 호출 도중 사람에게 물어야 하는 서버는 그 호출을 거부하고 모델이 그 사실을
@@ -254,9 +266,6 @@ elicitation은 첫 단계에서 뺍니다. 클라이언트가 elicitation 기능
   둘 수 있는지 제한합니다. `task_event`는 모든 도구 호출의 입력을 남기고, 대화는
   에이전트가 한 말을 남깁니다. 외부 결과에 어떤 보존 기간을 적용할지는 실제
   계정으로 확인하기 전에 정합니다.
-- refresh token. Google은 인증 주소에 표준 밖의 매개변수 `access_type=offline`이
-  있을 때만 refresh token을 줍니다. `oauth.scopes` 옆에 `oauth.authorizationParameters`
-  맵을 두어 플러그인이 적고 런타임은 그대로 옮기는 방안을 제안합니다.
 - 캘린더 두 개. 김인턴 캘린더와 Google Calendar를 함께 쓰는 회사에서는 "내
   캘린더"가 두 곳을 가리킵니다. 고르는 일은 모델의 판단이고, 한 사람의 고정된
   선호는 그 사람의 기억에 둘 수 있습니다.
@@ -278,7 +287,8 @@ elicitation은 첫 단계에서 뺍니다. 클라이언트가 elicitation 기능
 5. `capabilityd`의 `connection_request`, `connection_delete`, `redirect` handoff,
    콜백 페이지.
 6. 외부 서버를 위한 `capabilityd` 프록시와 그 서버를 알려 주는 relay.
-   `./internkim dev plane`으로 확인합니다.
+   `./internkim dev plane`으로 확인합니다. 같은 변경에서
+   [보안](/docs/security#approval)의 승인 표에 외부 도구를 적습니다.
 7. Blueclaw: 세션의 HTTP 서버마다 카탈로그 하나, 스킬 검색에 들어가는 플러그인
    스킬. `./internkim dev simulate`에서 각본대로 움직이는 외부 서버로 확인합니다.
 8. 테스트용 Workspace 계정으로 실제 확인을 하고, 끝나면 지웁니다.
