@@ -22,6 +22,9 @@
 			if (window.self !== window.top) document.documentElement.classList.add('internkim-embedded');
 		</script>
 		<script>
+			if (/Android/.test(navigator.userAgent)) document.documentElement.classList.add('internkim-android');
+		</script>
+		<script>
 			try {
 				const isSignedIn = Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
 				document.documentElement.classList.toggle('internkim-signed-out', !isSignedIn);
