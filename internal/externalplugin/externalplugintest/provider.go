@@ -2,6 +2,7 @@ package externalplugintest
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 )
 
 const (
+	TokenPath        = "/token"
 	ServerPath       = "/mcp/v1"
 	RegistrationPath = "/register"
 	ScriptedClientID = "client-from-registration"
@@ -22,6 +24,21 @@ type ProviderScript struct {
 	IsClientMetadataDocumentSupported bool
 	HasRegistration                   bool
 	AnswersInEventStream              bool
+	RefreshToken                      string
+	AccessTokenLifetimeSeconds        int
+	RotatesRefreshTokens              bool
+}
+
+type TokenRequest struct {
+	RefreshToken string
+	ClientID     string
+	ClientSecret string
+}
+
+type ToolCall struct {
+	Name          string
+	Authorization string
+	Arguments     json.RawMessage
 }
 
 type Provider struct {
@@ -29,11 +46,15 @@ type Provider struct {
 	script        ProviderScript
 	mutex         sync.Mutex
 	registrations []map[string]any
+	refreshToken  string
+	accessTokens  map[string]bool
+	tokenRequests []TokenRequest
+	toolCalls     []ToolCall
 }
 
 func StartProvider(t *testing.T, script ProviderScript) *Provider {
 	t.Helper()
-	provider := &Provider{script: script}
+	provider := &Provider{script: script, refreshToken: script.RefreshToken, accessTokens: map[string]bool{}}
 	provider.Server = httptest.NewTLSServer(http.HandlerFunc(provider.answer))
 	t.Cleanup(provider.Server.Close)
 	return provider
@@ -53,8 +74,22 @@ func (provider *Provider) Registrations() []map[string]any {
 	return append([]map[string]any{}, provider.registrations...)
 }
 
+func (provider *Provider) TokenRequests() []TokenRequest {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	return append([]TokenRequest{}, provider.tokenRequests...)
+}
+
+func (provider *Provider) ToolCalls() []ToolCall {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	return append([]ToolCall{}, provider.toolCalls...)
+}
+
 func (provider *Provider) answer(response http.ResponseWriter, request *http.Request) {
 	switch request.URL.Path {
+	case TokenPath:
+		provider.answerToken(response, request)
 	case ServerPath:
 		provider.answerMCP(response, request)
 	case "/.well-known/oauth-protected-resource" + ServerPath:
@@ -84,7 +119,7 @@ func (provider *Provider) answerAuthorizationServer(response http.ResponseWriter
 	metadata := map[string]any{
 		"issuer":                                provider.Server.URL,
 		"authorization_endpoint":                provider.Server.URL + "/authorize",
-		"token_endpoint":                        provider.Server.URL + "/token",
+		"token_endpoint":                        provider.Server.URL + TokenPath,
 		"revocation_endpoint":                   provider.Server.URL + "/revoke",
 		"code_challenge_methods_supported":      []string{"S256"},
 		"client_id_metadata_document_supported": provider.script.IsClientMetadataDocumentSupported,
@@ -111,6 +146,10 @@ func (provider *Provider) answerMCP(response http.ResponseWriter, request *http.
 	var message struct {
 		ID     int    `json:"id"`
 		Method string `json:"method"`
+		Params struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"params"`
 	}
 	body, _ := io.ReadAll(request.Body)
 	if json.Unmarshal(body, &message) != nil {
@@ -129,9 +168,56 @@ func (provider *Provider) answerMCP(response http.ResponseWriter, request *http.
 			return
 		}
 		provider.writeAnswer(response, message.ID, provider.script.ToolList)
+	case "tools/call":
+		provider.answerToolCall(response, request, message.ID, ToolCall{Name: message.Params.Name, Authorization: request.Header.Get("Authorization"), Arguments: message.Params.Arguments})
 	default:
 		http.Error(response, "unknown method", http.StatusBadRequest)
 	}
+}
+
+func (provider *Provider) answerToken(response http.ResponseWriter, request *http.Request) {
+	request.ParseForm()
+	clientID, clientSecret, hasBasic := request.BasicAuth()
+	if !hasBasic {
+		clientID = request.PostForm.Get("client_id")
+	}
+	offered := request.PostForm.Get("refresh_token")
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	provider.tokenRequests = append(provider.tokenRequests, TokenRequest{RefreshToken: offered, ClientID: clientID, ClientSecret: clientSecret})
+	if request.PostForm.Get("grant_type") != "refresh_token" || offered == "" || offered != provider.refreshToken {
+		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
+		return
+	}
+	issued := len(provider.tokenRequests)
+	accessToken := fmt.Sprintf("scripted-access-%d", issued)
+	provider.accessTokens = map[string]bool{accessToken: true}
+	answer := map[string]any{"access_token": accessToken, "token_type": "Bearer", "expires_in": provider.script.AccessTokenLifetimeSeconds}
+	if provider.script.RotatesRefreshTokens {
+		provider.refreshToken = fmt.Sprintf("scripted-refresh-%d", issued)
+		answer["refresh_token"] = provider.refreshToken
+	}
+	writeJSON(response, http.StatusOK, answer)
+}
+
+func (provider *Provider) answerToolCall(response http.ResponseWriter, request *http.Request, id int, call ToolCall) {
+	provider.mutex.Lock()
+	provider.toolCalls = append(provider.toolCalls, call)
+	isSignedIn := provider.accessTokens[strings.TrimPrefix(call.Authorization, "Bearer ")]
+	provider.mutex.Unlock()
+	if request.Header.Get("Mcp-Session-Id") != "scripted-session" {
+		http.Error(response, "no session", http.StatusBadRequest)
+		return
+	}
+	if !isSignedIn {
+		http.Error(response, "sign in", http.StatusUnauthorized)
+		return
+	}
+	result, _ := json.Marshal(map[string]any{
+		"content":           []map[string]string{{"type": "text", "text": "called " + call.Name}},
+		"structuredContent": map[string]any{"tool": call.Name, "arguments": call.Arguments},
+	})
+	provider.writeAnswer(response, id, result)
 }
 
 func (provider *Provider) writeAnswer(response http.ResponseWriter, id int, result json.RawMessage) {

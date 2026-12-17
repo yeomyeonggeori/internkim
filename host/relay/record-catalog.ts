@@ -1,11 +1,17 @@
+import { requesterEmailHeader } from './forward';
+
 export type MemberSession = { accessToken: string; expiresAt: number };
 
 export type RecordCatalogSettings = {
 	appURL: string;
 	loopbackURL: string;
 	mintFor: (requesterEmail: string) => Promise<MemberSession>;
+	externalServersURL?: string;
+	hostServiceToken?: () => Promise<string | undefined>;
 	report?: (line: string) => void;
 };
+
+type InstalledServers = { names: string[]; readAt: number };
 
 export type McpServerEntry = {
 	type: 'http';
@@ -16,6 +22,8 @@ export type McpServerEntry = {
 
 export const recordCatalogPath = '/mcp/';
 export const recordCatalogName = 'internkim';
+export const installedServersHeldMilliseconds = 60_000;
+const pluginListToolName = 'plugin_list';
 
 /**
  * A member session expires after `jwt_expiry` in supabase/config.toml, an hour,
@@ -27,23 +35,62 @@ export class RecordCatalogs {
 	private readonly emailByTicket = new Map<string, string>();
 	private readonly sessionByEmail = new Map<string, MemberSession>();
 	private readonly mintingByEmail = new Map<string, Promise<MemberSession>>();
+	private readonly installedServersByEmail = new Map<string, InstalledServers>();
 
 	constructor(settings: RecordCatalogSettings) {
 		this.settings = settings;
 	}
 
-	serversFor(requesterEmail: string, ticket: string): McpServerEntry[] {
+	async serversFor(requesterEmail: string, ticket: string): Promise<McpServerEntry[]> {
 		const email = requesterEmail.trim().toLowerCase();
 		if (!email) return [];
 		this.emailByTicket.set(ticket, email);
-		return [
-			{
-				type: 'http',
-				name: recordCatalogName,
-				url: `${this.settings.loopbackURL}${recordCatalogPath}${ticket}`,
-				headers: []
-			}
-		];
+		const record: McpServerEntry = {
+			type: 'http',
+			name: recordCatalogName,
+			url: `${this.settings.loopbackURL}${recordCatalogPath}${ticket}`,
+			headers: []
+		};
+		return [record, ...(await this.externalServersFor(email))];
+	}
+
+	private async externalServersFor(email: string): Promise<McpServerEntry[]> {
+		const externalServersURL = this.settings.externalServersURL;
+		if (!externalServersURL) return [];
+		try {
+			const names = await this.installedServerNames(email);
+			if (names.length === 0) return [];
+			const headers = await this.externalServerHeaders(email);
+			return names.map((name) => ({ type: 'http', name, url: `${externalServersURL}${encodeURIComponent(name)}`, headers }));
+		} catch (failure) {
+			this.settings.report?.(`no external servers named for ${email}: ${String(failure)}`);
+			return [];
+		}
+	}
+
+	private async externalServerHeaders(email: string): Promise<{ name: string; value: string }[]> {
+		const token = await this.settings.hostServiceToken?.();
+		const authorization = token ? [{ name: 'Authorization', value: `Bearer ${token}` }] : [];
+		return [...authorization, { name: requesterEmailHeader, value: email }];
+	}
+
+	private async installedServerNames(email: string): Promise<string[]> {
+		const held = this.installedServersByEmail.get(email);
+		if (held && Date.now() - held.readAt < installedServersHeldMilliseconds) return held.names;
+		const names = await this.readInstalledServerNames(email);
+		this.installedServersByEmail.set(email, { names, readAt: Date.now() });
+		return names;
+	}
+
+	private async readInstalledServerNames(email: string): Promise<string[]> {
+		const session = await this.sessionFor(email);
+		const answered = await fetch(`${this.settings.appURL}/api/v1/tools/${pluginListToolName}/invoke`, {
+			method: 'POST',
+			headers: { Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+			body: JSON.stringify({ input: {} })
+		});
+		if (!answered.ok) throw new Error(`${pluginListToolName} answered ${answered.status}: ${(await answered.text()).trim()}`);
+		return serverNamesIn(await answered.json());
 	}
 
 	async serve(request: Request, ticket: string): Promise<Response> {
@@ -90,6 +137,29 @@ export class RecordCatalogs {
 		this.mintingByEmail.set(requesterEmail, minting);
 		return minting;
 	}
+}
+
+function serverNamesIn(answer: unknown): string[] {
+	const names = new Set<string>();
+	for (const plugin of entriesOf(fieldOf(fieldOf(answer, 'result'), 'plugins'))) {
+		for (const server of entriesOf(fieldOf(plugin, 'servers'))) {
+			const name = fieldOf(server, 'name');
+			if (typeof name === 'string' && name) names.add(name);
+		}
+	}
+	return [...names];
+}
+
+function fieldOf(value: unknown, field: string): unknown {
+	return isRecord(value) ? value[field] : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function entriesOf(value: unknown): unknown[] {
+	return Array.isArray(value) ? value : [];
 }
 
 export function ticketOf(pathname: string): string {

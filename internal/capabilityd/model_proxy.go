@@ -35,7 +35,7 @@ func startModelRoute(ctx context.Context, configuration Configuration) error {
 	}
 	router := modelpayer.NewRouter(configuration.modelPayerConfiguration())
 	go router.KeepAsking(ctx)
-	go serveModelRoute(ctx, listener, modelRouteHandler(configuration.ServiceTokenPath, router))
+	go serveOnLoopback(ctx, "model_route", listener, modelRouteHandler(configuration.ServiceTokenPath, router))
 	return nil
 }
 
@@ -48,7 +48,7 @@ func (configuration Configuration) modelPayerConfiguration() modelpayer.Configur
 	}
 }
 
-func serveModelRoute(ctx context.Context, listener net.Listener, handler http.Handler) {
+func serveOnLoopback(ctx context.Context, routeName string, listener net.Listener, handler http.Handler) {
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -57,7 +57,7 @@ func serveModelRoute(ctx context.Context, listener net.Listener, handler http.Ha
 		_ = server.Shutdown(shutdownContext)
 	}()
 	if errorValue := server.Serve(listener); errorValue != nil && !errors.Is(errorValue, http.ErrServerClosed) {
-		log.Printf("capability.model_route_stopped: address=%s error=%v", listener.Addr(), errorValue)
+		log.Printf("capability.%s_stopped: address=%s error=%v", routeName, listener.Addr(), errorValue)
 	}
 }
 

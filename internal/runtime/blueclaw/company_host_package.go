@@ -143,6 +143,12 @@ const (
 	CompanyHostModelRouteURL           = "http://" + CompanyHostModelRouteListenAddress
 )
 
+const (
+	CompanyHostExternalServerListenAddress = "127.0.0.1:18094"
+	CompanyHostExternalServerPath          = "/external/"
+	CompanyHostExternalServersURL          = "http://" + CompanyHostExternalServerListenAddress + CompanyHostExternalServerPath
+)
+
 // CompanyPackageUnit is one systemd unit the package installs.
 type CompanyPackageUnit struct {
 	Name                string

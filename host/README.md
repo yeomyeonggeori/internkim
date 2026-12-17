@@ -97,6 +97,7 @@ host bundle read, whether required or optional, in one table:
 | `BLUECLAW_ACP_SOCKET_PATH` | relay | the Unix socket blueclaw serves its ACP agent on, which the relay opens sessions over; defaults to /run/internkim/acp/blueclaw-acp.sock |
 | `CHATD_BASE_URL` | relay | chatd's base URL the relay calls; defaults to http://127.0.0.1:18090 |
 | `DATABASE_URL` | host | the host's own Postgres connection string, which internkim install writes to the host's environment file; the host's prepare script refuses to run without it, and tools/render-company-runtime renders it into the runtime document |
+| `EXTERNAL_SERVERS_URL` | relay | the address capabilityd answers each installed plugin's servers on, ending in a slash, which the relay names to blueclaw under the server's name; unset, the relay names none |
 | `GATEWAY_SERVER_KEY` | relay | the key the relay authenticates with when it connects out to the Cloudflare gateway worker; unset means no gateway connection |
 | `GATEWAY_URL` | relay | the Cloudflare gateway worker's URL a company's relay and the web app's public-API caller reach it through; unset means no gateway |
 | `HOST_SERVICE_TOKEN_PATH` | relay | the file holding the token the host services ask of each other on loopback; the relay sends it to chatd and admind, and refuses an arrival on its inbound port that does not carry it |

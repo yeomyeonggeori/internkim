@@ -157,6 +157,36 @@ describe('installed plugins', () => {
 		expect(resultOf(await asAdmin('plugin_list')).count).toBe(0);
 	});
 
+	test('answer one server, with each accepted tool and its descriptor, to any member of the company', async () => {
+		const installed = await asAdmin('plugin_set', sampleCalendar(firstCommit));
+		expect(installed.status).toBe(200);
+
+		const read = await asAdmin('plugin_server_get', { server: 'samplecalendar' });
+		const readByColleague = await call(colleague, 'plugin_server_get', { server: 'samplecalendar' });
+
+		expect(read.status).toBe(200);
+		expect(readByColleague.body).toEqual(read.body);
+		expect(resultOf(read)).toEqual({
+			plugin: 'sample-calendar',
+			server: {
+				name: 'samplecalendar',
+				url: 'https://calendar.example.com/mcp',
+				scopes: ['calendar.events'],
+				authorizationParameters: [{ name: 'access_type', value: 'offline' }],
+				authorization: {
+					issuer: 'https://accounts.example.com',
+					authorizationEndpoint: 'https://accounts.example.com/authorize',
+					tokenEndpoint: 'https://accounts.example.com/token',
+					clientSource: 'entered'
+				}
+			},
+			acceptedTools: [{ tool: 'create_event', descriptorJSON: JSON.stringify({ name: 'samplecalendar__create_event' }), forcedApproval: false }]
+		});
+		expect((await call(colleague, 'plugin_server_get', { server: 'samplecalendr' })).status).toBe(404);
+		expect((await call(elsewhere, 'plugin_server_get', { server: 'samplecalendar' })).status).toBe(404);
+		expect((await asAdmin('plugin_delete', { pluginHint: 'sample-calendar' })).status).toBe(200);
+	});
+
 	test('refuse a tool from a server the plugin does not list, a descriptor that is no object, and a short commit', async () => {
 		const plugin = sampleCalendar(firstCommit);
 		const [accepted] = plugin.acceptedTools as Record<string, unknown>[];

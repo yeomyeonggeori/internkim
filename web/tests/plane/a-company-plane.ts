@@ -78,6 +78,7 @@ type CapabilitydPlaneArguments = {
 	centralPlaneAppURL: string;
 	modelRouteListenAddress: string;
 	pluginCheckoutsPath: string;
+	externalServerListenAddress: string;
 };
 
 type BlueclawPlaneArguments = {
@@ -143,7 +144,8 @@ export function capabilitydArgumentsForPlane(argumentsForPlane: CapabilitydPlane
 			'--central-plane-url': argumentsForPlane.centralPlaneURL,
 			'--central-plane-app-url': argumentsForPlane.centralPlaneAppURL,
 			'--model-route-listen': argumentsForPlane.modelRouteListenAddress,
-			'--plugin-checkouts': argumentsForPlane.pluginCheckoutsPath
+			'--plugin-checkouts': argumentsForPlane.pluginCheckoutsPath,
+			'--external-server-listen': argumentsForPlane.externalServerListenAddress
 		}
 	);
 }
@@ -435,6 +437,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 		const blueclawACPSocketPath = join(socketDirectory, 'blueclaw-acp.sock');
 		const arrivalsPort = freePort();
 		const modelRouteListenAddress = `127.0.0.1:${freePort()}`;
+		const externalServerListenAddress = `127.0.0.1:${freePort()}`;
 		const relayInboundURL = `http://127.0.0.1:${arrivalsPort}/inbound`;
 		// The public API only trusts a requester that arrived on this socket, which is
 		// the door the relay uses; over TCP the same call is an anonymous 401.
@@ -534,7 +537,8 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 						centralPlaneURL: projectURL,
 						centralPlaneAppURL: environmentValue('INTERNKIM_APP_URL'),
 						modelRouteListenAddress,
-						pluginCheckoutsPath
+						pluginCheckoutsPath,
+						externalServerListenAddress
 					})
 				],
 				{ ...logsTo(join(runDirectory, 'capabilityd.log')), cwd: runDirectory, env: theBoxEnvironment() }
@@ -657,7 +661,8 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 					BLUECLAW_ACP_SOCKET_PATH: blueclawACPSocketPath,
 					WORKSPACE_ROOT_PATH: join(runDirectory, 'workspace'),
 					RELAY_STATE_DIR: join(runDirectory, 'state', 'relay'),
-					ARRIVALS_PORT: String(arrivalsPort)
+					ARRIVALS_PORT: String(arrivalsPort),
+					EXTERNAL_SERVERS_URL: `http://${externalServerListenAddress}/external/`
 				}
 			});
 		// The inbound door answers 405 to anything but a POST, which is the cheapest

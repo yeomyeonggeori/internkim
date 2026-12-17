@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { recordCatalogName, RecordCatalogs, ticketOf, type MemberSession } from './record-catalog';
+import { installedServersHeldMilliseconds, recordCatalogName, RecordCatalogs, ticketOf, type MemberSession } from './record-catalog';
 
 type PluginServerDeclaration = { mcpServers: Record<string, { type: string; url: string } | undefined> };
 
@@ -23,28 +23,125 @@ function aCall(url: string) {
 }
 
 describe('the address a session is given', () => {
-	test('names this relay, not the company app', () => {
+	test('names this relay, not the company app', async () => {
 		const catalogs = aCatalogWith(async () => ({ accessToken: 'a', expiresAt: anHourFromNow() }));
 
-		const [server] = catalogs.serversFor('sample@example.test', 'ticket-1');
+		const [server] = await catalogs.serversFor('sample@example.test', 'ticket-1');
 
 		expect(server.type).toBe('http');
 		expect(server.url.startsWith('http://127.0.0.1:18091/mcp/')).toBe(true);
 		expect(server.headers).toEqual([]);
 	});
 
-	test('is the ticket the session holds, so it outlives this relay', () => {
+	test('is the ticket the session holds, so it outlives this relay', async () => {
 		const catalogs = aCatalogWith(async () => ({ accessToken: 'a', expiresAt: anHourFromNow() }));
 
-		const [server] = catalogs.serversFor('sample@example.test', 'ticket-1');
+		const [server] = await catalogs.serversFor('sample@example.test', 'ticket-1');
 
 		expect(server.url).toBe('http://127.0.0.1:18091/mcp/ticket-1');
 	});
 
-	test('is nothing at all for a requester with no address', () => {
+	test('is nothing at all for a requester with no address', async () => {
 		const catalogs = aCatalogWith(async () => ({ accessToken: 'a', expiresAt: anHourFromNow() }));
 
-		expect(catalogs.serversFor('  ', 'ticket-1')).toEqual([]);
+		expect(await catalogs.serversFor('  ', 'ticket-1')).toEqual([]);
+	});
+});
+
+describe('the servers of installed plugins', () => {
+	const externalServersURL = 'http://127.0.0.1:18094/external/';
+
+	function aCatalogNamingPlugins(report: (line: string) => void = () => {}) {
+		return new RecordCatalogs({
+			appURL: 'http://app.test',
+			loopbackURL: 'http://127.0.0.1:18091',
+			mintFor: async () => ({ accessToken: 'a-member-token', expiresAt: anHourFromNow() }),
+			externalServersURL,
+			hostServiceToken: async () => 'token-of-the-host-services',
+			report
+		});
+	}
+
+	function pluginsInstalled(servers: string[][]) {
+		return Response.json({
+			tool: 'plugin_list',
+			result: { count: servers.length, plugins: servers.map((names) => ({ servers: names.map((name) => ({ name })) })) }
+		});
+	}
+
+	async function withFetch<T>(answer: (url: string, init?: RequestInit) => Response, run: () => Promise<T>): Promise<T> {
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => answer(String(input), init)) as typeof fetch;
+		try {
+			return await run();
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	}
+
+	test('follow the record, each at the loopback proxy, carrying the host service token and the requester', async () => {
+		const asked: { url: string; authorization: string }[] = [];
+		const servers = await withFetch(
+			(url, init) => {
+				asked.push({ url, authorization: new Headers(init?.headers).get('Authorization') ?? '' });
+				return pluginsInstalled([['googlecalendar']]);
+			},
+			() => aCatalogNamingPlugins().serversFor('Sample@example.test', 'ticket-1')
+		);
+
+		expect(servers.map((server) => server.name)).toEqual([recordCatalogName, 'googlecalendar']);
+		expect(servers[1]).toEqual({
+			type: 'http',
+			name: 'googlecalendar',
+			url: `${externalServersURL}googlecalendar`,
+			headers: [
+				{ name: 'Authorization', value: 'Bearer token-of-the-host-services' },
+				{ name: 'X-INTERNKIM-REQUESTER-EMAIL', value: 'sample@example.test' }
+			]
+		});
+		expect(asked).toEqual([{ url: 'http://app.test/api/v1/tools/plugin_list/invoke', authorization: 'Bearer a-member-token' }]);
+	});
+
+	test('are read once while fresh, and again once they are held longer than that', async () => {
+		let reads = 0;
+		const catalogs = aCatalogNamingPlugins();
+		const realNow = Date.now;
+		await withFetch(
+			() => {
+				reads += 1;
+				return pluginsInstalled([['googlecalendar'], ['googlecalendar', 'googledrive']]);
+			},
+			async () => {
+				expect((await catalogs.serversFor('sample@example.test', 'ticket-1')).map((server) => server.name)).toEqual([
+					recordCatalogName,
+					'googlecalendar',
+					'googledrive'
+				]);
+				await catalogs.serversFor('sample@example.test', 'ticket-2');
+				const later = realNow() + installedServersHeldMilliseconds + 1;
+				Date.now = () => later;
+				try {
+					await catalogs.serversFor('sample@example.test', 'ticket-3');
+				} finally {
+					Date.now = realNow;
+				}
+			}
+		);
+
+		expect(reads).toBe(2);
+	});
+
+	test('leave the record named, and say why, when the installed plugins cannot be read', async () => {
+		const reported: string[] = [];
+		const servers = await withFetch(
+			() => Response.json({ message: 'the control plane is not configured' }, { status: 500 }),
+			() => aCatalogNamingPlugins((line) => reported.push(line)).serversFor('sample@example.test', 'ticket-1')
+		);
+
+		expect(servers.map((server) => server.name)).toEqual([recordCatalogName]);
+		expect(reported).toEqual([
+			'no external servers named for sample@example.test: Error: plugin_list answered 500: {"message":"the control plane is not configured"}'
+		]);
 	});
 });
 
@@ -66,7 +163,7 @@ describe('a call against that address', () => {
 				accessToken: 'a-member-token',
 				expiresAt: anHourFromNow()
 			}));
-			const url = catalogs.serversFor('sample@example.test', 'ticket-1')[0].url;
+			const url = (await catalogs.serversFor('sample@example.test', 'ticket-1'))[0].url;
 
 			const answered = await catalogs.serve(aCall(url), ticketOf(new URL(url).pathname));
 
@@ -91,7 +188,7 @@ describe('a call against that address', () => {
 				mintCount += 1;
 				return { accessToken: `token-${mintCount}`, expiresAt: Math.floor(Date.now() / 1000) + 60 };
 			});
-			const url = catalogs.serversFor('sample@example.test', 'ticket-1')[0].url;
+			const url = (await catalogs.serversFor('sample@example.test', 'ticket-1'))[0].url;
 			const ticket = ticketOf(new URL(url).pathname);
 
 			await catalogs.serve(aCall(url), ticket);
@@ -115,7 +212,7 @@ describe('a call against that address', () => {
 		const catalogs = aCatalogWith(async () => {
 			throw new Error('no member here has email identity');
 		});
-		const url = catalogs.serversFor('sample@example.test', 'ticket-1')[0].url;
+		const url = (await catalogs.serversFor('sample@example.test', 'ticket-1'))[0].url;
 
 		const answered = await catalogs.serve(aCall(url), ticketOf(new URL(url).pathname));
 
@@ -130,7 +227,7 @@ describe('a call against that address', () => {
 			Response.json({ message: 'the control plane is not configured' }, { status: 500 })) as unknown as typeof fetch;
 		try {
 			const catalogs = aCatalogWith(async () => ({ accessToken: 'a', expiresAt: anHourFromNow() }));
-			const url = catalogs.serversFor('sample@example.test', 'ticket-1')[0].url;
+			const url = (await catalogs.serversFor('sample@example.test', 'ticket-1'))[0].url;
 
 			const answered = await catalogs.serve(aCall(url), ticketOf(new URL(url).pathname));
 
@@ -149,7 +246,7 @@ describe('a call against that address', () => {
 		}) as unknown as typeof fetch;
 		try {
 			const catalogs = aCatalogWith(async () => ({ accessToken: 'a', expiresAt: anHourFromNow() }));
-			const url = catalogs.serversFor('sample@example.test', 'ticket-1')[0].url;
+			const url = (await catalogs.serversFor('sample@example.test', 'ticket-1'))[0].url;
 
 			const answered = await catalogs.serve(aCall(url), ticketOf(new URL(url).pathname));
 

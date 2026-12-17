@@ -69,7 +69,7 @@ import { attachmentsPath, namingRecordOf, readAttachmentNaming } from './attachm
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
 import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
-import { asAHostService, carriesTheHostServiceToken } from './host-service-token';
+import { asAHostService, carriesTheHostServiceToken, hostServiceToken } from './host-service-token';
 import { BrowserHandoffs, handoffsPath } from './browser-handoff';
 import { BrowserScreens, type AskAboutBrowser } from './browser-screens';
 import { LocalScreens, localScreensPath } from './local-screens';
@@ -581,6 +581,8 @@ const recordCatalogs = new RecordCatalogs({
 	appURL,
 	loopbackURL: `http://127.0.0.1:${arrivalsPort}`,
 	mintFor: (requesterEmail) => askForMemberSession(requesterEmail),
+	externalServersURL: process.env.EXTERNAL_SERVERS_URL?.trim() || undefined,
+	hostServiceToken: () => hostServiceToken(),
 	report: (line) => console.log(`catalog: ${line}`)
 });
 type InboundMemberName = {

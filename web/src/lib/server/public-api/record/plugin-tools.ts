@@ -5,13 +5,15 @@ import {
 	type PluginDeleteInput,
 	type PluginListResult,
 	type PluginResult,
+	type PluginServerGetInput,
+	type PluginServerGetResult,
 	type PluginSetInput
 } from '../catalog/plugin';
 import { HintRefused, normalized, resolveHint, titleReachOf, type HintMatcher } from './hint-resolution';
 import { titleNearness } from './hint-nearness';
 import { refuseUnlessTheRequesterAdministers } from './people-tools';
 import type { RecordContext } from './company';
-import { InputRefused, refusalOfPostgresError } from '../refusal';
+import { InputRefused, TargetMissing, refusalOfPostgresError } from '../refusal';
 
 type PluginRow = {
 	id: string;
@@ -30,6 +32,7 @@ type PluginRow = {
 const keptServersSchema = z.array(pluginServerSchema);
 const keptAcceptedToolsSchema = z.array(z.object({ server: z.string(), tool: z.string(), forcedApproval: z.boolean() }));
 const jsonObjectSchema = z.record(z.string(), z.unknown());
+const keptToolDescriptorsSchema = z.array(z.object({ server: z.string(), tool: z.string(), descriptor: jsonObjectSchema, forcedApproval: z.boolean() }));
 
 type KeptAcceptedTool = {
 	server: string;
@@ -80,6 +83,25 @@ export async function pluginSet(context: RecordContext, input: PluginSetInput): 
 export async function pluginList(context: RecordContext): Promise<PluginListResult> {
 	const plugins = (await pluginRows(context)).map(answeredPlugin);
 	return { count: plugins.length, plugins };
+}
+
+export async function pluginServerGet(context: RecordContext, input: PluginServerGetInput): Promise<PluginServerGetResult> {
+	const [holder, another] = (await pluginRows(context)).flatMap((row) =>
+		keptServersSchema
+			.parse(row.servers)
+			.filter((server) => server.name === input.server)
+			.map((server) => ({ row, server }))
+	);
+	if (!holder) throw new TargetMissing(`no plugin the company installed reaches a server called ${input.server}`, 'plugin_server_not_found');
+	if (another) throw new InputRefused(`both ${holder.row.name} and ${another.row.name} reach a server called ${input.server}`);
+	return {
+		plugin: holder.row.name,
+		server: holder.server,
+		acceptedTools: keptToolDescriptorsSchema
+			.parse(holder.row.accepted_tools)
+			.filter((accepted) => accepted.server === input.server)
+			.map(({ tool, descriptor, forcedApproval }) => ({ tool, descriptorJSON: JSON.stringify(descriptor), forcedApproval }))
+	};
 }
 
 export async function pluginDelete(context: RecordContext, input: PluginDeleteInput): Promise<PluginResult> {
