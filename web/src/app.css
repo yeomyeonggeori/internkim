@@ -368,6 +368,7 @@
     --app-mobile-nav-height: var(--app-mobile-nav-bar-height);
     --app-mobile-nav-width: 100vw;
     --app-typing-transition-duration: 200ms;
+    --app-mobile-nav-exit-duration: 100ms;
     --app-safe-top: var(--app-native-safe-top, env(safe-area-inset-top, 0px));
     --app-safe-right: var(--app-native-safe-right, env(safe-area-inset-right, 0px));
     --app-safe-bottom: var(--app-native-safe-bottom, env(safe-area-inset-bottom, 0px));
@@ -436,7 +437,8 @@
     visibility: hidden;
     translate: -50% 100%;
     opacity: 0;
-    transition-delay: 0s, 0s, var(--app-typing-transition-duration);
+    transition-duration: var(--app-mobile-nav-exit-duration), var(--app-mobile-nav-exit-duration), 0s;
+    transition-delay: 0s, 0s, var(--app-mobile-nav-exit-duration);
   }
 
   @media (max-width: 639px) {
