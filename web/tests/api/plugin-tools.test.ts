@@ -161,9 +161,11 @@ describe('installed plugins', () => {
 		const installed = await asAdmin('plugin_set', sampleCalendar(firstCommit));
 		expect(installed.status).toBe(200);
 
-		const read = await call(colleague, 'plugin_server_get', { server: 'samplecalendar' });
+		const read = await asAdmin('plugin_server_get', { server: 'samplecalendar' });
+		const readByColleague = await call(colleague, 'plugin_server_get', { server: 'samplecalendar' });
 
 		expect(read.status).toBe(200);
+		expect(readByColleague.body).toEqual(read.body);
 		expect(resultOf(read)).toEqual({
 			plugin: 'sample-calendar',
 			server: {
