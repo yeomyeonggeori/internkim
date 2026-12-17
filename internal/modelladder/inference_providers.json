@@ -70,6 +70,11 @@
 		"country": "US"
 	},
 	{
+		"slug": "cohere",
+		"name": "Cohere",
+		"country": "CA"
+	},
+	{
 		"slug": "mistral",
 		"name": "Mistral",
 		"country": "FR"

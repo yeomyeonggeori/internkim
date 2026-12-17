@@ -1,7 +1,7 @@
 import { base64Of } from './base64';
 import type { RoomConversion } from '../../../web/src/lib/meetings/meeting-room-protocol';
 
-export const transcriptionModel = 'microsoft/mai-transcribe-2.5';
+export const transcriptionModel = 'cohere/transcribe-2';
 export const speechModel = 'google/gemini-3.8-flash-lite-tts';
 export const speechVoice = 'Kore';
 
