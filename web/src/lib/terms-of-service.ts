@@ -9,7 +9,7 @@ export const termsOfService = {
 	ko: {
 		title: termsLabel.ko,
 		service: korean.service,
-		effectiveDate: '2026-12-10',
+		effectiveDate: '2026-12-24',
 		introduction: `이 약관은 ${korean.operator}가 운영하는 ${korean.service}(intern.kim) 웹 서비스와 앱, ${korean.service} 업무 도구(MCP) 연결을 이용하는 회사와 구성원에게 적용됩니다. 서비스를 이용하면 이 약관에 동의한 것으로 봅니다.`,
 		sections: [
 			{
@@ -50,9 +50,9 @@ export const termsOfService = {
 				title: '유료 요금제와 크레딧',
 				paragraphs: [
 					'일부 기능은 유료 구독이나 크레딧이 필요합니다. 구독과 크레딧은 회사 단위로 적용되어, 회사 구성원이 함께 씁니다. 웹에서 하는 결제는 Stripe가 처리하며, 가격과 결제 주기는 결제 화면에 표시됩니다.',
-					'구독은 해지하기 전까지 매달 자동으로 갱신되고, 그 시점의 구독 금액이 결제됩니다. 웹 구독은 설정의 결제 화면에서, App Store 구독은 Apple 계정의 구독 관리에서 해지할 수 있습니다.',
+					'구독은 해지하기 전까지 매달 자동으로 갱신되고, 그 시점의 구독 금액이 결제됩니다. 웹 구독은 설정의 결제 화면에서, App Store 구독은 Apple 계정의 구독 관리에서, Google Play 구독은 Google Play의 정기 결제에서 해지할 수 있습니다.',
 					'구독에 포함된 크레딧은 그 결제 기간 동안 쓸 수 있고, 기간이 끝나면 남은 양은 사라집니다. 따로 구매한 크레딧은 만료되지 않습니다.',
-					'App Store에서 구매한 경우 결제, 갱신, 해지와 환불은 Apple의 약관과 절차를 따릅니다.'
+					'App Store에서 구매한 경우 결제, 갱신, 해지와 환불은 Apple의 약관과 절차를 따릅니다. Google Play에서 구매한 경우에는 Google의 약관과 절차를 따릅니다.'
 				]
 			},
 			{
@@ -90,7 +90,7 @@ export const termsOfService = {
 	en: {
 		title: termsLabel.en,
 		service: english.service,
-		effectiveDate: '2026-12-10',
+		effectiveDate: '2026-12-24',
 		introduction: `These terms apply to companies and members who use the ${english.service} web service (intern.kim), its apps and the ${english.service} workspace tool connector (MCP), operated by ${english.operator}. By using the service you agree to these terms.`,
 		sections: [
 			{
@@ -131,9 +131,9 @@ export const termsOfService = {
 				title: 'Paid plans and credits',
 				paragraphs: [
 					'Some features require a paid subscription or credits. Subscriptions and credits apply to the whole company and are shared by its members. Stripe processes payments made on the web, and the checkout screen shows the price and billing period.',
-					'A subscription renews automatically every month at the subscription price then in effect until it is cancelled. Cancel a web subscription in the billing screen of settings, and an App Store subscription in your Apple account’s subscription settings.',
+					'A subscription renews automatically every month at the subscription price then in effect until it is cancelled. Cancel a web subscription in the billing screen of settings, an App Store subscription in your Apple account’s subscription settings, and a Google Play subscription on the Subscriptions page of Google Play.',
 					'Credits included in a subscription can be used during that billing period, and what is left ends with the period. Credits bought separately do not expire.',
-					'Purchases made through the App Store follow Apple’s terms and procedures for payment, renewal, cancellation and refunds.'
+					'Purchases made through the App Store follow Apple’s terms and procedures for payment, renewal, cancellation and refunds. Purchases made through Google Play follow Google’s.'
 				]
 			},
 			{
