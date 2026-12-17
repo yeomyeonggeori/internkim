@@ -120,6 +120,11 @@ func (service *Service) proxyScopedTaskList(responseWriter http.ResponseWriter, 
 		http.NotFound(responseWriter, request)
 		return
 	}
+	isViewerScoped, isRequesterValid := ownRunsRequested(request.URL.Query())
+	if !isRequesterValid {
+		http.Error(responseWriter, "requester takes only \"me\"", http.StatusBadRequest)
+		return
+	}
 	query := url.Values{}
 	if status := strings.TrimSpace(request.URL.Query().Get("status")); status != "" {
 		query.Set("status", status)
@@ -140,13 +145,23 @@ func (service *Service) proxyScopedTaskList(responseWriter http.ResponseWriter, 
 		query.Set("dailyCostTaskRunLimit", dailyCostTaskRunLimit)
 	}
 	query.Set("viewerEmail", viewerEmail)
-	query.Set("viewerIsAdmin", strconv.FormatBool(isViewerAdmin))
+	query.Set("viewerIsAdmin", strconv.FormatBool(isViewerAdmin && !isViewerScoped))
 	var taskRunResponse any
 	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodGet, "/admin/api/run?"+query.Encode(), nil, &taskRunResponse); errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
 	service.writeJSON(responseWriter, taskRunResponse)
+}
+
+const ownRunsRequester = "me"
+
+func ownRunsRequested(query url.Values) (bool, bool) {
+	if !query.Has("requester") {
+		return false, true
+	}
+	requester := strings.TrimSpace(query.Get("requester"))
+	return requester == ownRunsRequester, requester == ownRunsRequester
 }
 
 func (service *Service) proxyScopedTaskDetail(responseWriter http.ResponseWriter, request *http.Request, viewerEmail string, isViewerAdmin bool) {
