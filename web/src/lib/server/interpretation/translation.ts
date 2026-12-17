@@ -54,6 +54,7 @@ function translationCallOf(asked: TranslationRequest): AskedModelCall {
 	return {
 		model: primaryModel,
 		stream: true,
+		reasoning: { effort: 'minimal' },
 		messages: [
 			{ role: 'system', content: interpreterInstructionsOf(asked) },
 			{ role: 'user', content: asked.text }
@@ -63,10 +64,11 @@ function translationCallOf(asked: TranslationRequest): AskedModelCall {
 
 function directionOf(asked: TranslationRequest): string {
 	if (asked.between) {
-		const [first, second] = asked.between.map((language) => `${languageNameOf(language, 'en')} (${language})`);
+		const [first, second] = asked.between;
+		const [firstName, secondName] = asked.between.map((language) => languageNameOf(language, 'en'));
 		return [
-			`The speaker spoke ${first} or ${second}. Translate what they just said into whichever of the two it is not in.`,
-			'Begin your answer with a line holding only the code of the language you translate into, then the translation.'
+			`If what the speaker just said is in ${firstName}, translate it into ${secondName}. If it is in ${secondName}, translate it into ${firstName}.`,
+			`Begin your answer with a line holding only the code of the language you translate into (${first} or ${second}), then the translation.`
 		].join('\n');
 	}
 	const into = languageNameOf(asked.to ?? 'en', 'en');

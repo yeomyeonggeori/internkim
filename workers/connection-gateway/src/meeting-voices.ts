@@ -1,6 +1,7 @@
+import { sameVoiceSimilarity, similarityOf } from '../../../web/src/lib/interpretation/voice/voice-similarity';
+
 export type HeardVoice = { key: string; print: number[]; seconds: number; label: string };
 
-export const sameVoiceSimilarity = 0.4;
 export const shortestTellingSeconds = 1;
 
 type Cluster = { members: number[]; similarities: Map<number, number> };
@@ -111,19 +112,6 @@ function mostCommonFreeLabel(labels: string[], taken: Set<string>): string | nul
 function averageSimilarity(print: number[], voices: HeardVoice[]): number {
 	if (voices.length === 0) return -1;
 	return voices.reduce((sum, voice) => sum + similarityOf(print, voice.print), 0) / voices.length;
-}
-
-export function similarityOf(first: number[], second: number[]): number {
-	let product = 0;
-	let firstSquared = 0;
-	let secondSquared = 0;
-	for (let index = 0; index < first.length; index++) {
-		product += first[index] * (second[index] ?? 0);
-		firstSquared += first[index] * first[index];
-		secondSquared += (second[index] ?? 0) * (second[index] ?? 0);
-	}
-	const norms = Math.sqrt(firstSquared) * Math.sqrt(secondSquared);
-	return norms === 0 ? 0 : product / norms;
 }
 
 function unusedLabel(labels: string[]): string {

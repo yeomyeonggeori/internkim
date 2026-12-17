@@ -1,20 +1,27 @@
+import { echoCancelledOutputOf } from './echo-cancelled-output';
+
 type Sentence = { utteranceKey: string; sentenceIndex: number; buffer: AudioBuffer };
 
-export type PlaybackListener = { onBusy: () => void; onIdle: () => void };
+const echoTailMilliseconds = 400;
 
 export class SpeechPlayback {
 	speakingKey = $state<string | null>(null);
 
 	private context: AudioContext | null = null;
+	private output: AudioNode | null = null;
+	private lastIdleAt = 0;
 	private queue: Sentence[] = [];
 	private playing: AudioBufferSourceNode | null = null;
 	private readonly spokenSentences = new Map<string, Sentence[]>();
 
-	constructor(private readonly listener: PlaybackListener) {}
-
 	async open(): Promise<void> {
 		this.context ??= new AudioContext();
 		await this.context.resume();
+		this.output ??= await echoCancelledOutputOf(this.context);
+	}
+
+	wasPlayingAt(moment: Date): boolean {
+		return this.speakingKey !== null || moment.getTime() <= this.lastIdleAt + echoTailMilliseconds;
 	}
 
 	enqueue(utteranceKey: string, sentenceIndex: number, sampleRate: number, pcm: Uint8Array): void {
@@ -59,12 +66,11 @@ export class SpeechPlayback {
 		this.queue = rest;
 		const source = context.createBufferSource();
 		source.buffer = next.buffer;
-		source.connect(context.destination);
+		source.connect(this.output ?? context.destination);
 		source.onended = () => {
 			this.playing = null;
 			this.playNext();
 		};
-		if (this.playing === null && this.speakingKey === null) this.listener.onBusy();
 		this.playing = source;
 		this.speakingKey = next.utteranceKey;
 		source.start();
@@ -73,7 +79,7 @@ export class SpeechPlayback {
 	private becomeIdle(): void {
 		if (this.speakingKey === null) return;
 		this.speakingKey = null;
-		this.listener.onIdle();
+		this.lastIdleAt = Date.now();
 	}
 }
 

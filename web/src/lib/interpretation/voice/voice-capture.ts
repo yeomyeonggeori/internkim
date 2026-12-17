@@ -13,7 +13,7 @@ export type VoiceListener = {
 	onSegment: (segment: CapturedSegment) => void;
 };
 
-const pauseThatEndsAnUtteranceMilliseconds = 600;
+const pauseThatEndsAnUtteranceMilliseconds = 350;
 const shortestUtteranceMilliseconds = 300;
 const speechKeptBeforeTheStartMilliseconds = 300;
 

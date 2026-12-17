@@ -14,6 +14,8 @@ import {
 } from '$lib/interpretation/interpretation';
 import { SpeechPlayback } from '$lib/interpretation/speech-playback.svelte';
 import { VoiceCapture, type CapturedSegment } from '$lib/interpretation/voice/voice-capture';
+import { voicePrintOfSpeech } from '$lib/interpretation/voice/voice-print';
+import { sameVoiceSimilarity, similarityOf } from '$lib/interpretation/voice/voice-similarity';
 import {
 	defaultRoomSettings,
 	segmentFrameOf,
@@ -30,6 +32,7 @@ export type MeetingRoomNotice = { kind: 'refused'; reason: string } | { kind: 'm
 
 const tokenRefreshMilliseconds = 4 * 60_000;
 const reconnectMilliseconds = 2_000;
+const shortestVoicePrintSeconds = 1.5;
 
 export class MeetingRoomInterpreter implements Interpreter {
 	phase = $state<MeetingRoomPhase>('idle');
@@ -44,13 +47,14 @@ export class MeetingRoomInterpreter implements Interpreter {
 	private capture: VoiceCapture | null = null;
 	private tokenTimer: ReturnType<typeof setInterval> | null = null;
 	private sequence = 0;
+	private interpreterVoicePrint: number[] | null = null;
 	private readonly playback: SpeechPlayback;
 
 	constructor(
 		private readonly meetingID: string,
 		private readonly notify: (notice: MeetingRoomNotice) => void
 	) {
-		this.playback = new SpeechPlayback({ onBusy: () => void this.capture?.pause(), onIdle: () => this.listenIfTranscribing() });
+		this.playback = new SpeechPlayback();
 	}
 
 	get activity(): AgentActivity {
@@ -168,6 +172,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 	private sendSegment(segment: CapturedSegment): void {
 		this.isHearing = false;
 		if (!this.settings.isTranscribing) return;
+		if (this.isTheInterpreterEchoing(segment)) return this.send({ type: 'silent' });
 		this.sequence += 1;
 		const frame = segmentFrameOf({ sequence: this.sequence, spokenAt: segment.spokenAt.toISOString(), seconds: segment.seconds, voicePrint: segment.voicePrint, wav: segment.wav });
 		if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(frame);
@@ -185,7 +190,16 @@ export class MeetingRoomInterpreter implements Interpreter {
 
 	private hearSpeech(frame: Uint8Array): void {
 		const sentence = spokenSentenceOfFrame(frame);
-		if (sentence !== null) this.playback.enqueue(sentence.utteranceKey, sentence.sentenceIndex, sentence.sampleRate, sentence.pcm);
+		if (sentence === null) return;
+		this.playback.enqueue(sentence.utteranceKey, sentence.sentenceIndex, sentence.sampleRate, sentence.pcm);
+		if (this.interpreterVoicePrint === null && sentence.pcm.byteLength >= sentence.sampleRate * 2 * shortestVoicePrintSeconds) {
+			void voicePrintOfSpeech(sentence.pcm, sentence.sampleRate).then((print) => (this.interpreterVoicePrint = print));
+		}
+	}
+
+	private isTheInterpreterEchoing(segment: CapturedSegment): boolean {
+		if (this.interpreterVoicePrint === null || !this.playback.wasPlayingAt(segment.spokenAt)) return false;
+		return similarityOf(segment.voicePrint, this.interpreterVoicePrint) >= sameVoiceSimilarity;
 	}
 
 	private take(message: FromRoom): void {
@@ -212,7 +226,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 	}
 
 	private listenIfTranscribing(): void {
-		if (this.settings.isTranscribing && this.playback.speakingKey === null) void this.capture?.resume();
+		if (this.settings.isTranscribing) void this.capture?.resume();
 	}
 
 	private keep(utterance: Utterance): void {

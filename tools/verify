@@ -678,6 +678,7 @@ GROUPS = [
             "web/src/lib/mail/mail-changed-signal.ts",
             "web/src/lib/messenger/agent-work.ts",
             "web/src/lib/meetings/meeting-room-protocol.ts",
+            "web/src/lib/interpretation/voice/voice-similarity.ts",
         ],
         [BUN_INSTALL, ["bun", "run", "check"], ["bun", "test"]],
         working_directory="workers/connection-gateway",

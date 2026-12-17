@@ -16,7 +16,7 @@ import {
 export const meetingMemberHeader = 'x-internkim-meeting-member';
 export const meetingTokenHeader = 'x-internkim-meeting-token';
 
-export const pauseBeforeInterpretingMilliseconds = 700;
+export const pauseBeforeInterpretingMilliseconds = 900;
 const earlierUtterancesForContext = 4;
 const settingsStorageKey = 'settings';
 const utteranceStoragePrefix = 'utterance:';
