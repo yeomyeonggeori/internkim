@@ -219,6 +219,7 @@ WEB_PATTERNS = [
     "internal/mail/message_attachment_read.go",
     "internal/companyzone/*",
     "internal/commandline/commands.json",
+    "internal/externalplugin/oauth-client.json",
     "internal/*/testdata/*",
     "tools/environment.json",
     "tools/native-install-member-attachment.ts",

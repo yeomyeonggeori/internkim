@@ -22,6 +22,8 @@ var capabilityToolTargetRoutes = []capabilityToolTargetRoute{
 	{ToolName: channelDeleteToolName, Resolver: Service.resolveChannelChangeTarget},
 	{ToolName: channelOwnerUpdateToolName, Resolver: Service.resolveChannelChangeTarget},
 	{ToolName: hostUpdateToolName, Resolver: Service.resolveHostUpdateTarget},
+	{ToolName: pluginAddToolName, Resolver: Service.resolvePluginAddTarget},
+	{ToolName: pluginUpdateToolName, Resolver: Service.resolvePluginUpdateTarget},
 	{ToolName: personMessageDeleteToolName, Resolver: Service.resolvePersonMessageDeleteTarget},
 }
 

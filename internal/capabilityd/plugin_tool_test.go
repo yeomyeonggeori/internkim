@@ -1,0 +1,338 @@
+package capabilityd
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/yeomyeonggeori/internkim/internal/blueclawworkspace"
+	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin/externalplugintest"
+	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
+)
+
+const (
+	pluginTestAppURL     = "https://intern.example.com"
+	pluginTestRepository = "https://git.example.com/plugins"
+	pluginTestRequester  = "member1@example.com"
+)
+
+var pluginTestCommit = strings.Repeat("c", 40)
+
+type copiedPluginFetcher struct {
+	files   map[string]string
+	sources []externalplugin.Source
+}
+
+func (fetcher *copiedPluginFetcher) Fetch(_ context.Context, source externalplugin.Source) (externalplugin.Checkout, error) {
+	fetcher.sources = append(fetcher.sources, source)
+	directory, errorValue := os.MkdirTemp("", "plugin-test-")
+	if errorValue != nil {
+		return externalplugin.Checkout{}, errorValue
+	}
+	for name, content := range fetcher.files {
+		target := filepath.Join(directory, filepath.FromSlash(name))
+		os.MkdirAll(filepath.Dir(target), 0o755)
+		os.WriteFile(target, []byte(content), 0o644)
+	}
+	return externalplugin.Checkout{Directory: directory}, nil
+}
+
+type keptSecret struct {
+	owner        string
+	name         string
+	binding      secretBinding
+	plainFields  map[string]string
+	secretFields map[string]string
+}
+
+type recordingSecretKeeper struct {
+	kept []keptSecret
+}
+
+func (keeper *recordingSecretKeeper) Keep(_ context.Context, owner string, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error {
+	keeper.kept = append(keeper.kept, keptSecret{owner: owner, name: name, binding: binding, plainFields: plainFields, secretFields: secretFields})
+	return nil
+}
+
+type recordStandIn struct {
+	mutex   sync.Mutex
+	answers map[string]string
+	bodies  map[string][]string
+	emails  []string
+}
+
+func (record *recordStandIn) roundTrip(request *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(request.Body)
+	toolName := strings.TrimSuffix(strings.TrimPrefix(request.URL.Path, "/record/api/tools/"), "/invoke")
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	record.bodies[toolName] = append(record.bodies[toolName], string(body))
+	record.emails = append(record.emails, request.Header.Get(admindRequesterEmailHeader))
+	answer, isKnown := record.answers[toolName]
+	if !isKnown {
+		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"no such tool"}`))}, nil
+	}
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(answer)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+}
+
+func (record *recordStandIn) calls(toolName string) []string {
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	return record.bodies[toolName]
+}
+
+type pluginTestRig struct {
+	service  Service
+	provider *externalplugintest.Provider
+	fetcher  *copiedPluginFetcher
+	keeper   *recordingSecretKeeper
+	record   *recordStandIn
+}
+
+func newPluginTestRig(t *testing.T, script externalplugintest.ProviderScript, keptSecrets string) *pluginTestRig {
+	t.Helper()
+	script.ToolList = externalplugintest.CalendarToolList
+	provider := externalplugintest.StartProvider(t, script)
+	fetcher := &copiedPluginFetcher{files: map[string]string{
+		"plugin.json":           `{"$schema":"` + blueclawworkspace.PluginSchemaWithServerExtensionsURL + `","name":"scripted-calendar","version":"0.1.0"}`,
+		"mcp.json":              `{"$schema":"https://agent-plugins.org/schemas/1.1.0/mcp.schema.json","mcpServers":{"calendar":{"type":"streamable-http","url":"` + provider.ServerURL() + `","extensions":{"kim.intern":{"oauth":{"scopes":["scripted.write"],"authorizationParameters":{"access_type":"offline"}}}}}}}`,
+		"skills/setup/SKILL.md": "---\nname: setup\n---\n",
+	}}
+	record := &recordStandIn{bodies: map[string][]string{}, answers: map[string]string{
+		secretListToolName: `{"result":{"count":0,"secrets":` + keptSecrets + `}}`,
+		pluginSetToolName:  `{"result":{"pluginID":"plugin-1","name":"scripted-calendar","version":"0.1.0","repository":"` + pluginTestRepository + `","commit":"` + pluginTestCommit + `","path":"","servers":[],"acceptedTools":[],"skills":["setup"],"installedBy":"member-1","installedAt":"2026-12-17T00:00:00Z"}}`,
+		pluginListToolName: `{"result":{"count":1,"plugins":[{"pluginID":"plugin-1","name":"scripted-calendar","repository":"` + pluginTestRepository + `","commit":"` + strings.Repeat("b", 40) + `","path":"kit"}]}}`,
+	}}
+	keeper := &recordingSecretKeeper{}
+	return &pluginTestRig{
+		service: Service{
+			Configuration:      Configuration{CentralPlaneAppURL: pluginTestAppURL},
+			HTTPClient:         &http.Client{Transport: roundTripFunc(record.roundTrip)},
+			externalHTTPClient: provider.Server.Client(),
+			pluginFetcher:      fetcher,
+			companySecrets:     keeper,
+		},
+		provider: provider,
+		fetcher:  fetcher,
+		keeper:   keeper,
+		record:   record,
+	}
+}
+
+func pluginCall(toolName string, input string) string {
+	call, _ := json.Marshal(map[string]any{
+		"toolName": toolName,
+		"input":    json.RawMessage(input),
+		"context":  map[string]string{"requesterEmail": pluginTestRequester, "taskSource": capabilities.TaskSourcePublicAPI},
+	})
+	return string(call)
+}
+
+func pluginAddCall(acceptedTools string) string {
+	return pluginCall(pluginAddToolName, `{"repository":"`+pluginTestRepository+`","commit":"`+pluginTestCommit+`","acceptedTools":`+acceptedTools+`}`)
+}
+
+func (rig *pluginTestRig) resolve(t *testing.T, call string) capabilities.ToolInvokeResponse {
+	t.Helper()
+	var named struct {
+		ToolName string `json:"toolName"`
+	}
+	json.Unmarshal([]byte(call), &named)
+	response, errorValue := rig.service.resolveCapabilityToolTarget(context.Background(), named.ToolName, strings.NewReader(call))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return response
+}
+
+func (rig *pluginTestRig) invoke(t *testing.T, call string) capabilities.ToolInvokeResponse {
+	t.Helper()
+	var named struct {
+		ToolName string `json:"toolName"`
+	}
+	json.Unmarshal([]byte(call), &named)
+	response, errorValue := rig.service.invokeCapabilityTool(context.Background(), named.ToolName, strings.NewReader(call))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return response
+}
+
+func TestTheApprovalQuestionForAPluginIsItsReview(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	response := rig.resolve(t, pluginAddCall(`["calendar__create_event","calendar__list_events"]`))
+	var target capabilities.ApprovalTarget
+	if errorValue := json.Unmarshal(response.Result, &target); errorValue != nil || response.Status != "resolved" {
+		t.Fatalf("response = %+v", response)
+	}
+	for _, fact := range []string{
+		"server calendar at " + rig.provider.ServerURL(),
+		"scopes: scripted.write",
+		"authorization parameters: access_type=offline",
+		"accepted: calendar__list_events (read, never asks), calendar__create_event (external_send, asks first)",
+		"not accepted: calendar__list_calendars (read)",
+		"schema of calendar__create_event adapted: ",
+		"inlined #/$defs/Attendee at #/properties/attendees/items",
+		"needs a client an administrator enters for " + rig.provider.TokenEndpointHost(),
+		"skills: setup",
+	} {
+		if !strings.Contains(target.Preview, fact) {
+			t.Fatalf("the review does not say %q:\n%s", fact, target.Preview)
+		}
+	}
+	if !strings.HasPrefix(target.Title, "scripted-calendar 0.1.0 from "+pluginTestRepository) {
+		t.Fatalf("title = %q", target.Title)
+	}
+	if calls := rig.record.calls(pluginSetToolName); len(calls) != 0 {
+		t.Fatalf("asking wrote the plugin: %v", calls)
+	}
+}
+
+func TestInstallingKeepsEachAcceptedToolsDescriptorThroughTheRecordAsTheRequester(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	response := rig.invoke(t, pluginAddCall(`["calendar__create_event"]`))
+	if response.IsError {
+		t.Fatalf("response = %+v", response)
+	}
+	var kept pluginSetInput
+	if errorValue := json.Unmarshal([]byte(rig.record.calls(pluginSetToolName)[0]), &struct {
+		Input *pluginSetInput `json:"input"`
+	}{Input: &kept}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if len(kept.AcceptedTools) != 1 || kept.AcceptedTools[0].Tool != "create_event" || !strings.Contains(kept.AcceptedTools[0].OriginalInputSchemaJSON, "$ref") {
+		t.Fatalf("kept tools = %+v", kept.AcceptedTools)
+	}
+	var descriptor capabilityprotocol.Descriptor
+	json.Unmarshal([]byte(kept.AcceptedTools[0].DescriptorJSON), &descriptor)
+	if errorValue := capabilityprotocol.ValidateDescriptor(descriptor); errorValue != nil || descriptor.Name != "calendar__create_event" || !descriptor.RequiresApproval {
+		t.Fatalf("descriptor %s asking %v: %v", descriptor.Name, descriptor.RequiresApproval, errorValue)
+	}
+	if kept.Servers[0].Authorization == nil || kept.Servers[0].Authorization.ClientSource != clientSourceEntered || !reflect.DeepEqual(kept.Servers[0].AuthorizationParameters, []authorizationParameter{{Name: "access_type", Value: "offline"}}) {
+		t.Fatalf("servers = %+v", kept.Servers)
+	}
+	for _, email := range rig.record.emails {
+		if email != pluginTestRequester {
+			t.Fatalf("the record was asked as %q", email)
+		}
+	}
+	var answer struct {
+		PluginID         string            `json:"pluginID"`
+		ToolsNotAccepted []toolNotAccepted `json:"toolsNotAccepted"`
+		ClientMissing    []missingClient   `json:"clientMissing"`
+	}
+	json.Unmarshal(response.Result, &answer)
+	expectedMissing := []missingClient{{Server: "calendar", TokenEndpointHost: rig.provider.TokenEndpointHost(), RedirectURI: pluginTestAppURL + "/connect/callback"}}
+	if answer.PluginID != "plugin-1" || !reflect.DeepEqual(answer.ClientMissing, expectedMissing) || len(answer.ToolsNotAccepted) != 2 {
+		t.Fatalf("answer = %+v", answer)
+	}
+}
+
+func TestAServerThatReadsTheClientDocumentNeedsNoClientKept(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true, IsClientMetadataDocumentSupported: true, HasRegistration: true}, "[]")
+	response := rig.invoke(t, pluginAddCall("[]"))
+	var answer struct {
+		ClientMissing []missingClient `json:"clientMissing"`
+	}
+	json.Unmarshal(response.Result, &answer)
+	if response.IsError || len(answer.ClientMissing) != 0 || len(rig.provider.Registrations()) != 0 || len(rig.record.calls(secretListToolName)) != 0 {
+		t.Fatalf("response = %+v, registrations = %v", response, rig.provider.Registrations())
+	}
+	if !strings.Contains(rig.record.calls(pluginSetToolName)[0], `"clientSource":"metadata_document"`) {
+		t.Fatalf("kept %s", rig.record.calls(pluginSetToolName)[0])
+	}
+}
+
+func TestAServerThatRegistersClientsGetsOneKeptForTheCompanyOnceApproved(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true, HasRegistration: true}, "[]")
+	rig.resolve(t, pluginAddCall("[]"))
+	if registrations := rig.provider.Registrations(); len(registrations) != 0 {
+		t.Fatalf("asking registered a client: %v", registrations)
+	}
+	rig.invoke(t, pluginAddCall("[]"))
+	expected := []keptSecret{{
+		owner:        externalplugin.ClientSecretOwner,
+		name:         rig.provider.TokenEndpointHost() + " oauth client",
+		binding:      secretBinding{Kind: externalplugin.ClientBindingKind, Target: rig.provider.TokenEndpointHost()},
+		plainFields:  map[string]string{externalplugin.ClientIDFieldLabel: externalplugintest.ScriptedClientID},
+		secretFields: map[string]string{externalplugin.ClientSecretFieldLabel: "registered-secret"},
+	}}
+	if !reflect.DeepEqual(rig.keeper.kept, expected) {
+		t.Fatalf("kept %+v, want %+v", rig.keeper.kept, expected)
+	}
+	if !strings.Contains(rig.record.calls(pluginSetToolName)[0], `"clientSource":"registered"`) {
+		t.Fatalf("kept %s", rig.record.calls(pluginSetToolName)[0])
+	}
+}
+
+func TestAClientTheCompanyKeepsIsNeitherRegisteredAgainNorAskedFor(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true, HasRegistration: true}, "")
+	kept := `[{"owner":"company","bindingKind":"host","bindingTarget":"` + rig.provider.TokenEndpointHost() + `","plainFields":[{"label":"client ID","value":"entered"}]}]`
+	rig.record.answers[secretListToolName] = `{"result":{"count":1,"secrets":` + kept + `}}`
+	response := rig.invoke(t, pluginAddCall("[]"))
+	var answer struct {
+		ClientMissing []missingClient `json:"clientMissing"`
+	}
+	json.Unmarshal(response.Result, &answer)
+	if response.IsError || len(answer.ClientMissing) != 0 || len(rig.provider.Registrations()) != 0 || len(rig.keeper.kept) != 0 {
+		t.Fatalf("response = %+v, kept = %+v", response, rig.keeper.kept)
+	}
+}
+
+func TestAToolNoServerListsRefusesTheInstallNamingTheOnesTheyDo(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	response := rig.invoke(t, pluginAddCall(`["calendar__delete_everything"]`))
+	if !response.IsError || response.ErrorCode != "tool_not_acceptable" || !strings.Contains(response.Message, "calendar__create_event") {
+		t.Fatalf("response = %+v", response)
+	}
+	if len(rig.record.calls(pluginSetToolName)) != 0 {
+		t.Fatal("a refused install wrote the plugin")
+	}
+}
+
+func TestAStdioServerRefusesTheInstallNamingIt(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{}, "[]")
+	rig.fetcher.files["mcp.json"] = `{"$schema":"https://agent-plugins.org/schemas/1.1.0/mcp.schema.json","mcpServers":{"local-tools":{"type":"stdio","command":"./run"}}}`
+	response := rig.resolve(t, pluginAddCall("[]"))
+	if !response.IsError || response.ErrorCode != "plugin_unreadable" || !strings.Contains(response.Message, "server local-tools") {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestUpdatingAPluginReadsItAgainWhereItWasInstalledFrom(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	response := rig.invoke(t, pluginCall(pluginUpdateToolName, `{"pluginHint":"scripted-calendar","commit":"`+pluginTestCommit+`","acceptedTools":["calendar__list_events"]}`))
+	if response.IsError {
+		t.Fatalf("response = %+v", response)
+	}
+	expected := externalplugin.Source{Repository: pluginTestRepository, Commit: pluginTestCommit, Path: "kit"}
+	if !reflect.DeepEqual(rig.fetcher.sources, []externalplugin.Source{expected}) {
+		t.Fatalf("fetched %+v", rig.fetcher.sources)
+	}
+}
+
+func TestUpdatingToACommitWhereThePluginHasAnotherNameIsRefused(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.fetcher.files["plugin.json"] = `{"$schema":"` + blueclawworkspace.PluginSchemaWithServerExtensionsURL + `","name":"renamed","version":"0.2.0"}`
+	response := rig.resolve(t, pluginCall(pluginUpdateToolName, `{"pluginHint":"plugin-1","acceptedTools":[]}`))
+	if !response.IsError || response.ErrorCode != "plugin_renamed" {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestUpdatingAPluginNobodyInstalledOffersTheNearest(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	response := rig.resolve(t, pluginCall(pluginUpdateToolName, `{"pluginHint":"scripted-calender","acceptedTools":[]}`))
+	if !response.IsError || response.ErrorCode != "interaction_required" || !strings.Contains(response.Message, "scripted-calendar (plugin-1)") {
+		t.Fatalf("response = %+v", response)
+	}
+}

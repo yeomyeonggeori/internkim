@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-const maximumSkillDocumentBytes = 15000
-const maximumSkillDocumentLines = 300
-
 func requirePluginSkills(t *testing.T, repositoryRootPath string) {
 	t.Helper()
 	if _, errorValue := SkillRootPaths(repositoryRootPath); errorValue != nil {
@@ -38,12 +35,8 @@ func requireSkillDocumentWithinPromptBudget(t *testing.T, skillDocumentPath stri
 	if errorValue != nil {
 		t.Fatalf("expected skill document %s: %v", skillDocumentPath, errorValue)
 	}
-	lineCount := skillDocumentLineCount(string(document))
-	if len(document) > maximumSkillDocumentBytes {
-		t.Fatalf("%s is %d bytes; keep SKILL.md under %d bytes and move details into references, scripts, or assets", skillDocumentPath, len(document), maximumSkillDocumentBytes)
-	}
-	if lineCount > maximumSkillDocumentLines {
-		t.Fatalf("%s is %d lines; keep SKILL.md under %d lines and move details into references, scripts, or assets", skillDocumentPath, lineCount, maximumSkillDocumentLines)
+	if errorValue := CheckSkillDocumentBudget(document); errorValue != nil {
+		t.Fatalf("%s %v", skillDocumentPath, errorValue)
 	}
 }
 
@@ -66,17 +59,6 @@ func bundledSkillDocumentPaths(t *testing.T, repositoryRootPath string) []string
 		documentPaths = append(documentPaths, matches...)
 	}
 	return documentPaths
-}
-
-func skillDocumentLineCount(content string) int {
-	if content == "" {
-		return 0
-	}
-	lineCount := strings.Count(content, "\n")
-	if !strings.HasSuffix(content, "\n") {
-		lineCount++
-	}
-	return lineCount
 }
 
 func TestCapabilityToolAssetExistsAndIsExecutable(t *testing.T) {

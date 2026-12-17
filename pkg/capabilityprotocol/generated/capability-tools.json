@@ -41514,6 +41514,27 @@
                   ],
                   "type": "object"
                 },
+                "authorizationParameters": {
+                  "description": "The parameters its authorization server needs in the address a person is sent to, beyond the standard ones, as the plugin's mcp.json names them, such as access_type. Omitted when there are none.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "name": {
                   "description": "The server's name in the plugin's mcp.json, which prefixes each of its tools.",
                   "minLength": 1,
@@ -41814,6 +41835,874 @@
             "skills",
             "installedBy",
             "installedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "plugin_add",
+      "description": "Install a plugin from a git repository at one commit. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.",
+      "estimatedLatency": "high",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "acceptedTools": {
+            "description": "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Accept only tools the administrator named or the plugin's own setup skill names; a tool left out stays unreachable. An empty list installs the plugin's skills and answers every tool its servers list, to accept later with plugin_update.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "description": "The full commit hash to install the plugin at, as the administrator or the repository gave it. Never invent one.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "forcedApprovalTools": {
+            "description": "Accepted tools the administrator wants to ask first even though their server marks them read-only. Every other accepted tool asks first already. Omit when there are none.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "description": "The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The https address of the git repository that holds the plugin, exactly as the administrator gave it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "acceptedTools": {
+            "description": "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Accept only tools the administrator named or the plugin's own setup skill names; a tool left out stays unreachable. An empty list installs the plugin's skills and answers every tool its servers list, to accept later with plugin_update.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "description": "The full commit hash to install the plugin at, as the administrator or the repository gave it. Never invent one.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "forcedApprovalTools": {
+            "description": "Accepted tools the administrator wants to ask first even though their server marks them read-only. Every other accepted tool asks first already. Omit when there are none.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "description": "The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The https address of the git repository that holds the plugin, exactly as the administrator gave it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "commit",
+          "acceptedTools"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "plugin_add",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "plugin_add",
+      "namespace": "plugin",
+      "namespaceSummary": "Plugins the company installed from a repository: skills the agent can follow, and the tools an administrator accepted from the external servers each one reaches.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "acceptedTools": {
+            "description": "The tools an administrator accepted, each called by its server and tool joined as <server>__<tool>.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "forcedApproval": {
+                  "type": "boolean"
+                },
+                "server": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "tool",
+                "forcedApproval"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "clientMissing": {
+            "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "redirectURI": {
+                  "description": "The address the client must allow people to be sent back to after they consent.",
+                  "type": "string"
+                },
+                "server": {
+                  "type": "string"
+                },
+                "tokenEndpointHost": {
+                  "description": "The host the company's OAuth client is bound to, with no port.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "tokenEndpointHost",
+                "redirectURI"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "installedAt": {
+            "type": "string"
+          },
+          "installedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The personID of the administrator who installed it, null once they are gone."
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The directory inside the repository that holds the plugin, empty for its root.",
+            "type": "string"
+          },
+          "pluginID": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "servers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "scopes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "url",
+                "scopes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "toolsNotAccepted": {
+            "description": "The tools the plugin's servers list that were not accepted, which plugin_update can accept.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "<server>__<tool>",
+                  "type": "string"
+                },
+                "sideEffectClass": {
+                  "description": "read never asks first; every other class always does.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "sideEffectClass"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pluginID",
+          "name",
+          "version",
+          "repository",
+          "commit",
+          "path",
+          "servers",
+          "acceptedTools",
+          "skills",
+          "installedBy",
+          "installedAt",
+          "toolsNotAccepted",
+          "clientMissing"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:plugin_add",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "id",
+            "objectType": "plugin",
+            "resultField": "pluginID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "acceptedTools": {
+              "description": "The tools an administrator accepted, each called by its server and tool joined as <server>__<tool>.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "forcedApproval": {
+                    "type": "boolean"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "tool",
+                  "forcedApproval"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "clientMissing": {
+              "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "redirectURI": {
+                    "description": "The address the client must allow people to be sent back to after they consent.",
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "tokenEndpointHost": {
+                    "description": "The host the company's OAuth client is bound to, with no port.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "tokenEndpointHost",
+                  "redirectURI"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "installedAt": {
+              "type": "string"
+            },
+            "installedBy": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The personID of the administrator who installed it, null once they are gone."
+            },
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "description": "The directory inside the repository that holds the plugin, empty for its root.",
+              "type": "string"
+            },
+            "pluginID": {
+              "type": "string"
+            },
+            "repository": {
+              "type": "string"
+            },
+            "servers": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "url",
+                  "scopes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "skills": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "toolsNotAccepted": {
+              "description": "The tools the plugin's servers list that were not accepted, which plugin_update can accept.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "<server>__<tool>",
+                    "type": "string"
+                  },
+                  "sideEffectClass": {
+                    "description": "read never asks first; every other class always does.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "sideEffectClass"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "pluginID",
+            "name",
+            "version",
+            "repository",
+            "commit",
+            "path",
+            "servers",
+            "acceptedTools",
+            "skills",
+            "installedBy",
+            "installedAt",
+            "toolsNotAccepted",
+            "clientMissing"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "plugin_update",
+      "description": "Change which external tools an installed plugin offers, or move it to another commit of its repository. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.",
+      "estimatedLatency": "high",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "acceptedTools": {
+            "description": "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "description": "The full commit hash to move the plugin to. Omit to stay at the commit it is installed at.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "forcedApprovalTools": {
+            "description": "Accepted tools the administrator wants to ask first even though their server marks them read-only. Every other accepted tool asks first already. Omit when there are none.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pluginHint": {
+            "description": "The plugin: its pluginID from a plugin_list result, or its exact name. Never invent an id.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginHint",
+          "acceptedTools"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "plugin_update",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "plugin_update",
+      "namespace": "plugin",
+      "namespaceSummary": "Plugins the company installed from a repository: skills the agent can follow, and the tools an administrator accepted from the external servers each one reaches.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "acceptedTools": {
+            "description": "The tools an administrator accepted, each called by its server and tool joined as <server>__<tool>.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "forcedApproval": {
+                  "type": "boolean"
+                },
+                "server": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "tool",
+                "forcedApproval"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "clientMissing": {
+            "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "redirectURI": {
+                  "description": "The address the client must allow people to be sent back to after they consent.",
+                  "type": "string"
+                },
+                "server": {
+                  "type": "string"
+                },
+                "tokenEndpointHost": {
+                  "description": "The host the company's OAuth client is bound to, with no port.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "tokenEndpointHost",
+                "redirectURI"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "installedAt": {
+            "type": "string"
+          },
+          "installedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The personID of the administrator who installed it, null once they are gone."
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The directory inside the repository that holds the plugin, empty for its root.",
+            "type": "string"
+          },
+          "pluginID": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "servers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "scopes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "url",
+                "scopes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "toolsNotAccepted": {
+            "description": "The tools the plugin's servers list that were not accepted, which plugin_update can accept.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "<server>__<tool>",
+                  "type": "string"
+                },
+                "sideEffectClass": {
+                  "description": "read never asks first; every other class always does.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "sideEffectClass"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pluginID",
+          "name",
+          "version",
+          "repository",
+          "commit",
+          "path",
+          "servers",
+          "acceptedTools",
+          "skills",
+          "installedBy",
+          "installedAt",
+          "toolsNotAccepted",
+          "clientMissing"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:plugin_update",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "plugin",
+            "resultField": "pluginID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "acceptedTools": {
+              "description": "The tools an administrator accepted, each called by its server and tool joined as <server>__<tool>.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "forcedApproval": {
+                    "type": "boolean"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "tool",
+                  "forcedApproval"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "clientMissing": {
+              "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "redirectURI": {
+                    "description": "The address the client must allow people to be sent back to after they consent.",
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "tokenEndpointHost": {
+                    "description": "The host the company's OAuth client is bound to, with no port.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "tokenEndpointHost",
+                  "redirectURI"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "installedAt": {
+              "type": "string"
+            },
+            "installedBy": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The personID of the administrator who installed it, null once they are gone."
+            },
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "description": "The directory inside the repository that holds the plugin, empty for its root.",
+              "type": "string"
+            },
+            "pluginID": {
+              "type": "string"
+            },
+            "repository": {
+              "type": "string"
+            },
+            "servers": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "url",
+                  "scopes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "skills": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "toolsNotAccepted": {
+              "description": "The tools the plugin's servers list that were not accepted, which plugin_update can accept.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "<server>__<tool>",
+                    "type": "string"
+                  },
+                  "sideEffectClass": {
+                    "description": "read never asks first; every other class always does.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "sideEffectClass"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "pluginID",
+            "name",
+            "version",
+            "repository",
+            "commit",
+            "path",
+            "servers",
+            "acceptedTools",
+            "skills",
+            "installedBy",
+            "installedAt",
+            "toolsNotAccepted",
+            "clientMissing"
           ],
           "type": "object"
         }

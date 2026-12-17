@@ -91,6 +91,7 @@ function sampleCalendar(commit: string): Record<string, unknown> {
 				name: 'samplecalendar',
 				url: 'https://calendar.example.com/mcp',
 				scopes: ['calendar.events'],
+				authorizationParameters: [{ name: 'access_type', value: 'offline' }],
 				authorization: {
 					issuer: 'https://accounts.example.com',
 					authorizationEndpoint: 'https://accounts.example.com/authorize',
@@ -130,7 +131,8 @@ describe('installed plugins', () => {
 			acceptedTools: [{ server: 'samplecalendar', tool: 'create_event', forcedApproval: false }],
 			installedBy: administrator.memberID
 		});
-		const { data: kept } = await client.from('company_plugin').select('accepted_tools').eq('id', String(resultOf(installed).pluginID)).single();
+		const { data: kept } = await client.from('company_plugin').select('servers, accepted_tools').eq('id', String(resultOf(installed).pluginID)).single();
+		expect(kept?.servers).toMatchObject([{ name: 'samplecalendar', authorizationParameters: [{ name: 'access_type', value: 'offline' }] }]);
 		expect(kept?.accepted_tools).toEqual([{
 			server: 'samplecalendar',
 			tool: 'create_event',

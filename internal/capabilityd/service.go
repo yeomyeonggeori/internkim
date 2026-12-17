@@ -61,6 +61,7 @@ type Configuration struct {
 	CentralPlaneAppURL            string
 	ModelRouteListenAddress       string
 	RelayBaseURL                  string
+	PluginFetchAccountName        string
 }
 
 type Service struct {
@@ -82,6 +83,9 @@ type Service struct {
 	requesterBrowserStations browserStations
 	readShownPage            func(context.Context, browserruntime.DeviceBrowser) (browserruntime.ShownPage, error)
 	readCookieJarDigest      func(context.Context, browserruntime.DeviceBrowser, string) (string, error)
+	pluginFetcher            pluginFetcher
+	externalHTTPClient       *http.Client
+	companySecrets           companySecretKeeper
 }
 
 type platformHealthState struct {
@@ -117,6 +121,7 @@ func DefaultConfiguration() Configuration {
 		WorkQueuePath:                 blueclaw.CompanyHostWorkQueuePath,
 		HostSessionPath:               blueclaw.CompanyHostAgentKeyPath,
 		RelayBaseURL:                  blueclaw.CompanyHostRelayLocalURL,
+		PluginFetchAccountName:        defaultFetchAccount,
 	}
 }
 
@@ -517,6 +522,9 @@ func (configuration Configuration) WithDefaults() Configuration {
 	}
 	if configuration.FileReadPythonPath == "" {
 		configuration.FileReadPythonPath = defaultConfiguration.FileReadPythonPath
+	}
+	if configuration.PluginFetchAccountName == "" {
+		configuration.PluginFetchAccountName = defaultConfiguration.PluginFetchAccountName
 	}
 	return configuration
 }

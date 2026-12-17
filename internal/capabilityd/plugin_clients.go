@@ -1,0 +1,138 @@
+package capabilityd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"net/http"
+	"slices"
+
+	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
+)
+
+type listedSecret struct {
+	Owner         string `json:"owner"`
+	BindingKind   string `json:"bindingKind"`
+	BindingTarget string `json:"bindingTarget"`
+	PlainFields   []struct {
+		Label string `json:"label"`
+	} `json:"plainFields"`
+}
+
+func (service Service) clientsFor(ctx context.Context, request capabilities.ToolInvokeRequest, offered []externalplugin.OfferedServer) (map[string]serverClient, error) {
+	clients := map[string]serverClient{}
+	var keptBindings map[string]bool
+	for _, server := range offered {
+		authorization := server.Authorization
+		if authorization == nil {
+			continue
+		}
+		bindingTarget, errorValue := externalplugin.ClientBindingTarget(authorization.TokenEndpoint)
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		if authorization.IsClientMetadataDocumentSupported {
+			clients[server.Server.Name] = serverClient{source: clientSourceMetadataDocument, bindingTarget: bindingTarget}
+			continue
+		}
+		if keptBindings == nil {
+			if keptBindings, errorValue = service.companyClientBindings(ctx, request); errorValue != nil {
+				return nil, errorValue
+			}
+		}
+		clients[server.Server.Name] = keptOrProvisionedClient(*authorization, bindingTarget, keptBindings[bindingTarget])
+	}
+	return clients, nil
+}
+
+func keptOrProvisionedClient(authorization externalplugin.Authorization, bindingTarget string, isKept bool) serverClient {
+	client := serverClient{source: clientSourceEntered, bindingTarget: bindingTarget, isKept: isKept}
+	if authorization.RegistrationEndpoint == "" {
+		return client
+	}
+	client.source = clientSourceRegistered
+	client.needsRegistration = !isKept
+	client.registration = authorization.RegistrationEndpoint
+	return client
+}
+
+func (service Service) companyClientBindings(ctx context.Context, request capabilities.ToolInvokeRequest) (map[string]bool, error) {
+	answer, status, errorValue := service.askTheRecord(ctx, secretListToolName, "invoke", requestOfTool(request, secretListToolName, json.RawMessage("{}")))
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	if status >= http.StatusBadRequest {
+		return nil, fmt.Errorf("%s answered %d: %s", secretListToolName, status, answer)
+	}
+	var listed struct {
+		Result struct {
+			Secrets []listedSecret `json:"secrets"`
+		} `json:"result"`
+	}
+	if errorValue := json.Unmarshal(answer, &listed); errorValue != nil {
+		return nil, errorValue
+	}
+	bindings := map[string]bool{}
+	for _, secret := range listed.Result.Secrets {
+		if secret.isACompanyClient() {
+			bindings[secret.BindingTarget] = true
+		}
+	}
+	return bindings, nil
+}
+
+func (secret listedSecret) isACompanyClient() bool {
+	if secret.Owner != externalplugin.ClientSecretOwner || secret.BindingKind != externalplugin.ClientBindingKind {
+		return false
+	}
+	for _, field := range secret.PlainFields {
+		if field.Label == externalplugin.ClientIDFieldLabel {
+			return true
+		}
+	}
+	return false
+}
+
+func (service Service) registerClients(ctx context.Context, installation *pluginInstallation) error {
+	for _, serverName := range slices.Sorted(maps.Keys(installation.clients)) {
+		client := installation.clients[serverName]
+		if !client.needsRegistration {
+			continue
+		}
+		if errorValue := service.registerClient(ctx, client); errorValue != nil {
+			return fmt.Errorf("server %s: %w", serverName, errorValue)
+		}
+		installation.keptClientFor(client.bindingTarget)
+		logPluginEvent("client_registered", installation.plugin.Name, "server="+serverName+" host="+client.bindingTarget)
+	}
+	return nil
+}
+
+func (service Service) registerClient(ctx context.Context, client serverClient) error {
+	if service.companySecrets == nil {
+		return fmt.Errorf("%s registers clients, and this host cannot keep a company secret to hold one", client.registration)
+	}
+	registered, errorValue := externalplugin.RegisterClient(ctx, service.pluginHTTPClient(), client.registration, service.Configuration.CentralPlaneAppURL)
+	if errorValue != nil {
+		return errorValue
+	}
+	return service.companySecrets.Keep(ctx,
+		externalplugin.ClientSecretOwner,
+		client.bindingTarget+" oauth client",
+		secretBinding{Kind: externalplugin.ClientBindingKind, Target: client.bindingTarget},
+		map[string]string{externalplugin.ClientIDFieldLabel: registered.ID},
+		map[string]string{externalplugin.ClientSecretFieldLabel: registered.Secret},
+	)
+}
+
+func (installation *pluginInstallation) keptClientFor(bindingTarget string) {
+	for serverName, client := range installation.clients {
+		if client.bindingTarget == bindingTarget {
+			client.isKept = true
+			client.needsRegistration = false
+			installation.clients[serverName] = client
+		}
+	}
+}

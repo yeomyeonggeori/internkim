@@ -48,6 +48,8 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: "host_version_get", Handler: Service.invokeHostVersionTool},
 	{ToolName: "host_diagnostics_get", Handler: Service.invokeHostDiagnosticsTool},
 	{ToolName: hostUpdateToolName, Handler: Service.invokeHostUpdateTool},
+	{ToolName: pluginAddToolName, Handler: Service.invokePluginAddTool},
+	{ToolName: pluginUpdateToolName, Handler: Service.invokePluginUpdateTool},
 	{ToolName: "persona_identity_get", Handler: Service.invokePersonaGetTool},
 	{ToolName: "persona_identity_update", Handler: Service.invokePersonaUpdateTool},
 	{ToolName: "persona_profile_get", Handler: Service.invokePersonaGetTool},
