@@ -1,0 +1,137 @@
+import { z } from 'zod';
+
+import {
+  CapabilityAnsweredBy,
+  CapabilityEstimatedLatency,
+  CapabilityModelVisibility,
+  CapabilitySideEffect,
+  ResourceEffectIdentity,
+} from './protocol';
+import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
+
+export enum PluginClientSource {
+  MetadataDocument = 'metadata_document',
+  Registered = 'registered',
+  Entered = 'entered',
+}
+
+const whatAPluginIs = "A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one.";
+
+const pluginHintSchema = z.string().trim().min(1).describe(
+  'The plugin: its pluginID from a plugin_list result, or its exact name. Never invent an id.',
+);
+
+const pluginServerAuthorizationSchema = z.strictObject({
+  issuer: z.string().min(1),
+  authorizationEndpoint: z.string().min(1),
+  tokenEndpoint: z.string().min(1),
+  revocationEndpoint: z.string().min(1).optional(),
+  clientSource: z.enum(PluginClientSource).describe(
+    "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+  ),
+});
+
+export const pluginServerSchema = z.strictObject({
+  name: z.string().trim().min(1).describe("The server's name in the plugin's mcp.json, which prefixes each of its tools."),
+  url: z.string().min(1),
+  scopes: z.array(z.string().min(1)).describe('The scopes a person grants when they connect to it.'),
+  authorization: pluginServerAuthorizationSchema.describe('Where a person connects to it. Omitted for a server that asks for no sign-in.').optional(),
+});
+
+export const pluginAcceptedToolSchema = z.strictObject({
+  server: z.string().trim().min(1),
+  tool: z.string().trim().min(1).describe('The name the server itself gives the tool.'),
+  descriptorJSON: z.string().min(1).describe('The capability descriptor generated for the tool when it was accepted, as a JSON object in text.'),
+  originalInputSchemaJSON: z.string().min(1).describe('The input schema exactly as the server listed it, before any adaptation, as a JSON object in text.'),
+  forcedApproval: z.boolean().describe('An administrator made every call of it ask first.'),
+});
+
+export const pluginSetInputSchema = z.strictObject({
+  name: z.string().trim().min(1).describe("The plugin's name from its plugin.json. A plugin by the same name is replaced."),
+  version: z.string().trim().min(1).describe("The version its plugin.json gives, when it gives one.").optional(),
+  repository: z.string().trim().min(1).describe('Where the plugin was fetched from.'),
+  commit: z.string().trim().min(1).describe('The full commit hash it was read at.'),
+  path: z.string().describe('The directory inside the repository that holds the plugin, without a leading or trailing slash. Omit for its root.').optional(),
+  servers: z.array(pluginServerSchema),
+  acceptedTools: z.array(pluginAcceptedToolSchema),
+  skills: z.array(z.string().trim().min(1)).describe("The names of the plugin's skills."),
+});
+
+export const pluginListInputSchema = z.strictObject({});
+
+export const pluginDeleteInputSchema = z.strictObject({
+  pluginHint: pluginHintSchema,
+});
+
+export const pluginDeleteInputIntentSchema = z.strictObject({});
+
+export const pluginResultSchema = z.strictObject({
+  pluginID: z.string(),
+  name: z.string(),
+  version: z.string().nullable(),
+  repository: z.string(),
+  commit: z.string(),
+  path: z.string().describe('The directory inside the repository that holds the plugin, empty for its root.'),
+  servers: z.array(z.strictObject({ name: z.string(), url: z.string(), scopes: z.array(z.string()) })),
+  acceptedTools: z.array(z.strictObject({ server: z.string(), tool: z.string(), forcedApproval: z.boolean() })).describe(
+    'The tools an administrator accepted, each called by its server and tool joined as <server>__<tool>.',
+  ),
+  skills: z.array(z.string()),
+  installedBy: z.string().nullable().describe('The personID of the administrator who installed it, null once they are gone.'),
+  installedAt: z.string(),
+});
+
+export const pluginListResultSchema = z.strictObject({
+  count: z.number().int(),
+  plugins: z.array(pluginResultSchema),
+});
+
+export const pluginToolDefinitions: CapabilityToolDefinition[] = [
+  {
+    name: 'plugin_set',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_set',
+    description: `Keep a plugin an administrator approved installing: its repository, commit and directory, its external servers, each accepted tool with the descriptor generated for it and the schema it was copied from, and its skills. ${whatAPluginIs} A plugin by the same name is replaced. Only an administrator keeps one.`,
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: pluginSetInputSchema,
+    result: { schema: pluginResultSchema, effects: [{ objectType: 'plugin', effect: ResourceMutationEffect.Created, resultField: 'pluginID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    name: 'plugin_list',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_list',
+    description: `List the plugins the company installed: each one's repository and commit, the external servers it reaches with the scopes a person grants them, the tools accepted from those servers, and its skills. ${whatAPluginIs} Every member reads them.`,
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: pluginListInputSchema,
+    result: { schema: pluginListResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    name: 'plugin_delete',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_delete',
+    description: "Delete a plugin the company installed, so the tools accepted from its servers and its skills are offered no more. Only an administrator deletes one.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: pluginDeleteInputSchema,
+    inputIntentSchema: pluginDeleteInputIntentSchema,
+    result: { schema: pluginResultSchema, effects: [{ objectType: 'plugin', effect: ResourceMutationEffect.Deleted, resultField: 'pluginID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.Destructive,
+  },
+];
+
+export type PluginSetInput = z.infer<typeof pluginSetInputSchema>;
+export type PluginAcceptedTool = z.infer<typeof pluginAcceptedToolSchema>;
+export type PluginDeleteInput = z.infer<typeof pluginDeleteInputSchema>;
+export type PluginResult = z.infer<typeof pluginResultSchema>;
+export type PluginListResult = z.infer<typeof pluginListResultSchema>;

@@ -109,7 +109,8 @@ const notFoundCodes = {
 	record: 'company_record_not_found',
 	document: 'company_document_not_found',
 	equityEntry: 'company_equity_entry_not_found',
-	modelRule: 'company_model_rule_not_found'
+	modelRule: 'company_model_rule_not_found',
+	plugin: 'company_plugin_not_found'
 } as const;
 
 export type HintSubject = keyof typeof notFoundCodes;
