@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { freePort, type LocalProcesses } from './pinned-messenger-relay';
+import { freePort } from './free-port';
+import type { LocalProcesses } from './pinned-messenger-relay';
 import { projectURL, publishableKey } from './supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');

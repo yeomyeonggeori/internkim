@@ -20,6 +20,7 @@ import {
 import { aModelNobodyPaysFor, type AModelNobodyPaysFor } from './a-model-nobody-pays-for';
 import { theArgumentsThatStart, theCommandThatStarts } from '../support/the-package-units';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
+import { freePort } from '../support/free-port';
 
 const repositoryRoot = join(import.meta.dir, '..', '..', '..');
 
@@ -224,16 +225,6 @@ function theBoxEnvironment(): Record<string, string | undefined> {
 	return environment;
 }
 
-async function aFreePort(): Promise<number> {
-	const server = Bun.serve({ port: 0, fetch: () => new Response('') });
-	const port = server.port;
-	server.stop(true);
-	// A server that bound nothing has no port to hand out, and a plane built on a
-	// port nobody holds fails later and further away.
-	if (port === undefined) throw new Error('the port probe bound no port');
-	return port;
-}
-
 // Somebody joins by claiming the seat their address was invited to, and that is
 // what turns them from pending into active. Writing user_id by hand leaves them
 // on the roster and unable to act, which the public API answers as "not active
@@ -388,7 +379,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 	try {
 		const standInModel = await aModelNobodyPaysFor(
 			join(binaryDirectory, 'blueclaw-model-stand-in'),
-			await aFreePort(),
+			freePort(),
 			join(runDirectory, 'model.log')
 		);
 		model = standInModel;
@@ -433,21 +424,21 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 			throw new Error(`the service account could not own its plane files: ${ownership.stderr.toString()}`);
 		}
 
-		const admindPort = await aFreePort();
-		const blueclawPort = await aFreePort();
+		const admindPort = freePort();
+		const blueclawPort = freePort();
 		const blueclawURL = `http://127.0.0.1:${blueclawPort}`;
 		const admindURL = `http://127.0.0.1:${admindPort}`;
 		const capabilitySocketPath = join(socketDirectory, 'capability.sock');
 		const blueclawACPSocketPath = join(socketDirectory, 'blueclaw-acp.sock');
-		const arrivalsPort = await aFreePort();
-		const modelRouteListenAddress = `127.0.0.1:${await aFreePort()}`;
+		const arrivalsPort = freePort();
+		const modelRouteListenAddress = `127.0.0.1:${freePort()}`;
 		const relayInboundURL = `http://127.0.0.1:${arrivalsPort}/inbound`;
 		// The public API only trusts a requester that arrived on this socket, which is
 		// the door the relay uses; over TCP the same call is an anonymous 401.
 		const requesterSocketPath = join(socketDirectory, 'admind.sock');
 
 		const planeDirectory = dirname(binaryDirectory);
-		const embeddingPort = await aFreePort();
+		const embeddingPort = freePort();
 		const embeddingServerURL = `http://127.0.0.1:${embeddingPort}`;
 		const embeddingServer = Bun.spawn(
 			embeddingServerCommandForPlane(

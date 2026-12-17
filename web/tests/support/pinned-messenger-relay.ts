@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { generateSecretKey } from 'nostr-tools/pure';
 import { controlPlane } from '../../src/lib/server/control-plane';
+import { freePort } from './free-port';
 import { projectURL, serviceRoleKey } from './supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
@@ -46,14 +47,6 @@ export class LocalProcesses {
 			child.kill('SIGKILL');
 		}
 	}
-}
-
-export function freePort(): number {
-	const probe = Bun.serve({ port: 0, fetch: () => new Response('') });
-	const port = probe.port;
-	probe.stop(true);
-	if (port === undefined) throw new Error('the port probe bound no port');
-	return port;
 }
 
 export async function startPinnedMessengerRelay(
