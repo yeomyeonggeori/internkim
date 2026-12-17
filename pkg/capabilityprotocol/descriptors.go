@@ -46,9 +46,10 @@ var sideEffectClasses = map[string]struct{}{
 }
 
 var answerers = map[string]struct{}{
-	AnsweredByRecord:  {},
-	AnsweredByCompany: {},
-	AnsweredByLocal:   {},
+	AnsweredByRecord:   {},
+	AnsweredByCompany:  {},
+	AnsweredByLocal:    {},
+	AnsweredByExternal: {},
 }
 
 var estimatedLatencies = map[string]struct{}{
