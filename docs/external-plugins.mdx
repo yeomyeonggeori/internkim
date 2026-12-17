@@ -193,8 +193,8 @@ requirement on the [secrets](/docs/secrets#in) page.
    `connection_request`. The tool stays listed, so the model can always reach
    the step that connects it.
 2. The model calls `connection_request` with `serverHint`. The company's
-   computer makes a PKCE verifier and keeps it in memory with the open handoff.
-   The handoff's ID is the state value. It builds the authorization address
+   computer derives the PKCE verifier from the company key and the handoff's
+   ID, which is also the state value. It builds the authorization address
    from the metadata, the scopes, the `authorizationParameters` of the entry's
    `kim.intern` extension copied as they are, and the redirect
    `https://<zone>/oauth/callback`. Google's plugin names
@@ -205,15 +205,16 @@ requirement on the [secrets](/docs/secrets#in) page.
 4. The person consents, and the provider sends the browser to the callback
    page. The page finishes the handoff with the code and the state through the
    connection gateway, the way a handoff page finishes today, and the relay
-   keeps the code on the ended handoff.
+   keeps the code on the ended handoff in its state file.
 5. `capabilityd` reads how the handoff ended, as it does for every handoff,
-   exchanges the code with the verifier and the company's client, and seals
-   the refresh token as that person's secret through `/api/agent/secret`.
+   reads the server and the company's client again, derives the verifier once
+   more, exchanges the code with them, and seals the refresh token as that
+   person's secret through `/api/agent/secret`.
 
-The central side sees a one-time code that is useless without the verifier the
-host kept, and a sealed token it cannot open. The verifier lives in one
-process, so a consent begun on one box and finished on another fails and is
-asked again.
+The central side sees a one-time code that is useless without the verifier,
+and a sealed token it cannot open. Only a box holding the company key can
+derive the verifier, and every box of the company holds it, so a consent begun
+on one box finishes on another or after a restart.
 
 Disconnecting is `connection_delete`, a tool the host answers. It calls the
 provider's revocation endpoint (RFC 7009) when there is one, then deletes the

@@ -75,6 +75,13 @@ func secretKeeperOf(configuration Configuration) secretKeeper {
 	}
 }
 
+func companyKeyringOf(configuration Configuration) func() (box.Keyring, error) {
+	return func() (box.Keyring, error) {
+		connected, errorValue := box.LoadConnected(configuration.BoxStatePath)
+		return connected.Keyring, errorValue
+	}
+}
+
 func (secrets recordSecrets) Open(ctx context.Context, owner secretOwner, name string, binding secretBinding) (map[string]string, error) {
 	kept, errorValue := secrets.read(ctx, owner, url.Values{"name": {name}})
 	if errorValue != nil {

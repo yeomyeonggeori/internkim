@@ -35,10 +35,7 @@ func consentAt(t *testing.T, provider *externalplugintest.Provider, client OAuth
 func TestACodeIsExchangedForARefreshTokenOnlyWithTheVerifierItWasAskedFor(t *testing.T) {
 	provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{IsProtected: true})
 	client := OAuthClient{ID: externalplugintest.ScriptedClientID, Secret: externalplugintest.ScriptedClientSecret}
-	proofKey, errorValue := NewProofKey()
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
+	proofKey := ProofKeyFrom([]byte("a sample seed of thirty-two byte"))
 	tokenEndpoint := provider.Server.URL + externalplugintest.TokenPath
 
 	stolen := consentAt(t, provider, client, proofKey)
@@ -56,7 +53,7 @@ func TestACodeIsExchangedForARefreshTokenOnlyWithTheVerifierItWasAskedFor(t *tes
 func TestAPublicClientNamesItselfInTheFormAndRevokesWithoutASecret(t *testing.T) {
 	provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{IsProtected: true, IsClientMetadataDocumentSupported: true})
 	client := OAuthClient{ID: "https://intern.example.com/oauth/client.json"}
-	proofKey, _ := NewProofKey()
+	proofKey := ProofKeyFrom([]byte("a sample seed of thirty-two byte"))
 	code := consentAt(t, provider, client, proofKey)
 
 	refreshToken, errorValue := ExchangeCode(context.Background(), provider.Server.Client(), provider.Server.URL+externalplugintest.TokenPath, client, code, proofKey.Verifier, consentTestRedirect)

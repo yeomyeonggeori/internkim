@@ -177,10 +177,10 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 1. 요청자가 연결하지 않은 서버를 부르면, 호출은 `not_connected`, 서버 이름, 그리고
    `connection_request`를 가리키는 복구 방법과 함께 거부됩니다. 도구는 목록에
    그대로 남으므로, 모델은 언제든 연결하는 단계에 닿을 수 있습니다.
-2. 모델이 `serverHint`로 `connection_request`를 부릅니다. 회사 컴퓨터는 PKCE
-   verifier를 만들어 열린 handoff와 함께 메모리에 둡니다. state 값은 handoff의
-   ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의 `kim.intern` 확장에 적힌
-   `authorizationParameters`(손대지 않고 그대로), 리디렉트
+2. 모델이 `serverHint`로 `connection_request`를 부릅니다. 회사 컴퓨터는 회사
+   키와 handoff의 ID로 PKCE verifier를 만듭니다. state 값도 handoff의
+   ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의 `kim.intern` 확장에
+   적힌 `authorizationParameters`(손대지 않고 그대로), 리디렉트
    `https://<zone>/oauth/callback`으로 만듭니다. Google 플러그인은 여기에
    `access_type=offline`을 적습니다. 이 값이 없으면 Google은 refresh token을
    주지 않습니다. `prompt=consent`도 적어서, 다시 연결하는 사람도 refresh token을
@@ -189,14 +189,15 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
    가는지 보여 준 뒤 제공자에게 보냅니다.
 4. 사람이 동의하면 제공자가 브라우저를 콜백 페이지로 보냅니다. 콜백 페이지는 지금
    handoff 페이지가 끝나는 방식 그대로 연결 게이트웨이를 거쳐 code와 state로
-   handoff를 끝내고, relay는 끝난 handoff에 code를 붙여 둡니다.
-5. `capabilityd`는 다른 handoff처럼 이 handoff가 어떻게 끝났는지 읽고, verifier와
-   회사의 클라이언트로 code를 교환한 뒤, refresh token을 그 사람의 비밀값으로
-   봉인해 `/api/agent/secret`으로 씁니다.
+   handoff를 끝내고, relay는 끝난 handoff에 code를 붙여 상태 파일에 둡니다.
+5. `capabilityd`는 다른 handoff처럼 이 handoff가 어떻게 끝났는지 읽고, 서버와
+   회사의 클라이언트를 다시 읽고 verifier를 다시 만들어 code를 교환한 뒤,
+   refresh token을 그 사람의 비밀값으로 봉인해 `/api/agent/secret`으로 씁니다.
 
-중앙이 보는 것은 호스트가 가진 verifier 없이는 쓸 수 없는 일회용 code와, 열 수
-없는 봉인된 토큰뿐입니다. verifier는 한 프로세스에만 있으므로, 한 박스에서 시작한
-동의를 다른 박스에서 끝내면 실패하고 다시 묻습니다.
+중앙이 보는 것은 verifier 없이는 쓸 수 없는 일회용 code와, 열 수 없는 봉인된
+토큰뿐입니다. verifier는 회사 키를 가진 박스만 만들 수 있고 회사의 모든 박스가 그
+키를 가지므로, 한 박스에서 시작한 동의는 다른 박스에서도, 재시작한 뒤에도
+끝납니다.
 
 연결 끊기는 호스트가 답하는 도구 `connection_delete`입니다. 제공자에게 해지
 엔드포인트(RFC 7009)가 있으면 호출하고, 그다음 비밀값을 지웁니다.

@@ -17,6 +17,8 @@ const (
 	companyKeyFileName         = "company-key.json"
 	chunkIdentityInformation   = "internkim backup chunk identity"
 	chunkIdentityKeyByteLength = 32
+	consentProofInformation    = "internkim consent proof key for handoff "
+	consentProofSeedByteLength = 32
 )
 
 var ErrCompanyKeyNotHeld = errors.New("this box does not hold the company key yet")
@@ -48,6 +50,13 @@ func (keyring Keyring) ChunkIdentityKey() ([]byte, error) {
 		return nil, ErrCompanyKeyNotHeld
 	}
 	return hkdf.Key(sha256.New, keyring.companyKey.Bytes(), nil, chunkIdentityInformation, chunkIdentityKeyByteLength)
+}
+
+func (keyring Keyring) ConsentProofSeed(handoffID string) ([]byte, error) {
+	if keyring.companyKey == nil {
+		return nil, ErrCompanyKeyNotHeld
+	}
+	return hkdf.Key(sha256.New, keyring.companyKey.Bytes(), nil, consentProofInformation+handoffID, consentProofSeedByteLength)
 }
 
 func (keyring Keyring) OpenSecret(sealed SealedSecret, purpose SealPurpose) (string, error) {
