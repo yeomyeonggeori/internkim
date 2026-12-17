@@ -176,4 +176,21 @@ describe('keepAppInVisualViewport', () => {
 		expect(root.attributes.has('data-mobile-typing')).toBe(false);
 		stop();
 	});
+
+	test('lets the bar back once the keyboard is put away while the composer keeps its cursor', () => {
+		const { viewport, root, fakeDocument, stop } = installPhone();
+		viewport.height = 500;
+		viewport.dispatchEvent(new Event('resize'));
+		viewport.height = 844;
+		viewport.dispatchEvent(new Event('resize'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(false);
+		window.dispatchEvent(new Event('focusin'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(false);
+		fakeDocument.activeElement = null;
+		window.dispatchEvent(new Event('focusout'));
+		fakeDocument.activeElement = composer;
+		window.dispatchEvent(new Event('focusin'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(true);
+		stop();
+	});
 });
