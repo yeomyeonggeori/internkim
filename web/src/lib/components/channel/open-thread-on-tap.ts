@@ -1,3 +1,4 @@
+import { isMobileKeyboardOpen } from '$lib/app-viewport';
 import { typingElementOutside } from './keyboard-dismissal';
 import { swipeDecisionPixels } from './swipe-to-reply';
 
@@ -29,13 +30,15 @@ export function openThreadOnTap(
 	let startClientX = 0;
 	let startClientY = 0;
 	let hasTravelled = false;
+	let wasTextAlreadySelected = false;
 	let keyboardToClose: HTMLElement | null = null;
 
 	const handlePointerDown = (event: PointerEvent): void => {
 		startClientX = event.clientX;
 		startClientY = event.clientY;
 		hasTravelled = false;
-		keyboardToClose = event.pointerType === 'touch' ? typingElementOutside(node) : null;
+		wasTextAlreadySelected = hasSelectedTextInside(node);
+		keyboardToClose = event.pointerType === 'touch' && isMobileKeyboardOpen() ? typingElementOutside(node) : null;
 	};
 
 	const handlePointerMove = (event: PointerEvent): void => {
@@ -45,7 +48,8 @@ export function openThreadOnTap(
 
 	const handleClick = (event: MouseEvent): void => {
 		if (options.disabled || event.defaultPrevented || hasTravelled) return;
-		if (hasItsOwnAction(event.target, node) || hasSelectedTextInside(node)) return;
+		if (hasItsOwnAction(event.target, node)) return;
+		if (!wasTextAlreadySelected && hasSelectedTextInside(node)) return;
 		if (keyboardToClose) {
 			keyboardToClose.blur();
 			keyboardToClose = null;

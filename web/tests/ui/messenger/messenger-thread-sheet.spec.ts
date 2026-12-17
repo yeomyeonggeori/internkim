@@ -239,6 +239,48 @@ test.describe('messenger thread sheet', () => {
 		await expect(page.getByRole('dialog', { name: '글타래' })).toHaveCount(0);
 		expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toContain('답글이 없는');
 	});
+
+	test('opens the thread with one click on a message whose text is already selected', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto(`/messenger?channel=${channelID}`);
+		const message = page.getByText(unansweredText);
+		await message.selectText();
+		expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toContain('답글이 없는');
+
+		await message.click();
+
+		await expect(page.getByRole('dialog', { name: '글타래' })).toBeVisible();
+	});
+
+	test('opens again when clicked before the browser has finished going back from the closed thread', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto(`/messenger?channel=${channelID}`);
+		await page.getByRole('button', { name: /1개 답글/ }).click();
+		const threadSheet = page.getByRole('dialog', { name: '글타래' });
+		await expect(threadSheet).toBeVisible();
+		await page.evaluate(() => {
+			const goBack = history.back.bind(history);
+			history.back = () => {
+				setTimeout(() => {
+					goBack();
+					window.addEventListener('popstate', () => document.body.setAttribute('data-went-back', ''), { once: true });
+				}, 1000);
+			};
+		});
+
+		await page.keyboard.press('Escape');
+		await expect(threadSheet).toHaveCount(0);
+		await page.getByText(unansweredText).click();
+
+		await expect(page.locator('body[data-went-back]')).toBeAttached();
+		await expect(threadSheet).toBeVisible();
+		await expect(threadSheet.getByText(unansweredText)).toBeVisible();
+
+		await page.goBack();
+
+		await expect(threadSheet).toHaveCount(0);
+		await expect(page).toHaveURL(new RegExp(`/messenger\\?channel=${channelID}$`));
+	});
 });
 
 test.describe('messenger thread sheet on a touch screen', () => {

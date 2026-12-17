@@ -345,9 +345,35 @@ test.describe('the keyboard on a touch screen', () => {
 	const composerHasFocus = (page: Page) =>
 		page.evaluate(() => document.activeElement?.getAttribute('aria-label') === '메시지를 입력하세요');
 
+	async function setVisibleHeight(page: Page, height: number): Promise<void> {
+		await page.evaluate((visibleHeight) => {
+			const viewport = window.visualViewport;
+			if (!viewport) throw new Error('This browser must support visualViewport');
+			Object.defineProperty(viewport, 'height', { configurable: true, value: visibleHeight });
+			viewport.dispatchEvent(new Event('resize'));
+		}, height);
+	}
+
+	test('a message tapped while the composer keeps its cursor without a keyboard opens its thread', async ({ page }) => {
+		await openConversation(page, 390);
+		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		const fullHeight = await page.evaluate(() => window.innerHeight);
+		await setVisibleHeight(page, 440);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
+		await setVisibleHeight(page, fullHeight);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeVisible();
+		expect(await composerHasFocus(page)).toBe(true);
+
+		await page.getByText(conversationMessage, { exact: true }).tap();
+
+		await expect(thread(page)).toBeVisible();
+	});
+
 	test('a message tapped while typing closes the keyboard instead of opening its thread', async ({ page }) => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		await setVisibleHeight(page, 440);
+		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		expect(await composerHasFocus(page)).toBe(true);
 
 		await page.getByText(conversationMessage, { exact: true }).tap();

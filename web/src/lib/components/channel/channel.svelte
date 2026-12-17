@@ -117,6 +117,7 @@
 		forgetOpenedThreadInHistory,
 		leaveOpenedThreadThroughHistory,
 		rememberOpenedThread,
+		rememberThreadOpenedWhileLeaving,
 		threadRootIDInHistory
 	} from './thread-history';
 	import { ThreadSwipeBack } from './thread-swipe-back.svelte';
@@ -832,7 +833,7 @@
 	}
 
 	function closeThread() {
-		if (leaveOpenedThreadThroughHistory()) return;
+		leaveOpenedThreadThroughHistory();
 		dismissThread();
 	}
 
@@ -857,7 +858,8 @@
 	});
 
 	$effect(() => {
-		if (threadRootIDInHistory() === undefined && untrack(() => openThreadRoot) !== null) dismissThread();
+		if (threadRootIDInHistory() !== undefined || untrack(() => openThreadRoot) === null) return;
+		if (!untrack(rememberThreadOpenedWhileLeaving)) dismissThread();
 	});
 
 	async function answerChoice(question: ChannelMessage, interaction: ChannelInteraction, option: ChoiceCardOption) {
