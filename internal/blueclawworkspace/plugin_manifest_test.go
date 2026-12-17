@@ -25,7 +25,7 @@ func TestEveryVendoredPluginDeclaresTheSchemaThatExists(t *testing.T) {
 
 func TestAManifestNamingAnotherSchemaIsRefused(t *testing.T) {
 	pluginPath := t.TempDir()
-	manifest := `{"$schema":"https://agent-plugins.org/schemas/1.1.0/plugin.schema.json","name":"x","version":"1"}`
+	manifest := `{"$schema":"https://agent-plugins.org/schemas/2.0.0/plugin.schema.json","name":"x","version":"1"}`
 	if errorValue := os.WriteFile(filepath.Join(pluginPath, "plugin.json"), []byte(manifest), 0o644); errorValue != nil {
 		t.Fatal(errorValue)
 	}

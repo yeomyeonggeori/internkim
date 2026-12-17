@@ -99,7 +99,8 @@ anyone's meeting.
 The install unit is an Agent Plugins directory at one commit, and it is added by
 asking the agent. `plugin_add` takes `{repository, commit, path?}`. The
 optional `path` names the directory inside the repository that holds the
-plugin, since a marketplace repository keeps several side by side. It is an administrator's tool and always asks first, and its
+plugin, since a marketplace repository keeps several side by side, as ours does
+under `plugins/`. It is an administrator's tool and always asks first, and its
 question is the review: each server, the scopes it asks for, the tools it lists
 with the class each would get, every schema adaptation, and each skill.
 
@@ -109,10 +110,11 @@ checkout runs.
 
 - `plugin.json`, for the name and version;
 - `mcp.json`, taking only `http` entries; a `stdio` entry refuses the install
-  and names the entry. An entry may carry `oauth.scopes`, the scopes the
-  plugin needs from that server, and `oauth.authorizationParameters`, a map of
-  the parameters the provider needs in its authorization address beyond the
-  standard ones;
+  and names the entry. Our settings for a server sit in the extension data
+  Agent Plugins 1.1.0 gives each entry, as `extensions["kim.intern"].oauth`:
+  `scopes`, the scopes the plugin needs from that server, and
+  `authorizationParameters`, a map of the parameters the provider needs in its
+  authorization address beyond the standard ones. Other namespaces are ignored;
 - `skills/`, each `SKILL.md` held to the 15 KB and 300 line gate the bundled
   skills meet.
 
@@ -171,7 +173,7 @@ The runtime finds a server's client by that binding and nothing else. Google
 lands on the third rung, and the console steps live in the Google Workspace
 plugin's setup skill.
 
-Scopes come from the entry's `oauth.scopes` when the plugin names them, and
+Scopes come from the entry's `kim.intern` `oauth.scopes` when the plugin names them, and
 otherwise from the server's challenge or its protected resource metadata. The
 review shows them either way. A plugin should name them: Calendar's metadata
 lists twelve, full access to every calendar among them.
@@ -188,10 +190,11 @@ requirement on the [secrets](/docs/secrets#in) page.
 2. The model calls `connection_request` with `serverHint`. The company's
    computer makes a PKCE verifier and keeps it in memory with the open handoff.
    The handoff's ID is the state value. It builds the authorization address
-   from the metadata, the scopes, the entry's `oauth.authorizationParameters`
-   copied as they are, and the redirect `https://<zone>/connect/callback`.
-   Google's plugin names `access_type=offline` there, without which Google
-   issues no refresh token.
+   from the metadata, the scopes, the `authorizationParameters` of the entry's
+   `kim.intern` extension copied as they are, and the redirect
+   `https://<zone>/connect/callback`. Google's plugin names
+   `access_type=offline` there, without which Google issues no refresh token,
+   and `prompt=consent`, so a person who connects again gets one as well.
 3. The person gets the handoff card. The page says what the connection is for
    and which host it goes to, then sends them to the provider.
 4. The person consents, and the provider sends the browser to the callback

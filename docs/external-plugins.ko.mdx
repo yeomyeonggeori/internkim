@@ -91,7 +91,8 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 
 설치 단위는 커밋 하나에 고정한 Agent Plugins 디렉터리이고, 에이전트에게 요청해서
 추가합니다. `plugin_add`는 `{repository, commit, path?}`를 받습니다. 마켓플레이스
-저장소는 플러그인 여러 개를 나란히 두기 때문에, 선택 항목인 `path`로 저장소 안에서 플러그인이 든 디렉터리를 가리킵니다.
+저장소는 플러그인 여러 개를 나란히 두기 때문에(김인턴 저장소도 `plugins/` 아래에
+둡니다), 선택 항목인 `path`로 저장소 안에서 플러그인이 든 디렉터리를 가리킵니다.
 관리자만 쓸 수 있고 항상 먼저 묻는데, 그 질문이 곧 검토입니다. 서버마다 요청하는
 권한 범위, 나열하는 도구와 각 도구가 받을 분류, 스키마를 고친 내역 전부, 그리고
 스킬이 질문에 나옵니다.
@@ -101,9 +102,11 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 
 - `plugin.json`: 이름과 버전
 - `mcp.json`: `http` 항목만 받습니다. `stdio` 항목이 있으면 그 항목을 밝히고
-  설치를 거부합니다. 항목에는 플러그인이 그 서버에 요청할 권한 범위인
-  `oauth.scopes`와, 제공자가 인증 주소에 표준 밖으로 요구하는 매개변수의 맵인
-  `oauth.authorizationParameters`를 적을 수 있습니다.
+  설치를 거부합니다. 서버별 설정은 Agent Plugins 1.1.0이 항목마다 두는 확장
+  데이터의 `extensions["kim.intern"].oauth`에 적습니다. 플러그인이 그 서버에
+  요청할 권한 범위인 `scopes`와, 제공자가 인증 주소에 표준 밖으로 요구하는
+  매개변수의 맵인 `authorizationParameters`입니다. 다른 네임스페이스는 읽지
+  않습니다.
 - `skills/`: 각 `SKILL.md`는 번들 스킬과 같은 15 KB, 300줄 한도를 지켜야
   합니다.
 
@@ -157,7 +160,7 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 런타임은 서버의 클라이언트를 그 묶임으로만 찾습니다. Google은 세 번째 칸에 해당하고,
 콘솔 작업 순서는 Google Workspace 플러그인의 준비 스킬에 있습니다.
 
-권한 범위는 플러그인이 항목의 `oauth.scopes`에 적었으면 그것을 쓰고, 아니면
+권한 범위는 플러그인이 항목의 `kim.intern` 확장 `oauth.scopes`에 적었으면 그것을 쓰고, 아니면
 서버의 challenge나 protected resource metadata에서 가져옵니다. 어느 쪽이든 검토
 질문에 나옵니다. 플러그인은 범위를 적는 편이 좋습니다. Calendar의 메타데이터에는
 범위가 열두 개 있고, 모든 캘린더에 대한 전체 권한도 그중 하나입니다.
@@ -172,11 +175,12 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
    그대로 남으므로, 모델은 언제든 연결하는 단계에 닿을 수 있습니다.
 2. 모델이 `serverHint`로 `connection_request`를 부릅니다. 회사 컴퓨터는 PKCE
    verifier를 만들어 열린 handoff와 함께 메모리에 둡니다. state 값은 handoff의
-   ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의
-   `oauth.authorizationParameters`(손대지 않고 그대로), 리디렉트
+   ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의 `kim.intern` 확장에 적힌
+   `authorizationParameters`(손대지 않고 그대로), 리디렉트
    `https://<zone>/connect/callback`으로 만듭니다. Google 플러그인은 여기에
    `access_type=offline`을 적습니다. 이 값이 없으면 Google은 refresh token을
-   주지 않습니다.
+   주지 않습니다. `prompt=consent`도 적어서, 다시 연결하는 사람도 refresh token을
+   받습니다.
 3. 사람은 handoff 카드를 받습니다. 페이지는 무엇을 위한 연결인지, 어느 호스트로
    가는지 보여 준 뒤 제공자에게 보냅니다.
 4. 사람이 동의하면 제공자가 브라우저를 콜백 페이지로 보냅니다. 콜백 페이지는 지금
