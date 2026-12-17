@@ -3,10 +3,12 @@ package capabilityd
 import (
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/yeomyeonggeori/internkim/internal/box"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
 	"github.com/yeomyeonggeori/internkim/internal/externalplugin/externalplugintest"
@@ -19,6 +21,7 @@ type connectionRig struct {
 	provider *externalplugintest.Provider
 	record   *recordStandIn
 	keeper   *recordingSecretKeeper
+	keyring  box.Keyring
 }
 
 type recordOrNetwork struct {
@@ -34,8 +37,13 @@ func (transport recordOrNetwork) RoundTrip(request *http.Request) (*http.Respons
 
 func newConnectionRig(t *testing.T, clientSource string) *connectionRig {
 	t.Helper()
-	fixture := newHandoffFixture(t)
 	provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{IsProtected: true})
+	return newConnectionRigOf(t, clientSource, provider, aCompanyKeyring(t))
+}
+
+func newConnectionRigOf(t *testing.T, clientSource string, provider *externalplugintest.Provider, keyring box.Keyring) *connectionRig {
+	t.Helper()
+	fixture := newHandoffFixture(t)
 	listed, installed := connectableCalendarAnswers(provider, clientSource)
 	record := &recordStandIn{bodies: map[string][]string{}, answers: map[string]string{
 		pluginListToolName:      listed,
@@ -46,9 +54,24 @@ func newConnectionRig(t *testing.T, clientSource string) *connectionRig {
 	fixture.service.HTTPClient = &http.Client{Transport: recordOrNetwork{record: record}}
 	fixture.service.externalHTTPClient = provider.Server.Client()
 	fixture.service.secrets = keeper
+	fixture.service.companyKeyring = func() (box.Keyring, error) { return keyring, nil }
 	fixture.service.connectionHandoffs = &browserHandoffs{}
 	fixture.service.Configuration.CentralPlaneAppURL = pluginTestAppURL
-	return &connectionRig{handoffFixture: fixture, provider: provider, record: record, keeper: keeper}
+	return &connectionRig{handoffFixture: fixture, provider: provider, record: record, keeper: keeper, keyring: keyring}
+}
+
+func aCompanyKeyring(t *testing.T) box.Keyring {
+	t.Helper()
+	directory := t.TempDir()
+	identity, errorValue := box.LoadOrCreateIdentity(filepath.Join(directory, "identity.json"))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	keyring, errorValue := box.KeyringFor(identity, directory, "company-sample", identity.EncryptionPublicKey(), nil)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return keyring
 }
 
 func connectableCalendarAnswers(provider *externalplugintest.Provider, clientSource string) (listed string, installed string) {
@@ -137,6 +160,41 @@ func TestAPersonConnectsTheirOwnAccountByConsentAndTheGrantIsKeptAsTheirSecret(t
 	}
 	if !reflect.DeepEqual(kept, expected) {
 		t.Fatalf("kept %+v, want %+v", kept, expected)
+	}
+}
+
+func TestAConsentBegunOnOneBoxIsFinishedOnAnotherOrAfterARestart(t *testing.T) {
+	for _, finishing := range []struct {
+		name       string
+		finisherOf func(t *testing.T, begun *connectionRig) *connectionRig
+	}{
+		{name: "on another box of the company", finisherOf: func(t *testing.T, begun *connectionRig) *connectionRig {
+			return newConnectionRigOf(t, clientSourceEntered, begun.provider, begun.keyring)
+		}},
+		{name: "after this box restarted", finisherOf: func(t *testing.T, begun *connectionRig) *connectionRig {
+			restarted := newConnectionRigOf(t, clientSourceEntered, begun.provider, begun.keyring)
+			restarted.relay = begun.relay
+			restarted.service.Configuration.RelayBaseURL = begun.service.Configuration.RelayBaseURL
+			return restarted
+		}},
+	} {
+		t.Run(finishing.name, func(t *testing.T) {
+			begun := newConnectionRig(t, clientSourceEntered)
+			begun.keepTheCompanysClient()
+			target := handoffTargetOf(t, begun.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+			code, _ := begun.provider.Consent(t, begun.relay.registered(t).Redirect.AuthorizationURL)
+
+			finisher := finishing.finisherOf(t, begun)
+			finisher.keepTheCompanysClient()
+			finisher.relay.finishWithCode(code)
+
+			if result := finisher.resumeOnTheHold(t, target.HandoffID); result != (connectionRequestResult{Ended: relayHandoffDone, Server: "calendar"}) {
+				t.Fatalf("answered %+v", result)
+			}
+			if kept := finisher.keeper.kept[len(finisher.keeper.kept)-1]; kept.secretFields[externalplugin.RefreshTokenFieldLabel] != externalplugintest.ScriptedRefreshToken {
+				t.Fatalf("kept %+v", kept)
+			}
+		})
 	}
 }
 

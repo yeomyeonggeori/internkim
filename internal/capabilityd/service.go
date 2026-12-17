@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yeomyeonggeori/internkim/internal/box"
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
@@ -90,6 +91,7 @@ type Service struct {
 	pluginFetcher            pluginFetcher
 	externalHTTPClient       *http.Client
 	secrets                  secretKeeper
+	companyKeyring           func() (box.Keyring, error)
 	pluginCheckouts          *pluginCheckouts
 	externalTokens           *externalAccessTokens
 }
@@ -550,7 +552,7 @@ func Run(configuration Configuration) error {
 	if errorValue := startModelRoute(ctx, defaulted); errorValue != nil {
 		return fmt.Errorf("capabilityd failed: %w", errorValue)
 	}
-	service := Service{Configuration: defaulted.reachingModels(), externalTokens: &externalAccessTokens{}, secrets: secretKeeperOf(defaulted)}
+	service := Service{Configuration: defaulted.reachingModels(), externalTokens: &externalAccessTokens{}, secrets: secretKeeperOf(defaulted), companyKeyring: companyKeyringOf(defaulted)}
 	if errorValue := startExternalServerProxy(ctx, service); errorValue != nil {
 		return fmt.Errorf("capabilityd failed: %w", errorValue)
 	}

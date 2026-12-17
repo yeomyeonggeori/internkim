@@ -54,6 +54,7 @@ export type HandoffRegistration = {
 	expiresAt: number;
 	status: HandoffStatus;
 	sessionID?: string;
+	code?: string;
 };
 
 export type BrowserHandoffSettings = {
@@ -76,7 +77,6 @@ type LiveHandoff = {
 	requesterMemberID: string | null;
 	stream: HandoffStream | null;
 	opening: Promise<HandoffStream> | null;
-	code: string;
 };
 
 const defaultUnclaimedMilliseconds = 60_000;
@@ -111,8 +111,8 @@ export class BrowserHandoffs {
 	statusOf(handoffID: string): Served {
 		const handoff = this.handoffs.get(handoffID);
 		if (!handoff) return { status: 404, body: { error: 'no such hand-over' } };
-		const { status, place, signInOrigin } = handoff.registration;
-		return { status: 200, body: { status, place, signInOrigin, ...(handoff.code ? { code: handoff.code } : {}) } };
+		const { status, place, signInOrigin, code } = handoff.registration;
+		return { status: 200, body: { status, place, signInOrigin, ...(code ? { code } : {}) } };
 	}
 
 	linkOf(handoffID: string): string {
@@ -149,7 +149,7 @@ export class BrowserHandoffs {
 		if (handoff.registration.place === 'redirect' && outcome === 'done') {
 			const code = textOf(body.code);
 			if (!code) return { status: 400, body: { error: 'a connection ends done only with the code its authorization server sent back' } };
-			handoff.code = code;
+			handoff.registration.code = code;
 		}
 		await this.end(handoff, outcome);
 		return { status: 200, body: { status: handoff.registration.status } };
@@ -163,7 +163,7 @@ export class BrowserHandoffs {
 	}
 
 	private keep(registration: HandoffRegistration): void {
-		const handoff: LiveHandoff = { registration, expiry: null, requesterMemberID: null, stream: null, opening: null, code: '' };
+		const handoff: LiveHandoff = { registration, expiry: null, requesterMemberID: null, stream: null, opening: null };
 		this.handoffs.set(registration.handoffID, handoff);
 		if (finishedStatuses.has(registration.status)) return;
 		handoff.expiry = setTimeout(() => void this.end(handoff, 'expired'), Math.max(0, registration.expiresAt - this.now()));
@@ -335,7 +335,8 @@ function readKeptRegistration(offered: unknown): HandoffRegistration | null {
 	const registration = readRegistration({ ...held, ...recordOf(held.surface), expiresAt: new Date(Number(held.expiresAt)).toISOString() });
 	if (!registration || !status) return null;
 	const sessionID = textOf(held.sessionID);
-	return { ...registration, status, ...(sessionID ? { sessionID } : {}) };
+	const code = textOf(held.code);
+	return { ...registration, status, ...(sessionID ? { sessionID } : {}), ...(code ? { code } : {}) };
 }
 
 function textOf(offered: unknown): string {
