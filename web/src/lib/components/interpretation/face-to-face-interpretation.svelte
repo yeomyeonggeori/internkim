@@ -19,7 +19,7 @@
 	let isSettingsOpen = $state(false);
 </script>
 
-<div class="bg-background text-foreground @container flex h-full min-h-0 flex-col">
+<div class="bg-background text-foreground @container flex h-full min-h-0 w-full flex-col">
 	<InterpretationScript {interpreter} layout="facing" class="min-h-0 flex-1" />
 	<footer class="flex h-14 shrink-0 items-center gap-3 border-t px-4">
 		<AgentPresence activity={interpreter.activity} />

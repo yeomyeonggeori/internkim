@@ -26,9 +26,12 @@ import {
 import { answerMessengerRequest, isPageNavigation } from './messenger';
 import { MessengerAddresses } from './messenger-address';
 import type { ScreenSide } from './socket-attachment';
+import { meetingAppOf, meetingMemberHeader, meetingTokenHeader } from './meeting-room';
 
 export type WorkerEnvironment = {
 	COMPANY_CONNECTIONS: DurableObjectNamespace;
+	MEETING_ROOMS: DurableObjectNamespace;
+	INTERNKIM_APP_URL?: string;
 	SUPABASE_URL: string;
 	SUPABASE_PUBLISHABLE_KEY: string;
 	SUPABASE_JWKS_URL?: string;
@@ -45,6 +48,7 @@ export default {
 async function route(request: Request, environment: WorkerEnvironment): Promise<Response> {
 	const url = new URL(request.url);
 	const path = url.pathname.split('/').filter(Boolean);
+	if (path[0] === meetingPathSegment && path.length === 3 && path[2] === 'room') return enterMeetingRoom(request, environment, decodeURIComponent(path[1]));
 	if (path[0] !== companyPathSegment) return reachTheMessenger(request, environment, url);
 	const companyID = decodeURIComponent(path[1] ?? '');
 	if (path.length === 4 && path[2] === 'screen') return showScreen(environment, companyID, path[3]);
@@ -65,6 +69,40 @@ async function route(request: Request, environment: WorkerEnvironment): Promise<
 }
 
 const companyPathSegment = 'company';
+const meetingPathSegment = 'meeting';
+
+async function enterMeetingRoom(request: Request, environment: WorkerEnvironment, meetingID: string): Promise<Response> {
+	if (request.headers.get('Upgrade') !== 'websocket') return jsonResponse({ error: 'a meeting room speaks websocket' }, 426);
+	const app = meetingAppOf(environment);
+	if (app === null) return jsonResponse({ error: 'this gateway knows no web app, so it holds no meeting rooms' }, 503);
+	const token = tokenOfferedByBrowser(request);
+	if (!token) return jsonResponse({ error: 'this call carried no token' }, 401);
+	const member = await signedInMemberOf(token, environment);
+	if (member instanceof Response) return member;
+	const admitted = await app.admits(token, meetingID);
+	if (admitted !== 200) return jsonResponse({ error: 'this member may not enter that meeting' }, admitted === 404 ? 404 : 403);
+	const rooms = environment.MEETING_ROOMS;
+	return rooms.get(rooms.idFromName(meetingID), { locationHint: locationHintOf(environment) }).fetch(
+		new Request(`https://connection-gateway/meeting/${encodeURIComponent(meetingID)}/room`, {
+			headers: {
+				Upgrade: 'websocket',
+				'Sec-WebSocket-Protocol': request.headers.get('Sec-WebSocket-Protocol') ?? '',
+				[meetingMemberHeader]: member.memberID,
+				[meetingTokenHeader]: token
+			}
+		})
+	);
+}
+
+async function signedInMemberOf(token: string, environment: WorkerEnvironment): Promise<CallerIdentity | Response> {
+	try {
+		const claims = await verifyToken(token, keyCacheFor(environment), issuerOf(environment), Math.floor(Date.now() / 1000));
+		return await resolveMember(environment.SUPABASE_URL, environment.SUPABASE_PUBLISHABLE_KEY, token, claims.sub);
+	} catch (refusal) {
+		if (refusal instanceof TokenRefused) return jsonResponse({ error: refusal.message }, 401);
+		throw refusal;
+	}
+}
 
 async function reachTheMessenger(request: Request, environment: WorkerEnvironment, url: URL): Promise<Response> {
 	const slug = messengerSlugOf(url.hostname);
@@ -455,3 +493,4 @@ export class CompanyCalls extends WorkerEntrypoint<WorkerEnvironment> {
 }
 
 export { CompanyConnectionObject } from './company-connection';
+export { MeetingRoomObject } from './meeting-room';

@@ -34,6 +34,7 @@ export async function chargedAnswer(
 	}
 	const generationID = upstream.headers.get(generationIDHeader);
 	if (contentType.startsWith('text/event-stream')) return streamedAndCharged(upstream.body, generationID, charge, backgroundWork);
+	if (contentType.startsWith('audio/')) return passedOnAndCharged(upstream.body, contentType, generationID, charge, backgroundWork);
 
 	const answer = await upstream.text();
 	await charged(charge, costOfAnswer(parsedAnswerOf(answer)), generationID);
@@ -53,6 +54,20 @@ function streamedAndCharged(
 		.catch((failure: unknown) => reportChargeFailure(charge.payer, String(failure)));
 	backgroundWork?.(metered);
 	return new Response(meteredStream.toCaller, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
+}
+
+function passedOnAndCharged(
+	body: ReadableStream<Uint8Array>,
+	contentType: string,
+	generationID: string | null,
+	charge: ModelCallCharge,
+	backgroundWork?: BackgroundWork
+): Response {
+	const metered = costRecordedFor(generationID, charge)
+		.then((cost) => charged(charge, cost, generationID))
+		.catch((failure: unknown) => reportChargeFailure(charge.payer, String(failure)));
+	backgroundWork?.(metered);
+	return new Response(body, { headers: { 'Content-Type': contentType } });
 }
 
 type MeteredStream = { toCaller: ReadableStream<Uint8Array>; ended: Promise<number | null> };

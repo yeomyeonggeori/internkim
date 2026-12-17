@@ -42,6 +42,9 @@ const { POST: askChatCompletions } = await import('../../src/routes/api/v1/chat/
 const { POST: askMessages } = await import('../../src/routes/api/v1/messages/+server');
 const { POST: askResponses } = await import('../../src/routes/api/v1/responses/+server');
 const { GET: listModels } = await import('../../src/routes/api/v1/models/+server');
+const { POST: transcribe } = await import('../../src/routes/api/v1/audio/transcriptions/+server');
+const { POST: speak } = await import('../../src/routes/api/v1/audio/speech/+server');
+const { POST: translate } = await import('../../src/routes/api/v1/translations/+server');
 const { POST: startMeeting } = await import('../../src/routes/api/v1/meetings/+server');
 const { GET: readMeeting } = await import('../../src/routes/api/v1/meetings/[meetingID]/+server');
 const { POST: joinMeeting } = await import('../../src/routes/api/v1/meetings/[meetingID]/attendees/+server');
@@ -53,7 +56,10 @@ const modelGatewayRoutes: Record<string, (event: { request: Request; platform: u
 	'/chat/completions': (event) => Promise.resolve(askChatCompletions(event as unknown as Parameters<typeof askChatCompletions>[0])),
 	'/messages': (event) => Promise.resolve(askMessages(event as unknown as Parameters<typeof askMessages>[0])),
 	'/responses': (event) => Promise.resolve(askResponses(event as unknown as Parameters<typeof askResponses>[0])),
-	'/models': (event) => Promise.resolve(listModels(event as unknown as Parameters<typeof listModels>[0]))
+	'/models': (event) => Promise.resolve(listModels(event as unknown as Parameters<typeof listModels>[0])),
+	'/audio/transcriptions': (event) => Promise.resolve(transcribe(event as unknown as Parameters<typeof transcribe>[0])),
+	'/audio/speech': (event) => Promise.resolve(speak(event as unknown as Parameters<typeof speak>[0])),
+	'/translations': (event) => Promise.resolve(translate(event as unknown as Parameters<typeof translate>[0]))
 };
 const { POST: sendEmail } = await import('../../src/routes/api/v1/emails/+server');
 const { POST: sendEmailBatch } = await import('../../src/routes/api/v1/emails/batch/+server');
@@ -1399,6 +1405,9 @@ describe('the documented endpoints', () => {
 			'post /messages',
 			'post /responses',
 			'get /models',
+			'post /audio/transcriptions',
+			'post /audio/speech',
+			'post /translations',
 			'post /emails',
 			'post /emails/batch',
 			'get /emails/{id}'

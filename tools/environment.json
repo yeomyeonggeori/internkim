@@ -193,8 +193,8 @@
     "description": "the architecture of the guests the install rigs boot, arm64 or amd64 (under Rosetta); defaults to arm64"
   },
   "INTERNKIM_APP_URL": {
-    "process": "relay, host, model-gateway edge function",
-    "description": "where everyone signs in (https://<zone> unless the company serves the app itself); required by the relay, handed to the host's admind and capabilityd from its environment file, and set on supabase/functions/model-gateway, which carries earlier hosts' model calls here"
+    "process": "relay, host, model-gateway edge function, connection-gateway worker",
+    "description": "where everyone signs in (https://<zone> unless the company serves the app itself); required by the relay, handed to the host's admind and capabilityd from its environment file, set on supabase/functions/model-gateway, which carries earlier hosts' model calls here, and set on the connection-gateway worker, whose meeting rooms call it to transcribe, translate and speak; a gateway without it holds no meeting rooms"
   },
   "INTERNKIM_CF_ACCESS_CLIENT_ID": {
     "process": "tools/cloudflared-access-ssh",

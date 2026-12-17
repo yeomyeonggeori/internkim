@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { decodeJwt, errors } from 'jose';
 import {
 	connectedAppPermissionOf,
 	fullPublicAPIPermission,
@@ -650,6 +651,22 @@ export async function forgetPersonalAccessToken(
 
 export function isPersonalAccessToken(presented: string): boolean {
 	return presented.startsWith(personalAccessTokenPrefix);
+}
+
+export function isCompanyComputerToken(presented: string): boolean {
+	if (isPersonalAccessToken(presented)) return false;
+	return companyComputerClaimsSchema.safeParse(unverifiedClaimsOf(presented)).success;
+}
+
+const companyComputerClaimsSchema = z.object({ app_metadata: z.object({ company_id: z.string().min(1) }) });
+
+function unverifiedClaimsOf(presented: string): unknown {
+	try {
+		return decodeJwt(presented);
+	} catch (thrown) {
+		if (thrown instanceof errors.JWTInvalid) return null;
+		throw thrown;
+	}
 }
 
 export class TokenOwnerHasLeft extends Error {

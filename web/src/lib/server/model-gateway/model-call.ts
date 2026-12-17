@@ -1,7 +1,7 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { bearerTokenOf, callingAgent, environmentOf, type CallingAgent, type Environment } from '../agent-request';
-import { isPersonalAccessToken } from '../control-plane';
+import { isCompanyComputerToken } from '../control-plane';
 import { memberOfCompanyByEmail } from '../member-credential';
 import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '../member-request';
 import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
@@ -26,17 +26,22 @@ export const modelRoutes = {
 	chatCompletions: { upstreamPath: '/api/v1/chat/completions', asksForUsage: true, errorDialect: 'openai' },
 	decisions: { upstreamPath: '/api/alpha/decisions', asksForUsage: true, errorDialect: 'openai' },
 	messages: { upstreamPath: '/api/v1/messages', asksForUsage: false, errorDialect: 'anthropic' },
-	responses: { upstreamPath: '/api/v1/responses', asksForUsage: false, errorDialect: 'openai' }
+	responses: { upstreamPath: '/api/v1/responses', asksForUsage: false, errorDialect: 'openai' },
+	transcriptions: { upstreamPath: '/api/v1/audio/transcriptions', asksForUsage: false, errorDialect: 'openai' },
+	speech: { upstreamPath: '/api/v1/audio/speech', asksForUsage: false, errorDialect: 'openai' }
 } satisfies Record<string, ModelRoute>;
 
 type ModelCallEvent = Pick<RequestEvent, 'request' | 'platform'>;
 
 const askedModelCallSchema = z.record(z.string(), z.unknown());
 
-type AskedModelCall = z.infer<typeof askedModelCallSchema>;
+export type AskedModelCall = z.infer<typeof askedModelCallSchema>;
 
 export function modelCallAnswered(event: ModelCallEvent, route: ModelRoute): Promise<Response> {
-	return answeredInDialect(route.errorDialect, () => paidModelCallAnswered(requestBearingItsAPIKey(event.request), event.platform, route));
+	return answeredInDialect(route.errorDialect, async () => {
+		const request = requestBearingItsAPIKey(event.request);
+		return paidModelCallAnswered(request, event.platform, route, await askedModelCallOf(request));
+	});
 }
 
 export function modelListAnswered(event: ModelCallEvent): Promise<Response> {
@@ -51,7 +56,12 @@ function requestBearingItsAPIKey(request: Request): Request {
 	return new Request(request, { headers });
 }
 
-async function paidModelCallAnswered(request: Request, platform: App.Platform | undefined, route: ModelRoute): Promise<Response> {
+export async function paidModelCallAnswered(
+	request: Request,
+	platform: App.Platform | undefined,
+	route: ModelRoute,
+	asked: AskedModelCall
+): Promise<Response> {
 	const environment = environmentOf(platform);
 	const payer = await payerOfModelCall(request, environment);
 	const openRouterKey = openRouterKeyOf(environment);
@@ -61,7 +71,7 @@ async function paidModelCallAnswered(request: Request, platform: App.Platform | 
 	const upstream = await fetch(openRouterOrigin + route.upstreamPath, {
 		method: 'POST',
 		headers: openRouterHeadersOf(request, openRouterKey),
-		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route, dataPolicy))
+		body: JSON.stringify(bodyForOpenRouter(asked, route, dataPolicy))
 	});
 	return chargedAnswer(upstream, { payer, dollarsPerCredit, costOfGeneration: openRouterGenerationCost(openRouterKey) }, backgroundWorkOf(platform));
 }
@@ -76,8 +86,8 @@ async function modelListOf(request: Request, platform: App.Platform | undefined)
 }
 
 async function payerOfModelCall(request: Request, environment: Environment): Promise<ModelCallPayer> {
-	if (isPersonalAccessToken(bearerTokenOf(request))) return memberPaying(await callingMember(request, environment));
-	return agentPaying(request, await callingAgent(request, environment));
+	if (isCompanyComputerToken(bearerTokenOf(request))) return agentPaying(request, await callingAgent(request, environment));
+	return memberPaying(await callingMember(request, environment));
 }
 
 function memberPaying(member: CallingMember): ModelCallPayer {

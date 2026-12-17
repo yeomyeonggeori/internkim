@@ -34,7 +34,7 @@ export const shownGuessProbability = 0.6;
 export type Utterance = {
 	key: string;
 	speakerLabel: string;
-	language: InterpretationLanguage;
+	language: string;
 	spokenAt: Date;
 	text: string;
 	translation: string;

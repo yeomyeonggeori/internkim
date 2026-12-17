@@ -29,7 +29,7 @@ export type HostAnswer = {
 
 const answerAllowanceMilliseconds = 20_000;
 const answerTimeoutMilliseconds = gatewayHoldMilliseconds + answerAllowanceMilliseconds;
-const tokenProtocol = 'internkim.bearer.';
+export const tokenProtocol = 'internkim.bearer.';
 const firstRedialMilliseconds = 1_000;
 const longestRedialMilliseconds = 30_000;
 const pingFrame = '{"kind":"ping"}';

@@ -364,6 +364,46 @@ function modelCallPath(operationId: string, summary: string, format: string) {
 	};
 }
 
+function translationPath() {
+	return {
+		post: {
+			operationId: 'translate',
+			summary: 'Translate what someone said into another language',
+			description: 'Translates text with the model the company\'s agent runs on, as an interpreter would: in the speaker\'s person, without answering or adding anything. The answer streams one JSON object per line, one per sentence, as each sentence is ready. An amount of money in the text is written out in the target language and, when its currency is one of the pinned exchange rate\'s two, converted at that rate; each conversion is listed beside its sentence. The cost is charged as a model call is.',
+			security: [{ memberToken: [] }],
+			requestBody: {
+				required: true,
+				content: {
+					'application/json': {
+						schema: {
+							type: 'object',
+							required: ['text', 'from', 'to'],
+							additionalProperties: false,
+							properties: {
+								text: { type: 'string', maxLength: 4000 },
+								from: { type: 'string', description: 'the language code the text is in, such as ko' },
+								to: { type: 'string', description: 'the language code to translate into, such as en' },
+								tone: { type: 'string', enum: ['professional', 'casual'] },
+								exchangeRate: {
+									type: ['object', 'null'],
+									description: 'one base unit is worth rate quote units',
+									properties: { base: { type: 'string' }, quote: { type: 'string' }, rate: { type: 'number' } }
+								},
+								earlier: { type: 'array', items: { type: 'string' }, maxItems: 8, description: 'what was said just before, for context' }
+							}
+						}
+					}
+				}
+			},
+			responses: {
+				...modelCallResponses,
+				'200': { description: 'application/x-ndjson: one { sentence, conversions } object per line' },
+				'400': { description: 'The text, either language or the rate is missing or malformed' }
+			}
+		}
+	};
+}
+
 function modelListPath() {
 	return {
 		get: {
@@ -1113,6 +1153,17 @@ function createPaths(copy: ApiCopy) {
 			'Takes and answers the Responses format Codex speaks with its base URL at this API.'
 		),
 		'/models': modelListPath(),
+		'/audio/transcriptions': modelCallPath(
+			'createTranscription',
+			'Transcribe speech with a model',
+			'Takes and answers OpenRouter\'s transcription format, the audio carried as base64 in input_audio.'
+		),
+		'/audio/speech': modelCallPath(
+			'createSpeech',
+			'Read text aloud with a model',
+			'Takes OpenRouter\'s speech format and answers the audio itself, in the format the call asks for.'
+		),
+		'/translations': translationPath(),
 		...emailPaths(),
 		...meetingPaths(),
 		'/member/profile-image': memberPicturePath(copy),
