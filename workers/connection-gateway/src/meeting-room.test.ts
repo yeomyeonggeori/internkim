@@ -116,6 +116,18 @@ describe('a meeting room interprets a turn once the room falls quiet', () => {
 		expect(device.frames).toEqual([]);
 	});
 
+	test('with notes off the room keeps nothing it hears and stops interpreting', async () => {
+		const { room, device } = await roomWithOneDevice();
+		room.hear(device, segmentOf(1, '끄기 전에 한 말', [1, 0, 0]));
+		room.hear(device, JSON.stringify({ type: 'settings', settings: { isTranscribing: false, mode: 'consecutive', languages: ['ko', 'en'], tone: 'casual', exchangeRate: null } }));
+		room.hear(device, segmentOf(2, '끈 뒤에 한 말', [1, 0, 0]));
+		await afterThePause();
+		const kept = device.messages.flatMap((message) => (message.type === 'utterance' ? [message.utterance.text] : []));
+		expect(kept).not.toContain('끈 뒤에 한 말');
+		expect(device.frames).toEqual([]);
+		expect(device.messages.some((message) => message.type === 'skipped')).toBe(true);
+	});
+
 	test('a device that enters later is handed what the room already holds', async () => {
 		const { room, device } = await roomWithOneDevice();
 		room.hear(device, segmentOf(1, '먼저 한 말', [1, 0, 0]));

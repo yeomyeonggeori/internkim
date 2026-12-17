@@ -50,11 +50,12 @@ export class MeetingRoomInterpreter implements Interpreter {
 		private readonly meetingID: string,
 		private readonly notify: (notice: MeetingRoomNotice) => void
 	) {
-		this.playback = new SpeechPlayback({ onBusy: () => void this.capture?.pause(), onIdle: () => void this.capture?.resume() });
+		this.playback = new SpeechPlayback({ onBusy: () => void this.capture?.pause(), onIdle: () => this.listenIfTranscribing() });
 	}
 
 	get activity(): AgentActivity {
 		if (this.playback.speakingKey !== null) return 'speaking';
+		if (!this.settings.isTranscribing) return 'resting';
 		return this.isInterpreting ? 'translating' : 'listening';
 	}
 
@@ -74,6 +75,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 				onSilent: () => this.silent(),
 				onSegment: (segment) => this.sendSegment(segment)
 			});
+			if (!this.settings.isTranscribing) await this.capture.pause();
 		} catch (failure) {
 			console.warn('the microphone did not open', failure);
 			this.notify({ kind: 'microphone' });
@@ -103,7 +105,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 
 	applySettings(settings: InterpretationSettings): void {
 		if (settings.mode === 'simultaneous') return this.notify({ kind: 'simultaneous' });
-		this.settings = settings;
+		this.keepSettings(settings);
 		this.send({ type: 'settings', settings: roomSettingsOf(settings) });
 	}
 
@@ -165,6 +167,7 @@ export class MeetingRoomInterpreter implements Interpreter {
 
 	private sendSegment(segment: CapturedSegment): void {
 		this.isHearing = false;
+		if (!this.settings.isTranscribing) return;
 		this.sequence += 1;
 		const frame = segmentFrameOf({ sequence: this.sequence, spokenAt: segment.spokenAt.toISOString(), seconds: segment.seconds, voicePrint: segment.voicePrint, wav: segment.wav });
 		if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(frame);
@@ -187,17 +190,29 @@ export class MeetingRoomInterpreter implements Interpreter {
 
 	private take(message: FromRoom): void {
 		if (message.type === 'room') {
-			this.settings = settingsOfRoom(message.settings);
+			this.keepSettings(settingsOfRoom(message.settings));
 			this.speakers = message.speakers.map(speakerOf);
 			this.utterances = message.utterances.map(utteranceOf);
 		}
-		if (message.type === 'settings') this.settings = settingsOfRoom(message.settings);
+		if (message.type === 'settings') this.keepSettings(settingsOfRoom(message.settings));
 		if (message.type === 'speakers') this.speakers = message.speakers.map(speakerOf);
 		if (message.type === 'utterance') this.keep(utteranceOf(message.utterance));
 		if (message.type === 'forgotten') this.utterances = this.utterances.filter((utterance) => utterance.key !== message.utteranceKey);
 		if (message.type === 'interpreting') this.isInterpreting = message.isInterpreting;
 		if (message.type === 'skipped') this.playback.stop();
 		if (message.type === 'refused') this.notify({ kind: 'refused', reason: message.reason });
+	}
+
+	private keepSettings(settings: InterpretationSettings): void {
+		this.settings = settings;
+		if (settings.isTranscribing) return this.listenIfTranscribing();
+		this.isHearing = false;
+		this.playback.stop();
+		void this.capture?.pause();
+	}
+
+	private listenIfTranscribing(): void {
+		if (this.settings.isTranscribing && this.playback.speakingKey === null) void this.capture?.resume();
 	}
 
 	private keep(utterance: Utterance): void {
@@ -223,6 +238,7 @@ function languageOrDefault(language: string, fallback: InterpretationLanguage): 
 function settingsOfRoom(settings: RoomSettings): InterpretationSettings {
 	const [first, second] = settings.languages;
 	return {
+		isTranscribing: settings.isTranscribing,
 		mode: settings.mode,
 		languages: [languageOrDefault(first, 'ko'), languageOrDefault(second, 'en')],
 		tone: settings.tone,
@@ -232,6 +248,7 @@ function settingsOfRoom(settings: RoomSettings): InterpretationSettings {
 
 function roomSettingsOf(settings: InterpretationSettings): RoomSettings {
 	return {
+		isTranscribing: settings.isTranscribing,
 		mode: settings.mode === 'off' ? 'off' : 'consecutive',
 		languages: settings.languages,
 		tone: settings.tone,

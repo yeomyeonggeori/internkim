@@ -3,6 +3,7 @@ export const meetingRoomInterpretationModes = ['off', 'consecutive'] as const;
 export type RoomExchangeRate = { base: string; quote: string; rate: number; asOf: string };
 
 export type RoomSettings = {
+	isTranscribing: boolean;
 	mode: (typeof meetingRoomInterpretationModes)[number];
 	languages: [string, string];
 	tone: 'professional' | 'casual';
@@ -45,7 +46,7 @@ export type FromRoom =
 	| { type: 'skipped' }
 	| { type: 'refused'; reason: string };
 
-export const defaultRoomSettings: RoomSettings = { mode: 'consecutive', languages: ['ko', 'en'], tone: 'professional', exchangeRate: null };
+export const defaultRoomSettings: RoomSettings = { isTranscribing: true, mode: 'consecutive', languages: ['ko', 'en'], tone: 'professional', exchangeRate: null };
 
 type FramedHeader = Record<string, unknown>;
 
@@ -120,13 +121,19 @@ export function toRoomOf(text: string): ToRoom | null {
 
 export function roomSettingsOf(value: unknown): RoomSettings | null {
 	if (!isRecord(value)) return null;
-	const { mode, languages, tone, exchangeRate } = value;
+	const { isTranscribing, mode, languages, tone, exchangeRate } = value;
 	if (!meetingRoomInterpretationModes.some((known) => known === mode)) return null;
 	if (!Array.isArray(languages) || languages.length !== 2 || !languages.every(isLanguageCode)) return null;
 	if (tone !== 'professional' && tone !== 'casual') return null;
 	const rate = exchangeRate === null ? null : roomExchangeRateOf(exchangeRate);
 	if (exchangeRate !== null && rate === null) return null;
-	return { mode: mode === 'off' ? 'off' : 'consecutive', languages: [languages[0], languages[1]], tone, exchangeRate: rate };
+	return {
+		isTranscribing: isTranscribing !== false,
+		mode: mode === 'off' ? 'off' : 'consecutive',
+		languages: [languages[0], languages[1]],
+		tone,
+		exchangeRate: rate
+	};
 }
 
 function roomExchangeRateOf(value: unknown): RoomExchangeRate | null {

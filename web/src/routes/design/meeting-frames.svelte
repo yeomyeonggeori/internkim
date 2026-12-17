@@ -93,9 +93,10 @@
 		utterance('k3', 'B', 'ko', 1, '피드백은 목요일 오전까지 주시면 반영할 수 있어요', '', { isFinal: false })
 	];
 
-	const consecutive: InterpretationSettings = { mode: 'consecutive', languages: ['ko', 'en'], tone: 'professional', exchangeRate };
+	const consecutive: InterpretationSettings = { isTranscribing: true, mode: 'consecutive', languages: ['ko', 'en'], tone: 'professional', exchangeRate };
 	const simultaneous: InterpretationSettings = { ...consecutive, mode: 'simultaneous', exchangeRate: null };
 	const off: InterpretationSettings = { ...consecutive, mode: 'off', exchangeRate: null };
+	const notTranscribing: InterpretationSettings = { ...consecutive, isTranscribing: false };
 
 	const sampleInterpreter = (activity: AgentActivity, settings: InterpretationSettings, utterances: Utterance[], speakers: Speaker[], speakingKey: string | null = null): Interpreter => ({
 		activity,
@@ -196,6 +197,11 @@
 			{/snippet}
 		</DesignFrame>
 	{/each}
+	<DesignFrame id="interpretation-settings-no-transcript" source="interpretation/interpretation-settings.svelte" name={meeting.settingsNoTranscriptTitle} class="w-[24rem]">
+		{#snippet children()}
+			<InterpretationSettingsForm interpreter={sampleInterpreter('resting', notTranscribing, [], [])} onClose={doNothing} />
+		{/snippet}
+	</DesignFrame>
 </DesignSection>
 
 <DesignSection {pageID} title={meeting.faceSection} description={meeting.faceSectionDescription}>
@@ -212,6 +218,11 @@
 	<DesignFrame id="face-hearing" source="interpretation/face-to-face-interpretation.svelte" name={meeting.faceHearingTitle} note={meeting.faceHearingCondition} class="h-[46rem] w-[24rem] p-0" isContained>
 		{#snippet children()}
 			<FaceToFaceInterpretation interpreter={sampleInterpreter('listening', consecutive, conversation, voices)} onEnd={doNothing} />
+		{/snippet}
+	</DesignFrame>
+	<DesignFrame id="face-resting" source="interpretation/face-to-face-interpretation.svelte" name={meeting.faceRestingTitle} note={meeting.faceRestingCondition} class="h-[46rem] w-[24rem] p-0" isContained>
+		{#snippet children()}
+			<FaceToFaceInterpretation interpreter={sampleInterpreter('resting', notTranscribing, conversation, voices)} onEnd={doNothing} />
 		{/snippet}
 	</DesignFrame>
 	<DesignFrame id="face-wide" source="interpretation/face-to-face-interpretation.svelte" name={meeting.faceWideTitle} note={meeting.faceWideCondition} class="h-[36rem] w-[64rem] p-0" isContained>

@@ -103,6 +103,7 @@ export class MeetingRoom {
 	}
 
 	private keepSettings(settings: RoomSettings): void {
+		if (!settings.isTranscribing) this.skip();
 		this.settings = settings;
 		void this.storage.put(settingsStorageKey, settings);
 		this.broadcast({ type: 'settings', settings });
@@ -120,7 +121,7 @@ export class MeetingRoom {
 
 	private takeSegment(socket: RoomSocket, segment: HeardSegment | null): void {
 		const attendant = this.attendants.get(socket);
-		if (segment === null || attendant === undefined) return;
+		if (segment === null || attendant === undefined || !this.settings.isTranscribing) return;
 		const key = crypto.randomUUID();
 		const label = this.rememberVoice(key, segment);
 		this.keep({ key, speakerLabel: label, language: '', spokenAt: segment.spokenAt, text: '', translation: '', conversions: [], isFinal: false });
@@ -275,11 +276,15 @@ export class MeetingRoom {
 	}
 
 	private skip(): void {
+		this.dropTheWaitingTurn();
+		this.broadcast({ type: 'skipped' });
+	}
+
+	private dropTheWaitingTurn(): void {
 		this.skippedTurns += 1;
 		this.clearPauseTimer();
 		for (const key of this.waitingTurn) this.speechesOfUtterance.delete(key);
 		this.waitingTurn = [];
-		this.broadcast({ type: 'skipped' });
 	}
 
 	private tell(socket: RoomSocket, message: FromRoom): void {

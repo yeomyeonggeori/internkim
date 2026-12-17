@@ -15,13 +15,14 @@ export type InterpretationTone = (typeof interpretationTones)[number];
 export type ExchangeRateSnapshot = { base: string; quote: string; rate: number; asOf: Date };
 
 export type InterpretationSettings = {
+	isTranscribing: boolean;
 	mode: InterpretationMode;
 	languages: [InterpretationLanguage, InterpretationLanguage];
 	tone: InterpretationTone;
 	exchangeRate: ExchangeRateSnapshot | null;
 };
 
-export type AgentActivity = 'listening' | 'translating' | 'speaking';
+export type AgentActivity = 'resting' | 'listening' | 'translating' | 'speaking';
 
 export type CurrencyConversion = { original: string; converted: string };
 

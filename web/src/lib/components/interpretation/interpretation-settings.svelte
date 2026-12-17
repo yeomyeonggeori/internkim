@@ -32,6 +32,7 @@
 	const fieldID = $props.id();
 	const initial = untrack(() => interpreter.settings);
 
+	let isTranscribing = $state(initial.isTranscribing);
 	let mode = $state<InterpretationMode>(initial.mode);
 	let firstLanguage = $state<InterpretationLanguage>(initial.languages[0]);
 	let secondLanguage = $state<InterpretationLanguage>(initial.languages[1]);
@@ -43,7 +44,7 @@
 	let rateState = $state<RateState>('ready');
 
 	const nameOf = (language: string) => languageNameOf(language, currentLocale.value);
-	const canConvert = $derived(mode === 'consecutive');
+	const canConvert = $derived(isTranscribing && mode === 'consecutive');
 	const rateLine = $derived(exchangeRate ? rateLineOf(exchangeRate, text.rateLine, currentLocale.value) : '');
 
 	function chooseMode(value: string): void {
@@ -87,6 +88,7 @@
 	function apply(): void {
 		onClose();
 		interpreter.applySettings({
+			isTranscribing,
 			mode,
 			languages: [firstLanguage, secondLanguage],
 			tone,
@@ -121,6 +123,15 @@
 
 <div class="grid gap-6">
 	<Field.Field>
+		<div class="flex items-center justify-between gap-3">
+			<Field.Label for="{fieldID}-transcript">{text.transcriptLabel}</Field.Label>
+			<Switch id="{fieldID}-transcript" bind:checked={isTranscribing} />
+		</div>
+		<Field.Description>{isTranscribing ? text.transcriptOn : text.transcriptOff}</Field.Description>
+	</Field.Field>
+
+	{#if isTranscribing}
+	<Field.Field>
 		<Field.Label>{text.modeLabel}</Field.Label>
 		<ToggleGroup.Root type="single" variant="outline" class="w-full" value={mode} onValueChange={chooseMode}>
 			{#each interpretationModes as candidate (candidate)}
@@ -129,8 +140,9 @@
 		</ToggleGroup.Root>
 		<Field.Description>{text.modeDescriptions[mode]}</Field.Description>
 	</Field.Field>
+	{/if}
 
-	{#if mode !== 'off'}
+	{#if isTranscribing && mode !== 'off'}
 		<Field.Field>
 			<Field.Label>{text.languagesLabel}</Field.Label>
 			<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">

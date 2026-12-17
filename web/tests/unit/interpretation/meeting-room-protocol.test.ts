@@ -23,6 +23,11 @@ describe('what a device and its meeting room send each other', () => {
 		expect(segmentOfFrame(new Uint8Array([0, 0, 0, 200, 1]))).toBeNull();
 	});
 
+	test('settings kept before notes could be turned off still take notes', () => {
+		expect(roomSettingsOf({ mode: 'consecutive', languages: ['ko', 'en'], tone: 'casual', exchangeRate: null })?.isTranscribing).toBe(true);
+		expect(roomSettingsOf({ isTranscribing: false, mode: 'off', languages: ['ko', 'en'], tone: 'casual', exchangeRate: null })?.isTranscribing).toBe(false);
+	});
+
 	test('settings a room cannot hold are refused', () => {
 		expect(roomSettingsOf({ mode: 'simultaneous', languages: ['ko', 'en'], tone: 'casual', exchangeRate: null })).toBeNull();
 		expect(toRoomOf(JSON.stringify({ type: 'settings', settings: { mode: 'consecutive', languages: ['ko'], tone: 'casual', exchangeRate: null } }))).toBeNull();
