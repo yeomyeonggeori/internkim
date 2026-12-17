@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 insert into auth.users (id, email) values
   ('4a000000-0000-0000-0000-000000000001', 'late-first@example.test'),
@@ -35,12 +35,16 @@ create function pg_temp.days_pass(days integer) returns void language sql as $$
     from public.company held where held.id = notice.company_id and held.id = '4a000000-0000-0000-0000-0000000000a0';
 $$;
 
-insert into storage.objects (bucket_id, name, created_at, metadata) values ('asset', pg_temp.file_path(), now() - interval '1 year', '{"size": 10}');
+insert into storage.objects (bucket_id, name, created_at, metadata) values ('asset', pg_temp.file_path(), now(), '{"size": 10}');
 insert into public.file (path, digest, fits_the_capacity, kept_at, held_at) values (pg_temp.file_path(), repeat('a', 64), true, now(), now());
+update storage.objects set created_at = now() - interval '1 year' where name = pg_temp.file_path();
 insert into public.file_message_name (company_id, digest, message_id) values ('4a000000-0000-0000-0000-0000000000a0', repeat('a', 64), 'message-1');
-update public.company set subscription_status = 'canceled', subscription_status_at = now() - interval '100 days'
+update public.company set subscription_status = 'canceled', subscription_status_at = now()
   where id = '4a000000-0000-0000-0000-0000000000a0';
+select is((select leaves_at from pg_temp.owed()), now() + interval '90 days',
+  'an administrator there when the subscription ends is told the day ninety days on, which their notice does not move');
 select pg_temp.send();
+select pg_temp.days_pass(60);
 select pg_temp.send();
 select pg_temp.days_pass(23);
 select pg_temp.send();

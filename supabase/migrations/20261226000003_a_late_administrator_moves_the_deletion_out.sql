@@ -5,7 +5,7 @@ as $$
 $$;
 
 comment on function internal.file_notice_lead(text) is
-  'the least time between a notice going out and the attachments it names leaving storage: thirty days for the notice that the subscription ended and the month notice, seven for the week notice';
+  'the least time between a notice going out and the attachments it names leaving storage: thirty days for the month notice and for the first notice an administrator gets, seven for the week notice';
 
 create function internal.kept_files_leave_on(company uuid)
 returns timestamptz language sql stable security definer set search_path = ''
@@ -39,6 +39,7 @@ as $$
 declare
   ending record;
   has_month boolean;
+  has_someone_untold boolean;
   is_addressed boolean;
   app_address text := (select rtrim(secret.decrypted_secret, '/') from vault.decrypted_secrets secret where secret.name = 'day_digest_app_url');
 begin
@@ -77,7 +78,12 @@ begin
     company_time_zone := ending.timezone;
     billing_address := app_address || '/' || ending.slug || '/settings/billing';
     subscription_ended_at := ending.ended_at;
-    leaves_at := greatest(ending.leaves_on, now() + internal.file_notice_lead(kind));
+    select exists (select 1 from internal.company_administrators(ending.id) administrator
+      where not exists (select 1 from public.file_notice notice
+        where notice.company_id = ending.id and notice.subscription_ended_at = ending.ended_at
+          and notice.recipient = administrator.email)) into has_someone_untold;
+    leaves_at := greatest(ending.leaves_on,
+      case when kind <> 'ended' or has_someone_untold then now() + internal.file_notice_lead(kind) end);
     return next;
   end loop;
 end;
