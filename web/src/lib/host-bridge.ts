@@ -1,6 +1,6 @@
 import { gatewayURL, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
-import { companyEventOf, type CompanyEvent } from '$lib/company-event';
+import { companyEventOf, resumeAfterParameter, type CompanyEvent } from '$lib/company-event';
 import { handoffEventOf, type HandoffEvent } from '$lib/browser-handoff/handoff-event';
 import { screenEventOf, type ScreenEvent } from '$lib/browser-handoff/screen-event';
 import {
@@ -44,7 +44,9 @@ let followsAuth = false;
 let followsConnectivity = false;
 let isServerConnected = false;
 let isResting = false;
+let isWireUnjudged = false;
 let hasMissedEvents = false;
+let resumePoint: { companyID: string; sequence: number } | undefined;
 let redialsInARow = 0;
 let redialTimer: ReturnType<typeof setTimeout> | undefined;
 let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
@@ -163,9 +165,27 @@ function wake(): void {
 }
 
 function announceMissedEvents(): void {
-	if (isResting || !hasMissedEvents) return;
+	if (isResting || !(hasMissedEvents || isWireUnjudged)) return;
 	hasMissedEvents = false;
+	isWireUnjudged = false;
 	announceCompanyEvent(relayResumed);
+}
+
+function heardResumption(payload: Frame): void {
+	if (typeof payload.sequence !== 'number' || !wireOwner) return;
+	isWireUnjudged = false;
+	if (payload.isGap === true) hasMissedEvents = true;
+	resumePoint = { companyID: wireOwner.companyID, sequence: payload.sequence };
+}
+
+function noteSequence(sequence: unknown): void {
+	if (typeof sequence !== 'number' || !resumePoint || resumePoint.companyID !== wireOwner?.companyID) return;
+	resumePoint = { ...resumePoint, sequence: Math.max(resumePoint.sequence, sequence) };
+}
+
+function resumeQueryOf(owner: CompanyAppOwner): string {
+	if (resumePoint?.companyID !== owner.companyID) return '';
+	return `?${resumeAfterParameter}=${resumePoint.sequence}`;
 }
 
 function clearRedialTimer(): void {
@@ -231,7 +251,7 @@ function dropTheWire(): void {
 
 function closeTheWire(): void {
 	const socket = activeSocket;
-	if (socket) hasMissedEvents = true;
+	if (socket) isWireUnjudged = true;
 	activeSocket = undefined;
 	joined = undefined;
 	wireOwner = undefined;
@@ -262,7 +282,7 @@ async function openWire(owner: CompanyAppOwner): Promise<WebSocket> {
 	const address = gatewayURL();
 	if (!address) throw new HostUnreachableError();
 
-	const url = `${address.replace(/\/+$/, '')}/company/${encodeURIComponent(owner.companyID)}/client`;
+	const url = `${address.replace(/\/+$/, '')}/company/${encodeURIComponent(owner.companyID)}/client${resumeQueryOf(owner)}`;
 	const socket = new WebSocket(url, [tokenProtocol + owner.accessToken]);
 	activeSocket = socket;
 	await readyWithPresence(socket, (payload) => {
@@ -280,12 +300,17 @@ async function openWire(owner: CompanyAppOwner): Promise<WebSocket> {
 function receive(payload: Frame): void {
 	clearAwaitingPong();
 	if (payload.kind === 'pong') return;
+	if (payload.kind === 'resumed') {
+		heardResumption(payload);
+		return;
+	}
 	if (payload.kind === 'presence') {
 		isServerConnected = payload.isServerConnected === true;
 		if (isServerConnected) announceCompanyAppConnected();
 		return;
 	}
 	if (payload.kind === 'deliver') {
+		noteSequence(payload.sequence);
 		const handoffEvent = handoffEventOf(payload.event);
 		if (handoffEvent) {
 			for (const listener of handoffListeners) listener(handoffEvent);

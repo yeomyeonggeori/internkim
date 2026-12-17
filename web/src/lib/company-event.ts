@@ -1,3 +1,6 @@
+export const messageArrivedEventKind = 'message.arrived';
+export const resumeAfterParameter = 'after';
+
 export type CompanyEvent = {
 	kind: string;
 	conversationID?: string;

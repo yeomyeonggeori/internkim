@@ -139,7 +139,7 @@
 	import { prefetchConversationNow } from '$lib/messenger/channel-intent-prefetch';
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { onCompanyEvent } from '$lib/host-bridge';
-	import type { CompanyEvent } from '$lib/company-event';
+	import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 	import { isMessageChange } from '$lib/messenger/message-change';
 	import { isRelayResumed } from '$lib/messenger/relay-resumed';
 	import { isSupabaseConfigured } from '$lib/supabase';
@@ -761,7 +761,7 @@
 	}
 
 	async function readAgainOnArrival(event: CompanyEvent) {
-		if (event.kind !== 'message.arrived' || !channelId || event.conversationID !== channelId) return;
+		if (event.kind !== messageArrivedEventKind || !channelId || event.conversationID !== channelId) return;
 		if (await needsNoReadOnArrival(event)) return;
 		await readAgain();
 	}

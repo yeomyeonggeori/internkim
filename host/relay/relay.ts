@@ -60,6 +60,7 @@ import { SessionBindingStore } from './session-binding-store';
 import { agentFilePoster, conversationDeleter, conversationEditor, conversationPoster, replyThreadOf } from './conversation-post';
 import type { WorkWatcher } from './tool-progress';
 import { saidEventKind, workingEventKind } from '../../web/src/lib/messenger/agent-work';
+import { messageArrivedEventKind } from '../../web/src/lib/company-event';
 import { ArrivalWatchers, activeMemberIDsOf, arrivalsPath, keepWatchingArrivals } from './arrival-watchers';
 import { activeMemberIDOfEmail } from './member-of-email';
 import { readTyping, typingPath, typingTeller } from './typing';
@@ -139,7 +140,7 @@ function tellBrowsers(
 	message?: Record<string, unknown>
 ): void {
 	if (!conversationID) return;
-	gateway?.deliver({ kind: 'message.arrived', conversationID, messageID, ...(message && { message }) }, audienceMemberIDs);
+	gateway?.deliver({ kind: messageArrivedEventKind, conversationID, messageID, ...(message && { message }) }, audienceMemberIDs);
 }
 
 const workShownToBrowsers: WorkWatcher = {
