@@ -49,7 +49,7 @@ function approvalLabelOf(key: string, approvalLabels: ApprovalOptionLabels): str
 	return '';
 }
 
-function isAskingReader(interaction: ChannelInteraction, readerID: string): boolean {
+export function isAskingReader(interaction: ChannelInteraction, readerID: string): boolean {
 	return interaction.targetID !== '' && interaction.targetID === readerID;
 }
 
