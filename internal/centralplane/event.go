@@ -148,82 +148,65 @@ func locationName(value any) string {
 // which is somebody else having written the event in between.
 var ErrEventVersionGone = errors.New("the event changed since it was read")
 
-// SaveEvent writes an event as the person who asked for it, so the company's own
-// rules decide whether they may. An empty CentralID makes a new one.
-func (client *Client) SaveEvent(ctx context.Context, platform string, externalID string, event Event) (string, error) {
-	session, errorValue := client.sessionFor(ctx, platform, externalID)
-	if errorValue != nil {
-		return "", errorValue
+// SaveEvent writes an event as the person who asked for it. An empty CentralID
+// makes a new one.
+func (client *Client) SaveEvent(ctx context.Context, requesterEmail string, event Event) (string, error) {
+	written := eventWriteOf(requesterEmail, event)
+	toolName, input := "event_add", any(written)
+	if strings.TrimSpace(event.CentralID) != "" {
+		toolName, input = "event_update", eventChange{EventHint: event.CentralID, ExpectedUpdatedAt: event.ExpectedUpdatedAt, eventWrite: written}
 	}
-	participants, errorValue := client.membersOf(ctx, session.memberID, event.ParticipantMails)
-	if errorValue != nil {
-		return "", errorValue
+	var saved struct {
+		EventID string `json:"eventID"`
 	}
-	arguments := map[string]any{
-		"target_task_id":               nullableString(event.CentralID),
-		"target_title":                 event.Title,
-		"target_note":                  nullableString(event.Note),
-		"target_location":              nullableLocation(event.Location),
-		"target_starts_at":             event.StartsAt,
-		"target_ends_at":               event.EndsAt,
-		"target_is_whole_day":          event.IsWholeDay,
-		"target_participant_ids":       participants,
-		"target_expected_updated_at":   nullableString(event.ExpectedUpdatedAt),
-		"target_notify_minutes_before": nullableMinutes(event.NotifyMinutesBefore),
-		"target_status":                nullableString(event.Status),
-		"target_is_event":              true,
-	}
-	var savedID string
-	if errorValue := client.callAsMember(ctx, session, "task_save", arguments, &savedID); errorValue != nil {
-		if strings.Contains(errorValue.Error(), serializationFailureCode) {
+	if errorValue := client.runRecordTool(ctx, requesterEmail, toolName, input, &saved); errorValue != nil {
+		if strings.Contains(errorValue.Error(), eventVersionConflictCode) {
 			return "", ErrEventVersionGone
 		}
 		return "", errorValue
 	}
-	return savedID, nil
+	return saved.EventID, nil
 }
 
 // DeleteEvent removes the event the company holds, as the person who may.
-func (client *Client) DeleteEvent(ctx context.Context, platform string, externalID string, centralID string) error {
-	session, errorValue := client.sessionFor(ctx, platform, externalID)
-	if errorValue != nil {
-		return errorValue
-	}
-	query := url.Values{}
-	query.Set("id", "eq."+centralID)
-	request, errorValue := http.NewRequestWithContext(ctx, http.MethodDelete,
-		strings.TrimSuffix(client.settings.ProjectURL, "/")+"/rest/v1/task?"+query.Encode(), nil)
-	if errorValue != nil {
-		return errorValue
-	}
-	client.signAsMember(request, session)
-	askForWhatWasRemoved(request)
-	response, errorValue := client.httpClient.Do(request)
-	if errorValue != nil {
-		return errorValue
-	}
-	defer response.Body.Close()
-	if response.StatusCode >= 300 {
-		return fmt.Errorf("central plane refused to remove the event: %s", response.Status)
-	}
-	return confirmSomethingWasRemoved(response, "event "+centralID)
+func (client *Client) DeleteEvent(ctx context.Context, requesterEmail string, centralID string) error {
+	return client.runRecordTool(ctx, requesterEmail, "event_delete", map[string]string{"eventHint": centralID}, nil)
 }
 
-// The column holds an object the company app can name, so a device that knows
-// only a line of text writes it as that object's name.
-func nullableLocation(location string) any {
-	trimmed := strings.TrimSpace(location)
-	if trimmed == "" {
-		return nil
-	}
-	return map[string]any{"name": trimmed}
+const eventVersionConflictCode = "calendar_event_version_conflict"
+
+type eventWrite struct {
+	Title                  string   `json:"title"`
+	Note                   string   `json:"note"`
+	Location               string   `json:"location"`
+	StartsAt               string   `json:"startsAt"`
+	EndsAt                 string   `json:"endsAt"`
+	IsWholeDay             bool     `json:"isWholeDay"`
+	ParticipantPersonHints []string `json:"participantPersonHints"`
+	NotifyMinutesBefore    int      `json:"notifyMinutesBefore"`
 }
 
-func nullableMinutes(minutes int) any {
-	if minutes <= 0 {
-		return nil
+type eventChange struct {
+	EventHint         string `json:"eventHint"`
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt,omitempty"`
+	eventWrite
+}
+
+func eventWriteOf(requesterEmail string, event Event) eventWrite {
+	participants := event.ParticipantMails
+	if len(participants) == 0 {
+		participants = []string{requesterEmail}
 	}
-	return minutes
+	return eventWrite{
+		Title:                  event.Title,
+		Note:                   event.Note,
+		Location:               strings.TrimSpace(event.Location),
+		StartsAt:               event.StartsAt,
+		EndsAt:                 event.EndsAt,
+		IsWholeDay:             event.IsWholeDay,
+		ParticipantPersonHints: participants,
+		NotifyMinutesBefore:    max(event.NotifyMinutesBefore, 0),
+	}
 }
 
 func minutesOf(minutes *int) int {
