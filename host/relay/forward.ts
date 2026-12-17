@@ -114,6 +114,8 @@ export function workspaceFileURL(path: string): string {
 
 export const mediaHeldURL = `${admindHost}/media/api/held`;
 
+export const mediaNamedURL = `${admindHost}/media/api/named`;
+
 export function workspaceDownloadURL(path: string): string {
 	return `${admindHost}${workspaceDownloadPath}?path=${encodeURIComponent(path)}`;
 }

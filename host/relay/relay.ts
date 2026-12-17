@@ -36,6 +36,7 @@ import {
 	workspaceCallOf,
 	workspaceDownloadURL,
 	mediaHeldURL,
+	mediaNamedURL,
 	workspaceFileURL,
 	type AdmindCall,
 	type ConnectedAccount,
@@ -65,7 +66,14 @@ import { activeMemberIDOfEmail } from './member-of-email';
 import { readTyping, typingPath, typingTeller } from './typing';
 import { mailChangedDoor, mailChangedPath } from './mail-changed';
 import { readWithdrawal, withdrawalsPath, withdrawalTeller, WithdrawnMessages } from './withdrawn';
-import { attachmentsPath, namingRecordOf, readAttachmentNaming } from './attachment-naming';
+import {
+	attachmentsPath,
+	countingNamedAttachments,
+	messengerNamesOf,
+	namedAttachmentsRecordOf,
+	namingRecordOf,
+	readAttachmentNaming
+} from './attachment-naming';
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
 import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
@@ -216,6 +224,15 @@ const confirmKeptAttachments = confirmingKeptAttachments(
 );
 setTimeout(() => void confirmKeptAttachments(), 60_000);
 setInterval(() => void confirmKeptAttachments(), keptAttachmentsConfirmedEveryMilliseconds);
+
+const namedAttachmentsCountedEveryMilliseconds = 24 * 60 * 60_000;
+const countNamedAttachments = countingNamedAttachments(
+	namedAttachmentsRecordOf(client),
+	messengerNamesOf(() => askAdmind(admindSocketPath, { method: 'GET', url: mediaNamedURL, requester: '' })),
+	(line) => console.log(`named attachments: ${line}`)
+);
+setTimeout(() => void countNamedAttachments(), 5 * 60_000);
+setInterval(() => void countNamedAttachments(), namedAttachmentsCountedEveryMilliseconds);
 
 async function mediaReaderOf(requesterKey: string, mediaURL: string): Promise<RangedSource | null> {
 	const memberID = requesterKey ? await memberIDOf(requesterKey) : null;
