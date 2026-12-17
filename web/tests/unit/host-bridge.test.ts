@@ -9,11 +9,11 @@ async function outcome(scenario: string) {
 
 describe('host-bridge reconnect and keepalive', () => {
 	test('applies jitter to reconnect backoff and respects the ceiling', () => {
-		expect(redialDelayMilliseconds(1, () => 0)).toBe(750);
-		expect(redialDelayMilliseconds(1, () => 1)).toBe(1_000);
-		expect(redialDelayMilliseconds(3, () => 0)).toBe(3_000);
-		expect(redialDelayMilliseconds(3, () => 1)).toBe(4_000);
-		expect(redialDelayMilliseconds(20, () => 0)).toBe(22_500);
+		expect(redialDelayMilliseconds(1, () => 0)).toBe(500);
+		expect(redialDelayMilliseconds(1, () => 1)).toBe(1_500);
+		expect(redialDelayMilliseconds(3, () => 0)).toBe(2_000);
+		expect(redialDelayMilliseconds(3, () => 1)).toBe(6_000);
+		expect(redialDelayMilliseconds(20, () => 0)).toBe(15_000);
 		expect(redialDelayMilliseconds(20, () => 1)).toBe(30_000);
 	});
 
@@ -31,6 +31,22 @@ describe('host-bridge reconnect and keepalive', () => {
 			countWhileHidden: 2,
 			countAfterVisible: 3
 		});
+	}, ownProcessTimeoutMilliseconds);
+
+	test('closes the wire after a minute away, opens it only for a call meanwhile, and catches up on coming back', async () => {
+		expect(await outcome('rest-while-looking-away')).toEqual({
+			closedAfterAGlance: false,
+			closedWhileAway: true,
+			socketsWhileAway: 1,
+			closedAfterTheCall: true,
+			heardWhileAway: [],
+			socketsAfterComingBack: 3,
+			heardAfterComingBack: ['relay.resumed']
+		});
+	}, ownProcessTimeoutMilliseconds);
+
+	test('keeps the wire while a browser handoff is listening, away or not', async () => {
+		expect(await outcome('handoff-keeps-the-wire')).toEqual({ closedWhileAway: false });
 	}, ownProcessTimeoutMilliseconds);
 
 	test('pings on the keepalive interval, stays open on pong, and drops silent sockets', async () => {

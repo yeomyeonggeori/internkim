@@ -12,6 +12,8 @@ import {
 	type Frame
 } from '$lib/host-presence';
 import { createRepeatedArrivalFilter } from '$lib/repeated-arrivals';
+import { followLookingAway } from '$lib/looking-away';
+import { relayResumed } from '$lib/messenger/relay-resumed';
 
 export { HostUnreachableError, ServerOfflineError };
 
@@ -41,6 +43,8 @@ let wireOwner: CompanyAppOwner | undefined;
 let followsAuth = false;
 let followsConnectivity = false;
 let isServerConnected = false;
+let isResting = false;
+let hasMissedEvents = false;
 let redialsInARow = 0;
 let redialTimer: ReturnType<typeof setTimeout> | undefined;
 let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
@@ -56,9 +60,13 @@ function isAnyoneListening(): boolean {
 	return listeners.size > 0 || handoffListeners.size > 0 || screenListeners.size > 0 || connectedListeners.size > 0;
 }
 
+function isOnlyCatchingUpListening(): boolean {
+	return handoffListeners.size === 0 && screenListeners.size === 0 && connectedListeners.size === 0;
+}
+
 export function redialDelayMilliseconds(attempt: number, random: () => number = Math.random): number {
 	const base = Math.min(firstRedialMilliseconds * 2 ** Math.max(attempt - 1, 0), longestRedialMilliseconds);
-	return Math.max(1, Math.round(base * (0.75 + 0.25 * random())));
+	return Math.max(1, Math.round(Math.min(base * (0.5 + random()), longestRedialMilliseconds)));
 }
 
 async function currentSession(): Promise<{ access_token?: string; user?: { id?: string } } | null> {
@@ -128,6 +136,36 @@ function followConnectivity(): void {
 	if (typeof window !== 'undefined') {
 		window.addEventListener('online', resume);
 	}
+	followLookingAway({ away: rest, back: wake });
+}
+
+function rest(): void {
+	isResting = true;
+	clearRedialTimer();
+	restWhenIdle();
+}
+
+function restWhenIdle(): void {
+	if (!isResting || !joined || waiting.size > 0 || !isOnlyCatchingUpListening()) return;
+	closeTheWire();
+}
+
+function wake(): void {
+	isResting = false;
+	redialsInARow = 0;
+	if (joined) {
+		void joined.then(announceMissedEvents, () => undefined);
+		return;
+	}
+	if (!isAnyoneListening()) return;
+	clearRedialTimer();
+	void companyWire().catch(() => undefined);
+}
+
+function announceMissedEvents(): void {
+	if (isResting || !hasMissedEvents) return;
+	hasMissedEvents = false;
+	announceCompanyEvent(relayResumed);
 }
 
 function clearRedialTimer(): void {
@@ -187,7 +225,13 @@ function forgetWire(attempt: Promise<WebSocket>): void {
 }
 
 function dropTheWire(): void {
+	closeTheWire();
+	if (isAnyoneListening() && !isResting) redialLater();
+}
+
+function closeTheWire(): void {
 	const socket = activeSocket;
+	if (socket) hasMissedEvents = true;
 	activeSocket = undefined;
 	joined = undefined;
 	wireOwner = undefined;
@@ -196,7 +240,6 @@ function dropTheWire(): void {
 	for (const settle of waiting.values()) settle(null);
 	waiting.clear();
 	socket?.close();
-	if (isAnyoneListening()) redialLater();
 }
 
 function dropSocket(socket: WebSocket): void {
@@ -210,7 +253,7 @@ function redialLater(): void {
 	const delay = redialDelayMilliseconds(redialsInARow);
 	redialTimer = setTimeout(() => {
 		redialTimer = undefined;
-		if (joined || !isAnyoneListening()) return;
+		if (joined || isResting || !isAnyoneListening()) return;
 		void companyWire().catch(() => undefined);
 	}, delay);
 }
@@ -227,7 +270,10 @@ async function openWire(owner: CompanyAppOwner): Promise<WebSocket> {
 	}, () => dropSocket(socket));
 	redialsInARow = 0;
 	clearRedialTimer();
-	if (activeSocket === socket) startKeepalive(socket);
+	if (activeSocket === socket) {
+		startKeepalive(socket);
+		announceMissedEvents();
+	}
 	return socket;
 }
 
@@ -264,7 +310,7 @@ function receive(payload: Frame): void {
 
 export function onCompanyEvent(listener: (event: CompanyEvent) => void): () => void {
 	listeners.add(listener);
-	void companyWire().catch(() => undefined);
+	if (!isResting) void companyWire().catch(() => undefined);
 	return () => {
 		listeners.delete(listener);
 	};
@@ -336,6 +382,7 @@ export async function callCompanyApp(call: HostCall, expectedOwner?: CompanyAppO
 	}
 
 	const answer = await answered;
+	restWhenIdle();
 	if (!answer) throw new HostUnreachableError();
 	if (isServerOfflineAnswer(answer)) {
 		isServerConnected = false;
