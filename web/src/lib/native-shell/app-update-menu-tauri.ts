@@ -2,15 +2,16 @@ import { emit, listen } from '@tauri-apps/api/event';
 import { toast } from 'svelte-sonner';
 import { appUpdatePlatform, type AppUpdateNotice } from './app-update';
 import { answerAppMenuUpdateChecks } from './app-update-menu';
-import { announceAppUpdateReady, type AppUpdateReadyText } from './app-update-ready-notice';
+import { appUpdateReady } from './app-update-ready.svelte';
 import { tauriAppUpdate } from './app-update-tauri';
 import { appUpdate } from './app-update.svelte';
 import { shellPlatform } from './shell';
 
-export type AppUpdateMenuText = AppUpdateReadyText & {
+export type AppUpdateMenuText = {
 	appUpdateChecking: string;
 	appUpdateCurrent: string;
 	appUpdateUnreachable: string;
+	appUpdateFailed: string;
 	appUpdating: string;
 };
 
@@ -26,7 +27,10 @@ function toastsFollowingTheCheck(text: AppUpdateMenuText): AppUpdateNotice {
 		unreachable: () => toast.error(text.appUpdateUnreachable, { id }),
 		installing: (version) => toast.loading(`${text.appUpdating} ${version}`, { id }),
 		alreadyInstalling: (version) => toast.message(`${text.appUpdating} ${version}`, { id }),
-		installed: () => announceAppUpdateReady(text, appUpdate.relaunch, id),
+		installed: () => {
+			toast.dismiss(id);
+			appUpdateReady.announce();
+		},
 		failed: () => toast.error(text.appUpdateFailed, { id })
 	};
 }
