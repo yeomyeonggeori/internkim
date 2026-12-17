@@ -2,6 +2,7 @@ import { saveIntoDownloadsFolder, savesIntoDownloadsFolder } from '$lib/native-s
 import type { ReportSentBytes } from '$lib/native-shell/file-chunks';
 import { downloadNatively, hasNativeDownloading, isFetchableByTheApp } from '$lib/native-shell/file-download';
 import { tellKept, tellNotKept } from './download-notice';
+import { downloadAddressOf } from '$lib/file-store/address';
 import {
 	downloadProgress,
 	fetchingBeforeHandingOverProgress,
@@ -14,7 +15,6 @@ import type { KeptFile } from './kept-file';
 import { keepDownloadOnThePhone, keepOnThePhone, keepsFilesOnThePhone } from './phone-keeping';
 import { shareThroughTheWebPage, sharesThroughTheWebPage } from './web-share';
 
-const downloadParameter = 'download';
 const objectAddressLifetimeMilliseconds = 60_000;
 
 function clickDownloadLink(address: string, filename: string): void {
@@ -25,12 +25,6 @@ function clickDownloadLink(address: string, filename: string): void {
 	link.click();
 }
 
-export function downloadAddressOf(source: string, filename: string): string {
-	const address = new URL(source);
-	if (address.protocol !== 'https:' && address.protocol !== 'http:') return source;
-	address.searchParams.set(downloadParameter, filename);
-	return address.toString();
-}
 
 function keepsFilesInsideTheApp(): boolean {
 	return savesIntoDownloadsFolder() || keepsFilesOnThePhone() || sharesThroughTheWebPage();

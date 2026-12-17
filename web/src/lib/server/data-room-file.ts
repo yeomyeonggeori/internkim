@@ -1,7 +1,7 @@
 import { error, json, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assetBucket, readableForSeconds } from '$lib/file-store/address';
+import { assetBucket, downloadAddressOf, readableForSeconds } from '$lib/file-store/address';
 import { documentFilePath, isDerivedFileName, originalExtensionOf, watermarkedExtension } from '$lib/data-room/storage-path';
 import { watermarkedPDF } from './pdf-watermark';
 
@@ -28,14 +28,16 @@ export function attachmentHeader(fileName: string): string {
 	return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
+export function signedDocumentFile(caller: SupabaseClient, storagePath: string, readableSeconds = readableForSeconds) {
+	return caller.storage.from(assetBucket).createSignedUrl(storagePath, readableSeconds);
+}
+
 export async function documentFileResponse(asked: DocumentFileAsked, documentID: string): Promise<Response> {
 	const document = await storedDocumentFile(asked, documentID);
 	if (asked.url.searchParams.has('download')) return downloadResponse(asked, document);
 	const fileName = asked.url.searchParams.get('fileName');
 	if (fileName !== null && !isDerivedFileName(fileName)) error(400, 'use one file name');
-	const signed = await asked.caller.storage
-		.from(assetBucket)
-		.createSignedUrl(documentFilePath(document, fileName), asked.readableSeconds ?? readableForSeconds);
+	const signed = await signedDocumentFile(asked.caller, documentFilePath(document, fileName), asked.readableSeconds);
 	if (signed.error) error(fileName ? 404 : 403, fileName ? 'file not found' : 'original downloads are not permitted');
 	return json({ downloadURL: signed.data.signedUrl }, { headers: noStore });
 }
@@ -65,9 +67,7 @@ async function downloadResponse(asked: DocumentFileAsked, document: StoredDocume
 }
 
 async function redirectToSignedFile(asked: DocumentFileAsked, storagePath: string, fileName: string): Promise<never> {
-	const signed = await asked.caller.storage
-		.from(assetBucket)
-		.createSignedUrl(storagePath, asked.readableSeconds ?? readableForSeconds, { download: fileName });
+	const signed = await signedDocumentFile(asked.caller, storagePath, asked.readableSeconds);
 	if (signed.error) error(403, 'original downloads are not permitted');
-	redirect(302, signed.data.signedUrl);
+	redirect(302, downloadAddressOf(signed.data.signedUrl, fileName));
 }

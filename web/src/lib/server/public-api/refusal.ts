@@ -138,11 +138,19 @@ export function refusalOfPostgresError(error: PostgresError, whenForbidden = err
 	return new RecordRuleBroken(error.message);
 }
 
-export type ServiceError = { message: string; status?: number };
+export type ServiceError = { message: string; status?: number; statusCode?: string };
+
+const httpStatusPattern = /^[1-5][0-9]{2}$/;
 
 export function refusalOfServiceError(error: ServiceError, message = error.message): Refusal {
-	if (error.status === 400) return new InputRefused(message);
-	if (error.status === 403) return new AccessRefused(message);
-	if (error.status === 404) return new TargetMissing(message);
+	const status = statusOfServiceError(error);
+	if (status === 400) return new InputRefused(message);
+	if (status === 403) return new AccessRefused(message);
+	if (status === 404) return new TargetMissing(message);
 	return new ServiceUnanswered(message);
+}
+
+function statusOfServiceError({ status, statusCode }: ServiceError): number | undefined {
+	if (statusCode === undefined || !httpStatusPattern.test(statusCode)) return status;
+	return Number(statusCode);
 }
