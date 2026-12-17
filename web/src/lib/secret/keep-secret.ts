@@ -6,10 +6,11 @@ export async function keepSecret(requirement: SecretRequirement, values: Record<
 	const secretFields = await Promise.all(
 		requirement.secretFields.map(async (label) => ({
 			label,
-			sealed: await sealSecretField(values[label] ?? '', sealing, requirement.name, label, requirement.binding)
+			sealed: await sealSecretField(values[label] ?? '', sealing, requirement, label)
 		}))
 	);
 	await invokeTool('secret_add', {
+		owner: requirement.owner,
 		name: requirement.name,
 		purpose: requirement.purpose,
 		bindingKind: requirement.binding.kind,

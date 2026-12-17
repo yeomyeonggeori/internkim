@@ -8,12 +8,17 @@ export enum SecretBindingKind {
 	Host = 'host'
 }
 
+export enum SecretOwner {
+	Requester = 'requester',
+	Company = 'company'
+}
+
 export type SecretBinding = { kind: SecretBindingKind; target: string };
 
-export type SecretRequirement = {
-	name: string;
+export type SecretPlace = { owner: SecretOwner; name: string; binding: SecretBinding };
+
+export type SecretRequirement = SecretPlace & {
 	purpose: string;
-	binding: SecretBinding;
 	plainFields: string[];
 	secretFields: string[];
 };
@@ -31,21 +36,20 @@ export const secretValueMaximumLength = 1024;
 const secretSealInformation = 'internkim secret';
 const hostPattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?$/;
 
-export function secretPurposeOf(sealing: SecretSealing, name: string, field: string, binding: SecretBinding): SealPurpose {
+export function secretOwnerOrRequester(offered: SecretOwner | null | undefined): SecretOwner {
+	return offered ?? SecretOwner.Requester;
+}
+
+export function secretPurposeOf(sealing: SecretSealing, place: SecretPlace, field: string): SealPurpose {
+	const { owner, name, binding } = place;
 	return {
 		information: secretSealInformation,
-		additionalData: additionalDataOf(sealing.companyID, sealing.memberID, secretCredentialKind, name, field, binding.kind, binding.target)
+		additionalData: additionalDataOf(sealing.companyID, ownerIDOf(sealing, owner), secretCredentialKind, name, field, binding.kind, binding.target)
 	};
 }
 
-export function sealSecretField(
-	value: string,
-	sealing: SecretSealing,
-	name: string,
-	field: string,
-	binding: SecretBinding
-): Promise<SealedSecret> {
-	return sealToBox(value, sealing.sealingKey, secretPurposeOf(sealing, name, field, binding));
+export function sealSecretField(value: string, sealing: SecretSealing, place: SecretPlace, field: string): Promise<SealedSecret> {
+	return sealToBox(value, sealing.sealingKey, secretPurposeOf(sealing, place, field));
 }
 
 export function boundSecretBinding(kind: SecretBindingKind, offeredTarget: string): SecretBinding | null {
@@ -72,6 +76,7 @@ const offeredRequirementSchema = z.object({
 	purpose: z.string().trim().min(1),
 	bindingKind: z.enum(SecretBindingKind),
 	bindingTarget: z.string(),
+	owner: z.enum(SecretOwner).nullish(),
 	plainFields: z.array(z.string()).nullish(),
 	secretFields: z.array(z.string())
 });
@@ -82,7 +87,18 @@ export function readSecretRequirement(offered: unknown): SecretRequirement | nul
 	const binding = boundSecretBinding(parsed.data.bindingKind, parsed.data.bindingTarget);
 	const plainFields = parsed.data.plainFields ?? [];
 	if (!binding || secretFieldsFault(plainFields, parsed.data.secretFields)) return null;
-	return { name: parsed.data.name, purpose: parsed.data.purpose, binding, plainFields, secretFields: parsed.data.secretFields };
+	return {
+		owner: secretOwnerOrRequester(parsed.data.owner),
+		name: parsed.data.name,
+		purpose: parsed.data.purpose,
+		binding,
+		plainFields,
+		secretFields: parsed.data.secretFields
+	};
+}
+
+function ownerIDOf(sealing: SecretSealing, owner: SecretOwner): string {
+	return owner === SecretOwner.Company ? sealing.companyID : sealing.memberID;
 }
 
 function originBindingOf(target: string): SecretBinding | null {

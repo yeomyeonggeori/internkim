@@ -5,7 +5,7 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { keepSecret } from '$lib/secret/keep-secret';
-	import { SecretBindingKind, type SecretRequirement } from '$lib/secret/secret';
+	import { SecretBindingKind, SecretOwner, type SecretRequirement } from '$lib/secret/secret';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import ClockIcon from '@lucide/svelte/icons/clock';
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
@@ -35,6 +35,7 @@
 	const labels = $derived([...requirement.plainFields, ...requirement.secretFields]);
 	const isBusy = $derived(isKeeping || isFinishing);
 	const usedWhere = $derived(usedWhereText(requirement));
+	const whoseItIs = $derived(requirement.owner === SecretOwner.Company ? text.secretOwnedByCompany : text.secretOwnedByRequester);
 
 	function usedWhereText(asked: SecretRequirement): string {
 		const { kind, target } = asked.binding;
@@ -71,7 +72,7 @@
 <form class="flex w-full max-w-sm flex-col gap-6" onsubmit={keep}>
 	<header class="flex flex-col gap-2">
 		<h1 class="flex items-center gap-2 text-lg font-semibold"><KeyRoundIcon class="size-5 shrink-0" />{requirement.purpose}</h1>
-		<p class="text-sm">{usedWhere}</p>
+		<p class="text-sm">{usedWhere} {whoseItIs}</p>
 		<p class="text-sm text-muted-foreground">{text.secretDescription}</p>
 		<p class="flex items-center gap-1 text-xs text-muted-foreground"><ClockIcon class="size-3" />{expiresText}</p>
 	</header>

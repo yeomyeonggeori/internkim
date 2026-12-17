@@ -17,6 +17,7 @@ const (
 )
 
 type secretRequirement struct {
+	Owner         string   `json:"owner,omitempty"`
 	Name          string   `json:"name"`
 	Purpose       string   `json:"purpose"`
 	BindingKind   string   `json:"bindingKind"`
