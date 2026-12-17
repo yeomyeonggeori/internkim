@@ -21,7 +21,7 @@ const client = controlPlane(credentials);
 const slug = `only-the-holder-${Date.now()}`;
 const speakerEmail = `${slug}-speaker@example.test`;
 const refusalsOfTheCaller = [401, 403, 409];
-const routesThatTakeAScheduledJobSecret = ['unclosed-shifts'];
+const routesThatTakeAScheduledJobSecret = ['unclosed-shifts', 'tasks-written'];
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const agentRoutesDirectory = new URL('../../src/routes/api/agent/', import.meta.url);
 

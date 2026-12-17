@@ -11,6 +11,7 @@ import {
 	streamHostHeader,
 	streamPathHeader,
 	messengerCallsPerCompany,
+	membersSettleMilliseconds,
 	workHoldMilliseconds,
 	workerBoxHeader
 } from './company-connection';
@@ -1003,6 +1004,7 @@ describe('a member who comes back', () => {
 			2,
 			4,
 			{ kind: 'resumed', sequence: 4, isGap: false },
+			{ kind: 'members', online: ['member-1'], isWhole: true },
 			{ kind: 'presence', isServerConnected: true, serverSeenAt: expect.any(Number), delivers: [] }
 		]);
 	});
@@ -1056,5 +1058,53 @@ describe('what the company computer says it delivers', () => {
 		await connectHost(object);
 		const member = await connectMember(object, 'member-1');
 		expect(member.documents().filter(isRecordOfKind('presence')).map((presence) => presence.delivers)).toEqual([[]]);
+	});
+});
+
+describe('who is connected', () => {
+	const membersFrames = (socket: TestSocket) => socket.documents().filter(isRecordOfKind('members'));
+
+	test('is told whole to a member who connects, then as who came and went, settled once a second', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const first = await connectMember(object, 'member-1');
+		await connectMember(object, 'member-2');
+		const secondTab = await connectMember(object, 'member-2');
+		expect(membersFrames(secondTab)).toEqual([{ kind: 'members', online: ['member-1', 'member-2'], isWhole: true }]);
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+		await secondTab.drop();
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+
+		expect(membersFrames(first).slice(1)).toEqual([{ kind: 'members', online: ['member-1', 'member-2'], offline: [] }]);
+	});
+
+	test('says a member left only when their last connection closes', async () => {
+		jest.useFakeTimers();
+		const object = new ConnectionObject(new TestState());
+		const watcher = await connectMember(object, 'member-1');
+		const phone = await connectMember(object, 'member-2');
+		const laptop = await connectMember(object, 'member-2');
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+		const beforeThePhone = membersFrames(watcher).length;
+		await phone.drop();
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+		const afterThePhone = membersFrames(watcher).length;
+		await laptop.drop();
+		jest.advanceTimersByTime(membersSettleMilliseconds);
+
+		expect(afterThePhone).toBe(beforeThePhone);
+		expect(membersFrames(watcher).at(-1)).toEqual({ kind: 'members', online: [], offline: ['member-2'] });
+	});
+});
+
+describe('tasks written in the record', () => {
+	test('reach every member as one numbered event, kept for whoever comes back', async () => {
+		const object = new ConnectionObject(new TestState());
+		const member = await connectMember(object, 'member-1');
+		const answered = await object.fetch(new Request(`https://connection-gateway/company/${companyID}/tasks-written`, { method: 'POST' }));
+		const returning = await connectMember(object, 'member-2', '?after=0');
+		expect(answered.status).toBe(200);
+		expect(member.documents().filter(isRecordOfKind('deliver'))).toEqual([{ kind: 'deliver', sequence: 1, event: { kind: 'task.written' } }]);
+		expect(returning.documents().filter(isRecordOfKind('deliver')).map((document) => document.sequence)).toEqual([1]);
 	});
 });

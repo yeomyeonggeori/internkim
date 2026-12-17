@@ -309,6 +309,19 @@ if (scenario === 'session-dedup') {
 	unsubscribe();
 	console.log(JSON.stringify({ before, whileConnected, afterTheComputerLeft, afterAnOlderComputerCame, heardChanges }));
 	process.exit(0);
+} else if (scenario === 'members') {
+	const heard: string[][] = [];
+	const stop = bridge.onMembersOnline((online) => heard.push([...online].sort()));
+	await nextTurn();
+	const socket = ControlledSocket.all[0];
+	if (!socket) throw new Error('socket missing');
+	socket.ready([{ kind: 'members', online: ['member-1', 'member-2'], isWhole: true }]);
+	await nextTurn();
+	socket.emit('message', { data: JSON.stringify({ kind: 'members', online: ['member-3'], offline: ['member-1'] }) });
+	socket.emit('message', { data: JSON.stringify({ kind: 'members', online: ['member-1'], isWhole: true }) });
+	stop();
+	console.log(JSON.stringify({ dialled: ControlledSocket.all.length, heard }));
+	process.exit(0);
 } else if (scenario === 'handoff-keeps-the-wire') {
 	jest.useFakeTimers();
 	const stopEvents = bridge.onCompanyEvent(() => {});

@@ -421,6 +421,18 @@ describe('the public fetch handler', () => {
 		expect(unconfigured.status).toBe(401);
 	});
 
+	test('tells a company its tasks were written only for whoever holds the gateway token', async () => {
+		const object = new ConnectionObject(newState());
+		const environment = { ...hostEnvironment(object), GATEWAY_ADMIN_TOKEN: 'the-token' };
+		const address = `https://gateway/company/${companyID}/tasks-written`;
+
+		const refused = await worker.fetch(new Request(address, { method: 'POST', headers: { Authorization: 'Bearer another' } }), environment);
+		const told = await worker.fetch(new Request(address, { method: 'POST', headers: { Authorization: 'Bearer the-token' } }), environment);
+
+		expect(refused.status).toBe(401);
+		expect(told.status).toBe(200);
+	});
+
 	test('a trailing slash meets the same refusal', async () => {
 		const response = await worker.fetch(
 			new Request(`https://gateway/company/${companyID}/call/`, { method: 'POST' }),

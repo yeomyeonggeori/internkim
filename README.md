@@ -64,7 +64,7 @@ browser or messenger app, any network
   │
   ├── Cloudflare Pages ── the web app and the public API (/api/v1)
   │
-  └── Supabase ────────── Postgres, Auth, Realtime: the company's records
+  └── Supabase ────────── Postgres and Auth: the company's records
         │
         │  calls over an outbound connection the company's computer keeps open
         ▼
