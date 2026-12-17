@@ -19,7 +19,7 @@ import { sendings } from '../../../host/relay/file-sends';
 import { sentFileReferences } from '../../../host/relay/file-transfer';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { StandInGateway } from '../support/stand-in-gateway';
-import { freePort } from '../support/pinned-messenger-relay';
+import { freePort } from '../support/free-port';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const mebibyte = 1024 * 1024;
