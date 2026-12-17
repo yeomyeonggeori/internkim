@@ -32,8 +32,9 @@ type recordSecrets struct {
 }
 
 type secretsAnswer struct {
-	OwnerID string           `json:"ownerID"`
-	Secrets []answeredSecret `json:"secrets"`
+	OwnerID     string           `json:"ownerID"`
+	Secrets     []answeredSecret `json:"secrets"`
+	KeepRefusal string           `json:"keepRefusal,omitempty"`
 }
 
 type answeredSecret struct {
@@ -134,6 +135,11 @@ func (secrets recordSecrets) Keep(ctx context.Context, owner secretOwner, name s
 		PlainFields:   plainFieldsOf(plainFields),
 		SecretFields:  sealed,
 	})
+}
+
+func (secrets recordSecrets) RefusalToKeep(ctx context.Context, owner secretOwner, name string) (string, error) {
+	kept, errorValue := secrets.read(ctx, owner, url.Values{"name": {name}})
+	return kept.KeepRefusal, errorValue
 }
 
 func (secrets recordSecrets) opened(owner secretOwner, answeredOwnerID string, secret answeredSecret) (map[string]string, error) {

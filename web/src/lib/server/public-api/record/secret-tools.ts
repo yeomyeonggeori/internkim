@@ -77,8 +77,14 @@ export async function keepSealedSecret(directory: SupabaseClient, holder: Secret
 	return kept;
 }
 
+export function refusalToKeep(owner: SecretOwner, isAdministrator: boolean): string | undefined {
+	if (owner === SecretOwner.Company && !isAdministrator) return onlyAnAdministratorKeepsCompanySecrets;
+	return undefined;
+}
+
 export function refuseUnlessAnAdministratorKeepsTheCompanys(owner: SecretOwner, isAdministrator: boolean): void {
-	if (owner === SecretOwner.Company && !isAdministrator) throw new AccessRefused(onlyAnAdministratorKeepsCompanySecrets);
+	const refusal = refusalToKeep(owner, isAdministrator);
+	if (refusal) throw new AccessRefused(refusal);
 }
 
 export function refusedUnlessBound(kind: SecretBindingKind, target: string): SecretBinding {

@@ -5,6 +5,7 @@ import { secretAddInputSchema } from './public-api/catalog/secret';
 import {
 	keepSealedSecret,
 	keptSecretSchema,
+	refusalToKeep,
 	refuseUnlessAnAdministratorKeepsTheCompanys,
 	refusedUnlessBound,
 	type KeptSecret,
@@ -34,7 +35,7 @@ export type HostSecretWrite = z.infer<typeof hostSecretWriteSchema>;
 
 type HostSecret = Omit<KeptSecret, 'binding'> & { name: string; bindingKind: SecretBindingKind; bindingTarget: string };
 
-export type HostSecrets = { ownerID: string; secrets: HostSecret[] };
+export type HostSecrets = { ownerID: string; secrets: HostSecret[]; keepRefusal?: string };
 
 type SecretAsker = SecretHolder & { isAdministrator: boolean };
 
@@ -45,7 +46,11 @@ type KeptSecretRow = { name: string; settings: unknown };
 export async function secretsForHost(client: SupabaseClient, companyID: string, query: HostSecretQuery): Promise<HostSecrets> {
 	const asker = await askerOf(client, companyID, query.email, query.owner);
 	const rows = await rowsAskedFor(client, asker, query);
-	return { ownerID: secretOwnerIDOf(asker, asker.owner), secrets: rows.map(hostSecretOfRow) };
+	return {
+		ownerID: secretOwnerIDOf(asker, asker.owner),
+		secrets: rows.map(hostSecretOfRow),
+		keepRefusal: refusalToKeep(asker.owner, asker.isAdministrator)
+	};
 }
 
 export async function keepSecretForHost(client: SupabaseClient, companyID: string, write: HostSecretWrite, now: Date): Promise<HostSecrets> {

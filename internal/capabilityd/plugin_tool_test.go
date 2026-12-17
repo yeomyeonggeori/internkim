@@ -92,6 +92,10 @@ func (keeper *recordingSecretKeeper) OpenBoundTo(_ context.Context, owner secret
 	})
 }
 
+func (keeper *recordingSecretKeeper) RefusalToKeep(context.Context, secretOwner, string) (string, error) {
+	return "", nil
+}
+
 func (keeper *recordingSecretKeeper) latest(isWanted func(keptSecret) bool) (map[string]string, error) {
 	keeper.mutex.Lock()
 	defer keeper.mutex.Unlock()
