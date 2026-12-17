@@ -46,10 +46,7 @@ type calendarEventWriteRequest struct {
 	// The company keeps a reminder in minutes, which is what a caller that speaks
 	// the row's own vocabulary sends.
 	NotifyMinutesBefore int `json:"notifyMinutesBefore"`
-	// Somebody asked somebody else to be somewhere. The company stamps who asked
-	// from the status, so this is what it is told.
-	IsRequestedOfSomebodyElse bool   `json:"isRequestedOfSomebodyElse"`
-	ExpectedUpdatedAt         string `json:"expectedUpdatedAt"`
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt"`
 }
 
 type calendarPeopleInput []string
@@ -89,12 +86,12 @@ func (service *Service) authorizeCalendarRequest(request *http.Request) bool {
 }
 
 func (service *Service) createCalendarEvent(responseWriter http.ResponseWriter, request *http.Request) {
-	event, payload, errorValue := service.decodeCalendarEventWriteRequest(request, "")
+	event, _, errorValue := service.decodeCalendarEventWriteRequest(request, "")
 	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
-	saved, answered, saveError := service.saveCentralCalendarEvent(request, event, "", "", payload.IsRequestedOfSomebodyElse)
+	saved, answered, saveError := service.saveCentralCalendarEvent(request, event, "", "")
 	if !answered {
 		writeCalendarBelongsToTheCompany(responseWriter)
 		return
@@ -115,7 +112,7 @@ func (service *Service) updateCalendarEvent(responseWriter http.ResponseWriter, 
 	// The company holds the event, so the device has no row to read first, and the
 	// version the writer claims is whatever they sent rather than one read here.
 	saved, answered, saveError := service.saveCentralCalendarEvent(
-		request, event, eventID, strings.TrimSpace(payload.ExpectedUpdatedAt), payload.IsRequestedOfSomebodyElse)
+		request, event, eventID, strings.TrimSpace(payload.ExpectedUpdatedAt))
 	if !answered {
 		writeCalendarBelongsToTheCompany(responseWriter)
 		return

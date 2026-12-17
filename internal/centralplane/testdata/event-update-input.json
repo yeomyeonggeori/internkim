@@ -1,0 +1,14 @@
+{
+	"eventHint": "b5f0832c-5193-4f1c-88fd-9213f257229f",
+	"expectedUpdatedAt": "2026-08-24T10:00:00Z",
+	"title": "포틀랜드 출장",
+	"note": "",
+	"location": "Portland",
+	"startsAt": "2026-08-24T00:00:00Z",
+	"endsAt": "2026-08-28T00:00:00Z",
+	"isWholeDay": true,
+	"participantPersonHints": [
+		"kimyesi@example.com"
+	],
+	"notifyMinutesBefore": 30
+}

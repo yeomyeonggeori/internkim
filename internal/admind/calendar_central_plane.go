@@ -102,12 +102,12 @@ func (service *Service) centralCalendarWriter(request *http.Request) (*centralpl
 // one it does not. The device mints its own id before it knows whether the
 // company will keep the event, and sending that as the company's id asks it to
 // change a row nobody has.
-func (service *Service) saveCentralCalendarEvent(request *http.Request, event calendarEvent, centralID string, expectedUpdatedAt string, isRequestedOfSomebodyElse bool) (calendarEvent, bool, error) {
+func (service *Service) saveCentralCalendarEvent(request *http.Request, event calendarEvent, centralID string, expectedUpdatedAt string) (calendarEvent, bool, error) {
 	client, requesterEmail, answered, writerError := service.centralCalendarWriter(request)
 	if !answered || writerError != nil {
 		return calendarEvent{}, answered, writerError
 	}
-	savedID, errorValue := client.SaveEvent(request.Context(), "email", requesterEmail, centralplane.Event{
+	savedID, errorValue := client.SaveEvent(request.Context(), requesterEmail, centralplane.Event{
 		CentralID:           centralID,
 		Title:               event.Title,
 		Note:                event.Description,
@@ -116,7 +116,6 @@ func (service *Service) saveCentralCalendarEvent(request *http.Request, event ca
 		EndsAt:              event.EndISO,
 		IsWholeDay:          event.IsAllDay,
 		NotifyMinutesBefore: calendarReminderMinutes(event),
-		Status:              requestedStatusWhenAskedOfSomebodyElse(isRequestedOfSomebodyElse),
 		ParticipantMails:    calendarParticipantEmails(event),
 		ExpectedUpdatedAt:   expectedUpdatedAt,
 	})
@@ -141,7 +140,7 @@ func (service *Service) removeCentralCalendarEvent(request *http.Request, eventI
 	if !answered || writerError != nil {
 		return answered, writerError
 	}
-	return true, client.DeleteEvent(request.Context(), "email", requesterEmail, eventID)
+	return true, client.DeleteEvent(request.Context(), requesterEmail, eventID)
 }
 
 func calendarParticipantEmails(event calendarEvent) []string {
@@ -185,9 +184,3 @@ func (service *Service) companyHoldsCalendarEvent(ctx context.Context, requester
 // A task the company holds stands at requested until the person asked answers,
 // and the company reads who asked from that. An event somebody files for
 // themselves says nothing about a requester and keeps the default.
-func requestedStatusWhenAskedOfSomebodyElse(isRequestedOfSomebodyElse bool) string {
-	if isRequestedOfSomebodyElse {
-		return "requested"
-	}
-	return ""
-}

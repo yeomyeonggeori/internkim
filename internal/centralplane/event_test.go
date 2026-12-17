@@ -3,8 +3,11 @@ package centralplane
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -47,26 +50,44 @@ func TestACalendarEventCarriesItsPeopleAsAddresses(t *testing.T) {
 	}
 }
 
-func TestSavingAnEventNamesTheProcedureTheCompanyGuards(t *testing.T) {
-	procedure := ""
-	var arguments map[string]any
+type toolCallSeen struct {
+	name  string
+	input map[string]any
+}
+
+func eventToolServer(t *testing.T, answer func(name string) (int, any)) (*Client, *[]toolCallSeen) {
+	t.Helper()
+	seen := []toolCallSeen{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/api/agent/session" {
 			writeJSON(writer, map[string]any{"memberID": "member-1", "accessToken": "token-1", "expiresAt": 4102444800})
 			return
 		}
-		if strings.HasPrefix(request.URL.Path, "/rest/v1/rpc/") {
-			procedure = strings.TrimPrefix(request.URL.Path, "/rest/v1/rpc/")
-			_ = json.NewDecoder(request.Body).Decode(&arguments)
-			writeJSON(writer, "task-9")
-			return
+		name := strings.TrimSuffix(strings.TrimPrefix(request.URL.Path, "/api/v1/tools/"), "/invoke")
+		var call struct {
+			Input map[string]any `json:"input"`
 		}
-		writeJSON(writer, []any{})
+		_ = json.NewDecoder(request.Body).Decode(&call)
+		seen = append(seen, toolCallSeen{name: name, input: call.Input})
+		status, body := answer(name)
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(status)
+		_ = json.NewEncoder(writer).Encode(body)
 	}))
-	defer server.Close()
-	client := New(Settings{AppURL: server.URL, HostCredential: func() string { return "agent-key" }, ProjectURL: server.URL, PublishableKey: "publishable-key"})
+	t.Cleanup(server.Close)
+	return New(Settings{AppURL: server.URL, HostCredential: func() string { return "agent-key" }, ProjectURL: server.URL, PublishableKey: "publishable-key"}), &seen
+}
 
-	savedID, errorValue := client.SaveEvent(context.Background(), "email", "kimyesi@example.com", Event{
+func savedAs(eventID string) func(string) (int, any) {
+	return func(name string) (int, any) {
+		return http.StatusOK, map[string]any{"tool": name, "result": map[string]any{"eventID": eventID}}
+	}
+}
+
+func TestANewEventIsAddedThroughTheRecordsToolAndSeatsTheWriterWhenItNamesNobody(t *testing.T) {
+	client, seen := eventToolServer(t, savedAs("task-9"))
+
+	savedID, errorValue := client.SaveEvent(context.Background(), "kimyesi@example.com", Event{
 		Title:      "포틀랜드 출장",
 		Location:   "Portland",
 		StartsAt:   "2026-08-24T00:00:00Z",
@@ -76,103 +97,106 @@ func TestSavingAnEventNamesTheProcedureTheCompanyGuards(t *testing.T) {
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if savedID != "task-9" {
-		t.Fatalf("savedID = %q", savedID)
+	if savedID != "task-9" || len(*seen) != 1 || (*seen)[0].name != "event_add" {
+		t.Fatalf("savedID = %q, calls = %+v", savedID, *seen)
 	}
-	if procedure != "task_save" {
-		t.Fatalf("the company guards its calendar behind that procedure, got %q", procedure)
+	input := (*seen)[0].input
+	if input["location"] != "Portland" || input["isWholeDay"] != true {
+		t.Fatalf("input = %+v", input)
 	}
-	if arguments["target_task_id"] != nil {
-		t.Fatalf("a new event names no task, got %v", arguments["target_task_id"])
+	if hints, _ := input["participantPersonHints"].([]any); len(hints) != 1 || hints[0] != "kimyesi@example.com" {
+		t.Fatalf("an event naming nobody is the writer's own, got %v", input["participantPersonHints"])
 	}
-	location, isObject := arguments["target_location"].(map[string]any)
-	if !isObject || location["name"] != "Portland" {
-		t.Fatalf("a place is written as the object the column holds, got %v", arguments["target_location"])
-	}
-}
-
-func TestAnEventWithNoPlaceWritesNoPlace(t *testing.T) {
-	if nullableLocation("   ") != nil {
-		t.Fatal("an empty place is no place, not an object with an empty name")
+	if _, names := input["eventHint"]; names {
+		t.Fatalf("a new event names no event, got %v", input["eventHint"])
 	}
 }
 
-func TestAWriteCarriesTheVersionItRead(t *testing.T) {
-	var arguments map[string]any
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path == "/api/agent/session" {
-			writeJSON(writer, map[string]any{"memberID": "member-1", "accessToken": "token-1", "expiresAt": 4102444800})
-			return
-		}
-		if strings.HasPrefix(request.URL.Path, "/rest/v1/rpc/") {
-			_ = json.NewDecoder(request.Body).Decode(&arguments)
-			writeJSON(writer, "task-9")
-			return
-		}
-		writeJSON(writer, []any{})
-	}))
-	defer server.Close()
-	client := New(Settings{AppURL: server.URL, HostCredential: func() string { return "agent-key" }, ProjectURL: server.URL, PublishableKey: "publishable-key"})
+func TestAnEventTheCompanyHoldsIsUpdatedByItsIDAndTheVersionItRead(t *testing.T) {
+	client, seen := eventToolServer(t, savedAs("b5f0832c-5193-4f1c-88fd-9213f257229f"))
 
-	if _, errorValue := client.SaveEvent(context.Background(), "email", "kimyesi@example.com", Event{
-		CentralID:         "task-9",
-		Title:             "포틀랜드 출장",
-		StartsAt:          "2026-08-24T00:00:00Z",
-		EndsAt:            "2026-08-28T00:00:00Z",
+	if _, errorValue := client.SaveEvent(context.Background(), "kimyesi@example.com", Event{
+		CentralID:         "b5f0832c-5193-4f1c-88fd-9213f257229f",
+		Title:             "고친 일정",
+		StartsAt:          "2026-09-30T01:00:00Z",
+		EndsAt:            "2026-09-30T02:00:00Z",
+		ParticipantMails:  []string{"kimyesi@example.com", "parkyesi@example.com"},
 		ExpectedUpdatedAt: "2026-08-24T10:00:00Z",
 	}); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if arguments["target_expected_updated_at"] != "2026-08-24T10:00:00Z" {
-		t.Fatalf("the company refuses a write whose version is gone, so it has to be told, got %v", arguments["target_expected_updated_at"])
+	call := (*seen)[0]
+	if call.name != "event_update" || call.input["eventHint"] != "b5f0832c-5193-4f1c-88fd-9213f257229f" {
+		t.Fatalf("call = %+v", call)
 	}
-
-	arguments = nil
-	if _, errorValue := client.SaveEvent(context.Background(), "email", "kimyesi@example.com", Event{
-		Title:    "새 일정",
-		StartsAt: "2026-08-24T00:00:00Z",
-		EndsAt:   "2026-08-28T00:00:00Z",
-	}); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	if arguments["target_expected_updated_at"] != nil {
-		t.Fatalf("a new event replaces no version, got %v", arguments["target_expected_updated_at"])
+	if call.input["expectedUpdatedAt"] != "2026-08-24T10:00:00Z" {
+		t.Fatalf("the record refuses a write whose version is gone, so it has to be told, got %v", call.input["expectedUpdatedAt"])
 	}
 }
 
-func TestANewEventNamesNoTaskAndAKnownOneNamesItsOwn(t *testing.T) {
-	var arguments map[string]any
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path == "/api/agent/session" {
-			writeJSON(writer, map[string]any{"memberID": "member-1", "accessToken": "token-1", "expiresAt": 4102444800})
-			return
-		}
-		if strings.HasPrefix(request.URL.Path, "/rest/v1/rpc/") {
-			_ = json.NewDecoder(request.Body).Decode(&arguments)
-			writeJSON(writer, "task-9")
-			return
-		}
-		writeJSON(writer, []any{})
-	}))
-	defer server.Close()
-	client := New(Settings{AppURL: server.URL, HostCredential: func() string { return "agent-key" }, ProjectURL: server.URL, PublishableKey: "publishable-key"})
+func TestAVersionTheRecordNoLongerHoldsIsSaidAsSuch(t *testing.T) {
+	client, _ := eventToolServer(t, func(string) (int, any) {
+		return http.StatusConflict, map[string]any{"error": "this event changed since the version named here was read", "errorCode": "calendar_event_version_conflict"}
+	})
 
-	if _, errorValue := client.SaveEvent(context.Background(), "email", "kimyesi@example.com", Event{
-		Title: "새 일정", StartsAt: "2026-09-30T01:00:00Z", EndsAt: "2026-09-30T02:00:00Z",
-	}); errorValue != nil {
+	_, errorValue := client.SaveEvent(context.Background(), "kimyesi@example.com", Event{
+		CentralID: "task-9", Title: "고친 일정", StartsAt: "2026-09-30T01:00:00Z", EndsAt: "2026-09-30T02:00:00Z", ExpectedUpdatedAt: "2026-08-24T10:00:00Z",
+	})
+	if !errors.Is(errorValue, ErrEventVersionGone) {
+		t.Fatalf("error = %v", errorValue)
+	}
+}
+
+func TestRemovingAnEventNamesItToTheRecordsTool(t *testing.T) {
+	client, seen := eventToolServer(t, func(name string) (int, any) {
+		return http.StatusOK, map[string]any{"tool": name, "result": map[string]any{"eventID": "task-9", "deleted": true}}
+	})
+
+	if errorValue := client.DeleteEvent(context.Background(), "kimyesi@example.com", "task-9"); errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if arguments["target_task_id"] != nil {
-		t.Fatalf("an event the company does not hold names no task of theirs, got %v", arguments["target_task_id"])
+	if len(*seen) != 1 || (*seen)[0].name != "event_delete" || (*seen)[0].input["eventHint"] != "task-9" {
+		t.Fatalf("calls = %+v", *seen)
 	}
+}
 
-	if _, errorValue := client.SaveEvent(context.Background(), "email", "kimyesi@example.com", Event{
-		CentralID: "b5f0832c-5193-4f1c-88fd-9213f257229f", Title: "고친 일정",
-		StartsAt: "2026-09-30T01:00:00Z", EndsAt: "2026-09-30T02:00:00Z",
-	}); errorValue != nil {
+func TestAnEventTheRecordRefusesToRemoveIsNotReportedAsRemoved(t *testing.T) {
+	client, _ := eventToolServer(t, func(string) (int, any) {
+		return http.StatusForbidden, map[string]any{"error": "only somebody taking part in this event may remove it"}
+	})
+
+	if errorValue := client.DeleteEvent(context.Background(), "kimyesi@example.com", "task-9"); errorValue == nil {
+		t.Fatal("a refused removal was reported as done")
+	}
+}
+
+func TestTheEventInputsAreTheOnesTheRecordsToolsAccept(t *testing.T) {
+	event := Event{
+		Title: "포틀랜드 출장", Location: "Portland", StartsAt: "2026-08-24T00:00:00Z", EndsAt: "2026-08-28T00:00:00Z",
+		IsWholeDay: true, NotifyMinutesBefore: 30,
+	}
+	written := eventWriteOf("kimyesi@example.com", event)
+	assertSameJSON(t, "testdata/event-add-input.json", written)
+	assertSameJSON(t, "testdata/event-update-input.json", eventChange{
+		EventHint: "b5f0832c-5193-4f1c-88fd-9213f257229f", ExpectedUpdatedAt: "2026-08-24T10:00:00Z", eventWrite: written,
+	})
+}
+
+func assertSameJSON(t *testing.T, path string, value any) {
+	t.Helper()
+	expected, errorValue := os.ReadFile(path)
+	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if arguments["target_task_id"] != "b5f0832c-5193-4f1c-88fd-9213f257229f" {
-		t.Fatalf("an event the company holds names it, got %v", arguments["target_task_id"])
+	produced, errorValue := json.Marshal(value)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	var expectedDocument, producedDocument any
+	if json.Unmarshal(expected, &expectedDocument) != nil || json.Unmarshal(produced, &producedDocument) != nil {
+		t.Fatalf("%s or what was produced is not JSON", path)
+	}
+	if !reflect.DeepEqual(expectedDocument, producedDocument) {
+		t.Fatalf("%s says %s, and the client sends %s", path, expected, produced)
 	}
 }
