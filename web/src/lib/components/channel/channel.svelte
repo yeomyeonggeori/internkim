@@ -96,6 +96,7 @@
 	import { messagesWithReactions } from './channel-reactions';
 	import {
 		channelMessageCacheGeneration,
+		getCachedHistoryStart,
 		getCachedMessages,
 		getCachedReadAt,
 		getCachedReaderID,
@@ -481,7 +482,7 @@
 		}
 		const signature = conversationSignature(conversation.messages);
 		messagesChannelID = channelID;
-		setCachedMessages(channelID, conversation.messages, conversation.readAt);
+		setCachedMessages(channelID, conversation.messages, { readAt: conversation.readAt, hasMoreBefore: conversation.hasMoreBefore });
 		// Only replace the list when it actually changed. A poll that returns the
 		// same messages must not reassign the array, or the re-render resets the
 		// scroll position and the view keeps jumping.
@@ -493,7 +494,8 @@
 
 	function showChanges(channelID: string, changes: ChannelConversationChanges) {
 		learnFromRead(changes);
-		setCachedMessages(channelID, withMessagesChanged(getCachedMessages(channelID) ?? [], changes.messages, changes.withdrawnIDs), changes.readAt);
+		setCachedMessages(channelID, withMessagesChanged(getCachedMessages(channelID) ?? [], changes.messages, changes.withdrawnIDs), { readAt: changes.readAt });
+		if (!historyCursor) ({ hasMoreBefore, historyCursor } = getCachedHistoryStart(channelID));
 		if (changes.messages.length === 0 && changes.withdrawnIDs.length === 0) return;
 		olderMessages = withMessagesReplaced(olderMessages, changes.messages, changes.withdrawnIDs);
 		messages = withMessagesChanged(messages, changes.messages, changes.withdrawnIDs);

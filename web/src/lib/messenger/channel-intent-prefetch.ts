@@ -51,7 +51,7 @@ export function prefetchConversationNow(channelID: string, options: { force?: bo
 			const conversation = await fetchChannelConversation(channelID);
 			await requireCurrentMessengerScope(scope);
 			if (startedGeneration !== generation || requestSequenceByChannel.get(channelID) !== sequence) return false;
-			setCachedMessages(channelID, conversation.messages);
+			setCachedMessages(channelID, conversation.messages, { hasMoreBefore: conversation.hasMoreBefore });
 			if (conversation.currentUserID) setCachedReaderID(conversation.currentUserID);
 			prefetchedAtByChannel.set(channelID, Date.now());
 			return true;
