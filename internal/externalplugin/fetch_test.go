@@ -29,6 +29,7 @@ type servedRepository struct {
 	address   string
 	commit    string
 	authority string
+	working   string
 }
 
 func serveRepository(t *testing.T, files map[string]string) servedRepository {
@@ -56,7 +57,7 @@ func serveRepository(t *testing.T, files map[string]string) servedRepository {
 	t.Cleanup(server.Close)
 	authority := filepath.Join(t.TempDir(), "authority.pem")
 	os.WriteFile(authority, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o644)
-	return servedRepository{address: server.URL + "/plugins/.git", commit: commit, authority: authority}
+	return servedRepository{address: server.URL + "/plugins/.git", commit: commit, authority: authority, working: working}
 }
 
 func keptFiles(t *testing.T, directory string) []string {
@@ -121,6 +122,43 @@ func TestASourceIsAnHTTPSRepositoryAtAFullCommit(t *testing.T) {
 	} {
 		if errorValue := source.Validate(); errorValue == nil {
 			t.Fatalf("%+v was accepted", source)
+		}
+	}
+}
+
+func (repository servedRepository) commitOnBranch(t *testing.T, branch string) string {
+	t.Helper()
+	gitIn(t, repository.working, "switch", "--quiet", "-c", branch)
+	gitIn(t, repository.working, "commit", "--quiet", "--allow-empty", "-m", "next")
+	commit := gitIn(t, repository.working, "rev-parse", "HEAD")
+	gitIn(t, repository.working, "switch", "--quiet", "-")
+	return commit
+}
+
+func TestABranchOrTagResolvesToTheCommitItNamesNow(t *testing.T) {
+	repository := serveRepository(t, map[string]string{"kit/plugin.json": pluginManifestDocument})
+	releaseCommit := repository.commitOnBranch(t, "release")
+	gitIn(t, repository.working, "tag", "--annotate", "-m", "first", "v1.0.0", releaseCommit)
+	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
+	for reference, expected := range map[string]string{
+		"release":              releaseCommit,
+		"v1.0.0":               releaseCommit,
+		DefaultBranchReference: repository.commit,
+	} {
+		commit, errorValue := fetcher.ResolveCommit(context.Background(), repository.address, reference)
+		if errorValue != nil || commit != expected {
+			t.Fatalf("%s resolved to %q, %v; want %s", reference, commit, errorValue, expected)
+		}
+	}
+}
+
+func TestAReferenceTheRepositoryLacksIsRefusedNamingIt(t *testing.T) {
+	repository := serveRepository(t, map[string]string{"kit/plugin.json": pluginManifestDocument})
+	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
+	for _, reference := range []string{"no-such-branch", "--upload-pack=touch"} {
+		_, errorValue := fetcher.ResolveCommit(context.Background(), repository.address, reference)
+		if errorValue == nil || !strings.Contains(errorValue.Error(), reference) {
+			t.Fatalf("%s: error = %v", reference, errorValue)
 		}
 	}
 }

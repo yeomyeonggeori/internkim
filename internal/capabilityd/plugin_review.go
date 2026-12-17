@@ -74,12 +74,19 @@ func (installation pluginInstallation) title() string {
 }
 
 func (installation pluginInstallation) review(appURL string) string {
-	lines := []string{}
+	lines := []string{installation.commitReview()}
 	for _, server := range installation.offered {
 		lines = append(lines, installation.serverReview(server, appURL)...)
 	}
 	lines = append(lines, "skills: "+listedOrNone(installation.plugin.Skills))
 	return strings.Join(lines, "\n")
+}
+
+func (installation pluginInstallation) commitReview() string {
+	if installation.reference == "" {
+		return "commit: " + installation.source.Commit
+	}
+	return "commit: " + installation.source.Commit + ", where " + installation.reference + " points now"
 }
 
 func (installation pluginInstallation) serverReview(server externalplugin.OfferedServer, appURL string) []string {

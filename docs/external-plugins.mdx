@@ -97,7 +97,12 @@ anyone's meeting.
 ## What a company installs [#install]
 
 The install unit is an Agent Plugins directory at one commit, and it is added by
-asking the agent. `plugin_add` takes `{repository, commit, path?}`. The
+asking the agent. `plugin_add` takes `{repository, commit?, reference?, path?}`.
+A `commit` is a full hash. Without one, the company's computer reads the commit
+that `reference`, a branch or tag, points to, or the repository's default branch
+when neither is given. That commit is the one the question shows and the one
+installed, so an administrator needs no hash to add a plugin, and
+`plugin_update` moves an installed one the same way. The
 optional `path` names the directory inside the repository that holds the
 plugin, since a marketplace repository keeps several side by side, as ours does
 under `plugins/`. It is an administrator's tool and always asks first, and its

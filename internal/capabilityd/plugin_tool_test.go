@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -30,8 +31,19 @@ const (
 var pluginTestCommit = strings.Repeat("c", 40)
 
 type copiedPluginFetcher struct {
-	files   map[string]string
-	sources []externalplugin.Source
+	files      map[string]string
+	references map[string]string
+	sources    []externalplugin.Source
+	resolved   []string
+}
+
+func (fetcher *copiedPluginFetcher) ResolveCommit(_ context.Context, _ string, reference string) (string, error) {
+	fetcher.resolved = append(fetcher.resolved, reference)
+	commit, isKnown := fetcher.references[reference]
+	if !isKnown {
+		return "", fmt.Errorf("couldn't find remote ref %s", reference)
+	}
+	return commit, nil
 }
 
 func (fetcher *copiedPluginFetcher) Fetch(_ context.Context, source externalplugin.Source) (externalplugin.Checkout, error) {
@@ -370,6 +382,54 @@ func TestUpdatingAPluginNobodyInstalledOffersTheNearest(t *testing.T) {
 	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
 	response := rig.resolve(t, pluginCall(pluginUpdateToolName, `{"pluginHint":"scripted-calender","acceptedTools":[]}`))
 	if !response.IsError || response.ErrorCode != "interaction_required" || !strings.Contains(response.Message, "scripted-calendar (plugin-1)") {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
+func narrowedToTheReviewedCommit(t *testing.T, call string, target capabilities.ApprovalTarget) string {
+	t.Helper()
+	var document map[string]json.RawMessage
+	json.Unmarshal([]byte(call), &document)
+	var input map[string]any
+	json.Unmarshal(document["input"], &input)
+	input[target.InputField] = target.ID
+	document["input"], _ = json.Marshal(input)
+	narrowed, _ := json.Marshal(document)
+	return string(narrowed)
+}
+
+func TestAPluginNamedByABranchInstallsTheCommitTheAdministratorReviewed(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	reviewedCommit, laterCommit := strings.Repeat("d", 40), strings.Repeat("e", 40)
+	rig.fetcher.references = map[string]string{"main": reviewedCommit}
+	call := pluginCall(pluginAddToolName, `{"repository":"`+pluginTestRepository+`","reference":"main","acceptedTools":[]}`)
+	var target capabilities.ApprovalTarget
+	json.Unmarshal(rig.resolve(t, call).Result, &target)
+	if target.InputField != pluginCommitField || target.ID != reviewedCommit || !strings.Contains(target.Preview, "commit: "+reviewedCommit+", where main points now") {
+		t.Fatalf("target = %+v", target)
+	}
+	rig.fetcher.references["main"] = laterCommit
+	if response := rig.invoke(t, narrowedToTheReviewedCommit(t, call, target)); response.IsError {
+		t.Fatalf("response = %+v", response)
+	}
+	if !strings.Contains(rig.record.calls(pluginSetToolName)[0], `"commit":"`+reviewedCommit+`"`) || len(rig.fetcher.resolved) != 1 {
+		t.Fatalf("kept %s after resolving %v", rig.record.calls(pluginSetToolName)[0], rig.fetcher.resolved)
+	}
+}
+
+func TestAPluginNamedByNeitherCommitNorBranchIsReadAtTheDefaultBranch(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.fetcher.references = map[string]string{externalplugin.DefaultBranchReference: pluginTestCommit}
+	response := rig.resolve(t, pluginCall(pluginAddToolName, `{"repository":"`+pluginTestRepository+`","acceptedTools":[]}`))
+	if response.IsError || len(rig.fetcher.sources) != 1 || rig.fetcher.sources[0].Commit != pluginTestCommit {
+		t.Fatalf("response = %+v, fetched %+v", response, rig.fetcher.sources)
+	}
+}
+
+func TestABranchTheRepositoryLacksRefusesTheInstallNamingIt(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	response := rig.resolve(t, pluginCall(pluginAddToolName, `{"repository":"`+pluginTestRepository+`","reference":"release","acceptedTools":[]}`))
+	if !response.IsError || response.ErrorCode != "reference_unresolved" || !strings.Contains(response.Message, "release") || len(rig.fetcher.sources) != 0 {
 		t.Fatalf("response = %+v", response)
 	}
 }

@@ -42015,7 +42015,7 @@
         "state": "ok"
       },
       "canonicalName": "plugin_add",
-      "description": "Install a plugin from a git repository at one commit. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.",
+      "description": "Install a plugin from a git repository at one commit: the one given, or the one a branch or tag points to when the administrator is asked. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.",
       "estimatedLatency": "high",
       "idempotency": {
         "required": false,
@@ -42035,7 +42035,7 @@
             "type": "array"
           },
           "commit": {
-            "description": "The full commit hash to install the plugin at, as the administrator or the repository gave it. Never invent one.",
+            "description": "A full commit hash to install the plugin at, only when the administrator or the repository gave one. Never invent one; name a branch or tag in reference instead.",
             "minLength": 1,
             "type": "string"
           },
@@ -42049,6 +42049,11 @@
           },
           "path": {
             "description": "The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "reference": {
+            "description": "The branch or tag to install the plugin from, such as main or v1.2.0. Omit commit and reference for the repository's default branch.",
             "minLength": 1,
             "type": "string"
           },
@@ -42073,7 +42078,7 @@
             "type": "array"
           },
           "commit": {
-            "description": "The full commit hash to install the plugin at, as the administrator or the repository gave it. Never invent one.",
+            "description": "A full commit hash to install the plugin at, only when the administrator or the repository gave one. Never invent one; name a branch or tag in reference instead.",
             "minLength": 1,
             "type": "string"
           },
@@ -42090,6 +42095,11 @@
             "minLength": 1,
             "type": "string"
           },
+          "reference": {
+            "description": "The branch or tag to install the plugin from, such as main or v1.2.0. Omit commit and reference for the repository's default branch.",
+            "minLength": 1,
+            "type": "string"
+          },
           "repository": {
             "description": "The https address of the git repository that holds the plugin, exactly as the administrator gave it.",
             "minLength": 1,
@@ -42098,7 +42108,6 @@
         },
         "required": [
           "repository",
-          "commit",
           "acceptedTools"
         ],
         "type": "object"
@@ -42468,7 +42477,7 @@
         "state": "ok"
       },
       "canonicalName": "plugin_update",
-      "description": "Change which external tools an installed plugin offers, or move it to another commit of its repository. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.",
+      "description": "Change which external tools an installed plugin offers, or move it to another commit of its repository, given or named by a branch or tag. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.",
       "estimatedLatency": "high",
       "idempotency": {
         "required": false,
@@ -42494,7 +42503,7 @@
             "type": "array"
           },
           "commit": {
-            "description": "The full commit hash to move the plugin to. Omit to stay at the commit it is installed at.",
+            "description": "A full commit hash to move the plugin to, only when the administrator or the repository gave one. Never invent one.",
             "minLength": 1,
             "type": "string"
           },
@@ -42508,6 +42517,11 @@
           },
           "pluginHint": {
             "description": "The plugin: its pluginID from a plugin_list result, or its exact name. Never invent an id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "reference": {
+            "description": "A branch or tag to move the plugin to, such as main. Omit commit and reference to stay at the commit it is installed at.",
             "minLength": 1,
             "type": "string"
           }
