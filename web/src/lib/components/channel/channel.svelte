@@ -639,9 +639,14 @@
 		threadScroller?.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
-	function loadHistoryHolding(messageID: string): Promise<boolean> {
+	function isHeld(messageID: string): boolean {
+		return messages.some((message) => message.id === messageID);
+	}
+
+	async function loadHistoryHolding(messageID: string): Promise<boolean> {
+		if (!isHeld(messageID)) await readAgain();
 		return loadHistoryUntilHeld({
-			holds: () => messages.some((message) => message.id === messageID),
+			holds: () => isHeld(messageID),
 			hasMore: () => hasMoreBefore,
 			isLoading: () => isLoadingOlder || (!hasLoadedOnce && !loadFailed && !isDestroyed),
 			loadOlder: loadOlderMessages
@@ -743,7 +748,7 @@
 		}, delay);
 	}
 
-	let isReadingAgain = false;
+	let readingAgain: Promise<void> | null = null;
 	let isAnotherReadWanted = false;
 
 	function hearCompanyEvent(event: CompanyEvent): void {
@@ -761,22 +766,24 @@
 		await readAgain();
 	}
 
-	async function readAgain() {
-		if (!channelId) return;
-		if (isReadingAgain) {
+	function readAgain(): Promise<void> {
+		if (!channelId) return Promise.resolve();
+		if (readingAgain) {
 			isAnotherReadWanted = true;
-			return;
+			return readingAgain;
 		}
-		isReadingAgain = true;
-		const generation = channelGeneration;
-		try {
-			do {
-				isAnotherReadWanted = false;
-				await loadConversation();
-			} while (isAnotherReadWanted && channelGeneration === generation);
-		} finally {
-			if (channelGeneration === generation) isReadingAgain = false;
-		}
+		const reading = readUntilNoneWanted(channelGeneration).finally(() => {
+			if (readingAgain === reading) readingAgain = null;
+		});
+		readingAgain = reading;
+		return reading;
+	}
+
+	async function readUntilNoneWanted(generation: number): Promise<void> {
+		do {
+			isAnotherReadWanted = false;
+			await loadConversation();
+		} while (isAnotherReadWanted && channelGeneration === generation);
 		if (channelGeneration === generation) scheduleRefresh();
 	}
 
@@ -786,7 +793,7 @@
 			channelGeneration: () => channelGeneration,
 			messages: () => messages,
 			cachedMessages: () => getCachedMessages(channelId),
-			isReadUnderWay: () => isReadingAgain || readsUnderWay > 0,
+			isReadUnderWay: () => readingAgain !== null || readsUnderWay > 0,
 			isMine,
 			agentExternalID: () => agent?.externalID,
 			decode: arrivedChannelMessage
@@ -881,7 +888,7 @@
 			previousChannelID = activeChannelID;
 			channelGeneration += 1;
 			nextReadSequence += 1;
-			isReadingAgain = false;
+			readingAgain = null;
 			isAnotherReadWanted = false;
 			messagesChannelID = undefined;
 			olderMessages = [];
@@ -948,7 +955,7 @@
 			liveWork = [];
 			pressedChoices = new Map();
 			isLoadingOlder = false;
-			isReadingAgain = false;
+			readingAgain = null;
 			isAnotherReadWanted = false;
 			hasMoreBefore = false;
 			historyCursor = '';

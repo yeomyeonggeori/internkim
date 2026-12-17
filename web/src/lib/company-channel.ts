@@ -1,4 +1,5 @@
 import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel, type RealtimePresenceState } from '@supabase/supabase-js';
+import { followLookingAway } from '$lib/looking-away';
 import { isSupabaseConfigured, supabase } from '$lib/supabase';
 
 type BroadcastListener = { event: string; heard: () => void };
@@ -9,6 +10,9 @@ const presenceListeners = new Set<PresenceListener>();
 let presencePayload: Record<string, string> | null = null;
 let channel: RealtimeChannel | null = null;
 let isOpening = false;
+let isLookingAway = false;
+let isCatchingUp = false;
+let followsSight = false;
 
 export function onCompanyBroadcast(event: string, heard: () => void): () => void {
 	const listener = { event, heard };
@@ -38,14 +42,15 @@ function isUsed(): boolean {
 }
 
 function open(): void {
-	if (channel || isOpening || !isSupabaseConfigured()) return;
+	followSight();
+	if (channel || isOpening || isLookingAway || !isSupabaseConfigured()) return;
 	isOpening = true;
 	void supabase()
 		.rpc('my_company_topic')
 		.then(
 			({ data }) => {
 				isOpening = false;
-				if (!isUsed() || typeof data !== 'string' || !data) return;
+				if (!isUsed() || isLookingAway || typeof data !== 'string' || !data) return;
 				channel = subscribed(data);
 			},
 			(failure: unknown) => {
@@ -66,12 +71,42 @@ function subscribed(topic: string): RealtimeChannel {
 			for (const heard of presenceListeners) heard(state);
 		})
 		.subscribe((status) => {
-			if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED && presencePayload) void opened.track(presencePayload);
+			if (status !== REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) return;
+			if (presencePayload) void opened.track(presencePayload);
+			if (isCatchingUp) catchUpBroadcasts();
 		});
 }
 
+function catchUpBroadcasts(): void {
+	isCatchingUp = false;
+	for (const listener of broadcastListeners) listener.heard();
+}
+
+function followSight(): void {
+	if (followsSight) return;
+	followsSight = true;
+	followLookingAway({ away: rest, back: wake });
+}
+
+function rest(): void {
+	isLookingAway = true;
+	leaveChannel();
+}
+
+function wake(): void {
+	isLookingAway = false;
+	if (!isUsed()) return;
+	isCatchingUp = broadcastListeners.size > 0;
+	open();
+}
+
 function closeWhenUnused(): void {
-	if (isUsed() || !channel) return;
+	if (isUsed()) return;
+	leaveChannel();
+}
+
+function leaveChannel(): void {
+	if (!channel) return;
 	void supabase().removeChannel(channel);
 	channel = null;
 }

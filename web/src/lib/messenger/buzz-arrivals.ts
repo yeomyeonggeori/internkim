@@ -4,6 +4,7 @@ import type { Event } from 'nostr-tools/pure';
 import { buzzPublicKeyOf, signBuzzEvent } from '$lib/buzz-relay-client';
 import { centralBuzzRelayURL } from '$lib/buzz-relay-central-address';
 import { announceCompanyEvent } from '$lib/host-bridge';
+import { followLookingAway } from '$lib/looking-away';
 import { buzzArrivalFilters } from './buzz-arrival-filters';
 import { channelChangeOf } from './channel-change';
 import { messageChangeOf } from './message-change';
@@ -24,15 +25,25 @@ type Following = {
 	reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 };
 
+type Resting = { secretHex: string; channelIDs: string[] };
+
 let following: Following | null = null;
+let resting: Resting | null = null;
+let isLookingAway = false;
+let followsSight = false;
 
 export function followBuzzArrivals(secretHex: string | null, channelIDs: string[]): void {
+	followSight();
 	if (!secretHex) {
 		stopBuzzArrivals();
 		return;
 	}
+	if (isLookingAway) {
+		resting = { secretHex, channelIDs };
+		return;
+	}
 	if (following?.secretHex !== secretHex) {
-		stopBuzzArrivals();
+		closeFollowing();
 		following = {
 			secretHex,
 			relay: openRelay(secretHex),
@@ -49,6 +60,30 @@ export function followBuzzArrivals(secretHex: string | null, channelIDs: string[
 }
 
 export function stopBuzzArrivals(): void {
+	resting = null;
+	closeFollowing();
+}
+
+function followSight(): void {
+	if (followsSight) return;
+	followsSight = true;
+	followLookingAway({ away: restBuzzArrivals, back: wakeBuzzArrivals });
+}
+
+function restBuzzArrivals(): void {
+	isLookingAway = true;
+	if (following?.channelIDs) resting = { secretHex: following.secretHex, channelIDs: following.channelIDs };
+	closeFollowing();
+}
+
+function wakeBuzzArrivals(): void {
+	isLookingAway = false;
+	const woken = resting;
+	resting = null;
+	if (woken) followBuzzArrivals(woken.secretHex, woken.channelIDs);
+}
+
+function closeFollowing(): void {
 	if (!following) return;
 	const stopped = following;
 	following = null;

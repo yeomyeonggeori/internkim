@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from '../shell/workspace-loading-fixture';
+import { insideTheIPhoneApp, tapNotificationOnTheWayBack } from '../support/iphone-app';
 
 test.use({ locale: 'ko-KR', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
 
@@ -28,7 +29,7 @@ const square: Conversation = { id: 'channel-1', name: '광장', kind: 'group', i
 const withPark: Conversation = { id: 'dm-park', name: '박예시', kind: 'dm', isPrivate: true, participantExternalIDs: ['pk-park'] };
 const withChoi: Conversation = { id: 'dm-choi', name: '최견본', kind: 'dm', isPrivate: true, participantExternalIDs: ['pk-choi'] };
 
-const messages: Record<string, object[]> = {
+const sentMessages: Record<string, object[]> = {
 	'channel-1': [
 		{ id: 'root-1', conversationID: 'channel-1', authorExternalID: 'pk-park', body: '배포 일정 공유드려요', postedAt: '2026-10-06T01:00:00.000Z', reactions: [], attachments: [] },
 		{ id: 'reply-1', conversationID: 'channel-1', parentID: 'root-1', authorExternalID: 'pk-park', body: '로그인 화면 고쳤어요', postedAt: '2026-10-06T02:00:00.000Z', reactions: [], attachments: [] },
@@ -45,6 +46,7 @@ const messages: Record<string, object[]> = {
 class NotificationDestinationFixture extends WorkspaceLoadingFixture {
 	readonly marks: Record<string, unknown>[] = [];
 	readonly asked: string[] = [];
+	readonly messages = structuredClone(sentMessages);
 	isAccountAnswered = true;
 
 	constructor(readonly conversations: Conversation[]) {
@@ -56,7 +58,7 @@ class NotificationDestinationFixture extends WorkspaceLoadingFixture {
 		if (capability === 'person.conversations.list') return { status: 200, body: { conversations: this.conversations } };
 		if (capability === 'person.people.list') return { status: 200, body: { people } };
 		if (capability === 'person.inbox.list') return { status: 200, body: { items: [] } };
-		if (capability === 'person.messages.list') return { status: 200, body: { messages: messages[String(body.conversationID)] ?? [], hasMoreBefore: false } };
+		if (capability === 'person.messages.list') return { status: 200, body: { messages: this.messages[String(body.conversationID)] ?? [], hasMoreBefore: false } };
 		if (capability === 'person.read_state.mark') {
 			this.marks.push(body);
 			return { status: 200, body: {} };
@@ -125,6 +127,20 @@ test('a notification for a hidden direct conversation opens it and brings it bac
 	await expect(page).toHaveURL(/channel=dm-park/);
 	await expect(rowNamed(page, '박예시')).toBeVisible();
 	expect(fixture.asked).toContain('person.dm.reveal');
+});
+
+test('a notification tapped for the conversation already open shows the message that came while the app was away', async ({ page }) => {
+	await insideTheIPhoneApp(page);
+	const fixture = new NotificationDestinationFixture([square, withPark]);
+	await prepareMessenger(page, 390, fixture);
+	await page.goto('/messenger/?channel=dm-park');
+	await expect(page.getByText('자료 보냈어요')).toBeVisible();
+
+	fixture.messages['dm-park']?.push({ id: 'direct-park-later', conversationID: 'dm-park', authorExternalID: 'pk-park', body: '회의는 세 시에 해요', postedAt: '2026-10-06T02:30:00.000Z', reactions: [], attachments: [] });
+	await tapNotificationOnTheWayBack(page, '/messenger/?channel=dm-park&message=direct-park-later');
+
+	await expect(page.getByText('회의는 세 시에 해요')).toBeVisible();
+	await expect(page.getByText('자료 보냈어요')).toBeVisible();
 });
 
 test('on a phone a thread reply notification marks its thread read and leaves the channel behind it unread', async ({ page }) => {

@@ -185,6 +185,79 @@ if (scenario === 'session-dedup') {
 	unsubscribe();
 	console.log(JSON.stringify({ pingsAfterFirstInterval, closedAfterPong, pingsAfterSecondInterval, closedAfterSilence }));
 	process.exit(0);
+} else if (scenario === 'rest-while-looking-away') {
+	jest.useFakeTimers();
+	const heard: string[] = [];
+	const unsubscribe = bridge.onCompanyEvent((event) => heard.push(event.kind));
+	await nextTurn();
+	const first = ControlledSocket.all[0];
+	if (!first) throw new Error('first socket missing');
+	first.ready();
+	await nextTurn();
+
+	visibilityState = 'hidden';
+	documentBus.emit('visibilitychange');
+	jest.advanceTimersByTime(30_000);
+	await nextTurn();
+	const closedAfterAGlance = first.closed;
+	jest.advanceTimersByTime(30_000);
+	await nextTurn();
+	const closedWhileAway = first.closed;
+	jest.advanceTimersByTime(120_000);
+	await nextTurn();
+	const socketsWhileAway = ControlledSocket.all.length;
+
+	const call = bridge.callCompanyApp({ capability: 'while-away' });
+	await nextTurn();
+	const calling = ControlledSocket.all[1];
+	calling?.ready();
+	await nextTurn();
+	calling?.answer(JSON.parse(calling.sent[0] ?? '{}').requestID, 200);
+	await call;
+	await nextTurn();
+	const closedAfterTheCall = calling?.closed;
+	const heardWhileAway = [...heard];
+
+	visibilityState = 'visible';
+	documentBus.emit('visibilitychange');
+	await nextTurn();
+	const socketsAfterComingBack = ControlledSocket.all.length;
+	ControlledSocket.all[2]?.ready();
+	await nextTurn();
+	await nextTurn();
+
+	unsubscribe();
+	console.log(
+		JSON.stringify({
+			closedAfterAGlance,
+			closedWhileAway,
+			socketsWhileAway,
+			closedAfterTheCall,
+			heardWhileAway,
+			socketsAfterComingBack,
+			heardAfterComingBack: heard
+		})
+	);
+	process.exit(0);
+} else if (scenario === 'handoff-keeps-the-wire') {
+	jest.useFakeTimers();
+	const stopEvents = bridge.onCompanyEvent(() => {});
+	const stopHandoff = bridge.onHandoffEvent(() => {});
+	await nextTurn();
+	const first = ControlledSocket.all[0];
+	if (!first) throw new Error('first socket missing');
+	first.ready();
+	await nextTurn();
+
+	visibilityState = 'hidden';
+	documentBus.emit('visibilitychange');
+	jest.advanceTimersByTime(120_000);
+	await nextTurn();
+
+	stopHandoff();
+	stopEvents();
+	console.log(JSON.stringify({ closedWhileAway: first.closed }));
+	process.exit(0);
 } else {
 	throw new Error(`unknown scenario ${scenario}`);
 }
