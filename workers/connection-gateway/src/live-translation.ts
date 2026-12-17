@@ -3,7 +3,7 @@ import { base64Of, bytesOfBase64 } from './base64';
 export const liveTranslationModel = 'gemini-4-live-translate';
 export const liveTranslationOutputSampleRate = 24_000;
 
-const liveEndpoint = 'https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const liveEndpoint = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const inputMimeType = 'audio/pcm;rate=16000';
 
 export type LiveTranslationListener = {
@@ -32,7 +32,7 @@ class GeminiLiveTranslation implements LiveTranslation {
 		private readonly instructions: string,
 		private readonly listener: LiveTranslationListener
 	) {
-		void this.connect(apiKey).catch((failure: unknown) => this.end(`the live translation did not connect: ${String(failure)}`));
+		this.connect(apiKey);
 	}
 
 	send(pcm: Uint8Array): void {
@@ -45,15 +45,14 @@ class GeminiLiveTranslation implements LiveTranslation {
 		this.end('closed by the meeting room');
 	}
 
-	private async connect(apiKey: string): Promise<void> {
-		const answer = await fetch(`${liveEndpoint}?key=${encodeURIComponent(apiKey)}`, { headers: { Upgrade: 'websocket' } });
-		const socket = answer.webSocket;
-		if (socket === null) throw new Error(`Gemini answered ${answer.status} instead of a websocket`);
-		socket.accept();
+	private connect(apiKey: string): void {
+		const socket = new WebSocket(`${liveEndpoint}?key=${encodeURIComponent(apiKey)}`);
+		socket.binaryType = 'arraybuffer';
 		this.socket = socket;
+		socket.addEventListener('open', () => socket.send(JSON.stringify({ setup: this.setup() })));
 		socket.addEventListener('message', (event) => this.hear(event.data));
+		socket.addEventListener('error', () => this.end('the live translation connection failed'));
 		socket.addEventListener('close', (event) => this.end(`Gemini closed the session: ${event.code} ${event.reason}`));
-		socket.send(JSON.stringify({ setup: this.setup() }));
 	}
 
 	private setup() {
@@ -68,7 +67,8 @@ class GeminiLiveTranslation implements LiveTranslation {
 		};
 	}
 
-	private hear(data: string | ArrayBuffer): void {
+	private hear(data: unknown): void {
+		if (typeof data !== 'string' && !(data instanceof ArrayBuffer)) return;
 		const message = parsedRecordOf(typeof data === 'string' ? data : new TextDecoder().decode(data));
 		if (message === null) return;
 		if (message.setupComplete !== undefined) return this.becomeReady();

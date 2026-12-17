@@ -48,6 +48,7 @@ const app: MeetingApp = {
 };
 
 const speech = new Uint8Array(3_200);
+const loud = (level: number) => new Uint8Array(new Int16Array([level, -level]).buffer);
 
 function wait(milliseconds: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -80,17 +81,18 @@ describe('a meeting room interprets what it hears, audio to audio', () => {
 		expect(device.utterances().at(-1)).toMatchObject({ text: '안녕하세요', speakerLabel: 'A', isFinal: true });
 	});
 
-	test('in person, the interpretation waits for the room to fall quiet and then plays in full', async () => {
+	test('in person, the interpretation waits for the room to fall quiet and then plays in full, leaving out silence', async () => {
 		const { room, device, interpreters } = await roomWithOneDevice(consecutive);
 		say(room, device, 1, '계약 금액은 삼억 원입니다');
 		await wait(700);
 		interpreters.into('en').onText('The contract is 300 million won.');
-		interpreters.into('en').onAudio(new Uint8Array([1, 2]));
+		interpreters.into('en').onAudio(loud(12_000));
+		interpreters.into('en').onAudio(new Uint8Array(4));
 		expect(device.frames).toEqual([]);
 		await wait(pauseBeforeInterpretingMilliseconds + 3_500);
 		const played = device.frames.map((frame) => interpretedAudioOfFrame(frame));
 		const utterance = device.utterances().at(-1);
-		expect(played.map((audio) => [audio?.utteranceKey, Array.from(audio?.pcm ?? [])])).toEqual([[utterance?.key, [1, 2]]]);
+		expect(played.map((audio) => [audio?.utteranceKey, Array.from(audio?.pcm ?? [])])).toEqual([[utterance?.key, Array.from(loud(12_000))]]);
 		expect(utterance).toMatchObject({ language: 'ko', translation: 'The contract is 300 million won.' });
 	}, 10_000);
 
@@ -98,8 +100,8 @@ describe('a meeting room interprets what it hears, audio to audio', () => {
 		const { room, device, interpreters } = await roomWithOneDevice({ ...consecutive, mode: 'simultaneous' });
 		room.hear(device, speechFrameOf({ sequence: 1, pcm: speech }).slice().buffer);
 		await wait(700);
-		interpreters.into('ko').onAudio(new Uint8Array([5]));
-		expect(device.frames.map((frame) => Array.from(interpretedAudioOfFrame(frame)?.pcm ?? []))).toEqual([[5]]);
+		interpreters.into('ko').onAudio(loud(9_000));
+		expect(device.frames.map((frame) => Array.from(interpretedAudioOfFrame(frame)?.pcm ?? []))).toEqual([Array.from(loud(9_000))]);
 	});
 
 	test('with notes off nothing is heard, interpreted or kept', async () => {

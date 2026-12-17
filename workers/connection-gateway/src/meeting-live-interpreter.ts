@@ -6,7 +6,8 @@ const inputBytesPerSecond = 32_000;
 const outputBytesPerSecond = 48_000;
 const outputLagMilliseconds = 600;
 const burstGapMilliseconds = 1_500;
-const idleSessionMilliseconds = 90_000;
+const drainCheckMilliseconds = 500;
+const loudestSilence = 0.004;
 
 export type LiveInterpreterListener = {
 	onTranslation: (key: string, target: string, text: string) => void;
@@ -88,7 +89,7 @@ export class LiveInterpreter {
 			direction.session.send(pcm);
 			this.inputBytes += pcm.byteLength;
 		}
-		this.keepAwake();
+		this.cancelClosing();
 	}
 
 	private opened(direction: Direction): LiveTranslation {
@@ -102,6 +103,7 @@ export class LiveInterpreter {
 
 	private hearAudio(direction: Direction, pcm: Uint8Array): void {
 		this.outputBytes += pcm.byteLength;
+		if (isSilent(pcm)) return;
 		const key = this.keyOfOutput(direction);
 		if (key !== null) this.listener.onAudio(key, pcm);
 	}
@@ -143,8 +145,9 @@ export class LiveInterpreter {
 		let chunksLeft = paddingSilenceMilliseconds / paddingChunkMilliseconds;
 		this.paddingTimer = setInterval(() => {
 			chunksLeft -= 1;
-			if (chunksLeft < 0) return this.stopPadding();
-			this.send(silence);
+			if (chunksLeft >= 0) return this.send(silence);
+			this.stopPadding();
+			this.closeOnceDrained();
 		}, paddingChunkMilliseconds);
 	}
 
@@ -153,8 +156,28 @@ export class LiveInterpreter {
 		this.paddingTimer = null;
 	}
 
-	private keepAwake(): void {
+	private cancelClosing(): void {
 		if (this.idleTimer !== null) clearTimeout(this.idleTimer);
-		this.idleTimer = setTimeout(() => this.closeSessions(), idleSessionMilliseconds);
+		this.idleTimer = null;
 	}
+
+	private closeOnceDrained(): void {
+		this.cancelClosing();
+		this.idleTimer = setTimeout(() => {
+			if (this.now() - this.lastHeardOutputAt() < burstGapMilliseconds) return this.closeOnceDrained();
+			this.closeSessions();
+		}, drainCheckMilliseconds);
+	}
+
+	private lastHeardOutputAt(): number {
+		return Math.max(0, ...this.heard.map((utterance) => utterance.lastOutputAt ?? 0));
+	}
+}
+
+function isSilent(pcm: Uint8Array): boolean {
+	const samples = new Int16Array(pcm.slice().buffer, 0, Math.floor(pcm.byteLength / 2));
+	if (samples.length === 0) return true;
+	let energy = 0;
+	for (const sample of samples) energy += (sample / 32_768) ** 2;
+	return Math.sqrt(energy / samples.length) < loudestSilence;
 }
