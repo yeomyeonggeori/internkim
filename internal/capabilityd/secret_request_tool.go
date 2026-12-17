@@ -55,6 +55,9 @@ func (service Service) handTheSecretPageOver(ctx context.Context, request capabi
 	if open, isOpen := service.secretHandoffs.openFor(requester); isOpen {
 		return secretPageWaitingResponse(request.ToolName, open)
 	}
+	if refusal := service.refusalToKeepTheCompanys(ctx, requester, requirement); refusal != "" {
+		return commandFailedResponse(request.ToolName, secretProvider, refusal+", so no page was opened for "+requirement.Name+" and nothing was asked of the requester")
+	}
 	handoff := openHandoff{
 		handoffID:   newWorkID(),
 		requester:   requester,
@@ -70,6 +73,20 @@ func (service Service) handTheSecretPageOver(ctx context.Context, request capabi
 	log.Printf("tool.secret.page_handed_over: handoff=%s expiresAt=%s", handoff.handoffID, handoff.expiresAt.UTC().Format(time.RFC3339))
 	go service.watchUntilItEnds(service.secretHandoffs, handoff, service.letGoOfTheSecretPage)
 	return handoffRequiredResponse(request.ToolName, handoff)
+}
+
+func (service Service) refusalToKeepTheCompanys(ctx context.Context, requester string, requirement secretRequirement) string {
+	if requirement.Owner != companySecretOwner {
+		return ""
+	}
+	if service.secrets == nil {
+		return "the company app keeps the company's secrets, and this host reaches none"
+	}
+	refusal, errorValue := service.secrets.RefusalToKeep(ctx, theCompanysOwn(requester), requirement.Name)
+	if errorValue != nil {
+		return errorValue.Error()
+	}
+	return refusal
 }
 
 func (service Service) letGoOfTheSecretPage(handoff openHandoff) {

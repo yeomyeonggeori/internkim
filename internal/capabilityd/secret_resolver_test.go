@@ -52,6 +52,13 @@ func (record *secretRecordStandIn) ownerIDOf(owner string, email string) string 
 	return record.memberIDs[email]
 }
 
+func (record *secretRecordStandIn) refusalToKeep(owner string, email string) string {
+	if owner == companySecretOwner && email != record.administrator {
+		return "only an administrator may enter or delete the company's secrets"
+	}
+	return ""
+}
+
 func (record *secretRecordStandIn) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	record.mutex.Lock()
 	defer record.mutex.Unlock()
@@ -65,7 +72,7 @@ func (record *secretRecordStandIn) ServeHTTP(writer http.ResponseWriter, request
 	}
 	query := request.URL.Query()
 	ownerID := record.ownerIDOf(query.Get("owner"), query.Get("email"))
-	answer := secretsAnswer{OwnerID: ownerID, Secrets: []answeredSecret{}}
+	answer := secretsAnswer{OwnerID: ownerID, Secrets: []answeredSecret{}, KeepRefusal: record.refusalToKeep(query.Get("owner"), query.Get("email"))}
 	for _, secret := range record.kept[ownerID] {
 		isNamed := query.Get("name") == "" || secret.Name == query.Get("name")
 		isBound := query.Get("bindingKind") == "" || (secret.BindingKind == query.Get("bindingKind") && secret.BindingTarget == query.Get("bindingTarget"))
@@ -84,8 +91,8 @@ func (record *secretRecordStandIn) keep(writer http.ResponseWriter, request *htt
 	document, _ := io.ReadAll(request.Body)
 	record.writes = append(record.writes, string(document))
 	json.Unmarshal(document, &written)
-	if written.Owner == companySecretOwner && written.Email != record.administrator {
-		http.Error(writer, "only an administrator may enter or delete the company's secrets", http.StatusForbidden)
+	if refusal := record.refusalToKeep(written.Owner, written.Email); refusal != "" {
+		http.Error(writer, refusal, http.StatusForbidden)
 		return
 	}
 	ownerID := record.ownerIDOf(written.Owner, written.Email)
