@@ -34,7 +34,7 @@ export const privacyPolicy = {
 	ko: {
 		title: privacyLabel.ko,
 		service: serviceOperator.ko.service,
-		effectiveDate: '2026-12-15',
+		effectiveDate: '2026-12-17',
 		introduction: '이 방침은 여명거리가 운영하는 김인턴(intern.kim) 웹 서비스와 앱, 김인턴 업무 도구(MCP) 연결에 적용됩니다. 김인턴은 회사 업무용 서비스이며 만 14세 미만은 이용할 수 없습니다.',
 		sections: [
 			{
@@ -68,7 +68,7 @@ export const privacyPolicy = {
 					'받은 내용을 모델 학습에 쓰는 업체로는 보내지 않습니다.',
 					`예를 들어 화면 검토를 요청하면 검토 지시와 선택한 화면 이미지가, 문서 분류를 요청하면 문서 제목과 분류에 쓸 텍스트가 전송됩니다. 웹 검색·조회 도구는 검색어나 대상 주소를 ${aiGateway}로 보냅니다. 이런 외부 처리는 읽기 권한으로 관련 도구를 이용할 때에도 발생할 수 있습니다.`,
 					'메일 계정을 연결하면 사용자가 선택한 메일 제공자가 요청을 처리하고, 발송 메일은 지정한 수신인에게 전달됩니다.',
-					'웹에서 유료 구독이나 크레딧을 결제하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 아이폰 앱에서 App Store로 구매하면 Apple이 결제를 처리하고, 김인턴은 구매를 확인해 회사의 구독과 크레딧에 반영하기 위해 Apple에서 거래 식별자, 상품, 구독 기간 같은 거래 정보를 받습니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
+					'웹에서 유료 구독이나 크레딧을 결제하면 Stripe가 회사·고객 식별자와 구독·결제 정보를 처리합니다. 아이폰 앱에서 App Store로 구매하면 Apple이 결제를 처리합니다. 김인턴은 회사 식별자를 Apple에 보내고, 구매를 확인해 회사의 구독과 크레딧에 반영하기 위해 Apple에서 거래 식별자, 상품, 구독 기간 같은 거래 정보를 받습니다. 안드로이드 앱에서 Google Play로 구매하면 Google이 결제를 처리합니다. 김인턴은 회사 식별자를 Google에 보내고, 구매를 확인해 회사의 구독과 크레딧에 반영하기 위해 Google에서 주문 번호, 상품, 구독 기간 같은 거래 정보를 받습니다. 기기 알림을 켜면 웹 브라우저의 푸시 서비스, Apple(APNs) 또는 Google(FCM)이 기기 식별 토큰이나 구독 주소와 알림 내용을 처리합니다.'
 				]
 			},
 			{
@@ -92,9 +92,9 @@ export const privacyPolicy = {
 					`${aiGateway}(미국): AI 요청 중계. 메시지, 첨부 파일, 업무에 필요한 회사 정보.`,
 					`AI 처리 업체: AI 답변 생성. ${aiGateway}에서 받은 같은 정보. ${overseasInferenceProviders('ko')}.`,
 					'Stripe(미국): 웹 결제. 회사·고객 식별자와 구독·결제 정보.',
-					'Apple(미국): App Store 결제와 아이폰 알림. 거래 정보, 기기 알림 토큰과 알림 내용.',
-					'Google(미국): 안드로이드 알림. 기기 알림 토큰과 알림 내용.',
-					'기기 알림을 위한 Apple과 Google로의 이전은 기기나 앱 설정에서 알림을 끄면 멈추며, 알림을 꺼도 다른 기능은 그대로 쓸 수 있습니다. Stripe와 Apple로의 결제 정보 이전은 결제할 때만 일어납니다. 나머지 이전은 서비스를 제공하는 데 꼭 필요하므로, 원하지 않으면 서비스 이용을 멈추고 계정을 삭제할 수 있습니다.'
+					'Apple(미국): App Store 결제와 아이폰 알림. 회사 식별자, 거래 정보, 기기 알림 토큰과 알림 내용.',
+					'Google(미국): Google Play 결제와 안드로이드 알림. 회사 식별자, 거래 정보, 기기 알림 토큰과 알림 내용.',
+					'기기 알림을 위한 Apple과 Google로의 이전은 기기나 앱 설정에서 알림을 끄면 멈추며, 알림을 꺼도 다른 기능은 그대로 쓸 수 있습니다. Stripe, Apple, Google로의 결제 정보 이전은 결제할 때만 일어납니다. 나머지 이전은 서비스를 제공하는 데 꼭 필요하므로, 원하지 않으면 서비스 이용을 멈추고 계정을 삭제할 수 있습니다.'
 				]
 			}
 		],
@@ -106,7 +106,7 @@ export const privacyPolicy = {
 	en: {
 		title: privacyLabel.en,
 		service: serviceOperator.en.service,
-		effectiveDate: '2026-12-15',
+		effectiveDate: '2026-12-17',
 		introduction: 'This policy covers the Intern Kim web service (intern.kim), its apps and the workspace tool connector (MCP) operated by Yeomyeonggeori. Intern Kim is a workplace service. Children under 14 may not use it.',
 		sections: [
 			{
@@ -140,7 +140,7 @@ export const privacyPolicy = {
 					'Requests never go to processors that train models on what they receive.',
 					`A request to review an artifact sends your review instructions and selected screenshots. A request to classify a document sends its title and the text used for classification. Web search and fetch tools send your query or the requested URL to ${aiGateway}. These tools may use external services even when an app has read access.`,
 					'Your chosen mailbox provider processes operations involving a connected mailbox. Outgoing email is delivered to the recipients you specify.',
-					'If you pay for a subscription or credits on the web, Stripe processes company and customer identifiers and subscription or payment information. If you buy through the App Store in the iPhone app, Apple processes the payment, and Intern Kim receives transaction details from Apple, such as the transaction identifier, the product and the subscription period, to confirm the purchase and apply it to the company’s subscription and credits. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'
+					'If you pay for a subscription or credits on the web, Stripe processes company and customer identifiers and subscription or payment information. If you buy through the App Store in the iPhone app, Apple processes the payment. Intern Kim sends Apple a company identifier, and receives transaction details from Apple, such as the transaction identifier, the product and the subscription period, to confirm the purchase and apply it to the company’s subscription and credits. If you buy through Google Play in the Android app, Google processes the payment. Intern Kim sends Google a company identifier, and receives transaction details from Google, such as the order number, the product and the subscription period, to confirm the purchase and apply it to the company’s subscription and credits. If you turn on device notifications, your browser’s push service, Apple (APNs) or Google (FCM) processes a device token or subscription endpoint and the notification content.'
 				]
 			},
 			{
@@ -164,9 +164,9 @@ export const privacyPolicy = {
 					`${aiGateway} (United States): relaying AI requests. Messages, attachments and the company information a task needs.`,
 					`AI processors: generating answers. The same information, received from ${aiGateway}. ${overseasInferenceProviders('en')}.`,
 					'Stripe (United States): web payments. Company and customer identifiers and subscription or payment information.',
-					'Apple (United States): App Store payments and iPhone notifications. Transaction details, device notification tokens and notification content.',
-					'Google (United States): Android notifications. Device notification tokens and notification content.',
-					'Transfers to Apple and Google for device notifications stop when you turn notifications off in your device or app settings, and every other feature keeps working. Payment details go to Stripe and Apple only when you pay. The other transfers are needed to provide the service, so if you do not want them, you can stop using the service and delete your account.'
+					'Apple (United States): App Store payments and iPhone notifications. Company identifiers, transaction details, device notification tokens and notification content.',
+					'Google (United States): Google Play payments and Android notifications. Company identifiers, transaction details, device notification tokens and notification content.',
+					'Transfers to Apple and Google for device notifications stop when you turn notifications off in your device or app settings, and every other feature keeps working. Payment details go to Stripe, Apple and Google only when you pay. The other transfers are needed to provide the service, so if you do not want them, you can stop using the service and delete your account.'
 				]
 			}
 		],

@@ -9,7 +9,7 @@ test('an anonymous visitor can read the terms without JavaScript or a company lo
 		await expect(page).toHaveURL(/\/terms\/?$/);
 		await expect(page.getByRole('heading', { level: 1, name: '이용약관' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'AI 답변' })).toBeVisible();
-		await expect(page.locator('time[datetime="2026-12-10"]')).toBeVisible();
+		await expect(page.locator('time[datetime="2026-12-24"]')).toBeVisible();
 		await expect(page.locator('address a[href^="mailto:"]')).toBeVisible();
 	} finally {
 		await context.close();
