@@ -4,11 +4,11 @@ import { isFinished, type AgentRunRow } from './agent-runs';
 
 export type AgentRunMessageRow = Pick<AgentRunRow, 'kind' | 'conversationID' | 'replyTargetID'>;
 
-const replySentEventName = 'connector.reply.sent';
+export const replySentEventName = 'connector.reply.sent';
 
-const launchEventNames: ReadonlySet<string> = new Set(['agent.task_launched', 'blueclaw.launch.origin']);
+export const launchEventNames: ReadonlySet<string> = new Set(['agent.task_launched', 'blueclaw.launch.origin']);
 
-const answerReplyKindsByPreference = ['success', 'user_notice'];
+export const answerReplyKindsByPreference = ['success', 'user_notice'];
 
 const sourceReferencePartCount = 4;
 

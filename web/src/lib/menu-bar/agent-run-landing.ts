@@ -34,8 +34,8 @@ async function messageIDFromEvents(row: AgentRunToLand, readRunEvents: RunEvents
 }
 
 export async function menuBarLandingPathOf(opening: MenuBarOpening, slug: string, readRunEvents: RunEventsReader): Promise<string> {
+	if (!opening.runInConversation) return opening.path;
 	const run = opening.runInConversation;
-	if (!run?.conversationID) return opening.path;
 	const messageID = await agentRunLandingMessageID(run, readRunEvents);
 	return conversationPathOf(slug, run.conversationID, messageID);
 }

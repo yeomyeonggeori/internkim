@@ -35,6 +35,9 @@ const answeredEvents: TaskEvent[] = [
 	{ name: 'connector.reply.sent', body: JSON.stringify({ replyKind: 'progress', dispatchID: 'progress-1' }) },
 	{ name: 'connector.reply.sent', body: JSON.stringify({ replyKind: 'success', dispatchID: 'answer-1' }) }
 ];
+const slowRunID = 'run-done';
+const slowReadMilliseconds = 40;
+const readsSlowly = scenario === 'open-latest-click' || scenario === 'open-then-stop';
 const openedPaths: string[] = [];
 const appHandlers = new Map<string, (payload: unknown) => void>();
 const sentSections: MenuBarSections[] = [];
@@ -54,6 +57,7 @@ mock.module('../../../src/routes/runs/runs-api', () => ({
 	fetchTaskRuns: async () => ({ taskRuns: listedRuns }),
 	fetchTaskDetail: async (taskRunID: string) => {
 		if (scenario === 'open-detail-refused') throw new Error('the company computer is away');
+		if (readsSlowly && taskRunID === slowRunID) await new Promise((resolve) => setTimeout(resolve, slowReadMilliseconds));
 		return { taskRun: { taskRunID, status: 'completed' }, taskEvents: scenario === 'open-answered' ? answeredEvents : [] };
 	}
 }));
@@ -123,6 +127,29 @@ if (scenario === 'open-answered' || scenario === 'open-detail-refused') {
 	const markedAtClick = localStorage.getItem('internkim.menu-bar.opened-runs:sample-scope');
 	await settled();
 	console.log(JSON.stringify({ markedAtClick, afterOpen: shownRunIDs(), openedPaths }));
+}
+
+async function slowReadFinished(): Promise<void> {
+	await new Promise((resolve) => setTimeout(resolve, slowReadMilliseconds * 2));
+	await settled();
+}
+
+if (scenario === 'open-latest-click') {
+	keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
+	await settled();
+	tellPage('menu-bar://open', { section: 'runs', rowID: slowRunID });
+	tellPage('menu-bar://open', { section: 'runs', rowID: 'run-asking' });
+	await slowReadFinished();
+	console.log(JSON.stringify({ openedPaths, stored: localStorage.getItem('internkim.menu-bar.opened-runs:sample-scope') }));
+}
+
+if (scenario === 'open-then-stop') {
+	const stop = keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
+	await settled();
+	tellPage('menu-bar://open', { section: 'runs', rowID: slowRunID });
+	stop();
+	await slowReadFinished();
+	console.log(JSON.stringify({ openedPaths }));
 }
 
 process.exit(0);

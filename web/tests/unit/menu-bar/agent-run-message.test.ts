@@ -93,7 +93,7 @@ describe('landing on a run opened from the menu bar', () => {
 	});
 
 	test('opens the conversation at the message, or the conversation alone when none is known', async () => {
-		const opening = { path: '/samplecompany/messenger?channel=channel-1', openedRunID: 'run-1', runInConversation: { ...run('done'), title: '', detail: '', stepTitle: undefined, updatedAt: undefined } };
+		const opening = { openedRunID: 'run-1', runInConversation: { ...run('done'), conversationID: 'channel-1' } };
 		expect(await menuBarLandingPathOf(opening, 'samplecompany', async () => [replied('success', 'answer-1')])).toBe('/samplecompany/messenger?channel=channel-1&message=answer-1');
 		expect(await menuBarLandingPathOf(opening, 'samplecompany', async () => [])).toBe('/samplecompany/messenger?channel=channel-1');
 		expect(await menuBarLandingPathOf({ path: '/samplecompany/runs', openedRunID: null, runInConversation: null }, 'samplecompany', async () => [])).toBe('/samplecompany/runs');

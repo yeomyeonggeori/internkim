@@ -41,6 +41,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 	let now = $state(new Date());
 	let timeZone = $state(deviceTimeZone());
 	let isStopped = false;
+	let latestOpenRequest = 0;
 
 	const sendSections = (sections: MenuBarSections, isForced = false): void => {
 		const written = JSON.stringify(sections);
@@ -97,8 +98,13 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 		}
 		const opening = menuBarOpeningOf(request, lists.shown, place.companySlug);
 		if (opening.openedRunID) menuBarAgentRuns.markOpened(opening.openedRunID);
+		latestOpenRequest += 1;
+		const openRequest = latestOpenRequest;
 		menuBarLandingPathOf(opening, place.companySlug, readRunEvents)
-			.then((path) => goto(path))
+			.then((path) => {
+				if (isStopped || openRequest !== latestOpenRequest) return;
+				return goto(path);
+			})
 			.catch((failure: unknown) => console.warn('the page did not open what the menu bar asked for', failure));
 	};
 

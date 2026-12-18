@@ -35,3 +35,16 @@ describe('a finished run opened from the Mac menu bar', () => {
 		});
 	}, ownProcessTimeoutMilliseconds);
 });
+
+describe('runs clicked in the Mac menu bar while an earlier one is still reading', () => {
+	test('open only the latest click, and still mark the earlier finished one opened', async () => {
+		expect(await outcome('open-latest-click')).toEqual({
+			openedPaths: ['/samplecompany/messenger?channel=conversation-2'],
+			stored: '["run-done"]'
+		});
+	}, ownProcessTimeoutMilliseconds);
+
+	test('open nothing once the page has stopped the menu bar lists', async () => {
+		expect(await outcome('open-then-stop')).toEqual({ openedPaths: [] });
+	}, ownProcessTimeoutMilliseconds);
+});
