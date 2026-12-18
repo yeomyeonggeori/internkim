@@ -79,7 +79,7 @@ func revisionThisTreeBuilds(t *testing.T, repository string) string {
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	for _, patch := range []string{"+declared-mime-", "+unread-messages-"} {
+	for _, patch := range []string{"+declared-mime-", "+unread-messages-", "+previews-after-upload-"} {
 		if !strings.Contains(revision, patch) {
 			t.Fatalf("the prepare script printed %q, which names no %s patch", revision, strings.Trim(patch, "+-"))
 		}
