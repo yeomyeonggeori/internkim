@@ -236,6 +236,17 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"nextRunAt":"2026-09-21T00:00:00Z"`)
 			},
 		},
+		"host_run_stop": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"taskRunID":"run-1","isStopped":true}`),
+			},
+			input: `{"taskRunID":"run-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"isStopped":true`)
+			},
+		},
 		"schedule_cancel": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{

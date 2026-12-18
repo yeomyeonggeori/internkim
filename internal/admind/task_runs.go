@@ -31,6 +31,8 @@ func (service *Service) handleTaskRuns(responseWriter http.ResponseWriter, reque
 		service.proxyScopedTaskApproval(responseWriter, request, viewerEmail, isViewerAdmin)
 	case "/runs/api/retry":
 		service.proxyScopedTaskRetry(responseWriter, request, viewerEmail, isViewerAdmin)
+	case "/runs/api/stop":
+		service.stopScopedTaskRun(responseWriter, request, viewerEmail, isViewerAdmin)
 	case "/runs/api/llm-call":
 		service.proxyAdminOnlyRunsRead(responseWriter, request, isViewerAdmin, "/admin/api/run/llm-call", "id")
 	case "/runs/api/turn-input":

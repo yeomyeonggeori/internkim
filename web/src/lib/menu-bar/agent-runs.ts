@@ -20,6 +20,8 @@ export type AgentRunView = {
 
 const finishedShownForMilliseconds = 24 * 60 * 60 * 1000;
 
+export const runsShownAtMost = 5;
+
 const kindRank: Record<AgentRunKind, number> = { working: 0, needs_you: 1, done: 2, failed: 2 };
 
 const kindByStatus: Record<string, AgentRunKind> = {
@@ -46,10 +48,13 @@ export function isFinished(row: Pick<AgentRunRow, 'kind'>): boolean {
 }
 
 export function agentRunRowsOf(runs: TaskRunSummary[], view: AgentRunView): AgentRunRow[] {
-	return runs
+	const rows = runs
 		.flatMap((run) => rowOf(run, view))
 		.filter((row) => isListed(row, view))
 		.sort(byKindThenRecency);
+	const unfinished = rows.filter((row) => !isFinished(row));
+	const finished = rows.filter(isFinished);
+	return [...unfinished, ...finished.slice(0, Math.max(0, runsShownAtMost - unfinished.length))];
 }
 
 function firstLineOf(text: string | undefined): string {

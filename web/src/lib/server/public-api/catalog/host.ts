@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CapabilityAnsweredBy,
   CapabilityEstimatedLatency,
+  CapabilityModelVisibility,
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
@@ -35,6 +36,15 @@ export const hostUpdateInputSchema = z.strictObject({
   isRequestedNow: z.boolean()
     .describe('True when the requester asked for the update to happen right away.')
     .optional(),
+});
+
+export const hostRunStopInputSchema = z.strictObject({
+  taskRunID: z.string().trim().min(1).describe('The exact ID of a run that is still working, as the work history lists it.'),
+});
+
+export const hostRunStopResultSchema = z.strictObject({
+  taskRunID: z.string(),
+  isStopped: z.boolean().describe('False when the run had already ended, or is not one the requester may stop.'),
 });
 
 export const hostToolDefinitions: CapabilityToolDefinition[] = [
@@ -77,5 +87,20 @@ export const hostToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: hostUpdateInputSchema,
     result: { schema: hostUpdateResultSchema, effects: [{ objectType: 'host', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.Destructive,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_run_stop',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_run_stop',
+    description: "Stop a run the agent is still working on. Its record stays, marked cancelled, and scheduled repeats are left alone. A member may stop their own runs, an administrator anyone's.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: hostRunStopInputSchema,
+    inputIntentSchema: hostRunStopInputSchema.partial(),
+    result: { schema: hostRunStopResultSchema, effects: [{ objectType: 'run', effect: ResourceMutationEffect.Updated, resultField: 'taskRunID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
   },
 ];

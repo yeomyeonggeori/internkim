@@ -58,7 +58,8 @@ function runRowOf(row: AgentRunRow, now: Date, text: MenuBarText): MenuBarRow {
 		isStrong: row.kind === 'needs_you',
 		note: note === null ? null : { text: note, tone: row.kind === 'failed' ? 'urgent' : 'quiet' },
 		detail: runDetailTextOf(row),
-		...(Number.isFinite(startedAt) ? { startedAt } : {})
+		...(Number.isFinite(startedAt) ? { startedAt } : {}),
+		...(row.kind === 'working' ? { canStop: true } : {})
 	};
 }
 

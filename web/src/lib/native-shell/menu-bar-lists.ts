@@ -7,6 +7,8 @@ export const menuBarIconEvent = 'menu-bar://icon';
 
 export const menuBarOpenEvent = 'menu-bar://open';
 
+export const menuBarStopEvent = 'menu-bar://stop';
+
 export type MenuBarTone = 'quiet' | 'accent' | 'urgent';
 
 export type MenuBarBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
@@ -28,6 +30,7 @@ export type MenuBarRow = {
 	note: MenuBarNote | null;
 	detail: string | null;
 	startedAt?: number;
+	canStop?: boolean;
 };
 
 const menuBarSectionIDs = ['runs', 'work', 'events'] as const;
@@ -73,5 +76,14 @@ export type MenuBarOpen = z.infer<typeof openRequestSchema>;
 
 export function menuBarOpenOf(payload: unknown): MenuBarOpen | null {
 	const request = openRequestSchema.safeParse(payload);
+	return request.success ? request.data : null;
+}
+
+const stopRequestSchema = z.strictObject({ rowID: z.string().min(1) });
+
+export type MenuBarStop = z.infer<typeof stopRequestSchema>;
+
+export function menuBarStopOf(payload: unknown): MenuBarStop | null {
+	const request = stopRequestSchema.safeParse(payload);
 	return request.success ? request.data : null;
 }
