@@ -11,10 +11,6 @@ export function remainingEventsOf(events: TodayEvent[], now: Date): TodayEvent[]
 	return events.filter((event) => Date.parse(event.endsAt) > now.getTime()).sort(byStart);
 }
 
-export function hasStarted(event: TodayEvent, now: Date): boolean {
-	return Date.parse(event.startsAt) <= now.getTime();
-}
-
 export function minutesBetween(from: string | Date, to: string | Date): number {
 	return Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000));
 }

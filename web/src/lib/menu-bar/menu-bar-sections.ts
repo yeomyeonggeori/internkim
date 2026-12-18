@@ -1,12 +1,12 @@
-import type { MenuBarRow, MenuBarSection, MenuBarSectionID, MenuBarTone } from '$lib/native-shell/menu-bar-lists';
+import type { MenuBarRow, MenuBarRowIcon, MenuBarSection, MenuBarSectionID } from '$lib/native-shell/menu-bar-lists';
 import type { RecordTask } from '$lib/task/task-record';
 import { dayIn, timeIn } from '$lib/time';
 import { isTaskStatusInProgress } from '../../routes/task/task-status';
-import { taskStatusVariant } from '../../routes/task/task-status-style';
-import { shownAgentRunsOf, type AgentRunRow } from './agent-runs';
+import { taskStatusIconName, taskStatusVariant } from '../../routes/task/task-status-style';
+import type { AgentRunRow } from './agent-runs';
 import type { AgentRunsState } from './agent-runs.svelte';
 import type { ListedState } from './listed-read.svelte';
-import { dueTextOf, eventDetailTextOf, runDetailTextOf, runStateTextOf, type MenuBarText } from './menu-bar-format';
+import { dueTextOf, eventDetailTextOf, runDetailTextOf, runNoteTextOf, type MenuBarText } from './menu-bar-format';
 import { dueOf, isDueUrgent } from './my-work';
 import { remainingEventsOf, type TodayEvent } from './today-events';
 
@@ -24,15 +24,9 @@ export type ListedMenuBarRows = { runs: AgentRunRow[]; work: RecordTask[]; event
 
 export type MenuBarLists = { sections: MenuBarSection[]; listed: ListedMenuBarRows };
 
-type SectionRows = { shown: MenuBarRow[]; all: MenuBarRow[] };
-
 type BuiltSection<Item> = { section: MenuBarSection | null; listed: Item[] };
 
-const workRowsShown = 3;
-
-const eventRowsShown = 2;
-
-const panelRowsShown = 30;
+const rowsShown = 30;
 
 export const nothingListed: ListedMenuBarRows = { runs: [], work: [], events: [] };
 
@@ -49,38 +43,40 @@ export function menuBarListsOf(facts: MenuBarListFacts, words: MenuBarWords): Me
 function runsSectionOf({ now, runs }: MenuBarListFacts, text: MenuBarText): BuiltSection<AgentRunRow> {
 	if (runs.state === 'loading') return { section: null, listed: [] };
 	if (runs.state === 'unavailable') return { section: failedSection('runs', text.agentRuns, null, text.agentRunsFailed), listed: [] };
-	const shown = shownAgentRunsOf(runs.rows);
-	const rowOf = (row: AgentRunRow) => runRowOf(row, now, text);
-	const rows = { shown: shown.rows.map(rowOf), all: panelRowsOf(runs.rows).map(rowOf) };
-	return { section: sectionOf('runs', text.agentRuns, shown.hasHidden ? text.seeAll : null, text.agentRunsEmpty, rows), listed: runs.rows };
+	const rows = shownOf(runs.rows).map((row) => runRowOf(row, now, text));
+	const more = moreRowsOf(runs.rows.length - rows.length, text);
+	return { section: sectionOf('runs', text.agentRuns, more, text.agentRunsEmpty, rows), listed: runs.rows };
 }
 
 function runRowOf(row: AgentRunRow, now: Date, text: MenuBarText): MenuBarRow {
-	const isWorking = row.kind === 'working';
+	const note = runNoteTextOf(row, now, text);
+	const startedAt = row.kind === 'working' ? Date.parse(row.startedAt ?? '') : Number.NaN;
 	return {
 		id: row.taskRunID,
-		marker: { kind: 'dot', isFilled: !isWorking },
+		marker: { kind: 'dot', isFilled: row.kind === 'needs_you', icon: runIconOf(row) },
 		title: row.title,
-		isStrong: !isWorking,
-		note: { text: runStateTextOf(row, now, text), tone: runToneOf(row) },
-		detail: runDetailTextOf(row, text)
+		isStrong: row.kind === 'needs_you',
+		note: note === null ? null : { text: note, tone: row.kind === 'failed' ? 'urgent' : 'quiet' },
+		detail: runDetailTextOf(row),
+		...(Number.isFinite(startedAt) ? { startedAt } : {})
 	};
 }
 
-function runToneOf(row: AgentRunRow): MenuBarTone {
-	if (row.kind === 'working') return 'quiet';
-	if (row.kind === 'failed') return 'urgent';
-	return 'accent';
+function runIconOf(row: AgentRunRow): MenuBarRowIcon {
+	if (row.kind === 'working') return 'spinner';
+	if (row.kind === 'needs_you') return 'alert';
+	if (row.kind === 'failed') return 'x';
+	return 'check';
 }
 
 function workSectionOf({ now, timeZone, work }: MenuBarListFacts, words: MenuBarWords): BuiltSection<RecordTask> {
 	const { text } = words;
 	if (work.state === 'loading') return { section: null, listed: [] };
-	if (work.state === 'failed') return { section: failedSection('work', text.myWork, text.seeAll, text.myWorkFailed), listed: [] };
+	if (work.state === 'failed') return { section: failedSection('work', text.myWork, null, text.myWorkFailed), listed: [] };
 	const today = dayIn(timeZone, now);
-	const rowOf = (task: RecordTask) => workRowOf(task, today, words);
-	const rows = { shown: work.tasks.slice(0, workRowsShown).map(rowOf), all: panelRowsOf(work.tasks).map(rowOf) };
-	return { section: sectionOf('work', text.myWork, text.seeAll, text.myWorkEmpty, rows), listed: work.tasks };
+	const rows = shownOf(work.tasks).map((task) => workRowOf(task, today, words));
+	const more = moreRowsOf(work.tasks.length - rows.length, text);
+	return { section: sectionOf('work', text.myWork, more, text.myWorkEmpty, rows), listed: work.tasks };
 }
 
 function workRowOf(task: RecordTask, today: string, { text, taskStatusLabelOf }: MenuBarWords): MenuBarRow {
@@ -92,7 +88,8 @@ function workRowOf(task: RecordTask, today: string, { text, taskStatusLabelOf }:
 			kind: 'badge',
 			text: taskStatusLabelOf(status),
 			tone: isTaskStatusInProgress(status) ? 'accent' : 'quiet',
-			variant: taskStatusVariant(status)
+			variant: taskStatusVariant(status),
+			icon: taskStatusIconName(status)
 		},
 		title: task.content ?? '',
 		isStrong: false,
@@ -105,31 +102,39 @@ function eventsSectionOf({ now, timeZone, events }: MenuBarListFacts, text: Menu
 	if (events.state === 'loading') return { section: null, listed: [] };
 	if (events.state === 'failed') return { section: failedSection('events', text.todayEvents, null, text.todayEventsFailed), listed: [] };
 	const remaining = remainingEventsOf(events.events, now);
-	const all = panelRowsOf(remaining).map((event, index) => eventRowOf(event, index === 0, now, timeZone, text));
-	const rows = { shown: all.slice(0, eventRowsShown), all };
-	const seeAll = remaining.length > eventRowsShown ? text.seeAll : null;
-	return { section: sectionOf('events', text.todayEvents, seeAll, text.todayEventsEmpty, rows), listed: remaining };
+	const rows = shownOf(remaining).map((event, index) => eventRowOf(event, index === 0, timeZone, text));
+	const more = moreRowsOf(remaining.length - rows.length, text);
+	return { section: sectionOf('events', text.todayEvents, more, text.todayEventsEmpty, rows), listed: remaining };
 }
 
-function eventRowOf(event: TodayEvent, isFirst: boolean, now: Date, timeZone: string, text: MenuBarText): MenuBarRow {
+function eventRowOf(event: TodayEvent, isFirst: boolean, timeZone: string, text: MenuBarText): MenuBarRow {
 	return {
 		id: event.eventID,
-		marker: { kind: 'time', text: event.isWholeDay ? text.wholeDay : timeIn(timeZone, event.startsAt), tone: isFirst ? 'accent' : 'quiet' },
+		marker: {
+			kind: 'time',
+			text: event.isWholeDay ? text.wholeDay : timeIn(timeZone, event.startsAt),
+			endText: event.isWholeDay ? null : timeIn(timeZone, event.endsAt),
+			tone: isFirst ? 'accent' : 'quiet'
+		},
 		title: event.title,
 		isStrong: isFirst,
 		note: null,
-		detail: eventDetailTextOf(event, isFirst, now, text) || null
+		detail: eventDetailTextOf(event) || null
 	};
 }
 
-function panelRowsOf<Item>(items: Item[]): Item[] {
-	return items.slice(0, panelRowsShown);
+function moreRowsOf(hidden: number, text: MenuBarText): string | null {
+	return hidden > 0 ? text.moreRows.replace('{count}', String(hidden)) : null;
 }
 
-function sectionOf(id: MenuBarSectionID, title: string, seeAll: string | null, emptyText: string, rows: SectionRows): MenuBarSection {
-	return { id, title, seeAll, emptyText: rows.shown.length === 0 ? emptyText : null, rows: rows.shown, allRows: rows.all };
+function shownOf<Item>(items: Item[]): Item[] {
+	return items.slice(0, rowsShown);
+}
+
+function sectionOf(id: MenuBarSectionID, title: string, seeAll: string | null, emptyText: string, rows: MenuBarRow[]): MenuBarSection {
+	return { id, title, seeAll, emptyText: rows.length === 0 ? emptyText : null, rows };
 }
 
 function failedSection(id: MenuBarSectionID, title: string, seeAll: string | null, failureText: string): MenuBarSection {
-	return { id, title, seeAll, emptyText: failureText, rows: [], allRows: [] };
+	return { id, title, seeAll, emptyText: failureText, rows: [] };
 }

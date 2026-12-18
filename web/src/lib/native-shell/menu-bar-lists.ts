@@ -1,3 +1,4 @@
+import type { TaskStatusIconName } from '../../routes/task/task-status-style';
 import { z } from 'zod';
 
 export const menuBarSectionsEvent = 'menu-bar://sections';
@@ -10,10 +11,12 @@ export type MenuBarTone = 'quiet' | 'accent' | 'urgent';
 
 export type MenuBarBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
 
+export type MenuBarRowIcon = TaskStatusIconName | 'alert' | 'spinner';
+
 export type MenuBarMarker =
-	| { kind: 'dot'; isFilled: boolean }
-	| { kind: 'badge'; text: string; tone: MenuBarTone; variant: MenuBarBadgeVariant }
-	| { kind: 'time'; text: string; tone: MenuBarTone };
+	| { kind: 'dot'; isFilled: boolean; icon: MenuBarRowIcon }
+	| { kind: 'badge'; text: string; tone: MenuBarTone; variant: MenuBarBadgeVariant; icon: MenuBarRowIcon }
+	| { kind: 'time'; text: string; endText: string | null; tone: MenuBarTone };
 
 export type MenuBarNote = { text: string; tone: MenuBarTone };
 
@@ -24,6 +27,7 @@ export type MenuBarRow = {
 	isStrong: boolean;
 	note: MenuBarNote | null;
 	detail: string | null;
+	startedAt?: number;
 };
 
 const menuBarSectionIDs = ['runs', 'work', 'events'] as const;
@@ -36,7 +40,6 @@ export type MenuBarSection = {
 	seeAll: string | null;
 	emptyText: string | null;
 	rows: MenuBarRow[];
-	allRows: MenuBarRow[];
 };
 
 export type MenuBarSections = { sections: MenuBarSection[] };

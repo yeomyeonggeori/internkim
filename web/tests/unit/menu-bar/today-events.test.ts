@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { eventDetailTextOf } from '../../../src/lib/menu-bar/menu-bar-format';
-import { menuBarText } from '../../../src/lib/menu-bar/text';
 import { remainingEventsOf, type TodayEvent } from '../../../src/lib/menu-bar/today-events';
 
 const now = new Date('2026-12-16T05:14:00.000Z');
@@ -20,12 +19,8 @@ describe('the events left today', () => {
 		expect(remainingEventsOf(events, now).map((found) => found.eventID)).toEqual(['ongoing', 'later', 'day off']);
 	});
 
-	test('say how soon the next one starts, that it is on once started, and how long the others take', () => {
-		const text = menuBarText.ko;
-		const next = event('next', '2026-12-16T06:00:00.000Z', '2026-12-16T07:00:00.000Z', { location: '회의실 B' });
-		const after = event('after', '2026-12-16T07:30:00.000Z', '2026-12-16T09:00:00.000Z');
-		expect(eventDetailTextOf(next, true, now, text)).toBe('46분 뒤 · 회의실 B');
-		expect(eventDetailTextOf(next, true, new Date('2026-12-16T06:01:00.000Z'), text)).toBe('지금 · 회의실 B');
-		expect(eventDetailTextOf(after, false, now, text)).toBe('1시간 30분');
+	test('describe an event by its place alone', () => {
+		expect(eventDetailTextOf(event('next', '2026-12-16T06:00:00.000Z', '2026-12-16T07:00:00.000Z', { location: ' 회의실 B ' }))).toBe('회의실 B');
+		expect(eventDetailTextOf(event('after', '2026-12-16T07:30:00.000Z', '2026-12-16T09:00:00.000Z'))).toBe('');
 	});
 });
