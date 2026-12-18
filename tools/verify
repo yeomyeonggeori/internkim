@@ -438,6 +438,7 @@ GROUPS = [
             "web/src/lib/server/public-api/catalog/*",
             "web/src/lib/calendar/event-reminder-leads.json",
             "web/src/lib/data-room/template.json",
+            "web/src/lib/messenger/report-and-block-contract.ts",
             "web/src/lib/person-call-me-cases.json",
             "web/src/lib/person-name-cases.json",
             "web/src/lib/person-reference-cases.json",
