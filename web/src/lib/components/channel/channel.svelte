@@ -16,8 +16,11 @@
 	import FailedMessageActions from './failed-message-actions.svelte';
 	import HeldMessageNotice from './held-message-notice.svelte';
 	import ChoiceCard from './choice-card.svelte';
+	import A2uiCard from './a2ui-card.svelte';
+	import { cardSurfaceOf, type PressedButton } from './a2ui-card';
 	import {
 		choiceCardOf,
+		isAskingReader,
 		pressedChoicesStillAwaited,
 		textWithoutOptionLines,
 		type ChoiceCardOption,
@@ -862,12 +865,17 @@
 		if (!untrack(rememberThreadOpenedWhileLeaving)) dismissThread();
 	});
 
-	async function answerChoice(question: ChannelMessage, interaction: ChannelInteraction, option: ChoiceCardOption) {
+	async function answerQuestion(question: ChannelMessage, interaction: ChannelInteraction, pressed: ChoiceCardOption | PressedButton) {
 		const { interactionID } = interaction;
 		if (pressedChoices.has(interactionID)) return;
-		pressedChoices = new Map([...pressedChoices, [interactionID, { key: option.key, pressedAt: Date.now() }]]);
+		pressedChoices = new Map([...pressedChoices, [interactionID, { key: pressed.key, pressedAt: Date.now() }]]);
 		try {
-			await sendChannelAnswer(option.label, { interactionID, key: option.key }, channelId, question.threadRootId);
+			await sendChannelAnswer(
+				pressed.label,
+				{ interactionID, key: pressed.key, ...('values' in pressed && { values: pressed.values }) },
+				channelId,
+				question.threadRootId
+			);
 		} catch {
 			pressedChoices = new Map([...pressedChoices].filter(([pressedID]) => pressedID !== interactionID));
 			toast.error(text.sendFailed);
@@ -1095,12 +1103,19 @@
 	{/if}
 	{#if message.interaction}
 		{@const interaction = message.interaction}
+		{@const surface = interaction.card ? cardSurfaceOf(interaction.card) : undefined}
 		{@const card = choiceCardOf(interaction, currentUserID, pressedChoices.get(interaction.interactionID), {
 			approve: text.approvalApprove,
 			reject: text.approvalReject
 		})}
-		{#if card}
-			<ChoiceCard {card} onChoose={(option) => answerChoice(message, interaction, option)} />
+		{#if surface}
+			<A2uiCard
+				{surface}
+				isAnswerable={card !== undefined && isAskingReader(interaction, currentUserID)}
+				onPress={(pressed) => answerQuestion(message, interaction, pressed)}
+			/>
+		{:else if card}
+			<ChoiceCard {card} onChoose={(option) => answerQuestion(message, interaction, option)} />
 		{/if}
 	{/if}
 {/snippet}

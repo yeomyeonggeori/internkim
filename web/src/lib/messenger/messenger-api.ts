@@ -68,6 +68,7 @@ const messengerAskSchema = z.object({
 	kind: z.enum(['choice', 'approval']),
 	targetExternalID: z.string(),
 	options: z.array(z.object({ key: z.string().min(1), label: z.string(), isRecommended: z.boolean() })).min(1),
+	card: z.array(z.unknown()).optional(),
 	resolution: z.object({ key: z.string().optional() }).optional()
 });
 
@@ -490,7 +491,7 @@ export async function keepAttachmentForSending(
 	return keepStagedAttachment(await stageAttachmentForSending(attachment, onProgress));
 }
 
-export type MessengerAnswer = { interactionID: string; key: string };
+export type MessengerAnswer = { interactionID: string; key: string; values?: Record<string, unknown> };
 
 export type MessengerSend = { sendID: string; sentAt: string };
 

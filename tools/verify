@@ -303,6 +303,11 @@ GROUPS = [
         [["python3", "tools/generate-data-room-template", "--check"]],
     ),
     Group(
+        "card-reference",
+        [".dependency/blueclaw*", ".dependency/internkim-plugin*", "tools/generate-card-reference"],
+        [["tools/generate-card-reference", "--check"]],
+    ),
+    Group(
         "internkim-plugin",
         [".dependency/internkim-plugin*", "tools/verify-agent-plugin", "tools/tests/test_verify_agent_plugin.py"],
         [
