@@ -108,25 +108,13 @@ if (scenario === 'open-finished') {
 	console.log(JSON.stringify({ before, afterOpen, afterReread, openedPaths }));
 }
 
-if (scenario === 'open-then-restart') {
-	const stop = keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
-	await settled();
-	tellPage('menu-bar://open', { section: 'runs', rowID: 'run-done' });
-	await settled();
-	stop();
-	keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
-	await settled();
-	console.log(JSON.stringify({ afterRestart: shownRunIDs(), stored: localStorage.getItem('internkim.menu-bar.opened-runs:sample-scope') }));
-}
-
 if (scenario === 'open-answered' || scenario === 'open-detail-refused') {
 	keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
 	await settled();
 	console.warn = () => {};
 	tellPage('menu-bar://open', { section: 'runs', rowID: 'run-done' });
-	const markedAtClick = localStorage.getItem('internkim.menu-bar.opened-runs:sample-scope');
 	await settled();
-	console.log(JSON.stringify({ markedAtClick, afterOpen: shownRunIDs(), openedPaths }));
+	console.log(JSON.stringify({ afterOpen: shownRunIDs(), openedPaths }));
 }
 
 async function slowReadFinished(): Promise<void> {
@@ -140,7 +128,7 @@ if (scenario === 'open-latest-click') {
 	tellPage('menu-bar://open', { section: 'runs', rowID: slowRunID });
 	tellPage('menu-bar://open', { section: 'runs', rowID: 'run-asking' });
 	await slowReadFinished();
-	console.log(JSON.stringify({ openedPaths, stored: localStorage.getItem('internkim.menu-bar.opened-runs:sample-scope') }));
+	console.log(JSON.stringify({ openedPaths }));
 }
 
 if (scenario === 'open-then-stop') {

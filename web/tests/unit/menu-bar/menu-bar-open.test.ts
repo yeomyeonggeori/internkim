@@ -5,7 +5,7 @@ import type { ListedMenuBarRows } from '../../../src/lib/menu-bar/menu-bar-secti
 import { menuBarOpenOf } from '../../../src/lib/native-shell/menu-bar-lists';
 
 function runRow(taskRunID: string, kind: AgentRunRow['kind'], conversationID: string | undefined): AgentRunRow {
-	return { taskRunID, title: taskRunID, kind, detail: '', stepTitle: undefined, updatedAt: undefined, conversationID, replyTargetID: undefined };
+	return { taskRunID, title: taskRunID, kind, detail: '', startedAt: undefined, updatedAt: undefined, conversationID, replyTargetID: undefined };
 }
 
 const workingRow = runRow('run-working', 'working', 'conversation-1');
@@ -29,21 +29,20 @@ describe('a request from the menu bar to open something', () => {
 
 	test('opens a run in its conversation, or its detail without one, and marks only a finished one opened', () => {
 		expect(menuBarOpeningOf({ section: 'runs', rowID: 'run-working' }, listed, 'samplecompany')).toEqual({
-			openedRunID: null,
 			runInConversation: { taskRunID: 'run-working', kind: 'working', conversationID: 'conversation-1', replyTargetID: undefined }
 		});
-		expect(menuBarOpeningOf({ section: 'runs', rowID: 'run-done' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/runs/run-done', openedRunID: 'run-done', runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'runs', rowID: 'run-done' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/runs/run-done', runInConversation: null });
 	});
 
 	test('opens the task and the calendar for their rows', () => {
-		expect(menuBarOpeningOf({ section: 'work', rowID: 'task-1' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/task?task=task-1', openedRunID: null, runInConversation: null });
-		expect(menuBarOpeningOf({ section: 'events', rowID: 'event-1' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/calendar', openedRunID: null, runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'work', rowID: 'task-1' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/task?task=task-1', runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'events', rowID: 'event-1' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/calendar', runInConversation: null });
 	});
 
 	test('opens the section itself for no row and for a row no longer listed', () => {
-		expect(menuBarOpeningOf({ section: 'runs', rowID: null }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/runs', openedRunID: null, runInConversation: null });
-		expect(menuBarOpeningOf({ section: 'runs', rowID: 'run-gone' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/runs', openedRunID: null, runInConversation: null });
-		expect(menuBarOpeningOf({ section: 'work', rowID: 'task-gone' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/task', openedRunID: null, runInConversation: null });
-		expect(menuBarOpeningOf({ section: 'events', rowID: null }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/calendar', openedRunID: null, runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'runs', rowID: null }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/runs', runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'runs', rowID: 'run-gone' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/runs', runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'work', rowID: 'task-gone' }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/task', runInConversation: null });
+		expect(menuBarOpeningOf({ section: 'events', rowID: null }, listed, 'samplecompany')).toEqual({ path: '/samplecompany/calendar', runInConversation: null });
 	});
 });

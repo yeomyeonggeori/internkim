@@ -6,6 +6,10 @@ const semanticVersion = `${versionPart}\\.${versionPart}\\.${versionPart}`;
 
 export const releaseTagSchema = z.string().regex(new RegExp(`^v(?:${dateVersion}|${semanticVersion})$`));
 
+export function versionOfTag(tag: string): string {
+	return tag.startsWith('v') ? tag.slice(1) : tag;
+}
+
 export const hostReleaseSchema = z.strictObject({
 	version: z.string().min(1),
 	publishedAt: z.string(),

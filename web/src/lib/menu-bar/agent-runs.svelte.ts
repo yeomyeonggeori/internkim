@@ -1,10 +1,8 @@
 import type { CompanyEvent } from '$lib/company-event';
 import { onCompanyEvent } from '$lib/host-bridge';
-import { bareIDOf, saidEventKind, workingEventKind } from '$lib/messenger/agent-work';
+import { saidEventKind, workingEventKind } from '$lib/messenger/agent-work';
 import { fetchTaskRuns, type TaskRunSummary } from '../../routes/runs/runs-api';
-import { agentRunRowsOf, hasOneRequester, isAnyRunWorking, openedIDsStillListed, type AgentRunRow } from './agent-runs';
-import { currentStepOf } from './agent-steps';
-import { keepOpenedRuns, readOpenedRuns } from './opened-runs';
+import { agentRunRowsOf, hasOneRequester, isAnyRunWorking, type AgentRunRow } from './agent-runs';
 
 export type AgentRunsState = 'loading' | 'listed' | 'unavailable';
 
@@ -15,9 +13,6 @@ const rereadWhileWorkingMilliseconds = 30_000;
 class MenuBarAgentRuns {
 	state = $state<AgentRunsState>('loading');
 	private runs = $state.raw<TaskRunSummary[]>([]);
-	private currentSteps = $state.raw<ReadonlyMap<string, string>>(new Map());
-	private openedIDs = $state.raw<ReadonlySet<string>>(new Set());
-	private scope = '';
 	private lastReadAt = Number.NEGATIVE_INFINITY;
 	private laterRead: ReturnType<typeof setTimeout> | undefined;
 	private workingRead: ReturnType<typeof setTimeout> | undefined;
@@ -28,12 +23,10 @@ class MenuBarAgentRuns {
 	readonly isWorking = $derived(this.state === 'listed' && isAnyRunWorking(this.runs));
 
 	rowsAt = (now: Date): AgentRunRow[] =>
-		agentRunRowsOf(this.runs, { now, openedIDs: this.openedIDs, currentSteps: this.currentSteps });
+		agentRunRowsOf(this.runs, { now });
 
-	follow = (scope: string): (() => void) => {
-		this.scope = scope;
+	follow = (): (() => void) => {
 		this.isFollowed = true;
-		this.openedIDs = scope ? readOpenedRuns(scope) : new Set();
 		const stopEvents = onCompanyEvent(this.hear);
 		void this.read();
 		return () => {
@@ -55,31 +48,17 @@ class MenuBarAgentRuns {
 		return reading;
 	};
 
-	markOpened = (taskRunID: string): void => {
-		this.openedIDs = new Set([...this.openedIDs, taskRunID]);
-		if (this.scope) keepOpenedRuns(this.scope, this.openedIDs);
-	};
-
 	private forget(): void {
 		this.readsForgotten += 1;
 		this.reading = null;
 		this.runs = [];
-		this.currentSteps = new Map();
 		this.state = 'loading';
 	}
 
 	private hear = (event: CompanyEvent): void => {
 		if (event.kind !== workingEventKind && event.kind !== saidEventKind) return;
-		if (event.kind === workingEventKind && event.conversationID) this.followStep(bareIDOf(event.conversationID), currentStepOf(event.work));
 		this.readSoon();
 	};
-
-	private followStep(conversationID: string, stepTitle: string | undefined): void {
-		const steps = new Map(this.currentSteps);
-		if (stepTitle) steps.set(conversationID, stepTitle);
-		else steps.delete(conversationID);
-		this.currentSteps = steps;
-	}
 
 	private readSoon(): void {
 		if (this.laterRead) return;
@@ -121,15 +100,8 @@ class MenuBarAgentRuns {
 		}
 		this.runs = taskRuns;
 		this.state = 'listed';
-		this.pruneOpened(taskRuns);
 	}
 
-	private pruneOpened(taskRuns: TaskRunSummary[]): void {
-		const stillListed = openedIDsStillListed(this.openedIDs, taskRuns);
-		if (stillListed.size === this.openedIDs.size) return;
-		this.openedIDs = stillListed;
-		if (this.scope) keepOpenedRuns(this.scope, stillListed);
-	}
 }
 
 export const menuBarAgentRuns = new MenuBarAgentRuns();

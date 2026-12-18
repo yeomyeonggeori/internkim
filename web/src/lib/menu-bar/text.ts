@@ -1,14 +1,9 @@
 export const menuBarText = {
 	ko: {
-		seeAll: '모두 보기',
-		agentRuns: '김인턴에게 맡긴 일',
+		moreRows: '앱에서 {count}개 더 보기',
+		agentRuns: '작업 기록',
 		agentRunsEmpty: '맡긴 일이 없어요.',
 		agentRunsFailed: '맡긴 일을 불러오지 못했어요.',
-		runWorking: '작업 중',
-		runNeedsYou: '답변 필요',
-		runDone: '완료',
-		runFailed: '실패',
-		summarySeparator: ' · ',
 		justNow: '방금',
 		minutesAgo: '{minutes}분 전',
 		hoursAgo: '{hours}시간 전',
@@ -22,34 +17,13 @@ export const menuBarText = {
 		todayEvents: '오늘 일정',
 		todayEventsEmpty: '오늘 남은 일정이 없어요.',
 		todayEventsFailed: '일정을 불러오지 못했어요.',
-		wholeDay: '종일',
-		eventNow: '지금',
-		minutesLater: '{minutes}분 뒤',
-		hoursLater: '{hours}시간 뒤',
-		hoursMinutesLater: '{hours}시간 {minutes}분 뒤',
-		durationMinutes: '{minutes}분',
-		durationHours: '{hours}시간',
-		durationHoursMinutes: '{hours}시간 {minutes}분',
-		steps: {
-			browse: '웹 페이지 보는 중',
-			search: '찾아보는 중',
-			read: '자료 읽는 중',
-			file: '파일 다루는 중',
-			message: '메시지 확인하는 중',
-			calendar: '일정 확인하는 중',
-			working: '작업 중'
-		}
+		wholeDay: '종일'
 	},
 	en: {
-		seeAll: 'See all',
-		agentRuns: 'Work given to Kim',
+		moreRows: '{count} more in the app',
+		agentRuns: 'Task Runs',
 		agentRunsEmpty: 'Nothing given to Kim.',
 		agentRunsFailed: 'Could not load the work given to Kim.',
-		runWorking: 'Working',
-		runNeedsYou: 'Needs your answer',
-		runDone: 'Done',
-		runFailed: 'Failed',
-		summarySeparator: ' · ',
 		justNow: 'just now',
 		minutesAgo: '{minutes} min ago',
 		hoursAgo: '{hours} h ago',
@@ -63,22 +37,6 @@ export const menuBarText = {
 		todayEvents: 'Today',
 		todayEventsEmpty: 'Nothing else today.',
 		todayEventsFailed: 'Could not load your calendar.',
-		wholeDay: 'All day',
-		eventNow: 'Now',
-		minutesLater: 'in {minutes} min',
-		hoursLater: 'in {hours} h',
-		hoursMinutesLater: 'in {hours} h {minutes} min',
-		durationMinutes: '{minutes} min',
-		durationHours: '{hours} h',
-		durationHoursMinutes: '{hours} h {minutes} min',
-		steps: {
-			browse: 'Browsing the web',
-			search: 'Searching',
-			read: 'Reading',
-			file: 'Working with files',
-			message: 'Handling messages',
-			calendar: 'Checking the calendar',
-			working: 'Working'
-		}
+		wholeDay: 'All day'
 	}
 } as const;

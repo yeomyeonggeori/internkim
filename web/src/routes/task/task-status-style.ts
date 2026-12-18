@@ -14,6 +14,7 @@ import {
 } from './task-status';
 
 export type TaskStatusIcon = typeof CheckIcon;
+export type TaskStatusIconName = 'check' | 'x' | 'pause' | 'loader' | 'send' | 'calendar';
 export type TaskStatusVariant = 'default' | 'secondary' | 'destructive' | 'outline';
 
 const taskStatusOrder: Array<(status: string) => boolean> = [
@@ -23,13 +24,26 @@ const taskStatusOrder: Array<(status: string) => boolean> = [
 	isTaskStatusInProgress
 ];
 
+const taskStatusIcons: Record<TaskStatusIconName, TaskStatusIcon> = {
+	check: CheckIcon,
+	x: XIcon,
+	pause: PauseIcon,
+	loader: LoaderIcon,
+	send: SendHorizontalIcon,
+	calendar: CalendarIcon
+};
+
+export function taskStatusIconName(status: string): TaskStatusIconName {
+	if (isTaskStatusCompleted(status)) return 'check';
+	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return 'x';
+	if (isTaskStatusPaused(status)) return 'pause';
+	if (isTaskStatusInProgress(status)) return 'loader';
+	if (isTaskStatusRequested(status)) return 'send';
+	return 'calendar';
+}
+
 export function taskStatusIcon(status: string): TaskStatusIcon {
-	if (isTaskStatusCompleted(status)) return CheckIcon;
-	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return XIcon;
-	if (isTaskStatusPaused(status)) return PauseIcon;
-	if (isTaskStatusInProgress(status)) return LoaderIcon;
-	if (isTaskStatusRequested(status)) return SendHorizontalIcon;
-	return CalendarIcon;
+	return taskStatusIcons[taskStatusIconName(status)];
 }
 
 export function taskStatusVariant(status: string): TaskStatusVariant {

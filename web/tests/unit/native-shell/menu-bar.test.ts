@@ -5,8 +5,10 @@ import {
 	menuBarAskStateEvent,
 	menuBarAttendanceOf,
 	menuBarClockEvent,
+	menuBarOpenAnswerEvent,
 	menuBarStateEvent,
 	menuBarStateRequestedEvent,
+	type AnswerPlace,
 	type MenuBarAsk,
 	type MenuBarClock,
 	type MenuBarEvents,
@@ -16,6 +18,7 @@ import {
 } from '../../../src/lib/native-shell/menu-bar';
 import type { AttendanceEvent, AttendanceKind } from '../../../src/routes/attendance/attendance-context.svelte';
 import { computeDayEvents } from '../../../src/routes/attendance/shared/attendance-day-events';
+import { AskFailure } from '../../../src/lib/voice/ask-the-agent';
 
 const knownState: MenuBarState = {
 	hostVersion: '0.0.2+3',
@@ -24,7 +27,13 @@ const knownState: MenuBarState = {
 };
 
 function pageWith(overrides: Partial<MenuBarPage>): MenuBarPage {
-	return { readState: async () => knownState, clock: async () => {}, ask: async () => {}, ...overrides };
+	return {
+		readState: async () => knownState,
+		clock: async () => {},
+		ask: async () => ({ messageID: 'answer-1' }),
+		openAnswer: async () => {},
+		...overrides
+	};
 }
 
 type FakeShell = {
@@ -121,31 +130,58 @@ describe('the page answering the Mac menu bar', () => {
 		expect(clocked).toEqual([]);
 	});
 
-	test('says it is working on what the menu bar asked, then that it is answered', async () => {
+	test('says it is working on what the menu bar asked, what it heard, then where the answer is', async () => {
 		const shell = fakeShell();
 		const asked: MenuBarAsk[] = [];
-		await answerMenuBar(shell.events, pageWith({ ask: async (question) => void asked.push(question) }));
-		shell.send(menuBarAskEvent, { kind: 'text', text: '내일 일정 알려줘' });
+		await answerMenuBar(shell.events, pageWith({
+			ask: async (question, heard) => {
+				asked.push(question);
+				heard('내일 일정 알려줘');
+				return { messageID: 'answer-1' };
+			}
+		}));
+		shell.send(menuBarAskEvent, { kind: 'recording', recording: { contentBase64: 'UklGRg==', contentType: 'audio/wav' } });
 		await settle();
-		expect(asked).toEqual([{ kind: 'text', text: '내일 일정 알려줘' }]);
+		expect(asked).toHaveLength(1);
 		expect(shell.emitted).toEqual([
 			{ event: menuBarAskStateEvent, state: { phase: 'working' } },
-			{ event: menuBarAskStateEvent, state: { phase: 'answered' } }
+			{ event: menuBarAskStateEvent, state: { phase: 'working', question: '내일 일정 알려줘' } },
+			{ event: menuBarAskStateEvent, state: { phase: 'answered', answer: { messageID: 'answer-1' } } }
 		]);
 	});
 
-	test('says the question failed when the page could not get it answered', async () => {
+	test('says why the question failed', async () => {
 		const shell = fakeShell();
-		await answerMenuBar(shell.events, pageWith({ ask: async () => Promise.reject(new Error('the agent did not answer')) }));
-		shell.send(menuBarAskEvent, { kind: 'recording', recording: { contentBase64: 'UklGRg==', contentType: 'audio/wav' } });
+		let failure: Error = new AskFailure('no_answer', 'the agent did not answer within ten minutes');
+		await answerMenuBar(shell.events, pageWith({ ask: async () => Promise.reject(failure) }));
+		shell.send(menuBarAskEvent, { kind: 'text', text: '내일 일정 알려줘' });
 		await settle();
-		expect(shell.emitted.at(-1)).toEqual({ event: menuBarAskStateEvent, state: { phase: 'failed' } });
+		expect(shell.emitted.at(-1)).toEqual({ event: menuBarAskStateEvent, state: { phase: 'failed', failure: 'no_answer' } });
+		failure = new Error('the bridge is down');
+		shell.send(menuBarAskEvent, { kind: 'text', text: '내일 일정 알려줘' });
+		await settle();
+		expect(shell.emitted.at(-1)).toEqual({ event: menuBarAskStateEvent, state: { phase: 'failed', failure: 'not_sent' } });
+	});
+
+	test('opens only an answer the menu bar names', async () => {
+		const shell = fakeShell();
+		const opened: AnswerPlace[] = [];
+		await answerMenuBar(shell.events, pageWith({ openAnswer: async (answer) => void opened.push(answer) }));
+		shell.send(menuBarOpenAnswerEvent, { messageID: 'answer-1' });
+		shell.send(menuBarOpenAnswerEvent, { messageID: '' });
+		await settle();
+		expect(opened).toEqual([{ messageID: 'answer-1' }]);
 	});
 
 	test('asks nothing for a question it cannot read', async () => {
 		const shell = fakeShell();
 		const asked: MenuBarAsk[] = [];
-		await answerMenuBar(shell.events, pageWith({ ask: async (question) => void asked.push(question) }));
+		await answerMenuBar(shell.events, pageWith({
+			ask: async (question) => {
+				asked.push(question);
+				return { messageID: 'answer-1' };
+			}
+		}));
 		shell.send(menuBarAskEvent, { kind: 'text', text: '   ' });
 		await settle();
 		expect(asked).toEqual([]);

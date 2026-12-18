@@ -58,7 +58,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 	const iconNow = (): MenuBarIcon => ({ hasUnread: messengerUnread.total > 0, isWorking: menuBarAgentRuns.isWorking });
 
 	messengerUnread.follow();
-	const stopRuns = menuBarAgentRuns.follow(place.workspaceScope);
+	const stopRuns = menuBarAgentRuns.follow();
 	void menuBarWork.read();
 	void menuBarEvents.read();
 	companyTimeZone().then(
@@ -97,7 +97,6 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 			return;
 		}
 		const opening = menuBarOpeningOf(request, lists.listed, place.companySlug);
-		if (opening.openedRunID) menuBarAgentRuns.markOpened(opening.openedRunID);
 		latestOpenRequest += 1;
 		const openRequest = latestOpenRequest;
 		menuBarLandingPathOf(opening, place.companySlug, readRunEvents)
