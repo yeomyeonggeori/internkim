@@ -84,7 +84,7 @@ func (service *Service) handleBuzzAdminDeleteMessage(responseWriter http.Respons
 	}
 	authorKey := strings.ToLower(strings.TrimSpace(payload.AuthorKey))
 	if authorKey != "" && !isBuzzPubkeyHex(authorKey) {
-		http.Error(responseWriter, "authorKey must be 64 hexadecimal characters", http.StatusBadRequest)
+		writeMessageDeleteRefusal(responseWriter, permanentDeleteRefusal(http.StatusBadRequest, "authorKey must be 64 hexadecimal characters"))
 		return
 	}
 	authorEmail := strings.ToLower(strings.TrimSpace(payload.Email))
@@ -93,9 +93,9 @@ func (service *Service) handleBuzzAdminDeleteMessage(responseWriter http.Respons
 		writeMessageDeleteRefusal(responseWriter, signerRefusal)
 		return
 	}
-	deleted, status, refusal := service.deleteOneBuzzMessage(request.Context(), signer, channelID, eventID)
-	if refusal != "" {
-		http.Error(responseWriter, refusal, status)
+	deleted, deleteRefusal := service.deleteOneBuzzMessage(request.Context(), signer, channelID, eventID)
+	if deleteRefusal.message != "" {
+		writeMessageDeleteRefusal(responseWriter, deleteRefusal)
 		return
 	}
 	service.writeJSON(responseWriter, deleted)
@@ -107,11 +107,11 @@ func (service *Service) messageDeleteSignerFor(ctx context.Context, deciderEmail
 	}
 	secretHex, status, refusal := service.authorSecret(ctx, authorEmail)
 	if refusal != "" {
-		return messageDeleteSigner{}, messageDeleteRefusal{status: status, message: refusal}
+		return messageDeleteSigner{}, transientDeleteRefusal(status, refusal)
 	}
 	signerKey, errorValue := nostr.GetPublicKey(secretHex)
 	if errorValue != nil {
-		return messageDeleteSigner{}, messageDeleteRefusal{status: http.StatusInternalServerError, message: "the author's messenger key has no public half: " + errorValue.Error()}
+		return messageDeleteSigner{}, transientDeleteRefusal(http.StatusInternalServerError, "the author's messenger key has no public half: "+errorValue.Error())
 	}
 	return messageDeleteSigner{secretHex: secretHex, authorKey: signerKey}, messageDeleteRefusal{}
 }
@@ -119,27 +119,32 @@ func (service *Service) messageDeleteSignerFor(ctx context.Context, deciderEmail
 func (service *Service) signerForTheAuthorKey(ctx context.Context, deciderEmail string, authorEmail string, authorKey string, channelID string) (messageDeleteSigner, messageDeleteRefusal) {
 	seed := service.buzzKeySeed()
 	if seed == "" {
-		return messageDeleteSigner{}, messageDeleteRefusal{status: http.StatusNotImplemented, message: "buzz key seed is not configured"}
+		return messageDeleteSigner{}, transientDeleteRefusal(http.StatusNotImplemented, "buzz key seed is not configured")
 	}
 	if secretHex := service.heldSecretOfTheAuthor(ctx, seed, authorEmail, authorKey); secretHex != "" {
 		return messageDeleteSigner{secretHex: secretHex, authorKey: authorKey}, messageDeleteRefusal{}
 	}
 	secretHex, errorValue := service.conversationAdministratorSecret(ctx, seed, deciderEmail, channelID)
 	if errorValue != nil {
-		return messageDeleteSigner{}, messageDeleteRefusal{
-			status:  http.StatusBadGateway,
-			message: "the relay did not answer who administers conversation " + channelID + ": " + errorValue.Error(),
-		}
+		return messageDeleteSigner{}, transientDeleteRefusal(http.StatusBadGateway,
+			"the relay did not answer who administers conversation "+channelID+": "+errorValue.Error())
 	}
 	if secretHex == "" {
-		return messageDeleteSigner{}, messageDeleteRefusal{
-			status:    http.StatusConflict,
-			errorCode: MessageCannotBeRemovedCode,
-			message: "nobody the company holds a key for may delete this message: its author's key " + authorKey +
-				" is not one this host derives, and neither the deciding administrator nor the agent owns or administers conversation " + channelID,
-		}
+		return messageDeleteSigner{}, permanentDeleteRefusal(http.StatusConflict,
+			"nobody the company holds a key for may delete this message: its author's key "+authorKey+
+				" is not one this host derives, and neither the deciding administrator nor the agent owns or administers conversation "+channelID)
 	}
 	return messageDeleteSigner{secretHex: secretHex, authorKey: authorKey}, messageDeleteRefusal{}
+}
+
+// permanentDeleteRefusal is a refusal no retry can get past, marked with the
+// code the web reads to say so.
+func permanentDeleteRefusal(status int, message string) messageDeleteRefusal {
+	return messageDeleteRefusal{status: status, message: message, errorCode: MessageCannotBeRemovedCode}
+}
+
+func transientDeleteRefusal(status int, message string) messageDeleteRefusal {
+	return messageDeleteRefusal{status: status, message: message}
 }
 
 func writeMessageDeleteRefusal(responseWriter http.ResponseWriter, refusal messageDeleteRefusal) {
@@ -231,50 +236,51 @@ func (service *Service) authorSecret(ctx context.Context, email string) (string,
 	return secretHex, 0, ""
 }
 
-func (service *Service) deleteOneBuzzMessage(ctx context.Context, signer messageDeleteSigner, channelID string, eventID string) (buzzAdminDeletedMessage, int, string) {
+func (service *Service) deleteOneBuzzMessage(ctx context.Context, signer messageDeleteSigner, channelID string, eventID string) (buzzAdminDeletedMessage, messageDeleteRefusal) {
 	deleted := buzzAdminDeletedMessage{ChannelID: channelID, EventID: eventID}
 	relay, errorValue := service.connectToTheRelay(ctx)
 	if errorValue != nil {
-		return deleted, http.StatusBadGateway, "the relay would not take a connection: " + errorValue.Error()
+		return deleted, transientDeleteRefusal(http.StatusBadGateway, "the relay would not take a connection: "+errorValue.Error())
 	}
 	defer relay.Close()
 	if errorValue := relay.Auth(ctx, signedWith(signer.secretHex)); errorValue != nil {
-		return deleted, http.StatusBadGateway, "the relay did not let the signer sign in: " + errorValue.Error()
+		return deleted, transientDeleteRefusal(http.StatusBadGateway, "the relay did not let the signer sign in: "+errorValue.Error())
 	}
 	message, isStored, errorValue := storedMessage(ctx, relay, eventID)
 	if errorValue != nil {
-		return deleted, http.StatusBadGateway, "the relay did not answer which message " + eventID + " is: " + errorValue.Error()
+		return deleted, transientDeleteRefusal(http.StatusBadGateway, "the relay did not answer which message "+eventID+" is: "+errorValue.Error())
 	}
 	if !isStored {
 		return deletedEarlier(ctx, relay, deleted)
 	}
-	if status, refusal := refusalOfAMismatchedMessage(message, signer.authorKey, channelID); refusal != "" {
-		return deleted, status, refusal
+	if refusal := refusalOfAMismatchedMessage(message, signer.authorKey, channelID); refusal.message != "" {
+		return deleted, refusal
 	}
 	status, refusal := statusOfThePublishedDelete(relay, publishMessageDelete(ctx, relay, signer.secretHex, channelID, eventID))
-	return deleted, status, refusal
+	return deleted, transientDeleteRefusal(status, refusal)
 }
 
-func deletedEarlier(ctx context.Context, relay *nostr.Relay, deleted buzzAdminDeletedMessage) (buzzAdminDeletedMessage, int, string) {
+func deletedEarlier(ctx context.Context, relay *nostr.Relay, deleted buzzAdminDeletedMessage) (buzzAdminDeletedMessage, messageDeleteRefusal) {
 	isDeleted, errorValue := messageWasDeleted(ctx, relay, deleted.ChannelID, deleted.EventID)
 	if errorValue != nil {
-		return deleted, http.StatusBadGateway, "the relay did not answer whether message " + deleted.EventID + " was deleted: " + errorValue.Error()
+		return deleted, transientDeleteRefusal(http.StatusBadGateway,
+			"the relay did not answer whether message "+deleted.EventID+" was deleted: "+errorValue.Error())
 	}
 	if !isDeleted {
-		return deleted, http.StatusNotFound, "the relay holds no message " + deleted.EventID
+		return deleted, permanentDeleteRefusal(http.StatusNotFound, "the relay holds no message "+deleted.EventID)
 	}
 	deleted.AlreadyGone = true
-	return deleted, 0, ""
+	return deleted, messageDeleteRefusal{}
 }
 
-func refusalOfAMismatchedMessage(message *nostr.Event, authorKey string, channelID string) (int, string) {
+func refusalOfAMismatchedMessage(message *nostr.Event, authorKey string, channelID string) messageDeleteRefusal {
 	if channelIDOfEvent(message) != channelID {
-		return http.StatusConflict, "message " + message.ID + " is not in conversation " + channelID
+		return permanentDeleteRefusal(http.StatusConflict, "message "+message.ID+" is not in conversation "+channelID)
 	}
 	if message.PubKey != authorKey {
-		return http.StatusConflict, "message " + message.ID + " was not written by the author the call names"
+		return permanentDeleteRefusal(http.StatusConflict, "message "+message.ID+" was not written by the author the call names")
 	}
-	return 0, ""
+	return messageDeleteRefusal{}
 }
 
 // statusOfThePublishedDelete reads go-nostr's answer to a publish. A relay
