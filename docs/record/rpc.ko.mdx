@@ -102,10 +102,10 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `digest_target_keep` | `new_project_url text` | `void` | definer | service_role |
 | `email_idempotency_claim` | `claimed_key text, claimed_digest text` | `TABLE(held_digest text, held_response jsonb, is_claimed boolean)` | invoker | authenticated, service_role |
 | `fcm_key_keep` | `new_project_id text, new_client_email text, new_private_key text` | `void` | definer | service_role |
-| `file_copy_of` | `object_digest text, reader uuid DEFAULT NULL::uuid` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
+| `file_copy_of` | `object_digest text` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
 | `file_digests_to_confirm` | — | `SETOF text` | definer | authenticated, service_role |
 | `file_held` | `held_digests text[]` | `integer` | definer | authenticated, service_role |
-| `file_keep` | `object_path text, object_digest text, reader uuid DEFAULT NULL::uuid, is_messenger_attachment boolean DEFAULT false` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
+| `file_keep` | `object_path text, object_digest text, is_messenger_attachment boolean DEFAULT false` | `TABLE(path text, size_bytes bigint)` | definer | authenticated, service_role |
 | `file_message_names` | `conversation text, message text, named_digests text[]` | `void` | definer | authenticated, service_role |
 | `file_messages_name_exactly` | `named_digests text[]` | `TABLE(released integer, named integer)` | definer | authenticated, service_role |
 | `file_notice_failed` | `company uuid, notice_kind text, reason text` | `void` | definer | service_role |
@@ -183,7 +183,9 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
 | `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint, lapses_in_milliseconds bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |
+| `task_crm_links_set` | `target_task_id uuid, target_organization_id uuid, target_opportunity_id uuid, target_contact_id uuid` | `uuid` | invoker | authenticated, service_role |
 | `task_deletable` | `task task` | `boolean` | invoker | authenticated |
+| `task_delete` | `target_task_id uuid` | `uuid` | invoker | authenticated, service_role |
 | `task_descendant_ids` | `ancestor_task_id uuid` | `SETOF uuid` | invoker | authenticated |
 | `task_end_of_day` | `task task, day date` | `timestamp with time zone` | invoker | 없음 |
 | `task_first_day` | `task task` | `date` | invoker | authenticated |
@@ -255,6 +257,5 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `stamp_task_on_participant_change` |
 | `stamp_task_update` |
 | `sync_member_email_from_user` |
-| `tell_the_app_tasks_were_written` |
 | `validate_attendance_correction` |
 | `withdraw_member_on_user_deleted` |

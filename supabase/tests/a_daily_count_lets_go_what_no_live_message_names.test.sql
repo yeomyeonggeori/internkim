@@ -50,7 +50,7 @@ insert into storage.objects (bucket_id, name, created_at, metadata)
   select 'asset', pg_temp.file_numbered(number), now() - interval '6 days', '{"size": 10}' from generate_series(1, 4) number;
 
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), null, is_messenger_attachment)
+select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), is_messenger_attachment)
   from (values (1, 'a', true), (2, 'b', true), (3, 'c', false), (4, 'd', true)) kept (number, digest, is_messenger_attachment);
 reset role;
 select pg_temp.name('message-1', array[repeat('a', 64)]);

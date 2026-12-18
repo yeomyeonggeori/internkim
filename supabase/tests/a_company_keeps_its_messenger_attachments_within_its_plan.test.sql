@@ -75,7 +75,7 @@ insert into public.file_message_name (company_id, digest, message_id)
   select '47000000-0000-0000-0000-0000000000a0', repeat(named, 64), 'message-naming-' || named from unnest(array['1', '2', 'a', 'b']) named;
 
 select pg_temp.act_as_the_box();
-select lives_ok(format('select public.file_keep(%L, repeat(%L, 64), null, true)', pg_temp.file_numbered(1), '1'),
+select lives_ok(format('select public.file_keep(%L, repeat(%L, 64), true)', pg_temp.file_numbered(1), '1'),
   'an older computer and a newer one both keep a file');
 reset role;
 select ok(pg_temp.kept(1), 'a deployment with no file_included_bytes bills nobody, so every messenger attachment stays');
@@ -85,7 +85,7 @@ select vault.create_secret('100', 'file_included_bytes');
 select is(internal.file_capacity_of('47000000-0000-0000-0000-0000000000a0'), 0::bigint,
   'where the deployment bills, a company that never subscribed keeps nothing for good');
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(2), repeat('2', 64), null, true);
+select public.file_keep(pg_temp.file_numbered(2), repeat('2', 64), true);
 reset role;
 select ok(not pg_temp.kept(2), 'so its messenger attachment is a seven-day copy');
 select is(internal.file_kept_until(pg_temp.file_numbered(2), now()), now() + interval '7 days', 'that leaves in seven days');
@@ -106,9 +106,9 @@ select is((select kept_bytes from public.file_usage where company_id = '47000000
 select pg_temp.stored(pg_temp.file_numbered(10), 40);
 select pg_temp.stored(pg_temp.file_numbered(11), 1);
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(10), repeat('a', 64), null, true);
-select public.file_keep(pg_temp.file_numbered(11), repeat('b', 64), null, true);
-select public.file_keep(pg_temp.file_numbered(3), repeat('3', 64), null, false);
+select public.file_keep(pg_temp.file_numbered(10), repeat('a', 64), true);
+select public.file_keep(pg_temp.file_numbered(11), repeat('b', 64), true);
+select public.file_keep(pg_temp.file_numbered(3), repeat('3', 64), false);
 reset role;
 select ok(pg_temp.kept(10), 'an attachment that fills the capacity to the byte is kept');
 select ok(not pg_temp.kept(11), 'one byte over it is a seven-day copy, and the attachments already kept stay');

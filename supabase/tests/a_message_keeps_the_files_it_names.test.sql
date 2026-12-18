@@ -41,7 +41,7 @@ insert into storage.objects (bucket_id, name, created_at, metadata)
   select 'asset', pg_temp.file_numbered(number), now(), '{"size": 10}' from generate_series(1, 8) number;
 
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), null, true)
+select public.file_keep(pg_temp.file_numbered(number), repeat(digest, 64), true)
   from (values (1, 'a'), (2, 'b'), (3, 'c'), (5, 'e')) kept (number, digest);
 reset role;
 update storage.objects set created_at = now() - interval '8 days' where name like '48000000-0000-0000-0000-0000000000a0/file/%' and name not in (pg_temp.file_numbered(4), pg_temp.file_numbered(6), pg_temp.file_numbered(7), pg_temp.file_numbered(8));
@@ -64,7 +64,7 @@ select ok(pg_temp.stays(3), 'a file another message still names stays when one o
 
 select pg_temp.name('message-4', array[repeat('d', 64), 'not-a-digest']);
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(4), repeat('d', 64), null, true);
+select public.file_keep(pg_temp.file_numbered(4), repeat('d', 64), true);
 reset role;
 select ok(pg_temp.stays(4), 'a copy made after its message was named, as when somebody opens it later, is kept');
 select is((select count(*)::integer from public.file_message_name where message_id = 'message-4'), 1, 'and what is not a digest is named by nothing');
@@ -75,7 +75,7 @@ select pg_temp.name('message-5', '{}');
 select ok(pg_temp.stays(5), 'a file kept before messages were named stays when a message stops naming it');
 
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(6), repeat('6', 64), null, false);
+select public.file_keep(pg_temp.file_numbered(6), repeat('6', 64), false);
 reset role;
 select ok(not pg_temp.stays(6), 'a seven-day copy made before any message named its bytes, as when a workspace file is opened, stays seven days');
 select pg_temp.name('message-6', array[repeat('6', 64)]);
@@ -83,14 +83,14 @@ select ok(pg_temp.stays(6), 'a message that then names those bytes keeps the cop
 
 update storage.objects set metadata = '{"size": 2000}' where name = pg_temp.file_numbered(7);
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(7), repeat('7', 64), null, true);
+select public.file_keep(pg_temp.file_numbered(7), repeat('7', 64), true);
 reset role;
 update storage.objects set metadata = '{"size": 10}' where name = pg_temp.file_numbered(7);
 select pg_temp.name('message-7', array[repeat('7', 64)]);
 select ok(pg_temp.stays(7), 'a copy made while it did not fit is kept once a message names it and it fits');
 
 select pg_temp.act_as_the_box();
-select public.file_keep(pg_temp.file_numbered(8), repeat('3', 64), null, true);
+select public.file_keep(pg_temp.file_numbered(8), repeat('3', 64), true);
 reset role;
 select ok(not pg_temp.stays(8), 'a second copy of bytes already kept is not kept twice');
 
