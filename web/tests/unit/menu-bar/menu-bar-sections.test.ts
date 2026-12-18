@@ -51,7 +51,7 @@ describe('the sections sent to the menu bar', () => {
 	test('carry every word, marker and tone of a full example', () => {
 		const runRows: MenuBarRow[] = [
 			{ id: 'run-working', marker: { kind: 'dot', isFilled: false, icon: 'spinner' }, title: '시장 조사', isStrong: false, note: null, detail: null, startedAt: Date.parse(minutesAgo(4)), canStop: true },
-			{ id: 'run-asking', marker: { kind: 'dot', isFilled: true, icon: 'alert' }, title: '최견본과 회의 잡기', isStrong: true, note: null, detail: null },
+			{ id: 'run-asking', marker: { kind: 'dot', isFilled: true, icon: 'alert' }, title: '최견본과 회의 잡기', isStrong: true, note: { text: '2분 전', tone: 'quiet' }, detail: null },
 			{ id: 'run-done', marker: { kind: 'dot', isFilled: false, icon: 'check' }, title: '박예시에게 초안 보내기', isStrong: false, note: { text: '12분 전', tone: 'quiet' }, detail: '초안을 보냈어요.' },
 			{ id: 'run-failed', marker: { kind: 'dot', isFilled: false, icon: 'x' }, title: '이샘플 보고서 정리', isStrong: false, note: { text: '30분 전', tone: 'urgent' }, detail: null }
 		];
