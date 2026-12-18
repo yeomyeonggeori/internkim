@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { CallingMember } from '$lib/server/member-request';
+import { announceRecordChanged, type CompanyCallEnvironment } from '$lib/server/public-api/company-call';
 import {
 	addSFUTracks,
 	openSFUSession,
@@ -137,7 +138,7 @@ export async function joinMeeting(member: Caller, meetingID: string, app: SFUApp
 async function ownPresentAttendee(member: Caller, meetingID: string, attendeeID: string) {
 	const { data, error: failure } = await member.record
 		.from('meeting_attendee')
-		.select('published_tracks')
+		.select('published_tracks, is_microphone_on, is_camera_on')
 		.eq('id', attendeeID)
 		.eq('meeting_id', meetingID)
 		.eq('member_id', member.memberID)
@@ -145,24 +146,33 @@ async function ownPresentAttendee(member: Caller, meetingID: string, attendeeID:
 		.maybeSingle();
 	if (failure) error(500, failure.message);
 	if (!data) error(404, 'this member is not attending that meeting');
-	return z.object({ published_tracks: z.array(z.enum(meetingTrackNames)) }).parse(data);
+	return z.object({ published_tracks: z.array(z.enum(meetingTrackNames)), is_microphone_on: z.boolean(), is_camera_on: z.boolean() }).parse(data);
 }
 
-export async function keepPresent(member: Caller, meetingID: string, attendeeID: string, state: AttendanceState): Promise<void> {
-	const { data, error: failure } = await member.record
+export async function keepPresent(member: Caller, meetingID: string, attendeeID: string, state: AttendanceState): Promise<boolean> {
+	const before = await ownPresentAttendee(member, meetingID, attendeeID);
+	const { error: failure } = await member.record
 		.from('meeting_attendee')
 		.update({
 			seen_at: new Date().toISOString(),
 			...(state.isMicrophoneOn === undefined ? {} : { is_microphone_on: state.isMicrophoneOn }),
 			...(state.isCameraOn === undefined ? {} : { is_camera_on: state.isCameraOn })
 		})
-		.eq('id', attendeeID)
-		.eq('meeting_id', meetingID)
-		.eq('member_id', member.memberID)
-		.is('left_at', null)
-		.select('id');
+		.eq('id', attendeeID);
 	if (failure) error(500, failure.message);
-	if (!data?.length) error(404, 'this member is not attending that meeting');
+	return isStateChanged(before, state);
+}
+
+function isStateChanged(before: { is_microphone_on: boolean; is_camera_on: boolean }, state: AttendanceState): boolean {
+	const isMicrophoneChanged = state.isMicrophoneOn !== undefined && state.isMicrophoneOn !== before.is_microphone_on;
+	const isCameraChanged = state.isCameraOn !== undefined && state.isCameraOn !== before.is_camera_on;
+	return isMicrophoneChanged || isCameraChanged;
+}
+
+export async function announceMeetingChanged(environment: CompanyCallEnvironment, member: Caller): Promise<void> {
+	await announceRecordChanged(environment, member.companyID, ['meeting']).catch((failure: unknown) =>
+		console.error('record.change_untold', { companyID: member.companyID, subjects: ['meeting'], failure })
+	);
 }
 
 export async function leaveMeeting(member: Caller, meetingID: string, attendeeID: string): Promise<void> {

@@ -87,37 +87,3 @@ alter table public.meeting_attendee enable row level security;
 
 revoke all on public.meeting, public.meeting_attendee from anon, authenticated;
 grant select, insert, update, delete on public.meeting, public.meeting_attendee to service_role;
-
-create function public.announce_meeting_change()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  meeting_company uuid;
-begin
-  select company_id into meeting_company from public.meeting where id = new.meeting_id;
-  begin
-    perform realtime.send('{}'::jsonb, 'meeting_changed', public.company_topic(meeting_company), true);
-  exception when others then
-    raise warning 'meeting change announcement failed: %', sqlerrm;
-  end;
-  return null;
-end;
-$$;
-
-revoke execute on function public.announce_meeting_change() from public, anon, authenticated;
-
-create trigger meeting_attendee_joined_announced
-after insert on public.meeting_attendee
-for each row execute function public.announce_meeting_change();
-
-create trigger meeting_attendee_changed_announced
-after update of published_tracks, is_microphone_on, is_camera_on, left_at on public.meeting_attendee
-for each row
-when (
-  (old.published_tracks, old.is_microphone_on, old.is_camera_on, old.left_at)
-  is distinct from (new.published_tracks, new.is_microphone_on, new.is_camera_on, new.left_at)
-)
-execute function public.announce_meeting_change();

@@ -1,5 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
-import { onCompanyBroadcast } from '$lib/company-channel';
+import { recordChangedEventKind, type CompanyEvent } from '$lib/company-event';
+import { onCompanyEvent } from '$lib/host-bridge';
+import { isRelayResumed } from '$lib/messenger/relay-resumed';
 import { memberAccessToken } from '$lib/public-api-call';
 import {
 	addTracks,
@@ -42,6 +44,10 @@ function trackNameOf(track: MediaStreamTrack | null): MeetingTrackName {
 	return track?.kind === 'video' ? 'video' : 'audio';
 }
 
+function isAMeetingChange(event: CompanyEvent): boolean {
+	return event.kind === recordChangedEventKind && (event.subjects ?? []).includes('meeting');
+}
+
 function keyOf(wanted: WantedTrack): string {
 	return `${wanted.attendeeID}:${wanted.trackName}`;
 }
@@ -72,7 +78,9 @@ export class MeetingConnection {
 	}
 
 	watch(): void {
-		this.stopListening = onCompanyBroadcast('meeting_changed', () => void this.refresh().catch(console.warn));
+		this.stopListening = onCompanyEvent((event) => {
+			if (isAMeetingChange(event) || isRelayResumed(event)) void this.refresh().catch(console.warn);
+		});
 		this.heartbeat = setInterval(() => void this.beat(), heartbeatMilliseconds);
 	}
 

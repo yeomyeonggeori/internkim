@@ -1,13 +1,16 @@
 import { json } from '@sveltejs/kit';
 import { environmentOf } from '$lib/server/agent-request';
 import { callingMember, refuseUnlessTheCallerWrites } from '$lib/server/member-request';
-import { joinMeeting } from '$lib/server/meetings/meetings';
+import { announceMeetingChanged, joinMeeting } from '$lib/server/meetings/meetings';
 import { sfuAppOf } from '$lib/server/meetings/realtime-sfu';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, params, platform }) => {
-	const member = await callingMember(request, environmentOf(platform));
+	const environment = environmentOf(platform);
+	const member = await callingMember(request, environment);
 	refuseUnlessTheCallerWrites(member);
-	const app = sfuAppOf(environmentOf(platform));
-	return json(await joinMeeting(member, params.meetingID, app), { status: 201 });
+	const app = sfuAppOf(environment);
+	const joined = await joinMeeting(member, params.meetingID, app);
+	await announceMeetingChanged(environment, member);
+	return json(joined, { status: 201 });
 };

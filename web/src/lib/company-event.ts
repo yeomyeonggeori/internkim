@@ -3,7 +3,7 @@ export const messageChangedEventKind = 'message.changed';
 export const channelChangedEventKind = 'channel.changed';
 export const recordChangedEventKind = 'record.changed';
 export const recordChangedHeader = 'Record-Changed';
-export const recordSubjects = ['task'] as const;
+export const recordSubjects = ['task', 'meeting'] as const;
 
 export type RecordSubject = (typeof recordSubjects)[number];
 
