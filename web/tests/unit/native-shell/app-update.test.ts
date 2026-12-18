@@ -212,7 +212,7 @@ function noticesInto(notices: Notices): AppUpdateNotice {
 		unreachable: () => notices.push('unreachable'),
 		installing: (version) => notices.push(`installing ${version}`),
 		alreadyInstalling: (version) => notices.push(`already installing ${version}`),
-		installed: () => notices.push('installed'),
+		installed: (version) => notices.push(`installed ${version}`),
 		failed: () => notices.push('failed')
 	};
 }
@@ -240,7 +240,7 @@ describe('updating the Mac app when the person asks from its menu', () => {
 		const notices: Notices = [];
 		const recorded = nothingRecorded();
 		await freshUpdate().updater.updateWhenAsked(pluginOffering('1.2.0', recorded), noticesInto(notices));
-		expect(notices).toEqual(['installing 1.2.0', 'installed']);
+		expect(notices).toEqual(['installing 1.2.0', 'installed 1.2.0']);
 		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 0 });
 	});
 
@@ -284,7 +284,7 @@ describe('updating the Mac app when the person asks from its menu', () => {
 		await updater.updateWhenAsked(plugin, noticesInto(notices));
 		finishInstalling();
 		await first;
-		expect(notices).toEqual(['installing 1.2.0', 'already installing 1.2.0', 'installed']);
+		expect(notices).toEqual(['installing 1.2.0', 'already installing 1.2.0', 'installed 1.2.0']);
 		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 0 });
 	});
 

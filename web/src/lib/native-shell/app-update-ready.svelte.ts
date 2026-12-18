@@ -1,13 +1,23 @@
-const state = $state({ isAnnounced: false });
+type AppUpdateReadyState = { announcedVersion: string | null; postponedVersion: string | null };
+
+const state = $state<AppUpdateReadyState>({ announcedVersion: null, postponedVersion: null });
 
 export const appUpdateReady = {
 	get isAnnounced(): boolean {
-		return state.isAnnounced;
+		return state.announcedVersion !== null;
 	},
-	announce(): void {
-		state.isAnnounced = true;
+	get postponedVersion(): string | null {
+		return state.postponedVersion;
+	},
+	announce(version: string): void {
+		state.announcedVersion = version;
+	},
+	postpone(): void {
+		if (state.announcedVersion === null) return;
+		state.postponedVersion = state.announcedVersion;
+		state.announcedVersion = null;
 	},
 	dismiss(): void {
-		state.isAnnounced = false;
+		state.announcedVersion = null;
 	}
 };

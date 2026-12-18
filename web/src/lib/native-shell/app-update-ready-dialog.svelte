@@ -17,7 +17,7 @@
 	}
 </script>
 
-<AlertDialog.Root open={appUpdateReady.isAnnounced} onOpenChange={(open) => !open && appUpdateReady.dismiss()}>
+<AlertDialog.Root open={appUpdateReady.isAnnounced} onOpenChange={(open) => !open && appUpdateReady.postpone()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>{text.appUpdateReady}</AlertDialog.Title>
