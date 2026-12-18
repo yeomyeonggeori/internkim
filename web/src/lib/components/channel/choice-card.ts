@@ -10,8 +10,7 @@ export type ChoiceCard = {
 
 export type ChoiceFooter =
 	| { kind: 'choosing'; card: ChoiceCard }
-	| { kind: 'askedOf'; askedName: string }
-	| { kind: 'answered'; option: ChoiceCardOption; isApproval: boolean; answeredBy: string };
+	| { kind: 'askedOf'; askedName: string };
 
 export type ApprovalOptionLabels = { approve: string; reject: string };
 
@@ -23,27 +22,11 @@ export function choiceFooterOf(
 	pressed: PressedChoice | undefined,
 	approvalLabels: ApprovalOptionLabels
 ): ChoiceFooter | undefined {
+	if (interaction.resolution || pressed || interaction.targetID === '') return undefined;
+	if (!isAskingReader(interaction, readerID)) return { kind: 'askedOf', askedName: interaction.targetName };
 	const options = drawnOptions(interaction, approvalLabels);
-	const isAsked = isAskingReader(interaction, readerID);
-	if (interaction.resolution || pressed) {
-		const answeredKey = interaction.resolution ? interaction.resolution.key : pressed?.key;
-		return answeredFooter(interaction, options, answeredKey, isAsked ? '' : interaction.targetName);
-	}
-	if (interaction.targetID === '') return undefined;
-	if (!isAsked) return { kind: 'askedOf', askedName: interaction.targetName };
 	const layout = interaction.kind === 'approval' && options.length === 2 ? 'pair' : 'list';
 	return { kind: 'choosing', card: { layout, options } };
-}
-
-function answeredFooter(
-	interaction: ChannelInteraction,
-	options: ChoiceCardOption[],
-	answeredKey: string | undefined,
-	answeredBy: string
-): ChoiceFooter | undefined {
-	const option = options.find((candidate) => candidate.key === answeredKey);
-	if (!option) return undefined;
-	return { kind: 'answered', option, isApproval: interaction.kind === 'approval', answeredBy };
 }
 
 function drawnOptions(interaction: ChannelInteraction, approvalLabels: ApprovalOptionLabels): ChoiceCardOption[] {

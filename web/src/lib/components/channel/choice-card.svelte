@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CheckIcon from '@lucide/svelte/icons/check';
 	import UserIcon from '@lucide/svelte/icons/user';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { channelText } from '$lib/i18n/channel-text';
@@ -9,16 +8,6 @@
 	let { footer, onChoose }: { footer: ChoiceFooter; onChoose: (option: ChoiceCardOption) => void } = $props();
 
 	const text = createPageText(channelText);
-
-	function answerOf(answered: Extract<ChoiceFooter, { kind: 'answered' }>): string {
-		const answer = !answered.isApproval
-			? text.choiceChosen.replace('{choice}', answered.option.label)
-			: answered.option.isDeclining
-				? text.approvalRejected
-				: text.approvalApproved;
-		if (answered.answeredBy === '') return answer;
-		return text.choiceAnsweredBy.replace('{name}', answered.answeredBy).replace('{answer}', answer);
-	}
 
 	function askedOf(askedName: string): string {
 		return askedName === '' ? text.choiceAskedOfSomeone : text.choiceAskedOf.replace('{name}', askedName);
@@ -59,15 +48,10 @@
 				</div>
 			{/each}
 		</div>
-	{:else if footer.kind === 'askedOf'}
+	{:else}
 		<p class="text-muted-foreground flex h-10 items-center gap-1.5 px-3 text-sm">
 			<UserIcon class="size-3.5 shrink-0" aria-hidden="true" />
 			{askedOf(footer.askedName)}
-		</p>
-	{:else}
-		<p class={['flex h-10 items-center gap-1.5 px-3 text-sm', footer.option.isDeclining ? 'text-muted-foreground' : 'text-emerald-600 dark:text-emerald-400']}>
-			<CheckIcon class="size-3.5 shrink-0" aria-hidden="true" />
-			{answerOf(footer)}
 		</p>
 	{/if}
 </div>
