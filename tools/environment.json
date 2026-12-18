@@ -268,6 +268,10 @@
     "process": "go tests",
     "description": "the moli executable internal/browser/device_browsers_test.go and device_browser_network_test.go launch to prove a device browser serves the DevTools Protocol, stops, and keeps its pages off the host's own network, that internal/capabilityd/company_browser_test.go drives to prove command lines work on a real page and a page's own requests reach its site, and that internal/capabilityd's live browser evaluations require; unset skips the tests"
   },
+  "INTERNKIM_TEST_CHROME": {
+    "process": "go tests",
+    "description": "the Chrome executable internal/browser/device_browser_window_state_test.go launches over the DevTools pipe to prove it starts minimized, comes forward and goes away again, and that cmd/internkim-browser-station/main_test.go runs a requester's browser in to prove a hand-over answers a windowed page; unset skips the tests"
+  },
   "INTERNKIM_TEST_SANDBOX": {
     "process": "cli tests",
     "description": "the directory tools/tests/test_install_script.py rewrites install(1)'s destination into, so the script's writes to /etc and /usr/share can be read without the test machine having either path touched"

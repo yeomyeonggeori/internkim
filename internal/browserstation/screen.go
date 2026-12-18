@@ -23,26 +23,33 @@ var ErrNoBrowserOpen = errors.New("no browser is open for this person")
 
 func (pool Pool) handOver(ctx context.Context, request Request) (Answer, error) {
 	pool.Desks.of(request.Requester).handOver(ctx)
-	page, errorValue := pool.pageOf(ctx, request.Requester, "")
+	running, errorValue := pool.browserOf(ctx, request.Requester)
+	if errorValue != nil {
+		return Answer{}, errorValue
+	}
+	if pool.Browsers.ShowsWindows() {
+		if errorValue := pool.showWindows(ctx, running); errorValue != nil {
+			return Answer{}, fmt.Errorf("the browser window could not be brought forward: %w", errorValue)
+		}
+	}
+	page, errorValue := pool.pageIn(ctx, running, "")
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
 	pool.Browsers.HoldUntil(request.Requester, request.HeldUntil)
+	page.Windowed = pool.Browsers.ShowsWindows()
 	return Answer{Page: &page}, nil
 }
 
 func (pool Pool) takeBack(ctx context.Context, request Request) (Answer, error) {
 	pool.Browsers.Release(request.Requester)
-	page, errorValue := pool.pageOf(ctx, request.Requester, request.CookiesOf)
-	return Answer{Page: &page}, errorValue
-}
-
-func (pool Pool) pageOf(ctx context.Context, requester string, cookiesOf string) (Page, error) {
-	running, errorValue := pool.browserOf(ctx, requester)
+	running, errorValue := pool.browserOf(ctx, request.Requester)
 	if errorValue != nil {
-		return Page{}, errorValue
+		return Answer{Page: &Page{}}, errorValue
 	}
-	return pool.pageIn(ctx, running, cookiesOf)
+	page, errorValue := pool.pageIn(ctx, running, request.CookiesOf)
+	pool.keepOutOfTheWay(ctx, request.Requester, running)
+	return Answer{Page: &page}, errorValue
 }
 
 func (pool Pool) pageIn(ctx context.Context, running browser.DeviceBrowser, cookiesOf string) (Page, error) {

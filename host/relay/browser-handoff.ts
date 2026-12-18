@@ -52,6 +52,7 @@ export type HandoffRegistration = {
 	requirement: SecretRequirement | null;
 	redirect: RedirectRequirement | null;
 	expiresAt: number;
+	isWindowed: boolean;
 	status: HandoffStatus;
 	sessionID?: string;
 	code?: string;
@@ -80,6 +81,7 @@ type LiveHandoff = {
 };
 
 const defaultUnclaimedMilliseconds = 60_000;
+const windowedBrowserName = 'Chrome';
 const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop', 'secret', 'redirect'];
 const finishedStatuses = new Set<HandoffStatus>(['done', 'abandoned', 'expired']);
 
@@ -187,6 +189,7 @@ export class BrowserHandoffs {
 	private async watch(handoff: LiveHandoff, memberID: string, offeredViewport: unknown): Promise<Served> {
 		const { handoffID, place, isTakenOver, step, app, signInOrigin, requirement, redirect, expiresAt } = handoff.registration;
 		const asked = { handoffID, place, isTakenOver, step, app, signInOrigin, expiresAt: new Date(expiresAt).toISOString(), ...(requirement ? { requirement } : {}), ...(redirect ? { redirect } : {}) };
+		if (handoff.registration.isWindowed) return { status: 200, body: { ...asked, place: 'desktop', app: windowedBrowserName } };
 		const browserPlace = browserPlaceOf(place);
 		if (!browserPlace) return { status: 200, body: asked };
 		const stream = await this.streamFor(handoff, browserPlace, memberID, readViewport(offeredViewport));
@@ -197,7 +200,7 @@ export class BrowserHandoffs {
 
 	private async takeInputs(handoff: LiveHandoff, memberID: string, offered: unknown): Promise<Served> {
 		const inputs = readHandoffInputs(offered);
-		const browserPlace = browserPlaceOf(handoff.registration.place);
+		const browserPlace = handoff.registration.isWindowed ? null : browserPlaceOf(handoff.registration.place);
 		if (!inputs || !browserPlace) return { status: 400, body: { error: 'inputs must be a non-empty list of browser inputs' } };
 		const stream = await this.streamFor(handoff, browserPlace, memberID, null);
 		stream.frames.renewLease();
@@ -297,7 +300,8 @@ function readRegistration(offered: unknown): HandoffRegistration | null {
 	const redirect = place === 'redirect' ? readRedirect(held.redirect) : null;
 	if (place === 'redirect' && !redirect) return null;
 	const status = isTakenOver ? 'open' : 'waiting';
-	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, requirement, redirect, expiresAt, status };
+	const isWindowed = held.isWindowed === true;
+	return { handoffID, requesterEmail, place, isTakenOver, step: textOf(held.step), app: textOf(held.app), signInOrigin, requirement, redirect, expiresAt, isWindowed, status };
 }
 
 function readRedirect(offered: unknown): RedirectRequirement | null {

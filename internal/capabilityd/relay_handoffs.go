@@ -25,6 +25,7 @@ type relayHandoffRegistration struct {
 	Redirect       *redirectRequirement `json:"redirect,omitempty"`
 	ExpiresAt      string               `json:"expiresAt"`
 	IsTakenOver    bool                 `json:"isTakenOver,omitempty"`
+	IsWindowed     bool                 `json:"isWindowed,omitempty"`
 }
 
 type redirectRequirement struct {
@@ -73,6 +74,7 @@ func (service Service) registerHandoffWithTheRelay(ctx context.Context, handoff 
 		Redirect:       handoff.redirect,
 		ExpiresAt:      handoff.expiresAt.UTC().Format(time.RFC3339),
 		IsTakenOver:    handoff.takeover != nil,
+		IsWindowed:     handoff.windowed,
 	}
 	document, errorValue := json.Marshal(registration)
 	if errorValue != nil {

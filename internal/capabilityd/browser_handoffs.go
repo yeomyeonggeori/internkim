@@ -15,6 +15,7 @@ type openHandoff struct {
 	requirement  *secretRequirement
 	redirect     *redirectRequirement
 	cookieDigest string
+	windowed     bool
 	expiresAt    time.Time
 	takeover     *takeover
 }

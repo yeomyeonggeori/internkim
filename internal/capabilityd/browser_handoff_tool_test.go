@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -247,5 +248,26 @@ func TestAHandOverTheRequesterDeclinedUnlocksTheBrowserWithoutAnotherCall(t *tes
 			t.Fatal("a hand-over the relay ended still locks the browser")
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+type chromeOnTheRequestersComputer struct{}
+
+func (chromeOnTheRequestersComputer) Answer(_ context.Context, request browserstation.Request) (browserstation.Answer, error) {
+	if request.Kind != browserstation.KindHandOver {
+		return browserstation.Answer{}, nil
+	}
+	return browserstation.Answer{Page: &browserstation.Page{URL: "https://portal.example.com/login", CookieDigest: "before", Windowed: true}}, nil
+}
+
+func TestABrowserHandedOverInItsOwnWindowTellsTheRelayToShowNoScreen(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	fixture.service.requesterBrowserStations = chromeOnTheRequestersComputer{}
+
+	handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+
+	registration := fixture.relay.registered(t)
+	if registration.Place != theRequestersComputer || !registration.IsWindowed || registration.SignInOrigin != "https://portal.example.com" {
+		t.Fatalf("the relay must learn the browser is a window on the requester's computer, got %+v", registration)
 	}
 }

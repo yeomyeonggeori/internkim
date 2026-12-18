@@ -244,7 +244,11 @@ type devtoolsPage struct {
 }
 
 func (connection *devtoolsConnection) pages(ctx context.Context) ([]devtoolsPage, error) {
-	answer, errorValue := connection.call(ctx, "", "Target.getTargets", map[string]any{})
+	return pagesThrough(ctx, connection)
+}
+
+func pagesThrough(ctx context.Context, caller browserLevelCaller) ([]devtoolsPage, error) {
+	answer, errorValue := caller.browserCall(ctx, "Target.getTargets", map[string]any{})
 	if errorValue != nil {
 		return nil, errorValue
 	}

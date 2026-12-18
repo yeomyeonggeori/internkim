@@ -20,6 +20,8 @@ type Pool struct {
 
 	ReadShownPage       func(ctx context.Context, running browser.DeviceBrowser) (browser.ShownPage, error)
 	ReadCookieJarDigest func(ctx context.Context, running browser.DeviceBrowser, address string) (string, error)
+	ShowWindows         func(ctx context.Context, running browser.DeviceBrowser) error
+	HideWindows         func(ctx context.Context, running browser.DeviceBrowser) error
 }
 
 func (pool Pool) RuntimeOf(ctx context.Context, requester string) (browser.AgentBrowserRuntime, error) {
@@ -59,11 +61,36 @@ func (pool Pool) Answer(ctx context.Context, request Request) (Answer, error) {
 		pool.Browsers.Release(request.Requester)
 		return Answer{}, nil
 	}
-	runtime, errorValue := pool.RuntimeOf(ctx, request.Requester)
+	running, errorValue := pool.browserOf(ctx, request.Requester)
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
-	return Station{Runtime: runtime, Desk: pool.Desks.of(request.Requester)}.Answer(ctx, request), nil
+	answer := Station{Runtime: pool.runtimeOf(running), Desk: pool.Desks.of(request.Requester)}.Answer(ctx, request)
+	pool.keepOutOfTheWay(ctx, request.Requester, running)
+	return answer, nil
+}
+
+func (pool Pool) keepOutOfTheWay(ctx context.Context, requester string, running browser.DeviceBrowser) {
+	if !pool.Browsers.ShowsWindows() || pool.Browsers.IsHeldFor(requester) {
+		return
+	}
+	if errorValue := pool.hideWindows(ctx, running); errorValue != nil {
+		log.Printf("tool.browser.window_not_hidden: %v", errorValue)
+	}
+}
+
+func (pool Pool) showWindows(ctx context.Context, running browser.DeviceBrowser) error {
+	if pool.ShowWindows == nil {
+		return browser.ShowWindows(ctx, running)
+	}
+	return pool.ShowWindows(ctx, running)
+}
+
+func (pool Pool) hideWindows(ctx context.Context, running browser.DeviceBrowser) error {
+	if pool.HideWindows == nil {
+		return browser.HideWindows(ctx, running)
+	}
+	return pool.HideWindows(ctx, running)
 }
 
 func (pool Pool) Stop() {

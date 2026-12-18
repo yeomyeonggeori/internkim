@@ -45,6 +45,7 @@ func settingsFrom(arguments []string) (stationSettings, error) {
 	flags := flag.NewFlagSet("internkim-browser-station", flag.ContinueOnError)
 	stateDirectory := flags.String("state-directory", "", "the directory that keeps each requester's browser profile, sign-ins included")
 	moliPath := flags.String("moli", "", "the Moli executable")
+	chromePath := flags.String("chrome", "", "a Chrome executable; when named, each requester's browser is a window of it, kept minimized while the agent works and brought forward when a step is handed to them, instead of Moli")
 	agentBrowserPath := flags.String("agent-browser", "", "the agent-browser executable")
 	firstPort := flags.Int("first-port", browser.DeviceBrowsersFirstPort, "the DevTools port of the first browser; each further browser takes the next free one")
 	if errorValue := flags.Parse(arguments); errorValue != nil {
@@ -53,8 +54,9 @@ func settingsFrom(arguments []string) (stationSettings, error) {
 	if *stateDirectory == "" || *moliPath == "" || *agentBrowserPath == "" {
 		return stationSettings{}, errors.New("--state-directory, --moli and --agent-browser are required")
 	}
-	return stationSettings{
-		browsers:         browser.DeviceBrowserSettings{ExecutablePath: *moliPath, StateDirectory: *stateDirectory, FirstPort: *firstPort},
-		agentBrowserPath: *agentBrowserPath,
-	}, nil
+	browsers := browser.DeviceBrowserSettings{Kind: browser.MoliBrowser, ExecutablePath: *moliPath, StateDirectory: *stateDirectory, FirstPort: *firstPort}
+	if *chromePath != "" {
+		browsers.Kind, browsers.ExecutablePath = browser.ChromeBrowser, *chromePath
+	}
+	return stationSettings{browsers: browsers, agentBrowserPath: *agentBrowserPath}, nil
 }

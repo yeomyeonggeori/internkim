@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -71,6 +72,11 @@ func LaunchDeviceBrowserProcess(ctx context.Context, launch DeviceBrowserLaunch)
 		process.Stop()
 		return nil, deviceBrowserStartupError(launch, process, errorValue)
 	}
+	if launch.Kind.showsWindows() {
+		if errorValue := setEveryWindow(ctx, process.multiplexer, windowMinimized); errorValue != nil {
+			log.Printf("tool.browser.window_not_hidden: %v; the browser stays in front until a command hides it", errorValue)
+		}
+	}
 	go serveDevtoolsGate(listener, process.multiplexer, launch.Token).closeWhen(process.exited)
 	return process, nil
 }
@@ -100,7 +106,7 @@ func startDeviceBrowserProcess(launch DeviceBrowserLaunch, owner *deviceBrowserO
 		return nil, errorValue
 	}
 	command := exec.Command(launch.ExecutablePath, deviceBrowserArguments(launch)...)
-	command.Env = append(os.Environ(), "HOME="+launch.MemberDirectory)
+	command.Env = deviceBrowserEnvironment(launch)
 	command.Stdout = logFile
 	command.Stderr = logFile
 	command.ExtraFiles = browserEnds
@@ -123,8 +129,21 @@ func startDeviceBrowserProcess(launch DeviceBrowserLaunch, owner *deviceBrowserO
 }
 
 func deviceBrowserArguments(launch DeviceBrowserLaunch) []string {
+	if launch.Kind == ChromeBrowser {
+		return []string{"--remote-debugging-pipe", "--user-data-dir=" + launch.ProfileDirectory, "--disk-cache-dir=" + launch.CacheDirectory,
+			"--no-first-run", "--no-default-browser-check",
+			"--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
+			"about:blank"}
+	}
 	return []string{"serve", "--remote-debugging-pipe", "--layout", "--resource", "--block-private-networks",
 		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory}
+}
+
+func deviceBrowserEnvironment(launch DeviceBrowserLaunch) []string {
+	if launch.Kind == ChromeBrowser {
+		return os.Environ()
+	}
+	return append(os.Environ(), "HOME="+launch.MemberDirectory)
 }
 
 func openDeviceBrowserLog(launch DeviceBrowserLaunch, owner *deviceBrowserOwner) (*os.File, error) {

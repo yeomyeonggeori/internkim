@@ -183,3 +183,30 @@ func closeAgentBrowserSession(home string, agentBrowserPath string) {
 	command.Env = append(os.Environ(), "HOME="+home)
 	_ = command.Run()
 }
+
+func TestTheStationRunsARequestersChromeOutOfTheWayAndHandsItsWindowOver(t *testing.T) {
+	chromePath, agentBrowserPath := os.Getenv("INTERNKIM_TEST_CHROME"), os.Getenv("INTERNKIM_AGENT_BROWSER_PATH")
+	if chromePath == "" || agentBrowserPath == "" {
+		t.Skip("INTERNKIM_TEST_CHROME and INTERNKIM_AGENT_BROWSER_PATH name the Chrome and agent-browser the station runs")
+	}
+	home := shortHome(t)
+	station := startStation(t, home, "--state-directory", filepath.Join(home, "browsers"), "--moli", "unused", "--chrome", chromePath, "--agent-browser", agentBrowserPath, "--first-port", strconv.Itoa(freeLocalPort(t)))
+	t.Cleanup(func() { closeAgentBrowserSession(home, agentBrowserPath) })
+
+	worked := station.ask(t, browserstation.Request{RequestID: "request-1", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{
+		{"open", "data:text/html,<title>sign in</title><p id=greeting>hello from chrome</p>"},
+		{"get", "text", "#greeting"},
+	}})
+	handed := station.ask(t, browserstation.Request{RequestID: "request-2", Requester: stationRequester, Kind: browserstation.KindHandOver, HeldUntil: time.Now().Add(time.Minute)})
+	taken := station.ask(t, browserstation.Request{RequestID: "request-3", Requester: stationRequester, Kind: browserstation.KindTakeBack})
+
+	if worked.Error != "" || !strings.Contains(worked.Run.Output(), "hello from chrome") {
+		t.Fatalf("the agent's commands answered %+v\n%s", worked, station.logs)
+	}
+	if handed.Error != "" || handed.Page == nil || !handed.Page.Windowed || !strings.HasPrefix(handed.Page.URL, "data:text/html") {
+		t.Fatalf("handing over answered %+v\n%s", handed, station.logs)
+	}
+	if taken.Error != "" || taken.Page == nil || taken.Page.URL != handed.Page.URL {
+		t.Fatalf("taking back answered %+v\n%s", taken, station.logs)
+	}
+}
