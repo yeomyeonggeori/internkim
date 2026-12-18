@@ -64,17 +64,25 @@ class VerifyAgentPluginTest(unittest.TestCase):
         (self.plugin_root / "tests" / "test_bundle.py").write_text("")
         self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])
 
-    def test_repository_ci_and_other_published_plugins_are_allowed(self):
+    def test_repository_ci_the_registry_listing_and_the_plugins_intern_kim_installs_are_allowed(self):
         (self.plugin_root / ".github" / "workflows").mkdir(parents=True)
         (self.plugin_root / ".github" / "workflows" / "tests.yml").write_text("on: push\n")
-        (self.plugin_root / "plugins" / "sample-directory" / ".claude-plugin").mkdir(parents=True)
-        (self.plugin_root / "plugins" / "sample-directory" / ".claude-plugin" / "plugin.json").write_text("{}")
+        (self.plugin_root / "server.json").write_text("{}")
+        (self.plugin_root / "plugins" / "sample-calendar").mkdir(parents=True)
+        (self.plugin_root / "plugins" / "sample-calendar" / "plugin.json").write_text("{}")
         self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])
 
-    def test_a_client_manifest_beside_a_catalog_is_a_finding(self):
+    def test_claude_codes_manifest_and_listing_icon_beside_its_catalog_are_allowed(self):
         (self.plugin_root / ".claude-plugin").mkdir()
         (self.plugin_root / ".claude-plugin" / "marketplace.json").write_text("{}")
         (self.plugin_root / ".claude-plugin" / "plugin.json").write_text("{}")
+        (self.plugin_root / ".claude-plugin" / "icon.png").write_bytes(b"")
+        self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])
+
+    def test_another_client_file_beside_a_catalog_is_a_finding(self):
+        (self.plugin_root / ".claude-plugin").mkdir()
+        (self.plugin_root / ".claude-plugin" / "marketplace.json").write_text("{}")
+        (self.plugin_root / ".claude-plugin" / "hooks.json").write_text("{}")
         findings = verify_agent_plugin.findings_for(self.plugin_root)
         self.assertEqual(len(findings), 1)
         self.assertIn("only its marketplace catalog", findings[0])

@@ -6,9 +6,12 @@ plugin.json, skills/ and mcp.json, with anything client-specific under a
 reverse-domain directory. A client manifest or adapter at the root is what
 this fails on. The repository may also publish itself as a marketplace: a
 client's catalog directory is accepted when it holds that catalog and nothing
-else, because a catalog points at the plugin and adds nothing to it. The
-repository's own CI under .github/ and the plugins Intern Kim installs, under
-plugins/, are accepted too: a client installs neither as part of this plugin.
+else, because a catalog points at the plugin and adds nothing to it. Beside its
+catalog, .claude-plugin/ may hold Claude Code's manifest, which the plugin's own
+tests hold to the fields of plugin.json, and the icon Claude's plugin directory
+lists. The repository's own CI under .github/, its MCP Registry listing
+server.json, and the plugins Intern Kim installs, under plugins/, are accepted
+too: a client installs none of them as part of this plugin.
 """
 
 import json
@@ -26,7 +29,9 @@ PERMITTED_MANIFEST_FIELDS = {
 MCP_TRANSPORTS = {"stdio": "command", "streamable-http": "url", "sse": "url"}
 PORTABLE_ROOT_ENTRIES = {"plugin.json", "mcp.json", "skills", "tests", "README.md", "DOCS.md", "LICENSE", "NOTICE", ".gitignore", ".git"}
 MARKETPLACE_CATALOGS = {".claude-plugin": {"marketplace.json"}, ".agents": {"plugins/marketplace.json"}}
+CATALOG_COMPANIONS = {".claude-plugin": {"plugin.json", "icon.png"}}
 REPOSITORY_DIRECTORIES = {".github", "plugins"}
+REPOSITORY_FILES = {"server.json"}
 REVERSE_DOMAIN_DIRECTORY = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")
 
 
@@ -110,9 +115,11 @@ def files_under(directory: Path) -> set[str]:
 
 
 def check_marketplace_catalog(entry: Path, findings: list[str]) -> None:
-    expected_files = MARKETPLACE_CATALOGS[entry.name]
-    if files_under(entry) != expected_files:
-        findings.append(f"{entry.name}: may hold only its marketplace catalog, {sorted(expected_files)}; a client-specific file belongs under a reverse-domain directory")
+    catalog = MARKETPLACE_CATALOGS[entry.name]
+    companions = CATALOG_COMPANIONS.get(entry.name, set())
+    present = files_under(entry)
+    if not catalog <= present or not present <= catalog | companions:
+        findings.append(f"{entry.name}: may hold only its marketplace catalog, {sorted(catalog)}, and {sorted(companions)}; a client-specific file belongs under a reverse-domain directory")
 
 
 def check_root_entries(plugin_root: Path, findings: list[str]) -> None:
@@ -120,6 +127,8 @@ def check_root_entries(plugin_root: Path, findings: list[str]) -> None:
         if entry.name in PORTABLE_ROOT_ENTRIES:
             continue
         if entry.is_dir() and entry.name in REPOSITORY_DIRECTORIES:
+            continue
+        if entry.is_file() and entry.name in REPOSITORY_FILES:
             continue
         if entry.is_dir() and entry.name in MARKETPLACE_CATALOGS:
             check_marketplace_catalog(entry, findings)
