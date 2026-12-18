@@ -118,6 +118,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `files_past_their_time` | — | `SETOF text` | definer | service_role |
 | `followers_digest_of` | `followed_company uuid` | `text` | definer | service_role |
 | `forget_a_request_of_oneself` | `target_task_id uuid` | `void` | definer | 없음 |
+| `forget_resolved_message_reports` | — | `void` | definer | service_role |
 | `is_a_scheduled_job` | `presented text` | `boolean` | definer | service_role |
 | `is_company_admin` | — | `boolean` | definer | anon, authenticated, service_role |
 | `is_company_profile` | `profile jsonb` | `boolean` | invoker | anon, authenticated, service_role |
@@ -134,6 +135,8 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `leave_management_source` | — | `jsonb` | definer | authenticated, service_role |
 | `leave_return_early` | `work_location text` | `jsonb` | definer | authenticated, service_role |
 | `let_files_go` | — | `void` | definer | service_role |
+| `member_block_counterparts_for` | `target_member uuid` | `SETOF uuid` | definer | service_role |
+| `member_block_pairs_of` | `target_company uuid` | `TABLE(blocking_key text, blocked_key text)` | definer | service_role |
 | `member_circles_set` | `target_company uuid, target_member uuid, circle_ids text[]` | `void` | definer | authenticated, service_role |
 | `member_consent_add` | — | `timestamp with time zone` | definer | authenticated, service_role |
 | `member_consent_get` | — | `timestamp with time zone` | definer | authenticated, service_role |
@@ -162,6 +165,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `my_member_topic` | — | `text` | definer | anon, authenticated, service_role |
 | `my_muted_conversations` | — | `text[]` | definer | authenticated, service_role |
 | `my_notification_settings` | — | `jsonb` | definer | authenticated, service_role |
+| `my_speech_settings` | — | `jsonb` | definer | authenticated, service_role |
 | `my_team` | — | `uuid` | definer | anon, authenticated, service_role |
 | `note_box_checked_in` | `box_key text, seen_version text` | `boolean` | definer | service_role |
 | `note_box_followed` | `box_key text, reported_followed_through timestamp with time zone` | `boolean` | definer | service_role |
@@ -180,6 +184,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `reserve_document_number` | `target_company uuid, requested_prefix text` | `text` | definer | authenticated, service_role |
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |
 | `size_bytes` | `document company_document` | `bigint` | invoker | authenticated, service_role |
+| `speech_settings_set` | `chosen jsonb` | `jsonb` | definer | authenticated, service_role |
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
 | `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint, lapses_in_milliseconds bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |

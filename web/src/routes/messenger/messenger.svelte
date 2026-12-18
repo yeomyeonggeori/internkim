@@ -32,6 +32,14 @@
 	import { circleChannels } from '$lib/messenger/circle-channels.svelte';
 	import MessengerNewChannelDialog from './messenger-new-channel-dialog.svelte';
 	import MessengerPersonProfile from './messenger-person-profile.svelte';
+	import MessengerBlockMemberDialog from './messenger-block-member-dialog.svelte';
+	import MessengerBlockedBanner from './messenger-blocked-banner.svelte';
+	import { BlockConfirmation } from './block-confirmation.svelte';
+	import ReportDialog from '$lib/components/channel/report-dialog.svelte';
+	import { ReportFlow } from '$lib/components/channel/report-flow.svelte';
+	import { partnerReportTargetOf } from '$lib/components/channel/message-report-target';
+	import { blockedMembers } from '$lib/messenger/blocked-members.svelte';
+	import { blockablePartnerOf, blockedConversationIDsOf, withoutBlockedPartners } from '$lib/messenger/blocked-direct-messages';
 	import { muteConversation, mutedConversations, unmuteConversation } from '$lib/notifications/muted-conversations';
 	import { toast } from 'svelte-sonner';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
@@ -118,7 +126,10 @@
 
 	let muted = $state<Set<string>>(new Set());
 	let mutedReady: Promise<void> = Promise.resolve();
-	const inbox = new MessengerInboxState();
+	const blockedConversationIDs = $derived(blockedConversationIDsOf(conversations, blockedMembers.memberIDs));
+	const inbox = new MessengerInboxState(() => blockedConversationIDs);
+	const blockConfirmation = new BlockConfirmation();
+	const partnerReport = new ReportFlow();
 
 	async function loadMutedFor(expectedGeneration: number): Promise<void> {
 		if (!isSupabaseConfigured()) return;
@@ -146,7 +157,7 @@
 	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
 	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.visibleEntries.length === 0);
-	const inboxUnread = $derived(messengerUnreadCount(conversations, inbox.visibleEntries, muted));
+	const inboxUnread = $derived(messengerUnreadCount(withoutBlockedPartners(conversations, blockedMembers.memberIDs), inbox.visibleEntries, muted));
 	const isInboxUnreadPending = $derived(isLoadingConversations || (!inbox.hasLoaded && !inbox.error && !isInboxRememberedEmpty));
 	const inboxEntry = $derived(
 		servesCompanies()
@@ -527,7 +538,7 @@
 	const directMessages = $derived(
 		orderDirectMessages(
 			spokenDirectMessages(
-				shownConversations(conversations).filter((conversation) => conversation.kind === 'dm'),
+				withoutBlockedPartners(shownConversations(conversations), blockedMembers.memberIDs).filter((conversation) => conversation.kind === 'dm'),
 				activeID
 			),
 			channelOrder.pinnedChannels
@@ -676,6 +687,7 @@
 	});
 
 	onMount(keepCentralBuzzIdentity);
+	onMount(blockedMembers.load);
 	onMount(async () => {
 		stopFollowingConversationList = conversationList.follow();
 		loadCircleChannels();
@@ -756,6 +768,8 @@
 			{archiveChannel}
 			{renameChannel}
 			hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
+			reportPartner={(conversation) => partnerReport.open(partnerReportTargetOf(conversation))}
+			blockPartner={(conversation) => blockConfirmation.ask(blockablePartnerOf(conversation))}
 			openNewDirectMessage={openNewDirectMessageFromSheet}
 			openNewChannel={canManageChannels ? openNewChannel : undefined}
 			openBrowseChannels={canManageChannels ? openBrowseChannels : undefined}
@@ -789,6 +803,8 @@
 				{archiveChannel}
 				{renameChannel}
 				hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
+				reportPartner={(conversation) => partnerReport.open(partnerReportTargetOf(conversation))}
+				blockPartner={(conversation) => blockConfirmation.ask(blockablePartnerOf(conversation))}
 				{openNewDirectMessage}
 				openNewChannel={canManageChannels ? openNewChannel : undefined}
 				openBrowseChannels={canManageChannels ? openBrowseChannels : undefined}
@@ -893,6 +909,7 @@
 						showSenderNames={activeConversation?.kind === 'group'}
 						canModerate={activeConversation?.myRole === 'owner' || activeConversation?.myRole === 'admin'}
 						isWithTheAgent={activeConversation?.isWithTheAgent === true}
+						composerReplacement={blockedMembers.has(blockablePartnerOf(activeConversation)?.memberID) ? blockedBanner : undefined}
 						threadLayout={isInboxOpen || isMobile.current ? 'focus' : 'sheet'}
 						onReadThrough={isChannelCoveredByInbox || revealsUnderway > 0
 							? undefined
@@ -934,6 +951,13 @@
 />
 
 <MessengerPersonProfile bind:open={isPersonProfileOpen} person={profilePerson} onMessage={messagePerson} />
+<ReportDialog flow={partnerReport} />
+<MessengerBlockMemberDialog bind:open={blockConfirmation.isOpen} partner={blockConfirmation.partner} />
+
+{#snippet blockedBanner()}
+	{@const partner = blockablePartnerOf(activeConversation)}
+	{#if partner}<MessengerBlockedBanner {partner} />{/if}
+{/snippet}
 
 {#if activeConversation?.kind === 'group'}
 	<MessengerChannelDetails

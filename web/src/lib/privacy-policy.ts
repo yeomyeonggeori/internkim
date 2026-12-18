@@ -48,7 +48,8 @@ export const privacyPolicy = {
 				paragraphs: [
 					'이메일 주소와 로그인 인증 정보는 본인 확인, 계정 보호, 회사 소속 확인에 사용합니다. 이름, 프로필 사진, 직함과 소속 팀, 그리고 입력한 경우의 전화번호는 동료가 서로를 알아보고 연락하는 데 사용합니다. 회사명, 구성원 정보와 역할은 사용자가 어느 워크스페이스에서 어떤 업무를 수행할 수 있는지 판단하는 데 사용합니다.',
 					'업무, 일정, 근태, 고객 정보, 회사 지표 등 조직 기록은 회사 워크스페이스에 저장됩니다. 에이전트의 대화 이력, 실행 기록, 메모리, 작업 파일과 메신저 첨부의 원본은 회사 컴퓨터에, 메일 첨부의 원본은 메일 서버에 있습니다. 파일을 열거나 보내면 사본이 파일 저장소에 최대 7일 보관됩니다. 구독 중인 회사의 메신저 첨부는 포함된 용량 안에서 파일 저장소에도 보관되며, 구독이 끝난 뒤의 보관 기간은 ‘보관과 삭제’에서 설명합니다. 자료실 문서와 프로필 이미지는 파일 저장소에 원본으로 보관됩니다. 파일은 회사, 지정된 서클 또는 지정된 사람만 열 수 있고, 회사가 공개하거나 링크로 공유한 자료실 문서는 그 대상도 열 수 있습니다.',
-					'공식 서비스는 로그인과 앱 연결을 처리하고 오류를 진단하기 위해 인증·권한 정보와 요청 시각, 처리 결과 등 운영 기록을 처리합니다.'
+					'공식 서비스는 로그인과 앱 연결을 처리하고 오류를 진단하기 위해 인증·권한 정보와 요청 시각, 처리 결과 등 운영 기록을 처리합니다.',
+					'메시지, AI 답변 또는 대화 상대를 신고하면 신고한 사람, 신고된 사람, 신고 이유, 적은 설명이 회사 워크스페이스에 저장됩니다. 메시지를 신고하면 회사 컴퓨터에서 그 메시지를 읽어 사본을 신고와 함께 저장합니다. 신고는 그 회사의 관리자가 확인합니다. AI 답변에 대한 신고는 답변을 개선하기 위해 회사 이름, 신고 시각, 신고 이유, 신고한 사람이 적은 설명, 답변 내용과 함께 서비스 운영자에게도 이메일로 전달됩니다. 차단 기록은 회사 워크스페이스에 저장되고, 회사 컴퓨터의 메신저가 차단된 메시지를 거절할 수 있도록 그 메신저에 전달됩니다. 화면에서 차단한 사람의 목록은 차단한 본인만 볼 수 있습니다.'
 				]
 			},
 			{
@@ -80,7 +81,8 @@ export const privacyPolicy = {
 					'여명거리의 기본 호스팅에서는 구독이 완전히 끝난 뒤에도 90일 동안 메신저 첨부를 그대로 보관하며, 그 안에 다시 구독하면 삭제하지 않습니다. 90일이 지나면 회사 컴퓨터에 같은 파일이 있음을 확인한 첨부부터 파일 저장소에서 삭제합니다. 구독이 끝났을 때와 삭제하기 30일 전, 7일 전에 회사 관리자 모두에게 이메일로 알리며, 세 번의 안내가 모든 관리자에게 가기 전에는 삭제하지 않습니다. 카드 결제가 실패한 것만으로는 이 기간이 시작되지 않습니다.',
 					'여명거리의 기본 호스팅은 개인정보를 이용 목적을 이룰 때까지 보관합니다. 계정 정보는 계정이 삭제될 때까지, 회사 워크스페이스의 업무 기록은 회사가 이용을 끝내고 삭제를 요청할 때까지 보관합니다. 구성원은 설정의 내 프로필에서 직접 계정을 삭제할 수 있습니다. 삭제하면 로그인 계정과 이메일 주소, 프로필 사진, 전화번호, 설정, 알림 기기가 지워지고, 이름만 그 사람이 남긴 업무 기록과 함께 회사 워크스페이스에 남습니다. 관리자가 퇴사 처리한 구성원은 접근만 차단되며, 계정 삭제는 개인정보보호책임자에게 요청할 수 있습니다.',
 					'법령이 보관을 요구하는 정보는 그 기간 동안 따로 보관합니다. 계약, 청약철회, 대금 결제와 재화 공급에 관한 기록은 5년, 소비자 불만과 분쟁 처리에 관한 기록은 3년입니다(전자상거래 등에서의 소비자보호에 관한 법률).',
-					'보관 기간이 끝나거나 목적을 이룬 개인정보는 지체 없이 파기합니다. 전자 파일은 복구할 수 없는 방법으로 지우고, 종이로 출력한 기록은 분쇄하거나 소각합니다. 특정 정보의 보유 여부나 보관 기준은 개인정보보호책임자에게 문의할 수 있습니다.'
+					'보관 기간이 끝나거나 목적을 이룬 개인정보는 지체 없이 파기합니다. 전자 파일은 복구할 수 없는 방법으로 지우고, 종이로 출력한 기록은 분쇄하거나 소각합니다. 특정 정보의 보유 여부나 보관 기준은 개인정보보호책임자에게 문의할 수 있습니다.',
+					'처리한 신고는 처리한 날부터 90일이 지나면 삭제합니다. 차단 기록은 차단을 풀 때까지 보관합니다.'
 				]
 			},
 			{
@@ -120,7 +122,8 @@ export const privacyPolicy = {
 				paragraphs: [
 					'We use your email address and authentication information to verify your identity, protect your account and establish company membership. Your name, profile picture, job title and team, and your phone number if you enter one, let colleagues recognize and reach you. Your company name, membership and role determine which workspace and operations you can access.',
 					'Tasks, calendar entries, attendance records, customer information and company metrics are stored in the company workspace. The originals of the agent’s conversations, run history, memory, working files and messenger attachments are on the company computer, and those of mail attachments are on the mail server. When you open or send a file, a copy is kept in file storage for up to seven days. For a company with a subscription, messenger attachments are also kept in file storage within the included capacity; “Retention and deletion” explains how long they stay after a subscription ends. Data room documents and profile images are kept in file storage as originals. A file can be opened only by the company, a designated circle or designated people, and a data room document the company publishes or shares by link can also be opened by its audience.',
-					'To handle sign-in, connect apps and diagnose errors, the hosted service processes authentication, authorization and operational records, such as request times and results.'
+					'To handle sign-in, connect apps and diagnose errors, the hosted service processes authentication, authorization and operational records, such as request times and results.',
+					'When you report a message, an AI answer or a person you talk with, the company workspace stores who reported, who was reported, the reason and any explanation you wrote. When you report a message, it is read from the company\'s computer and a copy is stored with the report. The administrators of that company review reports. A report about an AI answer is also emailed to the service operator, with the company name, the time of the report, the reason, the explanation you wrote and the text of the answer, so the answers can be improved. A block is stored in the company workspace and passed to the messenger on the company\'s computer so that it can refuse the blocked messages. Only you can see the list of people you blocked on screen.'
 				]
 			},
 			{
@@ -152,7 +155,8 @@ export const privacyPolicy = {
 					'On Yeomyeonggeori’s hosted service, messenger attachments stay for 90 days after a subscription has fully ended, and subscribing again within that time cancels the deletion. After 90 days, we delete each attachment from file storage once we have confirmed that the company computer holds the same file. We email every administrator of the company when the subscription ends and again 30 days and 7 days before deletion, and nothing is deleted before all three notices have reached every administrator. A failed payment alone does not start this period.',
 					'Yeomyeonggeori’s hosted service keeps personal information until the purpose it was collected for is met. Account information is kept until the account is deleted, and workspace records until the company stops using the service and asks for their deletion. Members can delete their own account in Settings › My profile. Deleting it erases the sign-in account, email address, profile picture, phone number, settings and notification devices, and only the name stays in the company workspace with the work records the person left. A member an administrator offboards only loses access, and can ask the privacy contact to have the account deleted.',
 					'Information the law requires us to keep is stored separately for that period: records of contracts, withdrawals of orders, payments and supply for 5 years, and records of consumer complaints and disputes for 3 years, under the Korean Act on the Consumer Protection in Electronic Commerce.',
-					'Personal information is destroyed without delay once its retention period ends or its purpose is met. Electronic files are deleted so they cannot be recovered, and printed records are shredded or incinerated. You can ask the privacy contact whether particular information is held and how long it is kept.'
+					'Personal information is destroyed without delay once its retention period ends or its purpose is met. Electronic files are deleted so they cannot be recovered, and printed records are shredded or incinerated. You can ask the privacy contact whether particular information is held and how long it is kept.',
+					'A report is deleted 90 days after it is resolved. A block is kept until you remove it.'
 				]
 			},
 			{

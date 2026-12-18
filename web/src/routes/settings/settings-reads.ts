@@ -11,6 +11,7 @@ import { dataRoomCompanySchema } from '$lib/data-room/company';
 import { dataRoomRequest } from '$lib/data-room/guest';
 import { circleListResultSchema, dataRoomGetResultSchema } from '$lib/data-room/schemas';
 import { personalAccessTokens } from '$lib/member/personal-access-tokens';
+import { listReports } from '$lib/messenger/message-reports';
 import { whatTheMessengerNeeds } from '$lib/messenger/messenger-account';
 import { fetchArchivedChannels } from '$lib/messenger/messenger-api';
 import { haveIConnectedMyMessenger } from '$lib/messenger/messenger-directory';
@@ -50,6 +51,8 @@ export const messengerRequirementRead = new CachedRead(whatTheMessengerNeeds);
 export const personalAccessTokensRead = new CachedRead(personalAccessTokens);
 export const connectedAppsRead = new CachedRead(connectedApps);
 export const archivedChannelsRead = new CachedRead(fetchArchivedChannels);
+export const pendingReportsRead = new CachedRead(() => listReports('pending'));
+export const resolvedReportsRead = new CachedRead(() => listReports('resolved'));
 
 export const companyProfileImageRead = new CachedRead(async () => ({ ...(await loadCompanyProfileImage()), readAt: Date.now() }));
 export const companyBaseCurrencyRead = new CachedRead(loadCompanyBaseCurrency);
@@ -100,6 +103,8 @@ function readsOf(sectionID: SettingsSectionID, access: SettingsAccess): CachedRe
 			return [companyProfileImageRead, companyBaseCurrencyRead, currencyCatalogueRead];
 		case 'members':
 			return isSupabaseConfigured() ? [companyPeopleRead, dataRoomRead, circlesRead, dataRoomCompanyRead] : [];
+		case 'reports':
+			return [pendingReportsRead, resolvedReportsRead];
 		case 'attendance':
 			return isSupabaseConfigured() ? [attendanceWorkPolicyRead, attendanceLeavePolicyRead, companyHolidaysRead] : [];
 		case 'agent':

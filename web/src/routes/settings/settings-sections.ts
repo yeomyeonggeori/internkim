@@ -6,6 +6,7 @@ import Building2Icon from '@lucide/svelte/icons/building-2';
 import CalendarClockIcon from '@lucide/svelte/icons/calendar-clock';
 import CodeIcon from '@lucide/svelte/icons/code';
 import CreditCardIcon from '@lucide/svelte/icons/credit-card';
+import FlagIcon from '@lucide/svelte/icons/flag';
 import GaugeIcon from '@lucide/svelte/icons/gauge';
 import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
@@ -27,6 +28,7 @@ export type SettingsSectionID =
 	| 'host'
 	| 'company'
 	| 'members'
+	| 'reports'
 	| 'attendance'
 	| 'agent'
 	| 'billing';
@@ -45,6 +47,10 @@ export type SettingsSection = {
 	icon: typeof MailIcon;
 	availability: (access: SettingsAccess) => SettingsAvailability;
 };
+
+export type SettingsSectionBadge = { label: string; description: string };
+
+export type SettingsSectionBadges = Partial<Record<SettingsSectionID, SettingsSectionBadge>>;
 
 export type SettingsSectionGroup = { group: SettingsGroup; sections: SettingsSection[] };
 
@@ -94,6 +100,7 @@ export const settingsSections: SettingsSection[] = [
 	{ id: 'host', group: 'general', icon: MonitorIcon, availability: forMembersWithSupabase },
 	{ id: 'company', group: 'admin', icon: Building2Icon, availability: forAdministrators },
 	{ id: 'members', group: 'admin', icon: UsersIcon, availability: forAdministrators },
+	{ id: 'reports', group: 'admin', icon: FlagIcon, availability: forAdministratorsWithSupabase },
 	{ id: 'attendance', group: 'admin', icon: CalendarClockIcon, availability: forAdministrators },
 	{ id: 'agent', group: 'admin', icon: SparklesIcon, availability: forAdministrators },
 	{ id: 'billing', group: 'admin', icon: CreditCardIcon, availability: forAdministratorsWithSupabase },

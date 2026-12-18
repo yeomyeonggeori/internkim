@@ -68,6 +68,7 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: "persona_learning_update", Handler: Service.invokePersonaLearningUpdateTool},
 	{ToolName: "persona_learned_skill_update", Handler: Service.invokePersonaLearnedSkillUpdateTool},
 	{ToolName: personMessageDeleteToolName, Handler: Service.invokePersonMessageDeleteTool},
+	{ToolName: messageReportedDeleteToolName, Handler: Service.invokeMessageReportedDeleteTool},
 	{ToolName: "message_context", Handler: Service.invokePlatformMessageTool},
 	{ToolName: "message_search", Handler: Service.invokePlatformMessageTool},
 	{ToolName: "message_send", Handler: Service.invokePlatformMessageTool},

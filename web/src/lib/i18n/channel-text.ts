@@ -263,7 +263,43 @@ export const channelText = {
 		changeChannelVisibilityFailed: '공개 범위를 바꾸지 못했습니다.',
 		changingChannelVisibility: '변경 중',
 		channelVisibilityChanged: '채널을 {visibility}로 바꿨습니다.',
-		notChannelManager: '이 채널의 주인이나 관리자만 할 수 있습니다.'
+		notChannelManager: '이 채널의 주인이나 관리자만 할 수 있습니다.',
+		report: '신고하기',
+		reportMessageTitle: '메시지 신고하기',
+		reportAgentAnswerTitle: 'AI 답변 신고하기',
+		reportMemberTitle: '{name} 님 신고하기',
+		reportReasonLegend: '신고 사유',
+		reportReasons: {
+			abuse: '욕설이나 괴롭힘',
+			sexual: '음란한 내용',
+			dangerous: '위험하거나 불법인 내용',
+			other: '기타'
+		},
+		reportComment: '설명 (선택)',
+		reportMessageNotice: '이 메시지와 설명이 회사 관리자에게 전달됩니다.',
+		reportMemberNotice: '이 신고와 설명이 회사 관리자에게 전달됩니다.',
+		reported: '신고했습니다.',
+		alreadyReported: '이미 신고했습니다.',
+		reportFailed: '신고하지 못했습니다.',
+		reportedMessageNotFound: '이 메시지는 신고할 수 없습니다.',
+		reportedMessageUnreachable: '회사 컴퓨터에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+		blockMember: '차단하기',
+		blockMemberTitle: '{name} 님을 차단할까요?',
+		blockConsequences: [
+			'서로 1:1 메시지를 보낼 수 없습니다.',
+			'이 대화와 알림이 보이지 않습니다.',
+			'채널에 쓴 메시지는 그대로 보입니다.',
+			'상대에게 따로 알리지 않습니다.'
+		],
+		memberBlocked: '{name} 님을 차단했습니다.',
+		blockFailed: '차단하지 못했습니다.',
+		blockedBannerTitle: '{name} 님을 차단했습니다',
+		blockedBannerDescription: '차단을 풀면 다시 메시지를 주고받을 수 있습니다.',
+		unblockMember: '차단 풀기',
+		unblockNamedMember: '{name} 님 차단 풀기',
+		memberUnblocked: '{name} 님의 차단을 풀었습니다.',
+		unblockFailed: '차단을 풀지 못했습니다.',
+		sendBlocked: '이 대화에는 메시지를 보낼 수 없습니다.'
 	},
 	en: {
 		title: 'internkim',
@@ -529,6 +565,42 @@ export const channelText = {
 		changeChannelVisibilityFailed: 'The channel\'s visibility was not changed.',
 		changingChannelVisibility: 'Changing',
 		channelVisibilityChanged: 'Visibility changed to {visibility}.',
-		notChannelManager: 'Only an owner or admin of this channel can do that.'
+		notChannelManager: 'Only an owner or admin of this channel can do that.',
+		report: 'Report',
+		reportMessageTitle: 'Report this message',
+		reportAgentAnswerTitle: 'Report this AI answer',
+		reportMemberTitle: 'Report {name}',
+		reportReasonLegend: 'Reason',
+		reportReasons: {
+			abuse: 'Abuse or harassment',
+			sexual: 'Sexual content',
+			dangerous: 'Something dangerous or illegal',
+			other: 'Something else'
+		},
+		reportComment: 'Tell us more (optional)',
+		reportMessageNotice: 'Your company\'s administrators will see this message and what you write.',
+		reportMemberNotice: 'Your company\'s administrators will see this report and what you write.',
+		reported: 'Reported.',
+		alreadyReported: 'You have already reported this.',
+		reportFailed: 'The report did not go through.',
+		reportedMessageNotFound: 'This message can\'t be reported.',
+		reportedMessageUnreachable: 'Couldn\'t reach the company computer. Try again in a moment.',
+		blockMember: 'Block',
+		blockMemberTitle: 'Block {name}?',
+		blockConsequences: [
+			'Neither of you can send the other a direct message.',
+			'This conversation and its notifications are hidden from you.',
+			'What they write in channels stays visible.',
+			'They get no separate notice.'
+		],
+		memberBlocked: 'You blocked {name}.',
+		blockFailed: 'The block did not go through.',
+		blockedBannerTitle: 'You blocked {name}',
+		blockedBannerDescription: 'Unblock them to message each other again.',
+		unblockMember: 'Unblock',
+		unblockNamedMember: 'Unblock {name}',
+		memberUnblocked: 'You unblocked {name}.',
+		unblockFailed: 'Unblocking did not go through.',
+		sendBlocked: 'You can\'t send messages in this conversation.'
 	}
 };

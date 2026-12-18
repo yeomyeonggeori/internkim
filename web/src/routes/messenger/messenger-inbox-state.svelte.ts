@@ -2,6 +2,7 @@ import { bridgeInbox, type InboxEntry } from '$lib/messenger/channel-over-bridge
 import { isCurrentMessengerScope, messengerCacheScope, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
 import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
 import { markEveryConversationRead, markReadThrough } from '$lib/messenger/messenger-api';
+import { withoutBlockedConversations } from '$lib/messenger/blocked-direct-messages';
 import { heardInboxEntries } from '$lib/messenger/unread-total';
 
 export type InboxFilter = 'all' | 'unread';
@@ -15,8 +16,15 @@ export class MessengerInboxState {
 	hasMoreBefore = $state(false);
 	isLoadingOlder = $state(false);
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
+	private readonly blockedConversationIDs: () => ReadonlySet<string> = () => new Set();
 
-	readonly visibleEntries = $derived(heardInboxEntries(this.entries, this.mutedIDs));
+	constructor(blockedConversationIDs?: () => ReadonlySet<string>) {
+		if (blockedConversationIDs) this.blockedConversationIDs = blockedConversationIDs;
+	}
+
+	readonly visibleEntries = $derived(
+		withoutBlockedConversations(heardInboxEntries(this.entries, this.mutedIDs), this.blockedConversationIDs())
+	);
 	readonly shown = $derived(this.filter === 'unread' ? this.visibleEntries.filter((entry) => entry.isUnread) : this.visibleEntries);
 
 	private readSequence = 0;

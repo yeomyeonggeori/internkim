@@ -63,6 +63,8 @@ import { companyEquityAdd, companyEquityDelete, companyEquityList } from './comp
 import { companyModelRuleAdd, companyModelRuleDelete, companyModelRuleList, companyModelRuleUpdate } from './model-rule-tools';
 import { secretAdd, secretDelete, secretList, secretSealingKeyGet } from './secret-tools';
 import { pluginDelete, pluginList, pluginServerGet, pluginSet } from './plugin-tools';
+import { conversationReportAdd, conversationReportList, conversationReportUpdate } from './report-tools';
+import { conversationBlockAdd, conversationBlockDelete, conversationBlockList } from './block-tools';
 import {
 	eventAdd,
 	eventDelete,
@@ -131,6 +133,7 @@ import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
 import { secretAddInputSchema, secretDeleteInputSchema, secretListInputSchema, secretSealingKeyGetInputSchema } from '../catalog/secret';
 import { pluginDeleteInputSchema, pluginListInputSchema, pluginServerGetInputSchema, pluginSetInputSchema } from '../catalog/plugin';
+import { conversationBlockListInputSchema, conversationBlockMemberInputSchema, conversationReportAddInputSchema, conversationReportListInputSchema, conversationReportUpdateInputSchema } from '../catalog/reports-and-blocks';
 import { companyDocumentDownloadInputSchema, companyDocumentListInputSchema, companyDocumentRegisterInputSchema, companyDocumentSearchInputSchema, companyDocumentUpdateInputSchema, companyDocumentUploadInputSchema, companyEquityAddInputSchema, companyEquityDeleteInputSchema, companyEquityListInputSchema, companyImageUploadInputSchema, companyInfoGetInputSchema, companyInfoSetInputSchema, companyMetricListInputSchema, companyMetricRecordInputSchema, companyRecordAddInputSchema, companyRecordDeleteInputSchema, companyRecordListInputSchema, companyRecordUpdateInputSchema } from '../catalog/company';
 import { recallSourceInputSchema } from '../catalog/protocol';
 import { circleChannelAddInputSchema, circleChannelDeleteInputSchema, circleListInputSchema, circleMemberSetInputSchema, circleSetInputSchema } from '../catalog/circle';
@@ -343,6 +346,12 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	speech_settings_get: recordTool(speechSettingsGetInputSchema, nobody, (context) => speechSettingsGet(context)),
 	speech_settings_set: recordTool(speechSettingsSetInputSchema, nobody, (context, input) => speechSettingsSet(context, input)),
 	conversation_unmute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationUnmute(context, input)),
+	conversation_report_add: recordTool(conversationReportAddInputSchema, nobody, (context, input) => conversationReportAdd(context, input)),
+	conversation_report_list: recordTool(conversationReportListInputSchema, everyone, (context, input) => conversationReportList(context, input)),
+	conversation_report_update: recordTool(conversationReportUpdateInputSchema, requester, (context, input) => conversationReportUpdate(context, input)),
+	conversation_block_add: recordTool(conversationBlockMemberInputSchema, nobody, (context, input) => conversationBlockAdd(context, input)),
+	conversation_block_delete: recordTool(conversationBlockMemberInputSchema, nobody, (context, input) => conversationBlockDelete(context, input)),
+	conversation_block_list: recordTool(conversationBlockListInputSchema, everyone, (context, input) => conversationBlockList(context, input)),
 	person_consent_get: recordTool(personConsentGetInputSchema, nobody, (context) => personConsentGet(context)),
 	person_consent_add: recordTool(personConsentAddInputSchema, nobody, (context) => personConsentAdd(context)),
 	person_account_delete: recordTool(personAccountDeleteInputSchema, nobody, (context) => personAccountDelete(context)),
