@@ -21,7 +21,7 @@ import { fetchTaskDetail, type TaskEvent } from '../../routes/runs/runs-api';
 import { menuBarAgentRuns } from './agent-runs.svelte';
 import { menuBarLandingPathOf } from './agent-run-landing';
 import { menuBarOpeningOf } from './menu-bar-open';
-import { menuBarListsOf, nothingShown, type MenuBarLists } from './menu-bar-sections';
+import { menuBarListsOf, nothingListed, type MenuBarLists } from './menu-bar-sections';
 import { menuBarWork } from './my-work-read';
 import { menuBarText } from './text';
 import { menuBarEvents } from './today-events-read';
@@ -35,7 +35,7 @@ const readRunEvents = (taskRunID: string): Promise<TaskEvent[]> => fetchTaskDeta
 export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBarListsPlace): () => void {
 	const text = createPageText(menuBarText);
 	const taskWords = createPageText(taskText);
-	let lists: MenuBarLists = { sections: [], shown: nothingShown };
+	let lists: MenuBarLists = { sections: [], listed: nothingListed };
 	let sentSections = '';
 	let sentIcon = '';
 	let now = $state(new Date());
@@ -96,7 +96,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 			console.warn('the menu bar asked to open something the page cannot read', { payload });
 			return;
 		}
-		const opening = menuBarOpeningOf(request, lists.shown, place.companySlug);
+		const opening = menuBarOpeningOf(request, lists.listed, place.companySlug);
 		if (opening.openedRunID) menuBarAgentRuns.markOpened(opening.openedRunID);
 		latestOpenRequest += 1;
 		const openRequest = latestOpenRequest;
