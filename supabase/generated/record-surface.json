@@ -919,7 +919,7 @@
     },
     {
       "name": "file_copy_of",
-      "arguments": "object_digest text, reader uuid DEFAULT NULL::uuid",
+      "arguments": "object_digest text",
       "returns": "TABLE(path text, size_bytes bigint)",
       "security": "definer",
       "callableBy": [
@@ -949,7 +949,7 @@
     },
     {
       "name": "file_keep",
-      "arguments": "object_path text, object_digest text, reader uuid DEFAULT NULL::uuid, is_messenger_attachment boolean DEFAULT false",
+      "arguments": "object_path text, object_digest text, is_messenger_attachment boolean DEFAULT false",
       "returns": "TABLE(path text, size_bytes bigint)",
       "security": "definer",
       "callableBy": [
@@ -1729,12 +1729,32 @@
       ]
     },
     {
+      "name": "task_crm_links_set",
+      "arguments": "target_task_id uuid, target_organization_id uuid, target_opportunity_id uuid, target_contact_id uuid",
+      "returns": "uuid",
+      "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "task_deletable",
       "arguments": "task task",
       "returns": "boolean",
       "security": "invoker",
       "callableBy": [
         "authenticated"
+      ]
+    },
+    {
+      "name": "task_delete",
+      "arguments": "target_task_id uuid",
+      "returns": "uuid",
+      "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
       ]
     },
     {
@@ -2068,7 +2088,6 @@
     "stamp_task_on_participant_change",
     "stamp_task_update",
     "sync_member_email_from_user",
-    "tell_the_app_tasks_were_written",
     "validate_attendance_correction",
     "withdraw_member_on_user_deleted"
   ],
