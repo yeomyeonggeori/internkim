@@ -28,6 +28,7 @@ type postedDesktopWork struct {
 type standInRelay struct {
 	posted []postedDesktopWork
 	fields [][]string
+	bodies [][]byte
 }
 
 func serviceWithARelay(t *testing.T, answer func(postedDesktopWork) (int, string)) (Service, *standInRelay) {
@@ -44,6 +45,7 @@ func serviceWithARelay(t *testing.T, answer func(postedDesktopWork) (int, string
 			t.Errorf("the relay was sent %s", body)
 		}
 		relay.posted = append(relay.posted, posted)
+		relay.bodies = append(relay.bodies, body)
 		relay.fields = append(relay.fields, slices.Sorted(maps.Keys(fields)))
 		status, document := answer(posted)
 		writer.WriteHeader(status)

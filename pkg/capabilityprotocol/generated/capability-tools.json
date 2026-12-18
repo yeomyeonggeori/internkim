@@ -20870,6 +20870,132 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "desktop_run",
+      "description": "Run one shell command on the requester's own computer, as them, through the internkim desktop app they have open, and answer its exit code and output. It reaches what they can reach there and nothing on the company computer, whose terminal is bash. It suits the computer's own files and data, such as an app's database, where reading or changing them directly is surer than working the app's window, which is desktop_read and desktop_act's work. A file macOS keeps private, such as Messages or Mail data, answers \"Operation not permitted\" until the requester gives the Intern Kim app Full Disk Access, a step only they can take, which goes to desktop_handoff. A command runs for at most 110 seconds.",
+      "estimatedLatency": "interactive",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "description": "One shell command line, run by the requester's own login shell in their home directory: \"sqlite3 -readonly ~/Library/Messages/chat.db 'select count(*) from message'\".",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "description": "One shell command line, run by the requester's own login shell in their home directory: \"sqlite3 -readonly ~/Library/Messages/chat.db 'select count(*) from message'\".",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "desktop_run",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "desktop_run",
+      "namespace": "desktop",
+      "namespaceSummary": "Operate the requester's own computer through the desktop app they have open with agent-desktop command lines, several in one call: read apps and windows, click, type, press keys, and screenshot.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "exitCode": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the command exited with; null when a signal ended it."
+          },
+          "stderr": {
+            "description": "What it printed as errors, cut the same way.",
+            "type": "string"
+          },
+          "stdout": {
+            "description": "What it printed, cut with a note past 30,000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exitCode",
+          "stdout",
+          "stderr"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:desktop_run",
+      "privacyClass": "requester_desktop",
+      "requiresUserPresence": true,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "exitCode": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the command exited with; null when a signal ended it."
+            },
+            "stderr": {
+              "description": "What it printed as errors, cut the same way.",
+              "type": "string"
+            },
+            "stdout": {
+              "description": "What it printed, cut with a note past 30,000 characters.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "exitCode",
+            "stdout",
+            "stderr"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "external_write",
+      "sideEffectClass": "external_write",
+      "timeoutSecond": 120,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "local",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "desktop_handoff",
       "description": "Hand one step on the requester's desktop, their own computer, to them, such as typing a password or granting a permission, which you never do or ask for in the conversation. The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.",
       "estimatedLatency": "interactive",

@@ -19,12 +19,14 @@ const (
 	relayDidNotReachGatewayStatus = http.StatusBadGateway
 	noDesktopTookTheWorkStatus    = http.StatusServiceUnavailable
 	desktopIsBusyReason           = "busy"
+	desktopCannotRunReason        = "cannot_run"
 	desktopWorkPatience           = 150 * time.Second
 	desktopWorkNotSentConsequence = "so the desktop work was not sent and whether a computer of the requester's is taking desktop work was not asked"
 )
 
 var (
 	errNoDesktopTookTheWork         = errors.New("no desktop of the requester's took the work")
+	errDesktopCannotRunIt           = errors.New("the requester's computer is connected but cannot run this work")
 	errDesktopIsBusy                = errors.New("the requester's computer is busy with other work of theirs, so nothing was done there; try again shortly")
 	errDesktopUnavailableOnThisHost = errors.New("desktop_unavailable_on_this_host")
 )
@@ -81,6 +83,9 @@ func reasonNoDesktopTookTheWork(body json.RawMessage) error {
 	_ = json.Unmarshal(body, &refused)
 	if refused.Reason == desktopIsBusyReason {
 		return errDesktopIsBusy
+	}
+	if refused.Reason == desktopCannotRunReason {
+		return fmt.Errorf("%w: %w: %s", errNoDesktopTookTheWork, errDesktopCannotRunIt, refused.Error)
 	}
 	return fmt.Errorf("%w: %s", errNoDesktopTookTheWork, refused.Error)
 }
