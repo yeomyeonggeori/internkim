@@ -48,6 +48,7 @@ func serveRepository(t *testing.T, files map[string]string) servedRepository {
 	gitIn(t, working, "commit", "--quiet", "-m", "plugin")
 	commit := gitIn(t, working, "rev-parse", "HEAD")
 	gitIn(t, working, "config", "uploadpack.allowAnySHA1InWant", "true")
+	gitIn(t, working, "config", "uploadpack.allowFilter", "true")
 	gitIn(t, working, "config", "http.receivepack", "false")
 	executable := gitIn(t, working, "--exec-path")
 	server := httptest.NewTLSServer(&cgi.Handler{

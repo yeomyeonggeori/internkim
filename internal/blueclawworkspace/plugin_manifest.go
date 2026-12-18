@@ -18,10 +18,12 @@ const (
 var recognizedPluginSchemaURLs = []string{PluginSchemaURL, PluginSchemaWithServerExtensionsURL}
 
 type PluginManifest struct {
-	Schema  string `json:"$schema"`
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	Path    string `json:"-"`
+	Schema      string `json:"$schema"`
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName"`
+	Description string `json:"description"`
+	Version     string `json:"version"`
+	Path        string `json:"-"`
 }
 
 func ReadPluginManifest(pluginPath string) (PluginManifest, error) {

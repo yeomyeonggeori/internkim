@@ -9,7 +9,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -44,12 +43,28 @@ type Checkout struct {
 	Directory string
 }
 
+type keptFile struct {
+	pattern string
+	limit   int64
+}
+
+type treeRead struct {
+	source Source
+	files  []keptFile
+}
+
 type treeEntry struct {
 	mode   string
 	kind   string
 	object string
-	size   int64
 	path   string
+	limit  int64
+}
+
+var pluginFiles = []keptFile{
+	{pattern: PluginManifestFileName, limit: maximumManifestBytes},
+	{pattern: ServerConfigurationFileName, limit: maximumServerConfigurationBytes},
+	{pattern: SkillsDirectoryName + "/", limit: maximumSkillFileBytes},
 }
 
 func (source Source) Validate() error {
@@ -83,14 +98,18 @@ func (fetcher Fetcher) Fetch(ctx context.Context, source Source) (Checkout, erro
 	if errorValue := source.Validate(); errorValue != nil {
 		return Checkout{}, errorValue
 	}
-	git, errorValue := fetcher.emptyRepository()
+	return fetcher.read(ctx, treeRead{source: source, files: pluginFiles})
+}
+
+func (fetcher Fetcher) read(ctx context.Context, request treeRead) (Checkout, error) {
+	fetchContext, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	git, errorValue := fetcher.repositoryOf(fetchContext, request.source.Repository)
 	if errorValue != nil {
 		return Checkout{}, errorValue
 	}
 	defer os.RemoveAll(git.repositoryDirectory)
-	fetchContext, cancel := context.WithTimeout(ctx, fetchTimeout)
-	defer cancel()
-	entries, errorValue := git.keptEntriesAt(fetchContext, source)
+	entries, errorValue := git.keptEntriesAt(fetchContext, request)
 	if errorValue != nil {
 		return Checkout{}, errorValue
 	}
@@ -101,17 +120,17 @@ func (fetcher Fetcher) ResolveCommit(ctx context.Context, repository string, ref
 	if errorValue := validateRepository(repository); errorValue != nil {
 		return "", errorValue
 	}
-	git, errorValue := fetcher.emptyRepository()
+	resolveContext, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	git, errorValue := fetcher.repositoryOf(resolveContext, repository)
 	if errorValue != nil {
 		return "", errorValue
 	}
 	defer os.RemoveAll(git.repositoryDirectory)
-	resolveContext, cancel := context.WithTimeout(ctx, fetchTimeout)
-	defer cancel()
 	return git.commitNamedBy(resolveContext, repository, reference)
 }
 
-func (fetcher Fetcher) emptyRepository() (gitRunner, error) {
+func (fetcher Fetcher) repositoryOf(ctx context.Context, repository string) (gitRunner, error) {
 	account, errorValue := fetchAccountNamed(fetcher.AccountName)
 	if errorValue != nil {
 		return gitRunner{}, errorValue
@@ -120,7 +139,12 @@ func (fetcher Fetcher) emptyRepository() (gitRunner, error) {
 	if errorValue != nil {
 		return gitRunner{}, errorValue
 	}
-	return gitRunner{fetcher: fetcher, account: account, repositoryDirectory: repositoryDirectory}, nil
+	git := gitRunner{fetcher: fetcher, account: account, repositoryDirectory: repositoryDirectory}
+	if errorValue := git.initializeWithPromisor(ctx, repository); errorValue != nil {
+		os.RemoveAll(repositoryDirectory)
+		return gitRunner{}, errorValue
+	}
+	return git, nil
 }
 
 type gitRunner struct {
@@ -129,14 +153,30 @@ type gitRunner struct {
 	repositoryDirectory string
 }
 
+func (git gitRunner) initializeWithPromisor(ctx context.Context, repository string) error {
+	if _, errorValue := git.run(ctx, "init", "--quiet", "--template=", "."); errorValue != nil {
+		return errorValue
+	}
+	for _, setting := range [][2]string{
+		{"remote.origin.url", repository},
+		{"remote.origin.promisor", "true"},
+		{"remote.origin.partialclonefilter", "blob:none"},
+	} {
+		if _, errorValue := git.run(ctx, "config", setting[0], setting[1]); errorValue != nil {
+			return errorValue
+		}
+	}
+	return nil
+}
+
 func (git gitRunner) commitNamedBy(ctx context.Context, repository string, reference string) (string, error) {
 	if _, errorValue := git.run(ctx, "check-ref-format", "--allow-onelevel", reference); errorValue != nil {
 		return "", fmt.Errorf("%q is not a branch or tag name", reference)
 	}
-	if errorValue := git.fetch(ctx, repository, reference); errorValue != nil {
+	if errorValue := git.fetch(ctx, reference); errorValue != nil {
 		return "", fmt.Errorf("reading %q from %s: %w", reference, repository, errorValue)
 	}
-	output, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "rev-parse", "--verify", "--end-of-options", "FETCH_HEAD^{commit}")
+	output, errorValue := git.run(ctx, "rev-parse", "--verify", "--end-of-options", "FETCH_HEAD^{commit}")
 	if errorValue != nil {
 		return "", fmt.Errorf("%q in %s names no commit: %w", reference, repository, errorValue)
 	}
@@ -147,23 +187,43 @@ func (git gitRunner) commitNamedBy(ctx context.Context, repository string, refer
 	return commit, nil
 }
 
-func (git gitRunner) fetch(ctx context.Context, repository string, wanted string) error {
-	if _, errorValue := git.run(ctx, "init", "--quiet", "--bare", "--template=", git.repositoryDirectory); errorValue != nil {
-		return errorValue
-	}
-	_, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "fetch", "--quiet", "--depth=1", "--no-tags", "--", repository, wanted)
+func (git gitRunner) fetch(ctx context.Context, wanted string) error {
+	_, errorValue := git.run(ctx, "fetch", "--quiet", "--depth=1", "--no-tags", "--filter=blob:none", "--", "origin", wanted)
 	return errorValue
 }
 
-func (git gitRunner) keptEntriesAt(ctx context.Context, source Source) ([]treeEntry, error) {
-	if errorValue := git.fetch(ctx, source.Repository, source.Commit); errorValue != nil {
+func (git gitRunner) keptEntriesAt(ctx context.Context, request treeRead) ([]treeEntry, error) {
+	source := request.source
+	if errorValue := git.fetch(ctx, source.Commit); errorValue != nil {
 		return nil, fmt.Errorf("fetching %s at %s: %w", source.Repository, source.Commit, errorValue)
 	}
-	listing, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "ls-tree", "-r", "-l", "-z", treeOf(source))
+	if errorValue := git.checkOutSparsely(ctx, request); errorValue != nil {
+		return nil, fmt.Errorf("checking out %s at %s: %w", displayedPath(source), source.Commit, errorValue)
+	}
+	listing, errorValue := git.run(ctx, "ls-tree", "-r", "-z", treeOf(source))
 	if errorValue != nil {
 		return nil, fmt.Errorf("reading %s at %s: %w", displayedPath(source), source.Commit, errorValue)
 	}
-	return keptEntriesOf(listing)
+	return keptEntriesOf(listing, request.files)
+}
+
+func (git gitRunner) checkOutSparsely(ctx context.Context, request treeRead) error {
+	arguments := []string{"sparse-checkout", "set", "--no-cone"}
+	for _, file := range request.files {
+		arguments = append(arguments, "/"+path.Join(request.source.Path, file.pattern)+trailingSlashOf(file.pattern))
+	}
+	if _, errorValue := git.run(ctx, arguments...); errorValue != nil {
+		return errorValue
+	}
+	_, errorValue := git.run(ctx, "checkout", "--quiet", "--detach", request.source.Commit)
+	return errorValue
+}
+
+func trailingSlashOf(pattern string) string {
+	if strings.HasSuffix(pattern, "/") {
+		return "/"
+	}
+	return ""
 }
 
 func (git gitRunner) checkoutOf(ctx context.Context, entries []treeEntry) (Checkout, error) {
@@ -172,8 +232,14 @@ func (git gitRunner) checkoutOf(ctx context.Context, entries []treeEntry) (Check
 		return Checkout{}, errorValue
 	}
 	checkout := Checkout{Directory: directory}
+	var totalBytes int64
 	for _, entry := range entries {
-		if errorValue := git.copyEntry(ctx, entry, directory); errorValue != nil {
+		size, errorValue := git.copyEntry(ctx, entry, directory)
+		totalBytes += size
+		if errorValue == nil && totalBytes > maximumCheckoutBytes {
+			errorValue = fmt.Errorf("the plugin keeps more than the %d bytes a plugin may", maximumCheckoutBytes)
+		}
+		if errorValue != nil {
 			checkout.Remove()
 			return Checkout{}, errorValue
 		}
@@ -181,19 +247,20 @@ func (git gitRunner) checkoutOf(ctx context.Context, entries []treeEntry) (Check
 	return checkout, nil
 }
 
-func (git gitRunner) copyEntry(ctx context.Context, entry treeEntry, directory string) error {
-	content, errorValue := git.run(ctx, "--git-dir", git.repositoryDirectory, "cat-file", "blob", entry.object)
+func (git gitRunner) copyEntry(ctx context.Context, entry treeEntry, directory string) (int64, error) {
+	content, errorValue := git.run(ctx, "cat-file", "blob", entry.object)
 	if errorValue != nil {
-		return fmt.Errorf("reading %s: %w", entry.path, errorValue)
+		return 0, fmt.Errorf("reading %s: %w", entry.path, errorValue)
 	}
-	if int64(len(content)) != entry.size {
-		return fmt.Errorf("%s read %d bytes where its tree names %d", entry.path, len(content), entry.size)
+	size := int64(len(content))
+	if size > entry.limit {
+		return size, fmt.Errorf("%s is %d bytes, more than the %d a plugin's %s may be", entry.path, size, entry.limit, path.Base(entry.path))
 	}
 	target := filepath.Join(directory, filepath.FromSlash(entry.path))
 	if errorValue := os.MkdirAll(filepath.Dir(target), 0o755); errorValue != nil {
-		return errorValue
+		return size, errorValue
 	}
-	return os.WriteFile(target, content, 0o644)
+	return size, os.WriteFile(target, content, 0o644)
 }
 
 func (git gitRunner) run(ctx context.Context, arguments ...string) ([]byte, error) {
@@ -244,26 +311,25 @@ func displayedPath(source Source) string {
 	return source.Path
 }
 
-func keptEntriesOf(listing []byte) ([]treeEntry, error) {
+func keptEntriesOf(listing []byte, files []keptFile) ([]treeEntry, error) {
 	entries := []treeEntry{}
-	var totalBytes int64
 	for _, record := range bytes.Split(bytes.TrimRight(listing, "\x00"), []byte{0}) {
+		if len(record) == 0 {
+			continue
+		}
 		entry, errorValue := treeEntryOf(string(record))
 		if errorValue != nil {
 			return nil, errorValue
 		}
-		limit, isKept := sizeLimitOf(entry)
+		limit, isKept := limitOf(entry, files)
 		if !isKept {
 			continue
 		}
-		if entry.size > limit {
-			return nil, fmt.Errorf("%s is %d bytes, more than the %d a plugin's %s may be", entry.path, entry.size, limit, path.Base(entry.path))
-		}
-		totalBytes += entry.size
+		entry.limit = limit
 		entries = append(entries, entry)
 	}
-	if len(entries) > maximumCheckoutFiles || totalBytes > maximumCheckoutBytes {
-		return nil, fmt.Errorf("the plugin keeps %d files and %d bytes, more than the %d files and %d bytes a plugin may", len(entries), totalBytes, maximumCheckoutFiles, maximumCheckoutBytes)
+	if len(entries) > maximumCheckoutFiles {
+		return nil, fmt.Errorf("the plugin keeps %d files, more than the %d a plugin may", len(entries), maximumCheckoutFiles)
 	}
 	return entries, nil
 }
@@ -271,31 +337,29 @@ func keptEntriesOf(listing []byte) ([]treeEntry, error) {
 func treeEntryOf(record string) (treeEntry, error) {
 	description, entryPath, isFound := strings.Cut(record, "\t")
 	fields := strings.Fields(description)
-	if !isFound || len(fields) != 4 {
+	if !isFound || len(fields) != 3 {
 		return treeEntry{}, fmt.Errorf("git ls-tree answered %q, which is not an entry", record)
 	}
-	size, errorValue := strconv.ParseInt(fields[3], 10, 64)
-	if fields[1] != "blob" {
-		size, errorValue = 0, nil
-	}
-	if errorValue != nil {
-		return treeEntry{}, fmt.Errorf("git ls-tree answered size %q for %s", fields[3], entryPath)
-	}
-	return treeEntry{mode: fields[0], kind: fields[1], object: fields[2], size: size, path: entryPath}, nil
+	return treeEntry{mode: fields[0], kind: fields[1], object: fields[2], path: entryPath}, nil
 }
 
-func sizeLimitOf(entry treeEntry) (int64, bool) {
+func limitOf(entry treeEntry, files []keptFile) (int64, bool) {
 	isRegularFile := entry.kind == "blob" && (entry.mode == "100644" || entry.mode == "100755")
-	switch {
-	case !isRegularFile:
-		return 0, false
-	case entry.path == PluginManifestFileName:
-		return maximumManifestBytes, true
-	case entry.path == ServerConfigurationFileName:
-		return maximumServerConfigurationBytes, true
-	case strings.HasPrefix(entry.path, SkillsDirectoryName+"/"):
-		return maximumSkillFileBytes, true
-	default:
+	if !isRegularFile {
 		return 0, false
 	}
+	for _, file := range files {
+		if isKeptBy(file.pattern, entry.path) {
+			return file.limit, true
+		}
+	}
+	return 0, false
+}
+
+func isKeptBy(pattern string, entryPath string) bool {
+	if strings.HasSuffix(pattern, "/") {
+		return strings.HasPrefix(entryPath, pattern)
+	}
+	isMatched, errorValue := path.Match(pattern, entryPath)
+	return errorValue == nil && isMatched
 }
