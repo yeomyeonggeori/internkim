@@ -20,6 +20,9 @@ import {
 	handoffClosedOf,
 	handoffEndedExtensionMethod,
 	handoffEndedReport,
+	isSettledIn,
+	messageDuringTurnExtensionMethod,
+	messageDuringTurnRequest,
 	messageMetaFrom,
 	messageMetaKey,
 	sessionMetaKey,
@@ -113,6 +116,7 @@ describe('the relay speaks the ACP extension blueclaw declares', () => {
 			deliveryEnded: deliveryEndedExtensionMethod,
 			handoffClosed: handoffClosedExtensionMethod,
 			handoffEnded: handoffEndedExtensionMethod,
+			messageDuringTurn: messageDuringTurnExtensionMethod,
 			undelivered: undeliveredExtensionMethod
 		};
 		expect(relayMethods).toEqual(contract.extensionMethods);
@@ -132,7 +136,9 @@ describe('the relay speaks the ACP extension blueclaw declares', () => {
 			undelivered: Object.keys(undeliveredReport('delivery', 'reason')),
 			deliveryEnded: fieldsReadFromANotice(deliveryEndedOf),
 			handoffClosed: fieldsReadFromANotice(handoffClosedOf),
-			handoffEnded: Object.keys(handoffEndedReport('session', 'handoff'))
+			handoffEnded: Object.keys(handoffEndedReport('session', 'handoff')),
+			messageDuringTurn: Object.keys(messageDuringTurnRequest('session', 'message', { messageID: 'message', context: {} })),
+			messageDuringTurnAnswer: fieldsReadFromANotice(isSettledIn)
 		};
 		expect(sortedFields(relayFields)).toEqual(sortedFields(contract.fields));
 	});

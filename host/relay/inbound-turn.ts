@@ -1,6 +1,6 @@
 import { doublingDelayMilliseconds } from './failure';
 import { RequestError } from '@agentclientprotocol/sdk';
-import { AgentUnreachable, type BlueclawACPClient } from './acp-session';
+import { AgentUnreachable, type BlueclawACPClient, type MessageFacts } from './acp-session';
 import { readInboundMessage, type InboundMessage } from './inbound-message';
 import type { InboundQueue, QueuedInboundEvent } from './inbound-queue';
 
@@ -24,6 +24,8 @@ export class InboundTurns {
 	private readonly settings: InboundTurnSettings;
 	private readonly turnsInFlight = new Map<string, RunningTurn>();
 	private readonly unreachedInARow = new Map<string, number>();
+	private readonly settlingDuringTurn = new Map<string, Promise<void>>();
+	private readonly waitingForTheTurn = new Set<string>();
 	private draining: Promise<void> = Promise.resolve();
 
 	constructor(settings: InboundTurnSettings) {
@@ -44,7 +46,7 @@ export class InboundTurns {
 
 	async settled(): Promise<void> {
 		await this.draining;
-		const finishing = [...this.turnsInFlight.values()].map((running) => running.finished);
+		const finishing = [...[...this.turnsInFlight.values()].map((running) => running.finished), ...this.settlingDuringTurn.values()];
 		if (finishing.length === 0) return;
 		await Promise.all(finishing);
 		await this.settled();
@@ -59,7 +61,10 @@ export class InboundTurns {
 				continue;
 			}
 			if (this.turnsInFlight.has(event.key)) continue;
-			if (this.activeTurnIn(inbound.addressing.conversationID)) continue;
+			if (this.activeTurnIn(inbound.addressing.conversationID)) {
+				this.settleDuringTheTurn(event, inbound);
+				continue;
+			}
 			this.beginTurn(event, inbound);
 		}
 	}
@@ -68,7 +73,27 @@ export class InboundTurns {
 		return [...this.turnsInFlight.values()].find((running) => running.conversationID === conversationID);
 	}
 
+	private settleDuringTheTurn(event: QueuedInboundEvent, inbound: InboundMessage): void {
+		if (this.waitingForTheTurn.has(event.key) || this.settlingDuringTurn.has(event.key)) return;
+		const settling = this.askToSettle(event, inbound).finally(() => this.settlingDuringTurn.delete(event.key));
+		this.settlingDuringTurn.set(event.key, settling);
+	}
+
+	private async askToSettle(event: QueuedInboundEvent, inbound: InboundMessage): Promise<void> {
+		try {
+			const isSettled = await this.settings.client.settleDuringTurn(inbound.requester, inbound.addressing, inbound.message, factsOf(inbound));
+			if (isSettled) {
+				await this.forget(event.key);
+				return;
+			}
+		} catch (failure) {
+			this.settings.report?.(`${event.key} waits for the turn in its conversation; blueclaw did not settle it beside that turn: ${described(failure)}`);
+		}
+		this.waitingForTheTurn.add(event.key);
+	}
+
 	private beginTurn(event: QueuedInboundEvent, inbound: InboundMessage): void {
+		this.waitingForTheTurn.delete(event.key);
 		const running: RunningTurn = {
 			eventKey: event.key,
 			conversationID: inbound.addressing.conversationID,
@@ -83,13 +108,7 @@ export class InboundTurns {
 
 	private async runTurn(event: QueuedInboundEvent, inbound: InboundMessage): Promise<void> {
 		try {
-			await this.settings.client.ask(inbound.requester, inbound.addressing, inbound.message, {
-				messageID: inbound.messageID,
-				replyTargetID: inbound.addressing.replyTargetID,
-				isThread: inbound.addressing.isThread,
-				context: inbound.context,
-				answeredChoice: inbound.answeredChoice
-			});
+			await this.settings.client.ask(inbound.requester, inbound.addressing, inbound.message, factsOf(inbound));
 			await this.forget(event.key);
 		} catch (failure) {
 			if (failure instanceof AgentUnreachable) {
@@ -133,6 +152,16 @@ export class InboundTurns {
 		const wait = this.settings.waitBeforeRetrying ?? ((milliseconds) => Bun.sleep(milliseconds));
 		return wait(doublingDelayMilliseconds(attempts, firstRetryDelayMilliseconds, longestRetryDelayMilliseconds));
 	}
+}
+
+function factsOf(inbound: InboundMessage): MessageFacts {
+	return {
+		messageID: inbound.messageID,
+		replyTargetID: inbound.addressing.replyTargetID,
+		isThread: inbound.addressing.isThread,
+		context: inbound.context,
+		answeredChoice: inbound.answeredChoice
+	};
 }
 
 function described(failure: unknown): string {

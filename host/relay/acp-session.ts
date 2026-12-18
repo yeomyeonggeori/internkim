@@ -52,6 +52,7 @@ export const undeliveredExtensionMethod = '_kim.intern/undelivered';
 export const deliveryEndedExtensionMethod = '_kim.intern/deliveryEnded';
 export const handoffEndedExtensionMethod = '_kim.intern/handoffEnded';
 export const handoffClosedExtensionMethod = '_kim.intern/handoffClosed';
+export const messageDuringTurnExtensionMethod = '_kim.intern/messageDuringTurn';
 
 export type Delivery = {
 	deliveryID?: string;
@@ -214,6 +215,18 @@ export class BlueclawACPClient {
 		} finally {
 			if (messageID !== undefined) this.settings.work?.said(addressing, { promptID: messageID, isStillWorking: false });
 		}
+	}
+
+	async settleDuringTurn(
+		requester: Requester,
+		addressing: Addressing,
+		message: string,
+		facts?: MessageFacts
+	): Promise<boolean> {
+		const agent = await fromTheAgent(this.agent());
+		const sessionID = await fromTheAgent(this.sessionFor(agent, requester, addressing));
+		const answer = await fromTheAgent(agent.request(messageDuringTurnExtensionMethod, messageDuringTurnRequest(sessionID, message, facts)));
+		return isSettledIn(answer);
 	}
 
 	private async agent(): Promise<ClientSideConnection> {
@@ -515,6 +528,18 @@ export function deliveryEndedOf(notice: Record<string, unknown>): string | undef
 
 export function handoffClosedOf(notice: Record<string, unknown>): string | undefined {
 	return nonEmptyStringIn(notice, 'handoffID');
+}
+
+export function messageDuringTurnRequest(sessionID: string, message: string, facts?: MessageFacts): Record<string, unknown> {
+	return {
+		sessionId: sessionID,
+		prompt: [{ type: 'text', text: message }],
+		...(facts ? { _meta: { [messageMetaKey]: messageMetaFrom(facts) } } : {})
+	};
+}
+
+export function isSettledIn(answer: unknown): boolean {
+	return typeof answer === 'object' && answer !== null && Reflect.get(answer, 'isSettled') === true;
 }
 
 export function handoffEndedReport(sessionID: string, handoffID: string): Record<string, string> {
