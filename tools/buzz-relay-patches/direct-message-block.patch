@@ -1,0 +1,109 @@
+diff --git a/crates/buzz-db/src/store/member_block.rs b/crates/buzz-db/src/store/member_block.rs
+new file mode 100644
+index 0000000..92667e4
+--- /dev/null
++++ b/crates/buzz-db/src/store/member_block.rs
+@@ -0,0 +1,46 @@
++//! Pairs of people who blocked direct messages with each other.
++//!
++//! The company host owns and fills `internkim.member_block_pair`, one row per
++//! pair in either order; the relay only reads it. A block holds only between
++//! the two people of a 1:1 conversation. Without that table nothing is blocked.
++
++use crate::error::Result;
++use crate::{Db, Scope};
++use buzz_datastore_tracing::datastore_span;
++
++impl Db {
++    /// Whether the channel's current members are exactly `author` and one
++    /// other person, and the two are a blocked pair.
++    ///
++    /// Scope: [`Scope::Channel`].
++    #[datastore_span(name = "blocks_direct_write", system = "postgresql")]
++    pub async fn blocks_direct_write(&self, scope: Scope, author: &[u8]) -> Result<bool> {
++        let (community_id, channel_id) = scope.channel_key()?;
++        let has_pairs: bool =
++            sqlx::query_scalar("SELECT to_regclass('internkim.member_block_pair') IS NOT NULL")
++                .fetch_one(&self.pool)
++                .await?;
++        if !has_pairs {
++            return Ok(false);
++        }
++        let blocked: bool = sqlx::query_scalar(
++            "WITH present AS ( \
++               SELECT pubkey FROM channel_members \
++               WHERE community_id = $1 AND channel_id = $2 AND removed_at IS NULL) \
++             SELECT (SELECT count(*) FROM present) = 2 \
++               AND EXISTS (SELECT 1 FROM present WHERE pubkey = $3) \
++               AND EXISTS ( \
++                 SELECT 1 FROM present other \
++                 JOIN internkim.member_block_pair pair \
++                   ON (pair.first_pubkey = $3 AND pair.second_pubkey = other.pubkey) \
++                   OR (pair.second_pubkey = $3 AND pair.first_pubkey = other.pubkey) \
++                 WHERE other.pubkey <> $3)",
++        )
++        .bind(community_id.as_uuid())
++        .bind(channel_id)
++        .bind(author)
++        .fetch_one(&self.pool)
++        .await?;
++        Ok(blocked)
++    }
++}
+diff --git a/crates/buzz-db/src/store/mod.rs b/crates/buzz-db/src/store/mod.rs
+index d788832..0cd52a9 100644
+--- a/crates/buzz-db/src/store/mod.rs
++++ b/crates/buzz-db/src/store/mod.rs
+@@ -71,6 +71,8 @@ mod moderation_home_backfill_postgres_tests;
+ 
+ /// Backfill: the home channel id on old moderation rows.
+ pub mod moderation_home_backfill;
++/// Pairs of people who blocked direct messages with each other.
++mod member_block;
+ 
+ /// Home feed queries.
+ pub mod feed;
+diff --git a/crates/buzz-relay/src/handlers/ingest.rs b/crates/buzz-relay/src/handlers/ingest.rs
+index 9255adf..86a42b7 100644
+--- a/crates/buzz-relay/src/handlers/ingest.rs
++++ b/crates/buzz-relay/src/handlers/ingest.rs
+@@ -1059,6 +1059,8 @@ impl ChannelWrite {
+ 
+ const NOT_A_CHANNEL_MEMBER: &str = "restricted: not a channel member";
+ const MEMBERS_ONLY_POSTING: &str = "restricted: only members can post in this channel";
++const DIRECT_MESSAGE_BLOCKED: &str =
++    "blocked: direct messages between you and this person are blocked";
+ 
+ /// The channel write gate: member OR open-visibility channel, plus, for
+ /// [`ChannelWrite::Chat`] and [`ChannelWrite::Post`], the role-table write rule
+@@ -3496,6 +3498,30 @@ async fn ingest_event_in_mode(
+         }
+     }
+ 
++    if let (Some(ch_id), Some(channel)) = (channel_id, channel_row.as_ref()) {
++        if channel.channel_type == "dm"
++            && ChannelWrite::for_kind(kind_u32) != ChannelWrite::Membership
++        {
++            match state
++                .db
++                .blocks_direct_write(
++                    buzz_db::Scope::Channel(tenant.community(), ch_id),
++                    &pubkey_bytes,
++                )
++                .await
++            {
++                Ok(false) => {}
++                Ok(true) => return Err(IngestError::Rejected(DIRECT_MESSAGE_BLOCKED.to_string())),
++                Err(e) => warn!(
++                    channel = %ch_id,
++                    author = %auth.pubkey().to_hex(),
++                    error = %e,
++                    "member block lookup failed; the direct write goes through"
++                ),
++            }
++        }
++    }
++
+     // Handled directly — these mutate relay_members and do NOT get stored.
+     // The handler enforces the durable community ban itself: the write-path
+     // gate above exempts relay-admin kinds so timed-out admins keep their

@@ -97,6 +97,7 @@ func (service *Service) applyDirectoryToTheMessenger(ctx context.Context, client
 	if !service.canWriteToBuzzRelay() {
 		return nil
 	}
+	service.copyMemberBlockPairsToTheRelay(ctx)
 	return errors.Join(
 		named("messenger seats", service.ensureMemberChannelMembership(ctx)),
 		named("circle rooms", service.keepCircleChannelsToTheirCircles(ctx)),

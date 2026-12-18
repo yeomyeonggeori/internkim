@@ -28,7 +28,14 @@ unread_messages_patch_digest="$(git hash-object "$unread_messages_patch" | cut -
 # original and its sidecar are stored, and the thumbnails are built after.
 previews_patch="$repository_root/tools/buzz-relay-patches/previews-after-upload.patch"
 previews_patch_digest="$(git hash-object "$previews_patch" | cut -c1-12)"
-built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+previews-after-upload-$previews_patch_digest+no-workflow-schedule-1+listeners-on-loopback-1"
+
+# buzz lets any member write into a direct conversation. The company host keeps
+# the pairs of people who blocked direct messages with each other in
+# internkim.member_block_pair, and the relay refuses their writes there, so a
+# member who connects their own app with their own key is refused too.
+direct_message_block_patch="$repository_root/tools/buzz-relay-patches/direct-message-block.patch"
+direct_message_block_patch_digest="$(git hash-object "$direct_message_block_patch" | cut -c1-12)"
+built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+previews-after-upload-$previews_patch_digest+direct-message-block-$direct_message_block_patch_digest+no-workflow-schedule-1+listeners-on-loopback-1"
 
 # The messenger is built for the machine that will run it. linux/arm64 is the
 # appliance and stays the default, so the artifact directory every other caller
@@ -254,7 +261,7 @@ for name, every_interface, loopback in listeners:
     source.write_text(text.replace(every_interface, loopback, 1))
 PATCH
 
-git -C "$source_directory" apply "$declared_mime_patch" "$unread_messages_patch" "$previews_patch"
+git -C "$source_directory" apply "$declared_mime_patch" "$unread_messages_patch" "$previews_patch" "$direct_message_block_patch"
 
 if [ "$target" = "darwin-arm64" ]; then
   # macOS 27's dyld refuses a dylib cargo's release strip leaves with a
