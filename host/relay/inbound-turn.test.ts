@@ -54,8 +54,22 @@ function aConversation(refusal?: string): Conversation {
 	};
 }
 
-function aClientThat(answer: AnswerTheTurn, calls: AskCall[], conversation: Conversation): BlueclawACPClient {
+type SettleDuringTheTurn = (message: string) => Promise<boolean>;
+
+const leavesEveryMessageToWait: SettleDuringTheTurn = async () => false;
+
+function aClientThat(
+	answer: AnswerTheTurn,
+	calls: AskCall[],
+	conversation: Conversation,
+	settle: SettleDuringTheTurn = leavesEveryMessageToWait,
+	settleCalls: string[] = []
+): BlueclawACPClient {
 	const client = {
+		settleDuringTurn: async (_requester: Requester, _addressing: Addressing, message: string): Promise<boolean> => {
+			settleCalls.push(message);
+			return settle(message);
+		},
 		ask: async (
 			requester: Requester,
 			addressing: Addressing,
@@ -263,11 +277,18 @@ describe('InboundTurns', () => {
 		expect(conversation.posted).toEqual(['박예시에게 보낼까요?', '보냈습니다']);
 	});
 
-	test('a message waits behind the turn still running in its conversation and then becomes a prompt', async () => {
+	test('a message blueclaw leaves to wait is asked about once and becomes a prompt when the running turn ends', async () => {
 		const calls: AskCall[] = [];
+		const settleCalls: string[] = [];
 		const running = Promise.withResolvers<string>();
 		const turns = new InboundTurns({
-			client: aClientThat(async (message) => (message === '오늘 일정 알려줘' ? running.promise : '네'), calls, aConversation()),
+			client: aClientThat(
+				async (message) => (message === '오늘 일정 알려줘' ? running.promise : '네'),
+				calls,
+				aConversation(),
+				leavesEveryMessageToWait,
+				settleCalls
+			),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			waitBeforeRetrying: async () => {}
 		});
@@ -278,11 +299,67 @@ describe('InboundTurns', () => {
 		await Bun.sleep(20);
 
 		expect(calls, 'a second turn started while one was still running').toHaveLength(1);
+		turns.startDraining();
+		await Bun.sleep(20);
 
 		running.resolve('일정');
 		await turns.settled();
 
+		expect(settleCalls, 'blueclaw is asked once whether the message is settled beside the turn').toEqual(['내일 일정도 알려줘']);
 		expect(calls.map((call) => call.message)).toEqual(['오늘 일정 알려줘', '내일 일정도 알려줘']);
+	});
+
+	test('a stop sent while the turn runs is settled by blueclaw then and never becomes a prompt', async () => {
+		const directoryPath = directoryForOneTest();
+		const calls: AskCall[] = [];
+		const settleCalls: string[] = [];
+		const running = Promise.withResolvers<string>();
+		const turns = new InboundTurns({
+			client: aClientThat(async () => running.promise, calls, aConversation(), async (message) => message === '그만해', settleCalls),
+			queue: new InboundQueue({ directoryPath }),
+			waitBeforeRetrying: async () => {}
+		});
+
+		await turns.keep(firstKey, aRootMessage('message-7', '메시지 앱 정리해줘'));
+		await waitUntil(() => calls.length === 1, 'the first turn to start');
+		await turns.keep(secondKey, aRootMessage('message-8', '그만해'));
+		await waitUntil(async () => (await eventsStillOnDisk(directoryPath)).length === 1, 'the stop to be settled while the turn still runs');
+
+		expect(settleCalls).toEqual(['그만해']);
+		running.resolve('');
+		await turns.settled();
+
+		expect(calls.map((call) => call.message), 'a settled stop was prompted as work of its own').toEqual(['메시지 앱 정리해줘']);
+		expect(await eventsStillOnDisk(directoryPath)).toHaveLength(0);
+	});
+
+	test('a message blueclaw could not settle during the turn waits for it rather than being lost', async () => {
+		const calls: AskCall[] = [];
+		const reported: string[] = [];
+		const running = Promise.withResolvers<string>();
+		const turns = new InboundTurns({
+			client: aClientThat(
+				async (message) => (message === '메시지 앱 정리해줘' ? running.promise : '네'),
+				calls,
+				aConversation(),
+				async () => {
+					throw new RequestError(-32603, 'Internal error');
+				}
+			),
+			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
+			waitBeforeRetrying: async () => {},
+			report: (line) => reported.push(line)
+		});
+
+		await turns.keep(firstKey, aRootMessage('message-7', '메시지 앱 정리해줘'));
+		await waitUntil(() => calls.length === 1, 'the first turn to start');
+		await turns.keep(secondKey, aRootMessage('message-8', '그리고 사진 앱도'));
+		await waitUntil(() => reported.length === 1, 'the failure to be reported');
+		running.resolve('');
+		await turns.settled();
+
+		expect(calls.map((call) => call.message)).toEqual(['메시지 앱 정리해줘', '그리고 사진 앱도']);
+		expect(reported[0]).toContain('waits for the turn');
 	});
 
 	test('a turn the agent keeps refusing is retried and then dropped by name, with its reason', async () => {
