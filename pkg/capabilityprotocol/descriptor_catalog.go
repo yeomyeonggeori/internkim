@@ -14,6 +14,7 @@ var desktopToolNames = []string{
 	"desktop_read",
 	"desktop_act",
 	"desktop_handoff",
+	"desktop_run",
 }
 
 func DesktopToolDescriptors() []Descriptor {

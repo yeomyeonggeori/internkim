@@ -21,6 +21,18 @@ const desktopActInputSchema = z.strictObject({
 
 const desktopActInputIntentSchema = desktopActInputSchema.partial();
 
+const desktopRunInputSchema = z.strictObject({
+  command: z.string()
+    .min(1)
+    .describe('One shell command line, run by the requester\'s own login shell in their home directory: "sqlite3 -readonly ~/Library/Messages/chat.db \'select count(*) from message\'".'),
+});
+
+const desktopRunResultSchema = z.strictObject({
+  exitCode: z.number().int().nullable().describe('What the command exited with; null when a signal ended it.'),
+  stdout: z.string().describe('What it printed, cut with a note past 30,000 characters.'),
+  stderr: z.string().describe('What it printed as errors, cut the same way.'),
+});
+
 const desktopHandoffInputSchema = z.strictObject({
   step: z.string()
     .min(1)
@@ -68,6 +80,22 @@ export const desktopToolDefinitions: CapabilityToolDefinition[] = [
     inputSchema: desktopActInputSchema,
     inputIntentSchema: desktopActInputIntentSchema,
     result: { schema: commandLinesResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.ExternalWrite,
+  },
+  {
+    name: 'desktop_run',
+    namespace: 'desktop',
+    answeredBy: CapabilityAnsweredBy.Local,
+    privacyClass: 'requester_desktop',
+    policyResource: 'tool:desktop_run',
+    description: "Run one shell command on the requester's own computer, as them, through the internkim desktop app they have open, and answer its exit code and output. It reaches what they can reach there and nothing on the company computer, whose terminal is bash. It suits the computer's own files and data, such as an app's database, where reading or changing them directly is surer than working the app's window, which is desktop_read and desktop_act's work. A file macOS keeps private, such as Messages or Mail data, answers \"Operation not permitted\" until the requester gives the Intern Kim app Full Disk Access, a step only they can take, which goes to desktop_handoff. A command runs for at most 110 seconds.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Interactive,
+    timeoutSecond: desktopWorkTimeoutSecond,
+    requiresUserPresence: true,
+    inputSchema: desktopRunInputSchema,
+    inputIntentSchema: desktopRunInputSchema.partial(),
+    result: { schema: desktopRunResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.ExternalWrite,
   },
   {

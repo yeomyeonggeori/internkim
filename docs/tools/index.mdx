@@ -68,8 +68,8 @@ Whether a call pauses for your approval is descriptor metadata
 there rather than from a list written by hand. Among workspace tools,
 `file_delete` is gated.
 
-Every other tool that writes asks per call, `bash`, `browser_act` and
-`desktop_act` included. The agent sets `approvalRequired`, with its reason, on a
+Every other tool that writes asks per call, `bash`, `browser_act`,
+`desktop_act` and `desktop_run` included. The agent sets `approvalRequired`, with its reason, on a
 call you asked to confirm first, one that would be hard to take back, or one
 that reaches people you did not name. What you plainly asked for goes ahead.
 
@@ -138,6 +138,13 @@ asked, through the internkim desktop app open there. They run
 [agent-desktop](https://agent-browser.dev/desktop) on that computer, so each
 person's own hardware does the work and the company's computer runs no desktop
 for anyone.
+
+`desktop_run` runs one shell command there, in the person's own login shell and
+home directory, and answers its exit code and output. It reaches what that
+person can reach on their computer, so a file macOS keeps private, such as the
+Messages database, stays closed until they give the Intern Kim app Full Disk
+Access. A desktop app too old to run commands fails the call with
+`desktop_run_unsupported`.
 
 Desktop work is addressed by the requester's sign-in. The company's computer
 hands it to its relay under the requester's email address, and the

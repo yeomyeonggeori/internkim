@@ -187,6 +187,7 @@ describe('canonical capability tools', () => {
       'desktop_act',
       'desktop_handoff',
       'desktop_read',
+      'desktop_run',
       'document_read',
       'event_add',
       'event_delete',
@@ -350,7 +351,7 @@ describe('canonical capability tools', () => {
     const catalog = builtCatalog();
     const desktopTools = catalog.tools.filter(tool => tool.namespace === 'desktop');
 
-    expect(desktopTools.map(tool => tool.name).sort()).toEqual(['desktop_act', 'desktop_handoff', 'desktop_read']);
+    expect(desktopTools.map(tool => tool.name).sort()).toEqual(['desktop_act', 'desktop_handoff', 'desktop_read', 'desktop_run']);
     for (const tool of desktopTools) {
       expect(tool.answeredBy).toBe(CapabilityAnsweredBy.Local);
       expect(tool.privacyClass).toBe('requester_desktop');
@@ -429,6 +430,7 @@ describe('canonical capability tools', () => {
       'image_generate',
       'browser_act',
       'desktop_act',
+      'desktop_run',
       'company_document_register',
       'company_document_update',
       'company_document_upload',
@@ -1074,6 +1076,7 @@ describe('canonical capability tools', () => {
     const changesNoRecordItCanName: Record<string, string> = {
       browser_act: 'the device browser answers it and reports no effect',
       desktop_act: "the requester's own computer answers it and reports no effect",
+      desktop_run: "the requester's own computer runs the command and answers its output, which names no record",
       mail_connection_start: 'it hands back a setup address and writes nothing',
       company_document_upload: 'it hands back an upload address; company_document_register records the document',
       company_image_upload: 'it hands back an upload address; company_info_set keeps the image',

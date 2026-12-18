@@ -90,6 +90,7 @@ VERBS_BY_EXCEPTION = {
     "desktop_act": "drives the requester's desktop rather than touching a record, and one tool acts through every agent-desktop command, those that leave a mark and those that do not",
     "browser_handoff": "hands the browser to the requester rather than touching a record",
     "desktop_handoff": "hands a step on the requester's desktop to them rather than touching a record",
+    "desktop_run": "runs a shell command on the requester's computer rather than touching a record",
 }
 
 WORDS_BY_EXCEPTION = {

@@ -276,6 +276,16 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `\"action\":\"click\"`)
 			},
 		},
+		"desktop_run": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"requestID":"desk-3","status":200,"body":{"requestID":"desk-3","exitCode":0,"stdout":"98609\n","stderr":""}}`)},
+			input:   `{"command":"sqlite3 -readonly ~/Library/Messages/chat.db 'select count(*) from message'"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"exitCode":0`)
+				expectResultHolds(t, answered, "98609")
+			},
+		},
 		"browser_read": {
 			kind:    provesBehaviour,
 			reaches: map[gateBackend]*standingIn{browserAsACommand: runningTheBrowser()},
