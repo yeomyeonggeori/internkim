@@ -48309,6 +48309,108 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "host_run_stop",
+      "description": "Stop a run the agent is still working on. Its record stays, marked cancelled, and scheduled repeats are left alone. A member may stop their own runs, an administrator anyone's.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run that is still working, as the work history lists it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run that is still working, as the work history lists it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_stop",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_stop",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isStopped": {
+            "description": "False when the run had already ended, or is not one the requester may stop.",
+            "type": "boolean"
+          },
+          "taskRunID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "isStopped"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_stop",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "run",
+            "resultField": "taskRunID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "isStopped": {
+              "description": "False when the run had already ended, or is not one the requester may stop.",
+              "type": "boolean"
+            },
+            "taskRunID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "isStopped"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "persona_identity_get",
       "description": "Read the agent's persona identity: every name it answers to, the first being the one it introduces itself with, and its handle, role, creature, emoji and introduction. There is one for the whole company, and any member may read it.",
       "estimatedLatency": "low",
