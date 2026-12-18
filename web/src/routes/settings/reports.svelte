@@ -77,6 +77,10 @@
 			toast.error(text.reportedMessageNotRemoved);
 			return;
 		}
+		if (outcome === 'messageCannotBeRemoved') {
+			toast.error(text.reportedMessageCannotBeRemoved.replace('{dismiss}', text.dismissReport));
+			return;
+		}
 		if (outcome === 'alreadyHandled') {
 			toast.info(text.reportAlreadyHandled);
 			void reloadReports().catch((failure: unknown) => console.error('the reports were not reloaded', { failure }));

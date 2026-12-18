@@ -96,8 +96,11 @@ async function knownConversation(
 	return kept;
 }
 
+const peopleInADirectConversation = 2;
+
 function knownConversationOf(conversation: ListedConversation): KnownConversation {
 	if (conversation.kind !== 'dm' || conversation.isWithTheAgent) return { isBetweenTwoPeople: false };
+	if (conversation.participantExternalIDs.length !== peopleInADirectConversation) return { isBetweenTwoPeople: false };
 	return { isBetweenTwoPeople: true, participantExternalIDs: conversation.participantExternalIDs };
 }
 

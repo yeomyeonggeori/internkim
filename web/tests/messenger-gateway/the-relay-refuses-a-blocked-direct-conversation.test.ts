@@ -20,6 +20,8 @@ const messageKind = 9;
 const editKind = 40003;
 const reactionKind = 7;
 const leaveKind = 9022;
+const messageDeletionKind = 9005;
+const eventDeletionKind = 5;
 const directOpenKind = 41010;
 
 type Person = ActorCredential & { externalID: string; secretKey: Uint8Array; displayName: string };
@@ -186,6 +188,21 @@ describe('the relay refuses a direct conversation between two people who blocked
 
 		expect(await answersTo(sample, specimen, direct)).toEqual(every('accepted'));
 		expect(await answersTo(specimen, sample, direct)).toEqual(every('accepted'));
+	}, conversationMilliseconds);
+
+	test('either of the two still deletes their own message and takes back their own reaction', async () => {
+		const [sample, example] = threePeople();
+		const direct = await aDirectConversation(sample, example);
+		const reaction = await withRelayAs(relayURL, example.secret, undefined, (connection) =>
+			connection.publish(reactionKind, '+', [['e', messageOf(direct, sample)], ['h', direct.id]])
+		);
+
+		await blocked(sample, example);
+
+		expect({
+			messageDeletion: await answerOverSocket(sample, messageDeletionKind, '', [['h', direct.id], ['e', messageOf(direct, sample)]]),
+			reactionRemoval: await answerOverSocket(example, eventDeletionKind, '', [['h', direct.id], ['e', reaction.id], ['k', String(reactionKind)]])
+		}).toEqual({ messageDeletion: 'accepted', reactionRemoval: 'accepted' });
 	}, conversationMilliseconds);
 
 	test('a blocked person still leaves the conversation', async () => {

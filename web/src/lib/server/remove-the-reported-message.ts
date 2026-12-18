@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { messageNotRemovedCode, reportNotPendingCode, type ReportedKind } from '$lib/messenger/report-and-block-contract';
+import { z } from 'zod';
+import {
+	messageCannotBeRemovedCode,
+	messageNotRemovedCode,
+	reportNotPendingCode,
+	type ReportedKind
+} from '$lib/messenger/report-and-block-contract';
 import type { CompanyAnswer } from './public-api/company-call';
 import {
 	conversationReportUpdateInputSchema,
@@ -25,6 +31,15 @@ type ReportClients = { caller: SupabaseClient; record: SupabaseClient };
 const reportUpdateToolName = 'conversation_report_update';
 const invalidTextRepresentation = '22P02';
 const objectNotInPrerequisiteState = '55000';
+const hostRefusalSchema = z.object({ errorCode: z.string() });
+
+class MessageCannotBeRemoved extends Refusal {
+	readonly status = 409;
+	readonly errorCode = messageCannotBeRemovedCode;
+	readonly failureStage = 'execution';
+	readonly retryable = false;
+	readonly safeRetry = true;
+}
 
 export async function removeTheReportedMessageFirst(
 	clients: ReportClients,
@@ -84,14 +99,19 @@ async function deletedOnTheCompanyHost(caller: SupabaseClient, report: ReportedM
 		if (failure instanceof Refusal) throw failure;
 		return { status: 503, body: failure instanceof Error ? failure.message : String(failure) };
 	});
-	if (answer.status >= 300) throw messageNotRemoved(report.id, `the company answered ${answer.status}: ${JSON.stringify(answer.body)}`);
+	if (answer.status < 300) return;
+	const reason = `the company answered ${answer.status}: ${JSON.stringify(answer.body)}`;
+	if (hostRefusalSchema.safeParse(answer.body).data?.errorCode === messageCannotBeRemovedCode) {
+		throw messageCannotBeRemoved(report.id, reason);
+	}
+	throw messageNotRemoved(report.id, reason);
 }
 
 async function messageToRemove(caller: SupabaseClient, report: ReportedMessageRow): Promise<MessageReportedDeleteInput> {
-	if (report.message_id === null) throw messageNotRemoved(report.id, 'the report names no message');
+	if (report.message_id === null) throw messageCannotBeRemoved(report.id, 'the report names no message');
 	const message = { conversationID: report.conversation_id, messageID: report.message_id };
 	if (report.reported_kind === 'agent') return message;
-	if (report.reported_author_key === null) throw messageNotRemoved(report.id, 'the report keeps no author key');
+	if (report.reported_author_key === null) throw messageCannotBeRemoved(report.id, 'the report keeps no author key');
 	const personHint = await authorEmail(caller, report.reported_member_id);
 	return { ...message, authorKey: report.reported_author_key, ...(personHint ? { personHint } : {}) };
 }
@@ -105,4 +125,8 @@ async function authorEmail(caller: SupabaseClient, memberID: string | null): Pro
 
 function messageNotRemoved(reportID: string, reason: string): ServiceUnanswered {
 	return new ServiceUnanswered(`the message reported in ${reportID} was not removed, so the report stays pending: ${reason}`, messageNotRemovedCode);
+}
+
+function messageCannotBeRemoved(reportID: string, reason: string): MessageCannotBeRemoved {
+	return new MessageCannotBeRemoved(`the message reported in ${reportID} can never be removed, so the report stays pending: ${reason}`);
 }

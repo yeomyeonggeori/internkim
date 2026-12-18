@@ -29,6 +29,17 @@ type messageDeleteSigner struct {
 	authorKey string
 }
 
+// MessageCannotBeRemovedCode marks a reported message no key this company
+// holds may ever delete, so asking again changes nothing. The web reads the
+// same code, and a conformance test holds the two together.
+const MessageCannotBeRemovedCode = "message_cannot_be_removed"
+
+type messageDeleteRefusal struct {
+	status    int
+	message   string
+	errorCode string
+}
+
 type buzzAdminDeletedMessage struct {
 	ChannelID   string `json:"channelID"`
 	EventID     string `json:"eventID"`
@@ -77,9 +88,9 @@ func (service *Service) handleBuzzAdminDeleteMessage(responseWriter http.Respons
 		return
 	}
 	authorEmail := strings.ToLower(strings.TrimSpace(payload.Email))
-	signer, status, refusal := service.messageDeleteSignerFor(request.Context(), callerEmail, authorEmail, authorKey, channelID)
-	if refusal != "" {
-		http.Error(responseWriter, refusal, status)
+	signer, signerRefusal := service.messageDeleteSignerFor(request.Context(), callerEmail, authorEmail, authorKey, channelID)
+	if signerRefusal.message != "" {
+		writeMessageDeleteRefusal(responseWriter, signerRefusal)
 		return
 	}
 	deleted, status, refusal := service.deleteOneBuzzMessage(request.Context(), signer, channelID, eventID)
@@ -90,38 +101,55 @@ func (service *Service) handleBuzzAdminDeleteMessage(responseWriter http.Respons
 	service.writeJSON(responseWriter, deleted)
 }
 
-func (service *Service) messageDeleteSignerFor(ctx context.Context, deciderEmail string, authorEmail string, authorKey string, channelID string) (messageDeleteSigner, int, string) {
+func (service *Service) messageDeleteSignerFor(ctx context.Context, deciderEmail string, authorEmail string, authorKey string, channelID string) (messageDeleteSigner, messageDeleteRefusal) {
 	if authorKey != "" {
 		return service.signerForTheAuthorKey(ctx, deciderEmail, authorEmail, authorKey, channelID)
 	}
 	secretHex, status, refusal := service.authorSecret(ctx, authorEmail)
 	if refusal != "" {
-		return messageDeleteSigner{}, status, refusal
+		return messageDeleteSigner{}, messageDeleteRefusal{status: status, message: refusal}
 	}
 	signerKey, errorValue := nostr.GetPublicKey(secretHex)
 	if errorValue != nil {
-		return messageDeleteSigner{}, http.StatusInternalServerError, "the author's messenger key has no public half: " + errorValue.Error()
+		return messageDeleteSigner{}, messageDeleteRefusal{status: http.StatusInternalServerError, message: "the author's messenger key has no public half: " + errorValue.Error()}
 	}
-	return messageDeleteSigner{secretHex: secretHex, authorKey: signerKey}, 0, ""
+	return messageDeleteSigner{secretHex: secretHex, authorKey: signerKey}, messageDeleteRefusal{}
 }
 
-func (service *Service) signerForTheAuthorKey(ctx context.Context, deciderEmail string, authorEmail string, authorKey string, channelID string) (messageDeleteSigner, int, string) {
+func (service *Service) signerForTheAuthorKey(ctx context.Context, deciderEmail string, authorEmail string, authorKey string, channelID string) (messageDeleteSigner, messageDeleteRefusal) {
 	seed := service.buzzKeySeed()
 	if seed == "" {
-		return messageDeleteSigner{}, http.StatusNotImplemented, "buzz key seed is not configured"
+		return messageDeleteSigner{}, messageDeleteRefusal{status: http.StatusNotImplemented, message: "buzz key seed is not configured"}
 	}
 	if secretHex := service.heldSecretOfTheAuthor(ctx, seed, authorEmail, authorKey); secretHex != "" {
-		return messageDeleteSigner{secretHex: secretHex, authorKey: authorKey}, 0, ""
+		return messageDeleteSigner{secretHex: secretHex, authorKey: authorKey}, messageDeleteRefusal{}
 	}
 	secretHex, errorValue := service.conversationAdministratorSecret(ctx, seed, deciderEmail, channelID)
 	if errorValue != nil {
-		return messageDeleteSigner{}, http.StatusBadGateway, "the relay did not answer who administers conversation " + channelID + ": " + errorValue.Error()
+		return messageDeleteSigner{}, messageDeleteRefusal{
+			status:  http.StatusBadGateway,
+			message: "the relay did not answer who administers conversation " + channelID + ": " + errorValue.Error(),
+		}
 	}
 	if secretHex == "" {
-		return messageDeleteSigner{}, http.StatusConflict, "nobody the company holds a key for may delete this message: its author's key " +
-			authorKey + " is not one this host derives, and neither the deciding administrator nor the agent owns or administers conversation " + channelID
+		return messageDeleteSigner{}, messageDeleteRefusal{
+			status:    http.StatusConflict,
+			errorCode: MessageCannotBeRemovedCode,
+			message: "nobody the company holds a key for may delete this message: its author's key " + authorKey +
+				" is not one this host derives, and neither the deciding administrator nor the agent owns or administers conversation " + channelID,
+		}
 	}
-	return messageDeleteSigner{secretHex: secretHex, authorKey: authorKey}, 0, ""
+	return messageDeleteSigner{secretHex: secretHex, authorKey: authorKey}, messageDeleteRefusal{}
+}
+
+func writeMessageDeleteRefusal(responseWriter http.ResponseWriter, refusal messageDeleteRefusal) {
+	if refusal.errorCode == "" {
+		http.Error(responseWriter, refusal.message, refusal.status)
+		return
+	}
+	responseWriter.Header().Set("Content-Type", "application/json")
+	responseWriter.WriteHeader(refusal.status)
+	_ = json.NewEncoder(responseWriter).Encode(map[string]string{"error": refusal.message, "errorCode": refusal.errorCode})
 }
 
 // heldSecretOfTheAuthor answers the secret of the key that wrote the message

@@ -1,12 +1,12 @@
 import type { CachedRead } from '$lib/cached-read.svelte';
 import { decideReport, listReports, type MessageReport, type ReportDecision, type ReportStatus } from '$lib/messenger/message-reports';
-import { messageNotRemovedCode, reportNotPendingCode } from '$lib/messenger/report-and-block-contract';
+import { messageCannotBeRemovedCode, messageNotRemovedCode, reportNotPendingCode } from '$lib/messenger/report-and-block-contract';
 import { isRefusalCode } from '$lib/public-api-call';
 import { pendingReportsRead, resolvedReportsRead } from './settings-reads';
 
 export type ReportPage = { reports: MessageReport[]; totalCount: number; nextCursor: string | null };
 
-export type DecisionOutcome = 'decided' | 'messageNotRemoved' | 'alreadyHandled' | 'failed';
+export type DecisionOutcome = 'decided' | 'messageNotRemoved' | 'messageCannotBeRemoved' | 'alreadyHandled' | 'failed';
 
 export const reportReads: Record<ReportStatus, CachedRead<ReportPage>> = { pending: pendingReportsRead, resolved: resolvedReportsRead };
 
@@ -19,6 +19,7 @@ export async function decide(reportID: string, decision: ReportDecision): Promis
 		await decideReport(reportID, decision);
 	} catch (failure) {
 		if (isRefusalCode(failure, messageNotRemovedCode)) return 'messageNotRemoved';
+		if (isRefusalCode(failure, messageCannotBeRemovedCode)) return 'messageCannotBeRemoved';
 		if (isRefusalCode(failure, reportNotPendingCode)) return 'alreadyHandled';
 		console.error('a report was not decided', { reportID, decision, failure });
 		return 'failed';
