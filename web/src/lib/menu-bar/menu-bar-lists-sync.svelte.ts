@@ -8,6 +8,8 @@ import {
 	menuBarOpenEvent,
 	menuBarOpenOf,
 	menuBarSectionsEvent,
+	menuBarStopEvent,
+	menuBarStopOf,
 	sendToMenuBar,
 	type MenuBarIcon,
 	type MenuBarListEvents,
@@ -23,6 +25,7 @@ import { menuBarLandingPathOf } from './agent-run-landing';
 import { menuBarOpeningOf } from './menu-bar-open';
 import { menuBarListsOf, nothingListed, type MenuBarLists } from './menu-bar-sections';
 import { menuBarWork } from './my-work-read';
+import { stopRun } from './stop-run';
 import { menuBarText } from './text';
 import { menuBarEvents } from './today-events-read';
 
@@ -107,6 +110,17 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 			.catch((failure: unknown) => console.warn('the page did not open what the menu bar asked for', failure));
 	};
 
+	const stop = (payload: unknown): void => {
+		const request = menuBarStopOf(payload);
+		if (!request) {
+			console.warn('the menu bar asked to stop something the page cannot read', { payload });
+			return;
+		}
+		stopRun(request.rowID)
+			.then(() => menuBarAgentRuns.read())
+			.catch((failure: unknown) => console.warn('the run the menu bar asked to stop was not stopped', failure));
+	};
+
 	const stopListening: (() => void)[] = [];
 	const hear = (event: string, handler: (payload: unknown) => void): void => {
 		events.listen(event, handler).then(
@@ -119,6 +133,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 	};
 	hear(menuBarStateRequestedEvent, answerStateRequest);
 	hear(menuBarOpenEvent, open);
+	hear(menuBarStopEvent, stop);
 
 	return () => {
 		isStopped = true;

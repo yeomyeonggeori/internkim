@@ -26,7 +26,10 @@ Bun.plugin({
 const now = Date.now();
 const minutesAgo = (minutes: number): string => new Date(now - minutes * 60_000).toISOString();
 
-const listedRuns: TaskRunSummary[] = [
+const workingRun: TaskRunSummary = { taskRunID: 'run-working', status: 'running', requesterPersonID: 'person-1', prompt: '시장 조사', createdAt: minutesAgo(3), updatedAt: minutesAgo(1), originConversationID: 'conversation-3' };
+const stoppedRunIDs: string[] = [];
+let listedRuns: TaskRunSummary[] = [
+	...(scenario === 'stop-working' ? [workingRun] : []),
 	{ taskRunID: 'run-done', status: 'completed', requesterPersonID: 'person-1', prompt: '주간 보고서 정리', updatedAt: minutesAgo(5), originConversationID: 'conversation-1', originReplyTargetID: scenario === 'open-detail-refused' ? 'buzz:conversation-1:request-1' : undefined },
 	{ taskRunID: 'run-asking', status: 'waiting_user_input', requesterPersonID: 'person-1', prompt: '회의록 확인', updatedAt: minutesAgo(2), originConversationID: 'conversation-2' }
 ];
@@ -59,6 +62,13 @@ mock.module('../../../src/routes/runs/runs-api', () => ({
 		if (scenario === 'open-detail-refused') throw new Error('the company computer is away');
 		if (readsSlowly && taskRunID === slowRunID) await new Promise((resolve) => setTimeout(resolve, slowReadMilliseconds));
 		return { taskRun: { taskRunID, status: 'completed' }, taskEvents: scenario === 'open-answered' ? answeredEvents : [] };
+	}
+}));
+mock.module('../../../src/lib/menu-bar/stop-run', () => ({
+	stopRun: async (taskRunID: string) => {
+		stoppedRunIDs.push(taskRunID);
+		listedRuns = listedRuns.filter((run) => run.taskRunID !== taskRunID);
+		return { taskRunID, isStopped: true };
 	}
 }));
 const emptyRead = { state: 'listed', items: [], read: async () => {}, forget: () => {} };
@@ -138,6 +148,16 @@ if (scenario === 'open-then-stop') {
 	stop();
 	await slowReadFinished();
 	console.log(JSON.stringify({ openedPaths }));
+}
+
+if (scenario === 'stop-working') {
+	keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
+	await settled();
+	const before = shownRunIDs();
+	const stoppable = sentSections.at(-1)?.sections.find((section) => section.id === 'runs')?.rows.filter((row) => row.canStop).map((row) => row.id);
+	tellPage('menu-bar://stop', { rowID: 'run-working' });
+	await settled();
+	console.log(JSON.stringify({ before, stoppable, stoppedRunIDs, after: shownRunIDs() }));
 }
 
 process.exit(0);

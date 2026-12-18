@@ -60,6 +60,17 @@ describe('the work given to the agent', () => {
 		expect(rows.map((row) => row.taskRunID)).toEqual(['fresh', 'opened']);
 	});
 
+	test('fills up to five with finished runs, newest first', () => {
+		const finished = Array.from({ length: 7 }, (_, index) => run(`done-${index}`, 'completed', { updatedAt: minutesAgo(index + 1) }));
+		const rows = agentRunRowsOf([...activeRuns(2), ...finished], view);
+		expect(rows.map((row) => row.taskRunID)).toEqual(['active-0', 'active-1', 'done-0', 'done-1', 'done-2']);
+	});
+
+	test('lists every unfinished run even past five, and no finished one then', () => {
+		const rows = agentRunRowsOf([...activeRuns(7), ...finishedRuns()], view);
+		expect(rows.map((row) => row.taskRunID)).toEqual(['active-0', 'active-2', 'active-4', 'active-6', 'active-1', 'active-3', 'active-5']);
+	});
+
 	test('keeps a working run listed however old it is', () => {
 		const rows = agentRunRowsOf([run('long', 'running', { updatedAt: minutesAgo(3 * 24 * 60) })], view);
 		expect(rows.map((row) => row.taskRunID)).toEqual(['long']);

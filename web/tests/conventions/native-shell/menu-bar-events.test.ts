@@ -8,7 +8,7 @@ import {
 	menuBarStateEvent,
 	menuBarStateRequestedEvent
 } from '$lib/native-shell/menu-bar';
-import { menuBarIconEvent, menuBarOpenEvent, menuBarSectionsEvent } from '$lib/native-shell/menu-bar-lists';
+import { menuBarIconEvent, menuBarOpenEvent, menuBarSectionsEvent, menuBarStopEvent } from '$lib/native-shell/menu-bar-lists';
 import { menuBarUpdateCheckEvent, menuBarUpdateCheckRequestedEvent } from '$lib/native-shell/menu-bar-update-check';
 
 const appSource = new URL('../../../../.dependency/internkim-app/src-tauri/src/', import.meta.url);
@@ -52,6 +52,10 @@ describe('the Mac menu bar lists and the page name their events alike', () => {
 
 	test('the menu asking the page to open a row or a section', () => {
 		expect(rustStringConstant(readFileSync(menuBarSections, 'utf8'), 'OPEN_EVENT')).toBe(menuBarOpenEvent);
+	});
+
+	test('the menu asking the page to stop a run', () => {
+		expect(rustStringConstant(readFileSync(menuBarSections, 'utf8'), 'STOP_EVENT')).toBe(menuBarStopEvent);
 	});
 
 	test('the page marking the icon', () => {

@@ -39,3 +39,14 @@ describe('runs clicked in the Mac menu bar while an earlier one is still reading
 		expect(await outcome('open-then-stop')).toEqual({ openedPaths: [] });
 	}, ownProcessTimeoutMilliseconds);
 });
+
+describe('a working run stopped from the Mac menu bar', () => {
+	test('is the only one offered a stop, and leaves the list once stopped', async () => {
+		expect(await outcome('stop-working')).toEqual({
+			before: ['run-working', 'run-asking', 'run-done'],
+			stoppable: ['run-working'],
+			stoppedRunIDs: ['run-working'],
+			after: ['run-asking', 'run-done']
+		});
+	}, ownProcessTimeoutMilliseconds);
+});
