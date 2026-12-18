@@ -62,6 +62,10 @@ func (service *Service) handleDirectoryDirectMessage(responseWriter http.Respons
 		}
 		recipientPubkeyHex = pubkeyHex
 	}
+	if service.directMessageIsBlocked(request.Context(), senderEmail, recipientEmail) {
+		writeBlockedDirectMessageRefusal(responseWriter)
+		return
+	}
 
 	var sent directoryDirectMessageResponse
 	if len(payload.Attachments) > 0 {

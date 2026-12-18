@@ -69,6 +69,16 @@ icon: Map
 막힌 관문은 `file_release_hold`에 적히고, 한 줄이라도 남아 있으면 매시간 도는 작업이
 실패하며, `FILE_RELEASE_OPERATOR_EMAIL`의 주소로 하루에 한 번 알립니다.
 
+구성원이 AI 답변을 신고하면, 신고가 기록된 뒤 `message_report`의 트리거가
+`tell-the-operator-of-an-agent-report`를 불러 `MESSAGE_REPORT_OPERATOR_EMAIL`의
+주소로 메일을 보냅니다. 이 주소가 없으면 메일을 보내지 않습니다. 동료의 메시지나 사람에
+대한 신고는 그 회사 관리자에게만 갑니다.
+
+차단은 `member_block`에 있습니다. 회사 컴퓨터는 이를 메신저 데이터베이스의
+`internkim.member_block_pair`로 복사하고, 메신저는 이 표를 읽어 두 사람 사이의 1:1
+메시지를 거절합니다. 복사본은 컴퓨터가 디렉터리를 적용할 때마다 기록에서 통째로 다시
+쓰므로, 잃어도 2분 안에 돌아옵니다.
+
 ## 사람의 기억 [#a-persons-memory]
 
 주체마다 SQLite 파일 하나이고, 워크스페이스 안 그 주체의 보호 디렉터리에

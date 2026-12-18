@@ -33,6 +33,7 @@
 	import { reorderRowProps, slideRowsOnReorder } from './reorder-slide.svelte';
 	import { PointerHeldOrder } from './pointer-held-order.svelte';
 	import { cancelChannelPrefetch, scheduleChannelPrefetch } from '$lib/messenger/channel-intent-prefetch';
+	import { blockablePartnerOf } from '$lib/messenger/blocked-direct-messages';
 	import { onDestroy } from 'svelte';
 
 	let {
@@ -49,6 +50,8 @@
 		archiveChannel,
 		renameChannel,
 		hideDirectMessage,
+		reportPartner,
+		blockPartner,
 		openNewDirectMessage,
 		openNewChannel,
 		openBrowseChannels,
@@ -70,6 +73,8 @@
 		archiveChannel: (channel: ChannelSummary) => void;
 		renameChannel: (channel: ChannelSummary) => void;
 		hideDirectMessage?: (conversation: ChannelSummary) => void;
+		reportPartner?: (conversation: ChannelSummary) => void;
+		blockPartner?: (conversation: ChannelSummary) => void;
 		openNewDirectMessage: () => void;
 		openNewChannel?: () => void;
 		openBrowseChannels?: () => void;
@@ -276,6 +281,7 @@
 					{#if isLoading}<li><MessengerListSkeleton label={text.loadingConversations} kind="directMessage" /></li>{/if}
 					{#each directMessageOrder.shown as conversation (conversation.id)}
 						{@const hasPin = channelOrder.isPinned(conversation.id)}
+						{@const isBlockable = blockablePartnerOf(conversation) !== undefined}
 						<ConversationMenu
 							itemProps={reorderRowProps(conversation.id)}
 							isMuted={muted.has(conversation.id)}
@@ -291,6 +297,10 @@
 							onExport={() => exportConversation(conversation)}
 							hideLabel={text.hideConversation}
 							onHide={hideDirectMessage ? () => hideDirectMessage(conversation) : undefined}
+							reportLabel={text.report}
+							onReport={isBlockable && reportPartner ? () => reportPartner(conversation) : undefined}
+							blockLabel={text.blockMember}
+							onBlock={isBlockable && blockPartner ? () => blockPartner(conversation) : undefined}
 						>
 							<Sidebar.MenuButton
 								isActive={shownActiveID === conversation.id}

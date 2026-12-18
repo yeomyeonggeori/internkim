@@ -70,6 +70,7 @@ func (service *Service) registerAgentRoutes(multiplexer *http.ServeMux) {
 	multiplexer.HandleFunc("/agent/api/buzz-mm-pending", service.handleBuzzMMPending)
 	multiplexer.HandleFunc("/agent/api/buzz-mm-mirrored", service.handleBuzzMMMirrored)
 	multiplexer.HandleFunc("/agent/api/buzz-admin-wipe", service.handleBuzzAdminWipe)
+	multiplexer.HandleFunc("/agent/api/buzz-admin-delete-message", service.handleBuzzAdminDeleteMessage)
 	multiplexer.HandleFunc("/agent/api/buzz-admin-reset", service.handleBuzzAdminReset)
 	multiplexer.HandleFunc("/agent/api/buzz-sweep-seats", service.handleBuzzSweepSeats)
 	multiplexer.HandleFunc("/agent/api/buzz-seat-admins", service.handleBuzzSeatAdmins)

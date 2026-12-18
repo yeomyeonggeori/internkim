@@ -78,6 +78,18 @@ clears the clock. A gate that holds is written to `file_release_hold`, the
 hourly run fails while any row stands, and the address in
 `FILE_RELEASE_OPERATOR_EMAIL` is mailed about it once a day.
 
+A member's report of an AI answer is mailed to the address in
+`MESSAGE_REPORT_OPERATOR_EMAIL` by `tell-the-operator-of-an-agent-report`,
+which a trigger on `message_report` calls once the report is written. Unset,
+nothing is mailed. A report of a colleague's message or of a person reaches
+only the company's administrators.
+
+Blocks live in `member_block`. The company computer copies them into its
+messenger's database as `internkim.member_block_pair`, which the messenger
+reads to refuse a direct message between the two people. The copy is rewritten
+whole from the record every time the computer applies the directory, so a lost
+one is back within two minutes.
+
 ## A person's memory
 
 One SQLite file per subject, each in that subject's protected directory in the

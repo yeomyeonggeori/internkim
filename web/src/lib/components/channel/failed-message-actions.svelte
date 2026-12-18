@@ -2,7 +2,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import type { FileRefusal } from '$lib/file-store/store';
+	import type { SendRefusal } from './outgoing-messages.svelte';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 
 	let {
@@ -10,11 +10,11 @@
 		isUnanswered = false,
 		onRetry,
 		onDiscard
-	}: { refusal?: FileRefusal; isUnanswered?: boolean; onRetry: () => void; onDiscard: () => void } = $props();
+	}: { refusal?: SendRefusal; isUnanswered?: boolean; onRetry: () => void; onDiscard: () => void } = $props();
 
 	const text = createPageText(channelText);
 	const labelID = $props.id();
-	const labelOfRefusal = $derived({ size: text.sendTooLarge, type: text.sendTypeRefused });
+	const labelOfRefusal = $derived({ size: text.sendTooLarge, type: text.sendTypeRefused, blocked: text.sendBlocked });
 	const label = $derived(refusal ? labelOfRefusal[refusal] : isUnanswered ? text.sendUnanswered : text.sendFailed);
 </script>
 

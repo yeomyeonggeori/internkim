@@ -3,12 +3,14 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
+	import BanIcon from '@lucide/svelte/icons/ban';
 	import BellIcon from '@lucide/svelte/icons/bell';
 	import BellOffIcon from '@lucide/svelte/icons/bell-off';
 	import DoorOpenIcon from '@lucide/svelte/icons/door-open';
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
+	import FlagIcon from '@lucide/svelte/icons/flag';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PinIcon from '@lucide/svelte/icons/pin';
 	import PinOffIcon from '@lucide/svelte/icons/pin-off';
@@ -41,6 +43,10 @@
 		onArchive?: () => void;
 		hideLabel?: string;
 		onHide?: () => void;
+		reportLabel?: string;
+		onReport?: () => void;
+		blockLabel?: string;
+		onBlock?: () => void;
 		itemProps?: HTMLLiAttributes & Record<string, unknown>;
 		holdMoves?: HoldToReorderMoves;
 		children: Snippet;
@@ -66,6 +72,10 @@
 		onArchive,
 		hideLabel = '',
 		onHide,
+		reportLabel = '',
+		onReport,
+		blockLabel = '',
+		onBlock,
 		itemProps = {},
 		holdMoves,
 		children
@@ -120,6 +130,16 @@
 {#snippet hideConversationLabel()}
 	<EyeOffIcon />
 	<span>{hideLabel}</span>
+{/snippet}
+
+{#snippet reportPartnerLabel()}
+	<FlagIcon />
+	<span>{reportLabel}</span>
+{/snippet}
+
+{#snippet blockPartnerLabel()}
+	<BanIcon />
+	<span>{blockLabel}</span>
 {/snippet}
 
 <ContextMenu.Root bind:open={() => isContextMenuOpen, setContextMenuOpen}>
@@ -179,6 +199,19 @@
 									{@render hideConversationLabel()}
 								</DropdownMenu.Item>
 							{/if}
+							{#if onReport || onBlock}
+								<DropdownMenu.Separator />
+							{/if}
+							{#if onReport}
+								<DropdownMenu.Item onSelect={onReport}>
+									{@render reportPartnerLabel()}
+								</DropdownMenu.Item>
+							{/if}
+							{#if onBlock}
+								<DropdownMenu.Item variant="destructive" onSelect={onBlock}>
+									{@render blockPartnerLabel()}
+								</DropdownMenu.Item>
+							{/if}
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
 				{/if}
@@ -217,6 +250,19 @@
 		{#if onHide}
 			<ContextMenu.Item onSelect={onHide}>
 				{@render hideConversationLabel()}
+			</ContextMenu.Item>
+		{/if}
+		{#if onReport || onBlock}
+			<ContextMenu.Separator />
+		{/if}
+		{#if onReport}
+			<ContextMenu.Item onSelect={onReport}>
+				{@render reportPartnerLabel()}
+			</ContextMenu.Item>
+		{/if}
+		{#if onBlock}
+			<ContextMenu.Item variant="destructive" onSelect={onBlock}>
+				{@render blockPartnerLabel()}
 			</ContextMenu.Item>
 		{/if}
 	</ContextMenu.Content>

@@ -197,9 +197,7 @@ func (service Service) sendChatdDirectMessageAsRequester(ctx context.Context, se
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 512))
-		failure := platformDMStaticFailure("sender_not_addressable", "message_send",
-			"this message was to go out as "+senderEmail+" and could not: "+strings.TrimSpace(string(body)))
-		return "", failure, true
+		return "", directMessageRefusalFailure(response.StatusCode, body, senderEmail, recipientEmail), true
 	}
 	var sent chatdDirectMessagePostResponse
 	if errorValue := json.NewDecoder(response.Body).Decode(&sent); errorValue != nil {
@@ -209,4 +207,28 @@ func (service Service) sendChatdDirectMessageAsRequester(ctx context.Context, se
 		return "", platformDMStaticFailure("post_create_failed", "message_send", "the company directory did not return a message ID"), true
 	}
 	return sent.MessageID, platformDMFailure{}, false
+}
+
+const blockedDirectMessageReason = "blocked"
+
+// directMessageRefusalFailure names why admind would not send. A pair who
+// blocked each other is a fact about those two people, kept apart from a
+// sender the company could not sign for, so the model can tell them apart.
+func directMessageRefusalFailure(status int, body []byte, senderEmail string, recipientEmail string) platformDMFailure {
+	if status == http.StatusForbidden && directMessageRefusalReason(body) == blockedDirectMessageReason {
+		return platformDMStaticFailure("recipient_blocked", "message_send",
+			senderEmail+" and "+recipientEmail+" have blocked 1:1 messages between them, so this message was not sent")
+	}
+	return platformDMStaticFailure("sender_not_addressable", "message_send",
+		"this message was to go out as "+senderEmail+" and could not: "+strings.TrimSpace(string(body)))
+}
+
+func directMessageRefusalReason(body []byte) string {
+	var refusal struct {
+		Reason string `json:"reason"`
+	}
+	if json.Unmarshal(body, &refusal) != nil {
+		return ""
+	}
+	return refusal.Reason
 }

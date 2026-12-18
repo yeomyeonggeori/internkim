@@ -226,6 +226,9 @@ verify_jwt = true
 [functions.tell-member]
 verify_jwt = false
 
+[functions.tell-the-operator-of-an-agent-report]
+verify_jwt = false
+
 [functions.withdraw-notification]
 verify_jwt = false
 

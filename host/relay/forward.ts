@@ -28,6 +28,12 @@ const personPrefix = 'person.';
 // device has to hear about it rather than wait for its own timer to come round.
 export const directoryChangedCapability = 'directory.changed';
 const sendCapability = 'person.message.send';
+const capabilitiesABlockRefuses = new Set([
+	sendCapability,
+	'person.message.edit',
+	'person.reaction.add',
+	'person.typing.send'
+]);
 const prepareMediaCapability = 'person.media.prepare';
 const uploadMediaCapability = 'person.media.upload';
 const downloadFileCapability = 'person.files.download';
@@ -230,6 +236,7 @@ export type Dispatch = {
 	serveBrowserScreen: (capability: string, memberID: string) => Promise<{ status: number; body: unknown }>;
 	forgetRefusedMessengerCredential: (memberID: string) => void;
 	muteSeatedOwner: (seated: SeatedOwner) => Promise<void>;
+	blockedSendRefusal: (memberID: string, conversationID: string, actor: ActorCredential) => Promise<Answered | undefined>;
 };
 
 export type ConnectedAccount = { kind: string; externalID: string; name: string; secret: string };
@@ -328,6 +335,10 @@ async function serveAsActor(
 	memberID: string,
 	actor: ActorCredential
 ): Promise<Answered> {
+	if (capabilitiesABlockRefuses.has(capability)) {
+		const refusal = await dispatch.blockedSendRefusal(memberID, String(body.conversationID ?? ''), actor);
+		if (refusal) return refusal;
+	}
 	if (capability === sendCapability) {
 		const sent = await dispatch.askChatd(sendCapability, { ...body, actor });
 		if (sent.status < 300) {

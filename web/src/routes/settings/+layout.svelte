@@ -6,6 +6,7 @@
 	import { servesCompanies } from '$lib/supabase';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
 	import { onMount, type Snippet } from 'svelte';
+	import { pendingReportBadges, readPendingReportCount } from './pending-report-count';
 	import SettingsSidebar from './settings-sidebar.svelte';
 	import { createSettingsReadAhead } from './settings-reads';
 	import { provideSettingsRole } from './settings-role.svelte';
@@ -25,8 +26,10 @@
 	const isRoleSettled = $derived(isRenderedByServer || access.role !== 'unknown');
 	const showsSection = $derived(availability === 'shown' || (availability === 'unknown' && isRoleSettled));
 	const readAhead = createSettingsReadAhead();
+	const badges = $derived(pendingReportBadges(text.pendingReportsBadge));
 
 	$effect(() => readAhead(access, sectionID));
+	$effect(() => readPendingReportCount(access));
 
 	onMount(() => {
 		void role.load();
@@ -48,7 +51,7 @@
 </svelte:head>
 
 <div class="flex h-full min-h-0 w-full flex-1">
-	<SettingsSidebar {access} currentSectionID={sectionID} />
+	<SettingsSidebar {access} currentSectionID={sectionID} {badges} />
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col max-sm:-mt-[var(--app-safe-top)]">
 		{#if showsSection}
 			{@render children()}
