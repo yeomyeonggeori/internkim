@@ -1551,6 +1551,16 @@
       ]
     },
     {
+      "name": "my_speech_settings",
+      "arguments": "",
+      "returns": "jsonb",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "my_team",
       "arguments": "",
       "returns": "uuid",
@@ -1722,6 +1732,16 @@
       "arguments": "document company_document",
       "returns": "bigint",
       "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "speech_settings_set",
+      "arguments": "chosen jsonb",
+      "returns": "jsonb",
+      "security": "definer",
       "callableBy": [
         "authenticated",
         "service_role"
