@@ -315,6 +315,40 @@ test('choosing a channel from the sidebar leaves the inbox', async ({ page }) =>
 	await expect(conversationHeader(page)).toBeVisible();
 });
 
+async function leaveForAnotherPageAndComeBack(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const link = document.createElement('a');
+		link.href = '/handoff/screen';
+		document.body.appendChild(link);
+		link.click();
+	});
+	await expect(page).toHaveURL(/\/handoff\/screen$/);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/messenger/);
+}
+
+test('coming back to the messenger from another page shows the conversation that was open', async ({ page }) => {
+	await openMessenger(page, 1280);
+	await page.locator('[data-sidebar="menu-button"]').filter({ hasText: '광장' }).click();
+	await expect(inboxPanel(page)).toBeHidden();
+
+	await leaveForAnotherPageAndComeBack(page);
+
+	await expect(conversationHeader(page)).toBeVisible();
+	await expect(inboxPanel(page)).toBeHidden();
+});
+
+test('coming back to the messenger from another page shows the inbox that was open', async ({ page }) => {
+	await openMessenger(page, 1280);
+	await inboxPanel(page).locator('[data-inbox-entry="mention-1"]').click();
+	await expect(page.getByRole('region', { name: '글타래' }).getByText('@이샘플 확인 부탁드려요')).toBeVisible();
+
+	await leaveForAnotherPageAndComeBack(page);
+
+	await expect(inboxPanel(page)).toBeVisible();
+	await expect(page.getByRole('button', { name: '수신함', exact: true })).toHaveAttribute('data-active', 'true');
+});
+
 test('choosing a channel tag inside an inbox entry opens that channel', async ({ page }) => {
 	await openMessenger(page, 1280);
 	await expect(inboxPanel(page)).toBeVisible();

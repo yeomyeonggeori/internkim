@@ -8,6 +8,7 @@
 	import { inboxPlaceOf, inboxThreadRootOf } from './messenger-inbox-place';
 	import { linkedMessageIDOf, withoutLinkedMessage } from './messenger-linked-message';
 	import { initialChannelOf } from './messenger-initial-channel';
+	import type { ReturnPlace } from './messenger-return-place';
 	import MessengerInboxPlaceLink from './messenger-inbox-place-link.svelte';
 	import MessengerOfflineBanner from './messenger-offline-banner.svelte';
 	import MessengerThreadCrumbs from './messenger-thread-crumbs.svelte';
@@ -167,6 +168,15 @@
 			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
 		}
 		void reloadInbox('refresh');
+	}
+
+	export function returnPlace(): ReturnPlace {
+		return { isInboxOpen, chosenInboxEntryID };
+	}
+
+	export function returnTo(place: ReturnPlace) {
+		isInboxOpen = place.isInboxOpen;
+		chosenInboxEntryID = place.chosenInboxEntryID;
 	}
 
 	function chooseChannel(channelID: string) {
