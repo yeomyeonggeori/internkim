@@ -910,6 +910,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"holidayID":"company-holiday-2"`)
 			},
 		},
+		"speech_settings_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"speech_settings_get","result":{"voice":"M2"}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"voice":"M2"`)
+			},
+		},
+		"speech_settings_set": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"speech_settings_set","result":{"voice":"F1"}}`)},
+			input:   `{"voice":"F1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"voice":"F1"`)
+			},
+		},
 		"notification_settings_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"notification_settings_get","result":{"categories":[{"category":"message","isOn":true,"isChoosable":true},{"category":"leave","isOn":true,"isChoosable":false},{"category":"mail","isOn":false,"isChoosable":true}],"mutedConversationIDs":["conversation-1"]}}`)},
@@ -1682,6 +1700,9 @@ var toolsWithNoGateCaseYet = map[string]string{
 	"plugin_directory_list":  "it fetches a repository, which this gate has no stand-in for; plugin_directory_tool_test.go drives it against a scripted directory",
 	"connection_request":     "it waits on the relay and reaches an authorization server, which this gate has no stand-in for; connection_tool_test.go drives it against scripted ones",
 	"connection_delete":      "it reaches an authorization server, which this gate has no stand-in for; connection_tool_test.go drives it against a scripted one",
+	"speech_status_get":      "it reads the host asset store, which this gate has no stand-in for; speech_tool_test.go drives it against one",
+	"speech_transcribe":      "it reads through the relay and asks the speech server, which this gate has no stand-in for; speech_tool_test.go drives it against both",
+	"speech_synthesize":      "it asks the speech server, which this gate has no stand-in for; speech_tool_test.go drives it against one",
 	"event_add":              implementedOnThePlaneToo,
 	"event_delete":           implementedOnThePlaneToo,
 	"event_list":             implementedOnThePlaneToo,

@@ -21,6 +21,7 @@ export const capabilityNamespaceSummaries = {
   person: 'The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.',
   plugin: "Plugins the company installed from a repository: skills the agent can follow, and the tools an administrator accepted from the external servers each one reaches.",
   schedule: 'Reminders and recurring work done later, once or on a repeat.',
+  speech: "Hearing the requester and reading the agent's answers aloud, on the company's own computer, in the voice the requester chose.",
   secret: "The requester's secrets: passwords, API keys and accounts they enter on a page of their own, sealed so the model never sees them, and bound to the one place each may be used.",
   task: "The team's work items: add, find, update, and who takes part.",
   team: "The organization chart's teams: create, rename, move, and remove.",

@@ -76,6 +76,8 @@ import {
 	notificationSettingsGet,
 	notificationSettingsSet
 } from './notification-tools';
+import { speechSettingsGet, speechSettingsSet } from './speech-settings-tools';
+import { speechSettingsGetInputSchema, speechSettingsSetInputSchema } from '../catalog/speech';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
 import { personConsentAdd, personConsentGet } from './consent-tools';
 import { personAccountDelete } from './person-account-tools';
@@ -338,6 +340,8 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	notification_settings_get: recordTool(notificationSettingsGetInputSchema, requester, (context) => notificationSettingsGet(context)),
 	notification_settings_set: recordTool(notificationSettingsSetInputIntentSchema, requester, (context, input) => notificationSettingsSet(context, input)),
 	conversation_mute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationMute(context, input)),
+	speech_settings_get: recordTool(speechSettingsGetInputSchema, nobody, (context) => speechSettingsGet(context)),
+	speech_settings_set: recordTool(speechSettingsSetInputSchema, nobody, (context, input) => speechSettingsSet(context, input)),
 	conversation_unmute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationUnmute(context, input)),
 	person_consent_get: recordTool(personConsentGetInputSchema, nobody, (context) => personConsentGet(context)),
 	person_consent_add: recordTool(personConsentAddInputSchema, nobody, (context) => personConsentAdd(context)),

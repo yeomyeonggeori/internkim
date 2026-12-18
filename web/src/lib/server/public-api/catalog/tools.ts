@@ -46,6 +46,7 @@ import {
 } from './definition';
 import { mailToolDefinitions } from './mail';
 import { notificationToolDefinitions } from './notifications';
+import { speechToolDefinitions } from './speech';
 import { peopleToolDefinitions } from './people';
 import { personaToolDefinitions } from './persona';
 import { personaLearningToolDefinitions } from './persona-learning';
@@ -2162,6 +2163,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...creditsToolDefinitions,
   ...fileStorageToolDefinitions,
   ...notificationToolDefinitions,
+  ...speechToolDefinitions,
   ...mailToolDefinitions,
   ...hostToolDefinitions,
   ...personaToolDefinitions,

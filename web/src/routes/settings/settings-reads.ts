@@ -1,3 +1,4 @@
+import { chosenVoice } from '$lib/voice/speech';
 import { CachedRead } from '$lib/cached-read.svelte';
 import { loadCompanyBaseCurrency } from '$lib/company/base-currency';
 import { companyTimeZone } from '$lib/company/company-settings';
@@ -40,6 +41,7 @@ export const ownProfileRead = new CachedRead(loadOwnProfile);
 export const passkeysRead = new CachedRead(listPasskeys);
 export const notificationReachabilityRead = new CachedRead(reachability);
 export const notificationSettingsRead = new CachedRead(myNotificationSettings);
+export const speechVoiceRead = new CachedRead(chosenVoice);
 export const myAgentDocumentRead = new CachedRead(fetchMyAgentDocument);
 export const signedInMemberRead = new CachedRead(() => supabaseMember());
 export const companyTimeZoneRead = new CachedRead(companyTimeZone);

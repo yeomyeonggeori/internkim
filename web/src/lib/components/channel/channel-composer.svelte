@@ -25,6 +25,8 @@
 	import ComposerFormatToolbar from './composer-format-toolbar.svelte';
 	import ComposerEditor from './composer-editor.svelte';
 	import ComposerEditBanner from './composer-edit-banner.svelte';
+	import VoiceButton from './voice-button.svelte';
+	import type { VoiceInput } from '$lib/voice/voice-input.svelte';
 	import { ComposerMessageEdit, type MessageEditTarget, type StashedDraft } from './composer-message-edit.svelte';
 	import { keepComposerDraft, readComposerDraft } from './composer-draft-storage';
 	import type { EditOutcome } from './message-edit';
@@ -64,7 +66,8 @@
 		onSaveEdit,
 		onCancelEdit,
 		onTyping,
-		onCapture
+		onCapture,
+		voice
 	}: {
 		name: string;
 		placeholder: string;
@@ -79,6 +82,7 @@
 		onCancelEdit?: () => void;
 		onTyping?: () => void;
 		onCapture?: () => void;
+		voice?: VoiceInput;
 	} = $props();
 
 	const text = createPageText(channelText);
@@ -116,6 +120,12 @@
 		enterkeyhint: typesOnTouchKeyboard.current ? 'enter' : 'send',
 		...(mentions.isOpen ? { 'aria-activedescendant': `mention-row-${name}-${mentions.active}` } : {})
 	});
+	export async function sendSpoken(spoken: string): Promise<void> {
+		value = spoken;
+		await tick();
+		form?.requestSubmit();
+	}
+
 	export function clear(): void {
 		submitGeneration += 1;
 		isLocalSending = false;
@@ -473,25 +483,57 @@
 			</InputGroup.Button>
 		{/if}
 	{:else}
-		<InputGroup.Button
-			type="submit"
-			variant="default"
-			size="icon-sm"
-			class={className}
-			onclick={() => feelHaptic('touch')}
-			onpointerdown={(event) => event.preventDefault()}
-			disabled={disabled ||
-				(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
-				!pendingAttachments.isReady ||
-				isCurrentlySending}
-		>
-			<ArrowUpIcon />
-			<span class="sr-only">{text.send}</span>
-		</InputGroup.Button>
+		{@const offersVoice = voice !== undefined && voice.state !== 'unavailable' && (voice.state !== 'ready' || (value.trim().length === 0 && pendingAttachments.items.length === 0))}
+		<span class={['send-slot', className]}>
+			<span class="send-slot-face" data-shown={!offersVoice} inert={offersVoice}>
+				<InputGroup.Button
+					type="submit"
+					variant="default"
+					size="icon-sm"
+					onclick={() => feelHaptic('touch')}
+					onpointerdown={(event) => event.preventDefault()}
+					disabled={disabled ||
+						(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
+						!pendingAttachments.isReady ||
+						isCurrentlySending}
+				>
+					<ArrowUpIcon />
+					<span class="sr-only">{text.send}</span>
+				</InputGroup.Button>
+			</span>
+			{#if voice}
+				<span class="send-slot-face" data-shown={offersVoice} inert={!offersVoice}>
+					<VoiceButton {voice} label={text.askByVoice} disabled={disabled || isCurrentlySending} />
+				</span>
+			{/if}
+		</span>
 	{/if}
 {/snippet}
 
 <style>
+	.send-slot {
+		display: inline-grid;
+		place-items: center;
+	}
+
+	.send-slot-face {
+		grid-area: 1 / 1;
+		display: inline-grid;
+		transition: opacity 140ms var(--ease-out-strong), transform 140ms var(--ease-out-strong);
+	}
+
+	.send-slot-face[data-shown='false'] {
+		opacity: 0;
+		transform: scale(0.8);
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.send-slot-face[data-shown='false'] {
+			transform: none;
+		}
+	}
+
 	.channel-composer :global(.composer-tools) {
 		display: flex;
 		align-items: center;

@@ -152,6 +152,8 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { loadHistoryUntilHeld, revealMessageElement } from './message-reveal';
 	import { dismissKeyboardOnScrollBack } from './keyboard-dismissal';
+	import { VoiceInput } from '$lib/voice/voice-input.svelte';
+	import { speechPlayback } from '$lib/voice/speech-playback.svelte';
 
 	let {
 		isActive = true,
@@ -218,6 +220,27 @@
 	let isEditingInThread = $state(false);
 	let threadComposer = $state<ChannelComposer | null>(null);
 	let conversationComposer = $state<ChannelComposer | null>(null);
+	const voice = new VoiceInput(askAloud);
+	const hearsTheRequester = $derived(isWithTheAgent && !isGroup);
+	let spokenQuestion: string | null = null;
+
+	$effect(() => {
+		if (isActive && hearsTheRequester) return voice.watch();
+	});
+
+	async function askAloud(spoken: string): Promise<void> {
+		spokenQuestion = spoken;
+		await conversationComposer?.sendSpoken(spoken);
+	}
+
+	function speakTheAnswerAmong(latest: ChannelMessage[]): void {
+		if (spokenQuestion === null) return;
+		const asked = latest.findLastIndex((message) => isMine(message) && message.text === spokenQuestion);
+		const answer = asked < 0 ? undefined : latest.slice(asked + 1).find((message) => !isMine(message) && !message.threadRootId);
+		if (!answer) return;
+		spokenQuestion = null;
+		void speechPlayback.speak(answer.id, answer.text);
+	}
 	const fileDrag = new ConversationFileDrag({
 		onFiles: (files) => void conversationComposer?.attach(files),
 		isDisabled: () => capture.isCapturing || isAwaitingChannel
@@ -476,6 +499,7 @@
 		agent = read.agent ?? agent;
 		setCachedReaderID(read.currentUserID);
 		stopAgentWorkingOnReplyAmong(read.messages);
+		speakTheAnswerAmong(read.messages);
 	}
 
 	function showConversation(channelID: string | undefined, conversation: ChannelConversation) {
@@ -1440,6 +1464,7 @@
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce()}
 			onCapture={capture.begin}
+			voice={hearsTheRequester ? voice : undefined}
 		/>
 		{/key}
 		</div>
