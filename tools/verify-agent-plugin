@@ -7,8 +7,8 @@ reverse-domain directory. A client manifest or adapter at the root is what
 this fails on. The repository may also publish itself as a marketplace: a
 client's catalog directory is accepted when it holds that catalog and nothing
 else, because a catalog points at the plugin and adds nothing to it. The
-repository's own CI under .github/ and the other plugins it publishes under
-plugins/ are accepted too: a client installs neither as part of this plugin.
+repository's own CI under .github/ and the plugins Intern Kim installs, under
+plugins/, are accepted too: a client installs neither as part of this plugin.
 """
 
 import json

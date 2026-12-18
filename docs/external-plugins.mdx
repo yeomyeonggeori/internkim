@@ -179,12 +179,17 @@ hold a `plugin.json`. The name, `displayName`, description and version an
 administrator is shown are read from that manifest at the commit that would be
 installed, so a listing cannot disagree with the plugin it lists.
 
-Every company starts with one directory, the internkim repository, whose
-`plugins/` holds what we publish. Its address is the default of
-`capabilityd`'s `--plugin-directory-repository`, and a company hosting from
-source points that elsewhere. Our own plugin lives in another repository,
-`internkim-plugin`, so it is never offered for install into itself and no rule
-has to exclude it.
+Every company starts with one directory, the `plugins/` folder of the
+`internkim-plugin` repository. Its address is the default of `capabilityd`'s
+`--plugin-directory-repository`, and a company hosting from source points that
+elsewhere. The root of that repository is the Intern Kim plugin that Claude Code
+and Codex install, so one repository carries both directions: the root goes out
+to other clients, and `plugins/` holds what Intern Kim installs. A directory
+reads only `plugins/`, so the root plugin is never offered for install into
+Intern Kim and no rule has to exclude it. Publishing a plugin is a change to that
+repository and needs no host release. This repository checks it out at
+`.dependency/internkim-plugin`, and `published_plugin_test.go` holds each plugin
+under its `plugins/` to what a company's computer accepts.
 
 Any other repository laid out this way is a directory the moment an
 administrator names it: "what does `https://git.example.com/plugins` offer",
@@ -486,8 +491,8 @@ Each step is one pull request, and each names the test that fails without it.
    Files: `internal/externalplugin/skills.go` and `offer.go`,
    `internal/capabilityd/plugin_tool.go`, `plugin_update_target.go` and
    `plugin_review.go`, `web/src/lib/server/public-api/catalog/plugin.ts`, and
-   `plugins/google-workspace/skills/setup/SKILL.md`, which loses its own list
-   of tools.
+   `internkim-plugin`'s `plugins/google-workspace/skills/setup/SKILL.md`, which
+   loses its own list of tools.
    Test: `TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName`
    in `internal/capabilityd/plugin_tool_test.go`.
 10. The directory. `plugin_directory_list {repository?}`, answered by the
@@ -495,7 +500,8 @@ Each step is one pull request, and each names the test that fails without it.
     Files: `internal/externalplugin/directory.go` and `fetch.go`,
     `internal/capabilityd/plugin_directory_tool.go` and `service.go`,
     `cmd/internkim-capabilityd/main.go`, the catalog file above, and
-    `plugins/google-workspace/plugin.json` for its `displayName`.
+    `internkim-plugin`'s `plugins/google-workspace/plugin.json` for its
+    `displayName`.
     Tests: `TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit` in
     `internal/externalplugin/directory_test.go`; `published_plugin_test.go`
     also fails a published plugin whose `repository` is not the default
@@ -511,7 +517,7 @@ Each step is one pull request, and each names the test that fails without it.
     and answered as `setupSkill`.
     Files: `internal/externalplugin/plugin.go`,
     `internal/capabilityd/plugin_review.go`, the catalog file and
-    `plugins/google-workspace/plugin.json`.
+    `internkim-plugin`'s `plugins/google-workspace/plugin.json`.
     Tests: `TestInstallingAnswersTheSetupSkillByTheNameSkillSearchFetches` and
     `TestASetupSkillThePluginLacksRefusesTheInstall`.
 13. A live run on a clean test company: the one sentence, through the setup
