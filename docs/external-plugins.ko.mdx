@@ -97,8 +97,8 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 지금 가리키는 커밋을 읽고, 둘 다 없으면 저장소의 기본 브랜치를 읽습니다. 질문에
 나오는 커밋과 설치되는 커밋은 이렇게 정해진 그 하나이므로 관리자는 해시를 몰라도
 플러그인을 추가할 수 있고, `plugin_update`도 같은 방식으로 옮깁니다. 마켓플레이스
-저장소는 플러그인 여러 개를 나란히 두기 때문에(김인턴 저장소도 `plugins/` 아래에
-둡니다), 선택 항목인 `path`로 저장소 안에서 플러그인이 든 디렉터리를 가리킵니다.
+저장소는 플러그인 여러 개를 나란히 두기 때문에(`internkim-plugin` 저장소도 `plugins/`
+아래에 둡니다), 선택 항목인 `path`로 저장소 안에서 플러그인이 든 디렉터리를 가리킵니다.
 관리자만 쓸 수 있고 항상 먼저 묻습니다. 질문은 검토의 사실로 관리자의 언어로
 씁니다. 플러그인, 서버마다 누구의 로그인이 필요한지와 요청하는 권한 범위, 묻지
 않고 실행할 도구와 매번 묻는 도구와 빠지는 도구, 그리고 스킬입니다. 커밋과 도구
@@ -165,12 +165,16 @@ Agent Plugins 1.1.0은 플러그인 하나의 구조만 정하고 배포는 클�
 플러그인입니다. 관리자에게 보여 주는 이름, `displayName`, 설명, 버전은 설치될
 커밋의 그 매니페스트에서 읽으므로, 목록과 플러그인이 서로 어긋날 수 없습니다.
 
-모든 회사는 디렉터리 하나로 시작합니다. 김인턴 저장소이고, 그 `plugins/`에 우리가
-내놓는 플러그인이 있습니다. 주소는 `capabilityd`의
-`--plugin-directory-repository` 기본값이며, 소스에서 직접 호스팅하는 회사는 이
-값을 다른 곳으로 돌립니다. 김인턴 자신의 플러그인은 다른 저장소인
-`internkim-plugin`에 있으므로 김인턴에 김인턴을 설치하라는 항목은 애초에 나오지
-않고, 그것을 걸러 내는 규칙도 필요 없습니다.
+모든 회사는 디렉터리 하나로 시작합니다. `internkim-plugin` 저장소의 `plugins/`
+폴더입니다. 주소는 `capabilityd`의 `--plugin-directory-repository` 기본값이며,
+소스에서 직접 호스팅하는 회사는 이 값을 다른 곳으로 돌립니다. 이 저장소의 루트는
+Claude Code와 Codex가 설치하는 김인턴 플러그인이라, 저장소 하나가 두 방향을 모두
+담습니다. 루트는 다른 클라이언트로 나가고, `plugins/`에는 김인턴이 설치하는
+플러그인이 있습니다. 디렉터리는 `plugins/`만 읽으므로 김인턴에 김인턴을 설치하라는
+항목은 애초에 나오지 않고, 그것을 걸러 내는 규칙도 필요 없습니다. 플러그인을
+내놓는 일은 그 저장소를 바꾸는 일이고 호스트 릴리스가 필요 없습니다. 이 저장소는
+그것을 `.dependency/internkim-plugin`에 체크아웃하고, `published_plugin_test.go`가
+그 `plugins/` 아래 플러그인 하나하나를 회사 컴퓨터가 받아들이는 조건에 맞춰 봅니다.
 
 같은 구조를 가진 저장소는 관리자가 주소를 대는 순간 디렉터리가 됩니다.
 "`https://git.example.com/plugins`에 뭐가 있어?"라고 묻고 "거기서 캘린더 플러그인
@@ -443,7 +447,8 @@ Blueclaw의 `POST /admin/api/tool-results/forget`에 그 사람의 `<server>__*`
    파일: `internal/externalplugin/skills.go`, `offer.go`,
    `internal/capabilityd/plugin_tool.go`, `plugin_update_target.go`,
    `plugin_review.go`, `web/src/lib/server/public-api/catalog/plugin.ts`, 그리고
-   자체 도구 목록을 지우는 `plugins/google-workspace/skills/setup/SKILL.md`.
+   자체 도구 목록을 지우는 `internkim-plugin`의
+   `plugins/google-workspace/skills/setup/SKILL.md`.
    테스트: `internal/capabilityd/plugin_tool_test.go`의
    `TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName`.
 10. 디렉터리. 회사 컴퓨터가 답하는 `plugin_directory_list {repository?}`와
@@ -451,7 +456,7 @@ Blueclaw의 `POST /admin/api/tool-results/forget`에 그 사람의 `<server>__*`
     파일: `internal/externalplugin/directory.go`, `fetch.go`,
     `internal/capabilityd/plugin_directory_tool.go`, `service.go`,
     `cmd/internkim-capabilityd/main.go`, 위의 카탈로그 파일, 그리고 `displayName`을
-    적는 `plugins/google-workspace/plugin.json`.
+    적는 `internkim-plugin`의 `plugins/google-workspace/plugin.json`.
     테스트: `internal/externalplugin/directory_test.go`의
     `TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit`.
     `published_plugin_test.go`는 `repository`가 기본 디렉터리와 다른 플러그인도
@@ -467,7 +472,7 @@ Blueclaw의 `POST /admin/api/tool-results/forget`에 그 사람의 `<server>__*`
     `setupSkill`로 답합니다.
     파일: `internal/externalplugin/plugin.go`,
     `internal/capabilityd/plugin_review.go`, 카탈로그 파일,
-    `plugins/google-workspace/plugin.json`.
+    `internkim-plugin`의 `plugins/google-workspace/plugin.json`.
     테스트: `TestInstallingAnswersTheSetupSkillByTheNameSkillSearchFetches`와
     `TestASetupSkillThePluginLacksRefusesTheInstall`.
 13. 깨끗한 테스트 회사에서 실제로 확인합니다. 그 한 문장으로 시작해 준비 스킬을

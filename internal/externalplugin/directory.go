@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DefaultDirectoryRepository = "https://github.com/yeomyeonggeori/internkim"
+	DefaultDirectoryRepository = "https://github.com/yeomyeonggeori/internkim-plugin"
 	DirectoryPluginsPath       = "plugins"
 	MaximumDirectoryPlugins    = 100
 )

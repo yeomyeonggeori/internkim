@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-var publishedPluginsPath = filepath.Join("..", "..", DirectoryPluginsPath)
+var publishedPluginsPath = filepath.Join("..", "..", ".dependency", "internkim-plugin", DirectoryPluginsPath)
 
-func TestEveryPluginThisRepositoryPublishesIsOneACompanyCanInstall(t *testing.T) {
+func TestEveryPluginTheDefaultDirectoryPublishesIsOneACompanyCanInstall(t *testing.T) {
 	manifestPaths, errorValue := filepath.Glob(filepath.Join(publishedPluginsPath, "*", PluginManifestFileName))
 	if errorValue != nil {
 		t.Fatal(errorValue)
