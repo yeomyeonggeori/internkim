@@ -44,7 +44,7 @@ export type MenuBarSection = {
 
 export type MenuBarSections = { sections: MenuBarSection[] };
 
-export type MenuBarIcon = { hasUnread: boolean; isWorking: boolean };
+export type MenuBarIcon = { hasUnread: boolean };
 
 export type MenuBarListEvents = {
 	listen: (event: string, handler: (payload: unknown) => void) => Promise<() => void>;
@@ -53,7 +53,7 @@ export type MenuBarListEvents = {
 
 const noMenuBarSections: MenuBarSections = { sections: [] };
 
-const quietMenuBarIcon: MenuBarIcon = { hasUnread: false, isWorking: false };
+const quietMenuBarIcon: MenuBarIcon = { hasUnread: false };
 
 export function sendToMenuBar(events: Pick<MenuBarListEvents, 'emit'>, event: string, payload: MenuBarSections | MenuBarIcon): void {
 	events.emit(event, payload).catch((failure: unknown) => console.warn('the menu bar did not take what the page sent', { event, failure }));
