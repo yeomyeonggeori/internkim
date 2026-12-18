@@ -107,6 +107,10 @@
     "process": "connection-gateway worker",
     "description": "the Durable Object namespace binding backing one company's gateway connections"
   },
+  "MEETING_ROOMS": {
+    "process": "connection-gateway worker",
+    "description": "the Durable Object namespace binding backing one meeting's room, where its attendees' devices are heard and interpreted"
+  },
   "COMPANY_PLANE_BIN": {
     "process": "web plane tests",
     "description": "the shared-workspace directory containing Linux arm64 builds of capabilityd, admind, Blueclaw, the POSIX helper and the model stand-in, read by web/tests/plane/a-company-plane.ts"
