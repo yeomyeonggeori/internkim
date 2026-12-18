@@ -93,17 +93,10 @@ func (service Service) installedPlugins(ctx context.Context, request capabilitie
 
 func pluginNamedBy(toolName string, pluginHint string, plugins []installedPlugin) (installedPlugin, *capabilities.ToolInvokeResponse) {
 	resolution := resolveHint(pluginHint, plugins, nil)
-	var refusal capabilities.ToolInvokeResponse
-	switch resolution.Outcome {
-	case hintResolved:
+	if resolution.Outcome == hintResolved {
 		return resolution.Match, nil
-	case hintApproximate:
-		refusal = capabilitydFailureResponse(toolName, "interaction_required", "target_resolution", fmt.Sprintf(
-			"no plugin is called %q; the nearest are %s. Ask whether one of them was meant, offering \"none of these\" as a choice.", pluginHint, pluginNames(resolution.Candidates)))
-	default:
-		refusal = capabilitydFailureResponse(toolName, "plugin_not_found", "target_resolution", fmt.Sprintf(
-			"no plugin is called %q; the company has installed %s", pluginHint, pluginNames(plugins)))
 	}
+	refusal := pluginHintRefusal(toolName, pluginHint, resolution.Outcome, pluginNames(resolution.Candidates), "the company has installed "+pluginNames(plugins))
 	return installedPlugin{}, &refusal
 }
 

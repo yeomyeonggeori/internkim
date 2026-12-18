@@ -66,6 +66,7 @@ func theCompanysOwn(requesterEmail string) secretOwner {
 }
 
 type pluginAddInput struct {
+	PluginHint          string    `json:"pluginHint"`
 	Repository          string    `json:"repository"`
 	Commit              string    `json:"commit"`
 	Reference           string    `json:"reference"`
@@ -146,17 +147,54 @@ func (service Service) pluginAddRequestOf(ctx context.Context, request capabilit
 		refusal := capabilityInvalidInputResponse(request.ToolName, errorValue)
 		return pluginRequest{}, &refusal
 	}
-	repository := strings.TrimSpace(input.Repository)
-	commit, reference, refusal := service.commitToInstall(ctx, request.ToolName, repository, strings.TrimSpace(input.Commit), strings.TrimSpace(input.Reference))
+	source, reference, refusal := service.pluginAddSourceOf(ctx, request.ToolName, input)
 	if refusal != nil {
 		return pluginRequest{}, refusal
 	}
 	return pluginRequest{
-		source:              externalplugin.Source{Repository: repository, Commit: commit, Path: strings.TrimSpace(input.Path)},
+		source:              source,
 		reference:           reference,
 		acceptedTools:       input.AcceptedTools,
 		forcedApprovalTools: input.ForcedApprovalTools,
 	}, nil
+}
+
+func (service Service) pluginAddSourceOf(ctx context.Context, toolName string, input pluginAddInput) (externalplugin.Source, string, *capabilities.ToolInvokeResponse) {
+	pluginHint, repository, path := strings.TrimSpace(input.PluginHint), strings.TrimSpace(input.Repository), strings.TrimSpace(input.Path)
+	if refusal := refusalOfPluginAddTarget(toolName, pluginHint, repository, path); refusal != nil {
+		return externalplugin.Source{}, "", refusal
+	}
+	if pluginHint != "" {
+		repository = firstNonEmpty(repository, service.Configuration.WithDefaults().PluginDirectoryRepository)
+	}
+	commit, reference, refusal := service.commitToInstall(ctx, toolName, repository, strings.TrimSpace(input.Commit), strings.TrimSpace(input.Reference))
+	if refusal != nil {
+		return externalplugin.Source{}, "", refusal
+	}
+	source := externalplugin.Source{Repository: repository, Commit: commit, Path: path}
+	if pluginHint == "" {
+		return source, reference, nil
+	}
+	entry, refusal := service.directoryPluginNamedBy(ctx, toolName, source, pluginHint)
+	if refusal != nil {
+		return externalplugin.Source{}, "", refusal
+	}
+	source.Path = entry.Path
+	return source, reference, nil
+}
+
+func refusalOfPluginAddTarget(toolName string, pluginHint string, repository string, path string) *capabilities.ToolInvokeResponse {
+	var problem error
+	switch {
+	case pluginHint == "" && repository == "":
+		problem = errors.New("name the plugin by pluginHint to install it from the company's directory, or give the repository that holds it")
+	case pluginHint != "" && path != "":
+		problem = errors.New("pluginHint finds the plugin's path in the directory; give pluginHint or path, not both")
+	default:
+		return nil
+	}
+	refusal := capabilityInvalidInputResponse(toolName, problem)
+	return &refusal
 }
 
 func (service Service) commitToInstall(ctx context.Context, toolName string, repository string, commit string, reference string) (string, string, *capabilities.ToolInvokeResponse) {
