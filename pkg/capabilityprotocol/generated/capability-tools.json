@@ -42015,7 +42015,7 @@
         "state": "ok"
       },
       "canonicalName": "plugin_add",
-      "description": "Install a plugin, one the company's directory offers named by pluginHint or one at a git repository the administrator gave, at one commit: the one given, or the one a branch or tag points to when the administrator is asked. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.",
+      "description": "Install a plugin, one the company's directory offers named by pluginHint or one at a git repository the administrator gave, at one commit: the one given, or the one a branch or tag points to when the administrator is asked. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing. When the answer names a setupSkill, follow it.",
       "estimatedLatency": "high",
       "idempotency": {
         "required": false,
@@ -42154,7 +42154,7 @@
             "type": "array"
           },
           "clientMissing": {
-            "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+            "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as its setupSkill says.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -42234,6 +42234,10 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "setupSkill": {
+            "description": "The skill an administrator follows next, by the name skill_search fetches it by, <plugin>:<skill>. Fetch it and follow it in this conversation before answering. Omitted when the plugin names none.",
+            "type": "string"
           },
           "skills": {
             "items": {
@@ -42334,7 +42338,7 @@
               "type": "array"
             },
             "clientMissing": {
-              "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+              "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as its setupSkill says.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -42415,6 +42419,10 @@
               },
               "type": "array"
             },
+            "setupSkill": {
+              "description": "The skill an administrator follows next, by the name skill_search fetches it by, <plugin>:<skill>. Fetch it and follow it in this conversation before answering. Omitted when the plugin names none.",
+              "type": "string"
+            },
             "skills": {
               "items": {
                 "type": "string"
@@ -42483,7 +42491,7 @@
         "state": "ok"
       },
       "canonicalName": "plugin_update",
-      "description": "Change which external tools an installed plugin offers, or move it to another commit of its repository, given or named by a branch or tag. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.",
+      "description": "Change which external tools an installed plugin offers, or move it to another commit of its repository, given or named by a branch or tag. A plugin is a repository an administrator installed at one commit: skills the agent can follow, and external tool servers whose tools an administrator accepted one by one. The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one. When the answer names a setupSkill, follow it.",
       "estimatedLatency": "high",
       "idempotency": {
         "required": false,
@@ -42573,7 +42581,7 @@
             "type": "array"
           },
           "clientMissing": {
-            "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+            "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as its setupSkill says.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -42653,6 +42661,10 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "setupSkill": {
+            "description": "The skill an administrator follows next, by the name skill_search fetches it by, <plugin>:<skill>. Fetch it and follow it in this conversation before answering. Omitted when the plugin names none.",
+            "type": "string"
           },
           "skills": {
             "items": {
@@ -42753,7 +42765,7 @@
               "type": "array"
             },
             "clientMissing": {
-              "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says.",
+              "description": "client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as its setupSkill says.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -42833,6 +42845,10 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "setupSkill": {
+              "description": "The skill an administrator follows next, by the name skill_search fetches it by, <plugin>:<skill>. Fetch it and follow it in this conversation before answering. Omitted when the plugin names none.",
+              "type": "string"
             },
             "skills": {
               "items": {

@@ -6,6 +6,11 @@
   "description": "Google Calendar through Google's own MCP server, with a skill that walks an administrator through the Google Cloud console and one that books a meeting with a Google Meet link on the requester's calendar.",
   "license": "Apache-2.0",
   "repository": "https://github.com/yeomyeonggeori/internkim",
+  "extensions": {
+    "kim.intern": {
+      "setupSkill": "setup"
+    }
+  },
   "keywords": [
     "google",
     "calendar",

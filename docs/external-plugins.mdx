@@ -114,7 +114,8 @@ The company's computer fetches the commit as an unprivileged account and keeps
 three things, only regular files and each under a size cap. Nothing from the
 checkout runs.
 
-- `plugin.json`, for the name and version;
+- `plugin.json`, for the name, the version and
+  `extensions["kim.intern"].setupSkill`, the skill to follow after installing;
 - `mcp.json`, taking only `http` entries; a `stdio` entry refuses the install
   and names the entry. Our settings for a server sit in the extension data
   Agent Plugins 1.1.0 gives each entry, as `extensions["kim.intern"].oauth`:
