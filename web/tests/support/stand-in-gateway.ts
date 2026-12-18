@@ -18,7 +18,6 @@ export class StandInGateway {
 	private readonly waiting = new Map<string, PromiseWithResolvers<HostAnswer>>();
 	private readonly listeners = new Set<Listener>();
 	private computer: ServerWebSocket<undefined> | null = null;
-	readonly deliveries: ServerDelivery[] = [];
 
 	readonly computerIsConnected = this.arrival.promise;
 
@@ -78,9 +77,7 @@ export class StandInGateway {
 		this.waiting.delete(said.requestID);
 	}
 
-	private deliver(delivery: ServerDelivery): void {
-		this.deliveries.push(delivery);
-		const { event, audienceMemberIDs } = delivery;
+	private deliver({ event, audienceMemberIDs }: ServerDelivery): void {
 		const heard = companyEventOf(event);
 		if (!heard) return;
 		for (const { memberID, hear } of this.listeners) {
