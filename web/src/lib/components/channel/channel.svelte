@@ -19,7 +19,7 @@
 	import A2uiCard from './a2ui-card.svelte';
 	import { cardSurfaceOf, type PressedButton } from './a2ui-card';
 	import {
-		choiceCardOf,
+		choiceFooterOf,
 		isAskingReader,
 		pressedChoicesStillAwaited,
 		textWithoutOptionLines,
@@ -1039,12 +1039,28 @@
 
 {#snippet messageBody(message: ChannelMessage, nameWidthPixels: number)}
 	{@const attachments = openableAttachments(message.attachments ?? [], openableAddressOf)}
+	{@const choice = message.interaction
+		? choiceFooterOf(
+				message.interaction,
+				currentUserID,
+				pressedChoices.get(message.interaction.interactionID),
+				{ approve: text.approvalApprove, reject: text.approvalReject }
+			)
+		: undefined}
+	{@const surface =
+		message.interaction?.card && isAskingReader(message.interaction, currentUserID) ? cardSurfaceOf(message.interaction.card) : undefined}
+	{#snippet choiceFooter()}
+		{#if choice && message.interaction}
+			{@const interaction = message.interaction}
+			<ChoiceCard footer={choice} onChoose={(option) => answerQuestion(message, interaction, option)} />
+		{/if}
+	{/snippet}
 	{@const bodyText = textWithoutOptionLines(
 		messageTextBeside(
 			message.text,
 			attachments.map((attachment) => attachment.url)
 		),
-		message.interaction?.options ?? []
+		choice?.kind === 'choosing' ? choice.card.options : []
 	)}
 	{@const mine = isMine(message)}
 	{@const loneImage =
@@ -1064,6 +1080,7 @@
 			{mine}
 			source={applyCustomEmoji(bodyText, message.customEmoji, customEmoji.nameToURL)}
 			mentionLabels={mentionLabelsOf(message.mentions, (externalID) => nameByExternalID.get(externalID))}
+			footer={choice && !surface ? choiceFooter : undefined}
 		>
 			{#if attachments.length === 0}{@render timeStamp(message)}{/if}
 		</ChannelTextBubble>
@@ -1125,22 +1142,13 @@
 			{@render timeStamp(message)}
 		</div>
 	{/if}
-	{#if message.interaction}
+	{#if surface && message.interaction}
 		{@const interaction = message.interaction}
-		{@const surface = interaction.card ? cardSurfaceOf(interaction.card) : undefined}
-		{@const card = choiceCardOf(interaction, currentUserID, pressedChoices.get(interaction.interactionID), {
-			approve: text.approvalApprove,
-			reject: text.approvalReject
-		})}
-		{#if surface}
-			<A2uiCard
-				{surface}
-				isAnswerable={card !== undefined && isAskingReader(interaction, currentUserID)}
-				onPress={(pressed) => answerQuestion(message, interaction, pressed)}
-			/>
-		{:else if card}
-			<ChoiceCard {card} onChoose={(option) => answerQuestion(message, interaction, option)} />
-		{/if}
+		<A2uiCard
+			{surface}
+			isAnswerable={choice?.kind === 'choosing'}
+			onPress={(pressed) => answerQuestion(message, interaction, pressed)}
+		/>
 	{/if}
 {/snippet}
 

@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
-	choiceCardOf,
+	choiceFooterOf,
 	pressedChoicesStillAwaited,
 	textWithoutOptionLines,
-	type ChoiceCard
+	type ChoiceCard,
+	type ChoiceFooter
 } from '../../../src/lib/components/channel/choice-card';
 import { agentReplyTimeoutMs } from '../../../src/lib/components/channel/agent-working';
 import type { ChannelInteraction } from '../../../src/lib/components/channel/channel-api';
@@ -17,6 +18,7 @@ function question(fields: Partial<ChannelInteraction> = {}): ChannelInteraction 
 		interactionID: 'interaction-1',
 		kind: 'choice',
 		targetID: reader,
+		targetName: '이샘플',
 		options: [
 			{ key: 'morning', label: '오전 10시', isRecommended: true },
 			{ key: 'afternoon', label: '오후 3시', isRecommended: false }
@@ -33,12 +35,19 @@ const approval = question({
 	]
 });
 
-function openCard(card: ChoiceCard | undefined): ChoiceCard {
-	if (!card) throw new Error('expected the question to be open');
-	return card;
+function footerFor(interaction: ChannelInteraction, readerID = reader, pressed?: { key: string; pressedAt: number }) {
+	return choiceFooterOf(interaction, readerID, pressed, approvalLabels);
 }
 
-const looksOf = (card: ChoiceCard | undefined) => openCard(card).options.map((option) => option.look);
+function openCard(footer: ChoiceFooter | undefined): ChoiceCard {
+	if (footer?.kind !== 'choosing') throw new Error('expected the question to be open to the reader');
+	return footer.card;
+}
+
+function answerIn(footer: ChoiceFooter | undefined) {
+	if (footer?.kind !== 'answered') throw new Error('expected the question to show its answer');
+	return { key: footer.option.key, answeredBy: footer.answeredBy };
+}
 
 const options = question().options;
 
@@ -80,64 +89,55 @@ describe('the option lines a question carries in its body', () => {
 
 describe('a choice card', () => {
 	test('lets the person asked press any option, and marks the recommended one', () => {
-		const card = openCard(choiceCardOf(question(), reader, undefined, approvalLabels));
+		const card = openCard(footerFor(question()));
 
-		expect(card.options.map(({ key, position, look, isRecommended }) => ({ key, position, look, isRecommended }))).toEqual([
-			{ key: 'morning', position: 1, look: 'pressable', isRecommended: true },
-			{ key: 'afternoon', position: 2, look: 'pressable', isRecommended: false }
+		expect(card.options.map(({ key, position, isRecommended }) => ({ key, position, isRecommended }))).toEqual([
+			{ key: 'morning', position: 1, isRecommended: true },
+			{ key: 'afternoon', position: 2, isRecommended: false }
 		]);
 	});
 
-	test('is read-only to anyone else in the conversation', () => {
-		const card = choiceCardOf(question({ targetID: 'member:someone-else' }), reader, undefined, approvalLabels);
-
-		expect(looksOf(card)).toEqual(['readOnly', 'readOnly']);
+	test('tells anyone else in the conversation whom it asks, with no options to press', () => {
+		expect(footerFor(question({ targetID: 'member:someone-else', targetName: '박예시' }))).toEqual({ kind: 'askedOf', askedName: '박예시' });
 	});
 
-	test('is read-only to a reader the app does not know yet', () => {
-		expect(looksOf(choiceCardOf(question(), '', undefined, approvalLabels))).toEqual(['readOnly', 'readOnly']);
+	test('still says it asks someone when the conversation does not name them', () => {
+		expect(footerFor(question({ targetID: 'member:stranger', targetName: '' }))).toEqual({ kind: 'askedOf', askedName: '' });
 	});
 
-	test('is read-only to everyone when it names nobody, since only the person asked is heard', () => {
-		const card = choiceCardOf(question({ targetID: '' }), reader, undefined, approvalLabels);
-
-		expect(looksOf(card)).toEqual(['readOnly', 'readOnly']);
+	test('says nothing when it names nobody, since only the person asked is heard', () => {
+		expect(footerFor(question({ targetID: '', targetName: '' }))).toBeUndefined();
 	});
 
-	test('is gone once pressed, since the pressed option is already the reply below it', () => {
-		expect(choiceCardOf(question(), reader, pressedNow('afternoon'), approvalLabels)).toBeUndefined();
+	test('shows the option the reader just pressed in place of the options', () => {
+		expect(answerIn(footerFor(question(), reader, pressedNow('afternoon')))).toEqual({ key: 'afternoon', answeredBy: '' });
 	});
 
-	test('is gone for everyone once the record says the question ended, however it ended', () => {
-		for (const resolution of [{ key: 'morning' }, {}]) {
-			const resolved = question({ resolution });
+	test('shows everyone the recorded answer, naming who gave it to anyone but them', () => {
+		const answered = question({ targetID: 'member:someone-else', targetName: '박예시', resolution: { key: 'morning' } });
 
-			expect(choiceCardOf(resolved, reader, undefined, approvalLabels)).toBeUndefined();
-			expect(choiceCardOf(resolved, 'member:someone-else', undefined, approvalLabels)).toBeUndefined();
-			expect(choiceCardOf({ ...approval, resolution }, reader, undefined, approvalLabels)).toBeUndefined();
-		}
+		expect(answerIn(footerFor(answered))).toEqual({ key: 'morning', answeredBy: '박예시' });
+		expect(answerIn(footerFor(answered, 'member:someone-else'))).toEqual({ key: 'morning', answeredBy: '' });
+	});
+
+	test('shows nothing once the record says it ended without an answer it can name', () => {
+		expect(footerFor(question({ resolution: {} }))).toBeUndefined();
+		expect(footerFor(question({ resolution: { key: 'gone' } }))).toBeUndefined();
 	});
 
 	test('names an approval’s options in the reader’s language and lays them side by side, the refusal declining', () => {
-		const card = openCard(choiceCardOf(approval, reader, undefined, approvalLabels));
+		const card = openCard(footerFor(approval));
 
 		expect(card.layout).toBe('pair');
 		expect(card.options.map(({ key, label, isDeclining }) => ({ key, label, isDeclining }))).toEqual([
 			{ key: 'approve', label: '승인', isDeclining: false },
 			{ key: 'reject', label: '거절', isDeclining: true }
 		]);
-		expect(openCard(choiceCardOf(question(), reader, undefined, approvalLabels)).layout).toBe('list');
+		expect(openCard(footerFor(question())).layout).toBe('list');
 	});
 
 	test('does not draw an option with neither a label nor a key it can name', () => {
-		const card = openCard(
-			choiceCardOf(
-				question({ options: [{ key: 'unknown', label: '', isRecommended: false }, ...options] }),
-				reader,
-				undefined,
-				approvalLabels
-			)
-		);
+		const card = openCard(footerFor(question({ options: [{ key: 'unknown', label: '', isRecommended: false }, ...options] })));
 
 		expect(card.options.map(({ key, position }) => ({ key, position }))).toEqual([
 			{ key: 'morning', position: 1 },

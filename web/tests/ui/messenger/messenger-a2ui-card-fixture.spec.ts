@@ -203,7 +203,7 @@ const messageOf = (page: Page, id: string) => page.locator(`[data-message-id="${
 const cardOf = (page: Page, id: string) => messageOf(page, id).locator('[data-slot="a2ui-card"]');
 
 for (const width of everyScreen) {
-	test(`a card the agent drew shows in place of its options, open only to the person asked, at ${width}px`, async ({ page }, testInfo) => {
+	test(`a card the agent drew shows in place of its options, and only to the person asked, at ${width}px`, async ({ page }, testInfo) => {
 		await openChannel(page, width);
 
 		const expense = messageOf(page, 'expense');
@@ -213,8 +213,10 @@ for (const width of everyScreen) {
 		await expect(cardOf(page, 'expense').getByRole('button', { name: '승인' })).toBeEnabled();
 		await expect(cardOf(page, 'expense').getByLabel('메모')).toBeEditable();
 
-		await expect(cardOf(page, 'asks-park').getByRole('button', { name: '승인' })).toBeDisabled();
-		await expect(cardOf(page, 'asks-park').getByLabel('메모')).toBeDisabled();
+		await expect(cardOf(page, 'asks-park')).toHaveCount(0);
+		await expect(messageOf(page, 'asks-park').getByRole('button')).toHaveCount(0);
+		await expect(messageOf(page, 'asks-park').getByText('박예시님에게 묻는 질문이에요')).toBeVisible();
+		await expect(messageOf(page, 'asks-park').getByRole('listitem').filter({ hasText: '반려' })).toBeVisible();
 		await expect(cardOf(page, 'answered').getByRole('button', { name: '승인' })).toBeDisabled();
 
 		await expect(cardOf(page, 'unknown-component')).toHaveCount(0);

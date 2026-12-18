@@ -1,35 +1,52 @@
 import { agentReplyTimeoutMs } from './agent-working';
 import type { ChannelChoiceOption, ChannelInteraction } from './channel-api';
 
-export type ChoiceOptionLook = 'pressable' | 'readOnly';
-
-type DrawnOption = ChannelChoiceOption & { position: number; isDeclining: boolean };
-
-export type ChoiceCardOption = DrawnOption & { look: ChoiceOptionLook };
+export type ChoiceCardOption = ChannelChoiceOption & { position: number; isDeclining: boolean };
 
 export type ChoiceCard = {
 	layout: 'list' | 'pair';
 	options: ChoiceCardOption[];
 };
 
+export type ChoiceFooter =
+	| { kind: 'choosing'; card: ChoiceCard }
+	| { kind: 'askedOf'; askedName: string }
+	| { kind: 'answered'; option: ChoiceCardOption; isApproval: boolean; answeredBy: string };
+
 export type ApprovalOptionLabels = { approve: string; reject: string };
 
 export type PressedChoice = { key: string; pressedAt: number };
 
-export function choiceCardOf(
+export function choiceFooterOf(
 	interaction: ChannelInteraction,
 	readerID: string,
 	pressed: PressedChoice | undefined,
 	approvalLabels: ApprovalOptionLabels
-): ChoiceCard | undefined {
-	if (interaction.resolution || pressed) return undefined;
+): ChoiceFooter | undefined {
 	const options = drawnOptions(interaction, approvalLabels);
+	const isAsked = isAskingReader(interaction, readerID);
+	if (interaction.resolution || pressed) {
+		const answeredKey = interaction.resolution ? interaction.resolution.key : pressed?.key;
+		return answeredFooter(interaction, options, answeredKey, isAsked ? '' : interaction.targetName);
+	}
+	if (interaction.targetID === '') return undefined;
+	if (!isAsked) return { kind: 'askedOf', askedName: interaction.targetName };
 	const layout = interaction.kind === 'approval' && options.length === 2 ? 'pair' : 'list';
-	const look = isAskingReader(interaction, readerID) ? 'pressable' : 'readOnly';
-	return { layout, options: options.map((option) => ({ ...option, look })) };
+	return { kind: 'choosing', card: { layout, options } };
 }
 
-function drawnOptions(interaction: ChannelInteraction, approvalLabels: ApprovalOptionLabels): DrawnOption[] {
+function answeredFooter(
+	interaction: ChannelInteraction,
+	options: ChoiceCardOption[],
+	answeredKey: string | undefined,
+	answeredBy: string
+): ChoiceFooter | undefined {
+	const option = options.find((candidate) => candidate.key === answeredKey);
+	if (!option) return undefined;
+	return { kind: 'answered', option, isApproval: interaction.kind === 'approval', answeredBy };
+}
+
+function drawnOptions(interaction: ChannelInteraction, approvalLabels: ApprovalOptionLabels): ChoiceCardOption[] {
 	return labelledOptions(interaction, approvalLabels).map((option, index) => ({
 		...option,
 		position: index + 1,

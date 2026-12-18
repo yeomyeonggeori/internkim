@@ -39,7 +39,7 @@ export type ChannelParticipant = {
 	externalID?: string;
 };
 
-export type ChannelInteraction = Omit<MessengerAsk, 'targetExternalID'> & { targetID: string };
+export type ChannelInteraction = Omit<MessengerAsk, 'targetExternalID'> & { targetID: string; targetName: string };
 
 export type ChannelChoiceOption = ChannelInteraction['options'][number];
 
