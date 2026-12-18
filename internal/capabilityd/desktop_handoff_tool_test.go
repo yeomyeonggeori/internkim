@@ -20,7 +20,7 @@ func TestADesktopStepBringsItsAppForwardAndKeepsTheModelOffThatComputerUntilItEn
 	if registration.Place != theRequestersDesktop || registration.Step != "디스크 암호를 입력해 주세요" || registration.App != "디스크 유틸리티" || registration.HandoffID != target.HandoffID {
 		t.Fatalf("the relay was told %+v", registration)
 	}
-	if asked := fixture.relay.desktopWork; len(asked) != 1 || !slices.Equal(asked[0].Work.Arguments, []string{"launch", "--activate", "--app", "디스크 유틸리티"}) {
+	if asked := fixture.relay.desktopWork; len(asked) != 1 || !slices.Equal(asked[0].Work.Arguments, []string{"launch", "--activate", "--headed", "--app", "디스크 유틸리티"}) {
 		t.Fatalf("the requester's computer was asked %+v", asked)
 	}
 	if response := fixture.invoke(t, "desktop_read", `{"commands":[["list-apps"]]}`, askedIn("sample@example.com")); response.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(response.Content, "themselves") || len(fixture.relay.desktopWork) != 1 {

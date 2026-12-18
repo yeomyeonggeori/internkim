@@ -66,7 +66,7 @@ func (service Service) handTheDesktopOver(ctx context.Context, request capabilit
 func (service Service) bringForward(ctx context.Context, requester string, app string) string {
 	line := []string{"status"}
 	if app != "" {
-		line = []string{"launch", "--activate", "--app", app}
+		line = []string{"launch", "--activate", "--headed", "--app", app}
 	}
 	call, errorValue := commandline.NewCall(commandline.KindAct, desktopProgram, line)
 	if errorValue != nil {
