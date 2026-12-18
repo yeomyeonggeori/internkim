@@ -56,10 +56,10 @@ describe('the sections sent to the menu bar', () => {
 			{ id: 'run-failed', marker: { kind: 'dot', isFilled: true }, title: '이샘플 보고서 정리', isStrong: true, note: { text: '실패 · 30분 전', tone: 'urgent' }, detail: null }
 		];
 		const workRows: MenuBarRow[] = [
-			{ id: 'task-1', marker: { kind: 'badge', text: '진행', tone: 'accent' }, title: '주간 보고', isStrong: false, note: { text: '오늘까지', tone: 'urgent' }, detail: null },
-			{ id: 'task-2', marker: { kind: 'badge', text: '예정', tone: 'quiet' }, title: '견적서 검토', isStrong: false, note: { text: '금요일', tone: 'quiet' }, detail: null },
-			{ id: 'task-3', marker: { kind: 'badge', text: '요청', tone: 'quiet' }, title: '자료 정리', isStrong: false, note: null, detail: null },
-			{ id: 'task-4', marker: { kind: 'badge', text: '예정', tone: 'quiet' }, title: '다음 주 준비', isStrong: false, note: { text: '토요일', tone: 'quiet' }, detail: null }
+			{ id: 'task-1', marker: { kind: 'badge', text: '진행', tone: 'accent', variant: 'default' }, title: '주간 보고', isStrong: false, note: { text: '오늘까지', tone: 'urgent' }, detail: null },
+			{ id: 'task-2', marker: { kind: 'badge', text: '예정', tone: 'quiet', variant: 'outline' }, title: '견적서 검토', isStrong: false, note: { text: '금요일', tone: 'quiet' }, detail: null },
+			{ id: 'task-3', marker: { kind: 'badge', text: '요청', tone: 'quiet', variant: 'outline' }, title: '자료 정리', isStrong: false, note: null, detail: null },
+			{ id: 'task-4', marker: { kind: 'badge', text: '예정', tone: 'quiet', variant: 'outline' }, title: '다음 주 준비', isStrong: false, note: { text: '토요일', tone: 'quiet' }, detail: null }
 		];
 		const eventRows: MenuBarRow[] = [
 			{ id: 'next', marker: { kind: 'time', text: '15:00', tone: 'accent' }, title: '고객 미팅', isStrong: true, note: null, detail: '46분 뒤 · 회의실 B' },
