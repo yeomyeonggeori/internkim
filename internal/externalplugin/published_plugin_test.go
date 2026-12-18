@@ -1,13 +1,15 @@
 package externalplugin
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-const publishedPluginsPath = "../../plugins"
+var publishedPluginsPath = filepath.Join("..", "..", DirectoryPluginsPath)
 
 func TestEveryPluginThisRepositoryPublishesIsOneACompanyCanInstall(t *testing.T) {
 	manifestPaths, errorValue := filepath.Glob(filepath.Join(publishedPluginsPath, "*", PluginManifestFileName))
@@ -26,6 +28,39 @@ func TestEveryPluginThisRepositoryPublishesIsOneACompanyCanInstall(t *testing.T)
 		requirePublishedPlugin(t, pluginPath, plugin)
 		requireSkillsNameOnlyTheirOwnServersTools(t, pluginPath, plugin)
 	}
+}
+
+func TestEveryPublishedPluginIsListedInTheDefaultDirectoryAsTheRepositoryItNames(t *testing.T) {
+	directory, errorValue := ReadDirectory(publishedPluginsPath)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if len(directory.Unreadable) > 0 {
+		t.Fatalf("the directory leaves out %v", directory.Unreadable)
+	}
+	for _, entry := range directory.Entries {
+		if entry.DisplayName == "" {
+			t.Fatalf("%s has no displayName, the name an administrator says", entry.Path)
+		}
+		if repository := publishedRepositoryOf(t, entry.Name); repository != DefaultDirectoryRepository {
+			t.Fatalf("%s names its repository %q, and the default directory it is listed in is %s", entry.Path, repository, DefaultDirectoryRepository)
+		}
+	}
+}
+
+func publishedRepositoryOf(t *testing.T, name string) string {
+	t.Helper()
+	document, errorValue := os.ReadFile(filepath.Join(publishedPluginsPath, name, PluginManifestFileName))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	var manifest struct {
+		Repository string `json:"repository"`
+	}
+	if errorValue := json.Unmarshal(document, &manifest); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return manifest.Repository
 }
 
 func requireSkillsNameOnlyTheirOwnServersTools(t *testing.T, pluginPath string, plugin Plugin) {

@@ -32,9 +32,11 @@ var pluginTestCommit = strings.Repeat("c", 40)
 
 type copiedPluginFetcher struct {
 	files      map[string]string
+	directory  map[string]string
 	references map[string]string
 	sources    []externalplugin.Source
 	resolved   []string
+	listed     []string
 }
 
 func (fetcher *copiedPluginFetcher) ResolveCommit(_ context.Context, _ string, reference string) (string, error) {
@@ -58,6 +60,21 @@ func (fetcher *copiedPluginFetcher) Fetch(_ context.Context, source externalplug
 		os.WriteFile(target, []byte(content), 0o644)
 	}
 	return externalplugin.Checkout{Directory: directory}, nil
+}
+
+func (fetcher *copiedPluginFetcher) ListDirectory(_ context.Context, repository string, commit string) (externalplugin.Directory, error) {
+	fetcher.listed = append(fetcher.listed, repository+"@"+commit)
+	pluginsPath, errorValue := os.MkdirTemp("", "plugin-directory-test-")
+	if errorValue != nil {
+		return externalplugin.Directory{}, errorValue
+	}
+	defer os.RemoveAll(pluginsPath)
+	for name, content := range fetcher.directory {
+		target := filepath.Join(pluginsPath, filepath.FromSlash(name))
+		os.MkdirAll(filepath.Dir(target), 0o755)
+		os.WriteFile(target, []byte(content), 0o644)
+	}
+	return externalplugin.ReadDirectory(pluginsPath)
 }
 
 type keptSecret struct {

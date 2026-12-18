@@ -43196,6 +43196,220 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "plugin_directory_list",
+      "description": "List the plugin directory: the plugins a company can install by name, each read from its own plugin.json at the commit named. A directory is a git repository that keeps plugins under plugins/. installedVersion is set for one the company has. Every member reads it.",
+      "estimatedLatency": "high",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "repository": {
+            "description": "The https address of another directory's git repository, exactly as the person gave it. Omit for the company's own directory.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "plugin_directory_list",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "plugin_directory_list",
+      "namespace": "plugin",
+      "namespaceSummary": "Plugins the company installed from a repository: skills the agent can follow, and the tools an administrator accepted from the external servers each one reaches.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "description": "The commit of its default branch the listing was read at.",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "plugins": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "displayName": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "installedVersion": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The version the company installed, null when it has none."
+                },
+                "name": {
+                  "description": "The name plugin_add installs it by.",
+                  "type": "string"
+                },
+                "path": {
+                  "description": "The directory inside the repository that holds the plugin.",
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "displayName",
+                "description",
+                "version",
+                "path",
+                "installedVersion"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "repository": {
+            "description": "The directory read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "commit",
+          "count",
+          "plugins"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:plugin_directory_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "commit": {
+              "description": "The commit of its default branch the listing was read at.",
+              "type": "string"
+            },
+            "count": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "plugins": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "displayName": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "installedVersion": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The version the company installed, null when it has none."
+                  },
+                  "name": {
+                    "description": "The name plugin_add installs it by.",
+                    "type": "string"
+                  },
+                  "path": {
+                    "description": "The directory inside the repository that holds the plugin.",
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "displayName",
+                  "description",
+                  "version",
+                  "path",
+                  "installedVersion"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "repository": {
+              "description": "The directory read.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "repository",
+            "commit",
+            "count",
+            "plugins"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "record",
       "availability": {
         "state": "ok"

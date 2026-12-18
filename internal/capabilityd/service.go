@@ -20,6 +20,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/box"
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
@@ -63,6 +64,7 @@ type Configuration struct {
 	ModelRouteListenAddress       string
 	RelayBaseURL                  string
 	PluginFetchAccountName        string
+	PluginDirectoryRepository     string
 	PluginCheckoutsPath           string
 	ExternalServerListenAddress   string
 	BoxStatePath                  string
@@ -130,6 +132,7 @@ func DefaultConfiguration() Configuration {
 		HostSessionPath:               blueclaw.CompanyHostAgentKeyPath,
 		RelayBaseURL:                  blueclaw.CompanyHostRelayLocalURL,
 		PluginFetchAccountName:        defaultFetchAccount,
+		PluginDirectoryRepository:     externalplugin.DefaultDirectoryRepository,
 		BoxStatePath:                  blueclaw.CompanyHostBoxStatePath,
 	}
 }
@@ -538,6 +541,9 @@ func (configuration Configuration) WithDefaults() Configuration {
 	}
 	if configuration.PluginFetchAccountName == "" {
 		configuration.PluginFetchAccountName = defaultConfiguration.PluginFetchAccountName
+	}
+	if configuration.PluginDirectoryRepository == "" {
+		configuration.PluginDirectoryRepository = defaultConfiguration.PluginDirectoryRepository
 	}
 	if configuration.BoxStatePath == "" {
 		configuration.BoxStatePath = defaultConfiguration.BoxStatePath

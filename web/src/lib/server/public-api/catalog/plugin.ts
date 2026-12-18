@@ -145,6 +145,24 @@ export const pluginServerGetResultSchema = z.strictObject({
   })).describe("The server's tools an administrator accepted."),
 });
 
+export const pluginDirectoryListInputSchema = z.strictObject({
+  repository: z.string().trim().min(1).describe("The https address of another directory's git repository, exactly as the person gave it. Omit for the company's own directory.").optional(),
+});
+
+export const pluginDirectoryListResultSchema = z.strictObject({
+  repository: z.string().describe('The directory read.'),
+  commit: z.string().describe("The commit of its default branch the listing was read at."),
+  count: z.number().int(),
+  plugins: z.array(z.strictObject({
+    name: z.string().describe('The name plugin_add installs it by.'),
+    displayName: z.string().nullable(),
+    description: z.string().nullable(),
+    version: z.string(),
+    path: z.string().describe('The directory inside the repository that holds the plugin.'),
+    installedVersion: z.string().nullable().describe('The version the company installed, null when it has none.'),
+  })),
+});
+
 export const pluginListResultSchema = z.strictObject({
   count: z.number().int(),
   plugins: z.array(pluginResultSchema),
@@ -209,6 +227,19 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     sideEffect: CapabilitySideEffect.Read,
   },
   {
+    name: 'plugin_directory_list',
+    namespace: 'plugin',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:plugin_directory_list',
+    description: "List the plugin directory: the plugins a company can install by name, each read from its own plugin.json at the commit named. A directory is a git repository that keeps plugins under plugins/. installedVersion is set for one the company has. Every member reads it.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.High,
+    inputSchema: pluginDirectoryListInputSchema,
+    result: { schema: pluginDirectoryListResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
     name: 'plugin_server_get',
     namespace: 'plugin',
     answeredBy: CapabilityAnsweredBy.Record,
@@ -245,5 +276,6 @@ export type PluginAcceptedTool = z.infer<typeof pluginAcceptedToolSchema>;
 export type PluginDeleteInput = z.infer<typeof pluginDeleteInputSchema>;
 export type PluginResult = z.infer<typeof pluginResultSchema>;
 export type PluginListResult = z.infer<typeof pluginListResultSchema>;
+export type PluginDirectoryListResult = z.infer<typeof pluginDirectoryListResultSchema>;
 export type PluginServerGetInput = z.infer<typeof pluginServerGetInputSchema>;
 export type PluginServerGetResult = z.infer<typeof pluginServerGetResultSchema>;

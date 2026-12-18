@@ -17,6 +17,7 @@ type installedPlugin struct {
 	Repository    string          `json:"repository"`
 	Commit        string          `json:"commit"`
 	Path          string          `json:"path"`
+	Version       string          `json:"version"`
 	AcceptedTools []installedTool `json:"acceptedTools"`
 }
 

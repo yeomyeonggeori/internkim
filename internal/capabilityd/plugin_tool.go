@@ -35,6 +35,7 @@ const (
 type pluginFetcher interface {
 	ResolveCommit(ctx context.Context, repository string, reference string) (string, error)
 	Fetch(ctx context.Context, source externalplugin.Source) (externalplugin.Checkout, error)
+	ListDirectory(ctx context.Context, repository string, commit string) (externalplugin.Directory, error)
 }
 
 type secretBinding struct {

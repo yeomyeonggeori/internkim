@@ -37,6 +37,7 @@ func main() {
 	flag.IntVar(&configuration.DeviceBrowserCapacity, "device-browser-capacity", defaultConfiguration.DeviceBrowserCapacity, "most device browsers running at once")
 	flag.StringVar(&configuration.DeviceBrowserUserName, "device-browser-user", defaultConfiguration.DeviceBrowserUserName, "user a device browser runs as when capabilityd runs as root")
 	flag.StringVar(&configuration.PluginFetchAccountName, "plugin-fetch-user", defaultConfiguration.PluginFetchAccountName, "user git runs as to fetch a plugin an administrator installs, when capabilityd runs as root")
+	flag.StringVar(&configuration.PluginDirectoryRepository, "plugin-directory-repository", defaultConfiguration.PluginDirectoryRepository, "https address of the git repository whose plugins/ an administrator installs plugins from by name")
 	flag.StringVar(&configuration.PluginCheckoutsPath, "plugin-checkouts", "", "root-owned directory every installed plugin is checked out into at its recorded commit, which the agent reads plugin skills from; empty keeps no checkouts")
 	flag.StringVar(&configuration.RelayBaseURL, "relay-url", defaultConfiguration.RelayBaseURL, "URL the relay takes local calls on, where a browser hand-over is put to the requester")
 	flag.StringVar(&configuration.CentralPlaneURL, "central-plane-url", "", "the company's central plane, which says who pays for the models the model route reaches")

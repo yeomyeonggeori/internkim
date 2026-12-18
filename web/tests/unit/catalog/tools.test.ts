@@ -246,6 +246,7 @@ describe('canonical capability tools', () => {
       'persona_profile_update',
       'plugin_add',
       'plugin_delete',
+      'plugin_directory_list',
       'plugin_list',
       'plugin_server_get',
       'plugin_set',
