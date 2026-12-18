@@ -27,7 +27,26 @@ const unattributedBrowserKey = "unattributed"
 
 var ErrDeviceBrowsersFull = errors.New("every device browser is in use by someone else")
 
+type DeviceBrowserKind string
+
+const (
+	MoliBrowser   DeviceBrowserKind = "moli"
+	ChromeBrowser DeviceBrowserKind = "chrome"
+)
+
+func (kind DeviceBrowserKind) showsWindows() bool {
+	return kind == ChromeBrowser
+}
+
+func (kind DeviceBrowserKind) logName() string {
+	if kind == ChromeBrowser {
+		return "chrome.log"
+	}
+	return "moli.log"
+}
+
 type DeviceBrowserLaunch struct {
+	Kind             DeviceBrowserKind
 	ExecutablePath   string
 	Port             int
 	MemberDirectory  string
@@ -44,6 +63,7 @@ type RunningDeviceBrowser interface {
 }
 
 type DeviceBrowserSettings struct {
+	Kind           DeviceBrowserKind
 	ExecutablePath string
 	StateDirectory string
 	FirstPort      int
@@ -126,6 +146,17 @@ func (browsers *DeviceBrowsers) IsRunningFor(requesterEmail string) bool {
 	defer browsers.mutex.Unlock()
 	member, isKnown := browsers.members[memberKeyOf(requesterEmail)]
 	return isKnown && member.running != nil
+}
+
+func (browsers *DeviceBrowsers) ShowsWindows() bool {
+	return browsers.settings.Kind.showsWindows()
+}
+
+func (browsers *DeviceBrowsers) IsHeldFor(requesterEmail string) bool {
+	browsers.mutex.Lock()
+	defer browsers.mutex.Unlock()
+	member, isKnown := browsers.members[memberKeyOf(requesterEmail)]
+	return isKnown && member.heldUntil.After(browsers.settings.Now())
 }
 
 func (browsers *DeviceBrowsers) HoldUntil(requesterEmail string, until time.Time) {
@@ -234,12 +265,13 @@ func (browsers *DeviceBrowsers) forgetWhenExited(member *memberBrowser) {
 func (browsers *DeviceBrowsers) launchOf(member *memberBrowser) DeviceBrowserLaunch {
 	memberDirectory := filepath.Join(browsers.settings.StateDirectory, "members", member.key)
 	return DeviceBrowserLaunch{
+		Kind:             browsers.settings.Kind,
 		ExecutablePath:   browsers.settings.ExecutablePath,
 		Port:             member.port,
 		MemberDirectory:  memberDirectory,
 		ProfileDirectory: filepath.Join(memberDirectory, "profile"),
 		CacheDirectory:   filepath.Join(memberDirectory, "cache"),
-		LogPath:          filepath.Join(memberDirectory, "moli.log"),
+		LogPath:          filepath.Join(memberDirectory, browsers.settings.Kind.logName()),
 		UserName:         browsers.settings.UserName,
 		Token:            member.token,
 	}

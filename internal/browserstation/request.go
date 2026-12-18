@@ -31,6 +31,7 @@ type Page struct {
 	URL          string `json:"url"`
 	SocketURL    string `json:"socketURL"`
 	CookieDigest string `json:"cookieDigest,omitempty"`
+	Windowed     bool   `json:"windowed,omitempty"`
 }
 
 type Answer struct {

@@ -79,6 +79,7 @@ func (service Service) openAHandoff(ctx context.Context, handoff openHandoff) (o
 	handoff.place = place
 	handoff.signInOrigin = browserruntime.OriginOf(page.URL)
 	handoff.cookieDigest = page.CookieDigest
+	handoff.windowed = page.Windowed
 	if !isWebPageAddress(page.URL) {
 		errorValue = errNoWebPageToHandOver
 	} else {
