@@ -423,7 +423,7 @@
 								ariaLabel={text.changeLanguage}
 								onChange={selectLocale}
 							/>
-							<LightSwitch variant="ghost" />
+							<LightSwitch variant="ghost" labels={text.themeLabels} />
 						</div>
 					</header>
 				{/if}

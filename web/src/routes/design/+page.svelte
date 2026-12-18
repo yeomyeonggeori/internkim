@@ -7,6 +7,7 @@
 	import LightSwitch from '$lib/components/ui/light-switch/light-switch.svelte';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
+	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale, localeOptions, setLocale } from '$lib/i18n/locale.svelte';
 	import { cn } from '$lib/utils';
@@ -33,6 +34,7 @@
 	type DesignPage = { id: string; name: string; description: string; parts: Component<{ pageID: string }>[] };
 
 	const text = createPageText(designText);
+	const shellText = createPageText(appShellText);
 	const workspace = provideWorkspace(new DesignWorkspace());
 	const languages = localeOptions.map((option) => ({ code: option.value, label: option.label }));
 
@@ -117,7 +119,7 @@
 				<span class="w-10 text-center text-xs tabular-nums">{workspace.zoom}%</span>
 				<Button variant="ghost" size="icon-sm" aria-label={text.zoomIn} disabled={zoomIndex >= zoomLevels.length - 1} onclick={() => zoomBy(1)}><PlusIcon /></Button>
 			</div>
-			<LightSwitch variant="ghost" size="sm" />
+			<LightSwitch variant="ghost" size="sm" labels={shellText.themeLabels} />
 			<LanguageSwitcher {languages} value={currentLocale.value} variant="ghost" onChange={chooseLanguage} />
 		</div>
 	</header>

@@ -3,6 +3,7 @@
 	import { LanguageSwitcher } from '$lib/components/ui/language-switcher';
 	import { LightSwitch } from '$lib/components/ui/light-switch';
 	import { kimMiniPath } from '$lib/company-path';
+	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { currentLocale, localeOptions, setLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import GithubMark from './github-mark.svelte';
@@ -10,6 +11,7 @@
 	import { landingText } from './text';
 
 	const text = createPageText(landingText);
+	const shellText = createPageText(appShellText);
 
 	function selectLocale(code: string) {
 		if (code === 'ko' || code === 'en') setLocale(code);
@@ -32,7 +34,7 @@
 			ariaLabel={text.navigation.changeLanguage}
 			onChange={selectLocale}
 		/>
-		<LightSwitch variant="ghost" />
+		<LightSwitch variant="ghost" labels={shellText.themeLabels} />
 		<Button variant="outline" size="sm" href={signInPath}>{text.navigation.signIn}</Button>
 	</nav>
 </header>
