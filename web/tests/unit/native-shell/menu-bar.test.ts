@@ -91,7 +91,7 @@ describe('the page answering the Mac menu bar', () => {
 		await answerMenuBar(shell.events, pageWith({}));
 		shell.send(menuBarStateRequestedEvent);
 		await settle();
-		expect(shell.emitted).toEqual([{ event: menuBarStateEvent, state: knownState }]);
+		expect(shell.emitted).toEqual([{ event: menuBarStateEvent, state: { ...knownState, takesAsks: true } }]);
 	});
 
 	test('records the clock the menu bar asks for, then tells it the new state', async () => {

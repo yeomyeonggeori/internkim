@@ -28,6 +28,8 @@ export type MenuBarState = {
 	speechReadiness: number | null;
 };
 
+type MenuBarAnnouncement = MenuBarState & { takesAsks: true };
+
 const askSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('text'), text: z.string().trim().min(1) }),
 	z.strictObject({
@@ -49,7 +51,7 @@ export type MenuBarClock = z.infer<typeof clockRequestSchema>;
 
 export type MenuBarEvents = {
 	listen: (event: string, handler: (payload: unknown) => void) => Promise<() => void>;
-	emit: (event: string, payload: MenuBarState | { phase: AskPhase }) => Promise<void>;
+	emit: (event: string, payload: MenuBarAnnouncement | { phase: AskPhase }) => Promise<void>;
 };
 
 export type MenuBarPage = {
@@ -105,7 +107,7 @@ export async function answerMenuBar(events: MenuBarEvents, page: MenuBarPage): P
 function sendMenuBarState(events: MenuBarEvents, page: MenuBarPage): void {
 	page
 		.readState()
-		.then((state) => events.emit(menuBarStateEvent, state))
+		.then((state) => events.emit(menuBarStateEvent, { ...state, takesAsks: true }))
 		.catch((failure: unknown) => console.warn('the menu bar was not told what the page knows', failure));
 }
 
