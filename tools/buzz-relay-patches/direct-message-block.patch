@@ -64,7 +64,7 @@ index d788832..0cd52a9 100644
  /// Home feed queries.
  pub mod feed;
 diff --git a/crates/buzz-relay/src/handlers/ingest.rs b/crates/buzz-relay/src/handlers/ingest.rs
-index 9255adf..86a42b7 100644
+index 9255adf..509ca9f 100644
 --- a/crates/buzz-relay/src/handlers/ingest.rs
 +++ b/crates/buzz-relay/src/handlers/ingest.rs
 @@ -1059,6 +1059,8 @@ impl ChannelWrite {
@@ -76,13 +76,19 @@ index 9255adf..86a42b7 100644
  
  /// The channel write gate: member OR open-visibility channel, plus, for
  /// [`ChannelWrite::Chat`] and [`ChannelWrite::Post`], the role-table write rule
-@@ -3496,6 +3498,30 @@ async fn ingest_event_in_mode(
+@@ -3496,6 +3498,36 @@ async fn ingest_event_in_mode(
          }
      }
  
 +    if let (Some(ch_id), Some(channel)) = (channel_id, channel_row.as_ref()) {
 +        if channel.channel_type == "dm"
-+            && ChannelWrite::for_kind(kind_u32) != ChannelWrite::Membership
++            && matches!(
++                kind_u32,
++                KIND_STREAM_MESSAGE
++                    | KIND_STREAM_MESSAGE_V2
++                    | KIND_STREAM_MESSAGE_EDIT
++                    | KIND_REACTION
++            )
 +        {
 +            match state
 +                .db

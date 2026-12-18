@@ -68,6 +68,16 @@ describe('a message a member sends', () => {
 		expect(await refusalOf('member-sender', 'channel-1', actor)).toBeUndefined();
 	});
 
+	test('goes through in a direct conversation of three that holds a blocked pair', async () => {
+		const { refusalOf } = checkingThatKnows(['member-blocked'], {
+			kind: 'dm',
+			participantExternalIDs: ['npub-sender', 'npub-blocked', 'npub-colleague'],
+			isWithTheAgent: false
+		});
+
+		expect(await refusalOf('member-sender', 'dm-three', actor)).toBeUndefined();
+	});
+
 	test('goes through in a direct conversation with the agent', async () => {
 		const { refusalOf } = checkingThatKnows(['member-blocked'], {
 			kind: 'dm',

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createClient } from '@supabase/supabase-js';
-import { messageNotRemovedCode, reportNotPendingCode } from '$lib/messenger/report-and-block-contract';
+import { messageCannotBeRemovedCode, messageNotRemovedCode, reportNotPendingCode } from '$lib/messenger/report-and-block-contract';
 import { AccessRefused, InputRefused, ServiceUnanswered } from '$lib/server/public-api/refusal';
 import { removeTheReportedMessageFirst, type CompanyToolCall } from '$lib/server/remove-the-reported-message';
 
@@ -13,6 +13,7 @@ type ReportedRow = {
 	reported_kind: string;
 	reported_member_id: string | null;
 	reported_author_key?: string | null;
+	message_id?: string | null;
 	resolved_at?: string | null;
 };
 type CompanyCall = { toolName: string; input: Record<string, unknown> };
@@ -197,6 +198,40 @@ describe('a reported message is removed before the report records it', () => {
 		for (const status of [409, 422]) {
 			const removing = removeTheReportedMessageFirst(clients(ofAMember), 'conversation_report_update', removal('removed'), companyAnswering(status, []));
 			await expect(removing).rejects.toMatchObject({ errorCode: messageNotRemovedCode });
+		}
+	});
+
+	test('a message the company says no held key may ever delete is refused as permanent and releases the claim', async () => {
+		const writes: RecordWrite[] = [];
+		const neverRemovable: CompanyToolCall = async () => ({
+			status: 422,
+			body: { outcome: 'failed', errorCode: messageCannotBeRemovedCode, message: 'nobody the company holds a key for may delete this message' }
+		});
+		const removing = removeTheReportedMessageFirst(
+			clients(ofAMember, recordClaiming(writes)),
+			'conversation_report_update',
+			removal('removed'),
+			neverRemovable
+		);
+
+		await expect(removing).rejects.toMatchObject({ errorCode: messageCannotBeRemovedCode, retryable: false });
+		expect(writes.map((write) => write.removal_started_at === null)).toEqual([false, true]);
+	});
+
+	test('a report whose record lacks the message or its author key is refused as permanent without asking the company', async () => {
+		for (const lacking of [{ message_id: null }, { reported_author_key: null }]) {
+			const writes: RecordWrite[] = [];
+			const calls: CompanyCall[] = [];
+			const removing = removeTheReportedMessageFirst(
+				clients({ ...ofAMember, ...lacking }, recordClaiming(writes)),
+				'conversation_report_update',
+				removal('removed'),
+				companyAnswering(200, calls)
+			);
+
+			await expect(removing).rejects.toMatchObject({ errorCode: messageCannotBeRemovedCode });
+			expect(calls).toEqual([]);
+			expect(writes.map((write) => write.removal_started_at === null)).toEqual([false, true]);
 		}
 	});
 

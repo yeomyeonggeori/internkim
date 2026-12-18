@@ -252,6 +252,40 @@ test('a message the company computer could not remove keeps its report and says 
 	await expect(page.getByRole('tab', { name: '처리 전 3' })).toBeVisible();
 });
 
+test('a message that can never be removed keeps its report and points to Fine', async ({ page }) => {
+	await signIn(page, true);
+	await answerReportTools(page, [], new Map([['report-message', { errorCode: 'message_cannot_be_removed', status: 409 }]]));
+	await page.goto('/example-co/settings/reports/');
+
+	await reportRow(page, '신고된 메시지 예시').getByRole('button', { name: '지우기' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: '지우기' }).click();
+
+	await expect(
+		page.getByText("이 메시지는 지울 수 없습니다. 작성자가 탈퇴했거나 메시지 정보가 남아 있지 않습니다. 신고를 닫으려면 '문제없음'을 선택하세요.")
+	).toBeVisible();
+	await expect(page.getByText('메시지를 지우지 못했습니다.', { exact: false })).toHaveCount(0);
+	await expect(reportRow(page, '신고된 메시지 예시').getByRole('button', { name: '문제없음' })).toBeVisible();
+	await expect(page.getByRole('tab', { name: '처리 전 3' })).toBeVisible();
+});
+
+test('a report another administrator is still handling says so, reads the list again and stays pending', async ({ page }) => {
+	const calls: ToolCall[] = [];
+	await signIn(page, true);
+	await answerReportTools(page, calls, new Map([['report-message', { errorCode: 'report_not_pending', status: 409 }]]));
+	await page.goto('/example-co/settings/reports/');
+	await expect(reportRow(page, '신고된 메시지 예시')).toBeVisible({ timeout: 20000 });
+	const pendingReadsBefore = calls.filter((call) => call.tool === 'conversation_report_list' && call.input.status === 'pending').length;
+
+	await reportRow(page, '신고된 메시지 예시').getByRole('button', { name: '문제없음' }).click();
+
+	await expect(page.getByText('다른 관리자가 이 신고를 처리하고 있거나 이미 처리했습니다. 목록을 새로 불러왔습니다.')).toBeVisible();
+	await expect
+		.poll(() => calls.filter((call) => call.tool === 'conversation_report_list' && call.input.status === 'pending').length)
+		.toBeGreaterThan(pendingReadsBefore);
+	await expect(reportRow(page, '신고된 메시지 예시')).toBeVisible();
+	await expect(page.getByRole('tab', { name: '처리 전 3' })).toBeVisible();
+});
+
 test('a report about a person is marked as seen', async ({ page }) => {
 	const calls: ToolCall[] = [];
 	await signIn(page, true);

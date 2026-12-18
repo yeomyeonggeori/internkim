@@ -433,8 +433,12 @@ func TestAMessageByAnUnheldKeyInAConversationNobodyHeldAdministersIsAConflict(t 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteByAuthorKey("", publicKeyForTest(t, authorSecret), eventID))
 
 	expectAnswered(t, answered, http.StatusConflict)
-	if !strings.Contains(answered.Body.String(), "nobody the company holds a key for") {
-		t.Fatalf("the conflict has to say nobody held may delete it, got %s", answered.Body.String())
+	var refusal struct {
+		Error     string `json:"error"`
+		ErrorCode string `json:"errorCode"`
+	}
+	if errorValue := json.Unmarshal(answered.Body.Bytes(), &refusal); errorValue != nil || refusal.ErrorCode != MessageCannotBeRemovedCode || refusal.Error == "" {
+		t.Fatalf("the conflict has to carry errorCode %q and a reason, got %s", MessageCannotBeRemovedCode, answered.Body.String())
 	}
 	expectNoDelete(t, relay)
 }

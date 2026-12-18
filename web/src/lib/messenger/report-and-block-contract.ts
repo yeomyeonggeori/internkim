@@ -14,6 +14,7 @@ export const resolutionDoesNotFitCode = 'resolution_does_not_fit';
 export const reportNotPendingCode = 'report_not_pending';
 export const memberCannotBeBlockedCode = 'member_cannot_be_blocked';
 export const messageNotRemovedCode = 'message_not_removed';
+export const messageCannotBeRemovedCode = 'message_cannot_be_removed';
 export const reportedMessageNotFoundCode = 'reported_message_not_found';
 export const reportedMessageUnreachableCode = 'reported_message_unreachable';
 

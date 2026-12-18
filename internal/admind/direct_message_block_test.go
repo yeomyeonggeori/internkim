@@ -136,6 +136,11 @@ type channelMessageUnderBlock struct {
 
 func channelMessageWhileTheChannelIs(t *testing.T, conversationKind string, blockedMemberIDs string) channelMessageUnderBlock {
 	t.Helper()
+	return channelMessageAmong(t, conversationKind, []string{"a0a0", blockedRecipientMessengerKey}, blockedMemberIDs)
+}
+
+func channelMessageAmong(t *testing.T, conversationKind string, participants []string, blockedMemberIDs string) channelMessageUnderBlock {
+	t.Helper()
 	outcome := channelMessageUnderBlock{}
 	chatd := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		capability := path.Base(request.URL.Path)
@@ -147,7 +152,7 @@ func channelMessageWhileTheChannelIs(t *testing.T, conversationKind string, bloc
 		json.NewEncoder(writer).Encode(map[string]any{"conversations": []map[string]any{{
 			"id":                     conversationChannelID,
 			"kind":                   conversationKind,
-			"participantExternalIDs": []string{"a0a0", blockedRecipientMessengerKey},
+			"participantExternalIDs": participants,
 		}}})
 	}))
 	defer chatd.Close()
@@ -212,5 +217,14 @@ func TestAMessageIntoAChannelFromSomebodyWithNoBlocksIsSentWithoutListingConvers
 	}
 	if !slices.Equal(outcome.chatdAsked, []string{"dm.send"}) {
 		t.Fatalf("nobody blocked means no conversation lookup, chatd was asked %v", outcome.chatdAsked)
+	}
+}
+
+func TestAMessageIntoADirectChannelOfThreeHoldingABlockedPairIsSent(t *testing.T) {
+	outcome := channelMessageAmong(t, "dm", []string{"a0a0", blockedRecipientMessengerKey, "c0c0"}, `"`+memberIDForTest(blockedRecipientEmail)+`"`)
+
+	if outcome.recorder.Code != http.StatusOK || !slices.Contains(outcome.chatdAsked, "dm.send") {
+		t.Fatalf("a block holds only in a conversation of exactly two, a three-person message answered %d and chatd was asked %v",
+			outcome.recorder.Code, outcome.chatdAsked)
 	}
 }

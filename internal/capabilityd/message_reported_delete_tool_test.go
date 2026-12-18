@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yeomyeonggeori/internkim/internal/admind"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
@@ -134,5 +135,33 @@ func TestAReportedMessageByAnAddressTheDirectoryNoLongerHoldsIsNotDeleted(t *tes
 	}
 	if !answered.IsError || len(deletion.asked) != 0 {
 		t.Fatalf("a hint the directory does not answer is asked about, never passed on, got %+v and %+v", answered, deletion.asked)
+	}
+}
+
+func TestAReportedMessageNoHeldKeyMayDeleteFailsWithTheHostsCode(t *testing.T) {
+	refusing := answeringPerCall(func(*http.Request) (int, string) {
+		return http.StatusConflict, `{"error":"nobody the company holds a key for may delete this message","errorCode":"message_cannot_be_removed"}`
+	})
+	service := serviceReaching(t, reachingTheDirectoryAndTheWipe(refusing))
+
+	answered, errorValue := service.invokeMessageReportedDeleteTool(context.Background(), messageReportedDeleteCallWithAuthorKey("", reportedAuthorKeyForTest))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !answered.IsError || answered.ErrorCode != admind.MessageCannotBeRemovedCode || answered.Retryable {
+		t.Fatalf("a removal that can never succeed has to fail with %q and not as retryable, got %+v", admind.MessageCannotBeRemovedCode, answered)
+	}
+}
+
+func TestATransientRefusalToDeleteAReportedMessageCarriesNoPermanentCode(t *testing.T) {
+	refusing := answeringPerCall(func(*http.Request) (int, string) { return http.StatusBadGateway, "the relay did not answer the delete" })
+	service := serviceReaching(t, reachingTheDirectoryAndTheWipe(refusing))
+
+	answered, errorValue := service.invokeMessageReportedDeleteTool(context.Background(), messageReportedDeleteCallWithAuthorKey("", reportedAuthorKeyForTest))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !answered.IsError || answered.ErrorCode == admind.MessageCannotBeRemovedCode {
+		t.Fatalf("a delete the relay did not answer is worth retrying, got %+v", answered)
 	}
 }

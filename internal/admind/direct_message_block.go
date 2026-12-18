@@ -17,7 +17,10 @@ import (
 // when the two people stand in a block.
 const BlockedDirectMessageReason = "blocked"
 
-const memberBlockLookupTimeout = 5 * time.Second
+const (
+	memberBlockLookupTimeout    = 5 * time.Second
+	peopleInADirectConversation = 2
+)
 
 type directMessageRefusal struct {
 	Error  string `json:"error"`
@@ -78,7 +81,7 @@ type listedConversations struct {
 
 // channelMessageIsBlocked answers whether a member writing into a channel by
 // its identifier would reach somebody they stand in a block with. Only a
-// direct conversation between two people carries a block; a group channel and
+// direct conversation of exactly two people carries a block; a group channel and
 // the member's conversation with the agent take the message. As with a message
 // addressed by name, a record or messenger that cannot say lets it through
 // with a warning.
@@ -133,7 +136,7 @@ func (service *Service) directConversationParticipants(ctx context.Context, user
 		return nil, errorValue
 	}
 	for _, conversation := range listed.Conversations {
-		if conversation.ID != channelID || conversation.Kind != "dm" {
+		if conversation.ID != channelID || conversation.Kind != "dm" || len(conversation.ParticipantExternalIDs) != peopleInADirectConversation {
 			continue
 		}
 		participants := make([]string, 0, len(conversation.ParticipantExternalIDs))
