@@ -1,0 +1,371 @@
+diff --git a/crates/buzz-media/src/thumbnail.rs b/crates/buzz-media/src/thumbnail.rs
+index 48377d4e1..1b8449c31 100644
+--- a/crates/buzz-media/src/thumbnail.rs
++++ b/crates/buzz-media/src/thumbnail.rs
+@@ -176,8 +176,34 @@ fn is_apng(bytes: &[u8]) -> bool {
+     false
+ }
+ 
+-/// Generate an image's metadata and its thumbnails, the variants stored at
+-/// upload.
++/// An image's metadata read from its header alone: the sidecar an upload
++/// publishes before its thumbnails are built. `dim` is upright, as
++/// [`generate_image_metadata_sync`] gives it; `blurhash` is left empty.
++pub fn image_metadata_sync(
++    config: &MediaConfig,
++    sha256: &str,
++    bytes: &[u8],
++    mime: &str,
++    ext: &str,
++) -> Result<BlobMeta, MediaError> {
++    if !mime.starts_with("image/") {
++        return Ok(BlobMeta::default());
++    }
++
++    crate::validation::check_image_pixels(bytes)?;
++    let (w, h) = upright_dimensions(bytes)?;
++
++    Ok(BlobMeta {
++        dim: format!("{w}x{h}"),
++        thumb_url: format!("{}/{}", config.public_base_url, WEBP.key(sha256)),
++        ext: ext.to_string(),
++        mime_type: mime.to_string(),
++        size: bytes.len() as u64,
++        ..BlobMeta::default() // uploaded_at set by caller (process_upload)
++    })
++}
++
++/// Generate an image's metadata and its thumbnails.
+ ///
+ /// Returns no variants for non-images. Caller handles S3 writes after
+ /// `spawn_blocking` returns.
+@@ -188,13 +214,12 @@ pub fn generate_image_metadata_sync(
+     mime: &str,
+     ext: &str,
+ ) -> Result<(BlobMeta, VariantBytes), MediaError> {
++    let meta = image_metadata_sync(config, sha256, bytes, mime, ext)?;
+     if !mime.starts_with("image/") {
+-        return Ok((BlobMeta::default(), Vec::new()));
++        return Ok((meta, Vec::new()));
+     }
+ 
+-    crate::validation::check_image_pixels(bytes)?;
+     let img = decode_upright(bytes)?;
+-    let (w, h) = (img.width(), img.height());
+ 
+     let thumb = shrink(&img, WEBP.edge);
+     let rgba = thumb.to_rgba8();
+@@ -208,13 +233,8 @@ pub fn generate_image_metadata_sync(
+ 
+     Ok((
+         BlobMeta {
+-            dim: format!("{w}x{h}"),
+             blurhash: bh,
+-            thumb_url: format!("{}/{}", config.public_base_url, WEBP.key(sha256)),
+-            ext: ext.to_string(),
+-            mime_type: mime.to_string(),
+-            size: bytes.len() as u64,
+-            ..BlobMeta::default() // uploaded_at set by caller (process_upload)
++            ..meta
+         },
+         vec![(WEBP, webp), (JPEG, jpeg)],
+     ))
+@@ -315,6 +335,26 @@ fn delay_ms(frame: &image::Frame, mime: &str) -> u32 {
+ /// blurhash and `dim`, while clients display the original upright. An
+ /// unreadable tag leaves the pixels as stored.
+ fn decode_upright(bytes: &[u8]) -> Result<DynamicImage, MediaError> {
++    let (decoder, orientation) = oriented_decoder(bytes)?;
++    let mut img = DynamicImage::from_decoder(decoder)?;
++    img.apply_orientation(orientation);
++    Ok(img)
++}
++
++/// The width and height [`decode_upright`] gives, read without decoding.
++fn upright_dimensions(bytes: &[u8]) -> Result<(u32, u32), MediaError> {
++    use image::metadata::Orientation::{Rotate270, Rotate270FlipH, Rotate90, Rotate90FlipH};
++    let (decoder, orientation) = oriented_decoder(bytes)?;
++    let (width, height) = decoder.dimensions();
++    Ok(match orientation {
++        Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH => (height, width),
++        _ => (width, height),
++    })
++}
++
++fn oriented_decoder(
++    bytes: &[u8],
++) -> Result<(impl image::ImageDecoder + '_, image::metadata::Orientation), MediaError> {
+     let mut decoder = image::ImageReader::new(Cursor::new(bytes))
+         .with_guessed_format()
+         .map_err(image::ImageError::IoError)?
+@@ -322,9 +362,7 @@ fn decode_upright(bytes: &[u8]) -> Result<DynamicImage, MediaError> {
+     let orientation = decoder
+         .orientation()
+         .unwrap_or(image::metadata::Orientation::NoTransforms);
+-    let mut img = DynamicImage::from_decoder(decoder)?;
+-    img.apply_orientation(orientation);
+-    Ok(img)
++    Ok((decoder, orientation))
+ }
+ 
+ /// Fit within `edge`, never upscaling.
+diff --git a/crates/buzz-media/src/upload.rs b/crates/buzz-media/src/upload.rs
+index d7bdd5f70..70a4a3219 100644
+--- a/crates/buzz-media/src/upload.rs
++++ b/crates/buzz-media/src/upload.rs
+@@ -9,7 +9,9 @@ use crate::auth::verify_upload_hash_only;
+ use crate::config::MediaConfig;
+ use crate::error::MediaError;
+ use crate::storage::{BlobMeta, MediaStorage};
+-use crate::thumbnail::{generate_image_metadata_sync, generate_variant_sync, Variant};
++use crate::thumbnail::{
++    generate_image_metadata_sync, generate_variant_sync, image_metadata_sync, Variant,
++};
+ use crate::types::BlobDescriptor;
+ use crate::upload_record::{record_upload_event, UploadAttribution, UploadEventFacts};
+ use crate::validation::{
+@@ -226,7 +228,7 @@ pub async fn process_upload(
+             let ext = mime_to_ext(&mime).to_string();
+             Ok((mime, ext))
+         },
+-        |input| async move { prepare_image_metadata(storage, config, input).await },
++        |input| async move { prepare_image_metadata(config, input).await },
+     )
+     .await
+ }
+@@ -509,22 +511,19 @@ pub async fn process_video_upload(
+     ))
+ }
+ 
+-/// Generate thumbnail and metadata without publishing the sidecar serve gate.
+-/// Returns the completed [`BlobMeta`] on success.
++/// Read an image's metadata from its header without publishing the sidecar
++/// serve gate. Its thumbnails are built after the upload answers
++/// (`docs/media-handling.md`), or on their first read.
+ async fn prepare_image_metadata(
+-    storage: &MediaStorage,
+     config: &MediaConfig,
+     input: MetadataInput,
+ ) -> Result<BlobMeta, MediaError> {
+-    let mut meta = store_image_thumbnails(
+-        storage,
+-        config,
+-        &input.sha256,
+-        input.body,
+-        &input.mime,
+-        &input.ext,
+-    )
+-    .await?;
++    let cfg = config.clone();
++    let mut meta = tokio::task::spawn_blocking(move || {
++        image_metadata_sync(&cfg, &input.sha256, &input.body, &input.mime, &input.ext)
++    })
++    .await
++    .map_err(|_| MediaError::Internal)??;
+     meta.uploaded_at = input.uploaded_at;
+     Ok(meta)
+ }
+@@ -687,6 +686,19 @@ mod tests {
+             )
+             .unwrap();
+             assert_eq!(meta.dim, dim, "orientation {orientation}");
++            let header = image_metadata_sync(
++                &test_config(),
++                &"a".repeat(64),
++                &jpeg_with_orientation(orientation),
++                "image/jpeg",
++                "jpg",
++            )
++            .unwrap();
++            assert_eq!(
++                (header.dim.as_str(), header.blurhash.as_str()),
++                (dim, ""),
++                "orientation {orientation}: the upload's sidecar, read without decoding"
++            );
+             let color = |pixel: &image::Rgb<u8>| if pixel[0] > pixel[2] { "red" } else { "blue" };
+             for (_, thumb) in thumbs {
+                 let thumb = image::load_from_memory(&thumb).unwrap().to_rgb8();
+diff --git a/crates/buzz-relay/src/api/media.rs b/crates/buzz-relay/src/api/media.rs
+index 1d7679662..6922996a6 100644
+--- a/crates/buzz-relay/src/api/media.rs
++++ b/crates/buzz-relay/src/api/media.rs
+@@ -23,7 +23,7 @@ use buzz_audit::{AuditAction, NewAuditEntry};
+ use buzz_auth::DenialClass;
+ use buzz_core::tenant::TenantContext;
+ use buzz_media::auth::BlossomStrictness;
+-use buzz_media::thumbnail::{is_animated, Variant, JPEG};
++use buzz_media::thumbnail::{is_animated, Variant, JPEG, THUMBS, WEBP};
+ use buzz_media::{
+     BlobDescriptor, BlossomDenialKind, MediaError, UploadAttribution, UploadNetworkInfo,
+ };
+@@ -728,6 +728,9 @@ async fn upload_blob_result(
+     }
+ 
+     serving_write.finish().await.map_err(serving_lease_lost)?;
++    if descriptor.mime_type.starts_with("image/") {
++        build_thumbnails_after_upload(state, auth.tenant, descriptor.sha256.clone());
++    }
+     Ok(Json(descriptor))
+ }
+ 
+@@ -1402,6 +1405,17 @@ impl<'a> Original<'a> {
+         Ok(Self { sha256, meta, key })
+     }
+ 
++    /// Whether the original is stored within `max_image_bytes`, so a variant
++    /// can be built from it.
++    async fn is_buildable(&self, state: &AppState) -> Result<bool, MediaError> {
++        let max = state.config.media.max_image_bytes;
++        Ok(state
++            .media_storage
++            .head_with_metadata(&self.key)
++            .await?
++            .is_some_and(|head| head.size <= max))
++    }
++
+     async fn resolve(
+         &self,
+         storage: &buzz_media::MediaStorage,
+@@ -1438,13 +1452,7 @@ async fn build_variant(
+     original: &Original<'_>,
+     variant: Variant,
+ ) -> Result<bool, MediaError> {
+-    let storage = &state.media_storage;
+-    let max = state.config.media.max_image_bytes;
+-    if !storage
+-        .head_with_metadata(&original.key)
+-        .await?
+-        .is_some_and(|head| head.size <= max)
+-    {
++    if !original.is_buildable(state).await? {
+         return Ok(false);
+     }
+     let Ok(permit) = VARIANT_BUILDS.try_acquire() else {
+@@ -1457,6 +1465,58 @@ async fn build_variant(
+             Err(MediaError::VariantBusy)
+         };
+     };
++    build_in_slot(state, original, variant, permit).await
++}
++
++/// Upload-time thumbnail builds that may hold or wait for a [`VARIANT_BUILDS`]
++/// slot at once, so a burst of uploads leaves the other slot to reads.
++static UPLOAD_THUMBNAIL_BUILDS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
++
++/// Build an uploaded image's thumbnails after the upload has answered. A build
++/// that never happens is made by the thumbnail's first read instead.
++fn build_thumbnails_after_upload(state: Arc<AppState>, tenant: TenantContext, sha256: String) {
++    tokio::spawn(async move {
++        if let Err(e) = thumbnails_after_upload(&state, &tenant, &sha256).await {
++            tracing::warn!(sha256, error = %e, "thumbnail build after upload failed");
++        }
++    });
++}
++
++async fn thumbnails_after_upload(
++    state: &AppState,
++    tenant: &TenantContext,
++    sha256: &str,
++) -> Result<(), MediaError> {
++    let _turn = UPLOAD_THUMBNAIL_BUILDS
++        .acquire()
++        .await
++        .map_err(|_| MediaError::Internal)?;
++    let storage = &state.media_storage;
++    let mut stored = true;
++    for thumb in THUMBS {
++        stored &= storage.head(&thumb.key(sha256)).await?;
++    }
++    let original = Original::load(storage, tenant, sha256).await?;
++    if stored || !original.is_buildable(state).await? {
++        return Ok(());
++    }
++    let permit = VARIANT_BUILDS
++        .acquire()
++        .await
++        .map_err(|_| MediaError::Internal)?;
++    build_in_slot(state, &original, WEBP, permit).await?;
++    Ok(())
++}
++
++/// Build and store `variant` from `original` in the build slot `permit`
++/// holds. `Ok(false)` means the build failed.
++async fn build_in_slot(
++    state: &AppState,
++    original: &Original<'_>,
++    variant: Variant,
++    permit: tokio::sync::SemaphorePermit<'static>,
++) -> Result<bool, MediaError> {
++    let storage = &state.media_storage;
+     let body = bytes::Bytes::from(storage.get(&original.key).await?);
+     let (storage, config) = (Arc::clone(storage), Arc::clone(&state.config));
+     let (sha256, meta) = (original.sha256.to_owned(), original.meta.clone());
+@@ -4935,6 +4995,17 @@ mod tests {
+                         None,
+                     );
+                     assert_eq!(status, StatusCode::OK, "upload: {body:?}");
++                    // The upload builds its thumbnails after answering, holding
++                    // the state until it is done.
++                    rt.block_on(async {
++                        tokio::time::timeout(Duration::from_secs(30), async {
++                            while Arc::strong_count(&state) > 1 {
++                                tokio::time::sleep(Duration::from_millis(10)).await;
++                            }
++                        })
++                        .await
++                    })
++                    .expect("thumbnails built after the upload");
+                     mutate_state(&mut state, configure);
+                     let fixture = Self {
+                         rt,
+diff --git a/crates/buzz-relay/src/handlers/imeta.rs b/crates/buzz-relay/src/handlers/imeta.rs
+index d2da8f7f6..7ffb4e320 100644
+--- a/crates/buzz-relay/src/handlers/imeta.rs
++++ b/crates/buzz-relay/src/handlers/imeta.rs
+@@ -298,7 +298,9 @@ pub async fn verify_imeta_blobs(
+             }
+         }
+ 
+-        // 4. If thumb is claimed, HEAD the thumbnail object too.
++        // 4. If thumb is claimed, HEAD the thumbnail object too. An image's
++        //    may not be built yet: it is built after the upload answers, or on
++        //    its first read.
+         if !thumb_value.is_empty() {
+             let (_, thumb) = thumb_value
+                 .rsplit('/')
+@@ -314,7 +316,7 @@ pub async fn verify_imeta_blobs(
+             let thumb_exists = storage.head(&thumb_key).await.map_err(|e| {
+                 ImetaBlobError::Storage(format!("storage error checking thumbnail: {e}"))
+             })?;
+-            if !thumb_exists {
++            if !thumb_exists && !sidecar.mime_type.starts_with("image/") {
+                 return Err(ImetaBlobError::Invalid(format!(
+                     "imeta thumb references missing thumbnail: {x_value}"
+                 )));
+diff --git a/docs/media-handling.md b/docs/media-handling.md
+index 1e20ab21c..4d4d050f2 100644
+--- a/docs/media-handling.md
++++ b/docs/media-handling.md
+@@ -46,16 +46,19 @@ suffixes:
+ 
+ | Variant | Suffix | Long edge | Animation | Built | Use |
+ |---|---|---|---|---|---|
+-| Thumbnail | `.thumb.webp` (`.thumb.jpg` for older clients) | 320 | always a still | at upload | avatars, composer previews, blurhash |
++| Thumbnail | `.thumb.webp` (`.thumb.jpg` for older clients) | 320 | always a still | after upload | avatars, composer previews |
+ | Emoji | `.emoji.webp` | 128 | kept | on first request | custom emoji |
+ | Medium | `.medium.webp` | 1280 | original served | on first request | timeline images, mobile |
+ | Large | `.large.webp` | 2560 | original served | on first request | gallery on high-density screens |
+ | Original | `.<ext>` | as uploaded | as uploaded | — | zoom, download |
+ 
+ Uploads build only the thumbnails, so an upload doesn't pay for variants a
+-client may never read. Other variants, and thumbnails missing from images
+-uploaded before them, are built on first request. At most two are built at a
+-time. A request that finds both slots busy gets:
++client may never read. An image upload answers once the original and its
++sidecar are stored, with `dim` read from the image's header and no blurhash,
++and builds its thumbnails afterwards: one upload's at a time, in one of the
++slots below, waiting for it rather than giving up. Other variants, and
++thumbnails not built yet, are built on first request. At most two are built at
++a time. A request that finds both slots busy gets:
+ 
+ - **Thumbnails:** 404, as before variants. Shipped clients then try
+   `.thumb.jpg`, and show initials if that fails too.

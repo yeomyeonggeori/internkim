@@ -22,7 +22,13 @@ declared_mime_patch_digest="$(git hash-object "$declared_mime_patch" | cut -c1-1
 # unread and names none of the messages behind it (docs/buzz-v1-activity.md).
 unread_messages_patch="$repository_root/tools/buzz-relay-patches/activity-names-unread-messages.patch"
 unread_messages_patch_digest="$(git hash-object "$unread_messages_patch" | cut -c1-12)"
-built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+no-workflow-schedule-1+listeners-on-loopback-1"
+
+# buzz's image upload decodes the whole picture and stores its thumbnails before
+# it answers, which costs seconds on an appliance. The upload answers once the
+# original and its sidecar are stored, and the thumbnails are built after.
+previews_patch="$repository_root/tools/buzz-relay-patches/previews-after-upload.patch"
+previews_patch_digest="$(git hash-object "$previews_patch" | cut -c1-12)"
+built_revision="$pinned_revision+rust-s3-$patched_s3_revision+traceless-delete-2+archived-delete-2+huddle-links-on-postgresql-14-1+declared-mime-$declared_mime_patch_digest+unread-messages-$unread_messages_patch_digest+previews-after-upload-$previews_patch_digest+no-workflow-schedule-1+listeners-on-loopback-1"
 
 # The messenger is built for the machine that will run it. linux/arm64 is the
 # appliance and stays the default, so the artifact directory every other caller
@@ -248,7 +254,7 @@ for name, every_interface, loopback in listeners:
     source.write_text(text.replace(every_interface, loopback, 1))
 PATCH
 
-git -C "$source_directory" apply "$declared_mime_patch" "$unread_messages_patch"
+git -C "$source_directory" apply "$declared_mime_patch" "$unread_messages_patch" "$previews_patch"
 
 if [ "$target" = "darwin-arm64" ]; then
   # macOS 27's dyld refuses a dylib cargo's release strip leaves with a
