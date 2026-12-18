@@ -34,6 +34,8 @@ type ProviderScript struct {
 	RefreshToken                      string
 	AccessTokenLifetimeSeconds        int
 	RotatesRefreshTokens              bool
+	IssuerInResourceMetadata          func(issuer string) string
+	IssuerInServerMetadata            func(issuer string) string
 }
 
 type TokenRequest struct {
@@ -135,14 +137,14 @@ func (provider *Provider) answerProtectedResource(response http.ResponseWriter) 
 	}
 	writeJSON(response, http.StatusOK, map[string]any{
 		"resource":              provider.ServerURL(),
-		"authorization_servers": []string{provider.Server.URL},
+		"authorization_servers": []string{writtenIssuer(provider.script.IssuerInResourceMetadata, provider.Server.URL)},
 		"scopes_supported":      []string{"scripted.read", "scripted.write", "scripted.everything"},
 	})
 }
 
 func (provider *Provider) answerAuthorizationServer(response http.ResponseWriter) {
 	metadata := map[string]any{
-		"issuer":                                provider.Server.URL,
+		"issuer":                                writtenIssuer(provider.script.IssuerInServerMetadata, provider.Server.URL),
 		"authorization_endpoint":                provider.Server.URL + AuthorizationPath,
 		"token_endpoint":                        provider.Server.URL + TokenPath,
 		"revocation_endpoint":                   provider.Server.URL + RevocationPath,
@@ -328,6 +330,13 @@ func (provider *Provider) writeAnswer(response http.ResponseWriter, id int, resu
 	}
 	response.Header().Set("Content-Type", "text/event-stream")
 	response.Write([]byte("event: message\ndata: " + string(answer) + "\n\n"))
+}
+
+func writtenIssuer(write func(issuer string) string, issuer string) string {
+	if write == nil {
+		return issuer
+	}
+	return write(issuer)
 }
 
 func writeJSON(response http.ResponseWriter, status int, value any) {
