@@ -129,7 +129,8 @@ const pluginInstalledResultSchema = pluginResultSchema.extend({
     server: z.string(),
     tokenEndpointHost: z.string().describe("The host the company's OAuth client is bound to, with no port."),
     redirectURI: z.string().describe('The address the client must allow people to be sent back to after they consent.'),
-  })).describe("client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as the plugin's setup skill says."),
+  })).describe("client_missing: servers whose authorization server offers no way for the company's computer to provision a client and for which the company holds none yet. An administrator enters one as a company secret bound to the host, as its setupSkill says."),
+  setupSkill: z.string().describe("The skill an administrator follows next, by the name skill_search fetches it by, <plugin>:<skill>. Fetch it and follow it in this conversation before answering. Omitted when the plugin names none.").optional(),
 });
 
 export const pluginServerGetInputSchema = z.strictObject({
@@ -190,7 +191,7 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_company',
     policyResource: 'tool:plugin_add',
-    description: `Install a plugin, one the company's directory offers named by pluginHint or one at a git repository the administrator gave, at one commit: the one given, or the one a branch or tag points to when the administrator is asked. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.`,
+    description: `Install a plugin, one the company's directory offers named by pluginHint or one at a git repository the administrator gave, at one commit: the one given, or the one a branch or tag points to when the administrator is asked. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing. When the answer names a setupSkill, follow it.`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.High,
     inputSchema: pluginAddInputSchema,
@@ -205,7 +206,7 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_company',
     policyResource: 'tool:plugin_update',
-    description: `Change which external tools an installed plugin offers, or move it to another commit of its repository, given or named by a branch or tag. ${whatAPluginIs} The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one.`,
+    description: `Change which external tools an installed plugin offers, or move it to another commit of its repository, given or named by a branch or tag. ${whatAPluginIs} The plugin is read again at that commit and the administrator is asked first with the same review plugin_add gives. Only an administrator changes one. When the answer names a setupSkill, follow it.`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.High,
     inputSchema: pluginUpdateInputSchema,

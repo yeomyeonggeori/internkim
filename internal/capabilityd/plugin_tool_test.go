@@ -522,6 +522,19 @@ func TestAToolASkillNamesThatNoServerListsIsLeftOutAndNamedInTheReview(t *testin
 	}
 }
 
+func TestInstallingAnswersTheSetupSkillByTheNameSkillSearchFetches(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.fetcher.files["plugin.json"] = `{"$schema":"` + blueclawworkspace.PluginSchemaWithServerExtensionsURL + `","name":"scripted-calendar","version":"0.1.0","extensions":{"` + externalplugin.ExtensionNamespace + `":{"setupSkill":"setup"}}}`
+	response := rig.invoke(t, pluginAddCall("[]"))
+	var answer struct {
+		SetupSkill *string `json:"setupSkill"`
+	}
+	json.Unmarshal(response.Result, &answer)
+	if response.IsError || answer.SetupSkill == nil || *answer.SetupSkill != "scripted-calendar:setup" {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
 func TestUpdatingWithoutNamingToolsKeepsTheAcceptedOnesAndAddsWhatTheSkillsNowName(t *testing.T) {
 	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
 	rig.record.answers[pluginListToolName] = `{"result":{"count":1,"plugins":[{"pluginID":"plugin-1","name":"scripted-calendar","repository":"` + pluginTestRepository + `","commit":"` + strings.Repeat("b", 40) + `","path":"","acceptedTools":[{"server":"calendar","tool":"list_calendars","forcedApproval":true}]}]}}`

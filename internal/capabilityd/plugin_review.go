@@ -249,6 +249,9 @@ func (installation pluginInstallation) answer(toolName string, recordAnswer json
 	}
 	answered.Result["toolsNotAccepted"] = installation.toolsNotAccepted()
 	answered.Result["clientMissing"] = installation.missingClients(appURL)
+	if installation.plugin.SetupSkill != "" {
+		answered.Result["setupSkill"] = externalplugin.SkillSearchName(installation.plugin.Name, installation.plugin.SetupSkill)
+	}
 	result, errorValue := json.Marshal(answered.Result)
 	if errorValue != nil {
 		return capabilities.ToolInvokeResponse{}, errorValue

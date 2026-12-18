@@ -1,5 +1,15 @@
 [
 	{
+		"path": "plugin_add.result.setupSkill",
+		"reason": "A plugin names the skill an administrator follows after installing it, and the answer carries it by the name skill_search fetches it by so the agent continues into setup in the same conversation.",
+		"release": "the host release whose capabilityd reads a plugin's setupSkill carries this catalog; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "plugin_update.result.setupSkill",
+		"reason": "A plugin names the skill an administrator follows after installing it, and the answer carries it by the name skill_search fetches it by so the agent continues into setup in the same conversation.",
+		"release": "the host release whose capabilityd reads a plugin's setupSkill carries this catalog; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
 		"path": "connection_delete.result.forgotten",
 		"reason": "Disconnecting a server now also forgets what it answered the person, as Google's Workspace AI Tools Addendum requires once a tool is disconnected, and the answer counts what was forgotten.",
 		"release": "the host release whose capabilityd forgets on disconnect carries this catalog; the web/API catalog deploys before it, and both fields are optional so an older host's answer still validates"

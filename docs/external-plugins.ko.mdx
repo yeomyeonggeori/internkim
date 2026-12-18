@@ -106,7 +106,8 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 회사 컴퓨터는 권한 없는 계정으로 그 커밋을 가져와 세 가지만 남깁니다. 모두 일반
 파일이고 크기 상한이 있습니다. 체크아웃 안의 어떤 것도 실행하지 않습니다.
 
-- `plugin.json`: 이름과 버전
+- `plugin.json`: 이름과 버전, 설치한 뒤 따라갈 스킬인
+  `extensions["kim.intern"].setupSkill`
 - `mcp.json`: `http` 항목만 받습니다. `stdio` 항목이 있으면 그 항목을 밝히고
   설치를 거부합니다. 서버별 설정은 Agent Plugins 1.1.0이 항목마다 두는 확장
   데이터의 `extensions["kim.intern"].oauth`에 적습니다. 플러그인이 그 서버에
