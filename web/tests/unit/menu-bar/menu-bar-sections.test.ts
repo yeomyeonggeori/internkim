@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { agentRunRowsOf } from '../../../src/lib/menu-bar/agent-runs';
 import { menuBarListsOf, type MenuBarListFacts, type MenuBarWords } from '../../../src/lib/menu-bar/menu-bar-sections';
+import type { MenuBarRow } from '../../../src/lib/native-shell/menu-bar-lists';
 import { menuBarText } from '../../../src/lib/menu-bar/text';
 import type { TodayEvent } from '../../../src/lib/menu-bar/today-events';
 import type { RecordTask } from '../../../src/lib/task/task-record';
@@ -48,40 +49,36 @@ function factsAt(moment: Date, overrides: Partial<MenuBarListFacts> = {}): MenuB
 
 describe('the sections sent to the menu bar', () => {
 	test('carry every word, marker and tone of a full example', () => {
+		const runRows: MenuBarRow[] = [
+			{ id: 'run-working', marker: { kind: 'dot', isFilled: false }, title: '시장 조사', isStrong: false, note: { text: '작업 중', tone: 'quiet' }, detail: '찾아보는 중' },
+			{ id: 'run-asking', marker: { kind: 'dot', isFilled: true }, title: '최견본과 회의 잡기', isStrong: true, note: { text: '답변 필요', tone: 'accent' }, detail: null },
+			{ id: 'run-done', marker: { kind: 'dot', isFilled: true }, title: '박예시에게 초안 보내기', isStrong: true, note: { text: '완료 · 12분 전', tone: 'accent' }, detail: '초안을 보냈어요.' },
+			{ id: 'run-failed', marker: { kind: 'dot', isFilled: true }, title: '이샘플 보고서 정리', isStrong: true, note: { text: '실패 · 30분 전', tone: 'urgent' }, detail: null }
+		];
+		const workRows: MenuBarRow[] = [
+			{ id: 'task-1', marker: { kind: 'badge', text: '진행', tone: 'accent' }, title: '주간 보고', isStrong: false, note: { text: '오늘까지', tone: 'urgent' }, detail: null },
+			{ id: 'task-2', marker: { kind: 'badge', text: '예정', tone: 'quiet' }, title: '견적서 검토', isStrong: false, note: { text: '금요일', tone: 'quiet' }, detail: null },
+			{ id: 'task-3', marker: { kind: 'badge', text: '요청', tone: 'quiet' }, title: '자료 정리', isStrong: false, note: null, detail: null },
+			{ id: 'task-4', marker: { kind: 'badge', text: '예정', tone: 'quiet' }, title: '다음 주 준비', isStrong: false, note: { text: '토요일', tone: 'quiet' }, detail: null }
+		];
+		const eventRows: MenuBarRow[] = [
+			{ id: 'next', marker: { kind: 'time', text: '15:00', tone: 'accent' }, title: '고객 미팅', isStrong: true, note: null, detail: '46분 뒤 · 회의실 B' },
+			{ id: 'after', marker: { kind: 'time', text: '16:30', tone: 'quiet' }, title: '팀 회고', isStrong: false, note: null, detail: '30분 · 온라인' },
+			{ id: 'last', marker: { kind: 'time', text: '18:00', tone: 'quiet' }, title: '마감 점검', isStrong: false, note: null, detail: '30분' }
+		];
 		expect(menuBarListsOf(factsAt(now), words).sections).toEqual([
-			{
-				id: 'runs',
-				title: '김인턴에게 맡긴 일',
-				seeAll: '모두 보기',
-				emptyText: null,
-				rows: [
-					{ id: 'run-working', marker: { kind: 'dot', isFilled: false }, title: '시장 조사', isStrong: false, note: { text: '작업 중', tone: 'quiet' }, detail: '찾아보는 중' },
-					{ id: 'run-asking', marker: { kind: 'dot', isFilled: true }, title: '최견본과 회의 잡기', isStrong: true, note: { text: '답변 필요', tone: 'accent' }, detail: null },
-					{ id: 'run-done', marker: { kind: 'dot', isFilled: true }, title: '박예시에게 초안 보내기', isStrong: true, note: { text: '완료 · 12분 전', tone: 'accent' }, detail: '초안을 보냈어요.' }
-				]
-			},
-			{
-				id: 'work',
-				title: '이번 주 내 업무',
-				seeAll: '모두 보기',
-				emptyText: null,
-				rows: [
-					{ id: 'task-1', marker: { kind: 'badge', text: '진행', tone: 'accent' }, title: '주간 보고', isStrong: false, note: { text: '오늘까지', tone: 'urgent' }, detail: null },
-					{ id: 'task-2', marker: { kind: 'badge', text: '예정', tone: 'quiet' }, title: '견적서 검토', isStrong: false, note: { text: '금요일', tone: 'quiet' }, detail: null },
-					{ id: 'task-3', marker: { kind: 'badge', text: '요청', tone: 'quiet' }, title: '자료 정리', isStrong: false, note: null, detail: null }
-				]
-			},
-			{
-				id: 'events',
-				title: '오늘 일정',
-				seeAll: '모두 보기',
-				emptyText: null,
-				rows: [
-					{ id: 'next', marker: { kind: 'time', text: '15:00', tone: 'accent' }, title: '고객 미팅', isStrong: true, note: null, detail: '46분 뒤 · 회의실 B' },
-					{ id: 'after', marker: { kind: 'time', text: '16:30', tone: 'quiet' }, title: '팀 회고', isStrong: false, note: null, detail: '30분 · 온라인' }
-				]
-			}
+			{ id: 'runs', title: '김인턴에게 맡긴 일', seeAll: '모두 보기', emptyText: null, rows: runRows.slice(0, 3), allRows: runRows },
+			{ id: 'work', title: '이번 주 내 업무', seeAll: '모두 보기', emptyText: null, rows: workRows.slice(0, 3), allRows: workRows },
+			{ id: 'events', title: '오늘 일정', seeAll: '모두 보기', emptyText: null, rows: eventRows.slice(0, 2), allRows: eventRows }
 		]);
+	});
+
+	test('send the side panel at most thirty rows and keep every row findable', () => {
+		const manyTasks: RecordTask[] = Array.from({ length: 35 }, (_, index) => ({ taskID: `task-${index}`, status: 'planned', content: `업무 ${index}` }));
+		const lists = menuBarListsOf(factsAt(now, { work: { state: 'listed', tasks: manyTasks } }), words);
+		const workSection = lists.sections.find((section) => section.id === 'work');
+		expect([workSection?.rows.length, workSection?.allRows.length, workSection?.allRows.at(-1)?.id]).toEqual([3, 30, 'task-29']);
+		expect(lists.listed.work.length).toBe(35);
 	});
 
 	test('mark a failed run urgent once it is shown', () => {
@@ -99,7 +96,7 @@ describe('the sections sent to the menu bar', () => {
 			['last', false, '30분']
 		]);
 		expect(eventsSection?.seeAll).toBeNull();
-		expect(lists.shown.events.map((event) => event.eventID)).toEqual(['after', 'last']);
+		expect(lists.listed.events.map((event) => event.eventID)).toEqual(['after', 'last']);
 	});
 
 	test('mark a whole-day event and an event already on', () => {

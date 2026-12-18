@@ -34,6 +34,7 @@ export type MenuBarSection = {
 	seeAll: string | null;
 	emptyText: string | null;
 	rows: MenuBarRow[];
+	allRows: MenuBarRow[];
 };
 
 export type MenuBarSections = { sections: MenuBarSection[] };

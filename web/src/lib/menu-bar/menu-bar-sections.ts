@@ -19,17 +19,21 @@ export type MenuBarListFacts = {
 
 export type MenuBarWords = { text: MenuBarText; taskStatusLabelOf: (status: string) => string };
 
-export type ShownMenuBarRows = { runs: AgentRunRow[]; work: RecordTask[]; events: TodayEvent[] };
+export type ListedMenuBarRows = { runs: AgentRunRow[]; work: RecordTask[]; events: TodayEvent[] };
 
-export type MenuBarLists = { sections: MenuBarSection[]; shown: ShownMenuBarRows };
+export type MenuBarLists = { sections: MenuBarSection[]; listed: ListedMenuBarRows };
 
-type BuiltSection<Item> = { section: MenuBarSection | null; shown: Item[] };
+type SectionRows = { shown: MenuBarRow[]; all: MenuBarRow[] };
+
+type BuiltSection<Item> = { section: MenuBarSection | null; listed: Item[] };
 
 const workRowsShown = 3;
 
 const eventRowsShown = 2;
 
-export const nothingShown: ShownMenuBarRows = { runs: [], work: [], events: [] };
+const panelRowsShown = 30;
+
+export const nothingListed: ListedMenuBarRows = { runs: [], work: [], events: [] };
 
 export function menuBarListsOf(facts: MenuBarListFacts, words: MenuBarWords): MenuBarLists {
 	const runs = runsSectionOf(facts, words.text);
@@ -37,16 +41,17 @@ export function menuBarListsOf(facts: MenuBarListFacts, words: MenuBarWords): Me
 	const events = eventsSectionOf(facts, words.text);
 	return {
 		sections: [runs.section, work.section, events.section].filter((section) => section !== null),
-		shown: { runs: runs.shown, work: work.shown, events: events.shown }
+		listed: { runs: runs.listed, work: work.listed, events: events.listed }
 	};
 }
 
 function runsSectionOf({ now, runs }: MenuBarListFacts, text: MenuBarText): BuiltSection<AgentRunRow> {
-	if (runs.state === 'loading') return { section: null, shown: [] };
-	if (runs.state === 'unavailable') return { section: failedSection('runs', text.agentRuns, null, text.agentRunsFailed), shown: [] };
+	if (runs.state === 'loading') return { section: null, listed: [] };
+	if (runs.state === 'unavailable') return { section: failedSection('runs', text.agentRuns, null, text.agentRunsFailed), listed: [] };
 	const shown = shownAgentRunsOf(runs.rows);
-	const rows = shown.rows.map((row) => runRowOf(row, now, text));
-	return { section: sectionOf('runs', text.agentRuns, shown.hasHidden ? text.seeAll : null, text.agentRunsEmpty, rows), shown: shown.rows };
+	const rowOf = (row: AgentRunRow) => runRowOf(row, now, text);
+	const rows = { shown: shown.rows.map(rowOf), all: panelRowsOf(runs.rows).map(rowOf) };
+	return { section: sectionOf('runs', text.agentRuns, shown.hasHidden ? text.seeAll : null, text.agentRunsEmpty, rows), listed: runs.rows };
 }
 
 function runRowOf(row: AgentRunRow, now: Date, text: MenuBarText): MenuBarRow {
@@ -69,12 +74,12 @@ function runToneOf(row: AgentRunRow): MenuBarTone {
 
 function workSectionOf({ now, timeZone, work }: MenuBarListFacts, words: MenuBarWords): BuiltSection<RecordTask> {
 	const { text } = words;
-	if (work.state === 'loading') return { section: null, shown: [] };
-	if (work.state === 'failed') return { section: failedSection('work', text.myWork, text.seeAll, text.myWorkFailed), shown: [] };
+	if (work.state === 'loading') return { section: null, listed: [] };
+	if (work.state === 'failed') return { section: failedSection('work', text.myWork, text.seeAll, text.myWorkFailed), listed: [] };
 	const today = dayIn(timeZone, now);
-	const shown = work.tasks.slice(0, workRowsShown);
-	const rows = shown.map((task) => workRowOf(task, today, words));
-	return { section: sectionOf('work', text.myWork, text.seeAll, text.myWorkEmpty, rows), shown };
+	const rowOf = (task: RecordTask) => workRowOf(task, today, words);
+	const rows = { shown: work.tasks.slice(0, workRowsShown).map(rowOf), all: panelRowsOf(work.tasks).map(rowOf) };
+	return { section: sectionOf('work', text.myWork, text.seeAll, text.myWorkEmpty, rows), listed: work.tasks };
 }
 
 function workRowOf(task: RecordTask, today: string, { text, taskStatusLabelOf }: MenuBarWords): MenuBarRow {
@@ -91,13 +96,13 @@ function workRowOf(task: RecordTask, today: string, { text, taskStatusLabelOf }:
 }
 
 function eventsSectionOf({ now, timeZone, events }: MenuBarListFacts, text: MenuBarText): BuiltSection<TodayEvent> {
-	if (events.state === 'loading') return { section: null, shown: [] };
-	if (events.state === 'failed') return { section: failedSection('events', text.todayEvents, null, text.todayEventsFailed), shown: [] };
+	if (events.state === 'loading') return { section: null, listed: [] };
+	if (events.state === 'failed') return { section: failedSection('events', text.todayEvents, null, text.todayEventsFailed), listed: [] };
 	const remaining = remainingEventsOf(events.events, now);
-	const shown = remaining.slice(0, eventRowsShown);
-	const rows = shown.map((event, index) => eventRowOf(event, index === 0, now, timeZone, text));
-	const seeAll = remaining.length > shown.length ? text.seeAll : null;
-	return { section: sectionOf('events', text.todayEvents, seeAll, text.todayEventsEmpty, rows), shown };
+	const all = panelRowsOf(remaining).map((event, index) => eventRowOf(event, index === 0, now, timeZone, text));
+	const rows = { shown: all.slice(0, eventRowsShown), all };
+	const seeAll = remaining.length > eventRowsShown ? text.seeAll : null;
+	return { section: sectionOf('events', text.todayEvents, seeAll, text.todayEventsEmpty, rows), listed: remaining };
 }
 
 function eventRowOf(event: TodayEvent, isFirst: boolean, now: Date, timeZone: string, text: MenuBarText): MenuBarRow {
@@ -111,10 +116,14 @@ function eventRowOf(event: TodayEvent, isFirst: boolean, now: Date, timeZone: st
 	};
 }
 
-function sectionOf(id: MenuBarSectionID, title: string, seeAll: string | null, emptyText: string, rows: MenuBarRow[]): MenuBarSection {
-	return { id, title, seeAll, emptyText: rows.length === 0 ? emptyText : null, rows };
+function panelRowsOf<Item>(items: Item[]): Item[] {
+	return items.slice(0, panelRowsShown);
+}
+
+function sectionOf(id: MenuBarSectionID, title: string, seeAll: string | null, emptyText: string, rows: SectionRows): MenuBarSection {
+	return { id, title, seeAll, emptyText: rows.shown.length === 0 ? emptyText : null, rows: rows.shown, allRows: rows.all };
 }
 
 function failedSection(id: MenuBarSectionID, title: string, seeAll: string | null, failureText: string): MenuBarSection {
-	return { id, title, seeAll, emptyText: failureText, rows: [] };
+	return { id, title, seeAll, emptyText: failureText, rows: [], allRows: [] };
 }
