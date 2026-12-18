@@ -10,6 +10,7 @@ import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-me
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
 import { answerMenuBarFromThisPage } from './menu-bar-tauri';
 import { feedMenuBarListsFromThisPage } from './menu-bar-lists-tauri';
+import { answerMenuBarUpdateChecksFromThisPage } from './menu-bar-update-check-tauri';
 import type { MenuBarListsPlace } from '$lib/menu-bar/menu-bar-lists-sync.svelte';
 import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
@@ -78,8 +79,18 @@ export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, app
 		(failure: unknown) => console.warn('the menu bar cannot reach this page', failure)
 	);
 
+	let stopAnsweringMenuBarUpdateChecks = () => {};
+	answerMenuBarUpdateChecksFromThisPage().then(
+		(stop) => {
+			if (stopped) stop();
+			else stopAnsweringMenuBarUpdateChecks = stop;
+		},
+		(failure: unknown) => console.warn('the menu bar cannot check for updates through this page', failure)
+	);
+
 	return () => {
 		stopped = true;
+		stopAnsweringMenuBarUpdateChecks();
 		stopAnsweringMenuBar();
 		stopAnsweringAppMenu();
 		stopClearingReadConversations();

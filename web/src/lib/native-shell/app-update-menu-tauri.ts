@@ -27,9 +27,9 @@ function toastsFollowingTheCheck(text: AppUpdateMenuText): AppUpdateNotice {
 		unreachable: () => toast.error(text.appUpdateUnreachable, { id }),
 		installing: (version) => toast.loading(`${text.appUpdating} ${version}`, { id }),
 		alreadyInstalling: (version) => toast.message(`${text.appUpdating} ${version}`, { id }),
-		installed: () => {
+		installed: (version) => {
 			toast.dismiss(id);
-			appUpdateReady.announce();
+			appUpdateReady.announce(version);
 		},
 		failed: () => toast.error(text.appUpdateFailed, { id })
 	};

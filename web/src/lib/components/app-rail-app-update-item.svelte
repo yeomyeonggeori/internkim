@@ -8,11 +8,12 @@
 	import { appUpdateReady } from '$lib/native-shell/app-update-ready.svelte';
 	import { tauriAppUpdate } from '$lib/native-shell/app-update-tauri';
 	import { appUpdate } from '$lib/native-shell/app-update.svelte';
+	import { offeredAppUpdateOf } from '$lib/native-shell/app-update-postponed';
 	import { shellPlatform } from '$lib/native-shell/shell';
 
 	let { label, updatingLabel, failedLabel }: { label: string; updatingLabel: string; failedLabel: string } = $props();
 
-	const update = $derived(appUpdate.state.available);
+	const update = $derived(offeredAppUpdateOf(appUpdate.state.available, appUpdateReady.postponedVersion));
 	const isInstalling = $derived(appUpdate.state.isInstalling);
 	const shownLabel = $derived(isInstalling ? updatingLabel : label);
 
@@ -20,7 +21,8 @@
 
 	async function install() {
 		const outcome = await appUpdate.install();
-		if (outcome === 'installed') appUpdateReady.announce();
+		const installed = appUpdate.state.available;
+		if (outcome === 'installed' && installed) appUpdateReady.announce(installed.version);
 		if (outcome === 'failed') toast.error(failedLabel);
 	}
 </script>

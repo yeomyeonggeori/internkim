@@ -17,7 +17,9 @@ import { menuBarStateRequestedEvent } from '$lib/native-shell/menu-bar';
 import { deviceTimeZone } from '$lib/time';
 import { taskStatusLabel } from '../../routes/task/task-options';
 import { taskText } from '../../routes/task/text';
+import { fetchTaskDetail, type TaskEvent } from '../../routes/runs/runs-api';
 import { menuBarAgentRuns } from './agent-runs.svelte';
+import { menuBarLandingPathOf } from './agent-run-landing';
 import { menuBarOpeningOf } from './menu-bar-open';
 import { menuBarListsOf, nothingShown, type MenuBarLists } from './menu-bar-sections';
 import { menuBarWork } from './my-work-read';
@@ -28,6 +30,8 @@ export type MenuBarListsPlace = { workspaceScope: string; companySlug: string };
 
 const clockTickMilliseconds = 30_000;
 
+const readRunEvents = (taskRunID: string): Promise<TaskEvent[]> => fetchTaskDetail(taskRunID).then((detail) => detail.taskEvents);
+
 export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBarListsPlace): () => void {
 	const text = createPageText(menuBarText);
 	const taskWords = createPageText(taskText);
@@ -37,6 +41,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 	let now = $state(new Date());
 	let timeZone = $state(deviceTimeZone());
 	let isStopped = false;
+	let latestOpenRequest = 0;
 
 	const sendSections = (sections: MenuBarSections, isForced = false): void => {
 		const written = JSON.stringify(sections);
@@ -93,7 +98,14 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 		}
 		const opening = menuBarOpeningOf(request, lists.shown, place.companySlug);
 		if (opening.openedRunID) menuBarAgentRuns.markOpened(opening.openedRunID);
-		goto(opening.path).catch((failure: unknown) => console.warn('the page did not open what the menu bar asked for', failure));
+		latestOpenRequest += 1;
+		const openRequest = latestOpenRequest;
+		menuBarLandingPathOf(opening, place.companySlug, readRunEvents)
+			.then((path) => {
+				if (isStopped || openRequest !== latestOpenRequest) return;
+				return goto(path);
+			})
+			.catch((failure: unknown) => console.warn('the page did not open what the menu bar asked for', failure));
 	};
 
 	const stopListening: (() => void)[] = [];

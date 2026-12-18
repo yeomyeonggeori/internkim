@@ -2,11 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { menuBarClockEvent, menuBarStateEvent, menuBarStateRequestedEvent } from '$lib/native-shell/menu-bar';
 import { menuBarIconEvent, menuBarOpenEvent, menuBarSectionsEvent } from '$lib/native-shell/menu-bar-lists';
+import { menuBarUpdateCheckEvent, menuBarUpdateCheckRequestedEvent } from '$lib/native-shell/menu-bar-update-check';
 
 const appSource = new URL('../../../../.dependency/internkim-app/src-tauri/src/', import.meta.url);
 const menuBar = new URL('menu_bar.rs', appSource);
 const menuBarSections = new URL('menu_bar_sections.rs', appSource);
 const menuBarIcon = new URL('menu_bar_icon.rs', appSource);
+const menuBarUpdateCheck = new URL('menu_bar_update_check.rs', appSource);
 
 function rustStringConstant(source: string, name: string): string {
 	return source.match(new RegExp(`^pub const ${name}: &str = "([^"]*)";$`, 'm'))?.[1] ?? '';
@@ -39,5 +41,17 @@ describe('the Mac menu bar lists and the page name their events alike', () => {
 
 	test('the page marking the icon', () => {
 		expect(rustStringConstant(readFileSync(menuBarIcon, 'utf8'), 'ICON_EVENT')).toBe(menuBarIconEvent);
+	});
+});
+
+describe('the Mac menu bar update check and the page name their events alike', () => {
+	const source = readFileSync(menuBarUpdateCheck, 'utf8');
+
+	test('the menu asking the page to check for an update', () => {
+		expect(rustStringConstant(source, 'CHECK_REQUESTED_EVENT')).toBe(menuBarUpdateCheckRequestedEvent);
+	});
+
+	test('the page answering what it found', () => {
+		expect(rustStringConstant(source, 'CHECK_EVENT')).toBe(menuBarUpdateCheckEvent);
 	});
 });

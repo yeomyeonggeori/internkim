@@ -11,7 +11,7 @@ export type AppUpdateNotice = {
 	unreachable: () => void;
 	installing: (version: string) => void;
 	alreadyInstalling: (version: string) => void;
-	installed: () => void;
+	installed: (version: string) => void;
 	failed: () => void;
 };
 
@@ -111,7 +111,7 @@ export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 		if (found === 'installing') return notice.alreadyInstalling(update.version);
 		notice.installing(update.version);
 		const outcome = await installAvailable();
-		if (outcome === 'installed') notice.installed();
+		if (outcome === 'installed') notice.installed(update.version);
 		if (outcome === 'failed') notice.failed();
 	}
 
