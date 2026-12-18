@@ -106,9 +106,12 @@ installed, so an administrator needs no hash to add a plugin, and
 `plugin_update` moves an installed one the same way. The
 optional `path` names the directory inside the repository that holds the
 plugin, since a marketplace repository keeps several side by side, as ours does
-under `plugins/`. It is an administrator's tool and always asks first, and its
-question is the review: each server, the scopes it asks for, the tools it lists
-with the class each would get, every schema adaptation, and each skill.
+under `plugins/`. It is an administrator's tool and always asks first. The
+question is written in the administrator's language from the review's facts:
+the plugin, each server with whose sign-in it needs and the scopes it asks
+for, the tools that run without asking, those that ask every time and those
+left out, and the skills. The review itself, with the commit, every tool ID and
+every schema adaptation, is folded beneath the question.
 
 The company's computer fetches the commit as an unprivileged account and keeps
 three things, only regular files and each under a size cap. Nothing from the
@@ -153,7 +156,7 @@ the rule our own schemas keep so that every model provider takes them: no
 `create_event` fails it. At accept time the generator inlines each local,
 non-recursive `$ref`, then drops `$defs` and any `format` a provider cannot
 take. This changes the shape of the schema and nothing it accepts. Each
-adaptation is listed in the review question and recorded as a diagnostic event
+adaptation is listed in the folded review and recorded as a diagnostic event
 naming the tool, and the original schema stays in the row beside the copy. A
 recursive or remote `$ref`, a `const` or a numeric enum cannot be inlined, and
 that tool cannot be accepted; install names it.

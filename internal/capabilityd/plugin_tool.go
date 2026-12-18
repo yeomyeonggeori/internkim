@@ -215,11 +215,13 @@ func (service Service) reviewPlugin(ctx context.Context, request capabilities.To
 	if refusal != nil {
 		return *refusal
 	}
+	facts, _ := json.Marshal(installation.facts())
 	return capabilityToolTargetResponse(request.ToolName, capabilities.ApprovalTarget{
 		InputField: pluginCommitField,
 		ID:         installation.source.Commit,
 		Title:      installation.title(),
-		Preview:    installation.review(service.Configuration.CentralPlaneAppURL),
+		Facts:      facts,
+		Detail:     installation.review(service.Configuration.CentralPlaneAppURL),
 	})
 }
 

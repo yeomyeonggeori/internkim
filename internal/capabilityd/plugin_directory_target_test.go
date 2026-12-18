@@ -34,7 +34,7 @@ func TestAPluginNamedByItsDisplayNameInstallsAtTheCommitReviewed(t *testing.T) {
 	call := pluginAddCallNaming("sample calendar", "")
 	var target capabilities.ApprovalTarget
 	json.Unmarshal(rig.resolve(t, call).Result, &target)
-	if target.ID != reviewedCommit || !strings.HasPrefix(target.Title, "sample-calendar 0.2.0 from "+pluginTestDirectoryRepository) {
+	if target.ID != reviewedCommit || target.Title != "sample-calendar 0.2.0" || !strings.Contains(string(target.Facts), `"repository":"`+pluginTestDirectoryRepository+`"`) {
 		t.Fatalf("target = %+v", target)
 	}
 	rig.fetcher.references[externalplugin.DefaultBranchReference] = laterCommit

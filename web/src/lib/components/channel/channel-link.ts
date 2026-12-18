@@ -1,6 +1,11 @@
-const linkPattern = /https?:\/\/[^\s<>"'`)\]]+/;
+import { marked, type Token } from 'marked';
 
-export function firstLinkIn(text: string): string {
-	const found = text.match(linkPattern)?.[0] ?? '';
-	return found.replace(/[.,;:!?]+$/, '');
+const webAddressPattern = /^https?:\/\//;
+
+export function firstLinkIn(markdown: string): string {
+	const addresses: string[] = [];
+	marked.walkTokens(marked.lexer(markdown), (token: Token) => {
+		if (token.type === 'link' && webAddressPattern.test(token.href)) addresses.push(token.href);
+	});
+	return addresses[0] ?? '';
 }
