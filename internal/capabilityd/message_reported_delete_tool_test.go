@@ -138,18 +138,31 @@ func TestAReportedMessageByAnAddressTheDirectoryNoLongerHoldsIsNotDeleted(t *tes
 	}
 }
 
-func TestAReportedMessageNoHeldKeyMayDeleteFailsWithTheHostsCode(t *testing.T) {
-	refusing := answeringPerCall(func(*http.Request) (int, string) {
-		return http.StatusConflict, `{"error":"nobody the company holds a key for may delete this message","errorCode":"message_cannot_be_removed"}`
-	})
-	service := serviceReaching(t, reachingTheDirectoryAndTheWipe(refusing))
-
-	answered, errorValue := service.invokeMessageReportedDeleteTool(context.Background(), messageReportedDeleteCallWithAuthorKey("", reportedAuthorKeyForTest))
-	if errorValue != nil {
-		t.Fatal(errorValue)
+func TestAReportedMessageTheHostCanNeverRemoveFailsWithTheHostsCode(t *testing.T) {
+	refusals := map[string]struct {
+		status int
+		reason string
+	}{
+		"nobody held may delete it":  {http.StatusConflict, "nobody the company holds a key for may delete this message"},
+		"not in that conversation":   {http.StatusConflict, "message event-1 is not in conversation channel-1"},
+		"written by another author":  {http.StatusConflict, "message event-1 was not written by the author the call names"},
+		"no longer held anywhere":    {http.StatusNotFound, "the relay holds no message event-1"},
+		"an author key that is none": {http.StatusBadRequest, "authorKey must be 64 hexadecimal characters"},
 	}
-	if !answered.IsError || answered.ErrorCode != admind.MessageCannotBeRemovedCode || answered.Retryable {
-		t.Fatalf("a removal that can never succeed has to fail with %q and not as retryable, got %+v", admind.MessageCannotBeRemovedCode, answered)
+	for name, refusal := range refusals {
+		t.Run(name, func(t *testing.T) {
+			body, _ := json.Marshal(map[string]string{"error": refusal.reason, "errorCode": admind.MessageCannotBeRemovedCode})
+			refusing := answeringPerCall(func(*http.Request) (int, string) { return refusal.status, string(body) })
+			service := serviceReaching(t, reachingTheDirectoryAndTheWipe(refusing))
+
+			answered, errorValue := service.invokeMessageReportedDeleteTool(context.Background(), messageReportedDeleteCallWithAuthorKey("", reportedAuthorKeyForTest))
+			if errorValue != nil {
+				t.Fatal(errorValue)
+			}
+			if !answered.IsError || answered.ErrorCode != admind.MessageCannotBeRemovedCode || answered.Retryable {
+				t.Fatalf("a removal that can never succeed has to fail with %q and not as retryable, got %+v", admind.MessageCannotBeRemovedCode, answered)
+			}
+		})
 	}
 }
 

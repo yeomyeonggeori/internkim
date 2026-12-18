@@ -23,6 +23,8 @@ const leaveKind = 9022;
 const messageDeletionKind = 9005;
 const eventDeletionKind = 5;
 const directOpenKind = 41010;
+const directAddMemberKind = 41011;
+const messageDiffKind = 40008;
 
 type Person = ActorCredential & { externalID: string; secretKey: Uint8Array; displayName: string };
 type Conversation = { id: string; messageOf: Map<string, string> };
@@ -135,6 +137,11 @@ function every(verdict: string): Answers {
 	return { message: verdict, edit: verdict, reaction: verdict, messageOverHTTP: verdict };
 }
 
+async function currentMembersOf(conversationID: string): Promise<number> {
+	const [row] = await database()`select count(*)::int as members from channel_members where channel_id = ${conversationID}::uuid and removed_at is null`;
+	return Number(fieldOf(row, 'members'));
+}
+
 async function blocked(first: Person, second: Person): Promise<void> {
 	await database().unsafe('create schema if not exists internkim');
 	await database().unsafe(
@@ -188,6 +195,26 @@ describe('the relay refuses a direct conversation between two people who blocked
 
 		expect(await answersTo(sample, specimen, direct)).toEqual(every('accepted'));
 		expect(await answersTo(specimen, sample, direct)).toEqual(every('accepted'));
+	}, conversationMilliseconds);
+
+	test('any other content, a message diff among it, is refused too', async () => {
+		const [sample, example] = threePeople();
+		const direct = await aDirectConversation(sample, example);
+
+		await blocked(sample, example);
+
+		expect(await answerOverSocket(sample, messageDiffKind, '이샘플의 차이', [['h', direct.id], ['e', messageOf(direct, sample)]])).toBe('blocked');
+	}, conversationMilliseconds);
+
+	test('the conversation does not grow in place, and a separate conversation of all three still opens', async () => {
+		const [sample, example, specimen] = threePeople();
+		const direct = await aDirectConversation(sample, example);
+
+		await blocked(sample, example);
+		const inPlace = await answerOverSocket(sample, directAddMemberKind, '', [['h', direct.id], ['p', specimen.externalID], ['history', 'include']]);
+		const separately = await answerOverSocket(sample, directAddMemberKind, '', [['h', direct.id], ['p', specimen.externalID]]);
+
+		expect({ inPlace, separately, membersLeft: await currentMembersOf(direct.id) }).toEqual({ inPlace: 'blocked', separately: 'accepted', membersLeft: 2 });
 	}, conversationMilliseconds);
 
 	test('either of the two still deletes their own message and takes back their own reaction', async () => {

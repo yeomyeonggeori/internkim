@@ -261,7 +261,7 @@ test('a message that can never be removed keeps its report and points to Fine', 
 	await page.getByRole('alertdialog').getByRole('button', { name: '지우기' }).click();
 
 	await expect(
-		page.getByText("이 메시지는 지울 수 없습니다. 작성자가 탈퇴했거나 메시지 정보가 남아 있지 않습니다. 신고를 닫으려면 '문제없음'을 선택하세요.")
+		page.getByText("이 메시지는 회사 컴퓨터에서 지울 수 없습니다. 다시 시도해도 결과는 같습니다. 신고를 닫으려면 '문제없음'을 선택하세요.")
 	).toBeVisible();
 	await expect(page.getByText('메시지를 지우지 못했습니다.', { exact: false })).toHaveCount(0);
 	await expect(reportRow(page, '신고된 메시지 예시').getByRole('button', { name: '문제없음' })).toBeVisible();

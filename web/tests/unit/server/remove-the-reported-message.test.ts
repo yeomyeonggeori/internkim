@@ -201,21 +201,40 @@ describe('a reported message is removed before the report records it', () => {
 		}
 	});
 
-	test('a message the company says no held key may ever delete is refused as permanent and releases the claim', async () => {
-		const writes: RecordWrite[] = [];
-		const neverRemovable: CompanyToolCall = async () => ({
-			status: 422,
-			body: { outcome: 'failed', errorCode: messageCannotBeRemovedCode, message: 'nobody the company holds a key for may delete this message' }
-		});
-		const removing = removeTheReportedMessageFirst(
-			clients(ofAMember, recordClaiming(writes)),
-			'conversation_report_update',
-			removal('removed'),
-			neverRemovable
-		);
+	const refusalsNoRetryGetsPast = [
+		{ status: 409, message: 'nobody the company holds a key for may delete this message' },
+		{ status: 409, message: 'message event-1 is not in conversation channel-1' },
+		{ status: 409, message: 'message event-1 was not written by the author the call names' },
+		{ status: 404, message: 'the relay holds no message event-1' },
+		{ status: 400, message: 'authorKey must be 64 hexadecimal characters' },
+		{ status: 422, message: 'nobody the company holds a key for may delete this message' }
+	];
 
-		await expect(removing).rejects.toMatchObject({ errorCode: messageCannotBeRemovedCode, retryable: false });
-		expect(writes.map((write) => write.removal_started_at === null)).toEqual([false, true]);
+	for (const refusal of refusalsNoRetryGetsPast) {
+		test(`a ${refusal.status} the company marks as never removable is refused as permanent and releases the claim: ${refusal.message}`, async () => {
+			const writes: RecordWrite[] = [];
+			const neverRemovable: CompanyToolCall = async () => ({
+				status: refusal.status,
+				body: { outcome: 'failed', errorCode: messageCannotBeRemovedCode, message: refusal.message }
+			});
+			const removing = removeTheReportedMessageFirst(
+				clients(ofAMember, recordClaiming(writes)),
+				'conversation_report_update',
+				removal('removed'),
+				neverRemovable
+			);
+
+			await expect(removing).rejects.toMatchObject({ errorCode: messageCannotBeRemovedCode, retryable: false });
+			expect(writes.map((write) => write.removal_started_at === null)).toEqual([false, true]);
+		});
+	}
+
+	test('a refusal the company does not mark as never removable stays worth retrying whatever its status', async () => {
+		for (const status of [400, 404, 409, 422, 502]) {
+			const transient: CompanyToolCall = async () => ({ status, body: { outcome: 'failed', errorCode: 'operation_failed' } });
+			const removing = removeTheReportedMessageFirst(clients(ofAMember), 'conversation_report_update', removal('removed'), transient);
+			await expect(removing).rejects.toMatchObject({ errorCode: messageNotRemovedCode, retryable: true });
+		}
 	});
 
 	test('a report whose record lacks the message or its author key is refused as permanent without asking the company', async () => {

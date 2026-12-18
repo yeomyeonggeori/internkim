@@ -200,6 +200,28 @@ func expectAnswered(t *testing.T, answered *httptest.ResponseRecorder, status in
 	}
 }
 
+type answeredRefusal struct {
+	Error     string `json:"error"`
+	ErrorCode string `json:"errorCode"`
+}
+
+func expectPermanentRefusal(t *testing.T, answered *httptest.ResponseRecorder, status int) {
+	t.Helper()
+	expectAnswered(t, answered, status)
+	var refusal answeredRefusal
+	if errorValue := json.Unmarshal(answered.Body.Bytes(), &refusal); errorValue != nil || refusal.ErrorCode != MessageCannotBeRemovedCode || refusal.Error == "" {
+		t.Fatalf("a refusal no retry gets past has to carry errorCode %q and a reason, got %s", MessageCannotBeRemovedCode, answered.Body.String())
+	}
+}
+
+func expectTransientRefusal(t *testing.T, answered *httptest.ResponseRecorder) {
+	t.Helper()
+	var refusal answeredRefusal
+	if json.Unmarshal(answered.Body.Bytes(), &refusal) == nil && refusal.ErrorCode == MessageCannotBeRemovedCode {
+		t.Fatalf("a refusal worth retrying may not say it is permanent, got %s", answered.Body.String())
+	}
+}
+
 func deletedAnswerOf(t *testing.T, answered *httptest.ResponseRecorder) buzzAdminDeletedMessage {
 	t.Helper()
 	var deleted buzzAdminDeletedMessage
@@ -267,6 +289,7 @@ func TestADeleteTheRelayRefusesIsAnsweredAsUnprocessable(t *testing.T) {
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteOf(staffedAuthorEmail, reportedChannelUnderTest, eventID))
 
 	expectAnswered(t, answered, http.StatusUnprocessableEntity)
+	expectTransientRefusal(t, answered)
 }
 
 func TestARelayThatCannotBeReachedIsAnsweredAsABadGateway(t *testing.T) {
@@ -278,6 +301,7 @@ func TestARelayThatCannotBeReachedIsAnsweredAsABadGateway(t *testing.T) {
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteOf(staffedAuthorEmail, reportedChannelUnderTest, "event-nobody-holds"))
 
 	expectAnswered(t, answered, http.StatusBadGateway)
+	expectTransientRefusal(t, answered)
 }
 
 func TestAMessageTheRelayDoesNotHoldIsNotFound(t *testing.T) {
@@ -286,7 +310,7 @@ func TestAMessageTheRelayDoesNotHoldIsNotFound(t *testing.T) {
 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteOf(staffedAuthorEmail, reportedChannelUnderTest, strings.Repeat("a", 64)))
 
-	expectAnswered(t, answered, http.StatusNotFound)
+	expectPermanentRefusal(t, answered, http.StatusNotFound)
 	expectNoDelete(t, relay)
 }
 
@@ -313,7 +337,7 @@ func TestAMessageInAnotherConversationIsAConflict(t *testing.T) {
 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteOf(staffedAuthorEmail, reportedChannelUnderTest, eventID))
 
-	expectAnswered(t, answered, http.StatusConflict)
+	expectPermanentRefusal(t, answered, http.StatusConflict)
 	expectNoDelete(t, relay)
 }
 
@@ -324,7 +348,7 @@ func TestAMessageSomebodyElseWroteIsAConflict(t *testing.T) {
 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteOf(staffedAuthorEmail, reportedChannelUnderTest, eventID))
 
-	expectAnswered(t, answered, http.StatusConflict)
+	expectPermanentRefusal(t, answered, http.StatusConflict)
 	expectNoDelete(t, relay)
 }
 
@@ -432,14 +456,7 @@ func TestAMessageByAnUnheldKeyInAConversationNobodyHeldAdministersIsAConflict(t 
 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteByAuthorKey("", publicKeyForTest(t, authorSecret), eventID))
 
-	expectAnswered(t, answered, http.StatusConflict)
-	var refusal struct {
-		Error     string `json:"error"`
-		ErrorCode string `json:"errorCode"`
-	}
-	if errorValue := json.Unmarshal(answered.Body.Bytes(), &refusal); errorValue != nil || refusal.ErrorCode != MessageCannotBeRemovedCode || refusal.Error == "" {
-		t.Fatalf("the conflict has to carry errorCode %q and a reason, got %s", MessageCannotBeRemovedCode, answered.Body.String())
-	}
+	expectPermanentRefusal(t, answered, http.StatusConflict)
 	expectNoDelete(t, relay)
 }
 
@@ -450,7 +467,7 @@ func TestAMessageWrittenByAnotherKeyThanTheAuthorKeyIsAConflict(t *testing.T) {
 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteByAuthorKey("", publicKeyForTest(t, agentSecretUnderTest), eventID))
 
-	expectAnswered(t, answered, http.StatusConflict)
+	expectPermanentRefusal(t, answered, http.StatusConflict)
 	expectNoDelete(t, relay)
 }
 
@@ -460,6 +477,6 @@ func TestAnAuthorKeyThatIsNotAKeyIsABadRequest(t *testing.T) {
 
 	answered := askedToDeleteAs(deleting.service, tunneledAdminEmail, deleteByAuthorKey("", "not-a-key", strings.Repeat("c", 64)))
 
-	expectAnswered(t, answered, http.StatusBadRequest)
+	expectPermanentRefusal(t, answered, http.StatusBadRequest)
 	expectNoDelete(t, relay)
 }
