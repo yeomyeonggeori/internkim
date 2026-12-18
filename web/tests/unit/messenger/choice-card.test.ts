@@ -44,10 +44,6 @@ function openCard(footer: ChoiceFooter | undefined): ChoiceCard {
 	return footer.card;
 }
 
-function answerIn(footer: ChoiceFooter | undefined) {
-	if (footer?.kind !== 'answered') throw new Error('expected the question to show its answer');
-	return { key: footer.option.key, answeredBy: footer.answeredBy };
-}
 
 const options = question().options;
 
@@ -109,20 +105,15 @@ describe('a choice card', () => {
 		expect(footerFor(question({ targetID: '', targetName: '' }))).toBeUndefined();
 	});
 
-	test('shows the option the reader just pressed in place of the options', () => {
-		expect(answerIn(footerFor(question(), reader, pressedNow('afternoon')))).toEqual({ key: 'afternoon', answeredBy: '' });
+	test('is gone once pressed, since the pressed option is already the reply below it', () => {
+		expect(footerFor(question(), reader, pressedNow('afternoon'))).toBeUndefined();
 	});
 
-	test('shows everyone the recorded answer, naming who gave it to anyone but them', () => {
+	test('is gone for everyone once the record says the question ended, since the answer is a reply of its own', () => {
 		const answered = question({ targetID: 'member:someone-else', targetName: '박예시', resolution: { key: 'morning' } });
 
-		expect(answerIn(footerFor(answered))).toEqual({ key: 'morning', answeredBy: '박예시' });
-		expect(answerIn(footerFor(answered, 'member:someone-else'))).toEqual({ key: 'morning', answeredBy: '' });
-	});
-
-	test('shows nothing once the record says it ended without an answer it can name', () => {
-		expect(footerFor(question({ resolution: {} }))).toBeUndefined();
-		expect(footerFor(question({ resolution: { key: 'gone' } }))).toBeUndefined();
+		expect(footerFor(answered)).toBeUndefined();
+		expect(footerFor(answered, 'member:someone-else')).toBeUndefined();
 	});
 
 	test('names an approval’s options in the reader’s language and lays them side by side, the refusal declining', () => {

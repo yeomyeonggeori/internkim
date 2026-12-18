@@ -155,7 +155,7 @@ const cardOf = (page: Page, id: string) => messageOf(page, id).locator('[data-sl
 const shownStates = ['asks-reader', 'approval-reader', 'approval-review', 'asks-park', 'resolved', 'approval-resolved', 'own-words', 'failed'];
 
 for (const width of everyScreen) {
-	test(`each choice card shows who may answer, and what was answered, at ${width}px`, async ({ page }, testInfo) => {
+	test(`each choice card shows who may answer, and is gone once answered, at ${width}px`, async ({ page }, testInfo) => {
 		await openChannel(page, width);
 
 		const asksReader = messageOf(page, 'asks-reader');
@@ -182,7 +182,7 @@ for (const width of everyScreen) {
 		await expect(asksPark.getByText('박예시님에게 묻는 질문이에요')).toBeVisible();
 
 		for (const id of ['resolved', 'approval-resolved', 'own-words']) {
-			await expect(cardOf(page, id).getByRole('button')).toHaveCount(0);
+			await expect(cardOf(page, id)).toHaveCount(0);
 		}
 		await expect(messageOf(page, 'resolved').getByText('어느 회의실로 잡을까요?')).toBeVisible();
 		await expect(messageOf(page, 'approval-resolved').getByText('지난주 회의록을 지울까요?')).toBeVisible();
@@ -211,7 +211,7 @@ test('an approval keeps its exact record folded beneath the question until the r
 	await approvalReview.screenshot({ path: testInfo.outputPath('approval-review-open.png') });
 });
 
-test('pressing an option sends its label as the answer and the card keeps only that answer', async ({ page }) => {
+test('pressing an option sends its label as the answer and the card goes away for good', async ({ page }) => {
 	const fixture = await openChannel(page, everyScreen[0]);
 	const asksReader = messageOf(page, 'asks-reader');
 
@@ -224,14 +224,12 @@ test('pressing an option sends its label as the answer and the card keeps only t
 		answer: { interactionID: 'interaction-reader', key: 'afternoon' }
 	});
 	expect(fixture.sent[0].parentID).toBeUndefined();
-	await expect(cardOf(page, 'asks-reader').getByRole('button')).toHaveCount(0);
-	await expect(cardOf(page, 'asks-reader')).toHaveText('‘오후 3시’ 선택함');
+	await expect(cardOf(page, 'asks-reader')).toHaveCount(0);
 
 	fixture.readerResolution = { key: 'afternoon' };
 	await page.reload();
 	await expect(messageOf(page, 'asks-reader').getByText('언제가 좋을까요?')).toBeVisible();
-	await expect(cardOf(page, 'asks-reader').getByRole('button')).toHaveCount(0);
-	await expect(cardOf(page, 'asks-reader')).toHaveText('‘오후 3시’ 선택함');
+	await expect(cardOf(page, 'asks-reader')).toHaveCount(0);
 });
 
 test('an approval is answered with the label the reader saw and the key the agent asked with', async ({ page }) => {
@@ -241,7 +239,7 @@ test('an approval is answered with the label the reader saw and the key the agen
 
 	await expect.poll(() => fixture.sent).toHaveLength(1);
 	expect(fixture.sent[0]).toMatchObject({ body: '승인', answer: { interactionID: 'interaction-approval-reader', key: 'approve' } });
-	await expect(cardOf(page, 'approval-reader')).toHaveText('승인함');
+	await expect(cardOf(page, 'approval-reader')).toHaveCount(0);
 });
 
 test('an answer that was not sent says so and can be pressed again', async ({ page }) => {
