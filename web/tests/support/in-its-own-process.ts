@@ -6,7 +6,7 @@ type ProcessKind = 'script' | 'browser' | 'tests';
 
 const leadingArguments: Record<ProcessKind, string[]> = {
 	script: [],
-	browser: ['--conditions', 'browser'],
+	browser: ['--conditions', 'browser', '--conditions', 'svelte'],
 	tests: ['test']
 };
 

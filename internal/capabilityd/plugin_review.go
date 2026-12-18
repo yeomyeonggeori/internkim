@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -11,8 +12,6 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
 	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
 )
-
-const shownCommitLength = 12
 
 type pluginSetInput struct {
 	Name          string            `json:"name"`
@@ -65,12 +64,109 @@ type missingClient struct {
 	RedirectURI       string `json:"redirectURI"`
 }
 
+const (
+	signInNone                             = "none"
+	signInWithTheCompanysClientDocument    = "with the company's client document"
+	signInWithAClientTheCompanyKeeps       = "with a client the company keeps"
+	signInWithAClientRegisteredNow         = "with a client the company's computer registers on install"
+	signInWithAClientAnAdministratorEnters = "with a client an administrator must enter after install"
+)
+
+type pluginReviewFacts struct {
+	Plugin                        string              `json:"plugin"`
+	DisplayName                   string              `json:"displayName,omitempty"`
+	Description                   string              `json:"description,omitempty"`
+	Version                       string              `json:"version,omitempty"`
+	Repository                    string              `json:"repository"`
+	Servers                       []serverReviewFacts `json:"servers"`
+	ToolsNamedButListedByNoServer []string            `json:"toolsNamedButListedByNoServer,omitempty"`
+	Skills                        []string            `json:"skills"`
+	SetupSkill                    string              `json:"setupSkill,omitempty"`
+}
+
+type serverReviewFacts struct {
+	Server                    string   `json:"server"`
+	SignIn                    string   `json:"signIn"`
+	SignInHost                string   `json:"signInHost,omitempty"`
+	Scopes                    []string `json:"scopes"`
+	ToolsThatRunWithoutAsking []string `json:"toolsThatRunWithoutAsking"`
+	ToolsThatAskEveryTime     []string `json:"toolsThatAskEveryTime"`
+	ToolsNotAccepted          []string `json:"toolsNotAccepted"`
+	ToolsThatCannotBeAccepted []string `json:"toolsThatCannotBeAccepted,omitempty"`
+}
+
 func (installation pluginInstallation) title() string {
-	commit := installation.source.Commit
-	if len(commit) > shownCommitLength {
-		commit = commit[:shownCommitLength]
+	return strings.TrimSpace(firstNonEmpty(installation.plugin.DisplayName, installation.plugin.Name) + " " + installation.plugin.Version)
+}
+
+func (installation pluginInstallation) facts() pluginReviewFacts {
+	servers := make([]serverReviewFacts, 0, len(installation.offered))
+	for _, server := range installation.offered {
+		servers = append(servers, installation.serverFacts(server))
 	}
-	return fmt.Sprintf("%s %s from %s at %s", installation.plugin.Name, installation.plugin.Version, installation.source.Repository, commit)
+	return pluginReviewFacts{
+		Plugin:                        installation.plugin.Name,
+		DisplayName:                   installation.plugin.DisplayName,
+		Description:                   installation.plugin.Description,
+		Version:                       installation.plugin.Version,
+		Repository:                    installation.source.Repository,
+		Servers:                       servers,
+		ToolsNamedButListedByNoServer: installation.unlisted,
+		Skills:                        installation.plugin.Skills,
+		SetupSkill:                    installation.plugin.SetupSkill,
+	}
+}
+
+func (installation pluginInstallation) serverFacts(server externalplugin.OfferedServer) serverReviewFacts {
+	facts := serverReviewFacts{
+		Server:                    server.Server.Name,
+		SignIn:                    installation.signInOf(server),
+		Scopes:                    append([]string{}, server.Scopes...),
+		ToolsThatRunWithoutAsking: []string{},
+		ToolsThatAskEveryTime:     []string{},
+		ToolsNotAccepted:          []string{},
+	}
+	if server.Authorization != nil {
+		facts.SignInHost = hostOf(server.Authorization.Issuer)
+	}
+	for _, tool := range server.Tools {
+		switch {
+		case tool.Refusal != "":
+			facts.ToolsThatCannotBeAccepted = append(facts.ToolsThatCannotBeAccepted, tool.Tool.Name+" ("+tool.Refusal+")")
+		case !installation.accepts(tool.Name):
+			facts.ToolsNotAccepted = append(facts.ToolsNotAccepted, tool.Tool.Name)
+		case installation.asksFirst(tool.Name):
+			facts.ToolsThatAskEveryTime = append(facts.ToolsThatAskEveryTime, tool.Tool.Name)
+		default:
+			facts.ToolsThatRunWithoutAsking = append(facts.ToolsThatRunWithoutAsking, tool.Tool.Name)
+		}
+	}
+	return facts
+}
+
+func (installation pluginInstallation) signInOf(server externalplugin.OfferedServer) string {
+	if server.Authorization == nil {
+		return signInNone
+	}
+	client := installation.clients[server.Server.Name]
+	switch {
+	case client.source == clientSourceMetadataDocument:
+		return signInWithTheCompanysClientDocument
+	case client.isKept:
+		return signInWithAClientTheCompanyKeeps
+	case client.needsRegistration:
+		return signInWithAClientRegisteredNow
+	default:
+		return signInWithAClientAnAdministratorEnters
+	}
+}
+
+func hostOf(address string) string {
+	parsed, errorValue := url.Parse(address)
+	if errorValue != nil || parsed.Hostname() == "" {
+		return address
+	}
+	return parsed.Hostname()
 }
 
 func (installation pluginInstallation) review(appURL string) string {
@@ -126,19 +222,17 @@ func (installation pluginInstallation) serverReview(server externalplugin.Offere
 
 func (installation pluginInstallation) signInReview(server externalplugin.OfferedServer, appURL string) string {
 	if server.Authorization == nil {
-		return "none; the server asks no one to sign in"
+		return signInNone
 	}
+	return server.Authorization.Issuer + ", " + installation.signInOf(server) + ": " + installation.clientAddress(server, appURL)
+}
+
+func (installation pluginInstallation) clientAddress(server externalplugin.OfferedServer, appURL string) string {
 	client := installation.clients[server.Server.Name]
-	switch {
-	case client.source == clientSourceMetadataDocument:
-		return server.Authorization.Issuer + ", which reads the company's client document " + externalplugin.ClientMetadataDocumentAddress(appURL)
-	case client.isKept:
-		return server.Authorization.Issuer + ", with the client the company keeps for " + client.bindingTarget
-	case client.needsRegistration:
-		return server.Authorization.Issuer + ", where the company's computer registers a client and keeps it for " + client.bindingTarget
-	default:
-		return server.Authorization.Issuer + ", which needs a client an administrator enters for " + client.bindingTarget
+	if client.source == clientSourceMetadataDocument {
+		return externalplugin.ClientMetadataDocumentAddress(appURL)
 	}
+	return client.bindingTarget
 }
 
 func (installation pluginInstallation) accepts(toolName string) bool {
@@ -150,11 +244,18 @@ func (installation pluginInstallation) accepts(toolName string) bool {
 	return false
 }
 
-func (installation pluginInstallation) approvalOf(offered externalplugin.OfferedTool) string {
+func (installation pluginInstallation) asksFirst(toolName string) bool {
 	for _, tool := range installation.accepted {
-		if tool.Descriptor.Name == offered.Name && tool.Descriptor.RequiresApproval {
-			return offered.SideEffectClass + ", asks first"
+		if tool.Descriptor.Name == toolName && tool.Descriptor.RequiresApproval {
+			return true
 		}
+	}
+	return false
+}
+
+func (installation pluginInstallation) approvalOf(offered externalplugin.OfferedTool) string {
+	if installation.asksFirst(offered.Name) {
+		return offered.SideEffectClass + ", asks first"
 	}
 	return offered.SideEffectClass + ", never asks"
 }

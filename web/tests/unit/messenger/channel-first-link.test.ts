@@ -14,6 +14,11 @@ describe('firstLinkIn', () => {
 		expect(firstLinkIn('읽어봐 https://example.com/글.')).toBe('https://example.com/글');
 	});
 
+	test('an address shown as code is not a link to preview', () => {
+		expect(firstLinkIn('설치할까요?\n\n<details>\n\n```\nserver calendar at https://calendar.example.com/mcp\n```\n\n</details>')).toBe('');
+		expect(firstLinkIn('`https://example.com/code` 말고 https://example.com/page')).toBe('https://example.com/page');
+	});
+
 	test('a message without a link has none', () => {
 		expect(firstLinkIn('그냥 안녕')).toBe('');
 		expect(firstLinkIn('ftp://example.com/file')).toBe('');

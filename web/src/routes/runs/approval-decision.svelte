@@ -2,6 +2,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Separator } from '$lib/components/ui/separator';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import SvelteMarkdown from '@humanspeak/svelte-markdown';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { decideApproval, type ApprovalDecision, type ApprovalOutcome, type PendingApproval } from './runs-api';
@@ -47,7 +48,9 @@
 	{#if isAwaitingQuestion}
 		<div role="status" aria-label={text.approvalQuestionLabel} aria-busy="true" class="flex h-[1lh] items-center text-sm"><Skeleton aria-hidden="true" class="h-4 w-1/2" /></div>
 	{:else}
-		<p class="min-h-[1lh] text-sm whitespace-pre-wrap">{approval.question === undefined ? '' : approval.question || text.approvalQuestionMissing}</p>
+		<div class="prose prose-sm dark:prose-invert min-h-[1lh] max-w-none text-sm [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+			<SvelteMarkdown source={approval.question === undefined ? '' : approval.question || text.approvalQuestionMissing} options={{ breaks: true, gfm: true }} />
+		</div>
 	{/if}
 	<Separator />
 	<div class="flex flex-wrap gap-2">

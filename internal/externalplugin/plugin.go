@@ -12,12 +12,14 @@ import (
 const skillSearchNameSeparator = ":"
 
 type Plugin struct {
-	Name       string
-	Version    string
-	Servers    []Server
-	Skills     []string
-	NamedTools []string
-	SetupSkill string
+	Name        string
+	DisplayName string
+	Description string
+	Version     string
+	Servers     []Server
+	Skills      []string
+	NamedTools  []string
+	SetupSkill  string
 }
 
 type pluginExtension struct {
@@ -45,12 +47,14 @@ func ReadPlugin(pluginPath string) (Plugin, error) {
 		return Plugin{}, errorValue
 	}
 	return Plugin{
-		Name:       manifest.Name,
-		Version:    manifest.Version,
-		Servers:    servers,
-		Skills:     SkillNames(skills),
-		NamedTools: ExternalToolsNamed(skills, servers),
-		SetupSkill: setupSkill,
+		Name:        manifest.Name,
+		DisplayName: manifest.DisplayName,
+		Description: manifest.Description,
+		Version:     manifest.Version,
+		Servers:     servers,
+		Skills:      SkillNames(skills),
+		NamedTools:  ExternalToolsNamed(skills, servers),
+		SetupSkill:  setupSkill,
 	}, nil
 }
 

@@ -237,14 +237,11 @@ func (rig *pluginTestRig) invoke(t *testing.T, call string) capabilities.ToolInv
 	return response
 }
 
-func TestTheApprovalQuestionForAPluginIsItsReview(t *testing.T) {
+func TestThePluginReviewIsFoldedWholeBeneathTheApprovalQuestion(t *testing.T) {
 	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
-	response := rig.resolve(t, pluginAddCall(`["calendar__create_event","calendar__list_events"]`))
-	var target capabilities.ApprovalTarget
-	if errorValue := json.Unmarshal(response.Result, &target); errorValue != nil || response.Status != "resolved" {
-		t.Fatalf("response = %+v", response)
-	}
+	target := rig.reviewedTarget(t, pluginAddCall(`["calendar__create_event","calendar__list_events"]`))
 	for _, fact := range []string{
+		"commit: " + pluginTestCommit,
 		"server calendar at " + rig.provider.ServerURL(),
 		"scopes: scripted.write",
 		"authorization parameters: access_type=offline",
@@ -252,16 +249,58 @@ func TestTheApprovalQuestionForAPluginIsItsReview(t *testing.T) {
 		"not accepted: calendar__list_calendars (read)",
 		"schema of calendar__create_event adapted: ",
 		"inlined #/$defs/Attendee at #/properties/attendees/items",
-		"needs a client an administrator enters for " + rig.provider.TokenEndpointHost(),
+		signInWithAClientAnAdministratorEnters + ": " + rig.provider.TokenEndpointHost(),
 		"skills: setup",
 	} {
-		if !strings.Contains(target.Preview, fact) {
-			t.Fatalf("the review does not say %q:\n%s", fact, target.Preview)
+		if !strings.Contains(target.Detail, fact) {
+			t.Fatalf("the review does not say %q:\n%s", fact, target.Detail)
 		}
 	}
-	if !strings.HasPrefix(target.Title, "scripted-calendar 0.1.0 from "+pluginTestRepository) {
-		t.Fatalf("title = %q", target.Title)
+	if target.Preview != "" || target.Title != "scripted-calendar 0.1.0" {
+		t.Fatalf("the review is no quotation and the plugin is named by name and version, got %+v", target)
 	}
+	if calls := rig.record.calls(pluginSetToolName); len(calls) != 0 {
+		t.Fatalf("asking wrote the plugin: %v", calls)
+	}
+}
+
+func TestTheApprovalQuestionIsWordedFromThePluginsFactsWithoutItsSchemaAdaptations(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	target := rig.reviewedTarget(t, pluginAddCall(`["calendar__create_event","calendar__list_events"]`))
+	var facts pluginReviewFacts
+	if errorValue := json.Unmarshal(target.Facts, &facts); errorValue != nil {
+		t.Fatalf("facts %s: %v", target.Facts, errorValue)
+	}
+	expectedServer := serverReviewFacts{
+		Server:                    "calendar",
+		SignIn:                    signInWithAClientAnAdministratorEnters,
+		SignInHost:                rig.provider.TokenEndpointHost(),
+		Scopes:                    []string{"scripted.write"},
+		ToolsThatRunWithoutAsking: []string{"list_events"},
+		ToolsThatAskEveryTime:     []string{"create_event"},
+		ToolsNotAccepted:          []string{"list_calendars"},
+	}
+	if facts.Plugin != "scripted-calendar" || facts.Version != "0.1.0" || facts.Repository != pluginTestRepository || !reflect.DeepEqual(facts.Skills, []string{"setup"}) || len(facts.Servers) != 1 || !reflect.DeepEqual(facts.Servers[0], expectedServer) {
+		t.Fatalf("facts = %+v", facts)
+	}
+	if strings.Contains(string(target.Facts), "$defs") || strings.Contains(string(target.Facts), pluginTestCommit) {
+		t.Fatalf("schema adaptations and the commit belong to the folded review, never the question, got %s", target.Facts)
+	}
+}
+
+func (rig *pluginTestRig) reviewedTarget(t *testing.T, call string) capabilities.ApprovalTarget {
+	t.Helper()
+	response := rig.resolve(t, call)
+	var target capabilities.ApprovalTarget
+	if errorValue := json.Unmarshal(response.Result, &target); errorValue != nil || response.Status != "resolved" {
+		t.Fatalf("response = %+v", response)
+	}
+	return target
+}
+
+func TestAskingAboutAPluginWritesNothing(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.reviewedTarget(t, pluginAddCall(`["calendar__create_event","calendar__list_events"]`))
 	if calls := rig.record.calls(pluginSetToolName); len(calls) != 0 {
 		t.Fatalf("asking wrote the plugin: %v", calls)
 	}
@@ -426,7 +465,7 @@ func TestAPluginNamedByABranchInstallsTheCommitTheAdministratorReviewed(t *testi
 	call := pluginCall(pluginAddToolName, `{"repository":"`+pluginTestRepository+`","reference":"main","acceptedTools":[]}`)
 	var target capabilities.ApprovalTarget
 	json.Unmarshal(rig.resolve(t, call).Result, &target)
-	if target.InputField != pluginCommitField || target.ID != reviewedCommit || !strings.Contains(target.Preview, "commit: "+reviewedCommit+", where main points now") {
+	if target.InputField != pluginCommitField || target.ID != reviewedCommit || !strings.Contains(target.Detail, "commit: "+reviewedCommit+", where main points now") {
 		t.Fatalf("target = %+v", target)
 	}
 	rig.fetcher.references["main"] = laterCommit
@@ -486,8 +525,8 @@ func TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName(t *testin
 	rig.fetcher.files["skills/meeting/SKILL.md"] = skillNaming("calendar__create_event calendar__list_events secret_list")
 	var target capabilities.ApprovalTarget
 	json.Unmarshal(rig.resolve(t, pluginAddCallNamingNoTool()).Result, &target)
-	if !strings.Contains(target.Preview, "not accepted: calendar__list_calendars (read)") {
-		t.Fatalf("the review does not leave out the tool no skill names:\n%s", target.Preview)
+	if !strings.Contains(target.Detail, "not accepted: calendar__list_calendars (read)") {
+		t.Fatalf("the review does not leave out the tool no skill names:\n%s", target.Detail)
 	}
 	if response := rig.invoke(t, pluginAddCallNamingNoTool()); response.IsError {
 		t.Fatalf("response = %+v", response)
@@ -513,8 +552,8 @@ func TestAToolASkillNamesThatNoServerListsIsLeftOutAndNamedInTheReview(t *testin
 	response := rig.resolve(t, pluginAddCallNamingNoTool())
 	var target capabilities.ApprovalTarget
 	json.Unmarshal(response.Result, &target)
-	if response.IsError || !strings.Contains(target.Preview, "named but listed by no server, so left out: calendar__delete_everything") {
-		t.Fatalf("response = %+v\n%s", response, target.Preview)
+	if response.IsError || !strings.Contains(target.Detail, "named but listed by no server, so left out: calendar__delete_everything") {
+		t.Fatalf("response = %+v\n%s", response, target.Detail)
 	}
 	rig.invoke(t, pluginAddCallNamingNoTool())
 	if kept := rig.keptToolNames(t); !reflect.DeepEqual(kept, []string{"calendar__list_events"}) {

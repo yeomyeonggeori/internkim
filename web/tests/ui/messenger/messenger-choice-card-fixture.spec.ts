@@ -92,7 +92,23 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 				body: '박예시님께 이렇게 보낼까요?\n\n> 내일 회의를 10시로 옮겨요',
 				ask: approvalFor('interaction-approval-reader', 'pk-reader')
 			}),
-			agentMessage('asks-reader', 7, {
+			agentMessage('approval-review', 7, {
+				body: [
+					'캘린더 플러그인을 설치할까요? 일정 조회는 묻지 않고, 일정 만들기는 매번 묻습니다.',
+					'',
+					'<details>',
+					'<summary>설치 내역</summary>',
+					'',
+					'```',
+					'commit: 0123456789abcdef0123456789abcdef01234567',
+					'server calendar at https://calendar.example.com/mcp',
+					'```',
+					'',
+					'</details>'
+				].join('\n'),
+				ask: approvalFor('interaction-approval-review', 'pk-reader')
+			}),
+			agentMessage('asks-reader', 8, {
 				body: '주간 회의 시간을 정해야 해요.\n\n언제가 좋을까요?\n\n1. 오전 10시\n2. 오후 3시',
 				ask: {
 					interactionID: 'interaction-reader',
@@ -117,7 +133,7 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 	send(body: Record<string, unknown>): { status: number; body: unknown } {
 		if (this.isRefusingToSend) return { status: 503, body: { error: 'Fixture send refused' } };
 		this.sent.push(body);
-		return { status: 200, body: { ...agentMessage('reply', 8, { body: body.body }), authorExternalID: 'pk-reader' } };
+		return { status: 200, body: { ...agentMessage('reply', 9, { body: body.body }), authorExternalID: 'pk-reader' } };
 	}
 }
 
@@ -138,7 +154,7 @@ const cardOf = (page: Page, id: string) => messageOf(page, id).locator('[data-sl
 const looksIn = (page: Page, id: string) =>
 	cardOf(page, id).locator('[data-look]').evaluateAll((items) => items.map((item) => item.getAttribute('data-look')));
 
-const shownStates = ['asks-reader', 'approval-reader', 'asks-park', 'resolved', 'approval-resolved', 'own-words', 'failed'];
+const shownStates = ['asks-reader', 'approval-reader', 'approval-review', 'asks-park', 'resolved', 'approval-resolved', 'own-words', 'failed'];
 
 for (const width of everyScreen) {
 	test(`each choice card shows who may answer, and is gone once answered, at ${width}px`, async ({ page }, testInfo) => {
@@ -180,6 +196,22 @@ for (const width of everyScreen) {
 		}
 	});
 }
+
+test('an approval keeps its exact record folded beneath the question until the reader opens it', async ({ page }, testInfo) => {
+	await openChannel(page, everyScreen[0]);
+	const approvalReview = messageOf(page, 'approval-review');
+	const record = approvalReview.getByText('server calendar at https://calendar.example.com/mcp');
+
+	await expect(approvalReview.getByText('캘린더 플러그인을 설치할까요?', { exact: false })).toBeVisible();
+	await expect(approvalReview.getByText('<details>')).toHaveCount(0);
+	await expect(record).toBeHidden();
+	await expect(approvalReview.getByRole('button', { name: '승인' })).toBeEnabled();
+
+	await approvalReview.getByText('설치 내역').click();
+
+	await expect(record).toBeVisible();
+	await approvalReview.screenshot({ path: testInfo.outputPath('approval-review-open.png') });
+});
 
 test('pressing an option sends its label as the answer and the card goes away for good', async ({ page }) => {
 	const fixture = await openChannel(page, everyScreen[0]);
