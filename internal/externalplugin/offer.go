@@ -134,6 +134,36 @@ func acceptTool(offered []OfferedServer, name string, isForcedApproval bool) (Ac
 	return AcceptedTool{}, fmt.Errorf("no server of the plugin lists %s; it lists %s", name, strings.Join(OfferedToolNames(offered), ", "))
 }
 
+func AcceptableToolNames(offered []OfferedServer) []string {
+	acceptable, _ := AcceptableAmong(offered, OfferedToolNames(offered))
+	return acceptable
+}
+
+func AcceptableAmong(offered []OfferedServer, names []string) ([]string, []string) {
+	acceptable, unlisted := []string{}, []string{}
+	for _, name := range names {
+		tool, isListed := offeredTool(offered, name)
+		switch {
+		case !isListed:
+			unlisted = append(unlisted, name)
+		case tool.Refusal == "":
+			acceptable = append(acceptable, name)
+		}
+	}
+	return acceptable, unlisted
+}
+
+func offeredTool(offered []OfferedServer, name string) (OfferedTool, bool) {
+	for _, server := range offered {
+		for _, tool := range server.Tools {
+			if tool.Name == name {
+				return tool, true
+			}
+		}
+	}
+	return OfferedTool{}, false
+}
+
 func OfferedToolNames(offered []OfferedServer) []string {
 	names := []string{}
 	for _, server := range offered {

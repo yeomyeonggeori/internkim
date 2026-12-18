@@ -42027,7 +42027,7 @@
         "additionalProperties": false,
         "properties": {
           "acceptedTools": {
-            "description": "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Accept only tools the administrator named or the plugin's own setup skill names; a tool left out stays unreachable. An empty list installs the plugin's skills and answers every tool its servers list, to accept later with plugin_update.",
+            "description": "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Omit to accept the tools the plugin's own skills name, or every tool its servers list when they name none. Name tools here only when the administrator asked for fewer or more; a tool left out stays unreachable.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -42070,7 +42070,7 @@
         "additionalProperties": false,
         "properties": {
           "acceptedTools": {
-            "description": "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Accept only tools the administrator named or the plugin's own setup skill names; a tool left out stays unreachable. An empty list installs the plugin's skills and answers every tool its servers list, to accept later with plugin_update.",
+            "description": "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Omit to accept the tools the plugin's own skills name, or every tool its servers list when they name none. Name tools here only when the administrator asked for fewer or more; a tool left out stays unreachable.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -42107,8 +42107,7 @@
           }
         },
         "required": [
-          "repository",
-          "acceptedTools"
+          "repository"
         ],
         "type": "object"
       },
@@ -42495,7 +42494,7 @@
         "additionalProperties": false,
         "properties": {
           "acceptedTools": {
-            "description": "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered.",
+            "description": "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered. Omit to keep the tools accepted now and add any the plugin's skills name at the new commit.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -42508,7 +42507,7 @@
             "type": "string"
           },
           "forcedApprovalTools": {
-            "description": "Accepted tools the administrator wants to ask first even though their server marks them read-only. Every other accepted tool asks first already. Omit when there are none.",
+            "description": "Accepted tools to ask first even though their server marks them read-only. Omit to keep the ones that ask first now.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -42521,14 +42520,13 @@
             "type": "string"
           },
           "reference": {
-            "description": "A branch or tag to move the plugin to, such as main. Omit commit and reference to stay at the commit it is installed at.",
+            "description": "A branch or tag to move the plugin to, or HEAD for the default branch of the repository it was installed from. Omit commit and reference to stay at the commit it is installed at.",
             "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "pluginHint",
-          "acceptedTools"
+          "pluginHint"
         ],
         "type": "object"
       },

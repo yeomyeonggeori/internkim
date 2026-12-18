@@ -12,11 +12,18 @@ import (
 )
 
 type installedPlugin struct {
-	PluginID   string `json:"pluginID"`
-	Name       string `json:"name"`
-	Repository string `json:"repository"`
-	Commit     string `json:"commit"`
-	Path       string `json:"path"`
+	PluginID      string          `json:"pluginID"`
+	Name          string          `json:"name"`
+	Repository    string          `json:"repository"`
+	Commit        string          `json:"commit"`
+	Path          string          `json:"path"`
+	AcceptedTools []installedTool `json:"acceptedTools"`
+}
+
+type installedTool struct {
+	Server         string `json:"server"`
+	Tool           string `json:"tool"`
+	ForcedApproval bool   `json:"forcedApproval"`
 }
 
 func (plugin installedPlugin) hintIdentifiers() []string {
@@ -49,10 +56,11 @@ func (service Service) pluginUpdateRequestOf(ctx context.Context, request capabi
 		return pluginRequest{}, refusal
 	}
 	return pluginRequest{
-		source:        externalplugin.Source{Repository: plugin.Repository, Commit: commit, Path: plugin.Path},
-		reference:     reference,
-		acceptance:    externalplugin.Acceptance{ToolNames: input.AcceptedTools, ForcedApprovalToolNames: input.ForcedApprovalTools},
-		installedName: plugin.Name,
+		source:              externalplugin.Source{Repository: plugin.Repository, Commit: commit, Path: plugin.Path},
+		reference:           reference,
+		acceptedTools:       input.AcceptedTools,
+		forcedApprovalTools: input.ForcedApprovalTools,
+		installed:           &plugin,
 	}, nil
 }
 
