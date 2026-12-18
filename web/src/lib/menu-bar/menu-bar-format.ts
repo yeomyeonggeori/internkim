@@ -16,7 +16,7 @@ function agoTextOf(updatedAt: string | undefined, now: Date, text: MenuBarText):
 }
 
 export function runNoteTextOf(row: AgentRunRow, now: Date, text: MenuBarText): string | null {
-	if (row.kind === 'working' || row.kind === 'needs_you') return null;
+	if (row.kind === 'working') return null;
 	return agoTextOf(row.updatedAt, now, text);
 }
 
