@@ -73,8 +73,7 @@ tools use `$defs` and `$ref`. A meeting link comes from Calendar, whose
 
 An administrator writes to the agent once.
 
-> **Administrator:** add the Google Workspace plugin, with its repository's
-> address
+> **Administrator:** install the Google Workspace plugin
 >
 > **Agent:** asks to add it, naming the servers, the scopes, the tools to
 > accept and each schema it had to inline; then, following the plugin's setup
@@ -97,8 +96,10 @@ anyone's meeting.
 ## What a company installs [#install]
 
 The install unit is an Agent Plugins directory at one commit, and it is added by
-asking the agent. `plugin_add` takes `{repository, commit?, reference?, path?}`.
-A `commit` is a full hash. Without one, the company's computer reads the commit
+asking the agent. `plugin_add` takes
+`{pluginHint?, repository?, commit?, reference?, path?, acceptedTools?}`. An
+administrator names the plugin and nothing else, and
+[Installing by name](#by-name) says how the rest is found. A `commit` is a full hash. Without one, the company's computer reads the commit
 that `reference`, a branch or tag, points to, or the repository's default branch
 when neither is given. That commit is the one the question shows and the one
 installed, so an administrator needs no hash to add a plugin, and
@@ -123,12 +124,12 @@ checkout runs.
 - `skills/`, each `SKILL.md` held to the 15 KB and 300 line gate the bundled
   skills meet.
 
-A plugin exposes no tool until the administrator accepts it by name, and
-`plugin_update` changes which. At the pinned commit, a generator copies each
+A plugin exposes no tool until an administrator approves the review that lists
+it, and `plugin_update` changes which. At the pinned commit, a generator copies each
 accepted tool's schema and the descriptor derived from it into the installed
 plugin, so a tool added upstream stays out until someone accepts it and nothing
 is retyped by hand. The catalog stays the ceiling of what the model sees,
-widened by exactly the tools an administrator named. Moving to a new commit
+widened by exactly the tools an administrator approved. Moving to a new commit
 asks again whenever the servers, scopes or accepted tools change, the same
 check Buzz's plugin index calls `accessChanged`.
 
@@ -155,6 +156,96 @@ adaptation is listed in the review question and recorded as a diagnostic event
 naming the tool, and the original schema stays in the row beside the copy. A
 recursive or remote `$ref`, a `const` or a numeric enum cannot be inlined, and
 that tool cannot be accepted; install names it.
+
+## Installing by name [#by-name]
+
+An administrator writes "install the Google Workspace plugin" and answers one
+question. The repository, the path, the commit and the tool names are found for
+them.
+
+### The directory [#directory]
+
+Agent Plugins 1.1.0 defines a plugin and leaves distribution to each client. Its
+maintainers closed the proposal for a marketplace index as out of scope
+([discussion 52](https://github.com/agentplugins/agent-plugins-spec/discussions/52)),
+and the `marketplace.json` files in use today belong to Claude Code and to
+Codex, each with fields of its own. So a directory here has no index file. It is
+a git repository, and its plugins are the directories under `plugins/` that
+hold a `plugin.json`. The name, `displayName`, description and version an
+administrator is shown are read from that manifest at the commit that would be
+installed, so a listing cannot disagree with the plugin it lists.
+
+Every company starts with one directory, the internkim repository, whose
+`plugins/` holds what we publish. Its address is the default of
+`capabilityd`'s `--plugin-directory-repository`, and a company hosting from
+source points that elsewhere. Our own plugin lives in another repository,
+`internkim-plugin`, so it is never offered for install into itself and no rule
+has to exclude it.
+
+Any other repository laid out this way is a directory the moment an
+administrator names it: "what does `https://git.example.com/plugins` offer",
+then "install the calendar one from there". No list of directories is kept. An
+installed plugin already records the repository it came from.
+
+`plugin_directory_list` takes `{repository?}`. It answers the commit it read
+and, for each plugin, `name`, `displayName`, `description`, `version`, and
+`installedVersion` when the company has it. Every member reads it.
+
+### From a name to a plugin [#resolve]
+
+`plugin_add` takes `pluginHint`, resolved by the ladder that resolves a
+person or a task (`internal/capabilityd/hint_resolution.go`). The exact `name`
+resolves. A `displayName` only one plugin carries resolves. One that several
+carry is asked about. When nothing matches, the answer lists what the directory
+offers with each description, and the model reads "구글 워크스페이스" against
+that list as it reads any other sentence. No table of translations or keywords
+exists anywhere, and a plugin published tomorrow is found the same way.
+
+The commit is the head of the directory's default branch, read once before the
+question, so the commit reviewed is the commit installed. `reference` and
+`commit` still override it. With `repository` and no `pluginHint`,
+`plugin_add` installs the plugin at `path` as before, which is how a
+repository holding one plugin at its root is installed.
+
+### Which tools [#default-tools]
+
+A plugin's skills already name the tools they call, in the
+`kim.intern.tool-references` of each `SKILL.md`, and Blueclaw already
+withholds a skill whose tools are not offered. With `acceptedTools` omitted,
+`plugin_add` accepts the external tools those skills name. A plugin whose
+skills name none gets every tool its servers list. Scopes follow the same rule:
+what the plugin names, and otherwise what the server offers.
+
+Accepting everything a server lists was the alternative. Calendar lists far
+more than a meeting needs, and a review too long to read is no consent. A list
+under `extensions` would have been a second copy of what the skills state.
+
+The review shows the result the way it always has: the tools accepted with
+whether each asks first, those not accepted, and those that cannot be accepted
+with the reason. A tool a skill names that its server does not list, or that
+cannot be adapted, is left out and named there, and the install goes on. An
+administrator who wants fewer or more says so, and the agent asks again with
+`acceptedTools`. Every tool not marked read-only still asks on each call.
+
+### Straight into setup [#setup]
+
+A plugin names the skill an administrator follows after installing it, as
+`extensions["kim.intern"].setupSkill` in `plugin.json`. Install refuses a name
+that is not one of the plugin's skills. `plugin_add` places the checkout before
+it answers and `skill_search` reads placed skills on every call, so the skill
+can be fetched in the task that installed it. The answer carries `setupSkill`
+as the name `skill_search` fetches it by, `<plugin>:<skill>`, and the agent
+follows it in the same conversation. The skill decides what is left to do: a
+company that already holds the client hears that it is ready.
+
+### Moving to a newer version [#update]
+
+Nothing moves by itself. `plugin_directory_list` shows `installedVersion`
+beside `version`, and "update the Google Workspace plugin" is `plugin_update`
+with `reference: HEAD`, the default branch of the repository the plugin was
+installed from. With `acceptedTools` omitted it keeps the tools accepted now
+and adds any the new commit's skills name. The review is asked again, as on
+install.
 
 ## The OAuth client [#client]
 
@@ -337,7 +428,11 @@ installed itself.
   address. It would spare everyone the consent screen and would let the
   company's computer read every member's data whether they connected or not.
   Per-person consent keeps each grant's reach to the person who gave it.
-- Browsing a marketplace. A plugin is installed by repository, commit and path.
+- A marketplace index file. A directory is derived from its plugins' own
+  manifests, as [Installing by name](#by-name) says. An entry pointing at
+  another repository, which an index could carry, waits for a standard that
+  carries it.
+- A kept list of directories, and updates that apply themselves.
 - A screen per plugin. Installing, accepting tools and entering secrets all
   happen in the conversation.
 
@@ -350,6 +445,9 @@ installed itself.
 - [Tools](/docs/tools#availability) says tools from configured MCP servers join
   the same registry. No code reads such configuration today, and this design is
   what would make that sentence true.
+- The directory is read at its default branch, so a plugin there may use
+  something a company's host does not read yet. Whether it should follow
+  release tags instead is undecided.
 
 ## Order of work [#order]
 
@@ -373,3 +471,46 @@ installed itself.
 8. A live check against a test Workspace account, removed afterwards.
 
 Steps 1, 3 and 7 start together. Each later step waits for those it reads.
+
+### Installing by name [#order-by-name]
+
+Each step is one pull request, and each names the test that fails without it.
+
+9. Tools from the skills. `acceptedTools` becomes optional on `plugin_add`
+   and `plugin_update`; omitted, it is the tools the plugin's skills name, or
+   on an update those accepted now with any newly named.
+   Files: `internal/externalplugin/skills.go` and `offer.go`,
+   `internal/capabilityd/plugin_tool.go`, `plugin_update_target.go` and
+   `plugin_review.go`, `web/src/lib/server/public-api/catalog/plugin.ts`, and
+   `plugins/google-workspace/skills/setup/SKILL.md`, which loses its own list
+   of tools.
+   Test: `TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName`
+   in `internal/capabilityd/plugin_tool_test.go`.
+10. The directory. `plugin_directory_list {repository?}`, answered by the
+    company's computer, and `--plugin-directory-repository`.
+    Files: `internal/externalplugin/directory.go` and `fetch.go`,
+    `internal/capabilityd/plugin_directory_tool.go` and `service.go`,
+    `cmd/internkim-capabilityd/main.go`, the catalog file above, and
+    `plugins/google-workspace/plugin.json` for its `displayName`.
+    Tests: `TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit` in
+    `internal/externalplugin/directory_test.go`; `published_plugin_test.go`
+    also fails a published plugin whose `repository` is not the default
+    directory.
+11. `plugin_add {pluginHint, repository?}`.
+    Files: `internal/capabilityd/plugin_directory_target.go`,
+    `plugin_tool.go` and the catalog file.
+    Tests: `TestAPluginNamedByItsDisplayNameInstallsAtTheCommitReviewed` and
+    `TestANameNoPluginCarriesAnswersWhatTheDirectoryOffers`; an `llmeval`
+    case asks in Korean for one of three made-up plugins, none a real
+    provider's.
+12. The setup skill. `extensions["kim.intern"].setupSkill` is read, checked
+    and answered as `setupSkill`.
+    Files: `internal/externalplugin/plugin.go`,
+    `internal/capabilityd/plugin_review.go`, the catalog file and
+    `plugins/google-workspace/plugin.json`.
+    Tests: `TestInstallingAnswersTheSetupSkillByTheNameSkillSearchFetches` and
+    `TestASetupSkillThePluginLacksRefusesTheInstall`.
+13. A live run on a clean test company: the one sentence, through the setup
+    skill, then an update by name.
+
+Steps 9, 10 and 12 start together. Step 11 waits for 10.
