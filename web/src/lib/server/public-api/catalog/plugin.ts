@@ -71,10 +71,11 @@ const forcedApprovalToolsSchema = externalToolNamesSchema.describe(
 );
 
 export const pluginAddInputSchema = z.strictObject({
-  repository: z.string().trim().min(1).describe("The https address of the git repository that holds the plugin, exactly as the administrator gave it."),
+  pluginHint: z.string().trim().min(1).describe("The plugin to install as the administrator named it: its exact name or display name from plugin_directory_list. Never a repository address.").optional(),
+  repository: z.string().trim().min(1).describe("The https address of the git repository that holds the plugin, exactly as the administrator gave it. Omit to install from the company's directory by pluginHint.").optional(),
   commit: z.string().trim().min(1).describe('A full commit hash to install the plugin at, only when the administrator or the repository gave one. Never invent one; name a branch or tag in reference instead.').optional(),
   reference: z.string().trim().min(1).describe("The branch or tag to install the plugin from, such as main or v1.2.0. Omit commit and reference for the repository's default branch.").optional(),
-  path: z.string().trim().min(1).describe('The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.').optional(),
+  path: z.string().trim().min(1).describe('The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root, or with pluginHint, which finds it.').optional(),
   acceptedTools: acceptedToolsSchema.optional(),
   forcedApprovalTools: forcedApprovalToolsSchema.optional(),
 });
@@ -189,7 +190,7 @@ export const pluginToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_company',
     policyResource: 'tool:plugin_add',
-    description: `Install a plugin from a git repository at one commit: the one given, or the one a branch or tag points to when the administrator is asked. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.`,
+    description: `Install a plugin, one the company's directory offers named by pluginHint or one at a git repository the administrator gave, at one commit: the one given, or the one a branch or tag points to when the administrator is asked. ${whatAPluginIs} The company's computer fetches it without running anything, reads its servers and the tools they list, and the administrator is asked first with the review: each server, the scopes a person grants it, each tool with whether it asks first, every change made to a tool's schema, and the skills. Only an administrator installs one. Each server whose authorization server offers no client is named under clientMissing.`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.High,
     inputSchema: pluginAddInputSchema,
