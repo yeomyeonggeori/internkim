@@ -43,6 +43,16 @@ type Checkout struct {
 	Directory string
 }
 
+type MissingDirectoryError struct {
+	Repository string
+	Commit     string
+	Path       string
+}
+
+func (missing MissingDirectoryError) Error() string {
+	return fmt.Sprintf("%s at commit %s holds no directory %s", missing.Repository, missing.Commit, missing.Path)
+}
+
 type keptFile struct {
 	pattern string
 	limit   int64
@@ -197,6 +207,9 @@ func (git gitRunner) keptEntriesAt(ctx context.Context, request treeRead) ([]tre
 	if errorValue := git.fetch(ctx, source.Commit); errorValue != nil {
 		return nil, fmt.Errorf("fetching %s at %s: %w", source.Repository, source.Commit, errorValue)
 	}
+	if errorValue := git.requireDirectory(ctx, source); errorValue != nil {
+		return nil, errorValue
+	}
 	if errorValue := git.checkOutSparsely(ctx, request); errorValue != nil {
 		return nil, fmt.Errorf("checking out %s at %s: %w", displayedPath(source), source.Commit, errorValue)
 	}
@@ -205,6 +218,21 @@ func (git gitRunner) keptEntriesAt(ctx context.Context, request treeRead) ([]tre
 		return nil, fmt.Errorf("reading %s at %s: %w", displayedPath(source), source.Commit, errorValue)
 	}
 	return keptEntriesOf(listing, request.files)
+}
+
+func (git gitRunner) requireDirectory(ctx context.Context, source Source) error {
+	if source.Path == "" {
+		return nil
+	}
+	listing, errorValue := git.run(ctx, "ls-tree", "-z", source.Commit, "--", source.Path)
+	if errorValue != nil {
+		return fmt.Errorf("reading %s at %s: %w", source.Path, source.Commit, errorValue)
+	}
+	entry, errorValue := treeEntryOf(string(bytes.TrimRight(listing, "\x00")))
+	if errorValue != nil || entry.kind != "tree" || entry.path != source.Path {
+		return MissingDirectoryError{Repository: source.Repository, Commit: source.Commit, Path: source.Path}
+	}
+	return nil
 }
 
 func (git gitRunner) checkOutSparsely(ctx context.Context, request treeRead) error {

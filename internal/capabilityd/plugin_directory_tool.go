@@ -45,7 +45,7 @@ func (service Service) invokePluginDirectoryListTool(ctx context.Context, reques
 	}
 	directory, errorValue := service.fetcherOfPlugins().ListDirectory(ctx, repository, commit)
 	if errorValue != nil {
-		return pluginFailure(request.ToolName, "directory_unreadable", errorValue), nil
+		return service.pluginReadFailure(request.ToolName, "directory_unreadable", errorValue), nil
 	}
 	for _, reason := range directory.Unreadable {
 		log.Printf("tool.plugin.directory_entry_unreadable: repository=%s commit=%s %s", repository, commit, reason)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/blueclawworkspace"
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin/externalplugintest"
 )
 
 func manifestOf(name string, extra string) string {
@@ -14,7 +15,7 @@ func manifestOf(name string, extra string) string {
 }
 
 func TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit(t *testing.T) {
-	repository := serveRepository(t, map[string]string{
+	repository := externalplugintest.ServeRepository(t, map[string]string{
 		"README.md":                           "a directory",
 		"kit/plugin.json":                     pluginManifestDocument,
 		"kit/skills/setup/SKILL.md":           "---\nname: setup\n---\n",
@@ -24,8 +25,8 @@ func TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit(t *testing.T) 
 		"plugins/notes-draft/README.md":       "no manifest here",
 		"plugins/README.md":                   "the plugins",
 	})
-	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
-	directory, errorValue := fetcher.ListDirectory(context.Background(), repository.address, repository.commit)
+	fetcher := Fetcher{Environment: repository.FetchEnvironment()}
+	directory, errorValue := fetcher.ListDirectory(context.Background(), repository.Address, repository.Commit)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}

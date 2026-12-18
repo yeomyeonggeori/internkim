@@ -2,64 +2,14 @@ package externalplugin
 
 import (
 	"context"
-	"encoding/pem"
-	"net/http/cgi"
-	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yeomyeonggeori/internkim/internal/externalplugin/externalplugintest"
 )
-
-func gitIn(t *testing.T, directory string, arguments ...string) string {
-	t.Helper()
-	command := exec.Command("git", arguments...)
-	command.Dir = directory
-	command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_AUTHOR_NAME=이샘플", "GIT_AUTHOR_EMAIL=sample@example.com", "GIT_COMMITTER_NAME=이샘플", "GIT_COMMITTER_EMAIL=sample@example.com")
-	output, errorValue := command.CombinedOutput()
-	if errorValue != nil {
-		t.Fatalf("git %v: %v: %s", arguments, errorValue, output)
-	}
-	return strings.TrimSpace(string(output))
-}
-
-type servedRepository struct {
-	address   string
-	commit    string
-	authority string
-	working   string
-}
-
-func serveRepository(t *testing.T, files map[string]string) servedRepository {
-	t.Helper()
-	projectRoot := t.TempDir()
-	working := filepath.Join(projectRoot, "plugins")
-	os.MkdirAll(working, 0o755)
-	gitIn(t, working, "init", "--quiet")
-	for name, content := range files {
-		target := filepath.Join(working, filepath.FromSlash(name))
-		os.MkdirAll(filepath.Dir(target), 0o755)
-		os.WriteFile(target, []byte(content), 0o644)
-	}
-	os.Symlink("/etc/hosts", filepath.Join(working, "kit", "skills", "linked"))
-	gitIn(t, working, "add", "-A")
-	gitIn(t, working, "commit", "--quiet", "-m", "plugin")
-	commit := gitIn(t, working, "rev-parse", "HEAD")
-	gitIn(t, working, "config", "uploadpack.allowAnySHA1InWant", "true")
-	gitIn(t, working, "config", "uploadpack.allowFilter", "true")
-	gitIn(t, working, "config", "http.receivepack", "false")
-	executable := gitIn(t, working, "--exec-path")
-	server := httptest.NewTLSServer(&cgi.Handler{
-		Path: filepath.Join(executable, "git-http-backend"),
-		Env:  []string{"GIT_PROJECT_ROOT=" + projectRoot, "GIT_HTTP_EXPORT_ALL=1"},
-	})
-	t.Cleanup(server.Close)
-	authority := filepath.Join(t.TempDir(), "authority.pem")
-	os.WriteFile(authority, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o644)
-	return servedRepository{address: server.URL + "/plugins/.git", commit: commit, authority: authority, working: working}
-}
 
 func keptFiles(t *testing.T, directory string) []string {
 	t.Helper()
@@ -76,7 +26,7 @@ func keptFiles(t *testing.T, directory string) []string {
 }
 
 func TestFetchingAPluginKeepsOnlyItsManifestServersAndSkillFiles(t *testing.T) {
-	repository := serveRepository(t, map[string]string{
+	repository := externalplugintest.ServeRepositoryWithLinks(t, map[string]string{
 		"README.md":                  "a marketplace",
 		"kit/plugin.json":            pluginManifestDocument,
 		"kit/mcp.json":               serverConfigurationDocument(""),
@@ -84,9 +34,9 @@ func TestFetchingAPluginKeepsOnlyItsManifestServersAndSkillFiles(t *testing.T) {
 		"kit/install.sh":             "touch /tmp/ran",
 		"kit/skills/setup/SKILL.md":  "---\nname: setup\n---\n",
 		"kit/skills/setup/notes.txt": "notes",
-	})
-	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
-	checkout, errorValue := fetcher.Fetch(context.Background(), Source{Repository: repository.address, Commit: repository.commit, Path: "kit"})
+	}, map[string]string{"kit/skills/linked": "/etc/hosts"})
+	fetcher := Fetcher{Environment: repository.FetchEnvironment()}
+	checkout, errorValue := fetcher.Fetch(context.Background(), Source{Repository: repository.Address, Commit: repository.Commit, Path: "kit"})
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -101,13 +51,13 @@ func TestFetchingAPluginKeepsOnlyItsManifestServersAndSkillFiles(t *testing.T) {
 }
 
 func TestAPluginFileOverItsCapRefusesTheFetchNamingIt(t *testing.T) {
-	repository := serveRepository(t, map[string]string{
+	repository := externalplugintest.ServeRepository(t, map[string]string{
 		"kit/plugin.json":           pluginManifestDocument,
 		"kit/skills/huge/SKILL.md":  "---\nname: huge\n---\n",
 		"kit/skills/huge/model.bin": strings.Repeat("x", maximumSkillFileBytes+1),
 	})
-	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
-	_, errorValue := fetcher.Fetch(context.Background(), Source{Repository: repository.address, Commit: repository.commit, Path: "kit"})
+	fetcher := Fetcher{Environment: repository.FetchEnvironment()}
+	_, errorValue := fetcher.Fetch(context.Background(), Source{Repository: repository.Address, Commit: repository.Commit, Path: "kit"})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "skills/huge/model.bin") {
 		t.Fatalf("error = %v", errorValue)
 	}
@@ -127,26 +77,17 @@ func TestASourceIsAnHTTPSRepositoryAtAFullCommit(t *testing.T) {
 	}
 }
 
-func (repository servedRepository) commitOnBranch(t *testing.T, branch string) string {
-	t.Helper()
-	gitIn(t, repository.working, "switch", "--quiet", "-c", branch)
-	gitIn(t, repository.working, "commit", "--quiet", "--allow-empty", "-m", "next")
-	commit := gitIn(t, repository.working, "rev-parse", "HEAD")
-	gitIn(t, repository.working, "switch", "--quiet", "-")
-	return commit
-}
-
 func TestABranchOrTagResolvesToTheCommitItNamesNow(t *testing.T) {
-	repository := serveRepository(t, map[string]string{"kit/plugin.json": pluginManifestDocument})
-	releaseCommit := repository.commitOnBranch(t, "release")
-	gitIn(t, repository.working, "tag", "--annotate", "-m", "first", "v1.0.0", releaseCommit)
-	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
+	repository := externalplugintest.ServeRepository(t, map[string]string{"kit/plugin.json": pluginManifestDocument})
+	releaseCommit := repository.CommitOnBranch(t, "release")
+	repository.Tag(t, "v1.0.0", releaseCommit)
+	fetcher := Fetcher{Environment: repository.FetchEnvironment()}
 	for reference, expected := range map[string]string{
 		"release":              releaseCommit,
 		"v1.0.0":               releaseCommit,
-		DefaultBranchReference: repository.commit,
+		DefaultBranchReference: repository.Commit,
 	} {
-		commit, errorValue := fetcher.ResolveCommit(context.Background(), repository.address, reference)
+		commit, errorValue := fetcher.ResolveCommit(context.Background(), repository.Address, reference)
 		if errorValue != nil || commit != expected {
 			t.Fatalf("%s resolved to %q, %v; want %s", reference, commit, errorValue, expected)
 		}
@@ -154,10 +95,10 @@ func TestABranchOrTagResolvesToTheCommitItNamesNow(t *testing.T) {
 }
 
 func TestAReferenceTheRepositoryLacksIsRefusedNamingIt(t *testing.T) {
-	repository := serveRepository(t, map[string]string{"kit/plugin.json": pluginManifestDocument})
-	fetcher := Fetcher{Environment: []string{"GIT_SSL_CAINFO=" + repository.authority}}
+	repository := externalplugintest.ServeRepository(t, map[string]string{"kit/plugin.json": pluginManifestDocument})
+	fetcher := Fetcher{Environment: repository.FetchEnvironment()}
 	for _, reference := range []string{"no-such-branch", "--upload-pack=touch"} {
-		_, errorValue := fetcher.ResolveCommit(context.Background(), repository.address, reference)
+		_, errorValue := fetcher.ResolveCommit(context.Background(), repository.Address, reference)
 		if errorValue == nil || !strings.Contains(errorValue.Error(), reference) {
 			t.Fatalf("%s: error = %v", reference, errorValue)
 		}

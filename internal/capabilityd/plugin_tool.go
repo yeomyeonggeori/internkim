@@ -254,7 +254,7 @@ func (service Service) installPlugin(ctx context.Context, request capabilities.T
 func (service Service) preparePluginInstallation(ctx context.Context, request capabilities.ToolInvokeRequest, pluginRequest pluginRequest) (pluginInstallation, *capabilities.ToolInvokeResponse) {
 	plugin, errorValue := service.readPluginAt(ctx, pluginRequest.source)
 	if errorValue != nil {
-		refusal := pluginFailure(request.ToolName, "plugin_unreadable", errorValue)
+		refusal := service.pluginReadFailure(request.ToolName, "plugin_unreadable", errorValue)
 		return pluginInstallation{}, &refusal
 	}
 	if pluginRequest.installed != nil && plugin.Name != pluginRequest.installed.Name {
@@ -305,6 +305,22 @@ func (service Service) pluginHTTPClient() *http.Client {
 
 func pluginFailure(toolName string, errorCode string, errorValue error) capabilities.ToolInvokeResponse {
 	return capabilitydFailureResponse(toolName, errorCode, "plugin_review", errorValue.Error())
+}
+
+func (service Service) pluginReadFailure(toolName string, errorCode string, errorValue error) capabilities.ToolInvokeResponse {
+	var missing externalplugin.MissingDirectoryError
+	if !errors.As(errorValue, &missing) {
+		return pluginFailure(toolName, errorCode, errorValue)
+	}
+	return capabilitydFailureResponse(toolName, "not_found", "target_resolution", missing.Error()+service.pointerToTheDefaultDirectory(missing.Repository))
+}
+
+func (service Service) pointerToTheDefaultDirectory(repository string) string {
+	directory := service.Configuration.WithDefaults().PluginDirectoryRepository
+	if repository == directory {
+		return ""
+	}
+	return fmt.Sprintf(". The company's plugin directory is %s: %s lists it and %s installs from it by pluginHint when repository is omitted", directory, pluginDirectoryListToolName, pluginAddToolName)
 }
 
 func requestOfTool(request capabilities.ToolInvokeRequest, toolName string, input json.RawMessage) capabilities.ToolInvokeRequest {

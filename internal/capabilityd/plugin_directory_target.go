@@ -45,7 +45,7 @@ func (plugin directoryPlugin) described() string {
 func (service Service) directoryPluginNamedBy(ctx context.Context, toolName string, source externalplugin.Source, pluginHint string) (externalplugin.DirectoryEntry, *capabilities.ToolInvokeResponse) {
 	directory, errorValue := service.fetcherOfPlugins().ListDirectory(ctx, source.Repository, source.Commit)
 	if errorValue != nil {
-		refusal := pluginFailure(toolName, "directory_unreadable", errorValue)
+		refusal := service.pluginReadFailure(toolName, "directory_unreadable", errorValue)
 		return externalplugin.DirectoryEntry{}, &refusal
 	}
 	plugins := make([]directoryPlugin, 0, len(directory.Entries))
