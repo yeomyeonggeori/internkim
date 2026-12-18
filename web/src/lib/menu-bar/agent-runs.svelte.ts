@@ -20,8 +20,6 @@ class MenuBarAgentRuns {
 	private reading: Promise<void> | null = null;
 	private readsForgotten = 0;
 
-	readonly isWorking = $derived(this.state === 'listed' && isAnyRunWorking(this.runs));
-
 	rowsAt = (now: Date): AgentRunRow[] =>
 		agentRunRowsOf(this.runs, { now });
 

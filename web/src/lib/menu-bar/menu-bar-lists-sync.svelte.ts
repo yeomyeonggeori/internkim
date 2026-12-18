@@ -55,7 +55,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 		sentIcon = written;
 		sendToMenuBar(events, menuBarIconEvent, icon);
 	};
-	const iconNow = (): MenuBarIcon => ({ hasUnread: messengerUnread.total > 0, isWorking: menuBarAgentRuns.isWorking });
+	const iconNow = (): MenuBarIcon => ({ hasUnread: messengerUnread.total > 0 });
 
 	messengerUnread.follow();
 	const stopRuns = menuBarAgentRuns.follow();

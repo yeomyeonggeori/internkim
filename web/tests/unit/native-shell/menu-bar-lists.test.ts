@@ -10,6 +10,6 @@ test('emptying the menu bar removes every section and quiets the icon', () => {
 	});
 	expect(sent).toEqual([
 		[menuBarSectionsEvent, { sections: [] }],
-		[menuBarIconEvent, { hasUnread: false, isWorking: false }]
+		[menuBarIconEvent, { hasUnread: false }]
 	]);
 });
