@@ -2,6 +2,8 @@ import { untrack } from 'svelte';
 import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 import { onCompanyEvent } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
+import { withoutBlockedDirectMessages } from './blocked-direct-messages';
+import { blockedMembers } from './blocked-members.svelte';
 import {
 	adoptRememberedMessengerScope,
 	messengerCacheScope,
@@ -21,7 +23,8 @@ type OpenMessenger = {
 class MessengerUnread {
 	private inboxEntries = $state.raw<InboxEntry[]>([]);
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
-	readonly total = $derived(messengerUnreadTotal(conversationList.conversations, this.inboxEntries, this.mutedIDs));
+	private readonly heard = $derived(withoutBlockedDirectMessages(conversationList.conversations, this.inboxEntries, blockedMembers.memberIDs));
+	readonly total = $derived(messengerUnreadTotal(this.heard.conversations, this.heard.inboxEntries, this.mutedIDs));
 	arrivals = $state(0);
 
 	private stopFollowing: (() => void) | null = null;
@@ -44,6 +47,7 @@ class MessengerUnread {
 			stopArrivals();
 		};
 		void this.showRemembered().then(this.reread);
+		void blockedMembers.load();
 	};
 
 	forget = (): void => {

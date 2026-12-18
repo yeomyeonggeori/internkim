@@ -154,6 +154,10 @@ func (service *Service) sendAgentDirectMessage(responseWriter http.ResponseWrite
 		service.writeAgentDirectMessageError(responseWriter, errorValue)
 		return
 	}
+	if channelID != "" && service.channelMessageIsBlocked(request.Context(), actorEmail, userSecretHex, channelID) {
+		writeBlockedDirectMessageRefusal(responseWriter)
+		return
+	}
 	sendRequest := map[string]any{
 		"userSecretHex": userSecretHex,
 		"message":       requestDocument.Message,

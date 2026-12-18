@@ -80,21 +80,15 @@ func (service *Service) handleBuzzAdminWipe(responseWriter http.ResponseWriter, 
 }
 
 func (service *Service) wipeBuzzMessages(ctx context.Context, secretHex string) (int, error) {
-	relayURL := service.buzzRelayEffectiveURL()
-	if relayURL == "" {
-		return 0, errors.New("buzz relay URL is not configured")
-	}
 	pubkey, errorValue := nostr.GetPublicKey(secretHex)
 	if errorValue != nil {
 		return 0, errorValue
 	}
-	relay, errorValue := nostr.RelayConnect(ctx, relayURL)
+	relay, errorValue := service.connectToTheRelayAs(ctx, secretHex)
 	if errorValue != nil {
 		return 0, errorValue
 	}
 	defer relay.Close()
-	time.Sleep(700 * time.Millisecond)
-	_ = relay.Auth(ctx, func(event *nostr.Event) error { return event.Sign(secretHex) })
 
 	events, errorValue := relay.QuerySync(ctx, nostr.Filter{
 		Kinds:   []int{buzzStreamMessageKind},
@@ -105,19 +99,49 @@ func (service *Service) wipeBuzzMessages(ctx context.Context, secretHex string) 
 	}
 	deleted := 0
 	for _, event := range events {
-		deleteEvent := nostr.Event{
-			CreatedAt: nostr.Now(),
-			Kind:      buzzDeleteMessageKind,
-			Tags:      nostr.Tags{nostr.Tag{"h", channelIDOfEvent(event)}, nostr.Tag{"e", event.ID}},
-		}
-		if errorValue := deleteEvent.Sign(secretHex); errorValue != nil {
-			continue
-		}
-		if errorValue := relay.Publish(ctx, deleteEvent); errorValue == nil {
+		if publishMessageDelete(ctx, relay, secretHex, channelIDOfEvent(event), event.ID) == nil {
 			deleted++
 		}
 	}
 	return deleted, nil
+}
+
+func (service *Service) connectToTheRelayAs(ctx context.Context, secretHex string) (*nostr.Relay, error) {
+	relay, errorValue := service.connectToTheRelay(ctx)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	_ = relay.Auth(ctx, signedWith(secretHex))
+	return relay, nil
+}
+
+func (service *Service) connectToTheRelay(ctx context.Context) (*nostr.Relay, error) {
+	relayURL := service.buzzRelayEffectiveURL()
+	if relayURL == "" {
+		return nil, errors.New("buzz relay URL is not configured")
+	}
+	relay, errorValue := nostr.RelayConnect(ctx, relayURL)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	time.Sleep(700 * time.Millisecond)
+	return relay, nil
+}
+
+func signedWith(secretHex string) func(event *nostr.Event) error {
+	return func(event *nostr.Event) error { return event.Sign(secretHex) }
+}
+
+func publishMessageDelete(ctx context.Context, relay *nostr.Relay, secretHex string, channelID string, eventID string) error {
+	deleteEvent := nostr.Event{
+		CreatedAt: nostr.Now(),
+		Kind:      buzzDeleteMessageKind,
+		Tags:      nostr.Tags{nostr.Tag{"h", channelID}, nostr.Tag{"e", eventID}},
+	}
+	if errorValue := deleteEvent.Sign(secretHex); errorValue != nil {
+		return errorValue
+	}
+	return relay.Publish(ctx, deleteEvent)
 }
 
 func channelIDOfEvent(event *nostr.Event) string {

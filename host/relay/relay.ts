@@ -78,6 +78,7 @@ import {
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
 import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerMuter } from './seated-owner';
+import { blockedSendRefuser } from './blocked-send';
 import { asAHostService, carriesTheHostServiceToken, hostServiceToken } from './host-service-token';
 import { BrowserHandoffs, handoffsPath } from './browser-handoff';
 import { BrowserScreens, type AskAboutBrowser } from './browser-screens';
@@ -338,6 +339,19 @@ const mailAccounts = new LookupCache<Record<string, unknown> | null>(
 	{ ttlMilliseconds: 30_000, maxEntries: 1024, shouldCache: (account) => account !== null }
 );
 
+const blockCounterparts = new LookupCache<Set<string>>(
+	async (memberID) => {
+		const held = await askTheRecord<{ memberIDs?: string[] }>(
+			'POST',
+			'/api/agent/member-blocks',
+			{ memberID },
+			AbortSignal.timeout(5_000)
+		);
+		return new Set(held.memberIDs ?? []);
+	},
+	{ ttlMilliseconds: 5_000, maxEntries: 1024 }
+);
+
 const dispatch = {
 	messageArrived: tellBrowsers,
 	conversationRead: (memberID: string, body: Record<string, unknown>) => readClearing.read(memberID, body),
@@ -393,6 +407,12 @@ const dispatch = {
 		muteFor: async (memberID: string, conversationID: string) => {
 			await askTheRecord('POST', '/api/agent/conversation-mute', { memberID, conversationID });
 		}
+	}),
+	blockedSendRefusal: blockedSendRefuser({
+		counterpartsOf: (memberID: string) => blockCounterparts.get(memberID),
+		askChatd: (capability: string, body: Record<string, unknown>) =>
+			forwardToChatd(chatdBaseURL, messengerPlatform, capability, body, largestPictureBytes),
+		memberIDsOf
 	})
 };
 
@@ -787,9 +807,10 @@ function servedResponse(served: { status: number; body: unknown }): Response {
 	return Response.json(served.body, { status: served.status });
 }
 
-async function askTheRecord<Value>(method: string, path: string, body?: unknown): Promise<Value> {
+async function askTheRecord<Value>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Value> {
 	const response = await fetch(`${appURL}${path}`, {
 		method,
+		signal,
 		headers: {
 			Authorization: `Bearer ${await hostCredential()}`,
 			...(body === undefined ? {} : { 'Content-Type': 'application/json' })

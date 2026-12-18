@@ -10,6 +10,7 @@
 	import { inputGroupAddonVariants } from '$lib/components/ui/input-group/input-group-addon.svelte';
 	import * as InputOTP from '$lib/components/ui/input-otp/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import { RangeCalendar } from '$lib/components/ui/range-calendar/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Slider } from '$lib/components/ui/slider/index.js';
@@ -134,6 +135,16 @@
 				<Checkbox disabled aria-label="disabled" />
 				<Checkbox aria-invalid="true" aria-label="invalid" />
 			</div>
+		{/snippet}
+	</DesignFrame>
+
+	<DesignFrame id="radio-group" name="Radio group" source="ui/radio-group">
+		{#snippet children()}
+			<RadioGroup.Root value="chosen">
+				<RadioGroup.Item value="chosen" aria-label="chosen" />
+				<RadioGroup.Item value="other" aria-label="not chosen" />
+				<RadioGroup.Item value="disabled" disabled aria-label="disabled" />
+			</RadioGroup.Root>
 		{/snippet}
 	</DesignFrame>
 

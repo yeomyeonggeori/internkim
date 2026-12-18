@@ -1066,6 +1066,15 @@
       "callableBy": []
     },
     {
+      "name": "forget_resolved_message_reports",
+      "arguments": "",
+      "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "is_a_scheduled_job",
       "arguments": "presented text",
       "returns": "boolean",
@@ -1222,6 +1231,24 @@
       "name": "let_files_go",
       "arguments": "",
       "returns": "void",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "member_block_counterparts_for",
+      "arguments": "target_member uuid",
+      "returns": "SETOF uuid",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "member_block_pairs_of",
+      "arguments": "target_company uuid",
+      "returns": "TABLE(blocking_key text, blocked_key text)",
       "security": "definer",
       "callableBy": [
         "service_role"
@@ -2133,6 +2160,10 @@
       "verifyJWT": false
     },
     {
+      "name": "tell-the-operator-of-an-agent-report",
+      "verifyJWT": false
+    },
+    {
       "name": "withdraw-notification",
       "verifyJWT": false
     }
@@ -2153,6 +2184,10 @@
     {
       "schedule": "17 18 * * *",
       "command": "select internal.count_kept_files()"
+    },
+    {
+      "schedule": "41 3 * * *",
+      "command": "select public.forget_resolved_message_reports()"
     },
     {
       "schedule": "23 * * * *",

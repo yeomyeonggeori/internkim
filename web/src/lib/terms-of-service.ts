@@ -29,7 +29,8 @@ export const termsOfService = {
 			{
 				title: '허용되지 않는 이용',
 				paragraphs: [
-					'법령을 위반하거나 다른 사람의 권리를 침해하는 일, 권한 없이 다른 회사나 다른 사람의 정보에 접근하는 일, 서비스의 보안 장치를 우회하거나 정상적인 운영을 방해하는 일, 스팸이나 악성 코드를 보내는 일에 서비스를 이용할 수 없습니다.'
+					'법령을 위반하거나 다른 사람의 권리를 침해하는 일, 권한 없이 다른 회사나 다른 사람의 정보에 접근하는 일, 서비스의 보안 장치를 우회하거나 정상적인 운영을 방해하는 일, 스팸이나 악성 코드를 보내는 일에 서비스를 이용할 수 없습니다.',
+					'다른 사람을 괴롭히거나 위협하는 내용, 음란한 내용, 혐오를 부추기는 내용을 올리거나 보낼 수 없습니다. 구성원은 이런 메시지와 AI 답변, 대화 상대를 앱 안에서 신고할 수 있고, 1:1 대화 상대를 차단할 수 있습니다. 신고는 회사 관리자가 확인하며, 관리자는 신고된 메시지를 지울 수 있습니다.'
 				]
 			},
 			{
@@ -110,7 +111,8 @@ export const termsOfService = {
 			{
 				title: 'Acceptable use',
 				paragraphs: [
-					'You may not use the service to break the law or infringe the rights of others, to access another company’s or person’s information without permission, to bypass security measures or disrupt normal operation, or to send spam or malicious code.'
+					'You may not use the service to break the law or infringe the rights of others, to access another company’s or person’s information without permission, to bypass security measures or disrupt normal operation, or to send spam or malicious code.',
+					'You may not post or send content that harasses or threatens others, sexually explicit content, or content that promotes hatred. Members can report such messages, AI answers and the people they talk with inside the app, and can block a person in a one-to-one conversation. Company administrators review reports and can delete a reported message.'
 				]
 			},
 			{

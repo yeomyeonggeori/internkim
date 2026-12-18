@@ -25,6 +25,7 @@
 		canReply,
 		canDelete,
 		canEdit,
+		canReport,
 		isSettled,
 		hasFooter,
 		copyable,
@@ -35,6 +36,7 @@
 		onDelete,
 		onReact,
 		onCapture,
+		onReport,
 		avatar,
 		children,
 		footer
@@ -47,6 +49,7 @@
 		canReply: boolean;
 		canDelete: boolean;
 		canEdit: boolean;
+		canReport: boolean;
 		isSettled: boolean;
 		hasFooter: boolean;
 		copyable: MessageCopy;
@@ -57,6 +60,7 @@
 		onDelete: () => void;
 		onReact: (glyph: string) => void;
 		onCapture?: () => void;
+		onReport: () => void;
 		avatar: Snippet;
 		children: Snippet<[{ nameWidthPixels: number }]>;
 		footer: Snippet<[{ openPicker: (anchor: HTMLElement) => void }]>;
@@ -73,7 +77,7 @@
 	let pictureUnderPointer = $state('');
 
 	const canChangeThis = $derived(canChange && isSettled);
-	const hasActions = $derived(canChangeThis || canReply || copyable.kind !== 'nothing' || onCapture !== undefined);
+	const hasActions = $derived(canChangeThis || canReply || canReport || copyable.kind !== 'nothing' || onCapture !== undefined);
 	const pictureUnderMenu = $derived(
 		pictureUnderPointer
 			? pictures.find((picture) => picture.identity === pictureUnderPointer)
@@ -138,6 +142,7 @@
 		canCopyText={copyable.kind === 'text'}
 		canCopyPicture={pictureUnderMenu !== undefined}
 		canDownloadPicture={pictureUnderMenu !== undefined}
+		{canReport}
 		disabled={!isSettled || !hasActions}
 		bind:open={() => isContextMenuOpen, setContextMenuOpen}
 		omitsWhatTheBarOffers={isMenuFromBar}
@@ -150,6 +155,7 @@
 		onDownloadPicture={() => pictureUnderMenu && downloadAttachment(pictureUnderMenu.address, pictureUnderMenu.filename, pictureUnderMenu.identity)}
 		{onDelete}
 		{onCapture}
+		{onReport}
 	>
 		<div
 			bind:this={contentElement}
