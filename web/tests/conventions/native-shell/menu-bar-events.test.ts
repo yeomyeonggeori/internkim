@@ -4,6 +4,7 @@ import {
 	menuBarAskEvent,
 	menuBarAskStateEvent,
 	menuBarClockEvent,
+	menuBarOpenAnswerEvent,
 	menuBarStateEvent,
 	menuBarStateRequestedEvent
 } from '$lib/native-shell/menu-bar';
@@ -40,6 +41,7 @@ describe('the Mac menu bar and the page name their events alike', () => {
 		const composer = readFileSync(voiceComposer, 'utf8');
 		expect(rustStringConstant(composer, 'ASK_EVENT')).toBe(menuBarAskEvent);
 		expect(rustStringConstant(composer, 'ASK_STATE_EVENT')).toBe(menuBarAskStateEvent);
+		expect(rustStringConstant(composer, 'OPEN_ANSWER_EVENT')).toBe(menuBarOpenAnswerEvent);
 	});
 });
 

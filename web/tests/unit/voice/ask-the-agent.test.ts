@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { askTheAgent, type AgentConversation, type AgentMessage } from '$lib/voice/ask-the-agent';
+import { AskFailure, askTheAgent, type AgentConversation, type AgentMessage } from '$lib/voice/ask-the-agent';
 
 const sent: AgentMessage = { messageID: 'question', channelID: 'dm-1', createdAt: 1000, text: '' };
 
@@ -31,7 +31,9 @@ describe('asking the agent', () => {
 				];
 			}
 		});
-		const answer = await askTheAgent({ kind: 'recording', recording: new Blob() }, talk);
+		const heard: string[] = [];
+		const answer = await askTheAgent({ kind: 'recording', recording: new Blob() }, talk, (text) => heard.push(text));
+		expect(heard).toEqual(['내일 일정 알려줘']);
 		expect(talk.sentTexts).toEqual(['내일 일정 알려줘']);
 		expect(answer).toEqual({ channelID: 'dm-1', messageID: 'first', text: '내일은 회의가 하나 있어요.' });
 	});
@@ -44,11 +46,20 @@ describe('asking the agent', () => {
 
 	test('refuses a recording nothing was heard in, sending nothing', async () => {
 		const talk = conversation({ transcribe: async () => '  ' });
-		await expect(askTheAgent({ kind: 'recording', recording: new Blob() }, talk)).rejects.toThrow('nothing was heard');
+		await expect(askTheAgent({ kind: 'recording', recording: new Blob() }, talk)).rejects.toMatchObject({ kind: 'not_heard' });
 		expect(talk.sentTexts).toEqual([]);
 	});
 
+	test('names a question it could not send', async () => {
+		const offline = conversation({ send: async () => Promise.reject(new Error('the messenger is offline')) });
+		const silentSpeech = conversation({ transcribe: async () => Promise.reject(new Error('speech is not ready')) });
+		await expect(askTheAgent({ kind: 'text', text: 'hello' }, offline)).rejects.toMatchObject({ kind: 'not_sent' });
+		await expect(askTheAgent({ kind: 'recording', recording: new Blob() }, silentSpeech)).rejects.toMatchObject({ kind: 'not_sent' });
+	});
+
 	test('gives up when no answer comes before the deadline', async () => {
-		await expect(askTheAgent({ kind: 'text', text: 'hello' }, conversation({}))).rejects.toThrow('did not answer');
+		const failure = askTheAgent({ kind: 'text', text: 'hello' }, conversation({}));
+		await expect(failure).rejects.toBeInstanceOf(AskFailure);
+		await expect(failure).rejects.toMatchObject({ kind: 'no_answer' });
 	});
 });

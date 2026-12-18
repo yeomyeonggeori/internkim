@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AttendanceKind } from '../../routes/attendance/attendance-context.svelte';
 import { secondsWorkedSinceFirstShiftBegan, type DayEvents } from '../../routes/attendance/shared/attendance-day-events';
+import { AskFailure, type AskFailureKind } from '$lib/voice/ask-the-agent';
 
 export const menuBarStateRequestedEvent = 'menu-bar://state-requested';
 
@@ -11,6 +12,8 @@ export const menuBarClockEvent = 'menu-bar://clock';
 export const menuBarAskEvent = 'menu-bar://ask';
 
 export const menuBarAskStateEvent = 'menu-bar://ask-state';
+
+export const menuBarOpenAnswerEvent = 'menu-bar://open-answer';
 
 export type MenuBarLocation = { id: string; name: string };
 
@@ -40,7 +43,14 @@ const askSchema = z.discriminatedUnion('kind', [
 
 export type MenuBarAsk = z.infer<typeof askSchema>;
 
-export type AskPhase = 'working' | 'answered' | 'failed';
+export type AnswerPlace = { messageID: string };
+
+export type AskReport =
+	| { phase: 'working'; question?: string }
+	| { phase: 'answered'; answer: AnswerPlace }
+	| { phase: 'failed'; failure: AskFailureKind };
+
+const openAnswerSchema = z.strictObject({ messageID: z.string().min(1) });
 
 const clockRequestSchema = z.strictObject({
 	kind: z.enum(['clock_in', 'clock_out']),
@@ -51,13 +61,14 @@ export type MenuBarClock = z.infer<typeof clockRequestSchema>;
 
 export type MenuBarEvents = {
 	listen: (event: string, handler: (payload: unknown) => void) => Promise<() => void>;
-	emit: (event: string, payload: MenuBarAnnouncement | { phase: AskPhase }) => Promise<void>;
+	emit: (event: string, payload: MenuBarAnnouncement | AskReport) => Promise<void>;
 };
 
 export type MenuBarPage = {
 	readState: () => Promise<MenuBarState>;
 	clock: (request: MenuBarClock) => Promise<void>;
-	ask: (asked: MenuBarAsk) => Promise<void>;
+	ask: (asked: MenuBarAsk, heard: (question: string) => void) => Promise<AnswerPlace>;
+	openAnswer: (answer: AnswerPlace) => Promise<void>;
 };
 
 export type TodayForMenuBar = {
@@ -97,10 +108,16 @@ export async function answerMenuBar(events: MenuBarEvents, page: MenuBarPage): P
 		if (!asked.success) return console.warn('the menu bar asked something the page cannot read', { payload });
 		void askFromMenuBar(events, page, asked.data);
 	});
+	const stopOpening = await events.listen(menuBarOpenAnswerEvent, (payload) => {
+		const answer = openAnswerSchema.safeParse(payload);
+		if (!answer.success) return console.warn('the menu bar asked to open an answer the page cannot read', { payload });
+		page.openAnswer(answer.data).catch((failure: unknown) => console.warn('the answer the menu bar asked for was not opened', failure));
+	});
 	return () => {
 		stopAnsweringState();
 		stopClocking();
 		stopAsking();
+		stopOpening();
 	};
 }
 
@@ -113,12 +130,13 @@ function sendMenuBarState(events: MenuBarEvents, page: MenuBarPage): void {
 
 async function askFromMenuBar(events: MenuBarEvents, page: MenuBarPage, asked: MenuBarAsk): Promise<void> {
 	await events.emit(menuBarAskStateEvent, { phase: 'working' });
-	const phase = await page.ask(asked).then(
-		() => 'answered' as const,
-		(failure: unknown) => {
+	const reportHeard = (question: string) => void events.emit(menuBarAskStateEvent, { phase: 'working', question });
+	const report = await page.ask(asked, reportHeard).then(
+		(answer): AskReport => ({ phase: 'answered', answer }),
+		(failure: unknown): AskReport => {
 			console.warn('what the menu bar asked was not answered', failure);
-			return 'failed' as const;
+			return { phase: 'failed', failure: failure instanceof AskFailure ? failure.kind : 'not_sent' };
 		}
 	);
-	await events.emit(menuBarAskStateEvent, { phase });
+	await events.emit(menuBarAskStateEvent, report);
 }

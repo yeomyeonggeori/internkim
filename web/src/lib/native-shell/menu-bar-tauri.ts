@@ -1,10 +1,12 @@
 import { emit, listen } from '@tauri-apps/api/event';
 import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 import { readHostWhileItMayBeAway } from '$lib/host/host-update-client';
+import { versionOfTag } from '$lib/host/host-version';
 import { appUpdatePlatform } from './app-update';
 import {
 	answerMenuBar,
 	menuBarAttendanceOf,
+	type AnswerPlace,
 	type MenuBarAsk,
 	type MenuBarAttendance,
 	type MenuBarClock,
@@ -14,7 +16,7 @@ import { shellPlatform } from './shell';
 import { goto } from '$app/navigation';
 import { page as currentPage } from '$app/state';
 import { companyPathOf, companySlugOf } from '$lib/company-path';
-import { askTheAgent, type Question } from '$lib/voice/ask-the-agent';
+import { askTheAgent, type Answer, type Question } from '$lib/voice/ask-the-agent';
 import { agentConversation } from '$lib/voice/agent-conversation';
 import { readSpeechStatus } from '$lib/voice/speech';
 import { speechPlayback } from '$lib/voice/speech-playback.svelte';
@@ -27,7 +29,7 @@ export async function answerMenuBarFromThisPage(): Promise<() => void> {
 			listen: (event, handler) => listen<unknown>(event, (message) => handler(message.payload)),
 			emit
 		},
-		{ readState: readMenuBarState, clock: clockFromMenuBar, ask: askFromMenuBar }
+		{ readState: readMenuBarState, clock: clockFromMenuBar, ask: askFromMenuBar, openAnswer: openAnswerFromMenuBar }
 	);
 }
 
@@ -52,7 +54,7 @@ function settledOrNull<Value>(result: PromiseSettledResult<Value | null>, what: 
 
 async function readInstalledHostVersion(): Promise<string | null> {
 	const reading = await readHostWhileItMayBeAway();
-	return reading.isAnswered ? reading.version.installedVersion : null;
+	return reading.isAnswered ? versionOfTag(reading.version.installedVersion) : null;
 }
 
 async function readAttendance(): Promise<MenuBarAttendance | null> {
@@ -70,8 +72,18 @@ async function readSpeechReadiness(): Promise<number | null> {
 	return status.state === 'ready' ? 1 : status.fraction;
 }
 
-async function askFromMenuBar(asked: MenuBarAsk): Promise<void> {
-	const answer = await askTheAgent(questionOf(asked), agentConversation);
+let latestAnswer: Answer | null = null;
+
+async function askFromMenuBar(asked: MenuBarAsk, heard: (question: string) => void): Promise<AnswerPlace> {
+	const answer = await askTheAgent(questionOf(asked), agentConversation, heard);
+	latestAnswer = answer;
+	return { messageID: answer.messageID };
+}
+
+async function openAnswerFromMenuBar(place: AnswerPlace): Promise<void> {
+	const answer = latestAnswer;
+	if (answer?.messageID !== place.messageID) return;
+	latestAnswer = null;
 	const messenger = companyPathOf(companySlugOf(currentPage.url.pathname), '/messenger');
 	await goto(`${messenger}?channel=${encodeURIComponent(answer.channelID)}`);
 	void speechPlayback.speak(answer.messageID, answer.text);
