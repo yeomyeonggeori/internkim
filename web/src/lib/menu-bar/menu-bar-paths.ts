@@ -7,8 +7,9 @@ export function agentRunPathOf(slug: string, row: Pick<AgentRunRow, 'taskRunID' 
 	return companyPathOf(slug, `/runs/${encodeURIComponent(row.taskRunID)}`);
 }
 
-export function conversationPathOf(slug: string, conversationID: string): string {
-	return `${companyPathOf(slug, '/messenger')}?channel=${encodeURIComponent(bareIDOf(conversationID))}`;
+export function conversationPathOf(slug: string, conversationID: string, messageID: string | null = null): string {
+	const channel = `${companyPathOf(slug, '/messenger')}?channel=${encodeURIComponent(bareIDOf(conversationID))}`;
+	return messageID ? `${channel}&message=${encodeURIComponent(messageID)}` : channel;
 }
 
 export function runsPathOf(slug: string): string {

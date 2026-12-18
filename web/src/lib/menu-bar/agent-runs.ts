@@ -11,6 +11,7 @@ export type AgentRunRow = {
 	stepTitle: string | undefined;
 	updatedAt: string | undefined;
 	conversationID: string | undefined;
+	replyTargetID: string | undefined;
 };
 
 export type AgentRunView = {
@@ -85,7 +86,8 @@ function rowOf(run: TaskRunSummary, view: AgentRunView): AgentRunRow[] {
 			detail: kind === 'working' ? '' : firstLineOf(run.result),
 			stepTitle: kind === 'working' && conversationID ? view.currentSteps.get(conversationID) : undefined,
 			updatedAt: run.updatedAt,
-			conversationID
+			conversationID,
+			replyTargetID: run.originReplyTargetID
 		}
 	];
 }

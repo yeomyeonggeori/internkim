@@ -8,6 +8,8 @@ export type TaskRunSummary = {
 	requesterPersonID?: string;
 	requesterDisplayName?: string;
 	originConversationID?: string;
+	originReplyTargetID?: string;
+	originIsThread?: boolean;
 	status: string;
 	prompt?: string;
 	result?: string;
@@ -460,6 +462,8 @@ function readTaskRunSummary(entry: unknown): TaskRunSummary | undefined {
 		requesterPersonID: typeof record.requesterPersonID === 'string' ? record.requesterPersonID : undefined,
 		requesterDisplayName: typeof record.requesterDisplayName === 'string' ? record.requesterDisplayName : undefined,
 		originConversationID: typeof record.originConversationID === 'string' && record.originConversationID ? record.originConversationID : undefined,
+		originReplyTargetID: typeof record.originReplyTargetID === 'string' && record.originReplyTargetID ? record.originReplyTargetID : undefined,
+		originIsThread: typeof record.originIsThread === 'boolean' ? record.originIsThread : undefined,
 		status: record.status,
 		prompt: typeof record.prompt === 'string' ? record.prompt : undefined,
 		result: typeof record.result === 'string' ? record.result : undefined,
