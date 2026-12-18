@@ -333,6 +333,31 @@ describe('InboundTurns', () => {
 		expect(await eventsStillOnDisk(directoryPath)).toHaveLength(0);
 	});
 
+	test('a stop whose settling outlasts the turn it stops is still never prompted', async () => {
+		const directoryPath = directoryForOneTest();
+		const calls: AskCall[] = [];
+		const running = Promise.withResolvers<string>();
+		const settling = Promise.withResolvers<boolean>();
+		const turns = new InboundTurns({
+			client: aClientThat(async () => running.promise, calls, aConversation(), () => settling.promise),
+			queue: new InboundQueue({ directoryPath }),
+			waitBeforeRetrying: async () => {}
+		});
+
+		await turns.keep(firstKey, aRootMessage('message-7', '메시지 앱 정리해줘'));
+		await waitUntil(() => calls.length === 1, 'the first turn to start');
+		await turns.keep(secondKey, aRootMessage('message-8', '그만해'));
+		running.resolve('');
+		await Bun.sleep(20);
+
+		expect(calls, 'the stop was prompted while blueclaw was still settling it').toHaveLength(1);
+		settling.resolve(true);
+		await turns.settled();
+
+		expect(calls.map((call) => call.message)).toEqual(['메시지 앱 정리해줘']);
+		expect(await eventsStillOnDisk(directoryPath)).toHaveLength(0);
+	});
+
 	test('a message blueclaw could not settle during the turn waits for it rather than being lost', async () => {
 		const calls: AskCall[] = [];
 		const reported: string[] = [];

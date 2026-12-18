@@ -60,7 +60,7 @@ export class InboundTurns {
 				this.settings.report?.(`dropped ${event.key}: it is not a message the agent can answer`);
 				continue;
 			}
-			if (this.turnsInFlight.has(event.key)) continue;
+			if (this.turnsInFlight.has(event.key) || this.settlingDuringTurn.has(event.key)) continue;
 			if (this.activeTurnIn(inbound.addressing.conversationID)) {
 				this.settleDuringTheTurn(event, inbound);
 				continue;
@@ -75,7 +75,10 @@ export class InboundTurns {
 
 	private settleDuringTheTurn(event: QueuedInboundEvent, inbound: InboundMessage): void {
 		if (this.waitingForTheTurn.has(event.key) || this.settlingDuringTurn.has(event.key)) return;
-		const settling = this.askToSettle(event, inbound).finally(() => this.settlingDuringTurn.delete(event.key));
+		const settling = this.askToSettle(event, inbound).finally(() => {
+			this.settlingDuringTurn.delete(event.key);
+			this.startDraining();
+		});
 		this.settlingDuringTurn.set(event.key, settling);
 	}
 
