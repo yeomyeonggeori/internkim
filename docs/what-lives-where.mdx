@@ -121,6 +121,20 @@ what the relay must survive a restart with: `inbound/`, the messages the agent h
 yet, and `questions/`, the approval questions still waiting for an answer.
 Both empty themselves as the work moves on.
 
+## The host's large files
+
+Models too large for the package are downloaded by the host itself into its
+asset store, `/var/cache/internkim/host-assets` on Linux and
+`$(brew --prefix)/var/cache/internkim/host-assets` on a Mac. A file lands
+under its SHA-256 only after it matches the pin in
+`internal/runtime/blueclaw/host_assets.go`.
+
+Each host version records the files it uses in `manifests/`. The store keeps
+the files named by the three versions recorded most recently, as many as
+`tools/ship-host` keeps packages, so a rollback finds its models in place.
+Everything else is deleted, unfinished downloads included. Nothing in the store
+belongs to the company, and a lost store is downloaded again.
+
 ## Files
 
 The workspace lives on the host, under the permissions described in

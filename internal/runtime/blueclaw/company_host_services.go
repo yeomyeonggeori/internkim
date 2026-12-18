@@ -137,6 +137,8 @@ func CompanyHostServices(layout CompanyHostLayout) []CompanyHostService {
 		companyHostMediaGateService(layout),
 		companyHostMessengerService(layout),
 		companyHostEmbeddingService(layout),
+		companyHostAssetsService(layout),
+		companyHostSpeechService(layout),
 		companyHostCapabilityService(layout),
 		companyHostAgentService(layout),
 		companyHostAdminService(layout),
@@ -290,6 +292,33 @@ func companyHostEmbeddingService(layout CompanyHostLayout) CompanyHostService {
 	}
 }
 
+func companyHostAssetsService(layout CompanyHostLayout) CompanyHostService {
+	return CompanyHostService{
+		Name:                  HostAssetsServiceName,
+		Description:           "internkim host asset store",
+		Command:               []string{layout.CommandPath(), "host-assets", "-store", layout.HostAssetStorePath()},
+		Account:               HostAssetsUserName,
+		RestartAfterSeconds:   30,
+		WaitsForTheFileAtPath: CompanyHostEnvironmentPath,
+	}
+}
+
+func companyHostSpeechService(layout CompanyHostLayout) CompanyHostService {
+	return CompanyHostService{
+		Name:        SpeechServiceName,
+		Description: "internkim Speech Server",
+		Command: []string{
+			layout.CommandPath(), "speech",
+			"-store", layout.HostAssetStorePath(),
+			"-server", layout.SpeechServerPath(),
+			"-listen", SpeechListenAddress,
+		},
+		Account:               SpeechUserName,
+		RestartAfterSeconds:   5,
+		WaitsForTheFileAtPath: CompanyHostEnvironmentPath,
+	}
+}
+
 func companyHostCapabilityService(layout CompanyHostLayout) CompanyHostService {
 	return CompanyHostService{
 		Name:        CapabilitydServiceName,
@@ -300,6 +329,8 @@ func companyHostCapabilityService(layout CompanyHostLayout) CompanyHostService {
 			"--openrouter-key", CompanyHostModelKeyPath,
 			"--blueclaw-url", BlueclawBaseURL,
 			"--embedding-url", "http://" + EmbeddingListenAddress,
+			"--speech-url", "http://" + SpeechListenAddress,
+			"--host-asset-store", layout.HostAssetStorePath(),
 			"--blueclaw-workspace", layout.WorkspacePath,
 			"--admind-url", "http://" + CompanyHostAdmindListenAddress,
 			"--admind-socket", layout.AdmindSocketPath(),

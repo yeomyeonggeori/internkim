@@ -317,11 +317,14 @@ func fetchBrewVendoredPrograms(repositoryRootPath string, libraryPath string, ou
 			}
 			continue
 		}
-		programPath, errorValue := fetchVendoredProgram(repositoryRootPath, download, libraryPath, output)
+		destination := filepath.Join(libraryPath, strings.TrimPrefix(layout.PayloadProgramPath(download.ProgramName), layout.LibraryRoot))
+		if errorValue := os.MkdirAll(filepath.Dir(destination), 0o755); errorValue != nil {
+			return errorValue
+		}
+		programPath, errorValue := fetchVendoredProgram(repositoryRootPath, download, filepath.Dir(destination), output)
 		if errorValue != nil {
 			return errorValue
 		}
-		destination := filepath.Join(libraryPath, download.ProgramName)
 		if programPath == destination {
 			continue
 		}

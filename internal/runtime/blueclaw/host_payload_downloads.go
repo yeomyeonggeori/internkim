@@ -37,6 +37,7 @@ const (
 	bunVersion           = "1.4.5"
 	uvVersion            = "0.13.14"
 	llamaCppVersion      = "b11476"
+	audioCppVersion      = "0.9.8"
 )
 
 const (
@@ -93,6 +94,7 @@ var hostPayloadDownloadsByTarget = map[string][]HostPayloadDownload{
 		bunPayload("darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10"),
 		packageResolverPayload("aarch64-apple-darwin", "698daab0890891db80485b6f400c1952b322c651f0a2a0213ce933da91e6a368"),
 		embeddingServerPayload("macos-arm64", "577634a1b8a59e8dabe02ba10de1e610be0574dfaf1cf3020e6dd42853ed877e"),
+		speechServerPayload("macos-arm64-metal", "1382a6e0f0127e252b6fd2a9ceb1c7456d631b302b2c99ce7e1ef4183bb4b371"),
 	},
 }
 
@@ -160,6 +162,16 @@ func embeddingServerPayload(assetTarget string, checksum string) HostPayloadDown
 	}
 }
 
+func speechServerPayload(assetTarget string, checksum string) HostPayloadDownload {
+	return HostPayloadDownload{
+		ProgramName:       SpeechServerProgramName,
+		Version:           audioCppVersion,
+		URL:               "https://github.com/0xShug0/audio.cpp/releases/download/v" + audioCppVersion + "/audio-v" + audioCppVersion + "-bin-" + assetTarget + ".tar.gz",
+		SHA256:            checksum,
+		PathInsideArchive: SpeechServerProgramName,
+	}
+}
+
 func HostEmbeddingModelDownload() HostPayloadDownload {
 	return HostPayloadDownload{
 		ProgramName: embeddingModelFileName,
@@ -187,6 +199,13 @@ func HostProgramsBuiltFromSource() []HostBuiltProgram {
 			PrepareScriptPath: "tools/prepare-llama-server",
 			ArtifactName:      "llama-server",
 			TreeName:          embeddingServerTreeName,
+			Targets:           []string{HostPayloadLinuxArm64, HostPayloadLinuxAmd64},
+		},
+		{
+			ProgramName:       SpeechServerProgramName,
+			PrepareScriptPath: "tools/prepare-audio-server",
+			ArtifactName:      "audio-server",
+			TreeName:          speechServerTreeName,
 			Targets:           []string{HostPayloadLinuxArm64, HostPayloadLinuxAmd64},
 		},
 		{

@@ -116,6 +116,10 @@ func main() {
 		stopOnFailure("The attachment store's gate stopped", runMediaGate(os.Args[2:]))
 	case "messenger":
 		stopOnFailure("The messenger did not start", runMessenger(os.Args[2:]))
+	case "host-assets":
+		stopOnFailure("The host's large files are no longer kept", runHostAssets(os.Args[2:]))
+	case "speech":
+		stopOnFailure("The speech server did not start", runSpeech(os.Args[2:]))
 	case "file-follow":
 		stopOnFailure("The company's files are no longer kept as they change", runFileFollow(os.Args[2:]))
 	case "refresh":

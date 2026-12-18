@@ -182,6 +182,26 @@ database answers on `127.0.0.1:18432` and the cache on a socket in its own
 directory, so a PostgreSQL or Redis you already run with `brew services` keeps
 its port and its data.
 
+## Speech models [#speech-models]
+
+After its first start the host downloads its speech models, about 0.86 GB, and
+downloads again only when a release pins new ones. Until both are present the
+speech service waits, the agent can neither speak nor transcribe, and the rest
+of the host runs as usual. The asset store's `status.json` shows the progress
+of each file:
+
+```bash
+cat /var/cache/internkim/host-assets/status.json
+journalctl -u internkim-host-assets -n 50 --no-pager
+```
+
+On a Mac the store is under `$(brew --prefix)/var/cache/internkim/host-assets`
+and the log is `/var/log/internkim/internkim-host-assets.log`. A failed
+download is retried, waiting longer each time up to an hour, and its entry
+says `failed` with the reason in `failure`. The store keeps the models of the
+last three versions installed, so an update that changes them can leave it
+holding more than 0.86 GB.
+
 ## What the computer has [#what-the-computer-has]
 
 The box service `internkim-box` does three things only on a Linux computer

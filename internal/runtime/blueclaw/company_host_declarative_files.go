@@ -32,6 +32,8 @@ func CompanyHostServiceAccounts(layout CompanyHostLayout) []CompanyHostServiceAc
 		{BlueclawUser, "internkim agent", layout.AgentHomePath},
 		{RelayUserName, "internkim relay", ""},
 		{EmbeddingUserName, "internkim embedding server", ""},
+		{HostAssetsUserName, "internkim host asset store", ""},
+		{SpeechUserName, "internkim speech server", ""},
 		{CompanyHostDatabaseUser, "internkim database", ""},
 		{CompanyHostCacheUser, "internkim cache", ""},
 	}
@@ -74,6 +76,9 @@ func CompanyHostTmpfilesFile() string {
 	lines := []string{fmt.Sprintf("d %s 0750 %s %s -", BlueclawHomePath, BlueclawUser, BlueclawUser)}
 	for _, directory := range CompanyHostStateDirectories() {
 		lines = append(lines, fmt.Sprintf("d %s %04o root root -", directory.Path, directory.Mode))
+	}
+	for _, directory := range LinuxCompanyHostLayout().ServiceOwnedDirectories() {
+		lines = append(lines, fmt.Sprintf("d %s %04o %s %s -", directory.Path, directory.Mode, directory.Owner, directory.Owner))
 	}
 	return strings.Join(append(lines,
 		fmt.Sprintf("d %s %04o root %s -", CompanyHostRosterPath, CompanyHostRosterDirectoryMode, BlueclawUser),

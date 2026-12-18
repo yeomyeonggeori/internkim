@@ -41,6 +41,8 @@ type Configuration struct {
 	OpenRouterGatewaySecretHeader string
 	ModelGatewayNamesRequester    bool
 	EmbeddingServerURL            string
+	SpeechServerURL               string
+	HostAssetStorePath            string
 	OpenRouterImageModel          string
 	SocketGroupName               string
 	LocalOnly                     bool
@@ -115,6 +117,8 @@ func DefaultConfiguration() Configuration {
 		OpenRouterModel:               blueclaw.BlueclawDefaultModelName,
 		OpenRouterGatewaySecretHeader: "X-INTERNKIM-GATEWAY-SECRET",
 		EmbeddingServerURL:            "http://" + blueclaw.EmbeddingListenAddress,
+		SpeechServerURL:               "http://" + blueclaw.SpeechListenAddress,
+		HostAssetStorePath:            blueclaw.LinuxCompanyHostLayout().HostAssetStorePath(),
 		OpenRouterImageModel:          modelladder.ImageModel,
 		SocketGroupName:               "blueclaw",
 		LocalOnly:                     false,
@@ -496,6 +500,12 @@ func (configuration Configuration) WithDefaults() Configuration {
 	}
 	if configuration.EmbeddingServerURL == "" {
 		configuration.EmbeddingServerURL = defaultConfiguration.EmbeddingServerURL
+	}
+	if configuration.SpeechServerURL == "" {
+		configuration.SpeechServerURL = defaultConfiguration.SpeechServerURL
+	}
+	if configuration.HostAssetStorePath == "" {
+		configuration.HostAssetStorePath = defaultConfiguration.HostAssetStorePath
 	}
 	if configuration.OpenRouterImageModel == "" {
 		configuration.OpenRouterImageModel = defaultConfiguration.OpenRouterImageModel

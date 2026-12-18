@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repository_root="$(cd "$(dirname "$0")/.." && pwd)"
+
+pinned_tag="v0.9.8"
+pinned_revision="423d43fc58b0ba993bbf23348b1bf2176c6f9c26"
+source_repository="https://github.com/0xShug0/audio.cpp"
+
+# Bump this when the cmake line or the files kept change, so an artifact built
+# the old way is rebuilt rather than trusted.
+build_recipe="cpu-all-variants-deployment-static-libstdcxx-gcc14-1"
+built_revision="$pinned_tag+$pinned_revision+$build_recipe"
+
+# audio.cpp publishes no Linux arm64 build, and its x64 one is built on a newer
+# Ubuntu than HostGlibcMinimum allows, so Linux builds it the way
+# tools/prepare-llama-server builds llama-server, in the same toolchain image.
+# A Mac keeps the prebuilt tarball, which tools/verify-vendored-downloads probes.
+toolchain_image="ghcr.io/yeomyeonggeori/llama-server-toolchain@sha256:129024762c2685cc7db1e6eec5f8c77f5bcf62981f1edbe35d3ff2c5501f8b71"
+target=""
+case "${1:-}" in
+  --target) target="$2"; shift 2 ;;
+  --print-revision) printf '%s\n' "$built_revision"; exit 0 ;;
+  *) echo "usage: prepare-audio-server --target linux-arm64|linux-amd64|linux | --print-revision" >&2; exit 1 ;;
+esac
+
+if [ "$target" = "linux" ]; then
+  "$0" --target linux-arm64
+  exec "$0" --target linux-amd64
+fi
+
+case "$target" in
+  linux-arm64) artifact_directory="$repository_root/.dependency/audio-server-linux-arm64"; container_platform="linux/arm64" ;;
+  linux-amd64) artifact_directory="$repository_root/.dependency/audio-server-linux-amd64"; container_platform="linux/amd64" ;;
+  *) echo "no audiocpp_server is built for $target; the targets are linux-arm64 and linux-amd64" >&2; exit 1 ;;
+esac
+
+source_directory="$artifact_directory/src"
+built_directory="$artifact_directory/built"
+server_directory="$artifact_directory/audio.cpp"
+revision_file="$artifact_directory/REVISION"
+
+if [ -x "$server_directory/audiocpp_server" ] && [ "$(cat "$revision_file" 2>/dev/null)" = "$built_revision" ]; then
+  echo "audiocpp_server artifact already up to date at $built_revision"
+  exit 0
+fi
+
+mkdir -p "$artifact_directory"
+if [ ! -d "$source_directory/.git" ]; then
+  rm -rf "$source_directory"
+  git init -q "$source_directory"
+  git -C "$source_directory" remote add origin "$source_repository"
+fi
+git -C "$source_directory" fetch --depth 1 origin "$pinned_revision"
+git -C "$source_directory" checkout --force --detach "$pinned_revision"
+rm -rf "$built_directory"
+mkdir -p "$built_directory"
+
+# ENGINE_ENABLE_CPU_ALL_VARIANTS builds one ggml CPU module per instruction-set
+# level and loads the best one the machine supports at run time.
+# AUDIOCPP_DEPLOYMENT_BUILD compiles the model specs into the server, so it
+# needs no model_specs directory beside it.
+container run --rm --platform "$container_platform" --memory 8G \
+  -v "$source_directory:/source:ro" -v "$built_directory:/built" -w /build "$toolchain_image" \
+  bash -c '
+    set -euo pipefail
+    cp -a /source/. /build
+    static_runtime="-static-libstdc++ -static-libgcc"
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+      -DENGINE_ENABLE_CPU_ALL_VARIANTS=ON -DAUDIOCPP_DEPLOYMENT_BUILD=ON \
+      -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF \
+      -DENGINE_ENABLE_CUDA=OFF -DENGINE_ENABLE_VULKAN=OFF -DENGINE_ENABLE_METAL=OFF \
+      -DCMAKE_EXE_LINKER_FLAGS="$static_runtime" -DCMAKE_SHARED_LINKER_FLAGS="$static_runtime" \
+      -DCMAKE_MODULE_LINKER_FLAGS="$static_runtime"
+    cmake --build build --target audiocpp_server -j "$(nproc)"
+    cp -a build/bin/audiocpp_server build/bin/lib*.so* /built/
+  '
+
+rm -rf "$server_directory"
+mv "$built_directory" "$server_directory"
+cp "$source_directory/LICENSE" "$server_directory/LICENSE"
+chmod -R u+rwX,go+rX "$server_directory"
+printf '%s\n' "$built_revision" > "$revision_file"
+echo "audiocpp_server artifact prepared at $built_revision for $target"

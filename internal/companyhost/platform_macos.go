@@ -206,6 +206,14 @@ func makeTheDataDirectories(machine Machine) error {
 		theLogDirectory)
 }
 
+func serviceOwnedDirectories(layout blueclaw.CompanyHostLayout) []ownedDirectory {
+	directories := []ownedDirectory{}
+	for _, directory := range layout.ServiceOwnedDirectories() {
+		directories = append(directories, ownedDirectory{directory.Path, directory.Owner, directory.Mode})
+	}
+	return directories
+}
+
 func makeOwnedDirectories(machine Machine, directories ...ownedDirectory) error {
 	for _, directory := range directories {
 		arguments := []string{"-d", "-o", directory.owner, "-g", directory.owner, "-m", fmt.Sprintf("%04o", directory.mode), directory.path}
@@ -246,6 +254,9 @@ func (platform macPlatform) RunDatabaseStatements(machine Machine, statements st
 func (platform macPlatform) SuperviseTheBundle(machine Machine, progress io.Writer) error {
 	layout := platform.Layout()
 	if errorValue := makeTheHelperSetuidRoot(layout, progress); errorValue != nil {
+		return errorValue
+	}
+	if errorValue := makeOwnedDirectories(machine, serviceOwnedDirectories(layout)...); errorValue != nil {
 		return errorValue
 	}
 	daemons, errorValue := blueclaw.CompanyHostLaunchDaemons(layout, readEnvironmentFilesTheServicesName(layout))

@@ -16,6 +16,12 @@ const (
 	EmbeddingListenAddress               = EmbeddingListenHost + ":" + EmbeddingListenPort
 	EmbeddingHealthPath                  = "/health"
 	EmbeddingContextTokens               = "2048"
+	SpeechServiceName                    = "internkim-speech"
+	SpeechUserName                       = "internkim-speech"
+	SpeechServerProgramName              = "audiocpp_server"
+	SpeechListenAddress                  = "127.0.0.1:18096"
+	HostAssetsServiceName                = "internkim-host-assets"
+	HostAssetsUserName                   = "internkim-assets"
 	AdmindServiceName                    = "internkim-admind"
 	BlueclawUser                         = "blueclaw"
 	BlueclawHomePath                     = "/home/blueclaw"

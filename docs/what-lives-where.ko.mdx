@@ -110,6 +110,19 @@ icon: Map
 가져가지 않은 메시지, `questions/`는 아직 답을 기다리는 승인 질문입니다. 둘 다
 일이 진행되면 스스로 비워집니다.
 
+## 호스트의 큰 파일 [#the-hosts-large-files]
+
+패키지에 싣기에 너무 큰 모델은 호스트가 직접 자산 저장소로 내려받습니다.
+Linux에서는 `/var/cache/internkim/host-assets`, Mac에서는
+`$(brew --prefix)/var/cache/internkim/host-assets`입니다. 파일은
+`internal/runtime/blueclaw/host_assets.go`에 고정된 값과 맞는 것이 확인된 뒤에만
+자기 SHA-256 아래에 놓입니다.
+
+호스트 버전마다 쓰는 파일을 `manifests/`에 기록합니다. 저장소는 가장 최근에
+기록된 세 버전이 가리키는 파일을 남깁니다. `tools/ship-host`가 남기는 패키지 수와
+같아서, 되돌린 버전도 자기 모델을 그 자리에서 찾습니다. 나머지는 끝나지 않은
+다운로드까지 지웁니다. 저장소에는 회사의 것이 없고, 잃어버리면 다시 내려받습니다.
+
 ## 파일 [#files]
 
 워크스페이스는 호스트에 살고, [경계](/ko/docs/boundaries)가 설명하는 권한

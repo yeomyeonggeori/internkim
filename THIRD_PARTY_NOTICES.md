@@ -46,6 +46,22 @@ https://huggingface.co/ggml-org/embeddinggemma-2-GGUF, which its model card
 licenses under Apache-2.0. `internal/runtime/blueclaw/host_payload_downloads.go`
 pins the model and the macOS release by version and checksum.
 
+## Speech server and models
+
+The company host package carries audio.cpp v0.9.8 (Apache License 2.0,
+Copyright 2026 ShugoAI LLC, https://github.com/0xShug0/audio.cpp), built from
+source on Linux by `tools/prepare-audio-server` and taken as the upstream
+release on macOS, with its `LICENSE` file beside its programs on Linux.
+
+The package does not carry the speech models. The host downloads them on
+first start from https://huggingface.co/audio-cpp/audio.cpp-gguf, pinned in
+`internal/runtime/blueclaw/host_assets.go` by commit and checksum:
+
+- Supertonic 3, by Supertone, under the BigScience OpenRAIL-M license. Its use
+  restrictions apply to anyone who uses the host's speech, and anyone who
+  passes the model on must pass those restrictions on with it.
+- Cohere Transcribe 2.0 Nano, by Cohere, under the Apache License 2.0.
+
 ## Database
 
 The company host package carries PostgreSQL 17.12 (PostgreSQL License,

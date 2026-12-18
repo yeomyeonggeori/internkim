@@ -51,9 +51,13 @@ import (
 )
 
 func main() {
-	downloads, errorValue := blueclaw.HostPayloadDownloadsForTarget(blueclaw.HostPayloadLinuxArm64)
-	if errorValue != nil {
-		panic(errorValue)
+	downloads := []blueclaw.HostPayloadDownload{}
+	for _, target := range []string{blueclaw.HostPayloadLinuxArm64, blueclaw.HostPayloadDarwinArm64} {
+		pinned, errorValue := blueclaw.HostPayloadDownloadsForTarget(target)
+		if errorValue != nil {
+			panic(errorValue)
+		}
+		downloads = append(downloads, pinned...)
 	}
 	_ = json.NewEncoder(os.Stdout).Encode(downloads)
 }

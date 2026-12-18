@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -406,6 +407,32 @@ func TestADirectoryPayloadThatIsNotInTheArchiveIsAnError(t *testing.T) {
 
 	if errorValue := extractDirectoryFromGzippedTar(archivePath, "runtime-1", filepath.Join(t.TempDir(), "runtime")); errorValue == nil {
 		t.Fatal("an archive without the pinned directory extracted nothing and reported success")
+	}
+}
+
+func TestNoHostAssetIsCarriedByAPackage(t *testing.T) {
+	carried := []blueclaw.HostPayloadDownload{blueclaw.HostEmbeddingModelDownload()}
+	for _, target := range []string{blueclaw.HostPayloadLinuxArm64, blueclaw.HostPayloadLinuxAmd64, blueclaw.HostPayloadDarwinArm64} {
+		downloads, errorValue := blueclaw.HostPayloadDownloadsForTarget(target)
+		if errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		carried = append(carried, downloads...)
+	}
+	for _, font := range blueclaw.DocumentFontDownloads() {
+		carried = append(carried, blueclaw.HostPayloadDownload{ProgramName: font.Name, URL: font.URL, SHA256: font.SHA256})
+	}
+	for _, asset := range blueclaw.HostAssets() {
+		for _, download := range carried {
+			if download.SHA256 == asset.SHA256 || download.URL == asset.URL || path.Base(download.URL) == asset.FileName {
+				t.Errorf("a package carries %s as %s; the host fetches it into its asset store instead", asset.Name, download.URL)
+			}
+		}
+	}
+	for _, tree := range carriedTreeSources(packageLayout) {
+		if strings.HasPrefix(packageLayout.HostAssetStorePath(), tree.Destination) {
+			t.Errorf("the package carries %s, which holds the asset store", tree.Destination)
+		}
 	}
 }
 

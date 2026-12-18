@@ -366,6 +366,8 @@ The package registers each as its own service with systemd or launchd;
 | `internkim-admind` | `127.0.0.1:18080`, `/run/internkim/admind.sock` | the workspace screens, the roster, and the company tools the plane carries to the host; watches each connected mailbox with IMAP IDLE and tells only its owner's browsers, through the relay, when it changes, and pushes new unread mail to the owner at once (a mailbox without IDLE is checked every two minutes) | `cmd/internkim-admind/`, `internal/admind/` |
 | `internkim-maild` | `127.0.0.1:18092` | answers mail for whichever account a call carries | `cmd/internkim-maild/` |
 | `internkim-embedding` | `127.0.0.1:18095` | llama.cpp serving EmbeddingGemma 2 on the CPU; every memory and skill is embedded here, with weights the package carries | `internal/runtime/blueclaw/company_host_services.go` |
+| `internkim-host-assets` | outbound only | downloads the files the package does not carry, the speech models among them, into the host's asset store, checks each against its pinned checksum, and writes its progress to `status.json` | `internal/hostassets/` |
+| `internkim-speech` | `127.0.0.1:18096` | audio.cpp serving Supertonic 3 (speech from text) and Cohere Transcribe 2.0 Nano (text from speech); starts once both models are in the asset store, loads each on its first request and unloads it after ten idle minutes | `cmd/internkim-host/speech.go` |
 | the agent's store | `DATABASE_URL` | Postgres holding conversations, runs, policy | — |
 
 ### Who can drive a device browser
