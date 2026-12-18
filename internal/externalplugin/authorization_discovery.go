@@ -21,6 +21,8 @@ const (
 
 var errMetadataAbsent = errors.New("no metadata at that address")
 
+var defaultPorts = map[string]string{"http": "80", "https": "443"}
+
 type Authorization struct {
 	Issuer                            string
 	AuthorizationEndpoint             string
@@ -110,7 +112,7 @@ func authorizationServerOf(ctx context.Context, httpClient *http.Client, issuer 
 }
 
 func validAuthorizationServer(address string, issuer string, metadata authorizationServerMetadata) error {
-	if metadata.Issuer != issuer {
+	if !isSameIssuer(metadata.Issuer, issuer) {
 		return fmt.Errorf("%s names issuer %q, not %s (RFC 8414 section 3.3)", address, metadata.Issuer, issuer)
 	}
 	for _, endpoint := range []string{metadata.AuthorizationEndpoint, metadata.TokenEndpoint} {
@@ -145,6 +147,33 @@ func wellKnownAddresses(address string, wellKnown string) []string {
 		return []string{root}
 	}
 	return []string{root + resourcePath, root}
+}
+
+func isSameIssuer(first string, second string) bool {
+	firstIdentifier, isFirstIssuer := issuerIdentifierOf(first)
+	secondIdentifier, isSecondIssuer := issuerIdentifierOf(second)
+	return isFirstIssuer && isSecondIssuer && firstIdentifier == secondIdentifier
+}
+
+func issuerIdentifierOf(issuer string) (string, bool) {
+	parsed, errorValue := url.Parse(issuer)
+	if errorValue != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return "", false
+	}
+	path := parsed.EscapedPath()
+	if path == "" {
+		path = "/"
+	}
+	return parsed.Scheme + "://" + hostWithoutDefaultPort(parsed) + path, true
+}
+
+func hostWithoutDefaultPort(parsed *url.URL) string {
+	host := strings.ToLower(parsed.Host)
+	port := parsed.Port()
+	if port != "" && port != defaultPorts[parsed.Scheme] {
+		return host
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(host, port), ":")
 }
 
 func sameResource(first string, second string) bool {

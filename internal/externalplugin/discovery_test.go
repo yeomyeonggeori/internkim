@@ -59,6 +59,63 @@ func TestAuthorizationIsDiscoveredFromTheServersOwnMetadata(t *testing.T) {
 	}
 }
 
+func TestAnIssuerNamedWithATrailingSlashIsTheIssuerItsMetadataStates(t *testing.T) {
+	provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{
+		IsProtected:              true,
+		IssuerInResourceMetadata: func(issuer string) string { return issuer + "/" },
+	})
+	authorization, isProtected, errorValue := DiscoverAuthorization(context.Background(), provider.Server.Client(), provider.ServerURL())
+	if errorValue != nil || !isProtected {
+		t.Fatalf("protected %v, error %v", isProtected, errorValue)
+	}
+	if authorization.Issuer != provider.Server.URL {
+		t.Fatalf("issuer = %q, want the one the metadata states, %q", authorization.Issuer, provider.Server.URL)
+	}
+}
+
+func TestMetadataStatingAnotherIssuerIsRefused(t *testing.T) {
+	statedIssuers := map[string]func(issuer string) string{
+		"another host": func(issuer string) string { return strings.Replace(issuer, "127.0.0.1", "localhost", 1) },
+		"another path": func(issuer string) string { return issuer + "/tenant" },
+		"http":         func(issuer string) string { return strings.Replace(issuer, "https://", "http://", 1) },
+	}
+	for name, statedIssuer := range statedIssuers {
+		provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{
+			IsProtected:              true,
+			IssuerInResourceMetadata: func(issuer string) string { return issuer + "/" },
+			IssuerInServerMetadata:   statedIssuer,
+		})
+		_, _, errorValue := DiscoverAuthorization(context.Background(), provider.Server.Client(), provider.ServerURL())
+		if errorValue == nil || !strings.Contains(errorValue.Error(), "RFC 8414 section 3.3") {
+			t.Fatalf("%s: error = %v", name, errorValue)
+		}
+	}
+}
+
+func TestIssuersCompareAsEquivalentAddresses(t *testing.T) {
+	cases := []struct {
+		first  string
+		second string
+		isSame bool
+	}{
+		{"https://accounts.google.com/", "https://accounts.google.com", true},
+		{"HTTPS://Accounts.Google.com:443", "https://accounts.google.com/", true},
+		{"https://accounts.example.com/tenant", "https://accounts.example.com/tenant", true},
+		{"https://accounts.example.com/tenant/", "https://accounts.example.com/tenant", false},
+		{"https://accounts.example.com/tenant", "https://accounts.example.com/Tenant", false},
+		{"https://accounts.example.com:8443", "https://accounts.example.com", false},
+		{"http://accounts.example.com", "https://accounts.example.com", false},
+		{"https://accounts.example.com?tenant=1", "https://accounts.example.com?tenant=1", false},
+		{"https://accounts.example.com#tenant", "https://accounts.example.com#tenant", false},
+		{"https://accounts.example.com", "https://login.example.com", false},
+	}
+	for _, testCase := range cases {
+		if isSameIssuer(testCase.first, testCase.second) != testCase.isSame {
+			t.Errorf("isSameIssuer(%q, %q) = %v", testCase.first, testCase.second, !testCase.isSame)
+		}
+	}
+}
+
 func TestAServerWithoutProtectedResourceMetadataAsksNoOneToSignIn(t *testing.T) {
 	provider := externalplugintest.StartProvider(t, externalplugintest.ProviderScript{})
 	_, isProtected, errorValue := DiscoverAuthorization(context.Background(), provider.Server.Client(), provider.ServerURL())
