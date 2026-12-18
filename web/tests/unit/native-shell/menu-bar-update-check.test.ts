@@ -40,11 +40,17 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the answer to an update check the menu bar asked for', () => {
 	test('names the version only when one is available or being installed', () => {
-		expect(menuBarUpdateCheckOf('available', updateTo('1.2.0'))).toEqual({ outcome: 'available', version: '1.2.0' });
-		expect(menuBarUpdateCheckOf('installing', updateTo('1.2.0'))).toEqual({ outcome: 'installing', version: '1.2.0' });
-		expect(menuBarUpdateCheckOf('installing', null)).toEqual({ outcome: 'installing', version: null });
-		expect(menuBarUpdateCheckOf('current', null)).toEqual({ outcome: 'current', version: null });
-		expect(menuBarUpdateCheckOf('unreachable', updateTo('1.2.0'))).toEqual({ outcome: 'unreachable', version: null });
+		expect(menuBarUpdateCheckOf('available', updateTo('1.2.0'), null)).toEqual({ outcome: 'available', version: '1.2.0' });
+		expect(menuBarUpdateCheckOf('installing', updateTo('1.2.0'), null)).toEqual({ outcome: 'installing', version: '1.2.0' });
+		expect(menuBarUpdateCheckOf('installing', null, null)).toEqual({ outcome: 'installing', version: null });
+		expect(menuBarUpdateCheckOf('current', null, null)).toEqual({ outcome: 'current', version: null });
+		expect(menuBarUpdateCheckOf('unreachable', updateTo('1.2.0'), null)).toEqual({ outcome: 'unreachable', version: null });
+	});
+
+	test('calls the version a person answered later to ready, and a newer one still available', () => {
+		expect(menuBarUpdateCheckOf('available', updateTo('1.2.0'), '1.2.0')).toEqual({ outcome: 'ready', version: '1.2.0' });
+		expect(menuBarUpdateCheckOf('available', updateTo('1.3.0'), '1.2.0')).toEqual({ outcome: 'available', version: '1.3.0' });
+		expect(menuBarUpdateCheckOf('installing', updateTo('1.2.0'), '1.2.0')).toEqual({ outcome: 'installing', version: '1.2.0' });
 	});
 });
 
@@ -57,7 +63,11 @@ describe('the page answering the Mac menu bar update check', () => {
 				checks += 1;
 				return 'available';
 			},
-			available: () => updateTo('1.2.0')
+			available: () => updateTo('1.2.0'),
+			postponedVersion: () => null,
+			announceReady: () => {
+				throw new Error('a version nobody installed is not ready');
+			}
 		});
 		shell.ask();
 		await settled();
@@ -65,9 +75,39 @@ describe('the page answering the Mac menu bar update check', () => {
 		expect(shell.emitted).toEqual([{ event: menuBarUpdateCheckEvent, answer: { outcome: 'available', version: '1.2.0' } }]);
 	});
 
+	test('shows the relaunch question again for the version installed and answered later', async () => {
+		const shell = fakeShell();
+		const announced: string[] = [];
+		await answerMenuBarUpdateChecks(shell.events, {
+			check: async () => 'available',
+			available: () => updateTo('1.2.0'),
+			postponedVersion: () => '1.2.0',
+			announceReady: (version) => announced.push(version)
+		});
+		shell.ask();
+		await settled();
+		expect(announced).toEqual(['1.2.0']);
+		expect(shell.emitted).toEqual([{ event: menuBarUpdateCheckEvent, answer: { outcome: 'ready', version: '1.2.0' } }]);
+	});
+
+	test('offers a version newer than the one answered later without asking about the older one', async () => {
+		const shell = fakeShell();
+		const announced: string[] = [];
+		await answerMenuBarUpdateChecks(shell.events, {
+			check: async () => 'available',
+			available: () => updateTo('1.3.0'),
+			postponedVersion: () => '1.2.0',
+			announceReady: (version) => announced.push(version)
+		});
+		shell.ask();
+		await settled();
+		expect(announced).toEqual([]);
+		expect(shell.emitted).toEqual([{ event: menuBarUpdateCheckEvent, answer: { outcome: 'available', version: '1.3.0' } }]);
+	});
+
 	test('stops answering once the page lets go', async () => {
 		const shell = fakeShell();
-		const stop = await answerMenuBarUpdateChecks(shell.events, { check: async () => 'current', available: () => null });
+		const stop = await answerMenuBarUpdateChecks(shell.events, { check: async () => 'current', available: () => null, postponedVersion: () => null, announceReady: () => {} });
 		expect(shell.listening()).toBe(true);
 		stop();
 		expect(shell.listening()).toBe(false);
