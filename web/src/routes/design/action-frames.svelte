@@ -9,6 +9,7 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import { Toggle, toggleVariants } from '$lib/components/ui/toggle/index.js';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
+	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { localeOptions } from '$lib/i18n/locale.svelte';
 	import BoldIcon from '@lucide/svelte/icons/bold';
@@ -24,6 +25,7 @@
 	let { pageID }: { pageID: string } = $props();
 
 	const text = createPageText(designText);
+	const shellText = createPageText(appShellText);
 	const buttonKinds = variantValues(buttonVariants.variants.variant);
 	const buttonSizes = variantValues(buttonVariants.variants.size).filter((size) => !size.startsWith('icon'));
 	const iconSizes = variantValues(buttonVariants.variants.size).filter((size) => size.startsWith('icon'));
@@ -129,8 +131,8 @@
 	<DesignFrame id="light-switch" name="LightSwitch" source="ui/light-switch" note={text.lightSwitchNote}>
 		{#snippet children()}
 			<div class="flex items-center gap-2">
-				<LightSwitch />
-				<LightSwitch variant="ghost" />
+				<LightSwitch labels={shellText.themeLabels} />
+				<LightSwitch variant="ghost" labels={shellText.themeLabels} />
 			</div>
 		{/snippet}
 	</DesignFrame>

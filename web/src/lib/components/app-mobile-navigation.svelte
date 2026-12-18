@@ -188,7 +188,7 @@
 						<RefreshCwIcon class={pageActions.isRefreshing ? 'animate-spin' : ''} />
 					</Button>
 					<LanguageSwitcher variant="ghost" languages={localeOptions.map((option) => ({ code: option.value, label: option.label }))} value={currentLocale.value} ariaLabel={shellText.changeLanguage} onChange={selectLocale} />
-					<LightSwitch variant="ghost" />
+					<LightSwitch variant="ghost" labels={shellText.themeLabels} />
 				</div>
 				{@render mobileAccountActions()}
 			</div>
