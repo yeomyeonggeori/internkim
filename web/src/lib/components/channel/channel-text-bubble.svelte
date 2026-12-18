@@ -8,8 +8,9 @@
 		mine,
 		source,
 		mentionLabels = [],
+		footer,
 		children
-	}: { mine: boolean; source: string; mentionLabels?: MentionLabel[]; children?: Snippet } = $props();
+	}: { mine: boolean; source: string; mentionLabels?: MentionLabel[]; footer?: Snippet; children?: Snippet } = $props();
 </script>
 
 <Bubble.Root variant={mine ? 'default' : 'muted'} class="max-w-[min(80%,32rem)]">
@@ -17,6 +18,7 @@
 		<div class="chat-markdown prose prose-sm dark:prose-invert max-w-none">
 			<ChannelMessageBody {source} {mentionLabels} />
 		</div>
+		{@render footer?.()}
 	</Bubble.Content>
 	{@render children?.()}
 </Bubble.Root>

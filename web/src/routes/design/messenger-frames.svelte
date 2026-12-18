@@ -7,7 +7,7 @@
 	import TypingBubble from '$lib/components/channel/typing-bubble.svelte';
 	import AgentErrorBubble from '$lib/components/channel/agent-error-bubble.svelte';
 	import ChoiceCard from '$lib/components/channel/choice-card.svelte';
-	import { choiceCardOf } from '$lib/components/channel/choice-card';
+	import { choiceFooterOf } from '$lib/components/channel/choice-card';
 	import type { ChannelInteraction } from '$lib/components/channel/channel-api';
 	import ChannelTextBubble from '$lib/components/channel/channel-text-bubble.svelte';
 	import ChannelLinkCard from '$lib/components/channel/channel-link-card.svelte';
@@ -50,6 +50,7 @@
 		interactionID: 'design-question',
 		kind: 'choice',
 		targetID: reader,
+		targetName: specimen.name,
 		options: [
 			{ key: 'sales', label: text.sampleChoiceSales, isRecommended: true },
 			{ key: 'engineering', label: text.sampleChoiceEngineering, isRecommended: false }
@@ -59,13 +60,14 @@
 		interactionID: 'design-approval',
 		kind: 'approval',
 		targetID: reader,
+		targetName: specimen.name,
 		options: [
 			{ key: 'approve', label: '', isRecommended: false },
 			{ key: 'reject', label: '', isRecommended: false }
 		]
 	};
-	const cardFor = (interaction: ChannelInteraction, readerID = reader) =>
-		choiceCardOf(interaction, readerID, undefined, approvalLabels);
+	const footerFor = (interaction: ChannelInteraction, readerID = reader) =>
+		choiceFooterOf(interaction, readerID, undefined, approvalLabels);
 	const sendNothing = async () => {};
 
 	const megabyte = 1024 * 1024;
@@ -110,14 +112,14 @@
 	/>
 {/snippet}
 
-{#snippet questionWith(body: string, card: ReturnType<typeof cardFor>)}
+{#snippet questionWith(body: string, footer: ReturnType<typeof footerFor>)}
+	{#snippet choice()}
+		{#if footer}<ChoiceCard {footer} onChoose={doNothing} />{/if}
+	{/snippet}
 	<Message.Root>
 		{@render avatar(agent)}
 		<Message.Content>
-			<ChannelTextBubble mine={false} source={body} />
-			{#if card}
-				<ChoiceCard {card} onChoose={doNothing} />
-			{/if}
+			<ChannelTextBubble mine={false} source={body} footer={footer ? choice : undefined} />
 		</Message.Content>
 	</Message.Root>
 {/snippet}
@@ -210,23 +212,23 @@
 
 		<DesignFrame id="messenger-agent-choice" source="channel/choice-card.svelte" name={text.agentChoiceTitle} note={text.agentChoiceCondition}>
 			{#snippet children()}
-			{@render questionWith(text.sampleQuestion, cardFor(question))}
-			{@render questionWith(text.sampleQuestion, cardFor(question, 'someone-else'))}
+			{@render questionWith(text.sampleQuestion, footerFor(question))}
+			{@render questionWith(text.sampleQuestion, footerFor(question, 'someone-else'))}
 			{/snippet}
 		</DesignFrame>
 
 		<DesignFrame id="messenger-agent-approval" source="channel/choice-card.svelte" name={text.agentApprovalTitle} note={text.agentApprovalCondition}>
 			{#snippet children()}
-			{@render questionWith(text.sampleApproval, cardFor(approval))}
-			{@render questionWith(text.sampleApproval, cardFor(approval, 'someone-else'))}
+			{@render questionWith(text.sampleApproval, footerFor(approval))}
+			{@render questionWith(text.sampleApproval, footerFor(approval, 'someone-else'))}
 			{/snippet}
 		</DesignFrame>
 
 		<DesignFrame id="messenger-agent-choice-answered" source="channel/choice-card.svelte" name={text.agentChoiceAnsweredTitle} note={text.agentChoiceAnsweredCondition}>
 			{#snippet children()}
-			{@render questionWith(text.sampleApproval, cardFor({ ...approval, resolution: { key: 'approve' } }))}
+			{@render questionWith(text.sampleApproval, footerFor({ ...approval, resolution: { key: 'approve' } }))}
 			{@render answer(channel.approvalApprove)}
-			{@render questionWith(text.sampleQuestion, cardFor({ ...question, resolution: {} }))}
+			{@render questionWith(text.sampleQuestion, footerFor({ ...question, resolution: {} }))}
 			{@render answer(text.sampleOwnWordsAnswer)}
 			{/snippet}
 		</DesignFrame>

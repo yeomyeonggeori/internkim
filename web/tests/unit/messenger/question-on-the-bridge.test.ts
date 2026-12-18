@@ -11,13 +11,13 @@ async function outcome() {
 }
 
 describe('a question and a failure read from person.messages.list', () => {
-	test('reach the screen as an interaction naming its target the way the reader is named, and as an error', async () => {
+	test('reach the screen as an interaction naming its target the way the reader is named and by their name, and as an error', async () => {
 		const read = await outcome();
 
 		expect(read.currentUserID).toBe('member:reader');
 		expect(read.messages).toEqual({
 			'asks-the-reader': {
-				interaction: { interactionID: 'interaction-1', kind: 'choice', targetID: 'member:reader', options },
+				interaction: { interactionID: 'interaction-1', kind: 'choice', targetID: 'member:reader', targetName: '이샘플', options },
 				isError: false
 			},
 			'asks-a-colleague': {
@@ -25,6 +25,7 @@ describe('a question and a failure read from person.messages.list', () => {
 					interactionID: 'interaction-2',
 					kind: 'approval',
 					targetID: 'member:colleague',
+					targetName: '박예시',
 					options: [
 						{ key: 'approve', label: '', isRecommended: false },
 						{ key: 'reject', label: '', isRecommended: false }
@@ -37,13 +38,14 @@ describe('a question and a failure read from person.messages.list', () => {
 					interactionID: 'interaction-3',
 					kind: 'choice',
 					targetID: '',
+					targetName: '',
 					options,
 					resolution: { key: 'morning' }
 				},
 				isError: false
 			},
 			'answered-in-own-words': {
-				interaction: { interactionID: 'interaction-4', kind: 'choice', targetID: 'member:reader', options, resolution: {} },
+				interaction: { interactionID: 'interaction-4', kind: 'choice', targetID: 'member:reader', targetName: '이샘플', options, resolution: {} },
 				isError: false
 			},
 			'asks-in-a-broken-shape': { interaction: null, isError: false },

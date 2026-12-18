@@ -145,10 +145,11 @@ function idAsTheReaderKnowsIt(person: MessengerPerson, people: MessengerDirector
 	return isViewer(person, people, viewer) ? viewer.key : canonicalKey(person, people);
 }
 
-function interactionOf(ask: MessengerAsk, people: MessengerDirectory, viewer: Viewer): ChannelInteraction {
+function interactionOf(ask: MessengerAsk, people: MessengerPeople, viewer: Viewer): ChannelInteraction {
 	const { targetExternalID, ...question } = ask;
-	const targetID = targetExternalID ? idAsTheReaderKnowsIt({ externalID: targetExternalID }, people, viewer) : '';
-	return { ...question, targetID };
+	if (!targetExternalID) return { ...question, targetID: '', targetName: '' };
+	const target = { externalID: targetExternalID };
+	return { ...question, targetID: idAsTheReaderKnowsIt(target, people, viewer), targetName: messengerPersonLabel(target, people) };
 }
 
 function participantOf(person: MessengerPerson, people: MessengerPeople): Participant {
