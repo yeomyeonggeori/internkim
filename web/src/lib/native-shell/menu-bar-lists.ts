@@ -8,9 +8,11 @@ export const menuBarOpenEvent = 'menu-bar://open';
 
 export type MenuBarTone = 'quiet' | 'accent' | 'urgent';
 
+export type MenuBarBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
+
 export type MenuBarMarker =
 	| { kind: 'dot'; isFilled: boolean }
-	| { kind: 'badge'; text: string; tone: MenuBarTone }
+	| { kind: 'badge'; text: string; tone: MenuBarTone; variant: MenuBarBadgeVariant }
 	| { kind: 'time'; text: string; tone: MenuBarTone };
 
 export type MenuBarNote = { text: string; tone: MenuBarTone };

@@ -2,6 +2,7 @@ import type { MenuBarRow, MenuBarSection, MenuBarSectionID, MenuBarTone } from '
 import type { RecordTask } from '$lib/task/task-record';
 import { dayIn, timeIn } from '$lib/time';
 import { isTaskStatusInProgress } from '../../routes/task/task-status';
+import { taskStatusVariant } from '../../routes/task/task-status-style';
 import { shownAgentRunsOf, type AgentRunRow } from './agent-runs';
 import type { AgentRunsState } from './agent-runs.svelte';
 import type { ListedState } from './listed-read.svelte';
@@ -87,7 +88,12 @@ function workRowOf(task: RecordTask, today: string, { text, taskStatusLabelOf }:
 	const due = dueOf(task.endDate, today);
 	return {
 		id: task.taskID,
-		marker: { kind: 'badge', text: taskStatusLabelOf(status), tone: isTaskStatusInProgress(status) ? 'accent' : 'quiet' },
+		marker: {
+			kind: 'badge',
+			text: taskStatusLabelOf(status),
+			tone: isTaskStatusInProgress(status) ? 'accent' : 'quiet',
+			variant: taskStatusVariant(status)
+		},
 		title: task.content ?? '',
 		isStrong: false,
 		note: due.kind === 'none' ? null : { text: dueTextOf(due, text), tone: isDueUrgent(due) ? 'urgent' : 'quiet' },
