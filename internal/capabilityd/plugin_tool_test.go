@@ -437,3 +437,82 @@ func TestABranchTheRepositoryLacksRefusesTheInstallNamingIt(t *testing.T) {
 		t.Fatalf("response = %+v", response)
 	}
 }
+
+func skillNaming(toolNames string) string {
+	return "---\nname: setup\nmetadata:\n  " + externalplugin.SkillToolReferencesKey + ": \"" + toolNames + "\"\n---\n"
+}
+
+func (rig *pluginTestRig) keptToolNames(t *testing.T) []string {
+	t.Helper()
+	calls := rig.record.calls(pluginSetToolName)
+	if len(calls) != 1 {
+		t.Fatalf("plugin_set was called %d times", len(calls))
+	}
+	var kept pluginSetInput
+	json.Unmarshal([]byte(calls[0]), &struct {
+		Input *pluginSetInput `json:"input"`
+	}{Input: &kept})
+	names := []string{}
+	for _, tool := range kept.AcceptedTools {
+		names = append(names, externalplugin.ToolName(tool.Server, tool.Tool)+map[bool]string{true: " asks first"}[tool.ForcedApproval])
+	}
+	slices.Sort(names)
+	return names
+}
+
+func pluginAddCallNamingNoTool() string {
+	return pluginCall(pluginAddToolName, `{"repository":"`+pluginTestRepository+`","commit":"`+pluginTestCommit+`"}`)
+}
+
+func TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.fetcher.files["skills/meeting/SKILL.md"] = skillNaming("calendar__create_event calendar__list_events secret_list")
+	var target capabilities.ApprovalTarget
+	json.Unmarshal(rig.resolve(t, pluginAddCallNamingNoTool()).Result, &target)
+	if !strings.Contains(target.Preview, "not accepted: calendar__list_calendars (read)") {
+		t.Fatalf("the review does not leave out the tool no skill names:\n%s", target.Preview)
+	}
+	if response := rig.invoke(t, pluginAddCallNamingNoTool()); response.IsError {
+		t.Fatalf("response = %+v", response)
+	}
+	if kept := rig.keptToolNames(t); !reflect.DeepEqual(kept, []string{"calendar__create_event", "calendar__list_events"}) {
+		t.Fatalf("kept %v", kept)
+	}
+}
+
+func TestAPluginWhoseSkillsNameNoToolAcceptsEveryToolItsServersList(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	if response := rig.invoke(t, pluginAddCallNamingNoTool()); response.IsError {
+		t.Fatalf("response = %+v", response)
+	}
+	if kept := rig.keptToolNames(t); !reflect.DeepEqual(kept, []string{"calendar__create_event", "calendar__list_calendars", "calendar__list_events"}) {
+		t.Fatalf("kept %v", kept)
+	}
+}
+
+func TestAToolASkillNamesThatNoServerListsIsLeftOutAndNamedInTheReview(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.fetcher.files["skills/setup/SKILL.md"] = skillNaming("calendar__list_events calendar__delete_everything")
+	response := rig.resolve(t, pluginAddCallNamingNoTool())
+	var target capabilities.ApprovalTarget
+	json.Unmarshal(response.Result, &target)
+	if response.IsError || !strings.Contains(target.Preview, "named but listed by no server, so left out: calendar__delete_everything") {
+		t.Fatalf("response = %+v\n%s", response, target.Preview)
+	}
+	rig.invoke(t, pluginAddCallNamingNoTool())
+	if kept := rig.keptToolNames(t); !reflect.DeepEqual(kept, []string{"calendar__list_events"}) {
+		t.Fatalf("kept %v", kept)
+	}
+}
+
+func TestUpdatingWithoutNamingToolsKeepsTheAcceptedOnesAndAddsWhatTheSkillsNowName(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.record.answers[pluginListToolName] = `{"result":{"count":1,"plugins":[{"pluginID":"plugin-1","name":"scripted-calendar","repository":"` + pluginTestRepository + `","commit":"` + strings.Repeat("b", 40) + `","path":"","acceptedTools":[{"server":"calendar","tool":"list_calendars","forcedApproval":true}]}]}}`
+	rig.fetcher.files["skills/setup/SKILL.md"] = skillNaming("calendar__create_event")
+	if response := rig.invoke(t, pluginCall(pluginUpdateToolName, `{"pluginHint":"scripted-calendar","commit":"`+pluginTestCommit+`"}`)); response.IsError {
+		t.Fatalf("response = %+v", response)
+	}
+	if kept := rig.keptToolNames(t); !reflect.DeepEqual(kept, []string{"calendar__create_event", "calendar__list_calendars asks first"}) {
+		t.Fatalf("kept %v", kept)
+	}
+}

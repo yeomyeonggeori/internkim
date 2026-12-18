@@ -2,6 +2,7 @@ package externalplugin
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -23,6 +24,22 @@ func TestEveryPluginThisRepositoryPublishesIsOneACompanyCanInstall(t *testing.T)
 			t.Fatal(errorValue)
 		}
 		requirePublishedPlugin(t, pluginPath, plugin)
+		requireSkillsNameOnlyTheirOwnServersTools(t, pluginPath, plugin)
+	}
+}
+
+func requireSkillsNameOnlyTheirOwnServersTools(t *testing.T, pluginPath string, plugin Plugin) {
+	t.Helper()
+	skills, errorValue := ReadSkills(pluginPath)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	for _, skill := range skills {
+		for _, reference := range skill.ToolReferences {
+			if strings.Contains(reference, ToolNameSeparator) && !slices.Contains(plugin.NamedTools, reference) {
+				t.Fatalf("%s: skill %s names %s, which no server of the plugin would list, so installing it accepts nothing for it", pluginPath, skill.Name, reference)
+			}
+		}
 	}
 }
 

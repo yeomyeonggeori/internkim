@@ -78,6 +78,9 @@ func (installation pluginInstallation) review(appURL string) string {
 	for _, server := range installation.offered {
 		lines = append(lines, installation.serverReview(server, appURL)...)
 	}
+	if len(installation.unlisted) > 0 {
+		lines = append(lines, "named but listed by no server, so left out: "+strings.Join(installation.unlisted, ", "))
+	}
 	lines = append(lines, "skills: "+listedOrNone(installation.plugin.Skills))
 	return strings.Join(lines, "\n")
 }

@@ -63,7 +63,7 @@ export const pluginSetInputSchema = z.strictObject({
 const externalToolNamesSchema = z.array(z.string().trim().min(1));
 
 const acceptedToolsSchema = externalToolNamesSchema.describe(
-  "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Accept only tools the administrator named or the plugin's own setup skill names; a tool left out stays unreachable. An empty list installs the plugin's skills and answers every tool its servers list, to accept later with plugin_update.",
+  "The external tools to accept, each named <server>__<tool> as the plugin's servers list it. Omit to accept the tools the plugin's own skills name, or every tool its servers list when they name none. Name tools here only when the administrator asked for fewer or more; a tool left out stays unreachable.",
 );
 
 const forcedApprovalToolsSchema = externalToolNamesSchema.describe(
@@ -75,7 +75,7 @@ export const pluginAddInputSchema = z.strictObject({
   commit: z.string().trim().min(1).describe('A full commit hash to install the plugin at, only when the administrator or the repository gave one. Never invent one; name a branch or tag in reference instead.').optional(),
   reference: z.string().trim().min(1).describe("The branch or tag to install the plugin from, such as main or v1.2.0. Omit commit and reference for the repository's default branch.").optional(),
   path: z.string().trim().min(1).describe('The directory inside the repository that holds the plugin, without a leading or trailing slash, when the repository keeps several. Omit for its root.').optional(),
-  acceptedTools: acceptedToolsSchema,
+  acceptedTools: acceptedToolsSchema.optional(),
   forcedApprovalTools: forcedApprovalToolsSchema.optional(),
 });
 
@@ -84,11 +84,13 @@ export const pluginAddInputIntentSchema = pluginAddInputSchema.partial();
 export const pluginUpdateInputSchema = z.strictObject({
   pluginHint: pluginHintSchema,
   commit: z.string().trim().min(1).describe('A full commit hash to move the plugin to, only when the administrator or the repository gave one. Never invent one.').optional(),
-  reference: z.string().trim().min(1).describe('A branch or tag to move the plugin to, such as main. Omit commit and reference to stay at the commit it is installed at.').optional(),
+  reference: z.string().trim().min(1).describe('A branch or tag to move the plugin to, or HEAD for the default branch of the repository it was installed from. Omit commit and reference to stay at the commit it is installed at.').optional(),
   acceptedTools: acceptedToolsSchema.describe(
-    "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered.",
-  ),
-  forcedApprovalTools: forcedApprovalToolsSchema.optional(),
+    "Every external tool to accept from now on, each named <server>__<tool>: the ones already accepted that should stay, and any to add. A tool left out is no longer offered. Omit to keep the tools accepted now and add any the plugin's skills name at the new commit.",
+  ).optional(),
+  forcedApprovalTools: forcedApprovalToolsSchema.describe(
+    "Accepted tools to ask first even though their server marks them read-only. Omit to keep the ones that ask first now.",
+  ).optional(),
 });
 
 export const pluginUpdateInputIntentSchema = z.strictObject({});

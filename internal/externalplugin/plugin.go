@@ -7,10 +7,11 @@ import (
 )
 
 type Plugin struct {
-	Name    string
-	Version string
-	Servers []Server
-	Skills  []string
+	Name       string
+	Version    string
+	Servers    []Server
+	Skills     []string
+	NamedTools []string
 }
 
 func ReadPlugin(pluginPath string) (Plugin, error) {
@@ -25,11 +26,17 @@ func ReadPlugin(pluginPath string) (Plugin, error) {
 	if errorValue != nil {
 		return Plugin{}, errorValue
 	}
-	skills, errorValue := ReadSkillNames(pluginPath)
+	skills, errorValue := ReadSkills(pluginPath)
 	if errorValue != nil {
 		return Plugin{}, errorValue
 	}
-	return Plugin{Name: manifest.Name, Version: manifest.Version, Servers: servers, Skills: skills}, nil
+	return Plugin{
+		Name:       manifest.Name,
+		Version:    manifest.Version,
+		Servers:    servers,
+		Skills:     SkillNames(skills),
+		NamedTools: ExternalToolsNamed(skills, servers),
+	}, nil
 }
 
 func CheckPluginName(name string) error {

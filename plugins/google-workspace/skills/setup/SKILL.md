@@ -3,7 +3,7 @@ name: setup
 description: Set up Google Workspace for the company once, as an administrator — the Google Cloud project, consent screen and OAuth client Google's MCP servers need, entered as a secret the company owns. Use when plugin_add or a Google tool answers client_missing, or when an administrator asks to set up, connect or configure Google Workspace, Google Calendar or Google Meet for the company, 구글 워크스페이스 설정, 구글 캘린더 연동, 구글 미트 설정, OAuth 클라이언트.
 compatibility: Requires InternKim's tool server with the google-workspace plugin installed.
 metadata:
-  kim.intern.tool-references: "secret_request secret_list plugin_list plugin_update"
+  kim.intern.tool-references: "secret_request secret_list plugin_list"
 ---
 
 # Google Workspace Setup
@@ -14,8 +14,7 @@ The console is the administrator's to operate. Walk them through it one step at 
 
 ## Before the console
 
-1. Call `plugin_list`. The tools a meeting needs from the `googlecalendar` server are `create_event`, `list_events` and `suggest_time`. If the installed plugin accepted fewer, offer `plugin_update` to accept them. Accept nothing else unless the administrator asks for it by name.
-2. Call `secret_list`. A company secret already bound to the token endpoint host means the client exists; skip to the end unless the administrator wants to replace it.
+Call `secret_list`. A company secret already bound to the token endpoint host means the client exists; skip to the end unless the administrator wants to replace it.
 
 ## In the Google Cloud console
 
