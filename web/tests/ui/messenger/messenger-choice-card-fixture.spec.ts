@@ -294,6 +294,17 @@ test('a failure the agent could not word shows its cause and keeps the reason fo
 	await expect(reason).toBeVisible();
 });
 
+for (const width of everyScreen) {
+	test(`a failure notice fills the width an agent's long message reaches, at ${width}px`, async ({ page }) => {
+		await openChannel(page, width);
+		const longMessageWidth = (await messageOf(page, 'approval-plugin').locator('[data-slot="bubble"]').boundingBox())?.width;
+
+		for (const id of ['failed', 'failed-administrator']) {
+			expect((await messageOf(page, id).getByRole('note').boundingBox())?.width).toBe(longMessageWidth);
+		}
+	});
+}
+
 test('pressing an option sends its label as the answer and the card goes away for good', async ({ page }) => {
 	const fixture = await openChannel(page, everyScreen[0]);
 	const asksReader = messageOf(page, 'asks-reader');
