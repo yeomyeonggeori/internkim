@@ -4,8 +4,6 @@ const partOfTheApp = '**/_app/immutable/chunks/*.js';
 const screen = 'body > div';
 const notice = '#start-failure';
 
-test.use({ serviceWorkers: 'block' });
-
 async function loseOnePartOfTheApp(page: Page, loads: number): Promise<void> {
 	let lostPath = '';
 	let loadsStarted = 0;

@@ -2,8 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 const shippedStylesheet = '**/_app/immutable/assets/*.css';
 
-test.use({ serviceWorkers: 'block' });
-
 async function failStylesheets(page: Page, failuresAllowed: number): Promise<() => number> {
 	let documentsThatLostTheirStyles = 0;
 	let documentsLoaded = 0;

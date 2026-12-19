@@ -121,6 +121,7 @@ export default defineConfig({
 		...devices['Desktop Chrome'],
 		timezoneId: companyTimeZone,
 		locale: 'ko-KR',
+		serviceWorkers: 'block',
 		trace: 'retain-on-failure'
 	},
 	projects: [
