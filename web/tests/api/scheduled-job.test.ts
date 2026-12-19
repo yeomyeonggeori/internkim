@@ -1,13 +1,16 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { SQL } from 'bun';
 import { isHttpError } from '@sveltejs/kit';
 import { controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
-import { callingScheduledJob } from '../../src/lib/server/scheduled-job-request';
 import { localDatabaseURL } from '../../../supabase/scripts/local-database-url';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { projectURL, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 const environment = { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey };
+
+mock.module('$env/dynamic/private', () => ({ env: environment }));
+
+const { callingScheduledJob } = await import('../../src/lib/server/scheduled-job-request');
 const client = controlPlane({ projectURL, serviceRoleKey });
 const stamp = Date.now();
 let jobSecret = '';

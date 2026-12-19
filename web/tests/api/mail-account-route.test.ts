@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { z } from 'zod';
 import { sealedSecretSchema, type SealedSecret } from '../../src/lib/company/box';
@@ -12,6 +12,15 @@ import { openedBy } from '../unit/company/open-from-box';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
+const environment = {
+	SUPABASE_URL: projectURL,
+	SUPABASE_PUBLISHABLE_KEY: publishableKey,
+	SUPABASE_SECRET_KEY: serviceRoleKey,
+	SUPABASE_JWT_SIGNING_KEY: signingKey
+};
+
+mock.module('$env/dynamic/private', () => ({ env: environment }));
+
 const { GET: readOwnAccount, PUT: writeOwnAccount } = await import('../../src/routes/api/member/mail-account/+server');
 const { GET: readAccountAsHost } = await import('../../src/routes/api/agent/mail-account/+server');
 const { GET: readAccountsAsHost } = await import('../../src/routes/api/agent/mail-accounts/+server');
@@ -20,12 +29,6 @@ const networkHookTimeout = 60_000;
 const credentials = { projectURL, serviceRoleKey, signingKey };
 const client = controlPlane(credentials);
 const stamp = Date.now();
-const environment = {
-	SUPABASE_URL: projectURL,
-	SUPABASE_PUBLISHABLE_KEY: publishableKey,
-	SUPABASE_SECRET_KEY: serviceRoleKey,
-	SUPABASE_JWT_SIGNING_KEY: signingKey
-};
 const boxSecretKey = x25519.utils.randomSecretKey();
 const boxEncryptionKey = base64URLOf(x25519.getPublicKey(boxSecretKey));
 const companyIDs: string[] = [];
