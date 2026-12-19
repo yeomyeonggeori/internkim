@@ -14,7 +14,7 @@ export const mailTextEn = {
 	loadMoreMessages: 'Load more mail',
 	connectAccount: 'Mail sign-in',
 	unread: 'Unread',
-	allMail: 'All mail',
+	all: 'All',
 	searchMail: 'Search mail',
 	yesterday: 'Yesterday',
 	dateLocale: 'en-US',

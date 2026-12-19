@@ -19,7 +19,6 @@
   "src/lib/messenger/messenger-api.ts": {
    "person.conversations.list": 1,
    "person.read_state.mark": 1,
-   "person.read_state.mark_all": 1,
    "person.people.list": 1,
    "person.dm.ensure": 1,
    "person.dm.hide": 1,

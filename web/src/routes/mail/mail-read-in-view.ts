@@ -1,14 +1,10 @@
+import { readInViewKeyedBy } from '$lib/read-in-view';
 import { mailMessageListScope } from './mail-message-page-cache';
 import { mailMessageKey } from './mail-message-utils';
 import type { MailPageControllerState } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
 
-export type MailReadInView = {
-	scope: string;
-	messages: MailMessage[];
-};
-
-export const nothingReadInView: MailReadInView = { scope: '', messages: [] };
+export const mailReadInView = readInViewKeyedBy(mailMessageKey);
 
 export function shownMessageListScope(controller: MailPageControllerState): string {
 	return mailMessageListScope(controller.mailActorEmail(), controller.selectedMailbox, {
@@ -17,29 +13,12 @@ export function shownMessageListScope(controller: MailPageControllerState): stri
 	});
 }
 
-export function messagesReadInView(readInView: MailReadInView, scope: string): MailMessage[] {
-	return readInView.scope === scope ? readInView.messages : [];
-}
-
-export function keepReadInView(readInView: MailReadInView, scope: string, message: MailMessage): MailReadInView {
-	const key = mailMessageKey(message);
-	const kept = messagesReadInView(readInView, scope).filter((candidate) => mailMessageKey(candidate) !== key);
-	return { scope, messages: [...kept, message] };
-}
-
-export function releaseFromView(readInView: MailReadInView, messageKey: string): MailReadInView {
-	const messages = readInView.messages.filter((candidate) => mailMessageKey(candidate) !== messageKey);
-	if (messages.length === readInView.messages.length) return readInView;
-	return { scope: readInView.scope, messages };
-}
-
 export function visibleMailMessages(controller: MailPageControllerState): MailMessage[] {
 	if (!controller.isShowingUnreadOnly) return controller.messages;
-	const keptKeys = new Set(messagesReadInView(controller.readInView, shownMessageListScope(controller)).map(mailMessageKey));
-	return controller.messages.filter((message) => !message.isRead || keptKeys.has(mailMessageKey(message)));
+	return mailReadInView.shownIn(controller.readInView, shownMessageListScope(controller), controller.messages, (message) => !message.isRead);
 }
 
-export function withMessagesReadInView(messages: MailMessage[], keptMessages: MailMessage[]): MailMessage[] {
+export function withMessagesReadInView(messages: MailMessage[], keptMessages: readonly MailMessage[]): MailMessage[] {
 	return keptMessages.reduce(insertByNewestUID, messages);
 }
 

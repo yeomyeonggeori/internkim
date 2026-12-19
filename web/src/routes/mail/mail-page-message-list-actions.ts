@@ -19,7 +19,7 @@ import type {
 } from './mail-page-controller-types';
 import type { MailMessage } from './mail-types';
 import { resetInFlightMailboxLists } from './mail-page-mailbox-count-actions';
-import { messagesReadInView, nothingReadInView, withMessagesReadInView } from './mail-read-in-view';
+import { mailReadInView, withMessagesReadInView } from './mail-read-in-view';
 import { showVisibleMessage } from './mail-page-message-detail-actions';
 import { applyPendingReadStates } from './mail-page-message-mutation-actions';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
@@ -103,7 +103,7 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 	const mailbox = controller.selectedMailbox;
 	const filter = requestedMessageListFilter(controller);
 	const pageIndex = resolvedMessagePageIndex(controller, filter, options.pageIndex);
-	forgetReadInViewOutside(controller, mailMessageListScope(actorEmail, mailbox, filter));
+	controller.readInView = mailReadInView.forgetOutside(controller.readInView, mailMessageListScope(actorEmail, mailbox, filter));
 	const cacheKey = mailMessagePageCacheKey(actorEmail, mailbox, filter, pageIndex);
 	const cachedPage = controller.messageListCache.get(cacheKey);
 	if (options.mode !== 'force' && cachedPage) {
@@ -199,12 +199,7 @@ function shownPageMessages(
 ): MailMessage[] {
 	const messages = messagesThroughPage(controller.messageListCache, actorEmail, mailbox, filter, pageIndex);
 	if (!filter.isUnreadOnly) return messages;
-	return withMessagesReadInView(messages, messagesReadInView(controller.readInView, mailMessageListScope(actorEmail, mailbox, filter)));
-}
-
-function forgetReadInViewOutside(controller: MailPageControllerState, scope: string) {
-	if (controller.readInView.scope === scope) return;
-	controller.readInView = nothingReadInView;
+	return withMessagesReadInView(messages, mailReadInView.itemsIn(controller.readInView, mailMessageListScope(actorEmail, mailbox, filter)));
 }
 
 export function selectMailPageMailbox(controller: MailPageControllerState, text: MailPageText, mailboxName: string) {

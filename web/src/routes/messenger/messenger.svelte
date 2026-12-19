@@ -161,6 +161,7 @@
 		}
 		isChannelSheetOpen = false;
 		pendingEmptyInboxToast = !inbox.hasLoaded;
+		if (!isInboxOpen) inbox.forgetReadInView();
 		isInboxOpen = true;
 		if (!isSinglePane && hasLoadedConversations && inbox.visibleEntries.length > 0) {
 			const current = chosenInboxEntryID ? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
@@ -652,10 +653,6 @@
 			});
 	}
 
-	function markEveryConversationUnreadCleared(): void {
-		conversationList.changeEvery({ unread: { status: 'exact', value: 0 } });
-	}
-
 	$effect(() => {
 		holdBackNotificationsFor(activeID).catch((failure: unknown) =>
 			console.warn('the shell is not holding back this conversation', failure)
@@ -805,13 +802,11 @@
 						class="min-h-0 flex-1"
 						{inbox}
 						{conversations}
-						hasAnythingUnread={inboxUnread.value > 0}
 						{isLoadingConversations}
 						isOfflineNoticeShown={isCompanyComputerOffline}
 						chosenID={chosenInboxEntryID}
 						choose={chooseInboxEntry}
 						openChannel={chooseChannel}
-						onAllRead={markEveryConversationUnreadCleared}
 					>
 						{#snippet leading()}{@render channelListTrigger()}{/snippet}
 					</MessengerInbox>

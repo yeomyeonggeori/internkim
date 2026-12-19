@@ -1,9 +1,7 @@
 <script lang="ts">
-	import CheckCheckIcon from '@lucide/svelte/icons/check-check';
 	import HashIcon from '@lucide/svelte/icons/hash';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import LockIcon from '@lucide/svelte/icons/lock';
-	import { toast } from 'svelte-sonner';
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
@@ -12,6 +10,7 @@
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import ViewTabs, { type ViewTab } from '$lib/components/view-tabs.svelte';
 	import type { Snippet } from 'svelte';
 	import type { ChannelSummary } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
@@ -28,25 +27,21 @@
 	let {
 		inbox,
 		conversations,
-		hasAnythingUnread = false,
 		isLoadingConversations = false,
 		isOfflineNoticeShown = false,
 		chosenID,
 		choose,
 		openChannel,
-		onAllRead,
 		leading,
 		class: className = ''
 	}: {
 		inbox: MessengerInboxState;
 		conversations: ChannelSummary[];
-		hasAnythingUnread?: boolean;
 		isLoadingConversations?: boolean;
 		isOfflineNoticeShown?: boolean;
 		chosenID: string | undefined;
 		choose: (entry: InboxEntry) => void;
 		openChannel?: (conversationID: string) => void;
-		onAllRead: () => void;
 		leading?: Snippet;
 		class?: string;
 	} = $props();
@@ -54,20 +49,13 @@
 	const text = createPageText(messengerInboxText);
 
 	const conversationOf = $derived(new Map(conversations.map((conversation) => [conversation.id, conversation])));
-	let isMarkingAllRead = $state(false);
+	const filterTabs: ViewTab[] = $derived([
+		{ value: 'all', label: text.all },
+		{ value: 'unread', label: text.unread }
+	]);
 
-	async function markAllRead() {
-		isMarkingAllRead = true;
-		try {
-			await inbox.markAllRead();
-		} catch (failure) {
-			console.warn('the messenger did not mark every conversation read', failure);
-			toast.error(text.markAllReadFailed);
-			void inbox.refresh();
-		} finally {
-			isMarkingAllRead = false;
-			onAllRead();
-		}
+	function showFilter(value: string) {
+		inbox.showOnly(value === 'unread' ? 'unread' : 'all');
 	}
 
 	function loadOlderOnReach(sentinel: HTMLElement) {
@@ -82,18 +70,10 @@
 <aside class={cn('flex min-h-0 flex-col', className)} aria-label={text.inbox}>
 	<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 @[960px]/messenger:px-4">
 		{@render leading?.()}
-		<Tabs.Root value={inbox.filter} onValueChange={(value) => (inbox.filter = value === 'unread' ? 'unread' : 'all')}>
-			<Tabs.List aria-label={text.inbox}>
-				<Tabs.Trigger value="all">{text.all}</Tabs.Trigger>
-				<Tabs.Trigger value="unread">{text.unread}</Tabs.Trigger>
-			</Tabs.List>
+		<h2 class="min-w-0 flex-1 truncate text-base font-semibold">{text.inbox}</h2>
+		<Tabs.Root value={inbox.filter} onValueChange={showFilter} class="shrink-0">
+			<ViewTabs tabs={filterTabs} value={inbox.filter} label={text.filter} select={showFilter} />
 		</Tabs.Root>
-		<div class="ml-auto">
-			<Button variant="ghost" size="sm" disabled={!hasAnythingUnread || isMarkingAllRead} onclick={markAllRead}>
-				<CheckCheckIcon data-icon="inline-start" />
-				{text.markAllRead}
-			</Button>
-		</div>
 	</header>
 	{#if inbox.error && !inbox.hasLoaded && isOfflineNoticeShown}
 		<div class="flex-1"></div>

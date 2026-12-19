@@ -1,6 +1,6 @@
 import type { MailErrorMessages } from './mail-api';
 import type { MailboxCountChanges } from './mail-page-mailbox-count-actions';
-import type { MailReadInView } from './mail-read-in-view';
+import type { ReadInView } from '$lib/read-in-view';
 import type { ComposeDraft, MailAccount, MailAccountDraft, Mailbox, MailMessage } from './mail-types';
 import type { mailText } from './text';
 import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -67,7 +67,7 @@ export type MailPageControllerState = {
 	composeMessage: string;
 	messageListRequestID: number;
 	messageDetailRequestID: number;
-	readInView: MailReadInView;
+	readInView: ReadInView<MailMessage>;
 	mailboxCountChanges: MailboxCountChanges;
 	pageMailboxes: () => Mailbox[];
 	visibleMessages: () => MailMessage[];

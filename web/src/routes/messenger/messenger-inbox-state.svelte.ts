@@ -1,10 +1,14 @@
 import { bridgeInbox, type InboxEntry } from '$lib/messenger/channel-over-bridge';
 import { isCurrentMessengerScope, messengerCacheScope, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
 import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
-import { markEveryConversationRead, markReadThrough } from '$lib/messenger/messenger-api';
+import { markReadThrough } from '$lib/messenger/messenger-api';
+import { nothingReadInView, readInViewKeyedBy, type ReadInView } from '$lib/read-in-view';
 import { heardInboxEntries } from '$lib/messenger/unread-total';
 
 export type InboxFilter = 'all' | 'unread';
+
+const inboxReadInView = readInViewKeyedBy((entry: InboxEntry) => entry.id);
+const unreadView: InboxFilter = 'unread';
 
 export class MessengerInboxState {
 	entries = $state<InboxEntry[]>([]);
@@ -15,9 +19,12 @@ export class MessengerInboxState {
 	hasMoreBefore = $state(false);
 	isLoadingOlder = $state(false);
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
+	private readInView = $state.raw<ReadInView<InboxEntry>>(nothingReadInView);
 
 	readonly visibleEntries = $derived(heardInboxEntries(this.entries, this.mutedIDs));
-	readonly shown = $derived(this.filter === 'unread' ? this.visibleEntries.filter((entry) => entry.isUnread) : this.visibleEntries);
+	readonly shown = $derived(
+		this.filter === unreadView ? inboxReadInView.shownIn(this.readInView, unreadView, this.visibleEntries, (entry) => entry.isUnread) : this.visibleEntries
+	);
 
 	private readSequence = 0;
 	private isRefreshWanted = false;
@@ -26,6 +33,15 @@ export class MessengerInboxState {
 	private keepCached(): void {
 		if (!this.cacheScope || !isCurrentMessengerScope(this.cacheScope)) return;
 		keepCachedInbox(this.cacheScope, this.entries);
+	}
+
+	showOnly(filter: InboxFilter): void {
+		this.filter = filter;
+		this.forgetReadInView();
+	}
+
+	forgetReadInView(): void {
+		this.readInView = nothingReadInView;
 	}
 
 	setMuted(mutedIDs: ReadonlySet<string>): void {
@@ -83,29 +99,27 @@ export class MessengerInboxState {
 	async markRead(chosen: InboxEntry): Promise<void> {
 		if (!chosen.isUnread) return;
 		const chosenAt = Date.parse(chosen.sentAt);
-		this.entries = this.entries.map((entry) => {
-			if (!entry.isUnread || entry.conversationID !== chosen.conversationID || entry.threadRootId !== chosen.threadRootId) {
-				return entry;
-			}
-			if (entry.id === chosen.id || (!Number.isNaN(chosenAt) && Date.parse(entry.sentAt) <= chosenAt)) {
-				return { ...entry, isUnread: false };
-			}
-			return entry;
-		});
-		this.keepCached();
+		this.showRead(
+			(entry) =>
+				entry.conversationID === chosen.conversationID &&
+				entry.threadRootId === chosen.threadRootId &&
+				(entry.id === chosen.id || (!Number.isNaN(chosenAt) && Date.parse(entry.sentAt) <= chosenAt))
+		);
 		await markReadThrough(chosen.conversationID, chosen.id, chosen.threadRootId);
 	}
 
-	async markAllRead(): Promise<void> {
-		this.entries = this.entries.map((entry) => (entry.isUnread ? { ...entry, isUnread: false } : entry));
-		this.keepCached();
-		await markEveryConversationRead();
+	showReadThrough(conversationID: string, threadRootID?: string): void {
+		this.showRead((entry) => entry.conversationID === conversationID && entry.threadRootId === threadRootID);
 	}
 
-	showReadThrough(conversationID: string, threadRootID?: string): void {
-		const isReadNow = (entry: InboxEntry) => entry.isUnread && entry.conversationID === conversationID && entry.threadRootId === threadRootID;
-		if (!this.entries.some(isReadNow)) return;
-		this.entries = this.entries.map((entry) => (isReadNow(entry) ? { ...entry, isUnread: false } : entry));
+	private showRead(isReadNow: (entry: InboxEntry) => boolean): void {
+		const readNow = this.entries.filter((entry) => entry.isUnread && isReadNow(entry)).map((entry) => ({ ...entry, isUnread: false }));
+		if (readNow.length === 0) return;
+		const readByID = new Map(readNow.map((entry) => [entry.id, entry]));
+		this.entries = this.entries.map((entry) => readByID.get(entry.id) ?? entry);
+		if (this.filter === unreadView) {
+			this.readInView = readNow.reduce((readInView, entry) => inboxReadInView.keep(readInView, unreadView, entry), this.readInView);
+		}
 		this.keepCached();
 	}
 
@@ -126,6 +140,7 @@ export class MessengerInboxState {
 		this.cacheScope = null;
 		this.entries = [];
 		this.mutedIDs = new Set();
+		this.readInView = nothingReadInView;
 		this.hasLoaded = false;
 		this.isLoading = false;
 		this.isLoadingOlder = false;

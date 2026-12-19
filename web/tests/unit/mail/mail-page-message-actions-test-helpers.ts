@@ -3,7 +3,8 @@ import type { MailPageControllerState } from '../../../src/routes/mail/mail-page
 import type { MailMessage } from '../../../src/routes/mail/mail-types';
 import { mailText } from '../../../src/routes/mail/text';
 import { createMailboxCountChanges } from '../../../src/routes/mail/mail-page-mailbox-count-actions';
-import { nothingReadInView, visibleMailMessages } from '../../../src/routes/mail/mail-read-in-view';
+import { nothingReadInView } from '../../../src/lib/read-in-view';
+import { visibleMailMessages } from '../../../src/routes/mail/mail-read-in-view';
 import { resetMailApiTestMockState } from './mail-api-test-mock';
 export type { MailMessageListResult } from './mail-api-test-mock';
 export {

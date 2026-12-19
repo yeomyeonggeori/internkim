@@ -14,7 +14,7 @@ export const mailTextKo = {
 	loadMoreMessages: '메일 더 보기',
 	connectAccount: '메일 로그인',
 	unread: '읽지 않음',
-	allMail: '전체 메일',
+	all: '전체',
 	searchMail: '메일 검색',
 	yesterday: '어제',
 	dateLocale: 'ko-KR',

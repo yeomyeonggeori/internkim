@@ -6,7 +6,7 @@
 	export type ViewTab = {
 		value: string;
 		label: string;
-		icon: ViewTabIcon;
+		icon?: ViewTabIcon;
 		badge?: string;
 		badgeDescription?: string;
 		count?: string;
@@ -48,7 +48,7 @@
 </script>
 
 {#snippet tabContent(tab: ViewTab)}
-	<tab.icon />
+	{#if tab.icon}<tab.icon />{/if}
 	<span class="truncate">{tab.label}</span>
 	{#if tab.count}<span class="text-xs tabular-nums text-muted-foreground">{tab.count}</span>{/if}
 	{#if tab.badge}<UnreadBadge label={tab.badge} srLabel={tab.badgeDescription ?? ''} />{/if}
@@ -83,7 +83,7 @@
 				)}
 			>
 				{#if selectedMenuTab}
-					<selectedMenuTab.icon />
+					{#if selectedMenuTab.icon}<selectedMenuTab.icon />{/if}
 					<span class="truncate">{selectedMenuTab.label}</span>
 				{:else}
 					<menu.icon />

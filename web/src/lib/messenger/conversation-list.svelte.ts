@@ -70,10 +70,6 @@ class ConversationList {
 		this.show(this.conversations.map((conversation) => (conversation.id === conversationID ? { ...conversation, ...change } : conversation)));
 	};
 
-	changeEvery = (change: Partial<ChannelSummary>): void => {
-		this.show(this.conversations.map((conversation) => ({ ...conversation, ...change })));
-	};
-
 	remove = (conversationID: string): void => {
 		this.show(this.conversations.filter((conversation) => conversation.id !== conversationID));
 	};

@@ -82,21 +82,6 @@ class PagedInboxFixture extends MessengerInboxFixture {
 	}
 }
 
-class ReadEverythingFixture extends MessengerInboxFixture {
-	timesEverythingMarkedRead = 0;
-
-	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
-		if (capability === 'person.read_state.mark_all') {
-			this.timesEverythingMarkedRead += 1;
-			return { status: 200, body: {} };
-		}
-		if (capability === 'person.inbox.list' && this.timesEverythingMarkedRead > 0) {
-			return { status: 200, body: { items: inbox.map((entry) => ({ ...entry, isUnread: false })) } };
-		}
-		return super.host(capability, body);
-	}
-}
-
 class FailingInboxFixture extends MessengerInboxFixture {
 	isFailing = true;
 
@@ -154,8 +139,28 @@ test('the inbox opens first on desktop with the newest item already shown instea
 	await expect.poll(() => fixture.marks).toContainEqual({ conversationID: 'channel-1', parentID: 'root-1', messageID: 'reply-1' });
 	await expect(page.getByRole('listitem').filter({ has: inboxButton })).toContainText('1');
 
-	await panel.getByRole('tab', { name: '안 읽음' }).click();
+	await panel.getByRole('tab', { name: '읽지 않음' }).click();
 	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(1);
+});
+
+test('an item read from the unread view stays there without its dot until the view is opened again', async ({ page }) => {
+	await openMessenger(page, 1280);
+	const panel = inboxPanel(page);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
+
+	await panel.getByRole('tab', { name: '읽지 않음' }).click();
+	const mention = panel.locator('[data-inbox-entry="mention-1"]');
+	await expect(mention.getByRole('img', { name: '읽지 않음' })).toBeVisible();
+
+	await mention.getByRole('button', { name: '최견본' }).click();
+
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(1);
+	await expect(mention.getByRole('img', { name: '읽지 않음' })).toHaveCount(0);
+
+	await panel.getByRole('tab', { name: '전체' }).click();
+	await panel.getByRole('tab', { name: '읽지 않음' }).click();
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(0);
+	await expect(panel.getByText('읽지 않은 소식이 없어요')).toBeVisible();
 });
 
 test('an empty inbox cannot be selected and clicking it tells the reader with a toast', async ({ page }) => {
@@ -608,21 +613,6 @@ test('a mention read in its channel stops counting as unread in the inbox', asyn
 	await expect(inboxItem).toContainText('1');
 });
 
-test('marking everything read clears every unread mark at once and leaves nothing more to mark', async ({ page }) => {
-	const fixture = new ReadEverythingFixture();
-	await openMessenger(page, 1280, fixture);
-	const panel = inboxPanel(page);
-	const markAllRead = panel.getByRole('button', { name: '모두 읽음' });
-	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
-
-	await markAllRead.click();
-
-	await expect(markAllRead).toBeDisabled();
-	await panel.getByRole('tab', { name: '안 읽음' }).click();
-	await expect(panel.getByText('안 읽은 소식이 없어요')).toBeVisible();
-	await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')).toHaveCount(0);
-	expect(fixture.timesEverythingMarkedRead).toBe(1);
-});
 
 test('a muted conversation leaves both the inbox list and the inbox badge', async ({ page }) => {
 	const inboxBodies: Record<string, unknown>[] = [];
@@ -649,34 +639,3 @@ test('a muted conversation leaves both the inbox list and the inbox badge', asyn
 	await expect.poll(() => inboxBodies).toEqual([{ excludeConversationIDs: ['channel-1'] }]);
 });
 
-test('marking everything read keeps the cached inbox cleared across reload before the host answers', async ({ page }) => {
-	const fixture = new ReadEverythingFixture();
-	await page.setViewportSize({ width: 1280, height: 900 });
-	await prepareWorkspaceLoading(page, fixture);
-	await page.route('http://127.0.0.1:56801/auth/v1/user', (route) =>
-		route.fulfill({ json: { id: '10000000-0000-4000-8000-000000000001', email: 'member@example.com' } })
-	);
-	await page.route('http://127.0.0.1:56801/rest/v1/member?**', async (route) => {
-		if (route.request().url().includes('user_id=eq.')) return route.fallback();
-		await route.fulfill({ json: members });
-	});
-	await page.goto('/messenger');
-	const panel = inboxPanel(page);
-	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
-
-	await panel.getByRole('button', { name: '모두 읽음' }).click();
-	await expect(panel.getByRole('button', { name: '모두 읽음' })).toBeDisabled();
-
-	fixture.hold('person.inbox.list');
-	fixture.hold('person.conversations.list');
-	await page.goto('/messenger');
-
-	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
-	await expect(panel.getByRole('button', { name: '모두 읽음' })).toBeDisabled();
-	await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')).toHaveCount(0);
-	await panel.getByRole('tab', { name: '안 읽음' }).click();
-	await expect(panel.getByText('안 읽은 소식이 없어요')).toBeVisible();
-
-	fixture.release('person.inbox.list');
-	fixture.release('person.conversations.list');
-});

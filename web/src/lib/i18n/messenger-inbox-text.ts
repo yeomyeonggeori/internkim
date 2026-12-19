@@ -2,7 +2,8 @@ export const messengerInboxText = {
 	ko: {
 		inbox: '수신함',
 		all: '전체',
-		unread: '안 읽음',
+		filter: '수신함 보기',
+		unread: '읽지 않음',
 		directFrom: '개인 메시지 ·',
 		threadIn: '글타래',
 		channelIn: '채널',
@@ -11,15 +12,14 @@ export const messengerInboxText = {
 		loading: '수신함을 불러오는 중',
 		loadFailed: '수신함을 불러오지 못했습니다',
 		empty: '새로 온 소식이 없어요',
-		emptyUnread: '안 읽은 소식이 없어요',
+		emptyUnread: '읽지 않은 소식이 없어요',
 		emptyToast: '수신함이 비어 있습니다.',
 		unknownAuthor: '알 수 없는 사람',
-		markAllRead: '모두 읽음',
-		markAllReadFailed: '모두 읽음으로 표시하지 못했습니다. 다시 시도해 주세요.',
 	},
 	en: {
 		inbox: 'Inbox',
 		all: 'All',
+		filter: 'Inbox filter',
 		unread: 'Unread',
 		directFrom: 'DM from',
 		threadIn: 'Thread in',
@@ -32,7 +32,5 @@ export const messengerInboxText = {
 		emptyUnread: 'Nothing unread',
 		emptyToast: 'Your inbox is empty.',
 		unknownAuthor: 'Unknown person',
-		markAllRead: 'Mark all read',
-		markAllReadFailed: 'Could not mark everything read. Try again.',
 	}
 };
