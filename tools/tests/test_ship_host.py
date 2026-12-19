@@ -46,8 +46,10 @@ ship_host = load_script()
 
 
 class ScriptedCommands:
-    def __init__(self, host_answers=None, failing=(), web_build='{"version":"2000000"}'):
+    def __init__(self, host_answers=None, failing=(), unanswered_once=(), web_build='{"version":"2000000"}'):
         self.calls = []
+        self.unanswered_once = list(unanswered_once)
+        self.rigs_conclusion = "success"
         self.web_build = web_build
         self.host_answers = {
             "dpkg --print-architecture": "arm64\n",
@@ -69,6 +71,10 @@ class ScriptedCommands:
         for marker in self.failing:
             if marker in " ".join(arguments):
                 raise ship_host.CommandFailure(f"{marker} failed")
+        for marker in self.unanswered_once:
+            if marker in " ".join(arguments):
+                self.unanswered_once.remove(marker)
+                raise ship_host.CommandFailure("error connecting to api.github.com")
         return self.answer(arguments)
 
     def answer(self, arguments):
@@ -90,6 +96,8 @@ class ScriptedCommands:
         if arguments[:3] == ["gh", "workflow", "run"]:
             self.rigs_runs.append(rigs_run(NEW_TAG, 1))
             return ""
+        if arguments[:3] == ["gh", "run", "view"] and "--json" in arguments:
+            return json.dumps({"status": "completed", "conclusion": self.rigs_conclusion})
         if arguments[:3] == ["gh", "run", "view"]:
             return "\n".join(f"log line {number}" for number in range(300)) + "\n"
         if arguments[1:3] == ["release", "packages"]:
@@ -305,7 +313,7 @@ class OrderTest(unittest.TestCase):
         self.ship_with_rigs(commands)
         dispatch = commands.calls[commands.matching("gh workflow run")[0]]
         self.assertEqual(dispatch, ["gh", "workflow", "run", "rigs.yml", "--ref", NEW_TAG, "-f", f"tag={NEW_TAG}", "-f", f"previous={PREVIOUS_TAG}"])
-        self.assertEqual(commands.calls[commands.matching("gh run watch")[0]], ["gh", "run", "watch", "1", "--exit-status"])
+        self.assertEqual(commands.calls[commands.matching("gh run watch")[0]], ["gh", "run", "watch", "1"])
 
     def test_a_green_run_for_the_tag_is_reused_and_nothing_is_dispatched(self):
         commands = ScriptedCommands()
@@ -323,7 +331,8 @@ class OrderTest(unittest.TestCase):
         self.assertEqual(commands.calls[commands.matching("gh run watch")[0]][3], "4")
 
     def test_a_red_run_promotes_nothing_runs_nothing_again_and_shows_its_log(self):
-        commands = ScriptedCommands(failing=("gh run watch",))
+        commands = ScriptedCommands()
+        commands.rigs_conclusion = "failure"
         commands.rigs_runs = [rigs_run(NEW_TAG, 7)]
         with self.assertRaises(ship_host.ShipFailure) as raised:
             self.ship_with_rigs(commands)
@@ -336,6 +345,24 @@ class OrderTest(unittest.TestCase):
         self.assertFalse(commands.matching("gh run rerun"))
         self.assertFalse(commands.matching("--channel stable"))
         self.assertFalse(commands.matching("release edit"))
+        self.assertFalse(commands.matching("@host"))
+
+    def test_a_watch_github_stops_answering_is_watched_again_and_the_green_run_promotes(self):
+        commands = ScriptedCommands(unanswered_once=("gh run watch",))
+        commands.rigs_runs = [rigs_run(NEW_TAG, 7)]
+        self.ship_with_rigs(commands)
+        self.assertEqual(len(commands.matching("gh run watch")), 2)
+        self.assertFalse(commands.matching("--log-failed"))
+        self.assertTrue(commands.matching("--channel stable"))
+
+    def test_a_run_whose_outcome_github_never_gives_is_not_called_red_and_promotes_nothing(self):
+        commands = ScriptedCommands(failing=("gh run watch",))
+        commands.rigs_runs = [rigs_run(NEW_TAG, 7)]
+        with self.assertRaises(ship_host.ShipFailure) as raised:
+            self.ship_with_rigs(commands)
+        self.assertNotIn("did not pass", str(raised.exception))
+        self.assertEqual(len(commands.matching("gh run watch")), ship_host.RIGS_WATCH_ATTEMPTS)
+        self.assertFalse(commands.matching("--channel stable"))
         self.assertFalse(commands.matching("@host"))
 
     def test_a_dispatch_that_never_shows_a_run_stops_the_release(self):

@@ -287,6 +287,7 @@ def cut_testing_release(shipment):
 RIGS_WORKFLOW = "rigs.yml"
 RIGS_RUN_ATTEMPTS = 12
 RIGS_RUN_RETRY_SECONDS = 10
+RIGS_WATCH_ATTEMPTS = 6
 FAILED_LOG_LINES = 120
 
 
@@ -324,11 +325,28 @@ def trimmed_failed_log(shipment, run_id):
     return "\n".join(output.strip().splitlines()[-FAILED_LOG_LINES:])
 
 
+def rigs_run_conclusion(shipment, run_id):
+    run = json.loads(shipment.run(["gh", "run", "view", str(run_id), "--json", "status,conclusion"]))
+    return run["conclusion"] if run["status"] == "completed" else ""
+
+
+def watch_until_concluded(shipment, run):
+    for _ in range(RIGS_WATCH_ATTEMPTS):
+        try:
+            shipment.run(["gh", "run", "watch", str(run["databaseId"])])
+            conclusion = rigs_run_conclusion(shipment, run["databaseId"])
+        except CommandFailure as failure:
+            print(f"  GitHub did not say how {run['url']} stands ({failure}); asking again", flush=True)
+            shipment.sleep(RIGS_RUN_RETRY_SECONDS)
+            continue
+        if conclusion:
+            return conclusion
+    raise ShipFailure("wait for the rigs", f"GitHub did not say how {run['url']} ended in {RIGS_WATCH_ATTEMPTS} attempts; it was not judged and nothing was promoted")
+
+
 def wait_for_the_rigs(shipment):
     run = find_or_dispatch_rigs(shipment)
-    try:
-        shipment.run(["gh", "run", "watch", str(run["databaseId"]), "--exit-status"])
-    except CommandFailure:
+    if watch_until_concluded(shipment, run) != "success":
         raise ShipFailure("wait for the rigs", f"{run['url']} did not pass; nothing was promoted and nothing was run again, read it first\n{trimmed_failed_log(shipment, run['databaseId'])}")
 
 
