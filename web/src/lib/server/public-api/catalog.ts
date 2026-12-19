@@ -71,6 +71,14 @@ export function isSeenByAModel(name: string): boolean {
 	return toolNamesAModelSees.has(name);
 }
 
+const toolNamesAnAgentCalls = new Set(
+	catalog.tools.filter((tool) => toolNamesAModelSees.has(tool.name) || tool.recallSource === true).map((tool) => tool.name)
+);
+
+export function isCalledByAnAgent(name: string): boolean {
+	return toolNamesAnAgentCalls.has(name);
+}
+
 export function toolsAModelReachesWith(permission: PublicAPIPermission): ToolDescriptor[] {
 	return toolsReachableBy(permission).filter((descriptor) => isSeenByAModel(descriptor.name));
 }

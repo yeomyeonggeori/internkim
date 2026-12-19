@@ -18,6 +18,7 @@ const { fallback: reachTheAPI } = await import('../../src/routes/api/v1/[...path
 const { POST: reachMCP } = await import('../../src/routes/api/v1/mcp/+server');
 const { descriptorMetaKey } = await import('../../src/lib/server/public-api/mcp');
 const { isSeenByAModel } = await import('../../src/lib/server/public-api/catalog');
+const { default: catalogDocument } = await import('../../../pkg/capabilityprotocol/generated/capability-tools.json');
 const { assetBucket } = await import('../../src/lib/file-store/address');
 const { capabilityAnsweredFilesMetaKey } = await import('../../src/lib/server/public-api/catalog/protocol');
 
@@ -183,6 +184,35 @@ describe('a tool called over MCP', () => {
 			expect(overHTTP.status).toBe(200);
 			expect(overMCP.structuredContent).toEqual(overHTTP.body as Record<string, unknown>);
 			expect(JSON.stringify(overHTTP.body)).toContain('MCP가 만든 업무');
+		} finally {
+			await connected.close();
+		}
+	}, networkHookTimeout);
+
+	test('answers a recall source the agent asks beside its memory, though no model sees it', async () => {
+		const recallSource = catalogDocument.tools.find((tool) => 'recallSource' in tool && tool.recallSource === true);
+		if (!recallSource) throw new Error('the catalog declares no recall source to ask');
+		const connected = await anMCPClient(holdersToken);
+		try {
+			const overMCP = await connected.callTool({ name: recallSource.name, arguments: { query: '계약', limit: 3 } });
+			const overHTTP = await invoke(holdersToken, recallSource.name, { query: '계약', limit: 3 });
+
+			expect(overHTTP.status).toBe(200);
+			expect(overMCP.isError ?? false).toBe(false);
+			expect(overMCP.structuredContent).toEqual(overHTTP.body as Record<string, unknown>);
+		} finally {
+			await connected.close();
+		}
+	}, networkHookTimeout);
+
+	test('refuses a hidden tool that is no recall source', async () => {
+		const hidden = catalogDocument.tools.find((tool) => tool.modelVisibility === 'hidden' && !('recallSource' in tool && tool.recallSource === true) && tool.answeredBy === 'record');
+		if (!hidden) throw new Error('the catalog hides no tool to refuse');
+		const connected = await anMCPClient(holdersToken);
+		try {
+			const overMCP = await connected.callTool({ name: hidden.name, arguments: {} });
+			expect(overMCP.isError).toBe(true);
+			expect(JSON.stringify(overMCP.structuredContent)).toContain('no tool here goes by');
 		} finally {
 			await connected.close();
 		}
