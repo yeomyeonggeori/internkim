@@ -1,7 +1,6 @@
 export const notificationCategories = [
 	'message',
 	'task',
-	'approval',
 	'attendance',
 	'leave',
 	'calendar',
@@ -29,7 +28,6 @@ export type NotificationSettings = {
 const notifiesByDefault: Record<NotificationCategory, boolean> = {
 	message: true,
 	task: true,
-	approval: true,
 	attendance: true,
 	leave: true,
 	calendar: true,

@@ -1,7 +1,6 @@
 export const notificationCategories = [
 	'message',
 	'task',
-	'approval',
 	'attendance',
 	'leave',
 	'calendar',

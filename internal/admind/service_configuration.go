@@ -68,7 +68,6 @@ type Configuration struct {
 	BuzzKeySeedPath                string
 	BuzzRelayKeyPath               string
 	TrustProxyForwardedEmail       bool
-	TaskRunNotifyEnabled           bool
 	AttendanceNotifyEnabled        bool
 	MailNotifyEnabled              bool
 }
@@ -78,7 +77,6 @@ func DefaultConfiguration() Configuration {
 		ListenAddress:                  "127.0.0.1:18080",
 		ListenSocketPath:               blueclawruntime.AdmindSocketPath,
 		MediaBucketPath:                blueclawruntime.CompanyHostMediaBucketPath,
-		TaskRunNotifyEnabled:           true,
 		AttendanceNotifyEnabled:        true,
 		MailNotifyEnabled:              true,
 		MattermostBaseURL:              "http://127.0.0.1:8065",

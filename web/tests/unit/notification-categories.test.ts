@@ -12,7 +12,6 @@ describe('what a member is told about', () => {
 		const chosen = choicesFromStored(null);
 		expect(chosen.message).toBe(true);
 		expect(chosen.task).toBe(true);
-		expect(chosen.approval).toBe(true);
 		expect(chosen.attendance).toBe(true);
 		expect(chosen.leave).toBe(true);
 		expect(chosen.calendar).toBe(true);
@@ -27,10 +26,10 @@ describe('what a member is told about', () => {
 	});
 
 	test('a value that is not a boolean is not a choice', () => {
-		const chosen = choicesFromStored({ message: 'no', task: 1, approval: null });
+		const chosen = choicesFromStored({ message: 'no', task: 1, leave: null });
 		expect(chosen.message).toBe(true);
 		expect(chosen.task).toBe(true);
-		expect(chosen.approval).toBe(true);
+		expect(chosen.leave).toBe(true);
 	});
 
 	test('what is written back is what reading it gives again', () => {

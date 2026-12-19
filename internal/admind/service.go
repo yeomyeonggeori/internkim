@@ -65,7 +65,6 @@ type Service struct {
 	mailInboxes             mailInboxes
 	mailWatchAsked          chan struct{}
 	mailWatchTiming         mailWatchTiming
-	taskNotifyMarkMutex     sync.Mutex
 	startedAt               time.Time
 	rosterReadinessMutex    sync.Mutex
 	rosterReadiness         rosterReadiness
@@ -130,9 +129,6 @@ func (service *Service) Run(ctx context.Context) error {
 
 func (service *Service) startBackgroundWork(ctx context.Context) {
 	go service.centralPlane()
-	if service.Configuration.TaskRunNotifyEnabled {
-		go service.keepTaskRunsNotified(ctx)
-	}
 	if service.Configuration.MailNotifyEnabled {
 		go service.keepMailAnnounced(ctx)
 	}
