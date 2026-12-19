@@ -5,7 +5,6 @@
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import UnreadDot from '$lib/components/unread-dot.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Empty from '$lib/components/ui/empty/index.js';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -21,7 +20,9 @@
 	import { inboxPreviewOf } from '$lib/messenger/inbox-preview';
 	import { cn } from '$lib/utils.js';
 	import { inboxPlaceOf } from './messenger-inbox-place';
+	import ListContinuation from '$lib/components/list-continuation.svelte';
 	import MessengerInboxSkeleton from './messenger-inbox-skeleton.svelte';
+	import MessengerInboxSkeletonRows from './messenger-inbox-skeleton-rows.svelte';
 	import type { MessengerInboxState } from './messenger-inbox-state.svelte';
 
 	let {
@@ -57,14 +58,6 @@
 	function showFilter(value: string) {
 		inbox.showOnly(value === 'unread' ? 'unread' : 'all');
 	}
-
-	function loadOlderOnReach(sentinel: HTMLElement) {
-		const observer = new IntersectionObserver((entries) => {
-			if (entries.some((entry) => entry.isIntersecting)) void inbox.loadOlder();
-		});
-		observer.observe(sentinel);
-		return { destroy: () => observer.disconnect() };
-	}
 </script>
 
 <aside class={cn('flex min-h-0 flex-col', className)} aria-label={text.inbox}>
@@ -79,7 +72,7 @@
 		<div class="flex-1"></div>
 	{:else if inbox.error && !inbox.hasLoaded}
 		<ChannelLoadFailure title={text.loadFailed} retry={() => inbox.load()} />
-	{:else if !inbox.hasLoaded}
+	{:else if !inbox.hasLoaded || (inbox.shown.length === 0 && inbox.shownFeed.isLoading && !inbox.shownFeed.hasLoaded)}
 		<MessengerInboxSkeleton label={text.loading} />
 	{:else if inbox.shown.length === 0}
 		<Empty.Root>
@@ -148,13 +141,17 @@
 					</Item.Content>
 				</Item.Root>
 			{/each}
-			{#if inbox.hasMoreBefore}
-				<div use:loadOlderOnReach class="p-2">
-					<Button variant="outline" size="sm" class="w-full" onclick={() => inbox.loadOlder()} disabled={inbox.isLoadingOlder}>
-						{inbox.isLoadingOlder ? text.loadingMore : text.loadMore}
-					</Button>
-				</div>
-			{/if}
+			<ListContinuation
+				hasMore={inbox.shownFeed.hasMoreBefore}
+				isContinuing={inbox.shownFeed.isLoadingOlder}
+				hasFailed={inbox.shownFeed.hasOlderFailed}
+				continueList={inbox.loadOlder}
+				loadingLabel={text.loadingOlder}
+				failureLabel={text.olderFailed}
+				retryLabel={text.retry}
+			>
+				{#snippet placeholder()}<MessengerInboxSkeletonRows count={2} />{/snippet}
+			</ListContinuation>
 		</Item.Group>
 	{/if}
 </aside>

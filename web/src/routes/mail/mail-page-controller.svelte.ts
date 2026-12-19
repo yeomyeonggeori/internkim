@@ -24,8 +24,8 @@ import { openMailCompose, openMailForward, openMailReply, sendMailComposeDraft }
 import {
 	fetchMailboxesDeduped,
 	fetchMessagePageDeduped,
-	hasCachedNextMessagePage,
 	loadMessagesPage,
+	loadNextMessagePage,
 	loadPageMailboxes,
 	moveSelectedMailMessage,
 	prefetchMailboxPage,
@@ -428,6 +428,8 @@ class MailPageController {
 	messagePageIndex = $state(0);
 	nextCursor = $state('');
 	hasMoreMessages = $state(false);
+	isLoadingNextPage = $state(false);
+	hasNextPageFailed = $state(false);
 	isUnreadOnly = $state(false);
 	isShowingUnreadOnly = $state(false);
 	canSelectFirstMessage = $state(true);
@@ -530,7 +532,6 @@ class MailPageController {
 	pageMailboxes = () => displayedMailboxes(this.account, this.mailboxes, defaultMailboxes(this.text));
 	moveTargets = () => availableMailMoveTargets(this.pageMailboxes());
 	visibleMessages = () => visibleMailMessages(this);
-	canLoadMoreMessages = () => this.hasMoreMessages || hasCachedNextMessagePage(this);
 	selectedMessageBody = () => mailMessageBody(this.selectedMessage);
 	selectedMessageBodyHTML = () => mailMessageBodyHTML(this.selectedMessage);
 	selectedMailboxLabel = () => selectedMailboxLabel(this.pageMailboxes(), this.selectedMailbox, this.text);
@@ -744,7 +745,7 @@ class MailPageController {
 				selectMailPageMessage(this, this.text, message);
 				return;
 			}
-			if (!this.canLoadMoreMessages()) {
+			if (!this.hasMoreMessages) {
 				this.errorMessage = this.text.errors.messageNotFound;
 				return;
 			}
@@ -755,12 +756,16 @@ class MailPageController {
 			}
 			visitedCursors.add(this.nextCursor);
 			await this.loadMoreMessages();
+			if (this.hasNextPageFailed) {
+				this.errorMessage = this.text.errors.loadMessages;
+				return;
+			}
 			if (this.messagePageIndex === pageIndex) return;
 		}
 	}
 
 	loadMoreMessages = async () => {
-		await loadMessagesPage(this, this.text, { mode: 'cache-first', pageIndex: this.messagePageIndex + 1 });
+		await loadNextMessagePage(this, this.text);
 		this.persistCache();
 	};
 
@@ -846,5 +851,6 @@ class MailPageController {
 		this.messagePageIndex = 0;
 		this.nextCursor = '';
 		this.hasMoreMessages = false;
+		this.hasNextPageFailed = false;
 	}
 }

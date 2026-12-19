@@ -145,11 +145,33 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 			controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMessages;
 			return;
 		}
+		if (pageIndex > 0 && !cachedPage) {
+			showNextPageFailed(controller, pageIndex, cursor);
+			return;
+		}
 		controller.nextCursor = cachedPage?.nextCursor ?? '';
 		controller.hasMoreMessages = Boolean(cachedPage?.nextCursor);
 		controller.isLoadingMessages = false;
 		controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMessages;
 	}
+}
+
+export async function loadNextMessagePage(controller: MailPageControllerState, text: MailPageText) {
+	if (controller.isLoadingNextPage || !controller.hasMoreMessages) return;
+	controller.isLoadingNextPage = true;
+	try {
+		await loadMessagesPage(controller, text, { mode: 'cache-first', pageIndex: controller.messagePageIndex + 1 });
+	} finally {
+		controller.isLoadingNextPage = false;
+	}
+}
+
+function showNextPageFailed(controller: MailPageControllerState, failedPageIndex: number, cursor: string) {
+	controller.messagePageIndex = failedPageIndex - 1;
+	controller.nextCursor = cursor;
+	controller.hasMoreMessages = true;
+	controller.hasNextPageFailed = true;
+	controller.isLoadingMessages = false;
 }
 
 export async function refreshShownMessages(controller: MailPageControllerState, text: MailPageText) {
@@ -215,13 +237,6 @@ export function setMailPageUnreadOnly(controller: MailPageControllerState, text:
 	return loadMessagesPage(controller, text, { mode: 'revalidate', pageIndex: 0 });
 }
 
-export function hasCachedNextMessagePage(controller: MailPageControllerState) {
-	const nextPageIndex = controller.messagePageIndex + 1;
-	return controller.messageListCache.has(
-		mailMessagePageCacheKey(controller.mailActorEmail(), controller.selectedMailbox, shownMessageListFilter(controller), nextPageIndex)
-	);
-}
-
 function nextMessageListRequestID(controller: MailPageControllerState) {
 	controller.messageListRequestID += 1;
 	return controller.messageListRequestID;
@@ -267,6 +282,7 @@ function prepareMessagePageLoading(
 	controller.messagePageIndex = pageIndex;
 	controller.nextCursor = cachedPage?.nextCursor ?? '';
 	controller.hasMoreMessages = Boolean(cachedPage?.nextCursor);
+	controller.hasNextPageFailed = false;
 	controller.isLoadingMessages = true;
 	if (shouldKeepMessages) return;
 	controller.messages = [];

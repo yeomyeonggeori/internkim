@@ -161,7 +161,7 @@ export const messengerUnread = new MessengerUnread();
 
 async function readInboxEntries(mutedIDs: ReadonlySet<string>): Promise<InboxEntry[]> {
 	const { bridgeInbox } = await import('./channel-over-bridge');
-	return (await bridgeInbox(undefined, mutedIDs)).entries;
+	return (await bridgeInbox({ excludeConversationIDs: mutedIDs })).entries;
 }
 
 async function readMutedIDs(): Promise<ReadonlySet<string>> {

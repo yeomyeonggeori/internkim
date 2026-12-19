@@ -45,7 +45,7 @@ class MessengerInboxFixture extends WorkspaceLoadingFixture {
 	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
 		if (capability === 'person.conversations.list') return { status: 200, body: { conversations } };
 		if (capability === 'person.people.list') return { status: 200, body: { people } };
-		if (capability === 'person.inbox.list') return { status: 200, body: { items: inbox } };
+		if (capability === 'person.inbox.list') return { status: 200, body: { items: this.inboxAnswering(body) } };
 		if (capability === 'person.messages.list') {
 			const conversationID = String(body.conversationID);
 			return { status: 200, body: { messages: conversationID === 'channel-1' ? messages['channel-1'] : messages['dm-1'], hasMoreBefore: false } };
@@ -55,6 +55,15 @@ class MessengerInboxFixture extends WorkspaceLoadingFixture {
 			return { status: 200, body: {} };
 		}
 		return super.host(capability, body);
+	}
+
+	private inboxAnswering(body: Record<string, unknown>) {
+		const items = inbox.map((item) => (this.isMarkedRead(item.message.id) ? { ...item, isUnread: false } : item));
+		return body.unreadOnly === true ? items.filter((item) => item.isUnread) : items;
+	}
+
+	private isMarkedRead(messageID: string): boolean {
+		return this.marks.some((mark) => mark.messageID === messageID);
 	}
 }
 
@@ -79,6 +88,26 @@ class PagedInboxFixture extends MessengerInboxFixture {
 		this.pagesAsked.push(body.until);
 		const older = { reason: 'mention', isUnread: true, message: { id: 'channel-older-1', conversationID: 'channel-1', authorExternalID: 'pk-choi', body: '지난주 회의록이에요', postedAt: '2026-10-01T01:00:00.000Z' } };
 		return { status: 200, body: { items: [older], hasMoreBefore: false } };
+	}
+}
+
+class FailingOlderInboxFixture extends PagedInboxFixture {
+	isOlderFailing = true;
+
+	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+		if (capability === 'person.inbox.list' && body.until && this.isOlderFailing) return { status: 502, body: { error: 'the relay is busy' } };
+		return super.host(capability, body);
+	}
+}
+
+class OlderUnreadInboxFixture extends MessengerInboxFixture {
+	readonly unreadAsked: unknown[] = [];
+
+	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+		if (capability !== 'person.inbox.list' || body.unreadOnly !== true) return super.host(capability, body);
+		this.unreadAsked.push(body);
+		const olderUnread = { reason: 'direct', isUnread: true, message: { id: 'direct-old-unread', conversationID: 'dm-1', authorExternalID: 'pk-park', body: '지난달에 보낸 자료예요', postedAt: '2026-09-01T01:00:00.000Z' } };
+		return { status: 200, body: { items: [...inbox.filter((item) => item.isUnread), olderUnread], hasMoreBefore: false } };
 	}
 }
 
@@ -244,7 +273,35 @@ test('reaching the end of the inbox brings the page before its oldest entry, the
 	const panel = inboxPanel(page);
 	await expect(panel.locator('[data-inbox-entry="channel-older-1"]')).toHaveText(/최견본.*채널\s*광장.*지난주 회의록이에요/s);
 	expect(fixture.pagesAsked).toEqual(['2026-10-05T01:00:00.000Z']);
-	await expect(panel.getByRole('button', { name: '이전 소식 더 보기' })).toBeHidden();
+	await expect(panel.getByRole('status')).toHaveCount(0);
+	await expect(panel.getByRole('button', { name: /더 보기/ })).toHaveCount(0);
+});
+
+test('an older page that fails says so where it would have been and loads from the same point when asked again', async ({ page }) => {
+	const fixture = new FailingOlderInboxFixture();
+	await openMessenger(page, 1280, fixture);
+	const panel = inboxPanel(page);
+
+	await expect(panel.getByRole('alert')).toHaveText(/이전 소식을 불러오지 못했습니다/);
+	fixture.isOlderFailing = false;
+	await panel.getByRole('button', { name: '다시 시도' }).click();
+
+	await expect(panel.locator('[data-inbox-entry="channel-older-1"]')).toBeVisible();
+	await expect(panel.getByRole('alert')).toHaveCount(0);
+	expect(fixture.pagesAsked).toEqual(['2026-10-05T01:00:00.000Z']);
+});
+
+test('the unread view lists what the server holds unread, older than the whole inbox reaches', async ({ page }) => {
+	const fixture = new OlderUnreadInboxFixture();
+	await openMessenger(page, 1280, fixture);
+	const panel = inboxPanel(page);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
+
+	await panel.getByRole('tab', { name: '읽지 않음' }).click();
+
+	await expect(panel.locator('[data-inbox-entry="direct-old-unread"]')).toContainText('지난달에 보낸 자료예요');
+	await expect(panel.locator('[data-inbox-entry]')).toHaveCount(3);
+	expect(fixture.unreadAsked).toHaveLength(1);
 });
 
 test('choosing a thread reply shows only that thread beside the inbox and marks only that thread read', async ({ page }) => {

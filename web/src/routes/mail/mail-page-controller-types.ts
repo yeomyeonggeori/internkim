@@ -47,6 +47,8 @@ export type MailPageControllerState = {
 	messagePageIndex: number;
 	nextCursor: string;
 	hasMoreMessages: boolean;
+	isLoadingNextPage: boolean;
+	hasNextPageFailed: boolean;
 	isUnreadOnly: boolean;
 	isShowingUnreadOnly: boolean;
 	canSelectFirstMessage: boolean;
@@ -71,7 +73,6 @@ export type MailPageControllerState = {
 	mailboxCountChanges: MailboxCountChanges;
 	pageMailboxes: () => Mailbox[];
 	visibleMessages: () => MailMessage[];
-	canLoadMoreMessages: () => boolean;
 	mailActorEmail: () => string;
 	mailErrors: (fallback: string) => MailErrorMessages;
 	resetMessageList: () => void;

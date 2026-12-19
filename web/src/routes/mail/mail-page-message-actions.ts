@@ -7,8 +7,8 @@ export {
 } from './mail-page-message-detail-actions';
 export {
 	fetchMessagePageDeduped,
-	hasCachedNextMessagePage,
 	loadMessagesPage,
+	loadNextMessagePage,
 	prefetchMailboxPage,
 	refreshShownMessages,
 	resetInFlightMailListRequests,

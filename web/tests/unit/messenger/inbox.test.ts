@@ -67,7 +67,7 @@ describe('the inbox over the company bridge', () => {
 	test('asked for the page before a moment, sends that moment', async () => {
 		asked.length = 0;
 
-		await fetchInbox('2026-10-12T04:00:00.000Z');
+		await fetchInbox({ until: '2026-10-12T04:00:00.000Z' });
 
 		expect(asked).toEqual([{ capability: 'person.inbox.list', body: { until: '2026-10-12T04:00:00.000Z' } }]);
 	});
@@ -75,8 +75,8 @@ describe('the inbox over the company bridge', () => {
 	test('asked with muted conversations, sends them sorted and deduplicated and omits empty sets', async () => {
 		asked.length = 0;
 
-		await fetchInbox(undefined, new Set());
-		await fetchInbox('2026-10-12T04:00:00.000Z', ['channel-b', 'channel-a', 'channel-b']);
+		await fetchInbox({ excludeConversationIDs: new Set() });
+		await fetchInbox({ until: '2026-10-12T04:00:00.000Z', excludeConversationIDs: ['channel-b', 'channel-a', 'channel-b'] });
 
 		expect(asked).toEqual([
 			{ capability: 'person.inbox.list', body: undefined },
@@ -84,6 +84,18 @@ describe('the inbox over the company bridge', () => {
 				capability: 'person.inbox.list',
 				body: { until: '2026-10-12T04:00:00.000Z', excludeConversationIDs: ['channel-a', 'channel-b'] }
 			}
+		]);
+	});
+
+	test('asked for unread only, says so and nothing else', async () => {
+		asked.length = 0;
+
+		await fetchInbox({ isUnreadOnly: true });
+		await fetchInbox({ isUnreadOnly: false });
+
+		expect(asked).toEqual([
+			{ capability: 'person.inbox.list', body: { unreadOnly: true } },
+			{ capability: 'person.inbox.list', body: undefined }
 		]);
 	});
 
