@@ -203,7 +203,7 @@ func TestTheStationRunsARequestersChromeOutOfTheWayAndHandsItsWindowOver(t *test
 	if worked.Error != "" || !strings.Contains(worked.Run.Output(), "hello from chrome") {
 		t.Fatalf("the agent's commands answered %+v\n%s", worked, station.logs)
 	}
-	if handed.Error != "" || handed.Page == nil || !handed.Page.Windowed || handed.Page.Window == nil || !strings.HasPrefix(handed.Page.URL, "data:text/html") {
+	if handed.Error != "" || handed.Page == nil || !handed.Page.Windowed || handed.Page.ProcessID <= 0 || !strings.HasPrefix(handed.Page.URL, "data:text/html") {
 		t.Fatalf("handing over answered %+v\n%s", handed, station.logs)
 	}
 	if taken.Error != "" || taken.Page == nil || taken.Page.URL != handed.Page.URL {

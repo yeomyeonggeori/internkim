@@ -16,7 +16,7 @@ type windowRecord struct {
 func windowedPool(t *testing.T, record *windowRecord) Pool {
 	t.Helper()
 	launch := func(context.Context, browser.DeviceBrowserLaunch) (browser.RunningDeviceBrowser, error) {
-		return &recordedDeviceBrowser{record: &stoppingRecord{}, exited: make(chan struct{})}, nil
+		return identifiedDeviceBrowser{recordedDeviceBrowser: &recordedDeviceBrowser{record: &stoppingRecord{}, exited: make(chan struct{})}, processID: 4242}, nil
 	}
 	return Pool{
 		Browsers: browser.NewDeviceBrowsers(browser.DeviceBrowserSettings{Kind: browser.ChromeBrowser, ExecutablePath: "chrome", StateDirectory: t.TempDir(), FirstPort: unusedLocalPort(t), Launch: launch}),
@@ -27,9 +27,9 @@ func windowedPool(t *testing.T, record *windowRecord) Pool {
 			return browser.ShownPage{URL: "https://portal.example.com/login"}, nil
 		},
 		ReadCookieJarDigest: func(context.Context, browser.DeviceBrowser, string) (string, error) { return "cookies", nil },
-		ShowWindows: func(context.Context, browser.DeviceBrowser) (browser.WindowBounds, error) {
+		ShowWindows: func(context.Context, browser.DeviceBrowser) error {
 			record.events = append(record.events, "show")
-			return browser.WindowBounds{Left: 40, Top: 60, Width: 1200, Height: 800}, nil
+			return nil
 		},
 		HideWindows: func(context.Context, browser.DeviceBrowser) error {
 			record.events = append(record.events, "hide")
@@ -47,8 +47,8 @@ func TestAWindowedBrowserComesForwardBeforeItsPageIsReadAndGoesAwayOnceTakenBack
 	if errorValue != nil || handed.Page == nil || !handed.Page.Windowed {
 		t.Fatalf("handing over answered %+v, %v", handed, errorValue)
 	}
-	if want := (browser.WindowBounds{Left: 40, Top: 60, Width: 1200, Height: 800}); handed.Page.Window == nil || *handed.Page.Window != want {
-		t.Fatalf("handing over placed the window at %+v, want %+v so the app can put its bar over it", handed.Page.Window, want)
+	if handed.Page.ProcessID != 4242 {
+		t.Fatalf("handing over named process %d, want 4242 so the app can keep its bar over that browser's window", handed.Page.ProcessID)
 	}
 	if _, errorValue := pool.Answer(context.Background(), Request{Requester: requester, Kind: KindTakeBack}); errorValue != nil {
 		t.Fatal(errorValue)
@@ -86,9 +86,18 @@ func TestMolisPagesAreNeverToldToShowOrHide(t *testing.T) {
 
 	handed, errorValue := pool.Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindHandOver, HeldUntil: time.Now().Add(time.Minute)})
 
-	if errorValue != nil || handed.Page.Windowed || handed.Page.Window != nil || !equalEvents(record.events, []string{"read the shown page"}) {
+	if errorValue != nil || handed.Page.Windowed || handed.Page.ProcessID != 0 || !equalEvents(record.events, []string{"read the shown page"}) {
 		t.Fatalf("handing Moli over answered %+v, %v after %v", handed, errorValue, record.events)
 	}
+}
+
+type identifiedDeviceBrowser struct {
+	*recordedDeviceBrowser
+	processID int
+}
+
+func (browser identifiedDeviceBrowser) ProcessID() int {
+	return browser.processID
 }
 
 func equalEvents(got []string, want []string) bool {

@@ -33,6 +33,10 @@ type deviceBrowserProcess struct {
 	exitError   error
 }
 
+func (process *deviceBrowserProcess) ProcessID() int {
+	return process.command.Process.Pid
+}
+
 func (process *deviceBrowserProcess) Exited() <-chan struct{} {
 	return process.exited
 }

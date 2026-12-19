@@ -78,6 +78,11 @@ type DeviceBrowser struct {
 	DevtoolsURL string
 	Token       string
 	SessionName string
+	ProcessID   int
+}
+
+type identifiedProcess interface {
+	ProcessID() int
 }
 
 type DeviceBrowsers struct {
@@ -320,7 +325,11 @@ func (member *memberBrowser) stop() {
 }
 
 func (member *memberBrowser) deviceBrowser() DeviceBrowser {
-	return DeviceBrowser{DevtoolsURL: fmt.Sprintf("http://127.0.0.1:%d", member.port), Token: member.token, SessionName: "internkim-device-" + member.key}
+	opened := DeviceBrowser{DevtoolsURL: fmt.Sprintf("http://127.0.0.1:%d", member.port), Token: member.token, SessionName: "internkim-device-" + member.key}
+	if identified, isIdentified := member.running.(identifiedProcess); isIdentified {
+		opened.ProcessID = identified.ProcessID()
+	}
+	return opened
 }
 
 func newDevtoolsToken() string {
