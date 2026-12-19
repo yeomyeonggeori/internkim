@@ -5,7 +5,7 @@ import type { MailPageControllerState } from '../../../src/routes/mail/mail-page
 import type { MailAccount, MailMessage } from '../../../src/routes/mail/mail-types';
 import { mailText } from '../../../src/routes/mail/text';
 import { createMailboxCountChanges } from '../../../src/routes/mail/mail-page-mailbox-count-actions';
-import { nothingReadInView } from '../../../src/routes/mail/mail-read-in-view';
+import { nothingReadInView } from '../../../src/lib/read-in-view';
 import {
 	resetMailApiTestMockState,
 	saveMailAccountCallCount,

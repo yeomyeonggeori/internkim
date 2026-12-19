@@ -4,8 +4,6 @@
 	import { Input } from '$lib/components/ui/input';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import ViewTabs, { type ViewTab } from '$lib/components/view-tabs.svelte';
-	import InboxIcon from '@lucide/svelte/icons/inbox';
-	import MailIcon from '@lucide/svelte/icons/mail';
 	import { groupMailMessagesByDate } from './mail-message-utils';
 	import * as Empty from '$lib/components/ui/empty';
 	import MailMessageRow from './mail-message-row.svelte';
@@ -20,7 +18,6 @@
 	type Props = {
 		isAccountConfigured: boolean | undefined;
 		selectedMailboxLabel: string;
-		unreadCount: number;
 		expectedMessageCount: number | undefined;
 		isSyncing: boolean;
 		hasLoadedAccount: boolean;
@@ -44,7 +41,6 @@
 	let {
 		isAccountConfigured,
 		selectedMailboxLabel,
-		unreadCount,
 		expectedMessageCount,
 		isSyncing,
 		hasLoadedAccount,
@@ -92,8 +88,8 @@
 	}
 
 	const filterTabs: ViewTab[] = $derived([
-		{ value: 'all', label: text.allMail, icon: InboxIcon },
-		{ value: 'unread', label: text.unread, icon: MailIcon, count: unreadCount > 0 ? String(unreadCount) : undefined }
+		{ value: 'all', label: text.all },
+		{ value: 'unread', label: text.unread }
 	]);
 	const maximumPendingRows = 3;
 	const isAwaitingMessages = $derived(!messages.length && isAccountConfigured !== false && (!hasLoadedAccount || isLoadingMessages));
@@ -143,7 +139,7 @@
 
 		{#if isAwaitingMessages}
 			<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="flex flex-col">
-				<div class="flex h-7 items-center pr-4 pl-7"><Skeleton class="h-3 w-8" /></div>
+				<div class="flex h-7 items-center px-3 sm:px-4"><Skeleton class="h-3 w-8" /></div>
 				{#each { length: pendingRowCount } as _, row (row)}<MailMessageRow isPlaceholder {text} />{/each}
 			</div>
 		{:else if !messages.length && !errorMessage}
@@ -163,7 +159,7 @@
 			<div class="flex flex-col">
 				{#each messageGroups as group (group.key)}
 					<section aria-label={group.label}>
-						<h2 class="sticky top-0 z-10 bg-background/95 py-1.5 pr-4 pl-7 text-xs font-medium text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80">{group.label}</h2>
+						<h2 class="sticky top-0 z-10 bg-background/95 px-3 py-1.5 text-xs sm:px-4 font-medium text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80">{group.label}</h2>
 						{#each group.messages as message (messageKey(message))}
 							<MailMessageRow {message} isActive={messageKey(selectedMessage) === messageKey(message)} {text} {selectMessage} {prefetchMessage} />
 						{/each}

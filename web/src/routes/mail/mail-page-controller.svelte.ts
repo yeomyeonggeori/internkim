@@ -55,7 +55,8 @@ import type { MailMoveTarget } from './mail-page-utils';
 import type { ComposeDraft, MailAccount, MailAccountDraft, MailBootstrap, Mailbox, MailMessage } from './mail-types';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 import { createMailboxCountChanges } from './mail-page-mailbox-count-actions';
-import { nothingReadInView, visibleMailMessages, type MailReadInView } from './mail-read-in-view';
+import { nothingReadInView, type ReadInView } from '$lib/read-in-view';
+import { visibleMailMessages } from './mail-read-in-view';
 import { mailRefreshMinimumGapMilliseconds } from '$lib/mail/mail-refresh-timing';
 import type {
 	MailComposeFocusField,
@@ -447,7 +448,7 @@ class MailPageController {
 	composeMessage = $state('');
 	messageListRequestID = 0;
 	messageDetailRequestID = 0;
-	readInView = $state<MailReadInView>(nothingReadInView);
+	readInView = $state<ReadInView<MailMessage>>(nothingReadInView);
 	mailboxCountChanges = createMailboxCountChanges();
 	private lastRefreshedAt = 0;
 	private backgroundRefresh: Promise<void> | null = null;

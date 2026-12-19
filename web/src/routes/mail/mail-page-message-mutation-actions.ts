@@ -7,7 +7,7 @@ import type { MailPageControllerState, MailPageText } from './mail-page-controll
 import type { Mailbox, MailMessage } from './mail-types';
 import { loadMessageDetail } from './mail-page-message-detail-actions';
 import { changeMailboxCounts } from './mail-page-mailbox-count-actions';
-import { keepReadInView, releaseFromView, shownMessageListScope } from './mail-read-in-view';
+import { mailReadInView, shownMessageListScope } from './mail-read-in-view';
 
 type PendingReadState = { isRead: boolean; token: number };
 const pendingReadStates = new Map<string, PendingReadState>();
@@ -91,7 +91,7 @@ async function moveMessageOptimistically(controller: MailPageControllerState, te
 	controller.messages = controller.messages.filter((message) => mailPageMessageKey(message) !== movedMessageKey);
 	removeMessageFromPageCache(controller.messageListCache, movedMessageKey);
 	controller.messageDetailCache.delete(movedMessageKey);
-	controller.readInView = releaseFromView(controller.readInView, movedMessageKey);
+	controller.readInView = mailReadInView.release(controller.readInView, movedMessageKey);
 	const unseenDelta = movedMessage.isRead ? 0 : 1;
 	controller.mailboxes = adjustMailboxCounts(
 		adjustMailboxCounts(controller.mailboxes, movedMessage.mailbox, -1, -unseenDelta),
@@ -176,7 +176,7 @@ export async function setMailMessageRead(controller: MailPageControllerState, te
 }
 
 function readInViewAfter(controller: MailPageControllerState, message: MailMessage) {
-	if (!message.isRead) return releaseFromView(controller.readInView, mailPageMessageKey(message));
+	if (!message.isRead) return mailReadInView.release(controller.readInView, mailPageMessageKey(message));
 	if (!controller.isShowingUnreadOnly) return controller.readInView;
-	return keepReadInView(controller.readInView, shownMessageListScope(controller), message);
+	return mailReadInView.keep(controller.readInView, shownMessageListScope(controller), message);
 }

@@ -22,7 +22,7 @@
 
 	let { message, isPlaceholder = false, isActive = false, isInteractive = true, text, selectMessage, prefetchMessage }: Props = $props();
 
-	const rowClass = 'relative flex w-full flex-col items-start gap-0.5 border-b border-border/60 py-2.5 pr-4 pl-7 text-left text-sm transition-colors data-[active=true]:bg-muted';
+	const rowClass = 'flex w-full flex-col items-start gap-0.5 border-b border-border/60 px-3 py-2.5 text-left sm:px-4 text-sm transition-colors data-[active=true]:bg-muted';
 	const timeLabel = $derived(message ? mailMessageTimeLabel(message.date, text.yesterday, new Date(), text.dateLocale) : '');
 	const isUnread = $derived(Boolean(message && !message.isRead));
 </script>
@@ -40,11 +40,13 @@
 	{#if !message}
 		{@render placeholderContent()}
 	{:else}
-		{#if isUnread}
-			<span class="absolute top-[0.95rem] left-2.5"><UnreadDot label={text.unread} /></span>
-		{/if}
-		<span class="flex w-full items-baseline gap-2">
-			<span class="min-w-0 flex-1 truncate text-[15px] leading-5 font-semibold">{mailPersonName(message.from, mailMemberNames.byEmail) || text.unknownSender}</span>
+		<span class="flex w-full items-center gap-2">
+			<span class="flex min-w-0 flex-1 items-center gap-1.5">
+				<span class="truncate text-[15px] leading-5 font-semibold">{mailPersonName(message.from, mailMemberNames.byEmail) || text.unknownSender}</span>
+				{#if isUnread}
+					<UnreadDot label={text.unread} />
+				{/if}
+			</span>
 			{#if timeLabel}
 				<span class={cn('shrink-0 text-xs tabular-nums', isUnread ? 'text-foreground/80' : 'text-muted-foreground')}>{timeLabel}</span>
 			{/if}

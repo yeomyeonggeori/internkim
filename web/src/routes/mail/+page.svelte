@@ -50,13 +50,7 @@
 	const isStackedDetail = $derived(!isDetailInline && page.selectedMessage !== null);
 
 	let isMailboxSidebarOpen = $state(true);
-	const selectedMailboxUnreadCount = $derived(selectedMailboxUnread(page.pageMailboxes(), page.selectedMailbox));
 	const expectedMessageCount = $derived(expectedMessages(page.mailboxes, page.selectedMailbox, page.isUnreadOnly));
-
-	function selectedMailboxUnread(mailboxes: Mailbox[], selectedMailbox: string) {
-		const mailbox = mailboxes.find((candidate) => candidate.name === selectedMailbox);
-		return mailbox ? mailboxUnreadCount(mailbox) : 0;
-	}
 
 	function expectedMessages(mailboxes: Mailbox[], selectedMailbox: string, isUnreadOnly: boolean) {
 		const mailbox = mailboxes.find((candidate) => candidate.name === selectedMailbox);
@@ -123,7 +117,6 @@
 			<MailMessageList
 				{isAccountConfigured}
 				selectedMailboxLabel={page.selectedMailboxLabel()}
-				unreadCount={selectedMailboxUnreadCount}
 				{expectedMessageCount}
 				bind:searchText={page.searchText}
 				activeSearchText={page.activeSearchText}
