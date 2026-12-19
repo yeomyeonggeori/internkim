@@ -26,7 +26,7 @@
 	import * as Empty from '$lib/components/ui/empty';
 	import { cn } from '$lib/utils';
 	import FileName from '$lib/files/file-name.svelte';
-	import { fileVisual } from '$lib/files/view';
+	import FileTypeIcon from '$lib/files/file-type-icon.svelte';
 	import { intentPrefetch } from '$lib/ux';
 
 	let {
@@ -101,8 +101,6 @@
 		</Empty.Root>
 	{:else}
 		{#each entries as entry (entry.id)}
-			{@const visual = fileVisual(entry.fileName ?? entry.name)}
-			{@const FileTypeIcon = visual.icon}
 			<button
 				type="button"
 				aria-pressed={selectedID === entry.id}
@@ -118,7 +116,7 @@
 					{#if entry.isDirectory}<FolderIcon
 							class="size-4 shrink-0 fill-amber-200 text-amber-500"
 						/>
-					{:else}<FileTypeIcon class={cn('size-4 shrink-0', visual.colorClass)} />{/if}
+					{:else}<FileTypeIcon name={entry.fileName ?? entry.name} class="size-6" />{/if}
 					<FileName name={entry.name} class="text-sm" />
 					{#if entry.tag}<Badge variant="outline" class="shrink-0 font-mono">{entry.tag}</Badge>{/if}
 					{#if entry.isCountPending}<Skeleton aria-hidden="true" class="h-4 w-5 shrink-0" />{:else if entry.entryCount}<CountBadge count={entry.entryCount} variant={countBadgeVariant} />{/if}

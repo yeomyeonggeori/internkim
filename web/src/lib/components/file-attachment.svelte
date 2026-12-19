@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -23,7 +24,7 @@
 	import { downloadProgress } from '$lib/files/download-progress.svelte';
 	import { receivingDescription } from '$lib/files/file-attachment-description';
 	import FileName from '$lib/files/file-name.svelte';
-	import { fileVisual } from '$lib/files/view';
+	import FileTypeIcon from '$lib/files/file-type-icon.svelte';
 
 	type Props = {
 		name: string;
@@ -61,14 +62,13 @@
 
 	const text = createPageText(fileAttachmentText);
 	const downloadingText = createPageText(downloadText);
-	const visual = $derived(fileVisual(name));
 	const isFailed = $derived(state === 'error');
 	const download = $derived(downloadIdentity ? downloadProgress.stateOf(downloadIdentity) : null);
 	const isOpenable = $derived(Boolean(onOpen) && state === 'done');
 	const isNameDownloadable = $derived(!onOpen && Boolean(onDownload) && state === 'done');
 	const isDownloadable = $derived(Boolean(onDownload) && state !== 'uploading' && !isFailed);
 	const mediaVariant = $derived(card?.variant ?? (imageAddress ? 'image' : 'icon'));
-	const isTileShown = $derived(!preview && !imageAddress && !isFailed);
+	const isTileShown = $derived(!preview && !imageAddress);
 	const shownDescription = $derived(
 		download?.phase === 'running'
 			? receivingDescription(downloadingText.receiving, download.progress, sizeBytes)
@@ -82,7 +82,7 @@
 	{/if}
 	<Attachment.Media
 		variant={mediaVariant}
-		class={isTileShown ? visual.tileClass : undefined}
+		class={isTileShown && !card ? 'bg-transparent' : undefined}
 		style={card?.style}
 		{@attach card?.attach}
 	>
@@ -91,7 +91,7 @@
 		{:else if imageAddress}
 			<img src={imageAddress} alt="" />
 		{:else}
-			<visual.icon class={isFailed ? undefined : 'text-white'} />
+			<FileTypeIcon {name} class={card ? 'size-16' : 'size-full'} />
 		{/if}
 	</Attachment.Media>
 	<Attachment.Content>
@@ -106,7 +106,7 @@
 		</Attachment.Title>
 		{#if shownDescription}
 			<Attachment.Description title={isFailed ? failure : undefined}>
-				<span class="tabular-nums">{shownDescription}</span>
+				{#if isFailed}<CircleAlertIcon class="mr-1 inline size-3.5 -translate-y-px align-middle" />{/if}<span class="tabular-nums">{shownDescription}</span>
 			</Attachment.Description>
 		{/if}
 	</Attachment.Content>
