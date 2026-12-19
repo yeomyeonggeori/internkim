@@ -10,9 +10,12 @@
 	};
 
 	let { label, side = 'bottom', children, ref = $bindable(null), ...buttonProps }: Props = $props();
+
+	let isTooltipRequested = $state(false);
+	const isPopupOpen = $derived(buttonProps['aria-expanded'] === true || buttonProps['aria-expanded'] === 'true');
 </script>
 
-<Tooltip.Root>
+<Tooltip.Root bind:open={() => isTooltipRequested && !isPopupOpen, (isOpen) => (isTooltipRequested = isOpen)}>
 	<Tooltip.Trigger>
 		{#snippet child({ props })}
 			<Button bind:ref {...props} {...buttonProps} aria-label={label}>

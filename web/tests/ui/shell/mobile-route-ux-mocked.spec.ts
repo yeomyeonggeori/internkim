@@ -89,6 +89,20 @@ for (const width of everyPhoneScreen) {
 	});
 }
 
+test('a menu opened from the keyboard focuses its first item and keeps its button tooltip closed', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.clock.install();
+	await page.goto('/mail/');
+	await page.getByText('메일 캐시 동작 확인', { exact: true }).first().click();
+	await expect(page.getByRole('heading', { name: '메일 캐시 동작 확인', level: 2 })).toBeVisible();
+	await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+	await page.getByRole('button', { name: '더 보기', exact: true }).focus();
+	await page.keyboard.press('ArrowDown');
+	await page.clock.runFor(1000);
+	await expect(page.getByRole('menuitem', { name: '읽지 않음으로 표시', exact: true })).toBeFocused();
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
+
 for (const viewport of [{ width: 320, height: 760 }, { width: 360, height: 760 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 1280, height: 800 }]) {
 	test(`workspace surfaces preserve mobile controls at ${viewport.width}px`, async ({ page }) => {
 		test.setTimeout(150_000);
