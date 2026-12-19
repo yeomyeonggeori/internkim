@@ -1,6 +1,6 @@
 {
-	"name": "internkim",
-	"short_name": "internkim",
+	"name": "Intern Kim",
+	"short_name": "Intern Kim",
 	"start_url": "/attendance/",
 	"scope": "/",
 	"display": "standalone",
