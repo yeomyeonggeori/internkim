@@ -377,14 +377,18 @@ export type MessengerInboxItem = {
 
 export type MessengerInbox = { items: MessengerInboxItem[]; hasMoreBefore: boolean };
 
-export async function fetchInbox(
-	until?: string,
-	excludeConversationIDs?: ReadonlySet<string> | readonly string[]
-): Promise<MessengerInbox> {
+export type InboxPageRequest = {
+	until?: string;
+	excludeConversationIDs?: ReadonlySet<string> | readonly string[];
+	isUnreadOnly?: boolean;
+};
+
+export async function fetchInbox({ until, excludeConversationIDs, isUnreadOnly }: InboxPageRequest = {}): Promise<MessengerInbox> {
 	const excluded = excludeConversationIDs ? [...new Set(excludeConversationIDs)].sort() : [];
 	const body: Record<string, unknown> = {};
 	if (until) body.until = until;
 	if (excluded.length > 0) body.excludeConversationIDs = excluded;
+	if (isUnreadOnly) body.unreadOnly = true;
 	const answer = await ask<{
 		items: { reason: MessengerInboxReason; isUnread: boolean; message: PersonalMessageMatch }[];
 		hasMoreBefore?: boolean;

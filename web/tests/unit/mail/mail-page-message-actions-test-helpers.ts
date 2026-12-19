@@ -30,6 +30,7 @@ export type Deferred<Value> = {
 export const {
 	loadMessageDetail,
 	loadMessagesPage,
+	loadNextMessagePage,
 	loadPageMailboxes,
 	markMailMessageRead,
 	moveSelectedMailMessage,
@@ -88,6 +89,8 @@ export function createController(overrides: Partial<MailPageControllerState> = {
 		messagePageIndex: 0,
 		nextCursor: '',
 		hasMoreMessages: false,
+		isLoadingNextPage: false,
+		hasNextPageFailed: false,
 		isUnreadOnly: false,
 		isShowingUnreadOnly: false,
 		canSelectFirstMessage: true,
@@ -112,7 +115,6 @@ export function createController(overrides: Partial<MailPageControllerState> = {
 		mailboxCountChanges: createMailboxCountChanges(),
 		pageMailboxes: () => [],
 		visibleMessages: () => visibleMailMessages(controller),
-		canLoadMoreMessages: () => controller.hasMoreMessages,
 		mailActorEmail: () => 'member@example.com',
 		mailErrors: (fallback: string) => ({ fallback, serviceUnavailable: 'service unavailable' }),
 		resetMessageList: () => {
@@ -128,7 +130,7 @@ export function createController(overrides: Partial<MailPageControllerState> = {
 		},
 		loadMail: () => Promise.resolve(),
 		loadMessages: () => loadMessagesPage(controller, mailText.ko, false),
-		loadMoreMessages: () => loadMessagesPage(controller, mailText.ko, { mode: 'cache-first', pageIndex: controller.messagePageIndex + 1 }),
+		loadMoreMessages: () => loadNextMessagePage(controller, mailText.ko),
 		setUnreadOnly: (isUnreadOnly: boolean) => {
 			controller.isUnreadOnly = isUnreadOnly;
 			return Promise.resolve();

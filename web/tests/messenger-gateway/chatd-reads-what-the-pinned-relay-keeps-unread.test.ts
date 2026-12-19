@@ -4,7 +4,7 @@ import { BuzzAdapter } from '../../../.dependency/blueclaw/chatd/src/adapters/bu
 import { closeEveryPooledRelay } from '../../../.dependency/blueclaw/chatd/src/adapters/buzz/relay-pool';
 import { deleteChannelMessageAsUser } from '../../../.dependency/blueclaw/chatd/src/adapters/buzz/user-session';
 import { createBuzzPersonalGateway } from '../../../.dependency/blueclaw/chatd/src/personal/buzz';
-import type { ActorCredential, PersonalGateway } from '../../../.dependency/blueclaw/chatd/src/personal/gateway';
+import type { ActorCredential, PersonalGateway, PersonalInboxPage } from '../../../.dependency/blueclaw/chatd/src/personal/gateway';
 import { LocalProcesses, startPinnedMessengerRelay, type PinnedMessengerRelay } from '../support/pinned-messenger-relay';
 
 const startupMilliseconds = 120_000;
@@ -28,8 +28,8 @@ async function unreadOfConversations(): Promise<Record<string, unknown>> {
 	return Object.fromEntries(conversations.map((conversation) => [conversation.id, conversation.unread]));
 }
 
-async function unreadOfInbox(): Promise<Record<string, boolean>> {
-	const { items } = await messenger.listInbox(reader);
+async function unreadOfInbox(page: PersonalInboxPage = {}): Promise<Record<string, boolean>> {
+	const { items } = await messenger.listInbox(reader, page);
 	return Object.fromEntries(items.map((item) => [item.message.body, item.isUnread]));
 }
 
@@ -69,6 +69,12 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 		'the latest of the channel': true,
 		'a direct message': true
 	});
+	expect(await unreadOfInbox({ isUnreadOnly: true })).toEqual({
+		'an answer in its thread': true,
+		'a mention': true,
+		'the latest of the channel': true,
+		'a direct message': true
+	});
 
 	await messenger.markReadThrough(reader, channel.id, latest.id);
 	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: { status: 'exact', value: 1 } });
@@ -78,11 +84,13 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 		'the latest of the channel': false,
 		'a direct message': true
 	});
+	expect(await unreadOfInbox({ isUnreadOnly: true })).toEqual({ 'an answer in its thread': true, 'a direct message': true });
 
 	const marked = await messenger.markEveryConversationRead(reader);
 	expect(marked.toSorted()).toEqual([channel.id, direct.id].toSorted());
 	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: exactlyNone });
 	expect(Object.values(await unreadOfInbox())).toEqual([false, false, false, false]);
+	expect(await unreadOfInbox({ isUnreadOnly: true })).toEqual({});
 }, 60_000);
 
 test('the count is of the messages still there, whatever moment they were signed at', async () => {

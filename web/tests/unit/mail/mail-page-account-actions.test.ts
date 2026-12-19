@@ -96,6 +96,8 @@ function createController() {
 		messagePageIndex: 0,
 		nextCursor: '',
 		hasMoreMessages: false,
+		isLoadingNextPage: false,
+		hasNextPageFailed: false,
 		isUnreadOnly: false,
 		isShowingUnreadOnly: false,
 		canSelectFirstMessage: true,
@@ -120,7 +122,6 @@ function createController() {
 		mailboxCountChanges: createMailboxCountChanges(),
 		pageMailboxes: () => controller.mailboxes,
 		visibleMessages: () => controller.messages,
-		canLoadMoreMessages: () => false,
 		mailActorEmail: () => controller.account.email,
 		mailErrors: (fallback: string) => ({ fallback, serviceUnavailable: 'service unavailable' }),
 		resetMessageList: () => {

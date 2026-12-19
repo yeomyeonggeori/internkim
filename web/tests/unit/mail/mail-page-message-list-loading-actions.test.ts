@@ -7,6 +7,7 @@ import {
 	createDeferred,
 	fetchMailboxesCallCount,
 	fetchMailMessagesCallCount,
+	fetchMailMessagesQueries,
 	inboxMessage,
 	loadMessagesPage,
 	loadPageMailboxes,
@@ -101,6 +102,35 @@ describe('mail page message list loading actions', () => {
 		expect(controller.selectedMessage).toEqual(inboxMessage);
 		expect(controller.isLoadingMessages).toBe(false);
 		expect(controller.errorMessage).toBe('imap timeout');
+	});
+
+	test('keeps the pages already shown and offers the failed page again from the same cursor', async () => {
+		const controller = createController();
+		const failingPage = createDeferred<MailMessageListResult>();
+		mailMessageListResponses.push(
+			Promise.resolve({ messages: [inboxMessage], nextCursor: 'older' }),
+			failingPage.promise,
+			Promise.resolve({ messages: [archiveMessage], nextCursor: '' })
+		);
+		await loadMessagesPage(controller, mailText.ko, false);
+
+		const continuing = controller.loadMoreMessages();
+		expect(controller.isLoadingNextPage).toBe(true);
+		failingPage.reject(new Error('imap timeout'));
+		await continuing;
+
+		expect(controller.isLoadingNextPage).toBe(false);
+		expect(controller.hasNextPageFailed).toBe(true);
+		expect(controller.errorMessage).toBe('');
+		expect(controller.hasMoreMessages).toBe(true);
+		expect(controller.messages.map((message) => message.uid)).toEqual([inboxMessage.uid]);
+
+		await controller.loadMoreMessages();
+
+		expect(fetchMailMessagesQueries.at(-1)?.get('cursor')).toBe('older');
+		expect(controller.hasNextPageFailed).toBe(false);
+		expect(controller.hasMoreMessages).toBe(false);
+		expect(controller.messages.map((message) => message.uid)).toEqual([inboxMessage.uid, archiveMessage.uid]);
 	});
 
 	test('does not reload messages when selecting the active mailbox', () => {

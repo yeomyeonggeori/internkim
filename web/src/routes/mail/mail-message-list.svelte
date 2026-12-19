@@ -6,6 +6,7 @@
 	import ViewTabs, { type ViewTab } from '$lib/components/view-tabs.svelte';
 	import { groupMailMessagesByDate } from './mail-message-utils';
 	import * as Empty from '$lib/components/ui/empty';
+	import ListContinuation from '$lib/components/list-continuation.svelte';
 	import MailMessageRow from './mail-message-row.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import MailOpenIcon from '@lucide/svelte/icons/mail-open';
@@ -23,7 +24,9 @@
 		hasLoadedAccount: boolean;
 		isLoadingMessages: boolean;
 		isUnreadOnly: boolean;
-		canLoadMoreMessages: boolean;
+		hasMoreMessages: boolean;
+		isLoadingNextPage: boolean;
+		hasNextPageFailed: boolean;
 		errorMessage: string;
 		messages: MailMessage[];
 		selectedMessage: MailMessage | null;
@@ -46,7 +49,9 @@
 		hasLoadedAccount,
 		isLoadingMessages,
 		isUnreadOnly,
-		canLoadMoreMessages,
+		hasMoreMessages,
+		isLoadingNextPage,
+		hasNextPageFailed,
 		errorMessage,
 		messages,
 		selectedMessage,
@@ -70,21 +75,6 @@
 		searchText = '';
 		if (isUnreadOnly) await setUnreadOnly(false);
 		if (activeSearchText) await searchMessages();
-	}
-
-	let listScrollContainer = $state<HTMLElement | null>(null);
-
-	function autoLoadMoreOnReach(sentinel: HTMLElement) {
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (!entries.some((entry) => entry.isIntersecting)) return;
-				if (!canLoadMoreMessages || isLoadingMessages) return;
-				loadMoreMessages();
-			},
-			{ root: listScrollContainer, rootMargin: '400px 0px' }
-		);
-		observer.observe(sentinel);
-		return { destroy: () => observer.disconnect() };
 	}
 
 	const filterTabs: ViewTab[] = $derived([
@@ -129,7 +119,7 @@
 		{@render searchForm('')}
 	</div>
 
-	<div bind:this={listScrollContainer} class="flex min-h-0 flex-1 flex-col overflow-auto">
+	<div class="flex min-h-0 flex-1 flex-col overflow-auto">
 		{#if errorMessage}
 			<div role="alert" class="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:mx-4">
 				<p class="font-medium">{text.needsAttention}</p>
@@ -166,19 +156,17 @@
 					</section>
 				{/each}
 
-				{#if canLoadMoreMessages}
-					<div use:autoLoadMoreOnReach class="flex flex-col gap-2 p-3 sm:p-4">
-						{#if isLoadingMessages}
-							<div role="status" aria-label={text.loadingMessages} aria-busy="true" class="-mx-3 flex flex-col sm:-mx-4">
-								{#each [0, 1] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}
-							</div>
-						{:else}
-							<Button variant="outline" size="sm" class="w-full" onclick={loadMoreMessages}>
-								{text.loadMoreMessages}
-							</Button>
-						{/if}
-					</div>
-				{/if}
+				<ListContinuation
+					hasMore={hasMoreMessages}
+					isContinuing={isLoadingNextPage}
+					hasFailed={hasNextPageFailed}
+					continueList={loadMoreMessages}
+					loadingLabel={text.loadingOlderMessages}
+					failureLabel={text.olderMessagesFailed}
+					retryLabel={text.retry}
+				>
+					{#snippet placeholder()}{#each [0, 1] as row (row)}<MailMessageRow isPlaceholder {text} />{/each}{/snippet}
+				</ListContinuation>
 			</div>
 		{/if}
 	</div>

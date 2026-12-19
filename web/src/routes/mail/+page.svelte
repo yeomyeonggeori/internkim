@@ -124,7 +124,9 @@
 				hasLoadedAccount={page.hasLoadedAccount}
 				isLoadingMessages={page.isLoadingMessages}
 				isUnreadOnly={page.isUnreadOnly}
-				canLoadMoreMessages={page.canLoadMoreMessages()}
+				hasMoreMessages={page.hasMoreMessages}
+				isLoadingNextPage={page.isLoadingNextPage}
+				hasNextPageFailed={page.hasNextPageFailed}
 				errorMessage={page.errorMessage}
 				messages={page.visibleMessages()}
 				selectedMessage={page.selectedMessage}

@@ -24,6 +24,7 @@ import {
 	writePost,
 	type MessengerAnswer,
 	type MessengerAsk,
+	type InboxPageRequest,
 	type KeptAttachment,
 	type MessengerSend,
 	type MessengerChannel,
@@ -401,11 +402,8 @@ export type InboxEntry = {
 
 export type BridgedInbox = { entries: InboxEntry[]; hasMoreBefore: boolean };
 
-export async function bridgeInbox(
-	until?: string,
-	excludeConversationIDs?: ReadonlySet<string> | readonly string[]
-): Promise<BridgedInbox> {
-	const [people, inbox] = await Promise.all([fetchMessengerPeople(), fetchInbox(until, excludeConversationIDs)]);
+export async function bridgeInbox(page: InboxPageRequest = {}): Promise<BridgedInbox> {
+	const [people, inbox] = await Promise.all([fetchMessengerPeople(), fetchInbox(page)]);
 	const entries = inbox.items.map(({ reason, isUnread, message }) => ({
 		id: message.id,
 		conversationID: message.channelID,
