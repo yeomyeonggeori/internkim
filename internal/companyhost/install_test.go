@@ -274,6 +274,16 @@ func TestTheDatabasePreparationRunsTwiceWithoutFailing(t *testing.T) {
 	}
 }
 
+func TestOnlyTheMessengersCommitsWaitForTheStandby(t *testing.T) {
+	statements := DatabasePreparationStatements("secret")
+	if !strings.Contains(statements, "ALTER DATABASE blueclaw SET synchronous_commit TO local;") {
+		t.Fatalf("the agent's database still waits for the standby on every commit:\n%s", statements)
+	}
+	if strings.Contains(statements, "ALTER DATABASE buzz SET synchronous_commit") {
+		t.Fatalf("the messenger's database stopped waiting for the standby, so a sent message could be lost with the box:\n%s", statements)
+	}
+}
+
 func TestAPasswordCarryingAnApostropheIsQuotedRatherThanEndingTheStatement(t *testing.T) {
 	statements := DatabasePreparationStatements("it's")
 	if !strings.Contains(statements, "PASSWORD 'it''s'") {

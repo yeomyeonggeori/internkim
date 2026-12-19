@@ -218,9 +218,11 @@ eight unless set.
 
 Between snapshots nothing waits fifteen minutes. From the moment a company's
 first box holds it, the holder streams its database's WAL to the hosted service,
-sealed to the company key, and PostgreSQL does not report a write done until
-that upload is kept, so a message or a memory that was saved is already off the
-box. A base backup taken when streaming starts, and each day after, gives that
+sealed to the company key, and PostgreSQL does not report a messenger write
+done until that upload is kept, so a message that was sent is already off the
+box. The agent's database commits without waiting. Both databases write one
+WAL, so the upload a reply waits for carries everything the agent wrote before
+it. A base backup taken when streaming starts, and each day after, gives that
 WAL a starting point. Files are watched as they change and kept the same way.
 The messenger reports an attachment sent only once what it wrote is kept, and
 the agent waits up to 30 seconds for its files to be kept before it sends a
