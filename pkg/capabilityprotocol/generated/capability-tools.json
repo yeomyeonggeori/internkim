@@ -44872,7 +44872,7 @@
         "state": "ok"
       },
       "canonicalName": "notification_settings_get",
-      "description": "The notification settings: what the requester is told about, category by category, and the conversations they have muted. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, approval for something waiting on their decision, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox. A category the requester may not choose is answered with isChoosable false, so a change to it would be refused. Whose clocking in and out the requester is told about while attendance is on: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, one supervisor's supervisor after another, and team for their own team alone. Whose finished work the requester is told about while task is on, beyond the tasks they requested or take part in: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, team for their own team alone, and involved for nobody else's.",
+      "description": "The notification settings: what the requester is told about, category by category, and the conversations they have muted. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox. A category the requester may not choose is answered with isChoosable false, so a change to it would be refused. Whose clocking in and out the requester is told about while attendance is on: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, one supervisor's supervisor after another, and team for their own team alone. Whose finished work the requester is told about while task is on, beyond the tasks they requested or take part in: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, team for their own team alone, and involved for nobody else's.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -45064,7 +45064,6 @@
               "enum": [
                 "message",
                 "task",
-                "approval",
                 "attendance",
                 "leave",
                 "calendar",
@@ -45075,12 +45074,11 @@
             "type": "array"
           },
           "turnOn": {
-            "description": "The categories to start being told about. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, approval for something waiting on their decision, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox.",
+            "description": "The categories to start being told about. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox.",
             "items": {
               "enum": [
                 "message",
                 "task",
-                "approval",
                 "attendance",
                 "leave",
                 "calendar",
@@ -45122,7 +45120,6 @@
               "enum": [
                 "message",
                 "task",
-                "approval",
                 "attendance",
                 "leave",
                 "calendar",
@@ -45133,12 +45130,11 @@
             "type": "array"
           },
           "turnOn": {
-            "description": "The categories to start being told about. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, approval for something waiting on their decision, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox.",
+            "description": "The categories to start being told about. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox.",
             "items": {
               "enum": [
                 "message",
                 "task",
-                "approval",
                 "attendance",
                 "leave",
                 "calendar",

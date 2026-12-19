@@ -12,7 +12,6 @@ export type NotificationChoices = Record<NotificationCategory, boolean>;
 const notifiesByDefault: NotificationChoices = {
 	message: true,
 	task: true,
-	approval: true,
 	attendance: true,
 	leave: true,
 	calendar: true,

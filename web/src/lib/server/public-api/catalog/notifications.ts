@@ -12,7 +12,6 @@ import { ResourceMutationEffect, type CapabilityToolDefinition } from './definit
 export const notificationCategories = [
   'message',
   'task',
-  'approval',
   'attendance',
   'leave',
   'calendar',
@@ -42,7 +41,7 @@ const taskReachDescription =
   'Whose finished work the requester is told about while task is on, beyond the tasks they requested or take part in: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, team for their own team alone, and involved for nobody else\'s.';
 
 const categoryListDescription =
-  'The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, approval for something waiting on their decision, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox.';
+  'The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox.';
 
 export const notificationSettingsGetInputSchema = z.strictObject({});
 

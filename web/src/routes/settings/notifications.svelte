@@ -59,7 +59,6 @@
 	const categoryLabels: Record<NotificationCategory, string> = $derived({
 		message: text.notifyMessage,
 		task: text.notifyTask,
-		approval: text.notifyApproval,
 		attendance: text.notifyAttendance,
 		leave: text.notifyLeave,
 		calendar: text.notifyCalendar,

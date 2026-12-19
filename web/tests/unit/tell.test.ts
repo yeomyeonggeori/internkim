@@ -12,7 +12,7 @@ const environment = {
 
 const telling: Telling = {
 	memberID: 'member-1',
-	category: 'approval',
+	category: 'leave',
 	title: '결재 요청',
 	body: '이샘플님의 연차 신청이 기다립니다'
 };
@@ -88,7 +88,7 @@ describe('tell', () => {
 		expect(pushes[0]?.authorization).toBe('Bearer a-service-key');
 		expect(pushes[0]?.body).toEqual({
 			memberID: 'member-1',
-			category: 'approval',
+			category: 'leave',
 			title: '결재 요청',
 			body: '이샘플님의 연차 신청이 기다립니다',
 			openPath: '/attendance/'
