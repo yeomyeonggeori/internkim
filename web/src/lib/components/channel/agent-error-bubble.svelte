@@ -61,7 +61,7 @@
 				</Collapsible.Trigger>
 				<Collapsible.Content>
 					<code
-						class="bg-muted text-muted-foreground mt-1.5 block max-h-48 overflow-y-auto rounded-md px-2.5 py-2 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap"
+						class="bg-background text-muted-foreground mt-1.5 block max-h-48 overflow-y-auto rounded-md px-2.5 py-2 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap"
 						>{text}</code
 					>
 				</Collapsible.Content>
