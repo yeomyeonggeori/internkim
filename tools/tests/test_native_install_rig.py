@@ -274,8 +274,19 @@ class GuestPackageCacheTests(unittest.TestCase):
 
     def test_a_guest_started_again_links_its_download_cache_once(self):
         guest_root, macs_download_cache = self.guest_with_the_download_cache_mounted(starts=2)
-        self.assertEqual((guest_root / rig.GUEST_DOWNLOAD_CACHE_PATH.lstrip("/")).resolve(), macs_download_cache.resolve())
-        self.assertEqual([path.name for path in macs_download_cache.iterdir()], ["uv"])
+        guest_download_cache = guest_root / rig.GUEST_DOWNLOAD_CACHE_PATH.lstrip("/")
+        for name in rig.GUEST_SHARED_DOWNLOAD_CACHES:
+            self.assertEqual((guest_download_cache / name).resolve(), (macs_download_cache / name).resolve())
+        self.assertEqual(sorted(path.name for path in macs_download_cache.iterdir()), sorted(rig.GUEST_SHARED_DOWNLOAD_CACHES))
+        self.assertEqual([path.name for path in (macs_download_cache / "uv").iterdir()], ["archive-v0"])
+
+    def test_a_store_a_service_keeps_beside_the_shared_caches_stays_in_its_guest(self):
+        guest_root, macs_download_cache = self.guest_with_the_download_cache_mounted()
+        store = guest_root / rig.GUEST_DOWNLOAD_CACHE_PATH.lstrip("/") / "a-service-store"
+        store.mkdir()
+        (store / "status.json").write_text("{}")
+        self.assertFalse(store.is_symlink())
+        self.assertFalse((macs_download_cache / "a-service-store").exists())
 
     def test_the_download_cache_is_dropped_whole_once_unused_or_past_its_limit(self):
         now = 2_000_000_000
@@ -984,6 +995,10 @@ class WhatThePackageCarriesHasOneSpelling(unittest.TestCase):
         self.assertIn('return layout.PythonCommandsPath() + "/python3"', layout)
         self.assertEqual(rig.HOST_PYTHON_PATH, rig.DOCUMENT_ENVIRONMENT_PATHS[0] + "/bin/python3")
         self.assertEqual(driver.CARRIED_FONT_PATH, self.declared("company_host_package.go", "CompanyPackageDocumentFontPath"))
+
+    def test_the_caches_the_guests_share_are_the_ones_the_install_step_downloads_into(self):
+        downloaded_into = re.findall(r'return layout\.DownloadCachePath \+ "/([^"]+)"', self.blueclaw_source("host_python.go"))
+        self.assertEqual(sorted(rig.GUEST_SHARED_DOWNLOAD_CACHES), sorted(downloaded_into))
 
     def test_the_backup_the_rig_reads_is_the_one_the_package_schedules(self):
         self.assertEqual(rig.BACKUP_SERVICE_NAME, self.declared("company_host_package.go", "CompanyHostBackupServiceName"))
