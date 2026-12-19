@@ -108,7 +108,51 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 				].join('\n'),
 				ask: approvalFor('interaction-approval-review', 'pk-reader')
 			}),
-			agentMessage('asks-reader', 8, {
+			agentMessage('approval-plugin', 9, {
+				body: [
+					'Google Workspace 플러그인을 설치할까요? 메일과 문서 읽기는 묻지 않고, 메일 보내기는 매번 묻습니다.',
+					'',
+					'<details>',
+					'<summary>Google Workspace 상세 정보</summary>',
+					'',
+					'```',
+					'commit: 89abcdef0123456789abcdef0123456789abcdef',
+					'server google-workspace at https://workspace.example.com/mcp',
+					'scopes: gmail.readonly, gmail.send, drive.readonly, calendar.events',
+					'accepted: gmail_search, gmail_read, drive_search, drive_read, calendar_list',
+					'not accepted: gmail_delete, drive_share',
+					'schema gmail_send adapted: removed oneOf at properties.attachments.items, flattened properties.headers.additionalProperties into string map, dropped format: email from properties.to.items',
+					'```',
+					'',
+					'</details>'
+				].join('\n'),
+				ask: approvalFor('interaction-approval-plugin', 'pk-reader')
+			}),
+			agentMessage('failed-transient', 10, {
+				body: 'model gateway returned 503: upstream connect error or disconnect/reset before headers. reset reason: connection timeout',
+				isFailure: true,
+				isRawFailure: true,
+				failureCause: 'transient'
+			}),
+			agentMessage('failed-administrator', 11, {
+				body: 'model provider returned 401: invalid api key for model route default',
+				isFailure: true,
+				isRawFailure: true,
+				failureCause: 'administrator'
+			}),
+			agentMessage('failed-usage-limit', 12, {
+				body: 'usage limit reached: monthly token budget exhausted',
+				isFailure: true,
+				isRawFailure: true,
+				failureCause: 'usage_limit'
+			}),
+			agentMessage('failed-no-credits', 13, {
+				body: 'billing returned 402: company credit balance is zero',
+				isFailure: true,
+				isRawFailure: true,
+				failureCause: 'no_credits'
+			}),
+			agentMessage('asks-reader', 14, {
 				body: '주간 회의 시간을 정해야 해요.\n\n언제가 좋을까요?\n\n1. 오전 10시\n2. 오후 3시',
 				ask: {
 					interactionID: 'interaction-reader',
@@ -133,7 +177,7 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 	send(body: Record<string, unknown>): { status: number; body: unknown } {
 		if (this.isRefusingToSend) return { status: 503, body: { error: 'Fixture send refused' } };
 		this.sent.push(body);
-		return { status: 200, body: { ...agentMessage('reply', 9, { body: body.body }), authorExternalID: 'pk-reader' } };
+		return { status: 200, body: { ...agentMessage('reply', 15, { body: body.body }), authorExternalID: 'pk-reader' } };
 	}
 }
 
@@ -209,6 +253,45 @@ test('an approval keeps its exact record folded beneath the question until the r
 
 	await expect(record).toBeVisible();
 	await approvalReview.screenshot({ path: testInfo.outputPath('approval-review-open.png') });
+});
+
+test('a long folded record wraps inside its bubble and leaves the approval buttons in place', async ({ page }) => {
+	await openChannel(page, everyScreen[1]);
+	const approvalPlugin = messageOf(page, 'approval-plugin');
+	const record = approvalPlugin.locator('pre').filter({ hasText: 'schema gmail_send adapted' });
+	const approve = approvalPlugin.getByRole('button', { name: '승인' });
+
+	await expect(record).toBeHidden();
+	const closedBubbleWidth = (await approvalPlugin.locator('[data-slot="bubble-content"]').boundingBox())?.width;
+
+	await approvalPlugin.getByText('Google Workspace 상세 정보').click();
+
+	await expect(record).toBeVisible();
+	await expect(approve).toBeEnabled();
+	expect(await record.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+	expect((await approvalPlugin.locator('[data-slot="bubble-content"]').boundingBox())?.width).toBe(closedBubbleWidth);
+});
+
+test('a failure the agent could not word shows its cause and keeps the reason folded until asked', async ({ page }) => {
+	await openChannel(page, everyScreen[0]);
+	const explanations = {
+		'failed-transient': '일시적인 문제입니다. 잠시 후 다시 요청해 주세요.',
+		'failed-administrator': '관리자가 모델 연결 설정을 확인해야 합니다.',
+		'failed-usage-limit': '이번 달 사용 한도에 도달했습니다. 관리자에게 문의하세요.',
+		'failed-no-credits': '회사 크레딧이 모두 소진되었습니다. 관리자에게 문의하세요.'
+	};
+	for (const [id, explanation] of Object.entries(explanations)) {
+		await expect(messageOf(page, id).getByText('요청을 처리하지 못했습니다')).toBeVisible();
+		await expect(messageOf(page, id).getByText(explanation)).toBeVisible();
+	}
+
+	const transient = messageOf(page, 'failed-transient');
+	const reason = transient.getByText('model gateway returned 503', { exact: false });
+	await expect(reason).toBeHidden();
+
+	await transient.getByRole('button', { name: '기술 정보' }).click();
+
+	await expect(reason).toBeVisible();
 });
 
 test('pressing an option sends its label as the answer and the card goes away for good', async ({ page }) => {
