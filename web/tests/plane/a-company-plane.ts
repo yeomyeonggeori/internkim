@@ -79,6 +79,8 @@ type CapabilitydPlaneArguments = {
 	modelRouteListenAddress: string;
 	pluginCheckoutsPath: string;
 	externalServerListenAddress: string;
+	speechServerURL: string;
+	hostAssetStorePath: string;
 };
 
 type BlueclawPlaneArguments = {
@@ -145,7 +147,9 @@ export function capabilitydArgumentsForPlane(argumentsForPlane: CapabilitydPlane
 			'--central-plane-app-url': argumentsForPlane.centralPlaneAppURL,
 			'--model-route-listen': argumentsForPlane.modelRouteListenAddress,
 			'--plugin-checkouts': argumentsForPlane.pluginCheckoutsPath,
-			'--external-server-listen': argumentsForPlane.externalServerListenAddress
+			'--external-server-listen': argumentsForPlane.externalServerListenAddress,
+			'--speech-url': argumentsForPlane.speechServerURL,
+			'--host-asset-store': argumentsForPlane.hostAssetStorePath
 		}
 	);
 }
@@ -538,7 +542,9 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 						centralPlaneAppURL: environmentValue('INTERNKIM_APP_URL'),
 						modelRouteListenAddress,
 						pluginCheckoutsPath,
-						externalServerListenAddress
+						externalServerListenAddress,
+						speechServerURL: `http://127.0.0.1:${freePort()}`,
+						hostAssetStorePath: join(runDirectory, 'state', 'host-assets')
 					})
 				],
 				{ ...logsTo(join(runDirectory, 'capabilityd.log')), cwd: runDirectory, env: theBoxEnvironment() }
