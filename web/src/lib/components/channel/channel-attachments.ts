@@ -75,22 +75,9 @@ function lightboxKindOf(attachment: ChannelMessageAttachment): LightboxItem['kin
 	return previewKindOf(attachment.filename ?? '') === 'none' ? undefined : 'document';
 }
 
-export function formatAttachmentMeta(attachment: {
-	mimeType?: string;
-	filename?: string;
-	sizeBytes?: number;
-}): string {
-	const parts: string[] = [];
-	const typeLabel = attachmentTypeLabel(attachment.mimeType, attachment.filename);
-	if (typeLabel) parts.push(typeLabel);
-	if (attachment.sizeBytes && attachment.sizeBytes > 0) parts.push(formatBytes(attachment.sizeBytes));
-	return parts.join(' · ');
-}
-
-function attachmentTypeLabel(mimeType?: string, filename?: string): string {
-	const extension = filename?.split('.').pop();
-	if (extension && extension !== filename) return extension.toUpperCase();
-	return mimeType?.split('/')[1]?.toUpperCase() ?? '';
+export function formatAttachmentSize(sizeBytes?: number): string {
+	if (!sizeBytes || sizeBytes <= 0) return '';
+	return formatBytes(sizeBytes);
 }
 
 const kilobyte = 1024;

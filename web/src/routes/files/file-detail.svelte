@@ -12,14 +12,13 @@
 		type WorkspaceEntry
 	} from './files-api';
 	import { downloadFile } from '$lib/files/download';
-	import { fileVisual, formatFileSize, formatModified } from '$lib/files/view';
+	import FileTypeIcon from '$lib/files/file-type-icon.svelte';
+	import { formatFileSize, formatModified } from '$lib/files/view';
 	import { filesText } from './text';
 
 	let { file, onClose }: { file: WorkspaceEntry; onClose?: () => void } = $props();
 
 	const text = createPageText(filesText);
-	const visual = $derived(fileVisual(file.name));
-	const FileTypeIcon = $derived(visual.icon);
 	const isOnTheCompanyComputer = isWorkspaceOnTheCompanyComputer();
 	const deviceDownloadURL = $derived(workspaceDownloadURL(file.agentPath));
 	let isPreparingDownload = $state(false);
@@ -61,9 +60,7 @@
 
 <div class="flex h-full min-h-0 flex-col">
 	<div class="flex items-start gap-3 border-b p-4 {onClose ? '' : 'pr-14'}">
-		<div class="bg-muted flex size-11 shrink-0 items-center justify-center rounded-lg">
-			<FileTypeIcon class="size-6 {visual.colorClass}" />
-		</div>
+		<FileTypeIcon name={file.name} class="size-11" />
 		<div class="min-w-0 flex-1">
 			<h2 class="break-all text-base leading-tight font-semibold">{file.name}</h2>
 			<p class="text-muted-foreground mt-1 flex items-center gap-1.5 text-xs">

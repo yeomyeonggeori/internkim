@@ -32,7 +32,7 @@
 	import type { EditOutcome } from './message-edit';
 	import type { ComposerFormat } from './composer-formatting';
 	import { canChangeMessages } from './channel-api';
-	import { formatAttachmentMeta } from './channel-attachments';
+	import { formatAttachmentSize } from './channel-attachments';
 	import { PendingAttachments, type PendingAttachment } from './composer-pending-attachments.svelte';
 	import { openOnceKeyboardDismissed } from './keyboard-dismissal';
 	import type { MentionCandidate, MentionPerson } from '$lib/messenger/mention-candidates';
@@ -104,7 +104,7 @@
 	function pendingDescription(pending: PendingAttachment): string {
 		if (pending.state === 'processing') return text.attachmentPreparing;
 		if (pending.state === 'error') return text.attachmentCannotBeSent;
-		return formatAttachmentMeta({ mimeType: pending.contentType, filename: pending.filename, sizeBytes: pending.sizeBytes });
+		return formatAttachmentSize(pending.sizeBytes);
 	}
 	let shownDraftKey: string | undefined = undefined;
 	let showsFormatToolbar = $state(false);

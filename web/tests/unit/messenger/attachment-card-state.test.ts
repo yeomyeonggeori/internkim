@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { attachmentStateOf, formatAttachmentMeta, formatReceivedBytes } from '../../../src/lib/components/channel/channel-attachments';
+import { attachmentStateOf, formatAttachmentSize, formatReceivedBytes } from '../../../src/lib/components/channel/channel-attachments';
 
 describe('what an attachment card says while its file is fetched', () => {
 	test('shimmers while the relay is still copying the file', () => {
@@ -20,14 +20,14 @@ describe('what an attachment card says while its file is fetched', () => {
 	});
 });
 
-describe('what an attachment card says the file is', () => {
-	test('names an office file by its extension, never its long media type', () => {
-		const spreadsheetType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-		expect(formatAttachmentMeta({ mimeType: spreadsheetType, filename: 'quote-items.xlsx', sizeBytes: 18_432 })).toBe('XLSX · 18 KB');
+describe('what an attachment card says beside the file name', () => {
+	test('gives the size, leaving the kind to the name and its icon', () => {
+		expect(formatAttachmentSize(18_432)).toBe('18 KB');
 	});
 
-	test('falls back to the media type when the file has no extension', () => {
-		expect(formatAttachmentMeta({ mimeType: 'application/pdf', filename: 'quote' })).toBe('PDF');
+	test('says nothing when the size is unknown', () => {
+		expect(formatAttachmentSize(undefined)).toBe('');
+		expect(formatAttachmentSize(0)).toBe('');
 	});
 });
 

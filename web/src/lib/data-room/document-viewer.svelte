@@ -13,7 +13,7 @@
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
 	import DocumentPreview from '$lib/files/preview/document-preview.svelte';
 	import DocumentPreviewSkeleton from '$lib/files/preview/document-preview-skeleton.svelte';
-	import { fileVisual } from '$lib/files/view';
+	import FileTypeIcon from '$lib/files/file-type-icon.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { dataRoomText } from './text';
 	import { neighbourID, watermarkTile, type ViewerDocument, type ViewerSource } from './viewer';
@@ -39,8 +39,6 @@
 	const text = createPageText(dataRoomText);
 	const openDocument = $derived(documents.find((document) => document.id === openID));
 	const position = $derived(documents.findIndex((document) => document.id === openID));
-	const visual = $derived(fileVisual(openDocument?.fileName ?? ''));
-	const FileTypeIcon = $derived(visual.icon);
 	const previousID = $derived(openID ? neighbourID(documents, openID, -1) : undefined);
 	const nextID = $derived(openID ? neighbourID(documents, openID, 1) : undefined);
 	let source = $state<ViewerSource | null | undefined>(undefined);
@@ -90,9 +88,7 @@
 		>
 			{#if openDocument}
 				<header class="flex items-center gap-3 border-b px-3 py-2 sm:px-4">
-					<div class="bg-muted flex size-9 shrink-0 items-center justify-center rounded-md">
-						<FileTypeIcon class="size-5 {visual.colorClass}" />
-					</div>
+					<FileTypeIcon name={openDocument.fileName ?? ''} class="size-9" />
 					<div class="min-w-0 flex-1">
 						<Dialog.Title class="truncate text-sm font-semibold">{openDocument.title}</Dialog.Title>
 						<Dialog.Description class="text-muted-foreground truncate text-xs">

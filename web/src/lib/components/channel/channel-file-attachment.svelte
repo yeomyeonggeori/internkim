@@ -12,7 +12,7 @@
 	import { attachmentSource } from '$lib/stores/attachment-source.svelte';
 	import { downloadAttachment } from './attachment-download';
 	import type { ChannelMessageAttachment } from './channel-api';
-	import { formatAttachmentMeta, preparingLabel } from './channel-attachments';
+	import { formatAttachmentSize, preparingLabel } from './channel-attachments';
 
 	let {
 		attachment,
@@ -36,7 +36,7 @@
 	const pageAspectRatio = $derived(pageAspectRatioOf(thumbnail));
 	const description = $derived(describedState(attachmentState));
 	const card = $derived<FileAttachmentCard | undefined>(
-		hasPreview
+		hasPreview && attachmentState !== 'error'
 			? {
 					variant: thumbnail || isDocumentShown ? 'image' : 'icon',
 					style: pageAspectRatio ? `aspect-ratio: ${pageAspectRatio}` : undefined,
@@ -49,7 +49,7 @@
 		if (state === 'uploading') return text.attachmentUploading;
 		if (state === 'error') return text.attachmentUnavailable;
 		if (state === 'processing') return preparingLabel(text.attachmentPreparing, attachmentSource.progress(attachment.url));
-		return [formatAttachmentMeta(attachment), countOf(thumbnail)].filter(Boolean).join(' · ');
+		return [formatAttachmentSize(attachment.sizeBytes), countOf(thumbnail)].filter(Boolean).join(' · ');
 	}
 
 	function pageAspectRatioOf(shown: Thumbnail | null): number | undefined {
