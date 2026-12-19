@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { z } from 'zod';
 import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
 import { pairingPageAddressSchema } from '../../src/lib/company/box';
 import { companyComputerName } from '../../src/lib/company/host-setup';
-import { callingAgent } from '../../src/lib/server/agent-request';
 import {
 	announceBox,
 	boxAssertionAudience,
@@ -62,6 +61,10 @@ const environment = {
 	SUPABASE_JWT_SIGNING_KEY: signingKey,
 	GATEWAY_URL: 'https://gateway.example.test'
 };
+
+mock.module('$env/dynamic/private', () => ({ env: environment }));
+
+const { callingAgent } = await import('../../src/lib/server/agent-request');
 const appURL = 'https://intern.example.test';
 const companyIDs: string[] = [];
 let companyID = '';
