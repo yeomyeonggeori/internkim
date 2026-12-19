@@ -72,7 +72,7 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 func (service Service) openAHandoff(ctx context.Context, handoff openHandoff) (openHandoff, browserPlace, error) {
 	handoff.handoffID = newWorkID()
 	handoff.expiresAt = time.Now().Add(browserHandoffLifetime)
-	place, page, errorValue := service.pageInHand(ctx, browserstation.Request{Requester: handoff.requester, Kind: browserstation.KindHandOver, HeldUntil: handoff.expiresAt})
+	place, page, errorValue := service.pageInHand(ctx, browserstation.Request{Requester: handoff.requester, Kind: browserstation.KindHandOver, HeldUntil: handoff.expiresAt, HandoffID: handoff.handoffID})
 	if errorValue != nil {
 		return openHandoff{}, place, errorValue
 	}
@@ -268,7 +268,7 @@ func handedOverResponse(toolName string, handoff openHandoff) capabilities.ToolI
 
 func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
 	title := handoff.title()
-	message := title + " is ready for the requester to take. It is handed to them when they are asked, and the call answers once they hand it back."
+	message := title + " is ready for the requester to take. " + whereItIsTaken(handoff) + "It is handed to them when they are asked, and the call answers once they hand it back."
 	result, _ := json.Marshal(struct {
 		ErrorCode      string                      `json:"errorCode"`
 		FailureStage   string                      `json:"failureStage"`
@@ -293,6 +293,13 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 		FailureStage:    "authorization",
 		Result:          result,
 	}
+}
+
+func whereItIsTaken(handoff openHandoff) string {
+	if !handoff.windowed {
+		return ""
+	}
+	return "It is already in front of them as a Chrome window on their own computer: they do the step in that window and hand it back with the bar over it, so the link is only needed from another device. "
 }
 
 func isWebPageAddress(address string) bool {

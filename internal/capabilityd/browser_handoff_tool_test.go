@@ -251,20 +251,27 @@ func TestAHandOverTheRequesterDeclinedUnlocksTheBrowserWithoutAnotherCall(t *tes
 	}
 }
 
-type chromeOnTheRequestersComputer struct{}
+type chromeOnTheRequestersComputer struct {
+	handedOverAs string
+}
 
-func (chromeOnTheRequestersComputer) Answer(_ context.Context, request browserstation.Request) (browserstation.Answer, error) {
+func (chrome *chromeOnTheRequestersComputer) Answer(_ context.Context, request browserstation.Request) (browserstation.Answer, error) {
 	if request.Kind != browserstation.KindHandOver {
 		return browserstation.Answer{}, nil
 	}
+	chrome.handedOverAs = request.HandoffID
 	return browserstation.Answer{Page: &browserstation.Page{URL: "https://portal.example.com/login", CookieDigest: "before", Windowed: true}}, nil
 }
 
 func TestABrowserHandedOverInItsOwnWindowTellsTheRelayToShowNoScreen(t *testing.T) {
 	fixture := newHandoffFixture(t)
-	fixture.service.requesterBrowserStations = chromeOnTheRequestersComputer{}
+	chrome := &chromeOnTheRequestersComputer{}
+	fixture.service.requesterBrowserStations = chrome
 
-	handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	if chrome.handedOverAs == "" || chrome.handedOverAs != target.HandoffID {
+		t.Fatalf("the computer was handed handoff %q, want %q so its app can offer to hand that one back", chrome.handedOverAs, target.HandoffID)
+	}
 
 	registration := fixture.relay.registered(t)
 	if registration.Place != theRequestersComputer || !registration.IsWindowed || registration.SignInOrigin != "https://portal.example.com" {

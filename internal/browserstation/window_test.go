@@ -27,9 +27,9 @@ func windowedPool(t *testing.T, record *windowRecord) Pool {
 			return browser.ShownPage{URL: "https://portal.example.com/login"}, nil
 		},
 		ReadCookieJarDigest: func(context.Context, browser.DeviceBrowser, string) (string, error) { return "cookies", nil },
-		ShowWindows: func(context.Context, browser.DeviceBrowser) error {
+		ShowWindows: func(context.Context, browser.DeviceBrowser) (browser.WindowBounds, error) {
 			record.events = append(record.events, "show")
-			return nil
+			return browser.WindowBounds{Left: 40, Top: 60, Width: 1200, Height: 800}, nil
 		},
 		HideWindows: func(context.Context, browser.DeviceBrowser) error {
 			record.events = append(record.events, "hide")
@@ -46,6 +46,9 @@ func TestAWindowedBrowserComesForwardBeforeItsPageIsReadAndGoesAwayOnceTakenBack
 	handed, errorValue := pool.Answer(context.Background(), Request{Requester: requester, Kind: KindHandOver, HeldUntil: time.Now().Add(time.Minute)})
 	if errorValue != nil || handed.Page == nil || !handed.Page.Windowed {
 		t.Fatalf("handing over answered %+v, %v", handed, errorValue)
+	}
+	if want := (browser.WindowBounds{Left: 40, Top: 60, Width: 1200, Height: 800}); handed.Page.Window == nil || *handed.Page.Window != want {
+		t.Fatalf("handing over placed the window at %+v, want %+v so the app can put its bar over it", handed.Page.Window, want)
 	}
 	if _, errorValue := pool.Answer(context.Background(), Request{Requester: requester, Kind: KindTakeBack}); errorValue != nil {
 		t.Fatal(errorValue)
@@ -83,7 +86,7 @@ func TestMolisPagesAreNeverToldToShowOrHide(t *testing.T) {
 
 	handed, errorValue := pool.Answer(context.Background(), Request{Requester: "sample@example.com", Kind: KindHandOver, HeldUntil: time.Now().Add(time.Minute)})
 
-	if errorValue != nil || handed.Page.Windowed || !equalEvents(record.events, []string{"read the shown page"}) {
+	if errorValue != nil || handed.Page.Windowed || handed.Page.Window != nil || !equalEvents(record.events, []string{"read the shown page"}) {
 		t.Fatalf("handing Moli over answered %+v, %v after %v", handed, errorValue, record.events)
 	}
 }

@@ -1,5 +1,6 @@
 import { frameOf, type Frame } from '$lib/host-presence';
 import type { Locale } from '$lib/i18n/locale';
+import { finishHandoff, type FinishingOutcome } from '$lib/browser-handoff/handoff-api';
 import { gatewayURL, supabase } from '$lib/supabase';
 import { supabaseMember } from '$lib/supabase-session';
 import { tauriDesktopControl } from './desktop-control-tauri';
@@ -10,6 +11,8 @@ export type DesktopAnswer = { output: string; usage?: string } | { refusal: stri
 export type DesktopControlState = { isAllowed: boolean; accessibility: string | null; runs: string[] };
 export type RunDesktopWork = (work: DesktopWork) => Promise<DesktopAnswer>;
 export type AnswerNeededWork = (needs: string, work: unknown) => Promise<unknown>;
+export type HandoffFinishing = { handoffID: string; outcome: FinishingOutcome };
+export type FinishHandoff = (handoffID: string, outcome: FinishingOutcome) => Promise<void>;
 
 export type DesktopControlPlugin = {
 	state(): Promise<DesktopControlState>;
@@ -20,6 +23,7 @@ export type DesktopControlPlugin = {
 	answer: AnswerNeededWork;
 	openPermissionGuide(): Promise<DesktopAnswer>;
 	onChanged(listener: (isAllowed: boolean) => void): Promise<() => void>;
+	onHandoffFinishing(listener: (finishing: HandoffFinishing) => void): Promise<() => void>;
 };
 
 export type WorkSocket = {
@@ -107,13 +111,38 @@ export function keepDesktopControlled(): () => void {
 	desktopControlShell().then(
 		(plugin) => {
 			if (!plugin || isStopped) return;
-			stop = holdDesktopSocket(liveWiring(plugin));
+			const stopHolding = holdDesktopSocket(liveWiring(plugin));
+			const stopFinishing = finishHandoffsFromTheBar(plugin, finishHandoff);
+			stop = () => {
+				stopHolding();
+				stopFinishing();
+			};
 		},
 		(failure: unknown) => console.warn('this computer is not offering itself to internkim', failure)
 	);
 	return () => {
 		isStopped = true;
 		stop();
+	};
+}
+
+export function finishHandoffsFromTheBar(plugin: Pick<DesktopControlPlugin, 'onHandoffFinishing'>, finish: FinishHandoff): () => void {
+	let stopListening = () => {};
+	let isStopped = false;
+	plugin
+		.onHandoffFinishing(({ handoffID, outcome }) => {
+			finish(handoffID, outcome).catch((failure: unknown) => console.warn('the browser handoff was not finished from the bar', failure));
+		})
+		.then(
+			(stop) => {
+				if (isStopped) stop();
+				else stopListening = stop;
+			},
+			(failure: unknown) => console.warn('the handoff bar is not being followed', failure)
+		);
+	return () => {
+		isStopped = true;
+		stopListening();
 	};
 }
 

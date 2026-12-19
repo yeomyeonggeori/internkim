@@ -27,18 +27,29 @@ func (pool Pool) handOver(ctx context.Context, request Request) (Answer, error) 
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
-	if pool.Browsers.ShowsWindows() {
-		if errorValue := pool.showWindows(ctx, running); errorValue != nil {
-			return Answer{}, fmt.Errorf("the browser window could not be brought forward: %w", errorValue)
-		}
+	window, errorValue := pool.bringForward(ctx, running)
+	if errorValue != nil {
+		return Answer{}, errorValue
 	}
 	page, errorValue := pool.pageIn(ctx, running, "")
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
 	pool.Browsers.HoldUntil(request.Requester, request.HeldUntil)
-	page.Windowed = pool.Browsers.ShowsWindows()
+	page.Windowed = window != nil
+	page.Window = window
 	return Answer{Page: &page}, nil
+}
+
+func (pool Pool) bringForward(ctx context.Context, running browser.DeviceBrowser) (*browser.WindowBounds, error) {
+	if !pool.Browsers.ShowsWindows() {
+		return nil, nil
+	}
+	window, errorValue := pool.showWindows(ctx, running)
+	if errorValue != nil {
+		return nil, fmt.Errorf("the browser window could not be brought forward: %w", errorValue)
+	}
+	return &window, nil
 }
 
 func (pool Pool) takeBack(ctx context.Context, request Request) (Answer, error) {
