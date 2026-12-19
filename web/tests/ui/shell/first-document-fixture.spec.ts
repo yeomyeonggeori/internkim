@@ -19,7 +19,7 @@ const pagePaths = globSync('src/routes/**/+page.svelte')
 	.filter((path) => usesWebAuthGate(path) && !pagesOnlyPreviewBuildsDraw.includes(path))
 	.sort();
 
-test.use({ locale: 'ko-KR', serviceWorkers: 'block' });
+test.use({ locale: 'ko-KR' });
 
 test.describe('before any script runs', () => {
 	test.use({ javaScriptEnabled: false });

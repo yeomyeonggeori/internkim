@@ -21,8 +21,6 @@ async function deployANewVersionAfterThePageLoads(page: Page): Promise<{ replace
 	return { replace: () => (isOldCodeGone = true) };
 }
 
-test.use({ serviceWorkers: 'block' });
-
 async function openTheEmojiPicker(page: Page): Promise<void> {
 	const row = page.locator(`[data-message-id="${message.id}"]`);
 	await row.hover();

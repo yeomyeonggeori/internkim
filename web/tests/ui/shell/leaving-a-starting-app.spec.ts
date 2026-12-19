@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test.use({ browserName: 'webkit', serviceWorkers: 'block' });
+test.use({ browserName: 'webkit' });
 
 async function holdOnePartOfTheFirstPage(page: Page, partOfTheApp: string): Promise<void> {
 	let heldPath = '';
