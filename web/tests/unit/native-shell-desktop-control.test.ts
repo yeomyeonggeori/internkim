@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
 	askOnceAndGuide,
+	finishHandoffsFromTheBar,
 	holdDesktopSocket,
 	needsAccessibility,
 	serveDesktopWork,
@@ -8,9 +9,10 @@ import {
 	type DesktopSocketWiring,
 	type DesktopWork,
 	type DesktopWorkers,
+	type HandoffFinishing,
 	type WorkSocket
 } from '$lib/native-shell/desktop-control';
-import { desktopAnswerOf, desktopControlStateOf } from '$lib/native-shell/desktop-control-tauri';
+import { desktopAnswerOf, desktopControlStateOf, handoffFinishingOf } from '$lib/native-shell/desktop-control-tauri';
 
 type FakeSocket = WorkSocket & {
 	url: string;
@@ -398,5 +400,36 @@ describe('asking once whether internkim may use this computer', () => {
 		expect(needsAccessibility({ isAllowed: true, accessibility: null, runs: [] }, 'macos')).toBe(true);
 		expect(needsAccessibility({ isAllowed: false, accessibility: 'denied', runs: [] }, 'macos')).toBe(false);
 		expect(needsAccessibility({ isAllowed: true, accessibility: 'denied', runs: [] }, 'linux')).toBe(false);
+	});
+});
+
+describe('a browser handed over in a window on this computer', () => {
+	test('is finished the way its bar says', async () => {
+		let press: (finishing: HandoffFinishing) => void = () => {};
+		const finished: string[] = [];
+		finishHandoffsFromTheBar(
+			{
+				onHandoffFinishing: async (listener) => {
+					press = listener;
+					return () => {};
+				}
+			},
+			async (handoffID, outcome) => {
+				finished.push(`${handoffID} ${outcome}`);
+			}
+		);
+		await settled();
+
+		press({ handoffID: 'handoff-1', outcome: 'done' });
+		press({ handoffID: 'handoff-2', outcome: 'abandoned' });
+
+		expect(finished).toEqual(['handoff-1 done', 'handoff-2 abandoned']);
+	});
+
+	test('reads only a bar press that names a handoff and how it ended', () => {
+		expect(handoffFinishingOf({ handoff_id: 'handoff-1', outcome: 'done' })).toEqual({ handoffID: 'handoff-1', outcome: 'done' });
+		expect(handoffFinishingOf({ handoff_id: '', outcome: 'done' })).toBeNull();
+		expect(handoffFinishingOf({ handoff_id: 'handoff-1', outcome: 'expired' })).toBeNull();
+		expect(handoffFinishingOf(null)).toBeNull();
 	});
 });

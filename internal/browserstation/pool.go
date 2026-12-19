@@ -20,7 +20,7 @@ type Pool struct {
 
 	ReadShownPage       func(ctx context.Context, running browser.DeviceBrowser) (browser.ShownPage, error)
 	ReadCookieJarDigest func(ctx context.Context, running browser.DeviceBrowser, address string) (string, error)
-	ShowWindows         func(ctx context.Context, running browser.DeviceBrowser) error
+	ShowWindows         func(ctx context.Context, running browser.DeviceBrowser) (browser.WindowBounds, error)
 	HideWindows         func(ctx context.Context, running browser.DeviceBrowser) error
 }
 
@@ -79,7 +79,7 @@ func (pool Pool) keepOutOfTheWay(ctx context.Context, requester string, running 
 	}
 }
 
-func (pool Pool) showWindows(ctx context.Context, running browser.DeviceBrowser) error {
+func (pool Pool) showWindows(ctx context.Context, running browser.DeviceBrowser) (browser.WindowBounds, error) {
 	if pool.ShowWindows == nil {
 		return browser.ShowWindows(ctx, running)
 	}

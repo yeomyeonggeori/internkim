@@ -1,7 +1,8 @@
 import type { Locale } from '$lib/i18n/locale';
-import type { DesktopAnswer, DesktopControlPlugin, DesktopControlState, DesktopWork } from './desktop-control';
+import type { DesktopAnswer, DesktopControlPlugin, DesktopControlState, DesktopWork, HandoffFinishing } from './desktop-control';
 
 const changedEvent = 'desktop-control://changed';
+const handoffFinishingEvent = 'handoff-bar://finish';
 
 export async function tauriDesktopControl(): Promise<DesktopControlPlugin> {
 	const { invoke } = await import('@tauri-apps/api/core');
@@ -19,8 +20,22 @@ export async function tauriDesktopControl(): Promise<DesktopControlPlugin> {
 			listen<unknown>(changedEvent, (event) => {
 				const isAllowed = recordOf(event.payload)?.is_allowed;
 				if (typeof isAllowed === 'boolean') listener(isAllowed);
+			}),
+		onHandoffFinishing: (listener) =>
+			listen<unknown>(handoffFinishingEvent, (event) => {
+				const finishing = handoffFinishingOf(event.payload);
+				if (finishing) listener(finishing);
 			})
 	};
+}
+
+export function handoffFinishingOf(value: unknown): HandoffFinishing | null {
+	const record = recordOf(value);
+	const handoffID = record?.handoff_id;
+	const outcome = record?.outcome;
+	if (typeof handoffID !== 'string' || handoffID === '') return null;
+	if (outcome !== 'done' && outcome !== 'abandoned') return null;
+	return { handoffID, outcome };
 }
 
 function recordOf(value: unknown): Record<string, unknown> | null {
