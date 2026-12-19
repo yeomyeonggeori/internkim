@@ -48,7 +48,8 @@ test.describe('messenger composer toolbar', () => {
 
 	test('a format button shows the selected words formatted in the composer', async ({ page }) => {
 		const composer = page.getByRole('combobox', { name: /메시지/ });
-		await composer.fill('안녕 하세요');
+		await composer.click();
+		await composer.pressSequentially('안녕 하세요');
 		for (let step = 0; step < 3; step++) await composer.press('Shift+ArrowLeft');
 
 		await page.getByRole('button', { name: '서식 표시' }).click();

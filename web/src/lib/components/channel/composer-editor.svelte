@@ -170,7 +170,7 @@
 		if (!element) return;
 		emittedValue = value;
 		editor = new Editor({
-			element,
+			element: { mount: element },
 			extensions: [...extensions, composerMentionHighlight(() => mentionLabels())],
 			editable: !disabled,
 			editorProps: {
@@ -229,5 +229,5 @@
 			{placeholder}
 		</span>
 	{/if}
-	<div bind:this={element}></div>
+	<div bind:this={element} class="tiptap {editorClass}"></div>
 </div>
