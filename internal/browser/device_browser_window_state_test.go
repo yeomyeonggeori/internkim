@@ -53,8 +53,7 @@ func TestARealChromeStartsMinimizedComesForwardAndGoesAwayAgain(t *testing.T) {
 	opened := DeviceBrowser{DevtoolsURL: "http://127.0.0.1:" + strconv.Itoa(launch.Port), Token: launch.Token}
 
 	started := windowStatesOf(ctx, t, opened)
-	bounds, errorValue := ShowWindows(ctx, opened)
-	if errorValue != nil {
+	if errorValue := ShowWindows(ctx, opened); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 	shown := windowStatesOf(ctx, t, opened)
@@ -65,9 +64,6 @@ func TestARealChromeStartsMinimizedComesForwardAndGoesAwayAgain(t *testing.T) {
 
 	if started != "minimized" || shown != "normal" || hidden != "minimized" {
 		t.Fatalf("the window was %s at start, %s when shown, %s when hidden", started, shown, hidden)
-	}
-	if bounds.Width <= 0 || bounds.Height <= 0 {
-		t.Fatalf("the shown window was placed at %+v, with no size to put a bar over", bounds)
 	}
 }
 

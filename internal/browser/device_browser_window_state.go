@@ -16,13 +16,6 @@ const (
 const longestWaitForAShownPage = 3 * time.Second
 const shownPagePollInterval = 100 * time.Millisecond
 
-type WindowBounds struct {
-	Left   int `json:"left"`
-	Top    int `json:"top"`
-	Width  int `json:"width"`
-	Height int `json:"height"`
-}
-
 type browserLevelCaller interface {
 	browserCall(ctx context.Context, method string, parameters map[string]any) (json.RawMessage, error)
 }
@@ -44,34 +37,16 @@ func HideWindows(ctx context.Context, browser DeviceBrowser) error {
 	return setEveryWindow(ctx, connection, windowMinimized)
 }
 
-func ShowWindows(ctx context.Context, browser DeviceBrowser) (WindowBounds, error) {
+func ShowWindows(ctx context.Context, browser DeviceBrowser) error {
 	connection, errorValue := dialDevtools(ctx, browser)
 	if errorValue != nil {
-		return WindowBounds{}, errorValue
+		return errorValue
 	}
 	defer connection.close()
 	if errorValue := setEveryWindow(ctx, connection, windowNormal); errorValue != nil {
-		return WindowBounds{}, errorValue
+		return errorValue
 	}
-	targetID, errorValue := bringTheShownPageForward(ctx, connection)
-	if errorValue != nil {
-		return WindowBounds{}, errorValue
-	}
-	return boundsOfTheWindowOf(ctx, connection, targetID)
-}
-
-func boundsOfTheWindowOf(ctx context.Context, caller browserLevelCaller, targetID string) (WindowBounds, error) {
-	answer, errorValue := caller.browserCall(ctx, "Browser.getWindowForTarget", map[string]any{"targetId": targetID})
-	if errorValue != nil {
-		return WindowBounds{}, errorValue
-	}
-	var window struct {
-		Bounds WindowBounds `json:"bounds"`
-	}
-	if errorValue := json.Unmarshal(answer, &window); errorValue != nil {
-		return WindowBounds{}, errors.New("the device browser gave a window's bounds in a shape it never uses")
-	}
-	return window.Bounds, nil
+	return bringTheShownPageForward(ctx, connection)
 }
 
 func setEveryWindow(ctx context.Context, caller browserLevelCaller, state string) error {
@@ -112,22 +87,22 @@ func windowsOf(ctx context.Context, caller browserLevelCaller) ([]int64, error) 
 	return windows, nil
 }
 
-func bringTheShownPageForward(ctx context.Context, connection *devtoolsConnection) (string, error) {
+func bringTheShownPageForward(ctx context.Context, connection *devtoolsConnection) error {
 	deadline := time.Now().Add(longestWaitForAShownPage)
 	for {
 		targetID, errorValue := shownPageTarget(ctx, connection)
 		if errorValue != nil {
-			return "", errorValue
+			return errorValue
 		}
 		if targetID != "" {
 			_, errorValue := connection.call(ctx, "", "Target.activateTarget", map[string]any{"targetId": targetID})
-			return targetID, errorValue
+			return errorValue
 		}
 		if time.Now().After(deadline) {
-			return "", errors.New("the device browser shows no page to bring forward")
+			return errors.New("the device browser shows no page to bring forward")
 		}
 		if errorValue := sleepOrDone(ctx, shownPagePollInterval); errorValue != nil {
-			return "", errorValue
+			return errorValue
 		}
 	}
 }

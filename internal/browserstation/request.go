@@ -3,7 +3,6 @@ package browserstation
 import (
 	"time"
 
-	"github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
@@ -33,8 +32,8 @@ type Page struct {
 	URL          string `json:"url"`
 	SocketURL    string `json:"socketURL"`
 	CookieDigest string `json:"cookieDigest,omitempty"`
-	Windowed     bool                  `json:"windowed,omitempty"`
-	Window       *browser.WindowBounds `json:"window,omitempty"`
+	Windowed     bool   `json:"windowed,omitempty"`
+	ProcessID    int    `json:"processID,omitempty"`
 }
 
 type Answer struct {
