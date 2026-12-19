@@ -3,7 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { CallToolRequest, CallToolResult, Tool, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { capabilityAnsweredFilesMetaKey, capabilityDescriptorMetaKey } from './catalog/protocol';
-import { isSeenByAModel, permissionForTool, toolsAModelReachesWith } from '$lib/server/public-api/catalog';
+import { isCalledByAnAgent, permissionForTool, toolsAModelReachesWith } from '$lib/server/public-api/catalog';
 import type { ToolDescriptor } from '$lib/server/public-api/catalog';
 import { toolCalledByMember } from '$lib/server/public-api/tool-call';
 import type { CallingMember } from '$lib/server/member-request';
@@ -102,7 +102,7 @@ async function answerToolCall(
 	member: CallingMember,
 	call: CallToolRequest['params']
 ): Promise<CallToolResult> {
-	if (!isSeenByAModel(call.name)) {
+	if (!isCalledByAnAgent(call.name)) {
 		return toolResultOf(404, { message: `no tool here goes by ${call.name}` });
 	}
 	const answered = await toolCalledByMember(place, member, call.name, { input: call.arguments ?? {} });
