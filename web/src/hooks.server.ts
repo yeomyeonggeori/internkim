@@ -35,6 +35,7 @@ export function preconnectTagsFor(rawURLs: string[]): string {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	const startedAt = Date.now();
 	event.locals.locale = localeOfRequest(event.request, event.cookies);
 
 	if (event.request.method === 'OPTIONS') {
@@ -82,6 +83,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	if (event.url.pathname.startsWith('/api/')) {
 		response.headers.set('Access-Control-Allow-Origin', '*');
+		response.headers.append('Server-Timing', `app;dur=${Date.now() - startedAt}`);
 	}
 
 	if (asksForConsent(event.url.pathname)) {

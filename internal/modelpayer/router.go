@@ -146,15 +146,17 @@ func (router *Router) ServeHTTP(responseWriter http.ResponseWriter, request *htt
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadRequest)
 		return
 	}
+	tracedRequest, timing := tracedForTiming(request)
 	proxy := &httputil.ReverseProxy{
 		Rewrite:       chosen.rewrite(key),
 		FlushInterval: -1,
 		ModifyResponse: func(response *http.Response) error {
+			timing.log(request.URL.Path, response)
 			router.askSoonWhenCreditsRunOut(response)
 			return restorePersonalData(response, substitutions)
 		},
 	}
-	proxy.ServeHTTP(responseWriter, request)
+	proxy.ServeHTTP(responseWriter, tracedRequest)
 }
 
 func (router *Router) maskPersonalData(request *http.Request) (*personaldata.Substitutions, error) {
