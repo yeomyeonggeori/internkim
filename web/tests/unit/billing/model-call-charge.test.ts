@@ -4,7 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GenerationCost } from '../../../src/lib/server/model-gateway/generation-cost';
 import {
 	chargedAnswer,
-	refuseUnlessCreditsPay,
+	modelCallAdmissionOf,
+	refuseUnlessAdmitted,
 	type ModelCallCharge,
 	type ModelCallPayer
 } from '../../../src/lib/server/model-gateway/model-call-charge';
@@ -15,7 +16,7 @@ function payerWhoseRecordRefuses(refusal: string | null, asked: AskedOfTheRecord
 	const record = {
 		rpc: async (name: string, parameters: Record<string, unknown>) => {
 			asked.push({ name, parameters });
-			return { data: name === 'company_member_credit_refusal' ? refusal : null, error: null };
+			return { data: name === 'company_model_call_admission' ? { memberID: 'member-1', refusal, rules: null } : null, error: null };
 		}
 	};
 	return { record: record as unknown as SupabaseClient, companyID: 'company-1', memberID: 'member-1' };
@@ -23,7 +24,7 @@ function payerWhoseRecordRefuses(refusal: string | null, asked: AskedOfTheRecord
 
 async function refusalOf(payer: ModelCallPayer): Promise<{ status: number; message: string } | null> {
 	try {
-		await refuseUnlessCreditsPay(payer);
+		refuseUnlessAdmitted(await modelCallAdmissionOf(payer.record, payer.companyID, { memberID: null, requesterEmail: 'sample@example.com' }));
 		return null;
 	} catch (thrown) {
 		if (isHttpError(thrown)) return { status: thrown.status, message: thrown.body.message };
@@ -91,7 +92,8 @@ describe('whether a model call may start', () => {
 	test('a member under the limit of a company with credits starts', async () => {
 		const asked: AskedOfTheRecord[] = [];
 		expect(await refusalOf(payerWhoseRecordRefuses(null, asked))).toBeNull();
-		expect(asked[0].parameters).toMatchObject({ target_company: 'company-1', target_member: 'member-1' });
+		expect(asked).toHaveLength(1);
+		expect(asked[0].parameters).toMatchObject({ target_company: 'company-1', requester_email: 'sample@example.com' });
 	});
 
 	test('a company out of credits, or a member past the limit, is refused as unpaid', async () => {
@@ -112,6 +114,30 @@ describe('what a finished model call is charged', () => {
 		const answered = await chargedAnswer(upstream, chargeOf(payerWhoseRecordRefuses(null, asked)));
 
 		expect(await answered.text()).toBe(JSON.stringify({ choices: [], usage: { cost: 2.5 } }));
+		expect(chargesOf(asked)).toEqual([3]);
+	});
+
+	test('an answer given at once reaches the caller without waiting for its charge, which is written in the background', async () => {
+		const asked: AskedOfTheRecord[] = [];
+		const background: Promise<unknown>[] = [];
+		let releaseTheCharge: () => void = () => {};
+		const payer = payerWhoseRecordRefuses(null, asked);
+		const slowRecord = {
+			rpc: async (name: string, parameters: Record<string, unknown>) => {
+				await new Promise<void>((resolve) => {
+					releaseTheCharge = resolve;
+				});
+				return payer.record.rpc(name, parameters);
+			}
+		};
+		const upstream = Response.json({ choices: [], usage: { cost: 2.5 } });
+
+		const answered = await chargedAnswer(upstream, chargeOf({ ...payer, record: slowRecord as unknown as SupabaseClient }), (work) => background.push(work));
+
+		expect(await answered.text()).toBe(JSON.stringify({ choices: [], usage: { cost: 2.5 } }));
+		expect(chargesOf(asked)).toEqual([]);
+		releaseTheCharge();
+		await Promise.all(background);
 		expect(chargesOf(asked)).toEqual([3]);
 	});
 

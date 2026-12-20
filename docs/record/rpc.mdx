@@ -63,6 +63,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `company_holidays_save` | `target_holidays jsonb` | `jsonb` | definer | authenticated |
 | `company_keeps_a_backup` | `kept_company uuid` | `boolean` | definer | service_role |
 | `company_member_credit_refusal` | `target_company uuid, target_member uuid, default_usage_limit bigint` | `text` | definer | service_role |
+| `company_model_call_admission` | `target_company uuid, target_member uuid, requester_email text, default_usage_limit bigint` | `jsonb` | definer | service_role |
 | `company_model_key_report` | `target_company uuid` | `TABLE(holds_model_key boolean, uses_own_model_key_at_start boolean)` | definer | service_role |
 | `company_of_member` | `target_member uuid` | `uuid` | invoker | authenticated, service_role |
 | `company_of_messenger_address` | `address_slug text` | `uuid` | definer | anon, authenticated, service_role |
@@ -162,6 +163,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `my_member_topic` | — | `text` | definer | anon, authenticated, service_role |
 | `my_muted_conversations` | — | `text[]` | definer | authenticated, service_role |
 | `my_notification_settings` | — | `jsonb` | definer | authenticated, service_role |
+| `my_speech_settings` | — | `jsonb` | definer | authenticated, service_role |
 | `my_team` | — | `uuid` | definer | anon, authenticated, service_role |
 | `note_box_checked_in` | `box_key text, seen_version text` | `boolean` | definer | service_role |
 | `note_box_followed` | `box_key text, reported_followed_through timestamp with time zone` | `boolean` | definer | service_role |
@@ -180,6 +182,7 @@ The record answers these directly. A caller reaches one at `POST /rest/v1/rpc/<n
 | `reserve_document_number` | `target_company uuid, requested_prefix text` | `text` | definer | authenticated, service_role |
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |
 | `size_bytes` | `document company_document` | `bigint` | invoker | authenticated, service_role |
+| `speech_settings_set` | `chosen jsonb` | `jsonb` | definer | authenticated, service_role |
 | `status_my_leave_request_takes` | — | `leave_status` | definer | authenticated, service_role |
 | `take_the_company_if_its_holder_stopped` | `box_key text` | `TABLE(outcome text, epoch bigint, lapses_in_milliseconds bigint)` | definer | service_role |
 | `task_children_link` | `parent_id uuid, child_ids uuid[]` | `void` | definer | authenticated |

@@ -262,3 +262,30 @@ describe('a member past the limit each member may spend', () => {
 		expect(heard).toEqual([]);
 	}, networkHookTimeout);
 });
+
+describe('a computer the company is not held by', () => {
+	test('is refused as another box, before OpenRouter hears the call, even when its credits would refuse it too', async () => {
+		await client.from('company').update({ rules: { creditPolicy: { usageLimit: 1 } } }).eq('id', companyID);
+		const standby = await claimABoxWithItsSession({ projectURL, serviceRoleKey, signingKey }, companyID);
+		const heard: HeardByOpenRouter[] = [];
+		const answered = await withOpenRouterAnswering(answerCosting(1), heard, () =>
+			ask(askChatCompletions, standby.session.accessToken, { model: 'example/model', messages: [] }, { headers: { 'X-INTERNKIM-REQUESTER-EMAIL': memberEmail } })
+		);
+
+		expect(answered.status).toBe(409);
+		expect(heard).toEqual([]);
+	}, networkHookTimeout);
+});
+
+describe('a member past the limit the company computer names', () => {
+	test('is refused as unpaid before OpenRouter hears the call', async () => {
+		await client.from('company').update({ rules: { creditPolicy: { usageLimit: 1 } } }).eq('id', companyID);
+		const heard: HeardByOpenRouter[] = [];
+		const answered = await withOpenRouterAnswering(answerCosting(1), heard, () =>
+			ask(askChatCompletions, hostSession, { model: 'example/model', messages: [] }, { headers: { 'X-INTERNKIM-REQUESTER-EMAIL': memberEmail } })
+		);
+
+		expect(answered.status).toBe(402);
+		expect(heard).toEqual([]);
+	}, networkHookTimeout);
+});

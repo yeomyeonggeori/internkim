@@ -835,15 +835,24 @@ export class HostRefused extends Error {
 const notACompanyComputer = 'that session belongs to no company computer';
 
 export async function sessionForHost(credentials: PlaneCredentials, presented: string): Promise<HostSession> {
+	const session = await signedHostSession(credentials, presented);
+	await refuseUnlessItsBoxHoldsTheCompany(credentials, presented);
+	return session;
+}
+
+export async function signedHostSession(credentials: PlaneCredentials, presented: string): Promise<HostSession> {
 	const payload = await verifiedRecordToken(credentials.signingKey, credentials.projectURL, presented);
 	const claims = hostSessionClaimsSchema.safeParse(payload);
 	if (!claims.success) throw new HostRefused(notACompanyComputer, 403);
 	const companyID = claims.data.app_metadata.company_id;
 	if (claims.data.email !== hostAddressOf(companyID)) throw new HostRefused(notACompanyComputer, 403);
+	return { companyID, accessToken: presented, expiresAt: claims.data.exp };
+}
+
+export async function refuseUnlessItsBoxHoldsTheCompany(credentials: PlaneCredentials, presented: string): Promise<void> {
 	const holdsTheCompany = await whetherItsBoxHoldsTheCompany(credentials, presented);
 	if (holdsTheCompany === null) throw new HostRefused(notACompanyComputer, 403);
 	if (!holdsTheCompany) throw new HostRefused('another box holds the company, so this computer does not act for it', 409);
-	return { companyID, accessToken: presented, expiresAt: claims.data.exp };
 }
 
 type HostComputer = { fleetID: string };
