@@ -59,16 +59,22 @@ function requestBearingItsAPIKey(request: Request): Request {
 
 async function paidModelCallAnswered(request: Request, platform: App.Platform | undefined, route: ModelRoute): Promise<Response> {
 	const environment = environmentOf(platform);
+	const admissionStartedAt = Date.now();
 	const { payer, admission } = await admittedModelCall(request, environment);
 	const openRouterKey = openRouterKeyOf(environment);
 	const dollarsPerCredit = dollarsPerCreditIn(environment);
+	const asked = await askedModelCallOf(request);
 
+	const upstreamStartedAt = Date.now();
 	const upstream = await fetch(openRouterOrigin + route.upstreamPath, {
 		method: 'POST',
 		headers: openRouterHeadersOf(request, openRouterKey),
-		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route, modelDataPolicyOf(admission.companyRules)))
+		body: JSON.stringify(bodyForOpenRouter(asked, route, modelDataPolicyOf(admission.companyRules)))
 	});
-	return chargedAnswer(upstream, { payer, dollarsPerCredit, costOfGeneration: openRouterGenerationCost(openRouterKey) }, backgroundWorkOf(platform));
+	const answeredAt = Date.now();
+	const answered = await chargedAnswer(upstream, { payer, dollarsPerCredit, costOfGeneration: openRouterGenerationCost(openRouterKey) }, backgroundWorkOf(platform));
+	answered.headers.append('Server-Timing', `admission;dur=${upstreamStartedAt - admissionStartedAt}, upstream;dur=${answeredAt - upstreamStartedAt}`);
+	return answered;
 }
 
 async function modelListOf(request: Request, platform: App.Platform | undefined): Promise<Response> {

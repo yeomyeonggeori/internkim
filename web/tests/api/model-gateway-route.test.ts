@@ -33,7 +33,7 @@ let readersToken = '';
 let hostSession = '';
 
 type HeardByOpenRouter = { url: string; authorization: string; body: Record<string, unknown> };
-type Answered = { status: number; text: string };
+type Answered = { status: number; text: string; serverTiming: string };
 
 beforeAll(async () => {
 	const provisioned = await provisionCompany(
@@ -102,11 +102,11 @@ async function ask(
 		const response = await route({ request, platform });
 		const text = await response.text();
 		await Promise.all(background);
-		return { status: response.status, text };
+		return { status: response.status, text, serverTiming: response.headers.get('server-timing') ?? '' };
 	} catch (thrown) {
 		const refusal = thrown as { status?: number; body?: { message?: string } };
 		if (typeof refusal.status !== 'number') throw thrown;
-		return { status: refusal.status, text: refusal.body?.message ?? '' };
+		return { status: refusal.status, text: refusal.body?.message ?? '', serverTiming: '' };
 	}
 }
 
@@ -152,7 +152,7 @@ describe("a member's token", () => {
 			() => ask(askChatCompletions, writersToken, { model: 'example/model', stream: true, messages: [] })
 		);
 
-		expect(answered).toEqual({ status: 200, text: stream });
+		expect(answered).toMatchObject({ status: 200, text: stream });
 		expect(heard[0].body).toEqual({ model: 'example/model', stream: true, messages: [], usage: { include: true }, provider: everyListedProvider });
 		expect((await usageLines()).at(-1)).toEqual({ member_id: memberID, credits: -2 });
 	}, networkHookTimeout);
@@ -287,5 +287,15 @@ describe('a member past the limit the company computer names', () => {
 
 		expect(answered.status).toBe(402);
 		expect(heard).toEqual([]);
+	}, networkHookTimeout);
+});
+
+describe('an answered model call', () => {
+	test('tells its caller how long the admission and OpenRouter each took', async () => {
+		await client.from('company').update({ rules: {} }).eq('id', companyID);
+		const answered = await withOpenRouterAnswering(answerCosting(1), [], () => ask(askChatCompletions, hostSession, { model: 'example/model', messages: [] }));
+
+		expect(answered.status).toBe(200);
+		expect(answered.serverTiming).toMatch(/^admission;dur=\d+, upstream;dur=\d+$/);
 	}, networkHookTimeout);
 });
