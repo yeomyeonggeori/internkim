@@ -46,27 +46,31 @@
 		content: none;
 	}
 	.chat-markdown :global(table) {
+		--chat-table-rule: color-mix(in srgb, currentColor 14%, transparent);
 		display: block;
+		width: max-content;
 		max-width: 100%;
 		overflow-x: auto;
-		border-collapse: collapse;
+		border-collapse: separate;
+		border-spacing: 0;
 		margin: 0.5rem 0;
 		font-size: 0.9em;
-		border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+		border: 1px solid var(--chat-table-rule);
+		border-radius: 0.5rem;
 	}
 	.chat-markdown :global(th),
 	.chat-markdown :global(td) {
-		border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-		padding: 0.375rem 0.625rem;
+		border: 0;
+		border-top: 1px solid var(--chat-table-rule);
+		padding: 0.375rem 0.75rem;
 		text-align: left;
+		vertical-align: top;
 		white-space: nowrap;
 	}
 	.chat-markdown :global(thead th) {
+		border-top: 0;
 		background: color-mix(in srgb, currentColor 6%, transparent);
 		font-weight: 600;
-	}
-	.chat-markdown :global(tbody tr:nth-child(even)) {
-		background: color-mix(in srgb, currentColor 6%, transparent);
 	}
 	.chat-markdown :global(img) {
 		display: inline-block;

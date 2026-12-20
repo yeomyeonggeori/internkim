@@ -297,6 +297,19 @@
 			{/snippet}
 		</DesignFrame>
 
+		<DesignFrame id="messenger-table" source="channel/channel-text-bubble.svelte" name={text.tableTitle} note={text.tableCondition}>
+			{#snippet children()}
+			<Message.Root>
+				{@render avatar(agent)}
+				<Message.Content><ChannelTextBubble mine={false} source={text.sampleTable} /></Message.Content>
+			</Message.Root>
+			<Message.Root>
+				{@render avatar(agent)}
+				<Message.Content><ChannelTextBubble mine={false} source={text.sampleWideTable} /></Message.Content>
+			</Message.Root>
+			{/snippet}
+		</DesignFrame>
+
 		<DesignFrame id="messenger-failed" source="channel/failed-message-actions.svelte" name={text.failedTitle} note={text.failedCondition}>
 			{#snippet children()}
 			<Message.Root align="end">
