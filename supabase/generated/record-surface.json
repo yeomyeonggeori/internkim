@@ -531,6 +531,15 @@
       ]
     },
     {
+      "name": "company_model_call_admission",
+      "arguments": "target_company uuid, target_member uuid, requester_email text, default_usage_limit bigint",
+      "returns": "jsonb",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "company_model_key_report",
       "arguments": "target_company uuid",
       "returns": "TABLE(holds_model_key boolean, uses_own_model_key_at_start boolean)",
@@ -1524,6 +1533,16 @@
       ]
     },
     {
+      "name": "my_speech_settings",
+      "arguments": "",
+      "returns": "jsonb",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "my_team",
       "arguments": "",
       "returns": "uuid",
@@ -1695,6 +1714,16 @@
       "arguments": "document company_document",
       "returns": "bigint",
       "security": "invoker",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
+      "name": "speech_settings_set",
+      "arguments": "chosen jsonb",
+      "returns": "jsonb",
+      "security": "definer",
       "callableBy": [
         "authenticated",
         "service_role"

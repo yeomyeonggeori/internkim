@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { defaultCreditUsageLimit } from '$lib/credit-policy';
 import type { GenerationCost } from './generation-cost';
@@ -12,15 +13,32 @@ export type ModelCallCharge = { payer: ModelCallPayer; dollarsPerCredit: number;
 
 export type BackgroundWork = (work: Promise<unknown>) => void;
 
-export async function refuseUnlessCreditsPay(payer: ModelCallPayer): Promise<void> {
-	const { data: refusal, error: recordError } = await payer.record.rpc('company_member_credit_refusal', {
-		target_company: payer.companyID,
-		target_member: payer.memberID,
+export type ModelCallAsker = { memberID: string | null; requesterEmail: string };
+
+export type ModelCallAdmission = { memberID: string | null; refusal: string | null; companyRules: Record<string, unknown> | null };
+
+const admissionSchema = z.object({
+	memberID: z.string().nullable(),
+	refusal: z.string().nullable(),
+	rules: z.record(z.string(), z.unknown()).nullable()
+});
+
+export async function modelCallAdmissionOf(record: SupabaseClient, companyID: string, asker: ModelCallAsker): Promise<ModelCallAdmission> {
+	const { data, error: recordError } = await record.rpc('company_model_call_admission', {
+		target_company: companyID,
+		target_member: asker.memberID,
+		requester_email: asker.requesterEmail,
 		default_usage_limit: defaultCreditUsageLimit
 	});
 	if (recordError) error(502, `the record could not say whether this call may start: ${recordError.message}`);
-	if (refusal === 'not_a_member') error(403, 'that member is not one of this company');
-	if (typeof refusal === 'string') error(402, refusal);
+	const admission = admissionSchema.safeParse(data);
+	if (!admission.success) error(502, 'the record answered whether this call may start in a shape the gateway does not read');
+	return { memberID: admission.data.memberID, refusal: admission.data.refusal, companyRules: admission.data.rules };
+}
+
+export function refuseUnlessAdmitted(admission: ModelCallAdmission): void {
+	if (admission.refusal === 'not_a_member') error(403, 'that member is not one of this company');
+	if (admission.refusal !== null) error(402, admission.refusal);
 }
 
 export async function chargedAnswer(
@@ -36,7 +54,9 @@ export async function chargedAnswer(
 	if (contentType.startsWith('text/event-stream')) return streamedAndCharged(upstream.body, generationID, charge, backgroundWork);
 
 	const answer = await upstream.text();
-	await charged(charge, costOfAnswer(parsedAnswerOf(answer)), generationID);
+	const charging = charged(charge, costOfAnswer(parsedAnswerOf(answer)), generationID);
+	if (backgroundWork) backgroundWork(charging.catch((failure: unknown) => reportChargeFailure(charge.payer, String(failure))));
+	else await charging;
 	return new Response(answer, { status: upstream.status, headers: { 'Content-Type': contentType } });
 }
 

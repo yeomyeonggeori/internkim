@@ -1,10 +1,16 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
-import { bearerTokenOf, callingAgent, environmentOf, type CallingAgent, type Environment } from '../agent-request';
+import { bearerTokenOf, callingAgent, callingAgentAlongside, environmentOf, type Environment } from '../agent-request';
 import { isPersonalAccessToken } from '../control-plane';
-import { memberOfCompanyByEmail } from '../member-credential';
 import { callingMember, refuseUnlessTheCallerWrites, type CallingMember } from '../member-request';
-import { chargedAnswer, refuseUnlessCreditsPay, type BackgroundWork, type ModelCallPayer } from './model-call-charge';
+import {
+	chargedAnswer,
+	modelCallAdmissionOf,
+	refuseUnlessAdmitted,
+	type BackgroundWork,
+	type ModelCallAdmission,
+	type ModelCallPayer
+} from './model-call-charge';
 import { dollarsPerCreditOf } from './model-call-cost';
 import { openRouterGenerationCost } from './generation-cost';
 import { answeredInDialect, type ErrorDialect } from './model-call-refusal';
@@ -53,50 +59,60 @@ function requestBearingItsAPIKey(request: Request): Request {
 
 async function paidModelCallAnswered(request: Request, platform: App.Platform | undefined, route: ModelRoute): Promise<Response> {
 	const environment = environmentOf(platform);
-	const payer = await payerOfModelCall(request, environment);
+	const { payer, admission } = await admittedModelCall(request, environment);
 	const openRouterKey = openRouterKeyOf(environment);
 	const dollarsPerCredit = dollarsPerCreditIn(environment);
-	const [dataPolicy] = await Promise.all([modelDataPolicyOfPayer(payer), refuseUnlessCreditsPay(payer)]);
 
 	const upstream = await fetch(openRouterOrigin + route.upstreamPath, {
 		method: 'POST',
 		headers: openRouterHeadersOf(request, openRouterKey),
-		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route, dataPolicy))
+		body: JSON.stringify(bodyForOpenRouter(await askedModelCallOf(request), route, modelDataPolicyOf(admission.companyRules)))
 	});
 	return chargedAnswer(upstream, { payer, dollarsPerCredit, costOfGeneration: openRouterGenerationCost(openRouterKey) }, backgroundWorkOf(platform));
 }
 
 async function modelListOf(request: Request, platform: App.Platform | undefined): Promise<Response> {
 	const environment = environmentOf(platform);
-	await payerOfModelCall(request, environment);
+	await callerOfModelCall(request, environment);
 	const listed = await fetch(openRouterOrigin + modelListPath, {
 		headers: { Authorization: `Bearer ${openRouterKeyOf(environment)}` }
 	});
 	return new Response(listed.body, { status: listed.status, headers: { 'Content-Type': 'application/json' } });
 }
 
-async function payerOfModelCall(request: Request, environment: Environment): Promise<ModelCallPayer> {
-	if (isPersonalAccessToken(bearerTokenOf(request))) return memberPaying(await callingMember(request, environment));
-	return agentPaying(request, await callingAgent(request, environment));
+type AdmittedModelCall = { payer: ModelCallPayer; admission: ModelCallAdmission };
+
+async function callerOfModelCall(request: Request, environment: Environment): Promise<void> {
+	if (!isPersonalAccessToken(bearerTokenOf(request))) {
+		await callingAgent(request, environment);
+		return;
+	}
+	refuseUnlessTheCallerWrites(await callingMember(request, environment));
 }
 
-function memberPaying(member: CallingMember): ModelCallPayer {
+async function admittedModelCall(request: Request, environment: Environment): Promise<AdmittedModelCall> {
+	const admitted = isPersonalAccessToken(bearerTokenOf(request))
+		? await admittedMemberCall(await callingMember(request, environment))
+		: await admittedAgentCall(request, environment);
+	refuseUnlessAdmitted(admitted.admission);
+	return admitted;
+}
+
+async function admittedMemberCall(member: CallingMember): Promise<AdmittedModelCall> {
 	refuseUnlessTheCallerWrites(member);
-	return { record: member.record, companyID: member.companyID, memberID: member.memberID };
+	const admission = await modelCallAdmissionOf(member.record, member.companyID, { memberID: member.memberID, requesterEmail: '' });
+	return { payer: { record: member.record, companyID: member.companyID, memberID: member.memberID }, admission };
 }
 
-async function agentPaying(request: Request, agent: CallingAgent): Promise<ModelCallPayer> {
-	return { record: agent.client, companyID: agent.companyID, memberID: await requestingMember(request, agent) };
-}
-
-async function requestingMember(request: Request, agent: CallingAgent): Promise<string | null> {
-	const email = (request.headers.get(requesterEmailHeader) ?? '').trim();
-	if (email === '') return null;
-	const memberID = await memberOfCompanyByEmail(agent.client, agent.companyID, email);
-	if (memberID === null) {
+async function admittedAgentCall(request: Request, environment: Environment): Promise<AdmittedModelCall> {
+	const requesterEmail = (request.headers.get(requesterEmailHeader) ?? '').trim();
+	const { agent, read: admission } = await callingAgentAlongside(request, environment, (calling) =>
+		modelCallAdmissionOf(calling.client, calling.companyID, { memberID: null, requesterEmail })
+	);
+	if (requesterEmail !== '' && admission.memberID === null) {
 		console.warn(JSON.stringify({ event: 'model_gateway.requester_not_a_member', companyID: agent.companyID }));
 	}
-	return memberID;
+	return { payer: { record: agent.client, companyID: agent.companyID, memberID: admission.memberID }, admission };
 }
 
 function openRouterKeyOf(environment: Environment): string {
@@ -123,15 +139,6 @@ function bodyForOpenRouter(asked: AskedModelCall, route: ModelRoute, dataPolicy:
 	return route.asksForUsage ? { ...routed, usage: { include: true } } : routed;
 }
 
-async function modelDataPolicyOfPayer(payer: ModelCallPayer): Promise<ModelDataPolicy> {
-	const { data, error: readError } = await payer.record
-		.from('company')
-		.select('rules')
-		.eq('id', payer.companyID)
-		.maybeSingle<{ rules: Record<string, unknown> | null }>();
-	if (readError) throw new Error(`the company's model data policy could not be read: ${readError.message}`);
-	return modelDataPolicyOf(data?.rules ?? null);
-}
 
 function openRouterHeadersOf(request: Request, openRouterKey: string): Record<string, string> {
 	const carried = headersCarriedToOpenRouter.flatMap((name) => {
