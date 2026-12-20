@@ -7,8 +7,6 @@ import {
 	everyScriptWasAskedAndNothingElse,
 	expectedChangesSchemaName,
 	replyingAndFinishing,
-	turnRouterSchemaName,
-	turnWordsOwingOnlyTheReply,
 	type Ask
 } from './a-model-nobody-pays-for';
 
@@ -82,7 +80,6 @@ test('every tier is rendered as an endpoint this plane chose, and the agent asks
 
 		const request = 'say hello';
 		await plane.model.decideTurn(aTurnStartingWork(request, []));
-		await plane.model.answerNext(turnRouterSchemaName, turnWordsOwingOnlyTheReply);
 		await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
 		await plane.model.callNext('reply', replyingAndFinishing('안녕하세요'));
 		expect(await until(() => takesWork(plane), 60), 'blueclaw never trusted its clock enough to take work').toBe(true);

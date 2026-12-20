@@ -8,8 +8,6 @@ import {
 	everyScriptWasAskedAndNothingElse,
 	expectedChangesSchemaName,
 	replyingAndFinishing,
-	turnRouterSchemaName,
-	turnWordsOwingOnlyTheReply,
 	whatTheModelWasAsked
 } from './a-model-nobody-pays-for';
 import { directMessagesDelivered } from './a-messenger-nobody-runs';
@@ -56,7 +54,6 @@ test('a message the relay carries becomes a turn, an approval, and a message in 
 	const answer = '응 보내줘';
 	await plane.model.decideTurn(aTurnStartingWork(request, ['message_send']));
 	await plane.model.decideTurn(aTurnAnsweringTheParkedQuestion(answer));
-	await plane.model.answerNext(turnRouterSchemaName, turnWordsOwingOnlyTheReply);
 	await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
 	await plane.model.callNext('message_send', sendingTheMessage(recipient.name));
 	await plane.model.callNext('reply', replyingAndFinishing('보냈습니다'));
@@ -121,9 +118,6 @@ test('a native workspace file is delivered as one attachment with the final repl
 			.map(({ body }) => postSchema.parse(body));
 
 	await plane.model.decideTurn(aTurnStartingWork(request, ['write']));
-	await plane.model.answerNext(turnRouterSchemaName, {
-		expectedResults: [{ id: 'reply-file', type: 'file', description: 'The requested text file attached to this reply', required: true, acceptanceHints: ['file_deliver'] }]
-	});
 	await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
 	await plane.model.callNext('write', { path: filePath, content: fileContents });
 	await plane.model.callNext('reply', {

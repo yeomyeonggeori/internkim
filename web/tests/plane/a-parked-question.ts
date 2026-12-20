@@ -6,8 +6,6 @@ import {
 	changingNothingTheCheckCanRead,
 	expectedChangesSchemaName,
 	replyingAndFinishing,
-	turnRouterSchemaName,
-	turnWordsOwingOnlyTheReply,
 	whatTheModelWasAsked
 } from './a-model-nobody-pays-for';
 import { directMessagesDelivered, messagesPostedTo, postsTo as documentsPostedTo } from './a-messenger-nobody-runs';
@@ -81,7 +79,6 @@ export async function aQuestionParkedAcrossAnInterruptionIsAskedAnsweredAndCarri
 async function scriptTheModel(plane: ACompanyPlane, request: string, messageToSend: Record<string, unknown>): Promise<void> {
 	await plane.model.decideTurn(aTurnStartingWork(request, ['message_send']));
 	await plane.model.decideTurn(aTurnAnsweringTheParkedQuestion(answer));
-	await plane.model.answerNext(turnRouterSchemaName, turnWordsOwingOnlyTheReply);
 	await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
 	await plane.model.callNext('message_send', messageToSend);
 	await plane.model.callNext('reply', replyingAndFinishing(closingReply));
