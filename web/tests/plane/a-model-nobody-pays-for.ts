@@ -57,10 +57,6 @@ export type AModelNobodyPaysFor = {
 	stop: () => void;
 };
 
-export const turnRouterSchemaName = 'bluecollar_turn_router';
-
-export const turnWordsOwingOnlyTheReply = { expectedResults: [] };
-
 export const expectedChangesSchemaName = 'bluecollar_expected_changes';
 
 export const changingNothingTheCheckCanRead = { expectedChanges: [] };

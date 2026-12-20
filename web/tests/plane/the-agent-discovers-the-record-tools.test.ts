@@ -8,8 +8,6 @@ import {
 	everyScriptWasAskedAndNothingElse,
 	expectedChangesSchemaName,
 	replyingAndFinishing,
-	turnRouterSchemaName,
-	turnWordsOwingOnlyTheReply,
 	whatTheModelWasAsked
 } from './a-model-nobody-pays-for';
 import { handToTheRelay, until } from './an-inbound-message';
@@ -54,7 +52,6 @@ test('the agent calls a record tool the session named, and the row lands in the 
 
 	const request = `"${title}" 업무로 남겨줘`;
 	await plane.model.decideTurn(aTurnStartingWork(request, ['task_add']));
-	await plane.model.answerNext(turnRouterSchemaName, turnWordsOwingOnlyTheReply);
 	await plane.model.answerNext(expectedChangesSchemaName, changingNothingTheCheckCanRead);
 	await plane.model.callNext('task_add', { title, type: 'task' });
 	await plane.model.callNext('reply', replyingAndFinishing('업무로 남겼습니다'));

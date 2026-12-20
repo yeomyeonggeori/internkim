@@ -20,14 +20,13 @@ from native_install_rig import CONFFILE_PATH, REPOSITORY_ROOT, RigFailure
 BLUECLAW_DIRECTORY = REPOSITORY_ROOT / ".dependency" / "blueclaw"
 STAND_IN_PACKAGE = "./cmd/blueclaw-model-stand-in"
 BINARY_NAME = "blueclaw-model-stand-in"
-TURN_ROUTER_SCHEMA = "bluecollar_turn_router"
 EXPECTED_CHANGES_SCHEMA = "bluecollar_expected_changes"
 LONGEST_START_SECONDS = 30
 ENDPOINT_SETTING = "MODEL_ENDPOINT"
 
 
 def play(key, tool_names, actions):
-    """One run's whole answer: the turn its message starts, routing that owes only the reply, no change to check, and its calls in order."""
+    """One run's whole answer: the turn its message starts, no change to check, and its calls in order."""
     return {
         "key": key,
         "addressing": {"target": "bot", "shouldRespond": True, "work": "normal"},
@@ -39,7 +38,7 @@ def play(key, tool_names, actions):
             "responseLanguage": "en",
             "initialToolNames": tool_names,
         },
-        "answers": {TURN_ROUTER_SCHEMA: {"expectedResults": []}, EXPECTED_CHANGES_SCHEMA: {"expectedChanges": []}},
+        "answers": {EXPECTED_CHANGES_SCHEMA: {"expectedChanges": []}},
         "actions": actions,
     }
 
