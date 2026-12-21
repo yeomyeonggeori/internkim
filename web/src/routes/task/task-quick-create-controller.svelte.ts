@@ -1,4 +1,5 @@
 import { invokeTool } from '$lib/public-api-call';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import type { LoadTask } from './task-load-tracker';
 import { addTasksFromNote, isAnyTaskAdded, isEveryTaskAdded, type QuickAddOutcome } from './task-quick-add-run';
 import { markTaskSnapshotStale } from './task-snapshot-storage';
@@ -7,6 +8,7 @@ import type { TaskSummary } from './task-types';
 type TaskQuickCreateControllerInput = {
 	summary: TaskSummary | null;
 	loadTask: LoadTask;
+	failureText: string;
 };
 
 export class TaskQuickCreateController {
@@ -17,10 +19,12 @@ export class TaskQuickCreateController {
 
 	private summary = $state<TaskSummary | null>(null);
 	private loadTask: LoadTask = async () => false;
+	private failureText = '';
 
 	sync = (input: TaskQuickCreateControllerInput): void => {
 		this.summary = input.summary;
 		this.loadTask = input.loadTask;
+		this.failureText = input.failureText;
 	};
 
 	addFromNote = async (): Promise<void> => {
@@ -42,7 +46,7 @@ export class TaskQuickCreateController {
 			if (isEveryTaskAdded(outcomes)) this.note = '';
 			return outcomes;
 		} catch (error) {
-			this.failure = error instanceof Error ? error.message : String(error);
+			this.failure = userFacingFailure('quick task add failed', error, { failed: this.failureText });
 			return null;
 		} finally {
 			this.isAdding = false;

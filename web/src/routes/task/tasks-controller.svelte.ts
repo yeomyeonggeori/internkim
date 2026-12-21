@@ -110,7 +110,8 @@ class TasksController {
 		this.filters.sync(this.knownSummary());
 		this.quickTask.sync({
 			summary: this.summary,
-			loadTask: this.loadTask
+			loadTask: this.loadTask,
+			failureText: this.text.task.quickAddFailure
 		});
 		this.board.sync({
 			text: this.text,

@@ -353,6 +353,5 @@
 	{relationshipsReady}
 	relationshipsLoadingLabel={text.loadingHistory}
 	relationshipsError={relationshipHistoryError}
-	relationshipsRetryLabel={text.retryHistory}
 	loadRelationships={loadRelationshipHistory}
 />

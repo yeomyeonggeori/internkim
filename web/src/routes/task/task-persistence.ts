@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { deleteTask, saveTask, taskDetail } from './task-api';
 import type { TaskDetail } from '$lib/task/task-state';
 import type { LoadTask } from './task-load-tracker';
@@ -244,5 +245,5 @@ export async function updateTaskDates(input: UpdateTaskDatesInput): Promise<Task
 }
 
 function errorMessageFrom(error: unknown, fallbackMessage: string): string {
-	return error instanceof Error ? error.message : fallbackMessage;
+	return userFacingFailure('task request failed', error, { failed: fallbackMessage });
 }

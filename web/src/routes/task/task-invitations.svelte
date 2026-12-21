@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { z } from 'zod';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -29,7 +30,7 @@
 	const canSend = $derived(email.trim() !== '' && chosenBusinesses.length > 0 && !isBusy);
 
 	function failureOf(error: unknown): string {
-		return error instanceof Error ? error.message : text.failure;
+		return userFacingFailure('task invitation request failed', error, { failed: text.failure });
 	}
 
 	async function refresh() {

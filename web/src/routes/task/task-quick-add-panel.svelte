@@ -43,8 +43,7 @@
 
 {#if quickTask.failure}
 	<div role="alert" class="rounded-2xl border border-destructive/30 bg-popover/95 px-4 py-3 text-xs text-destructive shadow-xl backdrop-blur-xl">
-		<p class="font-medium">{text.quickAddFailure}</p>
-		<p class="mt-0.5 break-words opacity-80">{quickTask.failure}</p>
+		<p class="font-medium">{quickTask.failure}</p>
 	</div>
 {/if}
 

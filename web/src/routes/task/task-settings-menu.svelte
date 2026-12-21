@@ -24,7 +24,7 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger {disabled}>
 		{#snippet child({ props })}
-			<Button {...props} variant="ghost" size="icon" class="text-muted-foreground" aria-label={text.open}>
+			<Button {...props} variant="outline" size="icon-sm" aria-label={text.open}>
 				<EllipsisIcon />
 			</Button>
 		{/snippet}

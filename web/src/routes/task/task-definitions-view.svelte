@@ -1,4 +1,6 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import DefinitionListCard from '$lib/components/definition-list-card.svelte';
 	import { taskBusinessColor, taskTypeColor } from './task-definition-colors';
 	import TaskSizeDefinitionsCard from './task-size-definitions-card.svelte';
@@ -194,7 +196,7 @@
 		{/if}
 	</section>
 {:else}
-	<div class="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-		{loadError}
+	<div class="-m-4">
+		<NoticeStrip icon={TriangleAlertIcon} title={loadError} />
 	</div>
 {/if}
