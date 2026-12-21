@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { z } from 'zod';
 	import XIcon from '@lucide/svelte/icons/x';
 	import * as Select from '$lib/components/ui/select';
@@ -55,7 +58,7 @@
 			room = { ...answer, viewer: circleLabel ? `${text.previewViewer} · ${circleLabel}` : text.previewViewer };
 		} catch (error) {
 			room = null;
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Loading the room preview failed', error, { failed: text.failure });
 		} finally {
 			isBusy = false;
 		}
@@ -69,7 +72,7 @@
 			await Promise.all([dataRoomLinksRead.refresh(), dataRoomCirclesRead.refresh()]);
 			if (!circleItems.some((item) => item.value === circleID)) circleID = circleItems[0]?.value ?? '';
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Loading the sharing settings failed', error, { failed: text.failure });
 		} finally {
 			isBusy = false;
 		}
@@ -90,7 +93,7 @@
 		try {
 			await savedDownload(await previewFetch({ documentID, download: '1' }), fileName);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Downloading a previewed document failed', error, { failed: text.failure });
 		}
 	}
 </script>
@@ -137,7 +140,7 @@
 				onclick={close}><XIcon /></Button
 			>
 		</div>
-		{#if errorMessage}<p role="alert" class="text-destructive p-4 text-sm">{errorMessage}</p>{/if}
+		{#if errorMessage}<NoticeStrip icon={TriangleAlertIcon} title={errorMessage} />{/if}
 		{#if room}<GuestRoom {room} canDownload={room.canDownload} {signFile} onDownload={download} onRefresh={load} fillsViewport={false} />
 		{:else if !isBusy && !circleItems.length && !errorMessage}<p class="text-muted-foreground p-4 text-sm">{text.noCircles}</p>{/if}
 	</div>

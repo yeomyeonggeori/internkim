@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
@@ -38,7 +39,7 @@
 			toast.success(text.saved);
 			onchange();
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.saveFailed);
+			toast.error(userFacingFailure('settings billing member usage card request failed', error, { failed: text.saveFailed }));
 		} finally {
 			isSaving = false;
 		}

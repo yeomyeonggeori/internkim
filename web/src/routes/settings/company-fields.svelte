@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { onMount } from 'svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as Select from '$lib/components/ui/select';
@@ -43,7 +46,7 @@
 		try {
 			await Promise.all([loadRows(), circlesRead.read()]);
 		} catch (error) {
-			loadError = error instanceof Error ? error.message : text.loadFailed;
+			loadError = userFacingFailure('settings company fields request failed', error, { failed: text.loadFailed });
 		}
 	}
 
@@ -73,7 +76,7 @@
 			rememberTheChange();
 		} catch (error) {
 			row.categoryCode = previous;
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
+			errorMessage = userFacingFailure('settings company fields request failed', error, { failed: text.loadFailed });
 		} finally {
 			savingField = '';
 		}
@@ -89,7 +92,7 @@
 			rememberTheChange();
 		} catch (error) {
 			row.isPublic = !isPublic;
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
+			errorMessage = userFacingFailure('settings company fields request failed', error, { failed: text.loadFailed });
 		} finally {
 			savingField = '';
 		}
@@ -139,6 +142,8 @@
 		</Select.Content>
 	</Select.Root>
 {/snippet}
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Header>
@@ -202,6 +207,6 @@
 				</Table.Body>
 			</Table.Root>
 		{/if}
-		{#if errorMessage || loadError}<p role="alert" class="text-destructive text-sm">{errorMessage || loadError}</p>{/if}
+		{#if errorMessage}<p role="alert" class="text-destructive text-sm">{errorMessage}</p>{/if}
 	</Card.Content>
 </Card.Root>

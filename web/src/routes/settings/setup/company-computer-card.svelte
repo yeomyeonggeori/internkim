@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
@@ -37,7 +38,7 @@
 			downloadHostConfiguration(configuration);
 			status = await hostSetupStatusRead.refresh();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failed;
+			errorMessage = userFacingFailure('settings setup company computer card request failed', error, { failed: text.failed });
 		} finally {
 			isDownloading = false;
 		}

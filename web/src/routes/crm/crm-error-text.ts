@@ -1,5 +1,6 @@
 import { CRMApiError } from './crm-error';
 import { CRMOwnerResolutionError } from './crm-mappers';
+import { CRMRelationshipContactCreateError } from './crm-relationship-create';
 import { CRMOpportunityTransitionError } from './crm-opportunity-transition';
 
 export type CRMErrorText = {
@@ -16,6 +17,13 @@ export type CRMErrorText = {
 	definitionInUse: string;
 };
 
+export class CRMLocalizedError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'CRMLocalizedError';
+	}
+}
+
 export class CRMPageError extends Error {
 	constructor(readonly code: 'organization_load_failed' | 'refresh_after_save_failed') {
 		super(code);
@@ -24,6 +32,7 @@ export class CRMPageError extends Error {
 }
 
 export function crmErrorMessage(error: unknown, text: CRMErrorText): string {
+	if (error instanceof CRMLocalizedError || error instanceof CRMRelationshipContactCreateError) return error.message;
 	if (error instanceof CRMPageError) {
 		return error.code === 'organization_load_failed' ? text.organizationLoadFailed : text.refreshAfterSaveFailed;
 	}
@@ -41,6 +50,5 @@ export function crmErrorMessage(error: unknown, text: CRMErrorText): string {
 		if (error.status === 409) return text.conflict;
 		return text.processingFailed;
 	}
-	if (error instanceof Error && error.message) return error.message;
 	return text.processingFailed;
 }

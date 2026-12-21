@@ -1,4 +1,4 @@
-import { apiErrorMessage } from '../admin/admin-api';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import type { OrgGroup, OrgProfileUpdate, UserRecord, UsersResponse } from '../../lib/organization/types';
 import { companyDirectory, type RecordPerson } from '$lib/record/person-directory';
 import {
@@ -44,7 +44,7 @@ export async function deleteOrganizationGroup(groupID: string): Promise<UsersRes
 }
 
 export function organizationApiErrorMessage(error: unknown, fallbackMessage: string): string {
-	return apiErrorMessage(error, fallbackMessage);
+	return userFacingFailure('organization request failed', error, { failed: fallbackMessage });
 }
 
 export type OwnOrganizationProfile = {

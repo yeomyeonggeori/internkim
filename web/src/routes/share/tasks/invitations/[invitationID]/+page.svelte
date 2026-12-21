@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -27,7 +28,7 @@
 		try {
 			if (await signedInEmail()) await accept();
 		} catch (error) {
-			failure = error instanceof Error ? error.message : String(error);
+			failure = userFacingFailure('share tasks invitations invitationID request failed', error, { failed: text.failure });
 		} finally {
 			isCheckingSession = false;
 		}

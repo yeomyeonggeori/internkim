@@ -14,6 +14,7 @@
 	} from '$lib/buzz-identity-session';
 	import { buzzIdentityPrfSalt, isPasskeySupported, registerPasskeyOutput } from '$lib/passkey-prf';
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 
 	const transport = createBuzzIdentityTransport();
 	const passkeyAvailable = isPasskeySupported();
@@ -72,7 +73,7 @@
 	});
 
 	function describe(error: unknown): string {
-		return error instanceof Error ? error.message : text.genericError;
+		return userFacingFailure('the buzz identity setup failed', error, { failed: text.genericError });
 	}
 
 	async function run(work: () => Promise<void>) {

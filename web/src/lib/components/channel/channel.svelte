@@ -95,6 +95,7 @@
 	import { agentName } from '$lib/messenger/messenger-people';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
 	import type { DraftMentions } from '$lib/messenger/mention-draft';
+	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel } from '$lib/messenger/typing-signal';
@@ -860,6 +861,12 @@
 			else sendingCountByChannel.set(key, remaining);
 		}
 	}
+
+	$effect(() => {
+		if (!channelId) return;
+		const question = agentQuestion.take(channelId);
+		if (question) void sendToConversation({ text: question, attachments: [], mentions: { externalIDs: [], isEveryone: false } });
+	});
 
 	async function sendAgain(messageID: string) {
 		await outgoing.retry(messageID);

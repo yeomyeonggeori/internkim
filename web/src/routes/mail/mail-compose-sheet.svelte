@@ -124,8 +124,8 @@
 			const stagedObject = await stageWorkspaceFile(file, (sentBytes) => changeAttachment(id, { sentBytes }));
 			changeAttachment(id, { state: 'done', stagedObject });
 		} catch (failure) {
-			const failureReason = failure instanceof Error ? failure.message : '';
-			changeAttachment(id, { state: 'error', failure: 'uploadFailed', failureReason });
+			console.warn('Staging a mail attachment failed', failure);
+			changeAttachment(id, { state: 'error', failure: 'uploadFailed' });
 		}
 	}
 
@@ -275,7 +275,6 @@
 													size="sm"
 													state={attachment.state}
 													description={attachmentDescription(attachment, descriptionLabels)}
-													failure={attachment.failureReason || undefined}
 													onRemove={() => removeAttachment(attachment)}
 												/>
 											</li>

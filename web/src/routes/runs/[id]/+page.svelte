@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import { page } from '$app/state';
 	import { taskListPathOf } from '$lib/app-shell';
@@ -6,7 +9,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Accordion from '$lib/components/ui/accordion';
 	import * as Tabs from '$lib/components/ui/tabs';
-	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
 	import { CopyButton } from '$lib/components/ui/copy-button';
 	import { Input } from '$lib/components/ui/input';
@@ -93,7 +95,7 @@
 				serviceLogLines = undefined;
 				clearCachedRun(cacheScope, taskRunID);
 			}
-			loadError = text.detailLoadError;
+			loadError = userFacingFailure('Loading the task run failed', error, { failed: text.detailLoadError });
 		}
 	}
 
@@ -237,9 +239,7 @@
 	</div>
 
 	{#if loadError}
-		<Card.Root size="sm" class="border-destructive/30">
-			<Card.Content class="text-sm text-destructive">{loadError}</Card.Content>
-		</Card.Root>
+		<PageNotice icon={TriangleAlertIcon} title={loadError} />
 	{/if}
 	{#if taskRun || !loadError}
 		<section class="flex flex-col gap-2">

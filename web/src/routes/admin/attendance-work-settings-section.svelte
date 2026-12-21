@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
-	import { apiErrorMessage } from './admin-api';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { companyHolidayDatesInMonth } from '$lib/attendance/company-holiday-dates';
 	import { attendanceWorkPolicyRead, companyHolidaysRead } from '../settings/settings-reads';
 	import { updateAttendanceWorkPolicy, type AttendanceWorkPolicyInUse } from './attendance-settings-api';
@@ -37,6 +39,7 @@
 		remembered ? currentAttendanceWorkPolicyRevision(remembered.policy) : null
 	);
 	let message = $state('');
+	let loadError = $state('');
 	let isFresh = $state(false);
 	let isSaving = $state(false);
 	let currentMonth = $state(remembered?.currentMonth ?? '');
@@ -63,7 +66,7 @@
 			show(await attendanceWorkPolicyRead.read());
 			isFresh = true;
 		} catch (error) {
-			message = apiErrorMessage(error, text.workSettings.loadError);
+			loadError = userFacingFailure('admin attendance work settings section request failed', error, { failed: text.workSettings.loadError });
 		}
 	}
 
@@ -107,7 +110,7 @@
 			show(response);
 			message = text.workSettings.saveSuccess;
 		} catch (error) {
-			message = apiErrorMessage(error, text.workSettings.saveError);
+			message = userFacingFailure('admin attendance work settings section request failed', error, { failed: text.workSettings.saveError });
 		} finally {
 			isSaving = false;
 		}
@@ -126,7 +129,9 @@
 		<p class="mt-1 text-sm text-muted-foreground max-sm:mt-0">{text.workSettings.description}</p>
 	</div>
 
-	{#if draft || !message}
+	{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
+
+	{#if draft || !loadError}
 		<div class="grid min-w-0 gap-5 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
 			<div class="space-y-5">
 				<Card.Root>

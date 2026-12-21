@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { getContext, setContext } from 'svelte';
 import { createScopedCache } from '$lib/cache/scoped-cache';
 import {
@@ -259,8 +260,7 @@ export class FilesState {
 
 	private errorText(error: unknown): string {
 		if (error instanceof HostUnreachableError) return this.companyComputerOfflineMessage;
-		const message = error instanceof Error ? error.message.trim() : '';
-		return message || this.loadFailedMessage;
+		return userFacingFailure('The files screen could not reach the workspace', error, { failed: this.loadFailedMessage });
 	}
 }
 

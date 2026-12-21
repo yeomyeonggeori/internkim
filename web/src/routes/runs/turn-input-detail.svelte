@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { fetchTurnInput } from './llm-calls';
 	import RawDocument from './raw-document.svelte';
@@ -14,7 +17,7 @@
 	}
 
 	function loadErrorOf(error: unknown): string {
-		return error instanceof Error && error.message ? error.message : text.turnInputLoadError;
+		return userFacingFailure('Loading the turn input failed', error, { failed: text.turnInputLoadError });
 	}
 </script>
 
@@ -23,5 +26,5 @@
 {:then turnInputDocument}
 	<RawDocument document={turnInputDocument} />
 {:catch error}
-	<p class="text-xs text-destructive">{loadErrorOf(error)}</p>
+	<PageNotice icon={TriangleAlertIcon} title={loadErrorOf(error)} />
 {/await}

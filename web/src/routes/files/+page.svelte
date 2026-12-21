@@ -11,6 +11,8 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import UploadIcon from '@lucide/svelte/icons/upload';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import FileDetail from './file-detail.svelte';
 	import { getFilesState } from './files-context.svelte';
 	import { formatFileSize, formatModified } from '$lib/files/view';
@@ -70,14 +72,12 @@
 	}
 </script>
 
-<div class="flex h-full min-h-0">
+<div class="flex h-full min-h-0 flex-col">
+	{#if files.errorMessage}
+		<PageNotice icon={TriangleAlertIcon} title={files.errorMessage} action={{ run: () => files.reload() }} />
+	{/if}
+	<div class="flex min-h-0 flex-1">
 	<div class="min-w-0 flex-1 overflow-auto p-4 sm:p-6">
-		{#if files.errorMessage}
-			<div role="alert" class="mb-4 flex items-center justify-between gap-3">
-				<span class="text-destructive text-sm">{files.errorMessage}</span>
-				<Button variant="outline" size="sm" onclick={() => files.reload()}>{text.retry}</Button>
-			</div>
-		{/if}
 		<FileDropZone.Root onUpload={(uploaded) => files.upload(uploaded)} disabled={files.isUploading}>
 			<div class="flex flex-col gap-4">
 				<div class="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap md:items-end md:justify-between {hasLocation ? '' : 'max-md:hidden'}">
@@ -151,5 +151,6 @@
 				</div>
 			</div>
 		</FileDropZone.Root>
+	</div>
 	</div>
 </div>

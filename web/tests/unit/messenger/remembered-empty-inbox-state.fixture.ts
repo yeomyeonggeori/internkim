@@ -33,7 +33,7 @@ const remembersEmpty = new MessengerInboxState();
 remembersEmpty.showCached(scope, []);
 const hasLoadedBeforeAnswer = remembersEmpty.hasLoaded;
 await remembersEmpty.load();
-const afterFailure = { hasLoaded: remembersEmpty.hasLoaded, error: remembersEmpty.error };
+const afterFailure = { hasLoaded: remembersEmpty.hasLoaded, hasFailed: remembersEmpty.hasFailed };
 isFailing = false;
 await remembersEmpty.load();
 
@@ -42,6 +42,6 @@ console.log(
 		hasLoadedRememberedEntry: remembersEntry.hasLoaded,
 		hasLoadedBeforeAnswer,
 		afterFailure,
-		afterAnswer: { hasLoaded: remembersEmpty.hasLoaded, error: remembersEmpty.error }
+		afterAnswer: { hasLoaded: remembersEmpty.hasLoaded, hasFailed: remembersEmpty.hasFailed }
 	})
 );

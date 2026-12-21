@@ -16,6 +16,7 @@
 	import { createChannel, type NewChannel } from '$lib/messenger/messenger-api';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { toast } from 'svelte-sonner';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 
 	let {
 		open = $bindable(false),
@@ -76,7 +77,7 @@
 				toast.warning(text.inviteFailed.replace('{names}', uninvitedNames.join(', ')));
 			}
 		} catch (failure) {
-			errorMessage = failure instanceof Error ? failure.message : text.createChannelFailed;
+			errorMessage = userFacingFailure('the channel was not created', failure, { failed: text.createChannelFailed });
 		} finally {
 			isCreating = false;
 		}

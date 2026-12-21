@@ -9,6 +9,8 @@
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import PendingRow from '../settings/pending-row.svelte';
 	import { skillInventoryRead } from '../settings/settings-reads';
 	import { skillRootsOf } from './skills-api';
@@ -29,7 +31,7 @@
 			await skillInventoryRead.refresh();
 		} catch (error) {
 			if (isSkillReadAccessDenied(error)) skillInventoryRead.forget();
-			loadError = text.loadError;
+			loadError = userFacingFailure('the skill inventory could not be read', error, { failed: text.loadError });
 		} finally {
 			isLoading = false;
 		}
@@ -41,6 +43,8 @@
 
 	onMount(load);
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Header class="gap-3">
@@ -64,9 +68,6 @@
 		<Card.Description>{text.description}</Card.Description>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-4">
-		{#if loadError}
-			<p role="alert" class="text-sm text-destructive">{loadError}</p>
-		{/if}
 		{#if !inventory && !loadError}
 			<PendingRow label={text.title} class="px-3 py-2" />
 		{:else if inventory && inventory.skills.length === 0 && inventory.unavailableSkills.length === 0}

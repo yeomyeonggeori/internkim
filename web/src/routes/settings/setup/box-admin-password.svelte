@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onDestroy, onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Field from '$lib/components/ui/field';
@@ -35,7 +36,7 @@
 			status = await fetchAdminPasswordStatus(box);
 			if (status.hasAdminAccount && !hasEverBeenSet) isFormOpen = true;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box admin password request failed', error, { failed: text.boxFailed });
 		}
 	}
 
@@ -61,7 +62,7 @@
 			password = '';
 			confirmation = '';
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box admin password request failed', error, { failed: text.boxFailed });
 		} finally {
 			isSending = false;
 		}

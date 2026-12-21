@@ -35,7 +35,12 @@ const { flushSync, mount } = await import('svelte');
 const { CachedRead, forgetCachedReadsOfAnotherCompany } = await import('../../../src/lib/cached-read.svelte');
 const { createPageText } = await import('../../../src/lib/i18n/page-text.svelte');
 const { adminText } = await import('../../../src/routes/admin/text');
+const { pageNotices } = await import('../../../src/lib/components/page-notices.svelte');
 const text = createPageText(adminText);
+
+function shownNoticeTitles(): string {
+	return pageNotices.shown.map((notice) => notice.title).join(' ');
+}
 
 class Answer<Value> {
 	#settle = Promise.withResolvers<Value>();
@@ -118,7 +123,7 @@ if (scenario === 'leave-policy') {
 	await answer.refuse();
 	buttonNamed(text.attendanceSettings.add).click();
 	flushSync();
-	console.log(JSON.stringify({ pendingSkeletons, skeletons: skeletonCount(), saysWhy: target.querySelector('[role="status"]')?.textContent }));
+	console.log(JSON.stringify({ pendingSkeletons, skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
 } else if (scenario === 'identity') {
 	const answer = new Answer<AgentIdentity>();
 	const identity: AgentIdentity = { schemaVersion: 1, names: ['김인턴'], role: '지난 일', introduction: '지난 소개' };
@@ -154,7 +159,7 @@ if (scenario === 'leave-policy') {
 		await room.refuse();
 		buttonNamed(circleText.chooseCircles).click();
 		flushSync();
-		console.log(JSON.stringify({ skeletons: skeletonCount(), saysWhy: target.querySelector('[role="alert"]')?.textContent }));
+		console.log(JSON.stringify({ skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
 	}
 } else if (scenario === 'company-fields') {
 	const circles = new Answer<(typeof circle)[]>();
@@ -171,7 +176,7 @@ if (scenario === 'leave-policy') {
 	await circles.refuse();
 	target.querySelector<HTMLButtonElement>('[role="switch"]')?.click();
 	await settled();
-	console.log(JSON.stringify({ pendingSkeletons, changes, skeletons: skeletonCount(), saysWhy: target.querySelector('[role="alert"]')?.textContent }));
+	console.log(JSON.stringify({ pendingSkeletons, changes, skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
 } else if (scenario === 'holidays') {
 	const listed: CompanyHoliday = { id: 'listed', title: '창립기념일', date: '2026-05-01', recursAnnually: true, createdAt: '', updatedAt: '' };
 	const added: CompanyHoliday = { id: 'added', title: '샘플 휴일', date: '2026-06-01', recursAnnually: false, createdAt: '', updatedAt: '' };

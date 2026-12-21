@@ -57,7 +57,7 @@ test('a failed refresh retains readable content and reports the error', async ()
 	entries = async () => { throw new Error('temporarily offline'); };
 	await state.reload();
 	expect(state.currentEntries).toEqual([entry]);
-	expect(state.errorMessage).toBe('temporarily offline');
+	expect(state.errorMessage).toBe('Cannot load files');
 	expect(state.isLoadingPath(state.currentPath)).toBe(false);
 });
 
@@ -70,7 +70,7 @@ test('a successful empty roots read settles while a failed read remains distingu
 	roots = async () => { throw new Error('roots unavailable'); };
 	await state.loadRoots();
 	expect(state.isLoading).toBe(false);
-	expect(state.errorMessage).toBe('roots unavailable');
+	expect(state.errorMessage).toBe('Cannot load files');
 });
 
 for (const status of [401, 403]) {
@@ -83,7 +83,7 @@ for (const status of [401, 403]) {
 		expect(state.currentEntries).toEqual([]);
 		expect(state.childrenCache).toEqual({});
 		expect(state.selectedFile).toBeNull();
-		expect(state.errorMessage).toBe('Access refused');
+		expect(state.errorMessage).toBe('Cannot load files');
 	});
 }
 

@@ -101,7 +101,7 @@ describe('mail page message list loading actions', () => {
 		expect(controller.messages).toEqual([inboxMessage]);
 		expect(controller.selectedMessage).toEqual(inboxMessage);
 		expect(controller.isLoadingMessages).toBe(false);
-		expect(controller.errorMessage).toBe('imap timeout');
+		expect(controller.errorMessage).toBe(mailText.ko.errors.loadMessages);
 	});
 
 	test('keeps the pages already shown and offers the failed page again from the same cursor', async () => {

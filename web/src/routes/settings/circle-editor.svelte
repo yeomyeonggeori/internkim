@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Field from '$lib/components/ui/field';
 	import { Button } from '$lib/components/ui/button';
@@ -59,7 +60,7 @@
 			await onSaved();
 			isOpen = false;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
+			errorMessage = userFacingFailure('settings circle editor request failed', error, { failed: text.loadFailed });
 		} finally {
 			isSaving = false;
 		}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { page } from '$app/state';
 	import { taskRunDetailPathOf } from '$lib/app-shell';
 	import { Badge } from '$lib/components/ui/badge';
@@ -24,8 +27,8 @@
 		loadError = '';
 		try {
 			await inboundMessagesRead.refresh();
-		} catch {
-			loadError = text.inboundLoadError;
+		} catch (error) {
+			loadError = userFacingFailure('Loading the inbound messages failed', error, { failed: text.inboundLoadError });
 		}
 	}
 
@@ -102,9 +105,7 @@
 <p class="text-sm text-muted-foreground">{text.inboundDescription}</p>
 
 {#if loadError}
-	<Card.Root size="sm" class="border-destructive/30">
-		<Card.Content class="text-sm text-destructive">{loadError}</Card.Content>
-	</Card.Root>
+	<PageNotice icon={TriangleAlertIcon} title={loadError} />
 {:else if !inboundMessages}
 	<Card.Root role="status" aria-label={text.viewInbound} aria-busy="true" class="min-w-0" data-testid="inbound-loading-skeleton">
 		<Card.Content aria-hidden="true" class="px-0">

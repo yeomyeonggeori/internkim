@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import type { HostSetupStatus } from '$lib/company/host-setup';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import SkillsSection from '../../admin/skills-section.svelte';
@@ -15,6 +18,7 @@
 	let status = $state<HostSetupStatus | null>(hostSetupStatusRead.value ?? null);
 	let isLoading = $state(true);
 	let errorMessage = $state('');
+	let loadError = $state('');
 
 	$effect(() => {
 		if (role.isAdmin) void loadStatus();
@@ -24,7 +28,7 @@
 		try {
 			status = await hostSetupStatusRead.read();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : setupText.failed;
+			loadError = userFacingFailure('host settings page failed', error, { failed: setupText.failed });
 		} finally {
 			isLoading = false;
 		}
@@ -33,6 +37,7 @@
 
 <SettingsSectionPage section="host">
 	{#if role.isAdmin}
+		{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 		{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
 		{#if status || isLoading}<CompanyComputerCard bind:status bind:errorMessage />{/if}
 	{/if}

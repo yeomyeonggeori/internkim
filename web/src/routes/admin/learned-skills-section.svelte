@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { page } from '$app/state';
 	import { taskRunDetailPathOf } from '$lib/app-shell';
 	import { toast } from 'svelte-sonner';
@@ -214,6 +216,8 @@
 	</article>
 {/snippet}
 
+{#if hasReadFailed}<PageNotice icon={TriangleAlertIcon} title={text.failed} />{/if}
+
 <Card.Root>
 	<Card.Header>
 		<div class="flex items-center justify-between gap-3">
@@ -233,7 +237,7 @@
 			<li>{text.effectCost}</li>
 		</ul>
 		{#if learningSettings && !learningSettings.enabled}<p class="text-sm text-muted-foreground">{text.offNote}</p>{/if}
-		{#if errorMessage || hasReadFailed}<p role="alert" class="text-sm text-destructive">{errorMessage || text.failed}</p>{/if}
+		{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
 		<section class="grid gap-2" aria-label={text.procedures}>
 			<div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
 				<h3 class="flex items-center gap-1 text-sm font-medium">{text.procedures} {#if inventory}<span class="font-normal text-muted-foreground">· {countText(text.activeCount, activeSkills.length)}</span>{:else if !hasReadFailed}<Skeleton aria-hidden="true" class="h-3.5 w-16" />{/if}</h3>

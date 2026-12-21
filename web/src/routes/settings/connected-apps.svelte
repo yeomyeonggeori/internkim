@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
@@ -7,22 +8,23 @@
 	import { connectedAppsRead } from './settings-reads';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 
 	const apps = $derived(connectedAppsRead.value ?? []);
-	let hasLoadError = $state(false);
+	let loadError = $state('');
 	let disconnectingID = $state('');
 
 	async function load(isAfterChange = false) {
-		hasLoadError = false;
+		loadError = '';
 		try {
 			await (isAfterChange ? connectedAppsRead.refresh() : connectedAppsRead.read());
-		} catch {
-			hasLoadError = true;
-			toast.error(text.connectedAppsLoadFailed);
+		} catch (error) {
+			loadError = userFacingFailure('the connected apps could not be loaded', error, { failed: text.connectedAppsLoadFailed });
 		}
 	}
 
@@ -33,7 +35,7 @@
 			toast.success(text.appDisconnected);
 			await load(true);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.connectedAppsLoadFailed);
+			toast.error(userFacingFailure('settings connected apps request failed', error, { failed: text.connectedAppsLoadFailed }));
 		} finally {
 			disconnectingID = '';
 		}
@@ -42,17 +44,18 @@
 	onMount(load);
 </script>
 
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
+
 <Card.Root>
 	<Card.Header>
 		<Card.Title>{text.connectedApps}</Card.Title>
 		<Card.Description>{text.connectedAppsDescription}</Card.Description>
 	</Card.Header>
-	{#if connectedAppsRead.value === undefined && !hasLoadError}
+	{#if connectedAppsRead.value === undefined && !loadError}
 		<Card.Content><PendingRow label={text.connectedApps} /></Card.Content>
 	{:else}
 		<Card.Content>
-			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.connectedAppsLoadFailed}</p>{/if}
-			{#if apps.length === 0 && !hasLoadError}
+			{#if apps.length === 0 && !loadError}
 				<Empty.Root class="min-h-16 p-3">
 					<Empty.Header><Empty.Title>{text.noConnectedApps}</Empty.Title></Empty.Header>
 				</Empty.Root>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
@@ -61,8 +62,7 @@
 			values = {};
 			onKept();
 		} catch (failure) {
-			console.warn('the secret was not kept', failure);
-			errorMessage = failure instanceof Error ? failure.message : text.secretKeepFailed;
+			errorMessage = userFacingFailure('handoff secret entry request failed', failure, { failed: text.secretKeepFailed });
 		} finally {
 			isKeeping = false;
 		}

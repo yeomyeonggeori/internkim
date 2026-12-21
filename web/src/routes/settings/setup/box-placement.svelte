@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Collapsible from '$lib/components/ui/collapsible';
@@ -24,7 +25,7 @@
 		try {
 			onPlaced(await placeBox(box, { site }));
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box placement request failed', error, { failed: text.boxFailed });
 		} finally {
 			isSaving = false;
 		}

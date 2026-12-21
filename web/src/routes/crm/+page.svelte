@@ -10,6 +10,7 @@
 	import * as UnderlineTabs from '$lib/components/ui/underline-tabs';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { isSupabaseConfigured, supabaseMemberRole } from '$lib/supabase-session';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import AlertCircleIcon from '@lucide/svelte/icons/alert-circle';
 	import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -435,16 +436,13 @@
 		<div role="status" class="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm"><CheckCircle2Icon class="size-4 text-primary" /><span>{feedbackMessage}</span><Button type="button" variant="ghost" size="icon-sm" class="ml-auto" aria-label={text.cancel} onclick={() => (feedbackMessage = '')}><XIcon /></Button></div>
 	{/if}
 	{#if controller.errorMessage}
-		<div role="alert" class="flex flex-wrap items-center gap-3 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-			<AlertCircleIcon class="size-4" /><span class="flex-1">{controller.errorMessage}</span>
-			<Button type="button" variant="outline" size="sm" onclick={() => controller.load(page.data.session?.email ?? '')}>{text.retry}</Button>
-		</div>
+		<PageNotice icon={AlertCircleIcon} title={controller.errorMessage} action={{ run: () => controller.load(page.data.session?.email ?? '') }} />
 	{/if}
 
 	{#if (controller.isLoading || controller.hasData) && !controller.permissionDenied}
 		{#if controller.isLoading}<span role="status" aria-busy="true" class="sr-only" data-testid="crm-loading-skeleton">{text.loading}</span>{/if}
 		{#if controller.directoryErrorMessage}
-			<div role="alert" class="flex items-center gap-2 text-sm text-destructive"><AlertCircleIcon class="size-4" />{controller.directoryErrorMessage}<Button variant="outline" size="sm" onclick={() => controller.retryDirectory()}>{text.retry}</Button></div>
+			<PageNotice icon={AlertCircleIcon} title={controller.directoryErrorMessage} action={{ run: () => controller.retryDirectory() }} />
 		{/if}
 		<Collapsible.Root class="min-w-0" data-crm-metrics open={!isMobile.current || showsMetrics} onOpenChange={(open) => showsMetrics = open}>
 			<Collapsible.Trigger class="flex min-h-11 w-full items-center gap-1 text-sm font-medium sm:hidden">{text.metricsOverview}<ChevronDownIcon class="size-4 text-muted-foreground transition-transform {showsMetrics ? 'rotate-180' : ''}" aria-hidden="true" /></Collapsible.Trigger>

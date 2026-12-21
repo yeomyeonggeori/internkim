@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { CRMLocalizedError } from '../../../src/routes/crm/crm-error-text';
 import { appendCRMDefinition } from '../../../src/routes/crm/crm-definitions';
 import type { CRMVocabulary } from '../../../src/routes/crm/crm-api-types';
 
@@ -41,7 +42,8 @@ describe('CRM definitions draft', () => {
 		const draft = new CRMDefinitionsDraft(
 			() => remote,
 			() => heldSave,
-			() => blankNameMessage
+			() => blankNameMessage,
+			() => 'save failed'
 		);
 		draft.synchronize();
 
@@ -68,7 +70,8 @@ describe('CRM definitions draft', () => {
 				saved.push(vocabulary);
 				return heldSave;
 			},
-			() => blankNameMessage
+			() => blankNameMessage,
+			() => 'save failed'
 		);
 		draft.synchronize();
 
@@ -88,9 +91,10 @@ describe('CRM definitions draft', () => {
 		const draft = new CRMDefinitionsDraft(
 			() => remote,
 			() => {
-				throw new Error('등록된 CRM 기록에서 사용 중인 항목입니다.');
+				throw new CRMLocalizedError('등록된 CRM 기록에서 사용 중인 항목입니다.');
 			},
-			() => blankNameMessage
+			() => blankNameMessage,
+			() => 'save failed'
 		);
 		draft.synchronize();
 
@@ -109,7 +113,8 @@ describe('CRM definitions draft', () => {
 			(vocabulary) => {
 				saved.push(vocabulary);
 			},
-			() => blankNameMessage
+			() => blankNameMessage,
+			() => 'save failed'
 		);
 		draft.synchronize();
 
@@ -130,7 +135,8 @@ describe('CRM definitions draft', () => {
 		const draft = new CRMDefinitionsDraft(
 			() => remote,
 			() => heldSave,
-			() => blankNameMessage
+			() => blankNameMessage,
+			() => 'save failed'
 		);
 		draft.synchronize();
 

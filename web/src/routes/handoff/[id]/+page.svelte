@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
@@ -45,7 +46,7 @@
 		| { name: 'missing' }
 		| { name: 'refused' }
 		| { name: 'unreachable' }
-		| { name: 'failed'; reason: string }
+		| { name: 'failed' }
 		| { name: 'ended'; outcome: HandoffOutcome };
 
 	const text = createPageText(handoffText);
@@ -90,7 +91,7 @@
 				return;
 			}
 			console.warn('the device could not show the browser handoff', answer.reason);
-			if (phase.name !== 'watching') phase = { name: 'failed', reason: answer.reason };
+			if (phase.name !== 'watching') phase = { name: 'failed' };
 		} catch (failure) {
 			console.warn('the browser handoff could not be watched', failure);
 			if (phase.name !== 'watching') phase = { name: 'unreachable' };
@@ -133,9 +134,7 @@
 	}
 
 	function reportInputFailure(failure: unknown): void {
-		console.warn('the browser handoff did not take the input', failure);
-		const reason = failure instanceof Error ? failure.message : String(failure);
-		toast.error(text.inputFailed, { id: inputFailureToastID, description: reason });
+		toast.error(userFacingFailure('the browser handoff did not take the input', failure, { failed: text.inputFailed }), { id: inputFailureToastID });
 	}
 
 	async function finish(outcome: FinishingOutcome): Promise<void> {
@@ -339,7 +338,6 @@
 				{:else if phase.name === 'failed'}
 					<Empty.Title>{text.failedTitle}</Empty.Title>
 					<Empty.Description>{text.failedDescription}</Empty.Description>
-					<p class="font-mono text-xs break-words text-muted-foreground">{phase.reason}</p>
 				{:else}
 					<Empty.Title>{text.missingTitle}</Empty.Title>
 					<Empty.Description>{text.missingDescription}</Empty.Description>

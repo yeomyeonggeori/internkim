@@ -4,7 +4,7 @@ import { signedInEmail } from '$lib/signed-in-email';
 import { isSupabaseConfigured, supabaseMemberRole } from '$lib/supabase-session';
 import { ToolRefused } from '$lib/tool-answer';
 import { toast } from 'svelte-sonner';
-import { apiErrorMessage, fetchAdminSession } from '../admin/admin-api';
+import { fetchAdminSession } from '../admin/admin-api';
 import { adminSessionRole, canManageOrganization } from '../admin/admin-role-policy';
 import {
 	fetchOrganizationDirectory,
@@ -62,6 +62,7 @@ export class OrganizationDirectoryController {
 	isSavingOwnProfile = $state(false);
 	isConfirmingDiscard = $state(false);
 	errorMessage = $state('');
+	loadErrorMessage = $state('');
 	newGroupName = $state('');
 	newGroupParentID = $state('');
 	originalProfiles = $state<Record<string, OrgProfileSnapshot>>({});
@@ -142,7 +143,7 @@ export class OrganizationDirectoryController {
 		const generation = ++this.loadGeneration;
 		this.isDirectoryDenied = false;
 		this.isLoading = !this.hasTeams && this.records.length === 0;
-		this.errorMessage = '';
+		this.loadErrorMessage = '';
 		try {
 			const response = await fetchOrganizationDirectory();
 			if (this.isDisposed || generation !== this.loadGeneration) return;
@@ -170,7 +171,7 @@ export class OrganizationDirectoryController {
 				this.canManage = false;
 				this.editingRecordsByUserID = {};
 			}
-			this.errorMessage = organizationApiErrorMessage(error, this.text.loadError);
+			this.loadErrorMessage = organizationApiErrorMessage(error, this.text.loadError);
 		} finally {
 			if (!this.isDisposed && generation === this.loadGeneration) this.isLoading = false;
 		}
@@ -287,7 +288,7 @@ export class OrganizationDirectoryController {
 			this.records = replaceOrganizationRecord(this.records, previous);
 			this.editingRecordsByUserID = { ...this.editingRecordsByUserID, [memberID]: record };
 			if (this.selectedUserID === memberID && !this.editingUserID) this.editingUserID = memberID;
-			toast.error(apiErrorMessage(error, this.adminPageText.messages.userSaveError));
+			toast.error(organizationApiErrorMessage(error, this.adminPageText.messages.userSaveError));
 		} finally {
 			this.savingProfileUserIDs = clearOrganizationProfileSaving(this.savingProfileUserIDs, memberID);
 		}
@@ -358,7 +359,7 @@ export class OrganizationDirectoryController {
 			if (this.groupID === groupID) this.groupID = '';
 			this.organizationEdit.removeDeleted(groupID);
 		} catch (error) {
-			this.errorMessage = apiErrorMessage(error, this.adminPageText.messages.userSaveError);
+			this.errorMessage = organizationApiErrorMessage(error, this.adminPageText.messages.userSaveError);
 			this.organizationEdit.keepPendingDelete();
 		} finally {
 			this.isSavingGroups = false;
@@ -411,7 +412,7 @@ export class OrganizationDirectoryController {
 			this.applyUsersResponse(await saveOrganizationGroups(nextGroups), nextGroups);
 			return true;
 		} catch (error) {
-			this.errorMessage = apiErrorMessage(error, this.adminPageText.messages.userSaveError);
+			this.errorMessage = organizationApiErrorMessage(error, this.adminPageText.messages.userSaveError);
 			return false;
 		} finally {
 			this.isSavingGroups = false;

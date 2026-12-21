@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Field from '$lib/components/ui/field';
-	import * as Alert from '$lib/components/ui/alert';
 	import * as Select from '$lib/components/ui/select';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
@@ -138,7 +140,7 @@
 			show(formOf(saved));
 			toast.success(text.persona.saved);
 		} catch (error) {
-			errorMessage = error instanceof Error && error.message ? error.message : text.persona.userSaveError;
+			errorMessage = userFacingFailure('settings my agent request failed', error, { failed: text.persona.userSaveError });
 		} finally {
 			isSaving = false;
 		}
@@ -161,14 +163,12 @@
 		<Card.Description>{text.persona.userDescription}</Card.Description>
 	</Card.Header>
 	<form aria-label={text.persona.userTitle} onsubmit={save} class="grid gap-6">
+		{#if !hasLoaded && errorMessage}
+			<PageNotice icon={TriangleAlertIcon} title={errorMessage} action={{ run: load, isRunning: isLoading }} />
+		{/if}
 		<Card.Content class="grid gap-5">
 			{#if !hasLoaded && !errorMessage}<p role="status" aria-busy="true" aria-label={text.persona.loading} class="sr-only"></p>{/if}
-			{#if !hasLoaded && errorMessage}
-				<Alert.Root variant="destructive">
-					<Alert.Title>{errorMessage}</Alert.Title>
-				</Alert.Root>
-				<Button type="button" variant="outline" onclick={load} class="w-fit">{text.persona.retryLoad}</Button>
-			{:else}
+			{#if hasLoaded || !errorMessage}
 				<Field.Group class="grid gap-5 md:grid-cols-2">
 					<Field.Field>
 						<Field.Label for="{fieldID}-call-me">{text.persona.callMeLabel}</Field.Label>

@@ -11,7 +11,6 @@ export type PendingAttachment = {
 	contentType: string;
 	sizeBytes: number;
 	state: PendingAttachmentState;
-	failure: string;
 	attachment: ChannelOutgoingAttachment | null;
 };
 
@@ -53,7 +52,6 @@ export class PendingAttachments {
 			contentType: file.type,
 			sizeBytes: file.size,
 			state: 'processing',
-			failure: '',
 			attachment: null
 		};
 	}
@@ -70,7 +68,8 @@ export class PendingAttachments {
 			});
 		} catch (error) {
 			if (!(error instanceof Error)) throw error;
-			this.#update(id, { state: 'error', failure: error.message });
+			console.warn('the attachment could not be prepared', error);
+			this.#update(id, { state: 'error' });
 		}
 	}
 

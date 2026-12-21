@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { Badge } from '$lib/components/ui/badge';
@@ -25,7 +27,7 @@
 	} from '$lib/model-rules/model-rule-pattern';
 	import PendingRow from '../settings/pending-row.svelte';
 	import { modelRulesRead } from '../settings/settings-reads';
-	import { apiErrorMessage } from './admin-api';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { addModelRule, deleteModelRule, updateModelRule } from './model-rules-api';
 
 	type Draft = {
@@ -134,7 +136,7 @@
 		try {
 			await modelRulesRead.read();
 		} catch (error) {
-			loadError = apiErrorMessage(error, text.loadFailed);
+			loadError = userFacingFailure('admin model rules section request failed', error, { failed: text.loadFailed });
 		}
 	});
 
@@ -216,7 +218,7 @@
 			draft = null;
 			toast.success(text.saved);
 		} catch (error) {
-			saveError = apiErrorMessage(error, text.saveFailed);
+			saveError = userFacingFailure('admin model rules section request failed', error, { failed: text.saveFailed });
 		} finally {
 			isSaving = false;
 		}
@@ -233,12 +235,14 @@
 			draft = null;
 			toast.success(text.removed);
 		} catch (error) {
-			saveError = apiErrorMessage(error, text.removeFailed);
+			saveError = userFacingFailure('admin model rules section request failed', error, { failed: text.removeFailed });
 		} finally {
 			isSaving = false;
 		}
 	}
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root data-testid="model-rules-section">
 	<Card.Header>
@@ -305,9 +309,6 @@
 			</div>
 		{/if}
 
-		{#if loadError}
-			<p class="text-sm text-destructive" role="alert">{loadError}</p>
-		{/if}
 		{#if !hasLoaded && !loadError}
 			<PendingRow label={text.title} class="px-3 py-2" />
 		{:else if hasLoaded && rules.length === 0 && !draft}

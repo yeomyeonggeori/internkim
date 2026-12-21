@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { crmErrorMessage } from './crm-error-text';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
@@ -149,7 +151,7 @@
 			});
 			open = false;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.requiredField;
+			errorMessage = userFacingFailure('crm activity save failed', error, { failed: crmErrorMessage(error, text) });
 		} finally {
 			isSaving = false;
 		}

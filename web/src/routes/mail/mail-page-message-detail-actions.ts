@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { fetchMailMessage } from './mail-api';
 import { mailPageMessageKey, mergeMessageDetailEnvelope, selectedVisibleMessage } from './mail-message-detail-cache';
 import { normalizeMailMessagePageCacheActorEmail } from './mail-message-page-cache';
@@ -77,7 +78,7 @@ export async function loadMessageDetail(controller: MailPageControllerState, tex
 	} catch (error) {
 		if (!isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) return;
 		if (isMailAccessDenied(error)) discardDeniedMail(controller);
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMessage;
+		controller.errorMessage = userFacingFailure('Loading the mail message failed', error, { failed: text.errors.loadMessage });
 	} finally {
 		if (isCurrentMessageDetailRequest(controller, requestID, actorEmail, messageKey)) controller.isLoadingMessage = false;
 	}

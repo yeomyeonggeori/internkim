@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import * as Card from '$lib/components/ui/card';
 	import * as Field from '$lib/components/ui/field';
@@ -8,7 +10,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { ModelDataPolicy } from '$lib/model-data-policy';
 	import PendingRow from '../settings/pending-row.svelte';
-	import { apiErrorMessage } from './admin-api';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 
 	const text = createPageText({
 		ko: {
@@ -39,7 +41,7 @@
 		try {
 			policy = await companyModelDataPolicy();
 		} catch (error) {
-			loadError = apiErrorMessage(error, text.loadFailed);
+			loadError = userFacingFailure('admin model data policy section request failed', error, { failed: text.loadFailed });
 		}
 	});
 
@@ -54,12 +56,14 @@
 			toast.success(text.saved);
 		} catch (error) {
 			policy = previous;
-			toast.error(apiErrorMessage(error, text.saveFailed));
+			toast.error(userFacingFailure('admin model data policy section request failed', error, { failed: text.saveFailed }));
 		} finally {
 			isSaving = false;
 		}
 	}
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root data-testid="model-data-policy-section">
 	<Card.Header>
@@ -67,11 +71,9 @@
 		<Card.Description>{text.description}</Card.Description>
 	</Card.Header>
 	<Card.Content>
-		{#if loadError}
-			<p class="text-sm text-destructive" role="alert">{loadError}</p>
-		{:else if !policy}
+		{#if !policy && !loadError}
 			<PendingRow label={text.title} class="px-3 py-2" />
-		{:else}
+		{:else if policy}
 			<Field.Field orientation="horizontal">
 				<Field.Content>
 					<Field.Label for="model-data-zero-retention">{text.zeroDataRetention}</Field.Label>

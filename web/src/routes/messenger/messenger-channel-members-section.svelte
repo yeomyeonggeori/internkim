@@ -18,7 +18,10 @@
 	import { avatarPresenceOf } from '$lib/messenger/member-presence.svelte';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import UserMinusIcon from '@lucide/svelte/icons/user-minus';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { toast } from 'svelte-sonner';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 
 	let {
 		expanded = $bindable(false),
@@ -57,7 +60,7 @@
 		candidateError = '';
 		fetchChannelCandidates(text.title, page.data.session?.authenticated ? page.data.session.email : '')
 			.then((found) => { if (active) candidates = found; })
-			.catch((error: unknown) => { if (active) candidateError = error instanceof Error ? error.message : text.loadPeopleFailed; })
+			.catch((error: unknown) => { if (active) candidateError = userFacingFailure('the channel candidates did not load', error, { failed: text.loadPeopleFailed }); })
 			.finally(() => { if (active) isLoadingCandidates = false; });
 		return () => { active = false; };
 	});
@@ -83,7 +86,7 @@
 				.map((candidate) => displayPersonName(candidate.name));
 			if (names.length > 0) toast.warning(text.membersNotAdded.replace('{names}', names.join(', ')));
 		} catch (failure) {
-			toast.error(failure instanceof Error ? failure.message : text.addMembersFailed);
+			toast.error(userFacingFailure('the channel members were not added', failure, { failed: text.addMembersFailed }));
 		} finally {
 			isAdding = false;
 		}
@@ -110,7 +113,7 @@
 		if (failure instanceof MessengerRefusal && failure.reason === 'target-is-owner') {
 			return text.channelOwnerCannotBeRemoved;
 		}
-		return failure instanceof Error ? failure.message : text.removeChannelMemberFailed;
+		return userFacingFailure('the channel member was not removed', failure, { failed: text.removeChannelMemberFailed });
 	}
 </script>
 
@@ -161,7 +164,7 @@
 					{text.addChannelMembers}
 				</Button>
 			</div>
-			{#if candidateError}<p role="alert" class="text-destructive text-sm">{candidateError}</p>{/if}
+			{#if candidateError}<div class="-mx-4"><NoticeStrip icon={TriangleAlertIcon} title={candidateError} /></div>{/if}
 		{/if}
 		<ul class="grid max-h-50 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain" aria-label={text.channelMembersTitle}>
 			{#each members as member (member.memberID ?? member.externalID)}

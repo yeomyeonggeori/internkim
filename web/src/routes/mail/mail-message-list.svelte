@@ -10,6 +10,8 @@
 	import MailMessageRow from './mail-message-row.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import MailOpenIcon from '@lucide/svelte/icons/mail-open';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import type { MailMessage } from './mail-types';
@@ -121,10 +123,7 @@
 
 	<div class="flex min-h-0 flex-1 flex-col overflow-auto">
 		{#if errorMessage}
-			<div role="alert" class="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:mx-4">
-				<p class="font-medium">{text.needsAttention}</p>
-				<p class="mt-1 line-clamp-3 text-xs leading-5">{errorMessage}</p>
-			</div>
+			<PageNotice icon={TriangleAlertIcon} title={text.needsAttention} detail={errorMessage} />
 		{/if}
 
 		{#if isAwaitingMessages}

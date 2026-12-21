@@ -351,7 +351,6 @@
 							size="sm"
 							imageAddress={pending.isImage ? pending.previewURL : undefined}
 							description={pendingDescription(pending)}
-							failure={pending.failure}
 							onRemove={() => pendingAttachments.remove(pending.id)}
 						/>
 					{/each}

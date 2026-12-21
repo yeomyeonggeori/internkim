@@ -71,7 +71,7 @@ test('same-scope memory refresh keeps the list and detail through a failed read'
 	await expect(page.getByTestId('memory-loading-skeleton')).toHaveCount(0);
 	fixture.refused.add('person.memory.facts');
 	fixture.release('person.memory.facts');
-	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: /./ }).first()).toBeVisible();
 	await expect(fact).toHaveText(selected ?? '');
 });
 
@@ -89,6 +89,6 @@ test('workspace refresh retains entries while its read is pending and failed', a
 	await expect(page.getByTestId('file-list-loading-skeleton')).toHaveCount(0);
 	fixture.refused.add('person.files.list');
 	fixture.release('person.files.list');
-	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: /./ }).first()).toBeVisible();
 	await expect(first).toBeVisible();
 });

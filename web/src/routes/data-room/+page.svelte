@@ -1,11 +1,13 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod';
-	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import AnimatedHeight from '$lib/components/animated-height.svelte';
 	import FileBrowserList, { type FileBrowserEntry } from '$lib/components/file-browser-list.svelte';
@@ -123,7 +125,7 @@
 			return 'answered';
 		} catch (error) {
 			if (generation !== loadGeneration) return 'failed';
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
+			errorMessage = userFacingFailure('Reading the data room failed', error, { failed: text.loadFailed });
 			settle();
 			return error instanceof ToolRefused && [401, 403].includes(error.status) ? 'denied' : 'failed';
 		}
@@ -194,7 +196,7 @@
 		try {
 			await downloadFile(await signedURL(document.id), document.fileName ?? document.title);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.loadFailed);
+			toast.error(userFacingFailure('Downloading the data room document failed', error, { failed: text.loadFailed }));
 		} finally {
 			isDownloading = false;
 		}
@@ -224,6 +226,9 @@
 <svelte:head><title>{text.title}</title></svelte:head>
 
 <div class="min-h-full w-full">
+	{#if errorMessage}
+		<PageNotice icon={TriangleAlertIcon} title={errorMessage} action={{ run: load }} />
+	{/if}
 	<div class="grid max-w-5xl min-w-0 gap-12 p-4 md:p-6">
 		<div class="grid min-w-0 gap-4">
 			<div class="flex min-h-9 items-center justify-between gap-3">
@@ -238,10 +243,6 @@
 						/>{/if}
 				</div>
 			</div>
-			{#if errorMessage}<div role="alert" class="flex items-center justify-between gap-3">
-					<p class="text-destructive text-sm">{errorMessage}</p>
-					<Button variant="outline" size="sm" onclick={load}>{text.retry}</Button>
-				</div>{/if}
 			<AnimatedHeight>
 				<FileBrowserList
 					{entries}

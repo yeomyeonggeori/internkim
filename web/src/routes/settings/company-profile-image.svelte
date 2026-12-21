@@ -16,6 +16,9 @@
 	} from '$lib/company/profile-image';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { toast } from 'svelte-sonner';
 	import { companyProfileImageRead } from './settings-reads';
 	import { companySettingsText } from './text';
@@ -32,6 +35,7 @@
 	const name = $derived(companyProfileImageRead.value?.name ?? '');
 	let readableURL = $state(rememberedURL ?? '');
 	let isBusy = $state(false);
+	let loadError = $state('');
 	let isNamePending = $state(remembered === undefined);
 	let isPicturePending = $state(rememberedURL === undefined);
 	let chooser = $state<HTMLInputElement | null>(null);
@@ -42,7 +46,7 @@
 			const loaded = await companyProfileImageRead.read();
 			if (readableURL === shown && addressOf(loaded.readableURL) !== addressOf(shown)) readableURL = loaded.readableURL;
 		} catch (failure) {
-			toast.error(text.companyPictureLoadFailed, { description: (failure as Error).message });
+			loadError = userFacingFailure('the company picture could not be loaded', failure, { failed: text.companyPictureLoadFailed });
 		} finally {
 			isNamePending = false;
 			isPicturePending = false;
@@ -77,7 +81,7 @@
 			show(await saveCompanyProfileImage(picture));
 			toast.success(text.companyPictureSaved);
 		} catch (failure) {
-			toast.error(text.companyPictureFailed, { description: (failure as Error).message });
+			toast.error(userFacingFailure('the company picture could not be saved', failure, { failed: text.companyPictureFailed }));
 		} finally {
 			isBusy = false;
 		}
@@ -90,12 +94,14 @@
 			show('');
 			toast.success(text.companyPictureRemoved);
 		} catch (failure) {
-			toast.error(text.companyPictureFailed, { description: (failure as Error).message });
+			toast.error(userFacingFailure('the company picture could not be removed', failure, { failed: text.companyPictureFailed }));
 		} finally {
 			isBusy = false;
 		}
 	}
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Content class="flex items-center gap-4">

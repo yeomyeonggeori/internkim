@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -59,7 +62,7 @@
 				if (requested.id === openID) source = answer;
 			},
 			(error: unknown) => {
-				if (requested.id === openID) sourceFailure = error instanceof Error ? error.message : text.loadFailed;
+				if (requested.id === openID) sourceFailure = userFacingFailure('Reading the document preview failed', error, { failed: text.loadFailed });
 			}
 		);
 	});
@@ -87,6 +90,9 @@
 			class="bg-background fixed inset-0 z-(--layer-panel) flex flex-col overflow-hidden outline-none sm:inset-3 sm:rounded-xl sm:border sm:shadow-2xl"
 		>
 			{#if openDocument}
+				{#if sourceFailure}
+					<NoticeStrip icon={TriangleAlertIcon} title={sourceFailure} />
+				{/if}
 				<header class="flex items-center gap-3 border-b px-3 py-2 sm:px-4">
 					<FileTypeIcon name={openDocument.fileName ?? ''} class="size-9" />
 					<div class="min-w-0 flex-1">
@@ -149,15 +155,11 @@
 						<div class="min-h-0 flex-1">
 							{#if !openDocument.fileName}
 								<p class="text-muted-foreground flex h-full items-center justify-center p-6 text-sm">{text.noFile}</p>
-							{:else if sourceFailure}
-								<p role="alert" class="text-destructive flex h-full items-center justify-center p-6 text-sm">
-									{sourceFailure}
-								</p>
 							{:else if source}
 								{#key source}<DocumentPreview fileName={source.fileName} readURL={() => Promise.resolve(source?.url ?? '')} />{/key}
 							{:else if source === null}
 								<p class="text-muted-foreground flex h-full items-center justify-center p-6 text-center text-sm">{text.noPreview}</p>
-							{:else}
+							{:else if !sourceFailure}
 								<DocumentPreviewSkeleton />
 							{/if}
 						</div>

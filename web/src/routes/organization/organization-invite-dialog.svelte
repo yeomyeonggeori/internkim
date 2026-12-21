@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Input } from '$lib/components/ui/input';
@@ -27,7 +28,7 @@
 			name = '';
 			await onInvited();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.inviteFailed;
+			errorMessage = userFacingFailure('organization invitation failed', error, { failed: text.inviteFailed });
 		} finally {
 			isSaving = false;
 		}

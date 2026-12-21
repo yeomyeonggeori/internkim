@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onMount } from 'svelte';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { page } from '$app/state';
 	import { z } from 'zod';
 	import { toast } from 'svelte-sonner';
@@ -68,7 +71,7 @@
 			void passkeyRead.then((hasNoPasskey) => (offersPasskey = hasNoPasskey && board !== null));
 		} catch (error) {
 			board = null;
-			failure = error instanceof SharedTasksRefused && error.status === 401 ? '' : error instanceof Error ? error.message : text.failure;
+			failure = error instanceof SharedTasksRefused && error.status === 401 ? '' : userFacingFailure('share tasks companyIDguid request failed', error, { failed: text.failure });
 		} finally {
 			isLoading = false;
 		}
@@ -88,7 +91,7 @@
 			offersPasskey = false;
 			toast.success(text.passkeyRegistered);
 		} catch (error) {
-			if (refusalOf(error) !== 'cancelled') toast.error(error instanceof Error ? error.message : text.failure);
+			if (refusalOf(error) !== 'cancelled') toast.error(userFacingFailure('share tasks companyIDguid request failed', error, { failed: text.failure }));
 		}
 	}
 
@@ -119,6 +122,7 @@
 </script>
 
 <svelte:head><title>{board ? `${board.company.name} · ${text.pageTitle}` : text.pageTitle}</title><meta name="robots" content="noindex" /></svelte:head>
+{#if failure}<NoticeStrip icon={TriangleAlertIcon} title={failure} />{/if}
 <div class="overflow-x-clip">
 <main class="@container/task mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 [--task-board-gutter:1rem] md:px-6 md:[--task-board-gutter:max(1.5rem,calc((100vw-64rem)/2+1.5rem))]">
 	<header class="flex flex-wrap items-end justify-between gap-3">
@@ -139,7 +143,6 @@
 			<Button size="sm" variant="outline" onclick={addPasskey}>{text.registerPasskey}</Button>
 		</div>
 	{/if}
-	{#if failure}<p role="alert" class="text-sm text-destructive">{failure}</p>{/if}
 	{#if !isLoading && !viewer}
 		<section class="grid max-w-md gap-4">
 			<p class="text-sm text-muted-foreground">{text.signInAgain}</p>

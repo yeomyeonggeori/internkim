@@ -153,7 +153,7 @@ async function shareLinks() {
 	const component = mount(Harness, { target, props: { screen: 'shareLinks' } });
 	await settle();
 	await press('공유');
-	const isRefusalShown = shows('circles refused');
+	const isRefusalShown = shows('데이터룸 요청을 처리하지 못했습니다.');
 	hasCircles = true;
 	await press('링크 파기');
 	const result = { isRefusalShown, skeletons: document.querySelectorAll('[role=dialog] [data-slot=skeleton]').length, canCreate: isPressable('링크 만들기') };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Field from '$lib/components/ui/field';
@@ -51,7 +52,7 @@
 			open = false;
 			toast.success(text.saved);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.saveFailed);
+			toast.error(userFacingFailure('settings billing top up dialog request failed', error, { failed: text.saveFailed }));
 		} finally {
 			isSaving = false;
 		}

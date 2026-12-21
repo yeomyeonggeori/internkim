@@ -90,7 +90,7 @@ test.describe('memory workbench', () => {
 		await page.route('**/memory/api/facts?**', (route) => route.fulfill({ status: 502, body: 'private backend detail' }));
 		await page.goto('/memory/');
 		await expect(page.getByRole('main').getByRole('button', { name: '새로고침' })).toBeVisible();
-		await expect(page.getByRole('alert')).toContainText('기억을 불러오지 못했습니다.');
+		await expect(page.getByRole('status')).toContainText('기억을 불러오지 못했습니다.');
 		await expect(page.getByText('아직 볼 수 있는 기억이 없습니다.')).toHaveCount(0);
 		await expect(page.getByText('private backend detail')).toHaveCount(0);
 	});

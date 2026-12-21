@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { fetchMailMessages } from './mail-api';
 import { mergeMessageDetailCache } from './mail-message-detail-cache';
 import {
@@ -145,7 +146,7 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 		if (!isCurrentMessageListRequest(controller, requestID, actorEmail, mailbox, filter, pageIndex)) return;
 		if (isMailAccessDenied(error)) {
 			discardDeniedMail(controller);
-			controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMessages;
+			controller.errorMessage = userFacingFailure('Loading the mail list was denied', error, { failed: text.errors.loadMessages });
 			return;
 		}
 		if (pageIndex > 0 && !cachedPage) {
@@ -155,7 +156,7 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 		controller.nextCursor = cachedPage?.nextCursor ?? '';
 		controller.hasMoreMessages = Boolean(cachedPage?.nextCursor);
 		controller.isLoadingMessages = false;
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.loadMessages;
+		controller.errorMessage = userFacingFailure('Loading the mail list failed', error, { failed: text.errors.loadMessages });
 	}
 }
 

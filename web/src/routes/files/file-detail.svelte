@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -46,7 +47,7 @@
 			});
 			await downloadFile(address, entry.name);
 		} catch (failure) {
-			downloadFailure = failure instanceof Error && failure.message ? failure.message : text.downloadFailed;
+			downloadFailure = userFacingFailure('Downloading the workspace file failed', failure, { failed: text.downloadFailed });
 		} finally {
 			isPreparingDownload = false;
 			preparedFraction = null;

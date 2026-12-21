@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onDestroy, onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Field from '$lib/components/ui/field';
@@ -46,7 +47,7 @@
 				outcome = status.outcome.result;
 			}
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box wifi change request failed', error, { failed: text.boxFailed });
 		}
 	}
 
@@ -68,7 +69,7 @@
 			nearbyNetworks = (await fetchWifiChangeStatus(box)).nearbyNetworks;
 			selectedSSID = preferredSSIDOf(nearbyNetworks);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box wifi change request failed', error, { failed: text.boxFailed });
 		}
 	}
 
@@ -103,7 +104,7 @@
 			password = '';
 			startPolling();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box wifi change request failed', error, { failed: text.boxFailed });
 		} finally {
 			isSending = false;
 		}
@@ -126,7 +127,7 @@
 				clearInterval(pollTimer);
 			}
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box wifi change request failed', error, { failed: text.boxFailed });
 		}
 	}
 </script>

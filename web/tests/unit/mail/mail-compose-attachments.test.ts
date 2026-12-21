@@ -126,7 +126,7 @@ describe('a send refused for an upload that is gone', () => {
 	});
 
 	test('marks it to attach again, which holds the next send until it is removed', () => {
-		const marked = markedToAttachAgain(staged, namedInRefusal(staged, refusal), refusal);
+		const marked = markedToAttachAgain(staged, namedInRefusal(staged, refusal));
 
 		expect(marked.map((attachment) => attachment.failure)).toEqual([null, 'attachAgain']);
 		expect(attachmentDescription(marked[1], labels)).toBe('지우고 다시 첨부해 주세요');

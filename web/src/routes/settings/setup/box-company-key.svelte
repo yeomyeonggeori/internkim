@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Item from '$lib/components/ui/item';
@@ -56,7 +57,7 @@
 		try {
 			await work();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box company key request failed', error, { failed: text.boxFailed });
 		} finally {
 			isWorking = false;
 		}

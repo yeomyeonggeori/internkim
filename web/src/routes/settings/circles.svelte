@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { onMount } from 'svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as Table from '$lib/components/ui/table';
@@ -58,7 +61,7 @@
 		try {
 			await Promise.all([companyPeopleRead.read(), readCircles(), dataRoomRead.read()]);
 		} catch (error) {
-			loadError = error instanceof Error ? error.message : text.loadFailed;
+			loadError = userFacingFailure('settings circles request failed', error, { failed: text.loadFailed });
 		}
 	}
 
@@ -85,7 +88,7 @@
 			await reloadCircles();
 			selectedEmployee = null;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.loadFailed;
+			errorMessage = userFacingFailure('settings circles request failed', error, { failed: text.loadFailed });
 		} finally {
 			isSaving = false;
 		}
@@ -98,6 +101,7 @@
 		<h2 class="text-xl font-semibold">{text.circles}</h2>
 		<p class="text-sm text-muted-foreground">{text.circlesDescription}</p>
 	</header>
+	{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 	{#if (!employees || !hasCircles) && !loadError}<p role="status" aria-busy="true" aria-label={text.circles} class="sr-only"></p>{/if}
 	<Card.Root>
 		<Card.Content>
@@ -140,7 +144,7 @@
 			</Table.Root>
 		</Card.Content>
 	</Card.Root>
-	{#if errorMessage || loadError}<p role="alert" class="text-sm text-destructive">{errorMessage || loadError}</p>{/if}
+	{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
 	{#if room?.canManage && hasCircles}
 		<CircleEditor {circles} {areCirclesFresh} categories={room.categories} onSaved={reloadCircles} />
 	{:else if (!room || !hasCircles) && !loadError}

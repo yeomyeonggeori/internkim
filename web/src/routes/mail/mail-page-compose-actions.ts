@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { sendMailMessage } from './mail-api';
 import { composeDraftPayload, emptyComposeDraft } from './mail-account-draft';
 import { markedToAttachAgain, namedInRefusal } from './mail-compose-attachments';
@@ -43,11 +44,13 @@ export async function sendMailComposeDraft(controller: MailPageControllerState, 
 		controller.isComposeOpen = false;
 		await controller.loadMail();
 	} catch (error) {
-		const refusal = error instanceof Error ? error.message : text.errors.sendMessage;
-		const refused = namedInRefusal(draft.attachments, refusal);
-		controller.composeDraft = { ...controller.composeDraft, attachments: markedToAttachAgain(controller.composeDraft.attachments, refused, refusal) };
+		const refused = namedInRefusal(draft.attachments, error instanceof Error ? error.message : '');
+		controller.composeDraft = { ...controller.composeDraft, attachments: markedToAttachAgain(controller.composeDraft.attachments, refused) };
 		const names = refused.map((attachment) => attachment.file.name).join(', ');
-		controller.composeMessage = refused.length > 0 ? text.errors.attachAgain.replace('{files}', names) : refusal;
+		controller.composeMessage =
+			refused.length > 0
+				? text.errors.attachAgain.replace('{files}', names)
+				: userFacingFailure('Sending the mail message failed', error, { failed: text.errors.sendMessage });
 	} finally {
 		controller.isSending = false;
 	}

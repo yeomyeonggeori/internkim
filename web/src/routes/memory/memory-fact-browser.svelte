@@ -9,7 +9,8 @@
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import XIcon from '@lucide/svelte/icons/x';
-	import * as Alert from '$lib/components/ui/alert';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import { Button, type ButtonVariant } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import * as Field from '$lib/components/ui/field';
@@ -169,16 +170,7 @@
 	</div>
 	</div>
 	{#if errorMessage}
-		<div class="px-4 pb-4">
-			<Alert.Root variant="destructive">
-				<Alert.Description>{errorMessage}</Alert.Description>
-				{#if isPhone.current}
-					<div class="pt-2">{@render retryButton()}</div>
-				{:else}
-					<Alert.Action>{@render retryButton()}</Alert.Action>
-				{/if}
-			</Alert.Root>
-		</div>
+		<PageNotice icon={TriangleAlertIcon} title={errorMessage} action={{ run: loadMemory, isRunning: isLoading }} />
 	{/if}
 		{#if isAwaitingMemory}
 			<div class="grid min-w-0 border-t xl:min-h-[28rem] xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]" role="status" aria-label={text.loading} aria-busy="true" data-testid="memory-loading-skeleton">
@@ -247,7 +239,3 @@
 	{/if}
 </div>
 </div>
-
-{#snippet retryButton()}
-	<Button variant="outline" size="sm" disabled={isLoading} onclick={loadMemory}>{text.retry}</Button>
-{/snippet}

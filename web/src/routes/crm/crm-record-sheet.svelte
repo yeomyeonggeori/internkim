@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { crmErrorMessage } from './crm-error-text';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import * as Field from '$lib/components/ui/field';
@@ -281,7 +283,7 @@
 			open = false;
 		} catch (error) {
 			if (error instanceof CRMRelationshipContactCreateError) createdOrganizationID = error.organizationID;
-			errorMessage = error instanceof Error ? error.message : text.requiredField;
+			errorMessage = userFacingFailure('crm record save failed', error, { failed: crmErrorMessage(error, text) });
 		} finally {
 			isSaving = false;
 		}
