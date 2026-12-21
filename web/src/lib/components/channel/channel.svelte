@@ -176,6 +176,8 @@
 		threadSwipe = new ThreadSwipeBack(),
 		hearsEveryChange = false,
 		composerReplacement,
+		sessionRootID = $bindable(null),
+		isSessionView = false,
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -193,6 +195,8 @@
 		threadSwipe?: ThreadSwipeBack;
 		hearsEveryChange?: boolean;
 		composerReplacement?: Snippet;
+		sessionRootID?: string | null;
+		isSessionView?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
@@ -393,7 +397,14 @@
 
 	const visibleMessages = $derived(timelineMessages(shownMessages, repliesByRoot));
 
-	const timeline = $derived(datedTimeline(groupConsecutiveMessages(visibleMessages)));
+	const timeline = $derived(
+		datedTimeline(groupConsecutiveMessages(isSessionView ? messagesNotYetRead(visibleMessages) : visibleMessages))
+	);
+
+	function messagesNotYetRead(list: ChannelMessage[]): ChannelMessage[] {
+		const readIDs = new Set(messages.map((message) => message.id));
+		return list.filter((message) => !readIDs.has(message.id));
+	}
 
 	const capture = createMessageCapture(() => visibleMessages.map((message) => message.id));
 
@@ -748,7 +759,7 @@
 	}
 
 	function openThread(rootMessage: ChannelMessage) {
-		rememberOpenedThread(rootMessage.id);
+		if (!isSessionView) rememberOpenedThread(rootMessage.id);
 		openThreadRoot = rootMessage;
 		openThreadChannelID = channelId;
 		threadAnchor.reset();
@@ -846,7 +857,36 @@
 		return true;
 	}
 
+	let rootIDsBeforeSessionStart: Set<string> | undefined;
+
+	function rootIDsOf(list: ChannelMessage[]): Set<string> {
+		return new Set(list.filter((message) => !message.threadRootId).map((message) => message.id));
+	}
+
+	$effect(() => {
+		if (!isSessionView) return;
+		const wantedRoot = sessionRootID ? visibleMessages.find((message) => message.id === sessionRootID) : undefined;
+		untrack(() => {
+			if (!wantedRoot) {
+				if (openThreadRoot) dismissThread();
+				return;
+			}
+			if (openThreadRoot?.id !== wantedRoot.id) openThread(wantedRoot);
+		});
+	});
+
+	$effect(() => {
+		if (!isSessionView) return;
+		const shown = messages;
+		const rootsBefore = rootIDsBeforeSessionStart;
+		const startedRoot = rootsBefore && shown.findLast((message) => !message.threadRootId && isMine(message) && !rootsBefore.has(message.id));
+		if (!startedRoot) return;
+		rootIDsBeforeSessionStart = undefined;
+		sessionRootID = startedRoot.id;
+	});
+
 	async function sendToConversation(draft: OutgoingMessage) {
+		if (isSessionView) rootIDsBeforeSessionStart ??= rootIDsOf(messages);
 		const targetChannelID = channelId;
 		const key = sendingKeyOf(targetChannelID);
 		sendingCountByChannel.set(key, (sendingCountByChannel.get(key) ?? 0) + 1);
@@ -874,6 +914,10 @@
 	}
 
 	function closeThread() {
+		if (isSessionView) {
+			sessionRootID = null;
+			return;
+		}
 		leaveOpenedThreadThroughHistory();
 		dismissThread();
 	}
@@ -899,7 +943,7 @@
 	});
 
 	$effect(() => {
-		if (threadRootIDInHistory() !== undefined || untrack(() => openThreadRoot) === null) return;
+		if (isSessionView || threadRootIDInHistory() !== undefined || untrack(() => openThreadRoot) === null) return;
 		if (!untrack(rememberThreadOpenedWhileLeaving)) dismissThread();
 	});
 
@@ -1419,6 +1463,12 @@
 			<div class="h-full"></div>
 		{:else if loadFailed && shownMessages.length === 0}
 			<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
+		{:else if isSessionView && timeline.length === 0}
+			<Empty.Root class="h-full pb-[var(--dock-height)]">
+				<Empty.Header>
+					<Empty.Title class="text-xl">{text.description}</Empty.Title>
+				</Empty.Header>
+			</Empty.Root>
 		{:else if shownMessages.length === 0}
 			<Empty.Root class="h-full pb-[var(--dock-height)]">
 				<Empty.Header>
@@ -1447,8 +1497,10 @@
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}
 					class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-12 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
 				>
-					{@render typingRows(peopleShownTyping, activity)}
-					{@render liveWorkRows(workShownInTimeline)}
+					{#if !isSessionView}
+						{@render typingRows(peopleShownTyping, activity)}
+						{@render liveWorkRows(workShownInTimeline)}
+					{/if}
 					{@render timelineRows(reversedTimeline, true)}
 				</div>
 				{#if capture.isCapturing}

@@ -55,7 +55,7 @@
 
 <nav
 	data-app-chrome
-	class="internkim-app-mobile-navigation grid grid-cols-4 border-t border-sidebar-border bg-background/80 backdrop-blur-md sm:hidden"
+	class="internkim-app-mobile-navigation grid grid-cols-5 border-t border-sidebar-border bg-background/80 backdrop-blur-md sm:hidden"
 	aria-label={text.apps}
 >
 	{#each primaryItems as item (item.href)}
