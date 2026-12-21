@@ -324,6 +324,7 @@
 @custom-variant remembered-empty-inbox (html.internkim-inbox-empty:not([data-hydrated]) &);
 
 @layer components {
+
   .markdown pre:not(.shiki) {
     @apply overflow-x-auto p-3 text-xs;
     background-color: rgba(0, 0, 0, 0.06);
@@ -572,6 +573,9 @@ html, body {
     :is([data-slot='button'], [data-slot='toggle'],
     [class~='group/button'], [class~='group/toggle']):not([data-sonner-toaster] *) {
       position: relative;
+    }
+    :is([data-slot='button'], [data-slot='toggle'],
+    [class~='group/button'], [class~='group/toggle']):not([data-sonner-toaster] *, [data-slot='badge'] *) {
       min-height: 36px;
       min-width: 36px;
     }
@@ -612,8 +616,7 @@ html, body {
 }
 
 @media (max-width: 639px) {
-  [data-slot='underline-tabs-trigger'], [data-slot='command-item'],
-  [data-slot='dropdown-menu-item'] {
+  [data-slot='underline-tabs-trigger'], [data-slot='command-item'] {
     min-height: 44px;
     min-width: 44px;
   }
@@ -735,4 +738,13 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 
 .internkim-signed-out:not([data-hydrated]) [data-app-shell-scroll] > * {
 	visibility: hidden;
+}
+
+[data-menu-sheet]:has([data-slot='dropdown-menu-sub-content'])
+	[data-slot]:not(
+		[data-slot='dropdown-menu-sub-content'],
+		[data-slot='dropdown-menu-sub-content'] *,
+		:has([data-slot='dropdown-menu-sub-content'])
+	) {
+	display: none;
 }

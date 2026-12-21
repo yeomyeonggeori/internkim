@@ -2,7 +2,7 @@ import { clamp } from '$lib/clamp';
 import { swipeDecisionPixels } from '$lib/components/channel/swipe-to-reply';
 
 export const swipeSettleMilliseconds = 250;
-const swipeSettleTiming = `${swipeSettleMilliseconds}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+export const swipeSettleTiming = `${swipeSettleMilliseconds}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
 export const swipeSettleTransition = `transform ${swipeSettleTiming}`;
 export const swipeSettleFade = `opacity ${swipeSettleTiming}`;
 
@@ -38,7 +38,7 @@ export function velocityOf(samples: readonly Sample[]): number {
 	return (last.clientX - first.clientX) / (last.time - first.time);
 }
 
-function startsInsideSidewaysScroller(target: EventTarget | null, boundary: HTMLElement): boolean {
+export function startsInsideSidewaysScroller(target: EventTarget | null, boundary: HTMLElement): boolean {
 	let element = target instanceof Element ? target : null;
 	while (element && element !== boundary) {
 		const overflowX = getComputedStyle(element).overflowX;
