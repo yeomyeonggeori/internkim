@@ -11,8 +11,8 @@
 	<a
 		href={appNavigation.morePath}
 		aria-label={text.backToMore}
-		class="frosted-surface text-muted-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-full border outline-none focus-visible:ring-2 active:scale-95 transition-transform duration-100 ease-(--ease-out-strong)"
+		class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 active:scale-95 transition-[color,scale] duration-100 ease-(--ease-out-strong)"
 	>
-		<ArrowLeftIcon class="size-4" />
+		<ArrowLeftIcon class="size-5" />
 	</a>
 </div>
