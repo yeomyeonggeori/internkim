@@ -10,6 +10,8 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import AppFloatingActionButton from '$lib/components/app-floating-action-button.svelte';
 	import { goto } from '$app/navigation';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { onMount } from 'svelte';
@@ -17,6 +19,9 @@
 
 	const text = createPageText(appShellText);
 	const attendanceHref = $derived(appNavigation.link('/attendance/'));
+	const settingsHref = $derived(appNavigation.link('/settings/'));
+	const gridItems = $derived(appNavigation.mobileMoreItems.filter((item) => item.href !== settingsHref));
+	const settingsItem = $derived(appNavigation.mobileMoreItems.find((item) => item.href === settingsHref));
 
 	onMount(() => void myAttendanceToday.load());
 	const languages = localeOptions.map((option) => ({ code: option.value, label: option.label }));
@@ -33,7 +38,7 @@
 <main class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-4">
 	<OwnAttendanceCard openRecord={() => void goto(attendanceHref)} isCompact />
 	<nav aria-label={text.more} class="grid grid-cols-2 gap-3">
-		{#each appNavigation.mobileMoreItems as item (item.href)}
+		{#each gridItems as item (item.href)}
 			{@const Icon = item.icon}
 			<a
 				href={item.href}
@@ -56,3 +61,9 @@
 		<LightSwitch variant="ghost" labels={text.themeLabels} />
 	</div>
 </main>
+
+{#if settingsItem}
+	<AppFloatingActionButton label={settingsItem.label} onclick={() => void goto(settingsHref)}>
+		<SettingsIcon />
+	</AppFloatingActionButton>
+{/if}
