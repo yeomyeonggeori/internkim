@@ -834,3 +834,18 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 @keyframes page-fades-in {
   from { opacity: 0; }
 }
+
+@media (max-width: 639px) {
+  [data-app-shell-scroll][data-more-page]:has([data-page-header]) {
+    --app-safe-top: 0px;
+    padding-top: 0;
+  }
+
+  [data-app-shell-scroll][data-more-page] [data-page-header] {
+    padding-left: 2.75rem;
+  }
+
+  [data-app-shell-scroll][data-more-page]:not(:has([data-page-header])) {
+    --app-safe-top: 3.5rem;
+  }
+}

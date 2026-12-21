@@ -7,7 +7,7 @@
 	const text = createPageText(appShellText);
 </script>
 
-<div class="pointer-events-none absolute top-2 left-3 z-20 sm:hidden">
+<div class="pointer-events-none absolute top-3 left-3 z-20 sm:hidden">
 	<a
 		href={appNavigation.morePath}
 		aria-label={text.backToMore}

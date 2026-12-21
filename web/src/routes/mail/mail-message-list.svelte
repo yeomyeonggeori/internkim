@@ -113,7 +113,7 @@
 
 <section class="flex min-h-0 flex-col border-r bg-background max-md:border-r-0">
 	<div class="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2 sm:px-4">
-		<div class="flex min-h-9 items-center gap-2">
+		<div data-page-header class="flex min-h-9 items-center gap-2">
 			<Sidebar.Trigger class="-ml-1 shrink-0 sm:hidden" />
 			<h1 class="min-w-0 flex-1 truncate text-base font-semibold">{selectedMailboxLabel}</h1>
 			{@render readFilter()}
