@@ -4,7 +4,7 @@
 	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import type { CompanyCredits } from '$lib/company/credits';
-	import { billingPortalURL, subscriptionCheckoutURL } from '$lib/company/credits';
+	import { billingPortalURL, subscriptionCheckoutURL, unbilledSeatCharges, type UnbilledSeatCharges } from '$lib/company/credits';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { goToPageOutsideTheApp, openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
@@ -13,7 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import BillingStoreSubscribe from './billing-store-subscribe.svelte';
 	import { billingText } from './billing-text';
-	import { billingDay, creditCount, filled } from './billing-format';
+	import { billingDay, creditCount, filled, invoiceAmount } from './billing-format';
 	import { isTheKeyPayingDuringASubscription } from './billing-payer-change';
 
 	let {
@@ -30,6 +30,15 @@
 	const subscriptionStore = $derived(credits.subscriptionStore);
 
 	const perSeat = $derived(creditCount(credits.creditsPerSeat, currentLocale.value));
+	const billsThroughStripe = $derived(isSubscriptionPaying(credits.subscriptionStatus) && credits.subscriptionStore === null && !sellsInTheApp);
+	let unbilledSeats = $state<UnbilledSeatCharges | null>(null);
+
+	$effect(() => {
+		if (!billsThroughStripe) return;
+		unbilledSeatCharges()
+			.then((charges) => (unbilledSeats = charges))
+			.catch((error: unknown) => toast.error(error instanceof Error ? error.message : text.loadFailed));
+	});
 
 	async function subscribe() {
 		isOpeningCheckout = true;
@@ -114,6 +123,15 @@
 						{isPayerChangeWaiting ? text.companyKeyPaysUntilNextStart : text.companyKeyPaysNow}
 					</p>
 				{/if}
+			</Card.Content>
+		{/if}
+		{#if billsThroughStripe && unbilledSeats && unbilledSeats.currency !== null && unbilledSeats.amount > 0}
+			<Card.Content>
+				<p class="text-sm text-muted-foreground">
+					{filled(text.unbilledSeats, {
+						amount: invoiceAmount({ amount: unbilledSeats.amount, currency: unbilledSeats.currency }, currentLocale.value)
+					})}
+				</p>
 			</Card.Content>
 		{/if}
 		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">

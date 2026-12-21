@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 delete from net.http_request_queue;
 delete from vault.secrets where name in ('day_digest_app_url', 'scheduled_job_secret');
@@ -27,12 +27,14 @@ insert into public.member (id, company_id, email, status, is_admin, name) values
   ('56700000-0000-0000-0000-000000000011', '56700000-0000-0000-0000-000000000000', 'seat-peer@example.com',
    'invited', false, '박예시');
 
-select is((select count(*)::int from seat_asks), 1, 'a member added to a subscribed company asks for its seats once');
+select is((select count(*)::int from seat_asks), 0, 'an invitation nobody accepted yet takes no seat');
+
+update public.member set status = 'active' where id = '56700000-0000-0000-0000-000000000011';
+select is((select count(*)::int from seat_asks), 1, 'a member who joins a subscribed company asks for its seats once');
 select is((select url || ' ' || bearer || ' ' || company_id from seat_asks),
   'https://ours.example.test/api/stripe/seats Bearer the-job-secret 56700000-0000-0000-0000-000000000000',
   'the ask goes to the app with the scheduled job secret and names the company');
 
-update public.member set status = 'active' where id = '56700000-0000-0000-0000-000000000011';
 update public.member set name = '박예시 수정' where id = '56700000-0000-0000-0000-000000000011';
 select is((select count(*)::int from seat_asks), 1, 'a change that keeps the seat asks nothing');
 
@@ -54,10 +56,12 @@ insert into public.member (id, company_id, email, status, is_admin, name) values
   ('56700000-0000-0000-0000-000000000013', '56700000-0000-0000-0000-000000000000', 'seat-third@example.com',
    'active', false, '최견본'),
   ('56700000-0000-0000-0000-000000000014', '56700000-0000-0000-0000-000000000000', 'seat-fourth@example.com',
-   'departed', false, '이샘플');
+   'departed', false, '이샘플'),
+  ('56700000-0000-0000-0000-000000000015', '56700000-0000-0000-0000-000000000000', 'seat-fifth@example.com',
+   'invited', false, '박예시');
 set local role service_role;
 select is(public.company_billed_seats('56700000-0000-0000-0000-000000000000'), 1,
-  'the billed seats count the members who have not left');
+  'the billed seats count the members who joined and have not left');
 reset role;
 
 select ok(

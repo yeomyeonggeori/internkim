@@ -210,6 +210,21 @@ test('an administrator of a subscribed company sees the credits and sets one lim
 	await expect(page.getByLabel('1인 한도')).toHaveValue('12000');
 });
 
+test('an administrator of a subscribed company is told what members who joined partway add to the next payment', async ({ page }) => {
+	await subscribeTheCompanyWithUsage();
+	await page.route('**/api/stripe/unbilled', (route) => route.fulfill({ json: { amount: 28500, currency: 'krw' } }));
+	await openBilling(page);
+	await expect(page.getByText(/중간에 들어온 팀원 몫 ₩28,500은 다음 결제일에 함께 청구됩니다\. 그 전에 해지하면 구독이 끝날 때 청구됩니다\./)).toBeVisible();
+});
+
+test('an administrator of a subscribed company with nothing waiting to be billed is told nothing about it', async ({ page }) => {
+	await subscribeTheCompanyWithUsage();
+	await page.route('**/api/stripe/unbilled', (route) => route.fulfill({ json: { amount: 0, currency: null } }));
+	await openBilling(page);
+	await expect(page.getByRole('button', { name: '결제 관리' })).toBeVisible();
+	await expect(page.getByText(/중간에 들어온 팀원 몫/)).toHaveCount(0);
+});
+
 test('a member sees their own usage as a share and nothing of the billing', async ({ page }) => {
 	await signInToTheCentralPlane(page, `${settingsPath}/usage`, member3Email);
 	await expect(page.getByText('내 사용량', { exact: true })).toBeVisible({ timeout: 20000 });
