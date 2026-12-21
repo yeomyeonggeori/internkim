@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import Channel from '$lib/components/channel/channel.svelte';
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
@@ -160,6 +161,7 @@
 	const isInboxRememberedEmpty = remembersEmptyInbox();
 	let isInboxOpen = $state(servesCompanies() && !page.url.searchParams.has('channel') && !isInboxRememberedEmpty);
 	let chosenInboxEntryID = $state<string | undefined>(undefined);
+
 	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
 	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.visibleEntries.length === 0);
@@ -346,6 +348,10 @@
 	let isThreadOpen = $state(false);
 	const isThreadOpenOnPhone = $derived(isSinglePane && isThreadOpen);
 	const isChannelCoveredByInbox = $derived(isInboxOpen && (isSinglePane || chosenInboxEntryID === undefined));
+
+	$effect.pre(() => {
+		if (!isChannelCoveredByInbox) return pageComposer.claim();
+	});
 
 	$effect(() => {
 		if (isChannelSidebarCollapsed) return;
@@ -834,7 +840,7 @@
 				</div>
 			{/if}
 			<div
-				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
+				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isChannelCoveredByInbox && 'hidden']}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-4 sm:pr-3">

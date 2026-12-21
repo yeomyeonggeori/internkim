@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { appShellText } from '$lib/i18n/app-shell-text';
+	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
@@ -78,6 +80,10 @@
 	});
 
 	onMount(refreshSessions);
+
+	const shellText = createPageText(appShellText);
+
+	$effect.pre(() => pageComposer.claim());
 </script>
 
 <svelte:head>
@@ -142,6 +148,7 @@
 			currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
 			threadLayout="focus"
 			isSessionView
+			composerPlaceholder={shellText.askAgent}
 			bind:sessionRootID
 		/>
 	</div>

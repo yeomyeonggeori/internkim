@@ -177,6 +177,7 @@
 		hearsEveryChange = false,
 		composerReplacement,
 		sessionRootID = $bindable(null),
+		composerPlaceholder,
 		isSessionView = false,
 		onReadThrough
 	}: {
@@ -196,6 +197,7 @@
 		hearsEveryChange?: boolean;
 		composerReplacement?: Snippet;
 		sessionRootID?: string | null;
+		composerPlaceholder?: string;
 		isSessionView?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
@@ -1433,7 +1435,7 @@
 			bind:this={threadComposer}
 			isSending={isThreadSending}
 			name="thread"
-			placeholder={text.threadComposerPlaceholder}
+			placeholder={composerPlaceholder ?? text.threadComposerPlaceholder}
 			{participants}
 			{isGroup}
 			editing={isEditingInThread ? editingMessage : undefined}
@@ -1538,7 +1540,7 @@
 			disabled={isAwaitingChannel}
 			{isSending}
 			name="conversation"
-			placeholder={text.composerPlaceholder}
+			placeholder={composerPlaceholder ?? text.composerPlaceholder}
 			{participants}
 			{isGroup}
 			editing={isEditingInThread ? undefined : editingMessage}

@@ -9,6 +9,7 @@
 	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { pageNotices } from '$lib/components/page-notices.svelte';
 	import AppAskAgentDock from '$lib/components/app-ask-agent-dock.svelte';
+	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import AppMoreBackBar from '$lib/components/app-more-back-bar.svelte';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { isReachedFromMore, moreNavigationDirection } from '$lib/components/more-navigation';
@@ -78,9 +79,6 @@
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	const companySlug = $derived(companySlugOf(page.url.pathname));
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
-	$effect(() => {
-		document.documentElement.toggleAttribute('data-asks-agent', showsAskAgentDock);
-	});
 	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
 	const isMorePage = $derived(isSignedIn && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
 
@@ -97,10 +95,7 @@
 			void transition.finished.finally(() => delete root.dataset.navigationDirection);
 		});
 	});
-	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !hasOwnAgentComposer(routePathOf(page.url.pathname)));
-	function hasOwnAgentComposer(routePath: string): boolean {
-		return routePath.startsWith('/messenger') || routePath.startsWith('/assistant');
-	}
+	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !pageComposer.isClaimed);
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';

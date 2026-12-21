@@ -323,6 +323,12 @@
 @custom-variant dark (&:is(.dark *):not(:where(.dark .light *)));
 @custom-variant remembered-empty-inbox (html.internkim-inbox-empty:not([data-hydrated]) &);
 
+@property --app-mobile-nav-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 @layer components {
 
   .markdown pre:not(.shiki) {
@@ -444,7 +450,7 @@
   }
 
   @media (max-width: 639px) {
-    :root[data-asks-agent] {
+    :root:has(.app-ask-agent-dock:not([hidden])) {
       --app-ask-dock-height: 3.75rem;
     }
 
@@ -452,8 +458,8 @@
       transition: height var(--app-typing-transition-duration) var(--ease-out-strong);
     }
 
-    [data-app-shell-scroll] {
-      transition: padding-bottom var(--app-typing-transition-duration) var(--ease-out-strong);
+    :root {
+      transition: --app-mobile-nav-height var(--app-typing-transition-duration) var(--ease-out-strong);
     }
   }
 
@@ -463,7 +469,7 @@
     }
 
     .internkim-app-shell,
-    [data-app-shell-scroll] {
+    :root {
       transition: none;
     }
   }
@@ -855,13 +861,13 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 }
 
 @media (max-width: 639px) {
-  :root[data-asks-agent] .internkim-app-floating-action {
+  :root:has(.app-ask-agent-dock:not([hidden])) .internkim-app-floating-action {
     width: 2.75rem;
     height: 2.75rem;
     bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + 0.5rem);
   }
 
-  :root[data-asks-agent]:has(.internkim-app-floating-action) .app-ask-agent-dock {
+  :root:has(.app-ask-agent-dock:not([hidden])):has(.internkim-app-floating-action) .app-ask-agent-dock {
     padding-right: 3.25rem;
   }
 
@@ -869,7 +875,7 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     transition: padding-right 200ms var(--ease-out-strong);
   }
 
-  :root[data-asks-agent] .internkim-app-floating-action {
+  :root:has(.app-ask-agent-dock:not([hidden])) .internkim-app-floating-action {
     transition-property: opacity, scale, box-shadow;
     transition-duration: 200ms;
     transition-timing-function: var(--ease-out-strong);
@@ -886,7 +892,7 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     transition: none;
   }
 
-  :root[data-asks-agent] .internkim-app-floating-action {
+  :root:has(.app-ask-agent-dock:not([hidden])) .internkim-app-floating-action {
     transition-property: opacity;
 
     @starting-style {
