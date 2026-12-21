@@ -6,6 +6,7 @@ import { goWhereNativeNotificationsPoint, keepNativeDeviceClaimed } from '$lib/n
 import { keepActivityTokensClaimed } from '$lib/widget/attendance-activity-tokens';
 import { goWhereWidgetTapsPoint } from '$lib/widget/attendance-widget-opening';
 import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
+import { tellWhenTheAppWasUpdatedWithToast, type AppUpdateDoneText } from './app-update-done-tauri';
 import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-menu-tauri';
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
 import { answerMenuBarFromThisPage } from './menu-bar-tauri';
@@ -16,7 +17,7 @@ import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
 import { keepReadConversationsCleared } from './read-notifications';
 
-export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, appUpdateText: AppUpdateMenuText): () => void {
+export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, appUpdateText: AppUpdateMenuText & AppUpdateDoneText): () => void {
 	let stopped = false;
 	const stopExternalLinks = openLinksLeavingTheAppInBrowser();
 	const stopBackGesture = keepBackGestureOffOnMainPages();
@@ -68,6 +69,10 @@ export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, app
 			else stopAnsweringAppMenu = stop;
 		},
 		(failure: unknown) => console.warn('the app menu cannot check for updates through this page', failure)
+	);
+
+	tellWhenTheAppWasUpdatedWithToast(appUpdateText).catch((failure: unknown) =>
+		console.warn('the app could not tell whether it was updated', failure)
 	);
 
 	let stopAnsweringMenuBar = () => {};
