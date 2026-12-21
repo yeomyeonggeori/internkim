@@ -8,6 +8,8 @@
 	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
 	import { toast } from 'svelte-sonner';
 
+	let { isShown }: { isShown: boolean } = $props();
+
 	const text = createPageText(appShellText);
 	let isAsking = $state(false);
 
@@ -27,7 +29,7 @@
 	}
 </script>
 
-<div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden">
+<div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden" hidden={!isShown} inert={!isShown}>
 	<div class="pointer-events-auto">
 		<ChannelComposer name="ask-agent" placeholder={text.askAgent} participants={[]} isGroup={false} isSending={isAsking} draftKey="ask-agent" onSend={ask} />
 	</div>

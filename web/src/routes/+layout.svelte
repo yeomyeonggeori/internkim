@@ -97,7 +97,10 @@
 			void transition.finished.finally(() => delete root.dataset.navigationDirection);
 		});
 	});
-	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !routePathOf(page.url.pathname).startsWith('/messenger'));
+	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !hasOwnAgentComposer(routePathOf(page.url.pathname)));
+	function hasOwnAgentComposer(routePath: string): boolean {
+		return routePath.startsWith('/messenger') || routePath.startsWith('/assistant');
+	}
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';
@@ -423,7 +426,7 @@
 					</div>
 					{#if isMorePage}<AppMoreBackBar />{/if}
 				</div>
-				{#if showsAskAgentDock}<AppAskAgentDock />{/if}
+				{#if isSignedIn && !isEmbeddedFrame()}<AppAskAgentDock isShown={showsAskAgentDock} />{/if}
 			</div>
 		</Sidebar.Provider>
 {:else if isFullScreenApp(page.url.pathname)}

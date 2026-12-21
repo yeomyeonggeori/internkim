@@ -864,4 +864,33 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
   :root[data-asks-agent]:has(.internkim-app-floating-action) .app-ask-agent-dock {
     padding-right: 3.25rem;
   }
+
+  .app-ask-agent-dock {
+    transition: padding-right 200ms var(--ease-out-strong);
+  }
+
+  :root[data-asks-agent] .internkim-app-floating-action {
+    transition-property: opacity, scale, box-shadow;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-out-strong);
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+}
+
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .app-ask-agent-dock {
+    transition: none;
+  }
+
+  :root[data-asks-agent] .internkim-app-floating-action {
+    transition-property: opacity;
+
+    @starting-style {
+      scale: 1;
+    }
+  }
 }
