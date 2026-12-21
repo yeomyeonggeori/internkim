@@ -564,6 +564,7 @@ html, body {
 :root {
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .frosted-surface {
@@ -752,4 +753,84 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 		:has([data-slot='dropdown-menu-sub-content'])
 	) {
 	display: none;
+}
+
+@media (max-width: 639px) {
+  :root[data-navigation-direction] .internkim-app-mobile-navigation {
+    view-transition-name: app-mobile-navigation;
+  }
+
+  :root[data-navigation-direction] .app-ask-agent-dock {
+    view-transition-name: app-ask-agent-dock;
+  }
+
+  ::view-transition-group(app-mobile-navigation),
+  ::view-transition-group(app-ask-agent-dock) {
+    z-index: 2;
+    animation: none;
+  }
+
+  :root[data-navigation-direction]::view-transition-old(root),
+  :root[data-navigation-direction]::view-transition-new(root) {
+    animation-duration: 280ms;
+    animation-timing-function: var(--ease-drawer);
+    animation-fill-mode: both;
+  }
+
+  :root[data-navigation-direction='forward']::view-transition-old(root) {
+    animation-name: page-recedes-left;
+  }
+
+  :root[data-navigation-direction='forward']::view-transition-new(root) {
+    animation-name: page-arrives-from-right;
+  }
+
+  :root[data-navigation-direction='back']::view-transition-old(root) {
+    z-index: 1;
+    animation-name: page-leaves-to-right;
+  }
+
+  :root[data-navigation-direction='back']::view-transition-new(root) {
+    animation-name: page-returns-from-left;
+  }
+}
+
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  :root[data-navigation-direction]::view-transition-old(root),
+  :root[data-navigation-direction]::view-transition-new(root) {
+    animation-duration: 150ms;
+    animation-timing-function: ease;
+  }
+
+  :root[data-navigation-direction]::view-transition-old(root) {
+    animation-name: page-fades-out;
+  }
+
+  :root[data-navigation-direction]::view-transition-new(root) {
+    animation-name: page-fades-in;
+  }
+}
+
+@keyframes page-arrives-from-right {
+  from { transform: translateX(100%); }
+}
+
+@keyframes page-recedes-left {
+  to { transform: translateX(-30%); opacity: 0.6; }
+}
+
+@keyframes page-leaves-to-right {
+  to { transform: translateX(100%); }
+}
+
+@keyframes page-returns-from-left {
+  from { transform: translateX(-30%); opacity: 0.6; }
+}
+
+@keyframes page-fades-out {
+  to { opacity: 0; }
+}
+
+@keyframes page-fades-in {
+  from { opacity: 0; }
 }

@@ -9,6 +9,10 @@
 	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { pageNotices } from '$lib/components/page-notices.svelte';
 	import AppAskAgentDock from '$lib/components/app-ask-agent-dock.svelte';
+	import AppMoreBackBar from '$lib/components/app-more-back-bar.svelte';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import { isReachedFromMore, moreNavigationDirection } from '$lib/components/more-navigation';
+	import { onNavigate } from '$app/navigation';
 	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
 	import AppRailModeMenu from '$lib/components/app-rail-mode-menu.svelte';
@@ -76,6 +80,22 @@
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
 	$effect(() => {
 		document.documentElement.toggleAttribute('data-asks-agent', showsAskAgentDock);
+	});
+	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
+	const isMorePage = $derived(isSignedIn && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
+
+	onNavigate((navigation) => {
+		const direction = moreNavigationDirection(navigation.from?.url.pathname ?? '', navigation.to?.url.pathname ?? '', moreItemHrefs);
+		if (!direction || !document.startViewTransition || !matchMedia('(max-width: 639px)').matches) return;
+		const root = document.documentElement;
+		return new Promise<void>((resolve) => {
+			root.dataset.navigationDirection = direction;
+			const transition = document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+			void transition.finished.finally(() => delete root.dataset.navigationDirection);
+		});
 	});
 	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !routePathOf(page.url.pathname).startsWith('/messenger'));
 	let needsLegacyIdentity = $state(false);
@@ -390,6 +410,7 @@
 						</div>
 					</header>
 				{/if}
+				{#if isMorePage}<AppMoreBackBar title={currentApp(routePathOf(page.url.pathname))} />{/if}
 				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
 				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:[--app-safe-top:0px] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height)+var(--app-ask-dock-height))] sm:pb-0">
 					{#if usesWebAuthGate(page.url.pathname)}
