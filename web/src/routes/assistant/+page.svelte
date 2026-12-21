@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SidebarPrimaryAction from '$lib/components/sidebar-primary-action.svelte';
 	import SideSheet from '$lib/components/side-sheet.svelte';
 	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
 	import { givenNameOf } from '$lib/person-name';
@@ -12,7 +13,6 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { channelText } from '$lib/i18n/channel-text';
@@ -141,10 +141,7 @@
 <div class="flex min-h-0 w-full flex-1">
 	<aside class="hidden w-64 shrink-0 flex-col border-r sm:flex" aria-label={text.chatSessionsTitle}>
 		<div class="p-2">
-			<Button variant="outline" class="w-full justify-start" onclick={() => chooseSession(null)}>
-				<SquarePenIcon />
-				{text.newChat}
-			</Button>
+			<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
 		</div>
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
 	</aside>

@@ -1,7 +1,6 @@
 <script lang="ts">
+	import SidebarPrimaryAction from '$lib/components/sidebar-primary-action.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar';
-	import { Button } from '$lib/components/ui/button';
-	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
@@ -121,14 +120,7 @@
 
 <Sidebar.Root collapsible="icon" class="absolute h-full">
 	<Sidebar.Header class="p-2 pt-3">
-		<Button class="w-full justify-start overflow-hidden px-2" disabled={!canUseMail} aria-label={text.compose} onclick={openCompose}>
-			<PencilIcon />
-			<span
-				class="transition-opacity delay-75 duration-200 ease-(--ease-out-strong) group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:delay-0 group-data-[collapsible=icon]:duration-100"
-			>
-				{text.compose}
-			</span>
-		</Button>
+		<SidebarPrimaryAction label={text.compose} disabled={!canUseMail} onclick={openCompose} />
 	</Sidebar.Header>
 
 	<Sidebar.Content>

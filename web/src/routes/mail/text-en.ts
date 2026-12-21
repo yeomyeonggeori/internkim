@@ -3,7 +3,7 @@ export const mailTextEn = {
 	pageName: 'Mail',
 	transportLabel: 'IMAP / SMTP',
 	settings: 'Mail settings',
-	compose: 'Compose',
+	compose: 'New mail',
 	checkingMail: 'Checking mail...',
 	checkingMailDescription: 'Checking account status and mailboxes.',
 	mailboxes: 'Mailboxes',
