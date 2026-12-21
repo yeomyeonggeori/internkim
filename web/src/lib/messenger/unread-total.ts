@@ -1,3 +1,4 @@
+import { leftOutOfMessenger } from './agent-direct-message';
 import type { ChannelSummary } from '$lib/components/channel/channel-api';
 import type { InboxEntry } from './channel-over-bridge';
 import { shownConversations } from './hidden-direct-messages';
@@ -20,8 +21,9 @@ export function messengerUnreadCount(
 	inboxEntries: UnreadInboxEntry[],
 	mutedIDs: ReadonlySet<string>
 ): KnownMessengerReadCount {
-	const heard = shownConversations(conversations).filter((conversation) => !mutedIDs.has(conversation.id));
-	const { rootByConversation, threadByConversation } = unreadInboxCounts(inboxEntries, mutedIDs);
+	const leftOut = leftOutOfMessenger(conversations, mutedIDs);
+	const heard = shownConversations(conversations).filter((conversation) => !leftOut.has(conversation.id));
+	const { rootByConversation, threadByConversation } = unreadInboxCounts(inboxEntries, leftOut);
 	const knownIDs = new Set(conversations.map((conversation) => conversation.id));
 
 	let total = 0;

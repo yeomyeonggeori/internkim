@@ -78,7 +78,7 @@
 	import { page } from '$app/state';
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
-	import { isAgentDirectMessage } from '$lib/messenger/agent-direct-message';
+	import { isAgentDirectMessage, leftOutOfMessenger } from '$lib/messenger/agent-direct-message';
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { syncMattermostToBuzz } from '$lib/buzz-mm-sync';
@@ -159,6 +159,7 @@
 		const blocked = blockedConversationIDs;
 		untrack(() => inbox.noticeBlockedConversations(blocked));
 	});
+	$effect(() => inbox.setMuted(leftOutOfMessenger(conversationList.conversations, muted)));
 	const blockConfirmation = new BlockConfirmation();
 	const partnerReport = new ReportFlow();
 
@@ -170,7 +171,6 @@
 			await requireCurrentMessengerScope(scope);
 			if (isDestroyed || expectedGeneration !== cacheGeneration) return;
 			muted = held;
-			inbox.setMuted(held);
 		} catch {
 			return;
 		}
@@ -573,7 +573,7 @@
 	const directMessages = $derived(
 		orderDirectMessages(
 			spokenDirectMessages(
-				withoutBlockedPartners(shownConversations(conversations), blockedMembers.memberIDs).filter((conversation) => conversation.kind === 'dm'),
+				withoutBlockedPartners(shownConversations(conversations), blockedMembers.memberIDs).filter((conversation) => conversation.kind === 'dm' && !isAgentDirectMessage(conversation)),
 				activeID
 			),
 			channelOrder.pinnedChannels
@@ -626,7 +626,6 @@
 		if (wasMuted) next.delete(conversationID);
 		else next.add(conversationID);
 		muted = next;
-		inbox.setMuted(next);
 		try {
 			if (wasMuted) await unmuteConversation(conversationID);
 			else await muteConversation(conversationID);
@@ -636,7 +635,6 @@
 			if (wasMuted) restored.add(conversationID);
 			else restored.delete(conversationID);
 			muted = restored;
-			inbox.setMuted(restored);
 			toast.error(userFacingFailure('the mute setting did not change', error, { failed: text.muteFailed }));
 		}
 	}
