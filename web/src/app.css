@@ -612,6 +612,19 @@ html, body {
   .messenger-channel-list [data-sidebar='group-label'] {
     padding-right: 56px;
   }
+  .messenger-channel-list [data-sidebar='menu-button'] {
+    gap: 12px;
+    font-size: 16px;
+  }
+  .messenger-channel-list [data-sidebar='menu-button'] > svg {
+    margin-inline: 2px;
+  }
+  .messenger-channel-list [data-sidebar='menu-button'] > svg,
+  .messenger-channel-list [data-sidebar='group-action'] > svg,
+  .messenger-channel-list [data-sidebar='menu-action'] > svg {
+    width: 20px;
+    height: 20px;
+  }
   .messenger-channel-list [data-sidebar='menu-badge'] {
     top: 50%;
     translate: 0 -50%;

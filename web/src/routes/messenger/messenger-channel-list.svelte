@@ -315,7 +315,7 @@
 									memberID={conversation.counterpart?.memberID ?? ''}
 									externalID={conversation.counterpart?.externalID ?? ''}
 									{...avatarPresenceOf(conversation.counterpart, text)}
-									class="size-4"
+									class="size-4 max-sm:size-6"
 								/>
 
 								<span class={cn(conversationNameClass(conversation.unread, muted.has(conversation.id), shownActiveID === conversation.id), hasPin && 'pr-6')}>{conversation.name}</span>
