@@ -4,6 +4,7 @@
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
 	import * as Drawer from '$lib/components/ui/drawer';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -27,8 +28,8 @@
 	<Drawer.Content class="data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=bottom]:max-h-[85dvh]">
 		<div class="flex items-center gap-2 py-1 pr-2 pl-4">
 			<Drawer.Title class="min-w-0 flex-1 truncate text-sm font-medium">{title}</Drawer.Title>
-			<Button variant="ghost" size="sm" disabled={!sessionRootID} onclick={() => sessionRootID && openInAssistant(sessionRootID)}>
-				{text.openAgentSession}
+			<Button variant="ghost" size="icon-sm" aria-label={text.openAgentSession} disabled={!sessionRootID} onclick={() => sessionRootID && openInAssistant(sessionRootID)}>
+				<Maximize2Icon />
 			</Button>
 		</div>
 		<div class="flex min-h-0 flex-1 flex-col border-t">
