@@ -29,7 +29,7 @@ export class ChannelListReorder {
 			draggable: 'true',
 			[sectionAttribute]: section,
 			[channelAttribute]: channelID,
-			class: this.overChannelID === channelID ? 'border-primary rounded-md border' : 'rounded-md border border-transparent',
+			class: this.overChannelID === channelID ? 'ring-primary rounded-md ring-1 ring-inset' : 'rounded-md',
 			ondragstart: () => this.start(section, channelID),
 			ondragend: () => this.cancel(),
 			ondragover: (event: DragEvent) => {

@@ -622,7 +622,15 @@ html, body {
     width: 44px;
     height: 44px;
   }
-  .messenger-channel-list [data-sidebar='group-action']::after {
+  .messenger-channel-list [data-sidebar='menu-action'] {
+    top: 50%;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    translate: 0 -50%;
+  }
+  .messenger-channel-list [data-sidebar='group-action']::after,
+  .messenger-channel-list [data-sidebar='menu-action']::after {
     display: none;
   }
 }
