@@ -201,6 +201,10 @@ test('blocking a partner takes their news out of the inbox and its unread count'
 	const inbox = page.getByRole('complementary', { name: '수신함' });
 	await expect(inbox.getByText('최견본의 새 소식')).toBeVisible();
 	await expect(inbox.getByText('박예시의 새 소식')).toHaveCount(0);
+
+	await inbox.getByRole('tab', { name: '읽지 않음' }).click();
+	await expect(inbox.getByText('최견본의 새 소식')).toBeVisible();
+	await expect(inbox.getByText('박예시의 새 소식')).toHaveCount(0);
 });
 
 test('the rail leaves a blocked partner\'s unread messages out of the messenger count', async ({ page }) => {

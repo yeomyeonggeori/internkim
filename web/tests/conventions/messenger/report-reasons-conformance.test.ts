@@ -7,7 +7,7 @@ import { channelText } from '../../../src/lib/i18n/channel-text';
 
 const migrationPath = join(
 	import.meta.dir,
-	'../../../../supabase/migrations/20261228000002_a_member_reports_a_message_and_blocks_a_colleague.sql'
+	'../../../../supabase/migrations/20261228000003_a_member_reports_a_message_and_blocks_a_colleague.sql'
 );
 
 function reasonsTheRecordAccepts(): string[] {

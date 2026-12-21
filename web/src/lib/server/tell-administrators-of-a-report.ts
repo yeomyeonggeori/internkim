@@ -42,7 +42,7 @@ async function administratorsTold(filed: ReportFiled, reportID: string): Promise
 			(await administratorsWhoSeeTheReport(filed, reportedMemberID)).map((memberID) =>
 				tell(
 					filed.environment,
-					{ memberID, category: 'approval', title: notice.title, body: notice.body, openPath: reportsPath },
+					{ memberID, category: 'message', title: notice.title, body: notice.body, openPath: reportsPath },
 					filed.record
 				)
 			)

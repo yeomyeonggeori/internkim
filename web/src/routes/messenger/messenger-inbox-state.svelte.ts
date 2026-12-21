@@ -4,6 +4,7 @@ import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
 import { markReadThrough } from '$lib/messenger/messenger-api';
 import { nothingReadInView, readInViewKeyedBy, type ReadInView } from '$lib/read-in-view';
 import { heardInboxEntries } from '$lib/messenger/unread-total';
+import { withoutBlockedConversations } from '$lib/messenger/blocked-direct-messages';
 import { entriesReadThrough, entryRead, inboxChanges, inboxContextKey } from '$lib/messenger/inbox-changes';
 import type { Change } from '$lib/own-changes';
 
@@ -107,8 +108,13 @@ export class MessengerInboxState {
 	private readonly unread = new InboxFeed(true, () => void this.refresh());
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
 	private readInView = $state.raw<ReadInView<InboxEntry>>(nothingReadInView);
+	private readonly blockedConversationIDs: () => ReadonlySet<string> = () => new Set();
 
-	readonly visibleEntries = $derived(heardInboxEntries(this.everything.entries, this.mutedIDs));
+	constructor(blockedConversationIDs?: () => ReadonlySet<string>) {
+		if (blockedConversationIDs) this.blockedConversationIDs = blockedConversationIDs;
+	}
+
+	readonly visibleEntries = $derived(this.heard(this.everything.entries));
 	readonly shown = $derived(this.filter === unreadView ? this.shownUnread() : this.visibleEntries);
 
 	private isRefreshWanted = false;
@@ -136,7 +142,11 @@ export class MessengerInboxState {
 
 	private shownUnread(): InboxEntry[] {
 		const source = this.unread.hasLoaded ? this.unread.entries : this.everything.entries;
-		return inboxReadInView.shownIn(this.readInView, unreadView, heardInboxEntries(source, this.mutedIDs), (entry) => entry.isUnread);
+		return inboxReadInView.shownIn(this.readInView, unreadView, this.heard(source), (entry) => entry.isUnread);
+	}
+
+	private heard(entries: InboxEntry[]): InboxEntry[] {
+		return withoutBlockedConversations(heardInboxEntries(entries, this.mutedIDs), this.blockedConversationIDs());
 	}
 
 	private keepCached(): void {
