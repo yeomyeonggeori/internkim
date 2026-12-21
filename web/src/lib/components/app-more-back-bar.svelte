@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 
-	let { title }: { title: string } = $props();
-
 	const text = createPageText(appShellText);
 </script>
 
-<div class="flex shrink-0 items-center gap-2 px-3 pt-2 sm:hidden">
-	<Button href={appNavigation.morePath} variant="ghost" size="icon" aria-label={text.backToMore}>
-		<ArrowLeftIcon />
-	</Button>
-	<h1 class="truncate text-base font-semibold">{title}</h1>
+<div class="flex shrink-0 px-3 pt-2 sm:hidden">
+	<a
+		href={appNavigation.morePath}
+		aria-label={text.backToMore}
+		class="frosted-surface text-muted-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-full border outline-none focus-visible:ring-2 active:scale-95 transition-transform duration-100 ease-(--ease-out-strong)"
+	>
+		<ArrowLeftIcon class="size-4" />
+	</a>
 </div>
