@@ -7,12 +7,12 @@
 	const text = createPageText(appShellText);
 </script>
 
-<div class="flex shrink-0 px-3 pt-2 sm:hidden">
+<div class="pointer-events-none absolute top-2 left-3 z-20 sm:hidden">
 	<a
 		href={appNavigation.morePath}
 		aria-label={text.backToMore}
-		class="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 active:scale-95 transition-[color,scale] duration-100 ease-(--ease-out-strong)"
+		class="frosted-surface pointer-events-auto text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-full border outline-none focus-visible:ring-2 active:scale-95 transition-[color,scale] duration-100 ease-(--ease-out-strong)"
 	>
-		<ArrowLeftIcon class="size-5" />
+		<ArrowLeftIcon class="size-4" />
 	</a>
 </div>

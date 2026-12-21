@@ -347,7 +347,7 @@
 					<AppRail session={data.session} {workspaceScope} />
 				</EffectErrorBoundary>
 			{/if}
-			<div class="flex min-w-0 flex-1 flex-col">
+			<div class="relative flex min-w-0 flex-1 flex-col">
 				<BrowserUpdateNotice />
 				{#if !isEmbeddedFrame()}
 					<header data-app-chrome class="internkim-app-header max-sm:hidden">
@@ -410,9 +410,8 @@
 						</div>
 					</header>
 				{/if}
-				{#if isMorePage}<AppMoreBackBar />{/if}
 				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
-				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:[--app-safe-top:0px] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height)+var(--app-ask-dock-height))] sm:pb-0">
+				<div data-app-shell-scroll data-more-page={isMorePage || undefined} class="flex min-h-0 flex-1 overflow-y-auto max-sm:[--app-safe-top:0px] max-sm:data-more-page:pt-12 max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height)+var(--app-ask-dock-height))] sm:pb-0">
 					{#if usesWebAuthGate(page.url.pathname)}
 						<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
 							{@render contained()}
@@ -422,6 +421,7 @@
 					{/if}
 				</div>
 				{#if showsAskAgentDock}<AppAskAgentDock />{/if}
+				{#if isMorePage}<AppMoreBackBar />{/if}
 			</div>
 		</Sidebar.Provider>
 {:else if isFullScreenApp(page.url.pathname)}
