@@ -95,6 +95,7 @@ export type ChannelMessage = {
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;
+	isTemporary?: boolean;
 	interaction?: ChannelInteraction;
 	reactions?: ChannelMessageReaction[];
 	attachments?: ChannelMessageAttachment[];

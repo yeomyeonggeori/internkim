@@ -44,6 +44,7 @@
 	import AgentErrorBubble from './agent-error-bubble.svelte';
 	import type { MessagePresentation } from './message-presentation';
 	import * as sessionWork from '$lib/messenger/session-work';
+	import { temporarySessions } from '$lib/messenger/temporary-sessions.svelte';
 	import { typingPeople, typistsOf } from './typing-people';
 	import SenderAvatar from './sender-avatar.svelte';
 	import MessageCaptureBar from './message-capture-bar.svelte';
@@ -364,10 +365,14 @@
 		stage: stageChannelAttachments,
 		keep: keepChannelAttachment,
 		deliver: async (entry, attachments) => {
-			await sendOutgoingMessage(entry.draft, attachments, entry.channelID, entry.threadRootID, {
+			const sentID = await sendOutgoingMessage(entry.draft, attachments, entry.channelID, entry.threadRootID, {
 				sendID: entry.sendID,
-				sentAt: entry.message.sentAt
+				sentAt: entry.message.sentAt,
+				isTemporary: entry.draft.isTemporary
 			});
+			if (entry.draft.isTemporary && sentID && entry.channelID) {
+				temporarySessions.begin({ conversationID: entry.channelID, threadRootID: sentID });
+			}
 		},
 		hold: heldMessages.hold,
 		keepFailed: heldMessages.keepFailed,

@@ -89,6 +89,7 @@ export type MessengerPost = {
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;
+	isTemporary?: boolean;
 };
 
 export type MessengerSearchMatch = Pick<
@@ -210,7 +211,8 @@ export function asPost(message: PersonalMessage): MessengerPost {
 		ask: askOf(message),
 		isError: message.isFailure === true,
 		isRawError: message.isRawFailure === true,
-		failureCause: failureCauseOf(message.failureCause)
+		failureCause: failureCauseOf(message.failureCause),
+		isTemporary: message.isTemporary
 	};
 }
 
@@ -493,7 +495,7 @@ export async function keepAttachmentForSending(
 
 export type MessengerAnswer = { interactionID: string; key: string; values?: Record<string, unknown> };
 
-export type MessengerSend = { sendID: string; sentAt: string };
+export type MessengerSend = { sendID: string; sentAt: string; isTemporary?: boolean };
 
 export async function writePost(
 	channelID: string,

@@ -6,6 +6,7 @@
 		text: string;
 		attachments: ChannelOutgoingAttachment[];
 		mentions: DraftMentions;
+		isTemporary?: boolean;
 	};
 </script>
 

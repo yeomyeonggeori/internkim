@@ -129,12 +129,17 @@ const relay = await startPinnedMessengerRelay(processes, relayName, relayName, {
 process.env.CHATD_BUZZ_RELAY_URL = relayURL;
 const agent = actorOf('agent');
 const adapter = new BuzzAdapter({ relayURL, privateKeyHex: agent.secret, botDisplayName: agentName });
+await connectTheAgent(adapter);
 const messenger = createBuzzPersonalGateway(adapter, { relayURL });
 const people = await membersOfTheCompany();
 await linkMessengerAccounts(people);
 if (!relay.hadWhatItKept) await seedConversations(messenger, people, { kind: agent.kind, secret: agent.secret }, agent.externalID);
 serveTheBrowsers(messenger, people, agent.externalID);
 console.log(`the local company computer answers ws://127.0.0.1:${gatewayPort} for ${people.length} people of ${companySlug}`);
+async function connectTheAgent(agentAdapter: BuzzAdapter): Promise<void> {
+	await Reflect.get(agentAdapter, 'relay').connect();
+}
+
 async function stopEverything(): Promise<void> {
 	await processes.stop();
 	process.exit(0);

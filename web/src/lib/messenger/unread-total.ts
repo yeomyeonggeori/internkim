@@ -58,23 +58,35 @@ export function messengerUnreadTotal(
 	return messengerUnreadCount(conversations, inboxEntries, mutedIDs).value;
 }
 
-export function agentUnreadCount(conversations: readonly ChannelSummary[], inboxEntries: readonly UnreadInboxEntry[]): number {
+function sessionRootIDOf(entry: SessionInboxEntry): string {
+	return entry.threadRootId ?? entry.id;
+}
+
+export function agentUnreadCount(
+	conversations: readonly ChannelSummary[],
+	inboxEntries: readonly SessionInboxEntry[],
+	temporaryRootIDs: ReadonlySet<string>
+): number {
 	const agentConversation = conversations.find(isAgentDirectMessage);
 	if (!agentConversation) return 0;
-	const agentEntries = inboxEntries.filter((entry) => entry.conversationID === agentConversation.id);
+	const agentEntries = inboxEntries.filter(
+		(entry) => entry.conversationID === agentConversation.id && !temporaryRootIDs.has(sessionRootIDOf(entry))
+	);
 	return conversationUnreadCount(agentConversation, unreadInboxCounts(agentEntries, nobodyLeftOut));
 }
 
 export function agentUnreadBySession(
 	conversations: readonly ChannelSummary[],
-	inboxEntries: readonly SessionInboxEntry[]
+	inboxEntries: readonly SessionInboxEntry[],
+	temporaryRootIDs: ReadonlySet<string>
 ): ReadonlyMap<string, number> {
 	const agentConversation = conversations.find(isAgentDirectMessage);
 	const unreadBySession = new Map<string, number>();
 	if (!agentConversation) return unreadBySession;
 	for (const entry of inboxEntries) {
 		if (!entry.isUnread || entry.conversationID !== agentConversation.id) continue;
-		const sessionRootID = entry.threadRootId ?? entry.id;
+		const sessionRootID = sessionRootIDOf(entry);
+		if (temporaryRootIDs.has(sessionRootID)) continue;
 		unreadBySession.set(sessionRootID, (unreadBySession.get(sessionRootID) ?? 0) + 1);
 	}
 	return unreadBySession;

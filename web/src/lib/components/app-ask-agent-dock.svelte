@@ -5,6 +5,9 @@
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
+	import { isAgentDirectMessage } from '$lib/messenger/agent-direct-message';
+	import { conversationList } from '$lib/messenger/conversation-list.svelte';
+	import { temporarySessions } from '$lib/messenger/temporary-sessions.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -18,6 +21,11 @@
 	let isSessionSheetOpen = $state(false);
 
 	const placeholder = $derived(pageComposer.direction?.placeholder ?? text.askAgent);
+	const agentConversationID = $derived(conversationList.conversations.find(isAgentDirectMessage)?.id);
+
+	$effect(() => {
+		if (agentConversationID) void temporarySessions.endLeftOvers(agentConversationID);
+	});
 
 	function send(message: OutgoingMessage): Promise<void> {
 		const direction = pageComposer.direction;
@@ -32,7 +40,7 @@
 		isAsking = true;
 		try {
 			const channelID = await ensureAgentConversation();
-			agentQuestion.ask(channelID, message);
+			agentQuestion.ask(channelID, { ...message, isTemporary: true });
 			askedSession = { channelID, title: firstLineOf(message), askedAt: Date.now() };
 			isSessionSheetOpen = true;
 		} catch (failure) {

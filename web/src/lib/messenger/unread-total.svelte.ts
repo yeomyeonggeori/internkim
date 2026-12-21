@@ -16,6 +16,7 @@ import { keepCachedInbox, readCachedInbox } from './inbox-cache';
 import { isAgentDirectMessage } from './agent-direct-message';
 import { entryRead, inboxChanges, inboxContextKey } from './inbox-changes';
 import { agentUnreadBySession, agentUnreadCount, messengerUnreadTotal } from './unread-total';
+import { temporarySessions } from './temporary-sessions.svelte';
 
 type OpenMessenger = {
 	inboxEntries: () => InboxEntry[] | undefined;
@@ -27,8 +28,8 @@ class MessengerUnread {
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
 	private readonly heard = $derived(withoutBlockedDirectMessages(conversationList.conversations, this.inboxEntries, blockedMembers.memberIDs));
 	readonly total = $derived(messengerUnreadTotal(this.heard.conversations, this.heard.inboxEntries, this.mutedIDs));
-	readonly agentTotal = $derived(agentUnreadCount(conversationList.conversations, this.inboxEntries));
-	readonly agentSessions = $derived(agentUnreadBySession(conversationList.conversations, this.inboxEntries));
+	readonly agentTotal = $derived(agentUnreadCount(conversationList.conversations, this.inboxEntries, temporarySessions.rootIDs));
+	readonly agentSessions = $derived(agentUnreadBySession(conversationList.conversations, this.inboxEntries, temporarySessions.rootIDs));
 	arrivals = $state(0);
 
 	private stopFollowing: (() => void) | null = null;

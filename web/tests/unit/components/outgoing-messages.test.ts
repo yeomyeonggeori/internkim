@@ -166,6 +166,16 @@ describe('a message refused while no company computer serves', () => {
 		expect(outbox.hasFailed(failed.id)).toBe(true);
 	});
 
+	test('is not held when it starts a temporary session, which must not outlive the sheet it was asked from', async () => {
+		const { outbox, held } = await outboxAnswering([refusedWhileOffline]);
+
+		await outbox.send({ ...draft, isTemporary: true }, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+
+		expect(held).toHaveLength(0);
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+	});
+
 	test('fails as before when the held messages cannot take it', async () => {
 		const { outbox } = await outboxAnswering([refusedWhileOffline], false);
 

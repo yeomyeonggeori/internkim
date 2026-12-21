@@ -88,6 +88,7 @@ type Message = {
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;
+	isTemporary?: boolean;
 };
 type Mentions = { externalIDs: string[]; isEveryone: boolean };
 type Conversation = {
@@ -342,6 +343,7 @@ function messageOf(post: MessengerPost, people: MessengerPeople, viewer: Viewer)
 		isError: post.isError,
 		isRawError: post.isRawError,
 		failureCause: post.failureCause,
+		isTemporary: post.isTemporary,
 		reactions: post.reactions.map((reaction) => ({
 			emoji: glyphOfEmojiName(reaction.emoji) ?? reaction.emoji,
 			value: reaction.emoji,

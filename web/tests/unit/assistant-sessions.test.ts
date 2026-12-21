@@ -43,4 +43,10 @@ describe('sessionsOf', () => {
 			['newer', '2026-12-01T10:00:00Z']
 		]);
 	});
+
+	test('a temporary session is left out', () => {
+		const temporary: ChannelMessage = { ...messageOf('temporary', person, '잠깐 물어볼게', '2026-12-01T11:00:00Z'), isTemporary: true };
+		const sessions = sessionsOf(conversationOf([messageOf('kept', person, '남길 질문', '2026-12-01T10:00:00Z'), temporary]));
+		expect(sessions.map((session) => session.rootID)).toEqual(['kept']);
+	});
 });

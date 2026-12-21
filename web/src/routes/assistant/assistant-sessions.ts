@@ -9,7 +9,7 @@ export type AssistantSession = {
 export function sessionsOf(conversation: ChannelConversation): AssistantSession[] {
 	const latestReplyAtByRoot = latestReplyTimesOf(conversation.messages);
 	return conversation.messages
-		.filter((message) => !message.threadRootId && message.sender.id === conversation.currentUserID)
+		.filter((message) => !message.threadRootId && !message.isTemporary && message.sender.id === conversation.currentUserID)
 		.map((root) => ({
 			rootID: root.id,
 			title: titleOf(root),
