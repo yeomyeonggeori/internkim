@@ -80,7 +80,8 @@
 	const companySlug = $derived(companySlugOf(page.url.pathname));
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
 	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
-	const isMorePage = $derived(isSignedIn && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
+	const isKnownSignedOut = $derived(data.session?.authenticated === false);
+	const isMorePage = $derived(!isKnownSignedOut && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
 
 	onNavigate((navigation) => {
 		const direction = moreNavigationDirection(navigation.from?.url.pathname ?? '', navigation.to?.url.pathname ?? '', moreItemHrefs);
@@ -95,7 +96,7 @@
 			void transition.finished.finally(() => delete root.dataset.navigationDirection);
 		});
 	});
-	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !pageComposer.isClaimed);
+	const showsAskAgentDock = $derived(!isKnownSignedOut && !pageComposer.isClaimed);
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';
@@ -421,7 +422,7 @@
 					</div>
 					{#if isMorePage}<AppMoreBackBar />{/if}
 				</div>
-				{#if isSignedIn && !isEmbeddedFrame()}<AppAskAgentDock isShown={showsAskAgentDock} />{/if}
+				{#if !isEmbeddedFrame()}<AppAskAgentDock isShown={showsAskAgentDock} />{/if}
 			</div>
 		</Sidebar.Provider>
 {:else if isFullScreenApp(page.url.pathname)}
