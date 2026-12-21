@@ -2,7 +2,8 @@ import type { PageText } from '$lib/i18n/page-text.svelte';
 import type { AgentRunRow } from './agent-runs';
 import type { Due } from './my-work';
 import type { menuBarText } from './text';
-import { minutesBetween, type TodayEvent } from './today-events';
+import { shiftDay, weekdayOf, weekdays } from '$lib/time';
+import { minutesBetween, type UpcomingEvent } from './upcoming-events';
 
 export type MenuBarText = PageText<typeof menuBarText>;
 
@@ -33,6 +34,12 @@ export function dueTextOf(due: Due, text: MenuBarText): string {
 	return '';
 }
 
-export function eventDetailTextOf(event: TodayEvent): string {
+export function eventDayTextOf(day: string, today: string, text: MenuBarText): string | null {
+	if (day <= today) return null;
+	if (day === shiftDay(today, 1)) return text.tomorrow;
+	return text.weekdays[weekdays.indexOf(weekdayOf(day))] ?? null;
+}
+
+export function eventDetailTextOf(event: UpcomingEvent): string {
 	return event.location.trim();
 }

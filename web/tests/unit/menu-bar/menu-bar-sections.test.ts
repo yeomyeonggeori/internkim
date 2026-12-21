@@ -3,7 +3,7 @@ import { agentRunRowsOf } from '../../../src/lib/menu-bar/agent-runs';
 import { menuBarListsOf, type MenuBarListFacts, type MenuBarWords } from '../../../src/lib/menu-bar/menu-bar-sections';
 import type { MenuBarRow } from '../../../src/lib/native-shell/menu-bar-lists';
 import { menuBarText } from '../../../src/lib/menu-bar/text';
-import type { TodayEvent } from '../../../src/lib/menu-bar/today-events';
+import type { UpcomingEvent } from '../../../src/lib/menu-bar/upcoming-events';
 import type { RecordTask } from '../../../src/lib/task/task-record';
 import type { TaskRunSummary } from '../../../src/routes/runs/runs-api';
 
@@ -28,7 +28,7 @@ const tasks: RecordTask[] = [
 	{ taskID: 'task-4', status: 'planned', content: '다음 주 준비', endDate: '2026-12-19' }
 ];
 
-const events: TodayEvent[] = [
+const events: UpcomingEvent[] = [
 	{ eventID: 'ended', title: '아침 회의', location: '', startsAt: '2026-12-16T04:00:00.000Z', endsAt: '2026-12-16T05:00:00.000Z', isWholeDay: false },
 	{ eventID: 'next', title: '고객 미팅', location: '회의실 B', startsAt: '2026-12-16T06:00:00.000Z', endsAt: '2026-12-16T07:00:00.000Z', isWholeDay: false },
 	{ eventID: 'after', title: '팀 회고', location: '온라인', startsAt: '2026-12-16T07:30:00.000Z', endsAt: '2026-12-16T08:00:00.000Z', isWholeDay: false },
@@ -67,9 +67,9 @@ describe('the sections sent to the menu bar', () => {
 			{ id: 'last', marker: { kind: 'time', text: '18:00', endText: '18:30', tone: 'quiet' }, title: '마감 점검', isStrong: false, note: null, detail: null }
 		];
 		expect(menuBarListsOf(factsAt(now), words).sections).toEqual([
-			{ id: 'runs', title: '작업 기록', seeAll: null, emptyText: null, rows: runRows },
+			{ id: 'runs', title: '최근 작업 기록', seeAll: null, emptyText: null, rows: runRows },
 			{ id: 'work', title: '이번 주 내 업무', seeAll: null, emptyText: null, rows: workRows },
-			{ id: 'events', title: '오늘 일정', seeAll: null, emptyText: null, rows: eventRows }
+			{ id: 'events', title: '일정', seeAll: null, emptyText: null, rows: eventRows }
 		]);
 	});
 
@@ -101,7 +101,7 @@ describe('the sections sent to the menu bar', () => {
 	});
 
 	test('mark a whole-day event and an event already on', () => {
-		const wholeDay: TodayEvent = { eventID: 'off', title: '휴가', location: '', startsAt: '2026-12-15T15:00:00.000Z', endsAt: '2026-12-16T15:00:00.000Z', isWholeDay: true };
+		const wholeDay: UpcomingEvent = { eventID: 'off', title: '휴가', location: '', startsAt: '2026-12-15T15:00:00.000Z', endsAt: '2026-12-16T15:00:00.000Z', isWholeDay: true };
 		const lists = menuBarListsOf(factsAt(new Date('2026-12-16T06:10:00.000Z'), { events: { state: 'listed', events: [wholeDay, events[1]] } }), words);
 		expect(lists.sections.find((section) => section.id === 'events')?.rows.map((row) => [row.marker, row.detail])).toEqual([
 			[{ kind: 'time', text: '15:00', endText: '16:00', tone: 'accent' }, '회의실 B'],
@@ -117,18 +117,30 @@ describe('the sections sent to the menu bar', () => {
 		]);
 	});
 
-	test('say each section is empty in its own words', () => {
+	test('leave out a section with nothing in it', () => {
 		const empty = factsAt(now, { runs: { state: 'listed', rows: [] }, work: { state: 'listed', tasks: [] }, events: { state: 'listed', events: [] } });
-		expect(menuBarListsOf(empty, words).sections.map((section) => [section.id, section.seeAll, section.emptyText])).toEqual([
-			['runs', null, '맡긴 일이 없어요.'],
-			['work', null, '이번 주 남은 업무가 없어요.'],
-			['events', null, '오늘 남은 일정이 없어요.']
+		expect(menuBarListsOf(empty, words).sections).toEqual([]);
+	});
+
+	test('list the coming days after today, each named by its day', () => {
+		const coming: UpcomingEvent[] = [
+			{ eventID: 'friday', title: '분기 회의', location: '', startsAt: '2026-12-18T01:00:00.000Z', endsAt: '2026-12-18T02:00:00.000Z', isWholeDay: false },
+			{ eventID: 'tomorrow-off', title: '반차', location: '', startsAt: '2026-12-16T15:00:00.000Z', endsAt: '2026-12-17T15:00:00.000Z', isWholeDay: true },
+			{ eventID: 'tomorrow', title: '면접', location: '', startsAt: '2026-12-17T00:30:00.000Z', endsAt: '2026-12-17T01:00:00.000Z', isWholeDay: false },
+			events[1]
+		];
+		const lists = menuBarListsOf(factsAt(now, { events: { state: 'listed', events: coming } }), words);
+		expect(lists.sections.find((section) => section.id === 'events')?.rows.map((row) => [row.id, row.note?.text ?? null])).toEqual([
+			['next', null],
+			['tomorrow', '내일'],
+			['tomorrow-off', '내일'],
+			['friday', '금요일']
 		]);
 	});
 
 	test('speak English when the page does', () => {
 		const english: MenuBarWords = { text: menuBarText.en, taskStatusLabelOf: (status) => status };
 		const [runsSection] = menuBarListsOf(factsAt(now), english).sections;
-		expect([runsSection.title, runsSection.seeAll, runsSection.rows[2].note?.text]).toEqual(['Task Runs', null, '12 min ago']);
+		expect([runsSection.title, runsSection.seeAll, runsSection.rows[2].note?.text]).toEqual(['Recent Task Runs', null, '12 min ago']);
 	});
 });

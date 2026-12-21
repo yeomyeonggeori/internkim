@@ -18,7 +18,7 @@ export type AgentRunView = {
 	now: Date;
 };
 
-const finishedShownForMilliseconds = 24 * 60 * 60 * 1000;
+const finishedShownForMilliseconds = 6 * 60 * 60 * 1000;
 
 export const runsShownAtMost = 5;
 

@@ -54,8 +54,8 @@ describe('the work given to the agent', () => {
 		expect(rows.every((row) => row.kind === 'failed')).toBe(true);
 	});
 
-	test('lists a finished run for a day after it changed, opened or not', () => {
-		const runs = [run('fresh', 'completed'), run('old', 'completed', { updatedAt: minutesAgo(24 * 60 + 1) }), run('opened', 'failed')];
+	test('lists a finished run for six hours after it changed, opened or not', () => {
+		const runs = [run('fresh', 'completed'), run('old', 'completed', { updatedAt: minutesAgo(6 * 60 + 1) }), run('opened', 'failed')];
 		const rows = agentRunRowsOf(runs, view);
 		expect(rows.map((row) => row.taskRunID)).toEqual(['fresh', 'opened']);
 	});

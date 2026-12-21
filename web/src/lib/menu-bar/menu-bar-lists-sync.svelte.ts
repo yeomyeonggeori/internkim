@@ -27,7 +27,7 @@ import { menuBarListsOf, nothingListed, type MenuBarLists } from './menu-bar-sec
 import { menuBarWork } from './my-work-read';
 import { stopRun } from './stop-run';
 import { menuBarText } from './text';
-import { menuBarEvents } from './today-events-read';
+import { menuBarEvents } from './upcoming-events-read';
 
 export type MenuBarListsPlace = { workspaceScope: string; companySlug: string };
 

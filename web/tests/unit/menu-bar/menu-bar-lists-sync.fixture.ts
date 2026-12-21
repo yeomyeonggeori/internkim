@@ -73,7 +73,7 @@ mock.module('../../../src/lib/menu-bar/stop-run', () => ({
 }));
 const emptyRead = { state: 'listed', items: [], read: async () => {}, forget: () => {} };
 mock.module('../../../src/lib/menu-bar/my-work-read', () => ({ menuBarWork: emptyRead }));
-mock.module('../../../src/lib/menu-bar/today-events-read', () => ({ menuBarEvents: emptyRead }));
+mock.module('../../../src/lib/menu-bar/upcoming-events-read', () => ({ menuBarEvents: emptyRead }));
 
 const { flushSync } = await import('svelte');
 const { keepMenuBarListsInStep } = await import('../../../src/lib/menu-bar/menu-bar-lists-sync.svelte');
