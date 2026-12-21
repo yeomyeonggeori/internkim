@@ -454,6 +454,10 @@
       --app-ask-dock-height: 3.75rem;
     }
 
+    :root {
+      --app-content-bottom-inset: calc(var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + var(--app-ask-dock-height) + 0.75rem);
+    }
+
     .internkim-app-shell {
       transition: height var(--app-typing-transition-duration) var(--ease-out-strong);
     }

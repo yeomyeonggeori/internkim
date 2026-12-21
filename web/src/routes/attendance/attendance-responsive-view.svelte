@@ -88,7 +88,7 @@
 	<Tabs.Root
 		value={attendanceView.selected}
 		onValueChange={selectView}
-		class="mx-auto min-h-0 w-full max-w-7xl min-w-0 flex-1 gap-4 max-sm:gap-3 max-sm:pb-[calc(var(--app-safe-bottom)+var(--app-mobile-nav-height)+var(--app-ask-dock-height)+0.75rem)]"
+		class="mx-auto min-h-0 w-full max-w-7xl min-w-0 flex-1 gap-4 max-sm:gap-3"
 	>
 	<div data-page-header class="shrink-0">
 	<ViewTabs
