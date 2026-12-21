@@ -801,6 +801,18 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     animation: none;
   }
 
+  ::view-transition-old(app-ask-agent-dock) {
+    display: none;
+  }
+
+  ::view-transition-new(app-ask-agent-dock) {
+    animation: none;
+  }
+
+  :root[data-navigation-direction] .app-ask-agent-dock {
+    transition: none;
+  }
+
   :root[data-navigation-direction]::view-transition-old(root),
   :root[data-navigation-direction]::view-transition-new(root) {
     animation-duration: 280ms;
