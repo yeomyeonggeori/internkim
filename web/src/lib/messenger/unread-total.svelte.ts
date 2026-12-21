@@ -11,6 +11,7 @@ import {
 import type { InboxEntry } from './channel-over-bridge';
 import { conversationList } from './conversation-list.svelte';
 import { keepCachedInbox, readCachedInbox } from './inbox-cache';
+import { ownReads } from './own-reads';
 import { messengerUnreadTotal } from './unread-total';
 
 type OpenMessenger = {
@@ -144,10 +145,13 @@ class MessengerUnread {
 			const mutedIDs = await this.readMutedOnce();
 			if (this.openMessengers > 0) return;
 			const activeMuted = mutedIDs ?? this.mutedIDs;
-			const inboxEntries = isSupabaseConfigured() ? await readInboxEntries(activeMuted) : this.inboxEntries;
+			const askedAt = ownReads.ask();
+			const answered = isSupabaseConfigured() ? await readInboxEntries(activeMuted) : this.inboxEntries;
 			await requireCurrentMessengerScope(scope);
 			if (this.openMessengers > 0) return;
 			if (mutedIDs) this.showMuted(mutedIDs);
+			const { items: inboxEntries, held } = ownReads.keepInInbox(this.inboxEntries, answered, askedAt);
+			if (held.length > 0) void ownReads.settled(held).then(this.reread);
 			this.inboxEntries = inboxEntries;
 			this.hasCounted = true;
 			if (isSupabaseConfigured()) keepCachedInbox(scope, inboxEntries);

@@ -15,10 +15,11 @@ import { isRelayResumed } from './relay-resumed';
 import { isChannelChange } from './channel-change';
 import { keepCachedConversations, readCachedConversations } from './conversation-list-cache';
 import { withConversationsReread } from './conversation-list-reread';
+import { ownReads, type AskedAt, type ReadContext } from './own-reads';
 
 type ConversationListFailure = 'offline' | 'unreadable';
 
-type ReadList = { scope: MessengerCacheScope; conversations: ChannelSummary[] };
+type ReadList = { scope: MessengerCacheScope; conversations: ChannelSummary[]; askedAt: AskedAt };
 
 const wholeReadAttempts = 2;
 
@@ -134,12 +135,12 @@ class ConversationList {
 		const generation = this.generation;
 		this.isReadingWhole = true;
 		try {
-			const { scope, conversations } = await readList();
+			const { scope, conversations, askedAt } = await readList();
 			if (generation !== this.generation) return;
 			this.scope = scope;
 			this.failure = undefined;
 			this.hasReadWhole = true;
-			this.show(conversations);
+			this.show(this.keepOwnReads(conversations, askedAt));
 		} catch (failure) {
 			if (generation !== this.generation) return;
 			if (failure instanceof MessengerScopeMoved && attemptsLeft > 1) return this.readWholeNow(attemptsLeft - 1);
@@ -161,13 +162,19 @@ class ConversationList {
 	private async readChangedNow(asked: string[]): Promise<void> {
 		const generation = this.generation;
 		try {
-			const { conversations } = await readList(asked);
+			const { conversations, askedAt } = await readList(asked);
 			if (generation !== this.generation) return;
 			if (this.failure) void this.readWhole();
-			this.show(withConversationsReread(this.conversations, asked, conversations));
+			this.show(withConversationsReread(this.conversations, asked, this.keepOwnReads(conversations, askedAt)));
 		} catch (failure) {
 			console.warn('the conversations an event named were not read again', asked, failure);
 		}
+	}
+
+	private keepOwnReads(answered: ChannelSummary[], askedAt: AskedAt): ChannelSummary[] {
+		const { items, held } = ownReads.keepInConversations(this.conversations, answered, askedAt);
+		if (held.length > 0) void ownReads.settled(held).then(() => this.readChanged(conversationIDsOf(held)));
+		return items;
 	}
 
 	private show(conversations: ChannelSummary[]): void {
@@ -180,9 +187,14 @@ class ConversationList {
 async function readList(conversationIDs?: readonly string[]): Promise<ReadList> {
 	const scope = await messengerCacheScope();
 	const { fetchConversations } = await import('$lib/components/channel/channel-api');
+	const askedAt = ownReads.ask();
 	const conversations = await fetchConversations(conversationIDs);
 	await requireCurrentMessengerScope(scope);
-	return { scope, conversations };
+	return { scope, conversations, askedAt };
+}
+
+function conversationIDsOf(contexts: readonly ReadContext[]): string[] {
+	return contexts.map((context) => context.conversationID);
 }
 
 export const conversationList = new ConversationList();

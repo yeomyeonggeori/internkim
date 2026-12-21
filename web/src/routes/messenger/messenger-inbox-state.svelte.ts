@@ -4,6 +4,7 @@ import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
 import { markReadThrough } from '$lib/messenger/messenger-api';
 import { nothingReadInView, readInViewKeyedBy, type ReadInView } from '$lib/read-in-view';
 import { heardInboxEntries } from '$lib/messenger/unread-total';
+import { ownReads } from '$lib/messenger/own-reads';
 
 export type InboxFilter = 'all' | 'unread';
 
@@ -21,9 +22,11 @@ class InboxFeed {
 
 	private readSequence = 0;
 	private readonly isUnreadOnly: boolean;
+	private readonly askAgain: () => void;
 
-	constructor(isUnreadOnly: boolean) {
+	constructor(isUnreadOnly: boolean, askAgain: () => void) {
 		this.isUnreadOnly = isUnreadOnly;
+		this.askAgain = askAgain;
 	}
 
 	showCached(cached: InboxEntry[]): void {
@@ -36,10 +39,13 @@ class InboxFeed {
 		this.isLoading = true;
 		try {
 			const scope = await messengerCacheScope();
+			const askedAt = ownReads.ask();
 			const answer = await bridgeInbox({ excludeConversationIDs, isUnreadOnly: this.isUnreadOnly });
 			await requireCurrentMessengerScope(scope);
 			if (sequence !== this.readSequence) return undefined;
-			this.entries = answer.entries;
+			const { items, held } = ownReads.keepInInbox(this.entries, answer.entries, askedAt);
+			if (held.length > 0) void ownReads.settled(held).then(this.askAgain);
+			this.entries = items;
 			this.hasMoreBefore = answer.hasMoreBefore;
 			this.hasOlderFailed = false;
 			this.hasLoaded = true;
@@ -96,8 +102,8 @@ class InboxFeed {
 
 export class MessengerInboxState {
 	filter = $state<InboxFilter>('all');
-	private readonly everything = new InboxFeed(false);
-	private readonly unread = new InboxFeed(true);
+	private readonly everything = new InboxFeed(false, () => void this.refresh());
+	private readonly unread = new InboxFeed(true, () => void this.refresh());
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
 	private readInView = $state.raw<ReadInView<InboxEntry>>(nothingReadInView);
 

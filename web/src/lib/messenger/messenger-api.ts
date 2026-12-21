@@ -8,6 +8,7 @@ import {
 import { callCompanyApp } from '$lib/host-bridge';
 import { deviceTimeZone } from '$lib/time';
 import { failureCauseOf, type FailureCause } from './failure-cause';
+import { ownReads } from './own-reads';
 import { z } from 'zod';
 import { messengerMentionsSchema, personalMessageSchema } from './personal-message-schema';
 import type { LinkPreview, LinkVideo } from '../../../../host/relay/link-preview';
@@ -223,7 +224,9 @@ export async function fetchChannels(conversationIDs?: readonly string[]): Promis
 }
 
 export async function markReadThrough(channelID: string, messageID: string, threadRootID?: string): Promise<void> {
-	await ask('person.read_state.mark', { conversationID: channelID, messageID, parentID: threadRootID });
+	await ownReads.record({ conversationID: channelID, threadRootID }, async () => {
+		await ask('person.read_state.mark', { conversationID: channelID, messageID, parentID: threadRootID });
+	});
 }
 
 export async function announceTyping(channelID: string, threadRootID?: string): Promise<void> {
