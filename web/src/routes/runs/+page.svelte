@@ -305,7 +305,7 @@
 	{#if isAdmin === undefined}
 		<div aria-hidden="true" class="flex h-8 items-center"><Skeleton class="h-4 w-28" /></div>
 	{:else if isAdmin}
-		<Tabs.Root bind:value={selectedView}>
+		<Tabs.Root bind:value={selectedView} data-page-header>
 			<Tabs.List class="max-sm:w-full">
 				<Tabs.Trigger value="tasks">{text.viewTasks}</Tabs.Trigger>
 				<Tabs.Trigger value="inbound">{text.viewInbound}</Tabs.Trigger>

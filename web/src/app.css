@@ -845,6 +845,10 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     padding-left: 2.75rem;
   }
 
+  [data-app-shell-scroll][data-more-page] [data-page-header='inset'] {
+    padding-left: 3.5rem;
+  }
+
   [data-app-shell-scroll][data-more-page]:not(:has([data-page-header])) {
     --app-safe-top: 3.5rem;
   }
