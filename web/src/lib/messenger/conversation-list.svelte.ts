@@ -15,13 +15,15 @@ import { isRelayResumed } from './relay-resumed';
 import { isChannelChange } from './channel-change';
 import { keepCachedConversations, readCachedConversations } from './conversation-list-cache';
 import { withConversationsReread } from './conversation-list-reread';
-import { ownReads, type AskedAt, type ReadContext } from './own-reads';
+import { OwnChanges, type Change } from '$lib/own-changes';
 
 type ConversationListFailure = 'offline' | 'unreadable';
 
-type ReadList = { scope: MessengerCacheScope; conversations: ChannelSummary[]; askedAt: AskedAt };
+type ReadList = { scope: MessengerCacheScope; conversations: ChannelSummary[]; changedIDs: string[] };
 
 const wholeReadAttempts = 2;
+
+const ownChanges = new OwnChanges<ChannelSummary>((conversation) => conversation.id);
 
 class ConversationList {
 	conversations = $state.raw<ChannelSummary[]>([]);
@@ -67,12 +69,10 @@ class ConversationList {
 		return this.changedRead;
 	};
 
-	change = (conversationID: string, change: Partial<ChannelSummary>): void => {
-		this.show(this.conversations.map((conversation) => (conversation.id === conversationID ? { ...conversation, ...change } : conversation)));
-	};
-
-	remove = (conversationID: string): void => {
-		this.show(this.conversations.filter((conversation) => conversation.id !== conversationID));
+	change = (conversationID: string, change: Change<ChannelSummary>, writing?: Promise<unknown>): void => {
+		const changed = ownChanges.applyTo(this.conversations, conversationID, change);
+		if (changed !== this.conversations) this.show(changed);
+		ownChanges.make(conversationID, change, writing).catch(() => this.readChanged([conversationID]));
 	};
 
 	private startFollowing(): void {
@@ -135,12 +135,13 @@ class ConversationList {
 		const generation = this.generation;
 		this.isReadingWhole = true;
 		try {
-			const { scope, conversations, askedAt } = await readList();
+			const { scope, conversations, changedIDs } = await readList();
 			if (generation !== this.generation) return;
 			this.scope = scope;
 			this.failure = undefined;
 			this.hasReadWhole = true;
-			this.show(this.keepOwnReads(conversations, askedAt));
+			this.show(conversations);
+			this.askAgainOnceSettled(changedIDs);
 		} catch (failure) {
 			if (generation !== this.generation) return;
 			if (failure instanceof MessengerScopeMoved && attemptsLeft > 1) return this.readWholeNow(attemptsLeft - 1);
@@ -162,19 +163,19 @@ class ConversationList {
 	private async readChangedNow(asked: string[]): Promise<void> {
 		const generation = this.generation;
 		try {
-			const { conversations, askedAt } = await readList(asked);
+			const { conversations, changedIDs } = await readList(asked);
 			if (generation !== this.generation) return;
 			if (this.failure) void this.readWhole();
-			this.show(withConversationsReread(this.conversations, asked, this.keepOwnReads(conversations, askedAt)));
+			this.show(withConversationsReread(this.conversations, asked, conversations));
+			this.askAgainOnceSettled(changedIDs);
 		} catch (failure) {
 			console.warn('the conversations an event named were not read again', asked, failure);
 		}
 	}
 
-	private keepOwnReads(answered: ChannelSummary[], askedAt: AskedAt): ChannelSummary[] {
-		const { items, held } = ownReads.keepInConversations(this.conversations, answered, askedAt);
-		if (held.length > 0) void ownReads.settled(held).then(() => this.readChanged(conversationIDsOf(held)));
-		return items;
+	private askAgainOnceSettled(conversationIDs: string[]): void {
+		if (conversationIDs.length === 0) return;
+		void ownChanges.settled(conversationIDs).then(() => this.readChanged(conversationIDs));
 	}
 
 	private show(conversations: ChannelSummary[]): void {
@@ -187,14 +188,9 @@ class ConversationList {
 async function readList(conversationIDs?: readonly string[]): Promise<ReadList> {
 	const scope = await messengerCacheScope();
 	const { fetchConversations } = await import('$lib/components/channel/channel-api');
-	const askedAt = ownReads.ask();
-	const conversations = await fetchConversations(conversationIDs);
+	const { items, changedKeys } = await ownChanges.asking(() => fetchConversations(conversationIDs), (conversations) => conversations);
 	await requireCurrentMessengerScope(scope);
-	return { scope, conversations, askedAt };
-}
-
-function conversationIDsOf(contexts: readonly ReadContext[]): string[] {
-	return contexts.map((context) => context.conversationID);
+	return { scope, conversations: items, changedIDs: changedKeys };
 }
 
 export const conversationList = new ConversationList();

@@ -6,6 +6,7 @@ import {
 	archiveMessage,
 	createController,
 	createDeferred,
+	type MailMessageListResult,
 	fetchMailboxesCallCount,
 	fetchMailMessagesCallCount,
 	inboxMessage,
@@ -358,6 +359,42 @@ describe('mail page message mutation actions', () => {
 		await settle();
 		expect(fetchMailboxesCallCount).toBe(2);
 		expect(controller.mailboxes[0].unseen).toBe(36);
+	});
+
+	test('a page asked before a message was marked read still shows it read when it answers after the mark', async () => {
+		const unread = { ...inboxMessage, isRead: false };
+		const controller = createController({ messages: [unread], canSelectFirstMessage: false });
+		const pageAskedEarlier = createDeferred<MailMessageListResult>();
+		mailMessageListResponses.push(pageAskedEarlier.promise);
+
+		const loading = loadMessagesPage(controller, mailText.ko);
+		await markMailMessageRead(controller, mailText.ko, unread);
+		pageAskedEarlier.resolve({ messages: [unread], nextCursor: '' });
+		await loading;
+
+		expect(controller.messages).toEqual([{ ...unread, isRead: true }]);
+		expect([...controller.messageListCache.values()].flatMap((page) => page.messages)).toEqual([{ ...unread, isRead: true }]);
+	});
+
+	test('a page asked before a message was moved does not bring it back', async () => {
+		const laterInboxMessage = { ...inboxMessage, uid: 2, subject: 'Later' };
+		const controller = createController({
+			messages: [inboxMessage, laterInboxMessage],
+			selectedMessage: inboxMessage,
+			canSelectFirstMessage: false,
+			mailboxes: [{ name: 'Archive', displayName: 'Archive', unseen: 0, total: 0 }],
+			pageMailboxes: () => [{ name: 'Archive', displayName: 'Archive', unseen: 0, total: 0 }]
+		});
+		const pageAskedEarlier = createDeferred<MailMessageListResult>();
+		mailMessageListResponses.push(pageAskedEarlier.promise);
+
+		const loading = loadMessagesPage(controller, mailText.ko);
+		await moveSelectedMailMessage(controller, mailText.ko, 'archive');
+		pageAskedEarlier.resolve({ messages: [inboxMessage, laterInboxMessage], nextCursor: '' });
+		await loading;
+
+		expect(moveMailMessageCallCount).toBe(1);
+		expect(controller.messages.map((message) => message.uid)).toEqual([laterInboxMessage.uid]);
 	});
 });
 

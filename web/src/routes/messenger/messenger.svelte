@@ -75,6 +75,7 @@
 	import { holdBackNotificationsFor } from '$lib/native-shell/open-conversation';
 	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
 	import { conversationList } from '$lib/messenger/conversation-list.svelte';
+	import { hiddenConversation, isNothingUnread, leftConversation, readConversation } from '$lib/messenger/conversation-changes';
 	import { readCachedInbox, remembersEmptyInbox } from '$lib/messenger/inbox-cache';
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
@@ -194,23 +195,21 @@
 		chosenInboxEntryID = entry.id;
 		if (isSinglePane) isInboxOpen = false;
 		const wasUnreadRoot = entry.isUnread && !entry.threadRootId;
-		const markPromise = inbox.markRead(entry);
+		const writing = inbox.markRead(entry);
 		if (
 			wasUnreadRoot &&
 			!inbox.visibleEntries.some(
 				(candidate) => candidate.isUnread && candidate.conversationID === entry.conversationID && !candidate.threadRootId
 			)
 		) {
-			markConversationUnreadCleared(entry.conversationID);
+			showConversationRead(entry.conversationID, writing);
 		}
-		markPromise
-			.then(() => {
+		writing.then(
+			() => {
 				if (wasUnreadRoot) void conversationList.readChanged([entry.conversationID]);
-			})
-			.catch((failure: unknown) => {
-				console.warn('the messenger did not record this thread as read', failure);
-				if (wasUnreadRoot) void conversationList.readChanged([entry.conversationID]);
-			});
+			},
+			(failure: unknown) => console.warn('the messenger did not record this thread as read', failure)
+		);
 		if (activeID !== entry.conversationID) selectChannel(entry.conversationID);
 		if (conversations.some((conversation) => conversation.id === entry.conversationID && conversation.isHidden === true)) {
 			bringBackHiddenConversation(entry.conversationID);
@@ -412,7 +411,7 @@
 	}
 
 	function leftChannel(channelID: string) {
-		conversationList.remove(channelID);
+		conversationList.change(channelID, leftConversation);
 		if (activeID !== channelID) return;
 		const next = groupChannels[0] ?? conversations[0];
 		if (next) selectChannel(next.id);
@@ -542,7 +541,7 @@
 			toast.error(failure instanceof Error ? failure.message : text.hideConversationFailed);
 			return;
 		}
-		conversationList.change(conversation.id, { isHidden: true });
+		conversationList.change(conversation.id, hiddenConversation(true));
 		void reloadInbox('refresh');
 		toast.success(text.conversationHidden);
 		if (activeID !== conversation.id) return;
@@ -598,7 +597,7 @@
 
 	function bringBackHiddenConversation(conversationID: string): void {
 		revealDirectChannel(conversationID)
-			.then(() => conversationList.change(conversationID, { isHidden: false }))
+			.then(() => conversationList.change(conversationID, hiddenConversation(false)))
 			.catch((failure: unknown) => console.warn('a hidden conversation did not come back', failure));
 	}
 
@@ -630,27 +629,23 @@
 
 	const readMarker = createReadMarker(markReadThrough);
 
-	function markConversationUnreadCleared(conversationID: string): void {
-		const target = conversations.find((conversation) => conversation.id === conversationID);
-		if (!target) return;
-		if (target.unread?.status === 'exact' && target.unread.value === 0) return;
-		readMarker.forget(conversationID);
-		conversationList.change(conversationID, { unread: { status: 'exact', value: 0 } });
+	function forgetReadingOfUnread(conversationID: string): void {
+		const shown = conversations.find((conversation) => conversation.id === conversationID);
+		if (shown && !isNothingUnread(shown.unread)) readMarker.forget(conversationID);
+	}
+
+	function showConversationRead(conversationID: string, writing: Promise<unknown>): void {
+		forgetReadingOfUnread(conversationID);
+		conversationList.change(conversationID, readConversation, writing);
 	}
 
 	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
 		if (!conversationID || !isSupabaseConfigured()) return;
-		if (!threadRootID) markConversationUnreadCleared(conversationID);
-		readMarker.mark(conversationID, messageID, threadRootID)
-			.then((isNewlyRead) => {
-				if (!isNewlyRead) return;
-				if (!threadRootID) markConversationUnreadCleared(conversationID);
-				inbox.showReadThrough(conversationID, threadRootID);
-			})
-			.catch((failure: unknown) => {
-				console.warn('the messenger did not record how far this conversation was read', failure);
-				void conversationList.readChanged([conversationID]);
-			});
+		if (!threadRootID) forgetReadingOfUnread(conversationID);
+		const writing = readMarker.mark(conversationID, messageID, threadRootID);
+		if (!threadRootID) conversationList.change(conversationID, readConversation, writing);
+		inbox.showReadThrough(conversationID, threadRootID, writing);
+		writing.catch((failure: unknown) => console.warn('the messenger did not record how far this conversation was read', failure));
 	}
 
 	$effect(() => {

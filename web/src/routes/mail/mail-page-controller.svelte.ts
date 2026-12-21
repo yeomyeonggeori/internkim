@@ -24,6 +24,7 @@ import { openMailCompose, openMailForward, openMailReply, sendMailComposeDraft }
 import {
 	fetchMailboxesDeduped,
 	fetchMessagePageDeduped,
+	forgetMailMessageChanges,
 	loadMessagesPage,
 	loadNextMessagePage,
 	loadPageMailboxes,
@@ -33,7 +34,6 @@ import {
 	refreshShownMessages,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,
-	resetPendingReadStates,
 	selectMailPageMailbox,
 	selectMailPageMessage,
 	setMailMessageRead,
@@ -225,7 +225,7 @@ export function clearMailScopeCache(scope?: string): void {
 		arrivedPreload.set(nothingPreloaded);
 		resetInFlightMailListRequests();
 		resetInFlightMailDetailRequests();
-		resetPendingReadStates();
+		forgetMailMessageChanges();
 		return;
 	}
 	mailCacheByScope.delete(scope);

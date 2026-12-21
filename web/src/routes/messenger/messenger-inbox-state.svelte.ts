@@ -4,7 +4,8 @@ import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
 import { markReadThrough } from '$lib/messenger/messenger-api';
 import { nothingReadInView, readInViewKeyedBy, type ReadInView } from '$lib/read-in-view';
 import { heardInboxEntries } from '$lib/messenger/unread-total';
-import { ownReads } from '$lib/messenger/own-reads';
+import { entriesReadThrough, entryRead, inboxChanges, inboxContextKey } from '$lib/messenger/inbox-changes';
+import type { Change } from '$lib/own-changes';
 
 export type InboxFilter = 'all' | 'unread';
 
@@ -39,12 +40,13 @@ class InboxFeed {
 		this.isLoading = true;
 		try {
 			const scope = await messengerCacheScope();
-			const askedAt = ownReads.ask();
-			const answer = await bridgeInbox({ excludeConversationIDs, isUnreadOnly: this.isUnreadOnly });
+			const { answer, items, changedKeys } = await inboxChanges.asking(
+				() => bridgeInbox({ excludeConversationIDs, isUnreadOnly: this.isUnreadOnly }),
+				(page) => page.entries
+			);
 			await requireCurrentMessengerScope(scope);
 			if (sequence !== this.readSequence) return undefined;
-			const { items, held } = ownReads.keepInInbox(this.entries, answer.entries, askedAt);
-			if (held.length > 0) void ownReads.settled(held).then(this.askAgain);
+			if (changedKeys.length > 0) void inboxChanges.settled(changedKeys).then(this.askAgain);
 			this.entries = items;
 			this.hasMoreBefore = answer.hasMoreBefore;
 			this.hasOlderFailed = false;
@@ -80,12 +82,11 @@ class InboxFeed {
 		}
 	}
 
-	showRead(isReadNow: (entry: InboxEntry) => boolean): InboxEntry[] {
-		const readNow = this.entries.filter((entry) => entry.isUnread && isReadNow(entry)).map((entry) => ({ ...entry, isUnread: false }));
-		if (readNow.length === 0) return [];
-		const readByID = new Map(readNow.map((entry) => [entry.id, entry]));
-		this.entries = this.entries.map((entry) => readByID.get(entry.id) ?? entry);
-		return readNow;
+	show(contextKey: string, change: Change<InboxEntry>): InboxEntry[] {
+		const shownBefore = new Map(this.entries.map((entry) => [entry.id, entry]));
+		const shown = inboxChanges.applyTo(this.entries, contextKey, change);
+		this.entries = shown;
+		return shown.filter((entry) => shownBefore.get(entry.id) !== entry);
 	}
 
 	reset(): void {
@@ -176,24 +177,20 @@ export class MessengerInboxState {
 
 	loadOlder = (): Promise<void> => this.shownFeed.loadOlder(new Set(this.mutedIDs));
 
-	async markRead(chosen: InboxEntry): Promise<void> {
-		if (!chosen.isUnread) return;
-		const chosenAt = Date.parse(chosen.sentAt);
-		this.showRead(
-			(entry) =>
-				entry.conversationID === chosen.conversationID &&
-				entry.threadRootId === chosen.threadRootId &&
-				(entry.id === chosen.id || (!Number.isNaN(chosenAt) && Date.parse(entry.sentAt) <= chosenAt))
-		);
-		await markReadThrough(chosen.conversationID, chosen.id, chosen.threadRootId);
+	markRead(chosen: InboxEntry): Promise<void> {
+		if (!chosen.isUnread) return Promise.resolve();
+		const writing = markReadThrough(chosen.conversationID, chosen.id, chosen.threadRootId);
+		this.showRead(inboxContextKey(chosen.conversationID, chosen.threadRootId), entriesReadThrough(chosen), writing);
+		return writing;
 	}
 
-	showReadThrough(conversationID: string, threadRootID?: string): void {
-		this.showRead((entry) => entry.conversationID === conversationID && entry.threadRootId === threadRootID);
+	showReadThrough(conversationID: string, threadRootID: string | undefined, writing: Promise<unknown>): void {
+		this.showRead(inboxContextKey(conversationID, threadRootID), entryRead, writing);
 	}
 
-	private showRead(isReadNow: (entry: InboxEntry) => boolean): void {
-		const readNow = [...this.everything.showRead(isReadNow), ...this.unread.showRead(isReadNow)];
+	private showRead(contextKey: string, change: Change<InboxEntry>, writing: Promise<unknown>): void {
+		inboxChanges.make(contextKey, change, writing).catch(() => this.refresh());
+		const readNow = [...this.everything.show(contextKey, change), ...this.unread.show(contextKey, change)];
 		if (readNow.length === 0) return;
 		if (this.filter === unreadView) {
 			this.readInView = readNow.reduce((readInView, entry) => inboxReadInView.keep(readInView, unreadView, entry), this.readInView);
