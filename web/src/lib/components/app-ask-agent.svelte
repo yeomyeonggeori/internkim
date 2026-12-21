@@ -27,7 +27,7 @@
 			if (asked) agentQuestion.ask(channelID, { text: asked, attachments: [], mentions: { externalIDs: [], isEveryone: false } });
 			question = '';
 			if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-			await goto(`${appNavigation.link('/messenger/')}?channel=${encodeURIComponent(channelID)}`);
+			await goto(appNavigation.link('/assistant/'));
 		} catch (failure) {
 			console.warn('the question did not reach the agent', failure);
 			toast.error(text.askAgentFailed);

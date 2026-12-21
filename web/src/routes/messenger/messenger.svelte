@@ -75,7 +75,9 @@
 	import { hiddenConversationAnsweredBy, shownConversations } from '$lib/messenger/hidden-direct-messages';
 	import { createReadMarker } from '$lib/messenger/conversation-read-marker';
 	import { page } from '$app/state';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import { isAgentDirectMessage } from '$lib/messenger/agent-direct-message';
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { syncMattermostToBuzz } from '$lib/buzz-mm-sync';
@@ -101,7 +103,28 @@
 		return scope ? localStorage.getItem(`${lastChannelKey}:${scope}`) : null;
 	}
 
+	function isAgentDirectMessageID(conversationID: string): boolean {
+		const conversation = conversationOf(conversationID);
+		return conversation !== undefined && isAgentDirectMessage(conversation);
+	}
+
+	function openAgentTab(sessionRootID?: string) {
+		const tab = appNavigation.link('/assistant/');
+		void goto(sessionRootID ? `${tab}?session=${encodeURIComponent(sessionRootID)}` : tab, { replaceState: true });
+	}
+
+	function previewableEntryOf(entries: readonly InboxEntry[]): InboxEntry | undefined {
+		return entries.find((entry) => !isAgentDirectMessageID(entry.conversationID));
+	}
+
+	function openInboxEntry(entry: InboxEntry) {
+		if (!isAgentDirectMessageID(entry.conversationID)) return chooseInboxEntry(entry);
+		void inbox.markRead(entry);
+		openAgentTab(entry.threadRootId ?? entry.id);
+	}
+
 	function selectChannel(channelID: string) {
+		if (isAgentDirectMessageID(channelID)) return openAgentTab();
 		activeID = channelID;
 		const scope = messengerCacheKey();
 		if (typeof localStorage !== 'undefined' && scope) localStorage.setItem(`${lastChannelKey}:${scope}`, channelID);
@@ -184,7 +207,7 @@
 		isInboxOpen = true;
 		if (!isSinglePane && hasLoadedConversations && inbox.visibleEntries.length > 0) {
 			const current = chosenInboxEntryID ? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
-			const next = current ?? inbox.shown[0] ?? inbox.visibleEntries[0];
+			const next = current ?? previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
 			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
 		}
 		void reloadInbox('refresh');
@@ -372,7 +395,7 @@
 		pendingEmptyInboxToast = false;
 		if (isSinglePane || !hasLoadedConversations) return;
 		if (chosenInboxEntryID !== undefined && inbox.visibleEntries.some((entry) => entry.id === chosenInboxEntryID)) return;
-		const newest = inbox.shown[0] ?? inbox.visibleEntries[0];
+		const newest = previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
 		if (newest) void chooseInboxEntry(newest);
 	});
 
@@ -827,7 +850,7 @@
 						{isLoadingConversations}
 						isOfflineNoticeShown={isCompanyComputerOffline}
 						chosenID={chosenInboxEntryID}
-						choose={chooseInboxEntry}
+						choose={openInboxEntry}
 						openChannel={chooseChannel}
 					>
 						{#snippet leading()}{@render channelListTrigger()}{/snippet}

@@ -26,7 +26,7 @@
 		try {
 			const channelID = await ensureAgentConversation();
 			agentQuestion.ask(channelID, message);
-			await goto(`${appNavigation.link('/messenger/')}?channel=${encodeURIComponent(channelID)}`);
+			await goto(appNavigation.link('/assistant/'));
 		} catch (failure) {
 			console.warn('the question did not reach the agent', failure);
 			toast.error(text.askAgentFailed);
