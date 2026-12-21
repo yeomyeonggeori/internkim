@@ -813,6 +813,12 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     transition: none;
   }
 
+  :root[data-navigation-direction] .app-ask-agent-dock .frosted-surface {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: color-mix(in srgb, var(--color-muted) 65%, var(--color-background));
+  }
+
   :root[data-navigation-direction]::view-transition-old(root),
   :root[data-navigation-direction]::view-transition-new(root) {
     animation-duration: 280ms;

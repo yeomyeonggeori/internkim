@@ -1439,6 +1439,7 @@
 	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 		<div
 			bind:this={threadScroller}
+			data-page-scroll={isComposerOutside || undefined}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
@@ -1545,6 +1546,7 @@
 				{/if}
 				<div
 					bind:this={scrollContainer}
+					data-page-scroll={isComposerOutside || undefined}
 					onscroll={handleViewportScroll}
 					use:dismissKeyboardOnScrollBack
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}

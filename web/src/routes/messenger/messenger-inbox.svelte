@@ -82,7 +82,7 @@
 			</Empty.Header>
 		</Empty.Root>
 	{:else}
-		<Item.Group class="relative min-h-0 flex-1 gap-1 overflow-y-auto p-2" aria-busy={isLoadingConversations}>
+		<Item.Group data-page-scroll class="relative min-h-0 flex-1 gap-1 overflow-y-auto p-2" aria-busy={isLoadingConversations}>
 			{#each inbox.shown as entry (entry.id)}
 				{@const place = inboxPlaceOf(entry, conversationOf.get(entry.conversationID))}
 				<Item.Root
