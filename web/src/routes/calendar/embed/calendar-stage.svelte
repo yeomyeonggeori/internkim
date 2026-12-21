@@ -265,7 +265,7 @@
 					{#if showsGridFrame}
 						<CalendarGridFrame {localeCode} />
 					{:else if toolbarView === ViewType.MONTH && isPhone.current}
-						<div class="absolute inset-0 overflow-y-auto overscroll-contain">
+						<div data-page-scroll class="absolute inset-0 overflow-y-auto overscroll-contain">
 							<CalendarMonthAgenda
 								visibleDate={toolbarDate}
 								events={gridEvents}

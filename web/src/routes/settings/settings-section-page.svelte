@@ -12,7 +12,7 @@
 	const text = createPageText(companySettingsText);
 </script>
 
-<main class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground">
+<main data-page-scroll class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground">
 	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)] sm:px-6">
 		<header class="flex items-center gap-2">
 			<Button href={settingsPath(page.url.pathname)} variant="ghost" size="icon-sm" aria-label={text.title} class="sm:hidden">

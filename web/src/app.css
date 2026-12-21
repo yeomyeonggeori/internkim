@@ -937,3 +937,13 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     }
   }
 }
+
+@media (max-width: 639px) {
+  [data-app-shell-scroll]:has([data-page-scroll]) {
+    padding-bottom: 0;
+  }
+
+  [data-page-scroll] {
+    padding-bottom: var(--app-content-bottom-inset);
+  }
+}

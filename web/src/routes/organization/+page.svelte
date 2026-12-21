@@ -175,7 +175,7 @@
 								{/snippet}
 							</FilterCombobox>
 						</div>
-						<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-organization-scroll data-testid="organization-list-scroll">
+						<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-page-scroll data-organization-scroll data-testid="organization-list-scroll">
 							{#if controller.loadErrorMessage}
 								<PageNotice icon={TriangleAlertIcon} title={controller.loadErrorMessage} action={{ run: () => controller.loadDirectory() }} />
 							{/if}

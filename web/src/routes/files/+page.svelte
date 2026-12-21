@@ -77,7 +77,7 @@
 		<PageNotice icon={TriangleAlertIcon} title={files.errorMessage} action={{ run: () => files.reload() }} />
 	{/if}
 	<div class="flex min-h-0 flex-1">
-	<div class="min-w-0 flex-1 overflow-auto p-4 sm:p-6">
+	<div data-page-scroll class="min-w-0 flex-1 overflow-auto p-4 sm:p-6">
 		<FileDropZone.Root onUpload={(uploaded) => files.upload(uploaded)} disabled={files.isUploading}>
 			<div class="flex flex-col gap-4">
 				<div class="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap md:items-end md:justify-between {hasLocation ? '' : 'max-md:hidden'}">
