@@ -17,6 +17,10 @@ export const appUpdateReady = {
 		state.postponedVersion = state.announcedVersion;
 		state.announcedVersion = null;
 	},
+	holdUntilRelaunch(version: string): void {
+		state.announcedVersion = null;
+		state.postponedVersion = version;
+	},
 	dismiss(): void {
 		state.announcedVersion = null;
 	}

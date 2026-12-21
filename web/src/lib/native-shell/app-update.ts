@@ -6,15 +6,6 @@ export type AppUpdateOutcome = 'installed' | 'failed' | 'nothing-to-install';
 
 export type AppUpdateCheckOutcome = 'available' | 'current' | 'unreachable' | 'installing';
 
-export type AppUpdateNotice = {
-	current: () => void;
-	unreachable: () => void;
-	installing: (version: string) => void;
-	alreadyInstalling: (version: string) => void;
-	installed: (version: string) => void;
-	failed: () => void;
-};
-
 export type AppUpdateState = { available: AvailableAppUpdate | null; isInstalling: boolean };
 
 export type AppUpdater = {
@@ -22,7 +13,6 @@ export type AppUpdater = {
 	check: (loadPlugin: () => Promise<AppUpdatePlugin>) => Promise<AppUpdateCheckOutcome>;
 	install: () => Promise<AppUpdateOutcome>;
 	relaunch: () => Promise<void>;
-	updateWhenAsked: (loadPlugin: () => Promise<AppUpdatePlugin>, notice: AppUpdateNotice) => Promise<void>;
 };
 
 export const appUpdatePlatform = 'macos';
@@ -103,22 +93,10 @@ export function appUpdaterOf(state: AppUpdateState): AppUpdater {
 		}
 	}
 
-	async function updateWhenAsked(loadPlugin: () => Promise<AppUpdatePlugin>, notice: AppUpdateNotice): Promise<void> {
-		const found = await check(loadPlugin);
-		const update = state.available;
-		if (found === 'unreachable') return notice.unreachable();
-		if (found === 'current' || !update) return notice.current();
-		if (found === 'installing') return notice.alreadyInstalling(update.version);
-		notice.installing(update.version);
-		const outcome = await installAvailable();
-		if (outcome === 'installed') notice.installed(update.version);
-		if (outcome === 'failed') notice.failed();
-	}
-
 	async function relaunch(): Promise<void> {
 		if (!plugin) throw new Error('the app cannot relaunch before its updater has been loaded by a check');
 		await plugin.relaunch();
 	}
 
-	return { watch, check, install, relaunch, updateWhenAsked };
+	return { watch, check, install, relaunch };
 }

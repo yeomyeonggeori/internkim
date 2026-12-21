@@ -10,8 +10,9 @@ export async function answerMenuBarUpdateChecksFromThisPage(): Promise<() => voi
 	if (shellPlatform() !== appUpdatePlatform) return () => {};
 	return answerMenuBarUpdateChecks({ listen, emit }, {
 		check: () => appUpdate.check(tauriAppUpdate),
+		install: () => appUpdate.install(),
 		available: () => appUpdate.state.available,
 		postponedVersion: () => appUpdateReady.postponedVersion,
-		announceReady: (version) => appUpdateReady.announce(version)
+		holdUntilRelaunch: (version) => appUpdateReady.holdUntilRelaunch(version)
 	});
 }

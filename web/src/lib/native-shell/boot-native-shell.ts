@@ -7,7 +7,6 @@ import { keepActivityTokensClaimed } from '$lib/widget/attendance-activity-token
 import { goWhereWidgetTapsPoint } from '$lib/widget/attendance-widget-opening';
 import { keepWidgetSupplied } from '$lib/widget/attendance-widget-supply';
 import { tellWhenTheAppWasUpdatedWithToast, type AppUpdateDoneText } from './app-update-done-tauri';
-import { answerAppMenuWithToasts, type AppUpdateMenuText } from './app-update-menu-tauri';
 import { askToUseThisComputerOnce, keepDesktopControlled } from './desktop-control';
 import { answerMenuBarFromThisPage } from './menu-bar-tauri';
 import { feedMenuBarListsFromThisPage } from './menu-bar-lists-tauri';
@@ -17,7 +16,7 @@ import { openLinksLeavingTheAppInBrowser } from './external-links';
 import { keepShellStatusBarOnPageTheme } from './page-theme';
 import { keepReadConversationsCleared } from './read-notifications';
 
-export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, appUpdateText: AppUpdateMenuText & AppUpdateDoneText): () => void {
+export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, appUpdateText: AppUpdateDoneText): () => void {
 	let stopped = false;
 	const stopExternalLinks = openLinksLeavingTheAppInBrowser();
 	const stopBackGesture = keepBackGestureOffOnMainPages();
@@ -62,15 +61,6 @@ export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, app
 		(failure: unknown) => console.warn('the shell is not clearing conversations read elsewhere', failure)
 	);
 
-	let stopAnsweringAppMenu = () => {};
-	answerAppMenuWithToasts(appUpdateText).then(
-		(stop) => {
-			if (stopped) stop();
-			else stopAnsweringAppMenu = stop;
-		},
-		(failure: unknown) => console.warn('the app menu cannot check for updates through this page', failure)
-	);
-
 	tellWhenTheAppWasUpdatedWithToast(appUpdateText).catch((failure: unknown) =>
 		console.warn('the app could not tell whether it was updated', failure)
 	);
@@ -97,7 +87,6 @@ export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, app
 		stopped = true;
 		stopAnsweringMenuBarUpdateChecks();
 		stopAnsweringMenuBar();
-		stopAnsweringAppMenu();
 		stopClearingReadConversations();
 		stopFollowingPageTheme();
 		stopFollowingWidgetTaps();

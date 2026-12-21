@@ -1,17 +1,21 @@
 import { describe, expect, test } from 'bun:test';
-import type { AvailableAppUpdate } from '../../../src/lib/native-shell/app-update';
+import type { AppUpdateOutcome, AvailableAppUpdate } from '../../../src/lib/native-shell/app-update';
 import {
 	answerMenuBarUpdateChecks,
 	menuBarUpdateCheckEvent,
 	menuBarUpdateCheckOf,
 	menuBarUpdateCheckRequestedEvent,
+	menuBarUpdateInstallEvent,
+	menuBarUpdateInstallRequestedEvent,
 	type MenuBarUpdateCheck,
-	type MenuBarUpdateCheckEvents
+	type MenuBarUpdateCheckEvents,
+	type MenuBarUpdateChecker,
+	type MenuBarUpdateInstall
 } from '../../../src/lib/native-shell/menu-bar-update-check';
 
-type Emitted = { event: string; answer: MenuBarUpdateCheck };
+type Emitted = { event: string; answer: MenuBarUpdateCheck | MenuBarUpdateInstall };
 
-type FakeShell = { events: MenuBarUpdateCheckEvents; ask: () => void; emitted: Emitted[]; listening: () => boolean };
+type FakeShell = { events: MenuBarUpdateCheckEvents; ask: () => void; askToInstall: () => void; emitted: Emitted[]; listening: () => boolean };
 
 function fakeShell(): FakeShell {
 	const handlers = new Map<string, () => void>();
@@ -27,8 +31,9 @@ function fakeShell(): FakeShell {
 			}
 		},
 		ask: () => handlers.get(menuBarUpdateCheckRequestedEvent)?.(),
+		askToInstall: () => handlers.get(menuBarUpdateInstallRequestedEvent)?.(),
 		emitted,
-		listening: () => handlers.has(menuBarUpdateCheckRequestedEvent)
+		listening: () => handlers.has(menuBarUpdateCheckRequestedEvent) || handlers.has(menuBarUpdateInstallRequestedEvent)
 	};
 }
 
@@ -54,60 +59,66 @@ describe('the answer to an update check the menu bar asked for', () => {
 	});
 });
 
+function checkerFinding(version: string | null, overrides: Partial<MenuBarUpdateChecker> = {}): MenuBarUpdateChecker {
+	return {
+		check: async () => (version ? 'available' : 'current'),
+		install: async (): Promise<AppUpdateOutcome> => 'installed',
+		available: () => (version ? updateTo(version) : null),
+		postponedVersion: () => null,
+		holdUntilRelaunch: () => {},
+		...overrides
+	};
+}
+
 describe('the page answering the Mac menu bar update check', () => {
 	test('checks without installing and tells the menu bar what it found', async () => {
 		const shell = fakeShell();
-		let checks = 0;
-		await answerMenuBarUpdateChecks(shell.events, {
-			check: async () => {
-				checks += 1;
-				return 'available';
-			},
-			available: () => updateTo('1.2.0'),
-			postponedVersion: () => null,
-			announceReady: () => {
-				throw new Error('a version nobody installed is not ready');
+		let installs = 0;
+		await answerMenuBarUpdateChecks(shell.events, checkerFinding('1.2.0', {
+			install: async () => {
+				installs += 1;
+				return 'installed';
 			}
-		});
+		}));
 		shell.ask();
 		await settled();
-		expect(checks).toBe(1);
+		expect(installs).toBe(0);
 		expect(shell.emitted).toEqual([{ event: menuBarUpdateCheckEvent, answer: { outcome: 'available', version: '1.2.0' } }]);
 	});
 
-	test('shows the relaunch question again for the version installed and answered later', async () => {
+	test('calls the version installed and restarted later ready, without opening a question of its own', async () => {
 		const shell = fakeShell();
-		const announced: string[] = [];
-		await answerMenuBarUpdateChecks(shell.events, {
-			check: async () => 'available',
-			available: () => updateTo('1.2.0'),
-			postponedVersion: () => '1.2.0',
-			announceReady: (version) => announced.push(version)
-		});
+		await answerMenuBarUpdateChecks(shell.events, checkerFinding('1.2.0', { postponedVersion: () => '1.2.0' }));
 		shell.ask();
 		await settled();
-		expect(announced).toEqual(['1.2.0']);
 		expect(shell.emitted).toEqual([{ event: menuBarUpdateCheckEvent, answer: { outcome: 'ready', version: '1.2.0' } }]);
 	});
 
-	test('offers a version newer than the one answered later without asking about the older one', async () => {
+	test('installs only when the menu bar asks, then holds the version until the app restarts', async () => {
 		const shell = fakeShell();
-		const announced: string[] = [];
-		await answerMenuBarUpdateChecks(shell.events, {
-			check: async () => 'available',
-			available: () => updateTo('1.3.0'),
-			postponedVersion: () => '1.2.0',
-			announceReady: (version) => announced.push(version)
-		});
-		shell.ask();
+		const held: string[] = [];
+		await answerMenuBarUpdateChecks(shell.events, checkerFinding('1.2.0', { holdUntilRelaunch: (version) => held.push(version) }));
+		shell.askToInstall();
 		await settled();
-		expect(announced).toEqual([]);
-		expect(shell.emitted).toEqual([{ event: menuBarUpdateCheckEvent, answer: { outcome: 'available', version: '1.3.0' } }]);
+		expect(held).toEqual(['1.2.0']);
+		expect(shell.emitted).toEqual([{ event: menuBarUpdateInstallEvent, answer: { outcome: 'installed', version: '1.2.0' } }]);
+	});
+
+	test('says the install failed, and holds nothing, when nothing was installed', async () => {
+		for (const outcome of ['failed', 'nothing-to-install'] as const) {
+			const shell = fakeShell();
+			const held: string[] = [];
+			await answerMenuBarUpdateChecks(shell.events, checkerFinding('1.2.0', { install: async () => outcome, holdUntilRelaunch: (version) => held.push(version) }));
+			shell.askToInstall();
+			await settled();
+			expect(held).toEqual([]);
+			expect(shell.emitted).toEqual([{ event: menuBarUpdateInstallEvent, answer: { outcome: 'failed', version: '1.2.0' } }]);
+		}
 	});
 
 	test('stops answering once the page lets go', async () => {
 		const shell = fakeShell();
-		const stop = await answerMenuBarUpdateChecks(shell.events, { check: async () => 'current', available: () => null, postponedVersion: () => null, announceReady: () => {} });
+		const stop = await answerMenuBarUpdateChecks(shell.events, checkerFinding(null));
 		expect(shell.listening()).toBe(true);
 		stop();
 		expect(shell.listening()).toBe(false);
