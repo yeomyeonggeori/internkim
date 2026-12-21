@@ -1,6 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { attendanceText } from '../text';
@@ -24,9 +25,7 @@
 	</header>
 
 	{#if approval.errorMessage}
-		<p class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-			{approval.errorMessage}
-		</p>
+		<PageNotice icon={TriangleAlertIcon} title={approval.errorMessage} />
 	{/if}
 	{#if approval.mutationErrorMessage}
 		<p class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">

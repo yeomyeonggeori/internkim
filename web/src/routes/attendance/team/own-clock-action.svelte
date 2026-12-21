@@ -7,6 +7,7 @@
  import * as AlertDialog from '$lib/components/ui/alert-dialog';
  import * as Select from '$lib/components/ui/select';
  import LoaderIcon from '@lucide/svelte/icons/loader-circle';
+ import { ClockInIcon, ClockOutIcon, MoveWorkLocationIcon } from '$lib/attendance/clock-icons';
  import { createPageText } from '$lib/i18n/page-text.svelte';
  import { attendanceText } from '../text';
  const text = createPageText(attendanceText);
@@ -51,7 +52,7 @@
   {:else if myAttendanceToday.nextKind === 'clock_out' && otherLocations.length > 0 && myAttendanceToday.locations.length > 1}
    <DropdownMenu.Root>
     <DropdownMenu.Trigger disabled={isUnavailable}>
-     {#snippet child({ props })}<Button {...props} variant="outline" class="flex-1 sm:flex-none">{text.moveWorkLocation}</Button>{/snippet}
+     {#snippet child({ props })}<Button {...props} variant="outline" class="flex-1 sm:flex-none"><MoveWorkLocationIcon />{text.moveWorkLocation}</Button>{/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end">
      {#each otherLocations as location (location.id)}<DropdownMenu.Item onSelect={() => void moveTo(location.id)}><ColorMarker color={location.color} />{location.name}</DropdownMenu.Item>{/each}
@@ -59,7 +60,7 @@
    </DropdownMenu.Root>
   {/if}
   <Button class="flex-1 sm:flex-none sm:px-4" onclick={beginClock} disabled={isUnavailable || (myAttendanceToday.nextKind==='clock_in' && !validLocation)}>
-   {#if myAttendanceToday.isSubmitting}<LoaderIcon class="size-4 animate-spin" />{/if}
+   {#if myAttendanceToday.isSubmitting}<LoaderIcon class="size-4 animate-spin" />{:else if myAttendanceToday.nextKind === 'clock_out'}<ClockOutIcon />{:else}<ClockInIcon />{/if}
    {myAttendanceToday.nextKind === 'clock_out' ? text.clockOut : text.clockIn}
   </Button>
  </ButtonGroup.Root>

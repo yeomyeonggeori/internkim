@@ -1,4 +1,6 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
  import ListPaginationFooter from "$lib/components/list-pagination-footer.svelte";
 	import { onMount } from 'svelte';
@@ -193,9 +195,7 @@
 	</header>
 
 	{#if handWritten.errorMessage}
-		<p class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-			{handWritten.errorMessage}
-		</p>
+		<PageNotice icon={TriangleAlertIcon} title={handWritten.errorMessage} />
 	{/if}
 
 

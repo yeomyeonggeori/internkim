@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onDestroy, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -52,7 +53,7 @@
 			standardState.monthPayload = standardState.payload;
 			answeredSummary = requestedSummary;
 		} catch (error) {
-			if (request === generation) standardState.errorMessage = String(error);
+			if (request === generation) standardState.errorMessage = userFacingFailure('person work standard failed to load', error, { failed: text.workStatus.loadFailed });
 		} finally {
 			if (request === generation) standardState.isLoading = false;
 		}

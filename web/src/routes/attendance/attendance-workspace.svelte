@@ -46,8 +46,8 @@
 	const text = createPageText(attendanceText);
 	const attendance = untrack(() => new AttendanceState(text.loadFailed, cacheScope, myAttendanceToday.refresh));
 	const attendanceView = new AttendanceViewState(ensureSelectedAdminView);
-	const workStatus = untrack(() => new WorkStatusState(cacheScope));
-	const teamState = untrack(() => new AttendanceTeamState(cacheScope));
+	const workStatus = untrack(() => new WorkStatusState(text.workStatus.loadFailed, cacheScope));
+	const teamState = untrack(() => new AttendanceTeamState(text.teamLoadFailed, cacheScope));
 	const isAdmin = $derived(myAttendanceToday.summary?.isAdmin ?? false);
 
 	function refreshLoadedSummary(): Promise<void> {

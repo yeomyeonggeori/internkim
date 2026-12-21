@@ -1,6 +1,7 @@
 import { getContext, setContext } from 'svelte';
 import { createScopedCache } from '$lib/cache/scoped-cache';
 import { invokeTool, ToolRefused } from '$lib/public-api-call';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import {
 	attendanceTeamPageSchema,
 	type AttendanceTeamPage,
@@ -58,7 +59,7 @@ export class AttendanceTeamState {
 	private teamsSequence = 0;
 	private membersSequence = 0;
 
-	constructor(private readonly cacheScope = '') {
+	constructor(private readonly loadFailedMessage: string, private readonly cacheScope = '') {
 		const cached = cacheScope ? teamSnapshots.get(cacheScope) : undefined;
 		if (cached) {
 			this.companyName = cached.companyName;
@@ -138,7 +139,7 @@ export class AttendanceTeamState {
 				this.clearSelection();
 			}
 			if (this.isShowingEarlierTeams) this.forgetTeams();
-			this.error = error instanceof Error ? error.message : String(error);
+			this.error = userFacingFailure('team attendance failed to load', error, { failed: this.loadFailedMessage });
 		} finally {
 			if (!this.disposed && sequence === this.teamsSequence) this.isLoadingTeams = false;
 		}
@@ -207,7 +208,7 @@ export class AttendanceTeamState {
 			const isRefused = error instanceof ToolRefused && [401, 403].includes(error.status);
 			if (isRefused) memberSnapshots.clear();
 			if (isRefused || this.isShowingEarlierMembers) this.forgetMembers();
-			this.memberError = error instanceof Error ? error.message : String(error);
+			this.memberError = userFacingFailure('team members failed to load', error, { failed: this.loadFailedMessage });
 		} finally {
 			if (!this.disposed && sequence === this.membersSequence) this.isLoadingMembers = false;
 		}

@@ -210,7 +210,7 @@ describe('adding a work record', () => {
 		await fixture.addition.submit();
 
 		expect(fixture.addition.isOpen).toBe(true);
-		expect(fixture.addition.errorMessage).toBe('cannot clock out without being clocked in');
+		expect(fixture.addition.errorMessage).toBe('처리하지 못했습니다.');
 		expect(fixture.addition.completedOutcome).toBe(null);
 		expect(fixture.additions).toEqual([]);
 	});
@@ -228,7 +228,7 @@ describe('adding a work record', () => {
 		expect(fixture.additions).toHaveLength(1);
 		expect(fixture.additions[0].kind).toBe('clock_in');
 		expect(fixture.addition.errorMessage).toBe(
-			'시작 기록은 저장했지만 종료 기록은 저장하지 못했습니다. cannot clock out without being clocked in'
+			'시작 기록은 저장했지만 종료 기록은 저장하지 못했습니다. 처리하지 못했습니다.'
 		);
 	});
 });

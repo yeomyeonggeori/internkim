@@ -1,4 +1,5 @@
 import type { AttendanceWriteOutcome, AttendanceWriteResult } from '$lib/attendance/attendance-write';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import type { AddAttendanceEventRequest } from '../attendance-api';
 import type { AttendanceKind, AttendanceSummary } from '../attendance-context.svelte';
 import {
@@ -141,7 +142,9 @@ export class AttendanceRecordAdditionState {
 			this.completedOutcome = combinedOutcome(outcomes);
 		} catch (failure) {
 			const message =
-				failure instanceof Error ? failure.message : this.dependencies.processingFailedMessage;
+				userFacingFailure('attendance record addition failed', failure, {
+				failed: this.dependencies.processingFailedMessage
+			});
 			this.errorMessage = startWasWritten
 				? `${this.dependencies.partialSpanFailureMessage} ${message}`
 				: message;

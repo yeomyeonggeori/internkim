@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { SignOutIcon } from '$lib/session-icons';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -15,6 +17,8 @@
 	import { deleteOwnAccount } from '$lib/profile/delete-own-account';
 	import { saveOwnProfile, type OwnProfile } from '$lib/profile/own-profile';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import PendingControl from '../pending-control.svelte';
 	import { ownProfileRead } from '../settings-reads';
@@ -31,6 +35,7 @@
 	let isPending = $state(remembered === undefined);
 	let isFresh = $state(false);
 	let isSaving = $state(false);
+	let loadError = $state('');
 	let isChangingPicture = $state(false);
 	let chooser = $state<HTMLInputElement | null>(null);
 
@@ -44,7 +49,7 @@
 			show(await ownProfileRead.read());
 			isFresh = true;
 		} catch (failure) {
-			toast.error(text.loadFailed, { description: reasonOf(failure) });
+			loadError = userFacingFailure('the own profile could not be loaded', failure, { failed: text.loadFailed });
 		} finally {
 			isPending = false;
 		}
@@ -71,7 +76,7 @@
 			show(changed);
 			toast.success(text.saved);
 		} catch (failure) {
-			toast.error(text.saveFailed, { description: reasonOf(failure) });
+			toast.error(userFacingFailure('the own profile could not be saved', failure, { failed: text.saveFailed }));
 		} finally {
 			isSaving = false;
 		}
@@ -87,7 +92,7 @@
 			toast.success(text.pictureChanged);
 		} catch (failure) {
 			if (failure instanceof PictureFormatRefused) toast.error(text.pictureFormatRefused);
-			else toast.error(text.pictureFailed, { description: reasonOf(failure) });
+			else toast.error(userFacingFailure('the own picture could not be changed', failure, { failed: text.pictureFailed }));
 		} finally {
 			isChangingPicture = false;
 		}
@@ -127,14 +132,12 @@
 			}
 			await appNavigation.logOut();
 		} catch (failure) {
-			toast.error(text.accountDeleteFailed, { description: reasonOf(failure) });
+			toast.error(userFacingFailure('the own account could not be deleted', failure, { failed: text.accountDeleteFailed }));
 		}
 	}
-
-	function reasonOf(failure: unknown): string {
-		return failure instanceof Error ? failure.message : String(failure);
-	}
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Content>
@@ -226,7 +229,7 @@
 </Card.Root>
 
 <div class="flex flex-col items-end gap-2">
-	<Button type="button" variant="destructive" onclick={requestLogOut}>{text.logOut}</Button>
+	<Button type="button" variant="destructive" onclick={requestLogOut}><SignOutIcon />{text.logOut}</Button>
 	{#if profile}
 		{@const email = profile.email}
 		<Button type="button" variant="ghost" class="text-destructive" onclick={() => requestAccountDeletion(email)}>

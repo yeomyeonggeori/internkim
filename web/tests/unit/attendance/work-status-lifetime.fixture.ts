@@ -8,13 +8,13 @@ mock.module('../../../src/routes/attendance/attendance-api', () => ({ fetchAtten
 mock.module('../../../src/routes/attendance/work-status/work-status-cache', () => ({ readCachedWorkStatusRows: () => undefined, writeCachedWorkStatusRows: () => { stored += 1; } }));
 const { WorkStatusState } = await import('../../../src/routes/attendance/work-status/work-status-state.svelte');
 const { clearCachedAttendanceSummaries } = await import('../../../src/routes/attendance/attendance-summary-cache');
-const disposed = new WorkStatusState('owned');
+const disposed = new WorkStatusState('Could not load work standard status.', 'owned');
 const first = disposed.load('month', '2026-10-01', {});
 disposed.dispose();
 release(); await first;
 const disposedEmpty = disposed.payload === null;
 pending = new Promise<object>((resolve) => { release = () => resolve({ period: {}, month: {}, rows: {} }); });
-const invalidated = new WorkStatusState('owned');
+const invalidated = new WorkStatusState('Could not load work standard status.', 'owned');
 const second = invalidated.load('month', '2026-10-01', {});
 clearCachedAttendanceSummaries();
 release(); await second;

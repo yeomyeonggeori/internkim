@@ -1,4 +1,5 @@
 import { toast } from 'svelte-sonner';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { isPlainShortcut } from '$lib/keyboard-shortcut';
 import { createPageText } from '$lib/i18n/page-text.svelte';
 import { attendanceText } from '../../routes/attendance/text';
@@ -178,7 +179,7 @@ class MyAttendanceToday {
 				forgetStoredAttendanceToday();
 			}
 			this.hasFreshRead = false;
-			this.loadFailure = failure instanceof Error ? failure.message : String(failure);
+			this.loadFailure = userFacingFailure('own attendance failed to load', failure, { failed: text.loadFailed });
 		} finally {
 			if (loadSequence === this.clockMutationSequence) this.isLoading = false;
 		}
@@ -222,8 +223,8 @@ class MyAttendanceToday {
 			}
 		} catch (failure) {
 			if (authorityGeneration !== this.authorityGeneration) return;
-			this.clockFailure = failure instanceof Error ? failure.message : String(failure);
-			toast.error(text.clockFailed, { description: this.clockFailure });
+			this.clockFailure = userFacingFailure('clock action failed', failure, { failed: text.clockFailed });
+			toast.error(this.clockFailure);
 			throw failure;
 		} finally {
 			if (authorityGeneration === this.authorityGeneration) this.isSubmitting = false;
@@ -286,8 +287,8 @@ class MyAttendanceToday {
 			toast.success(this.recordedClockMessage('clock_in'));
 		} catch (failure) {
 			if (authorityGeneration !== this.authorityGeneration) return;
-			this.clockFailure = failure instanceof Error ? failure.message : String(failure);
-			toast.error(text.clockFailed, { description: this.clockFailure });
+			this.clockFailure = userFacingFailure('clock action failed', failure, { failed: text.clockFailed });
+			toast.error(this.clockFailure);
 			throw failure;
 		} finally {
 			if (authorityGeneration === this.authorityGeneration) this.isSubmitting = false;

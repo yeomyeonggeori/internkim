@@ -5,7 +5,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { AttendanceTeamPage } from '$lib/attendance/team-page';
 	import FlameIcon from '@lucide/svelte/icons/flame';
-	import LogOutIcon from '@lucide/svelte/icons/log-out';
+	import { ClockOutIcon } from '$lib/attendance/clock-icons';
 	import PalmtreeIcon from '@lucide/svelte/icons/palmtree';
 	import BedIcon from '@lucide/svelte/icons/bed';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
@@ -24,7 +24,7 @@
 	const isViewportUnknown = $derived(!browser && !summary);
 	const metrics = $derived([
 		{ status: 'working' as const, label: text.working, icon: FlameIcon, count: summary?.working },
-		{ status: 'done' as const, label: text.finished, icon: LogOutIcon, count: summary?.done },
+		{ status: 'done' as const, label: text.finished, icon: ClockOutIcon, count: summary?.done },
 		{ status: 'away' as const, label: text.onLeave, icon: PalmtreeIcon, count: summary?.away },
 		{ status: 'not_started' as const, label: text.teamNotStarted, icon: BedIcon, count: summary?.notStarted }
 	]);
