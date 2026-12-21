@@ -11,6 +11,7 @@ const repositoryRoot = resolve(import.meta.dir, '../../..');
 
 export type PinnedMessengerRelay = {
 	port: number;
+	hadWhatItKept: boolean;
 	databaseURL: string;
 	removeWhatItKept: () => Promise<void>;
 };
@@ -52,12 +53,14 @@ export class LocalProcesses {
 export async function startPinnedMessengerRelay(
 	processes: LocalProcesses,
 	name: string,
-	publicHost: string
+	publicHost: string,
+	{ keepsWhatItHad = false, localPort }: { keepsWhatItHad?: boolean; localPort?: number } = {}
 ): Promise<PinnedMessengerRelay> {
 	const databaseName = `buzz_${name.replaceAll('-', '_')}`;
 	const mediaBucket = `buzz-${name}`;
 	const client = controlPlane({ projectURL, serviceRoleKey });
-	await asAdministrator(`create database ${databaseName}`);
+	const hasDatabase = keepsWhatItHad && (await databaseExists(databaseName));
+	if (!hasDatabase) await asAdministrator(`create database ${databaseName}`);
 	const databaseURL = new URL(administratorDatabaseURL());
 	databaseURL.pathname = `/${databaseName}`;
 
@@ -69,10 +72,12 @@ export async function startPinnedMessengerRelay(
 		redis
 	);
 
-	const bucket = await client.storage.createBucket(mediaBucket, { public: false });
+	const existingBucket = keepsWhatItHad ? await client.storage.getBucket(mediaBucket) : null;
+	const bucket = existingBucket?.data ? existingBucket : await client.storage.createBucket(mediaBucket, { public: false });
 	if (bucket.error) throw new Error(`the media bucket could not be made: ${bucket.error.message}`);
 
-	const port = freePort();
+	const port = localPort ?? freePort();
+	const origin = localPort ? `127.0.0.1:${localPort}` : publicHost;
 	const relay = processes.spawn('buzz-relay', [relayBinary()], {
 		env: {
 			BUZZ_S3_ENDPOINT: localPlaneSetting('STORAGE_S3_URL'),
@@ -81,12 +86,13 @@ export async function startPinnedMessengerRelay(
 			BUZZ_S3_REGION: localPlaneSetting('S3_PROTOCOL_REGION'),
 			BUZZ_S3_BUCKET: mediaBucket,
 			BUZZ_S3_ADDRESSING_STYLE: 'path',
-			BUZZ_MEDIA_BASE_URL: `https://${publicHost}/media`,
+			BUZZ_MEDIA_BASE_URL: localPort ? `http://${origin}/media` : `https://${origin}/media`,
 			DATABASE_URL: databaseURL.toString(),
 			REDIS_URL: `redis://127.0.0.1:${redisPort}`,
 			BUZZ_BIND_ADDR: `127.0.0.1:${port}`,
 			BUZZ_HEALTH_PORT: String(freePort()),
-			RELAY_URL: `wss://${publicHost}`,
+			BUZZ_METRICS_PORT: String(freePort()),
+			RELAY_URL: localPort ? `ws://${origin}` : `wss://${origin}`,
 			BUZZ_AUTO_MIGRATE: '1',
 			BUZZ_REQUIRE_RELAY_MEMBERSHIP: 'false',
 			BUZZ_MEDIA_READ_MODE: 'enforce',
@@ -99,11 +105,12 @@ export async function startPinnedMessengerRelay(
 	});
 	await processes.untilAnswered(
 		'buzz-relay',
-		async () => (await fetch(`http://127.0.0.1:${port}/info`, { headers: { Host: publicHost } })).ok,
+		async () => (await fetch(`http://127.0.0.1:${port}/info`, { headers: { Host: origin } })).ok,
 		relay
 	);
 	return {
 		port,
+		hadWhatItKept: hasDatabase,
 		databaseURL: databaseURL.toString(),
 		removeWhatItKept: async () => {
 			await client.storage.emptyBucket(mediaBucket);
@@ -122,6 +129,13 @@ function administratorDatabaseURL(): string {
 	const named = process.env.SUPABASE_DB_URL ?? '';
 	if (!named) throw new Error('SUPABASE_DB_URL is not set; run this as "bun run test:messenger-gateway"');
 	return named;
+}
+
+async function databaseExists(databaseName: string): Promise<boolean> {
+	const administrator = new SQL(administratorDatabaseURL());
+	const rows = await administrator`select 1 from pg_database where datname = ${databaseName}`;
+	await administrator.close();
+	return rows.length > 0;
 }
 
 async function asAdministrator(statement: string): Promise<void> {
