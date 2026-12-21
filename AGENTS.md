@@ -661,9 +661,6 @@ header says what a new release must pass before it is taken.
 - Deterministic runtime code may validate, normalize, enforce schemas,
   orchestrate retries, and record diagnostics, but must not compose fallback
   sentences for users.
-- Exact control acknowledgements for slash commands, such as stop/stop-all, may
-  use deterministic system responses; do not expand that exception to task
-  judgment, failure explanation, recovery direction, or confirmation wording.
 - When a failure requires judgment, request structured output first, then use it
   as input to an LLM-generated user reply.
 - For real task failures, do not fully suppress the user reply. Try local LLM

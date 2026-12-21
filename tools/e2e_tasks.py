@@ -134,6 +134,10 @@ def status_of_latest(tasks):
     return tasks[-1].get("status") if tasks and isinstance(tasks[-1], dict) else "no task"
 
 
+def task_run_ids_of(tasks):
+    return [task["task_run_id"] for task in tasks if isinstance(task, dict) and task.get("task_run_id")]
+
+
 def ledger_state(tasks):
     return [(task.get("task_run_id"), task.get("status"), task.get("updated_at")) for task in tasks if isinstance(task, dict)]
 
@@ -273,7 +277,7 @@ class TaskRunner:
         record["elapsedSeconds"] = round(time.monotonic() - started)
         record["outcome"] = status_of_latest(tasks)
         if record["outcome"] in STILL_OPEN_STATUSES or record["outcome"] in ("running", "planned", "no task"):
-            self.plane.member_session(self.host.company_id, "/stop-all", email=email)
+            self.host.messenger.ask("stop_runs", requesterEmail=email, taskRunIDs=task_run_ids_of(tasks))
             time.sleep(10)
         print(f"    {record['outcome']} in {record['elapsedSeconds']}s, files {[file.get('name') for file in record['files']]}", flush=True)
         record["inboxes"] = self.read_inboxes(request["assertions"], posted_at)

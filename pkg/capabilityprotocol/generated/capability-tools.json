@@ -49491,6 +49491,108 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "host_session_stop",
+      "description": "Stop every run the agent is still working on in one session: the thread a message started in a conversation, the message's own run and every reply's. Their records stay, marked cancelled, and scheduled repeats are left alone. A member stops their own runs, an administrator anyone's.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "conversationID": {
+            "description": "The exact ID of the messenger conversation the session is in, as the messenger names it, without a platform prefix.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "threadRootID": {
+            "description": "The exact ID of the session's first message, whose thread holds the session.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "conversationID": {
+            "description": "The exact ID of the messenger conversation the session is in, as the messenger names it, without a platform prefix.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "threadRootID": {
+            "description": "The exact ID of the session's first message, whose thread holds the session.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationID",
+          "threadRootID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_session_stop",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_session_stop",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "stoppedRunCount": {
+            "description": "How many runs were still working in the session and are now stopped. Zero when none was, or none the requester may stop.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stoppedRunCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_session_stop",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "stoppedRunCount": {
+              "description": "How many runs were still working in the session and are now stopped. Zero when none was, or none the requester may stop.",
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "stoppedRunCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "persona_identity_get",
       "description": "Read the agent's persona identity: every name it answers to, the first being the one it introduces itself with, and its handle, role, creature, emoji and introduction. There is one for the whole company, and any member may read it.",
       "estimatedLatency": "low",

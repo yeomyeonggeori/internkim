@@ -249,16 +249,15 @@ def act_find_file(arguments):
     return {"file": {"path": path, "owner": owner, "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()}}
 
 
-def act_invoke_direct_message(arguments):
-    body = json.dumps({"input": {"targetType": "directMessage", "personHint": arguments["recipientEmail"], "message": arguments["message"]}})
+def invoke_tool_as(requester_email, tool_name, tool_input):
     completed = subprocess.run(
         [
             "curl", "-sS", "--max-time", "120", "--unix-socket", ADMIND_SOCKET_PATH,
-            "-X", "POST", "http://internkim/api/v1/tools/message_send/invoke",
+            "-X", "POST", f"http://internkim/api/v1/tools/{tool_name}/invoke",
             "-H", "Content-Type: application/json",
-            "-H", f"X-INTERNKIM-REQUESTER-EMAIL: {arguments['requesterEmail']}",
+            "-H", f"X-INTERNKIM-REQUESTER-EMAIL: {requester_email}",
             "-H", "X-INTERNKIM-REQUESTER-PERMISSION: write",
-            "-w", "\nstatus=%{http_code}\n", "--data", body,
+            "-w", "\nstatus=%{http_code}\n", "--data", json.dumps({"input": tool_input}),
         ],
         capture_output=True, text=True,
     )
@@ -269,6 +268,20 @@ def act_invoke_direct_message(arguments):
     except ValueError:
         document = {"unreadable": completed.stdout[:300], "stderr": completed.stderr[:300]}
     return {"status": status, "answer": document}
+
+
+def act_invoke_direct_message(arguments):
+    tool_input = {"targetType": "directMessage", "personHint": arguments["recipientEmail"], "message": arguments["message"]}
+    return invoke_tool_as(arguments["requesterEmail"], "message_send", tool_input)
+
+
+def act_stop_runs(arguments):
+    return {
+        "stopped": [
+            invoke_tool_as(arguments["requesterEmail"], "host_run_stop", {"taskRunID": task_run_id})
+            for task_run_id in arguments["taskRunIDs"]
+        ]
+    }
 
 
 def act_read_inbox(arguments):
@@ -330,6 +343,7 @@ ACTIONS = {
     "ledger": act_ledger,
     "find_file": act_find_file,
     "invoke_direct_message": act_invoke_direct_message,
+    "stop_runs": act_stop_runs,
     "read_inbox": act_read_inbox,
     "received_since": act_received_since,
     "open_mention": act_open_mention,

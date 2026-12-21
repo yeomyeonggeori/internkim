@@ -47,6 +47,15 @@ export const hostRunStopResultSchema = z.strictObject({
   isStopped: z.boolean().describe('False when the run had already ended, or is not one the requester may stop.'),
 });
 
+export const hostSessionStopInputSchema = z.strictObject({
+  conversationID: z.string().trim().min(1).describe('The exact ID of the messenger conversation the session is in, as the messenger names it, without a platform prefix.'),
+  threadRootID: z.string().trim().min(1).describe("The exact ID of the session's first message, whose thread holds the session."),
+});
+
+export const hostSessionStopResultSchema = z.strictObject({
+  stoppedRunCount: z.number().int().nonnegative().describe('How many runs were still working in the session and are now stopped. Zero when none was, or none the requester may stop.'),
+});
+
 export const hostToolDefinitions: CapabilityToolDefinition[] = [
   {
     name: 'host_diagnostics_get',
@@ -101,6 +110,21 @@ export const hostToolDefinitions: CapabilityToolDefinition[] = [
     inputSchema: hostRunStopInputSchema,
     inputIntentSchema: hostRunStopInputSchema.partial(),
     result: { schema: hostRunStopResultSchema, effects: [{ objectType: 'run', effect: ResourceMutationEffect.Updated, resultField: 'taskRunID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_session_stop',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_session_stop',
+    description: "Stop every run the agent is still working on in one session: the thread a message started in a conversation, the message's own run and every reply's. Their records stay, marked cancelled, and scheduled repeats are left alone. A member stops their own runs, an administrator anyone's.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: hostSessionStopInputSchema,
+    inputIntentSchema: hostSessionStopInputSchema.partial(),
+    result: { schema: hostSessionStopResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
   },
 ];

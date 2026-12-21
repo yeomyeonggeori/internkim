@@ -247,6 +247,17 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"isStopped":true`)
 			},
 		},
+		"host_session_stop": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"stoppedRunCount":2}`),
+			},
+			input: `{"conversationID":"direct-1","threadRootID":"root-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"stoppedRunCount":2`)
+			},
+		},
 		"schedule_cancel": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{

@@ -201,6 +201,7 @@ describe('canonical capability tools', () => {
       'event_update',
       'host_diagnostics_get',
       'host_run_stop',
+      'host_session_stop',
       'host_update',
       'host_version_get',
       'image_generate',
@@ -1090,6 +1091,7 @@ describe('canonical capability tools', () => {
       company_image_upload: 'it hands back an upload address; company_info_set keeps the image',
       crm_record_import: 'it writes many records in one call and names each one in its rows, which an effect cannot list',
       person_message_delete: 'it deletes every message one person wrote and answers how many, which an effect cannot list',
+      host_session_stop: 'it stops every run in one session and answers how many, which an effect cannot list',
       secret_request: 'it hands the requester a page and writes nothing; the page keeps the secret through secret_add',
       connection_request: 'it hands the requester a page, and keeps their grant only when they consent, which an effect cannot say in advance',
     };
