@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
 	import { givenNameOf } from '$lib/person-name';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { appShellText } from '$lib/i18n/app-shell-text';
@@ -28,7 +29,6 @@
 	let isSessionSheetOpen = $state(false);
 	let sessionRootID = $state<string | null>(sessionInAddress());
 
-	const openSessionTitle = $derived(sessions.find((session) => session.rootID === sessionRootID)?.title || text.title);
 
 	function sessionInAddress(): string | null {
 		return page.url.searchParams.get('session') || null;
@@ -150,16 +150,13 @@
 		</div>
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
 	</aside>
-	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-		<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:hidden">
-			<Button variant="ghost" size="icon-sm" aria-label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)}>
-				<MenuIcon />
-			</Button>
-			<span class="min-w-0 flex-1 truncate text-sm font-medium">{openSessionTitle}</span>
-			<Button variant="ghost" size="icon-sm" aria-label={text.newChat} onclick={() => chooseSession(null)}>
-				<SquarePenIcon />
-			</Button>
-		</header>
+	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+		<FloatingCircleButton label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)} class="top-3 left-3">
+			<MenuIcon />
+		</FloatingCircleButton>
+		<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-3 right-3">
+			<SquarePenIcon />
+		</FloatingCircleButton>
 		<Channel
 			channelId={agentChannelID}
 			isAwaitingChannel={agentChannelID === undefined}

@@ -4,6 +4,7 @@
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
 
 	const text = createPageText(appShellText);
 	const defaultTop = 12;
@@ -31,12 +32,6 @@
 	});
 </script>
 
-<a
-	bind:this={frame}
-	href={appNavigation.morePath}
-	aria-label={text.backToMore}
-	style:top="{top}px"
-	class="frosted-surface text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute left-3 z-20 flex size-9 items-center justify-center rounded-full border outline-none focus-visible:ring-2 active:scale-95 transition-[color,scale] duration-100 ease-(--ease-out-strong) sm:hidden"
->
-	<ArrowLeftIcon class="size-4" />
-</a>
+<FloatingCircleButton bind:ref={frame} href={appNavigation.morePath} label={text.backToMore} style="top: {top}px" class="left-3">
+	<ArrowLeftIcon />
+</FloatingCircleButton>
