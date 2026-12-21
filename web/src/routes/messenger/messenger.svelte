@@ -42,6 +42,7 @@
 	import { blockablePartnerOf, blockedConversationIDsOf, withoutBlockedPartners } from '$lib/messenger/blocked-direct-messages';
 	import { muteConversation, mutedConversations, unmuteConversation } from '$lib/notifications/muted-conversations';
 	import { toast } from 'svelte-sonner';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { cn } from '$lib/utils';
@@ -50,7 +51,7 @@
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
+	import MenuIcon from '@lucide/svelte/icons/menu';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { mentionPeopleOf, type MentionPerson } from '$lib/messenger/mention-candidates';
@@ -163,7 +164,7 @@
 	let revealsUnderway = $state(0);
 	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.visibleEntries.length === 0);
 	const inboxUnread = $derived(messengerUnreadCount(withoutBlockedPartners(conversations, blockedMembers.memberIDs), inbox.visibleEntries, muted));
-	const isInboxUnreadPending = $derived(isLoadingConversations || (!inbox.hasLoaded && !inbox.error && !isInboxRememberedEmpty));
+	const isInboxUnreadPending = $derived(isLoadingConversations || (!inbox.hasLoaded && !inbox.hasFailed && !isInboxRememberedEmpty));
 	const inboxEntry = $derived(
 		servesCompanies()
 			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inboxUnread, isUnreadPending: isInboxUnreadPending, open: openInbox }
@@ -553,7 +554,7 @@
 		try {
 			await hideDirectChannel(conversation.id);
 		} catch (failure) {
-			toast.error(failure instanceof Error ? failure.message : text.hideConversationFailed);
+			toast.error(userFacingFailure('the conversation was not hidden', failure, { failed: text.hideConversationFailed }));
 			return;
 		}
 		conversationList.change(conversation.id, hiddenConversation(true));
@@ -606,7 +607,7 @@
 			else restored.delete(conversationID);
 			muted = restored;
 			inbox.setMuted(restored);
-			toast.error(error instanceof Error ? error.message : text.muteFailed);
+			toast.error(userFacingFailure('the mute setting did not change', error, { failed: text.muteFailed }));
 		}
 	}
 
@@ -738,7 +739,7 @@
 		<Sheet.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="icon-sm" class={cn('shrink-0', isWidthUnknown && hiddenBesideChannelListClass)} aria-label={text.openChannelList}>
-					<PanelLeftIcon />
+					<MenuIcon />
 				</Button>
 			{/snippet}
 		</Sheet.Trigger>

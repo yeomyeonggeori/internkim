@@ -11,6 +11,5 @@ export type AppRailItem = {
 
 export type AppRailProfileMenuLabels = {
 	account: string;
-	logOut: string;
 	activeWorkspace: string;
 };

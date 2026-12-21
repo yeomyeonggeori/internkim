@@ -68,9 +68,9 @@
 			<ViewTabs tabs={filterTabs} value={inbox.filter} label={text.filter} select={showFilter} />
 		</Tabs.Root>
 	</header>
-	{#if inbox.error && !inbox.hasLoaded && isOfflineNoticeShown}
+	{#if inbox.hasFailed && !inbox.hasLoaded && isOfflineNoticeShown}
 		<div class="flex-1"></div>
-	{:else if inbox.error && !inbox.hasLoaded}
+	{:else if inbox.hasFailed && !inbox.hasLoaded}
 		<ChannelLoadFailure title={text.loadFailed} retry={() => inbox.load()} />
 	{:else if !inbox.hasLoaded || (inbox.shown.length === 0 && inbox.shownFeed.isLoading && !inbox.shownFeed.hasLoaded)}
 		<MessengerInboxSkeleton label={text.loading} />
@@ -114,7 +114,7 @@
 							<time class="text-muted-foreground ml-auto shrink-0 text-xs font-normal">{relativeTime(entry.sentAt)}</time>
 						</Item.Title>
 						{#if place?.kind === 'direct'}
-							<p class="text-muted-foreground flex h-5 items-center truncate text-xs">{text.directFrom} {place.personName}</p>
+							<p class="text-muted-foreground flex h-5 items-center truncate text-xs">{text.direct}</p>
 						{:else if place}
 							<div class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
 								<span class="shrink-0">{place.kind === 'thread' ? text.threadIn : text.channelIn}</span>

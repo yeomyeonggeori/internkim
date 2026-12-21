@@ -18,6 +18,7 @@ export const reservedFirstSegments = [
 	'memory',
 	'messenger',
 	'mini',
+	'more',
 	'oauth',
 	'organization',
 	'privacy',

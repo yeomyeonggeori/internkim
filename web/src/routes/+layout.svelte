@@ -5,6 +5,11 @@
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
 	import AppRail from '$lib/components/app-rail.svelte';
+	import AppAskAgent from '$lib/components/app-ask-agent.svelte';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import { pageNotices } from '$lib/components/page-notices.svelte';
+	import AppMobileTopBar from '$lib/components/app-mobile-top-bar.svelte';
+	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
 	import AppRailModeMenu from '$lib/components/app-rail-mode-menu.svelte';
 	import BrowserUpdateNotice from '$lib/components/browser-update-notice.svelte';
@@ -49,7 +54,6 @@
 	import regularHangul0Font from '$lib/fonts/Freesentation-4Regular.hangul-0.woff2?url';
 	import { setPersonNameCompanyLocale } from '$lib/person-name.svelte';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
-	import SearchIcon from '@lucide/svelte/icons/search';
 	import { ModeWatcher } from 'mode-watcher';
 	import { onMount, untrack } from 'svelte';
 	import { keepDeviceTimeZoneSaved } from '$lib/time-zone/device-time-zone-sync';
@@ -61,7 +65,6 @@
 	const nativeShellBoot = createLazyModule(() => import('$lib/native-shell/boot-native-shell'));
 	const memberPictureSync = createLazyModule(() => import('$lib/profile/keep-member-picture'));
 	const buzzIdentityGate = createLazyComponent(() => import('$lib/components/buzz/buzz-identity-gate.svelte'));
-	const appCommandPalette = createLazyComponent(() => import('$lib/components/app-command-palette.svelte'));
 	const appUpdateReadyDialog = createLazyComponent(() => import('$lib/native-shell/app-update-ready-dialog.svelte'));
 	const missedClockOutDialog = createLazyComponent(() => import('$lib/attendance/missed-clock-out-dialog.svelte'));
 
@@ -71,31 +74,6 @@
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	const companySlug = $derived(companySlugOf(page.url.pathname));
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
-	let isCommandPaletteOpen = $state(false);
-	let AppCommandPalette = $state.raw<Awaited<ReturnType<typeof appCommandPalette.load>> | null>(
-		appCommandPalette.current() ?? null
-	);
-	$effect(() => {
-		if (!isCommandPaletteOpen || AppCommandPalette) return;
-		const cached = appCommandPalette.current();
-		if (cached) {
-			AppCommandPalette = cached;
-			return;
-		}
-		let cancelled = false;
-		void appCommandPalette.load().then(
-			(loaded) => {
-				if (!cancelled) AppCommandPalette = loaded;
-			},
-			(failure: unknown) => {
-				console.warn('command palette could not be loaded', failure);
-				if (!cancelled) isCommandPaletteOpen = false;
-			}
-		);
-		return () => {
-			cancelled = true;
-		};
-	});
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';
@@ -253,10 +231,6 @@
 		if (code === 'ko' || code === 'en') setLocale(code);
 	}
 
-	function openCommandPalette() {
-		isCommandPaletteOpen = true;
-	}
-
 	function currentApp(routePath: string) {
 		if (routePath.startsWith('/auth/claim')) return text.claimTitle;
 		if (routePath.startsWith('/settings')) return text.settings;
@@ -271,14 +245,13 @@
 		if (routePath.startsWith('/data-room')) return text.dataRoom;
 		if (routePath.startsWith('/assistant')) return text.assistant;
 		if (routePath.startsWith('/messenger')) return text.messenger;
+		if (routePath.startsWith('/more')) return text.more;
 		return text.task;
 	}
 	function handleKeydown(event: KeyboardEvent) {
-		if (isCommandPaletteOpen && event.key === 'Escape') isCommandPaletteOpen = false;
-		if (isCommandPaletteOpen) return;
 		if (isPlainShortcut(event, 'Slash')) {
 			event.preventDefault();
-			isCommandPaletteOpen = true;
+			focusAskAgent();
 			return;
 		}
 		if (!isPlainShortcut(event, 'KeyR')) return;
@@ -289,7 +262,7 @@
 	function handleFrameShortcut(event: MessageEvent<unknown>) {
 		if (event.origin !== window.location.origin || !isAppShortcutMessage(event.data)) return;
 		if (event.data.code === 'Slash') {
-			isCommandPaletteOpen = true;
+			focusAskAgent();
 			return;
 		}
 		pageActions.refresh();
@@ -347,16 +320,19 @@
 		<Sidebar.Provider bind:open={() => appRailMode.isOpen, appRailMode.setOpen} style="--sidebar-width: 11rem;" class="internkim-app-shell flex h-[min(var(--app-viewport-height,100dvh),100%)] min-h-0 w-full bg-background text-foreground max-sm:relative max-sm:top-[var(--app-viewport-top,0px)] sm:pt-[var(--app-safe-top)]">
 			{#if !isEmbeddedFrame()}
 				<EffectErrorBoundary region="app rail">
-					<AppRail session={data.session} {workspaceScope} onSearch={openCommandPalette} />
+					<AppRail session={data.session} {workspaceScope} />
 				</EffectErrorBoundary>
 			{/if}
 			<div class="flex min-w-0 flex-1 flex-col">
+				{#if !isEmbeddedFrame()}
+					<AppMobileTopBar class="sm:hidden" />
+				{/if}
 				<BrowserUpdateNotice />
 				{#if !isEmbeddedFrame()}
 					<header data-app-chrome class="internkim-app-header max-sm:hidden">
 						<AppRailModeMenu class="-ml-1 max-sm:hidden" />
 						<Separator orientation="vertical" class="mr-2 !h-4 max-sm:hidden" />
-						<div class="internkim-app-crumbs flex-1">
+						<div class="internkim-app-crumbs shrink-0 pr-3 whitespace-nowrap [&_ol]:flex-nowrap">
 							<Breadcrumb.Root>
 								<Breadcrumb.List>
 									<Breadcrumb.Item>
@@ -381,17 +357,8 @@
 								</Breadcrumb.List>
 							</Breadcrumb.Root>
 						</div>
-						<div class="hidden items-center gap-2 sm:flex">
-							<Button
-								variant="outline"
-								size="sm"
-								class="text-muted-foreground hidden w-48 justify-start gap-2 font-normal sm:flex"
-								onclick={() => (isCommandPaletteOpen = true)}
-							>
-								<SearchIcon class="size-4" />
-								{text.search}
-								<Kbd class="ml-auto">/</Kbd>
-							</Button>
+						<AppAskAgent class="ml-auto w-full max-w-sm max-sm:hidden" showsShortcut />
+						<div class="hidden items-center gap-2 sm:ml-2 sm:flex">
 							<Tooltip.Root>
 									<Tooltip.Trigger>
 										{#snippet child({ props })}
@@ -422,7 +389,8 @@
 						</div>
 					</header>
 				{/if}
-				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:pt-[var(--app-safe-top)] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height))] sm:pb-0">
+				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
+				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:[--app-safe-top:0px] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height))] sm:pb-0">
 					{#if usesWebAuthGate(page.url.pathname)}
 						<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
 							{@render contained()}
@@ -433,11 +401,6 @@
 				</div>
 			</div>
 		</Sidebar.Provider>
-		{#if AppCommandPalette}
-			<EffectErrorBoundary region="search">
-				<AppCommandPalette bind:open={isCommandPaletteOpen} />
-			</EffectErrorBoundary>
-		{/if}
 {:else if isFullScreenApp(page.url.pathname)}
 	<div class="flex h-svh w-full bg-background text-foreground">
 		<WebAuthGate session={data.session} returnPath={currentReturnPath()}>

@@ -6,16 +6,14 @@
 	import AppRailShell from '$lib/components/app-rail-shell.svelte';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { isPlainShortcut } from '$lib/keyboard-shortcut';
-	import { ConfirmDeleteDialog, confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
+	import { ConfirmDeleteDialog } from '$lib/components/ui/confirm-delete-dialog';
 	import AppMobileNavigation from '$lib/components/app-mobile-navigation.svelte';
-	import type { AppMobileNavigationItem } from '$lib/components/app-mobile-navigation.svelte';
 	import HostUpdateConfirmDialog from '$lib/host/host-update-confirm-dialog.svelte';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { routePathOf } from '$lib/company-path';
 	import type { WebAuthSession } from '$lib/web-auth-session';
 
-	let { session, onSearch, workspaceScope = '' }: { session: WebAuthSession | null; onSearch?: () => void; workspaceScope?: string } = $props();
+	let { session, workspaceScope = '' }: { session: WebAuthSession | null; workspaceScope?: string } = $props();
 
 	const text = createPageText(appShellText);
 	let isPointerInside = $state(false);
@@ -24,19 +22,8 @@
 		appRailMode.setPeeking(isPointerInside || appRailMode.isMenuOpen || myAttendanceToday.isMenuOpen);
 	});
 
-	function mobileItems(paths: string[]): AppMobileNavigationItem[] {
-		return paths.flatMap(path => appNavigation.apps.filter(item => routePathOf(item.href).replace(/\/$/, '') === path));
-	}
-	const mobilePrimaryItems = $derived(mobileItems(['/messenger', '/attendance', '/task', '/calendar']));
-
-	const mobileMoreItems = $derived<AppMobileNavigationItem[]>([
-		...mobileItems(['/mail', '/organization', '/crm', '/data-room']),
-		...appNavigation.workspace
-	]);
-
 	const profileMenuLabels = $derived({
 		account: text.account,
-		logOut: text.logOut,
 		activeWorkspace: text.activeWorkspace
 	});
 
@@ -60,16 +47,6 @@
 		event.preventDefault();
 		appRailMode.cycle();
 	}
-
-	function requestLogOut() {
-		confirmDelete({
-			title: text.logOutConfirmTitle,
-			description: text.logOutConfirmDescription,
-			confirm: { text: text.logOut },
-			cancel: { text: text.cancel },
-			onConfirm: appNavigation.logOut
-		});
-	}
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -91,21 +68,15 @@
 		userEmail={appNavigation.userEmail}
 		userMemberID={appNavigation.userMemberID}
 		labels={profileMenuLabels}
-		logOut={requestLogOut}
 	/>
 </AppRailShell>
 
 <AppMobileNavigation
-	{onSearch}
-	displayUserName={appNavigation.displayUserName}
-	{isAccountPending}
 	isActive={appNavigation.isActive}
-	logOut={requestLogOut}
-	moreItems={mobileMoreItems}
-	primaryItems={mobilePrimaryItems}
+	moreHref={appNavigation.morePath}
+	moreItems={appNavigation.mobileMoreItems}
+	primaryItems={appNavigation.mobilePrimaryItems}
 	{text}
-	userEmail={appNavigation.userEmail}
-		userMemberID={appNavigation.userMemberID}
 />
 
 <ConfirmDeleteDialog />

@@ -79,6 +79,10 @@ class AppNavigation {
 		{ href: this.link('/settings/'), label: text.settings, icon: CogIcon }
 	]);
 
+	mobilePrimaryItems = $derived(this.appsAt(['/messenger', '/task', '/calendar']));
+	mobileMoreItems = $derived([...this.appsAt(['/attendance', '/mail', '/organization', '/crm', '/data-room']), ...this.workspace]);
+	morePath = $derived(this.link('/more/'));
+
 	contactItem = $derived<AppRailItem>({ href: feedbackFormURL, label: text.contact, icon: CircleHelpIcon });
 
 	isActive = (href: string) => {
@@ -159,6 +163,10 @@ class AppNavigation {
 			location.replace(redirectURL);
 		}
 	};
+
+	private appsAt(paths: string[]): AppRailItem[] {
+		return paths.flatMap((path) => this.apps.filter((item) => routePathOf(item.href).replace(/\/$/, '') === path));
+	}
 
 	private clearSession() {
 		this.loadGeneration += 1;
