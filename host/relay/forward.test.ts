@@ -56,6 +56,7 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 			muteSeatedOwner: async (seated: SeatedOwner) => {
 				seatedOwners.push(seated);
 			},
+			blockedSendRefusal: async (): Promise<{ status: number; body: unknown } | undefined> => undefined,
 			connectMessengerAccount: async (memberID: string, account: ConnectedAccount) => {
 				connected.push({ memberID, account });
 			},
@@ -348,6 +349,44 @@ describe('a message the app sent', () => {
 		expect(served.status).toBe(200);
 		expect(arrivals).toEqual([{ conversationID: 'channel-1', messageID: 'event-1' }]);
 	});
+	test('is refused, unsent and unshown when the conversation does not take it', async () => {
+		const { asked, arrivals, dispatch } = dispatchThatKnows({});
+		const refusal = { status: 403, body: { error: 'this conversation does not take messages', reason: 'blocked' } };
+
+		const served = await serveCallForMember(
+			{ ...dispatch, blockedSendRefusal: async () => refusal },
+			{ callID: 'c1', capability: 'person.message.send', body: { conversationID: 'dm-1', body: '지금 갈게요' } },
+			'member-1'
+		);
+
+		expect(served.status).toBe(403);
+		expect(served.body).toEqual(refusal.body);
+		expect(asked.map((call) => call.capability)).not.toContain('person.message.send');
+		expect(arrivals).toEqual([]);
+	});
+	for (const capability of ['person.message.edit', 'person.reaction.add', 'person.typing.send']) {
+		test(`is refused for ${capability} when the conversation does not take it`, async () => {
+			const { asked, dispatch } = dispatchThatKnows({});
+			const refusal = { status: 403, body: { error: 'this conversation does not take messages', reason: 'blocked' } };
+			const checked: string[] = [];
+
+			const served = await serveCallForMember(
+				{
+					...dispatch,
+					blockedSendRefusal: async (_memberID: string, conversationID: string) => {
+						checked.push(conversationID);
+						return refusal;
+					}
+				},
+				{ callID: 'c1', capability, body: { conversationID: 'dm-1', messageID: 'event-1' } },
+				'member-1'
+			);
+
+			expect(served.status).toBe(403);
+			expect(checked).toEqual(['dm-1']);
+			expect(asked.map((call) => call.capability)).not.toContain(capability);
+		});
+	}
 });
 
 describe('a conversation a member read', () => {

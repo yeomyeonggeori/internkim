@@ -14,6 +14,10 @@
 	import ChannelVideoPlayer from './channel-video-player.svelte';
 	import ChannelLinkPreview from './channel-link-preview.svelte';
 	import FailedMessageActions from './failed-message-actions.svelte';
+	import ReportDialog from './report-dialog.svelte';
+	import { ReportFlow } from './report-flow.svelte';
+	import { messageReportTargetOf } from './message-report-target';
+	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import HeldMessageNotice from './held-message-notice.svelte';
 	import ChoiceCard from './choice-card.svelte';
 	import A2uiCard from './a2ui-card.svelte';
@@ -148,7 +152,7 @@
 	import { isMessageChange } from '$lib/messenger/message-change';
 	import { isRelayResumed } from '$lib/messenger/relay-resumed';
 	import { isSupabaseConfigured } from '$lib/supabase';
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { loadHistoryUntilHeld, revealMessageElement } from './message-reveal';
 	import { dismissKeyboardOnScrollBack } from './keyboard-dismissal';
@@ -170,6 +174,7 @@
 		currentUserEmail: providedUserEmail = '',
 		threadSwipe = new ThreadSwipeBack(),
 		hearsEveryChange = false,
+		composerReplacement,
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -186,10 +191,12 @@
 		currentUserEmail?: string;
 		threadSwipe?: ThreadSwipeBack;
 		hearsEveryChange?: boolean;
+		composerReplacement?: Snippet;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
 	const text = createPageText(channelText);
+	const messageReport = new ReportFlow();
 	const idleRefreshIntervalMs = isSupabaseConfigured() ? 30_000 : 5000;
 
 	let messages = $state<ChannelMessage[]>([]);
@@ -1206,15 +1213,17 @@
 	{@const isUnsent = outgoing.hasFailed(message.id)}
 	{@const isWaitingToSend = heldMessages.isHeld(message.id)}
 	{@const pictures = messagePicturesOf(openableAttachments(message.attachments ?? [], openableAddressOf))}
+	{@const reportTarget = messageReportTargetOf(message, { isMine: isMine(message), agentExternalID: agent?.externalID, conversationID: channelId, locale: currentLocale.value })}
 	<MessageRow
 		{message}
 		mine={isMine(message)}
 		{startsGroup}
 		senderName={showSenderNames ? message.sender.name : ''}
 		{canChange}
-		canReply={isInTimeline}
+		canReply={isInTimeline && !composerReplacement}
 		canDelete={isMine(message) || canModerate}
 		canEdit={canEditMessage(message, isMine(message))}
+		canReport={reportTarget !== undefined}
 		isSettled={!message.id.startsWith('pending-')}
 		hasFooter={replyChip !== undefined || isUnsent || isWaitingToSend || (message.reactions ?? []).length > 0}
 		copyable={whatToCopy(
@@ -1234,6 +1243,7 @@
 		onDelete={() => messageActions.askToDelete(message)}
 		onReact={(glyph) => messageActions.reactWith(message, glyph)}
 		onCapture={isInTimeline ? capture.begin : threadCapture.begin}
+		onReport={() => messageReport.open(reportTarget)}
 	>
 		{#snippet avatar()}
 			{@render senderAvatar(message.sender)}
@@ -1365,6 +1375,9 @@
 			/>
 		{/if}
 		<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
+		{#if composerReplacement}
+		{@render composerReplacement()}
+		{:else}
 		{#key cacheGeneration}<ChannelComposer
 			bind:this={threadComposer}
 			isSending={isThreadSending}
@@ -1380,6 +1393,7 @@
 			onTyping={() => typing.announce(openThreadRoot?.id)}
 			onCapture={threadCapture.begin}
 		/>{/key}
+		{/if}
 		</div>
 	</ConversationDock>
 	</div>
@@ -1456,6 +1470,9 @@
 			/>
 		{/if}
 		<div class={capture.isCapturing ? 'hidden' : 'contents'} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
+		{#if composerReplacement}
+		{@render composerReplacement()}
+		{:else}
 		{#key cacheGeneration}
 		<ChannelComposer
 			bind:this={conversationComposer}
@@ -1475,6 +1492,7 @@
 			voice={hearsTheRequester ? voice : undefined}
 		/>
 		{/key}
+		{/if}
 		</div>
 	</ConversationDock>
 </div>
@@ -1551,3 +1569,5 @@
 		</Sheet.Content>
 	</Sheet.Root>
 {/if}
+
+<ReportDialog flow={messageReport} />

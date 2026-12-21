@@ -44159,6 +44159,1090 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_report_add",
+      "description": "Add a report from a conversation: a message, an agent answer or a person, with a reason and an optional comment. A report is a member telling the company administrators about a message, an agent answer or a person in a conversation. A reported message is read from the company host as the requester sees it, so its text, author and whether the agent wrote it are what the conversation holds; a reported person is the other side of the requester's direct conversation named. The administrators are told a report came in, without the reporter's name. A message is reported once by each member, and a person once by each member while that report is pending.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "description": "What the reporter adds in their own words. Optional.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "conversationID": {
+            "description": "The exact id of the conversation the report comes from.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageID": {
+            "description": "The exact id of the reported message. Given for message and agent, never for member.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reason": {
+            "description": "abuse, sexual, dangerous or other.",
+            "enum": [
+              "abuse",
+              "sexual",
+              "dangerous",
+              "other"
+            ],
+            "type": "string"
+          },
+          "reportedKind": {
+            "description": "member for the person themself; message or agent for a message, which is recorded as an agent answer when the company host says the agent wrote it.",
+            "enum": [
+              "message",
+              "agent",
+              "member"
+            ],
+            "type": "string"
+          },
+          "reportedMemberID": {
+            "description": "The reported person. Given for member, never for message or agent, whose author the company host names.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportedKind",
+          "conversationID",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_report_add",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_report_add",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "reportID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportID"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_report_add",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "id",
+            "objectType": "message_report",
+            "resultField": "reportID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "reportID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reportID"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_report_list",
+      "description": "List the reports from conversations, pending or resolved, newest first, with who reported and who was reported. A report is a member telling the company administrators about a message, an agent answer or a person in a conversation. Only an administrator lists them, and an administrator does not see a report about themself while the company has another administrator.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous conversation_report_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum reports to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "pending for the reports nobody has resolved, resolved for the ones an administrator has.",
+            "enum": [
+              "pending",
+              "resolved"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_report_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_report_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more reports match.",
+            "type": "string"
+          },
+          "reports": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "comment": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "conversationID": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "messageID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "messageText": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "enum": [
+                    "abuse",
+                    "sexual",
+                    "dangerous",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "reported": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "memberID": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "memberID",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reportedAt": {
+                  "type": "string"
+                },
+                "reportedKind": {
+                  "enum": [
+                    "message",
+                    "agent",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "reporter": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "memberID": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "memberID",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "resolution": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "removed",
+                        "dismissed"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "resolvedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "resolvedBy": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "memberID": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "memberID",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "reportedKind",
+                "reason",
+                "comment",
+                "messageText",
+                "conversationID",
+                "messageID",
+                "reportedAt",
+                "reporter",
+                "reported",
+                "resolution",
+                "resolvedAt",
+                "resolvedBy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "description": "How many reports match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reports",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_report_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more reports match.",
+              "type": "string"
+            },
+            "reports": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "comment": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "conversationID": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "messageID": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "messageText": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "enum": [
+                      "abuse",
+                      "sexual",
+                      "dangerous",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "reported": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "memberID": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "memberID",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reportedAt": {
+                    "type": "string"
+                  },
+                  "reportedKind": {
+                    "enum": [
+                      "message",
+                      "agent",
+                      "member"
+                    ],
+                    "type": "string"
+                  },
+                  "reporter": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "memberID": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "memberID",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "resolution": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "removed",
+                          "dismissed"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resolvedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resolvedBy": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "memberID": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "memberID",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "reportedKind",
+                  "reason",
+                  "comment",
+                  "messageText",
+                  "conversationID",
+                  "messageID",
+                  "reportedAt",
+                  "reporter",
+                  "reported",
+                  "resolution",
+                  "resolvedAt",
+                  "resolvedBy"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "totalCount": {
+              "description": "How many reports match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "reports",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_report_update",
+      "description": "Update a pending report from a conversation with what an administrator decided: removed or dismissed for a message or an agent answer, acknowledged for a person. A report is a member telling the company administrators about a message, an agent answer or a person in a conversation. Removed deletes the reported message from its conversation first and records the decision only once it is gone. Only an administrator updates one, once.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "reportID": {
+            "description": "The exact id of a report from conversation_report_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "resolution": {
+            "description": "removed or dismissed for a report of a message or an agent answer, acknowledged for a report of a member.",
+            "enum": [
+              "removed",
+              "dismissed",
+              "acknowledged"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportID",
+          "resolution"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_report_update",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_report_update",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "reportID": {
+            "type": "string"
+          },
+          "resolution": {
+            "enum": [
+              "removed",
+              "dismissed",
+              "acknowledged"
+            ],
+            "type": "string"
+          },
+          "resolvedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportID",
+          "resolution",
+          "resolvedAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_report_update",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "message_report",
+            "resultField": "reportID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "reportID": {
+              "type": "string"
+            },
+            "resolution": {
+              "enum": [
+                "removed",
+                "dismissed",
+                "acknowledged"
+              ],
+              "type": "string"
+            },
+            "resolvedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reportID",
+            "resolution",
+            "resolvedAt"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "message_reported_delete",
+      "description": "Deletes one reported message from a conversation as a company administrator, whoever wrote it, a member or the assistant. Only an administrator may. Deleted messages cannot be brought back.",
+      "estimatedLatency": "high",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "authorKey": {
+            "description": "The messenger key the company host named as the author when the message was reported; given for a message a member wrote, omitted when the assistant wrote it.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "conversationID": {
+            "description": "The exact id of the conversation the reported message is in.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageID": {
+            "description": "The exact id of the reported message.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personHint": {
+            "description": "The email address of the member who wrote the message, while they are still a member; omit it when the assistant wrote the message.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationID",
+          "messageID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_reported_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_reported_delete",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "alreadyGone": {
+            "type": "boolean"
+          },
+          "channelID": {
+            "type": "string"
+          },
+          "eventID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelID",
+          "eventID",
+          "alreadyGone"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_reported_delete",
+      "privacyClass": "platform_message",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "message",
+            "resultField": "eventID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "alreadyGone": {
+              "type": "boolean"
+            },
+            "channelID": {
+              "type": "string"
+            },
+            "eventID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "channelID",
+            "eventID",
+            "alreadyGone"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_block_add",
+      "description": "Block a colleague in conversations: add them to the requester's own blocked members. Blocking a member already blocked changes nothing. Nobody else sees the requester's blocks.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "memberID": {
+            "description": "The exact id of a member of the company.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "memberID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_block_add",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_block_add",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "blockedMemberID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blockedMemberID"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_block_add",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "id",
+            "objectType": "member_block",
+            "resultField": "blockedMemberID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "blockedMemberID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "blockedMemberID"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_block_delete",
+      "description": "Delete a block the requester set on a colleague in conversations, so they are no longer blocked. Deleting a block that is not there changes nothing.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "memberID": {
+            "description": "The exact id of a member of the company.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "memberID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_block_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_block_delete",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "unblockedMemberID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unblockedMemberID"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_block_delete",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "member_block",
+            "resultField": "unblockedMemberID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "unblockedMemberID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unblockedMemberID"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_block_list",
+      "description": "List the colleagues the requester blocked in conversations, newest block first. Each block is the requester's own.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous conversation_block_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum blocked members to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_block_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_block_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "blockedMembers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "blockedAt": {
+                  "type": "string"
+                },
+                "memberID": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "memberID",
+                "name",
+                "blockedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more blocked members match.",
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many blocked members match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blockedMembers",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_block_list",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "blockedMembers": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "blockedAt": {
+                    "type": "string"
+                  },
+                  "memberID": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "memberID",
+                  "name",
+                  "blockedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more blocked members match.",
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many blocked members match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "blockedMembers",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "local",
       "availability": {
         "state": "ok"

@@ -2,11 +2,16 @@
 	import { page } from '$app/state';
 	import * as Sidebar from '$lib/components/ui/sidebar';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { settingsPath, visibleSettingsGroups, type SettingsAccess, type SettingsSectionID } from './settings-sections';
+	import { settingsPath, visibleSettingsGroups, type SettingsAccess, type SettingsSectionBadges, type SettingsSectionID } from './settings-sections';
 	import { companySettingsText } from './text';
 
-	let { access, currentSectionID }: { access: SettingsAccess; currentSectionID: SettingsSectionID | null } = $props();
+	let {
+		access,
+		currentSectionID,
+		badges = {}
+	}: { access: SettingsAccess; currentSectionID: SettingsSectionID | null; badges?: SettingsSectionBadges } = $props();
 
 	const text = createPageText(companySettingsText);
 	const groups = $derived(visibleSettingsGroups(access));
@@ -22,6 +27,7 @@
 					{#each sections as section (section.id)}
 						{@const Icon = section.icon}
 						{@const isCurrent = section.id === currentSectionID}
+						{@const badge = badges[section.id]}
 						<Sidebar.MenuItem>
 							<Sidebar.MenuButton isActive={isCurrent}>
 								{#snippet child({ props })}
@@ -31,6 +37,11 @@
 									</a>
 								{/snippet}
 							</Sidebar.MenuButton>
+							{#if badge}
+								<Sidebar.MenuBadge class="px-0">
+									<UnreadBadge label={badge.label} srLabel={badge.description} tone="destructive" />
+								</Sidebar.MenuBadge>
+							{/if}
 						</Sidebar.MenuItem>
 					{/each}
 				</Sidebar.Menu>

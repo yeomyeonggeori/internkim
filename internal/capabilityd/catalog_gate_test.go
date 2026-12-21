@@ -976,6 +976,60 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"isMuted":true`)
 			},
 		},
+		"conversation_report_add": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_report_add","result":{"reportID":"report-1"}}`)},
+			input:   `{"reportedKind":"message","conversationID":"conversation-1","messageID":"message-1","reason":"abuse","comment":"sample comment"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"reportID":"report-1"`)
+			},
+		},
+		"conversation_report_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_report_list","result":{"reports":[{"id":"report-1","reportedKind":"message","reason":"abuse","comment":null,"messageText":"sample message","conversationID":"conversation-1","messageID":"message-1","reportedAt":"2026-12-25T00:00:00Z","reporter":{"memberID":"member-1","name":"이샘플"},"reported":{"memberID":"member-2","name":"박예시"},"resolution":null,"resolvedAt":null,"resolvedBy":null}],"totalCount":1}}`)},
+			input:   `{"status":"pending"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"totalCount":1`)
+			},
+		},
+		"conversation_report_update": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_report_update","result":{"reportID":"report-1","resolution":"removed","resolvedAt":"2026-12-25T00:00:00Z"}}`)},
+			input:   `{"reportID":"report-1","resolution":"removed"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"resolution":"removed"`)
+			},
+		},
+		"conversation_block_add": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_block_add","result":{"blockedMemberID":"member-2"}}`)},
+			input:   `{"memberID":"member-2"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"blockedMemberID":"member-2"`)
+			},
+		},
+		"conversation_block_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_block_delete","result":{"unblockedMemberID":"member-2"}}`)},
+			input:   `{"memberID":"member-2"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"unblockedMemberID":"member-2"`)
+			},
+		},
+		"conversation_block_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_block_list","result":{"blockedMembers":[{"memberID":"member-2","name":"박예시","blockedAt":"2026-12-25T00:00:00Z"}],"totalCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"totalCount":1`)
+			},
+		},
 		"conversation_unmute": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"conversation_unmute","result":{"conversationID":"conversation-1","isMuted":false,"mutedConversationIDs":[]}}`)},
@@ -1661,6 +1715,18 @@ func gateCases() map[string]catalogGateCase {
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, `"deletedCount":5`)
+			},
+		},
+		"message_reported_delete": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverHTTP:      answering(`{"people":[{"memberID":"person-2","email":"departing@example.com","name":"\ubc15\uc608\uc2dc"}]}`),
+				admindOverTheSocket: answering(`{"channelID":"channel-1","eventID":"event-1","alreadyGone":false}`),
+			},
+			input: `{"conversationID":"channel-1","messageID":"event-1","personHint":"departing@example.com","authorKey":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"eventID":"event-1"`)
 			},
 		},
 		"team_list": {

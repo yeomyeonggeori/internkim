@@ -399,3 +399,16 @@ describe('a file refused for what it is', () => {
 		expect(outbox.refusalOf(failed.id)).toBe(refusal);
 	});
 });
+
+describe('a message to someone who blocked the sender', () => {
+	test('is said to be refused for the block, which no retry would change', async () => {
+		const { MessengerRefusal } = await import('../../../src/lib/messenger/messenger-api');
+		const { outbox } = await outboxAnswering([() => Promise.reject(new MessengerRefusal('blocked', 'blocked'))]);
+
+		await outbox.send(draft, 'channel-1');
+		const [failed] = outbox.messagesIn('channel-1');
+
+		expect(outbox.hasFailed(failed.id)).toBe(true);
+		expect(outbox.refusalOf(failed.id)).toBe('blocked');
+	});
+});

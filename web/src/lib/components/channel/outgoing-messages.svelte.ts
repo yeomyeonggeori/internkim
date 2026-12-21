@@ -3,6 +3,8 @@ import { attachmentKindOf } from '$lib/messenger/attachment-kind';
 import { isGoneFromTheStore } from '$lib/transfer/host-transfer';
 import { refusalOf, type FileRefusal } from '$lib/file-store/store';
 import { HostUnreachableError, ServerOfflineError } from '$lib/host-presence';
+import { MessengerRefusal } from '$lib/messenger/messenger-api';
+import { blockedReason } from '../../../../../host/relay/blocked-reason';
 import type {
 	ChannelKeptAttachment,
 	ChannelMessage,
@@ -13,6 +15,13 @@ import type {
 import type { OutgoingMessage } from './channel-composer.svelte';
 import { keptAttachmentsOf, stagedPreviewsOf, type HeldDraft, type HeldMessage } from './held-messages.svelte';
 
+export type SendRefusal = FileRefusal | 'blocked';
+
+function sendRefusalOf(failure: unknown): SendRefusal | undefined {
+	if (failure instanceof MessengerRefusal && failure.reason === blockedReason) return 'blocked';
+	return refusalOf(failure);
+}
+
 export type OutgoingEntry = {
 	message: ChannelMessage;
 	draft: OutgoingMessage;
@@ -21,7 +30,7 @@ export type OutgoingEntry = {
 	channelID: string | undefined;
 	threadRootID: string | undefined;
 	hasFailed: boolean;
-	refusal?: FileRefusal;
+	refusal?: SendRefusal;
 	isUnanswered: boolean;
 	deliveredSerial?: number;
 	keptFailureID?: string;
@@ -146,7 +155,7 @@ export function createOutgoingMessages(options: {
 		}
 		replace(entry.message.id, {
 			hasFailed: true,
-			refusal: refusalOf(failure),
+			refusal: sendRefusalOf(failure),
 			isUnanswered: failure instanceof HostUnreachableError,
 			keptFailureID: keptFailureIDOf(entry)
 		});
@@ -211,7 +220,7 @@ export function createOutgoingMessages(options: {
 		hasFailed(messageID: string): boolean {
 			return entries.some((entry) => entry.message.id === messageID && entry.hasFailed);
 		},
-		refusalOf(messageID: string): FileRefusal | undefined {
+		refusalOf(messageID: string): SendRefusal | undefined {
 			return entries.find((entry) => entry.message.id === messageID && entry.hasFailed)?.refusal;
 		},
 		isUnanswered(messageID: string): boolean {

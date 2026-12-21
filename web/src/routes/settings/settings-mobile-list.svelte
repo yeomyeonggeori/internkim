@@ -2,12 +2,13 @@
 	import { page } from '$app/state';
 	import * as Card from '$lib/components/ui/card';
 	import * as Item from '$lib/components/ui/item';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import { settingsPath, visibleSettingsGroups, type SettingsAccess } from './settings-sections';
+	import { settingsPath, visibleSettingsGroups, type SettingsAccess, type SettingsSectionBadges } from './settings-sections';
 	import { companySettingsText } from './text';
 
-	let { access }: { access: SettingsAccess } = $props();
+	let { access, badges = {} }: { access: SettingsAccess; badges?: SettingsSectionBadges } = $props();
 
 	const text = createPageText(companySettingsText);
 	const groups = $derived(visibleSettingsGroups(access));
@@ -24,6 +25,7 @@
 						<Item.Group class="gap-0">
 							{#each sections as section, index (section.id)}
 								{@const Icon = section.icon}
+								{@const badge = badges[section.id]}
 								{#if index > 0}
 									<Item.Separator class="my-0" />
 								{/if}
@@ -32,7 +34,10 @@
 										<a href={settingsPath(page.url.pathname, section.id)} {...props}>
 											<Item.Media variant="icon"><Icon /></Item.Media>
 											<Item.Content><Item.Title>{text.sections[section.id]}</Item.Title></Item.Content>
-											<Item.Actions><ChevronRightIcon class="size-4 text-muted-foreground" /></Item.Actions>
+											<Item.Actions>
+												{#if badge}<UnreadBadge label={badge.label} srLabel={badge.description} tone="destructive" />{/if}
+												<ChevronRightIcon class="size-4 text-muted-foreground" />
+											</Item.Actions>
 										</a>
 									{/snippet}
 								</Item.Root>

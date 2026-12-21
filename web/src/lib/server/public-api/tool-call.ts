@@ -2,6 +2,10 @@ import { isHttpError } from '@sveltejs/kit';
 import { z } from 'zod';
 import { askWhoAnswersFor, type AttendanceAsked } from '$lib/server/ask-who-answers';
 import { withTheLeaveChangeTold } from '$lib/server/tell-leave-change';
+import { withTheAdministratorsToldOfAReport } from '$lib/server/tell-administrators-of-a-report';
+import { removeTheReportedMessageFirst, type CompanyToolCall } from '$lib/server/remove-the-reported-message';
+import { isTheReportAdd, reportAddedWithTheMessageRead } from '$lib/server/read-the-reported-message';
+import { localeOf } from '$lib/i18n/locale';
 import { taskChangesAnnouncedAs } from './task-announcement';
 import { attendanceAnnouncedAs } from './attendance-announcement';
 import { fullPublicAPIPermission, reachesPermission } from '$lib/public-api-permission';
@@ -11,6 +15,7 @@ import type { ToolDescriptor } from '$lib/server/public-api/catalog';
 import { previewToolOverTheRecord, recordRunsTheTool, runToolOverTheRecord } from '$lib/server/public-api/record';
 import type { ToolPlace } from '$lib/server/public-api/record/company';
 import { taskLabelGetToolName } from '$lib/server/public-api/catalog/labels';
+import { messageReportedDeleteToolName } from '$lib/server/public-api/catalog/reports-and-blocks';
 import { decidedTaskLabelsOf, type TaskLabelDecider } from '$lib/server/public-api/record/task-labels';
 import { inputOfTheCall, inputTheHostWillRead } from '$lib/server/public-api/tool-input';
 import { filesCarriedBy } from '$lib/server/public-api/carried-files';
@@ -25,7 +30,7 @@ export const apiRequestCapability = 'person.api.request';
 
 const directoryChangedCapability = 'directory.changed';
 
-const objectTypesTheCompanyMirrors = new Set(['circle', 'person']);
+const objectTypesTheCompanyMirrors = new Set(['circle', 'person', 'member_block']);
 
 export function descriptorTheTokenReaches(name: string, member: Pick<CallingMember, 'permission'>): ToolDescriptor {
 	const descriptor = toolReachableBy(name, member.permission);
@@ -43,6 +48,11 @@ export function descriptorTheTokenReaches(name: string, member: Pick<CallingMemb
 function refuseALocalTool(name: string): void {
 	if (answererOfTool(name) !== 'local') return;
 	throw new ToolOutOfReach(`${name} is answered by a runtime beside the agent, which this API has no way to reach`);
+}
+
+function refuseAToolOnlyTheServerCalls(name: string): void {
+	if (name !== messageReportedDeleteToolName) return;
+	throw new ToolOutOfReach(`${name} is called only by conversation_report_update when an administrator removes a reported message`);
 }
 
 export function toolCalledByMember(
@@ -79,6 +89,7 @@ async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promis
 }
 
 function toolPreviewed(environment: Environment, member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
+	refuseAToolOnlyTheServerCalls(name);
 	descriptorTheTokenReaches(name, member);
 	return previewToolOverTheRecord(member.caller, member.record, member.memberID, name,
 		payload.input, new Date(), filesTheCallCarries(environment, payload), member.company);
@@ -93,45 +104,66 @@ async function toolAnswered(
 ): Promise<ToolCallAnswer> {
 	const { environment } = place;
 	refuseALocalTool(name);
+	refuseAToolOnlyTheServerCalls(name);
 	descriptorTheTokenReaches(name, member);
 
-	if (!recordRunsTheTool(name)) {
-		const answer = await callCompany(environment, member.companyID, apiRequestCapability, {
-			method: 'POST',
-			path: `/tools/${name}/invoke`,
-			query,
-			permission: member.permission,
-			requester: member.email,
-			payload: { ...payload, input: inputTheHostWillRead(name, payload.input) }
-		});
-		return withTheHostRefusalJudged(answer);
-	}
+	if (!recordRunsTheTool(name)) return companyToolAnswered(environment, member, name, payload, query);
 
-	const answered = await runToolOverTheRecord(
-		member.caller,
-		member.record,
-		member.memberID,
-		name,
-		payload.input,
-		new Date(),
-		taskLabelsDecidedByTheCompany(environment, member),
-		filesTheCallCarries(environment, payload),
-		place,
-		taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
-		attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),
-		member.company
-	);
+	const callCompanyToolAsTheMember: CompanyToolCall = (toolName, input) => {
+		descriptorTheTokenReaches(toolName, member);
+		return companyToolAnswered(environment, member, toolName, { input }, '');
+	};
+	await removeTheReportedMessageFirst(member, name, inputOfTheCall(name, payload.input), callCompanyToolAsTheMember);
+	const answered = isTheReportAdd(name)
+		? await reportAddedWithTheMessageRead(member, inputOfTheCall(name, payload.input), callCompanyToolAsTheMember)
+		: await runToolOverTheRecord(
+				member.caller,
+				member.record,
+				member.memberID,
+				name,
+				payload.input,
+				new Date(),
+				taskLabelsDecidedByTheCompany(environment, member),
+				filesTheCallCarries(environment, payload),
+				place,
+				taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
+				attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),
+				member.company
+			);
 	await tellWhatTheRecordChanged(place, member);
 	if (answered.status < 300) await tellTheCompanyWhatItMirrorsChanged(environment, member, name);
 	return {
 		status: answered.status,
-		body: await withTheLeaveChangeTold(
-			{ environment, record: member.record, companyID: member.companyID, memberID: member.memberID },
+		body: await withTheAdministratorsToldOfAReport(
+			{ environment, record: member.record, companyID: member.companyID, locale: localeOf(member.company?.locale) },
 			name,
-			inputOfTheCall(name, payload.input),
-			await withTheCompanyTold(environment, member, name, inputOfTheCall(name, payload.input) as AttendanceAsked, answered.body)
+			answered.status,
+			await withTheLeaveChangeTold(
+				{ environment, record: member.record, companyID: member.companyID, memberID: member.memberID },
+				name,
+				inputOfTheCall(name, payload.input),
+				await withTheCompanyTold(environment, member, name, inputOfTheCall(name, payload.input) as AttendanceAsked, answered.body)
+			)
 		)
 	};
+}
+
+async function companyToolAnswered(
+	environment: Environment,
+	member: CallingMember,
+	name: string,
+	payload: Record<string, unknown>,
+	query: string
+): Promise<ToolCallAnswer> {
+	const answer = await callCompany(environment, member.companyID, apiRequestCapability, {
+		method: 'POST',
+		path: `/tools/${name}/invoke`,
+		query,
+		permission: member.permission,
+		requester: member.email,
+		payload: { ...payload, input: inputTheHostWillRead(name, payload.input) }
+	});
+	return withTheHostRefusalJudged(answer);
 }
 
 const hostOutcomeSchema = z.object({ outcome: z.string() });

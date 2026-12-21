@@ -8,7 +8,7 @@ test.use({ locale: 'ko-KR' });
 
 const settingsPath = `/${exampleCompanySlug}/settings`;
 const memberMenu = ['내 프로필', '로그인·보안', '알림', '메신저', '내 김인턴', '개발자', '호스트'];
-const subscribedAdministratorMenu = ['내 프로필', '로그인·보안', '알림', '메신저', '내 김인턴', '개발자', '사용량', '회사 정보', '구성원', '근태', '김인턴', '결제', '호스트'];
+const subscribedAdministratorMenu = ['내 프로필', '로그인·보안', '알림', '메신저', '내 김인턴', '개발자', '사용량', '회사 정보', '구성원', '신고', '근태', '김인턴', '결제', '호스트'];
 
 function settingsMenu(page: Page) {
 	return page.getByRole('navigation', { name: '설정', exact: true });
@@ -68,7 +68,7 @@ test('on a phone settings is a list, an entry opens its page, and back returns t
 	await expect(list.getByRole('link', { name: '개발자', exact: true })).toBeVisible();
 });
 
-test('an administrator of a subscribed company sees five general and six administrator entries', async ({ page }) => {
+test('an administrator of a subscribed company sees seven general and seven administrator entries', async ({ page }) => {
 	await subscribeTheCompany();
 	await signInToTheCentralPlane(page, settingsPath);
 	await expect(page).toHaveURL(new RegExp(`${settingsPath}/profile$`), { timeout: 20000 });

@@ -1,0 +1,180 @@
+diff --git a/crates/buzz-db/src/store/member_block.rs b/crates/buzz-db/src/store/member_block.rs
+new file mode 100644
+index 0000000..4d98ed5
+--- /dev/null
++++ b/crates/buzz-db/src/store/member_block.rs
+@@ -0,0 +1,62 @@
++//! Pairs of people who blocked direct messages with each other.
++//!
++//! The company host owns and fills `internkim.member_block_pair`, one row per
++//! pair in either order; the relay only reads it. A block holds only between
++//! the two people of a 1:1 conversation. Without that table nothing is blocked.
++
++use buzz_core::CommunityId;
++use sqlx::PgConnection;
++use uuid::Uuid;
++
++use crate::error::Result;
++use crate::{Db, Scope};
++use buzz_datastore_tracing::datastore_span;
++
++impl Db {
++    /// Whether the channel's current members are exactly `author` and one
++    /// other person, and the two are a blocked pair.
++    ///
++    /// Scope: [`Scope::Channel`].
++    #[datastore_span(name = "blocks_direct_write", system = "postgresql")]
++    pub async fn blocks_direct_write(&self, scope: Scope, author: &[u8]) -> Result<bool> {
++        let (community_id, channel_id) = scope.channel_key()?;
++        let mut connection = self.pool.acquire().await?;
++        is_blocked_pair(&mut connection, community_id, channel_id, author).await
++    }
++}
++
++/// [`Db::blocks_direct_write`] on a caller's connection, so a membership
++/// write can ask under the lock it holds.
++pub(crate) async fn is_blocked_pair(
++    connection: &mut PgConnection,
++    community_id: CommunityId,
++    channel_id: Uuid,
++    author: &[u8],
++) -> Result<bool> {
++    let has_pairs: bool =
++        sqlx::query_scalar("SELECT to_regclass('internkim.member_block_pair') IS NOT NULL")
++            .fetch_one(&mut *connection)
++            .await?;
++    if !has_pairs {
++        return Ok(false);
++    }
++    let blocked: bool = sqlx::query_scalar(
++        "WITH present AS ( \
++           SELECT pubkey FROM channel_members \
++           WHERE community_id = $1 AND channel_id = $2 AND removed_at IS NULL) \
++         SELECT (SELECT count(*) FROM present) = 2 \
++           AND EXISTS (SELECT 1 FROM present WHERE pubkey = $3) \
++           AND EXISTS ( \
++             SELECT 1 FROM present other \
++             JOIN internkim.member_block_pair pair \
++               ON (pair.first_pubkey = $3 AND pair.second_pubkey = other.pubkey) \
++               OR (pair.second_pubkey = $3 AND pair.first_pubkey = other.pubkey) \
++             WHERE other.pubkey <> $3)",
++    )
++    .bind(community_id.as_uuid())
++    .bind(channel_id)
++    .bind(author)
++    .fetch_one(&mut *connection)
++    .await?;
++    Ok(blocked)
++}
+diff --git a/crates/buzz-db/src/store/dm.rs b/crates/buzz-db/src/store/dm.rs
+index 3f24bac..7059ab7 100644
+--- a/crates/buzz-db/src/store/dm.rs
++++ b/crates/buzz-db/src/store/dm.rs
+@@ -679,6 +679,9 @@ pub enum DmGrowth {
+     /// The caller added agents only, and someone named is not an agent, even
+     /// one already in the DM. Nothing was written.
+     NotAllAgents,
++    /// This DM is a blocked pair's 1:1 conversation, which never grows in
++    /// place. Nothing was written.
++    BlockedPair,
+ }
+ 
+ /// Who [`grow_dm`] lets join, and what it does when people would.
+@@ -825,6 +828,13 @@ pub async fn grow_dm(
+         .await?;
+     }
+ 
++    if !added.is_empty()
++        && super::member_block::is_blocked_pair(tx.conn(), community_id, channel_id, actor).await?
++    {
++        tx.rollback().await?;
++        return Ok(DmGrowth::BlockedPair);
++    }
++
+     // Checked only once they are sure to join this DM, not one of its people
+     // have elsewhere.
+     check_joining_agents(tx.conn(), community_id, actor, &added, policy).await?;
+diff --git a/crates/buzz-db/src/store/mod.rs b/crates/buzz-db/src/store/mod.rs
+index d788832..0cd52a9 100644
+--- a/crates/buzz-db/src/store/mod.rs
++++ b/crates/buzz-db/src/store/mod.rs
+@@ -71,6 +71,8 @@ mod moderation_home_backfill_postgres_tests;
+ 
+ /// Backfill: the home channel id on old moderation rows.
+ pub mod moderation_home_backfill;
++/// Pairs of people who blocked direct messages with each other.
++mod member_block;
+ 
+ /// Home feed queries.
+ pub mod feed;
+diff --git a/crates/buzz-relay/src/handlers/command_executor.rs b/crates/buzz-relay/src/handlers/command_executor.rs
+index 7274649..3d76aaf 100644
+--- a/crates/buzz-relay/src/handlers/command_executor.rs
++++ b/crates/buzz-relay/src/handlers/command_executor.rs
+@@ -723,6 +723,9 @@ async fn grow_with_agents(
+         .map_err(dm_write_error)?
+     {
+         DmGrowth::Grown { added } => Ok(added),
++        DmGrowth::BlockedPair => Err(IngestError::Rejected(
++            super::ingest::DIRECT_MESSAGE_BLOCKED.into(),
++        )),
+         DmGrowth::Existing(_)
+         | DmGrowth::PeopleStartNewDm
+         | DmGrowth::NeedsChoice
+@@ -878,6 +881,11 @@ async fn handle_dm_add_member(
+         Some(DmGrowth::NeedsChoice) => {
+             return Err(IngestError::Rejected(NEEDS_HISTORY_CHOICE.into()));
+         }
++        Some(DmGrowth::BlockedPair) => {
++            return Err(IngestError::Rejected(
++                super::ingest::DIRECT_MESSAGE_BLOCKED.into(),
++            ));
++        }
+         Some(DmGrowth::Grown { added }) => (channel_id, false, added, false, Vec::new()),
+         // These people already have a DM: the agents join them there.
+         Some(DmGrowth::Existing(other)) => {
+diff --git a/crates/buzz-relay/src/handlers/ingest.rs b/crates/buzz-relay/src/handlers/ingest.rs
+index 9255adf..ecc7e30 100644
+--- a/crates/buzz-relay/src/handlers/ingest.rs
++++ b/crates/buzz-relay/src/handlers/ingest.rs
+@@ -1059,6 +1059,8 @@ impl ChannelWrite {
+ 
+ const NOT_A_CHANNEL_MEMBER: &str = "restricted: not a channel member";
+ const MEMBERS_ONLY_POSTING: &str = "restricted: only members can post in this channel";
++pub(crate) const DIRECT_MESSAGE_BLOCKED: &str =
++    "blocked: direct messages between you and this person are blocked";
+ 
+ /// The channel write gate: member OR open-visibility channel, plus, for
+ /// [`ChannelWrite::Chat`] and [`ChannelWrite::Post`], the role-table write rule
+@@ -3496,6 +3498,31 @@ async fn ingest_event_in_mode(
+         }
+     }
+ 
++    if let (Some(ch_id), Some(channel)) = (channel_id, channel_row.as_ref()) {
++        if channel.channel_type == "dm"
++            && ChannelWrite::for_kind(kind_u32) != ChannelWrite::Membership
++            && !matches!(kind_u32, KIND_DELETION | KIND_NIP29_DELETE_EVENT)
++        {
++            match state
++                .db
++                .blocks_direct_write(
++                    buzz_db::Scope::Channel(tenant.community(), ch_id),
++                    &pubkey_bytes,
++                )
++                .await
++            {
++                Ok(false) => {}
++                Ok(true) => return Err(IngestError::Rejected(DIRECT_MESSAGE_BLOCKED.to_string())),
++                Err(e) => warn!(
++                    channel = %ch_id,
++                    author = %auth.pubkey().to_hex(),
++                    error = %e,
++                    "member block lookup failed; the direct write goes through"
++                ),
++            }
++        }
++    }
++
+     // Handled directly — these mutate relay_members and do NOT get stored.
+     // The handler enforces the durable community ban itself: the write-path
+     // gate above exempts relay-admin kinds so timed-out admins keep their

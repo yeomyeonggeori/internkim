@@ -7,6 +7,7 @@
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import CropIcon from '@lucide/svelte/icons/crop';
 	import DownloadIcon from '@lucide/svelte/icons/download';
+	import FlagIcon from '@lucide/svelte/icons/flag';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import SmilePlusIcon from '@lucide/svelte/icons/smile-plus';
@@ -21,6 +22,7 @@
 		canCopyText,
 		canCopyPicture,
 		canDownloadPicture,
+		canReport,
 		disabled,
 		open = $bindable(false),
 		omitsWhatTheBarOffers = false,
@@ -33,6 +35,7 @@
 		onDownloadPicture,
 		onDelete,
 		onCapture,
+		onReport,
 		children
 	}: {
 		canChange: boolean;
@@ -42,6 +45,7 @@
 		canCopyText: boolean;
 		canCopyPicture: boolean;
 		canDownloadPicture: boolean;
+		canReport: boolean;
 		disabled?: boolean;
 		open?: boolean;
 		omitsWhatTheBarOffers?: boolean;
@@ -54,6 +58,7 @@
 		onDownloadPicture: () => void;
 		onDelete: () => void;
 		onCapture?: () => void;
+		onReport: () => void;
 		children: Snippet;
 	} = $props();
 
@@ -135,6 +140,12 @@
 			<ContextMenu.Item onSelect={onCapture}>
 				<CropIcon />
 				<span>{text.captureConversation}</span>
+			</ContextMenu.Item>
+		{/if}
+		{#if canReport}
+			<ContextMenu.Item onSelect={onReport}>
+				<FlagIcon />
+				<span>{text.report}</span>
 			</ContextMenu.Item>
 		{/if}
 		{#if canChange && canDelete}

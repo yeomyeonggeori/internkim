@@ -299,6 +299,8 @@ the service role.
 | `member` | its company | the API only |
 | `credential` | the holder; a messenger identity also their colleagues | the holder |
 | `company_plugin` | its members | its administrators |
+| `message_report` | its administrators, except one reported while another administrator is there | filed by the server after it reads the message from the company computer; resolved by an administrator |
+| `member_block` | the member who made it | the member who made it |
 | `task`, `task_participant` | the company | any member |
 | `attendance` | the company | the member, and administrators |
 | `leave` | the company | requested by the member, decided by an administrator |
@@ -313,6 +315,28 @@ are their rows in `circle_member`, described in
 
 The agent writes as the member it acts for, with that member's token, so it
 needs no policy of its own.
+
+## Reports and blocks [#reports-and-blocks]
+
+A member files a report through the API and never writes the row. For a
+reported message the server first reads it from the company computer and keeps
+what it found: the text in `message_text`, and the author's messenger key in
+`reported_author_key`, so the message can still be removed after its author
+leaves or changes address. A member holds at most one pending report about a
+given person.
+
+A report is resolved once, by an administrator. `removed` is written by the
+server after the company computer deleted the message. While the server
+deletes it, `removal_started_at` holds when it began, and for two minutes
+nobody else resolves that report. A resolved report is deleted after ninety
+days.
+
+`member_block` is the only record of who blocked whom. Each time the company
+computer applies the directory, at start, when told the directory changed and
+every two minutes, it rewrites `internkim.member_block_pair` in its
+messenger's database with every pair whose two members have a messenger key.
+The messenger refuses a write between the two people of a direct conversation
+whose pair is there.
 
 ## Migrations [#migrations]
 
