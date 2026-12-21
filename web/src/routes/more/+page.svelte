@@ -31,7 +31,7 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-4">
-	<OwnAttendanceCard openRecord={() => void goto(attendanceHref)} />
+	<OwnAttendanceCard openRecord={() => void goto(attendanceHref)} isCompact />
 	<nav aria-label={text.more} class="grid grid-cols-2 gap-3">
 		{#each appNavigation.mobileMoreItems as item (item.href)}
 			{@const Icon = item.icon}

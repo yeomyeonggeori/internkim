@@ -11,7 +11,7 @@
 	import { memberStatusName, ownAttendance } from './own-attendance.svelte';
 	import { buildTeamRowsForDates } from './team-status-table-model';
 
-	let { openRecord }: { openRecord: () => void } = $props();
+	let { openRecord, isCompact = false }: { openRecord: () => void; isCompact?: boolean } = $props();
 
 	const text = createPageText(attendanceText);
 	const minuteMilliseconds = 60_000;
@@ -43,6 +43,7 @@
 		{now}
 		isPending={ownAttendance.isPending}
 		onclick={openRecord}
+		{isCompact}
 	>
 		{#snippet action()}<OwnClockAction />{/snippet}
 	</OwnAttendanceStrip>
