@@ -865,7 +865,7 @@
 	$effect(() => {
 		if (!channelId) return;
 		const question = agentQuestion.take(channelId);
-		if (question) void sendToConversation({ text: question, attachments: [], mentions: { externalIDs: [], isEveryone: false } });
+		if (question) void sendToConversation(question);
 	});
 
 	async function sendAgain(messageID: string) {

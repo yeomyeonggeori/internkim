@@ -8,7 +8,7 @@
 	import AppAskAgent from '$lib/components/app-ask-agent.svelte';
 	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { pageNotices } from '$lib/components/page-notices.svelte';
-	import AppMobileTopBar from '$lib/components/app-mobile-top-bar.svelte';
+	import AppAskAgentDock from '$lib/components/app-ask-agent-dock.svelte';
 	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
 	import AppRailModeMenu from '$lib/components/app-rail-mode-menu.svelte';
@@ -74,6 +74,10 @@
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	const companySlug = $derived(companySlugOf(page.url.pathname));
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
+	$effect(() => {
+		document.documentElement.toggleAttribute('data-asks-agent', showsAskAgentDock);
+	});
+	const showsAskAgentDock = $derived(isSignedIn && !isEmbeddedFrame() && !routePathOf(page.url.pathname).startsWith('/messenger'));
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';
@@ -324,9 +328,6 @@
 				</EffectErrorBoundary>
 			{/if}
 			<div class="flex min-w-0 flex-1 flex-col">
-				{#if !isEmbeddedFrame()}
-					<AppMobileTopBar class="sm:hidden" />
-				{/if}
 				<BrowserUpdateNotice />
 				{#if !isEmbeddedFrame()}
 					<header data-app-chrome class="internkim-app-header max-sm:hidden">
@@ -390,7 +391,7 @@
 					</header>
 				{/if}
 				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
-				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:[--app-safe-top:0px] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height))] sm:pb-0">
+				<div data-app-shell-scroll class="flex min-h-0 flex-1 overflow-y-auto max-sm:[--app-safe-top:0px] max-sm:pb-[calc(var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height)+var(--app-ask-dock-height))] sm:pb-0">
 					{#if usesWebAuthGate(page.url.pathname)}
 						<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
 							{@render contained()}
@@ -399,6 +400,7 @@
 						{@render contained()}
 					{/if}
 				</div>
+				{#if showsAskAgentDock}<AppAskAgentDock />{/if}
 			</div>
 		</Sidebar.Provider>
 {:else if isFullScreenApp(page.url.pathname)}

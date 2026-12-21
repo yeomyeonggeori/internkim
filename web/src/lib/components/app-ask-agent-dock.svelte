@@ -1,0 +1,40 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import { ensureAgentConversation } from '$lib/components/channel/channel-api';
+	import ChannelComposer, { type OutgoingMessage } from '$lib/components/channel/channel-composer.svelte';
+	import { appShellText } from '$lib/i18n/app-shell-text';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
+	import { toast } from 'svelte-sonner';
+
+	const text = createPageText(appShellText);
+	let isAsking = $state(false);
+
+	async function ask(message: OutgoingMessage): Promise<void> {
+		isAsking = true;
+		try {
+			const channelID = await ensureAgentConversation();
+			agentQuestion.ask(channelID, message);
+			await goto(`${appNavigation.link('/messenger/')}?channel=${encodeURIComponent(channelID)}`);
+		} catch (failure) {
+			console.warn('the question did not reach the agent', failure);
+			toast.error(text.askAgentFailed);
+			throw failure;
+		} finally {
+			isAsking = false;
+		}
+	}
+</script>
+
+<div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden">
+	<div class="pointer-events-auto">
+		<ChannelComposer name="ask-agent" placeholder={text.askAgent} participants={[]} isGroup={false} isSending={isAsking} draftKey="ask-agent" onSend={ask} />
+	</div>
+</div>
+
+<style>
+	.app-ask-agent-dock {
+		bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height));
+	}
+</style>

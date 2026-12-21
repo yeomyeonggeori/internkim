@@ -24,7 +24,7 @@
 		try {
 			const channelID = await ensureAgentConversation();
 			const asked = question.trim();
-			if (asked) agentQuestion.ask(channelID, asked);
+			if (asked) agentQuestion.ask(channelID, { text: asked, attachments: [], mentions: { externalIDs: [], isEveryone: false } });
 			question = '';
 			if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 			await goto(`${appNavigation.link('/messenger/')}?channel=${encodeURIComponent(channelID)}`);
