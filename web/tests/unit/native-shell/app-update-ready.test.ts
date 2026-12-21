@@ -47,4 +47,10 @@ describe('the relaunch question after an update installs, asked in order', () =>
 		expect(appUpdateReady.isAnnounced).toBe(false);
 		expect(appUpdateReady.postponedVersion).toBe('1.2.0');
 	});
+
+	test('a version the menu bar installed is held for the restart without asking in the window', () => {
+		appUpdateReady.holdUntilRelaunch('1.3.0');
+		expect(appUpdateReady.isAnnounced).toBe(false);
+		expect(offeredAppUpdateOf(updateTo('1.3.0'), appUpdateReady.postponedVersion)).toBeNull();
+	});
 });

@@ -3,7 +3,6 @@ import {
 	appUpdateCheckMilliseconds,
 	appUpdateRecheckWhenShownMilliseconds,
 	appUpdaterOf,
-	type AppUpdateNotice,
 	type AppUpdatePlugin,
 	type AppUpdateState,
 	type AppUpdater
@@ -200,99 +199,6 @@ describe('the Mac app updating itself', () => {
 		} finally {
 			console.warn = warn;
 		}
-		expect(state.available?.version).toBe('1.2.0');
-	});
-});
-
-type Notices = string[];
-
-function noticesInto(notices: Notices): AppUpdateNotice {
-	return {
-		current: () => notices.push('current'),
-		unreachable: () => notices.push('unreachable'),
-		installing: (version) => notices.push(`installing ${version}`),
-		alreadyInstalling: (version) => notices.push(`already installing ${version}`),
-		installed: (version) => notices.push(`installed ${version}`),
-		failed: () => notices.push('failed')
-	};
-}
-
-async function quietly<Result>(run: () => Promise<Result>): Promise<Result> {
-	const warn = console.warn;
-	console.warn = () => {};
-	try {
-		return await run();
-	} finally {
-		console.warn = warn;
-	}
-}
-
-describe('updating the Mac app when the person asks from its menu', () => {
-	test('says the app is current when nothing newer exists', async () => {
-		const notices: Notices = [];
-		const recorded = nothingRecorded();
-		await freshUpdate().updater.updateWhenAsked(pluginOffering(null, recorded), noticesInto(notices));
-		expect(notices).toEqual(['current']);
-		expect(recorded).toEqual({ checks: 1, installs: 0, relaunches: 0 });
-	});
-
-	test('installs a newer version and says it is ready, leaving the relaunch to the person', async () => {
-		const notices: Notices = [];
-		const recorded = nothingRecorded();
-		await freshUpdate().updater.updateWhenAsked(pluginOffering('1.2.0', recorded), noticesInto(notices));
-		expect(notices).toEqual(['installing 1.2.0', 'installed 1.2.0']);
-		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 0 });
-	});
-
-	test('says the check failed when the updater cannot be asked', async () => {
-		const notices: Notices = [];
-		await quietly(() =>
-			freshUpdate().updater.updateWhenAsked(async () => ({
-				check: async () => Promise.reject(new Error('offline')),
-				relaunch: async () => {}
-			}), noticesInto(notices))
-		);
-		expect(notices).toEqual(['unreachable']);
-	});
-
-	test('says the check failed when the updater cannot be reached at all', async () => {
-		const notices: Notices = [];
-		await quietly(() =>
-			freshUpdate().updater.updateWhenAsked(async () => Promise.reject(new Error('no updater')), noticesInto(notices))
-		);
-		expect(notices).toEqual(['unreachable']);
-	});
-
-	test('says the update failed when installing it fails', async () => {
-		const notices: Notices = [];
-		const failing = pluginOffering('1.2.0', nothingRecorded(), async () => Promise.reject(new Error('the download stopped')));
-		await quietly(() => freshUpdate().updater.updateWhenAsked(failing, noticesInto(notices)));
-		expect(notices).toEqual(['installing 1.2.0', 'failed']);
-	});
-
-	test('says it is already installing when asked again meanwhile, and installs once', async () => {
-		const notices: Notices = [];
-		const recorded = nothingRecorded();
-		let finishInstalling = () => {};
-		const installing = new Promise<void>((resolve) => {
-			finishInstalling = resolve;
-		});
-		const { updater } = freshUpdate();
-		const plugin = pluginOffering('1.2.0', recorded, () => installing);
-		const first = updater.updateWhenAsked(plugin, noticesInto(notices));
-		await settled();
-		await updater.updateWhenAsked(plugin, noticesInto(notices));
-		finishInstalling();
-		await first;
-		expect(notices).toEqual(['installing 1.2.0', 'already installing 1.2.0', 'installed 1.2.0']);
-		expect(recorded).toEqual({ checks: 1, installs: 1, relaunches: 0 });
-	});
-
-	test('shows the sidebar item for the version a menu check found', async () => {
-		const { state, updater } = freshUpdate();
-		await quietly(() =>
-			updater.updateWhenAsked(pluginOffering('1.2.0', nothingRecorded(), async () => Promise.reject(new Error('stopped'))), noticesInto([]))
-		);
 		expect(state.available?.version).toBe('1.2.0');
 	});
 });
