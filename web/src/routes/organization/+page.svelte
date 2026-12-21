@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SideSheet from '$lib/components/side-sheet.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
@@ -209,11 +210,7 @@
 	</div>
 
 	<Sheet.Root bind:open={isOrganizationSheetOpen}>
-		<Sheet.Content side="left" class="grid w-[min(20rem,90vw)] grid-rows-[auto_minmax(0,1fr)] gap-0 p-0 pt-[calc(var(--app-safe-top)+3rem)] [--sheet-top-offset:3rem] lg:hidden" closeLabel={text.closeDetail}>
-			<Sheet.Header class="sr-only">
-				<Sheet.Title>{text.openOrganizations}</Sheet.Title>
-				<Sheet.Description>{text.allOrganizations}</Sheet.Description>
-			</Sheet.Header>
+		<SideSheet title={text.openOrganizations} description={text.allOrganizations} class="w-[min(20rem,90vw)] pt-[calc(var(--app-safe-top)+3rem)] [--sheet-top-offset:3rem] lg:hidden">
 			<OrganizationOrganizationTree
 				tree={controller.organizationTree}
 				canManage={controller.canManageTeams}
@@ -229,7 +226,7 @@
 				onMove={(groupID, insertionIndex, depth) => controller.moveOrganization(groupID, insertionIndex, depth)}
 				onDelete={(groupID) => controller.organizationEdit.requestDelete(groupID)}
 			/>
-		</Sheet.Content>
+		</SideSheet>
 	</Sheet.Root>
 
 	{#if controller.selectedRecord}

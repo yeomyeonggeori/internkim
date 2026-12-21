@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SideSheet from '$lib/components/side-sheet.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import Channel from '$lib/components/channel/channel.svelte';
@@ -776,11 +777,7 @@
 {/snippet}
 
 <Sheet.Root bind:open={() => isChannelSheetOpen, setChannelSheetOpen}>
-	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 bg-sidebar p-0 pt-[var(--app-safe-top)]" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }} showCloseButton={false}>
-		<Sheet.Header class="sr-only">
-			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
-			<Sheet.Description>{text.channelListDescription}</Sheet.Description>
-		</Sheet.Header>
+	<SideSheet bind:ref={channelListSwipe.sheetElement} title={text.channelListTitle} description={text.channelListDescription} style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }}>
 		<MessengerChannelList
 			isLoading={isLoadingConversations && !hasLoadedConversations}
 			{activeID}
@@ -804,7 +801,7 @@
 			selectChannel={selectChannelFromSheet}
 			sidebarWidth="100%"
 		/>
-	</Sheet.Content>
+	</SideSheet>
 
 	<div bind:clientWidth={messengerWidth} class="@container/messenger flex min-h-0 w-full flex-1 flex-col">
 		{#if isCompanyComputerOffline}

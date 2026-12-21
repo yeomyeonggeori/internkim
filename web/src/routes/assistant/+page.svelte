@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SideSheet from '$lib/components/side-sheet.svelte';
 	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
 	import { givenNameOf } from '$lib/person-name';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
@@ -132,12 +133,9 @@
 {/snippet}
 
 <Sheet.Root bind:open={isSessionSheetOpen}>
-	<Sheet.Content side="left" class="w-72 gap-0 p-0 pt-[var(--app-safe-top)]">
-		<Sheet.Header class="border-b">
-			<Sheet.Title>{text.chatSessionsTitle}</Sheet.Title>
-		</Sheet.Header>
+	<SideSheet title={text.chatSessionsTitle} class="w-72">
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
-	</Sheet.Content>
+	</SideSheet>
 </Sheet.Root>
 
 <div class="flex min-h-0 w-full flex-1">
