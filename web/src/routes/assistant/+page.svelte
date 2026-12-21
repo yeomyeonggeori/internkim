@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import Channel from '$lib/components/channel/channel.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -82,8 +83,18 @@
 	onMount(refreshSessions);
 
 	const shellText = createPageText(appShellText);
+	const isMobile = new IsMobile();
 
-	$effect.pre(() => pageComposer.claim());
+	let channel = $state<Channel | null>(null);
+
+	$effect.pre(() =>
+		pageComposer.direct({
+			placeholder: shellText.askAgent,
+			send: async (message) => {
+				await channel?.sendFromOutside(message);
+			}
+		})
+	);
 </script>
 
 <svelte:head>
@@ -147,8 +158,9 @@
 			isAwaitingChannel={agentChannelID === undefined}
 			currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
 			threadLayout="focus"
+			bind:this={channel}
 			isSessionView
-			composerPlaceholder={shellText.askAgent}
+			isComposerOutside={isMobile.current}
 			bind:sessionRootID
 		/>
 	</div>

@@ -178,6 +178,7 @@
 		composerReplacement,
 		sessionRootID = $bindable(null),
 		composerPlaceholder,
+		isComposerOutside = false,
 		isSessionView = false,
 		onReadThrough
 	}: {
@@ -198,6 +199,7 @@
 		composerReplacement?: Snippet;
 		sessionRootID?: string | null;
 		composerPlaceholder?: string;
+		isComposerOutside?: boolean;
 		isSessionView?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
@@ -766,6 +768,10 @@
 		openThreadChannelID = channelId;
 		threadAnchor.reset();
 		threadScroller?.scrollTo({ top: 0 });
+	}
+
+	export function sendFromOutside(draft: OutgoingMessage): Promise<void> {
+		return openThreadRoot ? sendThreadReply(draft) : sendToConversation(draft);
 	}
 
 	async function sendThreadReply(draft: OutgoingMessage) {
@@ -1430,7 +1436,7 @@
 		<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
-		{:else}
+		{:else if !isComposerOutside}
 		{#key cacheGeneration}<ChannelComposer
 			bind:this={threadComposer}
 			isSending={isThreadSending}
@@ -1533,7 +1539,7 @@
 		<div class={capture.isCapturing ? 'hidden' : 'contents'} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
-		{:else}
+		{:else if !isComposerOutside}
 		{#key cacheGeneration}
 		<ChannelComposer
 			bind:this={conversationComposer}

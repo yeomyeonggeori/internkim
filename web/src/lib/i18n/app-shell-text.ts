@@ -11,7 +11,7 @@ export const appShellText = {
 		sidebarExpandOnHover: '올리면 펼치기',
 		search: '검색',
 		searchNoResults: '결과가 없습니다',
-		askAgent: '김인턴에게 물어보기',
+		askAgent: '김인턴에게 요청하기',
 		retry: '다시 시도',
 		back: '뒤로',
 		backToMore: '더보기로 돌아가기',

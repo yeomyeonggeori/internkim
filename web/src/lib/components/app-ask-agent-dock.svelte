@@ -6,6 +6,7 @@
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
+	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { toast } from 'svelte-sonner';
 
 	let { isShown }: { isShown: boolean } = $props();
@@ -13,7 +14,14 @@
 	const text = createPageText(appShellText);
 	let isAsking = $state(false);
 
-	async function ask(message: OutgoingMessage): Promise<void> {
+	const placeholder = $derived(pageComposer.direction?.placeholder ?? text.askAgent);
+
+	function send(message: OutgoingMessage): Promise<void> {
+		const direction = pageComposer.direction;
+		return direction ? direction.send(message) : askInNewConversation(message);
+	}
+
+	async function askInNewConversation(message: OutgoingMessage): Promise<void> {
 		isAsking = true;
 		try {
 			const channelID = await ensureAgentConversation();
@@ -31,7 +39,7 @@
 
 <div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden" hidden={!isShown} inert={!isShown}>
 	<div class="pointer-events-auto">
-		<ChannelComposer name="ask-agent" placeholder={text.askAgent} participants={[]} isGroup={false} isSending={isAsking} draftKey="ask-agent" onSend={ask} />
+		<ChannelComposer name="ask-agent" {placeholder} participants={[]} isGroup={false} isSending={isAsking} draftKey="ask-agent" onSend={send} />
 	</div>
 </div>
 
