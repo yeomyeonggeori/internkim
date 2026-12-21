@@ -2,6 +2,7 @@
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { companyDateOf, companyTimeOf } from '$lib/company-time';
 	import * as Card from '$lib/components/ui/card';
+	import { cn } from '$lib/utils';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { onMount } from 'svelte';
 	import AttendancePending from '../attendance-pending.svelte';
@@ -31,7 +32,7 @@
 	});
 </script>
 
-<Card.Root class="shrink-0 gap-0 py-0" data-testid="attendance-own-strip" aria-busy={ownAttendance.isPending || myAttendanceToday.isLoading}>
+<Card.Root class={cn('shrink-0 gap-0 py-0', isCompact && 'rounded-none border-0 bg-transparent shadow-none ring-0')} data-testid="attendance-own-strip" aria-busy={ownAttendance.isPending || myAttendanceToday.isLoading}>
 	{#if ownAttendance.isPending}<AttendancePending />{/if}
 	<OwnAttendanceStrip
 		name={ownAttendance.name}

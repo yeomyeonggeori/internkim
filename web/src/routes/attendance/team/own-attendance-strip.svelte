@@ -122,7 +122,7 @@
 {/snippet}
 
 {#if isCompact}
-	<Card.Content class="grid gap-3 py-3">
+	<Card.Content class="grid gap-3 px-0 py-0">
 		<div class="flex items-center justify-between gap-3">
 			{@render identity()}
 			{#if isPending}
