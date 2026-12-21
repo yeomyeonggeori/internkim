@@ -129,6 +129,10 @@
 	let mutedReady: Promise<void> = Promise.resolve();
 	const blockedConversationIDs = $derived(blockedConversationIDsOf(conversations, blockedMembers.memberIDs));
 	const inbox = new MessengerInboxState(() => blockedConversationIDs);
+	$effect(() => {
+		const blocked = blockedConversationIDs;
+		untrack(() => inbox.noticeBlockedConversations(blocked));
+	});
 	const blockConfirmation = new BlockConfirmation();
 	const partnerReport = new ReportFlow();
 

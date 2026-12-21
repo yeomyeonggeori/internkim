@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { bridgeInbox, type InboxEntry } from '$lib/messenger/channel-over-bridge';
 import { isCurrentMessengerScope, messengerCacheScope, requireCurrentMessengerScope, type MessengerCacheScope } from '$lib/messenger/cache-scope';
 import { appendOlderInbox, keepCachedInbox } from '$lib/messenger/inbox-cache';
@@ -102,6 +103,10 @@ class InboxFeed {
 	}
 }
 
+function keyOf(conversationIDs: ReadonlySet<string>): string {
+	return [...conversationIDs].toSorted().join('\n');
+}
+
 export class MessengerInboxState {
 	filter = $state<InboxFilter>('all');
 	private readonly everything = new InboxFeed(false, () => void this.refresh());
@@ -118,6 +123,7 @@ export class MessengerInboxState {
 	readonly shown = $derived(this.filter === unreadView ? this.shownUnread() : this.visibleEntries);
 
 	private isRefreshWanted = false;
+	private readWithBlockedKey: string | null = null;
 	private cacheScope: MessengerCacheScope | null = null;
 
 	get shownFeed(): InboxFeed {
@@ -145,6 +151,16 @@ export class MessengerInboxState {
 		return inboxReadInView.shownIn(this.readInView, unreadView, this.heard(source), (entry) => entry.isUnread);
 	}
 
+	private excludedConversationIDs(): ReadonlySet<string> {
+		return untrack(() => new Set([...this.mutedIDs, ...this.blockedConversationIDs()]));
+	}
+
+	noticeBlockedConversations(blockedConversationIDs: ReadonlySet<string>): void {
+		if (this.readWithBlockedKey === null || this.readWithBlockedKey === keyOf(blockedConversationIDs)) return;
+		if (this.everything.isLoading) return;
+		void this.refresh();
+	}
+
 	private heard(entries: InboxEntry[]): InboxEntry[] {
 		return withoutBlockedConversations(heardInboxEntries(entries, this.mutedIDs), this.blockedConversationIDs());
 	}
@@ -157,7 +173,7 @@ export class MessengerInboxState {
 	showOnly(filter: InboxFilter): void {
 		this.filter = filter;
 		this.forgetReadInView();
-		if (filter === unreadView) void this.unread.load(this.mutedIDs);
+		if (filter === unreadView) void this.unread.load(this.excludedConversationIDs());
 	}
 
 	forgetReadInView(): void {
@@ -175,7 +191,9 @@ export class MessengerInboxState {
 	}
 
 	async load(): Promise<void> {
-		const excluded = new Set(this.mutedIDs);
+		const blockedKey = keyOf(untrack(this.blockedConversationIDs));
+		this.readWithBlockedKey = blockedKey;
+		const excluded = this.excludedConversationIDs();
 		const [scope] = await Promise.all([
 			this.everything.load(excluded),
 			this.filter === unreadView || this.unread.hasLoaded ? this.unread.load(excluded) : undefined
@@ -183,9 +201,10 @@ export class MessengerInboxState {
 		if (!scope) return;
 		this.cacheScope = scope;
 		this.keepCached();
+		if (keyOf(untrack(this.blockedConversationIDs)) !== blockedKey) void this.refresh();
 	}
 
-	loadOlder = (): Promise<void> => this.shownFeed.loadOlder(new Set(this.mutedIDs));
+	loadOlder = (): Promise<void> => this.shownFeed.loadOlder(this.excludedConversationIDs());
 
 	markRead(chosen: InboxEntry): Promise<void> {
 		if (!chosen.isUnread) return Promise.resolve();
@@ -224,6 +243,7 @@ export class MessengerInboxState {
 		this.unread.reset();
 		this.isRefreshWanted = false;
 		this.cacheScope = null;
+		this.readWithBlockedKey = null;
 		this.mutedIDs = new Set();
 		this.readInView = nothingReadInView;
 	}

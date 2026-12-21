@@ -98,6 +98,18 @@ class ThreadBlockFixture extends BlockFixture {
 	}
 }
 
+class BlockedBacklogFixture extends BlockFixture {
+	readonly excludedAsked: unknown[] = [];
+
+	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
+		if (capability !== 'person.inbox.list') return super.host(capability, body);
+		const excluded = Array.isArray(body.excludeConversationIDs) ? body.excludeConversationIDs : [];
+		this.excludedAsked.push(excluded);
+		if (excluded.includes('dm-park')) return { status: 200, body: { items: [unreadFromChoi], hasMoreBefore: false } };
+		return { status: 200, body: { items: [unreadFromPark], hasMoreBefore: true } };
+	}
+}
+
 async function openPage(page: Page, path: string, fixture: BlockFixture): Promise<BlockFixture> {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await prepareWorkspaceLoading(page, fixture);
@@ -245,4 +257,17 @@ test('reporting a partner a second time says it was already reported and closes 
 
 	await expect(page.getByText('이미 신고했습니다.')).toBeVisible();
 	await expect(dialog).toHaveCount(0);
+});
+
+test('a blocked partner\'s backlog filling the newest inbox page does not hide the older news of others', async ({ page }) => {
+	const fixture = new BlockedBacklogFixture([parkBlockedEarlier]);
+	await openConversation(page, 'channel-1', fixture);
+	await expect.poll(() => fixture.excludedAsked.at(-1)).toEqual(['dm-park']);
+	const inboxEntry = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) });
+	await expect(inboxEntry).toContainText('1');
+
+	await page.getByRole('button', { name: '수신함', exact: true }).click();
+	const inbox = page.getByRole('complementary', { name: '수신함' });
+	await expect(inbox.getByText('최견본의 새 소식')).toBeVisible();
+	await expect(inbox.getByText('박예시의 새 소식')).toHaveCount(0);
 });
