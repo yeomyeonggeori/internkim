@@ -18,7 +18,6 @@
 	import { markDocumentHydrated } from '$lib/hydrated-document';
 	import { companySlugOf, routePathOf } from '$lib/company-path';
 	import { isSupabaseConfigured } from '$lib/supabase-session';
-	import { settleStorePurchasesOnceFor } from '$lib/company/store-purchase-on-launch';
 	import { revalidateOnReturn, sessionRevalidationMinimumAwayMs } from '$lib/revalidate-on-return';
 	import { refreshOnAnotherAccount } from '$lib/refresh-on-another-account';
 	import { invalidateCentralBuzzIdentity, watchCentralBuzzIdentity } from '$lib/central-buzz-identity';
@@ -125,10 +124,6 @@
 				console.warn('this device time zone was not kept as the member time zone', failure)
 			)
 		);
-	});
-	$effect(() => {
-		const signedInEmail = data.session?.authenticated ? data.session.email : '';
-		untrack(() => settleStorePurchasesOnceFor(signedInEmail));
 	});
 	$effect(() => {
 		const signedInEmail = data.session?.authenticated ? data.session.email : '';

@@ -9,28 +9,22 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { goToPageOutsideTheApp, openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { showStoreSubscriptions, storeOfTheShell } from '$lib/native-shell/store-purchase';
+	import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 	import { toast } from 'svelte-sonner';
-	import BillingStoreSubscribe from './billing-store-subscribe.svelte';
 	import { billingText } from './billing-text';
 	import { billingDay, creditCount, filled, invoiceAmount } from './billing-format';
 	import { isTheKeyPayingDuringASubscription } from './billing-payer-change';
 
-	let {
-		credits,
-		isPayerChangeWaiting,
-		onchange
-	}: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null | undefined; onchange: () => void } = $props();
+	let { credits, isPayerChangeWaiting }: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null | undefined } = $props();
 
 	const text = createPageText(billingText);
 	let isOpeningCheckout = $state(false);
 	let isOpeningPortal = $state(false);
-	const shellStore = storeOfTheShell();
-	const sellsInTheApp = shellStore !== null;
+	const isInsideThePhoneApp = isInsideTauriPhoneShell();
 	const subscriptionStore = $derived(credits.subscriptionStore);
 
 	const perSeat = $derived(creditCount(credits.creditsPerSeat, currentLocale.value));
-	const billsThroughStripe = $derived(isSubscriptionPaying(credits.subscriptionStatus) && credits.subscriptionStore === null && !sellsInTheApp);
+	const billsThroughStripe = $derived(isSubscriptionPaying(credits.subscriptionStatus) && credits.subscriptionStore === null && !isInsideThePhoneApp);
 	let unbilledSeats = $state<UnbilledSeatCharges | null>(null);
 
 	$effect(() => {
@@ -51,14 +45,6 @@
 		}
 	}
 
-	async function manageStoreSubscription() {
-		try {
-			await showStoreSubscriptions();
-		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.managePaymentFailed);
-		}
-	}
-
 	async function managePayment() {
 		isOpeningPortal = true;
 		try {
@@ -71,14 +57,12 @@
 </script>
 
 {#snippet managePaymentButton(variant: 'default' | 'outline')}
-	{#if subscriptionStore !== null && subscriptionStore === shellStore}
-		<Button {variant} onclick={manageStoreSubscription}>{text.appStoreManage}</Button>
-	{:else if subscriptionStore !== null}
+	{#if subscriptionStore !== null}
 		<span class="text-sm text-muted-foreground">
 			{subscriptionStore === 'google_play' ? text.googlePlaySubscribedHere : text.appStoreSubscribedHere}
 		</span>
-	{:else if sellsInTheApp}
-		<span class="text-sm text-muted-foreground">{text.webSubscribedHere}</span>
+	{:else if isInsideThePhoneApp}
+		<span class="text-sm text-muted-foreground">{text.planUnchangeableInTheApp}</span>
 	{:else}
 		<Button {variant} onclick={managePayment} disabled={isOpeningPortal}>{text.managePayment}</Button>
 	{/if}
@@ -89,17 +73,15 @@
 		<Card.Header>
 			<Card.Title>{text.subscription}</Card.Title>
 			<Card.Description>
-				{filled(sellsInTheApp ? text.appStoreSubscriptionOffer : text.subscriptionOffer, { credits: perSeat })}
+				{isInsideThePhoneApp ? text.planUnchangeableInTheApp : filled(text.subscriptionOffer, { credits: perSeat })}
 			</Card.Description>
 		</Card.Header>
-		<Card.Footer class="flex flex-wrap items-center justify-between gap-3">
-			{#if sellsInTheApp}
-				<BillingStoreSubscribe seats={credits.billedSeats ?? 1} onsubscribed={onchange} />
-			{:else}
+		{#if !isInsideThePhoneApp}
+			<Card.Footer class="flex flex-wrap items-center justify-between gap-3">
 				<span class="text-sm text-muted-foreground">{isOpeningCheckout ? text.subscribing : ''}</span>
 				<Button {variant} onclick={subscribe} disabled={isOpeningCheckout}>{text.subscribe}</Button>
-			{/if}
-		</Card.Footer>
+			</Card.Footer>
+		{/if}
 	</Card.Root>
 {/snippet}
 

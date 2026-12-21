@@ -7,6 +7,7 @@ import {
 	member3Email
 } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
+import { insideTheAndroidApp, insideTheIPhoneApp, insideTheMacApp } from '../support/iphone-app';
 import { claimABox, releaseTheClaimedBox, type ClaimedBox } from '../../support/a-claimed-box';
 import { customerID, subscribeTheCompany, subscriptionID, unsubscribeTheCompany } from './company-subscription';
 
@@ -44,44 +45,6 @@ async function openBilling(page: Page): Promise<void> {
 	await expect(page.getByRole('heading', { name: '사용량 및 결제' })).toBeVisible({ timeout: 20000 });
 }
 
-async function openInsideTheIPhoneApp(page: Page): Promise<void> {
-	await openInsideTheApp(page, true);
-}
-
-async function openInsideTheApp(page: Page, storeMarker: true | 'google_play'): Promise<void> {
-	await page.addInitScript((marker) => {
-		const askedCommands: string[] = [];
-		const askedProducts: string[] = [];
-		Object.assign(window, {
-			__INTERNKIM_STORE_PURCHASE__: marker,
-			askedStoreCommands: askedCommands,
-			askedStoreProducts: askedProducts,
-			__TAURI_INTERNALS__: {
-				transformCallback: () => 0,
-				invoke: async (command: string, args?: { productIDs?: string[] }) => {
-					askedCommands.push(command);
-					if (command === 'plugin:store-purchase|products') {
-						const productIDs = args?.productIDs ?? [];
-						askedProducts.push(...productIDs);
-						return { products: productIDs.map((productID) => ({ productID, displayName: productID, displayPrice: '₩1' })) };
-					}
-					if (command === 'plugin:store-purchase|unfinished') return marker === 'google_play' ? { purchases: [] } : { transactionIDs: [] };
-					if (command === 'plugin:store-purchase|purchase') return { outcome: 'held_by_another_company' };
-					throw new Error(`no fake answer for ${command}`);
-				}
-			}
-		});
-	}, storeMarker);
-}
-
-async function storeProductsAsked(page: Page): Promise<string[]> {
-	return page.evaluate(() => (window as unknown as { askedStoreProducts: string[] }).askedStoreProducts);
-}
-
-async function storeCommandsAsked(page: Page): Promise<string[]> {
-	return page.evaluate(() => (window as unknown as { askedStoreCommands: string[] }).askedStoreCommands);
-}
-
 async function subscribeTheCompanyWithUsage(): Promise<void> {
 	await subscribeTheCompany();
 	const used = await centralPlaneAdminClient().from('company_credit_entry').insert({
@@ -106,63 +69,33 @@ test('an administrator of an unsubscribed company is offered the subscription', 
 	await expect(page.getByText('청구서', { exact: true })).toHaveCount(0);
 });
 
-test('the iPhone app says the subscription renews monthly and links the terms and privacy policy before subscribing', async ({ page }) => {
-	await openInsideTheIPhoneApp(page);
-	await openBilling(page);
-	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Apple 계정의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
-	await expect(page.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms');
-	await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/privacy');
-});
-
-test('the iPhone app subscribes the company for every member it has, and nobody picks the count', async ({ page }) => {
-	await openInsideTheIPhoneApp(page);
-	await openBilling(page);
-	const { count: members, error } = await centralPlaneAdminClient()
-		.from('member')
-		.select('id', { count: 'exact', head: true })
-		.eq('company_id', exampleCompanyID)
-		.eq('kind', 'human')
-		.not('status', 'in', '(departed,withdrawn)');
-	if (error) throw new Error(error.message);
-	await expect(page.getByRole('spinbutton')).toHaveCount(0);
-	await expect(page.getByRole('button', { name: '매달 ₩1 구독' })).toBeEnabled();
-	expect(await storeProductsAsked(page)).toEqual([`ai.intern.kim.seats.${members}`]);
-});
-
-test('the iPhone app settles unfinished App Store purchases when it opens signed in, before billing is visited', async ({ page }) => {
-	await openInsideTheIPhoneApp(page);
-	await signInToTheCentralPlane(page, `${settingsPath}/profile`);
-	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
-});
-
-test('the Android app says the subscription renews through Google Play and settles unfinished purchases', async ({ page }) => {
-	await openInsideTheApp(page, 'google_play');
-	await openBilling(page);
-	await expect(page.getByText('해지하기 전까지 매달 자동으로 갱신되어 결제됩니다. Google Play의 구독 관리에서 언제든 해지할 수 있습니다.')).toBeVisible();
-	await expect(page.getByRole('button', { name: '매달 ₩1 구독' })).toBeEnabled();
-	await expect.poll(() => storeCommandsAsked(page)).toContain('plugin:store-purchase|unfinished');
-});
-
-test('the Android app says so when the Google account already subscribes another company to the same plan', async ({ page }) => {
-	await page.route('**/api/google-play/purchase', (route) => route.fulfill({ json: { accountToken: exampleCompanyID, packCredits: {} } }));
-	await openInsideTheApp(page, 'google_play');
-	await openBilling(page);
-	await page.getByRole('button', { name: '매달 ₩1 구독' }).click();
-	await expect(page.getByText('이 Google 계정으로 이미 다른 회사가 구독 중입니다. 다른 계정으로 결제해 주세요.')).toBeVisible();
-	expect(await storeCommandsAsked(page)).not.toContain('plugin:store-purchase|finish');
-});
-
-test('the Android app sends a company of more than 37 members to pay on the web, because Google Play prices no larger plan', async ({ page }) => {
-	await openInsideTheApp(page, 'google_play');
-	await page.route('**/api/v1/tools/company_credits_get/invoke', async (route) => {
-		const answer = await route.fetch();
-		const document: { result: Record<string, unknown> } = await answer.json();
-		await route.fulfill({ response: answer, json: { ...document, result: { ...document.result, billedSeats: 38 } } });
+for (const [app, openInsideTheApp] of [['iPhone', insideTheIPhoneApp], ['Android', insideTheAndroidApp]] as const) {
+	test(`the ${app} app sells nothing: an unsubscribed company is offered no price, button or link to pay`, async ({ page }) => {
+		await openInsideTheApp(page);
+		await openBilling(page);
+		await expect(page.getByText('이 앱에서는 요금제를 변경할 수 없습니다.')).toBeVisible();
+		await expect(page.getByRole('button', { name: /구독|결제/ })).toHaveCount(0);
+		await expect(page.getByText(/매달 결제/)).toHaveCount(0);
+		expect((await page.evaluate(() => (window as unknown as { tauriInvocations: { command: string }[] }).tauriInvocations)).filter(({ command }) => command.startsWith('plugin:store-purchase'))).toEqual([]);
 	});
+
+	test(`the ${app} app shows a subscribed company its plan and credits, with nothing to manage or top up`, async ({ page }) => {
+		await subscribeTheCompanyWithUsage();
+		await openInsideTheApp(page);
+		await openBilling(page);
+		await expect(page.getByText('이용 중', { exact: true })).toBeVisible();
+		await expect(page.getByText('31,600 남음')).toBeVisible();
+		await expect(page.getByText('이 앱에서는 요금제를 변경할 수 없습니다.')).toBeVisible();
+		await expect(page.getByRole('button', { name: '결제 관리' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /충전/ })).toHaveCount(0);
+		await unsubscribeTheCompany();
+	});
+}
+
+test('the Mac app still offers the subscription', async ({ page }) => {
+	await insideTheMacApp(page);
 	await openBilling(page);
-	await expect(page.getByText('구성원이 37명을 넘는 회사는 안드로이드 앱에서 구독할 수 없습니다. 웹에서 결제해 주세요.')).toBeVisible();
-	await expect(page.getByRole('button', { name: /구독/ })).toHaveCount(0);
-	expect(await storeProductsAsked(page)).toEqual([]);
+	await expect(page.getByRole('button', { name: '구독 시작' })).toBeVisible();
 });
 
 test('an administrator of a company that no longer subscribes still sees what it was billed', async ({ page }) => {

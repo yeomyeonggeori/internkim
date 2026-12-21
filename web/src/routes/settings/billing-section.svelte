@@ -3,11 +3,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { holdsAnOpenSubscription, isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { settleUnfinishedStorePurchases } from '$lib/company/store-purchase';
-	import { sellsThroughTheStore } from '$lib/native-shell/store-purchase';
+	import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 	import { onMount } from 'svelte';
-	import { toast } from 'svelte-sonner';
-	import BillingStoreCreditsCard from './billing-store-credits-card.svelte';
 	import BillingCreditsCard from './billing-credits-card.svelte';
 	import BillingFileStorageCard from './billing-file-storage-card.svelte';
 	import BillingInvoicesCard from './billing-invoices-card.svelte';
@@ -22,7 +19,7 @@
 
 	const credits = $derived(companyCreditsRead.value);
 	let hasFailed = $state(false);
-	const sellsInTheApp = sellsThroughTheStore();
+	const isInsideThePhoneApp = isInsideTauriPhoneShell();
 	let hasPayerChangeFailed = $state(false);
 	const isPayerChangeWaiting = $derived(boxesRead.value?.isPayerChangeWaiting ?? (hasPayerChangeFailed ? null : undefined));
 	let haveInvoicesFailed = $state(false);
@@ -40,14 +37,6 @@
 
 	async function reload(): Promise<void> {
 		await load(true);
-	}
-
-	async function settleUnfinishedPurchases() {
-		try {
-			if ((await settleUnfinishedStorePurchases()) > 0) await reload();
-		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.appStorePurchaseFailed);
-		}
 	}
 
 	async function loadPayerChange() {
@@ -80,7 +69,6 @@
 		void load();
 		void loadInvoices();
 		void loadFileStorage();
-		if (sellsInTheApp) void settleUnfinishedPurchases();
 	});
 </script>
 
@@ -103,18 +91,16 @@
 	</Card.Root>
 {/if}
 {#if credits}
-	<BillingPlanCard {credits} {isPayerChangeWaiting} onchange={reload} />
+	<BillingPlanCard {credits} {isPayerChangeWaiting} />
 	{#if credits.paidBy === 'subscription' || isSubscriptionPaying(credits.subscriptionStatus)}
-		{#if sellsInTheApp || credits.subscriptionStore !== null}
+		{#if isInsideThePhoneApp || credits.subscriptionStore !== null}
 			<BillingCreditsCard {credits} />
 		{:else}
 			<BillingCreditsCard {credits}>
 				{#snippet topUp()}<BillingTopUpRow />{/snippet}
 			</BillingCreditsCard>
 		{/if}
-		{#if sellsInTheApp}
-			<BillingStoreCreditsCard onbought={reload} />
-		{:else if credits.subscriptionStore !== null}
+		{#if credits.subscriptionStore !== null}
 			<p class="text-sm text-muted-foreground">
 				{credits.subscriptionStore === 'google_play' ? text.googlePlayCreditsElsewhere : text.appStoreCreditsElsewhere}
 			</p>
