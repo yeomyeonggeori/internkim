@@ -44,6 +44,8 @@
 		passkey: isStartingCompany ? text.startCompanyPasskeyDescription : text.claimPasskeyDescription
 	});
 	const description = $derived(describedStep[step]);
+	const isPasswordSaved = $derived(step === 'passkey');
+	const asksForAgreement = $derived(step !== 'password' && step !== 'passkey');
 
 	async function run(work: () => Promise<void>) {
 		busy = true;
@@ -140,7 +142,7 @@
 <main class="flex min-h-svh items-center justify-center overflow-y-auto p-4 sm:p-6">
 	<Card.Root class="mx-auto w-full max-w-sm">
 		<Card.Header>
-			<Card.Title class="text-2xl">{isStartingCompany ? text.startCompanyTitle : text.claimTitle}</Card.Title>
+			<Card.Title class="text-2xl">{isPasswordSaved ? text.claimPasswordSaved : isStartingCompany ? text.startCompanyTitle : text.claimTitle}</Card.Title>
 			<Card.Description>{description}</Card.Description>
 		</Card.Header>
 		<Card.Content>
@@ -220,17 +222,24 @@
 				</form>
 			{:else}
 				<FieldGroup>
-					{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
-					<Button class="w-full gap-2" onclick={keepThePasskey} disabled={busy}>
-						<FingerprintIcon class="size-4" />
-						{text.registerPasskey}
-					</Button>
-					<Button variant="ghost" class="w-full" onclick={() => goto(whereToGoNext)} disabled={busy}>{text.claimSkipPasskey}</Button>
+					<Field>
+						{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
+						<Button class="w-full gap-2" onclick={keepThePasskey} disabled={busy}>
+							<FingerprintIcon class="size-4" />
+							{text.registerPasskey}
+						</Button>
+						<FieldDescription class="text-center">
+							{text.claimPasskeyLaterPrompt}
+							<button type="button" class="underline" onclick={() => goto(whereToGoNext)} disabled={busy}>{text.claimSkipPasskey}</button>
+						</FieldDescription>
+					</Field>
 				</FieldGroup>
 			{/if}
 		</Card.Content>
-		<Card.Footer class="justify-center">
-			<AgreementNotice />
-		</Card.Footer>
+		{#if asksForAgreement}
+			<Card.Footer class="justify-center">
+				<AgreementNotice />
+			</Card.Footer>
+		{/if}
 	</Card.Root>
 </main>
