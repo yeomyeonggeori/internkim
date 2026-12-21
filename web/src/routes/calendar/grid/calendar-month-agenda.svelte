@@ -9,6 +9,8 @@
 	import type { CalendarGridEvent } from './calendar-grid-layout';
 	import { calendarGridEventsOnDay, calendarGridMonthWeeks, shiftedCalendarGridMonthDay } from './calendar-month-agenda-days';
 	import type { CalendarVisibleDateRange } from './calendar-visible-event-range';
+	import { monthSwipe, type MonthDirection } from './calendar-month-swipe';
+	import { tick } from 'svelte';
 
 	type CalendarMonthAgendaProps = {
 		visibleDate: Date;
@@ -42,10 +44,13 @@
 
 	const markerLimit = 3;
 	const participantLimit = 3;
-	const swipeDistancePixels = 48;
 	const today = new Date();
 
 	const weeks = $derived(calendarGridMonthWeeks(visibleDate));
+	const previousMonthDay = $derived(shiftedCalendarGridMonthDay(visibleDate, -1));
+	const nextMonthDay = $derived(shiftedCalendarGridMonthDay(visibleDate, 1));
+	const previousMonthWeeks = $derived(calendarGridMonthWeeks(previousMonthDay));
+	const nextMonthWeeks = $derived(calendarGridMonthWeeks(nextMonthDay));
 	const weekdayLabels = $derived(
 		Array.from({ length: 7 }, (_, weekdayIndex) =>
 			new Date(2026, 2, 1 + weekdayIndex).toLocaleDateString(localeCode, { weekday: 'narrow' })
@@ -55,7 +60,6 @@
 	const holidayDateKeys = $derived(calendarGridHolidayDateKeys(events));
 	const selectedDayEvents = $derived(calendarGridEventsOnDay(events, visibleDate));
 
-	let swipeStart: { clientX: number; clientY: number } | null = null;
 	let isSwipeClick = false;
 
 	$effect(() => {
@@ -64,8 +68,8 @@
 		visibleRangeChanged({ start: weeks[0].days[0], end: addLocalDays(lastWeek.days[0], 7) });
 	});
 
-	function isOutsideVisibleMonth(day: Date): boolean {
-		return day.getMonth() !== visibleDate.getMonth() || day.getFullYear() !== visibleDate.getFullYear();
+	function isOutsideMonth(day: Date, monthDay: Date): boolean {
+		return day.getMonth() !== monthDay.getMonth() || day.getFullYear() !== monthDay.getFullYear();
 	}
 
 	function isRedDate(day: Date): boolean {
@@ -83,20 +87,12 @@
 		return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 	}
 
-	function startSwipe(pointerEvent: PointerEvent): void {
-		swipeStart = { clientX: pointerEvent.clientX, clientY: pointerEvent.clientY };
-		isSwipeClick = false;
+	async function shiftMonth(direction: MonthDirection): Promise<void> {
+		selectDay(shiftedCalendarGridMonthDay(visibleDate, direction));
+		await tick();
 	}
 
-	function finishSwipe(pointerEvent: PointerEvent): void {
-		if (!swipeStart) return;
-		const horizontalDistance = pointerEvent.clientX - swipeStart.clientX;
-		const verticalDistance = pointerEvent.clientY - swipeStart.clientY;
-		swipeStart = null;
-		if (Math.abs(horizontalDistance) < swipeDistancePixels || Math.abs(horizontalDistance) < Math.abs(verticalDistance) * 1.5) return;
-		isSwipeClick = true;
-		selectDay(shiftedCalendarGridMonthDay(visibleDate, horizontalDistance < 0 ? 1 : -1));
-	}
+	const swipeMonth = monthSwipe({ shift: shiftMonth, onSwipeStart: () => (isSwipeClick = true) });
 
 	function selectDayUnlessSwiped(day: Date): void {
 		if (isSwipeClick) {
@@ -106,6 +102,47 @@
 		selectDay(day);
 	}
 </script>
+
+{#snippet monthWeeks(monthWeekRows: typeof weeks, selectedDay: Date)}
+	{#each monthWeekRows as week (week.startDateKey)}
+		<div role="row" class="grid grid-cols-7">
+			{#each week.days as day (day.getTime())}
+				{@const dayEvents = calendarGridEventsOnDay(events, day)}
+				{@const isToday = isSameCalendarGridDay(day, today)}
+				{@const isSelected = isSameCalendarGridDay(day, selectedDay)}
+				{@const isRed = isRedDate(day)}
+				<div role="gridcell" aria-selected={isSelected} data-calendar-date={localDateKey(day)}>
+					<button
+						type="button"
+						aria-label={dayLabelFormatter.format(day)}
+						aria-current={isToday ? 'date' : undefined}
+						class="focus-visible:ring-ring/50 flex h-12 w-full flex-col items-center gap-1 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+						onclick={() => selectDayUnlessSwiped(day)}
+						ondblclick={() => addEventOnDay(day)}
+					>
+						<span
+							class={cn(
+								'flex size-7 items-center justify-center rounded-full text-sm tabular-nums',
+								isOutsideMonth(day, selectedDay) && !isSelected && 'opacity-40',
+								isRed && !isToday && 'text-destructive',
+								isSelected && !isToday && 'bg-muted font-semibold',
+								isToday && !isRed && 'bg-primary text-primary-foreground font-semibold',
+								isToday && isRed && 'bg-destructive text-background font-semibold'
+							)}
+						>
+							{day.getDate()}
+						</span>
+						<span class="flex h-1 items-center gap-[3px]" aria-hidden="true">
+							{#each markerColors(dayEvents) as color, markerIndex (markerIndex)}
+								<span class="size-1 rounded-full" style={`background: ${color}`}></span>
+							{/each}
+						</span>
+					</button>
+				</div>
+			{/each}
+		</div>
+	{/each}
+{/snippet}
 
 {#snippet eventTime(event: CalendarGridEvent)}
 	<span class="text-muted-foreground flex w-11 shrink-0 flex-col text-xs leading-4 tabular-nums">
@@ -147,53 +184,23 @@
 			<div class={cn('py-1', (weekdayIndex === 0 || weekdayIndex === 6) && 'text-destructive')}>{weekdayLabel}</div>
 		{/each}
 	</div>
-	<div
-		role="grid"
-		tabindex="-1"
-		aria-label={visibleDate.toLocaleDateString(localeCode, { year: 'numeric', month: 'long' })}
-		class="shrink-0 touch-pan-y pb-1 select-none"
-		onpointerdown={startSwipe}
-		onpointerup={finishSwipe}
-		onpointercancel={() => (swipeStart = null)}
-	>
-		{#each weeks as week (week.startDateKey)}
-			<div role="row" class="grid grid-cols-7">
-				{#each week.days as day (day.getTime())}
-					{@const dayEvents = calendarGridEventsOnDay(events, day)}
-					{@const isToday = isSameCalendarGridDay(day, today)}
-					{@const isSelected = isSameCalendarGridDay(day, visibleDate)}
-					{@const isRed = isRedDate(day)}
-					<div role="gridcell" aria-selected={isSelected} data-calendar-date={localDateKey(day)}>
-						<button
-							type="button"
-							aria-label={dayLabelFormatter.format(day)}
-							aria-current={isToday ? 'date' : undefined}
-							class="focus-visible:ring-ring/50 flex h-12 w-full flex-col items-center gap-1 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-							onclick={() => selectDayUnlessSwiped(day)}
-							ondblclick={() => addEventOnDay(day)}
-						>
-							<span
-								class={cn(
-									'flex size-7 items-center justify-center rounded-full text-sm tabular-nums',
-									isOutsideVisibleMonth(day) && !isSelected && 'opacity-40',
-									isRed && !isToday && 'text-destructive',
-									isSelected && !isToday && 'bg-muted font-semibold',
-									isToday && !isRed && 'bg-primary text-primary-foreground font-semibold',
-									isToday && isRed && 'bg-destructive text-background font-semibold'
-								)}
-							>
-								{day.getDate()}
-							</span>
-							<span class="flex h-1 items-center gap-[3px]" aria-hidden="true">
-								{#each markerColors(dayEvents) as color, markerIndex (markerIndex)}
-									<span class="size-1 rounded-full" style={`background: ${color}`}></span>
-								{/each}
-							</span>
-						</button>
-					</div>
-				{/each}
+	<div class="overflow-hidden">
+		<div class="relative touch-pan-y select-none" {@attach swipeMonth} onpointerdowncapture={() => (isSwipeClick = false)}>
+			<div class="absolute top-0 right-full w-full" aria-hidden="true" inert>
+				{@render monthWeeks(previousMonthWeeks, previousMonthDay)}
 			</div>
-		{/each}
+			<div
+				role="grid"
+				tabindex="-1"
+				aria-label={visibleDate.toLocaleDateString(localeCode, { year: 'numeric', month: 'long' })}
+				class="shrink-0 pb-1"
+			>
+				{@render monthWeeks(weeks, visibleDate)}
+			</div>
+			<div class="absolute top-0 left-full w-full" aria-hidden="true" inert>
+				{@render monthWeeks(nextMonthWeeks, nextMonthDay)}
+			</div>
+		</div>
 	</div>
 	<section class="border-border/50 border-t" aria-label={dayLabelFormatter.format(visibleDate)}>
 		<h2 class="px-4 pt-3 pb-1 text-sm font-semibold">{dayLabelFormatter.format(visibleDate)}</h2>

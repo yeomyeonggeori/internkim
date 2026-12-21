@@ -1,7 +1,8 @@
 <script lang="ts">
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+	import { cn } from '$lib/utils.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type { CalendarLocaleText } from '../text';
 
@@ -37,10 +38,19 @@
 	);
 	const yearOptions = $derived(Array.from({ length: yearsPerPage }, (_, index) => yearWindowStart + index));
 	const pageLabel = $derived(
-		pickerMode === 'month' ? String(pickerYear) : `${yearWindowStart} – ${yearWindowStart + yearsPerPage - 1}`
+		pickerMode === 'month' ? yearLabel(pickerYear) : `${yearLabel(yearWindowStart)} – ${yearLabel(yearWindowStart + yearsPerPage - 1)}`
 	);
+	const today = new Date();
 	const previousLabel = $derived(pickerMode === 'month' ? text.previousYear : text.previousTwelveYears);
 	const nextLabel = $derived(pickerMode === 'month' ? text.nextYear : text.nextTwelveYears);
+
+	function yearLabel(year: number): string {
+		return new Date(year, 0, 1).toLocaleDateString(localeCode, { year: 'numeric' });
+	}
+
+	function isCurrentMonth(monthIndex: number): boolean {
+		return pickerYear === today.getFullYear() && monthIndex === today.getMonth();
+	}
 
 	function startOfYearWindow(year: number): number {
 		return Math.floor(year / yearsPerPage) * yearsPerPage;
@@ -79,38 +89,50 @@
 	}
 </script>
 
-<div class="grid gap-3" aria-label={text.pickMonthAndYear}>
-	<div class="flex items-center justify-between gap-1">
-		<TooltipIconButton label={previousLabel} variant="ghost" size="icon-sm" onclick={() => shiftPickerPage(-1)}>
-			<ChevronLeftIcon />
-		</TooltipIconButton>
-		<Button variant="ghost" size="sm" class="font-semibold tabular-nums" onclick={togglePickerMode}>
+{#snippet choice(label: string, isSelected: boolean, isCurrent: boolean, choose: () => void)}
+	<button
+		type="button"
+		aria-pressed={isSelected}
+		class={cn(
+			'focus-visible:ring-ring/50 h-10 rounded-lg text-sm tabular-nums transition-colors duration-150 outline-none focus-visible:ring-2 max-sm:h-12 max-sm:text-base',
+			isSelected ? 'bg-primary text-primary-foreground font-semibold' : 'active:bg-accent hover:bg-accent',
+			isCurrent && !isSelected && 'text-primary font-semibold'
+		)}
+		onclick={choose}
+	>
+		{label}
+	</button>
+{/snippet}
+
+<div class="grid gap-2" aria-label={text.pickMonthAndYear}>
+	<div class="flex items-center gap-1">
+		<button
+			type="button"
+			class="hover:bg-accent active:bg-accent -ml-2 flex h-9 items-center gap-1 rounded-lg px-2 text-base font-semibold tabular-nums outline-none max-sm:ml-0 max-sm:text-lg"
+			aria-expanded={pickerMode === 'year'}
+			onclick={togglePickerMode}
+		>
 			{pageLabel}
-		</Button>
-		<TooltipIconButton label={nextLabel} variant="ghost" size="icon-sm" onclick={() => shiftPickerPage(1)}>
-			<ChevronRightIcon />
-		</TooltipIconButton>
+			<ChevronDownIcon class={cn('text-muted-foreground size-4 transition-transform duration-150', pickerMode === 'year' && 'rotate-180')} />
+		</button>
+		<div class="ml-auto flex items-center">
+			<TooltipIconButton label={previousLabel} variant="ghost" size="icon" onclick={() => shiftPickerPage(-1)}>
+				<ChevronLeftIcon />
+			</TooltipIconButton>
+			<TooltipIconButton label={nextLabel} variant="ghost" size="icon" onclick={() => shiftPickerPage(1)}>
+				<ChevronRightIcon />
+			</TooltipIconButton>
+		</div>
 	</div>
-	{#if pickerMode === 'month'}
-		<div class="grid grid-cols-3 gap-1">
+	<div class="grid grid-cols-3 gap-1.5 max-sm:grid-cols-4 max-sm:gap-2">
+		{#if pickerMode === 'month'}
 			{#each monthLabels as monthLabel, monthIndex (monthLabel)}
-				<Button variant={isSelectedMonth(monthIndex) ? 'default' : 'ghost'} size="sm" onclick={() => selectMonth(monthIndex)}>
-					{monthLabel}
-				</Button>
+				{@render choice(monthLabel, isSelectedMonth(monthIndex), isCurrentMonth(monthIndex), () => selectMonth(monthIndex))}
 			{/each}
-		</div>
-	{:else}
-		<div class="grid grid-cols-3 gap-1">
+		{:else}
 			{#each yearOptions as year (year)}
-				<Button
-					variant={year === selectedDate.getFullYear() ? 'default' : 'ghost'}
-					size="sm"
-					class="tabular-nums"
-					onclick={() => selectYear(year)}
-				>
-					{year}
-				</Button>
+				{@render choice(String(year), year === selectedDate.getFullYear(), year === today.getFullYear(), () => selectYear(year))}
 			{/each}
-		</div>
-	{/if}
+		{/if}
+	</div>
 </div>

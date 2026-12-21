@@ -1,6 +1,7 @@
 import type { CalendarModelEvent as DayTaskEvent } from './calendar-event-model';
 import { companyTimeZone } from '$lib/company/company-settings';
 import { ToolRefused } from '$lib/public-api-call';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import {
 	dayTaskEventFromCalendarEvent,
 	dayTaskEventFromCalendarHoliday,
@@ -27,6 +28,7 @@ type CalendarEventLoaderContext = {
 	getLocale: () => CalendarHolidayLocale;
 	getCacheScope?: () => string;
 	errorFallback: () => string;
+	accessDeniedFallback?: () => string;
 	holidayErrorFallback: () => string;
 	getCalendarEvents: () => DayTaskEvent[];
 	getVisibleEvents: () => DayTaskEvent[];
@@ -172,11 +174,15 @@ export function createCalendarEventLoader(
 				inFlightIntervals = [];
 				forgetStoredCalendarRanges();
 				publishEvents([]);
-				context.setErrorMessage(error.message);
+				context.setErrorMessage(failureWording('the calendar was refused while extending its range', error));
 			}
 		} finally {
 			inFlightIntervals = inFlightIntervals.filter((candidate) => candidate !== interval);
 		}
+	}
+
+	function failureWording(reason: string, error: unknown): string {
+		return userFacingFailure(reason, error, { failed: context.errorFallback(), denied: context.accessDeniedFallback?.() });
 	}
 
 	async function loadEvents(startDate: Date, endDate: Date): Promise<void> {
@@ -242,7 +248,7 @@ export function createCalendarEventLoader(
 				forgetStoredCalendarRanges();
 				publishEvents([]);
 			}
-			context.setErrorMessage(error instanceof Error ? error.message : context.errorFallback());
+			context.setErrorMessage(failureWording('the calendar could not load its events', error));
 		} finally {
 			if (requestID !== loadEventsRequestID) return;
 			isLoadPending = false;

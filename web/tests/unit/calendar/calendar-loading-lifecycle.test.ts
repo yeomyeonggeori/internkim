@@ -36,7 +36,7 @@ test('first range waits, current range refresh retains content, and failures set
 	expect(visible[0].title).toBe('Sample meeting');
 	gate.reject(new Error('temporarily unavailable'));
 	await refresh;
-	expect(error).toBe('temporarily unavailable');
+	expect(error).toBe('failed');
 	expect(initial).toBe(false);
 	expect(loading).toBe(false);
 	expect(visible[0].title).toBe('Sample meeting');

@@ -33,6 +33,7 @@ export type CalendarLocaleText = {
 	loading: string;
 	empty: string;
 	error: string;
+	accessDenied: string;
 	holidayLoadError: string;
 	saveError: string;
 	deleteError: string;
@@ -135,6 +136,7 @@ export const calendarText: Record<'ko' | 'en', CalendarLocaleText> = {
 		loading: '일정을 불러오는 중...',
 		empty: '일정을 드래그하거나 더블클릭해서 새 일정을 만드세요.',
 		error: '일정을 불러오지 못했습니다.',
+		accessDenied: '일정을 볼 권한이 없습니다.',
 		holidayLoadError: '공휴일을 불러오지 못했습니다. 일반 일정은 계속 사용할 수 있습니다.',
 		saveError: '일정을 저장하지 못했습니다.',
 		deleteError: '일정을 삭제하지 못했습니다.',
@@ -248,6 +250,7 @@ export const calendarText: Record<'ko' | 'en', CalendarLocaleText> = {
 		loading: 'Loading calendar...',
 		empty: 'Drag or click the calendar to create an event.',
 		error: 'Could not load the calendar.',
+		accessDenied: 'You do not have access to this calendar.',
 		holidayLoadError: 'Could not load public holidays. Other calendar events remain available.',
 		saveError: 'Could not save the event.',
 		deleteError: 'Could not delete the event.',

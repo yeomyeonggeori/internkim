@@ -149,13 +149,13 @@ test('calendar refresh and permission failures are never presented as empty', as
 	await capture(page, 'refresh-pending', 1280);
 	response.status = 503;
 	response.gate.release();
-	await expect(page.locator('.calendar-load-warning')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: '일정을 불러오지 못했습니다.' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /제품 점검/ }).first()).toBeVisible();
 	await expect(page.locator('.calendar-stage [data-slot="empty"]:visible')).toHaveCount(0);
 	await capture(page, 'refresh-error', 1280);
 	response.status = 403;
 	await page.getByRole('button', { name: '새로고침', exact: true }).first().click();
-	await expect(page.getByText('일정 조회 권한이 없습니다', { exact: true })).toBeVisible();
+	await expect(page.getByText('일정을 볼 권한이 없습니다.', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /제품 점검/ })).toHaveCount(0);
 	await expect(page.locator('.calendar-stage [data-slot="empty"]:visible')).toHaveCount(0);
 	await expect(page.locator('[data-calendar-loading-status]')).toHaveCount(0);
