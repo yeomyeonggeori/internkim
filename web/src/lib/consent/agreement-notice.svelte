@@ -10,5 +10,5 @@
 </script>
 
 <p class="text-muted-foreground text-center text-sm break-keep text-balance">
-	{text.beforeTerms}<a href={termsOfServicePath} target="_blank" rel="noopener" class="underline underline-offset-4 hover:text-foreground">{termsLabel[currentLocale.value]}</a>{text.betweenDocuments}<a href={privacyPolicyPath} target="_blank" rel="noopener" class="underline underline-offset-4 hover:text-foreground">{privacyLabel[currentLocale.value]}</a>{text.afterPrivacy}
+	{text.beforeTerms}<a href={termsOfServicePath} target="_blank" rel="noopener" class="underline underline-offset-4 whitespace-nowrap hover:text-foreground">{termsLabel[currentLocale.value]}</a>{text.betweenDocuments}<a href={privacyPolicyPath} target="_blank" rel="noopener" class="underline underline-offset-4 whitespace-nowrap hover:text-foreground">{privacyLabel[currentLocale.value]}</a>{text.afterPrivacy}
 </p>
