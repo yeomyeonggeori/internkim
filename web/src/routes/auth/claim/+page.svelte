@@ -45,8 +45,6 @@
 	});
 	const description = $derived(describedStep[step]);
 	const isPasswordSaved = $derived(step === 'passkey');
-	const asksForAgreement = $derived(step !== 'password' && step !== 'passkey');
-
 	async function run(work: () => Promise<void>) {
 		busy = true;
 		errorMessage = '';
@@ -157,16 +155,22 @@
 							<FieldDescription>{isStartingCompany ? text.startCompanyEmailHint : text.claimAddressHint}</FieldDescription>
 						</Field>
 						{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
-						<Button type="submit" class="w-full" disabled={busy || !email.includes('@')}>{isStartingCompany ? text.startCompanySendCode : text.claimSendCode}</Button>
+						<Field>
+							<Button type="submit" class="w-full" disabled={busy || !email.includes('@')}>{isStartingCompany ? text.startCompanySendCode : text.claimSendCode}</Button>
+							<AgreementNotice />
+						</Field>
 					</FieldGroup>
 				</form>
 			{:else if step === 'signedIn'}
 				<FieldGroup>
 					<FieldDescription>{text.claimSignedInHint}</FieldDescription>
 					{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
-					<Button type="button" class="w-full" onclick={askForTheCode} disabled={busy}>
-						{isStartingCompany ? text.startCompanySendCode : text.claimSendCode}
-					</Button>
+					<Field>
+						<Button type="button" class="w-full" onclick={askForTheCode} disabled={busy}>
+							{isStartingCompany ? text.startCompanySendCode : text.claimSendCode}
+						</Button>
+						<AgreementNotice />
+					</Field>
 					<Button variant="ghost" class="w-full" onclick={startOver} disabled={busy}>{text.claimUseAnotherAddress}</Button>
 				</FieldGroup>
 			{:else if step === 'sent'}
@@ -201,7 +205,10 @@
 							<FieldDescription>{text.claimCodeHint}</FieldDescription>
 						</Field>
 						{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
-						<Button type="submit" class="w-full" disabled={busy || code.trim().length < claimCodeLength}>{text.claimVerify}</Button>
+						<Field>
+							<Button type="submit" class="w-full" disabled={busy || code.trim().length < claimCodeLength}>{text.claimVerify}</Button>
+							<AgreementNotice />
+						</Field>
 						<div class="flex items-center justify-between">
 							<Button variant="link" size="sm" class="px-0 text-muted-foreground" onclick={askForTheCode} disabled={busy}>{text.claimResend}</Button>
 							<Button variant="link" size="sm" class="px-0 text-muted-foreground" onclick={startOver} disabled={busy}>{text.claimUseAnotherAddress}</Button>
@@ -236,10 +243,5 @@
 				</FieldGroup>
 			{/if}
 		</Card.Content>
-		{#if asksForAgreement}
-			<Card.Footer class="justify-center">
-				<AgreementNotice />
-			</Card.Footer>
-		{/if}
 	</Card.Root>
 </main>
