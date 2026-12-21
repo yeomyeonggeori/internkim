@@ -13,6 +13,7 @@
 	import GaugeIcon from '@lucide/svelte/icons/gauge';
 	import WalletIcon from '@lucide/svelte/icons/wallet';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+	import type { MessagePresentation } from './message-presentation';
 
 	type FailureMark = { icon: Component; variant: AlertVariant };
 
@@ -20,8 +21,9 @@
 		text,
 		isRawReason = false,
 		cause,
+		presentation = 'bubble',
 		children
-	}: { text: string; isRawReason?: boolean; cause?: FailureCause; children?: Snippet } = $props();
+	}: { text: string; isRawReason?: boolean; cause?: FailureCause; presentation?: MessagePresentation; children?: Snippet } = $props();
 
 	const channel = createPageText(channelText);
 	let isShowingReason = $state(false);
@@ -44,7 +46,7 @@
 	const mark = $derived(cause ? causeMarks[cause] : unexplainedMark);
 </script>
 
-<Bubble.Root class="w-full max-w-[min(80%,32rem)]">
+{#snippet failureNote()}
 	<Alert.Root variant={mark.variant} role="note">
 		<mark.icon aria-hidden="true" />
 		{#if isRawReason}
@@ -70,5 +72,16 @@
 			<Alert.Description class="break-words whitespace-pre-wrap">{text}</Alert.Description>
 		{/if}
 	</Alert.Root>
-	{@render children?.()}
-</Bubble.Root>
+{/snippet}
+
+{#if presentation === 'document'}
+	<div class="grid w-full min-w-0 gap-2">
+		{@render failureNote()}
+		{@render children?.()}
+	</div>
+{:else}
+	<Bubble.Root class="w-full max-w-[min(80%,32rem)]">
+		{@render failureNote()}
+		{@render children?.()}
+	</Bubble.Root>
+{/if}

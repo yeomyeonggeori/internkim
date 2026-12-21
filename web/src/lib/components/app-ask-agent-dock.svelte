@@ -39,7 +39,17 @@
 
 <div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden" hidden={!isShown} inert={!isShown}>
 	<div class="pointer-events-auto">
-		<ChannelComposer name="ask-agent" {placeholder} participants={[]} isGroup={false} isSending={isAsking} draftKey="ask-agent" onSend={send} />
+		<ChannelComposer
+			name="ask-agent"
+			{placeholder}
+			participants={[]}
+			isGroup={false}
+			isSending={isAsking}
+			draftKey="ask-agent"
+			onSend={send}
+			isStoppable={pageComposer.direction?.isStoppable}
+			onStop={pageComposer.direction?.stop}
+		/>
 	</div>
 </div>
 

@@ -47,6 +47,7 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CropIcon from '@lucide/svelte/icons/crop';
 	import SmilePlusIcon from '@lucide/svelte/icons/smile-plus';
+	import SquareIcon from '@lucide/svelte/icons/square';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import { hideKeyboardAccessoryBarInside } from '$lib/native-shell/keyboard-accessory-bar';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -66,7 +67,9 @@
 		onCancelEdit,
 		onTyping,
 		onCapture,
-		voice
+		voice,
+		isStoppable = false,
+		onStop
 	}: {
 		name: string;
 		placeholder: string;
@@ -82,6 +85,8 @@
 		onTyping?: () => void;
 		onCapture?: () => void;
 		voice?: VoiceInput;
+		isStoppable?: boolean;
+		onStop?: () => void;
 	} = $props();
 
 	const text = createPageText(channelText);
@@ -95,6 +100,7 @@
 	let isLocalSending = $state(false);
 	let submitGeneration = 0;
 	const isCurrentlySending = $derived(isSending || isLocalSending);
+	const offersStop = $derived(isStoppable && onStop !== undefined);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
@@ -119,6 +125,11 @@
 		enterkeyhint: typesOnTouchKeyboard.current ? 'enter' : 'send',
 		...(mentions.isOpen ? { 'aria-activedescendant': `mention-row-${name}-${mentions.active}` } : {})
 	});
+	function stop(): void {
+		feelHaptic('touch');
+		onStop?.();
+	}
+
 	export async function sendSpoken(spoken: string): Promise<void> {
 		value = spoken;
 		await tick();
@@ -481,23 +492,37 @@
 			</InputGroup.Button>
 		{/if}
 	{:else}
-		{@const offersVoice = voice !== undefined && voice.state !== 'unavailable' && (voice.state !== 'ready' || (value.trim().length === 0 && pendingAttachments.items.length === 0))}
+		{@const offersVoice = !offersStop && voice !== undefined && voice.state !== 'unavailable' && (voice.state !== 'ready' || (value.trim().length === 0 && pendingAttachments.items.length === 0))}
 		<span class={['send-slot', className]}>
 			<span class="send-slot-face" data-shown={!offersVoice} inert={offersVoice}>
-				<InputGroup.Button
-					type="submit"
-					variant="default"
-					size="icon-sm"
-					onclick={() => feelHaptic('touch')}
-					onpointerdown={(event) => event.preventDefault()}
-					disabled={disabled ||
-						(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
-						!pendingAttachments.isReady ||
-						isCurrentlySending}
-				>
-					<ArrowUpIcon />
-					<span class="sr-only">{text.send}</span>
-				</InputGroup.Button>
+				{#if offersStop}
+					<InputGroup.Button
+						type="button"
+						variant="default"
+						size="icon-sm"
+						aria-label={text.stop}
+						onclick={stop}
+						onpointerdown={(event) => event.preventDefault()}
+						{disabled}
+					>
+						<SquareIcon class="fill-current" />
+					</InputGroup.Button>
+				{:else}
+					<InputGroup.Button
+						type="submit"
+						variant="default"
+						size="icon-sm"
+						onclick={() => feelHaptic('touch')}
+						onpointerdown={(event) => event.preventDefault()}
+						disabled={disabled ||
+							(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
+							!pendingAttachments.isReady ||
+							isCurrentlySending}
+					>
+						<ArrowUpIcon />
+						<span class="sr-only">{text.send}</span>
+					</InputGroup.Button>
+				{/if}
 			</span>
 			{#if voice}
 				<span class="send-slot-face" data-shown={offersVoice} inert={!offersVoice}>

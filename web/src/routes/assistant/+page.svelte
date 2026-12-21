@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { givenNameOf } from '$lib/person-name';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { onMount, untrack } from 'svelte';
@@ -86,13 +88,18 @@
 	const isMobile = new IsMobile();
 
 	let channel = $state<Channel | null>(null);
+	let isAgentWorkingInSession = $state(false);
 
 	$effect.pre(() =>
 		pageComposer.direct({
 			placeholder: shellText.askAgent,
 			send: async (message) => {
 				await channel?.sendFromOutside(message);
-			}
+			},
+			get isStoppable() {
+				return isAgentWorkingInSession;
+			},
+			stop: () => void channel?.stopSessionWork()
 		})
 	);
 </script>
@@ -159,9 +166,11 @@
 			currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
 			threadLayout="focus"
 			bind:this={channel}
+			greetingName={givenNameOf(appNavigation.userName)}
 			isSessionView
 			isComposerOutside={isMobile.current}
 			bind:sessionRootID
+			bind:isAgentWorkingInSession
 		/>
 	</div>
 </div>

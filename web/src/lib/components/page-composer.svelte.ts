@@ -4,6 +4,8 @@ import { untrack } from 'svelte';
 export type ComposerDirection = {
 	placeholder: string;
 	send: (message: OutgoingMessage) => Promise<void>;
+	isStoppable?: boolean;
+	stop?: () => void;
 };
 
 class PageComposer {

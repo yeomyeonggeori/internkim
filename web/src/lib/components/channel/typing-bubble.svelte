@@ -1,12 +1,19 @@
 <script lang="ts">
 	import * as Bubble from '$lib/components/ui/bubble/index.js';
 	import TypingDots from './typing-dots.svelte';
+	import type { MessagePresentation } from './message-presentation';
 
-	let { label }: { label: string } = $props();
+	let { label, presentation = 'bubble' }: { label: string; presentation?: MessagePresentation } = $props();
 </script>
 
-<Bubble.Root variant="muted">
-	<Bubble.Content role="status" aria-label={label} class="py-2.5">
+{#if presentation === 'document'}
+	<div role="status" aria-label={label} class="flex py-2">
 		<TypingDots />
-	</Bubble.Content>
-</Bubble.Root>
+	</div>
+{:else}
+	<Bubble.Root variant="muted">
+		<Bubble.Content role="status" aria-label={label} class="py-2.5">
+			<TypingDots />
+		</Bubble.Content>
+	</Bubble.Root>
+{/if}

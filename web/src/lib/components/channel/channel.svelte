@@ -42,6 +42,8 @@
 	import TypingBubble from './typing-bubble.svelte';
 	import { bubbleArrival, takeOverLiveBubble } from './bubble-arrival';
 	import AgentErrorBubble from './agent-error-bubble.svelte';
+	import type { MessagePresentation } from './message-presentation';
+	import * as sessionWork from '$lib/messenger/session-work';
 	import { typingPeople, typistsOf } from './typing-people';
 	import SenderAvatar from './sender-avatar.svelte';
 	import MessageCaptureBar from './message-capture-bar.svelte';
@@ -92,6 +94,7 @@
 	import DownloadBadge from './download-badge.svelte';
 	import { messageActionsFor } from './channel-message-actions';
 	import { agentPicture } from '$lib/agent-picture';
+	import { dayPeriodOf } from './session-greeting';
 	import { agentName } from '$lib/messenger/messenger-people';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
 	import type { DraftMentions } from '$lib/messenger/mention-draft';
@@ -178,8 +181,10 @@
 		composerReplacement,
 		sessionRootID = $bindable(null),
 		composerPlaceholder,
+		greetingName = '',
 		isComposerOutside = false,
 		isSessionView = false,
+		isAgentWorkingInSession = $bindable(false),
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -199,13 +204,17 @@
 		composerReplacement?: Snippet;
 		sessionRootID?: string | null;
 		composerPlaceholder?: string;
+		greetingName?: string;
 		isComposerOutside?: boolean;
 		isSessionView?: boolean;
+		isAgentWorkingInSession?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
 	const text = createPageText(channelText);
 	const messageReport = new ReportFlow();
+	const greetingByPeriod = { morning: () => text.greetingMorning, afternoon: () => text.greetingAfternoon, evening: () => text.greetingEvening };
+	const greeting = $derived(greetingByPeriod[dayPeriodOf(new Date().getHours())]());
 	const idleRefreshIntervalMs = isSupabaseConfigured() ? 30_000 : 5000;
 
 	let messages = $state<ChannelMessage[]>([]);
@@ -452,6 +461,14 @@
 		withWorkAwaited(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), isAgentWorking)
 	);
 	const workShownInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
+
+	$effect(() => {
+		isAgentWorkingInSession = isSessionView && workShownInThread.length > 0;
+	});
+
+	function presentationOf(mine: boolean): MessagePresentation {
+		return isSessionView && !mine ? 'document' : 'bubble';
+	}
 	const peopleShownTyping = $derived(
 		typingPeople(typing.typerExternalIDsIn(), messages, participants).filter(
 			(person) => workShownInTimeline.length === 0 || person.externalID !== agent?.externalID
@@ -772,6 +789,16 @@
 
 	export function sendFromOutside(draft: OutgoingMessage): Promise<void> {
 		return openThreadRoot ? sendThreadReply(draft) : sendToConversation(draft);
+	}
+
+	export async function stopSessionWork(): Promise<void> {
+		if (!channelId || !openThreadRoot) return;
+		try {
+			await sessionWork.stopSessionWork({ conversationID: channelId, threadRootID: openThreadRoot.id });
+		} catch (failure) {
+			console.warn('the session work did not stop', failure);
+			toast.error(text.stopFailed);
+		}
 	}
 
 	async function sendThreadReply(draft: OutgoingMessage) {
@@ -1129,6 +1156,8 @@
 		choice?.kind === 'choosing' ? choice.card.options : []
 	)}
 	{@const mine = isMine(message)}
+	{@const presentation = presentationOf(mine)}
+	{@const bodyTime = presentation === 'document' ? documentTimeStamp : timeStamp}
 	{@const loneImage =
 		attachments.length === 1 && attachments[0].kind === 'image' && attachments[0].source && !attachments[0].isUploading
 			? attachments[0]
@@ -1138,8 +1167,8 @@
 			? attachments[0]
 			: undefined}
 	{#if message.isError}
-		<AgentErrorBubble text={bodyText} isRawReason={message.isRawError === true} cause={message.failureCause}>
-			{@render timeStamp(message)}
+		<AgentErrorBubble text={bodyText} isRawReason={message.isRawError === true} cause={message.failureCause} {presentation}>
+			{@render bodyTime(message)}
 		</AgentErrorBubble>
 	{:else if bodyText}
 		<ChannelTextBubble
@@ -1147,8 +1176,9 @@
 			source={applyCustomEmoji(bodyText, message.customEmoji, customEmoji.nameToURL)}
 			mentionLabels={mentionLabelsOf(message.mentions, (externalID) => nameByExternalID.get(externalID))}
 			footer={choice && !surface ? choiceFooter : undefined}
+			{presentation}
 		>
-			{#if attachments.length === 0}{@render timeStamp(message)}{/if}
+			{#if attachments.length === 0}{@render bodyTime(message)}{/if}
 		</ChannelTextBubble>
 		{@const previewLink = firstLinkIn(bodyText)}
 		{#if previewLink}
@@ -1230,6 +1260,12 @@
 	</div>
 {/snippet}
 
+{#snippet documentTimeStamp(message: ChannelMessage)}
+	<time class="text-muted-foreground/70 text-[11px] tabular-nums">
+		{clockTime(message.sentAt)}{#if message.editedAt}&nbsp;· {text.edited}{/if}
+	</time>
+{/snippet}
+
 {#snippet threadChip(message: ChannelMessage, thread: ThreadSummary)}
 	<div class="group-data-[align=end]/message:self-end flex w-fit items-center gap-1.5">
 		<CornerDownRightIcon class="text-border size-4 shrink-0" />
@@ -1293,6 +1329,7 @@
 			pictures
 		)}
 		{pictures}
+		presentation={presentationOf(isMine(message))}
 		onReply={() => openThread(message)}
 		onEdit={() => {
 			isEditingInThread = !isInTimeline;
@@ -1333,16 +1370,18 @@
 		<div transition:bubbleArrival data-live-bubble={agent?.externalID} data-continues-above={work.continuesAbove || undefined} class="data-continues-above:-mt-4">
 			<div class="py-1">
 				<Message.Root align="start">
-					{#if work.continuesAbove}
-						<Message.Avatar />
-					{:else}
-						<SenderAvatar person={profileOf(agent)}>
-							<PersonAvatar name={agentName()} image={agentPicture} />
-						</SenderAvatar>
+					{#if !isSessionView}
+						{#if work.continuesAbove}
+							<Message.Avatar />
+						{:else}
+							<SenderAvatar person={profileOf(agent)}>
+								<PersonAvatar name={agentName()} image={agentPicture} />
+							</SenderAvatar>
+						{/if}
 					{/if}
 					<Message.Content>
 						{#if !work.continuesAbove}{@render liveRowName(agentName())}{/if}
-						<LiveWorkBubble steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
+						<LiveWorkBubble presentation={presentationOf(false)} steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
 					</Message.Content>
 				</Message.Root>
 			</div>
@@ -1355,10 +1394,10 @@
 		<div transition:bubbleArrival data-live-bubble={person.externalID}>
 			<div class="py-1">
 				<Message.Root align="start">
-					{@render senderAvatar(person)}
+					{#if !isSessionView}{@render senderAvatar(person)}{/if}
 					<Message.Content>
 						{@render liveRowName(person.name)}
-						<TypingBubble {label} />
+						<TypingBubble {label} presentation={presentationOf(false)} />
 					</Message.Content>
 				</Message.Root>
 			</div>
@@ -1447,6 +1486,8 @@
 			editing={isEditingInThread ? editingMessage : undefined}
 			draftKey={threadDraftKey}
 			onSend={sendThreadReply}
+			isStoppable={isAgentWorkingInSession}
+			onStop={isSessionView ? stopSessionWork : undefined}
 			onSaveEdit={saveMessageEdit}
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce(openThreadRoot?.id)}
@@ -1474,7 +1515,11 @@
 		{:else if isSessionView && timeline.length === 0}
 			<Empty.Root class="h-full pb-[var(--dock-height)]">
 				<Empty.Header>
-					<Empty.Title class="text-xl">{text.description}</Empty.Title>
+					<PersonAvatar name={agentName()} image={agentPicture} class="size-14" />
+					<div class="mt-4 grid gap-1">
+						{#if greetingName}<p class="text-muted-foreground text-lg leading-snug">{greeting.replace('{name}', greetingName)}</p>{/if}
+						<Empty.Title class="text-2xl leading-snug font-semibold tracking-tight">{text.description}</Empty.Title>
+					</div>
 				</Empty.Header>
 			</Empty.Root>
 		{:else if shownMessages.length === 0}
