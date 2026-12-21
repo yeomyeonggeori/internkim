@@ -39,7 +39,7 @@ export const {
 	refreshShownMessages,
 	resetInFlightMailDetailRequests,
 	resetInFlightMailListRequests,
-	resetPendingReadStates,
+	forgetMailMessageChanges,
 	selectMailPageMessage,
 	selectMailPageMailbox,
 	setMailPageUnreadOnly
@@ -49,7 +49,7 @@ export function resetMailPageMessageActionTestState() {
 	resetMailApiTestMockState();
 	resetInFlightMailListRequests();
 	resetInFlightMailDetailRequests();
-	resetPendingReadStates();
+	forgetMailMessageChanges();
 }
 
 export const inboxMessage: MailMessage = {

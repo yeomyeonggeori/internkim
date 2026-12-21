@@ -11,7 +11,7 @@ import {
 import type { InboxEntry } from './channel-over-bridge';
 import { conversationList } from './conversation-list.svelte';
 import { keepCachedInbox, readCachedInbox } from './inbox-cache';
-import { ownReads } from './own-reads';
+import { inboxChanges } from './inbox-changes';
 import { messengerUnreadTotal } from './unread-total';
 
 type OpenMessenger = {
@@ -137,6 +137,11 @@ class MessengerUnread {
 		}
 	}
 
+	private askInbox(mutedIDs: ReadonlySet<string>): Promise<{ items: InboxEntry[]; changedKeys: string[] }> {
+		if (!isSupabaseConfigured()) return Promise.resolve({ items: this.inboxEntries, changedKeys: [] });
+		return inboxChanges.asking(() => readInboxEntries(mutedIDs), (entries) => entries);
+	}
+
 	private async read(): Promise<void> {
 		if (this.openMessengers > 0) return;
 		try {
@@ -145,13 +150,11 @@ class MessengerUnread {
 			const mutedIDs = await this.readMutedOnce();
 			if (this.openMessengers > 0) return;
 			const activeMuted = mutedIDs ?? this.mutedIDs;
-			const askedAt = ownReads.ask();
-			const answered = isSupabaseConfigured() ? await readInboxEntries(activeMuted) : this.inboxEntries;
+			const { items: inboxEntries, changedKeys } = await this.askInbox(activeMuted);
 			await requireCurrentMessengerScope(scope);
 			if (this.openMessengers > 0) return;
 			if (mutedIDs) this.showMuted(mutedIDs);
-			const { items: inboxEntries, held } = ownReads.keepInInbox(this.inboxEntries, answered, askedAt);
-			if (held.length > 0) void ownReads.settled(held).then(this.reread);
+			if (changedKeys.length > 0) void inboxChanges.settled(changedKeys).then(this.reread);
 			this.inboxEntries = inboxEntries;
 			this.hasCounted = true;
 			if (isSupabaseConfigured()) keepCachedInbox(scope, inboxEntries);

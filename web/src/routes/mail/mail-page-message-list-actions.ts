@@ -21,7 +21,7 @@ import type { MailMessage } from './mail-types';
 import { resetInFlightMailboxLists } from './mail-page-mailbox-count-actions';
 import { mailReadInView, withMessagesReadInView } from './mail-read-in-view';
 import { showVisibleMessage } from './mail-page-message-detail-actions';
-import { applyPendingReadStates } from './mail-page-message-mutation-actions';
+import { mailMessageChangesOf } from './mail-message-changes';
 import { discardDeniedMail, isMailAccessDenied } from './mail-read-error';
 
 type MailMessagePageLoadOptions = {
@@ -51,9 +51,12 @@ export async function fetchMessagePageDeduped(
 	const flightKey = messagePageFlightKey(actorEmail, mailbox, filter, pageIndex, cursor);
 	const existing = inFlightMessagePages.get(flightKey);
 	if (existing) return existing;
-	const request = fetchMailMessages(mailMessageListQuery(mailbox, filter, cursor), errors).finally(() => {
-		if (inFlightMessagePages.get(flightKey) === request) inFlightMessagePages.delete(flightKey);
-	});
+	const request = mailMessageChangesOf(actorEmail)
+		.asking(() => fetchMailMessages(mailMessageListQuery(mailbox, filter, cursor), errors), (result) => result.messages ?? [])
+		.then(({ answer, items }) => ({ ...answer, messages: items }))
+		.finally(() => {
+			if (inFlightMessagePages.get(flightKey) === request) inFlightMessagePages.delete(flightKey);
+		});
 	inFlightMessagePages.set(flightKey, request);
 	return request;
 }
@@ -132,7 +135,7 @@ export async function loadMessagesPage(controller: MailPageControllerState, text
 			...filter,
 			pageIndex,
 			cursor,
-			messages: applyPendingReadStates(actorEmail, result.messages ?? []),
+			messages: result.messages ?? [],
 			nextCursor: result.nextCursor ?? ''
 		});
 		controller.messageListCache.set(cacheKey, page);
@@ -191,7 +194,7 @@ export async function refreshShownMessages(controller: MailPageControllerState, 
 		...filter,
 		pageIndex: 0,
 		cursor: '',
-		messages: applyPendingReadStates(actorEmail, result.messages ?? []),
+		messages: result.messages ?? [],
 		nextCursor: result.nextCursor ?? ''
 	});
 	const page = pageIndex > 0 ? keepingLaterPagesReachable(refreshedPage, controller.messageListCache.get(cacheKey)) : refreshedPage;
