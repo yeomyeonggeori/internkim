@@ -3,6 +3,8 @@
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
+	import { page } from '$app/state';
+	import { withReturnPath } from '$lib/return-path';
 	import { changeOwnPassword, supabaseWebAuthSession, WrongPasswordError } from '$lib/supabase-session';
 	import { toast } from 'svelte-sonner';
 	import { companySettingsText } from './text';
@@ -10,6 +12,7 @@
 	import { onMount } from 'svelte';
 
 	const text = createPageText(companySettingsText);
+	const resetByEmailURL = $derived(withReturnPath('/auth/claim', page.url.pathname));
 	const fieldID = $props.id();
 
 	let email = $state('');
@@ -100,6 +103,10 @@
 				<p class="text-sm text-destructive">{errorMessage}</p>
 			{/if}
 			<Button type="submit" class="w-full" disabled={isSaving || !isReady}>{text.changePassword}</Button>
+			<p class="text-center text-sm text-muted-foreground">
+				{text.forgotCurrentPassword}
+				<a class="underline" href={resetByEmailURL}>{text.resetPasswordByEmail}</a>
+			</p>
 		</form>
 	</Card.Content>
 </Card.Root>
