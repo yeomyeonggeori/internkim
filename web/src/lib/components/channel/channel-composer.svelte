@@ -46,7 +46,6 @@
 	import CaseSensitiveIcon from '@lucide/svelte/icons/case-sensitive';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CropIcon from '@lucide/svelte/icons/crop';
-	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SmilePlusIcon from '@lucide/svelte/icons/smile-plus';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import { hideKeyboardAccessoryBarInside } from '$lib/native-shell/keyboard-accessory-bar';
@@ -382,7 +381,7 @@
 					onpointerdown={(event) => event.preventDefault()}
 					{disabled}
 				>
-					<PlusIcon />
+					<PaperclipIcon />
 				</InputGroup.Button>
 			</InputGroup.Addon>
 		{/if}

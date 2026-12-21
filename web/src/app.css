@@ -853,3 +853,15 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     --app-safe-top: 3.5rem;
   }
 }
+
+@media (max-width: 639px) {
+  :root[data-asks-agent] .internkim-app-floating-action {
+    width: 2.75rem;
+    height: 2.75rem;
+    bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + 0.5rem);
+  }
+
+  :root[data-asks-agent]:has(.internkim-app-floating-action) .app-ask-agent-dock {
+    padding-right: 3.25rem;
+  }
+}
