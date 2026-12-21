@@ -73,8 +73,7 @@
 		fetchChannelConversation,
 		applyCustomEmoji,
 		sendChannelAnswer,
-		sendChannelMessage,
-		sendServerSignedMessage,
+		sendOutgoingMessage,
 		stageChannelAttachments,
 		keepChannelAttachment,
 		type ChannelInteraction,
@@ -364,13 +363,12 @@
 		sender: () => currentUser,
 		stage: stageChannelAttachments,
 		keep: keepChannelAttachment,
-		deliver: (entry, attachments) =>
-			attachments
-				? sendChannelMessage(entry.draft.text, attachments, entry.channelID, entry.threadRootID, entry.draft.mentions, {
-						sendID: entry.sendID,
-						sentAt: entry.message.sentAt
-					})
-				: sendServerSignedMessage(entry.draft.text, entry.draft.attachments, entry.channelID, entry.threadRootID),
+		deliver: async (entry, attachments) => {
+			await sendOutgoingMessage(entry.draft, attachments, entry.channelID, entry.threadRootID, {
+				sendID: entry.sendID,
+				sentAt: entry.message.sentAt
+			});
+		},
 		hold: heldMessages.hold,
 		keepFailed: heldMessages.keepFailed,
 		replaceFailed: heldMessages.replaceFailed,

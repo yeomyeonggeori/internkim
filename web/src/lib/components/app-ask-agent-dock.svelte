@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import AgentReplyBubble from '$lib/components/agent-reply-bubble.svelte';
 	import { ensureAgentConversation } from '$lib/components/channel/channel-api';
 	import ChannelComposer, { type OutgoingMessage } from '$lib/components/channel/channel-composer.svelte';
+	import { sendToSession } from '$lib/components/channel/send-to-session';
+	import { sessionToContinue } from '$lib/messenger/agent-reply-follow';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
+	import { agentReplyBubble } from '$lib/messenger/agent-reply-bubble.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -16,17 +17,22 @@
 
 	const placeholder = $derived(pageComposer.direction?.placeholder ?? text.askAgent);
 
+	$effect(() => {
+		if (pageComposer.direction) agentReplyBubble.dismiss();
+	});
+
 	function send(message: OutgoingMessage): Promise<void> {
 		const direction = pageComposer.direction;
-		return direction ? direction.send(message) : askInNewConversation(message);
+		return direction ? direction.send(message) : askWithoutLeaving(message);
 	}
 
-	async function askInNewConversation(message: OutgoingMessage): Promise<void> {
+	async function askWithoutLeaving(message: OutgoingMessage): Promise<void> {
 		isAsking = true;
 		try {
-			const channelID = await ensureAgentConversation();
-			agentQuestion.ask(channelID, message);
-			await goto(appNavigation.link('/assistant/'));
+			const continued = sessionToContinue(agentReplyBubble.session);
+			const channelID = continued?.channelID ?? (await ensureAgentConversation());
+			const session = await sendToSession(channelID, message, continued?.rootID);
+			if (session) agentReplyBubble.follow(session);
 		} catch (failure) {
 			console.warn('the question did not reach the agent', failure);
 			toast.error(text.askAgentFailed);
@@ -38,6 +44,11 @@
 </script>
 
 <div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden" hidden={!isShown} inert={!isShown}>
+	{#if !pageComposer.direction}
+		<div class="absolute inset-x-0 bottom-full">
+			<AgentReplyBubble />
+		</div>
+	{/if}
 	<div class="pointer-events-auto">
 		<ChannelComposer
 			name="ask-agent"

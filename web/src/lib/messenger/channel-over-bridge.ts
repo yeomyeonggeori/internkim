@@ -426,9 +426,9 @@ export async function bridgeSendMessage(
 	mentions?: Mentions,
 	answer?: MessengerAnswer,
 	send?: MessengerSend
-): Promise<void> {
+): Promise<string> {
 	if (!channelID) throw new Error('choose a conversation first');
-	await writePost(channelID, text, replyToRootID, attachments, mentions, answer, send);
+	return (await writePost(channelID, text, replyToRootID, attachments, mentions, answer, send)).id;
 }
 
 export async function bridgeEditMessage(

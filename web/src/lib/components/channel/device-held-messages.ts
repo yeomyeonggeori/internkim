@@ -14,11 +14,12 @@ function webLockClaim(): HeldMessageClaim | undefined {
 
 export const heldMessages = createHeldMessages({
 	keep: keepChannelAttachment,
-	deliver: (message, attachments) =>
-		sendChannelMessage(message.text, attachments, message.channelID, message.threadRootID, message.mentions, {
+	deliver: async (message, attachments) => {
+		await sendChannelMessage(message.text, attachments, message.channelID, message.threadRootID, message.mentions, {
 			sendID: message.sendID,
 			sentAt: message.sentAt
-		}),
+		});
+	},
 	waitForCompanyApp,
 	storage: heldMessageStorage,
 	claim: webLockClaim(),

@@ -231,9 +231,18 @@
 		showsSelectionFormatting = false;
 		selectionAnchor = null;
 		activeFormats = [];
-		await onSend({ text: trimmed, attachments, mentions: outgoingMentions }).finally(() => {
-			if (submitGeneration === generation) isLocalSending = false;
-		});
+		await onSend({ text: trimmed, attachments, mentions: outgoingMentions })
+			.catch(() => restoreUnsent(trimmed, attachments))
+			.finally(() => {
+				if (submitGeneration === generation) isLocalSending = false;
+			});
+	}
+
+	function restoreUnsent(unsentText: string, attachments: ChannelOutgoingAttachment[]): void {
+		if (value !== '') return;
+		value = unsentText;
+		keepTypedDraft();
+		void pendingAttachments.add(attachments.map(({ content, filename, contentType }) => new File([content], filename, { type: contentType })));
 	}
 
 	function filesFromInput(event: Event): File[] {
