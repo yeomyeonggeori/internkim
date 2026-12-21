@@ -72,9 +72,9 @@
 	import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 	import { isSupabaseConfigured, servesCompanies } from '$lib/supabase';
 	import { keepCentralBuzzIdentity } from '$lib/central-buzz-identity';
-	import { hideDirectChannel, markReadThrough, revealDirectChannel } from '$lib/messenger/messenger-api';
+	import { hideDirectChannel, revealDirectChannel } from '$lib/messenger/messenger-api';
 	import { hiddenConversationAnsweredBy, shownConversations } from '$lib/messenger/hidden-direct-messages';
-	import { createReadMarker } from '$lib/messenger/conversation-read-marker';
+	import { createConversationReading } from '$lib/messenger/conversation-reading';
 	import { page } from '$app/state';
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
@@ -88,7 +88,7 @@
 	import { holdBackNotificationsFor } from '$lib/native-shell/open-conversation';
 	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
 	import { conversationList } from '$lib/messenger/conversation-list.svelte';
-	import { hiddenConversation, isNothingUnread, leftConversation, readConversation } from '$lib/messenger/conversation-changes';
+	import { hiddenConversation, leftConversation } from '$lib/messenger/conversation-changes';
 	import { readCachedInbox, remembersEmptyInbox } from '$lib/messenger/inbox-cache';
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
@@ -671,26 +671,9 @@
 		mutedIDs: () => muted
 	});
 
-	const readMarker = createReadMarker(markReadThrough);
-
-	function forgetReadingOfUnread(conversationID: string): void {
-		const shown = conversations.find((conversation) => conversation.id === conversationID);
-		if (shown && !isNothingUnread(shown.unread)) readMarker.forget(conversationID);
-	}
-
-	function showConversationRead(conversationID: string, writing: Promise<unknown>): void {
-		forgetReadingOfUnread(conversationID);
-		conversationList.change(conversationID, readConversation, writing);
-	}
-
-	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
-		if (!conversationID || !isSupabaseConfigured()) return;
-		if (!threadRootID) forgetReadingOfUnread(conversationID);
-		const writing = readMarker.mark(conversationID, messageID, threadRootID);
-		if (!threadRootID) conversationList.change(conversationID, readConversation, writing);
-		inbox.showReadThrough(conversationID, threadRootID, writing);
-		writing.catch((failure: unknown) => console.warn('the messenger did not record how far this conversation was read', failure));
-	}
+	const { readThrough, showConversationRead } = createConversationReading((conversationID, threadRootID, writing) =>
+		inbox.showReadThrough(conversationID, threadRootID, writing)
+	);
 
 	$effect(() => {
 		holdBackNotificationsFor(activeID).catch((failure: unknown) =>

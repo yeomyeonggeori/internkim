@@ -13,8 +13,9 @@ import {
 import type { InboxEntry } from './channel-over-bridge';
 import { conversationList } from './conversation-list.svelte';
 import { keepCachedInbox, readCachedInbox } from './inbox-cache';
-import { inboxChanges } from './inbox-changes';
-import { messengerUnreadTotal } from './unread-total';
+import { isAgentDirectMessage } from './agent-direct-message';
+import { entryRead, inboxChanges, inboxContextKey } from './inbox-changes';
+import { agentUnreadBySession, agentUnreadCount, messengerUnreadTotal } from './unread-total';
 
 type OpenMessenger = {
 	inboxEntries: () => InboxEntry[] | undefined;
@@ -26,6 +27,8 @@ class MessengerUnread {
 	private mutedIDs = $state.raw<ReadonlySet<string>>(new Set());
 	private readonly heard = $derived(withoutBlockedDirectMessages(conversationList.conversations, this.inboxEntries, blockedMembers.memberIDs));
 	readonly total = $derived(messengerUnreadTotal(this.heard.conversations, this.heard.inboxEntries, this.mutedIDs));
+	readonly agentTotal = $derived(agentUnreadCount(conversationList.conversations, this.inboxEntries));
+	readonly agentSessions = $derived(agentUnreadBySession(conversationList.conversations, this.inboxEntries));
 	arrivals = $state(0);
 
 	private stopFollowing: (() => void) | null = null;
@@ -57,8 +60,16 @@ class MessengerUnread {
 		this.clear();
 	};
 
-	showInbox = (inboxEntries: InboxEntry[]): void => {
-		this.inboxEntries = inboxEntries;
+	showMessengerInbox = (inboxEntries: InboxEntry[]): void => {
+		const agentIDs = new Set(conversationList.conversations.filter(isAgentDirectMessage).map((conversation) => conversation.id));
+		const isAgentEntry = (entry: InboxEntry) => agentIDs.has(entry.conversationID);
+		this.inboxEntries = [...inboxEntries.filter((entry) => !isAgentEntry(entry)), ...this.inboxEntries.filter(isAgentEntry)];
+	};
+
+	showReadThrough = (conversationID: string, threadRootID: string | undefined, writing: Promise<unknown>): void => {
+		const contextKey = inboxContextKey(conversationID, threadRootID);
+		inboxChanges.make(contextKey, entryRead, writing).catch(() => this.reread());
+		this.inboxEntries = inboxChanges.applyTo(this.inboxEntries, contextKey, entryRead);
 	};
 
 	showMuted = (mutedIDs: ReadonlySet<string>): void => {
@@ -187,7 +198,7 @@ export function countUnreadFromOpenMessenger(open: OpenMessenger): void {
 
 	$effect(() => {
 		const inboxEntries = open.inboxEntries();
-		if (inboxEntries) messengerUnread.showInbox(inboxEntries);
+		if (inboxEntries) untrack(() => messengerUnread.showMessengerInbox(inboxEntries));
 	});
 
 	$effect(() => {

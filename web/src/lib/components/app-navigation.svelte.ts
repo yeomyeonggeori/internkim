@@ -45,7 +45,13 @@ class AppNavigation {
 	displayUserName = $derived(this.userName || text.workspace);
 
 	apps = $derived<AppRailItem[]>([
-		{ href: this.link('/assistant/'), label: text.internKim, icon: SproutIcon },
+		{
+			href: this.link('/assistant/'),
+			label: text.internKim,
+			icon: SproutIcon,
+			badgeCount: messengerUnread.agentTotal,
+			badgeCountLabel: text.unreadAgentMessages
+		},
 		{
 			href: this.link('/messenger/'),
 			label: text.messenger,

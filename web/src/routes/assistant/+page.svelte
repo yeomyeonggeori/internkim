@@ -2,6 +2,10 @@
 	import SidebarPrimaryAction from '$lib/components/sidebar-primary-action.svelte';
 	import SideSheet from '$lib/components/side-sheet.svelte';
 	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
+	import { messengerUnread } from '$lib/messenger/unread-total.svelte';
+	import { createConversationReading } from '$lib/messenger/conversation-reading';
 	import { givenNameOf } from '$lib/person-name';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { appShellText } from '$lib/i18n/app-shell-text';
@@ -86,6 +90,14 @@
 	onMount(refreshSessions);
 
 	const shellText = createPageText(appShellText);
+	const { readThrough } = createConversationReading(messengerUnread.showReadThrough);
+	const hasUnreadElsewhere = $derived(
+		[...messengerUnread.agentSessions].some(([rootID, count]) => rootID !== sessionRootID && count > 0)
+	);
+
+	function sessionUnreadLabel(rootID: string): string {
+		return unreadBadgeLabel({ status: 'exact', value: messengerUnread.agentSessions.get(rootID) ?? 0 });
+	}
 	const isMobile = new IsMobile();
 
 	let channel = $state<Channel | null>(null);
@@ -121,7 +133,10 @@
 					class="flex-col items-start justify-center gap-0.5"
 					onclick={() => chooseSession(session.rootID)}
 				>
-					<span class="w-full truncate">{session.title}</span>
+					<span class="flex w-full items-center gap-2">
+						<span class="min-w-0 flex-1 truncate">{session.title}</span>
+						<UnreadBadge label={sessionUnreadLabel(session.rootID)} srLabel={shellText.unreadAgentMessages} />
+					</span>
 					<span class="text-muted-foreground text-xs font-normal">{relativeTime(session.lastActivityAt)}</span>
 				</Sidebar.MenuButton>
 			</Sidebar.MenuItem>
@@ -148,6 +163,9 @@
 	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
 		<FloatingCircleButton label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)} class="top-3 left-3">
 			<MenuIcon />
+			{#if hasUnreadElsewhere}
+				<UnreadBadge dot class="absolute top-0.5 right-0.5" />
+			{/if}
 		</FloatingCircleButton>
 		<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-3 right-3">
 			<SquarePenIcon />
@@ -163,6 +181,7 @@
 			isComposerOutside={isMobile.current}
 			bind:sessionRootID
 			bind:isAgentWorkingInSession
+			onReadThrough={(messageID, threadRootID, channelID) => readThrough(channelID, messageID, threadRootID)}
 		/>
 	</div>
 </div>
