@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { StripeEventRefused, type StripeEventOutcome, type StripeLookups, type UnitAmountOfPrice } from './stripe-event-contract';
 import { failureOfBillingWrite } from './stripe-billing-refusals';
 import { applyRefundedCharge } from './stripe-refund-events';
+import { creditsOfAddedSeats } from './stripe-seat-credits';
 import { companyMetadata, creditsPaidFor, paidInvoice } from './stripe-subscription-invoice';
 import { applyFailedTopUp, applyPaidTopUp, isTopUpInvoice } from './stripe-top-up-events';
 import type { TopUpRates } from './top-up-rates';
@@ -43,7 +44,7 @@ export async function applyStripeEvent(
 	if (event.data.type === 'invoice.paid') return applyPaidInvoice(client, event.data.id, event.data.data.object, lookups.unitAmountOfPrice);
 	if (event.data.type === 'charge.refunded') return applyRefundedCharge(client, event.data, lookups, topUpRates);
 	if (event.data.type.startsWith('customer.subscription.')) {
-		return applySubscriptionChange(client, event.data, event.data.data.object);
+		return applySubscriptionChange(client, event.data, event.data.data.object, event.data.data.previous_attributes);
 	}
 	return 'ignored';
 }
@@ -96,25 +97,34 @@ async function applyPaidInvoice(
 async function applySubscriptionChange(
 	client: SupabaseClient,
 	event: { id: string; created: number },
-	object: unknown
+	object: unknown,
+	previousAttributes: unknown
 ): Promise<StripeEventOutcome> {
 	if (!subscriptionNamingACompany.safeParse(object).success) return 'ignored';
 	const changed = subscription.safeParse(object);
 	if (!changed.success) throw new StripeEventRefused(`subscription event ${event.id}: ${z.prettifyError(changed.error)}`);
+	const holder = { company: changed.data.metadata.company_id, customer: changed.data.customer, subscription: changed.data.id };
 	const { error } = await client.rpc('company_subscription_changed', {
-		target_company: changed.data.metadata.company_id,
-		target_customer: changed.data.customer,
-		target_subscription: changed.data.id,
+		target_company: holder.company,
+		target_customer: holder.customer,
+		target_subscription: holder.subscription,
 		target_status: changed.data.status,
 		status_at: new Date(event.created * 1000).toISOString()
 	});
-	if (error) {
-		throw await failureOfBillingWrite(
-			client,
-			{ subject: `subscription ${changed.data.id}`, company: changed.data.metadata.company_id, customer: changed.data.customer, subscription: changed.data.id },
-			error
-		);
-	}
+	if (error) throw await failureOfBillingWrite(client, { subject: `subscription ${holder.subscription}`, ...holder }, error);
+
+	const addedSeats = creditsOfAddedSeats(object, previousAttributes, event.created);
+	if (!addedSeats) return 'applied';
+	const { error: grantError } = await client.rpc('company_subscription_invoice_paid', {
+		target_company: holder.company,
+		target_event: event.id,
+		target_customer: holder.customer,
+		target_subscription: holder.subscription,
+		granted_credits: addedSeats.credits,
+		opens_period: false,
+		period_ends_at: addedSeats.periodEndsAt
+	});
+	if (grantError) throw await failureOfBillingWrite(client, { subject: `seats added by ${event.id}`, ...holder }, grantError);
 	return 'applied';
 }
 

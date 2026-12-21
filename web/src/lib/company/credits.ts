@@ -19,6 +19,10 @@ export type CreditTopUp = { setting: CreditTopUpSetting | null; currency: string
 
 const checkoutAnswer = z.object({ url: z.url() });
 
+const unbilledSeatsAnswer = z.object({ amount: z.number(), currency: z.string().nullable() });
+
+export type UnbilledSeatCharges = z.infer<typeof unbilledSeatsAnswer>;
+
 export async function companyCredits(): Promise<CompanyCredits> {
 	return companyCreditsResultSchema.parse(await invokeTool<unknown>('company_credits_get', {}));
 }
@@ -54,6 +58,10 @@ export async function subscriptionCheckoutURL(returnPath?: string): Promise<stri
 
 export async function companyInvoices(): Promise<CompanyInvoice[]> {
 	return companyInvoicesSchema.parse(await askBilling('/api/stripe/invoices')).invoices;
+}
+
+export async function unbilledSeatCharges(): Promise<UnbilledSeatCharges> {
+	return unbilledSeatsAnswer.parse(await askBilling('/api/stripe/unbilled'));
 }
 
 export async function billingPortalURL(): Promise<string> {

@@ -131,10 +131,53 @@ describe('the Stripe webhook', () => {
 		expect(await subscriptionCreditsOfCompany()).toBe(2 * subscriptionCreditsPerMember);
 	});
 
-	test('grants seats added partway for what the prorated lines net to', async () => {
+	test('grants a seat added partway on the day it is added, for the part of the period left, once', async () => {
+		const periodStart = periodEnd - 30 * 86_400;
+		const event = {
+			id: `evt_seat_added_${stamp}`,
+			type: 'customer.subscription.updated',
+			created: periodEnd - 15 * 86_400,
+			data: {
+				object: {
+					id: `sub_route_${stamp}`,
+					customer: `cus_route_${stamp}`,
+					status: 'active',
+					metadata: { company_id: companyID },
+					items: { data: [{ quantity: 3, current_period_start: periodStart, current_period_end: periodEnd }] }
+				},
+				previous_attributes: { items: { data: [{ quantity: 2 }] } }
+			}
+		};
+		expect(await statusOfDelivery(event)).toBe(200);
+		expect(await statusOfDelivery(event)).toBe(200);
+		expect(await subscriptionCreditsOfCompany()).toBe(2.5 * subscriptionCreditsPerMember);
+	});
+
+	test('grants nothing for a seat given up', async () => {
+		const event = {
+			id: `evt_seat_given_up_${stamp}`,
+			type: 'customer.subscription.updated',
+			created: periodEnd - 10 * 86_400,
+			data: {
+				object: {
+					id: `sub_route_${stamp}`,
+					customer: `cus_route_${stamp}`,
+					status: 'active',
+					metadata: { company_id: companyID },
+					items: { data: [{ quantity: 2, current_period_start: periodEnd - 30 * 86_400, current_period_end: periodEnd }] }
+				},
+				previous_attributes: { items: { data: [{ quantity: 3 }] } }
+			}
+		};
+		expect(await statusOfDelivery(event)).toBe(200);
+		expect(await subscriptionCreditsOfCompany()).toBe(2.5 * subscriptionCreditsPerMember);
+	});
+
+	test('grants nothing again when the prorated lines of an added seat are paid', async () => {
 		const proratedLine = (amount: number) => ({
 			amount,
 			period: { end: periodEnd },
+			parent: { invoice_item_details: { proration: true } },
 			pricing: { price_details: { price: priceID }, unit_amount_decimal: null }
 		});
 		const pricesAsked: string[] = [];
@@ -163,7 +206,7 @@ describe('the Stripe webhook', () => {
 			topUpRates
 		);
 		expect(outcome).toBe('applied');
-		expect(pricesAsked).toEqual([priceID, priceID]);
+		expect(pricesAsked).toEqual([]);
 		expect(await subscriptionCreditsOfCompany()).toBe(2.5 * subscriptionCreditsPerMember);
 	});
 

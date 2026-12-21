@@ -188,13 +188,16 @@ balance below zero, so credits already spent stay spent. The company
 is the `company_id` the checkout put in the subscription's metadata, so an
 event that names none belongs to another product and is ignored.
 
-A subscription bills one seat for each human member who has not departed or
-withdrawn, counted by `company_billed_seats`. When a member takes or gives up a
-seat in a subscribed company, a trigger asks `/api/stripe/seats` to set the
-subscription's quantity to that count. A seat added partway is charged at once
-for the rest of the period, and its invoice grants credits for what its
-prorated lines net to. A seat given up is not refunded; the next period bills
-the lower count.
+A subscription bills one seat for each human member whose status is `active`,
+counted by `company_billed_seats`. An invitation nobody accepted takes no seat.
+When a member takes or gives up a seat in a subscribed company, a trigger asks
+`/api/stripe/seats` to set the subscription's quantity to that count. A seat
+added partway is billed for the rest of the period on the next invoice, and the
+company gets that seat's credits for the rest of the period on the day Stripe
+reports the higher quantity. The prorated lines grant nothing when they are
+paid. Once ten seat-months are waiting to be billed, the next added seat is
+invoiced at once with all of them. A seat given up is not refunded; the next
+period bills the lower count.
 
 A model call spends them through the model gateway the web app answers under
 `/v1`. The `model-gateway` edge function only carries the calls of hosts
