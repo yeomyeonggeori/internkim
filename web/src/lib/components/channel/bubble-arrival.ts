@@ -12,7 +12,6 @@ const wordsAppearMilliseconds = 200;
 const wordsAppearDelayMilliseconds = 60;
 const startingScale = 0.95;
 const startingBlurPixels = 4;
-const floatingTravelPixels = 8;
 
 export function bubbleArrival(node: HTMLElement): (options?: Direction) => TransitionConfig {
 	return (options) =>
@@ -37,22 +36,6 @@ function bubbleMotion(node: HTMLElement, duration: number, easing: (progress: nu
 						`transform: scale(${startingScale + (1 - startingScale) * progress})`,
 						'transform-origin: bottom left'
 					].join(';')
-	};
-}
-
-export function floatingBubbleMotion(node: HTMLElement): (options?: Direction) => TransitionConfig {
-	return (options) => {
-		const frames = isMotionReduced() ? [{ opacity: 0 }, { opacity: 1 }] : [
-			{ opacity: 0, transform: `translateY(${floatingTravelPixels}px)` },
-			{ opacity: 1, transform: 'translateY(0)' }
-		];
-		const isLeaving = options?.direction === 'out';
-		node.animate(isLeaving ? frames.toReversed() : frames, {
-			duration: arrivalMilliseconds,
-			easing: easingToken('--ease-out-strong'),
-			fill: isLeaving ? 'forwards' : 'backwards'
-		});
-		return { duration: arrivalMilliseconds };
 	};
 }
 

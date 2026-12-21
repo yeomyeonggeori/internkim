@@ -1,38 +1,40 @@
 <script lang="ts">
-	import AgentReplyBubble from '$lib/components/agent-reply-bubble.svelte';
+	import AgentSessionSheet from '$lib/components/agent-session-sheet.svelte';
 	import { ensureAgentConversation } from '$lib/components/channel/channel-api';
 	import ChannelComposer, { type OutgoingMessage } from '$lib/components/channel/channel-composer.svelte';
-	import { sendToSession } from '$lib/components/channel/send-to-session';
-	import { sessionToContinue } from '$lib/messenger/agent-reply-follow';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { agentReplyBubble } from '$lib/messenger/agent-reply-bubble.svelte';
+	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { toast } from 'svelte-sonner';
+
+	type AskedSession = { channelID: string; title: string; askedAt: number };
 
 	let { isShown }: { isShown: boolean } = $props();
 
 	const text = createPageText(appShellText);
 	let isAsking = $state(false);
+	let askedSession = $state<AskedSession | undefined>(undefined);
+	let isSessionSheetOpen = $state(false);
 
 	const placeholder = $derived(pageComposer.direction?.placeholder ?? text.askAgent);
 
-	$effect(() => {
-		if (pageComposer.direction) agentReplyBubble.dismiss();
-	});
-
 	function send(message: OutgoingMessage): Promise<void> {
 		const direction = pageComposer.direction;
-		return direction ? direction.send(message) : askWithoutLeaving(message);
+		return direction ? direction.send(message) : askInSheet(message);
 	}
 
-	async function askWithoutLeaving(message: OutgoingMessage): Promise<void> {
+	function firstLineOf(message: OutgoingMessage): string {
+		return message.text.trim().split('\n')[0] ?? '';
+	}
+
+	async function askInSheet(message: OutgoingMessage): Promise<void> {
 		isAsking = true;
 		try {
-			const continued = sessionToContinue(agentReplyBubble.session);
-			const channelID = continued?.channelID ?? (await ensureAgentConversation());
-			const session = await sendToSession(channelID, message, continued?.rootID);
-			if (session) agentReplyBubble.follow(session);
+			const channelID = await ensureAgentConversation();
+			agentQuestion.ask(channelID, message);
+			askedSession = { channelID, title: firstLineOf(message), askedAt: Date.now() };
+			isSessionSheetOpen = true;
 		} catch (failure) {
 			console.warn('the question did not reach the agent', failure);
 			toast.error(text.askAgentFailed);
@@ -44,11 +46,6 @@
 </script>
 
 <div class="app-ask-agent-dock pointer-events-none fixed inset-x-0 z-30 sm:hidden" hidden={!isShown} inert={!isShown}>
-	{#if !pageComposer.direction}
-		<div class="absolute inset-x-0 bottom-full">
-			<AgentReplyBubble />
-		</div>
-	{/if}
 	<div class="pointer-events-auto">
 		<ChannelComposer
 			name="ask-agent"
@@ -63,6 +60,12 @@
 		/>
 	</div>
 </div>
+
+{#if askedSession}
+	{#key askedSession.askedAt}
+		<AgentSessionSheet bind:open={isSessionSheetOpen} channelID={askedSession.channelID} title={askedSession.title} />
+	{/key}
+{/if}
 
 <style>
 	.app-ask-agent-dock {

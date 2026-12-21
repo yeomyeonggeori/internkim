@@ -5,15 +5,12 @@
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { messengerUnread } from '$lib/messenger/unread-total.svelte';
-	import { createConversationReading } from '$lib/messenger/conversation-reading';
-	import { givenNameOf } from '$lib/person-name';
-	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
-	import Channel from '$lib/components/channel/channel.svelte';
+	import AgentSessionView from '$lib/components/agent-session-view.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
@@ -90,7 +87,6 @@
 	onMount(refreshSessions);
 
 	const shellText = createPageText(appShellText);
-	const { readThrough } = createConversationReading(messengerUnread.showReadThrough);
 	const hasUnreadElsewhere = $derived(
 		[...messengerUnread.agentSessions].some(([rootID, count]) => rootID !== sessionRootID && count > 0)
 	);
@@ -100,19 +96,19 @@
 	}
 	const isMobile = new IsMobile();
 
-	let channel = $state<Channel | null>(null);
+	let sessionView = $state<AgentSessionView | null>(null);
 	let isAgentWorkingInSession = $state(false);
 
 	$effect.pre(() =>
 		pageComposer.direct({
 			placeholder: shellText.askAgent,
 			send: async (message) => {
-				await channel?.sendFromOutside(message);
+				await sessionView?.sendFromOutside(message);
 			},
 			get isStoppable() {
 				return isAgentWorkingInSession;
 			},
-			stop: () => void channel?.stopSessionWork()
+			stop: () => sessionView?.stopSessionWork()
 		})
 	);
 </script>
@@ -170,18 +166,12 @@
 		<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-3 right-3">
 			<SquarePenIcon />
 		</FloatingCircleButton>
-		<Channel
-			channelId={agentChannelID}
-			isAwaitingChannel={agentChannelID === undefined}
-			currentUserEmail={page.data.session?.authenticated ? page.data.session.email : ''}
-			threadLayout="focus"
-			bind:this={channel}
-			greetingName={givenNameOf(appNavigation.userName)}
-			isSessionView
+		<AgentSessionView
+			bind:this={sessionView}
+			channelID={agentChannelID}
 			isComposerOutside={isMobile.current}
 			bind:sessionRootID
 			bind:isAgentWorkingInSession
-			onReadThrough={(messageID, threadRootID, channelID) => readThrough(channelID, messageID, threadRootID)}
 		/>
 	</div>
 </div>

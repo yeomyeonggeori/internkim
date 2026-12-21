@@ -10,7 +10,6 @@
 		source,
 		mentionLabels = [],
 		presentation = 'bubble',
-		isShortened = false,
 		footer,
 		children
 	}: {
@@ -18,7 +17,6 @@
 		source: string;
 		mentionLabels?: MentionLabel[];
 		presentation?: MessagePresentation;
-		isShortened?: boolean;
 		footer?: Snippet;
 		children?: Snippet;
 	} = $props();
@@ -35,7 +33,7 @@
 {:else}
 	<Bubble.Root variant={mine ? 'default' : 'muted'} class="max-w-[min(80%,32rem)]">
 		<Bubble.Content>
-			<div class={['chat-markdown prose prose-sm dark:prose-invert max-w-none', isShortened && 'line-clamp-4']}>
+			<div class="chat-markdown prose prose-sm dark:prose-invert max-w-none">
 				<ChannelMessageBody {source} {mentionLabels} />
 			</div>
 			{@render footer?.()}

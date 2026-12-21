@@ -936,7 +936,7 @@
 	}
 
 	$effect(() => {
-		if (!channelId) return;
+		if (!channelId || !hasLoadedOnce) return;
 		const question = agentQuestion.take(channelId);
 		if (question) void sendToConversation(question);
 	});
