@@ -33,7 +33,7 @@ async function openAgentConversation(page: Page, messages: object[], kind: 'dm' 
 }
 
 async function send(page: Page, text: string) {
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(text);
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(text);
 	await page.getByRole('button', { name: '보내기' }).click();
 }
 

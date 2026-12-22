@@ -62,7 +62,7 @@ test('a message that failed to send survives a refresh and sends again', async (
 	const delivery = { failNext: 1 };
 	await mockChannelThatFailsToSend(page, delivery);
 
-	await send(page, '메시지를 입력하세요', '실패할 메시지');
+	await send(page, '메시지 보내기', '실패할 메시지');
 
 	const failure = page.getByRole('group', { name: '보내지 못했습니다' });
 	await expect(failure).toBeVisible();
@@ -81,7 +81,7 @@ test('deleting a message that failed to send removes it without calling the serv
 	await mockChannelThatFailsToSend(page, delivery);
 	let postsAfterFailure = 0;
 
-	await send(page, '메시지를 입력하세요', '지울 메시지');
+	await send(page, '메시지 보내기', '지울 메시지');
 	const failure = page.getByRole('group', { name: '보내지 못했습니다' });
 	await expect(failure).toBeVisible();
 
@@ -102,7 +102,7 @@ test('a thread reply that failed to send offers the same choices', async ({ page
 	const threadSheet = page.getByRole('dialog', { name: '글타래' });
 	await expect(threadSheet).toBeVisible();
 
-	await threadSheet.getByRole('combobox', { name: '답글을 입력하세요' }).fill('실패할 답글');
+	await threadSheet.getByRole('combobox', { name: '답글 보내기' }).fill('실패할 답글');
 	await threadSheet.getByRole('button', { name: '보내기' }).click();
 
 	const failure = threadSheet.getByRole('group', { name: '보내지 못했습니다' });
@@ -117,7 +117,7 @@ test('a sent message stays on screen when reading the conversation right after f
 	const delivery = { failNext: 0, failReadsAfterSend: 1 };
 	await mockChannelThatFailsToSend(page, delivery);
 
-	await send(page, '메시지를 입력하세요', '보낸 뒤 읽기 실패');
+	await send(page, '메시지 보내기', '보낸 뒤 읽기 실패');
 
 	await expect(page.locator('[data-message-id^="pending-"]').filter({ hasText: '보낸 뒤 읽기 실패' })).toBeVisible();
 	await expect(page.getByRole('group', { name: '보내지 못했습니다' })).toHaveCount(0);

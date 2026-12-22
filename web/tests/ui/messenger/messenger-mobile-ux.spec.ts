@@ -30,7 +30,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 568, height: 320 }
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog', { name: '더보기' })).toBeHidden();
 			if (viewport.width === narrowestWidth) {
-				await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+				await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 				await page.evaluate(() => {
 					const viewport = window.visualViewport!;
 					Object.defineProperties(viewport, { height: { configurable: true, get: () => 440 }, offsetTop: { configurable: true, get: () => 24 } });
@@ -70,7 +70,7 @@ async function openConversation(page: Page, width: number, height = 760) {
 		sentAt: '2026-09-28T01:00:00Z'
 	}]);
 	await page.goto(`/messenger?channel=${channelID}`);
-	await expect(page.getByRole('combobox', { name: '메시지를 입력하세요' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toBeVisible();
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -83,7 +83,7 @@ for (const width of everyPhoneScreen) {
 	test(`mobile attachment and selected text formatting fit ${width}px`, async ({ page }) => {
 		await openConversation(page, width);
 		await expect(page.locator('.internkim-app-header')).toBeHidden();
-		const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
+		const composer = page.getByRole('combobox', { name: '메시지 보내기' });
 		const attachment = page.getByRole('button', { name: '파일 첨부' });
 		await expectTouchTarget(attachment);
 		expect(await attachment.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
@@ -151,7 +151,7 @@ for (const width of everyPhoneScreen) {
 
 test('tapping attach while typing closes the keyboard before the picker and keeps the draft', async ({ page }) => {
 	await openConversation(page, narrowestWidth);
-	const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	const composer = page.getByRole('combobox', { name: '메시지 보내기' });
 	await composer.fill('첨부하기 전에 쓰던 글');
 	await composer.focus();
 	const chooser = page.waitForEvent('filechooser');
@@ -273,7 +273,7 @@ test('desktop retains its global header and direct composer tools', async ({ pag
 test('software keyboard viewport and bottom safe area keep the composer reachable', async ({ page }) => {
 	await openConversation(page, 390);
 	await expectComposerGap(page);
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+	await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 	await page.evaluate(() => {
 		const viewport = window.visualViewport;
 		if (!viewport) throw new Error('This browser must support visualViewport');
@@ -351,7 +351,7 @@ test.describe('the keyboard on a touch screen', () => {
 
 	const thread = (page: Page) => page.getByRole('region', { name: '글타래' });
 	const composerHasFocus = (page: Page) =>
-		page.evaluate(() => document.activeElement?.getAttribute('aria-label') === '메시지를 입력하세요');
+		page.evaluate(() => document.activeElement?.getAttribute('aria-label') === '메시지 보내기');
 
 	async function setVisibleHeight(page: Page, height: number): Promise<void> {
 		await page.evaluate((visibleHeight) => {
@@ -364,7 +364,7 @@ test.describe('the keyboard on a touch screen', () => {
 
 	test('a message tapped while the composer keeps its cursor without a keyboard opens its thread', async ({ page }) => {
 		await openConversation(page, 390);
-		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 		const fullHeight = await page.evaluate(() => window.innerHeight);
 		await setVisibleHeight(page, 440);
 		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
@@ -379,7 +379,7 @@ test.describe('the keyboard on a touch screen', () => {
 
 	test('a message tapped while typing closes the keyboard instead of opening its thread', async ({ page }) => {
 		await openConversation(page, 390);
-		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 		await setVisibleHeight(page, 440);
 		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		expect(await composerHasFocus(page)).toBe(true);
@@ -396,7 +396,7 @@ test.describe('the keyboard on a touch screen', () => {
 
 	test('a tap on the send button while there is nothing to send leaves the keyboard open', async ({ page }) => {
 		await openConversation(page, 390);
-		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).tap();
+		await page.getByRole('combobox', { name: '메시지 보내기' }).tap();
 		expect(await composerHasFocus(page)).toBe(true);
 		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		const send = page.getByRole('button', { name: '보내기', exact: true });
@@ -411,7 +411,7 @@ test.describe('the keyboard on a touch screen', () => {
 
 	test('dragging the conversation back toward older messages closes the keyboard', async ({ page }) => {
 		await openConversation(page, 390);
-		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 
 		await dragConversation(page, [300, 400]);
 		expect(await composerHasFocus(page)).toBe(true);
@@ -424,7 +424,7 @@ test.describe('the keyboard on a touch screen', () => {
 		await insideThePhoneApp(page);
 		await openConversation(page, 390);
 
-		await page.getByRole('combobox', { name: '메시지를 입력하세요' }).focus();
+		await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 		await expect.poll(() => accessoryBarChoices(page)).toEqual([false]);
 
 		await page.evaluate(() => {
@@ -436,7 +436,7 @@ test.describe('the keyboard on a touch screen', () => {
 	test('the phone app taps back on every composer tap, the attach button and a sent message', async ({ page }) => {
 		await insideThePhoneApp(page);
 		await openConversation(page, 390);
-		const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
+		const composer = page.getByRole('combobox', { name: '메시지 보내기' });
 
 		await composer.tap();
 		await expect.poll(() => hapticsFelt(page)).toBe(1);

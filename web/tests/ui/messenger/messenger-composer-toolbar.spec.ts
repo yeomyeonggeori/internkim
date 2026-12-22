@@ -35,7 +35,7 @@ test.describe('messenger composer toolbar', () => {
 
 	test('what is typed starts where the placeholder stood', async ({ page }) => {
 		const composer = page.getByRole('combobox', { name: /메시지/ });
-		const placeholder = page.getByText('메시지를 입력하세요', { exact: true });
+		const placeholder = page.getByText('메시지 보내기', { exact: true });
 		const placeholderBox = await placeholder.boundingBox();
 
 		await composer.fill('안녕하세요');

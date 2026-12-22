@@ -33,7 +33,7 @@ async function mockChannelWhoseReadsStallAfterSending(page: Page): Promise<strin
 }
 
 async function send(page: Page, written: string): Promise<void> {
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(written);
 	await page.getByRole('button', { name: '보내기' }).click();
 }
 

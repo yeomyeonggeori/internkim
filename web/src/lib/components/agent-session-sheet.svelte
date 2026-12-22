@@ -1,6 +1,5 @@
 <script lang="ts">
 	import AgentSessionView from '$lib/components/agent-session-view.svelte';
-	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { temporarySessions } from '$lib/messenger/temporary-sessions.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Drawer from '$lib/components/ui/drawer';
@@ -14,10 +13,6 @@
 	let isConfirmingEnd = $state(false);
 	let sheetElement = $state<HTMLElement | null>(null);
 	let overlayElement = $state<HTMLElement | null>(null);
-
-	$effect(() => {
-		if (open) return pageComposer.claim();
-	});
 
 	function confirmEnd(): void {
 		isConfirmingEnd = true;

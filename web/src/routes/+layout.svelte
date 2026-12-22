@@ -9,7 +9,6 @@
 	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { pageNotices } from '$lib/components/page-notices.svelte';
 	import AppAskAgentDock from '$lib/components/app-ask-agent-dock.svelte';
-	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import AppMoreBackBar from '$lib/components/app-more-back-bar.svelte';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { isReachedFromMore, moreNavigationDirection } from '$lib/components/more-navigation';
@@ -96,7 +95,6 @@
 			void transition.finished.finally(() => delete root.dataset.navigationDirection);
 		});
 	});
-	const showsAskAgentDock = $derived(!isKnownSignedOut && !pageComposer.isClaimed);
 	let needsLegacyIdentity = $state(false);
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';
@@ -422,7 +420,7 @@
 					</div>
 					{#if isMorePage}<AppMoreBackBar />{/if}
 				</div>
-				{#if !isEmbeddedFrame()}<AppAskAgentDock isShown={showsAskAgentDock} />{/if}
+				{#if !isEmbeddedFrame()}<AppAskAgentDock isShown={!isKnownSignedOut} />{/if}
 			</div>
 		</Sidebar.Provider>
 {:else if isFullScreenApp(page.url.pathname)}

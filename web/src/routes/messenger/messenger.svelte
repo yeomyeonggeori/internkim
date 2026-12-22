@@ -1,6 +1,5 @@
 <script lang="ts">
 	import SideSheet from '$lib/components/side-sheet.svelte';
-	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import Channel from '$lib/components/channel/channel.svelte';
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
@@ -372,10 +371,6 @@
 	let isThreadOpen = $state(false);
 	const isThreadOpenOnPhone = $derived(isSinglePane && isThreadOpen);
 	const isChannelCoveredByInbox = $derived(isInboxOpen && (isSinglePane || chosenInboxEntryID === undefined));
-
-	$effect.pre(() => {
-		if (!isChannelCoveredByInbox) return pageComposer.claim();
-	});
 
 	$effect(() => {
 		if (isChannelSidebarCollapsed) return;
@@ -841,6 +836,7 @@
 				</div>
 			{/if}
 			<div
+				data-page-composer={isChannelCoveredByInbox ? 'covered' : 'open'}
 				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isChannelCoveredByInbox && 'hidden']}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>

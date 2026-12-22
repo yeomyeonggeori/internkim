@@ -953,3 +953,15 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     padding-bottom: var(--app-content-bottom-inset);
   }
 }
+
+@media (max-width: 639px) {
+  :root:has([data-page-composer='open']),
+  :root.internkim-inbox-empty:not([data-hydrated]):has([data-page-composer]) {
+    --app-ask-dock-height: 0px;
+    --app-content-bottom-inset: calc(var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height));
+
+    .app-ask-agent-dock {
+      display: none;
+    }
+  }
+}

@@ -22,7 +22,7 @@ function readGate() {
 }
 
 async function sendFromComposer(page: Page) {
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill('응답');
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill('응답');
 	await page.getByRole('button', { name: '보내기' }).click();
 }
 

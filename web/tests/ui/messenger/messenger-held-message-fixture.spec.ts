@@ -133,7 +133,7 @@ test('a message sent while no company computer serves is held through a reload a
 	await waitForHydration(page);
 
 	companyComputer.isServing = false;
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(written);
 	await page.getByRole('button', { name: '보내기' }).click();
 
 	await expect(page.getByText(written)).toBeVisible();
@@ -168,7 +168,7 @@ test('a file sent while no company computer serves is held with the message and 
 
 	companyComputer.isServing = false;
 	await page.locator('input[type="file"]').first().setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(written);
 	await page.getByRole('button', { name: '보내기' }).click();
 
 	await expect(heldNotice(page)).toBeVisible();
@@ -197,7 +197,7 @@ test('a message the company computer never answers says so, is not held, and is 
 	await waitForHydration(page);
 
 	companyComputer.losesPowerOnNextSend = true;
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(written);
 	await page.getByRole('button', { name: '보내기' }).click();
 
 	await expect(unansweredActions(page)).toBeVisible();
@@ -220,7 +220,7 @@ test('a message that failed to send stays failed through a reload until it is de
 	await waitForHydration(page);
 
 	companyComputer.losesPowerOnNextSend = true;
-	await page.getByRole('combobox', { name: '메시지를 입력하세요' }).fill(written);
+	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(written);
 	await page.getByRole('button', { name: '보내기' }).click();
 	await expect(unansweredActions(page)).toBeVisible();
 
@@ -235,7 +235,7 @@ test('a message that failed to send stays failed through a reload until it is de
 	await page.reload();
 	await waitForHydration(page);
 
-	await expect(page.getByRole('combobox', { name: '메시지를 입력하세요' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toBeVisible();
 	await expect(page.getByText(written)).toHaveCount(0);
 	await expect(failureActions(page)).toHaveCount(0);
 	expect(companyComputer.sent).toHaveLength(0);

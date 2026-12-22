@@ -6,7 +6,7 @@ const firstConversation: MockConversation = { id: 'channel-draft-first', name: '
 const secondConversation: MockConversation = { id: 'channel-draft-second', name: '초안 둘째 채널', kind: 'group', myRole: 'member' };
 
 function composerOf(page: Page): Locator {
-	return page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	return page.getByRole('combobox', { name: '메시지 보내기' });
 }
 
 async function openConversation(page: Page, conversation: MockConversation): Promise<void> {

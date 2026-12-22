@@ -65,7 +65,7 @@ async function stopHoveringTheMessage(page: Page) {
 }
 
 function composerOf(page: Page) {
-	return page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	return page.getByRole('combobox', { name: '메시지 보내기' });
 }
 
 async function startEditing(page: Page) {
@@ -109,7 +109,7 @@ test('a person whose name the edit removes is no longer called on', async ({ pag
 
 test('a person picked in the composer is highlighted there before the message is sent', async ({ page }) => {
 	await openChannel(page);
-	const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	const composer = page.getByRole('combobox', { name: '메시지 보내기' });
 
 	await composer.click();
 	await composer.pressSequentially('@최');
