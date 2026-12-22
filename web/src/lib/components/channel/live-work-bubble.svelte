@@ -64,7 +64,7 @@
 	</div>
 {:else}
 	<Bubble.Root variant="muted" class="max-w-[min(80%,32rem)]">
-		<Bubble.Content bind:ref={content} role="status" aria-label={label} class="grid gap-1.5 py-2.5">
+		<Bubble.Content bind:ref={content} role="status" aria-label={label} class="grid gap-1.5 py-2">
 			{@render workRecord()}
 		</Bubble.Content>
 	</Bubble.Root>

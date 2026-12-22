@@ -12,7 +12,7 @@
 	</div>
 {:else}
 	<Bubble.Root variant="muted">
-		<Bubble.Content role="status" aria-label={label} class="py-2.5">
+		<Bubble.Content role="status" aria-label={label} class="py-2">
 			<TypingDots />
 		</Bubble.Content>
 	</Bubble.Root>
