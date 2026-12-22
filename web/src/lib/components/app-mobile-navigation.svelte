@@ -8,7 +8,7 @@
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { feelHaptic } from '$lib/native-shell/haptics';
-	import MoreHorizontalIcon from '@lucide/svelte/icons/more-horizontal';
+	import LayoutGridIcon from '@lucide/svelte/icons/layout-grid';
 
 	type AppMobileNavigationText = {
 		apps: string;
@@ -29,7 +29,7 @@
 		text: AppMobileNavigationText;
 	} = $props();
 
-	const moreItem: AppMobileNavigationItem = $derived({ href: moreHref, label: text.more, icon: MoreHorizontalIcon });
+	const moreItem: AppMobileNavigationItem = $derived({ href: moreHref, label: text.more, icon: LayoutGridIcon });
 	const isMoreActive = $derived(isActive(moreHref) || moreItems.some((item) => isActive(item.href)));
 </script>
 
