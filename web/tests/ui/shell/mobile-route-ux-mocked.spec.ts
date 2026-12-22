@@ -234,3 +234,26 @@ test('a page starts below the status bar and scrolls beneath it', async ({ page 
 	await expect.poll(() => topOf(firstCard)).toBeLessThan(47);
 });
 
+for (const [phone, userAgent] of [
+	['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'],
+	['an Android phone', 'Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36']
+]) {
+	test.describe(`on ${phone}`, () => {
+		test.use({ userAgent });
+
+		test('the button beside the ask field is as tall as the field', async ({ page }) => {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await routeCalendarShellAPI(page);
+			await page.goto('/calendar/');
+			const button = page.locator('.internkim-app-floating-action[data-shown]');
+			const field = page.locator('.app-ask-agent-dock .composer-input');
+			await expect(button).toBeVisible();
+			await expect(field).toBeVisible();
+			const edges = async (locator: Locator) => {
+				const box = await locator.boundingBox();
+				return { top: box?.y, height: box?.height };
+			};
+			await expect.poll(() => edges(button)).toEqual(await edges(field));
+		});
+	});
+}
