@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,7 +63,7 @@ func aSpeechServer(t *testing.T, heard *speechHeard) string {
 				t.Fatal(errorValue)
 			}
 			content, _ := io.ReadAll(upload)
-			heard.model, heard.file = request.FormValue("model"), string(content)
+			heard.model, heard.language, heard.file = request.FormValue("model"), request.FormValue("language"), string(content)
 			_ = json.NewEncoder(responseWriter).Encode(map[string]any{"text": " 내일 일정 알려줘 ", "timing": map[string]float64{"wall_ms": 1}})
 		case speechSynthesisPath:
 			var asked map[string]string
@@ -120,8 +121,8 @@ func TestSpeechIsReadyOnlyOnceTheStoreHoldsEveryModel(t *testing.T) {
 	readyAnswer, _ := ready.invokeSpeechStatusTool(context.Background(), speechRequest("speech_status_get", "{}"))
 	preparingAnswer, _ := preparing.invokeSpeechStatusTool(context.Background(), speechRequest("speech_status_get", "{}"))
 
-	if status := speechStatusOf(t, readyAnswer); status.State != "ready" || status.Fraction != 1 {
-		t.Fatalf("a store holding every model is ready, got %+v", status)
+	if status := speechStatusOf(t, readyAnswer); status.State != "ready" || status.Fraction != 1 || !slices.Equal(status.Languages, []string{"ko", "en"}) {
+		t.Fatalf("a store holding every model is ready and names the languages it can be told to hear, got %+v", status)
 	}
 	status := speechStatusOf(t, preparingAnswer)
 	if status.State != "preparing" || status.Fraction < 0.49 || status.Fraction > 0.51 {
@@ -151,6 +152,27 @@ func TestARecordingIsReadAsTheRequesterAndWrittenDown(t *testing.T) {
 	}
 	if !strings.Contains(string(answered.Result), `"text":"내일 일정 알려줘"`) {
 		t.Fatalf("what was said comes back trimmed, got %s", answered.Result)
+	}
+}
+
+func TestARecordingIsHeardInTheLanguageNamed(t *testing.T) {
+	for input, language := range map[string]string{
+		`{"attachments":["company/person/member/upload/recording.wav"],"language":"ko"}`: "ko",
+		`{"attachments":["company/person/member/upload/recording.wav"]}`:                 "",
+	} {
+		var asked []fileAskedOfTheRelay
+		var heard speechHeard
+		service := Service{Configuration: Configuration{
+			HostAssetStorePath: aStoreHoldingTheSpeechModels(t, everyModelPresent),
+			RelayBaseURL:       aRelayHandingOverARecording(t, &asked),
+			SpeechServerURL:    aSpeechServer(t, &heard),
+		}}
+
+		answered, errorValue := service.invokeSpeechTranscribeTool(context.Background(), speechRequest("speech_transcribe", input))
+
+		if errorValue != nil || answered.IsError || heard.language != language {
+			t.Fatalf("%s is heard in %q, got %+v %v", input, language, heard, errorValue)
+		}
 	}
 }
 
