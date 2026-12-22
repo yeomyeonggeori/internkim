@@ -223,13 +223,13 @@
 </svelte:head>
 
 <main class="flex min-h-full w-full self-start flex-col gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<Button href={taskListPath} variant="ghost" size="sm">
+	<div data-page-header class="flex min-h-9 flex-wrap items-center justify-between gap-3">
+		<Button href={taskListPath} variant="ghost" size="sm" class="max-sm:hidden">
 			<ArrowLeftIcon data-icon="inline-start" />
 			{text.backToList}
 		</Button>
 		{#if taskRun || !loadError}
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="ml-auto flex flex-wrap items-center gap-2">
 				{#if taskRun?.status === 'failed'}
 					<RetryTaskButton taskRunID={taskRun.taskRunID} label={text.retryTask} pendingLabel={text.retryingTask} successMessage={text.retrySuccess} errorMessage={text.retryError} />
 				{/if}

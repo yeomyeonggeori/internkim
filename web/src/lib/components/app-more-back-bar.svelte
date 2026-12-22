@@ -5,9 +5,11 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
+	import { moreItemAbove } from '$lib/components/more-navigation';
 
 	const text = createPageText(appShellText);
 	const defaultTop = 12;
+	const itemAbove = $derived(moreItemAbove(page.url.pathname, appNavigation.mobileMoreItems.map((item) => item.href)));
 	let frame = $state<HTMLElement | null>(null);
 	let top = $state(defaultTop);
 
@@ -32,6 +34,6 @@
 	});
 </script>
 
-<FloatingCircleButton bind:ref={frame} href={appNavigation.morePath} label={text.backToMore} style="top: {top}px" class="left-3">
+<FloatingCircleButton bind:ref={frame} href={itemAbove ?? appNavigation.morePath} label={itemAbove ? text.goBack : text.backToMore} style="top: {top}px" class="left-3">
 	<ArrowLeftIcon />
 </FloatingCircleButton>

@@ -16,7 +16,7 @@
 
 <main data-page-scroll class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground sm:hidden">
 	<nav aria-label={text.title} class="grid gap-6 px-4 py-6 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)]">
-		<h1 class="text-2xl font-semibold">{text.title}</h1>
+		<h1 data-page-header class="text-2xl font-semibold">{text.title}</h1>
 		{#each groups as { group, sections } (group)}
 			<section class="grid gap-2">
 				<h2 class="px-2 text-xs font-medium text-muted-foreground">{text.groups[group]}</h2>
