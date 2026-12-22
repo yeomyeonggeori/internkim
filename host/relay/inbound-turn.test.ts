@@ -295,7 +295,7 @@ describe('InboundTurns', () => {
 
 		await turns.keep(firstKey, aRootMessage('message-7', '오늘 일정 알려줘'));
 		await waitUntil(() => calls.length === 1, 'the first turn to start');
-		await turns.keep(secondKey, aRootMessage('message-8', '내일 일정도 알려줘'));
+		await turns.keep(secondKey, aReplyInTheThreadOf('message-7', 'message-8', '내일 일정도 알려줘'));
 		await Bun.sleep(20);
 
 		expect(calls, 'a second turn started while one was still running').toHaveLength(1);
@@ -307,6 +307,28 @@ describe('InboundTurns', () => {
 
 		expect(settleCalls, 'blueclaw is asked once whether the message is settled beside the turn').toEqual(['내일 일정도 알려줘']);
 		expect(calls.map((call) => call.message)).toEqual(['오늘 일정 알려줘', '내일 일정도 알려줘']);
+	});
+
+	test('a session starts at once while another session of the same direct conversation still runs', async () => {
+		const calls: AskCall[] = [];
+		const settleCalls: string[] = [];
+		const conversation = aConversation();
+		const running = Promise.withResolvers<string>();
+		const turns = new InboundTurns({
+			client: aClientThat(async (message) => (message === '보고서 써줘' ? running.promise : '3시요'), calls, conversation, leavesEveryMessageToWait, settleCalls),
+			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
+			waitBeforeRetrying: async () => {}
+		});
+
+		await turns.keep(firstKey, aRootMessage('message-7', '보고서 써줘'));
+		await turns.keep(secondKey, aRootMessage('message-8', '회의 몇 시야?'));
+		await waitUntil(() => conversation.posted.length === 1, 'the second session to answer first');
+
+		expect(conversation.posted).toEqual(['3시요']);
+		expect(settleCalls).toEqual([]);
+		running.resolve('다 썼어요');
+		await turns.settled();
+		expect(conversation.posted).toEqual(['3시요', '다 썼어요']);
 	});
 
 	test('every direct message shows work from its arrival until it is done, also while it waits for another turn', async () => {
@@ -324,9 +346,9 @@ describe('InboundTurns', () => {
 		});
 
 		await turns.keep(firstKey, aRootMessage('message-7', '오늘 일정 알려줘'));
-		await turns.keep(secondKey, aRootMessage('message-8', '고마워'));
+		await turns.keep(secondKey, aReplyInTheThreadOf('message-7', 'message-8', '고마워'));
 		await waitUntil(() => heard.length === 2, 'both messages to show work');
-		expect(heard).toEqual([`working message-7 in ${threadOf('message-7')}`, `working message-8 in ${threadOf('message-8')}`]);
+		expect(heard).toEqual([`working message-7 in ${threadOf('message-7')}`, `working message-8 in ${threadOf('message-7')}`]);
 
 		running.resolve('일정');
 		await turns.settled();
@@ -361,7 +383,7 @@ describe('InboundTurns', () => {
 
 		await turns.keep(firstKey, aRootMessage('message-7', '메시지 앱 정리해줘'));
 		await waitUntil(() => calls.length === 1, 'the first turn to start');
-		await turns.keep(secondKey, aRootMessage('message-8', '그만해'));
+		await turns.keep(secondKey, aReplyInTheThreadOf('message-7', 'message-8', '그만해'));
 		await waitUntil(async () => (await eventsStillOnDisk(directoryPath)).length === 1, 'the stop to be settled while the turn still runs');
 
 		expect(settleCalls).toEqual(['그만해']);
@@ -385,7 +407,7 @@ describe('InboundTurns', () => {
 
 		await turns.keep(firstKey, aRootMessage('message-7', '메시지 앱 정리해줘'));
 		await waitUntil(() => calls.length === 1, 'the first turn to start');
-		await turns.keep(secondKey, aRootMessage('message-8', '그만해'));
+		await turns.keep(secondKey, aReplyInTheThreadOf('message-7', 'message-8', '그만해'));
 		running.resolve('');
 		await Bun.sleep(20);
 
@@ -417,7 +439,7 @@ describe('InboundTurns', () => {
 
 		await turns.keep(firstKey, aRootMessage('message-7', '메시지 앱 정리해줘'));
 		await waitUntil(() => calls.length === 1, 'the first turn to start');
-		await turns.keep(secondKey, aRootMessage('message-8', '그리고 사진 앱도'));
+		await turns.keep(secondKey, aReplyInTheThreadOf('message-7', 'message-8', '그리고 사진 앱도'));
 		await waitUntil(() => reported.length === 1, 'the failure to be reported');
 		running.resolve('');
 		await turns.settled();

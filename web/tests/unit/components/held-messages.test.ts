@@ -2,10 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { HostUnreachableError, ServerOfflineError } from '../../../src/lib/host-presence';
 import type {
 	HeldDraft,
-	HeldMessage,
 	HeldMessageClaim,
 	HeldMessageStorage,
-	SettledHeldMessage,
+	HeldMessage,
 	StoredHeldMessage
 } from '../../../src/lib/components/channel/held-messages.svelte';
 import type { ChannelKeptAttachment } from '../../../src/lib/components/channel/channel-api';
@@ -76,7 +75,7 @@ type Instance = {
 	held: HeldMessages;
 	delivered: HeldMessage[];
 	deliveredAttachments: ChannelKeptAttachment[][];
-	settledMessages: SettledHeldMessage[];
+	settledMessages: HeldMessage[];
 	taken: string[];
 };
 
@@ -88,7 +87,7 @@ async function heldMessagesOver(
 	const { createHeldMessages } = await heldMessagesModule();
 	const delivered: HeldMessage[] = [];
 	const deliveredAttachments: ChannelKeptAttachment[][] = [];
-	const settledMessages: SettledHeldMessage[] = [];
+	const settledMessages: HeldMessage[] = [];
 	const taken: string[] = [];
 	const held = createHeldMessages({
 		keep: async ({ object, filename, contentType, sizeBytes }) => {
@@ -163,7 +162,7 @@ describe('a held message', () => {
 		await settled();
 
 		expect(after.delivered).toEqual([expect.objectContaining({ text: 'hello', threadRootID: 'root-1' })]);
-		expect(after.settledMessages).toEqual([expect.objectContaining({ isDeliveredHere: true })]);
+		expect(after.settledMessages).toHaveLength(1);
 		expect(device.storage.kept('scope-a')).toHaveLength(0);
 	});
 
@@ -194,8 +193,8 @@ describe('a held message', () => {
 		await settled();
 
 		expect([...firstTab.delivered, ...secondTab.delivered]).toHaveLength(1);
-		expect(firstTab.settledMessages).toEqual([expect.objectContaining({ isDeliveredHere: true })]);
-		expect(secondTab.settledMessages).toEqual([expect.objectContaining({ isDeliveredHere: false })]);
+		expect(firstTab.settledMessages).toHaveLength(1);
+		expect(secondTab.settledMessages).toHaveLength(1);
 		expect(secondTab.held.messagesIn('channel-1')).toHaveLength(0);
 	});
 

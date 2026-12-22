@@ -117,7 +117,6 @@ describe('decideOnArrival', () => {
 			kind: 'show',
 			messages: [earlier, later, fromAPerson],
 			cachedMessages: [later, fromAPerson],
-			isLatest: true,
 			isReadAgainToo: false
 		});
 	});
@@ -134,11 +133,11 @@ describe('decideOnArrival', () => {
 		expect(decision).toMatchObject({ kind: 'show', cachedMessages: [fromAPerson] });
 	});
 
-	test('a carried message older than the last one shown is not the latest', async () => {
+	test('a carried message older than the last one shown takes its place before it', async () => {
 		const older = { ...fromAPerson, sentAt: '2026-12-04T09:05:00.000Z' };
 		const decision = await decideOnArrival(carrying, stateWith({ decode: async () => older }));
 
-		expect(decision).toMatchObject({ kind: 'show', isLatest: false });
+		expect(decision).toMatchObject({ kind: 'show', messages: [earlier, older, later] });
 	});
 
 	test('a carried message is still read again when a read is already under way', async () => {

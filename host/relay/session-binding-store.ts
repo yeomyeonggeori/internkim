@@ -29,6 +29,11 @@ export class SessionBindingStore {
 		return this.writing;
 	}
 
+	forget(binding: SessionBinding): Promise<void> {
+		this.writing = this.writing.then(async () => this.writeToDisk(await this.bindingsBeside(binding)));
+		return this.writing;
+	}
+
 	private replaceAll(bindings: SessionBinding[]): Promise<void> {
 		this.writing = this.writing.then(() => this.writeToDisk(bindings));
 		return this.writing;
@@ -44,10 +49,11 @@ export class SessionBindingStore {
 	}
 
 	private async saveToDisk(binding: SessionBinding): Promise<void> {
-		const known = (await this.readFromDisk())
-			.filter((other) => speakerKeyOf(other) !== speakerKeyOf(binding))
-			.map(withCatalogTicket);
-		await this.writeToDisk([...known, binding]);
+		await this.writeToDisk([...(await this.bindingsBeside(binding)), binding]);
+	}
+
+	private async bindingsBeside(binding: SessionBinding): Promise<SessionBinding[]> {
+		return (await this.readFromDisk()).filter((other) => speakerKeyOf(other) !== speakerKeyOf(binding)).map(withCatalogTicket);
 	}
 
 	private async writeToDisk(bindings: SessionBinding[]): Promise<void> {

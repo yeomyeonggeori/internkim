@@ -21,6 +21,7 @@ import {
 	deliveredExtensionMethod,
 	deliveryEndedExtensionMethod,
 	deliveryMetaKey,
+	directSessionsKeptPerSpeaker,
 	handoffClosedExtensionMethod,
 	handoffEndedExtensionMethod,
 	messageMetaKey,
@@ -47,6 +48,7 @@ type AnAgentThatRecords = {
 	socketPath: string;
 	sessionsOpened: NewSessionRequest[];
 	sessionsLoaded: LoadSessionRequest[];
+	sessionsClosed: string[];
 	promptsTaken: PromptRequest[];
 	deliveryReports: DeliveryReport[];
 	connectionsOpened: number;
@@ -80,6 +82,7 @@ function anAgentOnASocket(behaviour: AgentBehaviour): AnAgentThatRecords {
 	const socketPath = join(directory, 'agent.sock');
 	const sessionsOpened: NewSessionRequest[] = [];
 	const sessionsLoaded: LoadSessionRequest[] = [];
+	const sessionsClosed: string[] = [];
 	const promptsTaken: PromptRequest[] = [];
 	const deliveryReports: DeliveryReport[] = [];
 	let repliesSent = 0;
@@ -137,6 +140,9 @@ function anAgentOnASocket(behaviour: AgentBehaviour): AnAgentThatRecords {
 			loadSession: async (request: LoadSessionRequest) => {
 				sessionsLoaded.push(request);
 			},
+			closeSession: async ({ sessionId }) => {
+				sessionsClosed.push(sessionId);
+			},
 			prompt: async (request: PromptRequest) => {
 				promptsTaken.push(request);
 				const connection = connectionOf();
@@ -184,6 +190,7 @@ function anAgentOnASocket(behaviour: AgentBehaviour): AnAgentThatRecords {
 		socketPath,
 		sessionsOpened,
 		sessionsLoaded,
+		sessionsClosed,
 		promptsTaken,
 		deliveryReports,
 		get connectionsOpened() {
@@ -364,6 +371,37 @@ test('a session is loaded again with the servers its requester reaches once they
 	expect(agent.sessionsOpened).toHaveLength(1);
 	expect(agent.sessionsLoaded.map((loaded) => loaded.mcpServers.map((server) => ('name' in server ? server.name : '')))).toEqual([['googlecalendar']]);
 	expect(agent.promptsTaken.map((prompt) => prompt.sessionId)).toEqual(['session-1', 'session-1', 'session-1', 'session-1']);
+});
+
+function directThread(messageID: string) {
+	return { ...sampleAddressing, conversationType: 'direct', replyTargetID: `buzz:conversation-1:${messageID}` };
+}
+
+test('each thread of a direct conversation has a session of its own, and a reply comes back to it', async () => {
+	const agent = anAgentOnASocket({ reply: '네' });
+	const client = aClientFor(agent.socketPath, aConversation());
+
+	await client.ask(sampleRequester, directThread('message-1'), '첫 대화');
+	await client.ask(sampleRequester, directThread('message-2'), '새 대화');
+	await client.ask(sampleRequester, directThread('message-1'), '첫 대화에 이어서');
+
+	expect(agent.promptsTaken.map((prompt) => prompt.sessionId)).toEqual(['session-1', 'session-2', 'session-1']);
+});
+
+test('the direct sessions used longest ago are closed, and a closed one is opened again when it is spoken in', async () => {
+	const agent = anAgentOnASocket({ reply: '네' });
+	const sessions = aSessionStore();
+	const client = aClientFor(agent.socketPath, aConversation(), { sessions });
+	const threads = Array.from({ length: directSessionsKeptPerSpeaker }, (_, index) => directThread(`message-${index + 1}`));
+	for (const thread of threads) await client.ask(sampleRequester, thread, '안녕');
+	await client.ask(sampleRequester, threads[0], '다시 안녕');
+
+	await client.ask(sampleRequester, directThread('message-new'), '새 대화');
+
+	expect(agent.sessionsClosed).toEqual(['session-2']);
+	expect(await sessions.list()).toHaveLength(directSessionsKeptPerSpeaker);
+	await client.ask(sampleRequester, threads[1], '오랜만이야');
+	expect(agent.promptsTaken.at(-1)?.sessionId).toBe(`session-${directSessionsKeptPerSpeaker + 2}`);
 });
 
 const questionThread = { ...sampleAddressing, replyTargetID: 'buzz:conversation-1:message-9', isThread: true };

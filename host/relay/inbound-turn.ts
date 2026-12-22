@@ -1,7 +1,7 @@
 import { doublingDelayMilliseconds } from './failure';
 import { RequestError } from '@agentclientprotocol/sdk';
 import { AwaitedPrompts } from './awaited-prompts';
-import { AgentUnreachable, type BlueclawACPClient, type MessageFacts } from './acp-session';
+import { AgentUnreachable, sessionPlaceOf, type BlueclawACPClient, type MessageFacts } from './acp-session';
 import { readInboundMessage, type InboundMessage } from './inbound-message';
 import type { InboundQueue, QueuedInboundEvent } from './inbound-queue';
 import type { WorkWatcher } from './tool-progress';
@@ -16,7 +16,7 @@ export type InboundTurnSettings = {
 
 type RunningTurn = {
 	eventKey: string;
-	conversationID: string;
+	sessionPlace: string;
 	finished: Promise<void>;
 };
 
@@ -67,7 +67,7 @@ export class InboundTurns {
 			}
 			this.awaitedPrompts.begin(event.key, inbound);
 			if (this.turnsInFlight.has(event.key) || this.settlingDuringTurn.has(event.key)) continue;
-			if (this.activeTurnIn(inbound.addressing.conversationID)) {
+			if (this.activeTurnIn(sessionPlaceOf(inbound.addressing))) {
 				this.settleDuringTheTurn(event, inbound);
 				continue;
 			}
@@ -75,8 +75,8 @@ export class InboundTurns {
 		}
 	}
 
-	private activeTurnIn(conversationID: string): RunningTurn | undefined {
-		return [...this.turnsInFlight.values()].find((running) => running.conversationID === conversationID);
+	private activeTurnIn(sessionPlace: string): RunningTurn | undefined {
+		return [...this.turnsInFlight.values()].find((running) => running.sessionPlace === sessionPlace);
 	}
 
 	private settleDuringTheTurn(event: QueuedInboundEvent, inbound: InboundMessage): void {
@@ -105,7 +105,7 @@ export class InboundTurns {
 		this.waitingForTheTurn.delete(event.key);
 		const running: RunningTurn = {
 			eventKey: event.key,
-			conversationID: inbound.addressing.conversationID,
+			sessionPlace: sessionPlaceOf(inbound.addressing),
 			finished: Promise.resolve()
 		};
 		this.turnsInFlight.set(event.key, running);

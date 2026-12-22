@@ -6,7 +6,7 @@ import {
 	type ChoiceCard,
 	type ChoiceFooter
 } from '../../../src/lib/components/channel/choice-card';
-import { agentReplyTimeoutMs } from '../../../src/lib/components/channel/agent-working';
+import { liveWorkLifetimeMilliseconds } from '$lib/messenger/agent-work';
 import type { ChannelInteraction } from '../../../src/lib/components/channel/channel-api';
 
 const reader = 'member:reader';
@@ -141,8 +141,8 @@ describe('an option pressed on this screen', () => {
 	test('is held while the agent may still be answering and let go when it is no longer expected to', () => {
 		const pressed = new Map([['interaction-1', { key: 'morning', pressedAt: 1_000 }]]);
 
-		expect([...pressedChoicesStillAwaited(pressed, 1_000 + agentReplyTimeoutMs - 1).keys()]).toEqual(['interaction-1']);
-		expect([...pressedChoicesStillAwaited(pressed, 1_000 + agentReplyTimeoutMs).keys()]).toEqual([]);
+		expect([...pressedChoicesStillAwaited(pressed, 1_000 + liveWorkLifetimeMilliseconds - 1).keys()]).toEqual(['interaction-1']);
+		expect([...pressedChoicesStillAwaited(pressed, 1_000 + liveWorkLifetimeMilliseconds).keys()]).toEqual([]);
 	});
 
 	test('stays the very same record while nothing has expired, so a screen reading it is not woken again', () => {
