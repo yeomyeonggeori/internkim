@@ -24,6 +24,7 @@
 	import ComposerFormatToolbar from './composer-format-toolbar.svelte';
 	import ComposerEditor from './composer-editor.svelte';
 	import ComposerEditBanner from './composer-edit-banner.svelte';
+	import { iconSwap } from '$lib/components/icon-swap';
 	import VoiceButton from './voice-button.svelte';
 	import { spokenInto } from '$lib/voice/spoken-draft';
 	import { VoiceInput } from '$lib/voice/voice-input.svelte';
@@ -48,7 +49,6 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CropIcon from '@lucide/svelte/icons/crop';
 	import SmilePlusIcon from '@lucide/svelte/icons/smile-plus';
-	import SquareIcon from '@lucide/svelte/icons/square';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import { hideKeyboardAccessoryBarInside } from '$lib/native-shell/keyboard-accessory-bar';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -126,8 +126,10 @@
 		enterkeyhint: typesOnTouchKeyboard.current ? 'enter' : 'send',
 		...(mentions.isOpen ? { 'aria-activedescendant': `mention-row-${name}-${mentions.active}` } : {})
 	});
-	function stop(): void {
+	function pressSendOrStop(event: MouseEvent): void {
 		feelHaptic('touch');
+		if (!offersStop) return;
+		event.preventDefault();
 		onStop?.();
 	}
 
@@ -500,31 +502,27 @@
 				</span>
 			{/if}
 			<span class="send-face" data-shown={showsSend} inert={!showsSend}>
-				{#if offersStop}
-					<InputGroup.Button
-						type="button"
-						variant="default"
-						size="icon-sm"
-						aria-label={text.stop}
-						onclick={stop}
-						onpointerdown={(event) => event.preventDefault()}
-						{disabled}
-					>
-						<SquareIcon class="fill-current" />
-					</InputGroup.Button>
-				{:else}
-					<InputGroup.Button
-						type="submit"
-						variant="default"
-						size="icon-sm"
-						onclick={() => feelHaptic('touch')}
-						onpointerdown={(event) => event.preventDefault()}
-						disabled={!canSend}
-					>
-						<ArrowUpIcon />
-						<span class="sr-only">{text.send}</span>
-					</InputGroup.Button>
-				{/if}
+				<InputGroup.Button
+					type={offersStop ? 'button' : 'submit'}
+					variant="default"
+					size="icon-sm"
+					aria-label={offersStop ? text.stop : text.send}
+					onclick={pressSendOrStop}
+					onpointerdown={(event) => event.preventDefault()}
+					disabled={offersStop ? disabled : !canSend}
+				>
+					<span class="grid place-items-center">
+						{#key offersStop}
+							<span class="col-start-1 row-start-1" transition:iconSwap>
+								{#if offersStop}
+									<span class="stop-mark" data-stop-mark></span>
+								{:else}
+									<ArrowUpIcon />
+								{/if}
+							</span>
+						{/key}
+					</span>
+				</InputGroup.Button>
 			</span>
 		</span>
 	{/if}
@@ -553,6 +551,15 @@
 
 	.send-face {
 		transition: opacity 140ms var(--ease-out-strong), transform 140ms var(--ease-out-strong);
+	}
+
+	.stop-mark {
+		display: block;
+		width: 11px;
+		height: 11px;
+		border-radius: 2.5px;
+		corner-shape: round;
+		background: currentColor;
 	}
 
 	.send-face :global(button:disabled) {
