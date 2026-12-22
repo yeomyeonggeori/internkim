@@ -906,7 +906,6 @@
 						hearsEveryChange={isSupabaseConfigured()}
 						showSenderNames={activeConversation?.kind === 'group'}
 						canModerate={activeConversation?.myRole === 'owner' || activeConversation?.myRole === 'admin'}
-						isWithTheAgent={activeConversation?.isWithTheAgent === true}
 						composerReplacement={blockedMembers.has(blockablePartnerOf(activeConversation)?.memberID) ? blockedBanner : undefined}
 						threadLayout={isInboxOpen || isMobile.current ? 'focus' : 'sheet'}
 						onReadThrough={isChannelCoveredByInbox || revealsUnderway > 0

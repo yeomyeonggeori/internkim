@@ -35,6 +35,14 @@ describe('withdrawRequestOf', () => {
 });
 
 describe('WithdrawnMessages', () => {
+	test('a deleted message is known by its bare ID and by its platform address', () => {
+		const withdrawn = new WithdrawnMessages();
+		withdrawn.remember({ conversationID: 'direct-1', messageID: 'message-7', recipientExternalIDs: [] });
+
+		expect(withdrawn.has('buzz:direct-1', 'buzz:direct-1:message-7')).toBe(true);
+		expect(withdrawn.has('buzz:direct-1', 'buzz:direct-1:message-8')).toBe(false);
+	});
+
 	test('remembers what was taken back in each conversation, once each', () => {
 		const withdrawn = new WithdrawnMessages();
 		withdrawn.remember(readWithdrawal(takenBack)!);

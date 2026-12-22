@@ -588,7 +588,7 @@ test('where browsers draw the work, steps and what the agent said go out as even
 	await agent.speakWithNoTurnOpen('session-1', { type: 'text', text: '회의실도 잡혀 있어요' }, finalReplyDelivery);
 	await waitUntil(() => agent.deliveryReports.length === 1, 'the relay to report the reply');
 
-	expect(conversation.posted.map((posted) => posted.message)).toEqual(['미팅 2개를 찾았어요', '회의실도 잡혀 있어요']);
+	expect(conversation.posted.map((posted) => [posted.message, posted.facts?.replyKind])).toEqual([['미팅 2개를 찾았어요', 'checkpoint'], ['회의실도 잡혀 있어요', undefined]]);
 	expect(conversation.edited).toEqual([]);
 	expect(conversation.deleted).toEqual([]);
 	expect(recorder.heard).toEqual([

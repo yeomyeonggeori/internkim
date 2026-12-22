@@ -1,4 +1,5 @@
 import type { Addressing, DeleteInConversation, EditInConversation, PostFileToConversation, PostToConversation } from './acp-session';
+import { directConversationType } from './awaited-prompts';
 import type { KeptAttachment, WorkspaceFile } from './file-transfer';
 
 export type ChatdAnswer = { status: number; body: unknown };
@@ -6,6 +7,7 @@ export type ChatdAnswer = { status: number; body: unknown };
 export type ConversationPostSettings = {
 	askChatd: (capability: string, body: Record<string, unknown>) => Promise<ChatdAnswer>;
 	tellBrowsers: (conversationID: string, messageID: string) => void;
+	isWithdrawn?: (conversationID: string, messageID: string) => boolean;
 };
 
 export type AgentFilePostSettings = {
@@ -16,6 +18,9 @@ export type AgentFilePostSettings = {
 export function conversationPoster(settings: ConversationPostSettings): PostToConversation {
 	return async (addressing, { message, attachments = [], facts = {} }) => {
 		const threadID = replyThreadOf(addressing);
+		if (addressing.conversationType === directConversationType && settings.isWithdrawn?.(addressing.conversationID, threadID)) {
+			throw new Error(`the question ${threadID} was deleted, so nothing is posted under it`);
+		}
 		const posted = await settings.askChatd('reply.send', {
 			...facts,
 			replyTargetID: threadID,

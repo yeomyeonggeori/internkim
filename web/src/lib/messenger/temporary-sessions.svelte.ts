@@ -90,8 +90,8 @@ class TemporarySessions {
 	private end = async (session: SessionWorkTarget): Promise<void> => {
 		this.#releases.get(session.threadRootID)?.();
 		this.#releases.delete(session.threadRootID);
-		await stopSessionWork(session).catch((failure) => console.warn('a temporary session may still be working', failure));
 		await deleteChannelMessage(session.threadRootID, session.conversationID);
+		await stopSessionWork(session).catch((failure) => console.warn('a temporary session may still be working', failure));
 		writeRecordedSessions(withoutSession(readRecordedSessions(), session.threadRootID));
 		this.rootIDs.delete(session.threadRootID);
 	};

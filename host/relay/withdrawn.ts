@@ -1,3 +1,4 @@
+import { bareIDOf } from '../../web/src/lib/messenger/agent-work';
 import { externalIDs } from './arrived';
 
 export const withdrawalsPath = '/withdrawn';
@@ -61,6 +62,11 @@ export class WithdrawnMessages {
 		const kept = this.byConversation.get(withdrawal.conversationID) ?? [];
 		const withThisOne = [...kept.filter((messageID) => messageID !== withdrawal.messageID), withdrawal.messageID];
 		this.byConversation.set(withdrawal.conversationID, withThisOne.slice(-rememberedPerConversation));
+	}
+
+	has(conversationID: string, messageID: string): boolean {
+		const ofTheConversation = this.byConversation.get(conversationID) ?? this.byConversation.get(bareIDOf(conversationID)) ?? [];
+		return ofTheConversation.some((withdrawnID) => bareIDOf(withdrawnID) === bareIDOf(messageID));
 	}
 
 	in(conversationID: string): string[] {

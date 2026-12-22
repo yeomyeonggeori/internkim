@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { KeptAttachment, WorkspaceFile } from './file-transfer';
 import type { SessionBindingStore } from './session-binding-store';
+import { directConversationType } from './awaited-prompts';
 import { ToolProgress, progressOfToolCall, startedToolCallKind, updatedToolCallKind, type WorkWatcher } from './tool-progress';
 
 export const defaultBlueclawACPSocketPath = '/run/internkim/acp/blueclaw-acp.sock';
@@ -88,7 +89,6 @@ async function fromTheAgent<T>(request: Promise<T>): Promise<T> {
 	}
 }
 
-const directConversationType = 'direct';
 export const directSessionsKeptPerSpeaker = 20;
 const firstReconnectDelayMilliseconds = 250;
 const longestReconnectDelayMilliseconds = 5_000;

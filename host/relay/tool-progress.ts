@@ -1,5 +1,5 @@
 import type { Addressing, DeleteInConversation, EditInConversation, PostToConversation, ReplyFacts } from './acp-session';
-import { liveWorkLifetimeMilliseconds, type ToolStep, type ToolStepStatus } from '../../web/src/lib/messenger/agent-work';
+import type { ToolStep, ToolStepStatus } from '../../web/src/lib/messenger/agent-work';
 
 export { toolStepStatuses as toolCallStatuses } from '../../web/src/lib/messenger/agent-work';
 
@@ -58,7 +58,6 @@ type DeliveryTimeline = {
 	requesterEmail?: string;
 	progressMessageID?: string;
 	publishing: Promise<unknown>;
-	telling?: ReturnType<typeof setInterval>;
 };
 
 const statusMarkers: Record<ToolCallStatus, string> = {
@@ -71,7 +70,7 @@ const statusMarkers: Record<ToolCallStatus, string> = {
 const finishedDeliveriesRemembered = 512;
 
 const progressFacts: ReplyFacts = { replyKind: 'progress' };
-export const workToldAgainMilliseconds = liveWorkLifetimeMilliseconds / 2;
+const checkpointFacts: ReplyFacts = { replyKind: 'checkpoint' };
 
 export class ToolProgress {
 	private readonly settings: ToolProgressSettings;
@@ -162,7 +161,6 @@ export class ToolProgress {
 		timeline.addressing = addressing;
 		timeline.requesterEmail = progress.requesterEmail ?? timeline.requesterEmail;
 		this.tellTheWork(deliveryID, timeline, addressing);
-		this.keepTellingWhileACallRuns(deliveryID, timeline);
 		if (!this.settings.postsProgressMessages) return;
 		const text = [...timeline.calls.values()].map((call) => `${statusMarkers[call.status]} ${call.title}`).join('\n');
 		if (timeline.progressMessageID === undefined) {
@@ -175,15 +173,6 @@ export class ToolProgress {
 	private tellTheWork(deliveryID: string, timeline: DeliveryTimeline, addressing: Addressing): void {
 		const { requesterEmail, calls } = timeline;
 		this.settings.work?.working(addressing, { deliveryID, ...(requesterEmail ? { requesterEmail } : {}), steps: [...calls.values()] });
-	}
-
-	private keepTellingWhileACallRuns(deliveryID: string, timeline: DeliveryTimeline): void {
-		clearInterval(timeline.telling);
-		if (![...timeline.calls.values()].some((call) => call.status === 'in_progress')) return;
-		timeline.telling = setInterval(() => {
-			if (timeline.addressing) this.tellTheWork(deliveryID, timeline, timeline.addressing);
-		}, workToldAgainMilliseconds);
-		timeline.telling.unref();
 	}
 
 	private async sayCheckpoint(
@@ -208,7 +197,7 @@ export class ToolProgress {
 				return;
 			}
 		}
-		const messageID = await this.settings.postToConversation(addressing, { message: checkpoint });
+		const messageID = await this.settings.postToConversation(addressing, { message: checkpoint, facts: checkpointFacts });
 		await this.takeDownProgress(timeline, addressing);
 		this.settings.work?.said(addressing, { deliveryID, messageID, isStillWorking: true });
 	}
@@ -223,7 +212,6 @@ export class ToolProgress {
 	}
 
 	private finish(deliveryID: string): void {
-		clearInterval(this.deliveries.get(deliveryID)?.telling);
 		this.deliveries.delete(deliveryID);
 		this.finishedDeliveryIDs.add(deliveryID);
 		if (this.finishedDeliveryIDs.size <= finishedDeliveriesRemembered) return;
@@ -233,7 +221,6 @@ export class ToolProgress {
 }
 
 function beginNextProgress(timeline: DeliveryTimeline): void {
-	clearInterval(timeline.telling);
 	timeline.calls = new Map();
 	timeline.progressMessageID = undefined;
 }

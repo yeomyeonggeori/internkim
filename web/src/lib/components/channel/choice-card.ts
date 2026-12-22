@@ -1,4 +1,3 @@
-import { liveWorkLifetimeMilliseconds } from '$lib/messenger/agent-work';
 import type { ChannelChoiceOption, ChannelInteraction } from './channel-api';
 
 export type ChoiceCardOption = ChannelChoiceOption & { position: number; isDeclining: boolean };
@@ -15,6 +14,8 @@ export type ChoiceFooter =
 export type ApprovalOptionLabels = { approve: string; reject: string };
 
 export type PressedChoice = { key: string; pressedAt: number };
+
+export const pressedChoiceLifetimeMilliseconds = 120_000;
 
 export function choiceFooterOf(
 	interaction: ChannelInteraction,
@@ -57,7 +58,7 @@ export function pressedChoicesStillAwaited(
 	pressed: ReadonlyMap<string, PressedChoice>,
 	now: number
 ): ReadonlyMap<string, PressedChoice> {
-	const awaited = [...pressed].filter(([, choice]) => now - choice.pressedAt < liveWorkLifetimeMilliseconds);
+	const awaited = [...pressed].filter(([, choice]) => now - choice.pressedAt < pressedChoiceLifetimeMilliseconds);
 	return awaited.length === pressed.size ? pressed : new Map(awaited);
 }
 

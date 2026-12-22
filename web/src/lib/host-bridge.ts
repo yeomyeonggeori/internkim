@@ -43,6 +43,7 @@ let wireOwner: CompanyAppOwner | undefined;
 let followsAuth = false;
 let followsConnectivity = false;
 let isServerConnected = false;
+let hasServerLeft = false;
 let isResting = false;
 let isWireUnjudged = false;
 let hasMissedEvents = false;
@@ -317,9 +318,14 @@ function receive(payload: Frame): void {
 	}
 	if (payload.kind === 'presence') {
 		isServerConnected = payload.isServerConnected === true;
-		if (!isServerConnected) return;
+		if (!isServerConnected) {
+			hasServerLeft = true;
+			return;
+		}
 		noteDeliveries(payload.delivers);
 		announceCompanyAppConnected();
+		if (hasServerLeft) announceCompanyEvent(relayResumed);
+		hasServerLeft = false;
 		return;
 	}
 	if (payload.kind === 'deliver') {

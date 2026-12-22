@@ -8,8 +8,6 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
-const requesterSessionStopReason = "user requested session stop"
-
 type sessionStopRequest struct {
 	ConversationID string `json:"conversationID"`
 	ThreadRootID   string `json:"threadRootID"`
@@ -19,7 +17,6 @@ type blueclawThreadCancelRequest struct {
 	ThreadConversationID string `json:"threadConversationID"`
 	ThreadReplyTargetID  string `json:"threadReplyTargetID"`
 	RequesterEmail       string `json:"requesterEmail,omitempty"`
-	Reason               string `json:"reason"`
 }
 
 type sessionStopAnswer struct {
@@ -40,7 +37,6 @@ func (service *Service) stopScopedSession(responseWriter http.ResponseWriter, re
 		ThreadConversationID: blueclaw.MessengerConversationAddress(session.ConversationID),
 		ThreadReplyTargetID:  blueclaw.MessengerThreadAddress(session.ConversationID, session.ThreadRootID),
 		RequesterEmail:       stoppableRequesterOf(viewerEmail, isViewerAdmin),
-		Reason:               requesterSessionStopReason,
 	}
 	var cancelled blueclawTaskCancelAnswer
 	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodPost, "/admin/api/run/cancel", cancelRequest, &cancelled); errorValue != nil {

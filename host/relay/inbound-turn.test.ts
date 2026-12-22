@@ -9,7 +9,9 @@ import {
 	type Addressing,
 	type BlueclawACPClient,
 	type MessageFacts,
-	type Requester
+	type Requester,
+	type PostToConversation,
+	type PostedReply
 } from './acp-session';
 import { InboundQueue } from './inbound-queue';
 import { InboundTurns } from './inbound-turn';
@@ -103,6 +105,8 @@ function aChatdBody(overrides: Record<string, unknown> = {}): Record<string, unk
 	};
 }
 
+const nothingToTell: PostToConversation = async () => '';
+
 const firstKey = 'buzz:conversation-1:message-7';
 const secondKey = 'buzz:conversation-1:message-8';
 const thirdKey = 'buzz:conversation-1:message-9';
@@ -151,6 +155,7 @@ describe('InboundTurns', () => {
 		const conversation = aConversation();
 		const posted = conversation.posted;
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -177,6 +182,7 @@ describe('InboundTurns', () => {
 		const conversation = aConversation();
 		const posted = conversation.posted;
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -199,6 +205,7 @@ describe('InboundTurns', () => {
 		const calls: AskCall[] = [];
 		const conversation = aConversation();
 		const firstRelay = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -206,6 +213,7 @@ describe('InboundTurns', () => {
 		await firstRelay.keep(firstKey, aChatdBody());
 		await firstRelay.settled();
 		const restartedRelay = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -223,6 +231,7 @@ describe('InboundTurns', () => {
 		const conversation = aConversation();
 		const posted = conversation.posted;
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			waitBeforeRetrying: async () => {}
@@ -245,6 +254,7 @@ describe('InboundTurns', () => {
 		const calls: AskCall[] = [];
 		const conversation = aConversation();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			waitBeforeRetrying: async () => {}
@@ -262,6 +272,7 @@ describe('InboundTurns', () => {
 		const calls: AskCall[] = [];
 		const conversation = aConversation();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(async (message) => (message === '박예시한테 DM 보내줘' ? '박예시에게 보낼까요?' : '보냈습니다'), calls, conversation),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			waitBeforeRetrying: async () => {}
@@ -282,6 +293,7 @@ describe('InboundTurns', () => {
 		const settleCalls: string[] = [];
 		const running = Promise.withResolvers<string>();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(
 				async (message) => (message === '오늘 일정 알려줘' ? running.promise : '네'),
 				calls,
@@ -315,6 +327,7 @@ describe('InboundTurns', () => {
 		const conversation = aConversation();
 		const running = Promise.withResolvers<string>();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(async (message) => (message === '보고서 써줘' ? running.promise : '3시요'), calls, conversation, leavesEveryMessageToWait, settleCalls),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			waitBeforeRetrying: async () => {}
@@ -336,6 +349,7 @@ describe('InboundTurns', () => {
 		const calls: AskCall[] = [];
 		const running = Promise.withResolvers<string>();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(async (message) => (message === '오늘 일정 알려줘' ? running.promise : '네'), calls, aConversation()),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			work: {
@@ -358,6 +372,7 @@ describe('InboundTurns', () => {
 	test('a message heard in a channel shows no work until the agent takes it', async () => {
 		const heard: unknown[] = [];
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('', [], aConversation()),
 			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
 			work: { working: (...told) => heard.push(told), said: (...told) => heard.push(told) },
@@ -376,6 +391,7 @@ describe('InboundTurns', () => {
 		const settleCalls: string[] = [];
 		const running = Promise.withResolvers<string>();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(async () => running.promise, calls, aConversation(), async (message) => message === '그만해', settleCalls),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -400,6 +416,7 @@ describe('InboundTurns', () => {
 		const running = Promise.withResolvers<string>();
 		const settling = Promise.withResolvers<boolean>();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(async () => running.promise, calls, aConversation(), () => settling.promise),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -424,6 +441,7 @@ describe('InboundTurns', () => {
 		const reported: string[] = [];
 		const running = Promise.withResolvers<string>();
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(
 				async (message) => (message === '메시지 앱 정리해줘' ? running.promise : '네'),
 				calls,
@@ -448,9 +466,10 @@ describe('InboundTurns', () => {
 		expect(reported[0]).toContain('waits for the turn');
 	});
 
-	test('a turn the agent keeps refusing is retried and then dropped by name, with its reason', async () => {
+	test('a turn the agent keeps refusing is retried and then dropped by name, and the person is told why', async () => {
 		const directoryPath = directoryForOneTest();
 		const reported: string[] = [];
+		const failuresTold: PostedReply[] = [];
 		let attempted = 0;
 		const client = {
 			ask: async (): Promise<StopReason> => {
@@ -459,13 +478,17 @@ describe('InboundTurns', () => {
 			}
 		};
 		const turns = new InboundTurns({
+			postToConversation: async (_addressing, reply) => {
+				failuresTold.push(reply);
+				return 'failure-1';
+			},
 			client: client as unknown as BlueclawACPClient,
 			queue: new InboundQueue({ directoryPath, attemptCeiling: 2 }),
 			waitBeforeRetrying: async () => {},
 			report: (line) => reported.push(line)
 		});
 
-		await turns.keep(firstKey, aChatdBody());
+		await turns.keep(firstKey, aRootMessage('message-7', '오늘 일정 알려줘'));
 		await waitUntil(
 			() => reported.some((line) => line.startsWith('dropped')),
 			'the event to be dropped'
@@ -474,6 +497,7 @@ describe('InboundTurns', () => {
 		expect(attempted).toBe(2);
 		expect(reported.filter((line) => line.includes('failed on attempt'))).toHaveLength(1);
 		const dropped = reported.find((line) => line.startsWith('dropped'));
+		expect(failuresTold).toEqual([{ message: expect.stringContaining('a prompt with no text is nothing to answer'), facts: expect.objectContaining({ isRawFailure: true }) }]);
 		expect(dropped).toContain(firstKey);
 		expect(dropped).toContain('after 2 attempts');
 		expect(dropped).toContain('a prompt with no text is nothing to answer');
@@ -496,6 +520,7 @@ describe('InboundTurns', () => {
 			}
 		};
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: client as unknown as BlueclawACPClient,
 			queue: new InboundQueue({ directoryPath, attemptCeiling: 2 }),
 			waitBeforeRetrying: async (milliseconds) => {
@@ -524,6 +549,7 @@ describe('InboundTurns', () => {
 		const directoryPath = directoryForOneTest();
 		const neverAnswered: AskCall[] = [];
 		const beforeRestart = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThat(() => new Promise<string>(() => {}), neverAnswered, aConversation()),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -535,6 +561,7 @@ describe('InboundTurns', () => {
 		const conversation = aConversation();
 		const posted = conversation.posted;
 		const afterRestart = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, conversation),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {}
@@ -556,6 +583,7 @@ describe('InboundTurns', () => {
 		const reported: string[] = [];
 		const calls: AskCall[] = [];
 		const turns = new InboundTurns({
+			postToConversation: nothingToTell,
 			client: aClientThatSays('보냈습니다', calls, aConversation()),
 			queue: new InboundQueue({ directoryPath }),
 			waitBeforeRetrying: async () => {},
