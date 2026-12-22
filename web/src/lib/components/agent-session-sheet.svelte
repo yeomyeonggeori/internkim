@@ -60,7 +60,7 @@
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>{text.cancel}</AlertDialog.Cancel>
-			<AlertDialog.Action onclick={endSession}>{text.endAgentSession}</AlertDialog.Action>
+			<AlertDialog.Action variant="destructive" onclick={endSession}>{text.endAgentSession}</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
