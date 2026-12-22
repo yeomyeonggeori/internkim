@@ -152,6 +152,27 @@ for (const width of everyPhoneScreen) {
 	});
 }
 
+test('a keyboard selecting the syllable it is composing never opens the formatting', async ({ page }) => {
+	await openConversation(page, narrowestWidth);
+	const composer = page.getByRole('combobox', { name: '메시지 보내기' });
+	const formatting = page.getByRole('dialog', { name: '선택한 텍스트 서식' });
+	const keyboard = await page.context().newCDPSession(page);
+	await composer.focus();
+	for (const [syllable, written] of [[['ㅇ', '아', '안'], '안'], [['ㄴ', '녀', '녕'], '안녕']] as const) {
+		for (const text of syllable) {
+			await keyboard.send('Input.imeSetComposition', { text, selectionStart: 0, selectionEnd: text.length });
+		}
+		await expect(composer).toHaveText(written);
+		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+		await expect(formatting).toHaveCount(0);
+		await keyboard.send('Input.insertText', { text: syllable[2] });
+	}
+	await expect(composer).toHaveText('안녕');
+	await expect(formatting).toHaveCount(0);
+	await selectText(composer, 0, 2);
+	await expect(formatting).toBeVisible();
+});
+
 test('tapping attach while typing closes the keyboard before the picker and keeps the draft', async ({ page }) => {
 	await openConversation(page, narrowestWidth);
 	const composer = page.getByRole('combobox', { name: '메시지 보내기' });
