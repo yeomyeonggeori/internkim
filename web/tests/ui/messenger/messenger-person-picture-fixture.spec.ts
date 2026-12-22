@@ -82,4 +82,5 @@ test('the agent at work has its picture before the company computer has said who
 
 	const workRow = page.locator('[data-slot="message"]').filter({ hasText: 'web_search' });
 	await expect(workRow.locator('img')).toHaveAttribute('src', '/agent-avatar.webp');
+	await expect(workRow.locator('[data-slot="message-header"]')).toHaveText('김인턴');
 });

@@ -85,6 +85,7 @@ type Message = {
 	reactions?: Reaction[];
 	attachments?: Attachment[];
 	interaction?: ChannelInteraction;
+	isCheckpoint?: boolean;
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;
@@ -340,6 +341,7 @@ function messageOf(post: MessengerPost, people: MessengerPeople, viewer: Viewer)
 		editedAt: post.editedAt,
 		mentions: post.mentions,
 		interaction: post.ask ? interactionOf(post.ask, people, viewer) : undefined,
+		isCheckpoint: post.isCheckpoint,
 		isError: post.isError,
 		isRawError: post.isRawError,
 		failureCause: post.failureCause,

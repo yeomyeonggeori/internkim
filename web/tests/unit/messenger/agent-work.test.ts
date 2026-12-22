@@ -2,10 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import {
 	isAnswerAwaited,
 	liveWorkAfterEvent,
-	liveWorkLifetimeMilliseconds,
 	liveWorkShownIn,
 	liveWorkShownInTimeline,
-	liveWorkStillHeard,
 	promptEndedBy,
 	saidEventKind,
 	withWorkAwaited,
@@ -27,7 +25,7 @@ function said(work: Record<string, unknown>) {
 }
 
 function heard(events: ReturnType<typeof working>[]): LiveWork[] {
-	return events.reduce<LiveWork[]>((works, event) => liveWorkAfterEvent(works, event, conversationID, heardAt), []);
+	return events.reduce<LiveWork[]>((works, event) => liveWorkAfterEvent(works, event, conversationID), []);
 }
 
 describe('liveWorkAfterEvent', () => {
@@ -37,7 +35,7 @@ describe('liveWorkAfterEvent', () => {
 			conversationID: `buzz:${conversationID}`,
 			work: { threadID: `buzz:${conversationID}:message-1`, deliveryID: 'delivery-1', steps: [{ title: 'attendance_list', status: 'pending' }] }
 		};
-		const works = liveWorkAfterEvent([], event, conversationID, heardAt);
+		const works = liveWorkAfterEvent([], event, conversationID);
 		expect(liveWorkShownIn(works, 'message-1', nothingLoaded).map((work) => work.steps[0]?.title)).toEqual(['attendance_list']);
 	});
 
@@ -97,7 +95,7 @@ describe('liveWorkAfterEvent', () => {
 	test('events of another conversation leave the bubbles as they were', () => {
 		const event = { ...working({ deliveryID: 'turn-A' }), conversationID: 'conversation-2' };
 
-		expect(liveWorkAfterEvent([], event, conversationID, heardAt)).toEqual([]);
+		expect(liveWorkAfterEvent([], event, conversationID)).toEqual([]);
 	});
 });
 
@@ -124,7 +122,7 @@ describe('liveWorkShownIn', () => {
 		const works = heard([working({ deliveryID: 'turn-A' }), working({ promptID: 'message-2' })]);
 		expect(liveWorkShownIn(works, conversationID, nothingLoaded).map((work) => work.key)).toEqual(['turn-A']);
 
-		const answered = liveWorkAfterEvent(works, said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }), conversationID, heardAt);
+		const answered = liveWorkAfterEvent(works, said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }), conversationID);
 		expect(liveWorkShownIn(answered, conversationID, new Set(['answer-A'])).map((work) => work.key)).toEqual(['prompt:message-2']);
 	});
 
@@ -186,21 +184,11 @@ describe('withWorkAwaited', () => {
 	});
 });
 
-test('work that is never heard from again is forgotten after its lifetime', () => {
-	const works = heard([working({ deliveryID: 'turn-A' })]);
-
-	expect(liveWorkStillHeard(works, heardAt + liveWorkLifetimeMilliseconds - 1)).toBe(works);
-	expect(liveWorkStillHeard(works, heardAt + liveWorkLifetimeMilliseconds)).toEqual([]);
-});
-
 describe('no moment without a sign while the agent works', () => {
-	const later = heardAt + liveWorkLifetimeMilliseconds - 1;
-
-	test('a question told again keeps its work alive and starts no second bubble', () => {
+	test('a question told again starts no second bubble', () => {
 		const works = heard([working({ promptID: 'message-1' }), working({ deliveryID: 'turn-A', steps: [{ title: 'event_list', status: 'completed' }] })]);
-		const toldAgain = liveWorkAfterEvent(works, working({ promptID: 'message-1' }), conversationID, later);
+		const toldAgain = liveWorkAfterEvent(works, working({ promptID: 'message-1' }), conversationID);
 
-		expect(liveWorkStillHeard(toldAgain, heardAt + liveWorkLifetimeMilliseconds)).toHaveLength(1);
 		expect(liveWorkShownIn(toldAgain, conversationID, nothingLoaded)).toEqual([{ key: 'turn-A', steps: [{ title: 'event_list', status: 'completed' }] }]);
 	});
 
@@ -236,10 +224,14 @@ describe('isAnswerAwaited', () => {
 		expect(isAnswerAwaited(undefined, noneEnded, heardAt)).toBe(false);
 	});
 
+	test('a long piece of work is still awaited hours later', () => {
+		expect(isAnswerAwaited(sent, noneEnded, heardAt + 5 * 60 * 60_000)).toBe(true);
+	});
+
 	test('a message that never went out, was ended, or was sent long ago awaits nothing', () => {
 		expect(isAnswerAwaited({ ...sent, isUnsent: true }, noneEnded, heardAt)).toBe(false);
 		expect(isAnswerAwaited(sent, new Set(['message-1']), heardAt)).toBe(false);
-		expect(isAnswerAwaited(sent, noneEnded, heardAt + liveWorkLifetimeMilliseconds)).toBe(false);
+		expect(isAnswerAwaited(sent, noneEnded, heardAt + 25 * 60 * 60_000)).toBe(false);
 	});
 
 	test('only the end of a question in this conversation ends it', () => {

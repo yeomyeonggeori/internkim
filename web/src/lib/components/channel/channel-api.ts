@@ -92,6 +92,7 @@ export type ChannelMessage = {
 	sentAt: string;
 	editedAt?: string;
 	mentions?: ChannelMentions;
+	isCheckpoint?: boolean;
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;

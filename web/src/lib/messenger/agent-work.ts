@@ -2,7 +2,7 @@ import type { CompanyEvent } from '../company-event';
 
 export const workingEventKind = 'agent.working';
 export const saidEventKind = 'agent.said';
-export const liveWorkLifetimeMilliseconds = 120_000;
+const answerAwaitedAtMostMilliseconds = 24 * 60 * 60_000;
 export const toolStepStatuses = ['pending', 'in_progress', 'completed', 'failed'] as const;
 
 export type ToolStepStatus = (typeof toolStepStatuses)[number];
@@ -25,7 +25,6 @@ export type LiveWork = {
 	threadID: string;
 	requesterEmail?: string;
 	steps: ToolStep[];
-	heardAt: number;
 	becomingMessageID?: string;
 	isStillWorking?: boolean;
 };
@@ -49,20 +48,14 @@ export function bareIDOf(addressedID: string): string {
 export function liveWorkAfterEvent(
 	works: LiveWork[],
 	event: CompanyEvent,
-	conversationID: string | undefined,
-	now: number
+	conversationID: string | undefined
 ): LiveWork[] {
 	if (!conversationID || bareIDOf(event.conversationID ?? '') !== bareIDOf(conversationID)) return works;
 	const report = workReportOf(event.work);
 	if (!report) return works;
-	if (event.kind === workingEventKind) return worksAfterWorking(works, report, now);
+	if (event.kind === workingEventKind) return worksAfterWorking(works, report);
 	if (event.kind === saidEventKind) return worksAfterSaid(works, report);
 	return works;
-}
-
-export function liveWorkStillHeard(works: LiveWork[], now: number): LiveWork[] {
-	const heard = works.filter((work) => now - work.heardAt < liveWorkLifetimeMilliseconds);
-	return heard.length === works.length ? works : heard;
 }
 
 export function liveWorkShownIn(
@@ -107,7 +100,7 @@ export type SentToTheAgent = { id: string; sentAt: string; isMine: boolean; isUn
 
 export function isAnswerAwaited(newest: SentToTheAgent | undefined, endedPromptIDs: ReadonlySet<string>, now: number): boolean {
 	if (!newest || !newest.isMine || newest.isUnsent || endedPromptIDs.has(newest.id)) return false;
-	return now - Date.parse(newest.sentAt) < liveWorkLifetimeMilliseconds;
+	return now - Date.parse(newest.sentAt) < answerAwaitedAtMostMilliseconds;
 }
 
 export type WorkBubble = ShownWork & { continuesAbove: boolean };
@@ -155,13 +148,13 @@ function stepAsShown(step: ToolStep): ShownStep {
 	return { title: step.title, status: step.status === 'pending' ? 'in_progress' : step.status };
 }
 
-function worksAfterWorking(works: LiveWork[], report: WorkReport, now: number): LiveWork[] {
+function worksAfterWorking(works: LiveWork[], report: WorkReport): LiveWork[] {
 	const key = keyOf(report);
 	if (key === undefined) return works;
 	const { deliveryID, threadID, requesterEmail, steps = [] } = report;
 	const known = works.find((work) => work.key === key || (deliveryID === undefined && work.promptKey === key));
-	if (known && deliveryID === undefined) return replaced(works, known, { ...known, heardAt: now });
-	const heard: LiveWork = { key, threadID, ...(requesterEmail ? { requesterEmail } : {}), steps, heardAt: now };
+	if (known && deliveryID === undefined) return works;
+	const heard: LiveWork = { key, threadID, ...(requesterEmail ? { requesterEmail } : {}), steps };
 	const taken = known ?? (deliveryID === undefined ? undefined : provisionalIn(works, threadID));
 	if (!taken) return [...works, heard];
 	return replaced(works, taken, { ...heard, ...promptCarriedBy(taken) });
