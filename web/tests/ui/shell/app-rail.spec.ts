@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { feedbackFormURL } from '../../../src/lib/components/app-rail-config';
+import { waitForHydration } from '../support/hydration';
 import { createTaskRunsFixture } from '../task/tasks-test-fixtures';
 
 const appRailSelector = '[data-app-rail]';
@@ -94,6 +95,7 @@ test.describe('app rail', () => {
 		await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'hover'));
 		await page.setViewportSize({ width: 930, height: 1904 });
 		await page.goto('/memory/');
+		await waitForHydration(page);
 
 		const taskLink = page.locator(appRailSelector).getByRole('link', { name: '업무' });
 		await taskLink.focus();
