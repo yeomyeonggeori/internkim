@@ -114,7 +114,7 @@ test('a native workspace file is delivered as one attachment with the final repl
 	const currentDeliveries = () =>
 		plane.connector.calls
 			.slice(previousCallCount)
-			.filter((call) => /\/message\.(post|edit)$/.test(call.path))
+			.filter((call) => /\/(reply\.send|message\.edit)$/.test(call.path))
 			.map(({ body }) => postSchema.parse(body));
 
 	await plane.model.decideTurn(aTurnStartingWork(request, ['write']));
@@ -174,7 +174,7 @@ test('the connector event route refuses a turn while the acp session admits them
 });
 
 function postsToTheConversation(): { body: unknown }[] {
-	return plane.connector.calls.filter((call) => /\/message\.post$/.test(call.path));
+	return plane.connector.calls.filter((call) => /\/reply\.send$/.test(call.path));
 }
 
 async function untilTheQuestionIsAsked(): Promise<void> {
