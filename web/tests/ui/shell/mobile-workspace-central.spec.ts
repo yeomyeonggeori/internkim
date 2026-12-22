@@ -92,7 +92,7 @@ for (const width of everyLayoutBand) {
 			if (width === narrowestWidth) {
 				await page.route('**/api/v1/tools/company_settings_get/invoke', route => route.fulfill({ status: 503, json: { message: 'test unavailable' } }));
 				await management.getByRole('button', { name: member3Email }).click();
-				await expect(management.getByText('직원별 휴가 정보를 불러오지 못했습니다.')).toBeVisible();
+				await expect(page.getByRole('dialog').locator('[data-slot="notice"]')).toContainText('직원별 휴가 정보를 불러오지 못했습니다.');
 				await expect(page.getByTestId('leave-management-employee-detail-header')).toBeHidden();
 				await page.unroute('**/api/v1/tools/company_settings_get/invoke');
 				await page.getByRole('dialog').getByTestId('leave-management-refresh').click();
@@ -144,7 +144,7 @@ test('switching sections from the mobile navigation keeps the back history where
 	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 	const navigation = page.getByRole('navigation', { name: '앱', exact: true });
 	const historyBefore = await page.evaluate(() => history.length);
-	for (const [label, path] of [['근태', `/${exampleCompanySlug}/attendance`], ['일정', `/${exampleCompanySlug}/calendar`], ['메신저', `/${exampleCompanySlug}/messenger`], ['업무', `/${exampleCompanySlug}/task`]]) {
+	for (const [label, path] of [['김인턴', `/${exampleCompanySlug}/assistant`], ['일정', `/${exampleCompanySlug}/calendar`], ['메신저', `/${exampleCompanySlug}/messenger`], ['업무', `/${exampleCompanySlug}/task`]]) {
 		await navigation.getByRole('link', { name: label, exact: true }).click();
 		await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`));
 	}

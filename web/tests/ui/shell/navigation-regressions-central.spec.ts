@@ -19,9 +19,9 @@ for (const width of everyPhoneScreen) {
 		const output = process.env.MOBILE_UX_SCREENSHOTS;
 		if (output) await page.screenshot({ path: `${output}/calendar-compact-${width}.png` });
 		await page.getByRole('button', { name: /일정 도구$/ }).click();
-		await expect(page.getByRole('combobox', { name: '참여자 선택', exact: true })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: /^참여자/ })).toBeVisible();
 		if (output) await page.screenshot({ path: `${output}/calendar-tools-${width}.png` });
-		await page.getByRole('button', { name: '설정', exact: true }).click();
+		await page.getByRole('menuitem', { name: '설정', exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 	});
 }
