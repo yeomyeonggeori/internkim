@@ -23,7 +23,7 @@ test('a phone photo chosen as the company picture stands upright and names neith
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/settings/company`, member1Email);
 	await expect(page.getByRole('button', { name: '회사 사진', exact: true })).toBeEnabled({ timeout: 20000 });
 
-	await page.locator('input[type="file"]').setInputFiles(fileURLToPath(sidewaysPhonePhoto));
+	await page.getByRole('main').locator('input[type="file"]').setInputFiles(fileURLToPath(sidewaysPhonePhoto));
 	await expect(page.getByText('회사 사진을 바꿨습니다.', { exact: true })).toBeVisible({ timeout: 20000 });
 
 	const shown = page.getByRole('button', { name: '회사 사진', exact: true }).getByRole('img');

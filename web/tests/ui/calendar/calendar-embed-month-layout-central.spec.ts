@@ -155,7 +155,8 @@ test.describe('embedded calendar month layout', () => {
 	test('centres the server-rendered month on the requested date, not on the server clock', async ({ page }) => {
 		await signInToCalendar(page);
 
-		const serverHTML = await (await page.request.get('/calendar/embed?date=2026-06-16')).text();
+		const response = await page.goto('/calendar/embed?date=2026-06-16');
+		const serverHTML = (await response?.text()) ?? '';
 		const serverWeekStarts = [...serverHTML.matchAll(/data-week-start="([^"]+)"/g)].map((match) => match[1]);
 		const weekHoldingTheFirstOfJune = '2026-05-31';
 
