@@ -182,7 +182,7 @@
 			</button>
 		{/if}
 	</div>
-	<div class="grid grid-cols-2 gap-2 px-4 pt-3 pb-[max(0.75rem,var(--app-safe-bottom))]">
+	<div class="grid grid-cols-2 gap-2 px-4 pt-3 pb-[max(0.75rem,var(--app-viewport-safe-bottom,var(--app-safe-bottom)))]">
 		<Button type="button" variant="outline" class="h-11 rounded-xl text-base" onclick={cancelPopover}>{text.cancel}</Button>
 		<Button type="button" class="h-11 rounded-xl text-base" disabled={!canSave} onclick={savePopover}>{text.complete}</Button>
 	</div>
